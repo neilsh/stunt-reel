@@ -21,7 +21,9 @@
 //! Under `--lamp-lights` the summed light pool takes the pools' place (#2489): the same lamps
 //! add their light to an off-screen image in a pass of its own, on the surfaces facing them
 //! (`fs_modern_lamp_light`), and the image then lays that light over the scene before the glows
-//! (`lamp_light.wgsl`). Nothing blocks a lamp's light, so it passes through walls.
+//! (`lamp_light.wgsl`), with a shoulder that keeps pale surfaces from burning out, which is why
+//! it reads a copy of the scene.
+//! Nothing blocks a lamp's light, so it passes through walls.
 //!
 //! Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).
 
@@ -32,20 +34,26 @@ use crate::scene_renderer::SceneRenderer;
 
 use super::shadow::ShadowTarget;
 
-/// The summed light pool's light image, at least as large as any target drawn with it, and its
-/// bind group.
+/// The summed light pool's light image and copy of the scene, at least as large as any target
+/// drawn with them, and their bind group.
 pub(super) struct LampImage {
     size: (u32, u32),
     view: wgpu::TextureView,
+    scene: wgpu::Texture,
     bind_group: wgpu::BindGroup,
 }
 
 impl LampImage {
-    /// An image of `size` pixels, bound for `light`.
-    fn new(device: &wgpu::Device, light: &LampLightPipelines, size: (u32, u32)) -> Self {
-        let view = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("stunt_lamp_light_image"),
+    /// An image of `size` pixels and a scene copy of colour `format`, bound for `light`.
+    fn new(
+        device: &wgpu::Device,
+        light: &LampLightPipelines,
+        size: (u32, u32),
+        format: wgpu::TextureFormat,
+    ) -> Self {
+        let texture = |label, format, usage| {
+            device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
                 size: wgpu::Extent3d {
                     width: size.0,
                     height: size.1,
@@ -54,24 +62,42 @@ impl LampImage {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: LAMP_LIGHT_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                format,
+                usage: usage | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
                 texture_binding_view_dimension: None,
             })
-            .create_view(&wgpu::TextureViewDescriptor::default());
+        };
+        let view = texture(
+            "stunt_lamp_light_image",
+            LAMP_LIGHT_FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
+        )
+        .create_view(&wgpu::TextureViewDescriptor::default());
+        let scene = texture(
+            "stunt_lamp_light_scene_copy",
+            format,
+            wgpu::TextureUsages::COPY_DST,
+        );
+        let scene_view = scene.create_view(&wgpu::TextureViewDescriptor::default());
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("stunt_lamp_light_image_bind_group"),
             layout: &light.image_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&scene_view),
+                },
+            ],
         });
         Self {
             size,
             view,
+            scene,
             bind_group,
         }
     }
@@ -129,7 +155,12 @@ pub(super) fn encode(
             *image = None;
         }
         let image = image.get_or_insert_with(|| {
-            LampImage::new(device, light, (held.0.max(width), held.1.max(height)))
+            LampImage::new(
+                device,
+                light,
+                (held.0.max(width), held.1.max(height)),
+                target.color.texture().format(),
+            )
         });
         {
             let mut rpass =
@@ -143,6 +174,17 @@ pub(super) fn encode(
                 true,
             );
         }
+        // The apply pass reads the scene it writes over, so it reads a copy. The target is the
+        // post chain's scene texture or a page, never a window surface (`PostChain::open`).
+        encoder.copy_texture_to_texture(
+            target.color.texture().as_image_copy(),
+            image.scene.as_image_copy(),
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
         let mut rpass = target.begin(
             encoder,
             "stunt_lamp_light_apply_pass",
@@ -150,14 +192,9 @@ pub(super) fn encode(
             false,
             false,
         );
+        rpass.set_pipeline(&light.apply);
         rpass.set_bind_group(0, &image.bind_group, &[]);
-        // The multiply is split in two draws (`fs_lamp_multiply`).
-        for (pipeline, draws) in [(&light.multiply, 2), (&light.veil, 1)] {
-            rpass.set_pipeline(pipeline);
-            for _ in 0..draws {
-                rpass.draw(0..3, 0..1);
-            }
-        }
+        rpass.draw(0..3, 0..1);
     }
     let mut rpass = target.begin(encoder, "stunt_lamp_glow_pass", target.color, false, false);
     if lamp_pools_on(camera_resources.night_share(), glow.light.is_some()) {

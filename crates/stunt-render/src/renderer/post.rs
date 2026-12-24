@@ -1,7 +1,7 @@
 //! The modern look's post chain: one full-screen pass from the scene colour into the destination.
 //!
-//! Built only when the modern look asks for a post effect, so every other page takes no extra
-//! pass. The scene pass draws into [`PostTargets`]' scene texture instead of the destination;
+//! Built only when the modern look asks for a post effect or lamp lights (which copy the scene
+//! texture), so every other page takes no extra pass. The scene pass draws into [`PostTargets`]' scene texture instead of the destination;
 //! [`PostChain::encode`] then writes the destination from it. The plane attachment is never read
 //! or written here, so the layer, index and shape planes are untouched.
 //!
@@ -26,7 +26,7 @@
 
 use wgpu::util::DeviceExt as _;
 
-use super::{Look, RenderOptions};
+use super::{Look, ModernEffects, RenderOptions};
 use crate::camera::ModernUniform;
 
 /// The luma below which the bloom takes nothing.
@@ -70,6 +70,13 @@ struct PostUniform {
     target_size: [f32; 4],
 }
 
+/// Whether `look` with `effects` draws through the post chain: the modern look with a post
+/// effect, or with lamp lights, which copy the scene texture, as a window surface cannot be.
+fn wants_post(look: Look, effects: ModernEffects) -> bool {
+    look == Look::Modern
+        && (effects.antialias || effects.bloom || effects.cel || effects.lamp_lights)
+}
+
 /// The post pipeline and what each destination's [`PostTargets`] bind to it.
 pub(crate) struct PostChain {
     pipeline: wgpu::RenderPipeline,
@@ -104,14 +111,14 @@ struct BloomTargets {
 
 impl PostChain {
     /// The chain for a destination of colour `format` when `options` ask the modern look for a
-    /// post effect; else `None`, and nothing is built.
+    /// post effect or for lamp lights (`wants_post`); else `None`, and nothing is built.
     pub(crate) fn open(
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         options: RenderOptions,
     ) -> Option<Self> {
         let effects = options.effects;
-        if options.look != Look::Modern || !(effects.antialias || effects.bloom || effects.cel) {
+        if !wants_post(options.look, effects) {
             return None;
         }
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -214,7 +221,10 @@ impl PostChain {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: self.format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            // The summed light pool copies it (`lamps`).
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
@@ -473,6 +483,24 @@ fn bloom_level_sizes(width: u32, height: u32) -> Vec<(u32, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lamp_lights_alone_open_the_modern_look_s_chain() {
+        let plain = ModernEffects {
+            antialias: false,
+            bloom: false,
+            cel: false,
+            lamp_lights: false,
+            ..ModernEffects::default()
+        };
+        let lamps = ModernEffects {
+            lamp_lights: true,
+            ..plain
+        };
+        assert!(!wants_post(Look::Modern, plain));
+        assert!(wants_post(Look::Modern, lamps));
+        assert!(!wants_post(Look::Mode13h, lamps));
+    }
 
     #[test]
     fn the_bloom_chain_stops_at_a_level_32_rows_tall() {
