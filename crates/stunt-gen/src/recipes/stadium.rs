@@ -14,7 +14,7 @@ use serde::Deserialize;
 use crate::parts::cable::strut;
 use crate::parts::post::{post, post_row};
 use crate::prelude::*;
-use crate::solid::{BottomCap, Caps, Face, PrismSpec, SideShading, dot, facet, prism};
+use crate::solid::{BottomCap, Caps, Face, PrismSpec, Round, SideShading, dot, facet, prism};
 
 /// The stadium recipe.
 #[derive(Clone, Copy, Debug)]
@@ -2045,9 +2045,14 @@ fn round_point(bounds: Box3, r: f32, h: f32, turn: f32) -> [f32; 3] {
 
 /// The arena's ring of corners at radius `r` and height share `h`.
 fn arena_ring(bounds: Box3, r: f32, h: f32) -> Vec<[f32; 3]> {
-    (0..ARENA_SIDES)
-        .map(|k| round_point(bounds, r, h, arena_turn(k)))
-        .collect()
+    Round {
+        axis: Axis::Y,
+        centre: bounds.point_at([0.5, h, 0.5]),
+        radii: [bounds.width(), bounds.length()],
+        sides: usize::from(ARENA_SIDES),
+        turn: 0.5,
+    }
+    .ring(0.0, r)
 }
 
 /// The closed faceted solid through `rings`.

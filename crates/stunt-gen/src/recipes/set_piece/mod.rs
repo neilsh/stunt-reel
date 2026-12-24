@@ -74,7 +74,7 @@ fn block_of(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Solid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     const ROWS: [(&str, &str); 5] = [
@@ -87,24 +87,7 @@ mod tests {
     const SIZE: [f32; 3] = [1.0, 2.0, 3.0];
 
     fn built(row: &str, budget: u32) -> OpenModelMesh {
-        let doc: toml::Value = toml::from_str(&format!("p = {row}")).expect("TOML row");
-        let row = doc.get("p").cloned().expect("row value");
-        let site = Site {
-            size: SIZE,
-            seed: 0,
-            budget,
-        };
-        build_row(SetPiece::NAME, row, &site).expect("set piece builds")
-    }
-
-    fn corners_with(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-            .filter(|(_, rgb)| **rgb == colour.0)
-            .map(|(corner, _)| *corner)
-            .collect()
+        row_mesh::<SetPiece>(row, SIZE, 0, budget)
     }
 
     #[test]
@@ -124,7 +107,7 @@ mod tests {
     fn both_cameras_point_their_lenses_at_plus_z() {
         for (label, row) in &ROWS[..2] {
             let mesh = built(row, SetPiece::FLOOR);
-            let glass = corners_with(&mesh, camera::LENS);
+            let glass = corners_in(&mesh, camera::LENS);
             assert!(!glass.is_empty(), "{label}: a lens at the floor budget");
             assert!(glass.iter().all(|p| p[2] > 0.3 * SIZE[2]), "{label}");
         }
@@ -133,8 +116,8 @@ mod tests {
     #[test]
     fn the_floor_budget_keeps_the_gallows_deck_crossbar_and_rope() {
         let mesh = built(ROWS[2].1, SetPiece::FLOOR);
-        assert!(!corners_with(&mesh, gallows::DECK).is_empty(), "deck");
-        let rope = corners_with(&mesh, gallows::ROPE);
+        assert!(!corners_in(&mesh, gallows::DECK).is_empty(), "deck");
+        let rope = corners_in(&mesh, gallows::ROPE);
         assert!(!rope.is_empty(), "rope");
         assert!(rope.iter().all(|p| p[1] > 0.5 * SIZE[1]), "over the deck");
     }

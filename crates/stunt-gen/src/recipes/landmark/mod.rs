@@ -385,7 +385,7 @@ pub(super) fn upright(b: Box3, at: [f32; 2], y: [f32; 2], r: f32, top: f32, side
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
 
     const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
     const TOWER: &str = r#"{ kind = "devils_tower" }"#;
@@ -703,22 +703,12 @@ mod tests {
 
     /// The mesh of `row` in a box of `size` at seed 1 and a full budget.
     fn mesh_of(row: &str, size: [f32; 3], budget: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size,
-            seed: 1,
-            budget,
-        };
-        build_row("landmark", toml_row(row), &site).unwrap()
+        row_mesh::<Landmark>(row, size, 1, budget)
     }
 
     /// The mesh of an Alcatraz row in the `ALCATRAZ_SIZE` box at seed 1 and `budget`.
     fn alcatraz(row: &str, budget: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size: ALCATRAZ_SIZE,
-            seed: 1,
-            budget,
-        };
-        build_row("landmark", toml_row(row), &site).unwrap()
+        row_mesh::<Landmark>(row, ALCATRAZ_SIZE, 1, budget)
     }
 
     /// Every corner of `mesh`.
@@ -1050,12 +1040,7 @@ mod tests {
 
     /// The mesh of `row` in a box of `size` at seed 1 within `budget` triangles.
     fn built(row: &str, size: [f32; 3], budget: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size,
-            seed: 1,
-            budget,
-        };
-        build_row("landmark", toml_row(row), &site).unwrap()
+        row_mesh::<Landmark>(row, size, 1, budget)
     }
 
     /// The triangles' corners whose height is in `lo..hi` of `h`.

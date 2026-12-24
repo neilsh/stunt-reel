@@ -922,7 +922,7 @@ fn far_tower(out: &mut Parts) {
 mod tests {
     use super::*;
     use crate::solid::{cross, dot};
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     const SPANS: [(Span, &str); 4] = [
@@ -941,13 +941,7 @@ mod tests {
     }
 
     fn build(row: &str, size: [f32; 3], budget: u32) -> OpenModelMesh {
-        let site = Site {
-            size,
-            seed: 0,
-            budget,
-        };
-        build_row(SuspensionBridge::NAME, crate::testing::toml_row(row), &site)
-            .unwrap_or_else(|err| panic!("{row}: {err}"))
+        row_mesh::<SuspensionBridge>(row, size, 0, budget)
     }
 
     fn cable_row(span: &str, distance: &str) -> String {

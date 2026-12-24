@@ -12,7 +12,7 @@ use serde::Deserialize;
 use crate::parts::cable::strut;
 use crate::parts::post::post;
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, ball, facing, prism, rod, taper_box};
+use crate::solid::{BottomCap, PrismSpec, Round, SideShading, ball, facing, prism, rod, taper_box};
 
 /// The pole recipe.
 #[derive(Clone, Copy, Debug)]
@@ -581,12 +581,14 @@ fn traffic_light_face(
 
 /// The corners of a level ten-sided ring at height share `y`, `r` a share of the half-width.
 fn stack_ring(b: Box3, y: f32, r: f32) -> Vec<[f32; 3]> {
-    (0..10)
-        .map(|k| {
-            let a = (18.0 + 36.0 * k as f32).to_radians();
-            at(b, [0.5 + 0.5 * r * a.cos(), y, 0.5 + 0.5 * r * a.sin()])
-        })
-        .collect()
+    Round {
+        axis: Axis::Y,
+        centre: at(b, [0.5, y, 0.5]),
+        radii: [0.5 * b.width(), 0.5 * b.length()],
+        sides: 10,
+        turn: 0.5,
+    }
+    .ring(0.0, r)
 }
 
 /// The consecutive corner pairs round the closed `ring`.
@@ -728,23 +730,17 @@ fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
     m.try_add(budget, child);
 }
 
-/// A ring of `n` corners of circumradius `r` about `centre`, in the plane normal to `axis`
+/// A ring of `sides` corners of circumradius `r` about `centre`, in the plane normal to `axis`
 /// (`y` or `z`), its first corner half a side round from `+x`.
-fn ring(n: usize, centre: [f32; 3], r: f32, axis: Axis) -> Vec<[f32; 3]> {
-    #[expect(clippy::cast_precision_loss, reason = "a few corners")]
-    let step = std::f32::consts::TAU / n as f32;
-    (0..n)
-        .map(|k| {
-            #[expect(clippy::cast_precision_loss, reason = "a few corners")]
-            let a = step * (k as f32 + 0.5);
-            let (sin, cos) = a.sin_cos();
-            let [x, y, z] = centre;
-            match axis {
-                Axis::Z => [x + r * cos, y + r * sin, z],
-                _ => [x + r * cos, y, z + r * sin],
-            }
-        })
-        .collect()
+fn ring(sides: usize, centre: [f32; 3], r: f32, axis: Axis) -> Vec<[f32; 3]> {
+    Round {
+        axis,
+        centre,
+        radii: [r; 2],
+        sides,
+        turn: 0.5,
+    }
+    .ring(0.0, 1.0)
 }
 
 /// Adds the closed faceted loft through `rings` when `budget` can pay it.
@@ -986,7 +982,7 @@ fn crossarm(bounds: Box3, budget: &mut Budget, m: &mut Model, y: f32, length_sha
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
     use stunt_core::world::{OpenModelMesh, is_night_face};
 
     const TRAFFIC_LIGHT_ROW: &str = r#"{ kind = "traffic_light" }"#;
@@ -1001,21 +997,6 @@ mod tests {
     const SIGNAL_HEAD_ROW: &str = r#"{ kind = "signal_head" }"#;
     const LANTERN_LAMP_ROW: &str = r#"{ kind = "lantern_lamp" }"#;
     const SPIRE_ROW: &str = r#"{ kind = "spire", features = ["guys"] }"#;
-
-    fn row(text: &str) -> toml::Value {
-        let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
-        doc.get("p").cloned().expect("row value")
-    }
-
-    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, Params> {
-        let params: Params = row(text).try_into().expect("params");
-        RecipeCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -1039,32 +1020,20 @@ mod tests {
         (lo, hi)
     }
 
-    fn corners_with(mesh: &OpenModelMesh, colour: [u8; 3]) -> Vec<[f32; 3]> {
-        let mut out = Vec::new();
-        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
-            for (corner, rgb) in corners.iter().zip(colours) {
-                if *rgb == colour {
-                    out.push(*corner);
-                }
-            }
-        }
-        out
-    }
-
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         let cases = [
-            case("traffic-light", TRAFFIC_LIGHT_ROW),
-            case("street-lamp", STREET_LAMP_ROW),
-            case("globe-lamp", GLOBE_LAMP_ROW),
-            case("utility-pole", UTILITY_POLE_ROW),
-            case("utility-pole-transformer", UTILITY_POLE_TRANSFORMER_ROW),
-            case("windmill", WINDMILL_ROW),
-            case("traffic-light-flared", TRAFFIC_LIGHT_FLARED_ROW),
-            case("signal-head", SIGNAL_HEAD_ROW),
-            case("lantern-lamp", LANTERN_LAMP_ROW),
-            case("spire", SPIRE_ROW),
-            case("race-pylon", r#"{ kind = "race_pylon" }"#),
+            recipe_case("traffic-light", TRAFFIC_LIGHT_ROW),
+            recipe_case("street-lamp", STREET_LAMP_ROW),
+            recipe_case("globe-lamp", GLOBE_LAMP_ROW),
+            recipe_case("utility-pole", UTILITY_POLE_ROW),
+            recipe_case("utility-pole-transformer", UTILITY_POLE_TRANSFORMER_ROW),
+            recipe_case("windmill", WINDMILL_ROW),
+            recipe_case("traffic-light-flared", TRAFFIC_LIGHT_FLARED_ROW),
+            recipe_case("signal-head", SIGNAL_HEAD_ROW),
+            recipe_case("lantern-lamp", LANTERN_LAMP_ROW),
+            recipe_case("spire", SPIRE_ROW),
+            recipe_case("race-pylon", r#"{ kind = "race_pylon" }"#),
         ];
         check_recipe::<Pole>(
             &cases,
@@ -1091,7 +1060,7 @@ mod tests {
     #[test]
     fn the_smokestack_row_fills_its_box() {
         check_recipe::<Pole>(
-            &[case("smokestack", r#"{ kind = "smokestack" }"#)],
+            &[recipe_case("smokestack", r#"{ kind = "smokestack" }"#)],
             &[(84, 0)],
             CheckOpts {
                 fit: Pole::FIT,
@@ -1106,7 +1075,7 @@ mod tests {
         let size = [4.0, 30.0, 4.0];
         let mesh = build_row(
             Pole::NAME,
-            row(r#"{ kind = "smokestack" }"#),
+            toml_row(r#"{ kind = "smokestack" }"#),
             &site(size, 840),
         )
         .expect("smokestack builds");
@@ -1117,8 +1086,8 @@ mod tests {
             (hi[0] - lo[0] - size[0]).abs() < 1e-3,
             "plinth spans the box"
         );
-        assert!(!corners_with(&mesh, swatch::BRICK.0).is_empty());
-        let bands = corners_with(&mesh, swatch::WALL.lighter(0.30).0);
+        assert!(!corners_in(&mesh, swatch::BRICK).is_empty());
+        let bands = corners_in(&mesh, swatch::WALL.lighter(0.30));
         assert!(bands.iter().all(|p| p[1] > 0.5 * size[1]), "bands sit high");
         assert!(!bands.is_empty());
     }
@@ -1133,7 +1102,7 @@ mod tests {
             r#"{ kind = "rocket" }"#,
             r#"{ kind = "street_lamp", rise = 1.0 }"#,
         ] {
-            let err = check_row(Pole::NAME, row(bad)).expect_err(bad);
+            let err = check_row(Pole::NAME, toml_row(bad)).expect_err(bad);
             assert!(err.to_string().contains(Pole::NAME), "{bad}: {err}");
         }
     }
@@ -1141,9 +1110,9 @@ mod tests {
     #[test]
     fn the_traffic_light_head_faces_four_ways() {
         let size = [1.0, 5.0, 1.0];
-        let mesh = build_row(Pole::NAME, row(TRAFFIC_LIGHT_ROW), &site(size, 1800))
+        let mesh = build_row(Pole::NAME, toml_row(TRAFFIC_LIGHT_ROW), &site(size, 1800))
             .expect("traffic light builds");
-        let red = corners_with(&mesh, [0xd0, 0x20, 0x20]);
+        let red = corners_in(&mesh, Colour([0xd0, 0x20, 0x20]));
         assert!(!red.is_empty(), "red lamp corners");
         let (lo, hi) = mesh_bounds(&mesh);
         assert!(
@@ -1168,7 +1137,7 @@ mod tests {
     fn the_globe_is_lit() {
         let mesh = build_row(
             Pole::NAME,
-            row(GLOBE_LAMP_ROW),
+            toml_row(GLOBE_LAMP_ROW),
             &site([0.36, 1.5, 0.36], 800),
         )
         .expect("globe lamp builds");
@@ -1188,10 +1157,10 @@ mod tests {
     #[test]
     fn the_windmill_blades_reach_both_ends_with_coloured_tips() {
         let size = [3.32, 3.02, 1.13];
-        let mesh =
-            build_row(Pole::NAME, row(WINDMILL_ROW), &site(size, 760)).expect("windmill builds");
+        let mesh = build_row(Pole::NAME, toml_row(WINDMILL_ROW), &site(size, 760))
+            .expect("windmill builds");
         let (lo, hi) = mesh_bounds(&mesh);
-        let tips = corners_with(&mesh, WINDMILL_TIP.0);
+        let tips = corners_in(&mesh, WINDMILL_TIP);
         assert!(
             tips.iter().any(|p| p[0] <= lo[0] + 0.02 * size[0]),
             "tip at -x end: {tips:?}"
@@ -1207,18 +1176,18 @@ mod tests {
         let size = [1.42, 4.5, 0.53];
         let with = build_row(
             Pole::NAME,
-            row(UTILITY_POLE_TRANSFORMER_ROW),
+            toml_row(UTILITY_POLE_TRANSFORMER_ROW),
             &site(size, 680),
         )
         .expect("utility pole with transformer builds");
         assert!(
-            !corners_with(&with, [0x8c, 0x90, 0x94]).is_empty(),
+            !corners_in(&with, Colour([0x8c, 0x90, 0x94])).is_empty(),
             "transformer geometry"
         );
-        let without = build_row(Pole::NAME, row(UTILITY_POLE_ROW), &site(size, 680))
+        let without = build_row(Pole::NAME, toml_row(UTILITY_POLE_ROW), &site(size, 680))
             .expect("plain utility pole builds");
         assert!(
-            corners_with(&without, [0x8c, 0x90, 0x94]).is_empty(),
+            corners_in(&without, Colour([0x8c, 0x90, 0x94])).is_empty(),
             "a utility pole without the feature has no transformer"
         );
     }
@@ -1226,9 +1195,9 @@ mod tests {
     #[test]
     fn the_utility_pole_has_two_crossarms() {
         let size = [1.42, 4.5, 0.53];
-        let mesh = build_row(Pole::NAME, row(UTILITY_POLE_ROW), &site(size, 680))
+        let mesh = build_row(Pole::NAME, toml_row(UTILITY_POLE_ROW), &site(size, 680))
             .expect("utility pole builds");
-        let mut heights: Vec<u32> = corners_with(&mesh, [0x7a, 0x48, 0x34])
+        let mut heights: Vec<u32> = corners_in(&mesh, Colour([0x7a, 0x48, 0x34]))
             .into_iter()
             .filter(|p| p[1] > 0.8 * size[1])
             .map(|p| (p[1] * 1000.0).round().to_bits())
@@ -1247,14 +1216,18 @@ mod tests {
         let width = size[0];
         let height = size[1];
         let green = [0x50, 0x6a, 0x5c];
-        let with = build_row(Pole::NAME, row(TRAFFIC_LIGHT_FLARED_ROW), &site(size, 1803))
-            .expect("flared traffic light builds");
-        let plain = build_row(Pole::NAME, row(TRAFFIC_LIGHT_ROW), &site(size, 1803))
+        let with = build_row(
+            Pole::NAME,
+            toml_row(TRAFFIC_LIGHT_FLARED_ROW),
+            &site(size, 1803),
+        )
+        .expect("flared traffic light builds");
+        let plain = build_row(Pole::NAME, toml_row(TRAFFIC_LIGHT_ROW), &site(size, 1803))
             .expect("plain traffic light builds");
         let (with_lo, with_hi) = mesh_bounds(&with);
         let (plain_lo, plain_hi) = mesh_bounds(&plain);
-        let with_green = corners_with(&with, green);
-        let plain_green = corners_with(&plain, green);
+        let with_green = corners_in(&with, Colour(green));
+        let plain_green = corners_in(&plain, Colour(green));
         let at_edge = |p: &[f32; 3], lo: [f32; 3], hi: [f32; 3]| {
             (p[0] - lo[0]).abs() <= 0.02 * width || (hi[0] - p[0]).abs() <= 0.02 * width
         };
@@ -1292,7 +1265,7 @@ mod tests {
     #[test]
     fn the_signal_head_fills_its_box() {
         let size = [0.3, 0.3, 0.3];
-        let mesh = build_row(Pole::NAME, row(SIGNAL_HEAD_ROW), &site(size, 1803))
+        let mesh = build_row(Pole::NAME, toml_row(SIGNAL_HEAD_ROW), &site(size, 1803))
             .expect("signal head builds");
         let (lo, hi) = mesh_bounds(&mesh);
         for axis in 0..3 {
@@ -1309,7 +1282,7 @@ mod tests {
                 hi[axis]
             );
         }
-        let red = corners_with(&mesh, [0xd0, 0x20, 0x20]);
+        let red = corners_in(&mesh, Colour([0xd0, 0x20, 0x20]));
         assert!(!red.is_empty(), "red lamp corners");
         assert!(
             red.iter().any(|p| p[0] < lo[0] + 0.15 * size[0]),
@@ -1333,7 +1306,7 @@ mod tests {
     fn the_lantern_is_lit() {
         let mesh = build_row(
             Pole::NAME,
-            row(LANTERN_LAMP_ROW),
+            toml_row(LANTERN_LAMP_ROW),
             &site([0.3, 1.59, 0.3], 1400),
         )
         .expect("lantern lamp builds");
@@ -1353,16 +1326,21 @@ mod tests {
     fn the_spire_guys_reach_the_ground() {
         let size = [0.22, 0.40, 0.13];
         let height = size[1];
-        let with = build_row(Pole::NAME, row(SPIRE_ROW), &site(size, 200)).expect("spire builds");
-        let guy = corners_with(&with, SPIRE_GUY.0);
+        let with =
+            build_row(Pole::NAME, toml_row(SPIRE_ROW), &site(size, 200)).expect("spire builds");
+        let guy = corners_in(&with, SPIRE_GUY);
         assert!(
             guy.iter().any(|p| p[1] <= 0.02 * height),
             "a guy line reaches the ground: {guy:?}"
         );
-        let without = build_row(Pole::NAME, row(r#"{ kind = "spire" }"#), &site(size, 200))
-            .expect("plain spire builds");
+        let without = build_row(
+            Pole::NAME,
+            toml_row(r#"{ kind = "spire" }"#),
+            &site(size, 200),
+        )
+        .expect("plain spire builds");
         assert!(
-            corners_with(&without, SPIRE_GUY.0).is_empty(),
+            corners_in(&without, SPIRE_GUY).is_empty(),
             "a spire without guys has no guy lines"
         );
     }
@@ -1370,22 +1348,23 @@ mod tests {
     #[test]
     fn the_spire_has_a_blue_point_over_a_pale_mast() {
         let size = [0.22, 0.40, 0.13];
-        let mesh = build_row(Pole::NAME, row(SPIRE_ROW), &site(size, 200)).expect("spire builds");
-        let blue = corners_with(&mesh, SPIRE_BLUE.0);
+        let mesh =
+            build_row(Pole::NAME, toml_row(SPIRE_ROW), &site(size, 200)).expect("spire builds");
+        let blue = corners_in(&mesh, SPIRE_BLUE);
         assert!(!blue.is_empty());
         assert!(blue.iter().all(|p| p[1] > 0.73 * size[1]));
         assert!(blue.iter().any(|p| p[2] > 0.0));
-        let mast = corners_with(&mesh, SPIRE_MAST.0);
+        let mast = corners_in(&mesh, SPIRE_MAST);
         assert!(!mast.is_empty(), "the upper mast is painted");
     }
 
     #[test]
     fn the_windmill_nose_points_to_plus_z() {
         let size = [3.32, 3.02, 1.13];
-        let mesh =
-            build_row(Pole::NAME, row(WINDMILL_ROW), &site(size, 760)).expect("windmill builds");
+        let mesh = build_row(Pole::NAME, toml_row(WINDMILL_ROW), &site(size, 760))
+            .expect("windmill builds");
         let (_, hi) = mesh_bounds(&mesh);
-        let spinner = corners_with(&mesh, WINDMILL_SPINNER.0);
+        let spinner = corners_in(&mesh, WINDMILL_SPINNER);
         // The tail fin shares the colour, above the blades at the back.
         assert!(
             spinner.iter().all(|p| p[2] > 0.0 || p[1] > 0.93 * size[1]),
@@ -1397,9 +1376,9 @@ mod tests {
     #[test]
     fn the_windmill_tower_tapers() {
         let size = [3.32, 3.02, 1.13];
-        let mesh =
-            build_row(Pole::NAME, row(WINDMILL_ROW), &site(size, 760)).expect("windmill builds");
-        let tower = corners_with(&mesh, WINDMILL_TOWER.0);
+        let mesh = build_row(Pole::NAME, toml_row(WINDMILL_ROW), &site(size, 760))
+            .expect("windmill builds");
+        let tower = corners_in(&mesh, WINDMILL_TOWER);
         let width = |low: bool| {
             let xs = tower
                 .iter()
@@ -1431,7 +1410,7 @@ mod tests {
             ("lantern-lamp", LANTERN_LAMP_ROW),
             ("spire", SPIRE_ROW),
         ] {
-            let mesh = build_row(Pole::NAME, row(text), &site(size, 16))
+            let mesh = build_row(Pole::NAME, toml_row(text), &site(size, 16))
                 .unwrap_or_else(|err| panic!("{label}: {err}"));
             assert!(
                 mesh.triangles.len() <= 16,
@@ -1448,14 +1427,14 @@ mod tests {
         let size = [0.7f32, 1.47, 0.48];
         let mesh = build_row(
             Pole::NAME,
-            row(r#"{ kind = "race_pylon" }"#),
+            toml_row(r#"{ kind = "race_pylon" }"#),
             &site(size, 540),
         )
         .expect("race pylon builds");
         let shaft_top = 0.62 * size[1];
         let mut levels: Vec<(f32, f32)> = Vec::new();
         for colour in [PYLON_FOOT, PYLON_RED, swatch::WALL] {
-            for p in corners_with(&mesh, colour.into()) {
+            for p in corners_in(&mesh, colour) {
                 if p[1] > shaft_top + 1e-3 {
                     continue;
                 }

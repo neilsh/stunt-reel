@@ -42,7 +42,7 @@ Each sheet runs capture, depth buffer, sorted painter, walk-order painter.
 
 * **Tick 837** ([sheet](../../../work/2026-11/698_painter-order/images/ctry-837-painters.png)): a pillar and a red roof stand behind a near hillside, hidden in the capture and the depth buffer.
   The walk-order painter paints their faces over the hillside.
-  The sorted painter covers the faces, but their outlines show through: the outline pipeline shares the base pass's depth state, so it too compares `Always` (`edge_pipeline` in `crates/stunt-render/src/pipeline.rs`).
+  The sorted painter covers the faces, but their outlines show through: the outline pipeline shares the base pass's depth state, so in this variant it too compared `Always` (`edge_pipeline` in `crates/stunt-render/src/pipeline.rs`).
 * **Ticks 871 and 881** ([871](../../../work/2026-11/698_painter-order/images/ctry-871-painters.png), [881](../../../work/2026-11/698_painter-order/images/ctry-881-painters.png)): an explosion behind the same hillside.
   The capture and the depth buffer cut it off at the hillside's edge.
   Both painters draw it whole over the hillside, since actors and raster blits are drawn after the world, and both show the hidden roof through the hillside.

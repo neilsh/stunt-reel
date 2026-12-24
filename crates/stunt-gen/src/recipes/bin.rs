@@ -9,7 +9,7 @@ use crate::parts::bands;
 use crate::parts::symbol::{Symbol, symbols};
 use crate::prelude::*;
 use crate::recipes::building::MASSES_FLOOR;
-use crate::solid::{SideShading, taper_box};
+use crate::solid::{Round, SideShading, taper_box};
 
 /// The bin recipe.
 #[derive(Clone, Copy, Debug)]
@@ -56,19 +56,17 @@ impl Recipe for Bin {
     }
 }
 
-/// The corners of a level `sides`-gon whose flat sides stand `r` of the half extents `half`
-/// (`[x, z]`) from the axis at height `y`, a flat side facing `+z`.
-fn ring(sides: usize, half: [f32; 2], y: f32, r: f32) -> Vec<[f32; 3]> {
-    #[expect(clippy::cast_precision_loss, reason = "a few corners")]
-    let step = std::f32::consts::TAU / sides as f32;
-    let reach = r / (step / 2.0).cos();
-    (0..sides)
-        .map(|k| {
-            #[expect(clippy::cast_precision_loss, reason = "a few corners")]
-            let (sin, cos) = (step * (k as f32 + 0.5)).sin_cos();
-            [reach * half[0] * cos, y, reach * half[1] * sin]
-        })
-        .collect()
+/// A level `sides`-gon whose flat sides at share 1 stand the half extents `half` (`[x, z]`)
+/// from the axis, a flat side facing `+z`.
+fn round(sides: usize, half: [f32; 2]) -> Round {
+    let reach = 1.0 / (std::f32::consts::PI / sides as f32).cos();
+    Round {
+        axis: Axis::Y,
+        centre: [0.0; 3],
+        radii: half.map(|h| reach * h),
+        sides,
+        turn: 0.5,
+    }
 }
 
 /// One loft of a round body: its `(y share, radius share)` rings in a box `height` tall of half
@@ -81,11 +79,8 @@ fn turned(
     caps: Caps,
     shading: SideShading,
 ) -> Option<Solid> {
-    let rings: Vec<_> = profile
-        .iter()
-        .map(|&(y, r)| ring(sides, half, y * height, r))
-        .collect();
-    Solid::loft(&rings, caps, shading).ok()
+    let stations: Vec<_> = profile.iter().map(|&(y, r)| [y * height, r]).collect();
+    Solid::revolve(round(sides, half), &stations, caps, shading).ok()
 }
 
 /// A model of the one solid `solid`, or an empty one.
@@ -160,7 +155,8 @@ fn drum(site: &Site, m: &mut Model) {
         let rings: Vec<Vec<[f32; 3]>> = [0.96, 0.99]
             .into_iter()
             .map(|y| {
-                ring(8, half, y * height, r)
+                round(8, half)
+                    .ring(y * height, r)
                     .into_iter()
                     .map(|p| [p[0] + x * half[0], p[1], p[2] + z * half[1]])
                     .collect()
@@ -416,7 +412,7 @@ fn hooded_bin(site: &Site, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
     #[test]
@@ -472,7 +468,7 @@ mod tests {
     fn the_drum_stands_on_a_dark_foot() {
         let size = [2.0, 2.0, 2.0];
         let mesh = drum_mesh(size);
-        let foot = painted(&mesh, swatch::NAVY_GREY);
+        let foot = corners_in(&mesh, swatch::NAVY_GREY);
         let low = foot
             .iter()
             .filter(|p| p[1] <= 0.285 * size[1] + 1e-4)
@@ -485,7 +481,7 @@ mod tests {
         assert!(bungs > 0, "the lid has bungs");
         assert_eq!(low + bungs, foot.len(), "nothing dark between foot and lid");
         assert!(
-            painted(&mesh, swatch::RED)
+            corners_in(&mesh, swatch::RED)
                 .iter()
                 .all(|p| p[1] >= 0.285 * size[1] - 1e-4)
         );
@@ -523,19 +519,10 @@ mod tests {
             &mut m,
         );
         let mesh = m.finish_with(size, Bin::FIT);
-        let corners = |colour: Colour| -> Vec<[f32; 3]> {
-            mesh.triangles
-                .iter()
-                .zip(&mesh.corner_colours)
-                .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-                .filter(|(_, c)| **c == colour.0)
-                .map(|(p, _)| *p)
-                .collect()
-        };
-        let opening = corners(swatch::BLACK);
+        let opening = corners_in(&mesh, swatch::BLACK);
         assert!(!opening.is_empty());
         assert!(opening.iter().all(|p| p[2] > 0.0 && p[1] > 0.7 * size[1]));
-        let hood = corners(swatch::CHROME);
+        let hood = corners_in(&mesh, swatch::CHROME);
         let front_top = hood
             .iter()
             .filter(|p| p[2] > 0.37 * size[2])
@@ -555,20 +542,10 @@ mod tests {
         m.finish_with(size, FitMode::Exact)
     }
 
-    fn painted(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-            .filter(|(_, c)| **c == colour.0)
-            .map(|(p, _)| *p)
-            .collect()
-    }
-
     #[test]
     fn the_drum_has_two_ribs() {
         let size = [2.0, 2.0, 2.0];
-        let red = painted(&mesh(Kind::Drum, None, size), swatch::RED);
+        let red = corners_in(&mesh(Kind::Drum, None, size), swatch::RED);
         for rib in [0.31, 0.69] {
             assert!(
                 red.iter()
@@ -580,7 +557,7 @@ mod tests {
 
     #[test]
     fn the_drum_shows_its_gear_front_and_back() {
-        let sand = painted(&mesh(Kind::Drum, None, [2.0, 2.0, 2.0]), swatch::SAND);
+        let sand = corners_in(&mesh(Kind::Drum, None, [2.0, 2.0, 2.0]), swatch::SAND);
         assert!(sand.iter().any(|p| p[2] > 0.98), "{sand:?}");
         assert!(sand.iter().any(|p| p[2] < -0.98), "{sand:?}");
     }
@@ -594,7 +571,7 @@ mod tests {
             (Side::S, 2, -1.0),
             (Side::W, 0, -1.0),
         ] {
-            let flap = painted(&mesh(Kind::TrashCan, Some(front), size), swatch::BLACK);
+            let flap = corners_in(&mesh(Kind::TrashCan, Some(front), size), swatch::BLACK);
             assert!(!flap.is_empty());
             assert!(
                 flap.iter()
@@ -607,7 +584,7 @@ mod tests {
     #[test]
     fn the_trash_can_lid_is_domed() {
         let size = [2.0, 2.0, 2.0];
-        let dome = painted(&mesh(Kind::TrashCan, None, size), CAN_DOME);
+        let dome = corners_in(&mesh(Kind::TrashCan, None, size), CAN_DOME);
         let width = |y: f32| {
             dome.iter()
                 .filter(|p| (p[1] - y * size[1]).abs() < 1e-4)

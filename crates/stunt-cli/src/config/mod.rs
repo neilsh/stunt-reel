@@ -255,7 +255,8 @@ struct Options {
     #[arg(long = "ticks", value_name = "COUNT")]
     max_ticks: Option<usize>,
     /// Render the --out-dir store in N child processes, each a run of whole film seconds with
-    /// `LP_NUM_THREADS=1`, and join their stores into one byte-identical to a 1-worker render
+    /// `LP_NUM_THREADS=1`, and join their stores into one byte-identical to a 1-worker render;
+    /// N is bounded to one a core, at least 8
     #[arg(long, value_name = "N", default_value_t = 1, value_parser = parse_positive_usize)]
     workers: usize,
     /// Internal: render only worker K's film seconds of a --workers run, into its own store
@@ -587,6 +588,19 @@ impl CliConfig {
             ));
         }
 
+        // H.264 with 4:2:0 chroma has no odd sizes; VP9 (.webm) does.
+        if let Some(path) = &video_path
+            && !path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("webm"))
+            && (width % 2 != 0 || height % 2 != 0)
+        {
+            return Err(format!(
+                "--video {width}x{height}: H.264 needs an even --width and --height; \
+                 change them or write a .webm"
+            ));
+        }
+
         if report_memory && !headless {
             return Err(
                 "--report-memory applies to offscreen renders only; add --headless, -o, --out-dir or --video"
@@ -693,6 +707,16 @@ impl CliConfig {
                     .to_string(),
             );
         }
+
+        // Each worker is a process that loads the whole film. The store is the same at any
+        // count, and a child parses the same line, so both sides bound it alike.
+        let limit = max_workers();
+        if workers > limit && shard.is_none() {
+            eprintln!(
+                "[stuntreel warning] --workers {workers} is bounded to {limit} on this machine"
+            );
+        }
+        let workers = workers.min(limit);
 
         if workers > 1 {
             if out_dir.is_none() {
@@ -923,6 +947,13 @@ fn parse_spark_width(text: &str) -> Result<u16, String> {
         reason = "checked to 10 to 1000 above"
     )]
     Ok((scale * 100.0).round() as u16)
+}
+
+/// The most `--workers`: one a core, and at least 8 so a small machine can still ask for more.
+fn max_workers() -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .max(8)
 }
 
 /// The highest `--fps`: 20 samples per 50 Hz tick, above any display rate.

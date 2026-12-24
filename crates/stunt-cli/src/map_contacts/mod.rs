@@ -52,7 +52,7 @@ struct Args {
     #[arg(long, value_name = "DIR")]
     game: PathBuf,
     /// Directory searched first for ANCHORPT.DAT, MAP.BIN and SCENERY.scn
-    #[arg(long, value_name = "DIR")]
+    #[arg(long, value_name = "DIR", value_parser = crate::scene::parse_existing_dir)]
     sidata: Option<PathBuf>,
     /// Film to survey; repeat for each film
     #[arg(long = "film", value_name = "X.FLM")]

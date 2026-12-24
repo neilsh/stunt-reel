@@ -17,7 +17,7 @@ use crate::parts::body;
 use crate::parts::paint::Paint;
 use crate::parts::wheel::Wheel;
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, Solid, rod, taper_box};
+use crate::solid::{Caps, Round, SideShading, Solid, rod, taper_box};
 
 /// The vehicle recipe.
 #[derive(Clone, Copy, Debug)]
@@ -203,7 +203,7 @@ pub enum Feature {
     RoundRoof,
     /// A small red star on each side of a coach.
     Star,
-    /// A wedge-cab diesel in paint, with a trim windscreen band and three roof fans.
+    /// A wedge-cab diesel in paint, with two trim windscreens and three roof fans.
     Streamlined,
     /// A stack of round logs on a flat car.
     Logs,
@@ -431,21 +431,17 @@ pub(super) fn round_piece(
     sides: usize,
     colour: Colour,
 ) -> Model {
-    let step = std::f32::consts::TAU / sides as f32;
-    let rings: Vec<Vec<[f32; 3]>> = stations
+    let [x, y, _] = cx.pt(centre[0], centre[1], 0.0);
+    let round = Round {
+        axis: Axis::Z,
+        centre: [x, y, 0.0],
+        radii: [half[0] * cx.b.width(), half[1] * cx.b.height()],
+        sides,
+        turn: 0.5,
+    };
+    let rings: Vec<_> = stations
         .iter()
-        .map(|&[z, share]| {
-            (0..sides)
-                .map(|k| {
-                    let angle = step * (k as f32 + 0.5);
-                    cx.pt(
-                        centre[0] + share * half[0] * angle.cos(),
-                        centre[1] + share * half[1] * angle.sin(),
-                        z,
-                    )
-                })
-                .collect()
-        })
+        .map(|&[z, share]| round.ring(cx.pt(0.0, 0.0, z)[2], share))
         .collect();
     gouraud_loft(&rings, colour)
 }
@@ -459,19 +455,17 @@ pub(super) fn stack_piece(
     sides: usize,
     colour: Colour,
 ) -> Model {
-    let step = std::f32::consts::TAU / sides as f32;
-    let rings: Vec<Vec<[f32; 3]>> = stations
+    let [x, _, z] = cx.pt(at[0], 0.0, at[1]);
+    let round = Round {
+        axis: Axis::Y,
+        centre: [x, 0.0, z],
+        radii: [cx.b.width(); 2],
+        sides,
+        turn: 0.0,
+    };
+    let rings: Vec<_> = stations
         .iter()
-        .map(|&[y, share]| {
-            let [x, y, z] = cx.pt(at[0], y, at[1]);
-            let radius = share * cx.b.width();
-            (0..sides)
-                .map(|k| {
-                    let angle = step * k as f32;
-                    [x + radius * angle.cos(), y, z + radius * angle.sin()]
-                })
-                .collect()
-        })
+        .map(|&[y, share]| round.ring(cx.pt(0.0, y, 0.0)[1], share))
         .collect();
     gouraud_loft(&rings, colour)
 }
@@ -744,7 +738,7 @@ impl Recipe for Vehicle {
 mod tests {
     use super::*;
     use crate::solid::{facet, unit};
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
     use stunt_core::contracts::Sheen;
     use stunt_core::world::OpenModelMesh;
 
@@ -774,18 +768,13 @@ mod tests {
 
     /// The min and max `y` coordinates carrying `colour` in `mesh`.
     fn colour_y_bounds(mesh: &OpenModelMesh, colour: Colour) -> Option<[f32; 2]> {
-        let mut bounds = [f32::INFINITY, f32::NEG_INFINITY];
-        let mut found = false;
-        for (colours, (corners, _)) in mesh.corner_colours.iter().zip(&mesh.triangles) {
-            for (p, c) in corners.iter().zip(colours) {
-                if *c == colour.0 {
-                    bounds[0] = bounds[0].min(p[1]);
-                    bounds[1] = bounds[1].max(p[1]);
-                    found = true;
-                }
-            }
-        }
-        found.then_some(bounds)
+        let points = corners_in(mesh, colour);
+        let bounds = points
+            .iter()
+            .fold([f32::INFINITY, f32::NEG_INFINITY], |[lo, hi], p| {
+                [lo.min(p[1]), hi.max(p[1])]
+            });
+        (!points.is_empty()).then_some(bounds)
     }
 
     /// How many corners of `mesh` carry `colour` in the lowest or highest third of `axis`.
@@ -804,17 +793,10 @@ mod tests {
         } else {
             (lo, lo + span / 3.0)
         };
-        mesh.corner_colours
+        corners_in(mesh, colour)
             .iter()
-            .zip(&mesh.triangles)
-            .map(|(colours, (corners, _))| {
-                colours
-                    .iter()
-                    .zip(corners)
-                    .filter(|(c, p)| **c == colour.0 && p[axis] >= from && p[axis] <= to)
-                    .count()
-            })
-            .sum()
+            .filter(|p| p[axis] >= from && p[axis] <= to)
+            .count()
     }
 
     #[test]
@@ -1175,12 +1157,9 @@ mod tests {
         );
         let mesh = mesh_for(&params, [1.36, 1.72, 2.6], 2000);
         let z_of = |colour: [u8; 3]| -> Vec<f32> {
-            mesh.corner_colours
+            corners_in(&mesh, Colour(colour))
                 .iter()
-                .zip(&mesh.triangles)
-                .flat_map(|(colours, (corners, _))| colours.iter().zip(corners))
-                .filter(|(c, _)| **c == colour)
-                .map(|(_, p)| p[2])
+                .map(|p| p[2])
                 .collect()
         };
         // Mesh z is centred on the 2.6 long box.
@@ -1604,17 +1583,8 @@ mod tests {
             vec![Feature::Box, Feature::Mark],
         );
         let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
-        let ink: Vec<[f32; 3]> = mesh
-            .corner_colours
-            .iter()
-            .zip(&mesh.triangles)
-            .flat_map(|(colours, (corners, _))| {
-                colours
-                    .iter()
-                    .zip(corners)
-                    .filter(|(c, _)| **c == swatch::RED.0)
-                    .map(|(_, p)| *p)
-            })
+        let ink: Vec<[f32; 3]> = corners_in(&mesh, swatch::RED)
+            .into_iter()
             .filter(|p| p[1] > 0.5)
             .collect();
         let east = ink.iter().map(|p| p[0]).fold(f32::NEG_INFINITY, f32::max);
@@ -1701,7 +1671,7 @@ mod tests {
         let points = || mesh.triangles.iter().flat_map(|(corners, _)| corners);
         let low = points().map(|p| p[2]).fold(f32::INFINITY, f32::min);
         let nose = points().map(|p| p[2]).fold(f32::NEG_INFINITY, f32::max);
-        let envelope = colour_points(&mesh, swatch::WHITE);
+        let envelope = corners_in(&mesh, swatch::WHITE);
         for (end, at) in [("tail", low), ("nose", nose)] {
             let ring: Vec<_> = envelope
                 .iter()
@@ -1833,21 +1803,6 @@ mod tests {
         );
     }
 
-    /// The corners of `mesh` carrying `colour`.
-    fn colour_points(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.corner_colours
-            .iter()
-            .zip(&mesh.triangles)
-            .flat_map(|(colours, (corners, _))| {
-                colours
-                    .iter()
-                    .zip(corners)
-                    .filter(|(c, _)| **c == colour.0)
-                    .map(|(_, p)| *p)
-            })
-            .collect()
-    }
-
     #[test]
     fn a_wagon_wheels_tread_faces_away_from_its_hub() {
         let mesh = mesh_for(
@@ -1864,6 +1819,8 @@ mod tests {
             .collect();
         assert_eq!(tyre.len() % 4, 0);
         let mut treads = 0;
+        let mut inners = 0;
+        let (mut inner_max, mut tread_min) = (0.0f32, f32::INFINITY);
         // Four wheels, each built whole before the next.
         for wheel in tyre.chunks(tyre.len() / 4) {
             let corners = wheel.iter().flatten();
@@ -1878,11 +1835,20 @@ mod tests {
                     continue;
                 }
                 let out = [a[1] - hub[0], a[2] - hub[1]];
-                assert!(normal[0] * out[0] + normal[1] * out[1] > 0.0, "{a:?}");
-                treads += 1;
+                // Tread faces (at the rim radius) look away from the hub; the rim's inner
+                // faces (at four fifths of it) look toward it.
+                if normal[0] * out[0] + normal[1] * out[1] > 0.0 {
+                    treads += 1;
+                    tread_min = tread_min.min(out[0].hypot(out[1]));
+                } else {
+                    inners += 1;
+                    inner_max = inner_max.max(out[0].hypot(out[1]));
+                }
             }
         }
         assert_eq!(treads, 4 * 8 * 2);
+        assert_eq!(inners, 4 * 8 * 2);
+        assert!(inner_max < tread_min, "{inner_max} !< {tread_min}");
     }
 
     #[test]
@@ -1892,7 +1858,7 @@ mod tests {
             [1.5, 1.0, 4.5],
             2000,
         );
-        let tyres = colour_points(&mesh, swatch::TYRE);
+        let tyres = corners_in(&mesh, swatch::TYRE);
         // Mesh z is centred: the rear (tail) third is z < -0.75, the nose third z > 0.75.
         let rear_top = tyres
             .iter()
@@ -1917,7 +1883,7 @@ mod tests {
             [1.5, 2.0, 6.0],
             2000,
         );
-        let mut zs: Vec<f32> = colour_points(&mesh, swatch::TYRE)
+        let mut zs: Vec<f32> = corners_in(&mesh, swatch::TYRE)
             .iter()
             .map(|p| p[2])
             .collect();
@@ -1939,7 +1905,7 @@ mod tests {
                 [2.0, 1.5, 4.5],
                 2000,
             );
-            colour_points(&mesh, Paint::Red.colour())
+            corners_in(&mesh, Paint::Red.colour())
                 .iter()
                 .map(|p| p[1])
                 .fold(0.0f32, f32::max)
@@ -2117,7 +2083,7 @@ mod tests {
             [1.0, 1.0, 2.4],
             2000,
         );
-        let points = colour_points(&mesh, paint.colour());
+        let points = corners_in(&mesh, paint.colour());
         let widest = points
             .iter()
             .map(|p| p[0])
@@ -2165,12 +2131,12 @@ mod tests {
             [1.2, 0.8, 3.0],
             2000,
         );
-        let deck_top = colour_points(&mesh, Paint::Grey.colour())
+        let deck_top = corners_in(&mesh, Paint::Grey.colour())
             .iter()
             .map(|p| p[1])
             .fold(f32::NEG_INFINITY, f32::max);
         for colour in [swatch::WOOD, swatch::DARK_WOOD, Paint::Brown.colour()] {
-            let logs = colour_points(&mesh, colour);
+            let logs = corners_in(&mesh, colour);
             assert!(!logs.is_empty(), "logs in {colour:?}");
             for p in logs {
                 assert!(
@@ -2193,7 +2159,7 @@ mod tests {
             [2.0, 1.2, 3.6],
             2000,
         );
-        let glass = colour_points(&mesh, swatch::BLUE);
+        let glass = corners_in(&mesh, swatch::BLUE);
         assert!(!glass.is_empty(), "the cab has glazing");
         assert!(glass.iter().all(|p| p[0] < 0.0), "glazing right of centre");
     }
@@ -2287,5 +2253,33 @@ mod tests {
             assert_eq!(lo, [-0.5, 0.0, -2.0], "{kind:?}");
             assert_eq!(hi, [0.5, 1.5, 2.0], "{kind:?}");
         }
+    }
+
+    #[test]
+    fn the_streamlined_windscreens_lie_on_the_cab_roof() {
+        let params = row_params(
+            Kind::Locomotive,
+            Paint::Olive,
+            Some(Paint::Blue),
+            vec![Feature::WedgeCab, Feature::Streamlined],
+        );
+        let [w, h, l] = [0.7, 0.94, 3.45];
+        let mesh = mesh_for(&params, [w, h, l], 2455);
+        let mut corners = 0;
+        for ((triangle, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            for (p, rgb) in triangle.iter().zip(colours) {
+                let [x, y, z] = [p[0] / w, p[1] / h, p[2] / l + 0.5];
+                // Blue above the side stripes is the windscreen glass.
+                if *rgb != Paint::Blue.colour().0 || x.abs() > 0.4 || z < 0.8 || y < 0.7 {
+                    continue;
+                }
+                // The roof fans, at 0.94 of the height, set the fit.
+                let off = y - (0.90 - 1.8 * (z - 0.80)) / 0.94;
+                assert!((0.0..0.02).contains(&off), "{off} off the roof at {p:?}");
+                assert!(x.abs() < 0.36, "over the roof's edge at {p:?}");
+                corners += 1;
+            }
+        }
+        assert_eq!(corners, 2 * 2 * 3, "two sheets of two triangles");
     }
 }

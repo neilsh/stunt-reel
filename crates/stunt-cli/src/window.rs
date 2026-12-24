@@ -226,7 +226,7 @@ impl ApplicationHandler for WindowApp {
                     Key::Named(NamedKey::Escape) => {
                         event_loop.exit();
                     }
-                    Key::Named(NamedKey::Space) if pressed => {
+                    Key::Named(NamedKey::Space) if pressed && !repeat => {
                         self.paused = !self.paused;
                         self.sound.set_paused(self.paused);
                         println!(
@@ -239,7 +239,7 @@ impl ApplicationHandler for WindowApp {
                             let now = self.whole_tick();
                             self.sound.toggle(self.scene.timeline(), now);
                         }
-                        "c" if pressed => {
+                        "c" if pressed && !repeat => {
                             self.camera.toggle_mode();
                             println!("[stuntreel] Camera Mode: {:?}", self.camera.mode);
                         }

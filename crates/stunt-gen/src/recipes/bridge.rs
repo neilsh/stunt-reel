@@ -1400,7 +1400,7 @@ mod tests {
     };
     use super::*;
     use crate::solid::{cross, dot, facet};
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
     use std::collections::BTreeMap;
     use stunt_core::world::OpenModelMesh;
 
@@ -1457,21 +1457,6 @@ mod tests {
         WINDOW_WALL_ROW,
         NOTCH_WALL_ROW,
     ];
-
-    fn row(text: &str) -> toml::Value {
-        let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
-        doc.get("p").cloned().expect("row value")
-    }
-
-    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, Params> {
-        let params: Params = row(text).try_into().expect("params");
-        RecipeCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -1622,31 +1607,31 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         let cases = [
-            case("truss-deck", TRUSS_DECK_ROW),
-            case("pillar-pair", PILLAR_PAIR_ROW),
-            case("rope-footbridge", ROPE_FOOTBRIDGE_ROW),
-            case("plank-deck", PLANK_DECK_ROW),
-            case("ramp-deck", RAMP_DECK_ROW),
-            case("approach", APPROACH_ROW),
-            case("braced-span", BRACED_SPAN_ROW),
-            case("trestle-bent", TRESTLE_BENT_ROW),
-            case("pier-wall", PIER_WALL_ROW),
-            case("pier-block", PIER_BLOCK_ROW),
-            case("abutment", ABUTMENT_ROW),
-            case("portal", PORTAL_ROW),
-            case("footbridge", FOOTBRIDGE_ROW),
-            case("pier-bent", PIER_BENT_ROW),
-            case("post-ramp", POST_RAMP_ROW),
-            case("pier-ramp", PIER_RAMP_ROW),
-            case("trestle-ramp", TRESTLE_RAMP_ROW),
-            case("bowstring", BOWSTRING_ROW),
-            case("cable-span", CABLE_SPAN_ROW),
-            case("pylon", PYLON_ROW),
-            case("tower-wall", TOWER_WALL_ROW),
-            case("viaduct", VIADUCT_ROW),
-            case("pylon-deck", PYLON_DECK_ROW),
-            case("window-wall", WINDOW_WALL_ROW),
-            case("notch-wall", NOTCH_WALL_ROW),
+            recipe_case("truss-deck", TRUSS_DECK_ROW),
+            recipe_case("pillar-pair", PILLAR_PAIR_ROW),
+            recipe_case("rope-footbridge", ROPE_FOOTBRIDGE_ROW),
+            recipe_case("plank-deck", PLANK_DECK_ROW),
+            recipe_case("ramp-deck", RAMP_DECK_ROW),
+            recipe_case("approach", APPROACH_ROW),
+            recipe_case("braced-span", BRACED_SPAN_ROW),
+            recipe_case("trestle-bent", TRESTLE_BENT_ROW),
+            recipe_case("pier-wall", PIER_WALL_ROW),
+            recipe_case("pier-block", PIER_BLOCK_ROW),
+            recipe_case("abutment", ABUTMENT_ROW),
+            recipe_case("portal", PORTAL_ROW),
+            recipe_case("footbridge", FOOTBRIDGE_ROW),
+            recipe_case("pier-bent", PIER_BENT_ROW),
+            recipe_case("post-ramp", POST_RAMP_ROW),
+            recipe_case("pier-ramp", PIER_RAMP_ROW),
+            recipe_case("trestle-ramp", TRESTLE_RAMP_ROW),
+            recipe_case("bowstring", BOWSTRING_ROW),
+            recipe_case("cable-span", CABLE_SPAN_ROW),
+            recipe_case("pylon", PYLON_ROW),
+            recipe_case("tower-wall", TOWER_WALL_ROW),
+            recipe_case("viaduct", VIADUCT_ROW),
+            recipe_case("pylon-deck", PYLON_DECK_ROW),
+            recipe_case("window-wall", WINDOW_WALL_ROW),
+            recipe_case("notch-wall", NOTCH_WALL_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,
@@ -1692,7 +1677,7 @@ mod tests {
     #[test]
     fn kind_is_the_only_required_parameter() {
         for text in ALL_ROWS {
-            check_row(Bridge::NAME, row(text)).unwrap_or_else(|err| panic!("{text}: {err}"));
+            check_row(Bridge::NAME, toml_row(text)).unwrap_or_else(|err| panic!("{text}: {err}"));
         }
         for bad in [
             "{}",
@@ -1700,7 +1685,7 @@ mod tests {
             r#"{ kind = "truss_deck", bays = 4 }"#,
             r#"{ kind = "footbridge", rise = 1.0 }"#,
         ] {
-            let err = check_row(Bridge::NAME, row(bad)).expect_err(bad);
+            let err = check_row(Bridge::NAME, toml_row(bad)).expect_err(bad);
             assert!(err.to_string().contains(Bridge::NAME), "{bad}: {err}");
         }
     }
@@ -1708,8 +1693,12 @@ mod tests {
     #[test]
     fn rope_footbridge_has_separate_short_boards_with_distinct_centres() {
         let size = [0.5, 0.6, 3.0];
-        let mesh = build_row(Bridge::NAME, row(ROPE_FOOTBRIDGE_ROW), &site(size, 2000))
-            .expect("rope footbridge builds");
+        let mesh = build_row(
+            Bridge::NAME,
+            toml_row(ROPE_FOOTBRIDGE_ROW),
+            &site(size, 2000),
+        )
+        .expect("rope footbridge builds");
         let boards: Vec<Component> = components(&mesh)
             .into_iter()
             .filter(|c| c.size()[0] > size[0] * 0.5)
@@ -1736,7 +1725,7 @@ mod tests {
     #[test]
     fn pillar_pair_has_two_disjoint_posts_at_the_z_ends() {
         let size = [1.0, 8.0, 18.0];
-        let mesh = build_row(Bridge::NAME, row(PILLAR_PAIR_ROW), &site(size, 2000))
+        let mesh = build_row(Bridge::NAME, toml_row(PILLAR_PAIR_ROW), &site(size, 2000))
             .expect("pillar pair builds");
         let posts: Vec<Component> = components(&mesh)
             .into_iter()
@@ -1774,7 +1763,7 @@ mod tests {
     #[test]
     fn truss_deck_stays_within_budget_with_lattice_along_z() {
         let size = [8.0, 1.0, 8.0];
-        let mesh = build_row(Bridge::NAME, row(TRUSS_DECK_ROW), &site(size, 200))
+        let mesh = build_row(Bridge::NAME, toml_row(TRUSS_DECK_ROW), &site(size, 200))
             .expect("truss deck builds");
         assert!(
             mesh.triangles.len() <= 200,
@@ -1817,7 +1806,7 @@ mod tests {
     #[test]
     fn plank_deck_has_separate_boards_spanning_the_full_length() {
         let size = [4.0, 0.5, 8.0];
-        let mesh = build_row(Bridge::NAME, row(PLANK_DECK_ROW), &site(size, 200))
+        let mesh = build_row(Bridge::NAME, toml_row(PLANK_DECK_ROW), &site(size, 200))
             .expect("plank deck builds");
         let boards = components(&mesh);
         assert!(boards.len() >= 6, "boards: {}", boards.len());
@@ -1881,7 +1870,7 @@ mod tests {
         }
         let mesh = build_row(
             Bridge::NAME,
-            row(BRACED_SPAN_ROW),
+            toml_row(BRACED_SPAN_ROW),
             &site([4.0, 6.0, 8.0], 520),
         )
         .expect("braced span builds");
@@ -1977,7 +1966,7 @@ mod tests {
             ("pier-ramp", PIER_RAMP_ROW, [8.0, 16.0, 132.0]),
             ("trestle-ramp", TRESTLE_RAMP_ROW, [16.0, 16.0, 144.0]),
         ] {
-            let mesh = build_row(Bridge::NAME, row(text), &site(size, 2000))
+            let mesh = build_row(Bridge::NAME, toml_row(text), &site(size, 2000))
                 .unwrap_or_else(|err| panic!("{label}: {err}"));
             let deck_colour = DECK.0;
             let mut points = Vec::new();
@@ -2016,7 +2005,7 @@ mod tests {
     #[test]
     fn bowstring_arches() {
         let size = [64.0f32, 12.0, 8.0];
-        let mesh = build_row(Bridge::NAME, row(BOWSTRING_ROW), &site(size, 200))
+        let mesh = build_row(Bridge::NAME, toml_row(BOWSTRING_ROW), &site(size, 200))
             .expect("bowstring builds");
         assert!(mesh.triangles.len() <= 200, "within its budget");
         let truss_colour = BOWSTRING_TRUSS.0;
@@ -2115,7 +2104,7 @@ mod tests {
         ];
         let round = |v: [f32; 3]| v.map(|x| (x * 1e4).round() / 1e4);
         for (label, text, size, budget, want_tris, want_lo, want_hi) in cases {
-            let mesh = build_row(Bridge::NAME, row(text), &site(size, budget))
+            let mesh = build_row(Bridge::NAME, toml_row(text), &site(size, budget))
                 .unwrap_or_else(|err| panic!("{label} budget {budget}: {err}"));
             let (lo, hi) = mesh_bounds(&mesh);
             let what = format!("{label} budget {budget}");
@@ -2128,7 +2117,7 @@ mod tests {
     #[test]
     fn footbridge_grounds_at_both_approaches_with_a_clear_underpass() {
         let size = [1.0, 2.0, 10.0];
-        let mesh = build_row(Bridge::NAME, row(FOOTBRIDGE_ROW), &site(size, 440))
+        let mesh = build_row(Bridge::NAME, toml_row(FOOTBRIDGE_ROW), &site(size, 440))
             .expect("footbridge builds");
         assert!(mesh.triangles.len() <= 440, "within budget");
         assert!(mesh.keep_orientation, "kept orientation");
@@ -2165,8 +2154,8 @@ mod tests {
     #[test]
     fn pier_bent_has_two_grounded_supports_a_connected_crown_and_open_between_legs() {
         let size = [3.0, 10.3, 12.0];
-        let mesh =
-            build_row(Bridge::NAME, row(PIER_BENT_ROW), &site(size, 1740)).expect("bent builds");
+        let mesh = build_row(Bridge::NAME, toml_row(PIER_BENT_ROW), &site(size, 1740))
+            .expect("bent builds");
         assert!(mesh.triangles.len() <= 1740, "within budget");
         assert!(mesh.keep_orientation, "kept orientation");
         assert_eq!(mesh.yaw_quarters, 0, "yaw 0");
@@ -2341,10 +2330,7 @@ mod tests {
     }
 
     fn built(text: &'static str, size: [f32; 3]) -> OpenModelMesh {
-        let params: Params = row(text).try_into().expect("params");
-        let mut m = Model::new();
-        Bridge::build(&params, &site(size, 1500), &mut m);
-        m.finish_with(size, FitMode::Stretch)
+        row_mesh::<Bridge>(text, size, 0, 1500)
     }
 
     #[test]
@@ -2360,7 +2346,7 @@ mod tests {
             (NOTCH_WALL_ROW, [12.0, 16.0, 2.0], 12, 0),
             (VIADUCT_ROW, [4.02, 6.9, 17.24], 92, 0),
         ] {
-            let params: Params = row(text).try_into().expect("params");
+            let params: Params = toml_row(text).try_into().expect("params");
             let count = |mut left: Budget| {
                 let before = left.left();
                 let mut m = Model::new();
@@ -2433,7 +2419,7 @@ mod tests {
             (ABUTMENT_ROW, [16.0, 31.88, 8.0], 64),
         ] {
             let count = |budget| {
-                build_row(Bridge::NAME, row(text), &site(size, budget))
+                build_row(Bridge::NAME, toml_row(text), &site(size, budget))
                     .expect("builds")
                     .triangles
                     .len()
@@ -2597,7 +2583,7 @@ mod tests {
             r#"{ kind = "tower_wall", features = ["window", "notch"] }"#,
             r#"{ kind = "pylon_frame", features = ["window"] }"#,
         ] {
-            assert!(check_row(Bridge::NAME, row(bad)).is_err(), "{bad}");
+            assert!(check_row(Bridge::NAME, toml_row(bad)).is_err(), "{bad}");
         }
     }
 }

@@ -903,3 +903,19 @@ fn test_no_sound_needs_a_video() {
             .no_sound
     );
 }
+
+#[test]
+fn test_workers_are_bounded_by_the_machine() {
+    let config = parse(&["--workers", "100000", "--out-dir", "o"]).expect("parses");
+    assert_eq!(config.workers, max_workers());
+}
+
+#[test]
+fn test_video_refuses_an_odd_size_for_h264_only() {
+    let odd = ["--width", "321", "--height", "240"];
+    let with = |video: &'static str| [&odd[..], &["--video", video]].concat();
+    let error = parse(&with("v.mp4")).unwrap_err().to_string();
+    assert!(error.contains("even --width and --height"), "{error}");
+    parse(&with("v.webm")).expect("VP9 takes an odd width");
+    parse(&odd).expect("a PNG takes any size");
+}

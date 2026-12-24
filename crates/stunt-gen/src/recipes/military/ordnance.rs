@@ -6,7 +6,7 @@
 use stunt_core::contracts::{Activation, EmissiveMaterial};
 
 use crate::prelude::*;
-use crate::solid::{self, Caps, SideShading, Solid};
+use crate::solid::{self, Caps, Round, SideShading, Solid};
 
 use super::armour::{add, add_box, at, share_box};
 use super::{Feature, Kind, Params, colours, has};
@@ -22,19 +22,21 @@ pub(super) struct Axle {
     pub(super) radius: [f32; 2],
 }
 
+impl Axle {
+    fn round(self, sides: usize) -> Round {
+        Round {
+            axis: Axis::Z,
+            centre: [self.centre[0], self.centre[1], 0.0],
+            radii: self.radius,
+            sides,
+            turn: 0.5,
+        }
+    }
+}
+
 /// The ring of `sides` corners at `z` with radius share `share`, a flat side facing up.
 fn ring(axle: Axle, z: f32, share: f32, sides: usize) -> Vec<[f32; 3]> {
-    let step = std::f32::consts::TAU / sides as f32;
-    (0..sides)
-        .map(|k| {
-            let angle = step * (k as f32 + 0.5);
-            [
-                axle.centre[0] + share * axle.radius[0] * angle.cos(),
-                axle.centre[1] + share * axle.radius[1] * angle.sin(),
-                z,
-            ]
-        })
-        .collect()
+    axle.round(sides).ring(z, share)
 }
 
 /// `solid` with a second copy of it wound the other way, so both sides draw.
@@ -56,11 +58,17 @@ pub(super) fn add_round(m: &mut Model, budget: &mut Budget, solid: Solid, colour
 
 /// The loft of `stations` (length share, radius share) about `axle`, ends capped.
 pub(super) fn spindle(b: Box3, axle: Axle, stations: &[[f32; 2]], sides: usize) -> Option<Solid> {
-    let rings: Vec<_> = stations
+    let stations: Vec<_> = stations
         .iter()
-        .map(|&[z, share]| ring(axle, at(b, 2, z), share, sides))
+        .map(|&[z, share]| [at(b, 2, z), share])
         .collect();
-    Solid::loft(&rings, Caps::Both, SideShading::Smooth).ok()
+    Solid::revolve(
+        axle.round(sides),
+        &stations,
+        Caps::Both,
+        SideShading::Smooth,
+    )
+    .ok()
 }
 
 /// A flat fin of `points` (`[across, length]` in metres), `thick` metres thick about `level`:
@@ -282,17 +290,14 @@ fn level_ring(
     share: f32,
     sides: usize,
 ) -> Vec<[f32; 3]> {
-    let step = std::f32::consts::TAU / sides as f32;
-    (0..sides)
-        .map(|k| {
-            let angle = step * (k as f32 + 0.5);
-            [
-                centre[0] + share * radius[0] * angle.cos(),
-                y,
-                centre[1] + share * radius[1] * angle.sin(),
-            ]
-        })
-        .collect()
+    Round {
+        axis: Axis::Y,
+        centre: [centre[0], 0.0, centre[1]],
+        radii: radius,
+        sides,
+        turn: 0.5,
+    }
+    .ring(y, share)
 }
 
 /// An upright fin of `points` (`[radius share, y]`) standing out from the axis through `centre`
@@ -939,11 +944,16 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             (foot + 0.30, swatch::BLACK.lighter(0.12)),
         ] {
             if let Some(band) = loft(
-                &[[at, casing * 1.04], [at + 0.022, casing * 1.04]],
+                &[
+                    [at, casing * 0.99],
+                    [at, casing * 1.04],
+                    [at + 0.022, casing * 1.04],
+                    [at + 0.022, casing * 0.99],
+                ],
                 Caps::Neither,
                 12,
             ) {
-                add_round(m, budget, both_sides(band), ink);
+                add_round(m, budget, band, ink);
             }
         }
     }
@@ -973,7 +983,7 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
                 add(m, budget, solid, paint.darker(0.2));
             }
         }
-        if let Some(flare) = loft(&[[0.05, 1.0], [0.24, casing]], Caps::Neither, 12) {
+        if let Some(flare) = loft(&[[0.05, 1.0], [0.19, casing]], Caps::Neither, 12) {
             add_round(m, budget, both_sides(flare), paint.darker(0.2));
         }
     } else if !finless {

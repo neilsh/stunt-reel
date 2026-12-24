@@ -174,7 +174,7 @@ pub enum Kind {
     TwinBlock,
     /// A kiosk: a low red-and-white counter ring under a long red gable roof on two posts (#2941).
     Kiosk,
-    /// A soundstage: a tall plain box shed with a big door on one end.
+    /// A soundstage: one tall plain box shed.
     Soundstage,
     /// A police station: a badged two-storey block, an engine bay beside it and a low glazed wing behind.
     PoliceStation,
@@ -1760,21 +1760,7 @@ mod tests {
     use super::*;
     use super::{DESIGN_MASSES, check_up_to};
     use crate::test_overlap::tri_overlap_2d;
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
-
-    fn row(text: &str) -> toml::Value {
-        toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
-    }
-
-    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, KindParams> {
-        let params: KindParams = row(text).try_into().unwrap();
-        RecipeCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
 
     const ROWS: [&str; 4] = [
         r#"{ kind = "warehouse" }"#,
@@ -1895,7 +1881,7 @@ mod tests {
             budget: 2000,
         };
         let p: KindParams =
-            row(r#"{ kind = "tower", style = "modern", features = ["wedge_top"] }"#)
+            toml_row(r#"{ kind = "tower", style = "modern", features = ["wedge_top"] }"#)
                 .try_into()
                 .unwrap();
         let d = design(&p, &site);
@@ -1917,7 +1903,7 @@ mod tests {
             seed: 0,
             budget: 2000,
         };
-        let p: KindParams = row(r#"{ kind = "house", features = ["deep_eaves"] }"#)
+        let p: KindParams = toml_row(r#"{ kind = "house", features = ["deep_eaves"] }"#)
             .try_into()
             .unwrap();
         let mut m = Model::new();
@@ -2001,10 +1987,10 @@ mod tests {
     #[test]
     fn kinds_fill_their_box_within_budget_and_repeat() {
         let cases = [
-            case("warehouse", ROWS[0]),
-            case("house", ROWS[1]),
-            case("theatre", ROWS[2]),
-            case("castle", ROWS[3]),
+            recipe_case("warehouse", ROWS[0]),
+            recipe_case("house", ROWS[1]),
+            recipe_case("theatre", ROWS[2]),
+            recipe_case("castle", ROWS[3]),
         ];
         check_recipe::<Building>(
             &cases,
@@ -2020,12 +2006,12 @@ mod tests {
     #[test]
     fn building_port_samples_fill_their_box_within_budget_and_repeat() {
         let cases = [
-            case("city block", r#"{ kind = "city_block" }"#),
-            case(
+            recipe_case("city block", r#"{ kind = "city_block" }"#),
+            recipe_case(
                 "hangar",
                 r#"{ kind = "hangar", front = "e", features = ["open_front"] }"#,
             ),
-            case(
+            recipe_case(
                 "church with twin spires",
                 r#"{ kind = "church", front = "s", features = ["twin_spires"] }"#,
             ),
@@ -2048,7 +2034,7 @@ mod tests {
             seed: 31,
             budget: 400,
         };
-        let p: KindParams = row(r#"{ kind = "church", features = ["twin_spires"] }"#)
+        let p: KindParams = toml_row(r#"{ kind = "church", features = ["twin_spires"] }"#)
             .try_into()
             .unwrap();
         let d = design(&p, &site);
@@ -2118,7 +2104,7 @@ mod tests {
             seed: 31,
             budget: 2000,
         };
-        let p: KindParams = row(r#"{ kind = "church" }"#).try_into().unwrap();
+        let p: KindParams = toml_row(r#"{ kind = "church" }"#).try_into().unwrap();
         let d = design(&p, &site);
         assert_eq!(design(&p, &site), d, "a plain church repeats");
         check_up_to(&d, DESIGN_MASSES).unwrap();
@@ -2136,9 +2122,9 @@ mod tests {
     #[test]
     fn landmark_kinds_fill_their_box_within_budget_and_repeat() {
         let cases = [
-            case("domed-hall", r#"{ kind = "domed_hall" }"#),
-            case("spired-hall", r#"{ kind = "spired_hall" }"#),
-            case("rotunda", r#"{ kind = "rotunda" }"#),
+            recipe_case("domed-hall", r#"{ kind = "domed_hall" }"#),
+            recipe_case("spired-hall", r#"{ kind = "spired_hall" }"#),
+            recipe_case("rotunda", r#"{ kind = "rotunda" }"#),
         ];
         check_recipe::<Building>(
             &cases,
@@ -2208,7 +2194,7 @@ mod tests {
 
     #[test]
     fn house_and_lot_rows_fill_their_box_within_budget_and_repeat() {
-        let cases: Vec<_> = HOUSE_LOT_ROWS.iter().map(|t| case(t, t)).collect();
+        let cases: Vec<_> = HOUSE_LOT_ROWS.iter().map(|t| recipe_case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
@@ -2256,7 +2242,10 @@ mod tests {
 
     #[test]
     fn building_port_rows_fill_their_box_within_budget_and_repeat() {
-        let cases: Vec<_> = BUILDING_PORT_ROWS.iter().map(|t| case(t, t)).collect();
+        let cases: Vec<_> = BUILDING_PORT_ROWS
+            .iter()
+            .map(|t| recipe_case(t, t))
+            .collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
@@ -2496,7 +2485,7 @@ mod tests {
 
     #[test]
     fn tower_block_rows_fill_their_box_within_budget_and_repeat() {
-        let cases: Vec<_> = TOWER_ROWS.iter().map(|t| case(t, t)).collect();
+        let cases: Vec<_> = TOWER_ROWS.iter().map(|t| recipe_case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
@@ -2536,7 +2525,7 @@ mod tests {
 
     #[test]
     fn works_rows_fill_their_box_within_budget_and_repeat() {
-        let cases: Vec<_> = WORKS_ROWS.iter().map(|t| case(t, t)).collect();
+        let cases: Vec<_> = WORKS_ROWS.iter().map(|t| recipe_case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
@@ -2550,7 +2539,7 @@ mod tests {
 
     #[test]
     fn far_rows_fill_their_box_within_budget_and_repeat() {
-        let cases: Vec<_> = FAR_ROWS.iter().map(|t| case(t, t)).collect();
+        let cases: Vec<_> = FAR_ROWS.iter().map(|t| recipe_case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
@@ -2814,7 +2803,7 @@ mod tests {
     /// A row's triangles as shares of its box, with the first corner's colour and the
     /// triangle count.
     fn shares(text: &str, size: [f32; 3], budget: u32) -> (Vec<Tri>, u32) {
-        let p: KindParams = row(text).try_into().unwrap();
+        let p: KindParams = toml_row(text).try_into().unwrap();
         let site = Site {
             size,
             seed: 975,
@@ -2843,9 +2832,9 @@ mod tests {
     #[test]
     fn small_rows_fill_their_box_within_budget_and_repeat() {
         let cases = [
-            case("0x4054", r#"{ kind = "outhouse", front = "n" }"#),
-            case("0x4095", r#"{ kind = "salon", front = "n" }"#),
-            case("0x03CC", r#"{ kind = "gas_station", front = "w" }"#),
+            recipe_case("0x4054", r#"{ kind = "outhouse", front = "n" }"#),
+            recipe_case("0x4095", r#"{ kind = "salon", front = "n" }"#),
+            recipe_case("0x03CC", r#"{ kind = "gas_station", front = "w" }"#),
         ];
         check_recipe::<Building>(
             &cases,

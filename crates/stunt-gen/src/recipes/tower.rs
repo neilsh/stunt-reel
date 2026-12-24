@@ -806,7 +806,7 @@ fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
     fn site(size: [f32; 3]) -> Site {
@@ -820,14 +820,7 @@ mod tests {
     fn corners(kind: Kind, size: [f32; 3], colour: Colour) -> Vec<[f32; 3]> {
         let mut m = Model::new();
         Tower::build(&Params { kind }, &site(size), &mut m);
-        let mesh = m.finish_with(size, Tower::FIT);
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((tri, _), rgb)| tri.iter().copied().zip(rgb.iter().copied()))
-            .filter(|(_, c)| *c == colour.0)
-            .map(|(p, _)| p)
-            .collect()
+        corners_in(&m.finish_with(size, Tower::FIT), colour)
     }
 
     #[test]
