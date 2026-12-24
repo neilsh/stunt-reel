@@ -1334,7 +1334,7 @@ mod tests {
                 continue;
             }
             let [a, b, c] = *corners;
-            let mid = |p: [f32; 3], q: [f32; 3]| [0, 1, 2].map(|i| (p[i] + q[i]) / 2.0);
+            let mid = |p: [f32; 3], q: [f32; 3]| [0, 1, 2].map(|i| f32::midpoint(p[i], q[i]));
             for p in [a, b, c, mid(a, b), mid(b, c), mid(c, a)] {
                 assert!(behind(p), "the mast shows through the dish at {p:?}");
             }
