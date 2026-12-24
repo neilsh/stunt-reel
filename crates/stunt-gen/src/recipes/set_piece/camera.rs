@@ -85,32 +85,24 @@ fn body(b: Box3, budget: &mut Budget, m: &mut Model) {
 /// Adds the magazine's two rounded humps.
 fn magazine(b: Box3, budget: &mut Budget, m: &mut Model) {
     let outline = [
-        [0.170, 0.520],
-        [0.130, 0.680],
-        [0.145, 0.840],
-        [0.210, 0.950],
-        [0.310, 1.000],
-        [0.405, 0.950],
-        [0.465, 0.850],
-        [0.495, 0.850],
-        [0.555, 0.950],
-        [0.650, 1.000],
-        [0.750, 0.950],
-        [0.815, 0.840],
-        [0.830, 0.680],
-        [0.790, 0.520],
-        [0.630, 0.500],
-        [0.330, 0.500],
-    ]
-    .map(|[z, y]| {
-        let p = b.point_at([0.0, y, z]);
-        [p[1], p[2]]
-    });
-    let span = b.point_at([0.33, 0.0, 0.0])[0]..b.point_at([0.67, 0.0, 0.0])[0];
-    if let Some(solid) = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok())
-    {
+        [0.520, 0.170],
+        [0.680, 0.130],
+        [0.840, 0.145],
+        [0.950, 0.210],
+        [1.000, 0.310],
+        [0.950, 0.405],
+        [0.850, 0.465],
+        [0.850, 0.495],
+        [0.950, 0.555],
+        [1.000, 0.650],
+        [0.950, 0.750],
+        [0.840, 0.815],
+        [0.680, 0.830],
+        [0.520, 0.790],
+        [0.500, 0.630],
+        [0.500, 0.330],
+    ];
+    if let Some(solid) = Solid::plate(b, Axis::X, &outline, [0.33, 0.67]) {
         m.try_add_solid(budget, solid, MAGAZINE, Look::Flat);
     }
 }
@@ -184,16 +176,8 @@ fn twin(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.69, 0.700],
         [0.31, 0.700],
         [0.21, 0.630],
-    ]
-    .map(|[x, y]| {
-        let p = b.point_at([x, y, 0.0]);
-        [p[0], p[1]]
-    });
-    let span = b.point_at([0.0, 0.0, 0.795])[2]..b.point_at([0.0, 0.0, 0.845])[2];
-    if let Some(plate) = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::Z, span, Caps::Both).ok())
-    {
+    ];
+    if let Some(plate) = Solid::plate(b, Axis::Z, &outline, [0.795, 0.845]) {
         m.try_add_solid(budget, plate, DARK, Look::Flat);
     }
 }
