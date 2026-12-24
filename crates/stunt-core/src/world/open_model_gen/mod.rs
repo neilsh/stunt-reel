@@ -480,7 +480,6 @@ pub const GENERATORS: &[&str] = &[
     "tile:path:diag",
     "mound:fairway",
     "hedge:maze",
-    "cloud:bank",
     "fence:edge",
     "bridge:arch:half",
     "ferris_wheel",

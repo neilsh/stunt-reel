@@ -1,9 +1,19 @@
 # Clouds of overlapping puffs, banked or in a flat layer, designed from their description by eye.
 
 [[recipe]]
+id = 0x3F0F
+recipe = "cloud"
+params = { kind = "bank", lobes = 5 }
+
+[[recipe]]
 id = 0x3F10
 recipe = "cloud"
 params = { kind = "bank", lobes = 7 }
+
+[[recipe]]
+id = 0x3F11
+recipe = "cloud"
+params = { kind = "bank", lobes = 5 }
 
 [[recipe]]
 id = 0x3F12

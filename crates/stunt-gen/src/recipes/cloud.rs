@@ -239,9 +239,10 @@ mod tests {
         row_mesh::<Cloud>(text, [4.0, 6.0, 4.0], seed, budget)
     }
 
-    const ROWS: [&str; 3] = [
+    const ROWS: [&str; 4] = [
         r#"{ kind = "bank", lobes = 7 }"#,
         r#"{ kind = "bank", lobes = 6 }"#,
+        r#"{ kind = "bank", lobes = 5 }"#,
         r#"{ kind = "layer", lobes = 6 }"#,
     ];
 
@@ -250,11 +251,12 @@ mod tests {
         let cases = [
             recipe_case("bank-7", ROWS[0]),
             recipe_case("bank-6", ROWS[1]),
-            recipe_case("layer-6", ROWS[2]),
+            recipe_case("bank-5", ROWS[2]),
+            recipe_case("layer-6", ROWS[3]),
         ];
         check_recipe::<Cloud>(
             &cases,
-            &[(5092, 0), (4761, 0), (56, 0)],
+            &[(5092, 0), (4761, 0), (4968, 0), (56, 0)],
             CheckOpts {
                 fit: Cloud::FIT,
                 closed_solids: true,
@@ -311,7 +313,7 @@ mod tests {
 
     #[test]
     fn a_banks_ends_hang_clear_of_the_box_floor() {
-        for row in &ROWS[..2] {
+        for row in &ROWS[..3] {
             for seed in 0..16 {
                 let corners: Vec<[f32; 3]> = mesh(row, seed, 100_000)
                     .triangles

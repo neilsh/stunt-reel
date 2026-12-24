@@ -1216,7 +1216,6 @@ generator = "tent:camo"
 [[prop]]
 id = 0x3F0F
 pass_through = true
-generator = "cloud:bank"
 
 [[prop]]
 id = 0x3F10
@@ -1225,7 +1224,6 @@ pass_through = true
 [[prop]]
 id = 0x3F11
 pass_through = true
-generator = "cloud:bank"
 
 [[prop]]
 id = 0x3F12
