@@ -54,6 +54,40 @@ const args = ["--enable-unsafe-webgpu", "--use-angle=vulkan", "--enable-features
   done("a film that does not download leaves the demo film, and says so");
   assert.match(await visit(`?film=${FILM}`, "kit:CTRY", `**${catalogue}`), /film library/);
   done("a library that does not load leaves the demo film, and says so");
+
+  // The library keeps loading after the player has failed, and must not replace its message.
+  let page = await (await browser.newContext()).newPage();
+  await page.route("**/kit/**", (route) => route.fulfill({ status: 404, body: "" }));
+  await page.route(`**${catalogue}`, async (route) => {
+    await page.waitForTimeout(3000);
+    await route.continue();
+  });
+  const library = page.waitForResponse(`**${catalogue}`);
+  await page.goto(`${PLAYER}?film=${FILM}`);
+  await library;
+  await page.waitForTimeout(1500);
+  const failed = await page.evaluate(() => [document.getElementById("status").textContent, document.getElementById("films").hidden]);
+  assert.match(failed[0], /could not start/);
+  assert.equal(failed[1], true, "Films… is offered without a player");
+  done("a player that cannot start keeps its message, and offers no library");
+
+  page = await (await browser.newContext()).newPage();
+  let fail;
+  await page.route(`**/${FILM}*`, async (route) => {
+    await new Promise((resolve) => (fail = resolve));
+    await route.fulfill({ status: 404, body: "" });
+  });
+  await page.goto(`${PLAYER}?film=${FILM}`);
+  await page.waitForFunction(() => !document.getElementById("film").disabled, null, { timeout: 40000 });
+  await page.selectOption("#film", `kit:${kit.name.replace(/\.FLM$/i, "").toUpperCase()}`);
+  await page.waitForFunction(() => document.body.dataset.loadedFilm, null, { timeout: 40000 });
+  const loadedAt = await page.evaluate(() => window.playerStats.filmLoadedAt);
+  while (!fail) await page.waitForTimeout(50);
+  fail();
+  await page.waitForFunction(() => document.getElementById("status").textContent.includes("747.FLM"), null, { timeout: 10000 });
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => window.playerStats.filmLoadedAt), loadedAt, "the chosen film was loaded again");
+  done("a film chosen while the linked one fails is not loaded again");
   await browser.close();
 })().catch((error) => {
   console.error(error.message);

@@ -258,7 +258,8 @@ function awaitMoving(tick: number) {
 }
 
 let paused = false;
-/** The frame loop ended for good: nothing calls the player again, and its message stays. */
+/** The player never started, or the frame loop ended for good: nothing calls the player again,
+ *  and its message stays. */
 let stopped = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
@@ -1234,7 +1235,7 @@ async function startLibrary(): Promise<boolean> {
     return false;
   }
   const button = $<HTMLButtonElement>("films");
-  button.hidden = false;
+  void playerOpened.then(() => (button.hidden = false));
   button.addEventListener("click", () => library!.open());
   if (!filmAsked) return false;
   if (library.film(filmAsked)) return library.choose(filmAsked);
@@ -1243,9 +1244,9 @@ async function startLibrary(): Promise<boolean> {
 }
 
 /** Plays the film the address asks for once `asked` has it, or the Film menu's own, under the
- *  message that says why, when it cannot. */
+ *  message that says why, when it cannot. A film the visitor chose meanwhile plays on. */
 async function playAsked(asked: Promise<boolean>) {
-  if (await asked) return;
+  if ((await asked) || loadCount > 0) return;
   const [why, error] = [status.textContent ?? "", status.classList.contains("error")];
   if (await load()) say(why, error);
 }
@@ -1757,4 +1758,7 @@ async function enableOffline() {
 
 main()
   .then(enableOffline)
-  .catch((error) => say(`The player could not start: ${error}`, true));
+  .catch((error) => {
+    say(`The player could not start: ${error}`, true);
+    stopped = true; // the library may still be loading, and must not replace the message
+  });
