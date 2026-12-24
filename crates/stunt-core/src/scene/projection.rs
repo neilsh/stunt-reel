@@ -32,6 +32,19 @@ pub struct ViewCamera {
     pub view_matrix: Option<[[i16; 3]; 3]>,
 }
 
+/// Cosine of the angle past which [`ViewCamera::matrix_up`] takes the matrix's up vector:
+/// about 2.6 degrees, above the matrix's own 12-bit rounding.
+const UP_AGREES_COS: f32 = 0.999;
+
+fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn normalized(v: [f32; 3]) -> Option<[f32; 3]> {
+    let length = dot(v, v).sqrt();
+    (length > 0.0).then(|| v.map(|c| c / length))
+}
+
 impl ViewCamera {
     /// Applies the authored lens zoom to a trajectory record's camera.
     #[must_use]
@@ -44,6 +57,25 @@ impl ViewCamera {
             view_matrix: camera
                 .view_bam
                 .map(|words| crate::sod::view_matrix(words, camera.lens)),
+        }
+    }
+
+    /// The up vector `view_matrix` gives where it disagrees with `derived`, the one the look-at
+    /// point and roll give about the unit `forward`: straight down or up with a heading, or past
+    /// vertical. `None` keeps `derived`.
+    #[must_use]
+    pub fn matrix_up(&self, forward: [f32; 3], derived: [f32; 3]) -> Option<[f32; 3]> {
+        // Screen up in `[I1]` axes: the matrix's screen-down `DOS` row negated, then `x` and `y`.
+        let [x, y, z] = self.view_matrix?[1].map(f32::from);
+        let own = normalized([x, y, -z])?;
+        let along = dot(derived, forward);
+        let [dx, dy, dz] = derived;
+        let [fx, fy, fz] = forward;
+        let across = normalized([dx - along * fx, dy - along * fy, dz - along * fz]);
+        if across.is_some_and(|a| dot(own, a) >= UP_AGREES_COS) {
+            None
+        } else {
+            Some(own)
         }
     }
 }

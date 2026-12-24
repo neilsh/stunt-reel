@@ -802,13 +802,20 @@ fn camera_rotation_matches_the_renderer_on_vertical_views() {
         ([0.0, 0.0, 0.0], [1.0e-4, 1.0, 0.0], 0.7),
         ([0.0, 0.0, 0.0], [2.0e-3, 1.0, 0.0], 0.7),
     ];
-    for (eye, target, roll) in cases {
+    // Straight down with a quarter turn of heading, which only the view words hold.
+    let turned = stunt_core::sod::view_matrix([0, 0xC000, 0x4000], 0x0100);
+    let down = ([0.0, 5.0, 0.0], [0.0, 0.0, 0.0], 0.0);
+    let cases = cases
+        .map(|case| (case, None))
+        .into_iter()
+        .chain([(down, Some(turned))]);
+    for ((eye, target, roll), view_matrix) in cases {
         let camera = ViewCamera {
             eye,
             target,
             fov_degrees: 45.0,
             roll_radians: roll,
-            view_matrix: None,
+            view_matrix,
         };
         let mut controller = CameraController::default();
         controller.set_authored_transform(camera);
