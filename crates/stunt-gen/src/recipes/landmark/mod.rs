@@ -276,7 +276,7 @@ impl Recipe for Landmark {
 
 /// The box spanning the shares `lo`..`hi` of `b` when it has volume.
 pub(super) fn part(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
-    let piece = Box3::try_new(b.point_at(lo), b.point_at(hi)).ok()?;
+    let piece = b.part(lo, hi)?;
     piece.has_volume().then_some(piece)
 }
 
