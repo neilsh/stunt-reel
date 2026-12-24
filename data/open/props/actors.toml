@@ -1149,7 +1149,6 @@ generator = "tile:towel:quarters"
 [[prop]]
 id = 0x3F0C
 solid = true
-generator = "bench:wood"
 
 [[prop]]
 id = 0x3F0E
@@ -1235,7 +1234,6 @@ generator = "hedge:maze"
 [[prop]]
 id = 0x3F31
 solid = true
-generator = "animal:bird:grey:z:t"
 
 [[prop]]
 id = 0x3F37
@@ -1244,7 +1242,6 @@ solid = true
 [[prop]]
 id = 0x3F42
 pass_through = true
-generator = "swing:set"
 
 [[prop]]
 id = 0x3F4A
@@ -1341,7 +1338,6 @@ solid = true
 [[prop]]
 id = 0x4031
 solid = true
-generator = "ferris_wheel"
 
 [[prop]]
 id = 0x4036
@@ -1367,7 +1363,6 @@ solid = true
 [[prop]]
 id = 0x404F
 solid = true
-generator = "seesaw"
 
 [[prop]]
 id = 0x4050

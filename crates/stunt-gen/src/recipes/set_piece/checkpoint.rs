@@ -1,0 +1,349 @@
+//! A road checkpoint: a thin asphalt slab with dashed lane lines, two booths on kerb islands
+//! between the lanes under a sign gantry, raised barrier arms, striped rails by the gantry and
+//! a guard hut with a pitched roof on the strip beside the road. Traffic drives through along
+//! `z`; every lane stays open under the gantry.
+
+use crate::prelude::*;
+use crate::solid::{SideShading, rod, taper_box};
+
+/// The height the gantry panel starts at, as a share of the box height (1.08 m of 1.46 m).
+const CLEAR: f32 = 1.08 / 1.46;
+/// The road's right edge, as a share of the box width.
+const ROAD_END: f32 = 0.84;
+
+/// Builds the checkpoint into `m`, spending from `budget` in piece order, so the slab, gantry
+/// and hut alone already fill the box on every axis at the floor budget.
+pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [width, height, depth] = bounds.size();
+    let at = |fx: f32, fy: f32, fz: f32| {
+        [
+            fx.mul_add(width, bounds.min()[0]),
+            fy.mul_add(height, bounds.min()[1]),
+            fz.mul_add(depth, bounds.min()[2]),
+        ]
+    };
+    let mx = |v: f32| v / width;
+    let my = |v: f32| v / height;
+    let mz = |v: f32| v / depth;
+
+    // The asphalt slab: the whole `z` face-to-face, the road's share of `x`, about 0.04 m thick.
+    add_box(
+        m,
+        budget,
+        at(0.0, 0.0, 0.0),
+        at(ROAD_END, my(0.04), 1.0),
+        swatch::ASPHALT,
+    );
+
+    // The sign gantry across the road at the `+z` end: a wide panel from the clearance height
+    // to the top of the box on two end posts whose feet are buried in the slab and whose heads
+    // end inside the panel.
+    let panel_z = 0.955;
+    let panel_half = mz(0.035);
+    add_box(
+        m,
+        budget,
+        at(0.0, CLEAR, panel_z - panel_half),
+        at(ROAD_END, 1.0, panel_z + panel_half),
+        swatch::DARK_BLUE,
+    );
+    for (fx0, fx1) in [
+        (mx(0.02), mx(0.14)),
+        (ROAD_END - mx(0.14), ROAD_END - mx(0.02)),
+    ] {
+        add_taper(
+            m,
+            budget,
+            at(fx0, my(0.02), panel_z - mz(0.025)),
+            at(fx1, CLEAR + my(0.05), panel_z + mz(0.025)),
+            [0.15, 0.15, 0.0, 0.0],
+            swatch::GREY,
+        );
+    }
+
+    // The guard hut on the strip beside the road, reaching the `+x` face: a pale body under an
+    // overhanging pitched roof (a triangular prism along `z`, its foot buried in the body top),
+    // a door and a window plate facing the road, both buried in its road-side wall.
+    let hut = (0.852f32, 0.988f32, 0.16f32, 0.50f32);
+    add_taper(
+        m,
+        budget,
+        at(hut.0, 0.0, hut.2),
+        at(hut.1, my(0.92), hut.3),
+        [0.05, 0.05, 0.03, 0.03],
+        swatch::WALL,
+    );
+    let roof_ring = |fz: f32| {
+        vec![
+            at(ROAD_END, my(0.88), fz),
+            at(1.0, my(0.88), fz),
+            at(f32::midpoint(hut.0, hut.1), my(1.32), fz),
+        ]
+    };
+    add_loft(
+        m,
+        budget,
+        &[roof_ring(0.145), roof_ring(0.515)],
+        swatch::ROOF_BROWN,
+    );
+    let hut_face = hut.0 - mx(0.02);
+    add_box(
+        m,
+        budget,
+        at(hut_face, my(0.06), 0.30),
+        at(hut.0 + mx(0.02), my(0.62), 0.38),
+        swatch::DARK_WOOD,
+    );
+    add_box(
+        m,
+        budget,
+        at(hut_face, my(0.48), 0.41),
+        at(hut.0 + mx(0.02), my(0.74), 0.48),
+        swatch::GLASS,
+    );
+
+    // Dashed white lane lines on the two lane boundaries: low wedge dashes whose feet are
+    // buried in the slab and whose ridges stand proud of it.
+    for fx in [ROAD_END / 3.0, 2.0 * ROAD_END / 3.0] {
+        for fz in [0.16f32, 0.46] {
+            let ring = |z: f32| {
+                vec![
+                    at(fx - mx(0.05), my(0.032), z),
+                    at(fx + mx(0.05), my(0.032), z),
+                    at(fx, my(0.052), z),
+                ]
+            };
+            add_loft(
+                m,
+                budget,
+                &[ring(fz - mz(0.62)), ring(fz + mz(0.62))],
+                swatch::WHITE,
+            );
+        }
+    }
+
+    // Two booths on raised kerb islands between the lanes, under the gantry: a blue tapered
+    // body buried in its island, a flat roof slab overhanging it and a dark window band proud
+    // of the walls all round. Each island carries a barrier housing at its far end with a
+    // short red-and-white arm raised nearly upright over the next lane, its tip well below the
+    // gantry panel, so every lane stays open.
+    for fx in [ROAD_END / 3.0, 2.0 * ROAD_END / 3.0] {
+        add_taper(
+            m,
+            budget,
+            at(fx - mx(0.31), my(0.02), 0.66),
+            at(fx + mx(0.31), my(0.10), 0.88),
+            [0.12, 0.12, 0.05, 0.05],
+            swatch::GREY,
+        );
+        add_taper(
+            m,
+            budget,
+            at(fx - mx(0.24), my(0.06), 0.70),
+            at(fx + mx(0.24), my(0.80), 0.84),
+            [0.06, 0.06, 0.04, 0.04],
+            swatch::BLUE,
+        );
+        add_box(
+            m,
+            budget,
+            at(fx - mx(0.26), my(0.42), 0.70 - mz(0.02)),
+            at(fx + mx(0.26), my(0.64), 0.84 + mz(0.02)),
+            swatch::GLASS,
+        );
+        add_taper(
+            m,
+            budget,
+            at(fx - mx(0.30), my(0.76), 0.685),
+            at(fx + mx(0.30), my(0.85), 0.855),
+            [0.08, 0.08, 0.04, 0.04],
+            swatch::CHROME,
+        );
+        add_box(
+            m,
+            budget,
+            at(fx - mx(0.15), my(0.08), 0.85),
+            at(fx + mx(0.15), my(0.40), 0.885),
+            swatch::NAVY_GREY,
+        );
+        let base = at(fx + mx(0.04), my(0.34), 0.8675);
+        let mid = at(fx + mx(0.13), my(0.62), 0.8675);
+        let tip = at(fx + mx(0.22), my(0.89), 0.8675);
+        let shade = |p: [f32; 3], q: [f32; 3], t: f32| {
+            p.iter()
+                .zip(q.iter())
+                .map(|(&a, &b)| (b - a).mul_add(t, a))
+                .collect::<Vec<_>>()
+                .try_into()
+                .unwrap_or_default()
+        };
+        m.try_add_solid(
+            budget,
+            rod(shade(base, mid, -0.08), shade(base, mid, 1.06), 0.036, 3),
+            swatch::RED,
+            Look::Flat,
+        );
+        m.try_add_solid(
+            budget,
+            rod(shade(base, mid, 0.94), shade(mid, tip, 1.02), 0.030, 3),
+            swatch::WHITE,
+            Look::Flat,
+        );
+    }
+
+    // Low striped guard rails along the two outer road edges near the gantry: a red and a white
+    // panel on each edge, their feet buried in the slab.
+    for fx in [mx(0.09), ROAD_END - mx(0.09)] {
+        for (fz0, fz1, half, top, colour) in [
+            (0.80f32, 0.88f32, 0.035f32, 0.36f32, swatch::RED),
+            (0.89f32, 0.94f32, 0.031f32, 0.352f32, swatch::WHITE),
+        ] {
+            add_taper(
+                m,
+                budget,
+                at(fx - mx(half), my(0.02), fz0),
+                at(fx + mx(half), my(top), fz1),
+                [0.10, 0.10, 0.04, 0.04],
+                colour,
+            );
+        }
+    }
+
+    // Our pictogram on both faces of the panel: a plain white down-arrow over the middle lane,
+    // its shaft and head made of faceted rods half-buried in the panel face.
+    let arrow_x = ROAD_END / 2.0;
+    for side in [-1.0f32, 1.0] {
+        let z = panel_z + side * mz(0.043);
+        let point = |fx: f32, metres_y: f32| at(fx, my(metres_y), z);
+        let apex = point(arrow_x, 1.16);
+        for (from, to) in [
+            (point(arrow_x, 1.38), point(arrow_x, 1.24)),
+            (point(arrow_x - mx(0.55), 1.27), apex),
+            (point(arrow_x + mx(0.55), 1.27), apex),
+        ] {
+            m.try_add_solid(budget, rod(from, to, 0.024, 3), swatch::WHITE, Look::Flat);
+        }
+    }
+
+    // The asphalt is tarmac; the blue booths and panel are paint, not water.
+    m.ground(GroundKind::Tarmac, |c| c == swatch::ASPHALT.0);
+    m.ground(GroundKind::Plain, |c| {
+        c == swatch::BLUE.0 || c == swatch::DARK_BLUE.0
+    });
+}
+
+/// Adds a closed flat-shaded box from `lo` to `hi` when `budget` can pay for it.
+fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
+    m.try_add_box(budget, lo, hi, colour);
+}
+
+/// Adds a closed tapered box (its top pulled in by `insets`) when `budget` can pay for it.
+fn add_taper(
+    m: &mut Model,
+    budget: &mut Budget,
+    lo: [f32; 3],
+    hi: [f32; 3],
+    insets: [f32; 4],
+    colour: Colour,
+) {
+    m.try_add_solid(
+        budget,
+        taper_box(insets, true).fit(lo, hi),
+        colour,
+        Look::Flat,
+    );
+}
+
+/// Adds a closed faceted loft through `rings` when `budget` can pay for it and it builds.
+fn add_loft(m: &mut Model, budget: &mut Budget, rings: &[Vec<[f32; 3]>], colour: Colour) {
+    if let Ok(solid) = Solid::loft(rings, Caps::Both, SideShading::Faceted) {
+        m.try_add_solid(budget, solid, colour, Look::Flat);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_overlap::coplanar_colour_overlaps;
+
+    const SIZE: [f32; 3] = [9.94, 1.46, 8.38];
+
+    fn mesh_at(budget: u32) -> stunt_core::world::OpenModelMesh {
+        let bounds = Box3::try_new(
+            [-SIZE[0] / 2.0, 0.0, -SIZE[2] / 2.0],
+            [SIZE[0] / 2.0, SIZE[1], SIZE[2] / 2.0],
+        )
+        .expect("the nominal box");
+        let mut m = Model::new();
+        let mut budget = Budget(budget);
+        build(bounds, &mut budget, &mut m);
+        m.finish(SIZE)
+    }
+
+    #[test]
+    fn no_flicker() {
+        let mesh = mesh_at(400);
+        assert_eq!(coplanar_colour_overlaps(&mesh, 1e-4), Vec::<String>::new());
+    }
+
+    #[test]
+    fn every_piece_is_drawn_at_budget_400() {
+        assert_eq!(
+            mesh_at(400).triangles.len(),
+            mesh_at(10_000).triangles.len(),
+            "every piece is drawn at budget 400"
+        );
+    }
+
+    #[test]
+    fn lanes_stay_clear_to_the_gantry_and_the_hut_reaches_the_far_face() {
+        let mesh = mesh_at(400);
+        // The finished mesh is centred in `x`/`z`; the road runs from the `-x` face to 0.84.
+        let x0 = -SIZE[0] / 2.0;
+        let lane = ROAD_END * SIZE[0] / 3.0;
+        for (corners, _) in &mesh.triangles {
+            let lo_x = corners.iter().fold(f32::INFINITY, |v, p| v.min(p[0]));
+            let hi_x = corners.iter().fold(f32::NEG_INFINITY, |v, p| v.max(p[0]));
+            let lo_y = corners.iter().fold(f32::INFINITY, |v, p| v.min(p[1]));
+            let hi_y = corners.iter().fold(f32::NEG_INFINITY, |v, p| v.max(p[1]));
+            for k in 0..3 {
+                // The lane interiors, kept 0.35 m clear of the boundaries the islands and
+                // raised arms stand on.
+                let in_lane = lo_x < x0 + (lane * (k as f32 + 1.0) - 0.35)
+                    && hi_x > x0 + (lane * k as f32 + 0.35);
+                assert!(
+                    !in_lane || hi_y <= 0.10 + 1e-3 || lo_y >= 1.08 - 1e-3,
+                    "triangle {corners:?} hangs over lane {k}",
+                );
+            }
+        }
+        let reached_x = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| corners.iter())
+            .fold(f32::NEG_INFINITY, |v, p| v.max(p[0]));
+        assert!(
+            (reached_x - SIZE[0] / 2.0).abs() < 1e-3,
+            "the hut reaches the +x face: {reached_x}",
+        );
+    }
+
+    #[test]
+    fn the_panel_faces_carry_the_arrow_on_both_sides_below_the_top() {
+        let mesh = mesh_at(400);
+        let panel_z = -SIZE[2] / 2.0 + 0.955 * SIZE[2];
+        let mut below = false;
+        let mut above = false;
+        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            if colours.iter().all(|c| *c == swatch::WHITE.0)
+                && corners.iter().all(|p| p[1] > 1.08 && p[1] < SIZE[1])
+            {
+                for p in corners {
+                    below |= p[2] < panel_z;
+                    above |= p[2] > panel_z;
+                }
+            }
+        }
+        assert!(below && above, "the arrow stands proud of both panel faces");
+    }
+}

@@ -148,6 +148,255 @@ pub(super) fn radar_dish(p: &Params, site: &Site, b: Box3, budget: &mut Budget, 
     }
 }
 
+/// The point `p` in the radar station's design metres (a 3.42 x 3.90 x 3.42 box, `x` and `z`
+/// centred, `y` above the floor) carried into `b`.
+fn station_point(b: Box3, p: [f32; 3]) -> [f32; 3] {
+    b.point_at([(p[0] + 1.71) / 3.42, p[1] / 3.90, (p[2] + 1.71) / 3.42])
+}
+
+/// The box from design points `lo` to `hi` in [`station_point`]'s metres, inside `b`.
+fn station_box(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
+    b.part(
+        [(lo[0] + 1.71) / 3.42, lo[1] / 3.90, (lo[2] + 1.71) / 3.42],
+        [(hi[0] + 1.71) / 3.42, hi[1] / 3.90, (hi[2] + 1.71) / 3.42],
+    )
+}
+
+/// Adds the design box from `lo` to `hi` to `m`, when `budget` can pay for it.
+fn add_station_box(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    lo: [f32; 3],
+    hi: [f32; 3],
+    colour: Colour,
+) {
+    if let Some(part) = station_box(b, lo, hi) {
+        add(m, budget, Solid::box_(part), colour);
+    }
+}
+
+/// The radar station: a square equipment hut with a hip roof, whip aerials, a mast and yoke, and
+/// a tilted dish with a blue feed spike, built in design metres inside `b`.
+pub(super) fn radar_station(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    let mast = paint.darker(0.5);
+    let s = b.width() / 3.42;
+    // 1. The hut's walls, under a hip roof whose foot is buried in them so no two colours share
+    // a plane.
+    add_station_box(
+        m,
+        budget,
+        b,
+        [-1.67, 0.0, -1.67],
+        [1.67, 0.55, 1.67],
+        swatch::DESERT,
+    );
+    add(
+        m,
+        budget,
+        solid::taper_box([0.5; 4], true).fit(
+            station_point(b, [-1.63, 0.50, -1.63]),
+            station_point(b, [1.63, 0.95, 1.63]),
+        ),
+        swatch::DARK_RED,
+    );
+
+    // The doorway on the +z wall, its dark leaf proud of a lighter frame.
+    add_station_box(
+        m,
+        budget,
+        b,
+        [-0.34, 0.0, 1.60],
+        [0.34, 0.50, 1.69],
+        swatch::WALL,
+    );
+    add_station_box(
+        m,
+        budget,
+        b,
+        [-0.27, 0.02, 1.61],
+        [0.27, 0.44, 1.705],
+        swatch::BLACK.lighter(0.1),
+    );
+    // A dark window on the -z wall and red and gold panels on the side walls, each sunk into
+    // its wall and standing proud of it.
+    add_station_box(
+        m,
+        budget,
+        b,
+        [-0.45, 0.22, -1.70],
+        [0.45, 0.48, -1.64],
+        swatch::GLASS,
+    );
+    add_station_box(
+        m,
+        budget,
+        b,
+        [1.64, 0.22, -0.45],
+        [1.70, 0.48, 0.45],
+        swatch::RED,
+    );
+    add_station_box(
+        m,
+        budget,
+        b,
+        [-1.70, 0.22, -0.45],
+        [-1.64, 0.48, 0.45],
+        swatch::GOLD,
+    );
+
+    // 2. Four whip aerials near the roof corners, rooted inside the roof.
+    for x in [-1.38f32, 1.38] {
+        for z in [-1.38f32, 1.38] {
+            add(
+                m,
+                budget,
+                solid::rod(
+                    station_point(b, [x, 0.40, z]),
+                    station_point(b, [x, 1.50, z]),
+                    0.01 * s,
+                    4,
+                ),
+                swatch::CHROME,
+            );
+        }
+    }
+
+    // 3. The dish, tilted 35 degrees above the horizon toward +z, its highest rim vertex at
+    // the box top: the face alternates white and light grey by sector, the back is darker.
+    let (sin, cos) = 35.0f32.to_radians().sin_cos();
+    let highest = 75.0f32.to_radians().sin() * cos + 0.28 * sin;
+    let dish = Dish {
+        centre: station_point(b, [0.0, 3.90 - 1.65 * highest, 0.0]),
+        radius: 1.65 * s,
+        axis: [0.0, sin, cos],
+    };
+    if let Some([face, back]) = dish.shell() {
+        let mut segments: [Vec<solid::Face>; 2] = [Vec::new(), Vec::new()];
+        for f in &face.faces {
+            if f.v[0] % 2 == 0 {
+                segments[0].push(*f);
+            } else {
+                segments[1].push(*f);
+            }
+        }
+        for (segment, colour) in segments.into_iter().zip([swatch::WHITE, swatch::CHROME]) {
+            add_round(
+                m,
+                budget,
+                Solid {
+                    verts: face.verts.clone(),
+                    faces: segment,
+                },
+                colour,
+            );
+        }
+        add_round(m, budget, back, swatch::GREY.darker(0.35));
+    }
+
+    // Ribs on the back of the dish, following its profile out from the centre.
+    for k in 0..6u32 {
+        let angle = std::f32::consts::TAU * (k as f32 + 0.5) / 6.0;
+        let points = [
+            dish.point(0.10, angle, -0.08),
+            dish.point(0.50, angle, 0.0),
+            dish.point(0.92, angle, 0.185),
+        ];
+        for (from, to) in points.iter().zip(points.iter().skip(1)) {
+            add(m, budget, solid::rod(*from, *to, 0.02 * s, 3), mast);
+        }
+    }
+
+    // 4. The mast: a tapered octagonal pedestal from inside the roof peak, a turntable block
+    // and two arms reaching up behind the dish to struts on its back.
+    // The whole head sits behind the dish, so none of it shows through the face.
+    let ring = |y: f32, z: f32, r: f32| {
+        (0..8u32)
+            .map(|k| {
+                let angle = std::f32::consts::TAU * k as f32 / 8.0 + std::f32::consts::FRAC_PI_8;
+                let (sin_a, cos_a) = angle.sin_cos();
+                station_point(b, [r * cos_a, y, z + r * sin_a])
+            })
+            .collect::<Vec<_>>()
+    };
+    if let Ok(pedestal) = Solid::loft(
+        &[ring(0.80, 0.0, 0.30), ring(1.95, -0.35, 0.21)],
+        Caps::Both,
+        SideShading::Faceted,
+    ) {
+        add(m, budget, pedestal, mast);
+    }
+    add_station_box(
+        m,
+        budget,
+        b,
+        [-0.38, 1.90, -0.55],
+        [0.38, 2.10, -0.15],
+        mast,
+    );
+    for side in [-1.0f32, 1.0] {
+        let (x0, x1) = if side < 0.0 {
+            (-0.42, -0.30)
+        } else {
+            (0.30, 0.42)
+        };
+        add_station_box(m, budget, b, [x0, 2.00, -0.55], [x1, 2.42, -0.28], mast);
+        let angle = if side < 0.0 {
+            std::f32::consts::PI
+        } else {
+            0.0
+        };
+        add(
+            m,
+            budget,
+            solid::rod(
+                station_point(b, [0.36 * side, 2.30, -0.42]),
+                dish.point(0.22, angle, -0.06),
+                0.04 * s,
+                6,
+            ),
+            mast,
+        );
+    }
+
+    // 5. The feed: a blue spike along the dish axis to a point, held by three struts.
+    let feed_ring = |r: f32, depth: f32| {
+        (0..8u32)
+            .map(|k| {
+                let angle = std::f32::consts::TAU * k as f32 / 8.0 + std::f32::consts::FRAC_PI_8;
+                dish.point(r, angle, depth)
+            })
+            .collect::<Vec<_>>()
+    };
+    if let Ok(feed) = Solid::loft(
+        &[
+            feed_ring(0.055, -0.03),
+            feed_ring(0.035, 0.33),
+            feed_ring(0.002, 1.10 / 1.65),
+        ],
+        Caps::Both,
+        SideShading::Faceted,
+    ) {
+        add(m, budget, feed, swatch::DARK_BLUE);
+    }
+    for degrees in [90.0f32, 210.0, 330.0] {
+        let angle = degrees.to_radians();
+        add(
+            m,
+            budget,
+            solid::rod(
+                dish.point(0.85, angle, 0.20),
+                dish.point(0.0, angle, 0.55),
+                0.012 * s,
+                4,
+            ),
+            // Its own dark, so it is told apart from the mast behind the dish.
+            swatch::BLACK.lighter(0.1),
+        );
+    }
+}
+
 /// The box `b` with its top pulled in by `inset` of its width and length on every side.
 fn tapered(b: Box3, inset: f32) -> Solid {
     let lift = at(b, 1, 0.0);

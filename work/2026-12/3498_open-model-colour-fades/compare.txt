@@ -1,0 +1,54 @@
+mode13h/city/preview/sec_0049.png        same_bytes=False pixels_differ= 75533 spread  18.5 ->   9.0
+mode13h/citygame/preview/sec_0049.png    same_bytes=True  pixels_differ=     0 spread  22.0 ->  22.0
+mode13h/citygame/preview/sec_0168.png    same_bytes=True  pixels_differ=     0 spread  23.0 ->  23.0
+mode13h/col5/preview/sec_0027.png        same_bytes=False pixels_differ= 63490 spread  23.1 ->  18.6
+mode13h/ctry/preview/sec_0006.png        same_bytes=True  pixels_differ=     0 spread  61.3 ->  61.3
+mode13h/ctry/preview/sec_0014.png        same_bytes=True  pixels_differ=     0 spread  60.4 ->  60.4
+mode13h/dogfite/preview/sec_0057.png     same_bytes=False pixels_differ= 61182 spread  50.3 ->  22.3
+mode13h/them2/preview/sec_0209.png       same_bytes=False pixels_differ= 30254 spread  10.6 ->   0.0
+mode13h/traina/preview/sec_0119.png      same_bytes=False pixels_differ= 41594 spread  12.6 ->   0.0
+mode13h/traina/preview/sec_0180.png      same_bytes=False pixels_differ= 64001 spread  19.6 ->   0.0
+mode13h/ufo2/preview/sec_0083.png        same_bytes=False pixels_differ= 36511 spread  27.6 ->  21.2
+modern/city/tick_02457.png               same_bytes=False pixels_differ= 52436 spread  18.3 ->  12.3
+modern/citygame/tick_02457.png           same_bytes=True  pixels_differ=     0 spread  58.4 ->  58.4
+modern/citygame/tick_08430.png           same_bytes=True  pixels_differ=     0 spread  90.7 ->  90.7
+modern/col5/tick_01350.png               same_bytes=False pixels_differ= 46452 spread  30.6 ->  31.9
+modern/ctry/tick_00300.png               same_bytes=True  pixels_differ=     0 spread  68.9 ->  68.9
+modern/ctry/tick_00700.png               same_bytes=True  pixels_differ=     0 spread  73.9 ->  73.9
+modern/dogfite/tick_02860.png            same_bytes=False pixels_differ= 61339 spread  50.8 ->  24.7
+modern/them2/tick_10490.png              same_bytes=False pixels_differ= 30669 spread   9.4 ->   5.0
+modern/traina/tick_05950.png             same_bytes=False pixels_differ= 41863 spread  13.5 ->   5.1
+modern/traina/tick_09000.png             same_bytes=False pixels_differ= 64691 spread  15.6 ->   5.1
+modern/ufo2/tick_04180.png               same_bytes=False pixels_differ= 46914 spread  27.4 ->  21.3
+mode13h/city/frames.zst same
+mode13h/city/layers.zst same
+mode13h/city/palettes.zst DIFFERS
+mode13h/city/shapes.zst same
+mode13h/citygame/frames.zst same
+mode13h/citygame/layers.zst same
+mode13h/citygame/palettes.zst same
+mode13h/citygame/shapes.zst same
+mode13h/col5/frames.zst same
+mode13h/col5/layers.zst same
+mode13h/col5/palettes.zst DIFFERS
+mode13h/col5/shapes.zst same
+mode13h/ctry/frames.zst same
+mode13h/ctry/layers.zst same
+mode13h/ctry/palettes.zst same
+mode13h/ctry/shapes.zst same
+mode13h/dogfite/frames.zst same
+mode13h/dogfite/layers.zst same
+mode13h/dogfite/palettes.zst DIFFERS
+mode13h/dogfite/shapes.zst same
+mode13h/them2/frames.zst same
+mode13h/them2/layers.zst same
+mode13h/them2/palettes.zst DIFFERS
+mode13h/them2/shapes.zst same
+mode13h/traina/frames.zst same
+mode13h/traina/layers.zst same
+mode13h/traina/palettes.zst DIFFERS
+mode13h/traina/shapes.zst same
+mode13h/ufo2/frames.zst same
+mode13h/ufo2/layers.zst same
+mode13h/ufo2/palettes.zst DIFFERS
+mode13h/ufo2/shapes.zst same
