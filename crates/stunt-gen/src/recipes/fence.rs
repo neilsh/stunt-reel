@@ -204,27 +204,12 @@ fn paddock(b: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
     use stunt_core::world::OpenModelMesh;
 
     const BARBED_WALL_ROW: &str = r#"{ kind = "barbed_wall" }"#;
 
     const PADDOCK_ROW: &str = r#"{ kind = "paddock" }"#;
-
-    fn row(text: &str) -> toml::Value {
-        let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
-        doc.get("p").cloned().expect("row value")
-    }
-
-    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, Params> {
-        let params: Params = row(text).try_into().expect("params");
-        RecipeCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -251,8 +236,8 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         let cases = [
-            case("barbed-wall", BARBED_WALL_ROW),
-            case("paddock", PADDOCK_ROW),
+            recipe_case("barbed-wall", BARBED_WALL_ROW),
+            recipe_case("paddock", PADDOCK_ROW),
         ];
         check_recipe::<Fence>(
             &cases,
@@ -268,7 +253,7 @@ mod tests {
     #[test]
     fn barbed_wall_panel_stands_under_its_wires() {
         let size = [5.78, 2.5, 0.38];
-        let params: Params = row(BARBED_WALL_ROW).try_into().expect("params");
+        let params: Params = toml_row(BARBED_WALL_ROW).try_into().expect("params");
         let mut m = Model::new();
         Fence::build(&params, &site(size, budget(38, 0)), &mut m);
         let mesh = m.finish_with(size, FitMode::Exact);
@@ -300,8 +285,8 @@ mod tests {
     #[test]
     fn the_paddock_is_open_inside() {
         let size = [20.0, 3.0, 16.0];
-        let mesh =
-            build_row(Fence::NAME, row(PADDOCK_ROW), &site(size, 200)).expect("paddock builds");
+        let mesh = build_row(Fence::NAME, toml_row(PADDOCK_ROW), &site(size, 200))
+            .expect("paddock builds");
         let (lo, hi) = mesh_bounds(&mesh);
         let span = [0, 2].map(|a| hi[a] - lo[a]);
         let corners: Vec<[f32; 2]> = mesh
@@ -329,7 +314,7 @@ mod tests {
         let size = [5.78, 2.5, 0.38];
         let mesh = build_row(
             Fence::NAME,
-            row(BARBED_WALL_ROW),
+            toml_row(BARBED_WALL_ROW),
             &site(size, budget(38, 0)),
         )
         .expect("barbed wall builds");

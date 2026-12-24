@@ -6,4 +6,6 @@
 pub mod camera;
 pub mod detail;
 pub mod events;
+pub mod flight;
 pub mod inspect;
+pub mod takeover;

@@ -311,7 +311,8 @@ function filmPanel(film: string): Loading {
   return panel;
 }
 
-/** Shows the download of a library film; what it returns is called if the download fails. */
+/** Shows the download of a library film; what it returns is called if the download fails or
+ *  another film is chosen first. */
 function fetchingFilm(film: Film): () => void {
   // Until the player opens, the page's own panel is up, and goes on.
   const panel = (!player && loading.current) || loading.show("", "", FILM_STEPS);
@@ -1323,6 +1324,15 @@ function wireInspector() {
   $("inspect-close").addEventListener("click", closeInspector);
 }
 
+/** Counts the films the visitor has chosen: a `?film=` link, or files still being read, give way. */
+let picks = 0;
+
+/** A film chosen outside the library wins over one the library has on its way. */
+function supersedeLibrary() {
+  picks++;
+  library?.supersede();
+}
+
 /** Plays a film the library chose, once the player is open: a kit film from the Film menu, a
  *  script under its own entry. */
 async function playFromLibrary(film: Film, script: Uint8Array | null, _cached: boolean) {
@@ -1359,7 +1369,7 @@ async function startLibrary(): Promise<boolean> {
     const base = libraryBase(document.body.dataset.remoteBase, pageBase);
     const caches = (globalThis as { caches?: CachesLike }).caches;
     const cache = new FilmCache(caches ?? noCaches, base);
-    library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say, fetching: fetchingFilm });
+    library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say, chosen: () => picks++, fetching: fetchingFilm });
     library.setOwn(new Set(ownById.keys()));
     await library.start();
   } catch (error) {
@@ -1370,7 +1380,7 @@ async function startLibrary(): Promise<boolean> {
   void playerOpened.then(() => (button.hidden = false));
   button.addEventListener("click", () => library!.open());
   if (!filmAsked) return false;
-  if (library.film(filmAsked)) return library.choose(filmAsked);
+  if (library.film(filmAsked)) return picks === 0 ? library.choose(filmAsked) : false; // a film chosen since stands
   say(`No film ${filmAsked} in the library.`, true);
   return false;
 }
@@ -1421,7 +1431,11 @@ function playOwnFromLibrary(film: Film) {
  * when it holds the game. It is not waited for: for a folder the browser refuses (Downloads),
  * a drop's handle never arrives.
  */
-async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<FolderHandle | null> | null = null) {
+async function takeOwnFiles(
+  files: OwnFile[],
+  folder: FolderHandle | Promise<FolderHandle | null> | null = null,
+  started = picks, // the count when the visitor gave them, before they were listed
+) {
   if (stopped) return;
   const { films, res, sounds } = sortOwnFiles(files);
   if (films.length === 0 && res.length === 0 && sounds.length === 0) {
@@ -1433,6 +1447,9 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
       if (handle && (await keepFolder(handle))) showKept(handle, true);
     });
   }
+  const overtaken = started !== picks; // a film was chosen while the files were listed
+  if (films.length === 1 && !overtaken) supersedeLibrary(); // it plays at once, over anything on its way
+  const picked = picks;
   const problems: string[] = [];
   const soundFiles = `${sounds.length} sound ${sounds.length === 1 ? "file" : "files"}`;
   // Whether the film on screen may have to take other sounds.
@@ -1495,7 +1512,7 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
     res.length > 0 ? (game ? "your game's shapes, which Shapes can choose" : "no game shapes: none of the .RES files holds any") : "",
     sounds.length > 0 ? `your game's ${soundFiles} (${sounds.map((file) => file.path.slice(file.path.lastIndexOf("/") + 1)).join(", ")}), for films without an .ALL` : "",
   ].filter(Boolean);
-  if (films.length === 1 && given) {
+  if (films.length === 1 && given && !overtaken && picked === picks) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
     const choice = shapesChoice;
     if (given.all) shapesChoice = "own";
@@ -1528,11 +1545,12 @@ function showKept(folder: FolderHandle | null, open = false) {
 /** Opens *folder*, first asking the visitor's leave (from a click) where the browser wants it. */
 async function openFolder(folder: FolderHandle) {
   reopenButton.disabled = true;
+  const started = picks;
   try {
     const leave = await folder.requestPermission({ mode: "read" });
     if (leave !== "granted") throw new DOMException(leave, "NotAllowedError");
     say(`Looking through ${folder.name}…`);
-    await takeOwnFiles(await folderFiles(folder), folder);
+    await takeOwnFiles(await folderFiles(folder), folder, started);
   } catch (error) {
     say(folderProblem(folder.name, error), true);
   } finally {
@@ -1753,6 +1771,7 @@ async function main() {
   if (debug) wireInspector();
   setFps(fpsOn, fpsFlag);
   filmSelect.addEventListener("change", () => {
+    supersedeLibrary();
     keepAddress();
     void load();
   });
@@ -1782,8 +1801,9 @@ async function main() {
       // Both read the drop's items before their first await.
       const files = droppedFiles(data);
       const folder = droppedFolder(data);
+      const started = picks;
       void files.then(
-        (list) => takeOwnFiles(list, folder),
+        (list) => takeOwnFiles(list, folder, started),
         (error) => say(`Could not read the drop: ${error}`, true),
       );
     },

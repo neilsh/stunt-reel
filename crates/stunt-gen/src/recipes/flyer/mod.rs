@@ -103,7 +103,7 @@ fn wings(budget: &mut Budget, m: &mut Model, wing: impl Fn(bool) -> Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     const RAPTOR_ROW: &str = r#"{ kind = "raptor" }"#;
@@ -111,14 +111,7 @@ mod tests {
     const SIZE: [f32; 3] = [2.0, 0.3, 0.8];
 
     fn built(row: &str, budget: u32) -> OpenModelMesh {
-        let doc: toml::Value = toml::from_str(&format!("p = {row}")).expect("TOML row");
-        let row = doc.get("p").cloned().expect("row value");
-        let site = Site {
-            size: SIZE,
-            seed: 0,
-            budget,
-        };
-        build_row(Flyer::NAME, row, &site).expect("flyer builds")
+        row_mesh::<Flyer>(row, SIZE, 0, budget)
     }
 
     #[test]

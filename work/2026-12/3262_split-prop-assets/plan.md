@@ -1,7 +1,7 @@
 # Split `prop_assets.rs` plan
 
 Base `2c6a83e`.
-[`prop_assets.rs`](../../../crates/stunt-scene/src/prop_assets.rs) has 4,843 lines, and its tests start at line 1938.
+[`prop_assets.rs`](../../../crates/stunt-scene/src/prop_assets/mod.rs) has 4,843 lines, and its tests start at line 1938.
 This plan moves code and changes no behaviour.
 Land it first: [#3260](../3260_retire-legacy-generators/plan.md) edits the same file's tests.
 

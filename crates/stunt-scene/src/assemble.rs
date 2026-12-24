@@ -18,8 +18,8 @@ use stunt_core::flm::{
 };
 use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
 use stunt_core::scene::{
-    DetailSource, FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource,
-    WorldFrom,
+    DetailSource, FilmScene, PlacedIsland, SceneError, SceneInputs, SceneReport, ShapeNames,
+    ShapeSource, WorldFrom, WorldSource,
 };
 use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, decode_sod, decode_sod_painted};
 use stunt_core::vfs::{ResRegions, res_regions};
@@ -296,17 +296,21 @@ pub fn assemble(
             ShapeFiles::None | ShapeFiles::Single(_) => None,
         },
         anchors,
-        map,
-        scenery,
-        // The kit island keeps `PLAYONE`'s `SP_1NODE` cut, its far substitutes drawn as their
-        // catch-all boxes: near shapes at every distance took about 6 times the frame time on CTRY
-        // (work/2026-12/1928_playone-island-models/README.md).
-        scenery_detail,
+        world: match open_models.filter(|_| kit.is_none()) {
+            Some(open_model) => WorldSource::Features(&open_model.features),
+            None => WorldSource::Placed(PlacedIsland {
+                map,
+                scenery,
+                // The kit island keeps `PLAYONE`'s `SP_1NODE` cut, its far substitutes drawn as
+                // their catch-all boxes: near shapes at every distance took about 6 times the
+                // frame time on CTRY (work/2026-12/1928_playone-island-models/README.md).
+                scenery_detail,
+                models: &scenery_models,
+                hills: kit.map_or(&[], |o| o.hills.as_slice()),
+            }),
+        },
         paint_actors,
-        open_models: open_models.filter(|_| kit.is_none()).map(|s| &s.features),
         open_model_props: actor_models.as_deref(),
-        open_model_scenery: &scenery_models,
-        open_hills: kit.map_or(&[], |o| o.hills.as_slice()),
     };
 
     let (scene, report, detail) = match source_detail {

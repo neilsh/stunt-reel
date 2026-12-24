@@ -430,7 +430,7 @@ def place(arm: bpy.types.Object, kind: str, parts: list, p: dict, colours: dict)
 
 def material(name: str, rgb: list[int]) -> bpy.types.Material:
     """A plain material whose base colour factor is `rgb` / 255 with no sRGB decode: our loader
-    reads the factor as sRGB, as Kenney's kits author it (prop_assets.rs)."""
+    reads the factor as sRGB, as Kenney's kits author it (prop_assets/glb.rs)."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     bsdf = m.node_tree.nodes["Principled BSDF"]
