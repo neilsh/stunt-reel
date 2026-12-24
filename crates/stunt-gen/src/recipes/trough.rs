@@ -225,7 +225,7 @@ fn water_trough(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
     /// The row of `0x3F4D`, and its box.
@@ -239,17 +239,6 @@ mod tests {
             budget: budget(42, 0),
         };
         build_row(Trough::NAME, crate::testing::toml_row(ROW), &site).unwrap()
-    }
-
-    /// The corners painted `colour`.
-    fn painted(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-            .filter(|(_, c)| **c == colour.0)
-            .map(|(p, _)| *p)
-            .collect()
     }
 
     #[test]
@@ -268,7 +257,7 @@ mod tests {
     #[test]
     fn the_water_lies_under_the_rim_and_the_pump_stands_over_it() {
         let mesh = mesh();
-        let water_top = painted(&mesh, swatch::WATER)
+        let water_top = corners_in(&mesh, swatch::WATER)
             .iter()
             .map(|p| p[1])
             .fold(0.0f32, f32::max);
@@ -278,7 +267,7 @@ mod tests {
         );
         let rim = RIM_TOP * SIZE[1];
         assert!(water_top < rim, "the rim stands above the water");
-        let pump = painted(&mesh, swatch::BLACK);
+        let pump = corners_in(&mesh, swatch::BLACK);
         assert!(
             pump.iter().any(|p| p[1] > 1.4 * rim),
             "no pump over the rim"
@@ -289,7 +278,7 @@ mod tests {
         );
         // The corner boards are the last piece spent, so their presence shows none was left out.
         assert!(
-            !painted(&mesh, swatch::TRUNK).is_empty(),
+            !corners_in(&mesh, swatch::TRUNK).is_empty(),
             "no corner boards"
         );
     }

@@ -944,11 +944,16 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             (foot + 0.30, swatch::BLACK.lighter(0.12)),
         ] {
             if let Some(band) = loft(
-                &[[at, casing * 1.04], [at + 0.022, casing * 1.04]],
+                &[
+                    [at, casing * 0.99],
+                    [at, casing * 1.04],
+                    [at + 0.022, casing * 1.04],
+                    [at + 0.022, casing * 0.99],
+                ],
                 Caps::Neither,
                 12,
             ) {
-                add_round(m, budget, both_sides(band), ink);
+                add_round(m, budget, band, ink);
             }
         }
     }
@@ -978,7 +983,7 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
                 add(m, budget, solid, paint.darker(0.2));
             }
         }
-        if let Some(flare) = loft(&[[0.05, 1.0], [0.24, casing]], Caps::Neither, 12) {
+        if let Some(flare) = loft(&[[0.05, 1.0], [0.19, casing]], Caps::Neither, 12) {
             add_round(m, budget, both_sides(flare), paint.darker(0.2));
         }
     } else if !finless {

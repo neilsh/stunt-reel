@@ -271,16 +271,21 @@ pub(super) fn formula(cx: &Cx) -> Vec<Model> {
         [0.92, 1.0],
         cx.trim,
     ));
+    // Struts from the splitter up into the nose underside (y 0.22).
+    for x in [[0.455, 0.475], [0.525, 0.545]] {
+        pieces.push(box_piece(cx, x, [0.10, 0.24], [0.94, 0.98], cx.trim));
+    }
     let wing_y = if cx.has(Feature::HighWing) {
         [0.70, 0.74]
     } else {
         [0.50, 0.54]
     };
     for x in [0.38, 0.62] {
+        // Foot inside the tail body (z from 0.10, top y 0.34), leaning back to the wing.
         pieces.push(rod_piece(
             cx,
-            [x, 0.34, 0.05],
-            [x, wing_y[0], 0.05],
+            [x, 0.26, 0.14],
+            [x, wing_y[0], 0.06],
             0.012 * cx.b.width(),
             6,
             swatch::BLACK,
@@ -910,7 +915,7 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
     hull.add(
         prism(hull_prism(0.70)).fit_box(cx.at(
             [sx(0.10), sx(0.90)],
-            [0.14, 0.30],
+            [if finned { 0.15 } else { 0.13 }, 0.30],
             [sz(0.10), sz(0.90)],
         )),
         cx.paint,
@@ -1006,9 +1011,10 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
     }
     if finned {
         // Stub wings with upright swept tip fins, twin guns forward and twin thrusters aft.
+        // Tip faces inset from the wing end faces (x 0 and 1.0), sharing no plane with them.
         for (wing, tip) in [
-            ([0.0, sx(0.10)], [0.0, 0.05]),
-            ([sx(0.90), 1.0], [0.95, 1.0]),
+            ([0.0, sx(0.10)], [0.008, 0.05]),
+            ([sx(0.90), 1.0], [0.95, 0.992]),
         ] {
             pieces.push(box_piece(
                 cx,
@@ -1020,7 +1026,7 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
             pieces.push(tapered_piece(
                 cx,
                 tip,
-                [0.07, 0.56],
+                [0.10, 0.56],
                 [sz(0.22), sz(0.62)],
                 [0.0, 0.0, 0.0, 0.7],
                 cx.trim,
