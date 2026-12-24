@@ -14,8 +14,7 @@ use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition}
 use super::open_hill::OpenHill;
 use super::placed::PlacementRecords;
 use super::scenery::{
-    LodGate, LodSpan, Placement, Placements, SceneryTree, ScnStop, place_props, reaches_a_pixel,
-    scale_reach_may_drop,
+    EyePath, LodGate, LodSpan, Placement, Placements, SceneryTree, ScnStop, place_props,
 };
 use super::tap_props::{TapFailure, anchored_models};
 use super::terrain::{GroundPlane, TerrainRun, TerrainSurface};
@@ -260,6 +259,7 @@ pub(crate) fn build_world_placed(
             place_props(bytes, shapes, inputs.lod_spans, inputs.scenery_detail)
         })
     });
+    let path = EyePath::new(inputs.view_eyes);
     // `PLAYONE` drops a far prop on a frame by distance against its scale; only a prop that
     // some eye puts past that cut carries the per-frame test.
     for p in &mut placements.props {
@@ -267,7 +267,7 @@ pub(crate) fn build_world_placed(
             .get(&p.shape)
             .and_then(SodModelIr::decode)
             .map(|decode| decode.header.scale_index)
-            .filter(|&scale| scale_reach_may_drop(scale, p.position, inputs.view_eyes));
+            .filter(|&scale| path.scale_reach_may_drop(scale, p.position));
     }
     let base_y = 0.0;
     let (facing, fixed) = split_view_facing(&placements.props, shapes);
@@ -288,7 +288,7 @@ pub(crate) fn build_world_placed(
         } else {
             radius_of(model)
         };
-        reaches_a_pixel(radius, p.position, inputs.view_eyes, inputs.max_zoom)
+        path.reaches_a_pixel(radius, p.position, inputs.max_zoom)
     };
     let mut kept = Vec::with_capacity(fixed.len());
     let mut kept_own = HashMap::new();
