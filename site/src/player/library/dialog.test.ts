@@ -61,3 +61,40 @@ test("a choice made elsewhere stops a film still on its way from playing", async
   await land("a", first);
   expect(played).toEqual([]);
 });
+
+test("what a download showed is called off when it fails or another film is chosen, not when it plays", async () => {
+  const fetches: ((response: Response) => void)[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (() => new Promise<Response>((done) => fetches.push(done))) as unknown as typeof fetch;
+  try {
+    const calledOff: string[] = [];
+    const said: string[] = [];
+    const subject = new Library({
+      catalogue: { films: [film("a"), film("b")] } as Catalogue,
+      cache: { get: async () => null } as unknown as FilmCache,
+      base: "/",
+      play: () => {},
+      playOwn: () => {},
+      say: (text) => said.push(text),
+      // A failure's call comes once its message is up.
+      fetching: (chosen) => (failed) => calledOff.push(failed ? `${chosen.id} failed: ${said.at(-1)}` : chosen.id),
+    });
+    const gone = () => new Response("", { status: 404 });
+    const first = subject.choose("a");
+    await Bun.sleep(0);
+    const second = subject.choose("b");
+    expect(calledOff).toEqual(["a"]);
+    await Bun.sleep(0);
+    fetches[0](gone());
+    await first;
+    expect(calledOff).toEqual(["a"]);
+    fetches[1](gone());
+    await second;
+    const failed = "b failed: b.FLM is not available on this site.";
+    expect(calledOff).toEqual(["a", failed]);
+    subject.supersede();
+    expect(calledOff).toEqual(["a", failed]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

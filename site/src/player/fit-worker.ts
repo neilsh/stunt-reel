@@ -44,7 +44,13 @@ export interface FitMarks {
   encoded: number;
 }
 
-/** What the worker posts back: the encoded models with timings, or an error message. */
+/** Posted on the way, once the zips are downloaded and checked: the fit starts. */
+export interface FitProgress {
+  progress: "checked";
+  zipBytes: number;
+}
+
+/** What the worker posts back at its end: the encoded models with timings, or an error message. */
 export type FitReply =
   | { ok: true; models: Uint8Array; zipBytes: number; fetchMs: number; fitMs: number; encodeMs: number; heapBytes: number; marks: FitMarks }
   | { ok: false; error: string };
@@ -72,6 +78,8 @@ self.onmessage = async (event: MessageEvent<FitRequest>) => {
       if (sum !== sha256) throw new Error(`the open models' checksum is ${sum}, not the pinned ${sha256} (${url})`);
     }
     const checked = now();
+    const zipBytes = zips.reduce((sum, zip) => sum + zip.byteLength, 0);
+    (self as unknown as Worker).postMessage({ progress: "checked", zipBytes } satisfies FitProgress);
     const fitted = fit_open_models(
       zips.map((zip) => new Uint8Array(zip)),
       order,
@@ -87,7 +95,7 @@ self.onmessage = async (event: MessageEvent<FitRequest>) => {
     const reply: FitReply = {
       ok: true,
       models,
-      zipBytes: zips.reduce((sum, zip) => sum + zip.byteLength, 0),
+      zipBytes,
       fetchMs: checked - request,
       fitMs: fittedAt - checked,
       encodeMs: encoded - fittedAt,
