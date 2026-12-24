@@ -582,6 +582,19 @@ impl CliConfig {
             ));
         }
 
+        // H.264 with 4:2:0 chroma has no odd sizes; VP9 (.webm) does.
+        if let Some(path) = &video_path
+            && !path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("webm"))
+            && (width % 2 != 0 || height % 2 != 0)
+        {
+            return Err(format!(
+                "--video {width}x{height}: H.264 needs an even --width and --height; \
+                 change them or write a .webm"
+            ));
+        }
+
         if report_memory && !headless {
             return Err(
                 "--report-memory applies to offscreen renders only; add --headless, -o, --out-dir or --video"
