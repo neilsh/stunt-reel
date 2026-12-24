@@ -3,7 +3,7 @@
 
 use super::{block_of, lofted};
 use crate::prelude::*;
-use crate::solid::rod;
+use crate::solid::{Round, rod};
 
 /// The lens glass.
 pub(super) const LENS: Colour = swatch::BLUE;
@@ -29,18 +29,14 @@ pub(super) enum Front {
 
 /// A ring of `sides` about the box share `at`, `r` metres round, square to `axis`.
 fn ring(b: Box3, axis: Axis, at: [f32; 3], r: f32, sides: usize) -> Vec<[f32; 3]> {
-    let c = b.point_at(at);
-    (0..sides)
-        .map(|i| {
-            let (sin, cos) = (std::f32::consts::TAU * i as f32 / sides as f32).sin_cos();
-            let (u, v) = (cos * r, sin * r);
-            match axis {
-                Axis::X => [c[0], c[1] + v, c[2] + u],
-                Axis::Y => [c[0] + u, c[1], c[2] + v],
-                Axis::Z => [c[0] + u, c[1] + v, c[2]],
-            }
-        })
-        .collect()
+    Round {
+        axis,
+        centre: b.point_at(at),
+        radii: [r; 2],
+        sides,
+        turn: 0.0,
+    }
+    .ring(0.0, 1.0)
 }
 
 /// Builds a camera with `front` into `m`, in budget order.

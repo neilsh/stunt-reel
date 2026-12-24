@@ -17,7 +17,7 @@ use crate::parts::body;
 use crate::parts::paint::Paint;
 use crate::parts::wheel::Wheel;
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, Solid, rod, taper_box};
+use crate::solid::{Caps, Round, SideShading, Solid, rod, taper_box};
 
 /// The vehicle recipe.
 #[derive(Clone, Copy, Debug)]
@@ -431,21 +431,17 @@ pub(super) fn round_piece(
     sides: usize,
     colour: Colour,
 ) -> Model {
-    let step = std::f32::consts::TAU / sides as f32;
-    let rings: Vec<Vec<[f32; 3]>> = stations
+    let [x, y, _] = cx.pt(centre[0], centre[1], 0.0);
+    let round = Round {
+        axis: Axis::Z,
+        centre: [x, y, 0.0],
+        radii: [half[0] * cx.b.width(), half[1] * cx.b.height()],
+        sides,
+        turn: 0.5,
+    };
+    let rings: Vec<_> = stations
         .iter()
-        .map(|&[z, share]| {
-            (0..sides)
-                .map(|k| {
-                    let angle = step * (k as f32 + 0.5);
-                    cx.pt(
-                        centre[0] + share * half[0] * angle.cos(),
-                        centre[1] + share * half[1] * angle.sin(),
-                        z,
-                    )
-                })
-                .collect()
-        })
+        .map(|&[z, share]| round.ring(cx.pt(0.0, 0.0, z)[2], share))
         .collect();
     gouraud_loft(&rings, colour)
 }
@@ -459,19 +455,17 @@ pub(super) fn stack_piece(
     sides: usize,
     colour: Colour,
 ) -> Model {
-    let step = std::f32::consts::TAU / sides as f32;
-    let rings: Vec<Vec<[f32; 3]>> = stations
+    let [x, _, z] = cx.pt(at[0], 0.0, at[1]);
+    let round = Round {
+        axis: Axis::Y,
+        centre: [x, 0.0, z],
+        radii: [cx.b.width(); 2],
+        sides,
+        turn: 0.0,
+    };
+    let rings: Vec<_> = stations
         .iter()
-        .map(|&[y, share]| {
-            let [x, y, z] = cx.pt(at[0], y, at[1]);
-            let radius = share * cx.b.width();
-            (0..sides)
-                .map(|k| {
-                    let angle = step * k as f32;
-                    [x + radius * angle.cos(), y, z + radius * angle.sin()]
-                })
-                .collect()
-        })
+        .map(|&[y, share]| round.ring(cx.pt(0.0, y, 0.0)[1], share))
         .collect();
     gouraud_loft(&rings, colour)
 }
