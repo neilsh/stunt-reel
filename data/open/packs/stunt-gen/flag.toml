@@ -1,5 +1,5 @@
 # Cloth flags on poles (#3447): a folded two-faced cloth, patterns and colours chosen by eye from the
-# prop sheet; a far row repeats its near row and seed, and draws what its budget allows.
+# prop sheet; a far row repeats its near row and seed.
 
 [[recipe]]
 id = 0x0733                    # red-white-black horizontal flag on a pole

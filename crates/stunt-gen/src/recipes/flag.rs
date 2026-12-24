@@ -461,7 +461,7 @@ fn station_at(stations: &[Station], u: f32) -> (f32, f32) {
 }
 
 /// The two-sided cloth of `pieces` folded through `stations`.
-fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig) -> Model {
+fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig, lift: f32) -> Model {
     let point = |[u, v]: [f32; 2]| {
         let (offset, droop) = station_at(stations, u);
         rig.at(
@@ -470,8 +470,19 @@ fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig) -> Model {
             offset,
         )
     };
+    let [ax, ay, az] = rig.at(0.0, 0.0, 0.0);
+    let [bx, by, bz] = rig.at(0.0, 0.0, 1.0);
+    let across = [bx - ax, by - ay, bz - az];
     let mut model = Model::new();
+    let mut ranked: Vec<Paint> = Vec::new();
     for piece in pieces {
+        let rank = ranked
+            .iter()
+            .position(|&c| c == piece.colour)
+            .unwrap_or_else(|| {
+                ranked.push(piece.colour);
+                ranked.len() - 1
+            });
         for pair in stations.windows(2) {
             let &[(u0, ..), (u1, ..)] = pair else {
                 continue;
@@ -496,9 +507,28 @@ fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig) -> Model {
                     }],
                 });
             }
-            if !solid.faces.is_empty() {
-                model.add(solid.two_sided(), piece.colour.colour(), Look::Flat);
+            let &[p, q, r, ..] = solid.verts.as_slice() else {
+                continue;
+            };
+            let ([px, py, pz], [qx, qy, qz], [rx, ry, rz]) = (p, q, r);
+            let normal = [
+                (qy - py) * (rz - pz) - (qz - pz) * (ry - py),
+                (qz - pz) * (rx - px) - (qx - px) * (rz - pz),
+                (qx - px) * (ry - py) - (qy - py) * (rx - px),
+            ];
+            let facing: f32 = normal.iter().zip(across).map(|(n, a)| n * a).sum();
+            // Each colour stands `lift` proud of the one before on both sides: faces that
+            // only share an edge would otherwise fight for its pixels.
+            let step = rank as f32 * lift * facing.signum();
+            let front = solid.verts.len();
+            let mut both = solid.two_sided();
+            for (i, vert) in both.verts.iter_mut().enumerate() {
+                let side = if i < front { step } else { -step };
+                for (v, a) in vert.iter_mut().zip(across) {
+                    *v += a * side;
+                }
             }
+            model.add(both, piece.colour.colour(), Look::Flat);
         }
     }
     model
@@ -518,6 +548,7 @@ fn cloths(p: &Params, depth: f32, rig: Rig) -> Vec<Model> {
         })
         .into_iter()
         .collect();
+    let lift = (0.04 * depth).min(0.004);
     let mut out = Vec::new();
     if depth > 0.0 {
         let a = (0.33 * depth).min(0.05 * rig.run);
@@ -526,9 +557,9 @@ fn cloths(p: &Params, depth: f32, rig: Rig) -> Vec<Model> {
             .zip([0.0f32, 1.0, -1.0, 0.7, -0.35])
             .map(|(u, f)| (u, f * a, 0.07 * rig.height * u * u))
             .collect();
-        out.push(cloth_model(&all, &folded, rig));
+        out.push(cloth_model(&all, &folded, rig, lift));
     }
-    out.extend([&all, &no_detail, &base_only].map(|pieces| cloth_model(pieces, &FLAT, rig)));
+    out.extend([&all, &no_detail, &base_only].map(|pieces| cloth_model(pieces, &FLAT, rig, lift)));
     out
 }
 
@@ -686,7 +717,7 @@ mod tests {
         ];
         check_recipe::<Flag>(
             &cases,
-            &[(44, 2), (28, 0), (16, 0), (88, 0)],
+            &[(44, 2), (28, 2), (16, 2), (88, 0)],
             CheckOpts {
                 fit: Flag::FIT,
                 closed_solids: false,
@@ -733,24 +764,34 @@ mod tests {
 
     #[test]
     fn patterns_give_distinct_pieces() {
-        let mut signatures = Vec::new();
+        let mut seen: Vec<(Pattern, String)> = Vec::new();
         for (pattern, colours) in samples() {
-            if signatures.contains(&pattern) {
+            if seen.iter().any(|&(p, _)| p == pattern) {
                 continue;
             }
-            signatures.push(pattern);
             let pieces = partition(pattern, &colours, 0.4, true);
-            let mut colours_seen: Vec<Paint> = pieces.iter().map(|p| p.colour).collect();
-            colours_seen.sort_by_key(|c| c.name());
-            colours_seen.dedup();
             for colour in &colours {
                 assert!(
-                    colours_seen.contains(colour),
+                    pieces.iter().any(|p| p.colour == *colour),
                     "{pattern:?} misses {colour:?}"
                 );
             }
+            // Colours by their place in the row, so only the layout tells patterns apart.
+            let mut layout: Vec<String> = pieces
+                .iter()
+                .map(|p| {
+                    let place = colours.iter().position(|c| *c == p.colour);
+                    format!("{place:?} {:?}", p.poly)
+                })
+                .collect();
+            layout.sort();
+            let layout = layout.join(";");
+            for (other, drawn) in &seen {
+                assert_ne!(&layout, drawn, "{pattern:?} draws as {other:?}");
+            }
+            seen.push((pattern, layout));
         }
-        assert_eq!(signatures.len(), 14);
+        assert_eq!(seen.len(), 14);
     }
 
     #[test]

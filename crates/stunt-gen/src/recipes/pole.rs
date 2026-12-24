@@ -1,9 +1,12 @@
-//! Pole props (#2341): a four-way traffic light, a signal head, a lantern lamp, a guyed spire, a
-//! globe lamp, a windmill, a street lamp, a utility pole, a smokestack and an air-race pylon (#3086).
+//! Pole props (#2341): traffic lights, lamps, masts, a smokestack and two pylons.
+//!
+//! The kinds are a four-way traffic light, a signal head, a lantern lamp, a guyed spire, a globe
+//! lamp, a windmill, a street lamp, a utility pole, a smokestack, an air-race pylon (#3086) and a
+//! chequered pylon (#3447).
 //!
 //! Each kind builds in the final box orientation from closed boxes, the shared [`post`] part and,
 //! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's shaft and flag, and
-//! the smokestack's open walls), single-sided faces (the smokestack's lip and throat), a beam,
+//! the smokestack's open walls), single-sided faces (the smokestack's lip and throat, the chequered pylon's sides), a beam,
 //! rods and [`strut`]s; `features` add the utility pole's transformer, the traffic light's flared
 //! foot and the spire's guy lines.
 
@@ -233,7 +236,7 @@ fn chequered_pylon(b: Box3, colours: &[Paint], budget: &mut Budget, m: &mut Mode
         return;
     }
     let [cx, y0, cz] = b.bottom_center();
-    // The square of `share` of the box's footprint at height share `y`, from `-x -z`.
+    // The square of `share` of the box's footprint at height share `y`, from `-x +z`.
     let square = |share: f32, y: f32| {
         let (hw, hl, y) = (0.5 * share * w, 0.5 * share * l, y0 + y * h);
         [
@@ -280,8 +283,13 @@ fn chequered_pylon(b: Box3, colours: &[Paint], budget: &mut Budget, m: &mut Mode
                     at(col + 1, row + 1),
                     at(col, row + 1),
                 ];
-                if let Some(solid) = chequer.get_mut((face * 3 + col + row) % 2) {
-                    solid.append(facing(&cell, out));
+                let second_colour = (face * 3 + col + row) % 2;
+                // The second colour stands proud: faces that only share an edge would otherwise
+                // fight for its pixels.
+                let lift = if second_colour == 1 { 0.004 } else { 0.0 };
+                if let Some(solid) = chequer.get_mut(second_colour) {
+                    let [ox, _, oz] = out;
+                    solid.append(facing(&cell, out).translate([ox * lift, 0.0, oz * lift]));
                 }
             }
         }
