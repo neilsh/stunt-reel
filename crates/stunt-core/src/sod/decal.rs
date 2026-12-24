@@ -505,8 +505,8 @@ pub(crate) fn mark_decal(poly: &RawPolygon) -> RawPolygon {
 
 /// Candidate comparisons each decal pass makes before it stops looking. Polygons that all
 /// overlap in one plane, as a looping stream emits, would otherwise cost the square of their
-/// count. The most counted over the distinct corpus models in Lenient mode is 43,488, so this
-/// leaves a margin of over 90x.
+/// count. The most counted over the 3,664 distinct models of the cloud data root, in Lenient
+/// mode, is 43,488, so this leaves a margin of over 90x.
 const DECAL_COMPARISONS: usize = 1 << 22;
 
 /// Scans the polygon stream in draw order, flagging coplanar decals per `[I5]`.
