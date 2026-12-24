@@ -288,8 +288,10 @@ const switches = new Switches({
 /** What the fit running is doing, and where the landed models came from. */
 let fitNote = "";
 let modelsNote = "";
-/** The panel of the film load waiting for the open models. */
+/** The panel of the film load waiting for the open models. A Shapes change that waits has none. */
 let waitingPanel: Loading | null = null;
+/** A load of the menu's film held back by a library download, to make if that fails. */
+let loadOwed = false;
 
 function noteFit(note: string) {
   fitNote = note;
@@ -330,8 +332,8 @@ function fetchingFilm(film: Film): (failed: boolean) => void {
       return;
     }
     panel.hide();
-    // A film left waiting for the models gets its panel back.
-    if (failed) void resumeWaiting(true);
+    // The film this download was to replace: one waiting for the models gets its panel back.
+    if (failed && (loadOwed || waitingPanel)) void loadUnderStatus();
   };
 }
 
@@ -341,13 +343,23 @@ function downloading() {
   return !!panel?.film?.startsWith("lib:") && panel.steps.state("script") === "running";
 }
 
-/** Loads the film waiting for the open models, under the status line's message when `keep`. Not
- *  while a library film chosen since is downloading: that one plays, and if it does not, this does. */
-async function resumeWaiting(keep = false) {
-  if (!waitingForModels || downloading()) return;
+/** Loads the menu's film, unless a library film chosen since is downloading: that one takes its
+ *  place, and this load is owed if it fails. */
+async function loadUnlessDownloading(): Promise<boolean> {
+  if (!downloading()) return load();
+  loadOwed = true;
+  return false;
+}
+
+/** Loads the film waiting for the open models, if one is. */
+function resumeWaiting() {
+  if (waitingForModels) void loadUnlessDownloading();
+}
+
+/** Loads the menu's film and keeps the status line's message over it. */
+async function loadUnderStatus() {
   const [why, error] = [status.textContent ?? "", status.classList.contains("error")];
-  const loaded = load();
-  if (keep && ((await loaded) || waitingForModels)) say(why, error);
+  if ((await load()) || waitingForModels) say(why, error);
 }
 
 // Sound: the film's own effects, decoded from its .ALL archive into one buffer per sample,
@@ -534,6 +546,7 @@ function waitForLazy(film: string, ownFlm: Uint8Array | undefined) {
 function sayOpenModelsPending() {
   if (openState === "failed") {
     waitingPanel?.hide();
+    waitingPanel = null;
     say(`The open models could not load, so this film cannot play: ${openError}`, true);
   } else say("Fitting the open models for this film; it starts as soon as they are ready…");
 }
@@ -570,6 +583,7 @@ function modelsHere(film: string, ownFlm: Uint8Array | undefined, panel: Loading
 /** Says why the chosen film did not load, and puts the menu and address back on the one playing. */
 function loadFailed(why: string, panel: Loading) {
   panel.hide();
+  waitingPanel = null;
   waitingForModels = false; // or the playing film would restart when the models arrive
   if (loadedFilm) {
     filmSelect.value = loadedFilm;
@@ -584,6 +598,7 @@ function loadFailed(why: string, panel: Loading) {
 async function load(): Promise<boolean> {
   if (stopped) return false;
   const count = ++loadCount;
+  loadOwed = false;
   const film = filmSelect.value;
   const id = listedId();
   const info = id ? library?.film(id) : undefined;
@@ -722,7 +737,7 @@ function changeShapes() {
   }
   // The menu's film may never have loaded (it waited for the models, or they failed): load it now.
   if (step === "load") {
-    void load();
+    void loadUnlessDownloading();
     return;
   }
   waitingForModels = false;
@@ -770,7 +785,7 @@ function openModelsReady() {
   syncShapes();
   closeInspector(); // the panel's rows are the old models'
   // The chosen film and shapes load afresh: the waiting choice may not be the film playing.
-  void resumeWaiting();
+  resumeWaiting();
 }
 
 /** Gets the open models of the site's open-assets zip, every lazy zip asked for (#2491) and the
@@ -823,12 +838,12 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
       for (const zip of fresh) lazyAsked.splice(lazyAsked.indexOf(zip), 1);
       // The fit this one stopped is fitted again without it.
       if (!modelsLanded) startFit();
-      else void resumeWaiting();
+      else resumeWaiting();
       return;
     }
     if (reorder && modelsLanded) {
       say(`The open models could not be refitted for the new pack order, so the old ones stay: ${error}`, true);
-      void resumeWaiting();
+      resumeWaiting();
       return;
     }
     openState = "failed";
@@ -1549,7 +1564,7 @@ async function takeOwnFiles(
     return;
   }
   // A game folder changes the shapes and sounds a film can take: redraw the chosen film with them.
-  const reloaded = ((res.length > 0 && game) || soundsChanged) && (await load());
+  const reloaded = ((res.length > 0 && game) || soundsChanged) && (await loadUnlessDownloading());
   // The load's own message is replaced below, so say again what a film without an .ALL now plays.
   const note = reloaded && soundsChanged && !player.has_own_shapes() ? ` ${filmSelect.selectedOptions[0].text}:${soundNote()}` : "";
   const opened = parts.length > 2 ? `${parts.slice(0, -1).join("; ")}; and ${parts[parts.length - 1]}` : parts.join(" and ");

@@ -224,6 +224,47 @@ const WAIT = 90_000;
 
   context = await fresh();
   page = await open(context);
+  models = await held("**/open/*.zip");
+  await page.route(`**/${LONG}*`, (route) => route.fulfill({ status: 404, body: "" }));
+  await page.goto(PLAYER);
+  await loaded(page, "kit:CTRY");
+  await page.selectOption("#shapes", "open"); // the film plays on while this waits
+  await page.waitForFunction(() => !document.getElementById("films").hidden);
+  await choose(page, LONG);
+  await until(page, "the failed download", (s) => s.hidden && /ACCIDENT/.test(s.status));
+  await page.waitForTimeout(1500);
+  assert.equal((await state(page)).hidden, true, "a panel came back over the playing film");
+  assert.equal(await moving(page), true);
+  models();
+  done("a download that fails leaves a film with only a Shapes change waiting to play on");
+  await context.close();
+
+  context = await fresh();
+  page = await open(context);
+  models = await held("**/open/*.zip");
+  fail = undefined;
+  await page.route(`**/${LONG}*`, async (route) => {
+    await new Promise((resolve) => (fail = resolve));
+    await route.fulfill({ status: 404, body: "" });
+  });
+  await waiting(page);
+  await page.waitForFunction(() => !document.getElementById("films").hidden);
+  await choose(page, LONG);
+  await page.selectOption("#shapes", "own");
+  await page.waitForTimeout(1500);
+  seen = await state(page);
+  assert.deepEqual([seen.hidden, seen.film], [false, "kit:CTRY"], "the waiting film started under the download");
+  assert.match(seen.panels.at(-1).title, /ACCIDENT/);
+  while (!fail) await page.waitForTimeout(50);
+  fail();
+  seen = await loaded(page, "kit:INTRO");
+  assert.match(seen.status, /ACCIDENT/);
+  models();
+  done("a Shapes change under a download waits for it, and its film loads if that fails");
+  await context.close();
+
+  context = await fresh();
+  page = await open(context);
   const people = await held("**/open/open-people*");
   await page.goto(PLAYER);
   await loaded(page, "kit:CTRY");
