@@ -223,9 +223,9 @@ mod tests {
     #[test]
     fn the_tandem_portholes_lie_on_the_skin() {
         let size = [2.94, 1.92, 4.0];
-        let mesh = built_row(TANDEM_ROW, size, 2000);
+        let mesh = row_mesh::<Helicopter>(TANDEM_ROW, size, 0, 2000);
         // The canopy starts forward of the last window.
-        let glass: Vec<_> = corners_with(&mesh, parts::GLASS)
+        let glass: Vec<_> = corners_in(&mesh, parts::GLASS)
             .into_iter()
             .filter(|p| p[2] / size[2] + 0.5 < 0.75)
             .collect();
