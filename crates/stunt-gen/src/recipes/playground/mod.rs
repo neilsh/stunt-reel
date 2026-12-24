@@ -2,7 +2,7 @@
 //! sandbox with a bucket and a shovel (#2362), a picnic table on two trestles, and American-
 //! football goalposts.
 //!
-//! A swing set and a leaning parasol belong to the same family. All build from the box's
+//! A swing set belongs to the same family. All build from the box's
 //! fractions in the final box orientation, `x` across and `y` up. The
 //! slide's long axis is `z`, from the ladder at fraction 0 to the run-out at fraction 1, and the
 //! picnic table's long axis is also `z`. Kind is the only row parameter.
@@ -14,11 +14,9 @@ use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
 
 mod goalposts;
-mod parasol;
 mod swing;
 
 use goalposts::goalposts;
-use parasol::parasol;
 use swing::swing;
 
 /// The playground recipe.
@@ -39,8 +37,6 @@ pub enum Kind {
     Goalposts,
     /// A swing set: A-frames, two plank seats and a tyre swing.
     Swing,
-    /// A leaning parasol over a star plinth.
-    Parasol,
 }
 
 /// What a playground row says.
@@ -78,7 +74,6 @@ impl Recipe for Playground {
             Kind::PicnicTable => picnic_table(bounds, &mut budget, m),
             Kind::Goalposts => goalposts(bounds, &mut budget, m),
             Kind::Swing => swing(bounds, &mut budget, m),
-            Kind::Parasol => parasol(bounds, &mut budget, m),
         }
     }
 }
@@ -495,7 +490,6 @@ mod tests {
     const PICNIC_ROW: &str = r#"{ kind = "picnic_table" }"#;
     const GOALPOSTS_ROW: &str = r#"{ kind = "goalposts" }"#;
     const SWING_ROW: &str = r#"{ kind = "swing" }"#;
-    const PARASOL_ROW: &str = r#"{ kind = "parasol" }"#;
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -527,11 +521,10 @@ mod tests {
             recipe_case("picnic-table", PICNIC_ROW),
             recipe_case("goalposts", GOALPOSTS_ROW),
             recipe_case("swing", SWING_ROW),
-            recipe_case("parasol", PARASOL_ROW),
         ];
         check_recipe::<Playground>(
             &cases,
-            &[(36, 0), (85, 0), (64, 0), (20, 2), (40, 0), (77, 0)],
+            &[(36, 0), (85, 0), (64, 0), (20, 2), (40, 0)],
             CheckOpts {
                 fit: Playground::FIT,
                 closed_solids: false,
@@ -720,45 +713,6 @@ mod tests {
         );
         let generous = build_row(Playground::NAME, toml_row(SWING_ROW), &site(size, 2000))
             .expect("swing builds");
-        assert_eq!(
-            mesh.triangles.len(),
-            generous.triangles.len(),
-            "every piece is drawn at the row budget"
-        );
-    }
-
-    #[test]
-    fn parasol_canopy_leans_toward_plus_z() {
-        let size = [3.42, 3.90, 3.42];
-        let mesh = build_row(
-            Playground::NAME,
-            toml_row(PARASOL_ROW),
-            &site(size, budget(77, 0)),
-        )
-        .expect("parasol builds");
-        assert!(!mesh.triangles.is_empty(), "the parasol");
-        let red = corners_in(&mesh, swatch::RED);
-        assert!(!red.is_empty(), "the red gores");
-        let mut highest = [0.0, f32::NEG_INFINITY, 0.0];
-        let mut lowest = [0.0, f32::INFINITY, 0.0];
-        for p in &red {
-            if p[1] > highest[1] {
-                highest = *p;
-            }
-            if p[1] < lowest[1] {
-                lowest = *p;
-            }
-        }
-        assert!(
-            highest[2] < 0.0,
-            "the highest red vertex is on the -z side: {highest:?}"
-        );
-        assert!(
-            lowest[2] > 0.0,
-            "the lowest red vertex is on the +z side: {lowest:?}"
-        );
-        let generous = build_row(Playground::NAME, toml_row(PARASOL_ROW), &site(size, 2000))
-            .expect("parasol builds");
         assert_eq!(
             mesh.triangles.len(),
             generous.triangles.len(),

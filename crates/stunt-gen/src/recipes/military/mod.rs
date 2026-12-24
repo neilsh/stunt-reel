@@ -58,6 +58,8 @@ pub enum Kind {
     CruiseMissile,
     /// A tilted dish on a pedestal.
     RadarDish,
+    /// A tilted dish on a mast over a low square equipment hut.
+    RadarStation,
     /// A thin missile with two sets of fins, lying along the box.
     Missile,
     /// A missile resting on a launcher with a rail bed and legs.
@@ -335,6 +337,7 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Bomb => "bomb",
         Kind::CruiseMissile => "cruise_missile",
         Kind::RadarDish => "radar_dish",
+        Kind::RadarStation => "radar_station",
         Kind::Missile => "missile",
         Kind::RailMissile => "rail_missile",
         Kind::StandingMissile => "standing_missile",
@@ -396,6 +399,7 @@ impl Recipe for Military {
                 ordnance::cruise_missile(p, local_box, &mut budget, &mut local);
             }
             Kind::RadarDish => sites::radar_dish(p, site, local_box, &mut budget, &mut local),
+            Kind::RadarStation => sites::radar_station(p, local_box, &mut budget, &mut local),
             Kind::Missile => ordnance::missile(p, local_box, &mut budget, &mut local),
             Kind::RailMissile => ordnance::rail_missile(p, local_box, &mut budget, &mut local),
             Kind::StandingMissile => {
@@ -613,6 +617,8 @@ mod tests {
     const CRUISE_ROW: &str = r#"{ kind = "cruise_missile", paint = "olive", trim = "red" }"#;
     /// The 0x3E46 radar dish row.
     const DISH_ROW: &str = r#"{ kind = "radar_dish", paint = "grey" }"#;
+    /// The 0x3F36 radar station row.
+    const RADAR_STATION_ROW: &str = r#"{ kind = "radar_station", paint = "grey" }"#;
     /// The 0x07B9 anti-air vehicle row.
     const AA_ROW: &str = r#"{ kind = "aa_tank", paint = "olive", front = "s" }"#;
     /// The 0x3E16 medic tent row.
@@ -867,6 +873,7 @@ mod tests {
                 "cruise-missile-3E55",
                 r#"{ kind = "cruise_missile", paint = "white" }"#,
             ),
+            recipe_case::<Params>("radar-station-3F36", RADAR_STATION_ROW),
         ];
         cases.extend(
             ORDNANCE_ROWS
@@ -925,6 +932,7 @@ mod tests {
                 (2601, 0),
                 (2380, 0),
                 (80, 0),
+                (77, 0),
                 (8, 0),
                 (60, 0),
                 (52, 0),
@@ -1286,6 +1294,47 @@ mod tests {
             }
         }
         assert!(sum[1] > 0.0 && sum[2] > 0.0, "the face looks along {sum:?}");
+    }
+
+    #[test]
+    fn the_radar_station_dish_faces_plus_z_and_up() {
+        let params = Params {
+            kind: Kind::RadarStation,
+            paint: Paint::Grey,
+            trim: None,
+            front: None,
+            features: Vec::new(),
+        };
+        let size = [3.42, 3.90, 3.42];
+        let mesh = mesh_of(&params, size, 700, FitMode::Stretch);
+        assert!(!mesh.triangles.is_empty(), "the radar station");
+        let face_colours = [swatch::WHITE.0, swatch::CHROME.0];
+        let mut highest = [0.0, f32::NEG_INFINITY, 0.0];
+        let mut feed_tip_z = f32::NEG_INFINITY;
+        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            for (p, colour) in corners.iter().zip(colours) {
+                if face_colours.contains(colour) && p[1] > highest[1] {
+                    highest = *p;
+                }
+                if *colour == swatch::DARK_BLUE.0 {
+                    feed_tip_z = feed_tip_z.max(p[2]);
+                }
+            }
+        }
+        assert!(
+            highest[2] < 0.0,
+            "the highest dish vertex is on the -z side of the centre: {highest:?}"
+        );
+        assert!(
+            feed_tip_z > 0.0,
+            "the feed tip is on the +z side of the centre: {feed_tip_z}"
+        );
+        let generous = mesh_of(&params, size, 2000, FitMode::Stretch);
+        assert_eq!(
+            mesh.triangles.len(),
+            generous.triangles.len(),
+            "every piece is drawn at budget 700"
+        );
     }
 
     /// The height where a vertical ray down at `[x, z]` first meets `mesh`, if any.
