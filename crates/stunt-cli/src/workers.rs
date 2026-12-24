@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use stunt_score::parity_artifacts::merge_render_dirs;
 
 use crate::config::CliConfig;
+use crate::stdout_panic::{self, BROKEN_PIPE_EXIT};
 
 /// Directory under `--out-dir` holding the workers' stores while they render.
 const WORKERS_DIR: &str = "workers";
@@ -107,6 +108,10 @@ fn wait_all(children: &mut [Option<Child>]) -> Result<(), String> {
                 Ok(Some(status)) => {
                     *slot = None;
                     stop(children);
+                    // Stdout is shared, so its reader left the whole run.
+                    if status.code() == Some(i32::from(BROKEN_PIPE_EXIT)) {
+                        stdout_panic::closed();
+                    }
                     return Err(format!("worker {shard} {}", describe(status)));
                 }
                 Err(error) => {

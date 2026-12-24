@@ -1,0 +1,309 @@
+diff --git a/crates/stunt-core/src/sod/decal.rs b/crates/stunt-core/src/sod/decal.rs
+index 80fb4de..dfe808e 100644
+--- a/crates/stunt-core/src/sod/decal.rs
++++ b/crates/stunt-core/src/sod/decal.rs
+@@ -700,3 +700,67 @@ fn line_on_facet(line: &RawPolygon, line_facet: &Facet, base: &Facet, plane_tol:
+         plane_tol,
+     )
+ }
++
++// SCRATCH #1728: f64 shared-area "lone" decals.
++pub(crate) fn lone_decals(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f32) -> Vec<bool> {
++    let filled = |p: &RawPolygon| p.flags & VERTEX_FLAG_LINE == 0;
++    let facets: Vec<Facet> = polygons.iter().map(Facet::of).collect();
++    polygons
++        .iter()
++        .enumerate()
++        .map(|(at, p)| {
++            p.is_decal
++                && filled(p)
++                && p.vertices.len() >= 3
++                && !(0..at).any(|b| {
++                    filled(&polygons[b])
++                        && coplanar(&facets[at], &facets[b], normal_tol, plane_tol)
++                        && shared_area(p, &polygons[b], normal_axis(facets[at].normal)) > 1e-10
++                })
++        })
++        .collect()
++}
++
++fn shared_area(a: &RawPolygon, b: &RawPolygon, axis: usize) -> f64 {
++    let (i, j) = [(1, 2), (2, 0), (0, 1)][axis];
++    let project = |p: &RawPolygon| -> Vec<[f64; 2]> {
++        p.vertices.iter().map(|v| [f64::from(v[i]), f64::from(v[j])]).collect()
++    };
++    let area = |q: &[[f64; 2]]| {
++        (0..q.len())
++            .map(|k| {
++                let (m, n) = (q[k], q[(k + 1) % q.len()]);
++                m[0] * n[1] - n[0] * m[1]
++            })
++            .sum::<f64>()
++            / 2.0
++    };
++    let (mut out, clip) = (project(a), project(b));
++    if out.len() < 3 || clip.len() < 3 {
++        return 0.0;
++    }
++    let orient = area(&clip).signum();
++    if area(&clip) == 0.0 {
++        return 0.0;
++    }
++    for k in 0..clip.len() {
++        let (c, d) = (clip[k], clip[(k + 1) % clip.len()]);
++        let side = |p: [f64; 2]| orient * ((d[0] - c[0]) * (p[1] - c[1]) - (d[1] - c[1]) * (p[0] - c[0]));
++        let input = std::mem::take(&mut out);
++        for n in 0..input.len() {
++            let (p, q) = (input[n], input[(n + 1) % input.len()]);
++            let (sp, sq) = (side(p), side(q));
++            if sp >= 0.0 {
++                out.push(p);
++            }
++            if (sp >= 0.0) != (sq >= 0.0) {
++                let t = sp / (sp - sq);
++                out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
++            }
++        }
++        if out.len() < 3 {
++            return 0.0;
++        }
++    }
++    area(&out).abs()
++}
+diff --git a/crates/stunt-core/src/sod/tessellate.rs b/crates/stunt-core/src/sod/tessellate.rs
+index 45cf5ac..ff54a5f 100644
+--- a/crates/stunt-core/src/sod/tessellate.rs
++++ b/crates/stunt-core/src/sod/tessellate.rs
+@@ -19,7 +19,7 @@ use crate::contracts::shape::{
+ };
+ use crate::sod::SodError;
+ use crate::sod::collision::decode_collision;
+-use crate::sod::decal::{FxBuild, decal_ties, identify_coplanar_decals};
++use crate::sod::decal::{FxBuild, decal_ties, identify_coplanar_decals, lone_decals};
+ use crate::sod::vm::{Policy, RawPolygon, run_vm};
+ use crate::sod::{AngleBank, ShadeLight};
+ 
+@@ -118,20 +118,42 @@ pub(crate) fn build_tied_sod_model_ir(
+         ir.paint = Some(ListPaint::default());
+     }
+     let paint = ir.paint.is_some();
++    let mut lone = lone_decals(polygons, 1e-4, 1e-4);
++    if std::env::var("DBG_ONLY").is_ok_and(|d| !d.split(',').any(|m| name.contains(m))) {
++        lone.fill(false);
++    }
++    if let Ok(d) = std::env::var("DBG_FACE") {
++        for (k, x) in lone.iter_mut().enumerate() {
++            *x &= d.split(',').any(|f| f.parse() == Ok(k));
++        }
++    }
++    if std::env::var_os("DBG_LONE_LOG").is_some() {
++        let l: Vec<usize> = (0..lone.len()).filter(|&k| lone[k]).collect();
++        if !l.is_empty() {
++            eprintln!("LONE {name} {l:?}");
++        }
++        if std::env::var("DBG_DUMP").is_ok_and(|d| name.contains(&d)) {
++            for (k, p) in polygons.iter().enumerate() {
++                eprintln!("POLY {k} pal={} flags={} decal={} lone={} n={:?} v={:?}", p.palette_index, p.flags, p.is_decal, lone[k], p.normal, p.vertices);
++            }
++        }
++    }
++    let hide = std::env::var("DBG_HIDE").ok().filter(|h| h.split_once(':').is_some_and(|(m, _)| name.contains(m)));
+     for is_decal in [false, true] {
+         let matching_polys: Vec<Tessellated<'_>> = polygons
+             .iter()
+             .enumerate()
+-            .filter(|(_, p)| p.is_decal == is_decal)
++            .filter(|(at, p)| p.is_decal == is_decal && !hide.as_ref().is_some_and(|h| h.split_once(':').is_some_and(|(_, k)| k.parse() == Ok(*at))))
+             .map(|(at, p)| {
+                 let rank = ranks.as_ref().and_then(|r| r.get(at)).copied().unwrap_or(0);
+                 let place = arena_index(at);
+                 Tessellated {
+                     poly: p,
+                     tie: ties.get(at).copied().unwrap_or(false),
++                    lone: lone[at],
+                     rank,
+                     // A painted polygon welds only to itself.
+-                    weld: if paint { place.saturating_add(1) } else { rank },
++                    weld: if paint || lone[at] { place.saturating_add(1) } else { rank },
+                     place,
+                 }
+             })
+@@ -192,6 +214,7 @@ pub(crate) fn build_tied_sod_model_ir(
+ struct Tessellated<'a> {
+     poly: &'a RawPolygon,
+     tie: bool,
++    lone: bool,
+     rank: u32,
+     /// Vertices weld only within one value: the rank, or for a painted shape place + 1.
+     weld: u32,
+@@ -289,13 +312,14 @@ fn process_polygon_batch(
+     for &Tessellated {
+         poly,
+         tie,
++        lone,
+         rank,
+         weld,
+         place,
+     } in polys
+     {
+         let first_triangle = ir.indices.len() / 3;
+-        push_polygon(ir, poly, tie, rank, weld, weld_map);
++        push_polygon(ir, poly, tie, lone, rank, weld, weld_map);
+         if let Some(paint) = &mut ir.paint {
+             let added = (ir.indices.len() / 3).saturating_sub(first_triangle);
+             paint.places.extend(std::iter::repeat_n(place, added));
+@@ -329,6 +353,7 @@ fn push_polygon(
+     ir: &mut SodModelIr,
+     poly: &RawPolygon,
+     tie: bool,
++    lone_bit: bool,
+     rank: u32,
+     weld: u32,
+     weld_map: &mut WeldMap,
+@@ -376,7 +401,7 @@ fn push_polygon(
+                 palette_index,
+                 flags: poly.flags,
+                 scenery_class: 0,
+-                decal_tie: u8::from(tie),
++                decal_tie: u8::from(tie) | (u8::from(lone_bit) << 1),
+                 list_rank: rank,
+                 floor_bias: poly.floor_bias.get(corner).copied().unwrap_or(0.0),
+                 true_colour: [0; 4],
+diff --git a/crates/stunt-render/src/pipeline.rs b/crates/stunt-render/src/pipeline.rs
+index d239808..ceb19bd 100644
+--- a/crates/stunt-render/src/pipeline.rs
++++ b/crates/stunt-render/src/pipeline.rs
+@@ -163,6 +163,7 @@ pub(crate) struct RenderPipelines {
+     /// Decal mesh pipeline conforming to `[I5]`: hardware depth bias, `GreaterEqual` compare and
+     /// no depth write, so decals drawn in stream order cover the earlier ones on their base.
+     pub(crate) decal_pipeline: wgpu::RenderPipeline,
++    pub(crate) lone_pipeline: Option<wgpu::RenderPipeline>,
+     /// The decal pipeline without back-face culling, for an actor's ground shadow: its
+     /// faces are flattened onto the ground, so a face's winding there no longer says whether
+     /// it faces the eye, and culling dropped every face wound downward (a wing's underside)
+@@ -716,6 +717,30 @@ impl RenderPipelines {
+                     decal_depth_stencil.clone(),
+                 )
+             });
++            let lone_pipeline = (look == Look::Modern && std::env::var_os("DBG_LONE_DEPTH").is_some())
++                .then(|| {
++                    let mut t = targets.clone();
++                    for x in t.iter_mut().flatten() {
++                        x.write_mask = wgpu::ColorWrites::empty();
++                    }
++                    create_pipeline(
++                        device,
++                        "dbg_lone",
++                        Some(&pipeline_layout),
++                        vertex_state(&shader_module, "vs_lone", &vertex_buffers),
++                        fragment_state(&shader_module, scene_fragment, &t),
++                        model_primitive,
++                        wgpu::DepthStencilState {
++                            depth_write_enabled: Some(true),
++                            bias: wgpu::DepthBiasState {
++                                constant: -DECAL_DEPTH_BIAS_CONSTANT,
++                                slope_scale: -DECAL_DEPTH_BIAS_SLOPE_SCALE,
++                                clamp: 0.0,
++                            },
++                            ..decal_depth_stencil.clone()
++                        },
++                    )
++                });
+             // A painted actor's decal runs draw through `decal_pipeline`, whose state is the
+             // model primitive with the `[I5]` decal depth: the bias then decides only ties with
+             // other objects
+@@ -1006,6 +1031,7 @@ impl RenderPipelines {
+                 terrain_pipeline: join(terrain_pipeline),
+                 sprite_pipeline: join(sprite_pipeline),
+                 decal_pipeline: join(decal_pipeline),
++                lone_pipeline,
+                 shadow_pipeline: join(shadow_pipeline),
+                 edge_pipeline: join(edge_pipeline),
+                 edge_decal_pipeline: join(edge_decal_pipeline),
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index a05a678..f868276 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -2417,6 +2417,28 @@ impl SceneRenderer {
+         rpass.set_bind_group(2, bind_group, &[offset]);
+         rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+         let world = matches!(draw.target, Target::World { .. });
++        if decal_pass && let Some(lone) = pipelines.lone_pipeline.as_ref() && !draw.shadow {
++            // SCRATCH #1728: triangle by triangle, so a lone one blocks every later one.
++            for slice in meshes {
++                for k in 0..slice.index_count / 3 {
++                    let tri = GpuMeshSlice {
++                        index_offset: slice.index_offset + 3 * k,
++                        index_count: 3,
++                        ..*slice
++                    };
++                    let one = std::slice::from_ref(&tri);
++                    rpass.set_pipeline(&pipelines.decal_pipeline);
++                    model.draw_slices(rpass, one);
++                    rpass.set_pipeline(lone);
++                    model.draw_slices(rpass, one);
++                }
++                if world && slice.edge_count > 0 {
++                    rpass.set_pipeline(&pipelines.edge_decal_pipeline);
++                    model.draw_edges(rpass, std::slice::from_ref(slice), edge_instances);
++                }
++            }
++            return;
++        }
+         if decal_pass {
+             // A world decal slice's outline follows its own fill, so a later slice covers
+             // it as it covers the fill: the decal pass writes no depth to hide it ([I5]).
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index fa7fb30..9d546dc 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -659,7 +659,7 @@ const PROP_SLIDE_RAISED: f32 = 1.0;
+ // in front of faces that hide it; just above, far beyond, behind faces it hides
+ // (docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md).
+ fn held_prop_slide(in: VertexInput, eye: vec4<f32>, placed: vec4<f32>, slid: vec4<f32>) -> vec4<f32> {
+-    if (in.attr.z != SCENERY_PROP || in.attr.w != 0u || model.layer.y != 0u
++    if (in.attr.z != SCENERY_PROP || (in.attr.w & 1u) != 0u || model.layer.y != 0u
+         || placed.w <= 0.0 || slid.w <= 0.0
+         || eye.y <= model.model_matrix[3].y + PROP_SLIDE_RAISED
+         || (slid.w >= PROP_SLIDE_PULL_MIN * placed.w && slid.w <= PROP_SLIDE_PUSH_MAX * placed.w)) {
+@@ -750,7 +750,7 @@ fn slide_normal(in: VertexInput) -> vec3<f32> {
+         n = cross(in.normal, in.apex.xyz - in.position);
+     }
+     let eye_n = (model.model_matrix * vec4<f32>(n, 0.0)).xyz;
+-    let decal_tie = in.attr.z == SCENERY_PROP && in.attr.w != 0u;
++    let decal_tie = in.attr.z == SCENERY_PROP && (in.attr.w & 1u) != 0u;
+     let world = in.attr.z != 0u && !decal_tie;
+     if (model.layer.y != 0u || world || dot(eye_n, eye_n) == 0.0
+         || abs(eye_n.y) >= NEAR_HORIZONTAL * length(eye_n)) {
+@@ -1427,7 +1427,7 @@ fn terrain_vertex(in: VertexInput) -> TerrainVertexOutput {
+     if (in.true_colour.a > 0.5 && model.layer.y == 0u) {
+         colour = pack4x8unorm(in.true_colour);
+     }
+-    out.tie_class_shadow = vec4<u32>(in.attr.w, in.attr.z, model.layer.y, colour);
++    out.tie_class_shadow = vec4<u32>(in.attr.w & 1u, in.attr.z, model.layer.y, colour);
+     return out;
+ }
+ 
+@@ -4494,7 +4494,7 @@ fn diagnostic_vertex(in: VertexInput) -> DiagnosticVertexOutput {
+     out.eye_pos = v.eye_pos;
+     out.normal = v.normal;
+     out.disc = v.disc;
+-    out.decal_tie = in.attr.w;
++    out.decal_tie = in.attr.w & 1u;
+     out.scenery_class = in.attr.z;
+     out.shadow = model.layer.y;
+     out.edge = 0u;
+@@ -4826,3 +4826,13 @@ fn fs_sky_diagnostic_plane(in: SkyVertexOutput) -> PlaneOutput {
+     out.plane = vec2<u32>(sky_index(in.ndc), 0u);
+     return out;
+ }
++
++// SCRATCH #1728: a lone decal's depth only.
++@vertex
++fn vs_lone(in: VertexInput) -> ModernVertexOutput {
++    var out = modern_lamp_vertex(in);
++    if ((in.attr.w & 2u) == 0u) {
++        out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 0.0);
++    }
++    return out;
++}

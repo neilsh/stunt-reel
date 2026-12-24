@@ -10,7 +10,7 @@ use crate::parts::cable::strut;
 use crate::parts::post::post;
 use crate::parts::truss::{self, Pattern};
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, dot, facet, rod, taper_sides};
+use crate::solid::{Caps, Round, SideShading, dot, facet, rod, taper_sides};
 
 /// The harbour recipe.
 #[derive(Clone, Copy, Debug)]
@@ -707,14 +707,15 @@ fn pier_light(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, deck);
     let (cx, cz) = (0.88, 0.925);
     // A ring of `sides` corners about the head, `rx` and `rz` shares of the box wide.
-    let ring = |sides: u8, rx: f32, rz: f32, y: f32| -> Vec<[f32; 3]> {
-        (0..sides)
-            .map(|k| {
-                let turn = (f32::from(k) + 0.3) / f32::from(sides) * std::f32::consts::TAU;
-                let (sin, cos) = turn.sin_cos();
-                b.point_at([cx + rx * cos, y, cz + rz * sin])
-            })
-            .collect()
+    let ring = |sides: u8, rx: f32, rz: f32, y: f32| {
+        Round {
+            axis: Axis::Y,
+            centre: b.point_at([cx, y, cz]),
+            radii: [rx * b.width(), rz * b.length()],
+            sides: usize::from(sides),
+            turn: 0.3,
+        }
+        .ring(0.0, 1.0)
     };
     let round = |sides: u8, [x0, z0]: [f32; 2], [x1, z1]: [f32; 2], y: [f32; 2], colour| {
         let mut model = Model::new();

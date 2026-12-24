@@ -3,7 +3,7 @@
 //!
 //! Both rotors turn on the propeller word, and no tail rotor.
 
-use super::parts::{self, Arm, BLADE, GLASS, OVAL, Rotor, SECTION, hull, lofted, scale};
+use super::parts::{self, Arm, BLADE, GLASS, OVAL, Rotor, SECTION, hull, lofted, pane, scale};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -26,23 +26,21 @@ const FORWARD: [Arm; 3] = [
     ([-SIN_60, 0.5], [0.5, SIN_60]),
 ];
 
+/// The fuselage stations, `[z, bottom, top, half width]` in box shares.
+const FUSELAGE: [[f32; 4]; 7] = [
+    [0.030, 0.440, 0.540, 0.050],
+    [0.130, 0.340, 0.585, 0.125],
+    [0.250, 0.180, 0.585, 0.165],
+    [0.500, 0.160, 0.585, 0.170],
+    [0.750, 0.160, 0.585, 0.170],
+    [0.885, 0.175, 0.545, 0.150],
+    [0.968, 0.240, 0.400, 0.070],
+];
+
 /// Builds the tandem into `m`, in budget order.
 pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     let k = scale(b, DRAWN);
-    let fuselage = hull(
-        b,
-        &SECTION,
-        0.5,
-        &[
-            [0.030, 0.440, 0.540, 0.050],
-            [0.130, 0.340, 0.585, 0.125],
-            [0.250, 0.180, 0.585, 0.165],
-            [0.500, 0.160, 0.585, 0.170],
-            [0.750, 0.160, 0.585, 0.170],
-            [0.885, 0.175, 0.545, 0.150],
-            [0.968, 0.240, 0.400, 0.070],
-        ],
-    );
+    let fuselage = hull(b, &SECTION, 0.5, &FUSELAGE);
     m.try_add_solid(budget, fuselage, BODY, Look::Flat);
     pylon(
         b,
@@ -195,24 +193,25 @@ fn pylon(b: Box3, budget: &mut Budget, m: &mut Model, levels: &[[f32; 4]]) {
     );
 }
 
+/// How far a porthole stands off the skin, in metres: one depth step at about 90 m,
+/// where a window is only a few pixels.
+const PROUD: f32 = 0.005;
+
 /// Adds three six-sided windows along each side of the cabin.
 fn portholes(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
     for side in [-1.0f32, 1.0] {
         for z in [0.37f32, 0.52, 0.67] {
-            let c = b.point_at([0.5 + side * 0.170, 0.335, z]);
             let outline: Vec<[f32; 2]> = (0..6)
                 .map(|i| {
                     let (sin, cos) = (std::f32::consts::TAU * i as f32 / 6.0).sin_cos();
-                    [c[1] + sin * 0.085 * k, c[2] + cos * 0.11 * k]
+                    [
+                        0.355 + sin * 0.085 * k / b.height(),
+                        z + cos * 0.11 * k / b.length(),
+                    ]
                 })
                 .collect();
-            let proud = c[0] + side * 0.022 * k;
-            let sunk = c[0] - side * 0.03 * k;
-            if let Some(window) = Profile::poly(&outline).ok().and_then(|p| {
-                Solid::extrude(&p, Axis::X, proud.min(sunk)..proud.max(sunk), Caps::Both).ok()
-            }) {
-                m.try_add_solid(budget, window, GLASS, Look::Flat);
-            }
+            let window = pane(b, &FUSELAGE, side, PROUD * k, &outline, [BODY, GLASS]);
+            m.try_add(budget, window);
         }
     }
 }

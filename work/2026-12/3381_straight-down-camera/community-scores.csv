@@ -1,0 +1,5 @@
+film,ssim_before,ssim_after,iou_after
+twars2-a,0.663,0.850,0.995
+egalloc-egalloc1,0.825,0.864,0.997
+collage5-col5-6,0.895,0.928,0.905
+collage3-col3-1,0.878,0.884,0.915
