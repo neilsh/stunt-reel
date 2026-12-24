@@ -3,7 +3,7 @@
 use crate::island_palette::IslandPalette;
 use std::cell::RefCell;
 use std::collections::hash_map::Entry;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -14,7 +14,7 @@ use crate::anchor::{AnchorPoint, parse_anchor_table};
 use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
 use crate::contracts::{
     ActorTransform, BankVariables, CameraTransform, MaterialTable, PaletteControls, ShapeExtent,
-    SodModelIr,
+    SodModelIr, palette::PALETTE_CONTROL_FULL,
 };
 use crate::credits::CreditLines;
 use crate::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline, FlmError};
@@ -34,7 +34,10 @@ use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
     BLAST_REST_METRES, BlastDraw, BlastGround, BlastSite, BlastWords, blast_solids, is_blast,
 };
-use super::detail::{CameraPath, DetailSource, add_placed_extents};
+use super::detail::{CameraPath, DetailSource, DetailWorld, add_placed_extents};
+use super::flown::{
+    FLOWN_BLAST_SIZE, FlownActor, FlownBlast, blast_cel, replace_slot, water_index,
+};
 use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, ImpactMotions, Impacts, last_painted};
 use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
@@ -516,6 +519,8 @@ struct FoundBlast {
     size: f32,
     word: u16,
     image_id: Option<u16>,
+    /// The age when the caller knows it; `None` reads it from the film's words.
+    age: Option<f32>,
 }
 
 /// A smoke puff [`FilmScene::sprite_draws`] found, before [`FilmScene::smoke`] gathers it into
@@ -531,6 +536,11 @@ pub enum WorldFrom {
     Resident(Box<World>),
     /// The scene has none: for a load that only wants its [`DetailSource`].
     Nothing,
+    /// The load builds it, seen also from these cameras.
+    ///
+    /// They are not the film's: they widen what the world places and which `RES` shapes are
+    /// decoded, but join no detail window. The features island ignores them.
+    Around(Vec<CameraTransform>),
 }
 
 /// What [`FilmScene::load_building`] built its world from, for a [`DetailSource`].
@@ -978,7 +988,11 @@ impl FilmScene {
             .iter()
             .map(|slice| slice.record.camera)
             .collect();
-        let path = CameraPath::new(&cameras);
+        let extra = match &world {
+            WorldFrom::Around(extra) => extra.as_slice(),
+            _ => &[],
+        };
+        let path = CameraPath::new(&[cameras.as_slice(), extra].concat());
         // The scenery's placements when choosing the shapes walked it already, and how long
         // that walk took, which counts toward the world build.
         let mut placements = None;
@@ -1053,7 +1067,7 @@ impl FilmScene {
         let mut materials = MaterialTable::default();
         let mut materials_dropped = adopt_materials(&mut materials, &mut decoded.shapes);
         let world_started = Instant::now();
-        let builds = matches!(world, WorldFrom::Build);
+        let builds = matches!(world, WorldFrom::Build | WorldFrom::Around(_));
         let world = if let WorldFrom::Resident(world) = world {
             Some(*world)
         } else if !builds {
@@ -1280,7 +1294,7 @@ impl FilmScene {
     /// [`Self::frame`] draws it.
     #[must_use]
     pub fn frame_from(&self, tick: f32, camera: &CameraTransform) -> SceneFrame {
-        self.frame_with(tick, 0, None, Some(camera))
+        self.frame_with(tick, 0, None, Some(camera), None)
     }
 
     /// Samples the scene at `tick` with word `0x12` taking var 10's change over the
@@ -1289,7 +1303,66 @@ impl FilmScene {
     /// (`research/playone-exe/angle-bank.md` section 4.1).
     #[must_use]
     pub fn frame_spanned(&self, tick: f32, bank_span: u32, arm: Option<RotorArm>) -> SceneFrame {
-        self.frame_with(tick, bank_span, arm, None)
+        self.frame_with(tick, bank_span, arm, None, None)
+    }
+
+    /// [`Self::frame_from`] with `flown` in place of its slot, or beside the others where the
+    /// film has dropped it.
+    ///
+    /// The film's impact dust for that slot is left out, the film's fade is ignored (its day or
+    /// night kept), and a crash adds its explosion.
+    #[must_use]
+    pub fn frame_flown(
+        &self,
+        tick: f32,
+        camera: &CameraTransform,
+        flown: &FlownActor,
+    ) -> SceneFrame {
+        self.frame_with(tick, 0, None, Some(camera), Some(flown))
+    }
+
+    /// The height of the terrain at `p`'s `x` and `z`, of the surfaces there the one nearest
+    /// its height; 0 off the map and without a world.
+    #[must_use]
+    pub fn ground_height(&self, p: [f32; 3]) -> f32 {
+        let [x, y, z] = p;
+        self.world
+            .as_ref()
+            .map_or(0.0, |w| w.ground_plane(x, z, y).height_at(x, z))
+    }
+
+    /// Whether the surface at `p` is water: no terrain there, or a water colour painted there.
+    /// `false` without a world.
+    ///
+    /// Slower than [`Self::ground_height`], which it need not be asked with: ask at a touch.
+    #[must_use]
+    pub fn ground_is_water(&self, p: [f32; 3]) -> bool {
+        let Some(world) = &self.world else {
+            return false;
+        };
+        let [x, y, z] = p;
+        world.ground_colours(x, z, y).is_empty() || {
+            let ranks = world.ground_order.ranks(dos_axes(p));
+            self.ground_colour(p, &ranks).is_some_and(water_index)
+        }
+    }
+
+    /// The scene's world, with what another scene of the same film lacks to draw it
+    /// ([`Self::adopt_detail_shapes`], [`Self::swap_world`]); `None` without a world.
+    #[must_use]
+    pub fn into_detail_world(mut self) -> Option<DetailWorld> {
+        let world = self.world.take()?;
+        add_placed_extents(&mut self.placed_extents, &world, &self.shapes);
+        let facing: BTreeSet<u16> = world.view_facing.iter().map(|prop| prop.shape).collect();
+        let facing_shapes = facing
+            .into_iter()
+            .filter_map(|id| self.shapes.remove(&id).map(|shape| (id, shape)))
+            .collect();
+        Some(DetailWorld {
+            world,
+            facing_shapes,
+            placed_extents: self.placed_extents,
+        })
     }
 
     fn frame_with(
@@ -1298,9 +1371,10 @@ impl FilmScene {
         bank_span: u32,
         arm: Option<RotorArm>,
         camera: Option<&CameraTransform>,
+        flown: Option<&FlownActor>,
     ) -> SceneFrame {
         let world = self.world.is_some();
-        let Some(record) = self.timeline.sample(tick) else {
+        let Some(mut record) = self.timeline.sample(tick) else {
             return SceneFrame {
                 tick,
                 view: ViewCamera::default(),
@@ -1318,6 +1392,9 @@ impl FilmScene {
                 spin: SpinClock::default(),
             };
         };
+        if let Some(flown) = flown {
+            replace_slot(&mut record.actors, &flown.now);
+        }
         let camera = camera.unwrap_or(&record.camera);
         let eye = camera.eye;
         let heading = camera_heading(camera);
@@ -1331,7 +1408,13 @@ impl FilmScene {
         let previous_actors = self
             .timeline
             .sample((tick - SHADOW_PROBE_PREVIOUS_TICKS).max(0.0))
-            .map(|record| record.actors);
+            .map(|record| {
+                let mut actors = record.actors;
+                if let Some(flown) = flown {
+                    replace_slot(&mut actors, &flown.before);
+                }
+                actors
+            });
         let mut actors: Vec<ActorDraw> = record
             .actors
             .iter()
@@ -1435,8 +1518,14 @@ impl FilmScene {
                 bank: AngleBank::REST,
             });
         }
-        let (sprites, found, puffs) =
+        let (mut sprites, mut found, puffs) =
             self.sprite_draws(tick, camera, &record.actors, &actors, banks);
+        if let Some(flown) = flown
+            && let Some(blast) = flown.blast
+        {
+            let slot = (flown.now.actor_id, flown.now.shape_id);
+            self.add_flown_blast(slot, blast, &actors, &mut sprites, &mut found);
+        }
         let moving = if found.is_empty() && puffs.is_empty() {
             Vec::new()
         } else {
@@ -1448,13 +1537,19 @@ impl FilmScene {
             .map_or_default(|w| w.ground_order.ranks(dos_axes(camera.eye)));
         let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks);
         let smoke = self.smoke(&puffs, &actors, &view_facing, &moving);
-        let impacts = self.impact_draws(
+        let mut impacts = self.impact_draws(
             tick,
             &actors,
             &view_facing,
             previous_actors.as_deref(),
             &terrain_ranks,
         );
+        let mut palette = record.palette;
+        if let Some(flown) = flown {
+            impacts.retain(|draw| draw.impact.slot != flown.now.actor_id);
+            palette.brightness = PALETTE_CONTROL_FULL;
+            palette.saturation = PALETTE_CONTROL_FULL;
+        }
         // After the particles, whose solids already hold the placement it stands for.
         let mut view_facing = view_facing;
         view_facing.extend(self.placement_draw(eye, heading));
@@ -1469,7 +1564,7 @@ impl FilmScene {
             smoke,
             impacts,
             view_facing,
-            palette: record.palette,
+            palette,
             credits: self.timeline.credits_at(tick).cloned(),
             terrain_ranks,
             spin: SpinClock {
@@ -1485,6 +1580,57 @@ impl FilmScene {
                             .unwrap_or(0)
                     }),
             },
+        }
+    }
+
+    /// Adds the explosion of a flown plane, film slot `slot`: its cel to `sprites` when the
+    /// scene holds one, and, with [`Self::with_blasts`], itself to `found`; both kept in
+    /// actor order.
+    fn add_flown_blast(
+        &self,
+        slot: super::blast::BlastSlot,
+        blast: FlownBlast,
+        draws: &[ActorDraw],
+        sprites: &mut Vec<SpriteDraw>,
+        found: &mut Vec<FoundBlast>,
+    ) {
+        let source = DrawSource::Actor(slot.0);
+        // A plane whose shape the scene lacks is not drawn; its explosion still is.
+        let actor = draws
+            .iter()
+            .position(|d| d.source == source)
+            .unwrap_or(usize::MAX);
+        let image_id = blast_cel(&self.images, blast.age);
+        if self.blasts {
+            let at = found.partition_point(|b| b.actor <= actor);
+            found.insert(
+                at,
+                FoundBlast {
+                    slot,
+                    actor,
+                    // No shape holds this sprite, so no ordinal of one clashes with it.
+                    ordinal: u16::MAX,
+                    centre: blast.at,
+                    size: FLOWN_BLAST_SIZE,
+                    word: 0,
+                    image_id,
+                    age: Some(blast.age),
+                },
+            );
+        }
+        if let Some(image_id) = image_id {
+            let at = sprites.partition_point(|s| s.actor <= actor);
+            sprites.insert(
+                at,
+                SpriteDraw {
+                    image_id,
+                    centre: blast.at,
+                    size: FLOWN_BLAST_SIZE,
+                    actor,
+                    after: None,
+                    blend: None,
+                },
+            );
         }
     }
 
@@ -1534,6 +1680,7 @@ impl FilmScene {
                         size: sprite.size,
                         word: phase,
                         image_id,
+                        age: None,
                     });
                 }
                 if self.smoke && is_smoke(sprite) {
@@ -1602,7 +1749,10 @@ impl FilmScene {
                     centre: blast.centre,
                     size: blast.size,
                     word: blast.word,
-                    age: cache.words.age(blast.slot, tick).unwrap_or(0.0),
+                    age: blast
+                        .age
+                        .or_else(|| cache.words.age(blast.slot, tick))
+                        .unwrap_or(0.0),
                     image_id: blast.image_id,
                     ground_colour: self.ground_colour(blast.centre, ranks),
                     ground: self.ground_round(blast.centre, blast.size),

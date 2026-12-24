@@ -19,6 +19,7 @@ mod bank;
 mod blast;
 mod detail;
 mod film;
+mod flown;
 mod impact;
 mod labels;
 mod projection;
@@ -40,6 +41,7 @@ pub use self::film::{
     ActorDraw, CelBlend, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport,
     SpriteDraw, WorldFrom, WorldStats,
 };
+pub use self::flown::{FLOWN_BLAST_SIZE, FlownActor, FlownBlast};
 pub use self::impact::{
     IMPACT_CHANGE_MPS, IMPACT_DUST_SIZE, IMPACT_FALL_MPS, IMPACT_JUMP_MPS, IMPACT_LIFE_TICKS,
     IMPACT_NEAR_METRES, IMPACT_REST_TICKS, Impact, ImpactDraw, Impacts,
