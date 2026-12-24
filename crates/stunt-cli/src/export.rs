@@ -52,7 +52,7 @@ struct Options {
     #[arg(long, requires = "animate")]
     no_lens_pointer: bool,
     /// Directory searched first for ANCHORPT.DAT, MAP.BIN and SCENERY.scn
-    #[arg(long, value_name = "DIR")]
+    #[arg(long, value_name = "DIR", value_parser = crate::scene::parse_existing_dir)]
     sidata: Option<PathBuf>,
     /// Output file
     #[arg(long, value_name = "FILE.GLB")]

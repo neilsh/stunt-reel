@@ -189,6 +189,12 @@ fn main() -> ExitCode {
             }
         }
     };
+    if let Some(dir) = &config.sidata_dir
+        && let Err(e) = scene::existing_dir(dir)
+    {
+        eprintln!("[stuntreel error] --sidata {e}");
+        return ExitCode::FAILURE;
+    }
     let sources = SceneSources {
         open_models: open_model.as_ref(),
         flm: config.flm_path.as_deref(),

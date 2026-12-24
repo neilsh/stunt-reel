@@ -198,7 +198,7 @@ enum Cmd {
         #[arg(long, value_name = "DIR")]
         res: PathBuf,
         /// Directory holding the island's scenery data, ANCHORPT.DAT included
-        #[arg(long, value_name = "DIR")]
+        #[arg(long, value_name = "DIR", value_parser = crate::scene::parse_existing_dir)]
         sidata: Option<PathBuf>,
         /// Output file
         #[arg(long, value_name = "F.GLB")]
