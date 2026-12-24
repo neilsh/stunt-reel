@@ -16,22 +16,28 @@ pub(super) fn swing(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         ]
     };
 
-    // Two A-frames, outer faces at the box edges: legs splayed from feet by the side faces to
-    // an apex at `fy` 0.95, extended a little into the top beam so the ends stay buried in it.
+    // The end caps are the widest thing at the top, so the beam sits just under the box top.
+    let cap_half = 0.04f32.min(width / 12.0).min(depth / 10.0);
+    let beam_half = 0.75 * cap_half;
+    let beam_cy = 1.0 - cap_half / height;
+
+    // Two A-frames, set in from the box sides so their foot pads and the beam's end caps stand
+    // proud of them: legs splayed to an apex at the beam, ending inside it.
     let leg_half = 0.025f32.min(width / 12.0).min(depth / 12.0);
     let foot_fy = 0.02;
-    let apex_fy = 0.95;
-    let end_xs = [leg_half / width, 1.0 - leg_half / width];
+    let foot_fz = 0.08f32;
+    let leg_x = 0.04f32.min(width / 8.0);
+    let end_xs = [leg_x / width, 1.0 - leg_x / width];
     for fx_c in end_xs {
-        for fz_foot in [0.032f32, 0.968] {
+        for fz_foot in [foot_fz, 1.0 - foot_fz] {
             let [foot_x, foot_y, foot_z] = at(fx_c, foot_fy, fz_foot);
-            let [apex_x, apex_y, apex_z] = at(fx_c, apex_fy, 0.5);
+            let [apex_x, apex_y, apex_z] = at(fx_c, beam_cy, 0.5);
             let [dx, dy, dz] = [apex_x - foot_x, apex_y - foot_y, apex_z - foot_z];
             let len = (dx * dx + dy * dy + dz * dz).sqrt().max(1e-6);
             let top = [
-                apex_x + dx / len * 0.05,
-                apex_y + dy / len * 0.05,
-                apex_z + dz / len * 0.05,
+                apex_x + dx / len * 0.01,
+                apex_y + dy / len * 0.01,
+                apex_z + dz / len * 0.01,
             ];
             let foot = [foot_x, foot_y, foot_z];
             m.try_add_solid(
@@ -43,15 +49,14 @@ pub(super) fn swing(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
 
-    // The top beam along `x` at the apex, its top flush with the top of the box.
-    let beam_half = 0.03f32.min(width / 12.0).min(depth / 10.0);
-    let beam_cy = 1.0 - beam_half / height;
+    // The top beam along `x` at the apex, its ends inside the caps.
+    let beam_end = 0.01 / width;
     let beam_centre = at(0.5, beam_cy, 0.5);
     m.try_add_solid(
         budget,
         Solid::beam(
-            at(0.0, beam_cy, 0.5),
-            at(1.0, beam_cy, 0.5),
+            at(beam_end, beam_cy, 0.5),
+            at(1.0 - beam_end, beam_cy, 0.5),
             [0.0, 0.0, 1.0],
             beam_half,
         ),
@@ -132,8 +137,8 @@ pub(super) fn swing(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 
     // A horizontal tie on each A-frame at `fy` 0.42, its ends buried in the legs there.
     let tie_half = 0.02f32.min(width / 12.0).min(depth / 12.0);
-    let tie_t = (0.42 - foot_fy) / (apex_fy - foot_fy);
-    let leg_fz = 0.032 + tie_t * (0.5 - 0.032);
+    let tie_t = (0.42 - foot_fy) / (beam_cy - foot_fy);
+    let leg_fz = foot_fz + tie_t * (0.5 - foot_fz);
     let tie_inset = 0.016 / depth;
     for fx_c in end_xs {
         m.try_add_solid(
@@ -150,7 +155,7 @@ pub(super) fn swing(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 
     // A flat foot pad under each leg, the leg's buried foot inside it.
-    let pad_xw = (0.13 / width).min(0.4);
+    let pad_xw = (0.10 / width).min(0.4);
     let pad_zd = (0.20 / depth).min(0.6);
     let pad_top = (0.05 / height).min(0.2);
     for (fx0, fx1) in [(0.0f32, pad_xw), (1.0 - pad_xw, 1.0)] {
@@ -164,15 +169,17 @@ pub(super) fn swing(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
 
-    // A small chunky cap on each end of the top beam, flush with its top.
+    // A chunky cap on each end of the top beam, its top the top of the box.
     let cap_x = (0.04 / width).min(0.1);
-    let cap_lo_fy = ((height - beam_half - 0.038) / height).max(0.0);
-    let cap_fz = 0.038 / depth;
+    let cap_fy = (2.0 * cap_half) / height;
+    let cap_fz = cap_half / depth;
     for (fx0, fx1) in [(0.0f32, cap_x), (1.0 - cap_x, 1.0)] {
         m.try_add_solid(
             budget,
-            taper_box([0.0; 4], true)
-                .fit(at(fx0, cap_lo_fy, 0.5 - cap_fz), at(fx1, 1.0, 0.5 + cap_fz)),
+            taper_box([0.0; 4], true).fit(
+                at(fx0, 1.0 - cap_fy, 0.5 - cap_fz),
+                at(fx1, 1.0, 0.5 + cap_fz),
+            ),
             swatch::YELLOW,
             Look::Flat,
         );

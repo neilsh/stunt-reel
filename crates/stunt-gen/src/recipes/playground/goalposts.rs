@@ -79,12 +79,12 @@ pub(super) fn goalposts(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
 
-    // The padded base: a capped 8-sided sleeve about 0.34 m wide and the full depth, round the
+    // The padded base: a capped 8-sided sleeve about 0.34 m wide and most of the depth, round the
     // central post from the floor to `fy` 0.17.
     let pad_w = (0.34 / width).min(0.80);
     if let Ok(pad) = octagon(
-        at(0.5 - pad_w / 2.0, 0.0, 0.0),
-        at(0.5 + pad_w / 2.0, 0.17, 1.0),
+        at(0.5 - pad_w / 2.0, 0.0, 0.08),
+        at(0.5 + pad_w / 2.0, 0.17, 0.92),
     ) {
         m.try_add_solid(budget, pad, swatch::BLUE, Look::Flat);
     }
@@ -93,7 +93,7 @@ pub(super) fn goalposts(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let band_w = (0.38 / width).min(0.84);
     if let Ok(band) = octagon(
         at(0.5 - band_w / 2.0, 0.13, 0.0),
-        at(0.5 + band_w / 2.0, 0.17, 1.0),
+        at(0.5 + band_w / 2.0, 0.16, 1.0),
     ) {
         m.try_add_solid(budget, band, swatch::WHITE, Look::Flat);
     }

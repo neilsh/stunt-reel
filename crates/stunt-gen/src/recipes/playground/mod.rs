@@ -665,13 +665,19 @@ mod tests {
         )
         .expect("goalposts build");
         assert!(!mesh.triangles.is_empty(), "the goalposts");
+        // Each triangle's bounds, not only its corners: a panel across the mouth has every
+        // corner outside it.
         for (corners, _) in &mesh.triangles {
-            for p in corners {
-                assert!(
-                    !(p[0].abs() < 1.6 && p[1] > 1.8),
-                    "vertex in the goal mouth: {p:?}",
-                );
-            }
+            let lo = |axis: usize| corners.iter().fold(f32::INFINITY, |v, p| v.min(p[axis]));
+            let hi = |axis: usize| {
+                corners
+                    .iter()
+                    .fold(f32::NEG_INFINITY, |v, p| v.max(p[axis]))
+            };
+            assert!(
+                !(lo(0) < 1.6 && hi(0) > -1.6 && hi(1) > 1.8),
+                "triangle in the goal mouth: {corners:?}",
+            );
         }
         let generous = build_row(Playground::NAME, toml_row(GOALPOSTS_ROW), &site(size, 2000))
             .expect("goalposts build");
