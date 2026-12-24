@@ -1788,6 +1788,9 @@ struct ModernUniform {
     // [1] the zenith sky's multiplier, w the share of window panes lit; [2] the horizon's warm
     // colour, w its strength; [3] the fill's multiplier, w the lamps' strength (below 1 is 1).
     tod: array<vec4<f32>, 4>,
+    // The film's fades (`film_tone`): x: the scene brightness, night darkening included; y: the
+    // plain brightness; z: the saturation; w unused. 1, 1, 1 changes nothing.
+    film: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
     view: vec4<f32>,
@@ -3336,6 +3339,17 @@ fn modern_sheen(
     return colour;
 }
 
+// `c`, a colour of a face's own, under the film's fades, as `PLAYONE` darkens the palette's scene
+// entries (`PaletteControls::film_palette`): toward its grey by the saturation, then by the scene
+// brightness. `c` itself, to the bit, where neither fades.
+fn film_tone(c: vec3<f32>) -> vec3<f32> {
+    if (modern.film.x == 1.0 && modern.film.z == 1.0) {
+        return c;
+    }
+    let grey = vec3<f32>(dot(c, vec3<f32>(0.375, 0.5, 0.125)));
+    return mix(grey, c, modern.film.z) * modern.film.x;
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -3373,7 +3387,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
     // An open model's own colour stands in for the palette's (#1950); a shadow keeps its index.
     if (in.true_colour.a > 0.5) {
-        base = in.true_colour.rgb;
+        base = film_tone(in.true_colour.rgb);
     }
     // A pre-shaded polygon's ramp is painted and lit from the frame's sun about its authored
     // normal (`gloss`), or its facet turned toward the eye where it has none; its baked shade
