@@ -517,7 +517,6 @@ solid = true
 
 [[prop]]
 id = 0x040B
-generator = "animal:small:white"
 
 [[prop]]
 id = 0x0411

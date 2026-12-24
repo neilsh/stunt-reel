@@ -321,13 +321,11 @@ solid = true
 id = 0x040C
 min = [-0.62, 0.0, -0.25]
 max = [0.25, 0.75, 0.0]
-generator = "animal:small:white"
 
 [[prop]]
 id = 0x040D
 min = [-0.62, 0.0, -0.25]
 max = [0.25, 0.75, 0.0]
-generator = "animal:small:white"
 
 [[prop]]
 id = 0x0410
@@ -1096,7 +1094,6 @@ generator = "person:arms_out:red"
 
 [[prop]]
 id = 0x3B15
-generator = "animal:low:tan"
 
 [[prop]]
 id = 0x3B16
@@ -1155,7 +1152,6 @@ generator = "person:camera:black"
 
 [[prop]]
 id = 0x3B22
-generator = "animal:small:grey"
 
 [[prop]]
 id = 0x3B23
