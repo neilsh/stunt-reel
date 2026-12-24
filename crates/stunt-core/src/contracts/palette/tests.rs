@@ -108,3 +108,52 @@ fn palette_matches_shared_golden() {
         assert_eq!(MODE_13H_PALETTE[i], (rgb[0], rgb[1], rgb[2]), "index {i}");
     }
 }
+
+/// `film_tone` applied to a day colour, as the modern look does.
+fn toned(controls: PaletteControls, (r, g, b): (u8, u8, u8)) -> [f32; 3] {
+    let [scene, _, saturation] = controls.film_tone();
+    let grey = 0.375 * f32::from(r) + 0.5 * f32::from(g) + 0.125 * f32::from(b);
+    [r, g, b].map(|c| (grey + (f32::from(c) - grey) * saturation) * scene)
+}
+
+#[test]
+fn film_tone_stays_near_the_film_palette_on_every_darkened_entry() {
+    for sky in [0, 0x2800, 0x3000, 0x4000, 0x4800, 0x6000, 0xA000] {
+        for brightness in [0, 0x1000, 0x4000, 0x6100, PALETTE_CONTROL_FULL] {
+            for saturation in [0, 0x4000, PALETTE_CONTROL_FULL] {
+                let controls = PaletteControls {
+                    sky,
+                    brightness,
+                    saturation,
+                };
+                let palette = controls.film_palette();
+                for (index, &day) in MODE_13H_PALETTE.iter().enumerate().take(209) {
+                    let (r, g, b) = palette[index];
+                    for (ours, game) in toned(controls, day).into_iter().zip([r, g, b]) {
+                        // The game floors to 6-bit levels, twice over.
+                        assert!(
+                            (ours - f32::from(game)).abs() <= 12.0,
+                            "{controls:?} index {index}: {ours} vs {game}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn film_tone_is_one_at_the_default_and_keeps_plain_brightness_apart_from_night() {
+    assert_eq!(PaletteControls::default().film_tone(), [1.0; 3]);
+    let night = PaletteControls {
+        sky: 0x6000,
+        ..PaletteControls::default()
+    };
+    assert_eq!(night.film_tone(), [0.25, 1.0, 1.0]);
+    let faded = PaletteControls {
+        brightness: 0x4000,
+        saturation: 0,
+        ..PaletteControls::default()
+    };
+    assert_eq!(faded.film_tone(), [0.5, 0.5, 0.0]);
+}

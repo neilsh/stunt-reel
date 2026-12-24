@@ -187,6 +187,20 @@ pub(crate) fn film_looking_at(
     actors: Vec<ActorTransform>,
     sky: u16,
 ) -> FilmTimeline {
+    let palette = PaletteControls {
+        sky,
+        ..Default::default()
+    };
+    film_in(eye, target, actors, palette)
+}
+
+/// [`film_looking_at`] with film variables 13 to 15 at `palette`.
+pub(crate) fn film_in(
+    eye: [f32; 3],
+    target: [f32; 3],
+    actors: Vec<ActorTransform>,
+    palette: PaletteControls,
+) -> FilmTimeline {
     let record = TrajectoryRecord {
         tick: 0,
         camera: CameraTransform {
@@ -199,10 +213,7 @@ pub(crate) fn film_looking_at(
         },
         actors,
         audio_cues: Vec::new(),
-        palette: PaletteControls {
-            sky,
-            ..Default::default()
-        },
+        palette,
         bank: Default::default(),
     };
     FilmTimeline::new(
