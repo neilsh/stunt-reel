@@ -175,7 +175,7 @@ pub(super) fn encode(
             );
         }
         // The apply pass reads the scene it writes over, so it reads a copy. The target is the
-        // post chain's scene texture or a page, never a window surface (`PostChain::open`).
+        // post chain's scene texture, never a window surface (`PostChain::open`).
         encoder.copy_texture_to_texture(
             target.color.texture().as_image_copy(),
             image.scene.as_image_copy(),

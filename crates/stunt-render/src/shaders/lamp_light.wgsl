@@ -7,8 +7,9 @@
 const LAMP_GAIN: vec3<f32> = vec3<f32>(2.0, 1.6, 1.0);
 const LAMP_VEIL: f32 = 0.1;
 // The light raises a pixel's brightest channel in full up to `LAMP_KNEE` and ever less past it,
-// never past `LAMP_CEILING`, which is under the bloom's threshold, so the light sets off no bloom
-// except where the vignette's undoing lifts it (`fs_bloom_first` in `post.wgsl`).
+// never past `LAMP_CEILING`, chosen under the bloom's threshold. A channel already past it stays,
+// so a pale pixel can still cross the threshold, as can one the vignette's undoing lifts
+// (`fs_bloom_first` in `post.wgsl`).
 const LAMP_KNEE: f32 = 0.6;
 const LAMP_CEILING: f32 = 0.85;
 
