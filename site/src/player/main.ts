@@ -448,6 +448,16 @@ async function readOwn(film: OwnFilm) {
   return { flm: ownScripts.get(film) ?? (await film.flm.bytes()), all: film.all ? await film.all.bytes() : null };
 }
 
+/** Says why the chosen film did not load, and puts the menu and address back on the one playing. */
+function loadFailed(why: string) {
+  if (loadedFilm) {
+    filmSelect.value = loadedFilm;
+    syncShapes();
+    keepAddress();
+  }
+  say(why, true);
+}
+
 /** Loads the chosen film; whether it did, rather than failing or waiting for the open models. */
 async function load(): Promise<boolean> {
   if (stopped) return false;
@@ -459,7 +469,8 @@ async function load(): Promise<boolean> {
     try {
       own = await readOwn(chosen);
     } catch (error) {
-      say(`Could not read ${chosen.flm.path}: ${error}`, true);
+      if (stopped || count !== loadCount) return false;
+      loadFailed(`Could not read ${chosen.flm.path}: ${error}`);
       return false;
     }
     if (stopped || count !== loadCount) return false; // stopped, or another film was chosen meanwhile
@@ -493,7 +504,7 @@ async function load(): Promise<boolean> {
       player.load_script(own.flm, look, shapes);
     }
   } catch (error) {
-    say(`Could not load the film: ${error}`, true);
+    loadFailed(`Could not load ${filmSelect.selectedOptions[0].text}: ${error}`);
     return false;
   }
   stats.filmLoadMs = performance.now() - started;
