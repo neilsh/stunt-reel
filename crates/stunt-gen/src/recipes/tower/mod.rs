@@ -1,5 +1,5 @@
 //! Towers and masts (#2338, #3464): a water tower, an offshore oil rig, a radio mast, a lookout
-//! tower and control towers.
+//! tower, control towers, a watch tower, a tower crane and a round storage tank.
 //!
 //! Each kind builds in the box's own orientation. A row names its kind, and a control tower what it
 //! stands among.
@@ -861,6 +861,7 @@ fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_overlap::coplanar_colour_overlaps;
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
@@ -893,16 +894,78 @@ mod tests {
             recipe_case("radio-mast", r#"{ kind = "radio_mast" }"#),
             recipe_case("lookout", r#"{ kind = "lookout" }"#),
             recipe_case("control", r#"{ kind = "control", features = ["wings"] }"#),
+            recipe_case("annex", r#"{ kind = "control", features = ["annex"] }"#),
+            recipe_case(
+                "terminal",
+                r#"{ kind = "control", features = ["terminal"] }"#,
+            ),
+            recipe_case("watch", r#"{ kind = "watch" }"#),
+            recipe_case("tower-crane", r#"{ kind = "tower_crane" }"#),
+            recipe_case("storage-tank", r#"{ kind = "storage_tank" }"#),
         ];
         check_recipe::<Tower>(
             &cases,
-            &[(10, 0), (58, 0), (79, 0), (79, 4), (6, 0), (76, 0), (78, 1)],
+            // Each row's `(tris, near)`.
+            &[
+                (2, 0),
+                (6, 0),
+                (10, 0),
+                (14, 0),
+                (20, 0),
+                (34, 0),
+                (38, 1),
+                (46, 1),
+                (50, 1),
+                (58, 0),
+                (76, 0),
+                (78, 1),
+                (79, 0),
+                (79, 4),
+                (96, 1),
+            ],
             CheckOpts {
                 fit: Tower::FIT,
                 closed_solids: false,
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn the_newer_kinds_paint_no_two_colours_on_one_face() {
+        for (params, size, row) in [
+            (
+                r#"{ kind = "control", features = ["annex"] }"#,
+                [12.0, 12.0, 4.0],
+                500,
+            ),
+            (
+                r#"{ kind = "control", features = ["terminal"] }"#,
+                [13.0, 8.2, 5.7],
+                960,
+            ),
+            (r#"{ kind = "watch" }"#, [1.22, 5.49, 1.22], 340),
+            (r#"{ kind = "tower_crane" }"#, [1.5, 5.0, 4.75], 200),
+            (r#"{ kind = "storage_tank" }"#, [4.0, 1.5, 4.0], 460),
+        ] {
+            let mesh = build_row(
+                Tower::NAME,
+                toml::from_str(&format!("p = {params}"))
+                    .map(|t: toml::Table| t["p"].clone())
+                    .expect("params parse"),
+                &Site {
+                    size,
+                    seed: 0,
+                    budget: row,
+                },
+            )
+            .expect("builds");
+            assert_eq!(
+                coplanar_colour_overlaps(&mesh, 1e-4),
+                Vec::<String>::new(),
+                "{params}"
+            );
+        }
     }
 
     #[test]

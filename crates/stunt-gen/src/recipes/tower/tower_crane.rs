@@ -10,6 +10,9 @@ use crate::solid::{facing, rod};
 pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     /// Mast head height, as a share of the box height.
     const HEAD: f32 = 0.80;
+    /// How far, as a share of the width, the ties, hangers, cable and lower counter-jib bar
+    /// sit off the plane of the chords, so two colours never share a face.
+    const OFF_PLANE: f32 = 0.008;
     /// The mast's depth along `z` in metres, about 1.1 m in the row box.
     const MAST_Z_M: f32 = 1.1;
     /// A mast leg's radius, as a share of the box width.
@@ -121,8 +124,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         ribbon(
-            b.point_at([0.5, 0.60, z_centre]),
-            b.point_at([0.5, HEAD - 0.01, 0.02]),
+            b.point_at([0.5 - OFF_PLANE, 0.60, z_centre]),
+            b.point_at([0.5 - OFF_PLANE, HEAD - 0.01, 0.02]),
             [1.0, 0.0, 0.0],
             width * 0.012,
         ),
@@ -148,8 +151,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         ribbon(
-            b.point_at([0.5, 0.68, 0.315]),
-            b.point_at([0.5, HEAD + 0.02, 0.32]),
+            b.point_at([0.5 - OFF_PLANE, 0.68, 0.315]),
+            b.point_at([0.5 - OFF_PLANE, HEAD + 0.02, 0.32]),
             [1.0, 0.0, 0.0],
             width * 0.012,
         ),
@@ -180,10 +183,10 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::YELLOW.darker(0.12),
         );
     }
-    let tie_top = b.point_at([0.5, 0.97, z_centre]);
+    let tie_top = b.point_at([0.5 + OFF_PLANE, 0.97, z_centre]);
     for end in [
-        b.point_at([0.5, HEAD + 0.02, 0.98]),
-        b.point_at([0.5, HEAD + 0.02, 0.0]),
+        b.point_at([0.5 + OFF_PLANE, HEAD + 0.02, 0.98]),
+        b.point_at([0.5 + OFF_PLANE, HEAD + 0.02, 0.0]),
     ] {
         add(
             m,
@@ -195,8 +198,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
 
     // 5. A cable and hook block hanging from the jib well above the floor, and the red
     // pennant at the kingpost head, pointing toward the jib.
-    let cable_top = b.point_at([0.5, HEAD + 0.02, 0.78]);
-    let cable_low = b.point_at([0.5, 0.45, 0.78]);
+    let cable_top = b.point_at([0.5 - OFF_PLANE, HEAD + 0.02, 0.78]);
+    let cable_low = b.point_at([0.5 - OFF_PLANE, 0.45, 0.78]);
     add(
         m,
         budget,

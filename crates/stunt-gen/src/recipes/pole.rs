@@ -1061,7 +1061,7 @@ mod tests {
     fn the_smokestack_row_fills_its_box() {
         check_recipe::<Pole>(
             &[recipe_case("smokestack", r#"{ kind = "smokestack" }"#)],
-            &[(84, 0)],
+            &[(6, 0), (26, 0), (54, 8), (84, 0)],
             CheckOpts {
                 fit: Pole::FIT,
                 closed_solids: false,
