@@ -1785,9 +1785,10 @@ impl SceneRenderer {
     /// [`Self::prepared`] for the step of the last such sprite. `painted`, the painted actors
     /// by place, goes to [`Self::painted`] and the steps the same way.
     ///
-    /// A sprite the walk draws earlier has more props after it, of two with as many the one
-    /// whose centre is farther first; a prop goes after as many sprites as place it after
-    /// them. That keeps the walk's order when the sprites' sets of props after them nest, as
+    /// Sprites go by place where the frame paints actors; ties, and frames that do not, go
+    /// the one with more props after it first, then the one whose centre is farther. A prop
+    /// goes after as many sprites as place it after them. Without places that keeps the
+    /// walk's order when the sprites' sets of props after them nest, as
     /// they do for sprites of one slot; for sprites of different slots it approximates it. When there is
     /// no world draw or its slices cannot be cut, the sprites are drawn as unplaced ones.
     ///
