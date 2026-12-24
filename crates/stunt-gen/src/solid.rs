@@ -577,7 +577,110 @@ impl Solid {
                 face.v.swap(1, 2);
             }
         }
+        // One vertex a pole, so a smooth tip shades as one point.
+        for (k, _) in rings
+            .iter()
+            .enumerate()
+            .filter(|(_, ring)| ring_is_pole(ring))
+        {
+            let pole = ix(k * n)..ix((k + 1) * n);
+            for v in faces.iter_mut().flat_map(|face| &mut face.v) {
+                if pole.contains(v) {
+                    *v = pole.start;
+                }
+            }
+        }
         Ok(Self { verts, faces })
+    }
+
+    /// The solid spun through `stations` of `[metres along the axis, share of the radii]` about
+    /// `round`.
+    ///
+    /// # Errors
+    /// As [`Self::loft`].
+    pub fn revolve(
+        round: Round,
+        stations: &[[f32; 2]],
+        caps: Caps,
+        shading: SideShading,
+    ) -> Result<Self, LoftError> {
+        let rings: Vec<_> = stations
+            .iter()
+            .map(|&[along, share]| round.ring(along, share))
+            .collect();
+        Self::loft(&rings, caps, shading)
+    }
+
+    /// The solid of `section` (`[across, up]` in metres) carried along `path`, a list of `(point, scale)`,
+    /// each copy square to the bisector of its two segments.
+    ///
+    /// `up` leans the section's `up`; a [`Ends::Closed`] path joins its last point to its first
+    /// and has no caps.
+    ///
+    /// # Errors
+    /// As [`Self::loft`], or [`LoftError::NoDirection`] where a point repeats or the path doubles back.
+    pub fn sweep(
+        section: &[[f32; 2]],
+        path: &[([f32; 3], f32)],
+        up: [f32; 3],
+        ends: Ends,
+        shading: SideShading,
+    ) -> Result<Self, LoftError> {
+        let n = path.len();
+        let closed = ends == Ends::Closed;
+        let step = |a: usize, b: usize| {
+            let d = sub(path.get(b)?.0, path.get(a)?.0);
+            (dot(d, d) > 1e-12).then(|| unit(d))
+        };
+        let mut rings = Vec::with_capacity(n + 1);
+        for (k, &(at, size)) in path.iter().enumerate() {
+            let before = match k.checked_sub(1) {
+                Some(j) => step(j, k),
+                None if closed => step(n - 1, k),
+                None => step(k, k + 1),
+            };
+            let after = if k + 1 < n {
+                step(k, k + 1)
+            } else if closed {
+                step(k, 0)
+            } else {
+                before
+            };
+            let (Some(before), Some(after)) = (before, after) else {
+                return Err(LoftError::NoDirection);
+            };
+            let mid = [0, 1, 2].map(|i| before[i] + after[i]);
+            if dot(mid, mid) < 1e-6 {
+                return Err(LoftError::NoDirection);
+            }
+            let [right, up, _] = crate::space::station_basis(mid, up);
+            rings.push(
+                section
+                    .iter()
+                    .map(|&[a, b]| [0, 1, 2].map(|i| at[i] + size * (a * right[i] + b * up[i])))
+                    .collect::<Vec<_>>(),
+            );
+        }
+        if !closed {
+            return Self::loft(&rings, Caps::Both, shading);
+        }
+        let m = ix(section.len());
+        if let Some(first) = rings.first().cloned() {
+            rings.push(first);
+        }
+        let mut solid = Self::loft(&rings, Caps::Neither, shading)?;
+        // The last ring is the first one again: share its corners, so the seam shades smoothly.
+        let seam = ix(n) * m;
+        solid.verts.truncate(path.len() * section.len());
+        for face in &mut solid.faces {
+            face.v = face.v.map(|v| if v >= seam { v - seam } else { v });
+        }
+        if signed_volume(&solid.verts, &solid.faces) < 0.0 {
+            for face in &mut solid.faces {
+                face.v.swap(1, 2);
+            }
+        }
+        Ok(solid)
     }
 
     /// A closed square beam of half-width `half` from `a` to `b`, its sides square to `across`.
@@ -1087,6 +1190,63 @@ pub enum SideShading {
     Smooth,
 }
 
+/// The `[across, up]` corners of a round section of radius `r` for [`Solid::sweep`], the first
+/// `turn` sides round from `across`.
+#[must_use]
+pub fn circle(r: f32, sides: usize, turn: f32) -> Vec<[f32; 2]> {
+    let step = std::f32::consts::TAU / sides as f32;
+    (0..sides)
+        .map(|k| {
+            let (sin, cos) = (step * (k as f32 + turn)).sin_cos();
+            [r * cos, r * sin]
+        })
+        .collect()
+}
+
+/// Whether a [`Solid::sweep`] path has two ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ends {
+    /// Two ends, both capped.
+    Open,
+    /// The last point joins the first.
+    Closed,
+}
+
+/// The round section of a [`Solid::revolve`]: `sides` corners about an axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Round {
+    /// The axis it is spun about.
+    pub axis: Axis,
+    /// A point on the axis, from which stations are measured.
+    pub centre: [f32; 3],
+    /// The radii in metres: along `x` then the other axis, or `z` then `y` about `x`.
+    pub radii: [f32; 2],
+    /// The corners round it.
+    pub sides: usize,
+    /// How far round the first corner stands from the first radius, in sides.
+    pub turn: f32,
+}
+
+impl Round {
+    /// The corners `along` metres from the centre, at `share` of the radii.
+    #[must_use]
+    pub fn ring(&self, along: f32, share: f32) -> Vec<[f32; 3]> {
+        let step = std::f32::consts::TAU / self.sides as f32;
+        let [cx, cy, cz] = self.centre;
+        (0..self.sides)
+            .map(|k| {
+                let (sin, cos) = (step * (k as f32 + self.turn)).sin_cos();
+                let (u, v) = (share * self.radii[0] * cos, share * self.radii[1] * sin);
+                match self.axis {
+                    Axis::X => [cx + along, cy + v, cz + u],
+                    Axis::Y => [cx + u, cy + along, cz + v],
+                    Axis::Z => [cx + u, cy + v, cz + along],
+                }
+            })
+            .collect()
+    }
+}
+
 /// Whether a prism has a floor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BottomCap {
@@ -1149,6 +1309,8 @@ pub enum LoftError {
     TooFewPoints,
     /// A corner coordinate is NaN or infinite.
     NonFinite,
+    /// A swept path repeats a point or doubles back on itself.
+    NoDirection,
 }
 
 impl std::fmt::Display for LoftError {
@@ -1158,6 +1320,7 @@ impl std::fmt::Display for LoftError {
             Self::RingSizesDiffer => write!(f, "loft rings have different corner counts"),
             Self::TooFewPoints => write!(f, "a loft ring needs at least three corners"),
             Self::NonFinite => write!(f, "loft corner coordinates must be finite"),
+            Self::NoDirection => write!(f, "a swept path repeats a point or doubles back"),
         }
     }
 }
@@ -1981,6 +2144,71 @@ mod tests {
             assert!(signed > 0.0, "{label} is outward: {signed}");
             assert!((signed - 16.0).abs() < 1e-4, "{label} volume {signed}");
         }
+    }
+
+    #[test]
+    fn trial_sweeps_and_revolves_close() {
+        let square = [[-0.2, -0.1], [0.2, -0.1], [0.2, 0.1], [-0.2, 0.1]];
+        let hoop: Vec<_> = (0..12)
+            .map(|k| {
+                let (s, c) = (std::f32::consts::TAU * k as f32 / 12.0).sin_cos();
+                ([c, s, 0.3 * (2.0 * s).sin()], 1.0 - 0.3 * s)
+            })
+            .collect();
+        let helix: Vec<_> = (0..20)
+            .map(|k| {
+                let (s, c) = (0.5 * k as f32).sin_cos();
+                ([c, 0.2 * k as f32, s], 1.0)
+            })
+            .collect();
+        for shade in [SideShading::Faceted, SideShading::Smooth] {
+            for up in [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]] {
+                for (path, ends) in [(&hoop, Ends::Closed), (&helix, Ends::Open)] {
+                    let solid = Solid::sweep(&square, path, up, ends, shade).unwrap();
+                    assert_model_closed(&solid);
+                    assert!(volume(&solid) > 0.0 && finite_normals(&solid));
+                }
+            }
+            for axis in [Axis::X, Axis::Y, Axis::Z] {
+                let round = Round {
+                    axis,
+                    centre: [1.0, 2.0, 3.0],
+                    radii: [0.5, 0.7],
+                    sides: 7,
+                    turn: 0.5,
+                };
+                for st in [
+                    [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+                    [[1.0, 1.0], [0.5, 0.5], [0.0, 1.0]],
+                ] {
+                    let solid = Solid::revolve(round, &st, Caps::Both, shade).unwrap();
+                    assert_model_closed(&solid);
+                    assert!(volume(&solid) > 0.0 && finite_normals(&solid));
+                }
+            }
+        }
+        assert_eq!(
+            Solid::sweep(
+                &square,
+                &[([0.0; 3], 1.0), ([0.0; 3], 1.0)],
+                [0.0, 1.0, 0.0],
+                Ends::Open,
+                SideShading::Faceted
+            )
+            .unwrap_err(),
+            LoftError::NoDirection
+        );
+        assert_eq!(
+            Solid::sweep(
+                &square,
+                &[],
+                [0.0, 1.0, 0.0],
+                Ends::Closed,
+                SideShading::Faceted
+            )
+            .unwrap_err(),
+            LoftError::TooFewRings
+        );
     }
 
     #[test]

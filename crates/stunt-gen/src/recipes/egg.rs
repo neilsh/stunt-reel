@@ -7,12 +7,10 @@
     reason = "serde's derive for the field-less `Hen {}`"
 )]
 
-use std::f32::consts::TAU;
-
 use serde::Deserialize;
 
 use crate::prelude::*;
-use crate::solid::Face;
+use crate::solid::{Round, SideShading};
 
 /// Warm off-white shell: `swatch::WHITE` reads blue-grey, too cold for a hen's egg.
 const SHELL: Colour = Colour::rgb(243, 236, 222);
@@ -79,45 +77,20 @@ fn egg(bounds: Box3) -> Model {
     let (length, radius) = (length * shrink, 0.5 * diameter * shrink);
     let centre = bounds.center();
 
-    let mut solid = Solid::default();
-    // The blunt pole, then the profile rings, then the pointier pole.
-    solid
-        .verts
-        .push([centre[0], radius, centre[2] - 0.5 * length]);
-    for &(t, share) in &PROFILE {
-        let r = share * radius;
-        let z = centre[2] + (t - 0.5) * length;
-        for c in 0..ROUND {
-            #[expect(clippy::cast_precision_loss, reason = "sixteen segments")]
-            let (sin, cos) = (TAU * c as f32 / ROUND as f32).sin_cos();
-            solid.verts.push([centre[0] + r * cos, radius + r * sin, z]);
-        }
-    }
-    solid
-        .verts
-        .push([centre[0], radius, centre[2] + 0.5 * length]);
-
-    #[expect(clippy::cast_possible_truncation, reason = "sixteen segments")]
-    let ring = |k: usize, c: usize| (1 + k * ROUND + c % ROUND) as u32;
-    let mut face = |v: [u32; 3]| solid.faces.push(Face { v, smooth: true });
-    let blunt = 0u32;
-    let pointy = u32::try_from(solid.verts.len() - 1).unwrap_or(u32::MAX);
-    for c in 0..ROUND {
-        face([blunt, ring(0, c + 1), ring(0, c)]);
-        face([
-            pointy,
-            ring(PROFILE.len() - 1, c),
-            ring(PROFILE.len() - 1, c + 1),
-        ]);
-    }
-    for k in 0..PROFILE.len() - 1 {
-        for c in 0..ROUND {
-            let (a, b) = (ring(k, c), ring(k, c + 1));
-            let (d, e) = (ring(k + 1, c), ring(k + 1, c + 1));
-            face([a, b, e]);
-            face([a, e, d]);
-        }
-    }
+    let round = Round {
+        axis: Axis::Z,
+        centre: [centre[0], radius, centre[2]],
+        radii: [radius; 2],
+        sides: ROUND,
+        turn: 0.0,
+    };
+    let stations: Vec<_> = std::iter::once((0.0, 0.0))
+        .chain(PROFILE)
+        .chain([(1.0, 0.0)])
+        .map(|(t, share)| [(t - 0.5) * length, share])
+        .collect();
+    let solid =
+        Solid::revolve(round, &stations, Caps::Neither, SideShading::Smooth).unwrap_or_default();
     let mut model = Model::new();
     model.add(solid, SHELL, Look::Gouraud);
     model
