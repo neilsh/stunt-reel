@@ -1,7 +1,9 @@
-//! The wall recipe (#2576, #2348, #2334, #3086): painted scenery, ruins and a portal.
+//! The wall recipe (#2576, #2348, #2334, #3086, #3462): painted scenery, ruins, a portal, a road
+//! barrier and a castle tower.
 //!
 //! The kinds are painted backdrops, flats and mural stages, ruins (a roofless house shell, an
-//! arched wall, a chimney breast, a broken L) and a stone portal house.
+//! arched wall, a chimney breast, a broken L), a stone portal house, a concrete road barrier with
+//! a slatted screen and a round castle tower with an open top.
 //! Each kind paints or stacks simple boxes and prisms in the site box's fractions.
 
 use core::f32::consts::PI;
@@ -866,7 +868,7 @@ fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// The castle tower's dark arrow-slit paint; a warm black no swatch role names.
+/// The castle tower's arrow-slit and door-band paint, which the island palette draws blue-black.
 const CASTLE_SLIT: Colour = Colour::rgb(38, 28, 26);
 /// The castle tower's shaft, batter and dressed stone: all on the warm grey anchor, which a
 /// lighter tone than the trim would leave for tan or blue-grey.
@@ -1585,26 +1587,25 @@ mod tests {
                 budget: budget(54, 7),
             },
         );
-        let mut high = 0;
+        let mut top = f32::NEG_INFINITY;
         for &(corners, _) in &mesh.triangles {
-            if !corners.iter().all(|p| p[1] > 0.9 * size[1]) {
+            let [[x0, y0, z0], [x1, y1, z1], [x2, y2, z2]] = corners;
+            let d = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0);
+            // A face seen edge-on from above covers no area.
+            if d.abs() <= 1e-6 {
                 continue;
             }
-            high += 1;
-            let [[x0, z0], [x1, z1], [x2, z2]] = corners.map(|p| [p[0], p[2]]);
-            let d = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0);
-            assert!(d.abs() > f32::EPSILON, "degenerate projection");
+            // Barycentric weights of the centre (0, 0) in xz: 1-u-v, u and v.
             let u = (-x0 * (z2 - z0) + (x2 - x0) * z0) / d;
             let v = ((x1 - x0) * (-z0) + x0 * (z1 - z0)) / d;
-            // The centre (0, 0) in xz must not lie in a high triangle:
-            // barycentric weights are u, v and 1-u-v for corner 0.
-            let w0 = 1.0 - u - v;
-            assert!(
-                !(w0 >= -1e-4 && u >= -1e-4 && v >= -1e-4),
-                "triangle {corners:?} covers the centre above 0.9 of the height"
-            );
+            if u >= -1e-4 && v >= -1e-4 && u + v <= 1.0 + 1e-4 {
+                top = top.max(y0 + u * (y1 - y0) + v * (y2 - y0));
+            }
         }
-        assert!(high > 0, "the merlons rise above 0.9 of the height");
+        assert!(
+            (top - 0.74 * size[1]).abs() < 1e-3,
+            "the highest surface over the centre is {top}, not the sunken floor"
+        );
     }
 
     #[test]
