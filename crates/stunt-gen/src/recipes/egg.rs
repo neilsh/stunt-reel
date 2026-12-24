@@ -1,5 +1,5 @@
 //! A hen's egg lying on its side: a smooth surface of revolution, blunt at `-z`, pointier at `+z`.
-//! Or a sunny-side-up fried egg: a lobed white slab with a centred yolk dome.
+//! Or a sunny-side-up fried egg: a lobed white slab with an off-centre yolk dome.
 
 // On the module, as the lint fires inside serde's derive. `Hen {}` and `Fried {}` keep their
 // braces because a unit variant of a tagged enum accepts unknown keys.

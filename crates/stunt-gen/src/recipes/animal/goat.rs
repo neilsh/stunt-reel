@@ -4,7 +4,7 @@
 use crate::parts::limb::{Section, limb, s};
 use crate::prelude::*;
 
-/// The ochre-grey of the horns, distinct from a pale coat.
+/// The tan of the horns, distinct from a pale coat.
 pub(super) const HORN: Colour = Colour::rgb(168, 140, 92);
 /// The dark hooves.
 const DARK: Colour = swatch::BLACK;

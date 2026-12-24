@@ -1,11 +1,11 @@
-//! The pig: a plump barrel body and short legs, a stubby head with a blunt dull-rose snout,
+//! The pig: a plump barrel body and short legs, a stubby head with a blunt soft-brown snout,
 //! short ears folded forward, and a curly corkscrew tail, added in budget order.
 
 use crate::parts::limb::{Section, limb, s};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
-/// The dull rose of the snout, darker than a tan coat so it does not glare.
+/// The soft brown of the snout, darker than a tan coat so it does not glare.
 const SNOUT: Colour = Colour::rgb(150, 100, 96);
 /// The dull peach of the inner ears.
 const INNER_EAR: Colour = Colour::rgb(195, 139, 128);
@@ -98,7 +98,7 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
         ],
     );
     m.try_add_solid(budget, head, coat, Look::Gouraud);
-    // The short, blunt snout in dull rose, a single piece ending flat at z = 1.
+    // The short, blunt snout in soft brown, a single piece ending flat at z = 1.
     let snout = limb(
         b,
         0.5,
