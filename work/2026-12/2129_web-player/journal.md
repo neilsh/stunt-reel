@@ -620,7 +620,22 @@ A preview over 40 ms still comes round every 2 s of frames, past that share.
 A low update rate also means an uneven frame: the frames that draw a preview take longer than their neighbours.
 Coarser scenery for the previews (the plan's decision 4(c)) would raise the rate and is not built.
 `browser-bench/drive.mjs` now records the picture's size with each paired timing, reloads the film before each, times `CTRY` on the open models in modern as well as classic, and `MAXIMIZED=1` with `HEADED=1` draws at the display's own size and scaling.
-The laptop run of the new setting is still to do.
+
+#### Laptop rerun at `521be84`: passes
+
+The same laptop and browser.
+Maximized, the three modern cases that matter (median of three, fps closed to open):
+
+| Modern look, maximized | fps closed to open | Previews a second per camera |
+|---|---|---|
+| `CTRY` | 37.5 to 36.6 (−2.5%) | 4.3 to 4.7 |
+| `INTRO` | 38.1 to 37.9 (−0.5%) | 0.8 to 1.0 |
+| `CTRY`, open models | 20.3 to 19.8 (−2.6%) | 1.7 |
+
+At 1280x800, one pass over all six pairs, classic and modern, each lost under 3%.
+One `CTRY` run with the strip closed was an unexplained outlier, which the median drops.
+No browser crash was seen.
+The frame-rate check the plan set (within 5% with the strip open) is met.
 
 ## Release zip (#2428)
 
