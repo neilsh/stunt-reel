@@ -1183,6 +1183,15 @@ function wireInspector() {
   $("inspect-close").addEventListener("click", closeInspector);
 }
 
+/** The visitor has chosen a film since the page opened, so its `?film=` link no longer plays. */
+let filmPicked = false;
+
+/** A film chosen outside the library wins over one the library has on its way. */
+function supersedeLibrary() {
+  filmPicked = true;
+  library?.supersede();
+}
+
 /** Plays a film the library chose: a kit film from the Film menu, a script under its own entry. */
 function playFromLibrary(film: Film, script: Uint8Array | null, _cached: boolean) {
   if (!script) {
@@ -1228,7 +1237,7 @@ async function startLibrary() {
   const button = $<HTMLButtonElement>("films");
   button.hidden = false;
   button.addEventListener("click", () => library!.open());
-  if (wanted) {
+  if (wanted && !filmPicked) {
     if (library.film(wanted)) await library.choose(wanted);
     else say(`No film ${wanted} in the library.`, true);
   }
@@ -1284,6 +1293,7 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
       if (handle && (await keepFolder(handle))) showKept(handle, true);
     });
   }
+  if (films.length === 1) supersedeLibrary(); // it plays at once, over anything on its way
   const problems: string[] = [];
   const soundFiles = `${sounds.length} sound ${sounds.length === 1 ? "file" : "files"}`;
   // Whether the film on screen may have to take other sounds.
@@ -1349,7 +1359,6 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
   if (films.length === 1 && given) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
     if (given.all) shapesChoice = "own";
-    library?.supersede();
     filmSelect.value = `own:${ownFilms.indexOf(given)}`;
     keepAddress();
     await load();
@@ -1594,7 +1603,7 @@ async function main() {
   if (debug) wireInspector();
   setFps(fpsOn, fpsFlag);
   filmSelect.addEventListener("change", () => {
-    library?.supersede();
+    supersedeLibrary();
     keepAddress();
     void load();
   });

@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { FilmCache } from "./cache";
 import type { Catalogue, Film } from "./catalogue";
-import { Library } from "./dialog";
+import { Library, withFilm } from "./dialog";
+
+test("withFilm sets and clears ?film=, keeping the other parameters", () => {
+  const set = withFilm("https://x.test/player/?debug=1", "abc");
+  expect(set).toBe("https://x.test/player/?debug=1&film=abc");
+  expect(withFilm(set, null)).toBe("https://x.test/player/?debug=1");
+});
 
 // Just enough of the page for `choose`: `bun test` has no DOM.
 const element = () => ({ addEventListener() {}, replaceChildren() {}, close() {}, open: false });
