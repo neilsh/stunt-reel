@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use stunt_audio::music::{Action, MUSIC_GAIN, Playback, SongNow, Songs, render_order};
 use stunt_audio::sound::{SoundBank, pcm};
+use stunt_core::contracts::CameraTransform;
 use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::gtl::TimbreBank;
 use stunt_core::scene::{DrawSource, FilmScene, OverrideTarget, ShapeOverride};
@@ -31,6 +32,8 @@ use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook, Quality, credits
 
 pub mod detail;
 use detail::DetailDev;
+mod flight;
+use flight::Flying;
 
 fn js_error(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
@@ -118,6 +121,10 @@ pub struct Player {
     detail: Option<DetailDev>,
     /// The clock was moved by hand since the last frame.
     jumped: bool,
+    /// The viewer's flight of the film's plane (#2499).
+    flight: Option<Flying>,
+    /// The scene was built from open models or game files since replaced.
+    world_stale: bool,
 }
 
 /// How many of Modern's pipelines a frame of Classic compiles: each holds that frame up, so
@@ -234,6 +241,8 @@ impl Player {
             previews: Previews::default(),
             detail: None,
             jumped: false,
+            flight: None,
+            world_stale: false,
         })
     }
 
@@ -454,7 +463,8 @@ impl Player {
         }
     }
 
-    /// Advances `seconds` of wall-clock time (unless paused) at the playback speed, and draws.
+    /// Advances `seconds` of wall-clock time (unless paused) at the playback speed, and draws:
+    /// the film, or during a flight the film with the flown plane, from behind it.
     pub fn frame(&mut self, seconds: f32) {
         let mut jumped = std::mem::take(&mut self.jumped);
         if !self.paused {
@@ -462,7 +472,9 @@ impl Player {
             self.clock.advance(seconds * self.speed);
             jumped |= self.clock.tick() < before;
         }
-        self.stream_detail(jumped);
+        if self.flight.is_none() {
+            self.stream_detail(jumped);
+        }
         self.prewarm_modern();
         let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_mut()) else {
             return;
@@ -476,33 +488,55 @@ impl Player {
         self.playback
             .frame(scene.timeline(), &self.songs, whole_tick);
         let tick = self.clock.tick();
+        if let Some(flying) = self.flight.as_mut() {
+            let film_seconds = if self.paused {
+                0.0
+            } else {
+                seconds * self.speed
+            };
+            flying.advance(scene, film_seconds, seconds);
+        }
+        let flying = self.flight.as_ref();
+        let sample = |camera: &CameraTransform| {
+            flying.map_or_else(
+                || scene.frame_from(tick, camera),
+                |flying| flying.frame(scene, tick, camera),
+            )
+        };
         // A chosen film camera builds its frame from its own eye, so its terrain order and
         // actor distances follow it; an empty slot falls back to the film's frame. The
         // credits and the reseed view below come from this same frame: credits are the
         // timeline's at the tick, and a slot choice reseeds from its own view either way.
-        let frame = match self.camera_choice {
-            CameraChoice::Slot(slot) => scene.timeline().slot_camera(slot, tick).map_or_else(
-                || scene.frame(tick),
-                |camera| scene.frame_from(tick, &camera),
-            ),
-            _ => scene.frame(tick),
+        let frame = match (flying, self.camera_choice) {
+            (Some(flying), _) => sample(&flying.camera()),
+            (None, CameraChoice::Slot(slot)) => scene
+                .timeline()
+                .slot_camera(slot, tick)
+                .map_or_else(|| scene.frame(tick), |camera| sample(&camera)),
+            (None, _) => scene.frame(tick),
         };
         if frame.credits != self.credits {
             self.credits.clone_from(&frame.credits);
             self.credits_changed = true;
         }
-        let hero = scene
-            .timeline()
-            .sample(self.clock.tick())
-            .map_or(frame.view.eye, |record| hero_position(&record));
-        if std::mem::take(&mut self.reseed_camera) {
-            self.camera.choose(self.camera_choice, &frame.view, hero);
-        }
-        let view = self
-            .camera
-            .authored_view(scene.timeline(), self.clock.tick(), frame.view);
-        self.camera.update(seconds, view, hero);
-        if let Err(error) = renderer.draw(&frame, Some(self.camera.controller())) {
+        // A flight's frame is drawn from its own eye, and the chosen camera waits.
+        let controller = if flying.is_some() {
+            None
+        } else {
+            let hero = scene
+                .timeline()
+                .sample(self.clock.tick())
+                .map_or(frame.view.eye, |record| hero_position(&record));
+            if std::mem::take(&mut self.reseed_camera) {
+                self.camera.choose(self.camera_choice, &frame.view, hero);
+            }
+            let view = self
+                .camera
+                .authored_view(scene.timeline(), self.clock.tick(), frame.view);
+            self.camera.update(seconds, view, hero);
+            Some(self.camera.controller())
+        };
+        if let Err(error) = renderer.draw(&frame, controller) {
             web_sys::console::error_1(&js_error(format!("draw: {error}")));
         }
         // One preview per frame, round-robin over the strip's cameras (#2276); a slot with
@@ -520,7 +554,7 @@ impl Player {
             if let Some((&slot, &id)) = pair
                 && let Some(camera) = scene.timeline().slot_camera(slot, tick)
             {
-                let preview = scene.frame_from(tick, &camera);
+                let preview = sample(&camera);
                 renderer.draw_inset(id, &preview);
             }
         }
@@ -607,6 +641,9 @@ impl Player {
         let CameraChoice::Slot(slot) = self.camera.choice() else {
             return true;
         };
+        if self.flight.is_some() {
+            return true;
+        }
         self.scene.as_ref().is_none_or(|scene| {
             scene
                 .timeline()
@@ -627,14 +664,21 @@ impl Player {
         Ok(())
     }
 
-    /// A pointer drag of (`dx`, `dy`) CSS pixels: turns the orbit or the free view.
+    /// A pointer drag of (`dx`, `dy`) CSS pixels: turns the orbit or the free view, or during
+    /// a flight the camera round the plane.
     pub fn drag(&mut self, dx: f32, dy: f32) {
-        self.camera.drag(dx, dy);
+        match self.flight.as_mut() {
+            Some(flying) => flying.drag(dx, dy),
+            None => self.camera.drag(dx, dy),
+        }
     }
 
     /// A wheel or pinch step; `factor` above 1 moves the camera away, below 1 closer.
     pub fn zoom(&mut self, factor: f32) {
-        self.camera.zoom(factor);
+        match self.flight.as_mut() {
+            Some(flying) => flying.zoom(factor),
+            None => self.camera.zoom(factor),
+        }
     }
 
     /// The held move keys as axes (each -1 to 1) and whether Shift is down; Free only.
@@ -956,6 +1000,7 @@ impl Player {
         look: PlayerLook,
         reuse: Option<World>,
     ) -> Result<(), JsValue> {
+        self.release_stick();
         self.restore_base();
         let windowed = self
             .detail
@@ -1005,6 +1050,7 @@ impl Player {
                 self.renderer = Some(renderer);
                 self.film = Some(film);
                 self.boxed = boxed;
+                self.world_stale = false;
                 self.look = look;
                 self.credits = None;
                 self.credits_changed = true;

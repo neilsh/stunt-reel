@@ -211,6 +211,7 @@ impl Player {
     /// ground impacts a swap drops, which the next modern frame would. The times, as JSON:
     /// `buildMs`, `planMs`, `installMs`, `impactsMs`, `bytes` and `props`.
     pub fn dev_install_window(&mut self, index: usize) -> Result<String, JsValue> {
+        self.release_stick();
         let (source, window) = self.window(index)?;
         let started = now();
         let mut built = self
@@ -240,6 +241,7 @@ impl Player {
         indices: Vec<u32>,
         edges: Vec<u32>,
     ) -> Result<String, JsValue> {
+        self.release_stick();
         let started = now();
         let (world, planned) = PlannedWorld::from_window(WindowBytes {
             meta,
@@ -307,38 +309,31 @@ impl Player {
         planned: PlannedWorld,
         times: &[(&str, f64)],
     ) -> Result<String, JsValue> {
-        let (Some(dev), Some(scene), Some(renderer)) = (
-            self.detail.as_mut(),
-            self.scene.as_mut(),
-            self.renderer.as_mut(),
-        ) else {
+        if self.detail.is_none() || self.scene.is_none() || self.renderer.is_none() {
             return Err(js_error("no film is loaded with the detail hooks"));
-        };
+        }
         let props = built.world.props_placed;
         let bytes = planned.source_bytes();
-        // The inspector's swap goes: it may name an occurrence of the world replaced.
-        if scene.active_override().is_some() {
-            scene.set_override(None);
-            renderer.set_override(scene);
-        }
         let started = now();
-        scene.adopt_detail_shapes(built.facing_shapes, built.placed_extents);
-        let previous = scene.swap_world(built.world);
-        let previous_plan = renderer.swap_world(scene, planned);
+        let previous = self.swap_in(built, planned);
         let install = now() - started;
         let started = now();
-        std::hint::black_box(scene.impacts());
+        if let Some(scene) = self.scene.as_ref() {
+            std::hint::black_box(scene.impacts());
+        }
         let impacts = now() - started;
+        let Some(dev) = self.detail.as_mut() else {
+            return Err(js_error("no film is loaded with the detail hooks"));
+        };
         // The classic world is kept the first time; a window's world is dropped.
         if dev.base.is_none()
-            && let Some(world) = previous
+            && let Some((world, plan)) = previous
         {
-            dev.base_bytes = previous_plan.as_ref().map_or(0, PlannedWorld::source_bytes);
-            dev.base = Some((world, previous_plan));
+            dev.base_bytes = plan.as_ref().map_or(0, PlannedWorld::source_bytes);
+            dev.base = Some((world, plan));
         }
         dev.installed = Some(index);
         dev.window_bytes = bytes;
-        self.clear_pick();
         let mut out = String::from("{");
         for (name, ms) in times {
             let _ = write!(out, r#""{name}":{ms},"#);
@@ -350,9 +345,40 @@ impl Player {
         Ok(out)
     }
 
+    /// Swaps `built`'s world and its plan into the scene and renderer, dropping the
+    /// inspector's swap and pick; what they replaced, `None` with no world to replace.
+    pub(super) fn swap_in(
+        &mut self,
+        built: DetailWorld,
+        planned: PlannedWorld,
+    ) -> Option<(World, Option<PlannedWorld>)> {
+        // The inspector's swap goes: it may name an occurrence of the world replaced.
+        self.revert_swap();
+        let (scene, renderer) = (self.scene.as_mut()?, self.renderer.as_mut()?);
+        scene.adopt_detail_shapes(built.facing_shapes, built.placed_extents);
+        let world = scene.swap_world(built.world);
+        let plan = renderer.swap_world(scene, planned);
+        self.clear_pick();
+        world.map(|world| (world, plan))
+    }
+
+    /// Puts back the world and plan [`Self::swap_in`] replaced.
+    pub(super) fn swap_back(&mut self, world: World, plan: Option<PlannedWorld>) {
+        // The inspector's swap goes: it may name an occurrence of the world replaced.
+        self.revert_swap();
+        if let Some(scene) = self.scene.as_mut() {
+            drop(scene.swap_world(world));
+            if let (Some(renderer), Some(plan)) = (self.renderer.as_mut(), plan) {
+                drop(renderer.swap_world(scene, plan));
+            }
+        }
+        self.clear_pick();
+    }
+
     /// A copy of the classic world for reloading the same film under another look or quality,
     /// so the load skips the world build; `None` without the detail hooks or once it is stale.
     pub(super) fn reusable_world(&mut self) -> Option<World> {
+        self.release_stick();
         if !self.detail.as_ref()?.reusable {
             return None;
         }
@@ -363,6 +389,7 @@ impl Player {
     /// Puts the classic world back and installs no further window until the next load: the
     /// windows and their builder no longer match what the page holds.
     pub(super) fn stop_stream(&mut self) {
+        self.leave_flight_world();
         self.restore_base();
         if let Some(dev) = self.detail.as_mut().filter(|dev| dev.streaming) {
             dev.stream = DetailStream::default();
@@ -373,6 +400,8 @@ impl Player {
 
     /// The loaded scene's world no longer matches what a load would build.
     pub(super) fn retire_world(&mut self) {
+        self.leave_flight_world();
+        self.world_stale = true;
         if let Some(detail) = self.detail.as_mut() {
             detail.reusable = false;
         }
@@ -390,20 +419,7 @@ impl Player {
         dev.installed = None;
         dev.window_bytes = 0;
         dev.stream.restored();
-        if let Some(scene) = self.scene.as_mut() {
-            // The inspector's swap goes: it may name an occurrence of the window's world.
-            if scene.active_override().is_some() {
-                scene.set_override(None);
-                if let Some(renderer) = self.renderer.as_mut() {
-                    renderer.set_override(scene);
-                }
-            }
-            drop(scene.swap_world(world));
-            if let (Some(renderer), Some(plan)) = (self.renderer.as_mut(), plan) {
-                drop(renderer.swap_world(scene, plan));
-            }
-        }
-        self.clear_pick();
+        self.swap_back(world, plan);
     }
 }
 
