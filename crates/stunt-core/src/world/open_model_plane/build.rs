@@ -2096,6 +2096,41 @@ mod tests {
     }
 
     #[test]
+    fn a_nacelle_set_into_a_hull_gets_no_pylon() {
+        let p = test_box();
+        let mut spec = empty_spec();
+        spec.engines = vec![Engine {
+            nacelle: None,
+            paint: None,
+            spike: 0.0,
+            kind: EngineKind::Jet,
+            on: EngineOn::Part(EnginePart::Fuselage),
+            at: [0.2, 0.0, 0.65],
+            mirror: false,
+            length: 0.3,
+            radius: 0.12,
+        }];
+        spec.fuselage = jet_preset().fuselage;
+        let parts = |spec: &PlaneSpec| {
+            let mut ir = SodModelIr::new("HULL");
+            spec_builder(&mut ir, &p, spec);
+            part_volumes(&ir).len()
+        };
+        let bare = parts(&spec);
+        let y = spec.fuselage.map_or(0.0, |f| f.y);
+        spec.hulls = vec![Hull {
+            paint: Ramp::Black,
+            edge: y,
+            stations: vec![
+                [0.0, 1.0, 0.0, 0.5, y + 0.1, y - 0.1],
+                [0.4, 0.8, 0.2, 0.5, y + 0.1, y - 0.1],
+            ],
+        }];
+        // The hull adds one part and takes the pylon's away.
+        assert_eq!(parts(&spec), bare, "the pylon stayed");
+    }
+
+    #[test]
     fn a_hull_and_a_spiked_nacelle_close_and_face_outward() {
         let p = test_box();
         let mut spec = empty_spec();
