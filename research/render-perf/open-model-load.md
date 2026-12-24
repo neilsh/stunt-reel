@@ -152,7 +152,7 @@ _Source: [2026-12-23: The window worker loaded without a world, and bounded (#31
 On an RTX 4070 laptop (headed Chrome 159, `ACCIDENT` and `BACKSTAB` on the open models, three contexts run cold then warm) the stream has a moving Modern picture 4.2 to 7.2 s after the Look change, against 12.2 to 16.3 s for the default and 1.7 to 1.9 s for the classic load.
 The page's wasm heap is 2.1 to 3.1 times the classic load's (default 3.6 to 3.9), and frames that swapped the world spent at most 88 ms in JavaScript.
 The one task over 100 ms, the page taking a built window from the worker (151-271 ms on `ACCIDENT`), is gone now that the copy and the two decodes are separate tasks.
-So #3158's 100 ms cap held in these runs (`BACKSTAB` measured before the split), while its load and heap bars are not met.
+So #3158's 100 ms cap held in these runs (`BACKSTAB` measured before the split), and its load and heap bars were not met in them.
 The stream's p95 frame interval was longer than the default's (12 to 25 ms against 6), for a reason not yet known; the stream played 120 s and the default 10 s, so they cover different stretches of film.
 `[Bounded Observation]`, one laptop, two films.
 _Source: [2026-12-23: The bars measured on an RTX 4070, and a window read over three tasks (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-bars-measured-on-an-rtx-4070-and-a-window-read-over-three-tasks-3158)._
@@ -178,6 +178,12 @@ With the window cap (#3192) the streamed page's wasm heap was 2.11 to 2.43 times
 Play under the stream had no task over 100 ms, but twenty seeks on `ACCIDENT` had seven of 104 to 135 ms.
 `[Bounded Observation]`, one laptop, two films.
 _Source: [2026-12-23: The preparation, the bounded worker and the window cap on an RTX 4070 (#3158, #3191, #3192)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-preparation-the-bounded-worker-and-the-window-cap-on-an-rtx-4070-3158-3191-3192)._
+
+Most of one profiled `ACCIDENT` switch to Modern under `?detail=stream` was the wasm heap growing 64 KiB at a time: 1829 of 2352 ms.
+Reserving half the heap's size in one step before the first switch brought Modern moving from a median 2283 to 424 ms on `ACCIDENT` and 1299 to 326 ms on `BACKSTAB`, in all twelve runs within the classic load plus 10%.
+The switch is still one task of 248 to 678 ms, which #3158's 100 ms cap, counted once Modern is moving, does not cover; no `stream` run had a task over 100 ms in its 20 s of play, and of one `seeks` run a build on `ACCIDENT` the fix's had none and `main`'s had 18, of 101 to 204 ms.
+`[Bounded Observation]`, one RTX 4070 laptop, headed Chrome 159, two films, six runs a film and build.
+_Source: [2026-12-24: The switch's wait was the wasm heap growing (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-24-the-switchs-wait-was-the-wasm-heap-growing-3158)._
 
 ## 6. Built at load time, against decoded
 

@@ -75,6 +75,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/vessel/mod.rs`](src/recipes/vessel/mod.rs) | Low-polygon vessels, built bow-first in the local box each row names. |
 | [`recipes/building/mod.rs`](src/recipes/building/mod.rs) | Buildings, each drawn by a seeded design from the row's kind, style and features and the prop's box. |
 | [`recipes/canal.rs`](src/recipes/canal.rs) | Canal pieces such as cuts and road crossings, built along `z` from one shared cross-section. |
+| [`recipes/carrier_section/mod.rs`](src/recipes/carrier_section/mod.rs) | Aircraft-carrier sections with a continuous 5 m flight deck, hulls and island superstructure on a `-x` sponson. |
 | [`recipes/channel.rs`](src/recipes/channel.rs) | Channel-shaped ground features, such as a ditch between two sloped banks. |
 | [`recipes/monument.rs`](src/recipes/monument.rs) | Monument props, such as a tank on a chequered base. |
 | [`recipes/ramp.rs`](src/recipes/ramp.rs) | Ramp pieces, such as highway pieces on grass banks. |

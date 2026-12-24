@@ -4,12 +4,13 @@
 //! (`research/playone-exe/sod-animate.md` § 3). The corner comes from the box drawn, so its
 //! placement is not checked here. The blit projects no vertex, so the polygon vertex snap must
 //! not move the square's run quads.
+//! Also pins that a sprite whose centre the game's clip flag rejects is not drawn (§ 1).
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{Shot, film_with_sky, shoot};
+use crate::draw_order::{Shot, film_with_sky, shoot, shoot_in};
 
 use std::collections::HashMap;
 
@@ -18,6 +19,7 @@ use stunt_core::contracts::{
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sprite::SpriteImage;
+use stunt_render::Look;
 
 const SHAPE_ID: u16 = 3;
 const IMAGE_ID: u16 = 0x1F00;
@@ -187,5 +189,50 @@ fn a_sprite_draws_playones_blit_of_whole_pixels() {
                 wrong.first()
             );
         }
+    });
+}
+
+/// Whether any pixel of a 12 m sprite at `position` is drawn in `look`.
+fn draws_in(position: [f32; 3], look: Look) -> Option<bool> {
+    let shot = shoot_in(&sprite_scene(position, 12.0), look)?;
+    Some(
+        IMAGE
+            .iter()
+            .any(|&index| index != 0 && !shot.covering(index).is_empty()),
+    )
+}
+
+#[test]
+fn a_sprite_256_pixels_off_centre_draws_nothing() {
+    common::gpu_test(|| {
+        // From 8 m up, the sprite is 362 px wide, so it reaches into the view from 261 px off
+        // the centre. The focal length is the tests' 45° lens on the 200-row raster.
+        let focal = 100.0 / 22.5f32.to_radians().tan();
+        let metres = |pixels: f32| pixels * 8.0 / focal;
+        let at = |off: f32| {
+            let m = metres(off);
+            [[m, 0.0, 0.0], [-m, 0.0, 0.0], [0.0, m, 0.0], [0.0, -m, 0.0]]
+        };
+        for position in at(251.0) {
+            let Some(drawn) = draws_in(position, Look::Mode13h) else {
+                return;
+            };
+            assert!(drawn, "sprite at {position:?}, 251 px off centre");
+        }
+        // Then one 0.33 m in front of the eye and over 256 px off centre, and one behind it.
+        for position in at(261.0)
+            .into_iter()
+            .chain([[0.5, -0.5, 7.67], [0.0, 0.0, 9.0]])
+        {
+            let Some(drawn) = draws_in(position, Look::Mode13h) else {
+                return;
+            };
+            assert!(!drawn, "sprite at {position:?}");
+        }
+        // The modern look, which a free camera uses, keeps it.
+        let Some(drawn) = draws_in([metres(261.0), 0.0, 0.0], Look::Modern) else {
+            return;
+        };
+        assert!(drawn, "the modern look draws a sprite 261 px off centre");
     });
 }
