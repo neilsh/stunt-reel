@@ -13,7 +13,7 @@
 
 use serde::Deserialize;
 
-use super::{bridge_arched, bridge_towers};
+use super::{bridge_approach, bridge_arched, bridge_cable, bridge_portal, bridge_towers};
 use crate::parts::cable::{cable, sag_curve};
 use crate::parts::curved_band::curved_band;
 use crate::parts::planks::{BOARD_TRIS, planks};
@@ -42,7 +42,7 @@ pub enum Kind {
     PlankDeck,
     /// A thin grey ramp deck sloping up along `z` with a light centre strip.
     RampDeck,
-    /// A sloping road deck running up to a two-leg bent with a cap beam at the high end.
+    /// One 2 m climb of a long road ramp: a sloping deck on a two-leg pier at its high end.
     Approach,
     /// A deck on two legs with four olive knee braces splaying out to the deck underside.
     BracedSpan,
@@ -76,6 +76,10 @@ pub enum Kind {
     TowerWall,
     /// A grey viaduct section along `z`: a thin deck on many posts and splayed braces.
     Viaduct,
+    /// Half a main cable: a sagging strand rising to the `+z` end.
+    Cable,
+    /// A stone tunnel mouth facing `+z`: an arch in a leaning face between two wing walls.
+    ArchedPortal,
 }
 
 /// A feature a tower kind adds.
@@ -182,7 +186,6 @@ const ROPE_CABLE_HALF: f32 = 0.02;
 /// The new deck and stone colours.
 const ROAD_GREY: Colour = Colour::rgb(124, 124, 124);
 const STRIPE: Colour = Colour::rgb(205, 205, 195);
-const KERB: Colour = Colour::rgb(104, 104, 104);
 const PLANK: Colour = Colour::rgb(140, 100, 60);
 const OLIVE: Colour = Colour::rgb(110, 110, 60);
 const PINK_BROWN: Colour = Colour::rgb(176, 130, 120);
@@ -198,19 +201,6 @@ const PLANK_GAP: f32 = 0.03;
 /// Ramp deck centre stripe width and raise, as shares of width and height.
 const RAMP_STRIPE_WIDTH: f32 = 0.08;
 const RAMP_RAISE: f32 = 0.005;
-
-/// Approach cap, legs and kerb extents, as shares of the box.
-const APPROACH_CAP_X0: f32 = 0.08;
-const APPROACH_CAP_X1: f32 = 0.92;
-const APPROACH_CAP_BOTTOM: f32 = 0.92;
-const APPROACH_CAP_TOP: f32 = 0.98;
-const APPROACH_LEG_X0: f32 = 0.15;
-const APPROACH_LEG_X1: f32 = 0.85;
-const APPROACH_LEG_Z: f32 = 0.88;
-const APPROACH_LEG_HALF: f32 = 0.05;
-const APPROACH_CAP_HALF_Z: f32 = 0.06;
-const APPROACH_KERB_WIDTH: f32 = 0.05;
-const APPROACH_KERB_OVERLAP: f32 = 0.01;
 
 /// Braced span deck, legs and knee brace extents, as shares of the box.
 const SPAN_DECK_BOTTOM: f32 = 0.62;
@@ -363,7 +353,7 @@ impl Recipe for Bridge {
             Kind::RopeFootbridge => rope_footbridge(bounds, site.detail(), &mut budget, m),
             Kind::PlankDeck => plank_deck(bounds, &mut budget, m),
             Kind::RampDeck => ramp_deck(bounds, &mut budget, m),
-            Kind::Approach => approach(bounds, &mut budget, m),
+            Kind::Approach => bridge_approach::approach(bounds, &mut budget, m),
             Kind::BracedSpan => braced_span(bounds, site.detail(), &mut budget, m),
             Kind::TrestleBent => trestle_bent(bounds, &mut budget, m),
             Kind::PierWall => pier_wall(bounds, &mut budget, m),
@@ -390,6 +380,8 @@ impl Recipe for Bridge {
                 }
             }
             Kind::Viaduct => bridge_towers::viaduct(bounds, &mut budget, m),
+            Kind::Cable => bridge_cable::cable(bounds, &mut budget, m),
+            Kind::ArchedPortal => bridge_portal::arched_portal(bounds, &mut budget, m),
         }
         // Each piece in these greys is a road deck, or the slab one rests on.
         m.ground(GroundKind::Tarmac, |c| c == ROAD_GREY.0 || c == DECK.0);
@@ -707,86 +699,6 @@ fn ramp_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             STRIPE,
         ),
     );
-}
-
-/// The pure slope end points of an approach road.
-fn approach_slope(bounds: Box3) -> ([f32; 3], [f32; 3]) {
-    let min = bounds.min();
-    let max = bounds.max();
-    let cx = bounds.center()[0];
-    ([cx, min[1], min[2]], [cx, max[1], max[2]])
-}
-
-/// The pure ground base points of an approach's two legs.
-fn approach_leg_bases(bounds: Box3) -> [[f32; 3]; 2] {
-    let min = bounds.min();
-    let x_at = |share: f32| min[0] + bounds.width() * share;
-    let z = min[2] + bounds.length() * APPROACH_LEG_Z;
-    [
-        [x_at(APPROACH_LEG_X0), min[1], z],
-        [x_at(APPROACH_LEG_X1), min[1], z],
-    ]
-}
-
-/// The pure cap beam box across an approach's high end.
-fn approach_cap_bounds(bounds: Box3) -> Box3 {
-    let min = bounds.min();
-    let z0 = min[2] + bounds.length() * (APPROACH_LEG_Z - APPROACH_CAP_HALF_Z);
-    let z1 = min[2] + bounds.length() * (APPROACH_LEG_Z + APPROACH_CAP_HALF_Z);
-    let lo = [
-        min[0] + bounds.width() * APPROACH_CAP_X0,
-        min[1] + bounds.height() * APPROACH_CAP_BOTTOM,
-        z0,
-    ];
-    let hi = [
-        min[0] + bounds.width() * APPROACH_CAP_X1,
-        min[1] + bounds.height() * APPROACH_CAP_TOP,
-        z1,
-    ];
-    Box3::try_new(lo, hi).unwrap_or(bounds)
-}
-
-/// The pure `x` centres of an approach's two edge kerbs.
-fn approach_kerb_centres(bounds: Box3) -> [f32; 2] {
-    let min = bounds.min();
-    let width = bounds.width();
-    [
-        min[0] + width * APPROACH_KERB_WIDTH / 2.0,
-        min[0] + width * (1.0 - APPROACH_KERB_WIDTH / 2.0),
-    ]
-}
-
-/// Builds the approach: sloping road, two legs and cap beam at the high end, then kerbs.
-fn approach(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let (from, to) = approach_slope(bounds);
-    let [width, height, length] = bounds.size();
-    let road_width = width * (1.0 - 2.0 * (APPROACH_KERB_WIDTH - APPROACH_KERB_OVERLAP));
-    if !m.try_add(budget, ramp(from, to, road_width, ROAD_GREY)) {
-        return;
-    }
-    let bases = approach_leg_bases(bounds);
-    let legs = post_row(
-        bases[0],
-        bases[1],
-        2,
-        height * APPROACH_CAP_BOTTOM,
-        width.min(length) * APPROACH_LEG_HALF,
-        PINK_BROWN,
-    );
-    m.try_add(budget, legs);
-    let cap = approach_cap_bounds(bounds);
-    m.try_add_box(budget, cap.min(), cap.max(), PINK_BROWN_CAP);
-    for cx in approach_kerb_centres(bounds) {
-        m.try_add(
-            budget,
-            ramp(
-                [cx, from[1], from[2]],
-                [cx, to[1], to[2]],
-                width * APPROACH_KERB_WIDTH,
-                KERB,
-            ),
-        );
-    }
 }
 
 /// The pure end points of the four knee braces of a braced span.
@@ -1426,11 +1338,15 @@ mod tests {
     const PYLON_ROW: &str = r#"{ kind = "pylon_frame", features = ["deck", "stays"] }"#;
     const TOWER_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["twin_arches"] }"#;
     const VIADUCT_ROW: &str = r#"{ kind = "viaduct" }"#;
+    const CABLE_ROW: &str = r#"{ kind = "cable" }"#;
+    const ARCHED_PORTAL_ROW: &str = r#"{ kind = "arched_portal" }"#;
     const PYLON_DECK_ROW: &str = r#"{ kind = "pylon_frame", features = ["deck"] }"#;
     const WINDOW_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["window"] }"#;
     const NOTCH_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["notch"] }"#;
 
-    const ALL_ROWS: [&str; 25] = [
+    const ALL_ROWS: [&str; 27] = [
+        CABLE_ROW,
+        ARCHED_PORTAL_ROW,
         TRUSS_DECK_ROW,
         PILLAR_PAIR_ROW,
         ROPE_FOOTBRIDGE_ROW,
@@ -1632,6 +1548,8 @@ mod tests {
             recipe_case("pylon-deck", PYLON_DECK_ROW),
             recipe_case("window-wall", WINDOW_WALL_ROW),
             recipe_case("notch-wall", NOTCH_WALL_ROW),
+            recipe_case("cable", CABLE_ROW),
+            recipe_case("arched-portal", ARCHED_PORTAL_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,
@@ -1665,6 +1583,9 @@ mod tests {
                 (18, 0),
                 (30, 0),
                 (12, 0),
+                (32, 4),
+                (32, 2),
+                (52, 0),
             ],
             CheckOpts {
                 fit: Bridge::FIT,
@@ -1912,50 +1833,6 @@ mod tests {
         assert!(
             stripe_bounds.max()[1] > base_bounds.max()[1],
             "stripe stands proud of the slab"
-        );
-    }
-
-    #[test]
-    fn approach_rises_to_a_two_leg_bent_with_a_cross_cap_and_kerbs() {
-        let size = [6.0, 6.0, 12.0];
-        let bounds = Box3::from_size(size).expect("a box");
-        let (from, to) = approach_slope(bounds);
-        assert!(to[1] > from[1], "road rises in y");
-        assert!(to[2] > from[2], "road rises along z");
-        assert!((to[2] - bounds.max()[2]).abs() < 1e-5, "high end at z end");
-        let bases = approach_leg_bases(bounds);
-        for (base, share) in bases.iter().zip([APPROACH_LEG_X0, APPROACH_LEG_X1]) {
-            let x_share = (base[0] - bounds.min()[0]) / size[0];
-            assert!((x_share - share).abs() < 1e-5, "leg x share {x_share}");
-            assert!((base[1] - bounds.min()[1]).abs() < 1e-5, "leg on ground");
-            assert!(base[2] > bounds.center()[2], "leg at the high end");
-        }
-        let cap = approach_cap_bounds(bounds);
-        assert!(
-            cap.min()[0] <= bases[0][0] && cap.max()[0] >= bases[1][0],
-            "cap spans both legs across x"
-        );
-        assert!(
-            cap.min()[1] > bounds.min()[1] && cap.max()[1] > cap.min()[1],
-            "cap beam off the ground"
-        );
-        assert!(
-            cap.min()[2] <= bases[0][2] && cap.max()[2] >= bases[0][2],
-            "cap over the high-end legs"
-        );
-        let kerbs = approach_kerb_centres(bounds);
-        assert!(kerbs[0] < bounds.center()[0] && kerbs[1] > bounds.center()[0]);
-        let kerb_half = size[0] * APPROACH_KERB_WIDTH / 2.0;
-        assert!(
-            (kerbs[0] - kerb_half - bounds.min()[0]).abs() < 1e-4
-                && (kerbs[1] + kerb_half - bounds.max()[0]).abs() < 1e-4,
-            "kerbs sit on the outer edges"
-        );
-        let road_half = size[0] * (1.0 - 2.0 * (APPROACH_KERB_WIDTH - APPROACH_KERB_OVERLAP)) / 2.0;
-        assert!(
-            kerbs[0] + kerb_half >= bounds.center()[0] - road_half - 1e-4
-                && kerbs[1] - kerb_half <= bounds.center()[0] + road_half + 1e-4,
-            "kerbs and road overlap without a gap"
         );
     }
 

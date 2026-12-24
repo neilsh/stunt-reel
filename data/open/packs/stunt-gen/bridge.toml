@@ -1,9 +1,35 @@
 [[recipe]]
+id = 0x022E                    # far line of 0x022F, drawn as 0x0230 (its partner's seed)
+recipe = "bridge"
+seed = 560
+yaw = 2
+params = { kind = "cable" }
+
+[[recipe]]
+id = 0x022F                    # far line of 0x0230 (its partner's seed)
+recipe = "bridge"
+seed = 560
+yaw = 2
+params = { kind = "cable" }
+
+[[recipe]]
+id = 0x0230                    # half main cable falling toward +z, with cable bands
+recipe = "bridge"
+yaw = 2
+params = { kind = "cable" }
+
+[[recipe]]
 id = 0x0234                    # far twin of 0x0239 (its partner's seed): a ramp deck on posts
 recipe = "bridge"
 seed = 569
 yaw = 0
 params = { kind = "post_ramp" }
+
+[[recipe]]
+id = 0x0237                    # third 2 m climb of the road ramp, on a two-leg pier
+recipe = "bridge"
+yaw = 0
+params = { kind = "approach" }
 
 [[recipe]]
 id = 0x0238                    # sloping grey road deck rising to a two-leg bent with a cap beam
@@ -239,3 +265,9 @@ id = 0x407F                    # grey viaduct section on thin posts and braces (
 recipe = "bridge"
 yaw = 0
 params = { kind = "viaduct" }
+
+[[recipe]]
+id = 0x4088                    # arched stone tunnel mouth with wing walls
+recipe = "bridge"
+yaw = 0
+params = { kind = "arched_portal" }

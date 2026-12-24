@@ -237,7 +237,6 @@ pub const GENERATORS: &[&str] = &[
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:hill",
-    "tunnel:portal:arched",
     "billboard:brown:grey:2:lines-gold",
     "blade:green:blue",
     "blade:dark:orange",
