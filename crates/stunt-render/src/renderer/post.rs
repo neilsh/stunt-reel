@@ -150,6 +150,17 @@ impl PostChain {
                     },
                     count: None,
                 },
+                // The main pass's depth, for the cel experiment's ink lines.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -184,6 +195,7 @@ impl PostChain {
         width: u32,
         height: u32,
         view: [u32; 4],
+        depth: &wgpu::TextureView,
     ) -> PostTargets {
         let (width, height) = (width.max(1), height.max(1));
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -223,7 +235,7 @@ impl PostChain {
         let bloom = self
             .bloom
             .is_some()
-            .then(|| self.bloom_targets(device, &scene_view, width, height, base));
+            .then(|| self.bloom_targets(device, &scene_view, depth, width, height, base));
         let (bloom_view, scale) = match &bloom {
             Some(bloom) => (
                 bloom.levels.first().unwrap_or(&scene_view),
@@ -235,7 +247,14 @@ impl PostChain {
             flags: [base.flags[0], scale, 0.0, 0.0],
             ..base
         };
-        let bind_group = self.bind_group(device, "stunt_post", &scene_view, bloom_view, uniform);
+        let bind_group = self.bind_group(
+            device,
+            "stunt_post",
+            &scene_view,
+            bloom_view,
+            depth,
+            uniform,
+        );
         PostTargets {
             scene_view,
             bind_group,
@@ -249,6 +268,7 @@ impl PostChain {
         &self,
         device: &wgpu::Device,
         scene_view: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
         width: u32,
         height: u32,
         base: PostUniform,
@@ -283,7 +303,7 @@ impl PostChain {
                 target_size: texel_of(target.0, target.1),
                 ..base
             };
-            self.bind_group(device, "stunt_post_bloom", source, source, uniform)
+            self.bind_group(device, "stunt_post_bloom", source, source, depth, uniform)
         };
         let mut down = Vec::with_capacity(levels.len());
         let mut up = Vec::with_capacity(levels.len());
@@ -307,6 +327,7 @@ impl PostChain {
         label: &str,
         source: &wgpu::TextureView,
         bloom: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
         uniform: PostUniform,
     ) -> wgpu::BindGroup {
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -333,6 +354,10 @@ impl PostChain {
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(bloom),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(depth),
                 },
             ],
         })

@@ -1567,7 +1567,22 @@ pub(crate) fn label_pipeline(
 
 /// The modern look's post shader module (`shaders/post.wgsl`), which every post pipeline takes.
 pub(crate) fn post_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
-    device.create_shader_module(wgpu::include_wgsl!("shaders/post.wgsl"))
+    let mut source = include_str!("shaders/post.wgsl").to_owned();
+    if let Some(cel) = crate::shader::cel_settings() {
+        source = source
+            .replace(
+                "const INK: f32 = 0.0;",
+                &format!("const INK: f32 = {:?};", cel.ink),
+            )
+            .replace(
+                "const INK_WIDTH: f32 = 1.0;",
+                &format!("const INK_WIDTH: f32 = {:?};", cel.ink_width),
+            );
+    }
+    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("post.wgsl"),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    })
 }
 
 /// The modern look's post pipeline from `shader` ([`post_shader`]): a full-screen triangle

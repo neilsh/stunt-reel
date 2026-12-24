@@ -36,6 +36,44 @@ struct PostUniform {
 // The first bloom level, which `fs_finish` adds.
 @group(0) @binding(3) var bloom_level: texture_2d<f32>;
 
+// The main pass's depth, reversed and infinite: `near / distance`, affine across a flat face.
+@group(0) @binding(4) var scene_depth: texture_depth_2d;
+
+// Cel-shading experiment's ink lines (`STUNT_CEL`): opacity (0 is off) and width in pixels.
+const INK: f32 = 0.0;
+const INK_WIDTH: f32 = 1.0;
+const INK_COLOUR = vec3<f32>(0.07, 0.05, 0.09);
+// The near clip in metres, and the distances the ink fades out between.
+const INK_NEAR: f32 = 0.1;
+const INK_FADE = vec2<f32>(350.0, 1600.0);
+
+fn depth_at(texel: vec2<i32>, offset: vec2<i32>) -> f32 {
+    let lo = vec2<i32>(post.view.xy);
+    let hi = lo + vec2<i32>(post.view.zw) - vec2<i32>(1, 1);
+    return textureLoad(scene_depth, clamp(texel + offset, lo, hi), 0);
+}
+
+// How much ink the pixel takes: the depth's second difference, 0 across a flat face, large at a
+// silhouette or a crease.
+fn ink_at(texel: vec2<i32>) -> f32 {
+    let w = max(1, i32(round(INK_WIDTH * post.view.w / 400.0)));
+    let d = depth_at(texel, vec2<i32>(0, 0));
+    var edge = 0.0;
+    var nearest = d;
+    var axes = array<vec2<i32>, 2>(vec2<i32>(w, 0), vec2<i32>(0, w));
+    for (var i = 0u; i < 2u; i++) {
+        let a = depth_at(texel, axes[i]);
+        let b = depth_at(texel, -axes[i]);
+        nearest = max(nearest, max(a, b));
+        let bend = a + b - 2.0 * d;
+        let scale = max(max(a, b), max(d, 1e-7));
+        // A silhouette inks its far side only (`bend` positive), a convex crease more faintly.
+        edge = max(edge, max(smoothstep(0.03, 0.08, bend / scale), 0.8 * smoothstep(0.015, 0.035, -bend / scale)));
+    }
+    let distance = INK_NEAR / max(nearest, 1e-9);
+    return edge * (1.0 - smoothstep(INK_FADE.x, INK_FADE.y, distance));
+}
+
 // FXAA 3.11 quality preset 12 and the published defaults.
 const EDGE_THRESHOLD: f32 = 0.166;
 const EDGE_THRESHOLD_MIN: f32 = 0.0833;
@@ -95,6 +133,9 @@ fn fs_finish(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     var rgb = centre.rgb;
     if (post.flags.x != 0.0) {
         rgb = fxaa(position.xy, texel, rgb);
+    }
+    if (INK > 0.0) {
+        rgb = mix(rgb, INK_COLOUR, INK * ink_at(texel));
     }
     if (post.flags.y != 0.0) {
         let glow = textureSampleLevel(bloom_level, scene_sampler, position.xy * post.texel.xy, 0.0);
