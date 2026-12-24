@@ -117,7 +117,7 @@ fn toned(controls: PaletteControls, (r, g, b): (u8, u8, u8)) -> [f32; 3] {
 }
 
 #[test]
-fn film_tone_stays_near_the_film_palette_on_every_darkened_entry() {
+fn film_tone_stays_near_the_film_palette_on_every_scene_entry() {
     for sky in [0, 0x2800, 0x3000, 0x4000, 0x4800, 0x6000, 0xA000] {
         for brightness in [0, 0x1000, 0x4000, 0x6100, PALETTE_CONTROL_FULL] {
             for saturation in [0, 0x4000, PALETTE_CONTROL_FULL] {

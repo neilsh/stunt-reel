@@ -3339,9 +3339,9 @@ fn modern_sheen(
     return colour;
 }
 
-// `c`, a colour of a face's own, under the film's fades, as `PLAYONE` darkens the palette entry
-// it stands in for (`PaletteControls::film_palette`): toward its grey by the saturation, then by
-// the scene brightness. `c` itself, to the bit, where neither fades.
+// `c`, a colour of a face's own, under the film's fades, as `PLAYONE` darkens the palette's scene
+// entries (`PaletteControls::film_palette`): toward its grey by the saturation, then by the scene
+// brightness. `c` itself, to the bit, where neither fades.
 fn film_tone(c: vec3<f32>) -> vec3<f32> {
     if (modern.film.x == 1.0 && modern.film.z == 1.0) {
         return c;
