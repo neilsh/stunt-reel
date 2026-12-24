@@ -405,6 +405,7 @@ fn push_polygon(
             corners: poly_indices,
             values: poly.vertex_shade.clone(),
             normals: poly.vertex_normal.clone(),
+            flat: poly.flat,
             indices: fan_start..arena_index(ir.indices.len()),
         });
     }

@@ -1,8 +1,8 @@
 schema = 1
 
 [measured]
-commit = "c22d98385059d5832160ce8623f55503606b0601"
-crates = "be5f74ecfd349585bfe46fa611cc94f58193a5bd"
+commit = "629503ce37b86a620661d1b03857ab9c3a63b446"
+crates = "915f7b38b0306eb473b0f73288dc8f0463fa0e5d"
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
 mesa_package_version = "25.2.8-0ubuntu0.24.04.5"
 corpus_key = "v2/corpus-community-films-all-bd292ba2ef579665.tar.zst"
@@ -19,8 +19,8 @@ scored_frames = 1338
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "c17fdb7fa0aaee74f06ec3de004be919c84aee04dda1e70e5f1f05e804114a6c"
-mean_ssim_scored = 0.925555
-mean_iou_scored = 0.94966596
+mean_ssim_scored = 0.96514684
+mean_iou_scored = 0.9637944
 
 [[film]]
 slug = "amcrisis-ac2"
@@ -33,8 +33,8 @@ scored_frames = 1174
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a70ad8998b6725742da3d187bc82e6dd5ddd29508f580e3f5a7a46c3fb36a0f9"
-mean_ssim_scored = 0.9589879
-mean_iou_scored = 0.9875357
+mean_ssim_scored = 0.9714129
+mean_iou_scored = 0.98796123
 
 [[film]]
 slug = "boz-city"
@@ -47,8 +47,8 @@ scored_frames = 1914
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a816ddb5cb035df94e0ea501bd10597bc66a4651b48b7b3876130c5a13dc0dcc"
-mean_ssim_scored = 0.9404029
-mean_iou_scored = 0.98826766
+mean_ssim_scored = 0.96210414
+mean_iou_scored = 0.9884595
 
 [[film]]
 slug = "boz-end3"
@@ -61,8 +61,8 @@ scored_frames = 1950
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "587387e9ce423309cabc6df2cc99e76bfa05102a2be039354e873ef06e2929bd"
-mean_ssim_scored = 0.88888687
-mean_iou_scored = 0.9248365
+mean_ssim_scored = 0.9442652
+mean_iou_scored = 0.9500773
 
 [[film]]
 slug = "boz-intro2a"
@@ -75,8 +75,8 @@ scored_frames = 1893
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "0cc1161c57600b494db4f2976752b39b1d50f614e249c41010c14038ea1f60f4"
-mean_ssim_scored = 0.8829416
-mean_iou_scored = 0.99037486
+mean_ssim_scored = 0.9274034
+mean_iou_scored = 0.99348366
 
 [[film]]
 slug = "britain-bob1"
@@ -89,8 +89,8 @@ scored_frames = 1953
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "ba433f0f51f052eae48f2ecc800d3180c1e5bb3d3be1ed6c6eec6b93b991f5c1"
-mean_ssim_scored = 0.9323941
-mean_iou_scored = 0.8289968
+mean_ssim_scored = 0.9405956
+mean_iou_scored = 0.8343537
 
 [[film]]
 slug = "britain-bob2"
@@ -103,8 +103,8 @@ scored_frames = 1122
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "2e573c4aef4e7b6dfad2fb0ed9c1b55e3e806e0b8b982aed917448ac551b095b"
-mean_ssim_scored = 0.9155305
-mean_iou_scored = 0.895722
+mean_ssim_scored = 0.92047316
+mean_iou_scored = 0.8958596
 
 [[film]]
 slug = "collage3-col3-1"
@@ -117,8 +117,8 @@ scored_frames = 1871
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "0e975119799599eaa12b727716ec6fed5a463b72173d43ea64f3f79a90bb0854"
-mean_ssim_scored = 0.8775946
-mean_iou_scored = 0.91521466
+mean_ssim_scored = 0.9319671
+mean_iou_scored = 0.92017484
 
 [[film]]
 slug = "collage3-col3-2"
@@ -131,8 +131,8 @@ scored_frames = 1739
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "91b89af7b03bfcc1c78658266401d02a95119f1789227a955da815a70784fdf0"
-mean_ssim_scored = 0.89362055
-mean_iou_scored = 0.9590417
+mean_ssim_scored = 0.96962154
+mean_iou_scored = 0.96435773
 
 [[film]]
 slug = "collage4-elbarto"
@@ -145,8 +145,8 @@ scored_frames = 870
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "d942fe2ed5fd15c82423c8cb34978ef7da4abcaf7d891c328d680da74bb8c1ac"
-mean_ssim_scored = 0.87249
-mean_iou_scored = 0.9578077
+mean_ssim_scored = 0.9010011
+mean_iou_scored = 0.95979273
 
 [[film]]
 slug = "collage4-gavin"
@@ -159,8 +159,8 @@ scored_frames = 1191
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "407a67aeded457748657020d93a55652e9317d574d88b8b687e60434c677d4bb"
-mean_ssim_scored = 0.9143877
-mean_iou_scored = 0.97800195
+mean_ssim_scored = 0.9346394
+mean_iou_scored = 0.98065674
 
 [[film]]
 slug = "collage4-josh"
@@ -173,8 +173,8 @@ scored_frames = 690
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a99e49a793649dc8ec2ba13506d3cf0edc277451af5dc460c34708396bf2fc75"
-mean_ssim_scored = 0.9159915
-mean_iou_scored = 0.97154284
+mean_ssim_scored = 0.9376383
+mean_iou_scored = 0.97251815
 
 [[film]]
 slug = "collage4-rexbruce"
@@ -187,8 +187,8 @@ scored_frames = 1317
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a33a886241c8003ba0cd9a6db4fa342ddb5be85788418959cdebfe62aad3bab3"
-mean_ssim_scored = 0.95168537
-mean_iou_scored = 0.97933066
+mean_ssim_scored = 0.95595115
+mean_iou_scored = 0.979321
 
 [[film]]
 slug = "collage4-romrod"
@@ -201,8 +201,8 @@ scored_frames = 742
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "92e5f36e905e9fedaf5b3dad68cf0cc8ba340852494984607dcde11b961c1cb7"
-mean_ssim_scored = 0.8720032
-mean_iou_scored = 0.98871547
+mean_ssim_scored = 0.9374905
+mean_iou_scored = 0.99633294
 
 [[film]]
 slug = "collage4-todd"
@@ -215,8 +215,8 @@ scored_frames = 587
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "73d91fcb10d80aa6fda39dcae151b7c0889ac80bdf689dc84daef14a11acb735"
-mean_ssim_scored = 0.93975955
-mean_iou_scored = 0.99232787
+mean_ssim_scored = 0.95692384
+mean_iou_scored = 0.9931021
 
 [[film]]
 slug = "collage4-tyler"
@@ -229,8 +229,8 @@ scored_frames = 703
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "ec3caa037c5f1780b370103a872637a1bb6fbcbfdf17908fb828d7f388d6b2bc"
-mean_ssim_scored = 0.8995101
-mean_iou_scored = 0.9636944
+mean_ssim_scored = 0.9453673
+mean_iou_scored = 0.96374744
 
 [[film]]
 slug = "collage5-col5-1"
@@ -243,8 +243,8 @@ scored_frames = 446
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "300cb82bb0eb4a1d5a8e3235686007a19fdf5c77b031b4c5ebe04f64ec035f8e"
-mean_ssim_scored = 0.953827
-mean_iou_scored = 0.9892988
+mean_ssim_scored = 0.9761019
+mean_iou_scored = 0.98950285
 
 [[film]]
 slug = "collage5-col5-2"
@@ -257,8 +257,8 @@ scored_frames = 820
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "5fcd0f95efdcba4f0c61649587ee2510bfa9d32aadc67df37607751d0f1a07ee"
-mean_ssim_scored = 0.9359218
-mean_iou_scored = 0.98886746
+mean_ssim_scored = 0.9721921
+mean_iou_scored = 0.9889762
 
 [[film]]
 slug = "collage5-col5-3"
@@ -271,8 +271,8 @@ scored_frames = 168
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "0c4fecb27544c09999a445994e592a8d6f6002f2e55adea7ee513d34ac3ac869"
-mean_ssim_scored = 0.95860946
-mean_iou_scored = 0.9920953
+mean_ssim_scored = 0.9672248
+mean_iou_scored = 0.9924873
 
 [[film]]
 slug = "collage5-col5-4"
@@ -285,8 +285,8 @@ scored_frames = 951
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "6650355463aef20abdcc6a9047b696ce1ba87c1fb14682f38e036baa5953fd8d"
-mean_ssim_scored = 0.91650647
-mean_iou_scored = 0.99788785
+mean_ssim_scored = 0.96693057
+mean_iou_scored = 0.99790746
 
 [[film]]
 slug = "collage5-col5-5"
@@ -299,8 +299,8 @@ scored_frames = 666
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "7d9d716314d96f1022580c95e1052613fa0eb09d609d7466e86ff99686848a21"
-mean_ssim_scored = 0.9550653
-mean_iou_scored = 0.98037785
+mean_ssim_scored = 0.9684547
+mean_iou_scored = 0.9820768
 
 [[film]]
 slug = "collage5-col5-6"
@@ -313,8 +313,8 @@ scored_frames = 293
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "58d7a7f5ef497424cb3fced896993239f1532319316846b6c7aae141fe2d7a7a"
-mean_ssim_scored = 0.8954482
-mean_iou_scored = 0.9048093
+mean_ssim_scored = 0.95460784
+mean_iou_scored = 0.9287302
 
 [[film]]
 slug = "collage5-col5-7"
@@ -327,8 +327,8 @@ scored_frames = 365
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "452b24ab0c51928c1777af67f06700306ad01b6fd810e55e147fd1f8e3e66adc"
-mean_ssim_scored = 0.91629755
-mean_iou_scored = 0.98692214
+mean_ssim_scored = 0.9748028
+mean_iou_scored = 0.99281347
 
 [[film]]
 slug = "collage5-col5-8"
@@ -341,8 +341,8 @@ scored_frames = 994
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "251aa3d92cc8d8ccf55808d337c0192d2888b834b0219c6cf9837ffeffca6f0d"
-mean_ssim_scored = 0.9099424
-mean_iou_scored = 0.9904507
+mean_ssim_scored = 0.9626599
+mean_iou_scored = 0.9917627
 
 [[film]]
 slug = "collage5-credits"
@@ -355,8 +355,8 @@ scored_frames = 100
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "543fe49e3bba1ccaa98117e7aee644cd5f405cc3a7b3843ba6328355a7ef25a4"
-mean_ssim_scored = 0.9292929
-mean_iou_scored = 0.9907471
+mean_ssim_scored = 0.965162
+mean_iou_scored = 0.99102706
 
 [[film]]
 slug = "egalloc-egallo10"
@@ -369,8 +369,8 @@ scored_frames = 349
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "5b59f9feb7b7262a1fa7b8e887fdbe748e84b3f546a08fd09254918e8d40df62"
-mean_ssim_scored = 0.94495344
-mean_iou_scored = 0.9418945
+mean_ssim_scored = 0.9795191
+mean_iou_scored = 0.9546891
 
 [[film]]
 slug = "egalloc-egalloc0"
@@ -383,8 +383,8 @@ scored_frames = 605
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a527e480d1dec57409faa077f2b83ddc52300ca1a070278a2bef0bbb9c077ec6"
-mean_ssim_scored = 0.8715677
-mean_iou_scored = 0.95543283
+mean_ssim_scored = 0.9299905
+mean_iou_scored = 0.95636034
 
 [[film]]
 slug = "egalloc-egalloc1"
@@ -397,7 +397,7 @@ scored_frames = 1116
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "645a96621cc5cdc871b2daaf02bb38ae22ad02189d37ea61f155808c78e65662"
-mean_ssim_scored = 0.82532555
+mean_ssim_scored = 0.95376414
 mean_iou_scored = 0.9965883
 
 [[film]]
@@ -411,8 +411,8 @@ scored_frames = 1313
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "e4100887e04f8a6b4b8e1b39764d82743aec283fec591f129e0c17d313b904ad"
-mean_ssim_scored = 0.9297391
-mean_iou_scored = 0.9736684
+mean_ssim_scored = 0.97473675
+mean_iou_scored = 0.9747383
 
 [[film]]
 slug = "egalloc-egalloc3"
@@ -425,8 +425,8 @@ scored_frames = 586
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "b42c8e7f6711a0e0d0c3ae63bef857f89736cbbc481ce250a8fe49fd2cc6ce02"
-mean_ssim_scored = 0.9697334
-mean_iou_scored = 0.98326504
+mean_ssim_scored = 0.9769862
+mean_iou_scored = 0.98326427
 
 [[film]]
 slug = "egalloc-egalloc4"
@@ -439,8 +439,8 @@ scored_frames = 938
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "d58839d61654fe2f17d8ecdcf7e405b06c924b50caee5698a394451837bd3f81"
-mean_ssim_scored = 0.9210165
-mean_iou_scored = 0.9855392
+mean_ssim_scored = 0.9523518
+mean_iou_scored = 0.9868942
 
 [[film]]
 slug = "egalloc-egalloc5"
@@ -453,8 +453,8 @@ scored_frames = 1040
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "3fcf3290b8fb6d6030fb01bfc1678787ce1e4fcaed749513e779461418c4dd2c"
-mean_ssim_scored = 0.8561344
-mean_iou_scored = 0.9516905
+mean_ssim_scored = 0.9393851
+mean_iou_scored = 0.9523688
 
 [[film]]
 slug = "egalloc-egalloc6"
@@ -467,8 +467,8 @@ scored_frames = 1455
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "3b95d43ed8c8a8e2f945cdf46f7b3a3d70e52a2eb9ba4b05456955961b8aa3dd"
-mean_ssim_scored = 0.8745041
-mean_iou_scored = 0.9805712
+mean_ssim_scored = 0.9705222
+mean_iou_scored = 0.9815056
 
 [[film]]
 slug = "egalloc-egalloc7"
@@ -481,8 +481,8 @@ scored_frames = 924
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "89132f30f717b1c44bb0d647b9dc349f267c33d0a1b344eacf38a1325e75d925"
-mean_ssim_scored = 0.868323
-mean_iou_scored = 0.9948456
+mean_ssim_scored = 0.9384224
+mean_iou_scored = 0.99510974
 
 [[film]]
 slug = "egalloc-egalloc8"
@@ -495,8 +495,8 @@ scored_frames = 1106
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "ecbbe21d4136e6df9c8de843002327fd6987729c0f93c97ad39c302390617ebe"
-mean_ssim_scored = 0.92969656
-mean_iou_scored = 0.99600357
+mean_ssim_scored = 0.95540947
+mean_iou_scored = 0.9960966
 
 [[film]]
 slug = "egalloc-egalloc9"
@@ -509,8 +509,8 @@ scored_frames = 800
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "f1df80abbcd946e3eb247f5e5d13a47f1fa23c8750dba31a9d28ad2fef15b656"
-mean_ssim_scored = 0.9170074
-mean_iou_scored = 0.9466282
+mean_ssim_scored = 0.9614167
+mean_iou_scored = 0.96417266
 
 [[film]]
 slug = "id5-id5"
@@ -523,8 +523,8 @@ scored_frames = 1718
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "76d13f58246f171db5b03182104d7a3e5c6a1cd27c103e7ff2308ee27019080c"
-mean_ssim_scored = 0.9377189
-mean_iou_scored = 0.98680574
+mean_ssim_scored = 0.9676322
+mean_iou_scored = 0.9882751
 
 [[film]]
 slug = "id5-id5-2"
@@ -537,8 +537,8 @@ scored_frames = 1767
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "05fb8345c5e026b1714fc527d842fc34f765ef3806eea8cb469834af9af762c2"
-mean_ssim_scored = 0.9294205
-mean_iou_scored = 0.9687956
+mean_ssim_scored = 0.963056
+mean_iou_scored = 0.9768346
 
 [[film]]
 slug = "intruder-intrud2"
@@ -551,8 +551,8 @@ scored_frames = 1556
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "d93776bdad4904bcf0e8918c06829fd240f6e32dea2dedef0bdfb9190c41565a"
-mean_ssim_scored = 0.9405032
-mean_iou_scored = 0.9510774
+mean_ssim_scored = 0.9499199
+mean_iou_scored = 0.9509424
 
 [[film]]
 slug = "intruder-intrud3"
@@ -565,8 +565,8 @@ scored_frames = 1140
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "1cc332b1d1ec98530e2a383b63e0a26f92854a3fdef0a82e64cc27214b2a1298"
-mean_ssim_scored = 0.97506326
-mean_iou_scored = 0.9324505
+mean_ssim_scored = 0.9782127
+mean_iou_scored = 0.93280846
 
 [[film]]
 slug = "intruder-intruder"
@@ -579,8 +579,8 @@ scored_frames = 1447
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "1a0bb3653189dbc749ee8aa644ec127859621e8281bbafbf326fbde34a4f8e7c"
-mean_ssim_scored = 0.9364912
-mean_iou_scored = 0.9616222
+mean_ssim_scored = 0.9452627
+mean_iou_scored = 0.9628849
 
 [[film]]
 slug = "laborday-arbor1"
@@ -593,8 +593,8 @@ scored_frames = 1228
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "6e90dc72ec52e794f9902f78778bbba57de98774b893e846beea5a7e3a2a8b31"
-mean_ssim_scored = 0.9040259
-mean_iou_scored = 0.9665921
+mean_ssim_scored = 0.95771945
+mean_iou_scored = 0.9928066
 
 [[film]]
 slug = "laborday-arbor2"
@@ -607,8 +607,8 @@ scored_frames = 1248
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "725f7d9b264c3a85b779491630b94b9f5cb9c63b8e8810fae3e2d6c9647bbb02"
-mean_ssim_scored = 0.8845679
-mean_iou_scored = 0.9991196
+mean_ssim_scored = 0.9697378
+mean_iou_scored = 0.99918747
 
 [[film]]
 slug = "laborday-flagday1"
@@ -621,8 +621,8 @@ scored_frames = 1766
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "6c8890f5b092b1ff0c987d2c10f81300d5e821ad2e85d2fe1ce77116e327ae21"
-mean_ssim_scored = 0.9159757
-mean_iou_scored = 0.9854737
+mean_ssim_scored = 0.95118666
+mean_iou_scored = 0.9866783
 
 [[film]]
 slug = "laborday-flagday2"
@@ -635,8 +635,8 @@ scored_frames = 1733
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "cc385aec5797017ba88860ac2c73e37e96b52f23ebfbe074f5afd37cbc6136ca"
-mean_ssim_scored = 0.90609354
-mean_iou_scored = 0.9944119
+mean_ssim_scored = 0.9398837
+mean_iou_scored = 0.99677306
 
 [[film]]
 slug = "laborday-ld2-fnl"
@@ -649,8 +649,8 @@ scored_frames = 1826
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "66cd5515e76abf3539c52b0ad29838cbbf6fb0faf35a92cf2e360cd50d9a8f53"
-mean_ssim_scored = 0.94299495
-mean_iou_scored = 0.9548357
+mean_ssim_scored = 0.95293957
+mean_iou_scored = 0.9573198
 
 [[film]]
 slug = "pittjet-pitjet3a"
@@ -663,8 +663,8 @@ scored_frames = 674
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "3b343c6cbcf9cf77d4b1b95d811bb4a58bcc96fca90e9bfbc4f39dbb2c93573f"
-mean_ssim_scored = 0.9642946
-mean_iou_scored = 0.9733042
+mean_ssim_scored = 0.9769819
+mean_iou_scored = 0.97385496
 
 [[film]]
 slug = "pittjet-pitjet3b"
@@ -677,8 +677,8 @@ scored_frames = 1084
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "df4a7079e1c386a60ee03a21f2d46536b4f71d93af5c294048d2899276112b39"
-mean_ssim_scored = 0.96216077
-mean_iou_scored = 0.97636
+mean_ssim_scored = 0.9732956
+mean_iou_scored = 0.97675294
 
 [[film]]
 slug = "pittjet-pittjet1"
@@ -691,8 +691,8 @@ scored_frames = 1863
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "b8496dfb1dd69bb1c8fde393fb0100bef38ec9ecd0d203f37e73b30bbeee79eb"
-mean_ssim_scored = 0.9529126
-mean_iou_scored = 0.9794872
+mean_ssim_scored = 0.9587296
+mean_iou_scored = 0.98045266
 
 [[film]]
 slug = "pittjet-pittjet2"
@@ -705,8 +705,8 @@ scored_frames = 1429
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "03df018dfb9bd121afebb18eff493f58823e998118a4634fe792411ba33f9411"
-mean_ssim_scored = 0.9599
-mean_iou_scored = 0.97847384
+mean_ssim_scored = 0.9673446
+mean_iou_scored = 0.97886866
 
 [[film]]
 slug = "szilla-promoz"
@@ -719,8 +719,8 @@ scored_frames = 195
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "625da1540c1a69790e0fdf559fad161e25b85ac102feab39ed9e1a78055005ac"
-mean_ssim_scored = 0.9389716
-mean_iou_scored = 0.9949238
+mean_ssim_scored = 0.9663424
+mean_iou_scored = 0.99520946
 
 [[film]]
 slug = "szilla-sz1"
@@ -733,8 +733,8 @@ scored_frames = 1024
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "6f1e2a50e0e8d5f66c7d73781f946b8c7f4d904a55960babbd7a65c73057a76d"
-mean_ssim_scored = 0.93092424
-mean_iou_scored = 0.9949776
+mean_ssim_scored = 0.95518804
+mean_iou_scored = 0.9954246
 
 [[film]]
 slug = "szilla-sz2"
@@ -747,8 +747,8 @@ scored_frames = 1128
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "bcbb13cc895bf3096ef06f61be882d87fda5ecf0e754a5b4838ffbf648955101"
-mean_ssim_scored = 0.90464413
-mean_iou_scored = 0.9783965
+mean_ssim_scored = 0.9236055
+mean_iou_scored = 0.9783889
 
 [[film]]
 slug = "szilla-sz3"
@@ -761,8 +761,8 @@ scored_frames = 894
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "4be8ece886878011f912703477e93c29083b2f4674684146793a895b312bae92"
-mean_ssim_scored = 0.9219585
-mean_iou_scored = 0.99295264
+mean_ssim_scored = 0.93440515
+mean_iou_scored = 0.99295294
 
 [[film]]
 slug = "szilla-sz3promo"
@@ -775,7 +775,7 @@ scored_frames = 155
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "48a3e4e9675e696470fd8861259c46fe64dabf4d9399ce984a4ed86b48e435ff"
-mean_ssim_scored = 0.87281495
+mean_ssim_scored = 0.92502826
 mean_iou_scored = 0.98887706
 
 [[film]]
@@ -789,7 +789,7 @@ scored_frames = 666
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "023d98beb48d3c0ef876072051230bd22b1fa75e41b77ed1263fdb366905f683"
-mean_ssim_scored = 0.9257391
+mean_ssim_scored = 0.95249236
 mean_iou_scored = 0.96797544
 
 [[film]]
@@ -803,8 +803,8 @@ scored_frames = 151
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a1ef11faac3bca01685731203ffbd03fa68b10b8ddd51677256ae6b651b36433"
-mean_ssim_scored = 0.9423423
-mean_iou_scored = 0.9884793
+mean_ssim_scored = 0.9655598
+mean_iou_scored = 0.98998135
 
 [[film]]
 slug = "twars-tw1-1"
@@ -817,8 +817,8 @@ scored_frames = 1688
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "1237c9b33963e2857b0738791fbb275d2cbeb3866aa754004de571c46dfe52ec"
-mean_ssim_scored = 0.88886213
-mean_iou_scored = 0.9342332
+mean_ssim_scored = 0.92855567
+mean_iou_scored = 0.9623195
 
 [[film]]
 slug = "twars-tw1-2"
@@ -831,8 +831,8 @@ scored_frames = 1912
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "b3f193e9e90796bfb474eeb0d9423e01d01648aa5cd315ca4dbe32d2e5c99b32"
-mean_ssim_scored = 0.91729724
-mean_iou_scored = 0.9957188
+mean_ssim_scored = 0.9467378
+mean_iou_scored = 0.986665
 
 [[film]]
 slug = "twars-tw1-3"
@@ -845,7 +845,7 @@ scored_frames = 1933
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "84661c38a80d54e04440cdee8ed4a68349c2bd394733c7074e9d28e505cd9cf0"
-mean_ssim_scored = 0.93146974
+mean_ssim_scored = 0.9516124
 mean_iou_scored = 0.99859464
 
 [[film]]
@@ -859,7 +859,7 @@ scored_frames = 1926
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "f9354c9ec151516fe6843a3b4f4ab581c4a38d344d9b612d68adb01051d9753f"
-mean_ssim_scored = 0.9246402
+mean_ssim_scored = 0.93450326
 mean_iou_scored = 0.97908205
 
 [[film]]
@@ -873,7 +873,7 @@ scored_frames = 95
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "2308abaf56cfcae961d35b017c2b164af02e2e9df1564d025e0c1e485bb1ce24"
-mean_ssim_scored = 0.94000083
+mean_ssim_scored = 0.95658636
 mean_iou_scored = 0.9990163
 
 [[film]]
@@ -887,7 +887,7 @@ scored_frames = 825
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "90487c77228fcdbfd605ff07777f5de63f64f83efd6fe44528373bd533529765"
-mean_ssim_scored = 0.6630853
+mean_ssim_scored = 0.85087234
 mean_iou_scored = 0.99514997
 
 [[film]]
@@ -901,8 +901,8 @@ scored_frames = 1312
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "62cb36624d3ece32d3f0714ec79576d317f907129d27958b804db15fb55260e5"
-mean_ssim_scored = 0.78778803
-mean_iou_scored = 0.9907316
+mean_ssim_scored = 0.9383991
+mean_iou_scored = 0.99867594
 
 [[film]]
 slug = "twars2-c"
@@ -915,8 +915,8 @@ scored_frames = 833
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "d48b5fe247764ce69e1537a236a015a090de513b38096a85ba351c72cc8e0c28"
-mean_ssim_scored = 0.8779952
-mean_iou_scored = 0.9756297
+mean_ssim_scored = 0.9475319
+mean_iou_scored = 0.9985894
 
 [[film]]
 slug = "twars2-d"
@@ -929,7 +929,7 @@ scored_frames = 1824
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a031d71ead2a479a3301b6805e164749530d03c605585e1e574fa2a910e3c32f"
-mean_ssim_scored = 0.9245121
+mean_ssim_scored = 0.95110303
 mean_iou_scored = 0.9996049
 
 [[film]]
@@ -943,7 +943,7 @@ scored_frames = 1602
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "79c2655136c327953df79dbdf26f4d43ed0ab9d764e390fbbcbb9ca72d705e0e"
-mean_ssim_scored = 0.8829784
+mean_ssim_scored = 0.94447696
 mean_iou_scored = 0.9956128
 
 [[film]]
@@ -957,7 +957,7 @@ scored_frames = 358
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "0b745e7e31dd9b60e1a1ff4898506403820d8c49594e962f508e30beb55514ad"
-mean_ssim_scored = 0.9204761
+mean_ssim_scored = 0.94129604
 mean_iou_scored = 0.99431974
 
 [[film]]
@@ -971,7 +971,7 @@ scored_frames = 373
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "b5f06615cfe2a9b7d85f7ca63a2315558e6945c7e9c1ccf7af33a085f4bd8c91"
-mean_ssim_scored = 0.85925955
+mean_ssim_scored = 0.9101841
 mean_iou_scored = 0.99803245
 
 [[film]]
@@ -985,7 +985,7 @@ scored_frames = 1422
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "31719b8cd704719d9a7310338f7eb60ed50e38287ccf191f8ef57987d7763cd5"
-mean_ssim_scored = 0.84535444
+mean_ssim_scored = 0.9517828
 mean_iou_scored = 0.99656546
 
 [[film]]
@@ -999,8 +999,8 @@ scored_frames = 738
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a4d4f8d51976da9d987c0875b1350b1e6092acd0dda66be24e112a92b47d5ca3"
-mean_ssim_scored = 0.94349873
-mean_iou_scored = 0.9932629
+mean_ssim_scored = 0.9549311
+mean_iou_scored = 0.9956938
 
 [[film]]
 slug = "twars2-h"
@@ -1013,8 +1013,8 @@ scored_frames = 1504
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "c19ab9cfa5c170de8a68afa6d9a26970fd50e8f48535f0ea91c925affb891a83"
-mean_ssim_scored = 0.9222179
-mean_iou_scored = 0.9767116
+mean_ssim_scored = 0.9609499
+mean_iou_scored = 0.97673213
 
 [[film]]
 slug = "twars2-i"
@@ -1027,8 +1027,8 @@ scored_frames = 1732
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "f0a781a91a120c33d3590993b58d51a9db33000b46e81b85d8caa4d3f2454c80"
-mean_ssim_scored = 0.94882286
-mean_iou_scored = 0.9949959
+mean_ssim_scored = 0.9604431
+mean_iou_scored = 0.9950272
 
 [[film]]
 slug = "twars2-j"
@@ -1041,7 +1041,7 @@ scored_frames = 1028
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "fb6632e5e8bd81154d4c659a4cb0bc6485dd5cfca441d6d05119b48ae2113060"
-mean_ssim_scored = 0.95637405
+mean_ssim_scored = 0.9577479
 mean_iou_scored = 0.99860215
 
 [[film]]
@@ -1055,7 +1055,7 @@ scored_frames = 599
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "4ad4b01b38f5f851aed90c0211558a7765d41f57f3b57b5fdaefd44310226ffd"
-mean_ssim_scored = 0.935725
+mean_ssim_scored = 0.9467694
 mean_iou_scored = 0.9995859
 
 [[film]]
@@ -1069,8 +1069,8 @@ scored_frames = 1763
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "39a8f93485e2ce8ece3a4508f7fee6d15bd22f668ede43ac554d1c3e511bab13"
-mean_ssim_scored = 0.8953507
-mean_iou_scored = 0.9871907
+mean_ssim_scored = 0.9115856
+mean_iou_scored = 0.98721135
 
 [[film]]
 slug = "twars2-m"
@@ -1083,7 +1083,7 @@ scored_frames = 603
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "3ecd7549957bfe2cf4b673d9fa2cced3d40516fc51162ea35745594d128089e6"
-mean_ssim_scored = 0.9400973
+mean_ssim_scored = 0.9558085
 mean_iou_scored = 0.9974726
 
 [[film]]
@@ -1097,7 +1097,7 @@ scored_frames = 557
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "338f224e005c383c19552178c013fa8bcd6146c851d82d9e6324fadfa542c3b4"
-mean_ssim_scored = 0.9049281
+mean_ssim_scored = 0.96337444
 mean_iou_scored = 0.99970084
 
 [[film]]
@@ -1111,7 +1111,7 @@ scored_frames = 1628
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a783b143bc224eb7c9d2494a6a8987ab5ddb6123c1ec6d1c2999e2f4ab8927c8"
-mean_ssim_scored = 0.9471079
+mean_ssim_scored = 0.9716716
 mean_iou_scored = 0.9451222
 
 [[film]]
@@ -1125,7 +1125,7 @@ scored_frames = 827
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "e5e43a1de2f5296c6703fae4bbe4ef5e05bdd018ce913cb53a03c509072cff60"
-mean_ssim_scored = 0.9103883
+mean_ssim_scored = 0.9598563
 mean_iou_scored = 0.9999848
 
 [[film]]
@@ -1139,7 +1139,7 @@ scored_frames = 1301
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a56c6f667d6c1470d4f6d382ce2ec2329500d4a26e090a136babbfbc9a39891d"
-mean_ssim_scored = 0.9517502
+mean_ssim_scored = 0.9635703
 mean_iou_scored = 0.99841946
 
 [[film]]
@@ -1153,7 +1153,7 @@ scored_frames = 924
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "10fa7926063c03511e206765dc4e73d55221b982b5054c7c2cf06c7149bdd785"
-mean_ssim_scored = 0.9353575
+mean_ssim_scored = 0.95264715
 mean_iou_scored = 0.9991852
 
 [[film]]
@@ -1167,7 +1167,7 @@ scored_frames = 1214
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "4df55462ca768a97f955676d186766a9257b1ba4dac90cafd67cc845b761d891"
-mean_ssim_scored = 0.9113818
+mean_ssim_scored = 0.9465054
 mean_iou_scored = 0.9998164
 
 [[film]]
@@ -1181,7 +1181,7 @@ scored_frames = 903
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "4a47221eb414e3cfa56369598e0ce95f5a0229fb99b9e597625eafc982c2b0ce"
-mean_ssim_scored = 0.7644967
+mean_ssim_scored = 0.92751426
 mean_iou_scored = 0.9961112
 
 [[film]]
@@ -1195,7 +1195,7 @@ scored_frames = 1585
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "776e1314f8e2e1d820c6b9bc94acf4e938997324e4897a62d708384edb2f1781"
-mean_ssim_scored = 0.7733884
+mean_ssim_scored = 0.96214265
 mean_iou_scored = 0.9998935
 
 [[film]]
@@ -1209,7 +1209,7 @@ scored_frames = 246
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "a320c9409c0269b2f9d2253f24512bf8640feee9f1e0df247ac77dd3873b8663"
-mean_ssim_scored = 0.8783454
+mean_ssim_scored = 0.98898274
 mean_iou_scored = 1.0
 
 [[film]]
@@ -1223,7 +1223,7 @@ scored_frames = 443
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "fc2427711690e5f09a9f6319be9975378a2356cca5a14bb8d80ec13c09a755e8"
-mean_ssim_scored = 0.57456625
+mean_ssim_scored = 0.99800617
 mean_iou_scored = 1.0
 
 [[film]]
@@ -1237,8 +1237,8 @@ scored_frames = 1649
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "babf94fd032b255adeb0e31a4b0fafdd96544e05a1193105ffccdd1c7570ea63"
-mean_ssim_scored = 0.9225459
-mean_iou_scored = 0.97595775
+mean_ssim_scored = 0.9658579
+mean_iou_scored = 0.9917766
 
 [[film]]
 slug = "ufoact2-part02b"
@@ -1251,7 +1251,7 @@ scored_frames = 779
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "adc7efb0ff67b7f5ff26c53cb3720982b20372b25a9f3ab96a9f634c1d3e0f8f"
-mean_ssim_scored = 0.91031027
+mean_ssim_scored = 0.9736787
 mean_iou_scored = 0.9989413
 
 [[film]]
@@ -1265,8 +1265,8 @@ scored_frames = 1982
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "1299ac65d26a291be8784fd3f30852eeaa353e0c441ad421b0ce250ee06ddc0b"
-mean_ssim_scored = 0.9437505
-mean_iou_scored = 0.9773545
+mean_ssim_scored = 0.9558819
+mean_iou_scored = 0.97937864
 
 [[film]]
 slug = "unknown-the"
@@ -1279,8 +1279,8 @@ scored_frames = 1971
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "aba75048fca3ccdae0485266348f5b6558c7eac0b5bf24f1979b6f6cf3c27ab5"
-mean_ssim_scored = 0.9348618
-mean_iou_scored = 0.9657995
+mean_ssim_scored = 0.9559699
+mean_iou_scored = 0.97784525
 
 [[film]]
 slug = "unknown-unknown"
@@ -1293,8 +1293,8 @@ scored_frames = 1976
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "eaa2e3e96faacaf1dc7a63f5035ee22628ae62360dcfd8c27fb17f5f68b67445"
-mean_ssim_scored = 0.92427635
-mean_iou_scored = 0.9632968
+mean_ssim_scored = 0.9558159
+mean_iou_scored = 0.9717207
 
 [[film]]
 slug = "windstrm-twiste"
@@ -1307,8 +1307,8 @@ scored_frames = 1259
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "12fd7654da060e7a9e1b4d12f38622a78253b096a2d09e5c986d4035914bdc29"
-mean_ssim_scored = 0.91951776
-mean_iou_scored = 0.9699585
+mean_ssim_scored = 0.95112497
+mean_iou_scored = 0.9705139
 
 [[film]]
 slug = "windstrm-twiste2"
@@ -1321,8 +1321,8 @@ scored_frames = 1146
 min_fade_level = 0.25
 sky_indices = [227, 238]
 scored_frame_sha256 = "9e96e6628032b9f5690d41a527afb83ab523613583e8c9af212bade02bfb2b65"
-mean_ssim_scored = 0.89693475
-mean_iou_scored = 0.9807458
+mean_ssim_scored = 0.92319477
+mean_iou_scored = 0.9811461
 
 [[unscored]]
 slug = "collage4-exit"
