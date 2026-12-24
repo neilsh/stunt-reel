@@ -649,19 +649,19 @@ fn pylon(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let legs: [[[f32; 2]; 2]; 4] = [
         [
             [centre_u - long / 6.0, centre_v - short / 4.0],
-            [centre_u - 0.1, centre_v - 0.1],
+            [centre_u - 0.06, centre_v - 0.06],
         ],
         [
             [centre_u - long / 6.0, centre_v + short / 4.0],
-            [centre_u - 0.1, centre_v + 0.1],
+            [centre_u - 0.06, centre_v + 0.06],
         ],
         [
             [centre_u + long / 6.0, centre_v - short / 4.0],
-            [centre_u + 0.1, centre_v - 0.1],
+            [centre_u + 0.06, centre_v - 0.06],
         ],
         [
             [centre_u + long / 6.0, centre_v + short / 4.0],
-            [centre_u + 0.1, centre_v + 0.1],
+            [centre_u + 0.06, centre_v + 0.06],
         ],
     ];
     let [leg0, leg1, leg2, leg3] = legs;
@@ -670,16 +670,16 @@ fn pylon(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             m,
             budget,
             &[at(foot[0], 0.0, foot[1]), at(waist[0], waist_y, waist[1])],
-            &[0.1, 0.1],
+            &[0.06, 0.06],
             STEEL,
         );
     }
-    // The mast: from a ring of radius 0.22 at the waist tapering to a point at the box top.
+    // The mast: from a ring of radius 0.13 at the waist tapering to a point at the box top.
     add_loft(
         m,
         budget,
         &[
-            tri_ring(at(centre_u, waist_y, centre_v), u_dir, v_dir, 0.22),
+            tri_ring(at(centre_u, waist_y, centre_v), u_dir, v_dir, 0.13),
             vec![at(centre_u, height, centre_v); 3],
         ],
         STEEL,
@@ -765,7 +765,7 @@ fn pylon(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 m,
                 budget,
                 &[at(foot_u, 0.0, foot_v), on_leg(&hi_leg, waist_y / 2.0)],
-                &[0.05, 0.05],
+                &[0.03, 0.03],
                 STEEL,
             );
         }
@@ -821,13 +821,13 @@ fn portal_pylon(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             m,
             budget,
             &[at(u, 0.0, v), at(u, height, v)],
-            &[0.16, 0.08],
+            &[0.09, 0.05],
             STEEL,
         );
     }
     // The top arms, tops at the box top: along u at the low v, along v at the low u, then the
     // other two at the high v and high u.
-    let arm_r = 0.09;
+    let arm_r = 0.06;
     let arm_y = height - arm_r;
     for (points, across) in [
         (
@@ -935,7 +935,7 @@ fn portal_pylon(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                     at(lo_leg[0], 0.0, lo_leg[1]),
                     at(hi_leg[0], arm_y, hi_leg[1]),
                 ],
-                &[0.05, 0.05],
+                &[0.035, 0.035],
                 STEEL,
             );
         }
