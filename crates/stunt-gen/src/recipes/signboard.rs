@@ -1508,7 +1508,7 @@ fn barricade(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_rail(bounds, budget, m, [0.64, 0.82], [0.60, 0.66]);
     add_rail(bounds, budget, m, [0.22, 0.38], [0.13, 0.19]);
     add_rail(bounds, budget, m, [0.64, 0.82], [0.34, 0.40]);
-    let (cx, cy, hw, hh) = (0.5f32, 0.52f32, 0.16f32, 0.14f32);
+    let (cx, cy, hw, hh) = (0.5f32, 0.52f32, 0.26f32, 0.19f32);
     let (cutx, cuty) = (0.293 * hw, 0.293 * hh);
     let octagon = [
         [cx - hw + cutx, cy - hh],
@@ -1527,8 +1527,8 @@ fn barricade(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(
         m,
         budget,
-        at(bounds, [0.42, 0.495, 0.75]),
-        at(bounds, [0.58, 0.545, 0.80]),
+        at(bounds, [0.36, 0.485, 0.75]),
+        at(bounds, [0.64, 0.555, 0.80]),
         SIGN_WHITE,
     );
     let strut_radius = 0.015 * size[0];
