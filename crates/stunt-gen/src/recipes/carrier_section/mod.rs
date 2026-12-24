@@ -51,7 +51,7 @@ pub enum Kind {
     IslandFunnelGuns,
     /// Long island section: deckhouse, funnel, stepped bridge, a gun mount near each end.
     IslandLong,
-    /// Low island section: two gun turrets toward `-z`, a lattice crane toward `+z`.
+    /// Low island section: two gun turrets toward `-z` aiming at a lattice crane toward `+z`.
     IslandGuns,
     /// [`Kind::IslandGuns`] plus a railing along the sponson's outer edge.
     IslandGunsRails,
@@ -205,14 +205,14 @@ impl Recipe for CarrierSection {
             }
             Kind::IslandTowerGuns => {
                 bridge_island(m, &mut budget, d, -l * 0.22, false);
-                gun(m, &mut budget, d, p.kind, 0.25, false);
-                gun(m, &mut budget, d, p.kind, 0.48, false);
+                gun(m, &mut budget, d, p.kind, 0.25, 1.0, false);
+                gun(m, &mut budget, d, p.kind, 0.48, 1.0, false);
             }
             Kind::IslandFunnelGuns => {
                 let base = deckhouse(m, &mut budget, d, l * 0.2, l * 0.12);
                 funnel(m, &mut budget, d, l * 0.2, base, h, false);
-                gun(m, &mut budget, d, p.kind, -0.3, false);
-                gun(m, &mut budget, d, p.kind, -0.05, false);
+                gun(m, &mut budget, d, p.kind, -0.3, -1.0, false);
+                gun(m, &mut budget, d, p.kind, -0.05, -1.0, false);
             }
             Kind::IslandLong => {
                 let hz = l * 0.26;
@@ -220,13 +220,13 @@ impl Recipe for CarrierSection {
                 bridge_island(m, &mut budget, d, -l * 0.15, false);
                 let ftop = d.spon_top + (h - d.spon_top) * 0.78;
                 funnel(m, &mut budget, d, l * 0.18, top_house, ftop, false);
-                gun(m, &mut budget, d, p.kind, -0.76, false);
-                gun(m, &mut budget, d, p.kind, 0.76, false);
+                gun(m, &mut budget, d, p.kind, -0.76, -1.0, false);
+                gun(m, &mut budget, d, p.kind, 0.76, 1.0, false);
             }
             Kind::IslandGuns | Kind::IslandGunsRails => {
                 let s = if p.mirror_z { 1.0 } else { -1.0 };
-                gun(m, &mut budget, d, p.kind, s * 0.58, true);
-                gun(m, &mut budget, d, p.kind, s * 0.16, false);
+                gun(m, &mut budget, d, p.kind, s * 0.58, -s, true);
+                gun(m, &mut budget, d, p.kind, s * 0.16, -s, false);
                 crane(m, &mut budget, d, p.kind, -s * 0.45);
                 if p.kind == Kind::IslandGunsRails {
                     let pts: Vec<[f32; 3]> = spon_stations(p.kind, d)

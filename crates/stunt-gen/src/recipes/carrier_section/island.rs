@@ -205,9 +205,17 @@ pub(super) fn deckhouse(m: &mut Model, budget: &mut Budget, d: Dims, zc: f32, hz
 }
 
 /// A faceted twin gun mount, about 2.4 m across and 1.2 m high, its barrels
-/// angled up and out past the turret toward the nearer box end.
+/// angled up and out past the turret toward `aim` (+1 is `+z`, -1 is `-z`).
 /// `raised` steps the mount on a small deckhouse.
-pub(super) fn gun(m: &mut Model, budget: &mut Budget, d: Dims, kind: Kind, t: f32, raised: bool) {
+pub(super) fn gun(
+    m: &mut Model,
+    budget: &mut Budget,
+    d: Dims,
+    kind: Kind,
+    t: f32,
+    aim: f32,
+    raised: bool,
+) {
     let width = interp(&spon_stations(kind, d), t);
     if width < 0.9 {
         return;
@@ -240,14 +248,13 @@ pub(super) fn gun(m: &mut Model, budget: &mut Budget, d: Dims, kind: Kind, t: f3
         [0.22; 4],
         swatch::GREY.lighter(0.18),
     ));
-    let sign = if t >= 0.0 { 1.0 } else { -1.0 };
     let by = top - 0.3;
     for off in [-0.26f32, 0.26] {
         let start = [cx - hx + 0.15, by, zc + off * hz];
         let end = [
             (start[0] - 0.8).max(-d.w / 2.0 + 0.12),
             start[1] + 0.45,
-            (start[2] + sign * 1.05).clamp(-d.l / 2.0 + 0.12, d.l / 2.0 - 0.12),
+            (start[2] + aim * 1.05).clamp(-d.l / 2.0 + 0.12, d.l / 2.0 - 0.12),
         ];
         rodm(&mut piece, start, end, 0.06, swatch::BLACK);
     }
