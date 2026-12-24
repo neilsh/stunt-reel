@@ -69,7 +69,9 @@ impl ViewCamera {
         let [x, y, z] = self.view_matrix?[1].map(f32::from);
         let own = normalized([x, y, -z])?;
         let along = dot(derived, forward);
-        let across = normalized([0, 1, 2].map(|k| derived[k] - along * forward[k]));
+        let [dx, dy, dz] = derived;
+        let [fx, fy, fz] = forward;
+        let across = normalized([dx - along * fx, dy - along * fy, dz - along * fz]);
         if across.is_some_and(|a| dot(own, a) >= UP_AGREES_COS) {
             None
         } else {
