@@ -275,9 +275,14 @@ export class Library {
   }
 }
 
-/** *href* with `?film=` set to *id*, or without it for null, keeping its other parameters. */
+/** *href* with `?film=` set to *id*, or without it for null, keeping its other parameters,
+ *  except that a linked moment (`t`, `paused`) goes when the film changes. */
 export function withFilm(href: string, id: string | null): string {
   const url = new URL(href);
+  if (url.searchParams.get("film") !== id) {
+    url.searchParams.delete("t");
+    url.searchParams.delete("paused");
+  }
   if (id === null) url.searchParams.delete("film");
   else url.searchParams.set("film", id);
   return url.href;
