@@ -679,6 +679,7 @@ async function load(): Promise<boolean> {
   player.set_speed(Number(speedSelect.value));
   if (audio) buildBuffers();
   arrive();
+  keepView(); // a load can change the camera or shapes without a menu's change
   say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${shapesNote()}${soundNote()}`);
   return true;
 }
@@ -692,7 +693,7 @@ const offers = (select: HTMLSelectElement, value: string | undefined): value is 
 function arrive() {
   const link = arriving;
   arriving = null;
-  if (!link || (filmAsked !== null && listedId() !== filmAsked)) return;
+  if (!link || (filmAsked === null ? picks > 0 : listedId() !== filmAsked)) return;
   if (offers(cameraSelect, link.camera)) {
     cameraSelect.value = link.camera;
     changeCamera();
@@ -1210,10 +1211,10 @@ function showSunMenu() {
   $<HTMLLabelElement>("sun-label").hidden = !["modern", "smooth"].includes(lookSelect.value);
 }
 
-/** Fills the Sun menu from the player's presets and wires it; the choice lasts the visit. */
+/** Fills the Sun menu from the player's presets and wires it. */
 function setUpSun() {
   sunSelect.replaceChildren(...sun_presets().map((name) => new Option(sunLabel(name), name)));
-  // A browser can restore the menu's value across a reload; the choice is not remembered.
+  // A browser can restore the menu's value across a reload; only the address carries a choice over.
   sunSelect.value = "film";
   sunSelect.disabled = false;
   sunSelect.addEventListener("change", () => player.set_sun(sunSelect.value));
@@ -1970,6 +1971,12 @@ async function main() {
   // The linked look and shapes go on the menus before the first film loads on them.
   if (offers(lookSelect, linked.look)) lookSelect.value = linked.look;
   if (offers(shapesSelect, linked.shapes)) shapesChoice = linked.shapes;
+  // Before the first load, which writes the view back to the address.
+  setUpSun();
+  if (offers(sunSelect, linked.sun)) {
+    sunSelect.value = linked.sun;
+    player.set_sun(linked.sun);
+  }
   landOnOpen?.();
   landOnOpen = null;
   playerReady();
@@ -2008,11 +2015,6 @@ async function main() {
     for (const voice of voices) if (voice) voice.playbackRate.value = Number(speedSelect.value);
     music?.setSpeed(Number(speedSelect.value));
   });
-  setUpSun();
-  if (offers(sunSelect, linked.sun)) {
-    sunSelect.value = linked.sun;
-    player.set_sun(linked.sun);
-  }
   // After each menu's own handler, which may put the old value back.
   for (const select of [shapesSelect, lookSelect, sunSelect, cameraSelect]) select.addEventListener("change", keepView);
   linkButton.disabled = false;
