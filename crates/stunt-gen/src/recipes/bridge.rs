@@ -2452,6 +2452,38 @@ mod tests {
     }
 
     #[test]
+    fn the_sample_rows_draw_whole_at_their_own_budgets() {
+        for (text, size, tris, placed) in [
+            (CABLE_ROW, [0.1, 8.1, 32.0], 32, 4),
+            (APPROACH_ROW, [8.0, 6.0, 30.0], 32, 2),
+            (APPROACH_ROW, [9.0, 8.0, 30.0], 34, 2),
+            (ARCHED_PORTAL_ROW, [4.4, 1.96, 1.22], 52, 0),
+        ] {
+            let own = budget(tris, placed);
+            let drawn = |budget| {
+                build_row(Bridge::NAME, toml_row(text), &site(size, budget))
+                    .expect("a row builds")
+                    .triangles
+                    .len()
+            };
+            assert_eq!(drawn(own), drawn(100_000), "{text} at {own}");
+        }
+    }
+
+    #[test]
+    fn a_far_cable_keeps_its_hangers_and_drops_every_collar() {
+        let size = [0.1, 8.0, 32.0];
+        let built = |budget| {
+            build_row(Bridge::NAME, toml_row(CABLE_ROW), &site(size, budget)).expect("a row builds")
+        };
+        let (near, far) = (built(320), built(budget(12, 8)));
+        assert_eq!(near.lamps.len(), 4);
+        assert_eq!(far.lamps, near.lamps);
+        // Five collars of 20 triangles each.
+        assert_eq!(near.triangles.len() - far.triangles.len(), 100);
+    }
+
+    #[test]
     fn a_bridge_feature_belongs_to_its_kind() {
         for bad in [
             r#"{ kind = "viaduct", features = ["deck"] }"#,

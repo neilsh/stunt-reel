@@ -2,8 +2,10 @@
 //!
 //! The strand rises toward `+z` on a parabola from the bottom of its box to the top,
 //! swept as one hexagonal loft in constant-`z` rings so both ends butt flat against
-//! their neighbours. Five fatter collars follow the curve's slope along it, each with a
-//! hanger rod down to the floor of the box, where the deck's edge is, and a lamp at its foot.
+//! their neighbours. A hanger rod drops from it to the floor of the box, where the deck's
+//! edge is, with a lamp at its foot, and five fatter collars follow the curve's slope along
+//! it. The lowest collar's hanger would be too short to draw. A budget too small for all the
+//! collars, as a far row's is, draws none of them.
 
 use crate::parts::cable::strut;
 use crate::prelude::*;
@@ -85,9 +87,24 @@ pub(super) fn cable(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         m.try_add_solid(budget, strand, swatch::CHROME, Look::Smooth);
     }
 
+    // Hangers: a rod under each collar's place to the deck, then the lamp at its foot.
+    let hanger_half = HANGER_HALF.min(width / 2.0);
+    for &s in &BAND_S {
+        let z = z0 + s * length;
+        let top = curve_y(s, y0, y1);
+        if top - y0 < HANGER_MIN {
+            continue;
+        }
+        let foot = [cx, y0, z];
+        if m.try_add(budget, strut(foot, [cx, top, z], hanger_half, BAND_COLOUR)) {
+            m.lamp(foot, LAMP_INDEX);
+        }
+    }
+
     // Cable bands: short fatter sleeves centred on the curve, following its slope,
-    // spanning the box in x; each is dropped on its own when the budget runs out.
+    // spanning the box in x; all of them or none, so a far cable is evenly plain.
     let band_half_w = width / 2.0;
+    let mut bands = Model::new();
     for &s_centre in &BAND_S {
         let z_centre = z0 + s_centre * length;
         let band_rings: Vec<Vec<[f32; 3]>> = [-BAND_HALF_LENGTH, BAND_HALF_LENGTH]
@@ -106,23 +123,10 @@ pub(super) fn cable(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             })
             .collect();
         if let Ok(band) = Solid::loft(&band_rings, Caps::Both, SideShading::Faceted) {
-            m.try_add_solid(budget, band, BAND_COLOUR, Look::Flat);
+            bands.add(band, BAND_COLOUR, Look::Flat);
         }
     }
-
-    // Hangers: a rod under each band to the deck, then the lamp at its foot.
-    let hanger_half = HANGER_HALF.min(width / 2.0);
-    for &s in &BAND_S {
-        let z = z0 + s * length;
-        let top = curve_y(s, y0, y1);
-        if top - y0 < HANGER_MIN {
-            continue;
-        }
-        let foot = [cx, y0, z];
-        if m.try_add(budget, strut(foot, [cx, top, z], hanger_half, BAND_COLOUR)) {
-            m.lamp(foot, LAMP_INDEX);
-        }
-    }
+    m.try_add(budget, bands);
 }
 
 #[cfg(test)]

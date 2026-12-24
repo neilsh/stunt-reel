@@ -320,7 +320,7 @@ pub(super) fn arched_portal(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add_solid(budget, placed(coping, bounds), COPING, Look::Flat);
 
     // 4. Voussoirs: the foot jamb stones first (they reach the front face of the box), then
-    // the ring with its keystone, then the upper jamb stones. Neighbours share their edges.
+    // the ring with its keystone, then the upper jamb stones.
     let jamb_stone = |sign: f32, y0: f32, y1: f32| {
         let inner = sign * OPEN_X;
         let outer = sign * (OPEN_X + VOUSS_WIDTH);
