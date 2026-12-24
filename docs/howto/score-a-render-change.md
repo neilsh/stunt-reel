@@ -61,7 +61,7 @@ It refuses a render whose ticks were drawn at another bank span or with another 
   A directory without one, with a `render.json` older than schema 4, or with a listed plane whose file is missing or differs from its listing, is refused: re-render it.
 * `--frame-step N` samples every N ticks, which keeps long films from filling the disk.
 * `--sample-count` or `--video` samples off whole ticks, written as `sample_%04d.png` (1-based); these are not parity inputs.
-* `--video <path>` (`.mp4`, `.webm`, `.mkv`, `.avi`) pipes frames to `ffmpeg` at `--fps` (default 30) from the 50 Hz timeline with 4:3 correction (320x240, `[I6]`), interpolating between slice keyframes, and trims the container to the authored span with `-t`.
+* `--video <path>` (`.mp4`, `.webm`, `.mkv`, `.avi`) pipes frames to `ffmpeg` at `--fps` (default 30) from the 50 Hz timeline with 4:3 correction (320x240, `[I6]`), interpolating between slice keyframes, and trims the container to the authored span with `-t`; `--no-sound` leaves out the sound track (see [Export a film](export-a-film.md#video)).
   `--fps` then drives the loop and `--frame-step` is ignored.
   Without `ffmpeg` on `PATH` the command exits with a diagnostic.
   `CTRY.FLM` (1,342 ticks, 26.84 s) samples 806 frames at 30 fps; ffmpeg encodes 805 and reports 26.833 s (26.84 s exactly at `--fps 50`).

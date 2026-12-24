@@ -781,6 +781,8 @@ const SHEEN_KINDS: &[(&str, &[Sheen])] = {
     const ALL: &[Sheen] = &[Sheen::Metal, Sheen::Glass, Sheen::Paint];
     &[
         ("helicopter/black_hawk", GLASS),
+        ("helicopter/scout", GLASS),
+        ("helicopter/tandem", GLASS),
         ("vehicle/dragster", ALL),
         ("vehicle/formula", ALL),
         ("vehicle/limo", ALL),

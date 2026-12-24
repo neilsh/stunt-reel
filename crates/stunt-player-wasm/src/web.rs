@@ -4,6 +4,8 @@
     reason = "every error goes to JavaScript as a message string"
 )]
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use stunt_audio::music::{Action, MUSIC_GAIN, Playback, SongNow, Songs, render_order};
 use stunt_audio::sound::{SoundBank, pcm};
 use stunt_core::flm::TIMELINE_HZ;
@@ -43,6 +45,16 @@ fn shapes_named(name: &str) -> Result<Drawn, JsValue> {
 fn look_named(name: &str) -> Result<PlayerLook, JsValue> {
     name.parse()
         .map_err(|_| js_error(format!("unknown look {name}")))
+}
+
+/// Set once an opened player's device is lost.
+static DEVICE_LOST: AtomicBool = AtomicBool::new(false);
+
+/// Whether an opened player's graphics device was lost. A free function: after a panic in
+/// [`Player`]'s `frame`, its methods throw.
+#[wasm_bindgen]
+pub fn device_lost() -> bool {
+    DEVICE_LOST.load(Ordering::Relaxed)
 }
 
 /// A film playing on a canvas: the kit, the loaded film's bytes and scene, and the renderer.
@@ -174,6 +186,15 @@ impl Player {
             stunt_render::renderer::acquire_async(&instance, &surface, clip_distances)
                 .await
                 .map_err(js_error)?;
+        device.set_device_lost_callback(|reason, message| {
+            // A device the player destroys itself is not lost.
+            if reason != wgpu::DeviceLostReason::Destroyed {
+                DEVICE_LOST.store(true, Ordering::Relaxed);
+                web_sys::console::error_1(&JsValue::from_str(&format!(
+                    "wgpu device lost: {message}"
+                )));
+            }
+        });
         device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| {
             web_sys::console::error_1(&JsValue::from_str(&format!("wgpu: {error}")));
         }));
