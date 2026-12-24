@@ -23,6 +23,17 @@ seed = 795
 params = { kind = "castle_tower" }
 
 [[recipe]]
+id = 0x0326                    # far stand-in for the castle 0x0327
+recipe = "wall"
+seed = 807
+params = { kind = "castle_ring" }
+
+[[recipe]]
+id = 0x0327                    # a whole castle from far off: crenellated ring wall in a moat
+recipe = "wall"
+params = { kind = "castle_ring" }
+
+[[recipe]]
 id = 0x0329                    # castle curtain wall with crenellated parapets
 recipe = "wall"
 params = { kind = "stone" }
