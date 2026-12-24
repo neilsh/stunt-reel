@@ -142,7 +142,7 @@ fn push_face(solid: &mut Solid, corners: [[f32; 3]; 3]) {
 /// Each subdivision splits every triangle into four, sharing midpoints between neighbouring
 /// triangles (see `midpoint`). Surface triangles wind upward. Below every boundary edge
 /// with an end above height 0, vertical walls drop to height 0 (two triangles, or one where
-/// only one end is above 0), wound away from the middle of the footprint's boundary points.
+/// only one end is above 0), wound away from the mean of those edges' ends that are above 0.
 /// Plan points read as in [`Rock`]; heights are shares of the box height. Triangles naming a
 /// missing point are dropped.
 #[must_use]
@@ -193,7 +193,7 @@ pub fn surface(
         }
         push_face(&mut solid, corners);
     }
-    // Walls below the boundary edges, wound away from the boundary points' middle.
+    // Walls below the boundary edges, wound away from the raised ends' mean.
     let mut counts: HashMap<(usize, usize), usize> = HashMap::new();
     for t in &faces {
         for edge in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
