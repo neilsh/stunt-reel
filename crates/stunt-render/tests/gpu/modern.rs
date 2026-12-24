@@ -721,6 +721,33 @@ fn far_geometry_fades_to_the_horizon_sky_colour() {
     });
 }
 
+#[test]
+fn a_space_backdrop_stays_black_where_other_far_shapes_fade() {
+    common::gpu_test(|| {
+        // An 8 km wall 9 km off, past the fog's end.
+        let wall = |half: f32, index| shoot(facet(half, index, UNSHADED), 9_000.0, Look::Modern);
+        let (Some(space), Some(small), Some(coloured), Some(horizon)) = (
+            wall(4_000.0, 0),
+            wall(600.0, 0),
+            wall(4_000.0, FACET_INDEX),
+            shoot(
+                facet(2.0, FOG_INDEX, VERTEX_FLAG_PRESHADED),
+                10.0,
+                Look::Modern,
+            ),
+        ) else {
+            return;
+        };
+        assert_eq!(centre(&space), [0, 0, 0]);
+        assert_eq!(
+            centre(&small),
+            centre(&horizon),
+            "a small black shape fades"
+        );
+        assert_eq!(centre(&coloured), centre(&horizon), "a coloured wall fades");
+    });
+}
+
 const GRADE: ModernEffects = ModernEffects {
     grade: true,
     vignette: false,
