@@ -11,3 +11,7 @@
   No Mode 13h parity run: only the open model changes.
 - **Verdict**: waits for the owner's go on the pictures, recorded on the pull request.
 - **Lives in**: `crates/stunt-gen/src/recipes/helicopter/scout.rs`.
+
+`TACPREV` tick 2190, before on the left and after on the right:
+
+![TACPREV tick 2190, the scout's door windows before and after](images/tacprev-2190-windows.png)
