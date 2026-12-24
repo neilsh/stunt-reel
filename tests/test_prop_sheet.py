@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -487,7 +487,17 @@ def test_main_a_group_with_no_props_exits_one(
     assert "prop_sheet: no props" in capsys.readouterr().err
 
 
-def test_draw_sheet_puts_the_original_left_of_ours(tmp_path: Path) -> None:
+def test_draw_sheet_puts_the_original_left_of_ours(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    columns: dict[str, int] = {}
+
+    def record_text(
+        _self: object, xy: tuple[int, int], text: str, *_args: object, **_kwargs: object
+    ) -> None:
+        columns[text] = xy[0]
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", record_text)
     ours, original = tmp_path / "ours.png", tmp_path / "original.png"
     Image.new("RGB", (12, 8), (200, 0, 0)).save(ours)
     Image.new("RGB", (12, 8), (0, 0, 200)).save(original)
@@ -499,6 +509,8 @@ def test_draw_sheet_puts_the_original_left_of_ours(tmp_path: Path) -> None:
     with Image.open(out) as sheet:
         assert sheet.getpixel((prop_sheet.MARGIN, top)) == (0, 0, 200)
         assert sheet.getpixel((prop_sheet.MARGIN + 12 + prop_sheet.GAP, top)) == (200, 0, 0)
+    assert columns["original game"] == prop_sheet.MARGIN
+    assert columns["ours"] == prop_sheet.MARGIN + 12 + prop_sheet.GAP
 
 
 def test_draw_sheet_marks_a_missing_render(tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import open_compare  # noqa: E402
 
+from render_helpers import record_bands  # noqa: E402
 from stunt_reel import parity_pipeline  # noqa: E402
 from stunt_reel.images import BAND_HEIGHT  # noqa: E402
 
@@ -237,7 +238,10 @@ def test_parse_args_reads_the_pack_order() -> None:
     assert open_compare.parse_args(["--ids", "0x1"]).packs is None
 
 
-def test_draw_group_sheet_boxes_both_panels(tmp_path: Path) -> None:
+def test_draw_group_sheet_boxes_both_panels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    named = record_bands(monkeypatch, open_compare)
     rows = []
     for n in range(2):
         game, opened = tmp_path / f"g{n}.png", tmp_path / f"o{n}.png"
@@ -252,6 +256,7 @@ def test_draw_group_sheet_boxes_both_panels(tmp_path: Path) -> None:
         assert sheet.getpixel((20, top + 60)) == open_compare.BOX
         assert sheet.getpixel((640 + open_compare.GAP + 20, top + 60)) == open_compare.BOX
         assert sheet.getpixel((300, top + 300)) == (10, 20, 30)
+    assert named == [["original game", "ours"]]
 
 
 def test_labels_hold_no_catalog_name() -> None:

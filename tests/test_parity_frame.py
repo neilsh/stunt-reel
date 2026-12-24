@@ -21,7 +21,13 @@ if str(SCRIPTS_DIR) not in sys.path:
 import parity_frame  # noqa: E402
 import parity_probe  # noqa: E402
 
-from render_helpers import TINY, reference_tree, rewrite_store, write_store  # noqa: E402
+from render_helpers import (  # noqa: E402
+    TINY,
+    record_bands,
+    reference_tree,
+    rewrite_store,
+    write_store,
+)
 from stunt_reel import dataroot, parity_layout, parity_pipeline, references  # noqa: E402
 from stunt_reel import parity_probe as probes  # noqa: E402
 from stunt_reel.bench import panels  # noqa: E402
@@ -145,7 +151,10 @@ def test_side_by_side_puts_the_capture_left_of_ours(tmp_path: Path) -> None:
     assert rows[BAND_HEIGHT][6 * 3 : 10 * 3] == bytes([5, 5, 0, 6, 6, 0, 7, 7, 0, 8, 8, 0])
 
 
-def test_crop_puts_the_capture_left_of_ours_under_their_names(tmp_path: Path) -> None:
+def test_crop_puts_the_capture_left_of_ours_under_their_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    named = record_bands(monkeypatch, probes)
     reference = _one_frame_reference(tmp_path)
     ours = tmp_path / "ours"
     write_store(ours, [5], geometry=TINY)
@@ -157,6 +166,66 @@ def test_crop_puts_the_capture_left_of_ours_under_their_names(tmp_path: Path) ->
     assert top[:3] == bytes([1, 1, 0])
     assert top[4 * 3 : 6 * 3] == bytes([255, 0, 255] * 2)
     assert top[6 * 3 :] == bytes([5, 5, 0, 6, 6, 0, 7, 7, 0, 8, 8, 0])
+    assert named == [["original game", "ours"]]
+
+
+@pytest.mark.parametrize(
+    ("stores", "names", "labels"),
+    [
+        (1, None, ["original game", "ours"]),
+        (2, None, ["original game", "ours 1", "ours 2"]),
+        (2, ("baseline", "candidate"), ["original game", "ours, baseline", "ours, candidate"]),
+    ],
+)
+def test_strip_names_the_capture_then_each_store(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    stores: int,
+    names: tuple[str, ...] | None,
+    labels: list[str],
+) -> None:
+    named = record_bands(monkeypatch, probes)
+    reference = _one_frame_reference(tmp_path)
+    ours = tmp_path / "ours"
+    write_store(ours, [5], geometry=TINY)
+    out = tmp_path / "strip.png"
+    probes.make_strip(reference, [ours] * stores, 1, 5, (0, 0, 4, 2), 1, out, names)
+    assert named == [labels]
+
+
+def test_looks_sheet_names_the_capture_then_each_of_our_looks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sheets: list[tuple[list[str], list[str]]] = []
+
+    def fake_render(_job: object, out: Path, *_a: object, **kwargs: object) -> None:
+        if kwargs.get("look") == "modern":
+            out.mkdir(parents=True, exist_ok=True)
+            parity_frame.tick_png(out, 10).write_bytes(b"")
+
+    def record_sheet(pictures: list[str], labels: list[str], *_a: object) -> None:
+        sheets.append((pictures, labels))
+
+    store = tmp_path / "store"
+    write_store(store, [10], geometry=TINY)
+    monkeypatch.setattr(parity_frame, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(parity_frame, "read_capture", lambda _path: _capture_set([10]))
+    monkeypatch.setattr(probes, "paired_ticks", lambda *_a: {10: 10})
+    monkeypatch.setattr(probes, "make_strip", lambda *_a: None)
+    monkeypatch.setattr(parity_pipeline, "render_film", fake_render)
+    monkeypatch.setattr(parity_frame, "capture_picture", lambda *_a: "capture")
+    monkeypatch.setattr(parity_frame, "store_picture", lambda *_a: "mode13h")
+    monkeypatch.setattr(parity_frame, "png_picture", lambda _path: "modern")
+    monkeypatch.setattr(parity_frame, "write_sheet", record_sheet)
+    job = parity_pipeline.FilmJob("ctry", "vault-ctry", tmp_path / "C.FLM", store, tmp_path)
+    args = argparse.Namespace(
+        film=Film("ctry"), software_only=False, look="both", extra=[], scale=1, var=None
+    )
+    parity_frame._draw(job, args, [10], None, [("ours", None, store)])
+
+    assert sheets == [
+        (["capture", "mode13h", "modern"], ["original game", "ours, Mode 13h", "ours, modern"])
+    ]
 
 
 def test_strip_rows_show_the_composite_and_the_index_map_under_each_store(
