@@ -1,11 +1,11 @@
-//! Generators for the one-off scenery of issue #2121: plants, canopies, a fountain,
+//! Generators for the one-off scenery of issue #2121: plants, canopies,
 //! a pad and rail yards, each a clean-room mesh named by its form in a unit box
 //! standing on `y = 0`; the flat ones are thin slabs the fitting presses onto the ground.
 
 use super::geometry::hexahedron;
 use super::{
     CREAM, GRASS, HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, STEEL_RED, WALL_GREY,
-    WALL_TAN, WALL_WHITE, YOLK,
+    WALL_TAN, WALL_WHITE,
 };
 
 /// Deep water and a dark roof: the sky ramp's deep end.
@@ -89,7 +89,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "scenery:plant:flat:1" => flat_plant(m, true),
         "scenery:plant:basin" => basin_plant(m),
         "scenery:blocks:scattered" => scattered_blocks(m),
-        "scenery:fountain:tiers" => tiered_fountain(m),
         "scenery:complex:2" => complex_2(m),
         "scenery:yard:lines" => yard_lines(m),
         "scenery:pad:cables" => cable_pad(m),
@@ -239,61 +238,6 @@ fn scattered_blocks(mesh: &mut OpenModelMesh) {
     ] {
         block(mesh, [x0, z0], [x1, z1], h, paint);
     }
-}
-
-/// The tiered fountain: a wide octagon basin of blue water, a column with two dishes and a gilt
-/// finial.
-fn tiered_fountain(mesh: &mut OpenModelMesh) {
-    let phase = core::f32::consts::PI / 8.0;
-    let r = 0.5 / phase.cos();
-    frustum(mesh, (0.5, 0.5), (r, r), (0.0, 0.14), 8, phase, WALL_GREY);
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (r * 0.92, r * 0.92),
-        (0.14, 0.17),
-        8,
-        phase,
-        BLUE,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.13, 0.13),
-        (0.17, 0.4),
-        8,
-        phase,
-        WALL_GREY,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.1, 0.24),
-        (0.4, 0.45),
-        8,
-        phase,
-        WALL_GREY,
-    );
-    frustum(mesh, (0.5, 0.5), (0.2, 0.08), (0.45, 0.55), 8, phase, BLUE);
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.06, 0.06),
-        (0.55, 0.75),
-        8,
-        phase,
-        WALL_GREY,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.05, 0.13),
-        (0.75, 0.79),
-        8,
-        phase,
-        WALL_GREY,
-    );
-    frustum(mesh, (0.5, 0.5), (0.05, 0.0), (0.79, 1.0), 6, 0.0, YOLK);
 }
 
 /// Low complex 2: gabled houses of mixed sizes, staggered above a flat road.

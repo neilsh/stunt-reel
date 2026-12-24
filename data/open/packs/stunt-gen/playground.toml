@@ -5,6 +5,36 @@ yaw = 0
 params = { kind = "goalposts" }
 
 [[recipe]]
+id = 0x03C6                    # tiered fountain, three bowls
+recipe = "playground"
+yaw = 0
+params = { kind = "fountain" }
+
+[[recipe]]
+id = 0x3F0C                    # bench with an advert-board back
+recipe = "playground"
+yaw = 0
+params = { kind = "bench", style = "advert" }
+
+[[recipe]]
+id = 0x3F29                    # beam bench on a grass strip
+recipe = "playground"
+yaw = 0
+params = { kind = "bench", style = "beam" }
+
+[[recipe]]
+id = 0x3F31                    # spring rider
+recipe = "playground"
+yaw = 0
+params = { kind = "spring_rider" }
+
+[[recipe]]
+id = 0x3F33                    # slatted park bench
+recipe = "playground"
+yaw = 0
+params = { kind = "bench", style = "slatted" }
+
+[[recipe]]
 id = 0x3F37                    # sandbox: green frame, sand, blue bucket, red shovel (#2362)
 recipe = "playground"
 yaw = 0
@@ -23,7 +53,37 @@ yaw = 0
 params = { kind = "swing" }
 
 [[recipe]]
+id = 0x3F4E                    # beach volleyball court
+recipe = "playground"
+yaw = 0
+params = { kind = "beach_court" }
+
+[[recipe]]
+id = 0x3F4F                    # tiered fountain, four bowls
+recipe = "playground"
+yaw = 0
+params = { kind = "fountain" }
+
+[[recipe]]
+id = 0x3F50                    # water slide
+recipe = "playground"
+yaw = 0
+params = { kind = "water_slide" }
+
+[[recipe]]
 id = 0x3F53                    # picnic table: plank top and benches on trestles
 recipe = "playground"
 yaw = 0
 params = { kind = "picnic_table" }
+
+[[recipe]]
+id = 0x4031                    # ferris wheel
+recipe = "playground"
+yaw = 0
+params = { kind = "ferris_wheel" }
+
+[[recipe]]
+id = 0x404F                    # seesaw on a plinth
+recipe = "playground"
+yaw = 0
+params = { kind = "seesaw" }

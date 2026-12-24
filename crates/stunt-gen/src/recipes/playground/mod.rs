@@ -13,11 +13,25 @@ use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
 
+mod beach_court;
+mod bench;
+mod ferris_wheel;
+mod fountain;
 mod goalposts;
+mod seesaw;
+mod spring_rider;
 mod swing;
+mod water_slide;
 
+use beach_court::beach_court;
+use bench::bench;
+use ferris_wheel::ferris_wheel;
+use fountain::fountain;
 use goalposts::goalposts;
+use seesaw::seesaw;
+use spring_rider::spring_rider;
 use swing::swing;
+use water_slide::water_slide;
 
 /// The playground recipe.
 #[derive(Clone, Copy, Debug)]
@@ -37,6 +51,33 @@ pub enum Kind {
     Goalposts,
     /// A swing set: A-frames, two plank seats and a tyre swing.
     Swing,
+    /// A sand volleyball court with a net on two posts and four corner flags.
+    BeachCourt,
+    /// A bench; `style` says which.
+    Bench,
+    /// A ferris wheel on A-frames with hanging gondolas.
+    FerrisWheel,
+    /// A tiered fountain in a many-sided pool.
+    Fountain,
+    /// A seesaw on a plinth.
+    Seesaw,
+    /// A spring rider: an animal seat on a coil spring.
+    SpringRider,
+    /// A water slide with a stair up to it.
+    WaterSlide,
+}
+
+/// Which bench a `bench` row is.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// A seat whose tall back is an advert board.
+    #[default]
+    Advert,
+    /// One thick beam on two posts over a grass strip.
+    Beam,
+    /// A slatted park bench.
+    Slatted,
 }
 
 /// What a playground row says.
@@ -45,6 +86,9 @@ pub enum Kind {
 pub struct Params {
     /// Which playground structure it is.
     pub kind: Kind,
+    /// Which bench it is; only `bench` reads it.
+    #[serde(default)]
+    pub style: Style,
 }
 
 /// The green steel ladder, legs and hand rails.
@@ -74,6 +118,13 @@ impl Recipe for Playground {
             Kind::PicnicTable => picnic_table(bounds, &mut budget, m),
             Kind::Goalposts => goalposts(bounds, &mut budget, m),
             Kind::Swing => swing(bounds, &mut budget, m),
+            Kind::BeachCourt => beach_court(bounds, &mut budget, m),
+            Kind::Bench => bench(bounds, p.style, &mut budget, m),
+            Kind::FerrisWheel => ferris_wheel(bounds, &mut budget, m),
+            Kind::Fountain => fountain(bounds, &mut budget, m),
+            Kind::Seesaw => seesaw(bounds, &mut budget, m),
+            Kind::SpringRider => spring_rider(bounds, &mut budget, m),
+            Kind::WaterSlide => water_slide(bounds, &mut budget, m),
         }
     }
 }
@@ -491,6 +542,15 @@ mod tests {
     const PICNIC_ROW: &str = r#"{ kind = "picnic_table" }"#;
     const GOALPOSTS_ROW: &str = r#"{ kind = "goalposts" }"#;
     const SWING_ROW: &str = r#"{ kind = "swing" }"#;
+    const BEACH_COURT_ROW: &str = r#"{ kind = "beach_court" }"#;
+    const ADVERT_BENCH_ROW: &str = r#"{ kind = "bench", style = "advert" }"#;
+    const BEAM_BENCH_ROW: &str = r#"{ kind = "bench", style = "beam" }"#;
+    const SLATTED_BENCH_ROW: &str = r#"{ kind = "bench", style = "slatted" }"#;
+    const FERRIS_WHEEL_ROW: &str = r#"{ kind = "ferris_wheel" }"#;
+    const FOUNTAIN_ROW: &str = r#"{ kind = "fountain" }"#;
+    const SEESAW_ROW: &str = r#"{ kind = "seesaw" }"#;
+    const SPRING_RIDER_ROW: &str = r#"{ kind = "spring_rider" }"#;
+    const WATER_SLIDE_ROW: &str = r#"{ kind = "water_slide" }"#;
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -522,10 +582,34 @@ mod tests {
             recipe_case("picnic-table", PICNIC_ROW),
             recipe_case("goalposts", GOALPOSTS_ROW),
             recipe_case("swing", SWING_ROW),
+            recipe_case("beach_court", BEACH_COURT_ROW),
+            recipe_case("advert_bench", ADVERT_BENCH_ROW),
+            recipe_case("beam_bench", BEAM_BENCH_ROW),
+            recipe_case("slatted_bench", SLATTED_BENCH_ROW),
+            recipe_case("ferris_wheel", FERRIS_WHEEL_ROW),
+            recipe_case("fountain", FOUNTAIN_ROW),
+            recipe_case("seesaw", SEESAW_ROW),
+            recipe_case("spring_rider", SPRING_RIDER_ROW),
+            recipe_case("water_slide", WATER_SLIDE_ROW),
         ];
         check_recipe::<Playground>(
             &cases,
-            &[(36, 0), (85, 0), (64, 0), (20, 2), (40, 0)],
+            &[
+                (36, 0),
+                (85, 0),
+                (64, 0),
+                (20, 2),
+                (40, 0),
+                (42, 0),
+                (10, 0),
+                (46, 0),
+                (24, 0),
+                (144, 0),
+                (390, 0),
+                (60, 0),
+                (127, 0),
+                (111, 0),
+            ],
             CheckOpts {
                 fit: Playground::FIT,
                 closed_solids: false,

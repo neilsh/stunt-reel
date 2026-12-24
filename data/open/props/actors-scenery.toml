@@ -369,4 +369,3 @@ id = 0x07D0
 [[prop]]
 id = 0x3F4F
 solid = true
-generator = "scenery:fountain:tiers"
