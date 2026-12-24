@@ -2037,6 +2037,7 @@ fn push_framed_mesh(
             corners: (start..start + 3).collect(),
             values: normals.iter().map(|&n| shade_8_8(n, paint)).collect(),
             normals,
+            flat: None,
             indices: fan..fan + 3,
         });
     }
