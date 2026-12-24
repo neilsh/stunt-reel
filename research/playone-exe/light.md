@@ -111,7 +111,7 @@ _Source: [the actor light observed live](../../work/2026-11/474_actor-light/jour
 
 `[Established]` for the arithmetic, from a static read of `0x8725` and `0x1D20..0x1D53`: each component of the handed-on light is `2 * ((R · L) >> 16)`, and `R`'s nine words are floored Q15 products, so an angle of zero gives a diagonal of 32766 and an actor at rest under `(99, 32766, -17)` is lit by `(98, 32764, -18)`.
 [`ShadeLight::for_actor`](../../crates/stunt-core/src/sod/light.rs) computes the same integers, reading the angle words back from the actor's quaternion, and gives `(-19300, 26134, -4224)` at tick 166, the handed-on light.
-With the pitch at or past 90 degrees the recovered words are another set for the same rotation, so the floored result can differ by up to 6 units.
+With the pitch at or past 90 degrees the recovered words are another set for the same rotation, so the floored result can differ by a few units.
 _Source: [the actor's light in integers](../../work/2026-12/3399_clipped-gouraud-and-actor-light/journal.md#2026-12-24-the-actors-light-in-integers)._
 
 ### 1.4 How high the films set the sun
