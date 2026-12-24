@@ -443,13 +443,15 @@ pub struct SpriteDraw {
     pub centre: [f32; 3],
     /// Side of the square in metres.
     pub size: f32,
-    /// Index into [`SceneFrame::actors`] of the actor whose shape draws it.
+    /// Index into [`SceneFrame::actors`] of the actor whose shape draws it, or of the flown
+    /// plane whose explosion it is (`usize::MAX` when that plane is not drawn).
     pub actor: usize,
     /// The world's placements the scenery walk draws after this sprite's slot, as ascending
     /// indices into [`World::placements`]' records, only those the world draws
     /// ([`crate::world::PlacementRecords::slot_order`]; `research/playone-exe/scene-walk-actors.md`).
     /// `None` when the walk gives the slot no place: no world, no header or open-model sprite
-    /// extent for the slot's extent, or a node on its path that drops it.
+    /// extent for the slot's extent, or a node on its path that drops it; and for a flown
+    /// plane's explosion.
     pub after: Option<Vec<u32>>,
     /// The neighbouring frame the modern look fades this one with, by how far the bank word
     /// has gone through it; `None` for no fade. The other looks draw [`Self::image_id`] alone.
@@ -485,10 +487,11 @@ pub struct SceneFrame {
     /// ([`ActorDraw::shadow_only`]). Actors sharing a shape each get their own draw; there is
     /// no de-duplication.
     pub actors: Vec<ActorDraw>,
-    /// The images the actors' shapes draw at this tick, in actor order.
+    /// The images the actors' shapes draw at this tick, and a flown plane's explosion, in
+    /// actor order.
     pub sprites: Vec<SpriteDraw>,
     /// The explosions among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
-    /// ([`BlastDraw`], #1719 spike), in actor order.
+    /// ([`BlastDraw`], #1719 spike), and a flown plane's, in actor order.
     pub blasts: Vec<BlastDraw>,
     /// The smoke columns among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
     /// ([`SmokeDraw`]), in actor order.
@@ -1174,7 +1177,8 @@ impl FilmScene {
 
     /// Plays against `world` from the next frame on, returning the world it replaces.
     ///
-    /// `world` comes from this scene's own load or [`DetailSource::build`], its shapes already
+    /// `world` comes from this scene's own load, [`DetailSource::build`] or another scene of
+    /// the same film ([`Self::into_detail_world`]), its shapes already
     /// held ([`Self::adopt_detail_shapes`]). A frame must be drawn with the world it was
     /// sampled from. A [`Self::set_override`] of a view-facing prop or a placement is dropped,
     /// its index naming the replaced world's occurrence; a slot's stays.

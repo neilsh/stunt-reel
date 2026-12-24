@@ -30,18 +30,25 @@ pub struct FlownBlast {
     pub age: f32,
 }
 
-/// Puts `flown` in the place of the actor with its `actor_id`, or in `actor_id` order when
-/// there is none; it is drawn whole even where the film's slot is the view camera's.
+/// Puts `flown` in the place of the actor with its `actor_id`, or when there is none before the
+/// first actor of a higher one; it is drawn whole even where the film's slot is the view
+/// camera's.
 pub(super) fn replace_slot(actors: &mut Vec<ActorTransform>, flown: &ActorTransform) {
     let flown = ActorTransform {
         view: false,
         ..flown.clone()
     };
-    let at = actors.partition_point(|a| a.actor_id < flown.actor_id);
-    match actors.get_mut(at) {
-        Some(slot) if slot.actor_id == flown.actor_id => *slot = flown,
-        _ => actors.insert(at, flown),
+    // A sample is not always in `actor_id` order: from midway between two slices, a slot only
+    // the later one holds comes last.
+    if let Some(slot) = actors.iter_mut().find(|a| a.actor_id == flown.actor_id) {
+        *slot = flown;
+        return;
     }
+    let at = actors
+        .iter()
+        .position(|a| a.actor_id > flown.actor_id)
+        .unwrap_or(actors.len());
+    actors.insert(at, flown);
 }
 
 /// The cel of an explosion `age` (0 to 1) through: of those `images` holds, the one nearest its

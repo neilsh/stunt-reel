@@ -179,6 +179,30 @@ fn a_slot_the_film_dropped_is_still_drawn() {
     assert_eq!(drawn_of(&frame, 0).position, [1.0, 30.0, 2.0]);
 }
 
+/// From midway between two slices, a slot only the later one holds comes after the others in
+/// the film's sample, whatever its `actor_id`.
+#[test]
+fn a_slot_the_film_brings_back_is_drawn_once() {
+    let scene = scene(film_of(40, PaletteControls::default(), |tick| {
+        let mut actors = pair(tick);
+        if tick < 20 {
+            actors.remove(0);
+        }
+        actors
+    }));
+    let returned = scene.timeline().sample(17.0).expect("a record").actors;
+    let order: Vec<u32> = returned.iter().map(|a| a.actor_id).collect();
+    assert_eq!(order, [2, 0], "the slot is back, out of order");
+    let frame = scene.frame_flown(17.0, &camera(), &flown([1.0, 30.0, 2.0]));
+    let mine: Vec<[f32; 3]> = frame
+        .actors
+        .iter()
+        .filter(|d| d.source == DrawSource::Actor(0))
+        .map(|d| d.position)
+        .collect();
+    assert_eq!(mine, [[1.0, 30.0, 2.0]]);
+}
+
 #[test]
 fn a_slot_whose_shape_changed_keeps_the_flown_shape() {
     let scene = scene(film_of(40, PaletteControls::default(), |tick| {
