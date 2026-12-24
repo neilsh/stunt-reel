@@ -99,6 +99,8 @@ LAVAPIPE_DRIVER_COMMAND = "dpkg-query -W -f ${Version} mesa-vulkan-drivers"
 RENDER_FLAGS = ("--width", "320", "--height", "200", "--viewport-rows", "185")
 #: The sprite data directory every render reads, relative to the corpus.
 SIDATA = Path("siarchive/Developer/FreeFlight/SIDATA")
+#: The credits font every render is given, relative to the corpus: a community film's folder holds none.
+CREDITS_FONT = Path("stisldem/PFONT.BIN")
 #: How much of a command's combined output :func:`run_command` keeps, from the end.
 _TAIL_CHARS = 4000
 
@@ -519,6 +521,9 @@ def render_film(
         str(out),
         *RENDER_FLAGS,
     ]
+    font = dataroot.corpus_of(job.root) / CREDITS_FONT
+    if font.is_file():
+        argv += ["--font", str(font)]
     if look != "mode13h":
         if ticks is None or workers > 1:
             raise ValueError(f"a --look {look} render takes --at-ticks and one worker")
