@@ -3,7 +3,9 @@
 //!
 //! Both rotors turn on the propeller word.
 
-use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, block, hull, lofted, ring, scale};
+use super::parts::{
+    self, BLADE, CROSS, GLASS, OVAL, Rotor, block, hull, lofted, pane, ring, scale,
+};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -274,14 +276,7 @@ fn doors(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
                 [0.380, z1],
                 [0.355, z1 - 0.010],
             ];
-            let window = pane(b, side, PROUD * k, &outline);
-            // The loft lists its rim before its two sheets; a body-coloured rim hides the step.
-            let rim = 2 * outline.len();
-            let colours = (0..window.faces.len())
-                .map(|i| if i < rim { BODY.0 } else { GLASS.0 })
-                .collect();
-            let mut pane = Model::new();
-            pane.add_painted(window, colours, Look::Flat);
+            let pane = pane(b, &POD, side, PROUD * k, &outline, [BODY, GLASS]);
             m.try_add(budget, pane);
         }
     }
@@ -312,34 +307,6 @@ fn doors(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
         );
     }
     m.try_add(budget, post);
-}
-
-/// A pane on the pod's `side`, `proud` metres off the skin and as far sunk into it.
-///
-/// `outline` is `[y, z]` shares on the pod's flat side, all between the same two stations.
-fn pane(b: Box3, side: f32, proud: f32, outline: &[[f32; 2]]) -> Solid {
-    let sheet = |off: f32| {
-        outline
-            .iter()
-            .map(|&[y, z]| {
-                let p = b.point_at([0.5 + side * half_width(z), y, z]);
-                [p[0] + side * off, p[1], p[2]]
-            })
-            .collect::<Vec<_>>()
-    };
-    lofted(&[sheet(-proud), sheet(proud)], SideShading::Faceted)
-}
-
-/// The pod's half width at the share `z`, as a share of the box width.
-fn half_width(z: f32) -> f32 {
-    POD.windows(2)
-        .find_map(|pair| match pair {
-            &[[z0, _, _, h0], [z1, _, _, h1]] if (z0..=z1).contains(&z) => {
-                Some(h0 + (h1 - h0) * (z - z0) / (z1 - z0))
-            }
-            _ => None,
-        })
-        .unwrap_or_default()
 }
 
 #[cfg(test)]

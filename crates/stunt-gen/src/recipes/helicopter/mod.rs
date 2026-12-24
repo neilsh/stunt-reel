@@ -219,4 +219,24 @@ mod tests {
             assert!(curved, "{row}: smooth canopy normals");
         }
     }
+
+    #[test]
+    fn the_tandem_portholes_lie_on_the_skin() {
+        let size = [2.94, 1.92, 4.0];
+        let mesh = built_row(TANDEM_ROW, size, 2000);
+        // The canopy starts forward of the last window.
+        let glass: Vec<_> = corners_with(&mesh, parts::GLASS)
+            .into_iter()
+            .filter(|p| p[2] / size[2] + 0.5 < 0.75)
+            .collect();
+        assert_eq!(
+            glass.len(),
+            6 * 2 * 4 * 3,
+            "two glass sheets on each of six"
+        );
+        for p in glass {
+            let off = p[0].abs() / size[0];
+            assert!((0.16..0.176).contains(&off), "{off} of the width out");
+        }
+    }
 }
