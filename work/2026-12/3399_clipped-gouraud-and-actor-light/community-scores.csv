@@ -1,0 +1,5 @@
+film,scored_frames,main_mean_ssim,change_mean_ssim,frames_up,frames_down,frames_down_over_0.005,worst_frame_delta,best_frame_delta
+twars2-b,1312,0.93840,0.94223,210,78,43,-0.0172,0.0999
+britain-bob1,1953,0.94060,0.94184,52,0,0,-0.0002,0.1304
+britain-bob2,1122,0.92047,0.92370,132,9,0,-0.0049,0.3218
+collage4-todd,587,0.95692,0.96060,74,0,0,0.0000,0.0363

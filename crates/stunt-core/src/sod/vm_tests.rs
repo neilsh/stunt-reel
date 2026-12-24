@@ -1137,6 +1137,35 @@ fn test_gvpoly16_gives_each_vertex_its_own_ramp_index() {
     assert_eq!(corners, vec![0x30, 63, 63]);
 }
 
+/// A Gouraud polygon's flat colour, for when `PLAYONE` clips it, comes from its first corner
+/// alone: `base + (max(s, 0) >> 11)` for `GVPOLY16` (half its Gouraud level), the base for
+/// `GVPOLY`.
+#[test]
+fn a_clipped_gouraud_polygons_colour_is_its_first_corners() {
+    use crate::sod::vm::{OP_GVPOLY, OP_GVPOLY16};
+    let flat_of = |opcode: u16, first_shade_offset: u16| {
+        let mut bytes = sort_prelude();
+        push_words(&mut bytes, &[0x0156, 0, 2]);
+        // Offset 0 names a shade word below zero, offset 2 the word 0x3FFF.
+        for n in [[0i16, 32767, 0], [0, -32767, 0]] {
+            for c in n {
+                bytes.extend_from_slice(&c.to_le_bytes());
+            }
+        }
+        push_words(&mut bytes, &[opcode, 3, 0, 12, 24]);
+        push_words(&mut bytes, &[0x3003, first_shade_offset, 2, 2, OP_RETURN]);
+        let ir = decode(&bytes, "GVPOLY-FLAT").expect("decode gvpoly");
+        let [polygon] = ir.gouraud.as_slice() else {
+            panic!("one Gouraud polygon, got {:?}", ir.gouraud);
+        };
+        polygon.flat
+    };
+    assert_eq!(flat_of(OP_GVPOLY16, 2), Some(0x30 + 7));
+    assert_eq!(flat_of(OP_GVPOLY16, 0), Some(0x30));
+    assert_eq!(flat_of(OP_GVPOLY, 2), Some(0x30));
+    assert_eq!(flat_of(OP_GVPOLY, 0), Some(0x30));
+}
+
 /// A Gouraud polygon keeps each vertex's 8.8 shade in the shape's side table: the index in
 /// the high byte, the fraction of the halved shade word in the low one, and no fraction where
 /// the level clamps at 0.

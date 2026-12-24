@@ -11,8 +11,8 @@ use std::mem::offset_of;
 use glam::{DMat4, DVec3, Mat4, Vec3, camera::rh};
 use stunt_core::contracts::trajectory::{CameraTransform, PLAYONE_FOV_Y_DEGREES};
 use stunt_core::contracts::{
-    Activation, DrawWords, GroundKind, MATERIAL_SLOTS, MaterialTable, RegisterTape, Sheen,
-    WindowMode,
+    Activation, DrawWords, GroundKind, MATERIAL_SLOTS, MaterialTable, PaletteControls,
+    RegisterTape, Sheen, WindowMode,
 };
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
@@ -120,6 +120,9 @@ pub struct ModernUniform {
     /// sun sets at night; `tod[2]` the horizon's warm colour toward the sun, then its strength;
     /// `tod[3]` the sky fill's colour multiplier, then the lamps' strength (below 1 is 1).
     pub tod: [[f32; 4]; 4],
+    /// The film's fades ([`PaletteControls::film_tone`]): scene brightness, plain brightness,
+    /// saturation, then 0; `[1, 1, 1, 0]` changes nothing.
+    pub film: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
@@ -288,6 +291,7 @@ impl ModernUniform {
                 Self::CLOUD_SHADOW,
             ],
             tod: [[0.0; 4]; 4],
+            film: [1.0, 1.0, 1.0, 0.0],
             view: [0.0; 4],
         }
     }
@@ -632,8 +636,9 @@ pub struct CameraUniform {
     /// The lens zoom over `PLAYONE`'s default lens: the factor a disc's rim vertex
     /// (`SodVertex::flags` bit 6) has its depth offset from the disc's centre scaled by.
     pub disc_depth_scale: f32,
-    /// Alignment padding to the 16-byte uniform stride.
-    pub _pad1: f32,
+    /// The eye-relative height of the ground plane (world height 0), which painted actors
+    /// are not hidden by (`mode13h.wgsl` `painted_depth`).
+    pub ground_y: f32,
     /// The sky band walk's step in columns a row (`sky.rs` `SkyWalk::step`): its integer part
     /// and its 16-bit fraction.
     pub sky_step: [u32; 2],
@@ -695,7 +700,7 @@ impl Default for CameraUniform {
             rotation_proj: Mat4::IDENTITY.to_cols_array(),
             line_half_ndc: line_half_ndc(1.0, 1.0),
             disc_depth_scale: 1.0,
-            _pad1: 0.0,
+            ground_y: 0.0,
             sky_step: [0; 2],
             sky_edge_count: 0,
             sky_flags: 0,
@@ -1225,7 +1230,7 @@ impl CameraController {
             rotation_proj: rotation_proj.to_cols_array(),
             line_half_ndc: line_half_ndc(self.projection_y_scale, self.widen),
             disc_depth_scale: self.disc_depth_scale(),
-            _pad1: 0.0,
+            ground_y: -self.eye_position().y,
             sky_step: [sky.walk.step >> 16, sky.walk.step & 0xFFFF],
             sky_edge_count: sky.edge_count,
             sky_flags,
@@ -1672,19 +1677,19 @@ impl CameraGpuResources {
     }
 
     /// Uploads the modern look's sun, sky and effects for a frame at film tick `tick` whose
-    /// variable 13 is `variable_13`, seen by `controller`, all but the view rectangle
+    /// film variables 13 to 15 are `film`, seen by `controller`, all but the view rectangle
     /// ([`Self::upload_view`]), with `sprite_lights` in the modern look alone; the parity look
     /// writes nothing.
     pub(crate) fn upload_look(
         &self,
         queue: &wgpu::Queue,
-        variable_13: u16,
+        film: PaletteControls,
         tick: f32,
         controller: &CameraController,
         sprite_lights: &SpriteLights,
     ) {
         if self.look != Look::Mode13h {
-            let mut uniform = ModernUniform::for_view(variable_13, controller, self.effects, tick);
+            let mut uniform = ModernUniform::for_view(film.sky, controller, self.effects, tick);
             let occluding = self.look == Look::Modern
                 && self.effects.ambient_occlusion
                 && matches!(controller.projection, Projection::Perspective);
@@ -1695,6 +1700,8 @@ impl CameraGpuResources {
                 }
                 uniform.raster[2] = 1.0;
                 uniform.sprite_lights = *sprite_lights;
+                let [scene, plain, saturation] = film.film_tone();
+                uniform.film = [scene, plain, saturation, 0.0];
             }
             self.night_share.set(uniform.fill[3]);
             if let Some(sun) = &self.sun {
@@ -2387,7 +2394,7 @@ mod tests {
 
     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-seven
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-eight
     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
     #[test]
     fn only_the_viewer_looks_draw_unsnapped() {
@@ -2400,8 +2407,8 @@ mod tests {
         );
         assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
-        assert_eq!(offset_of!(ModernUniform, view), 47 * 16);
-        assert_eq!(size_of::<ModernUniform>(), 48 * 16);
+        assert_eq!(offset_of!(ModernUniform, view), 48 * 16);
+        assert_eq!(size_of::<ModernUniform>(), 49 * 16);
     }
 
     /// The layout `mode13h.wgsl` declares: 1,472 bytes, with each member at the offset its
@@ -2414,7 +2421,7 @@ mod tests {
         assert_eq!(std::mem::offset_of!(CameraUniform, rotation_proj), 0);
         assert_eq!(std::mem::offset_of!(CameraUniform, line_half_ndc), 64);
         assert_eq!(std::mem::offset_of!(CameraUniform, disc_depth_scale), 72);
-        assert_eq!(std::mem::offset_of!(CameraUniform, _pad1), 76);
+        assert_eq!(std::mem::offset_of!(CameraUniform, ground_y), 76);
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_step), 80);
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_edge_count), 88);
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_flags), 92);

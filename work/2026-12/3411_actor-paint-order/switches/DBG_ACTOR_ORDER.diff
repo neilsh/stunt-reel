@@ -1,0 +1,12 @@
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -1409,7 +1409,8 @@
+             && controller.authored == frame.view;
+         // Each actor's place in the order the game paints them, when it paints any.
+         let places = (game_cull
+-            && !frame.paint_order.is_empty())
++            && !frame.paint_order.is_empty()
++            && !std::env::var("DBG_ACTOR_ORDER").is_ok_and(|v| v == "0"))
+         .then(|| {
+             let mut places = vec![None; frame.actors.len()];
+             for (place, &actor) in (0u32..).zip(&frame.paint_order) {

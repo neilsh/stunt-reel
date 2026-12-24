@@ -262,11 +262,9 @@ pub(crate) struct LampLightPipelines {
     /// `vs_modern_lamp_light` and `fs_modern_lamp_light` into a [`LAMP_LIGHT_FORMAT`] light
     /// image, screened (`One`, `OneMinusSrc`); same layout as the glow.
     pub(crate) patch: wgpu::RenderPipeline,
-    /// `fs_lamp_multiply` (`lamp_light.wgsl`), blended over the scene as `scene * (1 + out)`.
-    pub(crate) multiply: wgpu::RenderPipeline,
-    /// `fs_lamp_veil`, screened over the scene.
-    pub(crate) veil: wgpu::RenderPipeline,
-    /// `@group(0)` of `lamp_light.wgsl`: binding 0 the light image.
+    /// `fs_lamp_apply` (`lamp_light.wgsl`), which writes the lit scene over the colour target.
+    pub(crate) apply: wgpu::RenderPipeline,
+    /// `@group(0)` of `lamp_light.wgsl`: binding 0 the light image, 1 the scene copy.
     pub(crate) image_layout: wgpu::BindGroupLayout,
 }
 
@@ -578,6 +576,12 @@ impl RenderPipelines {
             (Look::Diagnostic, true) => "fs_diagnostic_terrain_plane",
             (Look::Diagnostic, false) => "fs_diagnostic_terrain",
         };
+        // Painted actors exist in the parity look alone.
+        let painted_fragment = if plane_format.is_some() {
+            "fs_painted_plane"
+        } else {
+            "fs_painted"
+        };
         let sky_fragment_entry = match (look, plane_format.is_some()) {
             (Look::Mode13h, true) => "fs_sky_plane",
             (Look::Mode13h, false) => "fs_sky",
@@ -770,7 +774,31 @@ impl RenderPipelines {
             // other objects
             // (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
             let actor_paint = spawn(scope, || {
+                let over_ground = |label: &str, depth_stencil: wgpu::DepthStencilState| {
+                    create_pipeline(
+                        device,
+                        label,
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, "vs_painted", &vertex_buffers),
+                        fragment_state(&shader_module, painted_fragment, &targets),
+                        model_primitive,
+                        depth_stencil,
+                    )
+                };
                 (look == Look::Mode13h).then(|| ActorPaintPipelines {
+                    walk: over_ground(
+                        "stunt_actor_walk_pipeline",
+                        depth_stencil(
+                            depth_format,
+                            false,
+                            wgpu::CompareFunction::Greater,
+                            wgpu::DepthBiasState::default(),
+                        ),
+                    ),
+                    walk_decal: over_ground(
+                        "stunt_actor_walk_decal_pipeline",
+                        decal_depth_stencil.clone(),
+                    ),
                     paint: scene_pipeline(
                         "stunt_actor_paint_pipeline",
                         model_primitive,
@@ -1295,18 +1323,19 @@ fn lamp_light_pipelines(
     color_format: wgpu::TextureFormat,
     primitive: wgpu::PrimitiveState,
 ) -> LampLightPipelines {
+    let texel = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
     let image_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("stunt_lamp_light_image_layout"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        }],
+        entries: &[texel(0), texel(1)],
     });
     let apply_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("stunt_lamp_light_apply_layout"),
@@ -1331,21 +1360,14 @@ fn lamp_light_pipelines(
         )
     };
     let image = [Some(screen_target(LAMP_LIGHT_FORMAT))];
-    let times = [Some(blend_target(
-        color_format,
-        wgpu::BlendFactor::Dst,
-        wgpu::BlendFactor::One,
-    ))];
-    let screen = [Some(screen_target(color_format))];
-    let apply = |label, entry, targets| {
-        pipeline(
-            label,
-            &apply_layout,
-            vertex_state(&apply_shader, "vs_lamp_apply", &[]),
-            fragment_state(&apply_shader, entry, targets),
-            primitive_state(wgpu::PrimitiveTopology::TriangleList),
-        )
-    };
+    let lit = [Some(screen_target_opaque(color_format))];
+    let apply = pipeline(
+        "stunt_lamp_light_apply_pipeline",
+        &apply_layout,
+        vertex_state(&apply_shader, "vs_lamp_apply", &[]),
+        fragment_state(&apply_shader, "fs_lamp_apply", &lit),
+        primitive_state(wgpu::PrimitiveTopology::TriangleList),
+    );
     LampLightPipelines {
         patch: pipeline(
             "stunt_modern_lamp_light_pipeline",
@@ -1354,12 +1376,7 @@ fn lamp_light_pipelines(
             fragment_state(shader, "fs_modern_lamp_light", &image),
             primitive,
         ),
-        multiply: apply(
-            "stunt_lamp_light_multiply_pipeline",
-            "fs_lamp_multiply",
-            &times,
-        ),
-        veil: apply("stunt_lamp_light_veil_pipeline", "fs_lamp_veil", &screen),
+        apply,
         image_layout,
     }
 }
@@ -2121,6 +2138,11 @@ pub(crate) struct ActorPaintPipelines {
     pub(crate) paint: wgpu::RenderPipeline,
     /// Its own depth afterwards, writing no colour, so later objects test against it.
     pub(crate) depth: wgpu::RenderPipeline,
+    /// [`Self::paint`] for an actor painted in the scenery walk's order, which the ground
+    /// plane never hides (`mode13h.wgsl` `painted_depth`).
+    pub(crate) walk: wgpu::RenderPipeline,
+    /// Its decal triangles, as [`Self::walk`] with the decal depth state.
+    pub(crate) walk_decal: wgpu::RenderPipeline,
 }
 
 /// The modern look's particle explosions and smoke (`crate::particles`): instanced lit spheres
