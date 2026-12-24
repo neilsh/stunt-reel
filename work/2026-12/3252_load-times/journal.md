@@ -72,3 +72,25 @@ The wasm is 2.68 MB gzipped, 2.44 MB with link-time optimisation, 2.30 MB at `op
 The build settings are left alone: link-time optimisation would save about 0.1 s at 20 Mbit/s on a first visit only, for slower builds; dropping the function names would save about as much, but browser profiles and error traces need them.
 
 **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) § 5.
+
+## 2026-12-23: A return visit on the laptop, and what is left
+
+**Question**: what the kept models save on a real GPU, and where the rest of a long film's load goes.
+
+**Method**: the published player at `379710b` (#3253 and #3254, before #3255), the AMD RDNA 2 laptop of the first entry, everything cached, from film links in a frame of one page: each visit either with the kept models or after deleting them, interleaved, four of each on `747` and three on `ACCIDENT` ([`laptop-return.csv`](laptop-return.csv)).
+Then, on the same page and laptop, three loads of `ACCIDENT` with the page's WebGPU calls timed.
+Separately, one CPU profile of `ACCIDENT`'s load on #3255's build, in headless Chromium on a software GPU in the cloud container.
+The fit times, the timed calls and the profile were read in the session and not kept as files.
+
+**Result**: median ms from navigation to the first moving frame, fitted again then kept: `747` 1,662 → 1,198, `ACCIDENT` 3,466 → 2,422.
+The laptop ran slower than in the first entry (one fit of `747` took 676 to 916 ms, against 446 then), so these are not comparable with its figures.
+`ACCIDENT`'s own load took 1.3 to 2.6 s, of which its WebGPU calls were 65 to 81 ms in the three timed loads (1.3 to 2.0 s).
+In the profile the player's own code took about 1.6 s: the world build 0.71 s and `plan_stream` 0.39 s, with no single function's self time over 0.14 s.
+Two of the four kept `747` visits waited about 0.6 s between the film's load and its first moving frame, and the other two under 0.06 s; the first refitted `ACCIDENT` visit took 6,956 ms.
+Neither was looked into.
+
+**Verdict**: the kept models hold on a real GPU.
+What is left of a long film's load is spread over many small costs and goes to [#3294](https://github.com/neilsh/stunt-reel/issues/3294).
+#3255 was not measured on the laptop, which was offline when it deployed.
+
+**Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) § 5.
