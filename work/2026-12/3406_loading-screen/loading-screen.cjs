@@ -143,6 +143,29 @@ const WAIT = 90_000;
   done("a download that fails takes its panel away, and the old film goes on");
   await context.close();
 
+  // A film chosen from the menu while another downloads takes the panel over.
+  context = await fresh();
+  page = await open(context);
+  release = undefined;
+  await page.route(`**/${LONG}*`, async (route) => {
+    await new Promise((resolve) => (release = resolve));
+    await route.continue();
+  });
+  await page.goto(PLAYER);
+  await loaded(page, "kit:CTRY");
+  await page.waitForFunction(() => !document.getElementById("films").hidden);
+  await choose(page, LONG);
+  await until(page, "the download's panel", (s) => !s.hidden);
+  await page.selectOption("#film", "kit:INTRO");
+  seen = await loaded(page, "kit:INTRO");
+  assert.match(titles(seen).at(-1), /INTRO/);
+  while (!release) await page.waitForTimeout(50);
+  release();
+  await page.waitForTimeout(2000);
+  assert.deepEqual([(await state(page)).hidden, (await state(page)).film], [true, "kit:INTRO"]);
+  done("a film chosen while another downloads takes its panel, and the late one stays away");
+  await context.close();
+
   // A switch during a ?film= download that then fails.
   context = await fresh();
   page = await open(context);
