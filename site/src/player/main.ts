@@ -14,6 +14,7 @@ import { FittedModels, fittedKey } from "./fitted";
 import { FpsMeter, formatFps } from "./fps";
 import { inspectorPanel, swapButton, type Inspection, type RowLink } from "./inspector";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
+import { flightMessage, isFlightKey, stickFrom } from "./flight";
 import { forPage } from "./keys";
 import { runFrames } from "./frames";
 import { limiter, Music } from "./music";
@@ -45,6 +46,8 @@ const frameBox = $<HTMLDivElement>("frame");
 const cameraNote = $<HTMLDivElement>("camera-note");
 const speedSelect = $<HTMLSelectElement>("speed");
 const playButton = $<HTMLButtonElement>("play");
+const flyButton = $<HTMLButtonElement>("fly");
+const flyAgain = $<HTMLButtonElement>("fly-again");
 const soundButton = $<HTMLButtonElement>("sound");
 const seek = $<HTMLInputElement>("seek");
 const time = $<HTMLSpanElement>("time");
@@ -240,7 +243,7 @@ let packSetting: PackSetting = { order: [], dropped: [] };
 const packsAreDefault = () => defaultPackNames.length === 0 || isDefaultPacks(packSetting, knownPacks, defaultPackNames);
 
 /** Load figures for the measurements in the web player journal, read with `window.playerStats`. */
-const stats: Record<string, number> = {};
+const stats: Record<string, number> & { flight?: { state: number; takeOverMs: number } } = {};
 (window as unknown as { playerStats: typeof stats }).playerStats = stats;
 
 /** Marks a load stage (#2445): `<name>At` in `playerStats`, in ms since the page's navigation
@@ -513,9 +516,12 @@ async function load(): Promise<boolean> {
       player.load_script(own.flm, look, shapes);
     }
   } catch (error) {
+    syncFlight(true);
     loadFailed(`Could not load ${filmSelect.selectedOptions[0].text}: ${error}`);
     return false;
   }
+  syncFlight(true); // a load ends a flight
+  flyButton.disabled = false;
   stats.filmLoadMs = performance.now() - started;
   mark("filmLoaded");
   awaitMoving(0);
@@ -613,9 +619,11 @@ function changeShapes() {
   try {
     player.set_shapes(shapesSelect.value);
   } catch (error) {
+    syncFlight(true);
     say(`Could not switch the shapes: ${error}`, true);
     return;
   }
+  syncFlight(true);
   closeInspector();
   stats.shapesSwitchMs = performance.now() - started;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
@@ -738,9 +746,11 @@ function startFit(fresh: LazyZip[] = [], reorder = false, lookUp = true) {
     if (reorder && !waitingForModels && openState === "ready" && player.on_open_models()) {
       try {
         player.reload_keeping_time();
+        syncFlight(true);
         closeInspector(); // the new scene's objects are not the old one's
         say("The open models follow the new pack order.");
       } catch (error) {
+        syncFlight(true);
         say(`Could not redraw the film with the new pack order: ${error}`, true);
       }
     }
@@ -928,6 +938,7 @@ function setFps(on: boolean, show = on) {
 function wireSeekKeys() {
   document.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || !pageKey(event)) return;
+    if (flightState !== 0 && isFlightKey(event.code)) return; // the arrows are the stick's
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault(); // also stops a focused seek bar's own step
       if (!paused) setPaused(true);
@@ -951,9 +962,11 @@ function changeLook() {
   try {
     player.set_look(lookSelect.value);
   } catch (error) {
+    syncFlight(true);
     say(`Could not switch the look: ${error}`, true);
     return;
   }
+  syncFlight(true);
   stats.lookSwitchMs = performance.now() - started;
   awaitMoving(before);
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
@@ -968,11 +981,13 @@ function changeQuality() {
   try {
     player.set_quality(value);
   } catch (error) {
+    syncFlight(true);
     qualitySelect.value = quality;
     say(`Could not switch the quality: ${error}`, true);
     return;
   }
   quality = value;
+  syncFlight(true);
   closeInspector(); // the new scene's objects are not the old one's
   try {
     localStorage.setItem(QUALITY_KEY, value);
@@ -1027,8 +1042,8 @@ function listFilmCameras() {
   previewStrip().refresh();
 }
 
-/** Orbit and Free take the picture's pointer and wheel; the film's cameras do not. */
-const steerable = () => cameraSelect.value === "orbit" || cameraSelect.value === "free";
+/** Orbit, Free and a flight take the picture's pointer and wheel; the film's cameras do not. */
+const steerable = () => flightState !== 0 || cameraSelect.value === "orbit" || cameraSelect.value === "free";
 
 /** Camera choice: Orbit and Free take the picture's pointer, wheel and (Free) the WASD keys. */
 function changeCamera() {
@@ -1108,9 +1123,9 @@ function wireSteering() {
   // Keys are read by position (event.code), so WASD sits right on AZERTY and other layouts.
   const keyOf: Record<string, string> = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyQ: "q", KeyE: "e", ShiftLeft: "shift", ShiftRight: "shift" };
   // The Camera menu passes them on too: no camera's name starts with one, and the keyboard's choice of Free stays on it.
-  const flying = (event: KeyboardEvent) => event.target === cameraSelect || pageKey(event);
+  const steers = (event: KeyboardEvent) => event.target === cameraSelect || pageKey(event);
   document.addEventListener("keydown", (event) => {
-    if (cameraSelect.value !== "free" || !flying(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (flightState !== 0 || cameraSelect.value !== "free" || !steers(event) || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = keyOf[event.code];
     if (key) held.add(key);
     if (event.shiftKey) held.add("shift");
@@ -1129,6 +1144,108 @@ function wireSteering() {
     held.clear();
     sendMove();
   });
+}
+
+/** `Player.flight_state` as the page last saw it: 0 while the film plays. */
+let flightState = 0;
+/** The stick's held keys, by `event.code`. */
+const flightKeys = new Set<string>();
+/** How long the last takeover held the picture, in ms. */
+let takeOverMs = 0;
+
+function sendStick() {
+  if (stopped) return;
+  const { pitch, roll, throttle } = stickFrom(flightKeys);
+  player.set_stick(pitch, roll, throttle);
+}
+
+/** Brings the page up to the flight's state, after a frame or a call that may change it, and says
+ *  what changed; `quiet` where the caller has its own message. */
+function syncFlight(quiet = false) {
+  const state = player.flight_state();
+  if (state === flightState) return;
+  const message = state === 0 ? "Back to the film." : flightMessage(flightState, state);
+  // A flight starting or ending swaps the world, whose objects the panel does not show.
+  if (state === 0 || flightState === 0) closeInspector();
+  flightState = state;
+  stats.flight = { state, takeOverMs };
+  flyButton.textContent = state === 0 ? "Fly the plane" : "Back to the film";
+  flyButton.setAttribute("aria-pressed", String(state !== 0));
+  const crashed = state === 3 || state === 4;
+  if (!crashed && document.activeElement === flyAgain) frameBox.focus();
+  flyAgain.hidden = !crashed;
+  if (state === 0) {
+    flightKeys.clear();
+    pointers.clear();
+    frameBox.classList.remove("steering");
+  }
+  frameBox.classList.toggle("steerable", steerable());
+  if (!quiet && message) say(message);
+}
+
+/** Hands the visitor the film's plane, and starts a paused film. */
+function takeStick() {
+  if (stopped || flyButton.disabled) return;
+  const started = performance.now();
+  if (!player.take_stick()) {
+    say("There is no plane to fly at this point in the film.");
+    return;
+  }
+  takeOverMs = performance.now() - started;
+  last = performance.now(); // the time the flight's scenery took to build is not flown
+  // A key held in Free would stay held, and the pointer drags the other camera now.
+  held.clear();
+  sendMove();
+  pointers.clear();
+  flightKeys.clear();
+  sendStick();
+  if (paused) setPaused(false);
+  if (soundOn) player.resume_sound(); // the song went on while the scenery built
+  frameBox.focus();
+  syncFlight();
+}
+
+function releaseStick() {
+  if (stopped) return;
+  player.release_stick();
+  syncFlight();
+}
+
+function restartFlight() {
+  if (stopped) return;
+  player.restart_flight();
+  sendStick();
+  syncFlight();
+}
+
+/** Fly the plane or `t` takes and gives back the plane; while flying WASD, the arrows, E and Q
+ *  are the stick and `r` starts again. */
+function wireFlight() {
+  flyButton.addEventListener("click", () => (flightState === 0 ? takeStick() : releaseStick()));
+  flyAgain.addEventListener("click", restartFlight);
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || !pageKey(event)) return;
+    if (event.code === "KeyT") {
+      if (!event.repeat) flightState === 0 ? takeStick() : releaseStick();
+      return;
+    }
+    if (flightState === 0) return;
+    if (event.code === "KeyR" && !event.repeat) restartFlight();
+    if (!isFlightKey(event.code)) return;
+    event.preventDefault(); // the arrows would scroll the page or step the seek bar
+    flightKeys.add(event.code);
+    sendStick();
+  });
+  const letGo = () => {
+    flightKeys.clear();
+    if (flightState !== 0) sendStick();
+  };
+  document.addEventListener("keyup", (event) => {
+    // A key released while Cmd is down sends no keyup on macOS, so letting go of Cmd frees all.
+    if (event.key === "Meta") return letGo();
+    if (flightKeys.delete(event.code)) sendStick();
+  });
+  window.addEventListener("blur", letGo);
 }
 
 /** Fills the panel's link `id` with `row`; with no address it reads as plain text. */
@@ -1507,10 +1624,13 @@ document.addEventListener("visibilitychange", () => {
 let last = performance.now();
 function tick(now: number) {
   fitCanvas();
-  const seconds = (now - last) / 1000;
+  // A frame's time can come before a takeover that set `last` since: no time has passed then.
+  const seconds = Math.max(0, now - last) / 1000;
   player.frame(Math.min(0.25, seconds));
+  // A crash, or models or files handed over, changes the flight.
+  syncFlight();
   pumpDetail?.();
-  last = now;
+  last = Math.max(last, now); // never back past a takeover's `last`
   if (movingFrom !== null && player.tick() > movingFrom) {
     movingFrom = null;
     mark("firstMovingFrame");
@@ -1677,6 +1797,7 @@ async function main() {
   soundButton.addEventListener("click", toggleSound);
   playButton.addEventListener("click", () => setPaused(!paused));
   wireSeekKeys();
+  wireFlight();
   // Only a pointer holds the bar: a key's step seeks at once, through `input`.
   seek.addEventListener("pointerdown", () => (seeking = true));
   for (const done of ["pointerup", "pointercancel", "change", "blur"]) seek.addEventListener(done, () => (seeking = false));

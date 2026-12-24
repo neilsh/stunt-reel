@@ -8,7 +8,7 @@ use stunt_core::contracts::{Activation, EmissiveMaterial};
 use crate::prelude::*;
 use crate::solid::{self, Caps, Round, SideShading, Solid};
 
-use super::armour::{add, add_box, at, share_box};
+use super::armour::{add, add_box, at};
 use super::{Feature, Kind, Params, colours, has};
 
 /// The corners round a bomb's or missile's body, enough for its Gouraud shading to read round.
@@ -235,7 +235,7 @@ fn blunt_nose(p: &Params, b: Box3, axle: Axle, budget: &mut Budget, m: &mut Mode
     }
     // 4. The lugs.
     for z in [0.40, 0.64] {
-        if let Some(lug) = share_box(b, [0.46, 0.94, z], [0.54, 1.0, z + 0.05]) {
+        if let Some(lug) = b.part([0.46, 0.94, z], [0.54, 1.0, z + 0.05]) {
             add_box(m, budget, lug, swatch::BLACK.lighter(0.12));
         }
     }
@@ -417,7 +417,7 @@ pub(super) fn cruise_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut M
     }
 
     // 6. The intake under the belly.
-    if let Some(intake) = share_box(b, [0.46, 0.0, 0.30], [0.54, 0.22, 0.48]) {
+    if let Some(intake) = b.part([0.46, 0.0, 0.30], [0.54, 0.22, 0.48]) {
         add_box(m, budget, intake, swatch::BLACK.lighter(0.12));
     }
 
@@ -735,7 +735,7 @@ pub(super) fn missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     // With a flame the casing gives up the tail of the box to it.
     let flame = has(p, Feature::Flame);
     let casing = if flame {
-        share_box(b, [0.0, 0.0, 0.14], [1.0, 1.0, 1.0]).unwrap_or(b)
+        b.part([0.0, 0.0, 0.14], [1.0, 1.0, 1.0]).unwrap_or(b)
     } else {
         b
     };
@@ -788,18 +788,18 @@ pub(super) fn rail_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mod
     }
 
     // 2. The launcher bed, the pedestal under it and four splayed legs.
-    if let Some(bed) = share_box(b, [0.24, 0.24, 0.20], [0.76, 0.34, 0.70]) {
+    if let Some(bed) = b.part([0.24, 0.24, 0.20], [0.76, 0.34, 0.70]) {
         add_box(m, budget, bed, trim);
     }
     for (lo, hi) in [
         ([0.22, 0.34, 0.24], [0.30, 0.40, 0.66]),
         ([0.70, 0.34, 0.24], [0.78, 0.40, 0.66]),
     ] {
-        if let Some(lip) = share_box(b, lo, hi) {
+        if let Some(lip) = b.part(lo, hi) {
             add_box(m, budget, lip, trim.darker(0.2));
         }
     }
-    if let Some(column) = share_box(b, [0.42, 0.04, 0.40], [0.58, 0.24, 0.52]) {
+    if let Some(column) = b.part([0.42, 0.04, 0.40], [0.58, 0.24, 0.52]) {
         add_box(m, budget, column, dark);
     }
     for foot in [

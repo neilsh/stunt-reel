@@ -3,7 +3,7 @@
 //!
 //! Both rotors turn on the propeller word.
 
-use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, SECTION, TIP, block, hull, lofted};
+use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, SECTION, TIP, hull, lofted};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -115,12 +115,14 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model) {
 
     let mut rotor = Model::new();
     rotor.add(
-        block(b, [0.468, 0.26, 0.072], [0.478, 1.0, 0.086]),
+        b.part([0.468, 0.26, 0.072], [0.478, 1.0, 0.086])
+            .map_or_else(Solid::default, Solid::box_),
         BLADE,
         Look::Flat,
     );
     rotor.add(
-        block(b, [0.469, 0.61, 0.0], [0.477, 0.65, 0.158]),
+        b.part([0.469, 0.61, 0.0], [0.477, 0.65, 0.158])
+            .map_or_else(Solid::default, Solid::box_),
         BLADE,
         Look::Flat,
     );
@@ -133,7 +135,11 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model) {
         ([0.467, 0.607, 0.001], [0.479, 0.653, 0.013]),
         ([0.467, 0.607, 0.145], [0.479, 0.653, 0.157]),
     ] {
-        rotor.add(block(b, lo, hi), TIP, Look::Flat);
+        rotor.add(
+            b.part(lo, hi).map_or_else(Solid::default, Solid::box_),
+            TIP,
+            Look::Flat,
+        );
     }
     parts::spinner(m, budget, hub, [1.0, 0.0, 0.0], rotor);
 }
@@ -180,16 +186,8 @@ fn details(b: Box3, budget: &mut Budget, m: &mut Model) {
                 [0.395, z + 0.058],
                 [0.325, z + 0.058],
                 [0.31, z + 0.050],
-            ]
-            .map(|[y, z]| {
-                let p = b.point_at([0.0, y, z]);
-                [p[1], p[2]]
-            });
-            let span = b.point_at([x[0], 0.0, 0.0])[0]..b.point_at([x[1], 0.0, 0.0])[0];
-            let window = Profile::poly(&outline)
-                .ok()
-                .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok());
-            if let Some(window) = window {
+            ];
+            if let Some(window) = Solid::plate(b, Axis::X, &outline, x) {
                 m.try_add_solid(budget, window, GLASS, Look::Flat);
             }
         }
