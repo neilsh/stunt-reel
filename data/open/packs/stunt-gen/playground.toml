@@ -5,7 +5,7 @@ yaw = 0
 params = { kind = "goalposts" }
 
 [[recipe]]
-id = 0x03C6                    # tiered fountain, three bowls
+id = 0x03C6                    # tiered fountain, two bowls
 recipe = "playground"
 yaw = 0
 params = { kind = "fountain" }
@@ -59,7 +59,7 @@ yaw = 0
 params = { kind = "beach_court" }
 
 [[recipe]]
-id = 0x3F4F                    # tiered fountain, four bowls
+id = 0x3F4F                    # tiered fountain, three bowls
 recipe = "playground"
 yaw = 0
 params = { kind = "fountain" }

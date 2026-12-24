@@ -1,11 +1,9 @@
-//! Playground structures: a slide with a ladder, a railed platform and a red chute (#2359), a
-//! sandbox with a bucket and a shovel (#2362), a picnic table on two trestles, and American-
-//! football goalposts.
+//! Playground, park and fairground pieces.
 //!
-//! A swing set belongs to the same family. All build from the box's
-//! fractions in the final box orientation, `x` across and `y` up. The
-//! slide's long axis is `z`, from the ladder at fraction 0 to the run-out at fraction 1, and the
-//! picnic table's long axis is also `z`. Kind is the only row parameter.
+//! A slide (#2359), a sandbox (#2362), a picnic table, goalposts, a swing set, three benches,
+//! fountains, a spring rider, a seesaw, a ferris wheel, a water slide and a beach court (#3459).
+//! All build from the box's fractions in the final box orientation, `x` across and `y` up.
+//! `kind` names the piece, and `style` picks a bench.
 
 use serde::Deserialize;
 

@@ -107,33 +107,33 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     bx(
         m,
         budget,
-        p(0.55, 0.04, 0.58),
-        p(0.57, 4.6, 0.60),
+        p(0.51, 0.04, 0.70),
+        p(0.53, 4.6, 0.72),
         swatch::WHITE,
     );
     bx(
         m,
         budget,
-        p(0.545, 3.6, 0.575),
-        p(0.575, 5.2, 0.605),
+        p(0.505, 3.6, 0.695),
+        p(0.535, 5.2, 0.725),
         swatch::WALL,
     );
     bx(
         m,
         budget,
-        p(0.542, 4.15, 0.572),
-        p(0.578, 4.85, 0.608),
+        p(0.502, 4.15, 0.692),
+        p(0.538, 4.85, 0.728),
         swatch::GLASS,
     );
     bx(
         m,
         budget,
-        p(0.54, 5.2, 0.57),
-        p(0.58, 5.45, 0.61),
+        p(0.50, 5.2, 0.69),
+        p(0.54, 5.45, 0.73),
         swatch::DARK_RED,
     );
-    let pole_x = x(0.56);
-    let pole_z = z(0.59);
+    let pole_x = x(0.52);
+    let pole_z = z(0.71);
     let top = bounds.max()[1];
     m.try_add_solid(
         budget,
@@ -747,6 +747,20 @@ mod tests {
             assert!(
                 (0.07..=0.93).contains(&fx) && (0.54..=0.95).contains(&fz),
                 "dirt corner outside the track's oval band: {q:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_judges_tower_stands_in_the_infield() {
+        let mesh = mesh_at(2000);
+        let glass = corners_in(&mesh, swatch::GLASS);
+        assert!(!glass.is_empty(), "the tower's glazed cab");
+        for q in &glass {
+            let (_, _, fz) = shares(q);
+            assert!(
+                (0.67..=0.82).contains(&fz),
+                "tower corner outside the infield: {q:?}"
             );
         }
     }
