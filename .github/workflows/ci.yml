@@ -10,9 +10,11 @@ on:
   workflow_dispatch:
 
 # A newer push supersedes a pull request's or branch's run, but every push to main keeps
-# its own gate and coverage run (#1902).
+# its own gate and coverage run (#1902). Each main run needs its own group: GitHub keeps only
+# one pending run per group and cancels it for a newer one, whatever cancel-in-progress says
+# (#3268).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
