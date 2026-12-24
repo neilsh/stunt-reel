@@ -883,7 +883,7 @@ impl<'a, const N: usize> Path<'a, N> {
 /// A right-handed basis whose local `+z` points along `forward` and whose local `+y` leans
 /// towards `up_hint`, falling back to the principal axes when `up_hint` is zero, non-finite or
 /// parallel to `forward`.
-fn station_basis(forward: [f32; 3], up_hint: [f32; 3]) -> [[f32; 3]; 3] {
+pub(crate) fn station_basis(forward: [f32; 3], up_hint: [f32; 3]) -> [[f32; 3]; 3] {
     let len = dot(forward, forward).sqrt();
     if !len.is_finite() || len <= 0.0 {
         return Frame::IDENTITY.basis;

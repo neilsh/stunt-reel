@@ -123,7 +123,7 @@ Read the README's [module table](../../crates/stunt-gen/README.md#current-public
 A shape that two or more recipes use goes in `src/parts/`, in the first port that needs it.
 A part that is not on main yet (hull, lot, open shell) is added by the family's PR or by the shared-parts issue it names; the plan says which.
 Spin a shape round one axis with `Solid::revolve`; `Solid::loft` other rings, round ones from `Round::ring`.
-`sweep` waits on #2634.
+Run a tube or a ring along a curved path with `Solid::sweep`, its round section from `solid::circle`, instead of joining beams or quads; read its limits on `up` and bends first.
 
 ## 7. Bind the rows
 
