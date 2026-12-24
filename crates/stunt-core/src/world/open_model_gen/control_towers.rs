@@ -4,7 +4,7 @@
 //! its bounds are mapped onto the unit box; the layouts are our own, by eye from pictures of the shapes.
 //! A control tower's shaft, cab and roof glow at night.
 
-use super::landmark::pyramid_frustum;
+use super::geometry::pyramid_frustum;
 use super::{
     GLASS, HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, WALL_GREY, WALL_TAN,
     WALL_WHITE, cuboid,

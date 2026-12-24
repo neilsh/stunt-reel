@@ -17,10 +17,10 @@ mod timeline;
 pub use document::{Create, Epilogue, FlmDocument, Interp, Op, Slice};
 #[cfg(test)]
 pub(crate) use interpolate::blend_camera;
-#[cfg(test)]
-pub(crate) use interpolate::quat_from_euler;
 pub(crate) use interpolate::rotate_quat;
 pub use oracle::{GATE_G04_RMSE_THRESHOLD_METERS, compute_position_rmse};
+#[cfg(test)]
+pub(crate) use player::rotation_quat_dos_from_bam;
 pub use player::{
     SIF_ANIMATES, SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_ROTATES, SIF_SHADOW, SIFILM_MAX_OBJ,
     SlotState,

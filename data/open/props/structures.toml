@@ -147,7 +147,6 @@ solid = true
 [[prop]]
 id = 0x02A7
 solid = true
-generator = "scenery:canopy:octagon"
 
 [[prop]]
 id = 0x02B4
@@ -699,12 +698,10 @@ generator = "pylon:lattice"
 [[prop]]
 id = 0x05C7
 solid = true
-generator = "scenery:sign:board:sage:z"
 
 [[prop]]
 id = 0x05C8
 solid = true
-generator = "scenery:sign:board:green:z"
 
 [[prop]]
 id = 0x05CB

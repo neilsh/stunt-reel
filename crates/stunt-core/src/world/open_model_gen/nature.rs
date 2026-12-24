@@ -156,12 +156,6 @@ const TOWEL_YELLOW: Paint = Paint {
     dim: 20,
     bright: 30,
 };
-/// Cloud puffs (issue #2056): the grey ramp's top, white under the island palette.
-const CLOUD: Paint = Paint {
-    base: 0,
-    dim: 12,
-    bright: 15,
-};
 
 /// The mesh of generator `name` from this module, if it is one.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
@@ -225,7 +219,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "rock:stone" => rock_in(super::WALL_GREY),
         "cactus:green" => cactus(),
         "tent:camo" => tent(),
-        "cloud:bank" => cloud_bank(),
         _ => return None,
     })
 }
@@ -1131,38 +1124,6 @@ fn hedge_maze() -> OpenModelMesh {
     mesh
 }
 
-/// Puffs of a cloud bank (issue #2056) as `(x0, x1, y0, y1)` in the unit box, each full depth.
-const CLOUD_PUFFS: [(f32, f32, f32, f32); 5] = [
-    (0.0, 0.26, 0.35, 0.6),
-    (0.18, 0.46, 0.25, 0.8),
-    (0.38, 0.66, 0.2, 1.0),
-    (0.58, 0.84, 0.3, 0.75),
-    (0.76, 1.0, 0.4, 0.62),
-];
-
-/// A cloud bank across `x`: overlapping white puffs, tallest in the middle.
-fn cloud_bank() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for (x0, x1, y0, y1) in CLOUD_PUFFS {
-        // Each puff narrows toward its top, so its sides catch the light.
-        let inset = (x1 - x0) * 0.15;
-        hexahedron(
-            &mut mesh,
-            |i, j, k| {
-                let x = match (i, j) {
-                    (false, false) => x0,
-                    (true, false) => x1,
-                    (false, true) => x0 + inset,
-                    (true, true) => x1 - inset,
-                };
-                [x, if j { y1 } else { y0 }, if k { 1.0 } else { 0.0 }]
-            },
-            CLOUD,
-        );
-    }
-    mesh
-}
-
 /// Appends a slab along `x` from `x0` to `x1` whose height and depth (centred on `z = 0.5`) run
 /// linearly from `(h0, w0)` to `(h1, w1)`, so its sides and top are sloped facets.
 fn tapered_slab(
@@ -1517,25 +1478,6 @@ mod tests {
                 assert!(!inside, "{a:?} {b:?} {c:?} blocks the bore at {p:?}");
             }
         }
-    }
-
-    #[test]
-    fn the_cloud_bank_fills_its_box() {
-        let mesh = mesh("cloud:bank").expect("cloud:bank");
-        let corners: Vec<[f32; 3]> = mesh.triangles.iter().flat_map(|(c, _)| *c).collect();
-        assert!(corners.iter().flatten().all(|v| (0.0..=1.0).contains(v)));
-        let span = |axis: usize| {
-            let (lo, hi) = corners.iter().fold((1.0f32, 0.0f32), |(lo, hi), c| {
-                (lo.min(c[axis]), hi.max(c[axis]))
-            });
-            hi - lo
-        };
-        assert!(
-            span(0) >= 0.9 && span(2) >= 0.9,
-            "x {} z {}",
-            span(0),
-            span(2)
-        );
     }
 
     #[test]

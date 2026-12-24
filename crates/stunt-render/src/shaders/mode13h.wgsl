@@ -174,7 +174,8 @@ struct ModelUniform {
 struct GouraudCorner {
     // The corner in the shape's frame; w its `SodVertex::floor_bias`.
     position: vec4<f32>,
-    // x: its 8.8 shade, (palette index << 8) | fraction; y: its polygon's first corner;
+    // x: its 8.8 shade, (palette index << 8) | fraction, in the low half, and in the high half
+    // the polygon's flat index plus 1 (0 for none); y: its polygon's first corner;
     // z: the polygon's corner count; w: its authored normal in the shape's frame, as
     // `pack4x8snorm` packs it (0 for none), which only the modern look's highlight reads.
     info: vec4<u32>,
@@ -322,19 +323,43 @@ const OFF_SPAN: u32 = 0xFFFFFFFEu;
 // The most corners `gouraud_index` walks; a polygon with more interpolates its fan.
 const MAX_WALK_CORNERS: u32 = 16u;
 
+// Whether PLAYONE clips any of the `count` corners from `first`: one behind the eye, or 256 or
+// more pixels from the view's centre on either axis
+// (research/playone-exe/sod-vm-spans.md, "The clip volume has no near plane").
+fn any_corner_clipped(first: u32, count: u32) -> bool {
+    for (var i = 0u; i < count; i++) {
+        let eye = model.model_matrix * vec4<f32>(gouraud_corners[first + i].position.xyz, 1.0);
+        let clip = camera.rotation_proj * eye;
+        let out_of_reach = abs(clip.xy) * 0.5 / camera.line_half_ndc >= vec2<f32>(256.0 * clip.w);
+        if (!(clip.w > 0.0) || any(out_of_reach)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The palette index PLAYONE's Gouraud filler writes at the fragment at `pix` (Mode 13h pixels
 // from the view's top-left) of the polygon whose corner `gouraud - 1` the fragment's vertex
 // is: the high byte of `walk_value`'s 8.8 shade (stunt_core::sod::gouraud, the
 // specification this follows integer for integer; research/playone-exe/terrain-shade.md
 // section 6). `OFF_SPAN` when the walk runs and the filler does not write `pix`
-// (`walk_covers`). `NO_WALK` when the polygon has more than `MAX_WALK_CORNERS` corners or a corner behind the eye or off the
-// view (which PLAYONE's clipper would cut and its Gouraud route draw flat), in an orthographic
-// view, or when `pix` is not finite.
+// (`walk_covers`). A polygon with a flat index and a clipped corner (`any_corner_clipped`)
+// is that index throughout, as PLAYONE's Gouraud route gives up and fills it flat. `NO_WALK`
+// when the polygon has more than `MAX_WALK_CORNERS` corners or a corner behind the eye or off
+// the view, in an orthographic view, or when `pix` is not finite.
 fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
     let own = gouraud_corners[gouraud - 1u].info;
     let count = own.z;
-    if (count < 1u || count > MAX_WALK_CORNERS || camera.rotation_proj[3][3] != 0.0
-        || is_non_finite(pix.x) || is_non_finite(pix.y)) {
+    if (count < 1u || camera.rotation_proj[3][3] != 0.0) {
+        return NO_WALK;
+    }
+    // Before `pix` is looked at: lavapipe gives a non-finite one on a triangle the near plane
+    // cuts.
+    let flat_index = own.x >> 16u;
+    if (flat_index != 0u && any_corner_clipped(own.y, count)) {
+        return flat_index - 1u;
+    }
+    if (count > MAX_WALK_CORNERS || is_non_finite(pix.x) || is_non_finite(pix.y)) {
         return NO_WALK;
     }
     let view = vec2<i32>(round(1.0 / camera.line_half_ndc));
@@ -353,7 +378,7 @@ fn gouraud_index(gouraud: u32, pix: vec2<f32>) -> u32 {
             return NO_WALK;
         }
         columns[i] = vec2<i32>(p.y, p.x);
-        shades[i] = vec2<i32>(p.y, i32(corner.info.x));
+        shades[i] = vec2<i32>(p.y, i32(corner.info.x & 0xFFFFu));
     }
     let pixel = vec2<i32>(floor(pix));
     let shade = walk_shade(&columns, &shades, i32(count), pixel);
@@ -976,7 +1001,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     out.gouraud = 0u;
     if (model.layer.y == 0u && in.attr.z != SCENERY_PROP && in.prop_shape != 0u) {
         out.gouraud = in.prop_shape;
-        out.shade = f32(gouraud_corners[in.prop_shape - 1u].info.x) / 256.0;
+        out.shade = f32(gouraud_corners[in.prop_shape - 1u].info.x & 0xFFFFu) / 256.0;
     }
     let to_pixels = vec2<f32>(0.5, -0.5) / camera.line_half_ndc;
     out.pix = 0.5 / camera.line_half_ndc + out.clip_position.xy / out.clip_position.w * to_pixels;
@@ -1763,6 +1788,9 @@ struct ModernUniform {
     // [1] the zenith sky's multiplier, w the share of window panes lit; [2] the horizon's warm
     // colour, w its strength; [3] the fill's multiplier, w the lamps' strength (below 1 is 1).
     tod: array<vec4<f32>, 4>,
+    // The film's fades (`film_tone`): x: the scene brightness, night darkening included; y: the
+    // plain brightness; z: the saturation; w unused. 1, 1, 1 changes nothing.
+    film: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
     view: vec4<f32>,
@@ -3311,6 +3339,17 @@ fn modern_sheen(
     return colour;
 }
 
+// `c`, a colour of a face's own, under the film's fades, as `PLAYONE` darkens the palette's scene
+// entries (`PaletteControls::film_palette`): toward its grey by the saturation, then by the scene
+// brightness. `c` itself, to the bit, where neither fades.
+fn film_tone(c: vec3<f32>) -> vec3<f32> {
+    if (modern.film.x == 1.0 && modern.film.z == 1.0) {
+        return c;
+    }
+    let grey = vec3<f32>(dot(c, vec3<f32>(0.375, 0.5, 0.125)));
+    return mix(grey, c, modern.film.z) * modern.film.x;
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -3348,7 +3387,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
     // An open model's own colour stands in for the palette's (#1950); a shadow keeps its index.
     if (in.true_colour.a > 0.5) {
-        base = in.true_colour.rgb;
+        base = film_tone(in.true_colour.rgb);
     }
     // A pre-shaded polygon's ramp is painted and lit from the frame's sun about its authored
     // normal (`gloss`), or its facet turned toward the eye where it has none; its baked shade
@@ -4143,7 +4182,7 @@ fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
         let heat = in.look.x;
         let glow = clamp(heat * 1.1 * (0.45 + 0.55 * facing) * (0.65 + 0.6 * tex), 0.0, 1.0);
         let emitted = particle_fire(glow) * in.look.z;
-        let soot = vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light;
+        let soot = vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light * min(in.look.z, 1.0);
         colour = mix(emitted, soot, clamp((0.45 - heat) / 0.35, 0.0, 1.0));
     } else {
         let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.75 + 0.5 * tex);
