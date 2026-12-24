@@ -223,21 +223,24 @@ fn a_modern_look_node_draws_only_in_the_modern_look() {
 #[test]
 fn a_films_brightness_fades_a_highlight() {
     common::gpu_test(|| {
-        let shot = |normal| {
-            let actor = scene_of(gouraud_square(GREY, normal));
-            shoot_fades(
-                &actor,
-                Offscreen::new(320, 200),
-                ModernEffects::default(),
-                None,
-            )
-        };
-        let (Some(shiny), Some(bare)) = (shot(Some(TOWARD)), shot(None)) else {
-            return;
-        };
-        let gain = |i: usize| {
-            centre_brightness(&shiny[i]).cast_signed() - centre_brightness(&bare[i]).cast_signed()
-        };
-        assert_fades("highlight", [0, 1, 2].map(gain));
+        // Cel shading redraws a highlight at one strength, so the fade must come after it.
+        for cel in [false, true] {
+            let effects = ModernEffects {
+                cel,
+                ..ModernEffects::default()
+            };
+            let shot = |normal| {
+                let actor = scene_of(gouraud_square(GREY, normal));
+                shoot_fades(&actor, Offscreen::new(320, 200), effects, None)
+            };
+            let (Some(shiny), Some(bare)) = (shot(Some(TOWARD)), shot(None)) else {
+                return;
+            };
+            let gain = |i: usize| {
+                centre_brightness(&shiny[i]).cast_signed()
+                    - centre_brightness(&bare[i]).cast_signed()
+            };
+            assert_fades(&format!("highlight, cel {cel}"), [0, 1, 2].map(gain));
+        }
     });
 }

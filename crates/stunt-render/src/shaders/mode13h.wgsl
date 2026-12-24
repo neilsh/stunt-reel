@@ -3098,7 +3098,8 @@ fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
 // The night lights (#2484): `PLAYONE` switches palette entries 213 and 214 from dim greys to these
 // colours, 6-bit DAC values over 63, at night (research/playone-exe/palette-fade.md § 3.1); the
 // modern look fades a face painted in either toward its colour, with this share of white so it
-// passes bloom's bright pass, by `modern.fill.w`. An open model's own colour takes none.
+// passes bloom's bright pass, by `modern.fill.w`; the light takes the film's fades (`film_light`).
+// An open model's own colour takes none.
 const NIGHT_LIGHT_AMBER: vec3<f32> = vec3<f32>(63.0, 46.0, 0.0) / 63.0;
 const NIGHT_LIGHT_WHITE: vec3<f32> = vec3<f32>(56.0, 55.0, 55.0) / 63.0;
 const NIGHT_LIGHT_EMISSIVE: f32 = 0.25;
@@ -3126,7 +3127,7 @@ fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
 
 // `colour` with the light of the fragment `in`'s own material (#2500), added as linear light and
 // capped at white: all of it for one that always glows, else the frame's night share
-// (`modern.fill.w`). With none to add the colour is returned as it came.
+// (`modern.fill.w`), under the film's saturation and brightness. With none to add the colour is returned as it came.
 fn modern_glow(colour: vec3<f32>, in: ModernVertexOutput) -> vec3<f32> {
     let slot = in.light_level >> MATERIAL_SHIFT;
     if (slot == 0u) {
@@ -3169,7 +3170,7 @@ fn modern_specular(in: ModernVertexOutput) -> vec3<f32> {
     let strength = select(SPECULAR_GREY, SPECULAR_STEEL, steel);
     let power = select(SPECULAR_GREY_POWER, SPECULAR_STEEL_POWER, steel);
     let peak = pow(max(dot(n, half_way), 0.0), power);
-    return strength * peak * modern.film.y * modern_tint(modern_palette(239));
+    return strength * peak * modern_tint(modern_palette(239));
 }
 
 // The sun shadow map's depth pass: a vertex where the sun's orthographic view puts it, unsnapped.
@@ -3499,14 +3500,15 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     if (disc.shine > 0.0 && dot(n, modern.sun.xyz) > 0.0) {
         let half_way = normalize(modern.sun.xyz - normalize(in.eye_pos));
         let peak = pow(max(dot(n, half_way), 0.0), disc.power);
-        specular = specular + disc.shine * peak * modern.film.y * modern_tint(modern_palette(239));
+        specular = specular + disc.shine * peak * modern_tint(modern_palette(239));
     }
     if (cel()) {
         // A highlight is a hard-edged spot, not a soft glow.
         let k = max(specular.r, max(specular.g, specular.b));
         specular = specular / max(k, 1e-4) * 0.3 * smoothstep(0.14, 0.18, k);
     }
-    base = min(base + specular * (1.0 - shadowed), vec3<f32>(1.0));
+    // Faded after cel shading, which would otherwise bring a faded highlight back to full.
+    base = min(base + specular * (1.0 - shadowed) * modern.film.y, vec3<f32>(1.0));
     if (sheen != 0.0 && dot(exploded, exploded) > 0.0) {
         // The direct sun on the face: none turned away or in a cast shadow. Not `shadowed`, which
         // is 0 on a face turned from a high sun.
@@ -3682,8 +3684,8 @@ fn vs_modern_lamp_pool(in: VertexInput) -> PoolVertexOutput {
 // A lamp pool's light on the surface the main pass left at the fragment (`lamp_depth`; depth is
 // `near / w`, ADR 0054): `(1 - (r / POOL_RADIUS)^2)^2` at `r` metres across from the point below
 // the lamp, whole from `POOL_ABOVE` above the lamp to `POOL_DROP` below it and fading to none by
-// `POOL_FADE * POOL_DROP`, scaled by the night share (`modern.fill.w`), the lamps' boost and
-// what the fog leaves. Its colour is half the lamp's own, brightest channel 1, half `POOL_WARM`.
+// `POOL_FADE * POOL_DROP`, scaled by the night share (`modern.fill.w`), the film's brightness, the
+// lamps' boost and what the fog leaves. Its colour is half the lamp's own, brightest channel 1, half `POOL_WARM`.
 // The pipeline screens it over the scene (`out = scene + light * (1 - scene)`), so a pool never
 // darkens the scene nor passes white, and reads with the bloom off. Nothing over the sky.
 @fragment
@@ -3790,7 +3792,7 @@ fn lamp_slope(at: vec2<i32>, axis: vec2<i32>, reach: i32, c: f32) -> f32 {
 }
 
 // One lamp's light on the surface the main pass left at the fragment, by the pool's falloff and
-// fade with height, the night share, what the fog leaves and how the surface faces the lamp, its
+// fade with height, the night share, the film's brightness, what the fog leaves and how the surface faces the lamp, its
 // normal estimated from the depth round the pixel. Its colour is the pool's. Screened into the
 // light image; nothing over the sky.
 @fragment
@@ -4577,7 +4579,8 @@ fn modern_cloud_density(xz: vec2<f32>) -> f32 {
 }
 
 // `sky` (the colour along the unit `ray`) behind the cloud layer, when the clouds are on: the ray
-// meets the layer, and a cloud, white on its sunward side and grey where thick, fades into the
+// meets the layer, and a cloud, white on its sunward side and grey where thick before the film's
+// fades, fades into the
 // horizon colour with distance so the horizon stays the fog's.
 fn modern_clouds(ray: vec3<f32>, sky: vec3<f32>) -> vec3<f32> {
     if (modern.clouds.x == 0.0 || ray.y <= 0.0) {
