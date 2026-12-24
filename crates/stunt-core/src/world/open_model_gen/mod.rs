@@ -47,8 +47,6 @@ pub use letters::LETTER_NAMES;
 /// Generator names [`generator_mesh`] knows, besides the `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "fried_egg",
-    "plate:outline",
-    "sphere",
     "post",
     "wireframe",
     "building:flat:grey",
@@ -647,12 +645,6 @@ const GRASS: Paint = Paint {
 /// A pylon leg's square cross-section side.
 const PYLON_LEG: f32 = 0.04;
 
-/// Bands of latitude from the sphere's top pole to its bottom pole.
-const SPHERE_BANDS: usize = 6;
-
-/// Segments around the sphere's vertical axis.
-const SPHERE_SEGMENTS: usize = 8;
-
 /// Sides of the fried egg's white.
 const WHITE_SIDES: usize = 16;
 
@@ -681,8 +673,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         return letters::mesh(name);
     }
     match name {
-        "plate:outline" => Some(plate_outline()),
-        "sphere" => Some(lat_long_sphere(WALL_GREY)),
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
         "wireframe" => Some(wireframe()),
@@ -735,75 +725,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| tunnels::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
-}
-
-/// Thickness of a [`plate_outline`] edge bar, as a fraction of the unit box.
-const OUTLINE_BAR: f32 = 0.02;
-
-/// A collision window drawn as a white wire rectangle: the 12 edges of the unit box as thin bars.
-fn plate_outline() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let w = OUTLINE_BAR;
-    let far = 1.0 - w;
-    // Bars along x, then y, then z: one at each of the four corners of the other two axes.
-    for (min, max) in [
-        ([0.0, 0.0, 0.0], [1.0, w, w]),
-        ([0.0, far, 0.0], [1.0, 1.0, w]),
-        ([0.0, 0.0, far], [1.0, w, 1.0]),
-        ([0.0, far, far], [1.0, 1.0, 1.0]),
-        ([0.0, 0.0, 0.0], [w, 1.0, w]),
-        ([far, 0.0, 0.0], [1.0, 1.0, w]),
-        ([0.0, 0.0, far], [w, 1.0, 1.0]),
-        ([far, 0.0, far], [1.0, 1.0, 1.0]),
-        ([0.0, 0.0, 0.0], [w, w, 1.0]),
-        ([far, 0.0, 0.0], [1.0, w, 1.0]),
-        ([0.0, far, 0.0], [w, 1.0, 1.0]),
-        ([far, far, 0.0], [1.0, 1.0, 1.0]),
-    ] {
-        cuboid(&mut mesh, min, max, WALL_WHITE);
-    }
-    mesh
-}
-
-/// A closed latitude-longitude sphere filling the unit box in one paint.
-fn lat_long_sphere(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let ring = |band: usize, segment: usize| -> [f32; 3] {
-        let latitude = core::f32::consts::FRAC_PI_2
-            - core::f32::consts::PI * band as f32 / SPHERE_BANDS as f32;
-        let (sin_latitude, cos_latitude) = latitude.sin_cos();
-        let angle = core::f32::consts::TAU * segment as f32 / SPHERE_SEGMENTS as f32;
-        let (sin, cos) = angle.sin_cos();
-        let radius = if band == 0 || band == SPHERE_BANDS {
-            0.0
-        } else {
-            0.5 * cos_latitude
-        };
-        [
-            0.5 + radius * cos,
-            0.5 + 0.5 * sin_latitude,
-            0.5 + radius * sin,
-        ]
-    };
-    let around = || (0..SPHERE_SEGMENTS).zip((1..SPHERE_SEGMENTS).chain(core::iter::once(0)));
-    for band in 0..SPHERE_BANDS {
-        let below = band.saturating_add(1);
-        for (segment, next) in around() {
-            let b0 = ring(band, segment);
-            let b1 = ring(band, next);
-            let f0 = ring(below, segment);
-            let f1 = ring(below, next);
-            if band == 0 {
-                tri(&mut mesh, b0, f1, f0, paint);
-            } else if below == SPHERE_BANDS {
-                tri(&mut mesh, b0, b1, f0, paint);
-            } else {
-                tri(&mut mesh, b0, b1, f1, paint);
-                tri(&mut mesh, b0, f1, f0, paint);
-            }
-        }
-    }
-    mesh
 }
 
 /// The fried egg as a cream white under a yolk, in a unit box.
@@ -1505,74 +1426,6 @@ fn bench_wood() -> OpenModelMesh {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_plate_outline_is_an_open_frame() {
-        let mesh = generator_mesh("plate:outline").expect("a known generator");
-        let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
-        for axis in 0..3 {
-            let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
-            let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
-            assert!(low.abs() < 1e-5 && (high - 1.0).abs() < 1e-5, "axis {axis}");
-        }
-        for face in [
-            [0.5, 0.5, 0.0],
-            [0.5, 0.5, 1.0],
-            [0.5, 0.0, 0.5],
-            [0.5, 1.0, 0.5],
-            [0.0, 0.5, 0.5],
-            [1.0, 0.5, 0.5],
-        ] {
-            for (vertices, _) in &mesh.triangles {
-                let n = vertices.len() as f32;
-                let centroid: [f32; 3] =
-                    core::array::from_fn(|a| vertices.iter().map(|v| v[a]).sum::<f32>() / n);
-                let distance = (0..3)
-                    .map(|a| (centroid[a] - face[a]).powi(2))
-                    .sum::<f32>()
-                    .sqrt();
-                assert!(distance > 0.1, "a triangle covers the face centre {face:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_sphere_fills_the_unit_box() {
-        let mesh = generator_mesh("sphere").expect("a known generator");
-        let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
-        for axis in 0..3 {
-            let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
-            let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
-            assert!(low.abs() < 1e-5 && (high - 1.0).abs() < 1e-5, "axis {axis}");
-        }
-        let sphere = generator_mesh("sphere").expect("sphere");
-        let (corners, _) = &sphere.triangles[1];
-        let distance = corners[0]
-            .iter()
-            .map(|v| (v - 0.5) * (v - 0.5))
-            .sum::<f32>()
-            .sqrt();
-        assert!((distance - 0.5).abs() < 1e-5);
-    }
-
-    #[test]
-    fn the_lat_long_sphere_is_unchanged() {
-        // Pinned before the function was factored out of a generator since deleted.
-        let egg = lat_long_sphere(CREAM);
-        assert_eq!(egg.triangles.len(), 80);
-        let (corners, paint) = &egg.triangles[0];
-        assert_eq!(*paint, 62, "the cream palette index");
-        let expected = [
-            [0.5, 1.0, 0.5],
-            [0.676_776_65, 0.933_012_7, 0.676_776_65],
-            [0.75, 0.933_012_7, 0.5],
-        ];
-        for (corner, want) in corners.iter().zip(expected) {
-            for (value, want) in corner.iter().zip(want) {
-                assert!((value - want).abs() < 1e-6);
-            }
-        }
-    }
 
     #[test]
     fn every_generator_gives_a_mesh_in_the_unit_box() {

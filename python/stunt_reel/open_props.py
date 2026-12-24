@@ -106,7 +106,6 @@ ACTOR_SPLIT_KINDS = frozenset(
         "fence",
         "flag",
         "plate",
-        "plate:outline",
         "post",
         "prop",
         "pylon",
