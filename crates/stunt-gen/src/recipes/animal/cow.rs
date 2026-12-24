@@ -5,10 +5,10 @@ use crate::parts::limb::{Section, limb, s};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
-/// The darker pink-grey of the muzzle.
-const MUZZLE: Colour = Colour::rgb(198, 128, 122);
-/// The pink of the udder and teats.
-const UDDER: Colour = Colour::rgb(213, 164, 158);
+/// The darker warm grey of the muzzle.
+const MUZZLE: Colour = Colour::rgb(128, 108, 108);
+/// The muted udder and teats.
+const UDDER: Colour = Colour::rgb(140, 114, 108);
 /// The pale horn.
 const HORN: Colour = Colour::rgb(232, 220, 192);
 /// The hooves, eyes, nostrils and tail tuft.
@@ -17,12 +17,28 @@ const DARK: Colour = swatch::BLACK;
 /// Where the four legs stand across, and whether each is a fore leg.
 const LEGS: [(f32, bool); 4] = [(0.28, true), (0.72, true), (0.28, false), (0.72, false)];
 
+/// The triangles the full barrel, legs, neck and head take; a smaller budget draws them coarse.
+const FULL_FRAME: u32 = 318;
+
 /// Builds the cow into `m`, head at `+z`, in budget order.
 pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
+    let coarse = budget.left() < FULL_FRAME;
+    // A coarse part keeps its first, middle and last sections and has four corners round.
+    let part = |x: f32, sides: usize, sections: &[Section]| {
+        if coarse {
+            let ends = [0, sections.len() / 2, sections.len().saturating_sub(1)];
+            let kept: Vec<Section> = ends
+                .iter()
+                .filter_map(|&k| sections.get(k).copied())
+                .collect();
+            limb(b, x, 4, &kept)
+        } else {
+            limb(b, x, sides, sections)
+        }
+    };
     // A deep barrel: level back near the top of the box, a slight hip ridge at the rear,
     // and a belly hanging well down between the legs. The first section sits at the tail end.
-    let body = limb(
-        b,
+    let body = part(
         0.5,
         8,
         &[
@@ -51,33 +67,32 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
                 s(0.150, 0.045, 0.080, 0.036),
             ]
         };
-        m.try_add_solid(budget, limb(b, x, 5, &sections), coat, Look::Gouraud);
+        // Smooth, not Gouraud: the modern look streaks a thin grey Gouraud leg with a highlight.
+        m.try_add_solid(budget, part(x, 5, &sections), coat, Look::Smooth);
     }
     // Short thick neck, dropping steeply from the shoulder so the head grazes.
-    let neck = limb(
-        b,
+    let neck = part(
         0.5,
         5,
         &[
             s(0.700, 0.660, 0.280, 0.140),
-            s(0.775, 0.565, 0.230, 0.115),
-            s(0.835, 0.485, 0.200, 0.100),
-            s(0.870, 0.440, 0.200, 0.095),
+            s(0.775, 0.600, 0.225, 0.115),
+            s(0.835, 0.545, 0.195, 0.098),
+            s(0.870, 0.510, 0.190, 0.090),
         ],
     );
     m.try_add_solid(budget, neck, coat, Look::Gouraud);
-    // Long face running down-forward: broad forehead, then tapering to the muzzle at z = 1,
-    // well below the back line.
-    let head = limb(
-        b,
+    // Face running down-forward from a broad forehead, tapering to the muzzle at z = 1,
+    // held well below the back line but no longer near the ground.
+    let head = part(
         0.5,
         5,
         &[
-            s(0.845, 0.460, 0.220, 0.095),
-            s(0.890, 0.400, 0.235, 0.092),
-            s(0.930, 0.350, 0.210, 0.084),
-            s(0.965, 0.310, 0.200, 0.078),
-            s(1.000, 0.280, 0.210, 0.075),
+            s(0.845, 0.525, 0.205, 0.090),
+            s(0.890, 0.470, 0.215, 0.086),
+            s(0.930, 0.420, 0.190, 0.078),
+            s(0.965, 0.380, 0.180, 0.070),
+            s(1.000, 0.350, 0.190, 0.068),
         ],
     );
     m.try_add_solid(budget, head, coat, Look::Gouraud);
@@ -121,21 +136,23 @@ fn hooves(b: Box3, budget: &mut Budget, m: &mut Model) {
 fn headgear(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
     let mut horns = Model::new();
     for right in [true, false] {
-        // Out from the poll, then curving up to the tip. The base sits inside the forehead.
-        let path: [[f32; 3]; 3] = if right {
+        // Out from the top of the poll, then curving up to the tip. The base sits inside the poll.
+        let path: [[f32; 3]; 4] = if right {
             [
-                [0.660, 0.555, 0.855],
-                [0.780, 0.625, 0.870],
-                [0.835, 0.680, 0.880],
+                [0.640, 0.600, 0.885],
+                [0.750, 0.645, 0.895],
+                [0.820, 0.705, 0.905],
+                [0.855, 0.760, 0.910],
             ]
         } else {
             [
-                [0.340, 0.555, 0.855],
-                [0.220, 0.625, 0.870],
-                [0.165, 0.680, 0.880],
+                [0.360, 0.600, 0.885],
+                [0.250, 0.645, 0.895],
+                [0.180, 0.705, 0.905],
+                [0.145, 0.760, 0.910],
             ]
         };
-        let radii = [0.015f32, 0.009, 0.002];
+        let radii = [0.016f32, 0.012, 0.008, 0.002];
         let centres: Vec<[f32; 3]> = path.iter().map(|&p| b.point_at(p)).collect();
         let rings: Vec<Vec<[f32; 3]>> = centres
             .iter()
@@ -187,8 +204,8 @@ fn headgear(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             (0.400f32, 0.030f32)
         };
         let rings = [
-            ring(inner, 0.460, 0.865, 0.110, 0.075),
-            ring(tip, 0.395, 0.885, 0.022, 0.024),
+            ring(inner, 0.525, 0.865, 0.100, 0.070),
+            ring(tip, 0.470, 0.885, 0.022, 0.024),
         ];
         ears.add(
             Solid::loft(&rings, Caps::Both, SideShading::Faceted).unwrap_or_default(),
@@ -199,28 +216,28 @@ fn headgear(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, ears);
 }
 
-/// Adds the pink udder with four teats between the hind legs.
+/// Adds the muted udder with four teats between the hind legs.
 fn udder(b: Box3, budget: &mut Budget, m: &mut Model) {
     let bag = limb(
         b,
         0.5,
         5,
         &[
-            s(0.110, 0.440, 0.190, 0.035),
-            s(0.150, 0.370, 0.240, 0.055),
-            s(0.195, 0.355, 0.250, 0.062),
-            s(0.240, 0.370, 0.230, 0.055),
-            s(0.275, 0.440, 0.160, 0.035),
+            s(0.110, 0.425, 0.190, 0.035),
+            s(0.150, 0.350, 0.240, 0.055),
+            s(0.195, 0.335, 0.250, 0.062),
+            s(0.240, 0.350, 0.230, 0.055),
+            s(0.275, 0.425, 0.160, 0.035),
         ],
     );
     m.try_add_solid(budget, bag, UDDER, Look::Gouraud);
     let mut teats = Model::new();
-    for x in [0.44f32, 0.56] {
+    for x in [0.42f32, 0.58] {
         for z in [0.175f32, 0.225] {
             teats.add(
-                Solid::cone(0.012, 0.0, 0.040, 4)
+                Solid::cone(0.012, 0.0, 0.028, 4)
                     .rotate_deg(Axis::X, 180.0)
-                    .translate(b.point_at([x, 0.250, z])),
+                    .translate(b.point_at([x, 0.242, z])),
                 UDDER,
                 Look::Flat,
             );
@@ -247,47 +264,43 @@ fn tail(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
         0.5,
         4,
         &[
-            s(0.022, 0.340, 0.042, 0.017),
-            s(0.020, 0.240, 0.052, 0.019),
-            s(0.022, 0.155, 0.034, 0.016),
+            s(0.022, 0.360, 0.042, 0.017),
+            s(0.020, 0.280, 0.052, 0.019),
+            s(0.022, 0.215, 0.034, 0.016),
         ],
     );
     m.try_add_solid(budget, tuft, DARK, Look::Gouraud);
 }
 
-/// Adds a few darker hide patches lying on the flanks: thin lenses sunk into the barrel so
-/// they meet it along a clean outline, a little proud of the hide.
+/// Adds one large rounded hide patch on each flank: a thin lens sunk into the barrel so
+/// it meets the hide along a smooth outline, a little proud of it.
 fn patches(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
-    let patch = coat.darker(0.35);
+    let patch = coat.darker(0.5);
     // (centre across, sections along the flank)
-    let spots: [(f32, [Section; 3]); 3] = [
+    let spots: [(f32, [Section; 5]); 2] = [
         (
             0.945,
             [
-                s(0.300, 0.675, 0.045, 0.035),
-                s(0.410, 0.655, 0.055, 0.082),
-                s(0.510, 0.680, 0.040, 0.030),
-            ],
-        ),
-        (
-            0.930,
-            [
-                s(0.140, 0.630, 0.040, 0.028),
-                s(0.210, 0.620, 0.048, 0.060),
-                s(0.270, 0.635, 0.036, 0.026),
+                s(0.240, 0.660, 0.040, 0.020),
+                s(0.320, 0.655, 0.055, 0.062),
+                s(0.420, 0.650, 0.066, 0.085),
+                s(0.520, 0.655, 0.055, 0.062),
+                s(0.600, 0.660, 0.038, 0.020),
             ],
         ),
         (
             0.055,
             [
-                s(0.340, 0.660, 0.045, 0.032),
-                s(0.450, 0.645, 0.052, 0.075),
-                s(0.540, 0.665, 0.038, 0.028),
+                s(0.260, 0.655, 0.038, 0.020),
+                s(0.340, 0.650, 0.052, 0.058),
+                s(0.440, 0.645, 0.062, 0.080),
+                s(0.540, 0.650, 0.052, 0.058),
+                s(0.620, 0.655, 0.036, 0.020),
             ],
         ),
     ];
     for (x, sections) in spots {
-        m.try_add_solid(budget, limb(b, x, 4, &sections), patch, Look::Flat);
+        m.try_add_solid(budget, limb(b, x, 5, &sections), patch, Look::Flat);
     }
 }
 
@@ -297,24 +310,24 @@ fn face(b: Box3, budget: &mut Budget, m: &mut Model) {
         b,
         0.5,
         6,
-        &[s(0.955, 0.305, 0.205, 0.080), s(1.000, 0.278, 0.220, 0.076)],
+        &[s(0.965, 0.375, 0.175, 0.068), s(1.000, 0.348, 0.190, 0.064)],
     );
     m.try_add_solid(budget, muzzle, MUZZLE, Look::Flat);
     let mut marks = Model::new();
-    for x in [0.40f32, 0.60] {
+    for x in [0.41f32, 0.59] {
         marks.add(
-            Solid::cone(0.012, 0.0, 0.035, 4)
+            Solid::cone(0.011, 0.0, 0.030, 4)
                 .rotate_deg(Axis::X, 90.0)
-                .translate(b.point_at([x, 0.285, 0.965])),
+                .translate(b.point_at([x, 0.355, 0.968])),
             DARK,
             Look::Flat,
         );
     }
-    for (x, turn) in [(0.660f32, -90.0f32), (0.340, 90.0)] {
+    for (x, turn) in [(0.650f32, -90.0f32), (0.350, 90.0)] {
         marks.add(
-            Solid::cone(0.016, 0.0, 0.026, 4)
+            Solid::cone(0.015, 0.0, 0.026, 4)
                 .rotate_deg(Axis::Z, turn)
-                .translate(b.point_at([x, 0.360, 0.920])),
+                .translate(b.point_at([x, 0.465, 0.915])),
             DARK,
             Look::Flat,
         );

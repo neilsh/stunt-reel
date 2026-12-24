@@ -108,7 +108,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/windmill.rs`](src/recipes/windmill.rs) | Windmills. |
 | [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Vehicles, built nose `+z` in the local box. |
 | [`recipes/suspension_bridge.rs`](src/recipes/suspension_bridge.rs) | The red suspension bridge: towers, deck spans and main cable spans in real metres, so that neighbouring pieces meet. |
-| [`recipes/animal/`](src/recipes/animal/mod.rs) | Animals lofted through oval sections, head toward `+z`. |
+| [`recipes/animal/`](src/recipes/animal/mod.rs) | Animals lofted through oval sections, head toward `+z`, or `+x` in a box longer along `x`. |
 | [`recipes/flyer/`](src/recipes/flyer/mod.rs) | A raptor and a pterosaur in box shares, wings still. |
 | [`recipes/set_piece/`](src/recipes/set_piece/mod.rs) | Film-set pieces, such as movie cameras and a gallows. |
 | [`recipes/helicopter/`](src/recipes/helicopter/mod.rs) | Helicopters in exact box metres, every rotor jointed on the propeller word. |

@@ -34,18 +34,18 @@ pub enum Kind {
     Goat,
 }
 
-/// A coat colour, chosen by eye.
+/// A coat colour, chosen by eye. The island palette draws a near-white or near-grey blue.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Coat {
-    /// Warm off-white: `swatch::WHITE` reads blue-grey on an animal.
+    /// Icy white.
     #[default]
     White,
-    /// Stone grey.
+    /// Blue-grey.
     Grey,
-    /// A warm mid brown.
+    /// Dark brown.
     Brown,
-    /// A pale ochre.
+    /// Orange-tan.
     Tan,
     /// Near black.
     Black,
@@ -56,8 +56,8 @@ impl Coat {
     const fn colour(self) -> Colour {
         match self {
             Self::White => Colour::rgb(243, 236, 222),
-            Self::Grey => Colour::rgb(172, 164, 164),
-            Self::Brown => Colour::rgb(132, 84, 52),
+            Self::Grey => Colour::rgb(150, 142, 142),
+            Self::Brown => Colour::rgb(108, 96, 76),
             Self::Tan => Colour::rgb(184, 150, 98),
             Self::Black => swatch::BLACK,
         }
@@ -226,5 +226,29 @@ mod tests {
         let horns = corners_in(&row_mesh::<Animal>(row, size, 0, budget), goat::HORN);
         assert!(!horns.is_empty(), "horns");
         assert!(horns.iter().all(|p| p[0] > 0.0), "horns at +x");
+    }
+
+    #[test]
+    fn the_floor_budget_draws_the_new_kinds_with_head_and_legs() {
+        let builds = [cow::build, pig::build, goat::build];
+        for (build, (row, size, _)) in
+            builds
+                .into_iter()
+                .zip([NEW_ROWS[2], NEW_ROWS[1], NEW_ROWS[0]])
+        {
+            let (size, _) = heading(size, None);
+            let mut m = Model::new();
+            let b = Box3::from_size(size).expect("box");
+            build(b, Coat::Tan.colour(), &mut Budget(Animal::FLOOR), &mut m);
+            // Unstretched, so a missing head or leg is not filled out to the box.
+            let mesh = m.finish_with(size, FitMode::Exact);
+            let corners: Vec<_> = mesh.triangles.iter().flat_map(|(c, _)| c.iter()).collect();
+            assert!(corners.iter().any(|p| p[2] > 0.35 * size[2]), "{row}: head");
+            let mut feet = [false; 4];
+            for p in corners.iter().filter(|p| p[1] < 0.06 * size[1]) {
+                feet[usize::from(p[0] > 0.0) * 2 + usize::from(p[2] > 0.0)] = true;
+            }
+            assert_eq!(feet, [true; 4], "{row}: feet");
+        }
     }
 }
