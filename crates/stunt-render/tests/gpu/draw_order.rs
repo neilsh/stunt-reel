@@ -202,6 +202,43 @@ pub(crate) fn shoot_fades(
     }))
 }
 
+/// The modern page of `scene`'s first frame in a grey film (variable 15 at 0) at full
+/// brightness, with variable 13 at `sky` if given; `None` without a GPU adapter.
+pub(crate) fn shoot_grey(
+    scene: &FilmScene,
+    page: Offscreen,
+    effects: ModernEffects,
+    sky: Option<u16>,
+) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        page,
+        RenderOptions {
+            look: Look::Modern,
+            effects,
+            ..RenderOptions::default()
+        },
+    )?;
+    let mut frame = scene.frame(0.0);
+    frame.palette.brightness = 0x8000;
+    frame.palette.saturation = 0;
+    if let Some(sky) = sky {
+        frame.palette.sky = sky;
+    }
+    Some(test.draw(&frame))
+}
+
+/// Asserts that no pixel of a grey film's `page` has a colour.
+pub(crate) fn assert_grey(label: &str, page: &RenderedPage) {
+    let spread = page
+        .rgba()
+        .chunks_exact(4)
+        .filter_map(|p| p.get(..3))
+        .filter_map(|p| Some(p.iter().max()? - p.iter().min()?))
+        .max();
+    assert!(spread <= Some(8), "{label}: a colour {spread:?} from grey");
+}
+
 /// Asserts that a light's summed colour at full, half and no film brightness fades with it.
 pub(crate) fn assert_fades(label: &str, [full, half, none]: [i32; 3]) {
     assert!(full > 40, "{label}: no light to fade: {full}");

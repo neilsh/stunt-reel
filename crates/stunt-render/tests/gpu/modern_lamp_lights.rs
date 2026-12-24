@@ -8,7 +8,9 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{NIGHT_SKY, film_looking_at, push_mesh, shoot_fades};
+use crate::draw_order::{
+    NIGHT_SKY, assert_grey, film_looking_at, push_mesh, shoot_fades, shoot_grey,
+};
 use crate::modern::{FACET_INDEX, UNSHADED, facet, pixel, tilted_facet};
 use crate::modern_lamps::{PLAIN, changed, world_dot};
 use crate::scene_renderer::world_of;
@@ -441,11 +443,16 @@ fn a_frame_drawn_again_is_the_same_after_another_camera_s() {
 #[test]
 fn a_films_brightness_fades_a_lamps_light() {
     common::gpu_test(|| {
+        // The film's own night lights the lamps, so a grey film's page has no preset's colour.
+        let effects = ModernEffects {
+            lamp_lights: true,
+            ..PLAIN
+        };
         let shot = |lamps: &[[f32; 3]]| {
             shoot_fades(
                 &scene(&Setup::of(Surface::Floor, lamps)),
                 Offscreen::new(640, 480),
-                dusk(true),
+                effects,
                 Some(NIGHT_SKY),
             )
         };
@@ -471,5 +478,13 @@ fn a_films_brightness_fades_a_lamps_light() {
             "{full} at full brightness, {half} at half"
         );
         assert!(lit[2].rgba() == unlit[2].rgba(), "light on a black screen");
+        let grey = shoot_grey(
+            &scene(&Setup::of(Surface::Floor, &[HIDDEN])),
+            Offscreen::new(640, 480),
+            effects,
+            Some(NIGHT_SKY),
+        )
+        .expect("a GPU drew the first pages");
+        assert_grey("lamp light", &grey);
     });
 }

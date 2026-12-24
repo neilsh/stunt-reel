@@ -7,7 +7,9 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{NIGHT_SKY, assert_fades, film_looking_at, shoot_fades};
+use crate::draw_order::{
+    NIGHT_SKY, assert_fades, assert_grey, film_looking_at, shoot_fades, shoot_grey,
+};
 use crate::modern::{UNSHADED, pixel, tilted_facet};
 use crate::modern_lamps::{PLAIN, centre, changed, page_radius, world_dot};
 use crate::scene_renderer::world_of;
@@ -185,13 +187,10 @@ fn a_raised_deck_takes_the_pool_and_the_ground_far_below_it_none() {
 fn a_films_brightness_fades_a_pool() {
     common::gpu_test(|| {
         let slabs = [(FLOOR_SHAPE, 2.0, 30.0, FLOOR_INDEX)];
-        let effects = ModernEffects {
-            sun: SunPreset::Dusk,
-            ..PLAIN
-        };
+        // The film's own night lays the pools, so a grey film's page has no preset's colour.
         let shot = |lamp| {
             let scene = scene_over(lamp, &slabs);
-            shoot_fades(&scene, Offscreen::new(1280, 960), effects, Some(NIGHT_SKY))
+            shoot_fades(&scene, Offscreen::new(1280, 960), PLAIN, Some(NIGHT_SKY))
         };
         let (Some(lit), Some(unlit)) = (shot(true), shot(false)) else {
             return;
@@ -208,6 +207,12 @@ fn a_films_brightness_fades_a_pool() {
             .max_by_key(|&at| gain(0, at))
             .expect("a pool");
         assert_fades("pool", [0, 1, 2].map(|i| gain(i, brightest)));
+        // Full light at night: the night darkening must not reach it.
+        assert!(gain(0, brightest) > 120, "{}", gain(0, brightest));
         assert!(lit[2].rgba() == unlit[2].rgba(), "a pool on a black screen");
+        let scene = scene_over(true, &slabs);
+        let grey = shoot_grey(&scene, Offscreen::new(1280, 960), PLAIN, Some(NIGHT_SKY))
+            .expect("a GPU drew the first pages");
+        assert_grey("pool", &grey);
     });
 }

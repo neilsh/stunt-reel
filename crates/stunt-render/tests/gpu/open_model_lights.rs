@@ -7,7 +7,9 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{NIGHT_SKY, assert_fades, film_looking_at, film_with_sky, shoot_fades};
+use crate::draw_order::{
+    NIGHT_SKY, assert_fades, assert_grey, film_looking_at, film_with_sky, shoot_fades, shoot_grey,
+};
 use crate::modern_lamps::{LAMP_INDEX, PLAIN, changed, core_luma, footprint};
 use crate::scene_renderer::world_of;
 
@@ -318,6 +320,18 @@ fn sum(rgb: [u8; 3]) -> i32 {
     rgb.iter().map(|&c| i32::from(c)).sum()
 }
 
+/// A square in palette entry 213, a night light.
+fn night_face_shape() -> SodModelIr {
+    open_model_shape(&prop(
+        OpenModelMesh {
+            triangles: square(0.0, 213),
+            ..OpenModelMesh::default()
+        },
+        [-1.0, -1.0, 0.0],
+        [1.0, 1.0, 0.0],
+    ))
+}
+
 #[test]
 fn a_films_brightness_fades_night_faces_materials_and_lamps() {
     common::gpu_test(|| {
@@ -328,17 +342,9 @@ fn a_films_brightness_fades_night_faces_materials_and_lamps() {
         let shot = |ir, distance| {
             shoot_fades(&scene(ir, distance), Offscreen::new(1280, 960), PLAIN, None)
         };
-        let night_face = open_model_shape(&prop(
-            OpenModelMesh {
-                triangles: square(0.0, 213),
-                ..OpenModelMesh::default()
-            },
-            [-1.0, -1.0, 0.0],
-            [1.0, 1.0, 0.0],
-        ));
         let blue = EmissiveMaterial::night([0, 60, 220]);
         let (Some(face), Some(material), Some(lamp)) = (
-            shot(night_face, 6.0),
+            shot(night_face_shape(), 6.0),
             shot(half_lit(Some(blue)), 6.0),
             shot(lamp_model(true), 40.0),
         ) else {
@@ -362,5 +368,15 @@ fn a_films_brightness_fades_night_faces_materials_and_lamps() {
             lamp.each_ref()
                 .map(|p| sum(crate::modern::pixel(p, core.0, core.1))),
         );
+        for (label, ir, distance) in [
+            ("night face", night_face_shape(), 6.0),
+            ("material", half_lit(Some(blue)), 6.0),
+            ("lamp", lamp_model(true), 40.0),
+        ] {
+            let scene = scene(ir, distance);
+            let grey = shoot_grey(&scene, Offscreen::new(1280, 960), PLAIN, None)
+                .expect("a GPU drew the first pages");
+            assert_grey(label, &grey);
+        }
     });
 }

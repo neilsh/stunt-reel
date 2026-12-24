@@ -3708,7 +3708,9 @@ fn fs_modern_lamp_pool(in: PoolVertexOutput) -> @location(0) vec4<f32> {
     let clear = 1.0 - modern_fog_amount(surface);
     let k = POOL_STRENGTH * fall * fade * clear * modern.fill.w * modern.film.y * modern_lamp_boost();
     let own = modern_palette(i32(in.palette_index));
-    let tint = 0.5 * own / max(max(own.r, max(own.g, own.b)), 1e-4) + 0.5 * POOL_WARM;
+    let warm = 0.5 * own / max(max(own.r, max(own.g, own.b)), 1e-4) + 0.5 * POOL_WARM;
+    // Grey in a grey film; `k` holds the brightness.
+    let tint = film_fade(warm, 1.0);
     return vec4<f32>(min(tint * k, vec3<f32>(1.0)), 0.0);
 }
 
@@ -3835,8 +3837,11 @@ fn fs_modern_lamp_light(in: PoolVertexOutput) -> @location(0) vec4<f32> {
     let clear = 1.0 - modern_fog_amount(surface);
     let k = LIGHT_STRENGTH * fall * fade * facing * clear * modern.fill.w * modern.film.y;
     let own = modern_palette(i32(in.palette_index));
-    let tint = 0.5 * own / max(max(own.r, max(own.g, own.b)), 1e-4) + 0.5 * POOL_WARM;
-    return vec4<f32>(min(tint * k, vec3<f32>(1.0)), 0.0);
+    let warm = 0.5 * own / max(max(own.r, max(own.g, own.b)), 1e-4) + 0.5 * POOL_WARM;
+    // Grey in a grey film; `k` holds the brightness.
+    let tint = film_fade(warm, 1.0);
+    // Alpha carries the film's saturation to the apply pass, whose gain is warm.
+    return vec4<f32>(min(tint * k, vec3<f32>(1.0)), modern.film.z);
 }
 
 // The modern look's ground shadow (`renderer/shadow.rs`): the main pass draws PLAYONE's shadow

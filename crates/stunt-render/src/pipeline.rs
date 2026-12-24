@@ -1313,6 +1313,20 @@ fn screen_target(format: wgpu::TextureFormat) -> wgpu::ColorTargetState {
     )
 }
 
+/// [`screen_target`] onto the light image, whose alpha keeps the greatest written: every patch
+/// writes the film's saturation there.
+fn light_image_target() -> wgpu::ColorTargetState {
+    let mut target = screen_target(LAMP_LIGHT_FORMAT);
+    if let Some(blend) = &mut target.blend {
+        blend.alpha = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Max,
+        };
+    }
+    target
+}
+
 /// [`LampLightPipelines`] whose patches take the glow's `patch_layout`, onto a `color_format`
 /// scene.
 fn lamp_light_pipelines(
@@ -1359,7 +1373,7 @@ fn lamp_light_pipelines(
             },
         )
     };
-    let image = [Some(screen_target(LAMP_LIGHT_FORMAT))];
+    let image = [Some(light_image_target())];
     let lit = [Some(screen_target_opaque(color_format))];
     let apply = pipeline(
         "stunt_lamp_light_apply_pipeline",
