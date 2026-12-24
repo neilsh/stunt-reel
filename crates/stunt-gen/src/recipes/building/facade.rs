@@ -606,23 +606,17 @@ pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     p
 }
 
-/// A soundstage: a tall plain box shed with a wide door and a lower stage house behind.
+/// A soundstage: one tall plain box shed.
 pub(super) fn soundstage(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     let wall = pick(&mut r.tone, &[SAND, DIRT]);
     let roof = pick(&mut r.tone, &[ASPHALT, ROAD, DARK_RED]);
-    // Inset one grid step from the stage house's sides and back, so no two
-    // differently coloured walls share a plane at the box's ends.
-    let mut main = mass(f, [0.05, 0.0, 0.95, 0.95], 0.9);
+    let mut main = mass(f, [0.0, 0.0, 1.0, 1.0], 0.9);
     main.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Barrel]);
     main.ridge = Some(f.ridge(true));
     main.storeys = Some(0);
     main.door = Some(wall.darker(0.6));
     main.door_at = Some([0.3, 0.1, 0.7]);
-    let mut stage = mass(f, [0.0, 0.6, 1.0, 1.0], 0.6);
-    stage.roof = Roof::Flat;
-    stage.wall = Some(wall.darker(0.08));
-    stage.storeys = Some(0);
-    let mut p = params(wall, roof, None, vec![main, stage]);
+    let mut p = params(wall, roof, None, vec![main]);
     p.storeys = 0;
     p
 }
@@ -1040,7 +1034,7 @@ mod tests {
     }
 
     #[test]
-    fn the_soundstage_walls_share_no_end_plane() {
+    fn the_soundstage_is_one_shed() {
         for seed in 0..4 {
             let p = KindParams {
                 kind: Kind::Soundstage,
@@ -1054,14 +1048,9 @@ mod tests {
                 budget: 2000,
             };
             let d = design(&p, &site);
-            let [main, stage] = &*d.masses else {
-                panic!("seed {seed}: expected main and stage masses");
-            };
-            // Front S: uv is the rect itself. The main (taller, building-coloured)
-            // walls must be inset from the stage house's ends and back.
-            assert!(main.rect[0] > stage.rect[0], "seed {seed}: west end shared");
-            assert!(main.rect[2] < stage.rect[2], "seed {seed}: east end shared");
-            assert!(main.rect[3] < stage.rect[3], "seed {seed}: back end shared");
+            // A second mass inside the footprint shares its end planes, and one
+            // inset to avoid that leaves a ledge showing at the wall top.
+            assert_eq!(d.masses.len(), 1, "seed {seed}");
             check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
         }
     }
