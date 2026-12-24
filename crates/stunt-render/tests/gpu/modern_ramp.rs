@@ -63,6 +63,7 @@ impl Square {
                 corners: vec![0, 1, 2, 3],
                 values: vec![u16::from(self.baked) << 8 | 200; 4],
                 normals: vec![normal; 4],
+                flat: None,
                 indices: 0..6,
             });
         }

@@ -2,12 +2,14 @@
 //! cab whose windows are night-lit (palette 213) and a roof mast with an always-lit beacon, alone
 //! or beside the low buildings each layout names. Each is drawn in metres for its usual box, then
 //! its bounds are mapped onto the unit box; the layouts are our own, by eye from pictures of the shapes.
+//! A control tower's shaft, cab and roof glow at night.
 
 use super::landmark::pyramid_frustum;
 use super::{
     GLASS, HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, WALL_GREY, WALL_TAN,
     WALL_WHITE, cuboid,
 };
+use crate::contracts::shape::EmissiveMaterial;
 
 /// A night-lit window: palette entry 213, grey by day and amber at night
 /// ([`crate::world::NIGHT_FACE_ENTRIES`]).
@@ -26,6 +28,12 @@ const HANGAR_DOOR: Paint = HANGAR_OLIVE;
 
 /// How far a night pane stands proud of the glass, in metres.
 const PANE: f32 = 0.03;
+
+/// The sRGB night glow of a control tower's shaft, of its flare and cab, and of its roof slab,
+/// so lamp light does not leave the tower dark.
+const SHAFT_GLOW: [u8; 3] = [104, 96, 82];
+const CAB_GLOW: [u8; 3] = [70, 65, 62];
+const ROOF_GLOW: [u8; 3] = [58, 54, 52];
 
 /// The generator names this module knows.
 #[cfg(test)]
@@ -88,8 +96,11 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
 fn tower(mesh: &mut OpenModelMesh, [x, z]: [f32; 2], shaft: f32, cab: f32, height: f32) {
     let (s, c) = (0.5 * shaft, 0.5 * cab);
     let [neck, glass, roof, top] = [0.74, 0.8, 0.93, 0.96].map(|k| k * height);
+    let first = mesh.triangles.len();
     cuboid(mesh, [x - s, 0.0, z - s], [x + s, neck, z + s], WALL_GREY);
+    mark_glow(mesh, first, SHAFT_GLOW);
     // The flare under the cab: a frustum widening from the shaft to the cab.
+    let first = mesh.triangles.len();
     pyramid_frustum(
         mesh,
         [x - s, neck, z - s],
@@ -98,6 +109,7 @@ fn tower(mesh: &mut OpenModelMesh, [x, z]: [f32; 2], shaft: f32, cab: f32, heigh
         ROOF_DARK,
     );
     cuboid(mesh, [x - c, glass, z - c], [x + c, roof, z + c], GLASS);
+    mark_glow(mesh, first, CAB_GLOW);
     let band = 0.15 * (roof - glass);
     panes(
         mesh,
@@ -107,12 +119,14 @@ fn tower(mesh: &mut OpenModelMesh, [x, z]: [f32; 2], shaft: f32, cab: f32, heigh
         roof - band,
     );
     let eave = 0.08 * cab;
+    let first = mesh.triangles.len();
     cuboid(
         mesh,
         [x - c - eave, roof, z - c - eave],
         [x + c + eave, top, z + c + eave],
         ROOF_DARK,
     );
+    mark_glow(mesh, first, ROOF_GLOW);
     let mast = 0.05 * cab;
     cuboid(
         mesh,
@@ -121,6 +135,15 @@ fn tower(mesh: &mut OpenModelMesh, [x, z]: [f32; 2], shaft: f32, cab: f32, heigh
         WALL_GREY,
     );
     mesh.lamps.push(([x, height + 0.1, z], BEACON_LAMP));
+}
+
+/// Makes the triangles of `mesh` from `first` on glow `rgb` by night.
+fn mark_glow(mesh: &mut OpenModelMesh, first: usize, rgb: [u8; 3]) {
+    let glow = EmissiveMaterial::night(rgb);
+    for index in first..mesh.triangles.len() {
+        // A new table has room for every glow.
+        mesh.set_material(index, glow);
+    }
 }
 
 /// The terminal beside its tower (0x03E3): a hangar-roofed hall with a wide dark door on its
@@ -241,8 +264,35 @@ fn scale(mesh: &mut OpenModelMesh) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BEACON_LAMP, NAMES, mesh};
+    use super::{BEACON_LAMP, CAB_GLOW, NAMES, ROOF_GLOW, SHAFT_GLOW, mesh};
+    use crate::contracts::shape::EmissiveMaterial;
     use crate::world::is_night_face;
+
+    /// Each control tower's shaft, flare, cab and roof slab glow by night, and nothing else does.
+    #[test]
+    fn a_control_towers_shaft_cab_and_roof_glow_by_night() {
+        let glows = [SHAFT_GLOW, CAB_GLOW, ROOF_GLOW].map(EmissiveMaterial::night);
+        for name in NAMES {
+            let m = mesh(name).unwrap_or_else(|| panic!("{name} has a mesh"));
+            let slots: Vec<_> = m.materials.slots().skip(8).copied().collect();
+            let lit: Vec<usize> = (0..m.triangles.len())
+                .filter(|&i| m.material_slot(i) != 0)
+                .collect();
+            if *name == "tower:watch" {
+                assert_eq!((slots.len(), lit.len()), (0, 0), "{name}");
+                continue;
+            }
+            assert_eq!(slots, glows, "{name}");
+            // The solids `tower` draws in order: 12 triangles each, the panes and mast unlit.
+            let first = lit[0];
+            for (offset, slot) in [(0, 8), (12, 9), (24, 9), (84, 10)] {
+                for i in first + offset..first + offset + 12 {
+                    assert_eq!(m.material_slot(i), slot, "{name}: triangle {i}");
+                }
+            }
+            assert_eq!(lit.len(), 48, "{name}");
+        }
+    }
 
     #[test]
     fn every_tower_has_night_panes_and_a_beacon_in_the_unit_box() {

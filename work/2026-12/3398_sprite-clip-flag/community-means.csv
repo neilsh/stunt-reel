@@ -1,0 +1,3 @@
+film,frames_scored,mean_ssim_before,mean_ssim_after,frames_down_over_0.005,frames_up_over_0.005,worst_delta,worst_tick
+britain-bob1,1953,0.9393,0.9398,0,2,0.0000,12
+britain-bob2,1122,0.9196,0.9199,0,9,0.0000,12

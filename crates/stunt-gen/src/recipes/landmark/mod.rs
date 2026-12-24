@@ -1164,6 +1164,38 @@ mod tests {
     }
 
     #[test]
+    fn the_eiffel_arch_ends_run_into_the_legs() {
+        // Outer leg centre share at the arch ends' height, interpolated on EIFFEL_LEG.
+        let leg_at = |y: f32| {
+            for pair in skyline::EIFFEL_LEG.windows(2) {
+                let [[y0, w0], [y1, w1]] = *pair else {
+                    continue;
+                };
+                if (y0..=y1).contains(&y) {
+                    return w0 + (w1 - w0) * (y - y0) / (y1 - y0);
+                }
+            }
+            0.0
+        };
+        for (s, y) in [skyline::EIFFEL_ARCH[0], skyline::EIFFEL_ARCH[5]] {
+            let w = leg_at(y);
+            // Leg centre sits at share w from the centre; the arch end at s on a face
+            // whose edge is 0.04 from the box side. Tube half-widths sum to 0.03+0.024.
+            let (centre, edge) = if s < 0.5 {
+                (0.5 - w, 0.04)
+            } else {
+                (0.5 + w, 0.96)
+            };
+            let along = (s - centre).abs();
+            let across = (edge - centre).abs();
+            assert!(
+                along.hypot(across) < 0.03 + 0.024,
+                "arch end ({s}, {y}) misses leg centre x {centre}, z 0.04"
+            );
+        }
+    }
+
+    #[test]
     fn the_bare_coit_tower_has_no_hill() {
         let mesh = built(COIT_BARE, [7.32, 27.8, 7.32], 1200);
         let foot = span(&mesh, [7.32, 27.8, 7.32], 0.0, 0.05);

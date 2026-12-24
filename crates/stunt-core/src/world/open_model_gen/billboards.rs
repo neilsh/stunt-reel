@@ -355,6 +355,7 @@ const TABLE: &[(&str, &[Part])] = &[
             slab!(0.47, 0.05, 0.53, 0.64, 0.96, 1.0, ROOF_DARK),
             slab!(0.7, 0.06, 0.75, 0.1, 0.88, 0.97, WALL_GREY),
             slab!(0.25, 0.06, 0.3, 0.1, 0.88, 0.97, WALL_GREY),
+            slab!(0.22, 0.05, 0.78, 0.11, 0.94, 0.99, ROOF_DARK),
             slab!(0.0, 0.05, 1.0, 0.11, 0.4, 0.88, BROWN),
             slab!(0.05, 0.04, 0.95, 0.12, 0.45, 0.83, BLUE),
             slab!(0.12, 0.03, 0.88, 0.13, 0.57, 0.71, ORANGE),
@@ -370,8 +371,9 @@ const TABLE: &[(&str, &[Part])] = &[
             slab!(0.47, 0.58, 0.53, 0.7, 0.5, 0.75, ROOF_DARK),
             slab!(0.47, 0.58, 0.53, 0.64, 0.75, 1.0, ROOF_DARK),
             slab!(0.47, 0.05, 0.53, 0.64, 0.96, 1.0, ROOF_DARK),
-            slab!(0.7, 0.06, 0.75, 0.1, 0.88, 0.97, WALL_GREY),
             slab!(0.25, 0.06, 0.3, 0.1, 0.88, 0.97, WALL_GREY),
+            slab!(0.7, 0.06, 0.75, 0.1, 0.88, 0.97, WALL_GREY),
+            slab!(0.22, 0.05, 0.78, 0.11, 0.94, 0.99, ROOF_DARK),
             slab!(0.0, 0.05, 1.0, 0.11, 0.82, 0.88, BROWN),
             slab!(0.0, 0.05, 1.0, 0.11, 0.4, 0.46, BROWN),
             slab!(0.95, 0.05, 1.0, 0.11, 0.46, 0.82, BROWN),
@@ -566,6 +568,47 @@ mod tests {
             }
             let top = parts.iter().map(|p| p.2).fold(0.0f32, f32::max);
             assert!((hi[1] - top).abs() < 1e-5, "{name} keeps its height");
+        }
+    }
+
+    #[test]
+    fn hung_sign_hangers_touch_a_yard_on_the_bracket_arm() {
+        for name in ["prop:hung-sign:board", "prop:hung-sign:banner"] {
+            let (_, parts) = super::TABLE
+                .iter()
+                .find(|(known, _)| *known == name)
+                .expect("hung sign table");
+            let rect = |p: &super::Part| {
+                let [[u0, v0], _, [u1, v1], ..] = p.0 else {
+                    panic!("{name}: a slab needs at least three corners");
+                };
+                (*u0, *v0, *u1, *v1)
+            };
+            let overlaps = |a: &super::Part, b: &super::Part| {
+                let (au0, av0, au1, av1) = rect(a);
+                let (bu0, bv0, bu1, bv1) = rect(b);
+                au0 < bu1 && bu0 < au1 && av0 < bv1 && bv0 < av1 && a.1 < b.2 && b.1 < a.2
+            };
+            let hangers: Vec<&super::Part> = parts
+                .iter()
+                .filter(|p| (p.1 - 0.88).abs() < 1e-6 && p.4 == super::WALL_GREY)
+                .collect();
+            assert_eq!(hangers.len(), 2, "{name}: hangers");
+            // The bracket arm is the tall central slab reaching the hangers' v.
+            let arm = parts
+                .iter()
+                .find(|p| rect(p).1 < 0.1 && (p.2 - 1.0).abs() < 1e-6 && p.4 == ROOF_DARK)
+                .expect("bracket arm");
+            let yard = parts
+                .iter()
+                .find(|p| {
+                    p.4 == ROOF_DARK && overlaps(p, arm) && hangers.iter().all(|h| overlaps(p, h))
+                })
+                .unwrap_or_else(|| panic!("{name}: no yard touches arm and both hangers"));
+            assert!(
+                rect(yard).0 < 0.3 && rect(yard).2 > 0.7,
+                "{name}: yard span"
+            );
         }
     }
 
