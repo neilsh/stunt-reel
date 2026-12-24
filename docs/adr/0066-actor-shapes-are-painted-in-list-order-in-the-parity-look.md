@@ -9,6 +9,7 @@ Amends [ADR 0046](0046-coplanar-decals-are-drawn-in-an-ordered-pass.md) and `[I5
 Amends the **No CPU Software Rasterizer** line of `SPEC.md` § 2.1: inside such a shape the CPU orders the triangles, and the GPU still rasterizes and depth-tests them.
 The other decisions of ADRs 0046, 0054 and 0056 stand.
 `SPEC.md`, [`render-model.md`](../../research/parity/drawing/render-model.md) and the site guide change in the pull request that changes the renderer.
+Amended 2026-12-24 by [ADR 0081](0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md) for [#3411](https://github.com/neilsh/stunt-reel/issues/3411): under the film's camera, actors are painted over each other in the scenery walk's order, and ADR 0056's ranked actor shapes are painted too.
 
 ## Context
 

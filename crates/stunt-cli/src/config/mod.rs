@@ -175,6 +175,10 @@ struct Options {
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
     sun_shadows: bool,
+    /// With --look modern: darken the sky's fill in corners, at the foot of walls and under
+    /// things (ambient occlusion)
+    #[arg(long)]
+    ambient_occlusion: bool,
     /// With --look modern: at night the lamps light the surfaces facing them, nothing blocking
     /// the light, in place of their ground pools; by day nothing changes
     #[arg(long)]
@@ -391,6 +395,7 @@ pub(crate) struct CliConfig {
     pub look: Look,
     /// The finish `--look modern` adds (grade, detail, bloom, antialiasing and cel shading unless
     /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias` or `--no-cel`, the vignette with `--no-cel`, `--sun-shadows`,
+    /// `--ambient-occlusion`,
     /// `--lamp-lights`, `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
     /// `--smoke cels`);
     /// all off for any other look.
@@ -494,6 +499,7 @@ impl CliConfig {
             no_bloom,
             no_cel,
             sun_shadows,
+            ambient_occlusion,
             lamp_lights,
             smoke,
             explosions,
@@ -687,6 +693,7 @@ impl CliConfig {
             ("--no-bloom", no_bloom),
             ("--no-cel", no_cel),
             ("--sun-shadows", sun_shadows),
+            ("--ambient-occlusion", ambient_occlusion),
             ("--lamp-lights", lamp_lights),
             ("--smoke", smoke.is_some()),
             ("--explosions", explosions.is_some()),
@@ -772,6 +779,7 @@ impl CliConfig {
                 bloom: look == LookArg::Modern && !no_bloom,
                 cel: look == LookArg::Modern && !no_cel,
                 sun_shadows,
+                ambient_occlusion,
                 lamp_lights,
                 clouds,
                 smoke: match look {
