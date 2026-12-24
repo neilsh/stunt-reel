@@ -1,5 +1,5 @@
 ---
-summary: "Survey of corpus films through `mise run batch-parity`'s archive, capture, render and score stages: the score spread of the 79 of 529 scored when it stopped, stage costs, capture failures, rescores."
+summary: "Corpus films through `batch-parity`: the community pixel baseline (94 scored films), and the October survey's score spread, stage costs and capture failures."
 sidebar_label: "Batch survey: corpus films"
 ---
 # Batch Parity Survey: Every Distinct Corpus Film
@@ -8,6 +8,32 @@ sidebar_label: "Batch survey: corpus films"
 The survey was stopped on purpose after **79 of 529** distinct films were scored (about 15%): enough to characterise the failure modes and the score spread, and the remaining films would cost tens of hours at 200 s per capture.
 The numbers below are the ledger at that point (`--summary` regenerates them); resuming is just `mise run batch-parity`.
 The plan is [`work/2026-10/batch-parity/plan.md`](../../../work/2026-10/batch-parity/plan.md).
+
+## Community baseline
+
+`[Bounded Observation]`, 2026-12-23, one run on `c22d983` with canonical lavapipe in a cloud session ([#2625](https://github.com/neilsh/stunt-reel/issues/2625)).
+Every score is in [`community/scores.toml`](../community/scores.toml), the baseline that `mise run community-parity -- --data-root <root> compare --baseline research/parity/community/scores.toml --candidate <candidate.toml>` reads.
+`compare` flags `|delta SSIM| >= 0.002` for review; it is advisory, and no refresh cadence is set.
+Sections 1 to 3 below are the October survey, and the 236 scores of the first community capture run are history, not this baseline.
+
+* **Coverage.** 242 pinned captures: 96 pixel films (own `.ALL` beside the `.FLM`) and 146 open-model films.
+  Of the 96, 94 are scored and two are unscored (`collage4-exit`, `collage4-exit2`: white text on black, so none of their 51 frames is scored).
+* **Spread** (94 films, mean over scored frames): SSIM median 0.9215, 10th percentile 0.8693, 90th percentile 0.9536, range 0.5746 to 0.9751; 66 films reach 0.90 and 5 are below 0.80.
+  IoU median 0.9871, 10th percentile 0.9475, range 0.8290 to 1.0.
+* **Lowest SSIM:** `ufoact2-devscn23` 0.575, `twars2-a` 0.663, `twars2-t` 0.764, `twars2-u` 0.773, `twars2-b` 0.788, `egalloc-egalloc1` 0.825.
+  Their IoU is 0.99 or more.
+  **Lowest IoU:** `britain-bob1` 0.829, `britain-bob2` 0.896.
+* **Capped captures.** 16 captures stop at the 2,000-frame cap, near tick 22,000, so their scores cover only the start of the film.
+* **Repaired films.** The six whose score stage failed at capture time now score.
+  Three have a sibling `.ALL` and are in the baseline: `collage4-romrod`, `egalloc-egalloc2`, `twars2-i`.
+  Three have none and are scored against the `.ALL` in their capture archive, outside the baseline: `flmonly-busman` 0.932 SSIM / 0.977 IoU, `flmonly-paraescp` 0.959 / 0.979, `flmonly-petro` 0.977 / 0.968.
+* **The four small videos are complete.**
+  `collage4-exit`, `collage4-exit2`, `flmonly-bigfoot` and `flmonly-bomberpl` each end `hold`, decode to the frame count in `meta.json` (816, 816, 898, 889) and end on the film's last tick (565, 565, 623, 616).
+* **Open-model lane** (146 films, `open-model-score`, [columns](../measurement/open-models.md)): 8,370,138 of 8,593,378 contact ticks matched (97.4%), 1,343 `actor_in_rock` and 142 `missed_solid` placements, no pass threshold.
+  Per film: _Source: [`open-model-lane.md`](../../../work/2026-12/2133_community-captures/open-model-lane.md)._
+* **Cost** (4-core container, `--jobs 2`): about three hours for the 96 renders, median 147 s a film.
+  Films can pass the fixed 600 s render limit: `boz-intro2a` took 723 s alone, and was rendered with the limit raised to 2400 s; no other setting differed.
+  `windstrm-twiste2` took 575 s beside one other render.
 
 ## 1. How to Run
 
@@ -100,3 +126,5 @@ Eight captures at once on an idle machine finished in 64 s with the tick spread 
    They have not been checked against it.
 2. Resume to cover the remaining 450 films, or sample the families (`egalloc`, `collage4`, `collage5`) where scores are lowest?
    Long films are now capturable but cost about 0.1 s per tick ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)), so a full resume costs hours per hundred long films; sampling the low families first is the cheaper next step.
+3. Why do `ufoact2-devscn23` and `twars2-a` score low on SSIM with IoU near 1?
+   Their frames have not been inspected.
