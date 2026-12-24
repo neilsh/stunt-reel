@@ -438,8 +438,8 @@ fn farmland(bounds: Box3, m: &mut Model) {
     m.push(c.into_model());
 }
 
-/// The legacy flat tiles' plain grey, which no swatch matches: roads that meet tiles still drawn
-/// the legacy way, and the far views, take it.
+/// The legacy flat tiles' plain grey, which no swatch matches: the road loops, `bands` and
+/// `dashes` roads take it.
 const LEGACY_ROAD: Colour = Colour::rgb(92, 102, 115);
 
 /// Paints the road loop, open at `+x`, over the shares `v` of `bounds`' z side.
@@ -713,12 +713,6 @@ mod tests {
                 flat: true,
             },
             RecipeCase {
-                label: "dashes-road",
-                params: road_with(&["w0-48", "e0-48"], &[Feature::Straight, Feature::Dashes]),
-                toml: r#"{ kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"] }"#,
-                flat: true,
-            },
-            RecipeCase {
                 label: "bands",
                 params: Params {
                     bands: band_rows(),
@@ -740,6 +734,22 @@ mod tests {
         check_recipe::<FlatTile>(
             &cases,
             &[(57, 0), (25, 1), (8, 1), (4, 7)],
+            CheckOpts {
+                fit: FitMode::Exact,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+        // The ordinary road square is lean: its own triangle count and placements.
+        let lean = [RecipeCase {
+            label: "dashes-road",
+            params: road_with(&["w0-48", "e0-48"], &[Feature::Straight, Feature::Dashes]),
+            toml: r#"{ kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"] }"#,
+            flat: true,
+        }];
+        check_recipe::<FlatTile>(
+            &lean,
+            &[(14, 13948)],
             CheckOpts {
                 fit: FitMode::Exact,
                 closed_solids: false,
