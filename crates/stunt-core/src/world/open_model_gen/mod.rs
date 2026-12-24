@@ -2468,16 +2468,6 @@ mod tests {
     }
 
     #[test]
-    fn a_letter_fills_only_its_glyph() {
-        let mesh = generator_mesh("letter:I").expect("I has a mesh");
-        assert_eq!(
-            mesh.triangles.len(),
-            84,
-            "I is 7 merged boxes of 12 triangles"
-        );
-    }
-
-    #[test]
     fn bird_wings_flap_on_word_0x1a() {
         let mesh = generator_mesh("bird").expect("bird has a mesh");
         assert_eq!(mesh.joints.len(), 2, "bird has one joint per wing");

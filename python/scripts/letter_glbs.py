@@ -2,7 +2,7 @@
 
 Writes one .glb per token of `letters.rs` `LETTER_NAMES` into
 `assets/packs/quantico-letters/Models/`: the glyph extruded straight with no bevel, burgundy front
-and back faces, white sides, flat shaded, fitted to the unit box the block glyph fills.
+and back faces, white sides, flat shaded, fitted to the unit box.
 Arrows are drawn here, as Quantico has none.
 
 Runs itself again under Blender's `bpy` in `build/bpy-venv` (Python 3.13), made on first use

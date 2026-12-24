@@ -300,9 +300,9 @@ fn every_letter_has_a_two_tone_glyph() {
     assert!(total < 4_000_000, "{total} bytes over the budget");
 }
 
-/// A `letter:` prop draws its glyph model; with no file for its token it keeps the block glyph.
+/// A `letter:` prop draws its glyph model; with no file for its token it keeps the wireframe floor.
 #[test]
-fn a_letter_prop_takes_its_glyph_and_keeps_the_block_without_one() {
+fn a_letter_prop_takes_its_glyph_and_keeps_the_floor_without_one() {
     let root = crate::test_support::workspace_root();
     let dir = std::env::temp_dir().join(format!("letters-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("props")).expect("temp dir");
@@ -311,7 +311,7 @@ fn a_letter_prop_takes_its_glyph_and_keeps_the_block_without_one() {
         "[[prop]]\nid = 0x3C02\ngenerator = \"letter:excl\"\n",
     )
     .expect("props write");
-    let block = || car(0x3C02, generator_mesh("letter:excl"));
+    let unfitted = || car(0x3C02, generator_mesh("letter:excl"));
     let run = |folder: &str| {
         std::fs::write(
             dir.join("prop_assets.toml"),
@@ -321,7 +321,7 @@ fn a_letter_prop_takes_its_glyph_and_keeps_the_block_without_one() {
         let mut features =
             crate::test_support::read_island_features(&root.join("data/open/features.toml"))
                 .expect("features");
-        let mut props = [block()];
+        let mut props = [unfitted()];
         let glyph = format!(
             "assets/packs/quantico-letters/Models/{}",
             letter_file("excl")
@@ -359,9 +359,9 @@ fn a_letter_prop_takes_its_glyph_and_keeps_the_block_without_one() {
         props[0].mesh.clone()
     };
     let glyph = run("quantico-letters/Models");
-    assert_ne!(glyph, block().mesh, "the glyph replaces the block");
+    assert_ne!(glyph, unfitted().mesh, "the glyph replaces the floor");
     assert!(glyph.is_some_and(|m| !m.corner_normals.is_empty()));
-    assert_eq!(run("no-such-folder"), block().mesh);
+    assert_eq!(run("no-such-folder"), generator_mesh("wireframe"));
     std::fs::remove_dir_all(&dir).expect("temp dir removes");
 }
 
