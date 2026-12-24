@@ -27,7 +27,6 @@ sprite = true
 id = 0x010E
 min = [0.0, 0.0, 0.0]
 max = [0.2, 0.2, 0.2]
-generator = "egg"
 
 [[prop]]
 id = 0x010F
@@ -123,7 +122,6 @@ solid = true
 [[prop]]
 id = 0x0261
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x0266
@@ -189,7 +187,6 @@ id = 0x02CE
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 20.0, 21.0]
 solid = true
-generator = "hangar:open:grey"
 
 [[prop]]
 id = 0x02D0
@@ -270,7 +267,6 @@ max = [40.0, 20.0, 40.0]
 [[prop]]
 id = 0x0358
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x035C
@@ -308,7 +304,6 @@ solid = true
 id = 0x03F2
 min = [-20.0, 0.0, -0.4]
 max = [20.0, 2.0, 0.4]
-generator = "hedge"
 
 [[prop]]
 id = 0x03F3
@@ -448,20 +443,16 @@ solid = true
 [[prop]]
 id = 0x046A
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x046C
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0470
-generator = "ground:slab:olive"
 
 [[prop]]
 id = 0x0472
-generator = "ground:ridge:olive"
 
 [[prop]]
 id = 0x048B
@@ -489,11 +480,9 @@ solid = true
 
 [[prop]]
 id = 0x04FA
-generator = "ground:ridge:olive"
 
 [[prop]]
 id = 0x0514
-generator = "ground:slab:stone"
 
 [[prop]]
 id = 0x05A5
@@ -514,7 +503,6 @@ generator = "transformer"
 
 [[prop]]
 id = 0x05C4
-generator = "ground:slab:olive"
 
 [[prop]]
 id = 0x05D9
@@ -544,7 +532,6 @@ solid = true
 
 [[prop]]
 id = 0x0607
-generator = "ground:slab:stone"
 
 [[prop]]
 id = 0x065C
@@ -617,7 +604,6 @@ generator = "lot:small:gable:t"
 [[prop]]
 id = 0x0680
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0682
@@ -627,12 +613,10 @@ generator = "lot:small:pair:t"
 [[prop]]
 id = 0x0684
 solid = true
-generator = "lot:small:corner:tl:t"
 
 [[prop]]
 id = 0x0686
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0688
@@ -652,7 +636,6 @@ generator = "lot:small:corner:br:t"
 [[prop]]
 id = 0x0692
 solid = true
-generator = "hangar:truss:olive"
 
 [[prop]]
 id = 0x0696
@@ -667,12 +650,10 @@ generator = "lot:house:2"
 [[prop]]
 id = 0x069A
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x069E
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06A0
@@ -702,12 +683,10 @@ generator = "lot:house"
 [[prop]]
 id = 0x06B1
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06B3
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06B5
@@ -737,7 +716,6 @@ generator = "lot:house"
 [[prop]]
 id = 0x0754
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x0778
@@ -820,12 +798,10 @@ solid = true
 id = 0x3A26
 min = [-0.1, 0.0, -0.3]
 max = [0.1, 0.4, 0.3]
-generator = "camera_rig"
 
 [[prop]]
 id = 0x3A27
 solid = true
-generator = "camera_rig"
 
 [[prop]]
 id = 0x3A4C
@@ -1078,7 +1054,6 @@ generator = "cactus:green"
 
 [[prop]]
 id = 0x3B05
-generator = "cactus:green"
 
 [[prop]]
 id = 0x3B06
@@ -1108,7 +1083,6 @@ generator = "plant:agave"
 
 [[prop]]
 id = 0x3B0C
-generator = "animal:bird:white"
 
 [[prop]]
 id = 0x3B0D
@@ -1128,7 +1102,6 @@ yaw = 2
 
 [[prop]]
 id = 0x3B10
-generator = "animal:large:brown"
 
 [[prop]]
 id = 0x3B11
@@ -1290,8 +1263,6 @@ generator = "cloud:bank"
 [[prop]]
 id = 0x3F15
 solid = true
-generator = "hedge:ell"
-yaw = 2
 
 [[prop]]
 id = 0x3F1A
@@ -1327,7 +1298,6 @@ generator = "tile:fairway"
 
 [[prop]]
 id = 0x3F23
-generator = "blocks:stone"
 
 [[prop]]
 id = 0x3F24
@@ -1336,7 +1306,6 @@ generator = "tile:green"
 [[prop]]
 id = 0x3F28
 solid = true
-generator = "hedge"
 
 [[prop]]
 id = 0x3F2D
@@ -1355,7 +1324,6 @@ generator = "animal:bird:grey:z:t"
 [[prop]]
 id = 0x3F37
 solid = true
-generator = "hedge"
 
 [[prop]]
 id = 0x3F42
@@ -1369,12 +1337,10 @@ solid = true
 [[prop]]
 id = 0x3F4B
 solid = true
-generator = "bin:trash"
 
 [[prop]]
 id = 0x3F4D
 solid = true
-generator = "trough"
 
 [[prop]]
 id = 0x4003
@@ -1420,12 +1386,10 @@ solid = true
 [[prop]]
 id = 0x4023
 solid = true
-generator = "hangar:truss:olive"
 
 [[prop]]
 id = 0x4024
 solid = true
-generator = "hangar:truss:olive"
 
 [[prop]]
 id = 0x4025
@@ -1467,7 +1431,6 @@ generator = "ferris_wheel"
 [[prop]]
 id = 0x4036
 solid = true
-generator = "arch"
 
 [[prop]]
 id = 0x4043
@@ -1515,22 +1478,18 @@ solid = true
 [[prop]]
 id = 0x4063
 solid = true
-generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x4064
 solid = true
-generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x4065
 solid = true
-generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x4067
 solid = true
-generator = "hangar:truss:grey"
 
 [[prop]]
 id = 0x406B
@@ -1611,7 +1570,6 @@ solid = true
 [[prop]]
 id = 0x408F
 solid = true
-generator = "windmill"
 
 [[prop]]
 id = 0x4092
@@ -1648,10 +1606,8 @@ id = 0x4174
 id = 0x7F0E
 min = [-0.2, 0.0, -0.1]
 max = [0.2, 0.2, 0.2]
-generator = "bird"
 
 [[prop]]
 id = 0x7F31
 min = [-1.0, 0.0, -0.4]
 max = [1.0, 0.3, 0.4]
-generator = "bird"

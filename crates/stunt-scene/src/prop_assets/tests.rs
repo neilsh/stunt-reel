@@ -1091,10 +1091,9 @@ fn pack_ids(pack: &PackFile) -> std::collections::BTreeSet<u16> {
         .collect()
 }
 
-/// `people` holds the 23 posed crew (#2491) and `picks` 6 other ids (towers, hangars, and
-/// the tank `0x3E29`, the one with no generator); `kenney` the 42 with no generator plus the 216
-/// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
-/// #2401); no id is in two of them.
+/// `people` holds the 23 posed crew (#2491), `picks` 6 other ids (towers, hangars and the tank
+/// `0x3E29`) and `kenney` 258 (ADR 0069, #2401); no id is in two of them. The three hangars and the
+/// tank in `picks`, and 74 `kenney` ids, name no generator.
 #[test]
 fn picks_and_kenney_split_the_old_id_rows_by_generator() {
     let root = crate::test_support::workspace_root();
@@ -1118,8 +1117,12 @@ fn picks_and_kenney_split_the_old_id_rows_by_generator() {
         .copied()
         .filter(|id| !generator(id))
         .collect();
-    assert_eq!(bare, [0x3E29], "people and picks ids with no generator");
-    assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
+    assert_eq!(
+        bare,
+        [0x060C, 0x063C, 0x063E, 0x3E29],
+        "people and picks ids with no generator"
+    );
+    assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 74);
 }
 
 /// The pack name [`resolve`] picks for `p`: `generated`, the winning table pack's name, or
@@ -1224,10 +1227,10 @@ fn print_default_order_pack_counts() {
 }
 
 /// The #2637 pilot rows resolve by pack order, keep their final box origin and have no
-/// dress, split or scatter rows. `0x058A` keeps its generated fallback mesh; `0x05D8` lost
-/// its own with `bridge:piers` (#2330), so `generated` alone leaves it to the floor.
+/// dress, split or scatter rows. Neither names a generator, so an order without `stunt-gen`
+/// leaves them to the floor.
 #[test]
-fn pilot_arched_bridges_resolve_by_pack_order_and_keep_any_generated_fallback() {
+fn pilot_arched_bridges_resolve_by_pack_order_and_have_no_generated_fallback() {
     let root = crate::test_support::workspace_root();
     let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
     let source = crate::test_support::repo_source();
@@ -1238,10 +1241,10 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_keep_any_generated_fallback() 
         crate::test_support::read_island_features(&root.join("data/open/features.toml"))
             .expect("features read");
     let cases = [
-        (0x058Au16, Some("bridge:deck"), "footbridge", 440u32),
-        (0x05D8, None, "pier_bent", 1740),
+        (0x058Au16, "footbridge", 440u32),
+        (0x05D8, "pier_bent", 1740),
     ];
-    for &(id, generator, kind, want_budget) in &cases {
+    for &(id, kind, want_budget) in &cases {
         let prop = props
             .iter()
             .find(|p| p.id == id)
@@ -1259,11 +1262,7 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_keep_any_generated_fallback() 
                 prop.max
             );
         }
-        assert_eq!(
-            prop.mesh,
-            generator.and_then(generator_mesh),
-            "{id:#06X} fallback"
-        );
+        assert_eq!(prop.mesh, None, "{id:#06X} fallback");
         assert!(
             features.asset.iter().all(|row| !row.maps(id)),
             "pilot {id:#06X} has a prop_assets dress or scatter row"
@@ -1285,18 +1284,14 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_keep_any_generated_fallback() 
         let budget = stunt_gen::budget(shape.tris.unwrap_or(0), shape.near);
         assert_eq!(budget, want_budget, "budget for {id:#06X}");
 
-        let orders = [
+        let orders: [(&str, PackOrder, &str); 7] = [
             ("default", PackOrder::default(), "stunt-gen"),
             (
                 "stunt-gen",
                 "stunt-gen".parse().expect("order"),
                 "stunt-gen",
             ),
-            (
-                "generated",
-                "generated".parse().expect("order"),
-                "generated",
-            ),
+            ("generated", "generated".parse().expect("order"), "floor"),
             (
                 "stunt-gen,generated",
                 "stunt-gen,generated".parse().expect("order"),
@@ -1305,12 +1300,12 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_keep_any_generated_fallback() 
             (
                 "generated,stunt-gen",
                 "generated,stunt-gen".parse().expect("order"),
-                "generated",
+                "stunt-gen",
             ),
             (
                 "kenney,generated,stunt-gen",
                 "kenney,generated,stunt-gen".parse().expect("order"),
-                "generated",
+                "stunt-gen",
             ),
             (
                 "kenney,stunt-gen,generated",
@@ -1320,12 +1315,6 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_keep_any_generated_fallback() 
         ];
         let mut recipe_mesh: Option<OpenModelMesh> = None;
         for (label, order, want) in orders {
-            // With no fallback, only an order without `stunt-gen` misses the recipe.
-            let want = match generator {
-                Some(_) => want,
-                None if order.to_string().contains("stunt-gen") => "stunt-gen",
-                None => "floor",
-            };
             let packs = read_packs(&assets, &order).expect("packs read");
             let winner = match resolve(&packs, prop) {
                 Resolved::Recipe { name, file, row } => {
@@ -1379,30 +1368,11 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_keep_any_generated_fallback() 
                     }
                     "stunt-gen"
                 }
-                Resolved::Generated => {
-                    let mesh = prop.mesh.as_ref().expect("generated mesh");
-                    let generator = generator.expect("a generated prop has a generator");
-                    assert_eq!(mesh, &generator_mesh(generator).expect(generator));
-                    let (lo, hi) = pilot_bounds(&mesh.fitted(prop.min, prop.max));
-                    for axis in 0..3 {
-                        assert!(
-                            (lo[axis] - prop.min[axis]).abs() < 1e-3
-                                && (hi[axis] - prop.max[axis]).abs() < 1e-3,
-                            "{id:#06X} {label}: fallback box axis {axis} {lo:?}..{hi:?} vs \
-                             {:?}..{:?}",
-                            prop.min,
-                            prop.max
-                        );
-                    }
-                    "generated"
-                }
+                Resolved::Generated => panic!("{id:#06X} {label}: unexpected generated"),
                 Resolved::Table { name, .. } => {
                     panic!("{id:#06X} {label}: unexpected pack {name}")
                 }
-                Resolved::Floor => {
-                    assert!(generator.is_none(), "{id:#06X} {label}: unexpected floor");
-                    "floor"
-                }
+                Resolved::Floor => "floor",
             };
             assert_eq!(winner, want, "{id:#06X} {label}");
             if winner == "floor" {
@@ -1428,20 +1398,11 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_keep_any_generated_fallback() 
             assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
             assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
             assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
-            let loaded_mesh = loaded.mesh.as_ref().expect("applied mesh");
-            if want == "stunt-gen" {
-                assert_eq!(
-                    loaded_mesh,
-                    recipe_mesh.as_ref().expect("recipe mesh"),
-                    "{id:#06X} {label}: apply_prop_assets built recipe mesh"
-                );
-            } else {
-                assert_eq!(
-                    loaded_mesh,
-                    prop.mesh.as_ref().expect("generated mesh"),
-                    "{id:#06X} {label}: apply_prop_assets kept fallback mesh"
-                );
-            }
+            assert_eq!(
+                loaded.mesh.as_ref().expect("applied mesh"),
+                recipe_mesh.as_ref().expect("recipe mesh"),
+                "{id:#06X} {label}: apply_prop_assets built recipe mesh"
+            );
         }
     }
 }
@@ -1463,14 +1424,7 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
     )
     .expect("shapes parse");
     let cases = [
-        (
-            0x4014u16,
-            "building:flat:brick",
-            "building",
-            "car_wash",
-            16404u32,
-            1570u32,
-        ),
+        (0x4014u16, "", "building", "car_wash", 16404u32, 1570u32),
         (
             0x069C,
             "building:gable:grey",
@@ -1479,32 +1433,11 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
             1691,
             200,
         ),
-        (0x400F, "building:flat:tan", "monument", "tank", 16399, 2000),
-        (
-            0x0383,
-            "building:gable:brick",
-            "stadium",
-            "end_stand",
-            899,
-            200,
-        ),
-        (
-            0x0384,
-            "building:gable:brick",
-            "stadium",
-            "end_stand",
-            900,
-            580,
-        ),
-        (
-            0x0385,
-            "building:gable:brick",
-            "stadium",
-            "end_stand",
-            901,
-            200,
-        ),
-        (0x0386, "building:gable:brick", "channel", "ditch", 902, 200),
+        (0x400F, "", "monument", "tank", 16399, 2000),
+        (0x0383, "", "stadium", "end_stand", 899, 200),
+        (0x0384, "", "stadium", "end_stand", 900, 580),
+        (0x0385, "", "stadium", "end_stand", 901, 200),
+        (0x0386, "", "channel", "ditch", 902, 200),
         (
             0x06F9,
             "building:flat:tan",
@@ -1513,7 +1446,7 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
             1784,
             360,
         ),
-        (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
+        (0x3F4C, "", "bin", "trash_can", 16204, 500),
         (0x3E04, "", "vessel", "carrier", 15876, 670),
         (0x3E19, "", "vessel", "submarine", 15897, 2000),
         (0x3E25, "", "vessel", "warship", 15909, 480),
@@ -2629,7 +2562,23 @@ fn the_corner_hedge_stands_on_its_games_sides() {
         .iter()
         .find(|p| p.id == 0x3F15)
         .expect("0x3F15 is a committed prop");
-    let mesh = prop.mesh.as_ref().expect("0x3F15 draws a mesh");
+    let source = crate::test_support::repo_source();
+    let assets = crate::test_support::repo_assets(&source);
+    let mut features =
+        crate::test_support::read_island_features(&root.join("data/open/features.toml"))
+            .expect("features read");
+    let mut loaded = vec![prop.clone()];
+    apply_prop_assets(
+        &mut loaded,
+        &mut features,
+        &assets,
+        &PackOrder::default(),
+        &MODE_13H_PALETTE,
+        None,
+        &PropSources::default(),
+    )
+    .expect("prop assets apply");
+    let mesh = loaded[0].mesh.as_ref().expect("0x3F15 draws a mesh");
     let placed = mesh.fitted(prop.min, prop.max);
     let [x0, _, z0] = prop.min;
     let [x1, _, z1] = prop.max;
