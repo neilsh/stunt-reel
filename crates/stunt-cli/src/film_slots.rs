@@ -24,7 +24,7 @@ struct Args {
     #[arg(long, value_name = "X.FLM")]
     flm: PathBuf,
     /// The 50 Hz tick to sample at (fractional ticks interpolate)
-    #[arg(long, value_name = "TICK")]
+    #[arg(long, value_name = "TICK", value_parser = crate::export::parse_tick)]
     tick: f32,
 }
 
@@ -115,5 +115,13 @@ mod tests {
             json!([-3192.5, -1.5, 2489.0])
         );
         assert_eq!(value["slots"][0]["shadow"], true);
+    }
+
+    #[test]
+    fn a_tick_that_is_not_a_finite_number_is_refused() {
+        for bad in ["nan", "inf", "x"] {
+            let argv = ["stuntreel film-slots", "--flm", "a.flm", "--tick", bad];
+            assert!(Args::try_parse_from(argv).is_err(), "{bad}");
+        }
     }
 }
