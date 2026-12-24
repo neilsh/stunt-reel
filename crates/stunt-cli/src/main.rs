@@ -123,7 +123,10 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
 }
 
 fn main() -> ExitCode {
-    stdout_panic::install();
+    stdout_panic::run(run)
+}
+
+fn run() -> ExitCode {
     let mut subcommand_args = env::args().skip(1);
     if let Some(code) = dispatch(subcommand_args.next().as_deref(), subcommand_args) {
         return code;
