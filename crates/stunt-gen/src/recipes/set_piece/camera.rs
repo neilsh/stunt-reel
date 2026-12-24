@@ -1,7 +1,7 @@
 //! The movie cameras: a chamfered body under a double-hump magazine, a lens front, reel lids, a
 //! side viewfinder, a base mount, then a carry handle, crank and knobs. No tripod.
 
-use super::{block_of, lofted};
+use super::lofted;
 use crate::prelude::*;
 use crate::solid::{Round, rod};
 
@@ -143,7 +143,11 @@ fn hood(b: Box3, budget: &mut Budget, m: &mut Model) {
         ([0.170, 0.140, 0.950], [0.222, 0.460, 0.992]),
         ([0.778, 0.140, 0.950], [0.830, 0.460, 0.992]),
     ] {
-        lips.add(block_of(b, lo, hi), DARK, Look::Flat);
+        lips.add(
+            b.part(lo, hi).map_or_else(Solid::default, Solid::box_),
+            DARK,
+            Look::Flat,
+        );
     }
     m.try_add(budget, lips);
 }
@@ -236,7 +240,9 @@ fn viewfinder(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// Adds the base plate and the round mount under it.
 fn mount(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let plate = block_of(b, [0.230, 0.030, 0.220], [0.770, 0.105, 0.700]);
+    let plate = b
+        .part([0.230, 0.030, 0.220], [0.770, 0.105, 0.700])
+        .map_or_else(Solid::default, Solid::box_);
     m.try_add_solid(budget, plate, FITTING, Look::Flat);
     let r = 0.30 * b.width().min(b.length());
     let foot = lofted(&[
@@ -251,7 +257,8 @@ fn fittings(b: Box3, budget: &mut Budget, m: &mut Model) {
     let h = b.height().min(2.0 * b.width());
     m.try_add_solid(
         budget,
-        block_of(b, [0.475, 0.968, 0.305], [0.525, 0.999, 0.655]),
+        b.part([0.475, 0.968, 0.305], [0.525, 0.999, 0.655])
+            .map_or_else(Solid::default, Solid::box_),
         DARK,
         Look::Flat,
     );

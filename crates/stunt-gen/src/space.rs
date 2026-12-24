@@ -292,6 +292,14 @@ impl Box3 {
         [0, 1, 2].map(|a| self.min[a] + uvw[a] * (self.max[a] - self.min[a]))
     }
 
+    /// The box between the shares `lo` and `hi` of this one, which may be flat.
+    ///
+    /// `None` where [`Self::try_new`] fails.
+    #[must_use]
+    pub fn part(self, lo: [f32; 3], hi: [f32; 3]) -> Option<Self> {
+        Self::try_new(self.point_at(lo), self.point_at(hi)).ok()
+    }
+
     /// The box's `x` and `z` rectangle `[x0, z0, x1, z1]`.
     #[must_use]
     pub const fn rect_xz(self) -> [f32; 4] {
@@ -984,6 +992,24 @@ mod tests {
                 "{got:?} != {want:?} on axis {a}"
             );
         }
+    }
+
+    #[test]
+    fn a_part_is_the_box_between_two_shares_flat_or_not() {
+        let b = Box3::try_new([-1.0, 2.0, 3.0], [1.0, 6.0, 13.0]).unwrap();
+        assert_eq!(
+            b.part([0.25, 0.5, 0.1], [0.75, 1.0, 0.2]),
+            Box3::try_new([-0.5, 4.0, 4.0], [0.5, 6.0, 5.0]).ok()
+        );
+        assert_eq!(
+            b.part([0.5, 0.0, 0.0], [0.5, 1.0, 1.0]),
+            Box3::try_new([0.0, 2.0, 3.0], [0.0, 6.0, 13.0]).ok()
+        );
+    }
+
+    #[test]
+    fn an_inverted_part_is_none() {
+        assert_eq!(Box3::unit().part([0.0, 0.8, 0.0], [1.0, 0.2, 1.0]), None);
     }
 
     #[test]

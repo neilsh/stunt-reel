@@ -6,7 +6,7 @@ use crate::parts::cable::strut;
 use crate::prelude::*;
 use crate::solid::{Caps, SideShading, dot, facet, facing, taper_box, tube, unit};
 
-use super::figures::{add_front, add_side, add_taper, side};
+use super::figures::{add_front, add_side, add_taper};
 use super::{add, add_box, part};
 
 /// Liberty's weathered copper.
@@ -337,7 +337,7 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.36, 0.67],
         [0.07, 0.72],
     ];
-    if let Some(solid) = side(b, &body, [0.24, 0.76]) {
+    if let Some(solid) = Solid::plate(b, Axis::X, &body, [0.24, 0.76]) {
         add(m, budget, without(solid, &[DOWN]), rock);
     }
     // The flanks slope out toward the ground, as the lion's sides do.
