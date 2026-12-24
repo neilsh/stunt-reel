@@ -27,8 +27,8 @@ use std::collections::HashMap;
 use glam::Vec4;
 use stunt_core::anchor::AnchorPoint;
 use stunt_core::contracts::{
-    ActorTransform, CameraTransform, NodeKind, PaletteControls, SCENERY_PROP, SodModelIr,
-    SodVertex, TrajectoryRecord, VisibilityCondition,
+    ActorTransform, CameraTransform, NodeKind, PaletteControls, SCENERY_PROP, ShapeSprite,
+    SodModelIr, SodVertex, TrajectoryRecord, VisibilityCondition,
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::FilmScene;
@@ -36,6 +36,7 @@ use stunt_core::sod::{
     DecodeMode, OP_COLOR, OP_ID, OP_LINECOL, OP_MOVETO, OP_POLYZ, OP_RETURN, OP_VECTORS,
     OP_ZLINETO, ShadeLight, decode_sod,
 };
+use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{LodSpan, World, WorldInputs, build_world};
 use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions};
 
@@ -594,6 +595,8 @@ fn a_tile_beyond_the_lie_tolerance_stays_under_the_terrain_near_and_far() {
 const WALL: u8 = 60;
 const ACTOR: u8 = 90;
 const ACTOR_SHAPE: u16 = 7;
+/// The sprite image of [`small_sized_shape_with_a_sprite`].
+const CEL: u16 = 0x1F00;
 
 /// A wall of half-width `0.3 d` in the plane `z = 0` and the world holding it.
 fn wall_world(d: f32) -> World {
@@ -1110,6 +1113,80 @@ fn a_painted_actors_decal_hides_an_actor_behind_it_near_and_far() {
                 return;
             };
             assert_winners(label, &shot, &[([0.0, 0.0, 0.2 * d], ACTOR)]);
+        }
+    });
+}
+
+// ---- An actor `PLAYONE` culls (image `0x1B0C`) -----------------------------------------------
+
+/// A square of half-width 20 m and no `bounding_size`, wound both ways, that draws a sprite
+/// 8 m across 25 m above its right side.
+fn small_sized_shape_with_a_sprite() -> SodModelIr {
+    let corners: [[i16; 3]; 4] = [[-20, -20, 0], [-20, 20, 0], [20, 20, 0], [20, -20, 0]];
+    let mut words: Vec<u16> = vec![OP_ID, 0, 0, 0, 0, OP_VECTORS, 4, 0];
+    words.extend(corners.iter().flatten().map(|&c| c.cast_unsigned()));
+    words.extend([OP_COLOR, u16::from(ACTOR)]);
+    words.extend([OP_POLYZ, 4, 0, 12, 24, 36, OP_POLYZ, 4, 36, 24, 12, 0]);
+    words.push(OP_RETURN);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    let mut ir = decode_sod(&bytes, "SMALL", None, DecodeMode::Strict).expect("the shape decodes");
+    ir.sprites.push(ShapeSprite {
+        anchor: [12.0, 25.0, 0.0],
+        size: 8.0,
+        selector: 0x10,
+        frames: vec![CEL],
+        visibility: VisibilityCondition::Always,
+    });
+    ir
+}
+
+/// The parity look skips the body and sprite of an actor the game culls, here one whose centre
+/// lies just off the side of the view though its square reaches into it; the modern look,
+/// which can be wider than the game's view, draws both.
+#[test]
+fn an_actor_the_game_culls_is_not_drawn_in_the_parity_look() {
+    common::gpu_test(|| {
+        let record = TrajectoryRecord {
+            tick: 0,
+            // Zero view words look toward `+z`, as the target does.
+            camera: CameraTransform {
+                eye: [0.0; 3],
+                target: [0.0, 0.0, 1000.0],
+                view_bam: Some([0; 3]),
+                ..CameraTransform::default()
+            },
+            actors: vec![actor_at(0, ACTOR_SHAPE, [-70.0, 0.0, 100.0])],
+            audio_cues: Vec::new(),
+            palette: PaletteControls::default(),
+            bank: Default::default(),
+        };
+        let timeline = FilmTimeline::new(
+            vec![SliceKeyframe {
+                record,
+                tick: 0,
+                tick_duration: 1,
+            }],
+            Vec::new(),
+        );
+        let image = SpriteImage {
+            width: 2,
+            height: 1,
+            pixels: vec![DECAL, DECAL],
+        };
+        let scene = FilmScene::new(
+            timeline,
+            HashMap::from([(ACTOR_SHAPE, small_sized_shape_with_a_sprite())]),
+            None,
+        )
+        .with_images(HashMap::from([(CEL, image)]));
+        assert!(scene.frame(0.0).actors[0].culled);
+        let (body, sprite) = ([-55.0, 0.0, 100.0], [-58.0, 25.0, 100.0]);
+        for (look, drawn) in [(Look::Mode13h, false), (Look::Modern, true)] {
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_eq!(shot.winner(body).is_some(), drawn, "body, {look:?}");
+            assert_eq!(shot.winner(sprite).is_some(), drawn, "sprite, {look:?}");
         }
     });
 }

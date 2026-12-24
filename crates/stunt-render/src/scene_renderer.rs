@@ -60,8 +60,8 @@ use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
 
 use crate::camera::{
-    CameraController, CameraGpuResources, Projection, SUN_CASCADES, eye_relative_matrix,
-    terrain_ranks,
+    CameraController, CameraGpuResources, CameraMode, Projection, SUN_CASCADES,
+    eye_relative_matrix, terrain_ranks,
 };
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
@@ -1376,6 +1376,12 @@ impl SceneRenderer {
         if let Some(rotors) = &mut self.rotors {
             rotors.clear();
         }
+        // The parity look under the film's own camera skips what `PLAYONE`'s cull drops
+        // ([`ActorDraw::culled`]); a wider or detached view is not the game's.
+        let game_cull = camera_resources.look() == Look::Mode13h
+            && controller.projection == Projection::Perspective
+            && controller.mode == CameraMode::Authored
+            && controller.authored == frame.view;
         for (slot, actor) in frame.actors.iter().enumerate() {
             // A spinning rotor leaves the opaque draw for the blended one (`Rotors::blur`).
             let blur = spin > 0.0
@@ -1485,7 +1491,7 @@ impl SceneRenderer {
             }
             // The game's closed shapes hide their near faces from an eye inside them, so films
             // put the camera there; an open model's parts would fill the view instead.
-            if actor.shadow_only || hidden {
+            if actor.shadow_only || hidden || (game_cull && actor.culled) {
                 continue;
             }
             let original = self.original_shape(shape_id);
@@ -1546,6 +1552,11 @@ impl SceneRenderer {
                 .as_ref()
                 .is_some_and(|p| p.hides(frame, sprite))
             {
+                continue;
+            }
+            // A culled actor's display list never runs, so it blits no sprite; a flown
+            // plane's explosion names no actor when the plane is not drawn.
+            if game_cull && frame.actors.get(sprite.actor).is_some_and(|a| a.culled) {
                 continue;
             }
             let Some(model) = self.images.get(&sprite.image_id) else {
