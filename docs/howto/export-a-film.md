@@ -14,6 +14,12 @@ Headless video export samples the authored 50 Hz timeline at `--fps` (default 30
 `CTRY.FLM` spans 1,342 ticks (26.84 s), producing 806 sampled frames at 30 fps; the container is trimmed to the authored span, so ffmpeg encodes 805 frames and ffprobe reports 26.833 s (nearest whole frame; 26.84 s exactly at `--fps 50`).
 Requires `ffmpeg` on `PATH`.
 
+The video has the film's effects, and its music where the instruments are found, mixed as the window's `M` plays them, when the film's `.ALL`, or for a film without one the `--game` tree, holds a sound it cues; the export prints how many of its cues can play.
+Where the sounds and the music's instruments are looked for is in [Hear it](render-a-film.md#hear-it).
+A `--tick-range` sounds as that part does in the whole film, a sound begun before the range included.
+The track is mono at 48 kHz: AAC, or Opus in `.webm`, or PCM in `.avi`.
+`--no-sound` leaves it out: use it for any video you commit or attach to a pull request or issue, since the sounds are the game's ([`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-and-videos)).
+
 ## glTF
 
 Export a shape, one frame of a film, or a whole film as an animation to glTF 2.0 (`.glb`) for viewing in Blender or any glTF viewer. To validate and render one without a GPU, see [`check-a-glb-without-a-gpu.md`](check-a-glb-without-a-gpu.md).

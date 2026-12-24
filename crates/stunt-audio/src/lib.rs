@@ -5,6 +5,7 @@
 //!
 //! No I/O and no audio device: the native and web players take the PCM from here (#2894).
 
+pub mod bounce;
 mod driver;
 pub mod mixer;
 pub mod music;

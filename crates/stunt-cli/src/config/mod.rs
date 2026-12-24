@@ -104,6 +104,10 @@ struct Options {
     /// Render the film to a video container (.mp4, .webm, .mkv, .avi) via ffmpeg
     #[arg(long, value_name = "FILE")]
     video: Option<PathBuf>,
+    /// Leave the film's effects and music out of the --video file, which holds them when the
+    /// film's .ALL, or the --game tree, has them
+    #[arg(long, requires = "video")]
+    no_sound: bool,
     /// Tick stride for --out-dir frame extraction
     #[arg(long, value_name = "N", default_value_t = 1, value_parser = parse_positive_usize)]
     frame_step: usize,
@@ -412,6 +416,8 @@ pub(crate) struct CliConfig {
     pub output_png: Option<PathBuf>,
     pub max_ticks: Option<usize>,
     pub video_path: Option<PathBuf>,
+    /// `--no-sound`: the video has no sound track.
+    pub no_sound: bool,
     pub frame_step: usize,
     pub sample_count: Option<usize>,
     pub fps: f32,
@@ -464,6 +470,7 @@ impl CliConfig {
             font: font_path,
             player: player_path,
             video: video_path,
+            no_sound,
             frame_step,
             sample_count,
             fps,
@@ -770,6 +777,7 @@ impl CliConfig {
             output_png,
             max_ticks,
             video_path,
+            no_sound,
             frame_step,
             sample_count,
             fps,
