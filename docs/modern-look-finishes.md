@@ -44,7 +44,7 @@ A parallel view takes no occlusion, and the web player has no control for it.
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
 It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
-`--no-antialias` turns it off: with `--no-bloom` and `--no-cel` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
+`--no-antialias` turns it off: with `--no-bloom` and `--no-cel` too, and without `--lamp-lights`, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## Grade, vignette and bloom
 

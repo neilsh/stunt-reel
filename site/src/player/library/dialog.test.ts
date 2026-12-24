@@ -7,6 +7,9 @@ test("withFilm sets and clears ?film=, keeping the other parameters", () => {
   const set = withFilm("https://x.test/player/?debug=1", "abc");
   expect(set).toBe("https://x.test/player/?debug=1&film=abc");
   expect(withFilm(set, null)).toBe("https://x.test/player/?debug=1");
+  const moment = "https://x.test/player/?film=abc&t=3&paused=1&look=modern";
+  expect(withFilm(moment, "abc")).toBe(moment);
+  expect(withFilm(moment, "def")).toBe("https://x.test/player/?film=def&look=modern");
 });
 
 // Just enough of the page for `choose`: `bun test` has no DOM.
