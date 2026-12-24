@@ -141,6 +141,7 @@ stuntreel --headless <film and flags as above> --software-only --out-dir DIR --w
 ```
 
 `--workers N` splits a whole-tick `--out-dir` render across N child processes of `stuntreel`, each drawing a run of whole film seconds with `LP_NUM_THREADS=1`, then joins their stores into `DIR`, byte for byte the store a 1-worker render writes (checked at 2 and 4 workers on the seven reference films), and on success removes the workers' stores from `DIR/workers/`.
+N is bounded to one a core, at least 8, with a warning, since each worker loads the whole film.
 A failed worker stops the others and leaves their stores there for inspection, with no `render.json` in `DIR`.
 It needs `--out-dir` and refuses `--video`, `--sample-count` and `-o`.
 Lavapipe draws a device on one thread, so this is how one film uses more than one core; each worker holds its own copy of the world.

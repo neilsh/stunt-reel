@@ -3,7 +3,7 @@
 use crate::island_palette::IslandPalette;
 use std::cell::RefCell;
 use std::collections::hash_map::Entry;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -14,7 +14,7 @@ use crate::anchor::{AnchorPoint, parse_anchor_table};
 use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
 use crate::contracts::{
     ActorTransform, BankVariables, CameraTransform, MaterialTable, PaletteControls, ShapeExtent,
-    SodModelIr,
+    SodModelIr, palette::PALETTE_CONTROL_FULL,
 };
 use crate::credits::CreditLines;
 use crate::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline, FlmError};
@@ -34,7 +34,10 @@ use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
     BLAST_REST_METRES, BlastDraw, BlastGround, BlastSite, BlastWords, blast_solids, is_blast,
 };
-use super::detail::{CameraPath, DetailSource, add_placed_extents};
+use super::detail::{CameraPath, DetailSource, DetailWorld, add_placed_extents};
+use super::flown::{
+    FLOWN_BLAST_SIZE, FlownActor, FlownBlast, blast_cel, replace_slot, water_index,
+};
 use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, ImpactMotions, Impacts, last_painted};
 use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
@@ -68,6 +71,47 @@ pub struct SceneInputs<'a> {
     pub shapes: Option<ShapeSource<'a>>,
     /// `ANCHORPT.DAT` bytes: the table `OP_TAP` and the terrain resolve against.
     pub anchors: Option<&'a [u8]>,
+    /// Where the scene's world comes from.
+    pub world: WorldSource<'a>,
+    /// Whether the actors' shapes are decoded painted in display-list order, as the parity
+    /// look draws them
+    /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+    pub paint_actors: bool,
+    /// Boxes drawn for actor shapes the shape source does not supply, by shape id; an actor
+    /// shape missing from both draws a 1 m box, even when the slice is empty. `None` leaves
+    /// such actors undrawn.
+    pub open_model_props: Option<&'a [PropOpenModel]>,
+}
+
+impl<'a> SceneInputs<'a> {
+    /// The game's island of [`Self::world`]; the empty one for the features island.
+    fn placed(&self) -> PlacedIsland<'a> {
+        match self.world {
+            WorldSource::Placed(island) => island,
+            WorldSource::Features(_) => PlacedIsland::default(),
+        }
+    }
+}
+
+/// Where a film scene's world comes from.
+#[derive(Clone, Copy, Debug)]
+pub enum WorldSource<'a> {
+    /// The game's island, placed by its map and scenery tree.
+    Placed(PlacedIsland<'a>),
+    /// The clean-room open-model island, built from its features alone
+    /// (`world::build_open_model_world`).
+    Features(&'a IslandFeatures),
+}
+
+impl Default for WorldSource<'_> {
+    fn default() -> Self {
+        Self::Placed(PlacedIsland::default())
+    }
+}
+
+/// The game's island as a film scene places it.
+#[derive(Clone, Copy, Debug)]
+pub struct PlacedIsland<'a> {
     /// `MAP.BIN` bytes (terrain patches).
     pub map: Option<&'a [u8]>,
     /// The scenery tree: prop placements, and for an `Image` tree the ground, `map` ignored.
@@ -75,25 +119,27 @@ pub struct SceneInputs<'a> {
     /// How many times `PLAYONE`'s level of detail the scenery draws at: 1 is `PLAYONE`'s
     /// (`WorldInputs::scenery_detail`).
     pub scenery_detail: u8,
-    /// Whether the actors' shapes are decoded painted in display-list order, as the parity
-    /// look draws them
-    /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
-    pub paint_actors: bool,
-    /// The clean-room open-model island: when set, the world is built from it alone and
-    /// `anchors`, `map` and `scenery` are ignored (`world::build_open_model_world`).
-    pub open_models: Option<&'a IslandFeatures>,
-    /// Boxes drawn for actor shapes the shape source does not supply, by shape id; an actor
-    /// shape missing from both draws a 1 m box, even when the slice is empty. `None` leaves
-    /// such actors undrawn.
-    pub open_model_props: Option<&'a [PropOpenModel]>,
     /// Open models for the shapes the scenery tree places, by shape id, used only when
     /// `shapes` is `None`; only ids the tree places take theirs, and a placed id with no row is
-    /// not placed. Its row wins over
-    /// `open_model_props` for an id that is both a placed shape and an actor's.
-    pub open_model_scenery: &'a [PropOpenModel],
+    /// not placed. Its row wins over [`SceneInputs::open_model_props`] for an id that is both a
+    /// placed shape and an actor's.
+    pub models: &'a [PropOpenModel],
     /// Open models of the `OP_TAP` hills, drawn from `anchors` where the tree places a hill
     /// whose shape `shapes` does not supply (issue #1928).
-    pub open_hills: &'a [OpenHill],
+    pub hills: &'a [OpenHill],
+}
+
+/// No map, scenery or open models, at `PLAYONE`'s scenery detail.
+impl Default for PlacedIsland<'_> {
+    fn default() -> Self {
+        Self {
+            map: None,
+            scenery: None,
+            scenery_detail: 1,
+            models: &[],
+            hills: &[],
+        }
+    }
 }
 
 /// Why a film scene could not be built.
@@ -447,13 +493,15 @@ pub struct SpriteDraw {
     pub centre: [f32; 3],
     /// Side of the square in metres.
     pub size: f32,
-    /// Index into [`SceneFrame::actors`] of the actor whose shape draws it.
+    /// Index into [`SceneFrame::actors`] of the actor whose shape draws it, or of the flown
+    /// plane whose explosion it is (`usize::MAX` when that plane is not drawn).
     pub actor: usize,
     /// The world's placements the scenery walk draws after this sprite's slot, as ascending
     /// indices into [`World::placements`]' records, only those the world draws
     /// ([`crate::world::PlacementRecords::slot_order`]; `research/playone-exe/scene-walk-actors.md`).
     /// `None` when the walk gives the slot no place: no world, no header or open-model sprite
-    /// extent for the slot's extent, or a node on its path that drops it.
+    /// extent for the slot's extent, or a node on its path that drops it; and for a flown
+    /// plane's explosion.
     pub after: Option<Vec<u32>>,
     /// The neighbouring frame the modern look fades this one with, by how far the bank word
     /// has gone through it; `None` for no fade. The other looks draw [`Self::image_id`] alone.
@@ -489,10 +537,11 @@ pub struct SceneFrame {
     /// ([`ActorDraw::shadow_only`]). Actors sharing a shape each get their own draw; there is
     /// no de-duplication.
     pub actors: Vec<ActorDraw>,
-    /// The images the actors' shapes draw at this tick, in actor order.
+    /// The images the actors' shapes draw at this tick, and a flown plane's explosion, in
+    /// actor order.
     pub sprites: Vec<SpriteDraw>,
     /// The explosions among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
-    /// ([`BlastDraw`], #1719 spike), in actor order.
+    /// ([`BlastDraw`], #1719 spike), and a flown plane's, in actor order.
     pub blasts: Vec<BlastDraw>,
     /// The smoke columns among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
     /// ([`SmokeDraw`]), in actor order.
@@ -523,6 +572,8 @@ struct FoundBlast {
     size: f32,
     word: u16,
     image_id: Option<u16>,
+    /// The age when the caller knows it; `None` reads it from the film's words.
+    age: Option<f32>,
 }
 
 /// A smoke puff [`FilmScene::sprite_draws`] found, before [`FilmScene::smoke`] gathers it into
@@ -538,6 +589,11 @@ pub enum WorldFrom {
     Resident(Box<World>),
     /// The scene has none: for a load that only wants its [`DetailSource`].
     Nothing,
+    /// The load builds it, seen also from these cameras.
+    ///
+    /// They are not the film's: they widen what the world places and which `RES` shapes are
+    /// decoded, but join no detail window. The features island ignores them.
+    Around(Vec<CameraTransform>),
 }
 
 /// What [`FilmScene::load_building`] built its world from, for a [`DetailSource`].
@@ -913,7 +969,7 @@ impl FilmScene {
         timeline: FilmTimeline,
         inputs: &SceneInputs<'_>,
     ) -> Result<(Self, SceneReport), SceneError> {
-        let detail = inputs.scenery_detail;
+        let detail = inputs.placed().scenery_detail;
         Self::load_building(timeline, inputs, detail, WorldFrom::Build, |_| ())
             .map(|(scene, report, ())| (scene, report))
     }
@@ -921,7 +977,7 @@ impl FilmScene {
     /// Like [`Self::load_with_timeline`], keeping what builds the worlds of the film's detail
     /// windows at up to `source_detail` ([`DetailSource::build`]).
     ///
-    /// The scene's own world is still built at `inputs.scenery_detail`, and `RES` files are
+    /// The scene's own world is still built at `inputs.world`'s scenery detail, and `RES` files are
     /// decoded for the greater of the two. `world` says where the scene's world comes from;
     /// the features island always builds it.
     ///
@@ -933,11 +989,12 @@ impl FilmScene {
         source_detail: u8,
         world: WorldFrom,
     ) -> Result<(Self, SceneReport, DetailSource), SceneError> {
-        let windowed = inputs.open_models.is_none();
+        let windowed = matches!(inputs.world, WorldSource::Placed(_));
+        let island = inputs.placed();
         Self::load_building(
             timeline,
             inputs,
-            source_detail.max(inputs.scenery_detail),
+            source_detail.max(island.scenery_detail),
             if windowed { world } else { WorldFrom::Build },
             |built| DetailSource {
                 anchors: built.anchors,
@@ -947,7 +1004,7 @@ impl FilmScene {
                     HashMap::new()
                 },
                 anchored: built.anchored,
-                open_hills: inputs.open_hills.to_vec(),
+                open_hills: island.hills.to_vec(),
                 light: built.light,
                 cameras: if windowed { built.cameras } else { Vec::new() },
             },
@@ -964,6 +1021,7 @@ impl FilmScene {
         keep: impl FnOnce(BuiltFrom<'_>) -> T,
     ) -> Result<(Self, SceneReport, T), SceneError> {
         let anchors = inputs.anchors.map_or_default(parse_anchor_table);
+        let island = inputs.placed();
 
         // `PLAYONE` lights every object from film variable 13 (`0x196C`); the light the
         // first slice sets is the film's. Shapes decode under it; an actor's own light,
@@ -985,7 +1043,11 @@ impl FilmScene {
             .iter()
             .map(|slice| slice.record.camera)
             .collect();
-        let path = CameraPath::new(&cameras);
+        let extra = match &world {
+            WorldFrom::Around(extra) => extra.as_slice(),
+            _ => &[],
+        };
+        let path = CameraPath::new(&[cameras.as_slice(), extra].concat());
         // The scenery's placements when choosing the shapes walked it already, and how long
         // that walk took, which counts toward the world build.
         let mut placements = None;
@@ -1002,11 +1064,11 @@ impl FilmScene {
                 let wanted = |present: &HashSet<u16>| {
                     let walk_started = Instant::now();
                     let (wanted, placed) =
-                        wanted_shapes(present, &actor_shapes, inputs.scenery, |scenery, models| {
+                        wanted_shapes(present, &actor_shapes, island.scenery, |scenery, models| {
                             place_props_among(scenery, models, &path.lod_spans, walk_detail)
                         });
                     // A walk at another detail places other props than the build's.
-                    if walk_detail == inputs.scenery_detail {
+                    if walk_detail == island.scenery_detail {
                         placements = placed;
                         walk_time = walk_started.elapsed();
                     }
@@ -1028,14 +1090,10 @@ impl FilmScene {
         };
 
         if inputs.shapes.is_none()
-            && let Some(scenery) = inputs.scenery
+            && let Some(scenery) = island.scenery
         {
             let placed = scenery_shape_ids(scenery).shapes;
-            for prop in inputs
-                .open_model_scenery
-                .iter()
-                .filter(|p| placed.contains(&p.id))
-            {
+            for prop in island.models.iter().filter(|p| placed.contains(&p.id)) {
                 decoded
                     .shapes
                     .entry(prop.id)
@@ -1043,7 +1101,7 @@ impl FilmScene {
             }
             // A hill is placed only if it has a shared model; the world draws each placement
             // from the anchors instead (`world::OpenHill`).
-            for hill in inputs.open_hills.iter().filter(|h| placed.contains(&h.id)) {
+            for hill in island.hills.iter().filter(|h| placed.contains(&h.id)) {
                 if let Some(prop) = hill.placed(&anchors, [0.0; 3]) {
                     decoded
                         .shapes
@@ -1060,12 +1118,12 @@ impl FilmScene {
         let mut materials = MaterialTable::default();
         let mut materials_dropped = adopt_materials(&mut materials, &mut decoded.shapes);
         let world_started = Instant::now();
-        let builds = matches!(world, WorldFrom::Build);
+        let builds = matches!(world, WorldFrom::Build | WorldFrom::Around(_));
         let world = if let WorldFrom::Resident(world) = world {
             Some(*world)
         } else if !builds {
             None
-        } else if let Some(features) = inputs.open_models {
+        } else if let WorldSource::Features(features) = inputs.world {
             // Lots stay clear of every point the film's cameras and actors pass through, so no
             // open model building swallows a shot or an actor.
             let clear: Vec<[f32; 3]> = timeline
@@ -1090,14 +1148,14 @@ impl FilmScene {
             build_world_placed(
                 &WorldInputs {
                     anchors: &anchors,
-                    map: inputs.map,
-                    scenery: inputs.scenery,
+                    map: island.map,
+                    scenery: island.scenery,
                     view_eyes: &path.eyes,
                     max_zoom: path.max_zoom,
                     lod_spans: &path.lod_spans,
-                    scenery_detail: inputs.scenery_detail,
+                    scenery_detail: island.scenery_detail,
                     anchored_shapes: &decoded.anchored,
-                    open_hills: inputs.open_hills,
+                    open_hills: island.hills,
                     light,
                 },
                 &decoded.shapes,
@@ -1167,7 +1225,8 @@ impl FilmScene {
 
     /// Plays against `world` from the next frame on, returning the world it replaces.
     ///
-    /// `world` comes from this scene's own load or [`DetailSource::build`], its shapes already
+    /// `world` comes from this scene's own load, [`DetailSource::build`] or another scene of
+    /// the same film ([`Self::into_detail_world`]), its shapes already
     /// held ([`Self::adopt_detail_shapes`]). A frame must be drawn with the world it was
     /// sampled from. A [`Self::set_override`] of a view-facing prop or a placement is dropped,
     /// its index naming the replaced world's occurrence; a slot's stays.
@@ -1287,7 +1346,7 @@ impl FilmScene {
     /// [`Self::frame`] draws it.
     #[must_use]
     pub fn frame_from(&self, tick: f32, camera: &CameraTransform) -> SceneFrame {
-        self.frame_with(tick, 0, None, Some(camera))
+        self.frame_with(tick, 0, None, Some(camera), None)
     }
 
     /// Samples the scene at `tick` with word `0x12` taking var 10's change over the
@@ -1296,7 +1355,66 @@ impl FilmScene {
     /// (`research/playone-exe/angle-bank.md` section 4.1).
     #[must_use]
     pub fn frame_spanned(&self, tick: f32, bank_span: u32, arm: Option<RotorArm>) -> SceneFrame {
-        self.frame_with(tick, bank_span, arm, None)
+        self.frame_with(tick, bank_span, arm, None, None)
+    }
+
+    /// [`Self::frame_from`] with `flown` in place of its slot, or beside the others where the
+    /// film has dropped it.
+    ///
+    /// The film's impact dust for that slot is left out, the film's fade is ignored (its day or
+    /// night kept), and a crash adds its explosion.
+    #[must_use]
+    pub fn frame_flown(
+        &self,
+        tick: f32,
+        camera: &CameraTransform,
+        flown: &FlownActor,
+    ) -> SceneFrame {
+        self.frame_with(tick, 0, None, Some(camera), Some(flown))
+    }
+
+    /// The height of the terrain at `p`'s `x` and `z`, of the surfaces there the one nearest
+    /// its height; 0 off the map and without a world.
+    #[must_use]
+    pub fn ground_height(&self, p: [f32; 3]) -> f32 {
+        let [x, y, z] = p;
+        self.world
+            .as_ref()
+            .map_or(0.0, |w| w.ground_plane(x, z, y).height_at(x, z))
+    }
+
+    /// Whether the surface at `p` is water: no terrain there, or a water colour painted there.
+    /// `false` without a world.
+    ///
+    /// Slower than [`Self::ground_height`], which it need not be asked with: ask at a touch.
+    #[must_use]
+    pub fn ground_is_water(&self, p: [f32; 3]) -> bool {
+        let Some(world) = &self.world else {
+            return false;
+        };
+        let [x, y, z] = p;
+        world.ground_colours(x, z, y).is_empty() || {
+            let ranks = world.ground_order.ranks(dos_axes(p));
+            self.ground_colour(p, &ranks).is_some_and(water_index)
+        }
+    }
+
+    /// The scene's world, with what another scene of the same film lacks to draw it
+    /// ([`Self::adopt_detail_shapes`], [`Self::swap_world`]); `None` without a world.
+    #[must_use]
+    pub fn into_detail_world(mut self) -> Option<DetailWorld> {
+        let world = self.world.take()?;
+        add_placed_extents(&mut self.placed_extents, &world, &self.shapes);
+        let facing: BTreeSet<u16> = world.view_facing.iter().map(|prop| prop.shape).collect();
+        let facing_shapes = facing
+            .into_iter()
+            .filter_map(|id| self.shapes.remove(&id).map(|shape| (id, shape)))
+            .collect();
+        Some(DetailWorld {
+            world,
+            facing_shapes,
+            placed_extents: self.placed_extents,
+        })
     }
 
     fn frame_with(
@@ -1305,9 +1423,10 @@ impl FilmScene {
         bank_span: u32,
         arm: Option<RotorArm>,
         camera: Option<&CameraTransform>,
+        flown: Option<&FlownActor>,
     ) -> SceneFrame {
         let world = self.world.is_some();
-        let Some(record) = self.timeline.sample(tick) else {
+        let Some(mut record) = self.timeline.sample(tick) else {
             return SceneFrame {
                 tick,
                 view: ViewCamera::default(),
@@ -1325,6 +1444,9 @@ impl FilmScene {
                 spin: SpinClock::default(),
             };
         };
+        if let Some(flown) = flown {
+            replace_slot(&mut record.actors, &flown.now);
+        }
         let camera = camera.unwrap_or(&record.camera);
         let eye = camera.eye;
         let heading = camera_heading(camera);
@@ -1338,7 +1460,13 @@ impl FilmScene {
         let previous_actors = self
             .timeline
             .sample((tick - SHADOW_PROBE_PREVIOUS_TICKS).max(0.0))
-            .map(|record| record.actors);
+            .map(|record| {
+                let mut actors = record.actors;
+                if let Some(flown) = flown {
+                    replace_slot(&mut actors, &flown.before);
+                }
+                actors
+            });
         let mut actors: Vec<ActorDraw> = record
             .actors
             .iter()
@@ -1442,8 +1570,14 @@ impl FilmScene {
                 bank: AngleBank::REST,
             });
         }
-        let (sprites, found, puffs) =
+        let (mut sprites, mut found, puffs) =
             self.sprite_draws(tick, camera, &record.actors, &actors, banks);
+        if let Some(flown) = flown
+            && let Some(blast) = flown.blast
+        {
+            let slot = (flown.now.actor_id, flown.now.shape_id);
+            self.add_flown_blast(slot, blast, &actors, &mut sprites, &mut found);
+        }
         let moving = if found.is_empty() && puffs.is_empty() {
             Vec::new()
         } else {
@@ -1455,13 +1589,19 @@ impl FilmScene {
             .map_or_default(|w| w.ground_order.ranks(dos_axes(camera.eye)));
         let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks);
         let smoke = self.smoke(&puffs, &actors, &view_facing, &moving);
-        let impacts = self.impact_draws(
+        let mut impacts = self.impact_draws(
             tick,
             &actors,
             &view_facing,
             previous_actors.as_deref(),
             &terrain_ranks,
         );
+        let mut palette = record.palette;
+        if let Some(flown) = flown {
+            impacts.retain(|draw| draw.impact.slot != flown.now.actor_id);
+            palette.brightness = PALETTE_CONTROL_FULL;
+            palette.saturation = PALETTE_CONTROL_FULL;
+        }
         // After the particles, whose solids already hold the placement it stands for.
         let mut view_facing = view_facing;
         view_facing.extend(self.placement_draw(eye, heading));
@@ -1476,7 +1616,7 @@ impl FilmScene {
             smoke,
             impacts,
             view_facing,
-            palette: record.palette,
+            palette,
             credits: self.timeline.credits_at(tick).cloned(),
             terrain_ranks,
             spin: SpinClock {
@@ -1492,6 +1632,57 @@ impl FilmScene {
                             .unwrap_or(0)
                     }),
             },
+        }
+    }
+
+    /// Adds the explosion of a flown plane, film slot `slot`: its cel to `sprites` when the
+    /// scene holds one, and, with [`Self::with_blasts`], itself to `found`; both kept in
+    /// actor order.
+    fn add_flown_blast(
+        &self,
+        slot: super::blast::BlastSlot,
+        blast: FlownBlast,
+        draws: &[ActorDraw],
+        sprites: &mut Vec<SpriteDraw>,
+        found: &mut Vec<FoundBlast>,
+    ) {
+        let source = DrawSource::Actor(slot.0);
+        // A plane whose shape the scene lacks is not drawn; its explosion still is.
+        let actor = draws
+            .iter()
+            .position(|d| d.source == source)
+            .unwrap_or(usize::MAX);
+        let image_id = blast_cel(&self.images, blast.age);
+        if self.blasts {
+            let at = found.partition_point(|b| b.actor <= actor);
+            found.insert(
+                at,
+                FoundBlast {
+                    slot,
+                    actor,
+                    // No shape holds this sprite, so no ordinal of one clashes with it.
+                    ordinal: u16::MAX,
+                    centre: blast.at,
+                    size: FLOWN_BLAST_SIZE,
+                    word: 0,
+                    image_id,
+                    age: Some(blast.age),
+                },
+            );
+        }
+        if let Some(image_id) = image_id {
+            let at = sprites.partition_point(|s| s.actor <= actor);
+            sprites.insert(
+                at,
+                SpriteDraw {
+                    image_id,
+                    centre: blast.at,
+                    size: FLOWN_BLAST_SIZE,
+                    actor,
+                    after: None,
+                    blend: None,
+                },
+            );
         }
     }
 
@@ -1541,6 +1732,7 @@ impl FilmScene {
                         size: sprite.size,
                         word: phase,
                         image_id,
+                        age: None,
                     });
                 }
                 if self.smoke && is_smoke(sprite) {
@@ -1609,7 +1801,10 @@ impl FilmScene {
                     centre: blast.centre,
                     size: blast.size,
                     word: blast.word,
-                    age: cache.words.age(blast.slot, tick).unwrap_or(0.0),
+                    age: blast
+                        .age
+                        .or_else(|| cache.words.age(blast.slot, tick))
+                        .unwrap_or(0.0),
                     image_id: blast.image_id,
                     ground_colour: self.ground_colour(blast.centre, ranks),
                     ground: self.ground_round(blast.centre, blast.size),
@@ -2928,14 +3123,9 @@ mod tests {
             film,
             shapes: None,
             anchors: None,
-            map: None,
-            scenery: None,
-            scenery_detail: 1,
+            world: WorldSource::default(),
             paint_actors: false,
-            open_models: None,
             open_model_props: None,
-            open_model_scenery: &[],
-            open_hills: &[],
         };
         assert!(matches!(
             FilmScene::load_within(&inputs, 1),

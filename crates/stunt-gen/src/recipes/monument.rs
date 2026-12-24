@@ -223,7 +223,7 @@ fn tank() -> BuildingParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
 
     #[test]
     fn monument_fills_its_box_within_its_budget() {
@@ -257,14 +257,7 @@ mod tests {
         Monument::build(&params, &site, &mut m);
         let mesh = m.finish_with(size, Monument::FIT);
         let radius = |colour: [u8; 3], high: bool| {
-            let points: Vec<[f32; 3]> = mesh
-                .triangles
-                .iter()
-                .zip(&mesh.corner_colours)
-                .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-                .filter(|(_, c)| **c == colour)
-                .map(|(corner, _)| *corner)
-                .collect();
+            let points = corners_in(&mesh, Colour(colour));
             let pick = |a: f32, b: f32| if high { a.max(b) } else { a.min(b) };
             let start = if high { f32::MIN } else { f32::MAX };
             let level = points.iter().map(|c| c[1]).fold(start, pick);

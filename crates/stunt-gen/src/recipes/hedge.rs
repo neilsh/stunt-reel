@@ -158,19 +158,14 @@ fn arm(a: [f32; 3], b: [f32; 3], along_z: bool, segments: u32, rng: &mut Rng) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     const CORNER: &str = r#"{ kind = "corner" }"#;
     const LINE: &str = r#"{ kind = "line" }"#;
 
     fn mesh(row: &str, size: [f32; 3], budget: u32) -> OpenModelMesh {
-        let site = Site {
-            size,
-            seed: 0,
-            budget,
-        };
-        build_row(Hedge::NAME, toml_row(row), &site).unwrap()
+        row_mesh::<Hedge>(row, size, 0, budget)
     }
 
     #[test]
