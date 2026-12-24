@@ -829,7 +829,7 @@ fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// The castle tower's arrow-slit and door-band paint, which the island palette draws blue-black.
+/// The castle tower's arrow-slit paint, which the island palette draws blue-black.
 const CASTLE_SLIT: Colour = Colour::rgb(38, 28, 26);
 /// The castle tower's shaft, batter and dressed stone: all on the warm grey anchor, which a
 /// lighter tone than the trim would leave for tan or blue-grey.
@@ -874,21 +874,8 @@ fn face_mark(bounds: Box3, a: f32, r: f32, u: f32, y0: f32, y1: f32) -> Solid {
     facing(&ring, [c, 0.0, s])
 }
 
-/// An arch outline in `(x, y)` box fractions: half-width `half` (times half the width), springing
-/// at `spring`, with a semicircular head of the same metre radius.
-fn arch_fractions(bounds: Box3, half: f32, spring: f32) -> Vec<[f32; 2]> {
-    let [w, h, _] = bounds.size();
-    let rise = 0.5 * half * w / h;
-    let mut out = vec![[0.5 - 0.5 * half, 0.0], [0.5 + 0.5 * half, 0.0]];
-    for k in 0..=6 {
-        let (s, c) = (PI * k as f32 / 6.0).sin_cos();
-        out.push([0.5 + 0.5 * half * c, spring + rise * s]);
-    }
-    out
-}
-
 /// Builds a round castle tower: a battered drum with a corbelled parapet and sunken floor,
-/// merlons, arrow slits and an arched door.
+/// merlons and arrow slits.
 fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // The drum: one closed loft up the outside, over the rim and down to the sunken floor,
     // capped across that floor (the last station) so the top stays open over it.
@@ -975,27 +962,6 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             CASTLE_SLIT,
         );
     }
-    // A gabled porch standing out of the battered foot on `+z`, and the arched door on its face.
-    let porch = [
-        [0.36, 0.0],
-        [0.64, 0.0],
-        [0.64, 0.23],
-        [0.5, 0.29],
-        [0.36, 0.23],
-    ];
-    if let Some(porch) = Solid::plate(bounds, Axis::Z, &porch, [0.88, 0.982]) {
-        add_solid(m, budget, porch, CASTLE_TRIM);
-    }
-    let door = arch_fractions(bounds, 0.16, 0.13);
-    if let Some(door) = Solid::plate(bounds, Axis::Z, &door, [0.97, 0.992]) {
-        add_solid(m, budget, door, swatch::DARK_WOOD);
-    }
-    // A dark iron band across the door: one painted quad on the box face, proud of the door.
-    let band_ring: Vec<[f32; 3]> = [[0.42, 0.087], [0.58, 0.087], [0.58, 0.113], [0.42, 0.113]]
-        .iter()
-        .map(|&[fx, fy]| bounds.point_at([fx, fy, 1.0]))
-        .collect();
-    add_solid(m, budget, facing(&band_ring, [0.0, 0.0, 1.0]), CASTLE_SLIT);
 }
 
 /// Extrudes the (x, y) fraction outline `points` between z fractions `za` and `zb`.
@@ -1559,8 +1525,8 @@ mod tests {
             "over the row budget"
         );
         assert!(
-            row.triangles.len() <= 310,
-            "over the 310-triangle bound: {}",
+            row.triangles.len() <= 260,
+            "over the 260-triangle bound: {}",
             row.triangles.len()
         );
     }
