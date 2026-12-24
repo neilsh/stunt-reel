@@ -1,6 +1,7 @@
 // Gathering the visitor's own files (#2416) from a drop, which may hold folders, or from the
 // folder and file pickers, as `OwnFile`s with their paths under what was given.
-import type { OwnFile } from "./files";
+import { isUsable, type OwnFile } from "./files";
+import type { FolderHandle } from "./folder";
 
 const fromFile = (file: File, path: string): OwnFile => ({
   path,
@@ -11,6 +12,26 @@ const fromFile = (file: File, path: string): OwnFile => ({
 /** Files chosen with a file input: a folder's (`webkitdirectory`) carry their relative paths. */
 export function chosenFiles(list: FileList): OwnFile[] {
   return [...list].map((file) => fromFile(file, file.webkitRelativePath || file.name));
+}
+
+/** The files of *folder*, at any depth, that `sortOwnFiles` can use, with the paths a file input gives. */
+export async function folderFiles(folder: FolderHandle, path = folder.name): Promise<OwnFile[]> {
+  const files: OwnFile[] = [];
+  for await (const entry of folder.values()) {
+    const at = `${path}/${entry.name}`;
+    if (entry.kind === "directory") files.push(...(await folderFiles(entry, at)));
+    else if (isUsable(at)) files.push(fromFile(await entry.getFile(), at));
+  }
+  return files;
+}
+
+/** The handle of a drop that is one folder, or null, also where the browser cannot ask to read it
+ *  again on a later visit. Call it before any `await`: the drop's items do not outlive the event. */
+export async function droppedFolder(data: DataTransfer): Promise<FolderHandle | null> {
+  const [item, ...others] = data.items as unknown as { getAsFileSystemHandle?(): Promise<{ kind: string } | null> }[];
+  if (others.length > 0) return null;
+  const handle = await item?.getAsFileSystemHandle?.().catch(() => null);
+  return handle?.kind === "directory" && "requestPermission" in handle ? (handle as FolderHandle) : null;
 }
 
 /** Every file of a drop, walking into any dropped folders. */
