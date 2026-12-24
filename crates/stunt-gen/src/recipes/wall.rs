@@ -162,7 +162,7 @@ const WINGS: [[f32; 2]; 2] = [[0.04, 0.10], [0.90, 0.96]];
 const FOOTLIGHTS: [f32; 4] = [0.2, 0.4, 0.6, 0.8];
 /// A footlight's width, as a fraction of the box width.
 const FOOTLIGHT_WIDTH: f32 = 0.04;
-/// The jersey barrier's dark drainage slots, paddle mounting feet and connector pins.
+/// The jersey barrier's dark drainage slots and connector pins.
 const BARRIER_DARK: Colour = Colour::hex(0x44_44_44);
 
 impl Recipe for Wall {
@@ -763,8 +763,8 @@ fn inward(mut solid: Solid) -> Solid {
     solid
 }
 
-/// Builds a concrete jersey barrier with drainage slots, spaced green anti-glare paddles on
-/// mounting feet, and connector pins on its ends.
+/// Builds a concrete jersey barrier with painted drainage slots, spaced green anti-glare
+/// paddles, and painted connector pins on its ends.
 fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // The New Jersey profile in (y, z), metres: full-depth foot, gentle then steep slopes, flat top.
     let yz = |fy: f32, fz: f32| {
@@ -781,7 +781,8 @@ fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         yz(0.23, 0.22),
         yz(0.10, 0.0),
     ];
-    // Inset a hair at each end so the connector pins can reach the box faces.
+    // Inset a hair at each end so the painted connector pins sit proud of the end faces
+    // but stay within the box.
     let x_lo = bounds.point_at([0.004, 0.0, 0.0])[0];
     let x_hi = bounds.point_at([0.996, 0.0, 0.0])[0];
     if let Ok(profile) = Profile::poly(&profile)
@@ -805,49 +806,25 @@ fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::GREEN,
         );
     }
-    // A mounting foot under each paddle, wider than the paddle in both x and z.
-    for k in 0..10 {
-        let cx = first_x + k as f32 * pitch + paddle_w / 2.0;
-        add_box(
-            m,
-            budget,
-            bounds,
-            [cx - 0.03, 0.54, 0.44],
-            [cx + 0.03, 0.565, 0.56],
-            BARRIER_DARK,
-        );
-    }
-    // Painted drainage slots in the foot, flush with each face (a hair proud so paint shows).
+    // Painted drainage slots in the foot, a hair proud of each face so the paint shows.
     for [x0, x1] in [[0.22, 0.34], [0.66, 0.78]] {
-        add_box(
-            m,
-            budget,
-            bounds,
-            [x0, 0.02, -0.0015],
-            [x1, 0.08, 0.015],
-            BARRIER_DARK,
-        );
-        add_box(
-            m,
-            budget,
-            bounds,
-            [x0, 0.02, 0.985],
-            [x1, 0.08, 1.0015],
-            BARRIER_DARK,
-        );
+        for (zf, normal) in [(-0.0015, [0.0, 0.0, -1.0]), (1.0015, [0.0, 0.0, 1.0])] {
+            let ring: Vec<[f32; 3]> = [[x0, 0.02], [x1, 0.02], [x1, 0.08], [x0, 0.08]]
+                .iter()
+                .map(|&[fx, fy]| bounds.point_at([fx, fy, zf]))
+                .collect();
+            add_solid(m, budget, facing(&ring, normal), BARRIER_DARK);
+        }
     }
-    // Two connector pins on each end face, one above the other on its centre line, reaching
-    // the box face and embedded in the concrete.
-    for [x0, x1] in [[0.0, 0.012], [0.988, 1.0]] {
+    // Two painted connector pins on each end face, one above the other on its centre line,
+    // on the box face and proud of the inset end.
+    for (xf, normal) in [(0.0, [-1.0, 0.0, 0.0]), (1.0, [1.0, 0.0, 0.0])] {
         for [y0, y1] in [[0.16, 0.22], [0.32, 0.38]] {
-            add_box(
-                m,
-                budget,
-                bounds,
-                [x0, y0, 0.47],
-                [x1, y1, 0.53],
-                BARRIER_DARK,
-            );
+            let ring: Vec<[f32; 3]> = [[y0, 0.47], [y1, 0.47], [y1, 0.53], [y0, 0.53]]
+                .iter()
+                .map(|&[fy, fz]| bounds.point_at([xf, fy, fz]))
+                .collect();
+            add_solid(m, budget, facing(&ring, normal), BARRIER_DARK);
         }
     }
 }
@@ -884,19 +861,17 @@ fn face_point(bounds: Box3, a: f32, radial: f32, u: f32, y: f32) -> [f32; 3] {
     ])
 }
 
-/// A flat plate on the face at angle `a`, between radii `r0` and `r1`, `u` half-width and
+/// A painted mark on the face at angle `a`: one quad at radius `r`, `u` half-width and
 /// heights `y0..y1`, all in shares of half the width or of the height.
-fn face_plate(bounds: Box3, a: f32, r0: f32, r1: f32, u: f32, y0: f32, y1: f32) -> Option<Solid> {
-    let ring = |r: f32| {
-        [
-            face_point(bounds, a, r, -u, y0),
-            face_point(bounds, a, r, u, y0),
-            face_point(bounds, a, r, u, y1),
-            face_point(bounds, a, r, -u, y1),
-        ]
-        .to_vec()
-    };
-    Solid::loft(&[ring(r0), ring(r1)], Caps::Both, SideShading::Faceted).ok()
+fn face_mark(bounds: Box3, a: f32, r: f32, u: f32, y0: f32, y1: f32) -> Solid {
+    let ring = [
+        face_point(bounds, a, r, -u, y0),
+        face_point(bounds, a, r, u, y0),
+        face_point(bounds, a, r, u, y1),
+        face_point(bounds, a, r, -u, y1),
+    ];
+    let (s, c) = a.sin_cos();
+    facing(&ring, [c, 0.0, s])
 }
 
 /// An arch outline in `(x, y)` box fractions: half-width `half` (times half the width), springing
@@ -913,9 +888,10 @@ fn arch_fractions(bounds: Box3, half: f32, spring: f32) -> Vec<[f32; 2]> {
 }
 
 /// Builds a round castle tower: a battered drum with a corbelled parapet and sunken floor,
-/// merlons, arrow slits, an arched door and a string course.
+/// merlons, arrow slits and an arched door.
 fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    // The drum: one closed loft up the outside, over the rim and down to the sunken floor.
+    // The drum: one closed loft up the outside, over the rim and down to the sunken floor,
+    // capped across that floor (the last station) so the top stays open over it.
     let stations: [[f32; 2]; 7] = [
         [0.0, 1.0],
         [0.16, 0.86],
@@ -925,12 +901,12 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.88, 0.78],
         [0.74, 0.78],
     ];
-    let mut rings: Vec<_> = stations
+    let rings: Vec<_> = stations
         .iter()
         .map(|&[y, r]| drum_ring(bounds, r, y))
         .collect();
-    rings.push(vec![bounds.point_at([0.5, 0.74, 0.5]); 12]);
-    if let Ok(drum) = Solid::loft(&rings, Caps::Start, SideShading::Faceted) {
+    if let Ok(drum) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+        // Six side bands, then the foot and sunken-floor caps (10 triangles each).
         let bands: [(Colour, usize); 7] = [
             (CASTLE_BASE, 24),
             (CASTLE_STONE, 24),
@@ -938,7 +914,7 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             (CASTLE_TRIM, 24),
             (CASTLE_TRIM, 24),
             (CASTLE_STONE, 24),
-            (CASTLE_BASE, 12),
+            (CASTLE_BASE, 20),
         ];
         let mut colours: Vec<[u8; 3]> = Vec::new();
         for (colour, count) in bands {
@@ -968,7 +944,8 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             add_solid(m, budget, merlon, CASTLE_TRIM);
         }
     }
-    // Arrow slits on four faces, alternating low and high, with a cross-bar each.
+    // Arrow slits on four faces, alternating low and high, with a cross-bar each: painted
+    // single quads a hair proud of the shaft face, the bar a hair prouder still.
     let shaft_face = 0.86 * DRUM_APOTHEM;
     let slits: [(f32, f32, f32); 4] = [
         (PI / 2.0, 0.34, 0.46),
@@ -977,29 +954,26 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         (0.0, 0.52, 0.64),
     ];
     for &(a, y0, y1) in &slits {
-        if let Some(slit) = face_plate(
-            bounds,
-            a,
-            shaft_face - 0.03,
-            shaft_face + 0.008,
-            0.032,
-            y0,
-            y1,
-        ) {
-            add_solid(m, budget, slit, CASTLE_SLIT);
-        }
+        add_solid(
+            m,
+            budget,
+            face_mark(bounds, a, shaft_face + 0.008, 0.032, y0, y1),
+            CASTLE_SLIT,
+        );
         let mid = f32::midpoint(y0, y1);
-        if let Some(bar) = face_plate(
-            bounds,
-            a,
-            shaft_face - 0.03,
-            shaft_face + 0.012,
-            0.075,
-            mid - 0.016,
-            mid + 0.016,
-        ) {
-            add_solid(m, budget, bar, CASTLE_SLIT);
-        }
+        add_solid(
+            m,
+            budget,
+            face_mark(
+                bounds,
+                a,
+                shaft_face + 0.012,
+                0.075,
+                mid - 0.016,
+                mid + 0.016,
+            ),
+            CASTLE_SLIT,
+        );
     }
     // A gabled porch standing out of the battered foot on `+z`, and the arched door on its face.
     let porch = [
@@ -1016,24 +990,12 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     if let Some(door) = Solid::plate(bounds, Axis::Z, &door, [0.97, 0.992]) {
         add_solid(m, budget, door, swatch::DARK_WOOD);
     }
-    // A dark iron band across the door.
-    add_box(
-        m,
-        budget,
-        bounds,
-        [0.42, 0.087, 0.985],
-        [0.58, 0.113, 1.0],
-        CASTLE_SLIT,
-    );
-    // The string course: a chamfered band proud of the shaft at `y` 0.66.
-    let course: [[f32; 2]; 4] = [[0.645, 0.84], [0.66, 0.905], [0.675, 0.905], [0.69, 0.84]];
-    let rings: Vec<_> = course
+    // A dark iron band across the door: one painted quad on the box face, proud of the door.
+    let band_ring: Vec<[f32; 3]> = [[0.42, 0.087], [0.58, 0.087], [0.58, 0.113], [0.42, 0.113]]
         .iter()
-        .map(|&[y, r]| drum_ring(bounds, r, y))
+        .map(|&[fx, fy]| bounds.point_at([fx, fy, 1.0]))
         .collect();
-    if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Faceted) {
-        add_solid(m, budget, band, CASTLE_TRIM);
-    }
+    add_solid(m, budget, facing(&band_ring, [0.0, 0.0, 1.0]), CASTLE_SLIT);
 }
 
 /// Extrudes the (x, y) fraction outline `points` between z fractions `za` and `zb`.
@@ -1506,7 +1468,11 @@ mod tests {
             row.triangles.len(),
             huge.triangles.len()
         );
-        assert!(row.triangles.len() <= 380, "over the row budget");
+        assert!(
+            row.triangles.len() <= 170,
+            "over the 170-triangle bound: {}",
+            row.triangles.len()
+        );
     }
 
     #[test]
@@ -1591,6 +1557,11 @@ mod tests {
         assert!(
             row.triangles.len() <= budget(54, 7) as usize,
             "over the row budget"
+        );
+        assert!(
+            row.triangles.len() <= 310,
+            "over the 310-triangle bound: {}",
+            row.triangles.len()
         );
     }
 
