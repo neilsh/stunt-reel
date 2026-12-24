@@ -62,6 +62,8 @@ emissive = [{ material = "windows", colour = [230, 160, 70] }]
 - A row that names a material the file lacks, or one with neither factor nor `colour`, fails to load; an `emissiveTexture` is ignored.
 - A scene holds 120 distinct materials past the built-in ones, one glow on two kinds of [ground](#ground) or two [sheens](#sheen) counting as two; `stuntreel` warns when they do not all fit, and the faces of the rest lose their whole material: glow, windows, ground kind and sheen.
 
+Under `--lamp-lights` a lamp lights only surfaces turned towards it, so a lamp's own housing and pole need a glow of their own.
+
 A face has the modern look's windows only when it asks ([windows](../modern-look-finishes.md#building-windows)); a `stunt-gen` recipe asks with `Look::Windows`, and a palette entry brings none.
 
 ## Sheen

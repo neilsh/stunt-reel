@@ -385,7 +385,9 @@ pub(super) fn upright(b: Box3, at: [f32; 2], y: [f32; 2], r: f32, top: f32, side
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
+    use crate::colour::LIGHTHOUSE_SHAFT_GLOW;
+    use crate::testing::{CheckOpts, check_recipe, materials_in, recipe_case, row_mesh, toml_row};
+    use stunt_core::contracts::EmissiveMaterial;
 
     const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
     const TOWER: &str = r#"{ kind = "devils_tower" }"#;
@@ -1022,6 +1024,15 @@ mod tests {
             "highest point z {}",
             top[2]
         );
+    }
+
+    #[test]
+    fn the_alcatraz_shaft_glows_at_night() {
+        for row in [ALCATRAZ, FAR] {
+            let glow = EmissiveMaterial::night(LIGHTHOUSE_SHAFT_GLOW);
+            let white = materials_in(&alcatraz(row, 2000), swatch::WHITE);
+            assert!(white.iter().any(|(_, _, m)| *m == glow), "{row}");
+        }
     }
 
     #[test]

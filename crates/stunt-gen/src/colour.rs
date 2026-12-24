@@ -98,6 +98,9 @@ impl<'de> Deserialize<'de> for Colour {
     }
 }
 
+/// The night glow of a lighthouse's white shaft, which lamp light leaves dark.
+pub(crate) const LIGHTHOUSE_SHAFT_GLOW: [u8; 3] = [122, 110, 86];
+
 /// Named role colours for recipes: ground, materials, greys, paint and plants; a recipe takes a role's colour from here.
 pub mod swatch {
     use super::Colour;

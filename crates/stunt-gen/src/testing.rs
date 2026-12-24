@@ -6,6 +6,7 @@
 )]
 
 use serde::de::DeserializeOwned;
+use stunt_core::contracts::EmissiveMaterial;
 use stunt_core::world::{OpenModelMesh, is_night_face};
 
 use crate::colour::Colour;
@@ -216,6 +217,25 @@ pub(crate) fn corners_in(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> 
         .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
         .filter(|(_, rgb)| **rgb == colour.0)
         .map(|(corner, _)| *corner)
+        .collect()
+}
+
+/// Each triangle of `mesh` wholly painted `colour`, with its material slot and that slot's
+/// material.
+pub(crate) fn materials_in(
+    mesh: &OpenModelMesh,
+    colour: Colour,
+) -> Vec<([[f32; 3]; 3], u8, EmissiveMaterial)> {
+    let table: Vec<EmissiveMaterial> = mesh.materials.slots().copied().collect();
+    mesh.triangles
+        .iter()
+        .zip(&mesh.corner_colours)
+        .enumerate()
+        .filter(|(_, (_, colours))| colours.iter().all(|rgb| *rgb == colour.0))
+        .map(|(at, ((corners, _), _))| {
+            let slot = mesh.material_slot(at);
+            (*corners, slot, table[usize::from(slot)])
+        })
         .collect()
 }
 
