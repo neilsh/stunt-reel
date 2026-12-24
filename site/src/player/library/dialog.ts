@@ -37,8 +37,8 @@ export class Library {
   private cached = new Map<string, number>();
   /** The ids of the films the visitor's own files hold. */
   private own = new Set<string>();
-  /** A chosen film is on its way; a second choice is ignored until it lands. */
-  private busy = false;
+  /** Counts choices, so a download that lands after a later one does not play. */
+  private choices = 0;
   /** Download all is running, which does not stop a film being chosen. */
   private bulk = false;
 
@@ -104,16 +104,23 @@ export class Library {
     return this.options.catalogue.films.find((f) => f.status === "kit" && f.name.toUpperCase() === `${name}.FLM`)?.id;
   }
 
-  /** Downloads (or reads from the cache), checks and plays film *id*. */
+  /** Takes note of a film chosen elsewhere: one still downloading here no longer plays. */
+  supersede(): void {
+    this.choices++;
+  }
+
+  /** Downloads (or reads from the cache), checks and plays film *id*, unless another is chosen first. */
   async choose(id: string): Promise<void> {
     const film = this.byId.get(id);
-    if (!film || this.busy) return;
+    if (!film) return;
     const blocked = unplayable(film, this.own);
     if (blocked) {
       this.options.say(`${film.name}: ${blocked}.`);
       return;
     }
     this.dialog.close();
+    this.supersede();
+    const choice = this.choices;
     if (this.own.has(id)) {
       this.played(film);
       this.options.playOwn(film);
@@ -124,7 +131,6 @@ export class Library {
       this.options.play(film, null, false);
       return;
     }
-    this.busy = true;
     try {
       let script = await this.options.cache.get(id).catch(() => null);
       let cached = script !== null;
@@ -133,13 +139,13 @@ export class Library {
         script = await downloadFilm(this.options.base, id, film.sha256);
         cached = await this.keep(id, script);
       }
+      if (choice !== this.choices) return;
       this.played(film);
       this.options.play(film, script, cached);
     } catch (error) {
+      if (choice !== this.choices) return;
       if (error instanceof FilmUnavailable) this.options.say(`${film.name} is not available on this site.`);
       else this.options.say(`Could not get ${film.name}: ${error instanceof Error ? error.message : error}`, true);
-    } finally {
-      this.busy = false;
     }
   }
 

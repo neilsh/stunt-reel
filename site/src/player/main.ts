@@ -1349,6 +1349,7 @@ async function takeOwnFiles(files: OwnFile[], folder: FolderHandle | Promise<Fol
   if (films.length === 1 && given) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
     if (given.all) shapesChoice = "own";
+    library?.supersede();
     filmSelect.value = `own:${ownFilms.indexOf(given)}`;
     keepAddress();
     await load();
@@ -1593,6 +1594,7 @@ async function main() {
   if (debug) wireInspector();
   setFps(fpsOn, fpsFlag);
   filmSelect.addEventListener("change", () => {
+    library?.supersede();
     keepAddress();
     void load();
   });
