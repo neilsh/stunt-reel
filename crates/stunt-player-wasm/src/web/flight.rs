@@ -1,6 +1,5 @@
 //! Flying a film's plane (#2499): the takeover, the world a flight draws in and the way back.
 
-use glam::Vec3;
 use stunt_core::contracts::CameraTransform;
 use stunt_core::scene::{DetailWorld, FilmScene, FlownActor, FlownBlast, SceneFrame};
 use stunt_core::world::World;
@@ -26,8 +25,8 @@ impl Flying {
         self.session.advance(
             film_seconds,
             wall_seconds,
-            |p: Vec3| scene.ground_height(p.to_array()),
-            |p: Vec3| scene.ground_is_water(p.to_array()),
+            |p| scene.ground_height(p.to_array()),
+            |p| scene.ground_is_water(p.to_array()),
         );
     }
 
@@ -77,7 +76,7 @@ impl Player {
             scene.timeline(),
             tick,
             |id| scene.shape_extent(id).map(|extent| extent.radius),
-            |p: Vec3| scene.ground_height(p.to_array()),
+            |p| scene.ground_height(p.to_array()),
         ) else {
             return false;
         };

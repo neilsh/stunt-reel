@@ -2510,7 +2510,6 @@ dependencies = [
 name = "stunt-player-wasm"
 version = "0.1.0"
 dependencies = [
- "glam",
  "js-sys",
  "stunt-audio",
  "stunt-core",
