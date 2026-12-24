@@ -182,7 +182,7 @@ const FERRY_WAVE: Colour = swatch::BLUE;
 const CALL_PALE: Colour = swatch::WALL;
 /// The call box housing's dark recess, a blue-black short of `swatch::BLACK`.
 const CALL_RECESS: Colour = Colour::rgb(0x2c, 0x30, 0x34);
-/// The bare metal of the signs' posts, braces and plate backs and the barricade's legs.
+/// The bare metal of the signs' posts and plate backs and the barricade's legs and struts.
 const SIGN_METAL: Colour = swatch::CHROME;
 /// The road and street signs' brackets, collars and cap.
 const SIGN_BRACKET: Colour = swatch::NAVY_GREY;
