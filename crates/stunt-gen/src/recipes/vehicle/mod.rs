@@ -294,6 +294,25 @@ impl Cx {
         self.features.contains(&feature)
     }
 
+    /// Makes the modern look reflect light off the vehicle's own materials in `pieces`: `glass`,
+    /// chrome and gold fittings, and `bodywork`, the colours of its glossy paint.
+    ///
+    /// An olive row is military and stays matt.
+    /// Call it before adding lamps, signs, loads or riders, which can share those colours.
+    pub(super) fn shine(&self, pieces: &mut [Model], bodywork: &[Colour], glass: Colour) {
+        if self.paint == Paint::Olive.colour() {
+            return;
+        }
+        for piece in pieces {
+            piece
+                .sheen(Sheen::Paint, |c| bodywork.iter().any(|b| b.0 == c))
+                .sheen(Sheen::Glass, |c| c == glass.0)
+                .sheen(Sheen::Metal, |c| {
+                    c == swatch::CHROME.0 || c == swatch::GOLD.0
+                });
+        }
+    }
+
     /// The sub-box whose edges are the `x`, `y` and `z` shares of `b`, or `b` itself on error.
     #[must_use]
     pub(super) fn at(&self, x: [f32; 2], y: [f32; 2], z: [f32; 2]) -> Box3 {
@@ -726,6 +745,7 @@ mod tests {
     use super::*;
     use crate::solid::{facet, unit};
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use stunt_core::contracts::Sheen;
     use stunt_core::world::OpenModelMesh;
 
     /// A row's parameters from its parts.
@@ -1395,6 +1415,95 @@ mod tests {
                 "{:?} has tyre vertices on the floor",
                 params.kind
             );
+        }
+    }
+
+    /// Drivers, riders and a taxi sign stay matt though they share a glossy paint.
+    #[test]
+    fn a_driver_rider_or_taxi_sign_in_the_paints_colour_stays_matt() {
+        let black = Some(Paint::Black);
+        let rows = [
+            (Kind::Dragster, Paint::Tan, black, Vec::new()),
+            (Kind::Formula, Paint::Tan, black, Vec::new()),
+            (Kind::Motorcycle, Paint::Tan, black, vec![Feature::Rider]),
+            (Kind::Sedan, Paint::White, None, vec![Feature::TaxiSign]),
+        ];
+        for (kind, paint, trim, features) in rows {
+            let params = row_params(kind, paint, trim, features);
+            let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+            let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
+            // Each face in the paint's colour: its top and its sheen.
+            let faces: Vec<(f32, Sheen)> = mesh
+                .corner_colours
+                .iter()
+                .zip(&mesh.triangles)
+                .enumerate()
+                .filter(|(_, (colours, _))| colours[0] == paint.colour().0)
+                .map(|(i, (_, (corners, _)))| {
+                    let top = corners.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+                    (top, slots[usize::from(mesh.material_slot(i))])
+                })
+                .collect();
+            let highest = faces.iter().map(|f| f.0).fold(f32::MIN, f32::max);
+            assert!(
+                faces
+                    .iter()
+                    .filter(|f| f.0 >= highest - 1e-4)
+                    .all(|f| f.1 == Sheen::Matt),
+                "{kind:?}: the head or sign shines"
+            );
+            assert!(
+                faces.iter().any(|f| f.1 == Sheen::Paint),
+                "{kind:?}: no glossy paint"
+            );
+        }
+    }
+
+    /// A formula car whose trim is the driver's skin colour: its wing shines, the head does not.
+    #[test]
+    fn a_tan_trimmed_formula_cars_driver_stays_matt() {
+        let params = row_params(Kind::Formula, Paint::White, Some(Paint::Tan), Vec::new());
+        let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+        let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
+        let tan: Vec<Sheen> = mesh
+            .corner_colours
+            .iter()
+            .enumerate()
+            .filter(|(_, colours)| colours[0] == Paint::Tan.colour().0)
+            .map(|(i, _)| slots[usize::from(mesh.material_slot(i))])
+            .collect();
+        assert!(tan.contains(&Sheen::Matt), "the head shines");
+        assert!(tan.contains(&Sheen::Paint), "the wing is matt");
+    }
+
+    /// Light bars and lamps stay matt on rows whose paint or trim is their colour.
+    #[test]
+    fn lamps_and_light_bars_in_the_paints_colour_stay_matt() {
+        let rows = [
+            row_params(Kind::Motorcycle, Paint::White, None, Vec::new()),
+            row_params(
+                Kind::Sedan,
+                Paint::White,
+                Some(Paint::Black),
+                vec![Feature::LightBar, Feature::Stripes],
+            ),
+        ];
+        for params in rows {
+            let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 4000);
+            let slots: Vec<_> = mesh.materials.slots().copied().collect();
+            let floor_of_bar = 0.92 * 1.5;
+            for (i, (corners, paint)) in mesh.triangles.iter().enumerate() {
+                let material = slots[usize::from(mesh.material_slot(i))];
+                // Palette entries 213 and 214 are the night-lit faces.
+                let glows = [213, 214].contains(paint);
+                let bar = params.features.contains(&Feature::LightBar)
+                    && corners.iter().all(|p| p[1] >= floor_of_bar);
+                assert!(
+                    material.sheen == Sheen::Matt || !(glows || bar),
+                    "{:?}: a lamp or light bar shines",
+                    params.kind
+                );
+            }
         }
     }
 

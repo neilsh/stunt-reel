@@ -3129,6 +3129,9 @@ const GLASS_BODY: f32 = 0.95;
 const METAL_NEUTRAL: f32 = 0.75;
 // The same for glass, so a pane under a blue sky does not turn sky blue.
 const GLASS_NEUTRAL: f32 = 0.75;
+// How far glossy paint tints its reflection with its own colour, per unit of the paint's chroma,
+// so red paint stays red and white and black paint reflect the sky's own colour.
+const PAINT_TINT: f32 = 2.0;
 // How far a highlight's colour goes from the sun's entry to white of the same brightness.
 const GLINT_WHITE: f32 = 0.7;
 
@@ -3139,7 +3142,7 @@ fn modern_sheen_kind(in: ModernVertexOutput) -> f32 {
 // `lit`, the colour of a face of sheen `kind` and unit normal `n` showing the eye-relative point
 // `surface`, with the sky it reflects (no sun glow and no objects) and the sun's highlight, of
 // which `sun` in `0..1` of the direct sun reaches it. `paint` is its unlit colour, which tints
-// metal. A matt face, and one with no normal, is returned as it came.
+// metal and glossy paint. A matt face, and one with no normal, is returned as it came.
 fn modern_sheen(
     lit: vec3<f32>,
     paint: vec3<f32>,
@@ -3168,7 +3171,10 @@ fn modern_sheen(
         let grey = vec3<f32>(dot(world, vec3<f32>(0.2126, 0.7152, 0.0722)));
         colour = mix(lit * GLASS_BODY, mix(world, grey, GLASS_NEUTRAL), share);
     } else {
-        colour = lit + share * world * (1.0 - lit);
+        let peak = max(max(paint.r, max(paint.g, paint.b)), 0.05);
+        let chroma = peak - min(paint.r, min(paint.g, paint.b));
+        let tint = mix(vec3<f32>(1.0), paint / peak, clamp(PAINT_TINT * chroma, 0.0, 1.0));
+        colour = lit + share * world * tint * (1.0 - lit);
     }
     let up = smoothstep(0.0, 0.1, modern.sun.y);
     if (dot(n, modern.sun.xyz) > 0.0 && up > 0.0) {

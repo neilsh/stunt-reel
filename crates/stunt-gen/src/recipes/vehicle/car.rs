@@ -248,19 +248,15 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
 
     if cx.is_patrol() {
         pieces.extend(patrol_pillars(cx));
-        // Before the light bar and lamps, which share the paint's white and black.
-        for piece in &mut pieces {
-            piece
-                .sheen(Sheen::Paint, |c| c == cx.paint.0 || c == cx.trim.0)
-                .sheen(Sheen::Glass, |c| c == swatch::GLASS.0)
-                .sheen(Sheen::Metal, |c| c == swatch::CHROME.0);
-        }
     }
+    // Before the light bar and lamps, which share a patrol car's white and black.
+    cx.shine(&mut pieces, &[cx.paint, cx.trim], glass_colour);
 
     if cx.light_bar {
         pieces.push(roof_light_bar(cx, 0.84, 0.44));
     }
 
+    let stripes = pieces.len();
     if cx.has(Feature::Stripes) {
         for x in [[0.0, 0.03], [0.97, 1.0]] {
             for y in [[0.38, 0.43], [0.46, 0.48]] {
@@ -307,6 +303,9 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
         for x in [[0.0, 0.03], [0.97, 1.0]] {
             pieces.push(box_piece(cx, x, [0.49, 0.64], [0.40, 0.57], cx.trim));
             pieces.push(box_piece(cx, x, [0.51, 0.62], [0.42, 0.55], cx.paint));
+        }
+        if let Some(added) = pieces.get_mut(stripes..) {
+            cx.shine(added, &[cx.paint, cx.trim], glass_colour);
         }
     }
 
@@ -653,6 +652,7 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
             swatch::BLACK,
         ));
     }
+    cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     if cx.is_patrol() {
         pieces.extend(patrol_badges(cx));
     }
@@ -666,11 +666,14 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
 /// A long sedan with a stretched cabin and three side-window bays.
 pub(super) fn limo(cx: &Cx) -> Vec<Model> {
     let mut pieces = sedan_shape(cx, true);
+    let mut pillars = Vec::new();
     for x in [[0.055, 0.07], [0.93, 0.945]] {
         for z in [[0.35, 0.37], [0.62, 0.66]] {
-            pieces.push(box_piece(cx, x, [0.56, 0.74], z, cx.paint));
+            pillars.push(box_piece(cx, x, [0.56, 0.74], z, cx.paint));
         }
     }
+    cx.shine(&mut pillars, &[cx.paint], swatch::GLASS);
+    pieces.extend(pillars);
     pieces.push(box_piece(
         cx,
         [0.32, 0.68],
@@ -894,6 +897,7 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
             ));
         }
     }
+    cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     pieces.push(lamps(cx, [0.265, 0.315]));
     pieces
 }
@@ -983,6 +987,7 @@ pub(super) fn supercar(cx: &Cx) -> Vec<Model> {
         [0.02, 0.12],
         swatch::BLACK,
     ));
+    cx.shine(&mut pieces, &[cx.paint], swatch::GLASS);
     for x in [[0.235, 0.315], [0.685, 0.765]] {
         pieces.push(night_box_piece(
             cx,
