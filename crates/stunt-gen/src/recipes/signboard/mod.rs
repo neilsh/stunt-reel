@@ -1,8 +1,9 @@
 //! Signboard props.
 //!
 //! A scoreboard, a framed notice board (#2341), a gantry (#2353), a ferry sign (#2869), an
-//! airport sign and an emergency call box (#3086), a give-way sign (#2949), and a road sign, a
-//! street-name sign, a highway board and a road barricade (#3448).
+//! airport sign and an emergency call box (#3086), a give-way sign (#2949), a road sign, a
+//! street-name sign, a highway board and a road barricade (#3448), and a roadside board, a
+//! pointing hand and a totem pole (#3449).
 //!
 //! Each kind builds from closed flat-shaded solids in the final box orientation;
 //! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
@@ -14,6 +15,10 @@ use stunt_core::contracts::{Activation, EmissiveMaterial};
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::{rod, taper_box};
+
+mod hand;
+mod roadside;
+mod totem;
 
 /// The signboard recipe.
 #[derive(Clone, Copy, Debug)]
@@ -47,6 +52,30 @@ pub enum Kind {
     HighwayBoard,
     /// A small A-frame road barrier with a stop octagon on top of `+z`.
     Barricade,
+    /// A peak-topped board on two posts with a cup pictogram and word bars on both faces.
+    RoadsideBoard,
+    /// A giant cuffed hand, its `style` saying the pose, its fingers toward `front`.
+    Hand,
+    /// A carved totem pole with two pairs of wings, its features toward `+z`.
+    Totem,
+}
+
+/// The pose of a hand, or the wing layout of a totem.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// A hand with its forefinger stretched out.
+    Point,
+    /// A totem with a long upper pair of wings and a short lower pair.
+    Paired,
+}
+
+/// The colour scheme of a totem.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Scheme {
+    /// Tan wood, grey-green upper wings and red lower wings.
+    Tan,
 }
 
 /// The shape of a road sign's plate.
@@ -112,7 +141,7 @@ pub struct Params {
     #[serde(default)]
     pub features: Vec<Feature>,
     /// The side a call box's telephone housing faces; absent means `w`. A highway board's
-    /// lettered face looks this way, and it is required there.
+    /// lettered face looks this way and a hand's fingers point this way, and both require it.
     #[serde(default)]
     pub front: Option<Side>,
     /// A road sign's plate shape; required for a road sign and rejected elsewhere.
@@ -121,6 +150,12 @@ pub struct Params {
     /// A road sign's pictogram; required for a road sign and rejected elsewhere.
     #[serde(default)]
     pub symbol: Option<Pictogram>,
+    /// A hand's pose or a totem's wings; required for both and rejected elsewhere.
+    #[serde(default)]
+    pub style: Option<Style>,
+    /// A totem's colour scheme; required for a totem and rejected elsewhere.
+    #[serde(default)]
+    pub colours: Option<Scheme>,
 }
 
 /// The scoreboard's green legs.
@@ -228,6 +263,9 @@ impl Recipe for Signboard {
                 highway_board(bounds, &mut budget, m, p.front.unwrap_or(Side::W));
             }
             Kind::Barricade => barricade(bounds, &mut budget, m),
+            Kind::RoadsideBoard => roadside::build(bounds, &mut budget, m),
+            Kind::Hand => hand::build(bounds, &mut budget, m, p.front.unwrap_or(Side::E)),
+            Kind::Totem => totem::build(bounds, &mut budget, m, p.colours.unwrap_or(Scheme::Tan)),
         }
     }
 
@@ -278,27 +316,44 @@ impl Recipe for Signboard {
                 ));
             }
         }
+        let styled = matches!(
+            (p.kind, p.style),
+            (Kind::Hand, Some(Style::Point)) | (Kind::Totem, Some(Style::Paired))
+        );
+        if matches!(p.kind, Kind::Hand | Kind::Totem) && !styled {
+            return Err(RecipeError::invalid("a hand or totem needs its own style"));
+        }
+        if p.style.is_some() && !styled {
+            return Err(RecipeError::invalid("style is only for a hand or a totem"));
+        }
+        if p.colours.is_some() != (p.kind == Kind::Totem) {
+            return Err(RecipeError::invalid(
+                "colours are for a totem, which needs them",
+            ));
+        }
         match p.kind {
             Kind::CallBox => {
                 if matches!(p.front, Some(Side::N | Side::S)) {
                     return Err(RecipeError::invalid("front must be w or e for a call box"));
                 }
             }
-            Kind::HighwayBoard => match p.front {
+            Kind::HighwayBoard | Kind::Hand => match p.front {
                 Some(Side::E | Side::W) => {}
                 Some(Side::N | Side::S) => {
                     return Err(RecipeError::invalid(
-                        "front must be w or e for a highway board",
+                        "front must be w or e for a highway board or a hand",
                     ));
                 }
                 None => {
-                    return Err(RecipeError::invalid("a highway board needs a front"));
+                    return Err(RecipeError::invalid(
+                        "a highway board or hand needs a front",
+                    ));
                 }
             },
             _ => {
                 if p.front.is_some() {
                     return Err(RecipeError::invalid(
-                        "front is only for a call box or a highway board",
+                        "front is only for a call box, a highway board or a hand",
                     ));
                 }
             }

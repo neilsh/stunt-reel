@@ -85,7 +85,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/line.rs`](src/recipes/line.rs) | Line props, such as power-line spans, built in the box's own orientation. |
 | [`recipes/prod_tool.rs`](src/recipes/prod_tool.rs) | The film set's own markers: white rectangle frames and balls. |
 | [`recipes/pole.rs`](src/recipes/pole.rs) | Pole props such as traffic lights, lamps and utility poles, built in the final box orientation. |
-| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation, the two-faced ferry sign, the emergency call box and the give-way sign. |
+| [`recipes/signboard/`](src/recipes/signboard/mod.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation, the two-faced ferry sign, the emergency call box, the give-way sign, a roadside board, a pointing hand and a totem pole. |
 | [`recipes/stadium.rs`](src/recipes/stadium.rs) | Stadium structures, built at yaw 0 in the box as given, with `front` turning the plan. |
 | [`recipes/stonehenge.rs`](src/recipes/stonehenge.rs) | Stonehenge's sarsens, trilithons and fallen stones, authored on the top view with `+z` north and `-x` east. |
 | [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants and hills joined by a road. |

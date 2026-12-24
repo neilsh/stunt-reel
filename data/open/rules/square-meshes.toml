@@ -6,7 +6,6 @@ names = [
     "animal:bird:grey:z:t",
     "arch",
     "arch:tan",
-    "billboard:brown:grey:2:lines-gold",
     "bridge:arch:half",
     "bridge:cable",
     "bridge:cable:fall",

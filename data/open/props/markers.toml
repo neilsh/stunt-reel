@@ -46,7 +46,6 @@ generator = "flag:bands-v:black-yellow-red"
 [[prop]]
 id = 0x3D09
 solid = true
-generator = "billboard:brown:grey:2:lines-gold"
 
 [[prop]]
 id = 0x3D0A
@@ -394,7 +393,6 @@ generator = "flag:plain:red"
 [[prop]]
 id = 0x3D4B
 solid = true
-generator = "marker:hand:point"
 
 [[prop]]
 id = 0x3D4C
@@ -449,7 +447,6 @@ generator = "marker:hand:thumb"
 [[prop]]
 id = 0x3D56
 solid = true
-generator = "marker:totem"
 
 [[prop]]
 id = 0x3D57

@@ -61,6 +61,12 @@ yaw = 0
 params = { kind = "scoreboard", features = ["pennants", "lit"] }
 
 [[recipe]]
+id = 0x3D09                    # roadside board on two posts (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "roadside_board" }
+
+[[recipe]]
 id = 0x3D0A                    # green airport sign with an aeroplane and an up arrow (#3086)
 recipe = "signboard"
 params = { kind = "airport_sign" }
@@ -146,6 +152,12 @@ recipe = "signboard"
 params = { kind = "road_sign", plate = "square", symbol = "no_uturn" }
 
 [[recipe]]
+id = 0x3D4B                    # giant pointing hand, finger east (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "hand", style = "point", front = "e" }
+
+[[recipe]]
 id = 0x3D4C                    # square turn-right road sign
 recipe = "signboard"
 params = { kind = "road_sign", plate = "square", symbol = "turn_right" }
@@ -164,6 +176,12 @@ params = { kind = "road_sign", plate = "octagon", symbol = "words" }
 id = 0x3D51                    # street-name blades at right angles on one post
 recipe = "signboard"
 params = { kind = "street_name" }
+
+[[recipe]]
+id = 0x3D56                    # winged totem pole (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "totem", style = "paired", colours = "tan" }
 
 [[recipe]]
 id = 0x3D5B                    # diamond bend-left road sign
