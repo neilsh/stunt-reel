@@ -40,7 +40,7 @@ fn control_opcodes_consume_their_operands() {
     let mut film = Vec::from(&b"FILM"[..]);
     let mut slice0 = Vec::new();
 
-    // 0x9B: max_obj operand, consumed even though this evaluator does not track it.
+    // 0x9B: max_obj operand.
     slice0.push(0x9B);
     slice0.push(5);
 
@@ -296,6 +296,7 @@ fn test_dos_to_i1_helpers() {
 fn the_view_slot_is_listed_only_when_its_shadow_is_queued() {
     let listed = |type_flags: u8, shape_id: u16, active: bool| {
         let mut player = FlmPlayer::new(b"FILM").unwrap();
+        player.max_obj = 4;
         player.view_obj = 2;
         // A second, ordinary actor, so that an empty list means the view slot was dropped.
         player.slots[3] = SlotState {
@@ -481,6 +482,7 @@ fn the_view_ignores_the_low_four_bits_of_its_angle_words() {
 #[test]
 fn slot_one_with_another_shape_is_not_named_fokker() {
     let mut player = FlmPlayer::new(b"FILM").unwrap();
+    player.max_obj = 2;
     player.slots[1] = SlotState {
         active: true,
         type_flags: SIF_EXISTS | SIF_DRAW,
@@ -489,4 +491,104 @@ fn slot_one_with_another_shape_is_not_named_fokker() {
     };
     let (record, _) = player.evaluate_slice(Vec::new());
     assert_eq!(record.actors[0].model_name, "ACTOR_1");
+}
+
+/// The ids of the actors the player's next slice lists.
+fn step_actor_ids(player: &mut FlmPlayer<'_>) -> Vec<u32> {
+    let slice = player.step_slice().expect("slice");
+    slice.record.actors.iter().map(|a| a.actor_id).collect()
+}
+
+/// A create of `slot` with `type_flags`, its angles keyed per slice, at the origin when not
+/// its position; the shape is read only when `type_flags` draws.
+fn create(slot: u8, type_flags: u8, shape_id: u16) -> Vec<u8> {
+    let mut op = vec![slot, type_flags];
+    if type_flags & SIF_DRAW != 0 {
+        op.extend_from_slice(&shape_id.to_le_bytes());
+    }
+    if type_flags & SIF_MOVES == 0 {
+        op.extend_from_slice(&[0; 12]);
+    }
+    assert_ne!(type_flags & SIF_ROTATES, 0);
+    op
+}
+
+const DRAWN: u8 = SIF_EXISTS | SIF_DRAW | SIF_MOVES | SIF_ROTATES;
+
+/// `PLAYONE`'s scene walk skips a slot without the draw bit (`0x1E13`).
+#[test]
+fn a_slot_recreated_without_draw_is_not_listed_until_redrawn() {
+    for hidden in [
+        SIF_EXISTS | SIF_ROTATES,
+        SIF_EXISTS | SIF_MOVES | SIF_ROTATES,
+    ] {
+        let mut film = Vec::from(&b"FILM"[..]);
+        let mut first = vec![0x9B, 8];
+        first.extend(create(1, DRAWN, 7));
+        first.push(0xFF);
+        push_slice(&mut film, &first);
+        push_slice(&mut film, &[create(1, hidden, 0), vec![0xFF]].concat());
+        push_slice(&mut film, &[create(1, DRAWN, 7), vec![0xFF]].concat());
+
+        let mut player = FlmPlayer::new(&film).unwrap();
+        assert_eq!(step_actor_ids(&mut player), [1]);
+        assert_eq!(
+            step_actor_ids(&mut player),
+            [0_u32; 0],
+            "flags {hidden:#04x}"
+        );
+        assert_eq!(step_actor_ids(&mut player), [1]);
+    }
+}
+
+/// `max_obj` (`0x9B`) is the walk's loop count (`0x1E0A`, `0x1E3A`), 0 at film start.
+#[test]
+fn only_the_slots_below_max_obj_are_listed() {
+    let mut film = Vec::from(&b"FILM"[..]);
+    let mut first = [create(2, DRAWN, 7), create(3, DRAWN, 7)].concat();
+    first.push(0xFF);
+    push_slice(&mut film, &first);
+    push_slice(&mut film, &[0x9B, 3, 0xFF]);
+    push_slice(&mut film, &[0x9B, 4, 0xFF]);
+
+    let mut player = FlmPlayer::new(&film).unwrap();
+    assert_eq!(step_actor_ids(&mut player), [0_u32; 0]);
+    assert_eq!(step_actor_ids(&mut player), [2]);
+    assert_eq!(step_actor_ids(&mut player), [2, 3]);
+}
+
+/// A slot the walk does not draw is still a camera to view through.
+#[test]
+fn a_slot_past_max_obj_and_without_draw_is_still_a_camera() {
+    let mut film = Vec::from(&b"FILM"[..]);
+    let mut first = vec![0x9B, 1];
+    first.extend(create(5, SIF_EXISTS | SIF_ROTATES, 0));
+    first.extend([0x95, 0xFF]);
+    push_slice(&mut film, &first);
+
+    let mut player = FlmPlayer::new(&film).unwrap();
+    let slice = player.step_slice().unwrap();
+    assert!(slice.record.actors.is_empty());
+    assert_eq!(player.take_cameras()[0].slots.len(), 1);
+}
+
+/// Between two slices a switched-off actor goes as a deleted one does: it holds still and is
+/// gone from the midpoint.
+#[test]
+fn a_switched_off_slot_goes_at_the_midpoint_as_a_deleted_one_does() {
+    let deleted = vec![0x01, 0];
+    let hidden = create(1, SIF_EXISTS | SIF_MOVES | SIF_ROTATES, 0);
+    for gone in [deleted, hidden] {
+        let mut film = Vec::from(&b"FILM"[..]);
+        let mut first = vec![0x9B, 2];
+        first.extend(create(1, DRAWN, 7));
+        first.push(0xFF);
+        push_slice(&mut film, &first);
+        let second = [gone, vec![0xFF]].concat();
+        push_slice_with_duration(&mut film, u16::try_from(first.len()).unwrap(), 10, &second);
+
+        let timeline = FilmTimeline::from_bytes(&film).expect("timeline");
+        assert_eq!(timeline.sample(4.0).unwrap().actors.len(), 1);
+        assert!(timeline.sample(5.0).unwrap().actors.is_empty());
+    }
 }

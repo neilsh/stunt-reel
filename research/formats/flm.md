@@ -173,7 +173,7 @@ Carried by Object Lifecycle opcodes (`0x00..0x3F`):
 | Bit | Mask | Name | Meaning |
 | :---: | :---: | :--- | :--- |
 | 0 | `0x01` | `SIF_EXISTS` | Slot is active in the scene; if cleared, the object is destroyed/culled. |
-| 1 | `0x02` | `SIF_DRAW` | Object binds a 3D `.SOD` mesh (`shape_id: u16`); if cleared, it is an invisible camera rig or locator. |
+| 1 | `0x02` | `SIF_DRAW` | Object binds a 3D `.SOD` mesh (`shape_id: u16`); if cleared, it is an invisible camera rig or locator, which `PLAYONE`'s scene walk skips ([`actor-shadow.md` § 1](../playone-exe/actor-shadow.md#1-the-scene-walk-queues-a-shadow)). |
 | 2 | `0x04` | `SIF_SHADOW` | Object casts a flat-shaded projected ground shadow. |
 | 3 | `0x08` | `SIF_MOVES` | Position changes per slice through `interp`; if cleared, it is a fixed keyframe. |
 | 4 | `0x10` | `SIF_ROTATES` | Rotation changes per slice through `interp`; if cleared, it is a fixed keyframe. |
@@ -192,7 +192,7 @@ All rows `[Established]`.
 | `0x90`–`0x97` | Camera | `view_obj` | None (slot in opcode) | Selects the active camera viewpoint `view_obj = c & 0x0F` (0..7); **triggers an instantaneous camera cut** (`cut_from_previous = true`, `[I4]`). |
 | `0x98` | UI | `credits_clear`| None | Clears the on-screen credit/title overlay. |
 | `0x99` | UI | `credits_set` | `line1: cstr`, `line2: cstr` (null-terminated) | Draws a two-line credit banner centred in the view in `PFONT.BIN` ([`pfont.md` § 3.2](auxiliary/pfont.md#32-drawing-the-credits)). |
-| `0x9B` | Object | `max_obj` | `max_obj: u8` | Sets the highest object slot scanned for rendering and updates. |
+| `0x9B` | Object | `max_obj` | `max_obj: u8` | Sets how many slots `PLAYONE`'s scene walk draws, slots 0 to `max_obj - 1`; 0 at film start ([`actor-shadow.md` § 1](../playone-exe/actor-shadow.md#1-the-scene-walk-queues-a-shadow)). |
 | `0x9C` | Audio | `sound` | `arg1: u8` (flags), `arg2: u16` (sample chunk id) | Starts a sound (§ 3.6). |
 | `0xA0`–`0xBF` | Control | `before` | `before_value: u16` | Records the previous value of `nextvar[c & 0x1F]` for backward scrubbing in the film editor. `PLAYONE` accepts only `0xA0`–`0xAF` (`c & 0x0F`); `0xB0`–`0xBF` hit `int3` in its handler. |
 | `0xFF` | Control | `slice_end` | None | Ends the current time slice. |
