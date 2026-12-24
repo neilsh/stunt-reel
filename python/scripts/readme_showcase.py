@@ -20,7 +20,7 @@ from pathlib import Path
 SIZE_CAP_BYTES = 5 * 1024 * 1024
 TICKS_PER_SECOND = 50
 TICK_ORIGIN = 4
-# Bloom, detail, grade and vignette are on by default now; only the opt-in sun-shadows is passed (clouds stays off).
+# Bloom, detail, grade and cel shading are on by default; only the opt-in sun-shadows is passed (clouds stays off).
 MODERN_EXTRAS = "sun-shadows"
 FPS = 25
 

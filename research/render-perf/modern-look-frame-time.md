@@ -11,6 +11,7 @@ sidebar_label: "Modern-look frame time"
 ## 1. How it is measured
 
 `mise run modern-bench` renders a 300-tick span centred in each reference film's capture with `--headless --look modern --software-only`, as stills (`--at-ticks`, 320×200), once per variant: `defaults`, each opt-in effect on (`--clouds`, `--sun-shadows`) and each default effect off (`--no-detail`, `--no-grade`, `--no-vignette`, `--no-bloom`, `--no-antialias`).
+Since cel shading became a default (PR #3266), the bench runs `--no-cel` in place of `--no-vignette`; the figures below predate it.
 It runs one untimed warm-up round, then three timed rounds in rotating order, waiting before each timed run for the machine to be at most 10% busy as `mise run ab` does ([`lavapipe-timing-noise.md`](lavapipe-timing-noise.md)).
 A cell is the median `--report-timing` loop time over its span's 300 frames; the loop includes writing each still.
 In this run the runner's log (not the figures file) showed other processes using 0% to 2% of the CPUs and no render was retried; in the run before it one render (`BALLOON`, `--no-bloom`) exited on `SIGSEGV` after 85 runs and passed on three reruns, so the bench now reruns a failed render once and lists it under `retries`.
@@ -38,6 +39,7 @@ Ten of these cells moved more than both their own and `defaults`' run spreads: `
 ## 3. Using it as a baseline
 
 `mise run modern-bench -- --out DIR --baseline research/render-perf/modern-look-frame-time.json` exits 1 when a cell's ms/frame rose more than `--margin` (default `20%`, about twice the `9.6%` quiet-machine spread in [`lavapipe-timing-noise.md`](lavapipe-timing-noise.md) § 1) over this run's; `--compare FILE --baseline FILE` checks two figures files without rendering.
+The stored figures predate default cel shading, so their `defaults` and `no-` cells are not a like-for-like baseline for a current tree.
 Compare only runs on the same machine class: the figures are of one cloud VM, and 6 of `land`'s 8 cells spread more than the margin here, so a `land` flag needs a rerun before it counts.
 
 ## 4. Open-model road pieces (`#2015`)

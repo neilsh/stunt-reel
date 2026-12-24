@@ -62,7 +62,8 @@ PANEL = (320, 200)
 #: The viewer-only looks ``--sharp`` renders at the scaled panel size.
 SHARP_LOOKS = frozenset({"diagnostic", "modern"})
 #: The ``stuntreel`` switches ``--modern-extras`` may pass, each a ``--look modern`` flag: the
-#: opt-in extras, and the ``no-`` switches that turn off a finish the modern look has by default.
+#: opt-in extras, and the ``no-`` switches that turn off a finish the modern look has by default
+#: (``no-vignette`` acts only beside ``no-cel``, which draws the vignette).
 MODERN_EXTRAS = (
     "clouds",
     "no-bloom",

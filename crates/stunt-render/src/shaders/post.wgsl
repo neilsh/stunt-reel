@@ -72,7 +72,13 @@ fn ink_at(texel: vec2<i32>) -> f32 {
     var edge = 0.0;
     var nearest = d;
     var axes = array<vec2<i32>, 2>(vec2<i32>(width, 0), vec2<i32>(0, width));
+    let lo = vec2<i32>(post.view.xy);
+    let hi = lo + vec2<i32>(post.view.zw) - vec2<i32>(1, 1);
     for (var i = 0u; i < 2u; i++) {
+        // A clamped neighbour would read a receding surface at the border as a crease.
+        if (any(texel + axes[i] > hi) || any(texel - axes[i] < lo)) {
+            continue;
+        }
         let a = depth_at(texel + axes[i]);
         let b = depth_at(texel - axes[i]);
         nearest = max(nearest, max(a, b));

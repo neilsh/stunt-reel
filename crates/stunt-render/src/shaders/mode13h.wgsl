@@ -2111,7 +2111,7 @@ fn modern_sky_tint(up: f32) -> vec3<f32> {
     );
 }
 
-// Cel shading (`--cel`).
+// Cel shading (on by default in the modern look).
 fn cel() -> bool {
     return modern.vignette.w != 0.0;
 }

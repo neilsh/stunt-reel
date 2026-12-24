@@ -651,7 +651,7 @@ pub fn credits_rgba(font: &PFont, island: Option<&IslandPalette>, lines: &Credit
     rgba
 }
 
-/// The player's three looks.
+/// The player's looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerLook {
     /// The game's own Mode 13h look.
