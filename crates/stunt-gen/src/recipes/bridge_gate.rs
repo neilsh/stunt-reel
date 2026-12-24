@@ -4,7 +4,7 @@ use crate::prelude::*;
 
 /// Stone of the main walls.
 const STONE: Colour = Colour::rgb(128, 128, 132);
-/// Lighter stone of the string course, plinth and rails.
+/// Lighter stone of the string course, buttress caps and parapet trim.
 const STONE_LIGHT: Colour = Colour::rgb(162, 162, 168);
 /// Darker stone of the plinth and alternating arch stones.
 const STONE_DARK: Colour = Colour::rgb(94, 94, 100);

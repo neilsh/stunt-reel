@@ -68,14 +68,14 @@ pub(super) fn long_truss(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let chord_depth = CHORD_DEPTH_SHARE * height;
     let chord_bottom = |s: f32| chord_top(s, deck_y, y1, height) - chord_depth;
 
-    // The deck chord: one rectangle the full length, a few metres above the floor.
+    // The deck chord: one rectangle the full length, under a third of the way up the box.
     if let Some(deck) = rect_plate(bounds, deck_y - deck_half, deck_y + deck_half, z0, z1) {
         m.try_add_solid(budget, deck, RED, Look::Flat);
     }
 
     // The top chord: one ribbon over both humps, its top edge a faceted parabola per half
     // reaching the box top at each half's middle, its underside the same curve dropped by
-    // the chord depth. Its ends sit inside the deck's depth, so no edges coincide.
+    // the chord depth. Its underside ends inside the deck's depth, so no edges coincide.
     let samples = 2 * SEGMENTS + 1;
     let mut chord_pts: Vec<[f32; 2]> = Vec::with_capacity(2 * samples);
     for i in 0..samples {

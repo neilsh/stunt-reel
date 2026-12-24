@@ -1,7 +1,8 @@
 //! Bridge structures (#2331): decks, ramps, trestle bents, piers, abutments and portals.
 //!
 //! Each kind builds in the final box orientation, `x` across the width, `y` up the height and `z`
-//! along the length: the truss deck runs along `z` with two Warren truss panels either side of the
+//! along the length, except `half_arch`, `road_span`, `twin_beam` and `mound_span`, which run
+//! along `x`: the truss deck runs along `z` with two Warren truss panels either side of the
 //! slab, the pillar pair stands two separate posts on footings at the `z` ends, and the rope
 //! footbridge hangs separate boards on a sagging curve between four corner posts with two hand
 //! ropes. The remaining kinds are plank decks, sloping ramp decks, an approach ramp on a two-leg
@@ -92,7 +93,7 @@ pub enum Kind {
     GateArch,
     /// A road overpass along `z` between two end piers.
     Overpass,
-    /// Two beams along `x` on a trestle at each end, joined by cross ties.
+    /// Two lattice girders along `x`, joined by cross ties.
     TwinBeam,
     /// A road bridge along `x` between two grassed mounds, under a bow arch.
     MoundSpan,

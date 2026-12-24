@@ -320,7 +320,7 @@ yaw = 0
 params = { kind = "gate_arch" }
 
 [[recipe]]
-id = 0x032D                     # two beams on end trestles with cross ties
+id = 0x032D                     # two lattice girders joined by cross ties
 recipe = "bridge"
 yaw = 0
 params = { kind = "twin_beam" }
