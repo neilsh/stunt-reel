@@ -8,7 +8,7 @@ use super::common::{
 };
 use crate::parts::body;
 use crate::prelude::*;
-use crate::solid::{SideShading, facing};
+use crate::solid::{Round, SideShading, facing};
 
 /// A plan rectangle `[x0, x1, z0, z1]` in shares at height `y`, pulled in by `pull` `(x, z)`,
 /// its corners rounded, the bow's more than the stern's.
@@ -55,13 +55,14 @@ fn skirt(b: Box3, budget: &mut Budget, built: &mut Model) {
 
 /// A ring of `sides` corners facing along `z`, centred on share `(x, y, z)`, `radius` metres.
 fn duct_ring(b: Box3, centre: [f32; 3], radius: f32, sides: u8) -> Vec<[f32; 3]> {
-    let [cx, cy, cz] = at(b, centre[0], centre[1], centre[2]);
-    (0..sides)
-        .map(|k| {
-            let (s, c) = (TAU * f32::from(k) / f32::from(sides)).sin_cos();
-            [cx + radius * c, cy + radius * s, cz]
-        })
-        .collect()
+    Round {
+        axis: Axis::Z,
+        centre: at(b, centre[0], centre[1], centre[2]),
+        radii: [radius; 2],
+        sides: usize::from(sides),
+        turn: 0.0,
+    }
+    .ring(0.0, 1.0)
 }
 
 /// The flat ring between `outer` and `inner`, seen from both ends.
