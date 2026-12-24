@@ -29,11 +29,13 @@ params = { kind = "alcatraz" }
 [[recipe]]
 id = 0x02A7                    # bandstand
 recipe = "landmark"
+yaw = 2
 params = { kind = "bandstand" }
 
 [[recipe]]
 id = 0x02A8                    # far version of 0x02A7
 recipe = "landmark"
+yaw = 2
 seed = 679
 params = { kind = "bandstand" }
 

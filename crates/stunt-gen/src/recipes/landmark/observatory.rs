@@ -8,12 +8,12 @@
 use core::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use crate::prelude::*;
-use crate::solid::{BottomCap, Face, PrismSpec, SideShading, dot, facet, prism, rod, unit};
+use crate::solid::{BottomCap, Face, PrismSpec, SideShading, prism, rod, unit};
 
 use super::{add, add_box};
 
-/// The dome's silver-white, a step under [`swatch::WHITE`] so it does not glare at night.
-pub(super) const DOME: Colour = Colour::rgb(200, 206, 216);
+/// The dome's silver-grey, well under [`swatch::WHITE`], which glares in a night frame.
+pub(super) const DOME: Colour = Colour::rgb(164, 172, 188);
 
 /// A face pushed onto `faces`/`colours`, wound as given.
 fn tri(
@@ -63,31 +63,6 @@ fn dome_point(
         centre_y + (top_y - centre_y) * sinp * yscale,
         0.5 + hr * cost,
     ])
-}
-
-/// A quad in perimeter order, wound so a triangle faces along `dir`.
-fn quad_out(
-    verts: &[[f32; 3]],
-    faces: &mut Vec<Face>,
-    colours: &mut Vec<[u8; 3]>,
-    q: [u32; 4],
-    dir: [f32; 3],
-    colour: [u8; 3],
-) {
-    let at = |i: u32| {
-        verts
-            .get(usize::try_from(i).unwrap_or(usize::MAX))
-            .copied()
-            .unwrap_or_default()
-    };
-    let [a, b, c, d] = q;
-    if dot(facet([at(a), at(b), at(c)]), dir) < 0.0 {
-        tri(faces, colours, [a, d, c], colour, false);
-        tri(faces, colours, [a, c, b], colour, false);
-    } else {
-        tri(faces, colours, [a, b, c], colour, false);
-        tri(faces, colours, [a, c, d], colour, false);
-    }
 }
 
 /// A hemisphere dome with a recessed open slit centred on `+z`, base at `centre_y` share and apex
@@ -281,147 +256,6 @@ pub(super) fn slit_dome(
     m.try_add(budget, child);
 }
 
-/// The shutter panel lying on the dome behind the apex, grey and slightly proud.
-fn shutter(b: Box3, centre_y: f32, top_y: f32, radius: f32, budget: &mut Budget, m: &mut Model) {
-    let half = PI * 0.1;
-    let thetas = [PI - half, PI, PI + half];
-    let phis = [0.75, 0.95, 1.15, 1.35];
-    let centre = b.point_at([0.5, centre_y, 0.5]);
-    let sub = |p: [f32; 3], q: [f32; 3]| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
-    let mut verts: Vec<[f32; 3]> = Vec::new();
-    let grid = |hscale: f32, yscale: f32, verts: &mut Vec<[f32; 3]>| -> Vec<Vec<u32>> {
-        let mut g = Vec::new();
-        for &phi in &phis {
-            let mut row = Vec::new();
-            for &t in &thetas {
-                let p = dome_point(b, centre_y, top_y, radius, t, phi, hscale, yscale);
-                row.push(u32::try_from(verts.len()).unwrap_or(u32::MAX));
-                verts.push(p);
-            }
-            g.push(row);
-        }
-        g
-    };
-    let topg = grid(1.04, 1.01, &mut verts);
-    let botg = grid(1.015, 1.005, &mut verts);
-    let get = |g: &Vec<Vec<u32>>, j: usize, i: usize| {
-        g.get(j).and_then(|r| r.get(i)).copied().unwrap_or(0)
-    };
-    let mut faces: Vec<Face> = Vec::new();
-    let mut colours: Vec<[u8; 3]> = Vec::new();
-    let grey = swatch::GREY.0;
-    let mid = dome_point(b, centre_y, top_y, radius, PI, 1.05, 1.04, 1.01);
-    for j in 0..phis.len() - 1 {
-        for i in 0..thetas.len() - 1 {
-            let tc = dome_point(
-                b,
-                centre_y,
-                top_y,
-                radius,
-                PI,
-                f32::midpoint(phis[j], phis[j + 1]),
-                1.04,
-                1.01,
-            );
-            quad_out(
-                &verts,
-                &mut faces,
-                &mut colours,
-                [
-                    get(&topg, j, i),
-                    get(&topg, j, i + 1),
-                    get(&topg, j + 1, i + 1),
-                    get(&topg, j + 1, i),
-                ],
-                sub(tc, centre),
-                grey,
-            );
-            quad_out(
-                &verts,
-                &mut faces,
-                &mut colours,
-                [
-                    get(&botg, j, i),
-                    get(&botg, j, i + 1),
-                    get(&botg, j + 1, i + 1),
-                    get(&botg, j + 1, i),
-                ],
-                sub(centre, tc),
-                grey,
-            );
-        }
-    }
-    for i in 0..thetas.len() - 1 {
-        let lo = dome_point(b, centre_y, top_y, radius, PI, phis[0], 1.04, 1.01);
-        quad_out(
-            &verts,
-            &mut faces,
-            &mut colours,
-            [
-                get(&topg, 0, i),
-                get(&topg, 0, i + 1),
-                get(&botg, 0, i + 1),
-                get(&botg, 0, i),
-            ],
-            sub(lo, mid),
-            grey,
-        );
-        let hi = dome_point(
-            b,
-            centre_y,
-            top_y,
-            radius,
-            PI,
-            phis[phis.len() - 1],
-            1.04,
-            1.01,
-        );
-        let last = phis.len() - 1;
-        quad_out(
-            &verts,
-            &mut faces,
-            &mut colours,
-            [
-                get(&topg, last, i),
-                get(&topg, last, i + 1),
-                get(&botg, last, i + 1),
-                get(&botg, last, i),
-            ],
-            sub(hi, mid),
-            grey,
-        );
-    }
-    for j in 0..phis.len() - 1 {
-        for i in [0, thetas.len() - 1] {
-            let edge = dome_point(
-                b,
-                centre_y,
-                top_y,
-                radius,
-                thetas[i],
-                f32::midpoint(phis[j], phis[j + 1]),
-                1.04,
-                1.01,
-            );
-            quad_out(
-                &verts,
-                &mut faces,
-                &mut colours,
-                [
-                    get(&topg, j, i),
-                    get(&topg, j + 1, i),
-                    get(&botg, j + 1, i),
-                    get(&botg, j, i),
-                ],
-                sub(edge, mid),
-                grey,
-            );
-        }
-    }
-    let solid = Solid { verts, faces };
-    m.try_add_solid(budget, solid, swatch::GREY, Look::Flat);
-}
-
 /// The observatory landmark in `b`, spending `budget` piece by piece so the last drop first.
 #[expect(clippy::cast_precision_loss, reason = "a few dozen round points")]
 pub(super) fn observatory(b: Box3, budget: &mut Budget, m: &mut Model) {
@@ -539,10 +373,7 @@ pub(super) fn observatory(b: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
 
-    // 8. Shutter behind the apex.
-    shutter(b, 0.44, 1.0, 0.43, budget, m);
-
-    // 9. Windows on the +x, -x and -z sides of the drum.
+    // 8. Windows on the +x, -x and -z sides of the drum.
     add_box(
         m,
         budget,
@@ -568,7 +399,7 @@ pub(super) fn observatory(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::GLASS,
     );
 
-    // 10. Railing round the walkway.
+    // 9. Railing round the walkway.
     let post_r = 0.007 * b.width();
     let mut tops: Vec<[f32; 3]> = Vec::new();
     for k in 0..12 {

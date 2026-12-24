@@ -40,14 +40,20 @@ fn hipped_roof(
     let eave_xz = outline(x0, x1, z0, z1);
     let top_xz = outline(tx0, tx1, tz0, tz1);
     let [y_mid, y_corner] = eave_y;
-    let fascia = y_mid - 0.03;
-    let rings = [
-        eave_xz.map(|[x, z]| b.point_at([x, fascia, z])).to_vec(),
+    // Both edges of the fascia rise at the corners (the even points), so the eave curls.
+    let edge = |drop: f32| -> Vec<[f32; 3]> {
         eave_xz
             .iter()
             .enumerate()
-            .map(|(k, &[x, z])| b.point_at([x, if k % 2 == 0 { y_corner } else { y_mid }, z]))
-            .collect(),
+            .map(|(k, &[x, z])| {
+                let y = if k % 2 == 0 { y_corner } else { y_mid };
+                b.point_at([x, y - drop, z])
+            })
+            .collect()
+    };
+    let rings = [
+        edge(0.015),
+        edge(0.0),
         top_xz.map(|[x, z]| b.point_at([x, y_top, z])).to_vec(),
     ];
     Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
@@ -174,15 +180,10 @@ pub(super) fn pagoda_gate(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.57, 0.45, 0.80],
         swatch::DARK_RED,
     );
-    for [x0, x1] in [[0.45, 0.49], [0.51, 0.55]] {
-        add_box(
-            m,
-            budget,
-            b,
-            [x0, 0.375, 0.80],
-            [x1, 0.425, 0.815],
-            swatch::GOLD,
-        );
+    for [z0, z1] in [[0.80, 0.815], [0.745, 0.76]] {
+        for [x0, x1] in [[0.45, 0.49], [0.51, 0.55]] {
+            add_box(m, budget, b, [x0, 0.375, z0], [x1, 0.425, z1], swatch::GOLD);
+        }
     }
     // 11. Two red lanterns under the lintel, each with a thin gold cap.
     for x in [0.39, 0.61] {
