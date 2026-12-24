@@ -1,8 +1,9 @@
-//! A county-fair horse racetrack seen from the air: an oval dirt track round a grass infield, a
-//! roofed grandstand facing it, a stable barn, a gatehouse, a judges' tower and horse boxes.
+//! A county-fair horse racetrack seen from the air: an oval dirt track round a grass infield
+//! carrying a pond, hedges and a tote board, three roofed grandstand pavilions facing it, a
+//! judges' tower, a round parade paddock with a striped tent beside it, and a row of stables.
 
 use crate::prelude::*;
-use crate::solid::{BallTier, Round, SideShading, ball, taper_box};
+use crate::solid::{BallTier, SideShading, ball};
 
 /// A closed flat-shaded box from metre corners `lo` to `hi` when the budget can pay for it.
 fn bx(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
@@ -38,6 +39,40 @@ fn pennant(
     };
     if let Ok(flag) = Solid::loft(&[ring(-1.0), ring(1.0)], Caps::Both, SideShading::Faceted) {
         m.try_add_solid(budget, flag, colour, Look::Flat);
+    }
+}
+
+/// A pointed gabled roof from `x0` to `x1`, its eaves at `eave` over `z_back`..`z_front` and its
+/// ridge at `apex` over the middle of that span: one closed prism segment per colour in
+/// `colours`, laid side by side along `x`, so the panels alternate as they are listed.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the span, eave, ridge and panel colours are all caller-chosen"
+)]
+fn panel_roof(
+    m: &mut Model,
+    budget: &mut Budget,
+    x0: f32,
+    x1: f32,
+    z_front: f32,
+    z_back: f32,
+    eave: f32,
+    apex: f32,
+    colours: &[Colour],
+) {
+    let z_mid = f32::midpoint(z_front, z_back);
+    let ring = |xa: f32| vec![[xa, eave, z_back], [xa, eave, z_front], [xa, apex, z_mid]];
+    let n = colours.len().max(1);
+    for k in 0..n {
+        let xa = x0 + (x1 - x0) * k as f32 / n as f32;
+        let xb = x0 + (x1 - x0) * (k as f32 + 1.0) / n as f32;
+        if let Ok(roof) = Solid::loft(&[ring(xa), ring(xb)], Caps::Both, SideShading::Faceted) {
+            let colour = colours
+                .get(k)
+                .copied()
+                .unwrap_or_else(|| colours.first().copied().unwrap_or(swatch::WHITE));
+            m.try_add_solid(budget, roof, colour, Look::Flat);
+        }
     }
 }
 
@@ -182,7 +217,7 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             continue;
         };
         let len = (b[0] - a[0]).hypot(b[2] - a[2]);
-        let steps = (1..=128u32).find(|&s| s as f32 * 12.0 >= len).unwrap_or(1);
+        let steps = (1..=128u32).find(|&s| s as f32 * 24.0 >= len).unwrap_or(1);
         for s in 0..steps {
             let t = s as f32 / steps as f32;
             rail_pts.push([a[0] + (b[0] - a[0]) * t, 0.0, a[2] + (b[2] - a[2]) * t]);
@@ -252,101 +287,255 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::DARK_WOOD,
         Look::Flat,
     );
-    for k in 0..5u32 {
-        let fz = 0.5575 + 0.02625 * k as f32;
-        let gz = z(fz);
-        bx(
-            m,
-            budget,
-            [gate_x - 2.2, ym(0.02), gz - 0.05],
-            [gate_x + 0.1, ym(2.0), gz + 0.05],
-            swatch::GREY,
-        );
-    }
+    // The infield pond: an elliptical disc sunk into the grass with a grassy island on it, a
+    // stone plinth and a fountain jet rising from the island. The pond and jet are marked plain
+    // ground, so their blue stays blue rather than drawing as the water ramp's pattern.
+    let pond_cx = x(0.36);
+    let pond_cz = z(0.745);
+    m.try_add_solid(
+        budget,
+        Solid::cone(1.0, 1.0, 0.18, 10).fit(
+            [pond_cx - 6.5, ym(0.02), pond_cz - 3.0],
+            [pond_cx + 6.5, ym(0.20), pond_cz + 3.0],
+        ),
+        swatch::WATER,
+        Look::Flat,
+    );
+    m.try_add_solid(
+        budget,
+        Solid::cone(1.0, 1.0, 0.20, 8).fit(
+            [pond_cx - 1.6, ym(0.18), pond_cz - 1.1],
+            [pond_cx + 1.6, ym(0.38), pond_cz + 1.1],
+        ),
+        swatch::GRASS,
+        Look::Flat,
+    );
+    m.try_add_solid(
+        budget,
+        Solid::cone(0.5, 0.5, 0.35, 6).fit(
+            [pond_cx - 0.5, ym(0.36), pond_cz - 0.5],
+            [pond_cx + 0.5, ym(0.55), pond_cz + 0.5],
+        ),
+        swatch::WALL,
+        Look::Flat,
+    );
+    m.try_add_solid(
+        budget,
+        Solid::cone(0.35, 0.03, 1.1, 6).fit(
+            [pond_cx - 0.35, ym(0.5), pond_cz - 0.35],
+            [pond_cx + 0.35, ym(1.7), pond_cz + 0.35],
+        ),
+        swatch::WATER,
+        Look::Flat,
+    );
+    m.ground(GroundKind::Plain, |c| c == swatch::WATER.0);
 
-    // The grandstand: six stepped tiers rising toward -z, a scarlet seat strip standing proud on
-    // each tread, stepped end walls, a tall back wall and a sloping dark-red roof held up by
-    // posts in front and by the back wall behind.
-    let tier_x0 = x(0.215);
-    let tier_x1 = x(0.785);
-    let tiers = 6usize;
-    for i in 0..tiers {
-        let fz_front = 0.52 - 0.19 * i as f32 / tiers as f32;
-        let fz_back = 0.52 - 0.19 * (i as f32 + 1.0) / tiers as f32;
-        let top_m = 1.2 + 0.7 * i as f32;
+    // Steeplechase obstacles across the far straight: two green hedges with a white-railed brush
+    // fence between them, each spanning the track from just inside its inner edge to its outer.
+    for fx in [0.34f32, 0.70] {
         bx(
             m,
             budget,
-            p(0.215, 0.04, fz_back),
-            [tier_x1, ym(top_m), z(fz_front)],
-            swatch::WOOD,
-        );
-        let fz_seat_back = fz_front - 0.6 * (fz_front - fz_back);
-        bx(
-            m,
-            budget,
-            [tier_x0 + 0.6, ym(top_m - 0.03), z(fz_seat_back)],
-            [tier_x1 - 0.6, ym(top_m + 0.07), z(fz_front) - 0.15],
-            swatch::DARK_RED,
+            [x(fx) - 0.55, ym(0.02), z(0.845)],
+            [x(fx) + 0.55, ym(0.95), z(0.925)],
+            swatch::GREEN,
         );
     }
-    for (ex0, ex1) in [(0.21f32, 0.215f32), (0.785, 0.79)] {
-        let mut profile_pts: Vec<[f32; 2]> = vec![[ym(0.04), z(0.52)]];
-        for i in 0..tiers {
-            let fz_front = 0.52 - 0.19 * i as f32 / tiers as f32;
-            let fz_back = 0.52 - 0.19 * (i as f32 + 1.0) / tiers as f32;
-            let top_m = 1.2 + 0.7 * i as f32;
-            profile_pts.push([ym(top_m), z(fz_front)]);
-            profile_pts.push([ym(top_m), z(fz_back)]);
-        }
-        profile_pts.push([ym(0.04), z(0.33)]);
-        if let Ok(profile) = Profile::poly(&profile_pts)
-            && let Ok(wall) = Solid::extrude(&profile, Axis::X, x(ex0)..x(ex1), Caps::Both)
-        {
-            m.try_add_solid(budget, wall, swatch::WALL, Look::Flat);
-        }
+    let rail_x = x(0.52);
+    for fz in [0.85f32, 0.92] {
+        bx(
+            m,
+            budget,
+            [rail_x - 0.14, ym(0.02), z(fz) - 0.14],
+            [rail_x + 0.14, ym(1.5), z(fz) + 0.14],
+            swatch::WHITE,
+        );
+    }
+    for ry in [0.8f32, 1.35] {
+        m.try_add_solid(
+            budget,
+            Solid::beam(
+                [rail_x, ym(ry), z(0.85)],
+                [rail_x, ym(ry), z(0.92)],
+                [1.0, 0.0, 0.0],
+                0.07,
+            ),
+            swatch::WHITE,
+            Look::Flat,
+        );
     }
     bx(
         m,
         budget,
-        p(0.218, 0.02, 0.335),
-        p(0.782, 8.62, 0.35),
-        swatch::WALL,
+        [rail_x - 0.4, ym(1.42), z(0.855)],
+        [rail_x + 0.4, ym(1.75), z(0.915)],
+        swatch::GREEN,
     );
-    // The sloping roof: 9 m high at its back edge, falling toward the track.
-    m.try_add_solid(
-        budget,
-        Solid::sloped_slab(
-            SlopeAxis::Z,
-            [z(0.30), z(0.545)],
-            [x(0.205), x(0.795)],
-            [ym(9.0), ym(7.2)],
-            0.35,
-        ),
-        swatch::DARK_RED,
-        Look::Flat,
-    );
-    let roof_y = |fz: f32| ym(9.0) - (fz - 0.30) / 0.245 * 1.8;
-    for k in 0..7u32 {
-        let fx = 0.24 + 0.52 * k as f32 / 6.0;
-        let under = roof_y(0.50);
+
+    // The tote board in the eastern infield: two legs, a blank dark panel with a pale blank face
+    // toward the stand and a gold bar along its top.
+    let tote_x = x(0.72);
+    let tote_z = z(0.715);
+    for lx in [tote_x - 1.7, tote_x + 1.7] {
         bx(
             m,
             budget,
-            [x(fx) - 0.16, ym(0.7), z(0.50) - 0.16],
-            [x(fx) + 0.16, under - 0.12, z(0.50) + 0.16],
+            [lx - 0.12, ym(0.04), tote_z - 0.12],
+            [lx + 0.12, ym(1.8), tote_z + 0.12],
             swatch::DARK_WOOD,
         );
     }
-    for fx in [0.30f32, 0.50, 0.70] {
-        let px = x(fx);
-        let pz = z(0.47);
-        let base = roof_y(0.47);
+    bx(
+        m,
+        budget,
+        [tote_x - 2.2, ym(1.6), tote_z - 0.12],
+        [tote_x + 2.2, ym(4.4), tote_z + 0.12],
+        swatch::DARK_WOOD,
+    );
+    bx(
+        m,
+        budget,
+        [tote_x - 1.9, ym(1.9), tote_z - 0.18],
+        [tote_x + 1.9, ym(4.1), tote_z - 0.12],
+        swatch::WALL,
+    );
+    bx(
+        m,
+        budget,
+        [tote_x - 2.4, ym(4.4), tote_z - 0.2],
+        [tote_x + 2.4, ym(4.65), tote_z + 0.2],
+        swatch::GOLD,
+    );
+
+    // A paved walkway in front of the stand, then three separate seating pavilions along `x`
+    // with stair gaps between them: the middle pavilion is wider, its tiers climb higher and
+    // its roof stands taller than its neighbours'.
+    bx(
+        m,
+        budget,
+        p(0.20, 0.10, 0.522),
+        p(0.82, 0.24, 0.548),
+        swatch::GREY,
+    );
+    for gap_fx in [0.38f32, 0.65] {
+        let gx = x(gap_fx);
+        for i in 0..3u32 {
+            let fz_front = 0.52 - 0.19 * i as f32 / 3.0;
+            let fz_back = 0.52 - 0.19 * (i as f32 + 1.0) / 3.0;
+            bx(
+                m,
+                budget,
+                [gx - 1.3, ym(0.04), z(fz_back)],
+                [gx + 1.3, ym(1.4 + 1.4 * i as f32), z(fz_front)],
+                swatch::GREY,
+            );
+        }
+    }
+    // Each pavilion: (x span, tier base and step, eave and ridge heights, roof panel count,
+    // pennant colour).
+    let pavilions = [
+        (
+            0.205f32,
+            0.365f32,
+            1.2f32,
+            1.5f32,
+            7.4f32,
+            9.3f32,
+            4usize,
+            swatch::SIGNAL_ORANGE,
+        ),
+        (0.395, 0.635, 1.5, 1.7, 8.8, 11.4, 4, swatch::RED),
+        (0.665, 0.815, 1.2, 1.5, 7.4, 9.3, 4, swatch::SIGNAL_ORANGE),
+    ];
+    for (index, &(fx0, fx1, tier_base, tier_step, eave, apex, panels, pennant_colour)) in
+        pavilions.iter().enumerate()
+    {
+        for i in 0..3u32 {
+            let fz_front = 0.52 - 0.19 * i as f32 / 3.0;
+            let fz_back = 0.52 - 0.19 * (i as f32 + 1.0) / 3.0;
+            let top_m = tier_base + tier_step * i as f32;
+            // The top tier takes the seat colour, so each pavilion ends in a dark-red row.
+            let tier_colour = if i == 2 {
+                swatch::DARK_RED
+            } else {
+                swatch::WOOD
+            };
+            bx(
+                m,
+                budget,
+                p(fx0, 0.04, fz_back),
+                p(fx1, top_m, fz_front),
+                tier_colour,
+            );
+        }
+        bx(
+            m,
+            budget,
+            p(fx0 + 0.003, 0.02, 0.335),
+            p(fx1 - 0.003, eave + 0.3, 0.35),
+            swatch::WALL,
+        );
+        // The tent-like pointed roof: alternating white and gold panels along `x`, dark-red
+        // trim along the ridge and the front eave.
+        let panel_colours: Vec<Colour> = (0..panels)
+            .map(|k| {
+                if (k + index) % 2 == 0 {
+                    swatch::WHITE
+                } else {
+                    swatch::GOLD
+                }
+            })
+            .collect();
+        let roof_x0 = x(fx0) - 0.6;
+        let roof_x1 = x(fx1) + 0.6;
+        panel_roof(
+            m,
+            budget,
+            roof_x0,
+            roof_x1,
+            z(0.55),
+            z(0.285),
+            ym(eave),
+            ym(apex),
+            &panel_colours,
+        );
+        let roof_z_mid = f32::midpoint(z(0.55), z(0.285));
         m.try_add_solid(
             budget,
             Solid::beam(
-                [px, base - 0.4, pz],
-                [px, base + 1.5, pz],
+                [roof_x0 - 0.25, ym(apex), roof_z_mid],
+                [roof_x1 + 0.25, ym(apex), roof_z_mid],
+                [0.0, 0.0, 1.0],
+                0.14,
+            ),
+            swatch::DARK_RED,
+            Look::Flat,
+        );
+        bx(
+            m,
+            budget,
+            [roof_x0 - 0.25, ym(eave - 0.22), z(0.55) - 0.12],
+            [roof_x1 + 0.25, ym(eave + 0.04), z(0.55) + 0.18],
+            swatch::DARK_RED,
+        );
+        // A centre post on the walkway carrying the front eave, its top buried in the roof slope.
+        let post_roof_y = eave + (0.55 - 0.533) / (0.55 - 0.4175) * (apex - eave);
+        let px = x(f32::midpoint(fx0, fx1));
+        let pz = z(0.533);
+        bx(
+            m,
+            budget,
+            [px - 0.16, ym(0.2), pz - 0.16],
+            [px + 0.16, ym(post_roof_y - 0.05), pz + 0.16],
+            swatch::DARK_WOOD,
+        );
+        // A pennant on a pole at the ridge midpoint.
+        let pole_x = x(f32::midpoint(fx0, fx1));
+        m.try_add_solid(
+            budget,
+            Solid::beam(
+                [pole_x, ym(apex - 0.3), roof_z_mid],
+                [pole_x, ym(apex + 1.4), roof_z_mid],
                 [1.0, 0.0, 0.0],
                 0.05,
             ),
@@ -356,164 +545,149 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         pennant(
             m,
             budget,
-            [px, base + 0.55, pz],
-            [px, base + 1.45, pz],
-            [px + 1.6, base + 1.0, pz],
+            [pole_x, ym(apex + 0.45), roof_z_mid],
+            [pole_x, ym(apex + 1.35), roof_z_mid],
+            [pole_x + 1.8, ym(apex + 0.9), roof_z_mid],
             [0.0, 0.0, 1.0],
             0.04,
-            swatch::SIGNAL_ORANGE,
+            pennant_colour,
         );
     }
 
-    // The stable barn by the -x edge: brick walls, a pitched dark-red roof with its ridge along
-    // the long `z` axis, a broad door proud of its yard face and a hayloft panel above it.
-    bx(
-        m,
+    // The paved half: a round parade paddock with a sand floor inside a white rail on posts.
+    let pad_x = x(0.28);
+    let pad_z = z(0.20);
+    m.try_add_solid(
         budget,
-        p(0.03, 0.04, 0.10),
-        p(0.11, 3.2, 0.32),
-        swatch::BRICK,
+        Solid::cone(1.0, 1.0, 0.22, 12).fit(
+            [pad_x - 7.7, ym(0.02), pad_z - 7.7],
+            [pad_x + 7.7, ym(0.24), pad_z + 7.7],
+        ),
+        swatch::SAND,
+        Look::Flat,
     );
-    let barn_roof = |fz: f32| {
-        vec![
-            [x(0.03) - 0.5, ym(3.0), z(fz)],
-            [x(0.11) + 0.5, ym(3.0), z(fz)],
-            [f32::midpoint(x(0.03), x(0.11)), ym(5.2), z(fz)],
-        ]
-    };
-    if let Ok(roof) = Solid::loft(
-        &[barn_roof(0.095), barn_roof(0.325)],
-        Caps::Both,
+    let pad_pts: Vec<[f32; 3]> = (0..16u32)
+        .map(|k| {
+            let a = std::f32::consts::TAU * k as f32 / 16.0;
+            let (sin, cos) = a.sin_cos();
+            [pad_x + 8.0 * cos, ym(0.95), pad_z + 8.0 * sin]
+        })
+        .collect();
+    let pad_path: Vec<([f32; 3], f32)> = pad_pts.iter().map(|&q| (q, 1.0)).collect();
+    let pad_section = [[-0.07, -0.07], [0.07, -0.07], [0.07, 0.07], [-0.07, 0.07]];
+    if let Ok(rail) = Solid::sweep(
+        &pad_section,
+        &pad_path,
+        [0.0, 1.0, 0.0],
+        Ends::Closed,
         SideShading::Faceted,
     ) {
-        m.try_add_solid(budget, roof, swatch::DARK_RED, Look::Flat);
+        m.try_add_solid(budget, rail, swatch::WHITE, Look::Flat);
     }
-    bx(
-        m,
-        budget,
-        p(0.11, 0.04, 0.185),
-        [x(0.11) + 0.08, ym(2.5), z(0.235)],
-        swatch::DARK_WOOD,
-    );
-    bx(
-        m,
-        budget,
-        p(0.11, 3.3, 0.195),
-        [x(0.11) + 0.08, ym(4.3), z(0.225)],
-        swatch::WOOD,
-    );
-
-    // The gatehouse at the -z edge: two blocks with a passage between them under a lintel and a
-    // pitched roof whose ridge runs along `x`.
-    bx(
-        m,
-        budget,
-        p(0.43, 0.04, 0.01),
-        p(0.475, 3.2, 0.08),
-        swatch::WALL,
-    );
-    bx(
-        m,
-        budget,
-        p(0.525, 0.04, 0.01),
-        p(0.57, 3.2, 0.08),
-        swatch::WALL,
-    );
-    bx(
-        m,
-        budget,
-        p(0.43, 2.55, 0.01),
-        p(0.57, 3.25, 0.08),
-        swatch::WALL,
-    );
-    let gate_roof = |fx: f32| {
-        vec![
-            [x(fx), ym(3.05), z(0.003)],
-            [x(fx), ym(3.05), z(0.087)],
-            [x(fx), ym(4.8), z(0.045)],
-        ]
-    };
-    if let Ok(roof) = Solid::loft(
-        &[gate_roof(0.425), gate_roof(0.575)],
-        Caps::Both,
-        SideShading::Faceted,
-    ) {
-        m.try_add_solid(budget, roof, swatch::DARK_RED, Look::Flat);
-    }
-    bx(
-        m,
-        budget,
-        p(0.445, 0.04, 0.08),
-        [x(0.46), ym(2.2), z(0.08) + 0.06],
-        swatch::DARK_RED,
-    );
-
-    // Horse boxes parked on the asphalt east of the stand: a chamfered body in its own colour, a
-    // darker roof slab, round wheels on the yard side, a dark window and a tow bar to a jack.
-    for (fx0, fz, colour) in [
-        (0.82f32, 0.12f32, swatch::WHITE),
-        (0.82, 0.22, swatch::OLIVE_DRAB),
-        (0.82, 0.32, swatch::RED),
-    ] {
-        let bx0 = x(fx0);
-        let bx1 = bx0 + 5.0;
-        let bz0 = z(fz);
-        let bz1 = bz0 + 2.0;
-        m.try_add_solid(
-            budget,
-            taper_box([0.12, 0.12, 0.0, 0.0], true).fit([bx0, ym(0.45), bz0], [bx1, ym(2.35), bz1]),
-            colour,
-            Look::Flat,
-        );
+    for q in pad_pts.iter().step_by(2) {
         bx(
             m,
             budget,
-            [bx0 + 0.25, ym(2.3), bz0 - 0.08],
-            [bx1 - 0.25, ym(2.52), bz1 + 0.08],
-            swatch::GREY,
+            [q[0] - 0.09, ym(0.02), q[2] - 0.09],
+            [q[0] + 0.09, ym(0.98), q[2] + 0.09],
+            swatch::WHITE,
         );
-        bx(
-            m,
-            budget,
-            [bx0 + 1.2, ym(1.45), bz1 - 0.02],
-            [bx0 + 2.8, ym(2.0), bz1 + 0.06],
-            swatch::GLASS,
-        );
-        for wx in [bx0 + 1.4] {
-            for wz in [bz0 + 0.02, bz1 - 0.02] {
-                if let Ok(wheel) = Solid::revolve(
-                    Round {
-                        axis: Axis::Z,
-                        centre: [wx, ym(0.45), wz],
-                        radii: [0.35, 0.35],
-                        sides: 8,
-                        turn: 0.0,
-                    },
-                    &[[-0.11, 1.0], [0.11, 1.0]],
-                    Caps::Both,
-                    SideShading::Smooth,
-                ) {
-                    m.try_add_solid(budget, wheel, swatch::TYRE, Look::Smooth);
-                }
-            }
+    }
+
+    // A striped round tent beside the paddock: eight wedge sectors alternating down the wall
+    // and over the conical roof, with a finial pole and pennant at its apex.
+    let tent_x = x(0.47);
+    let tent_z = z(0.20);
+    let tent_r = 4.2f32;
+    for k in 0..8u32 {
+        let a0 = std::f32::consts::TAU * k as f32 / 8.0;
+        let a1 = std::f32::consts::TAU * (k as f32 + 1.0) / 8.0;
+        let edge = |a: f32, y: f32| {
+            let (sin, cos) = a.sin_cos();
+            [tent_x + tent_r * cos, y, tent_z + tent_r * sin]
+        };
+        let wall_lo = [tent_x, ym(0.04), tent_z];
+        let wall_hi = [tent_x, ym(2.3), tent_z];
+        if let Ok(wall) = Solid::loft(
+            &[
+                vec![wall_lo, edge(a0, ym(0.04)), edge(a1, ym(0.04))],
+                vec![wall_hi, edge(a0, ym(2.3)), edge(a1, ym(2.3))],
+            ],
+            Caps::Both,
+            SideShading::Faceted,
+        ) {
+            let colour = if k % 2 == 0 {
+                swatch::WHITE
+            } else {
+                swatch::DARK_RED
+            };
+            m.try_add_solid(budget, wall, colour, Look::Flat);
         }
+        let apex_pt = [tent_x, ym(4.25), tent_z];
+        if let Ok(roof) = Solid::loft(
+            &[
+                vec![wall_hi, edge(a0, ym(2.3)), edge(a1, ym(2.3))],
+                vec![apex_pt, apex_pt, apex_pt],
+            ],
+            Caps::Both,
+            SideShading::Faceted,
+        ) {
+            let colour = if k % 2 == 0 {
+                swatch::GOLD
+            } else {
+                swatch::WHITE
+            };
+            m.try_add_solid(budget, roof, colour, Look::Flat);
+        }
+    }
+    m.try_add_solid(
+        budget,
+        Solid::beam(
+            [tent_x, ym(3.9), tent_z],
+            [tent_x, ym(5.1), tent_z],
+            [1.0, 0.0, 0.0],
+            0.06,
+        ),
+        swatch::CHROME,
+        Look::Flat,
+    );
+    pennant(
+        m,
+        budget,
+        [tent_x, ym(4.35), tent_z],
+        [tent_x, ym(5.05), tent_z],
+        [tent_x + 1.4, ym(4.7), tent_z],
+        [0.0, 0.0, 1.0],
+        0.04,
+        swatch::SIGNAL_ORANGE,
+    );
+
+    // A row of three small stables along the southern edge of the paved half, each with its own
+    // wall and gabled roof colour and a dark door proud of its front face.
+    for (fx0, fx1, wall, roof_colour) in [
+        (0.62f32, 0.695f32, swatch::WHITE, swatch::DARK_RED),
+        (0.71, 0.785, swatch::WOOD, swatch::GREEN),
+        (0.80, 0.875, swatch::BRICK, swatch::GOLD),
+    ] {
+        bx(m, budget, p(fx0, 0.04, 0.045), p(fx1, 2.6, 0.115), wall);
+        panel_roof(
+            m,
+            budget,
+            x(fx0) - 0.5,
+            x(fx1) + 0.5,
+            z(0.125),
+            z(0.035),
+            ym(2.5),
+            ym(4.0),
+            &[roof_colour],
+        );
+        let cx = x(f32::midpoint(fx0, fx1));
         bx(
             m,
             budget,
-            [bx1 - 0.1, ym(0.04), f32::midpoint(bz0, bz1) - 0.12],
-            [bx1 + 0.1, ym(0.85), f32::midpoint(bz0, bz1) + 0.12],
-            swatch::CHROME,
-        );
-        m.try_add_solid(
-            budget,
-            Solid::beam(
-                [bx1 - 0.2, ym(0.9), f32::midpoint(bz0, bz1)],
-                [bx1, ym(0.7), f32::midpoint(bz0, bz1)],
-                [0.0, 1.0, 0.0],
-                0.09,
-            ),
-            swatch::CHROME,
-            Look::Flat,
+            [cx - 1.1, ym(0.04), z(0.115)],
+            [cx + 1.1, ym(1.9), z(0.115) + 0.08],
+            swatch::DARK_WOOD,
         );
     }
 }
@@ -552,6 +726,11 @@ mod tests {
         );
     }
 
+    /// Box shares `(fx, y, fz)` of a mesh corner in the test box.
+    fn shares(q: &[f32; 3]) -> (f32, f32, f32) {
+        (q[0] / 109.4 + 0.5, q[1], q[2] / 80.1 + 0.5)
+    }
+
     #[test]
     fn racetrack_reaches_the_box_top_only_at_the_judges_pennant() {
         let mesh = mesh_at(2000);
@@ -564,11 +743,121 @@ mod tests {
         let dirt = corners_in(&mesh, swatch::DIRT);
         assert!(!dirt.is_empty(), "the dirt track");
         for q in &dirt {
-            let fx = q[0] / 109.4 + 0.5;
-            let fz = q[2] / 80.1 + 0.5;
+            let (fx, _, fz) = shares(q);
             assert!(
                 (0.07..=0.93).contains(&fx) && (0.54..=0.95).contains(&fz),
                 "dirt corner outside the track's oval band: {q:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_pond_is_plain_ground_in_the_infield() {
+        let mesh = mesh_at(2000);
+        let water = corners_in(&mesh, swatch::WATER);
+        assert!(!water.is_empty(), "the pond");
+        for q in &water {
+            let (fx, _, fz) = shares(q);
+            assert!(
+                (0.29..=0.43).contains(&fx) && (0.70..=0.79).contains(&fz),
+                "water corner outside the infield pond: {q:?}"
+            );
+        }
+        for (index, colours) in mesh.corner_colours.iter().enumerate() {
+            let level = mesh.triangles[index]
+                .0
+                .iter()
+                .all(|c| (c[1] - mesh.triangles[index].0[0][1]).abs() < 1e-4);
+            if level && colours.first().copied() == Some(swatch::WATER.0) {
+                let ground = mesh
+                    .materials
+                    .slots()
+                    .nth(usize::from(mesh.material_slot(index)))
+                    .map_or(GroundKind::ByColour, |material| material.ground);
+                assert_eq!(ground, GroundKind::Plain, "pond triangle {index}");
+            }
+        }
+    }
+
+    #[test]
+    fn three_pavilions_hedges_and_a_tote_board_fill_the_infield_side() {
+        let mesh = mesh_at(2000);
+        // Gold roof panels stand high over each of the three pavilion spans, the middle
+        // span's ridge highest of all.
+        let gold = corners_in(&mesh, swatch::GOLD);
+        let ridge = |lo: f32, hi: f32| {
+            gold.iter()
+                .map(shares)
+                .filter(|(fx, y, fz)| {
+                    (lo..=hi).contains(fx) && *y > 6.0 && (0.27..=0.56).contains(fz)
+                })
+                .map(|(_, y, _)| y)
+                .fold(f32::NEG_INFINITY, f32::max)
+        };
+        let (left, middle, right) = (ridge(0.19, 0.37), ridge(0.39, 0.64), ridge(0.66, 0.83));
+        assert!(
+            left > 9.0 && right > 9.0,
+            "side pavilion roofs: {left}, {right}"
+        );
+        assert!(
+            middle > left && middle > right,
+            "middle ridge tallest: {middle}"
+        );
+        // Green hedges cross the far straight, and the tote board's gold bar stands in the
+        // eastern infield below the roofs.
+        let green = corners_in(&mesh, swatch::GREEN);
+        assert!(
+            green.iter().any(|q| {
+                let (fx, y, fz) = shares(q);
+                (0.83..=0.94).contains(&fz) && y > 0.9 && (0.32..=0.72).contains(&fx)
+            }),
+            "a hedge on the far straight"
+        );
+        assert!(
+            gold.iter().any(|q| {
+                let (fx, y, fz) = shares(q);
+                (0.69..=0.75).contains(&fx)
+                    && (4.3..=4.8).contains(&y)
+                    && (0.70..=0.73).contains(&fz)
+            }),
+            "the tote board's top bar"
+        );
+    }
+
+    #[test]
+    fn the_paved_half_has_a_paddock_a_tent_and_three_stables() {
+        let mesh = mesh_at(2000);
+        // The sand parade ring in the western paved half.
+        let sand = corners_in(&mesh, swatch::SAND);
+        assert!(
+            sand.iter().any(|q| {
+                let (fx, y, fz) = shares(q);
+                (0.20..=0.36).contains(&fx) && (0.09..=0.31).contains(&fz) && y > 0.2
+            }),
+            "the paddock's sand floor"
+        );
+        // Dark-red stripes on the round tent beside it, south of the stand.
+        let dark_red = corners_in(&mesh, swatch::DARK_RED);
+        assert!(
+            dark_red.iter().any(|q| {
+                let (fx, y, fz) = shares(q);
+                (0.42..=0.52).contains(&fx) && fz < 0.28 && (0.1..=2.4).contains(&y)
+            }),
+            "a striped tent wall"
+        );
+        // Three stables along the southern edge, one roof colour apiece.
+        for (colour, name) in [
+            (swatch::DARK_RED, "dark red"),
+            (swatch::GREEN, "green"),
+            (swatch::GOLD, "gold"),
+        ] {
+            let corners = corners_in(&mesh, colour);
+            assert!(
+                corners.iter().any(|q| {
+                    let (fx, y, fz) = shares(q);
+                    fx > 0.6 && fz < 0.16 && (2.4..=4.1).contains(&y)
+                }),
+                "a {name} stable roof"
             );
         }
     }
