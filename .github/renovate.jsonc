@@ -98,7 +98,13 @@
     {
       "description": "Astro, Starlight and their plugins share peer ranges, so they move in one PR.",
       "matchManagers": ["bun", "npm"],
+      "matchFileNames": ["site/**"],
       "groupName": "research site",
+    },
+    {
+      "description": "dsh is an agent's CLI, not the site: its bumps get their own PR.",
+      "matchFileNames": ["tools/dsh/**"],
+      "groupName": "dsh",
     },
     // site/package.json forces one katex through `overrides`, because rehype-katex 7 still
     // declares ^0.16.0; the direct pin is the stylesheet astro.config.mjs loads, and the two must
