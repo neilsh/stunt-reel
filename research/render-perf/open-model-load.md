@@ -79,6 +79,11 @@ The player now keeps the fitted models between visits ([ADR 0078](../../docs/adr
 `[Bounded Observation]`, one film, four runs a build, headless Chromium on a software GPU in one cloud container.
 _Source: [The fitted models kept between visits (#3254)](../../work/2026-12/3252_load-times/journal.md#2026-12-23-the-fitted-models-kept-between-visits-3254)._
 
+On one AMD RDNA 2 laptop GPU, everything cached, the kept models brought the first moving frame of `747` from a median 1.66 to 1.20 s after navigation and of `ACCIDENT` from 3.47 to 2.42 s (four and three visits each way); `ACCIDENT`'s own load was 1.3 to 2.6 s, its WebGPU calls under 0.1 s in the three loads where they were timed (1.3 to 2.0 s).
+The laptop ran slower than for the 0.85 and 2.6 s above (one fit of `747` took 676 to 916 ms, against 446), so the two sets do not compare.
+`[Bounded Observation]`, one laptop, two films.
+_Source: [A return visit on the laptop, and what is left](../../work/2026-12/3252_load-times/journal.md#2026-12-23-a-return-visit-on-the-laptop-and-what-is-left)._
+
 A film named in the address (`?film=`) downloads beside the player, with the wasm and the open models, and no other film plays before it: on a first visit at 20 Mbit/s `747` moved a median 3.3 s after navigation, against 6.9 s when it waited for the player and the demo film.
 `[Bounded Observation]`, one film, four runs a build, headless Chromium on a software GPU in one cloud container, which spends seconds on the demo film's first frame.
 _Source: [A film link downloads its film beside the player (#3255)](../../work/2026-12/3252_load-times/journal.md#2026-12-23-a-film-link-downloads-its-film-beside-the-player-3255)._
