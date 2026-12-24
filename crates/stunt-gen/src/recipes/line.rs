@@ -377,8 +377,8 @@ fn sweep_upright(
 }
 
 /// Builds the wires into `m`: four sagging wires at two heights on both sides, lower pair first,
-/// running the longer horizontal side with no pole. Their end centres are the heights a lattice
-/// pylon's wire ends stand at above the ground, so a span meets a pylon exactly.
+/// running the longer horizontal side with no pole. On a long span the end centres are the heights a
+/// lattice pylon's wire ends stand at above the ground, so the two meet.
 fn wires(bounds: Box3, budget: &mut Budget, m: &mut Model, square_along_z: bool) {
     let [x0, y0, z0] = bounds.min();
     let [width, height, length] = bounds.size();
