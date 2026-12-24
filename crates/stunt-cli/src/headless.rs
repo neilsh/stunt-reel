@@ -21,7 +21,7 @@ use crate::memory_report::MemoryReport;
 use crate::page_slot::PageSlot;
 use stunt_scene::clock::capture_tick;
 
-use crate::playback::{Playback, SampleKey, shard_samples};
+use crate::playback::{Playback, SampleKey, dropped_ticks_warning, shard_samples};
 use crate::scene::SceneTimes;
 use crate::timing_report::TimingReport;
 use crate::video_sound::SoundTrack;
@@ -297,6 +297,12 @@ pub(crate) fn run_headless(
         return Ok(());
     }
 
+    // Every worker sees the same list, so one says it.
+    if config.shard.unwrap_or(0) == 0
+        && let Some(warning) = dropped_ticks_warning(config, scene)
+    {
+        eprintln!("[stuntreel warning] {warning}");
+    }
     let samples = match config.shard {
         Some(shard) => shard_samples(playback.samples(), shard, config.workers),
         None => playback.samples(),
