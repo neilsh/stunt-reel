@@ -51,7 +51,7 @@ pub(super) fn goalposts(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
 
-    // The forked stem: a tapered central post from the floor to `fy` 0.16, then two diagonal
+    // The forked stem: a tapered central post from the floor to `fy` 0.165, then two diagonal
     // struts up to the crossbar. The post is narrower than the pad below, so the pad hides it.
     let post_w = (0.12 / width).min(0.40);
     let post_d = (0.06 / depth).min(0.80);
