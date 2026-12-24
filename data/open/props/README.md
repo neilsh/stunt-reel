@@ -3,7 +3,7 @@
 Each `[[prop]]` row gives one shape id the open model draws in place of a game shape the game files do not supply: its class and flags, what draws in its box, and the box itself only where it differs from the shape's `shapes.csv` box (#1907).
 stunt-cli's `island_features` module reads every `*.toml` file here, in name order.
 A row whose id has a `stunt-gen` recipe row names no `generator`, unless a `split` row in [`kenney.toml`](../packs/kenney.toml) needs it (#3341).
-Where a note below names a generator for such a row, it records what the row named before.
+Where a note below gives such a row a generator or `yaw`, it records what the row held before.
 
 ## Provenance
 
@@ -56,7 +56,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
   `0x050C`, `0x050F` and `0x0512` draw `tree:lowpoly:clump:mid`.
   The trailing `<w>:<h>:<d>` is the box over its longest side (two decimals, from `shapes.csv` or the row's `min`/`max`): the mesh is drawn in those proportions, so its crowns are round once fitted and the fit does not turn it.
   `0x3F19` is a bin, not a bush, and stays on `bush:clump` until #2271.
-  The `stunt-gen` `tree` recipe's `scatter` rows now draw the lone-tree patches (#3077), so the `tree:lowpoly:scatter` rows described above are only the fallback.
+  The `stunt-gen` `tree` recipe's `scatter` rows now draw the lone-tree patches (#3077), replacing the `tree:lowpoly:scatter` generators described above.
 - Airfield lights (issue #2488): every `runway@` piece of a `flat:air` plan carries white (palette 219) edge lamps down both long sides, one every 8/48 of a side on a grid fixed to the tile so rows run on across tiles, and every `keys@` threshold a row of yellow (218) lamps along each of its long sides; the lamps stand 0.3 m up, in metres, since a flat tile has no height to stretch.
   The control towers (`control_towers.rs`, #2488) draw `tower:control:annex` (0x0744), `tower:control:terminal` (0x03E3), `tower:control:complex` (0x04C1) and `tower:watch` (0x4060) in place of their `picks` composites (Neil, 2026-12-12), each laid out by eye from the original's prop-sheet views; every cab, like plain `tower:control`'s, has night-lit panes in palette 213 and a red (215) beacon over its roof.
   Where and how many lights go is our own choice, not the originals' dots.
@@ -100,7 +100,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
   0x0568, 0x0569 and 0x056A (#2888), the far views of the diagonal highway, are drawn by it too.
   0x02AA keeps only the side touches its tile neighbours rely on (a corner, a stretch of one side and a point on another).
   `0x04CF` and `0x04D2` (#2950) are drawn by it too.
-- Last scenery residual (issue #2094): 6 rows reuse existing generators, each picked by eye from `shape-views` pictures of the shape and its neighbours, no geometry taken from it: the far Alcatraz 0x020E draws the `alcatraz` landmark recipe; 0x0367 draws the `ramp` recipe's `dirt_bank` (the row of 0x036A) over its `hill:ridge:brown` row, 0x047B `hill:crag:brown:flat:z`, 0x03CC `building:flat:brick` (0x065C too until it took its near row's `barrier` `boxed_arm`) and 0x07D0 `scenery:blocks:pair`. 0x065E is in `data/open/skip.toml` (specks only; 0x031A was too, until #3132). 0x03F4, 0x0729 and 0x0797 have no `MODEL_` chunk in the archives searched (stock and FreeFlight SIDATA), so they are in `data/open/skip.toml` too (Neil's call, 2026-12-20). The 14 hill panels 0x0202-0x0208 and 0x0402-0x0408 keep blank boxes in `shapes.csv` on purpose and are drawn from `data/open/hills.toml`: a boxed row with no props row would draw a catch-all box over them.
+- Last scenery residual (issue #2094): 6 rows reuse existing generators, each picked by eye from `shape-views` pictures of the shape and its neighbours, no geometry taken from it: the far Alcatraz 0x020E draws the `alcatraz` landmark recipe; 0x0367 draws the `ramp` recipe's `dirt_bank` (the row of 0x036A), 0x047B `hill:crag:brown:flat:z`, 0x03CC `building:flat:brick` (0x065C too until it took its near row's `barrier` `boxed_arm`) and 0x07D0 `scenery:blocks:pair`. 0x065E is in `data/open/skip.toml` (specks only; 0x031A was too, until #3132). 0x03F4, 0x0729 and 0x0797 have no `MODEL_` chunk in the archives searched (stock and FreeFlight SIDATA), so they are in `data/open/skip.toml` too (Neil's call, 2026-12-20). The 14 hill panels 0x0202-0x0208 and 0x0402-0x0408 keep blank boxes in `shapes.csv` on purpose and are drawn from `data/open/hills.toml`: a boxed row with no props row would draw a catch-all box over them.
 - Far versions (issue #2931): 50 far rows that each replace one near shape (`../far-shapes.csv`) and drew another legacy generator take their near row's `generator` and `yaw`; the far rows still unlike what they replace are listed in `../rules/far-twins/`.
   The far rows of #3070 add recipe rows where their near row has one, else copy its `generator` and `yaw`; the hills `0x0451` and `0x0453` also take their near shapes' boxes.
   `0x030D` adds `yaw = 1`, because its box is square where its near row's is long in z.
