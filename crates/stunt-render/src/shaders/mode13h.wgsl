@@ -2116,10 +2116,16 @@ fn cel() -> bool {
     return modern.vignette.w != 0.0;
 }
 
-// `lambert`, in three flat tones with a narrow soft step between them under cel shading.
+// How far cel shading moves the lambert toward its three tones, and the share of the ground
+// materials' pattern it keeps: the look is meant to be faint.
+const CEL_BANDING: f32 = 0.35;
+const CEL_GROUND: f32 = 0.7;
+
+// `lambert`, leaned under cel shading toward three flat tones with a narrow soft step between them.
 fn cel_lambert(lambert: f32) -> f32 {
     if (cel()) {
-        return 0.55 * smoothstep(0.08, 0.12, lambert) + 0.40 * smoothstep(0.66, 0.70, lambert);
+        let tone = 0.55 * smoothstep(0.08, 0.12, lambert) + 0.40 * smoothstep(0.66, 0.70, lambert);
+        return mix(lambert, tone, CEL_BANDING);
     }
     return lambert;
 }
@@ -2444,7 +2450,7 @@ fn ground_material(
         let rock = (1.0 + 0.06 * strata) * (1.0 + 0.08 * mottle);
         k = k * mix(vec3<f32>(1.0), vec3<f32>(rock), slope);
     }
-    return colour * mix(vec3<f32>(1.0), k, strength * GROUND_AMP * (1.0 - modern.vignette.w));
+    return colour * mix(vec3<f32>(1.0), k, strength * GROUND_AMP * mix(1.0, CEL_GROUND, modern.vignette.w));
 }
 
 // `base` with the surface detail of the fragment whose pixel shows the eye-relative point

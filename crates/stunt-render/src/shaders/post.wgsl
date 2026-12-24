@@ -43,7 +43,7 @@ struct PostUniform {
 
 // How much of its colour a solid line takes away: a line darkens what is there, so a faded or black
 // frame draws none.
-const INK_OPACITY: f32 = 0.82;
+const INK_OPACITY: f32 = 0.3;
 // The page height each side of a line is one pixel wide at; a taller page draws it wider in
 // proportion.
 const INK_ROWS: f32 = 400.0;

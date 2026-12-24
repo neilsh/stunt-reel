@@ -951,7 +951,7 @@ function changeQuality() {
 
 /** Shows the Sun menu only in the Modern looks, the ones it changes. */
 function showSunMenu() {
-  $<HTMLLabelElement>("sun-label").hidden = !["modern", "cel"].includes(lookSelect.value);
+  $<HTMLLabelElement>("sun-label").hidden = !["modern", "smooth"].includes(lookSelect.value);
 }
 
 /** Fills the Sun menu from the player's presets and wires it; the choice lasts the visit. */

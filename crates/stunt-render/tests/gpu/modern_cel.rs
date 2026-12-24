@@ -1,4 +1,4 @@
-//! Pins cel shading (`ModernEffects::cel`): a dark ink line runs round a facet's silhouette,
+//! Pins cel shading (`ModernEffects::cel`): an ink line runs round a facet's silhouette,
 //! flat surfaces away from an edge get none, the planes are untouched and the other looks ignore
 //! it.
 //!
@@ -40,7 +40,7 @@ fn cel_shading_inks_a_silhouette_and_leaves_flat_surfaces() {
             return;
         };
         assert!(
-            darkest_in_middle_row(&inked) < darkest_in_middle_row(&plain) / 2,
+            darkest_in_middle_row(&inked) * 5 < darkest_in_middle_row(&plain) * 4,
             "no line round the facet"
         );
         // The facet's centre and the sky's top row are far from any edge.
@@ -79,7 +79,7 @@ fn cel_shading_inks_a_facet_that_is_all_decal() {
             return;
         };
         assert!(
-            darkest_in_middle_row(&inked) < darkest_in_middle_row(&plain) / 2,
+            darkest_in_middle_row(&inked) * 5 < darkest_in_middle_row(&plain) * 4,
             "no line round the decal"
         );
     });

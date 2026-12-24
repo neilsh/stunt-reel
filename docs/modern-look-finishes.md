@@ -30,11 +30,11 @@ _Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../work/20
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
 It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
-`--no-antialias` turns it off: with `--no-bloom` too, and no `--cel`, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
+`--no-antialias` turns it off: with `--no-bloom` and `--no-cel` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## Grade, vignette and bloom
 
-Three finishes sit on top, grade, vignette and bloom, each on unless its `--no-` flag is given; with all three off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass).
+Three finishes sit on top, grade, vignette and bloom, each on unless its `--no-` flag is given, the vignette only with `--no-cel`; with all three off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass).
 
 The grade raises saturation and contrast about mid-grey a little and warms the colour a touch, in the target's sRGB values (`ModernUniform::GRADE_SATURATION` 1.10, `GRADE_CONTRAST` 1.05, `GRADE_WARM` 0.010, added to red, 0.35 of it to green, taken from blue).
 The vignette darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the frame, or its top `--viewport-rows` rows headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
@@ -48,11 +48,12 @@ A pixel the halo does not reach gains exactly 0 and is byte-identical to the pag
 
 ## Cel shading
 
-`--cel` draws the modern look as a cartoon, and the web player offers it as the look `Modern, cel-shaded`; it is off by default.
-The sun's lambert falls into three tones (none, 0.55 and 0.95, `cel_lambert` in `mode13h.wgsl`) and the sky fill's facing into three, a sphere's limb darkening into two, and the sun's highlight on a pre-shaded actor or a disc is a hard-edged spot (a sheen's and the water's glint stay soft).
-The ground takes no material pattern; water, windows and the other surface detail stay.
-The grade's saturation is multiplied by 1.05 (`ModernUniform::CEL_SATURATION`), and the vignette is off.
-Ink lines come from the post pass (`post.wgsl`): where the depth's second difference is large, which is 0 across a flat face, a pixel loses up to 0.82 of its colour.
+The modern look has a faint cartoon finish by default.
+`--no-cel`, or the web player's look `Modern, no cel shading`, leaves it out.
+The sun's lambert moves 0.35 of the way toward three tones (none, 0.55 and 0.95, `CEL_BANDING` and `cel_lambert` in `mode13h.wgsl`), the sky fill's facing falls into three, a sphere's limb darkening into two, and the sun's highlight on a pre-shaded actor or a disc is a hard-edged spot (a sheen's and the water's glint stay soft).
+The ground takes 0.7 of its material pattern (`CEL_GROUND`); water, windows and the other surface detail are as with `--no-cel`.
+The vignette is drawn only without cel shading.
+Ink lines come from the post pass (`post.wgsl`): where the depth's second difference is large, which is 0 across a flat face, a pixel loses up to 0.3 of its colour.
 A silhouette inks the pixel on its far side and, fainter, the one on its near side, so its line is two pixels wide up to 599 rows and wider in proportion above; a convex crease takes the fainter line.
 The lines fade out between 350 m and 1,600 m.
 A line darkens what is there, so a frame faded to black shows none.

@@ -178,7 +178,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         <label>Look <select id="look" disabled>
           <option value="classic">Classic</option>
           <option value="modern">Modern</option>
-          <option value="cel">Modern, cel-shaded</option>
+          <option value="smooth">Modern, no cel shading</option>
           <option value="diagnostic">Diagnostic</option>
         </select></label>
         <label>Quality <select id="quality" disabled>
@@ -275,7 +275,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       <p>Film (with cuts) plays the film's own cameras as it cuts between them; Camera 1 to 8 stay on one of them throughout, and show the film's own camera while that one is not in the film.
         Orbit circles the stunt plane: drag to turn, wheel or pinch to move in and out.
         Free flies: drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Q</kbd> and <kbd>E</kbd> go down and up, <kbd>Shift</kbd> is faster, and the wheel or a two-finger pinch moves forward and back.</p>
-      <p>Modern, cel-shaded draws the Modern look as a cartoon, with flat tones and ink outlines. In either, Sun picks the time of day: the film's own sun, or a dawn, afternoon or dusk light on the same film.
+      <p>The Modern look has a faint cartoon finish, with flatter tones and light ink outlines; Modern, no cel shading leaves it out. In either, Sun picks the time of day: the film's own sun, or a dawn, afternoon or dusk light on the same film.
         Sun shadows are drawn only at High quality; below it the plane's flat shadow stays straight under it, whatever the Sun.</p>
       <p>The marks above the seek bar show the film's camera cuts, explosions (a crash shows as one) and titles; hover for the time, click to jump there.
         The keys <kbd>←</kbd> and <kbd>→</kbd> pause and step one tick (a fiftieth of a second); <kbd>,</kbd> and <kbd>.</kbd> jump to the previous and next camera cut.</p>

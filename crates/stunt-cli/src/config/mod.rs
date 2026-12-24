@@ -167,9 +167,10 @@ struct Options {
     /// With --look modern: keep the sun's glow and near-white surfaces from bleeding light
     #[arg(long)]
     no_bloom: bool,
-    /// With --look modern: cel shading: flat tones and ink outlines, without the vignette
+    /// With --look modern: smooth shading, no ink outlines, and the vignette, in place of the
+    /// default faint cel shading
     #[arg(long)]
-    cel: bool,
+    no_cel: bool,
     /// With --look modern: cast shadows from the film's sun (buildings, terrain and
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
@@ -387,8 +388,8 @@ pub(crate) struct CliConfig {
     pub software_only: bool,
     /// How the film is shaded (`--look`); only the default is ever scored or stored.
     pub look: Look,
-    /// The finish `--look modern` adds (grade, vignette, detail, bloom and antialiasing unless
-    /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias`, `--cel`, `--sun-shadows`,
+    /// The finish `--look modern` adds (grade, detail, bloom, antialiasing and cel shading unless
+    /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias` or `--no-cel`, the vignette with `--no-cel`, `--sun-shadows`,
     /// `--lamp-lights`, `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
     /// `--smoke cels`);
     /// all off for any other look.
@@ -490,7 +491,7 @@ impl CliConfig {
             sun,
             no_antialias,
             no_bloom,
-            cel,
+            no_cel,
             sun_shadows,
             lamp_lights,
             smoke,
@@ -670,7 +671,7 @@ impl CliConfig {
             ("--sun", sun.is_some()),
             ("--no-antialias", no_antialias),
             ("--no-bloom", no_bloom),
-            ("--cel", cel),
+            ("--no-cel", no_cel),
             ("--sun-shadows", sun_shadows),
             ("--lamp-lights", lamp_lights),
             ("--smoke", smoke.is_some()),
@@ -741,11 +742,11 @@ impl CliConfig {
             look: look.into(),
             effects: ModernEffects {
                 grade: look == LookArg::Modern && !no_grade,
-                vignette: look == LookArg::Modern && !no_vignette && !cel,
+                vignette: look == LookArg::Modern && !no_vignette && no_cel,
                 detail: look == LookArg::Modern && !no_detail,
                 antialias: look == LookArg::Modern && !no_antialias,
                 bloom: look == LookArg::Modern && !no_bloom,
-                cel,
+                cel: look == LookArg::Modern && !no_cel,
                 sun_shadows,
                 lamp_lights,
                 clouds,

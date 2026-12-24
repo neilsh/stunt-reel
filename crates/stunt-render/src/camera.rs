@@ -184,8 +184,6 @@ impl ModernUniform {
     pub const GRADE_CONTRAST: f32 = 1.05;
     /// The grade's warm shift: added to red, 0.35 of it to green, taken from blue.
     pub const GRADE_WARM: f32 = 0.010;
-    /// Cel shading's extra saturation, on top of [`GRADE_SATURATION`](Self::GRADE_SATURATION).
-    pub const CEL_SATURATION: f32 = 1.05;
     /// The vignette's darkening at and beyond [`VIGNETTE_END`](Self::VIGNETTE_END): the share of
     /// the colour it takes away.
     pub const VIGNETTE: f32 = 0.25;
@@ -315,7 +313,6 @@ impl ModernUniform {
         }
         if effects.cel {
             self.vignette[3] = 1.0;
-            self.grade[0] *= Self::CEL_SATURATION;
         }
         if effects.detail {
             self.detail[0] = 1.0;

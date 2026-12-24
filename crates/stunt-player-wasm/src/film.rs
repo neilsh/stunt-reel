@@ -656,10 +656,11 @@ pub fn credits_rgba(font: &PFont, island: Option<&IslandPalette>, lines: &Credit
 pub enum PlayerLook {
     /// The game's own Mode 13h look.
     Classic,
-    /// The modern look with `stuntreel --look modern`'s default finish.
+    /// The modern look with `stuntreel --look modern`'s default finish, faint cel shading
+    /// included.
     Modern,
-    /// The modern look, cel-shaded (`stuntreel --look modern --cel`).
-    Cel,
+    /// The modern look without cel shading (`stuntreel --look modern --no-cel`).
+    Smooth,
     /// The diagnostic look, objects labelled.
     Diagnostic,
 }
@@ -704,12 +705,12 @@ impl fmt::Display for Quality {
 impl FromStr for PlayerLook {
     type Err = String;
 
-    /// The look named `name` (`classic`, `modern`, `cel` or `diagnostic`).
+    /// The look named `name` (`classic`, `modern`, `smooth` or `diagnostic`).
     fn from_str(name: &str) -> Result<Self, Self::Err> {
         match name {
             "classic" => Ok(Self::Classic),
             "modern" => Ok(Self::Modern),
-            "cel" => Ok(Self::Cel),
+            "smooth" => Ok(Self::Smooth),
             "diagnostic" => Ok(Self::Diagnostic),
             _ => Err(format!("unknown look {name:?}")),
         }
@@ -722,17 +723,17 @@ impl fmt::Display for PlayerLook {
         f.write_str(match self {
             Self::Classic => "classic",
             Self::Modern => "modern",
-            Self::Cel => "cel",
+            Self::Smooth => "smooth",
             Self::Diagnostic => "diagnostic",
         })
     }
 }
 
 impl PlayerLook {
-    /// Whether this is the modern look, cel-shaded or not.
+    /// Whether this is the modern look, with cel shading or without.
     #[must_use]
     pub fn is_modern(self) -> bool {
-        matches!(self, Self::Modern | Self::Cel)
+        matches!(self, Self::Modern | Self::Smooth)
     }
 
     /// How many times `PLAYONE`'s scenery detail this look draws.
@@ -751,11 +752,11 @@ impl PlayerLook {
     #[must_use]
     pub fn options(self, quality: Quality, sun: SunPreset) -> RenderOptions {
         let modern = self.is_modern();
-        let cel = self == Self::Cel;
+        let cel = self == Self::Modern;
         let mut options = RenderOptions {
             look: match self {
                 Self::Classic => Look::Mode13h,
-                Self::Modern | Self::Cel => Look::Modern,
+                Self::Modern | Self::Smooth => Look::Modern,
                 Self::Diagnostic => Look::Diagnostic,
             },
             effects: ModernEffects {
@@ -815,7 +816,7 @@ mod tests {
     fn looks_parse_by_name() {
         assert_eq!("classic".parse(), Ok(PlayerLook::Classic));
         assert_eq!("modern".parse(), Ok(PlayerLook::Modern));
-        assert_eq!("cel".parse(), Ok(PlayerLook::Cel));
+        assert_eq!("smooth".parse(), Ok(PlayerLook::Smooth));
         assert_eq!("diagnostic".parse(), Ok(PlayerLook::Diagnostic));
         assert_eq!(
             "Modern".parse::<PlayerLook>(),
@@ -892,19 +893,20 @@ mod tests {
     }
 
     #[test]
-    fn cel_is_the_modern_look_cel_shaded_without_the_vignette() {
+    fn modern_is_cel_shaded_and_smooth_has_the_vignette_instead() {
         let modern = PlayerLook::Modern.options(Quality::Standard, SunPreset::Film);
-        let cel = PlayerLook::Cel.options(Quality::Standard, SunPreset::Film);
-        assert_eq!(cel.look, Look::Modern);
+        let smooth = PlayerLook::Smooth.options(Quality::Standard, SunPreset::Film);
+        assert!(modern.effects.cel && !modern.effects.vignette);
+        assert_eq!(smooth.look, Look::Modern);
         assert_eq!(
-            cel.effects,
+            smooth.effects,
             ModernEffects {
-                cel: true,
-                vignette: false,
+                cel: false,
+                vignette: true,
                 ..modern.effects
             }
         );
-        assert_eq!(PlayerLook::Cel.scenery_detail(), MODERN_SCENERY_DETAIL);
+        assert_eq!(PlayerLook::Smooth.scenery_detail(), MODERN_SCENERY_DETAIL);
     }
 
     #[test]

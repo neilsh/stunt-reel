@@ -66,6 +66,7 @@ SHARP_LOOKS = frozenset({"diagnostic", "modern"})
 MODERN_EXTRAS = (
     "clouds",
     "no-bloom",
+    "no-cel",
     "no-detail",
     "no-grade",
     "no-vignette",
