@@ -17,7 +17,7 @@ from this repo.
 ``--since HOURS`` adds every issue updated in that window, which is how one queued workflow run
 stands for the events behind it.
 Needs ``gh`` authenticated with ``project`` scope. Exit status: ``0`` on
-success, ``2`` when ``gh`` fails.
+success, ``2`` when ``gh`` fails; one issue's failure does not stop the others.
 """
 
 from __future__ import annotations
@@ -259,6 +259,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not args.all and not args.issues and args.since is None:
         parser.error("name issue numbers or pass --all or --since")
+    failed = False
     try:
         project = load_project(args.owner, args.project)
         numbers = set(args.issues)
@@ -267,12 +268,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.since is not None:
             numbers |= updated_issues(args.repo, args.since, datetime.now(UTC))
         for number in sorted(numbers):
-            if line := sync_issue(project, args.repo, number):
-                print(line)
+            try:
+                if line := sync_issue(project, args.repo, number):
+                    print(line)
+            except GhError as err:
+                print(f"project-sync: #{number}: {err}", file=sys.stderr)
+                failed = True
     except GhError as err:
         print(f"project-sync: {err}", file=sys.stderr)
         return 2
-    return 0
+    return 2 if failed else 0
 
 
 if __name__ == "__main__":

@@ -245,3 +245,23 @@ def test_updated_issues_asks_for_the_window_and_drops_pull_requests(
     monkeypatch.setattr(ps, "gh_json", gh)
     assert ps.updated_issues(REPO, 3, datetime(2026, 12, 24, 5, 0, tzinfo=UTC)) == {1, 3}
     assert asked == ["repos/o/r/issues?state=all&since=2026-12-24T02:00:00Z&per_page=100"]
+
+
+def test_since_syncs_the_named_and_updated_issues_past_a_failing_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Issue #3400: a failed issue must not drop the events the run stands for."""
+    synced: list[int] = []
+
+    def sync(_project: ps.Project, _repo: str, number: int) -> None:
+        if number == 1:
+            raise GhError("boom")
+        synced.append(number)
+
+    monkeypatch.setattr(ps, "load_project", lambda _owner, _number: PROJECT)
+    monkeypatch.setattr(ps, "updated_issues", lambda _repo, _hours, _now: {1, 3})
+    monkeypatch.setattr(ps, "sync_issue", sync)
+    argv = ["--repo", REPO, "--owner", "o", "--project", "1", "--since", "6", "2"]
+    assert ps.main(argv) == 2
+    assert synced == [2, 3]
+    assert "#1: boom" in capsys.readouterr().err
