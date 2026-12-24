@@ -183,8 +183,9 @@ pub(crate) struct RenderPipelines {
     pub(crate) particles: Option<ParticlePipelines>,
     /// The parity look's painted actors (`crate::paint`); `None` in every other look.
     pub(crate) actor_paint: Option<ActorPaintPipelines>,
-    /// Under cel shading, the depth of actors' and props' decals, written after everything
-    /// else: a flat part drawn as a decal otherwise leaves no depth for its outline.
+    /// Under cel shading, the depth-only pipeline for actors' decals
+    /// (`SceneRenderer::encode_ink_depth`): a flat part drawn as a decal otherwise leaves no depth
+    /// for its outline.
     pub(crate) ink_depth: Option<wgpu::RenderPipeline>,
     /// Fullscreen pipeline that paints the sky bands behind all geometry.
     pub(crate) sky_pipeline: wgpu::RenderPipeline,
@@ -759,16 +760,13 @@ impl RenderPipelines {
 
             let ink_depth = spawn(scope, || {
                 cel.then(|| {
-                    let mut targets = targets.clone();
-                    for target in targets.iter_mut().flatten() {
-                        target.write_mask = wgpu::ColorWrites::empty();
-                    }
                     create_pipeline(
                         device,
                         "stunt_ink_depth_pipeline",
                         Some(&pipeline_layout),
                         vertex_state(&shader_module, scene_vertex, &vertex_buffers),
-                        fragment_state(&shader_module, scene_fragment, &targets),
+                        // No colour: the fragment shader only discards.
+                        fragment_state(&shader_module, scene_fragment, &[]),
                         model_primitive,
                         wgpu::DepthStencilState {
                             depth_write_enabled: Some(true),

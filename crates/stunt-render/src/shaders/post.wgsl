@@ -6,14 +6,14 @@
 //! whole level, so a level whose footprint holds no bright colour is exactly 0.
 //!
 //! `fs_finish` reads its own texel with `textureLoad`, so a pixel the chain leaves alone
-//! round-trips the target exactly. With `post.vignette.w` set it then draws ink lines where the
-//! main pass's depth bends. With `post.flags.x` set it runs FXAA, written from Timothy
+//! round-trips the target exactly. With `post.flags.x` set it runs FXAA, written from Timothy
 //! Lottes' FXAA 3.11 "quality" algorithm (NVIDIA, 2011) at preset 12 and its published defaults:
 //! a local-contrast early exit, the edge's direction, a search for the edge's ends, and a
 //! sub-pixel blend. Luma is Rec. 709 over the stored, display-ready colour, the gamma-space luma
 //! FXAA expects (on a window's sRGB-only fallback surface the loads decode to linear values, so
-//! luma and the blend run in linear space there); alpha passes through. Then, with bloom on, it
-//! adds the first bloom level, vignetted like the scene.
+//! luma and the blend run in linear space there); alpha passes through. With `post.vignette.w` set
+//! it then darkens the pixel by the ink line the main pass's depth puts there. Last, with bloom on,
+//! it adds the first bloom level, vignetted like the scene.
 
 struct PostUniform {
     // 1 / width, 1 / height, width, height of the texture the pass reads, in pixels.
@@ -44,14 +44,16 @@ struct PostUniform {
 // How much of its colour a solid line takes away: a line darkens what is there, so a faded or black
 // frame draws none.
 const INK_OPACITY: f32 = 0.82;
-// The page height a line is one pixel wide at; a taller page draws it wider in proportion.
+// The page height each side of a line is one pixel wide at; a taller page draws it wider in
+// proportion.
 const INK_ROWS: f32 = 400.0;
 // The near clip in metres (`DEFAULT_NEAR_CLIP`), and the distances the ink fades out between, so a
 // far town does not turn black.
 const INK_NEAR: f32 = 0.1;
 const INK_FADE = vec2<f32>(350.0, 1600.0);
-// The depth's second difference, as a share of the depth, at which a line starts and is solid: on
-// the far side of a silhouette, and, fainter, on a convex crease.
+// The depth's second difference, as a share of the depth, at which a line starts and is solid:
+// positive on the far side of a silhouette; negative, and inked fainter, on its near side and on a
+// convex crease.
 const INK_SILHOUETTE = vec2<f32>(0.03, 0.08);
 const INK_CREASE = vec2<f32>(0.015, 0.035);
 const INK_CREASE_STRENGTH: f32 = 0.8;

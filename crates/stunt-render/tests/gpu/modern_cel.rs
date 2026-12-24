@@ -8,6 +8,7 @@
 use crate::common;
 use crate::modern::{FACET_INDEX, pixel, preshaded, shoot_page};
 
+use stunt_core::contracts::NodeKind;
 use stunt_render::{Look, ModernEffects, Offscreen, RenderedPage};
 
 /// The sum of a pixel's channels.
@@ -53,6 +54,34 @@ fn cel_shading_inks_a_silhouette_and_leaves_flat_surfaces() {
         assert_eq!(plain.indices(), inked.indices(), "the index plane changed");
         assert_eq!(plain.layers(), inked.layers(), "the layer plane changed");
         assert_eq!(plain.shapes(), inked.shapes(), "the shape plane changed");
+    });
+}
+
+#[test]
+fn cel_shading_inks_a_facet_that_is_all_decal() {
+    common::gpu_test(|| {
+        // A decal writes no depth for the colour passes: the ink depth pass alone outlines it.
+        let page = Offscreen::new(640, 480);
+        let mut decal = preshaded(FACET_INDEX);
+        for node in &mut decal.nodes {
+            if let NodeKind::Mesh { is_decal, .. } = &mut node.kind {
+                *is_decal = true;
+            }
+        }
+        let cel = ModernEffects {
+            cel: true,
+            ..ModernEffects::default()
+        };
+        let (Some(plain), Some(inked)) = (
+            shoot_page(decal.clone(), 10.0, ModernEffects::default(), page),
+            shoot_page(decal, 10.0, cel, page),
+        ) else {
+            return;
+        };
+        assert!(
+            darkest_in_middle_row(&inked) < darkest_in_middle_row(&plain) / 2,
+            "no line round the decal"
+        );
     });
 }
 

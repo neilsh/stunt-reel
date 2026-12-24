@@ -30,7 +30,7 @@ _Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../work/20
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
 It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
-`--no-antialias` turns it off: with `--no-bloom` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
+`--no-antialias` turns it off: with `--no-bloom` too, and no `--cel`, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## Grade, vignette and bloom
 
@@ -49,12 +49,14 @@ A pixel the halo does not reach gains exactly 0 and is byte-identical to the pag
 ## Cel shading
 
 `--cel` draws the modern look as a cartoon, and the web player offers it as the look `Modern, cel-shaded`; it is off by default.
-The sun's lambert falls into three tones (none, 0.55 and 0.95, `cel_lambert` in `mode13h.wgsl`) and the sky fill's facing into three, a sphere's limb darkening into two, and a highlight is a hard-edged spot.
+The sun's lambert falls into three tones (none, 0.55 and 0.95, `cel_lambert` in `mode13h.wgsl`) and the sky fill's facing into three, a sphere's limb darkening into two, and the sun's highlight on a pre-shaded actor or a disc is a hard-edged spot (a sheen's and the water's glint stay soft).
 The ground takes no material pattern; water, windows and the other surface detail stay.
 The grade's saturation is multiplied by 1.05 (`ModernUniform::CEL_SATURATION`), and the vignette is off.
-Ink lines come from the post pass (`post.wgsl`): where the depth's second difference is large, which is 0 across a flat face, a pixel loses up to 0.82 of its colour, on the far side of a silhouette and, fainter, on a convex crease, one pixel wide up to 599 rows and wider in proportion above, fading out between 350 m and 1,600 m.
+Ink lines come from the post pass (`post.wgsl`): where the depth's second difference is large, which is 0 across a flat face, a pixel loses up to 0.82 of its colour.
+A silhouette inks the pixel on its far side and, fainter, the one on its near side, so its line is two pixels wide up to 599 rows and wider in proportion above; a convex crease takes the fainter line.
+The lines fade out between 350 m and 1,600 m.
 A line darkens what is there, so a frame faded to black shows none.
-Actors' and props' decals write no depth for the colour passes, so under cel shading their depth is written once more after them (`write_ink_depth` in `scene_renderer.rs`); without that, parts such as a plane's wings had no outline.
+Actors' decals write no depth for the colour passes, so under cel shading their depth, and that of a replaced prop's stand-in, is written once more after every pass that reads depth (`encode_ink_depth` in `scene_renderer.rs`), for the ink lines alone; without that, parts such as a plane's wings had no outline.
 Smoke, sprites and blurred rotors write no depth, so a line behind one still shows through it.
 
 ## Surface detail

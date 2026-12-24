@@ -53,6 +53,7 @@ mod offscreen;
 mod post;
 mod readback;
 mod shadow;
+pub(crate) use shadow::ShadowTarget;
 mod surface;
 
 pub use adapter::AdapterIdentity;
@@ -69,7 +70,7 @@ use credits::paint_credits;
 use labels::LabelPass;
 use offscreen::OffscreenTarget;
 pub(crate) use post::PostChain;
-use shadow::{ShadowMask, ShadowTarget};
+use shadow::ShadowMask;
 use surface::SurfaceTarget;
 
 pub use stunt_core::frame::{ASPECT_CORRECTED_HEIGHT, MODE13H_HEIGHT, MODE13H_WIDTH};
@@ -280,7 +281,7 @@ pub struct ModernEffects {
     /// Bloom: the sun's glow and near-white surfaces bleed light past their edges.
     pub bloom: bool,
     /// Cel shading (`stuntreel --look modern --cel`): light in flat bands, flat ground colour,
-    /// hard-edged highlights, and ink lines along the silhouettes and creases the depth shows.
+    /// a hard-edged sun highlight, and ink lines along the silhouettes and creases the depth shows.
     pub cel: bool,
     /// Sun-cast shadows: depth maps from the film's sun shadow every lit facet, and the actors'
     /// flat ground shadows are not darkened (`camera::SunShadows`).
@@ -1440,6 +1441,13 @@ impl Renderer {
                     camera_resources,
                     palette_lut,
                 );
+                scene_pass.encode_ink_depth(
+                    &mut encoder,
+                    pipelines,
+                    &shadow_target,
+                    camera_resources,
+                    palette_lut,
+                );
                 if let Some((chain, targets)) = chain {
                     chain.encode(
                         &mut encoder,
@@ -1514,6 +1522,13 @@ impl Renderer {
                             lamp_image,
                             shadow_target,
                             scene_pass,
+                            camera_resources,
+                            palette_lut,
+                        );
+                        scene_pass.encode_ink_depth(
+                            encoder,
+                            pipelines,
+                            shadow_target,
                             camera_resources,
                             palette_lut,
                         );
@@ -1747,6 +1762,13 @@ impl Renderer {
                     camera_resources,
                     palette_lut,
                 );
+                scene_pass.encode_ink_depth(
+                    encoder,
+                    pipelines,
+                    shadow_target,
+                    camera_resources,
+                    palette_lut,
+                );
             },
             credits,
         )
@@ -1917,6 +1939,13 @@ impl Renderer {
             lamp_image,
             &shadow_target,
             scene_pass,
+            camera_resources,
+            palette_lut,
+        );
+        scene_pass.encode_ink_depth(
+            &mut encoder,
+            pipelines,
+            &shadow_target,
             camera_resources,
             palette_lut,
         );
