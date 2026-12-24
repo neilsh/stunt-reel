@@ -861,6 +861,7 @@ impl Renderer {
     /// # Errors
     /// - [`RenderError::NoGpuAdapter`] if no adapter can be acquired.
     /// - [`RenderError::DeviceRequest`] if the adapter refuses to create a device.
+    /// - [`RenderError::PageTooLarge`] if *target* is larger than the adapter's textures.
     pub fn offscreen(
         scene: &mut FilmScene,
         target: Offscreen,
