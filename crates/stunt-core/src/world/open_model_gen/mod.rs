@@ -20,7 +20,6 @@ mod flags;
 mod flat_plan;
 mod geometry;
 mod hills;
-mod infrastructure;
 mod letters;
 mod lowpoly_tree;
 mod marker;
@@ -83,13 +82,8 @@ pub const GENERATORS: &[&str] = &[
     "town_block:sparse:5",
     "town_block:sparse:6",
     "building:compound:three",
-    "pylon:lattice",
     "crane:tower",
     "mast:radio",
-    "swing:set",
-    "seesaw",
-    "transformer",
-    "wires",
     "tower:castle",
     "tower:water",
     "stadium:seats",
@@ -97,16 +91,12 @@ pub const GENERATORS: &[&str] = &[
     "scenery:plant:flat:1",
     "scenery:plant:basin",
     "scenery:blocks:scattered",
-    "scenery:fountain:tiers",
     "scenery:complex:2",
     "scenery:yard:lines",
     "scenery:pad:cables",
     "prop:boombox",
     "prop:callbox",
     "prop:bin:lid",
-    "prop:bench:plank",
-    "prop:bench:plank:z",
-    "prop:bench:slats",
     "prop:booth",
     "prop:toilet",
     "prop:post:basin",
@@ -119,10 +109,8 @@ pub const GENERATORS: &[&str] = &[
     "prop:beams:1:z",
     "prop:beams:2:z",
     "prop:gun:bipod:z",
-    "prop:pool",
     "prop:lean-to:z:t",
     "scenery:bridge:ramps",
-    "scenery:board:tan",
     "scenery:mailbox:dark",
     "scenery:mailbox:light",
     "scenery:truss:twin",
@@ -130,14 +118,9 @@ pub const GENERATORS: &[&str] = &[
     "scenery:blocks:scatter",
     "scenery:rubble:olive",
     "scenery:blocks:pair",
-    "scenery:post:crossbar",
-    "scenery:lamp:street",
-    "scenery:posts:wire",
     "scenery:tank:round",
     "scenery:wire:diag",
     "scenery:blocks:scatter:z",
-    "scenery:lamp:street:z",
-    "scenery:lamp:street:z:t",
     "scenery:mailbox:dark:z",
     "scenery:mailbox:light:z",
     "scenery:ramp:legs:z",
@@ -229,7 +212,6 @@ pub const GENERATORS: &[&str] = &[
     "blade:dark:orange",
     "blade:red:tan",
     "blade:red:tan:wedge",
-    "prop:pavilion",
     "prop:satellite:upright",
     "prop:bar-sign",
     "prop:hung-sign:board",
@@ -285,8 +267,6 @@ pub const GENERATORS: &[&str] = &[
     "hill:patch:olive:3",
     "hill:patch:olive:4",
     "hill:canyon:water",
-    "prop:slide:water",
-    "prop:slide:water:z",
     "crater",
     "crater:edge",
     "crater:pool",
@@ -430,7 +410,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
     "flat:plan:field@0-48,0-48:none@p0,0/3,0/0,3:clay@2-26,2-26:field@6-20,6-20:clay@v13,13,2,2:white@4-6,4-6:white@19-21,3-5:white@19-21,19-21:white@3-5,19-21",
-    "flat:plan:field@0-48,0-48:pale@0-48,0-22:grey@21-27,0-4:red@2-6,4-15:red@10-38,17-25:red@17-31,15-17:clay@o4-44,26-44:field@o8-40,30-40",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:earth@12-36,12-36:khaki@p12,16/16,12/36,32/32,36:water@p22,13/28,14/30,22/30,30/26,33/22,28/21,20",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36:water@12-16,22-25",
@@ -453,7 +432,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:plan:grey@p29,24/48,0/48,30:none@p48,18/48,30/40,26:grey@p0,48/48,48/48,30/40,24/19,24/10,30/5,36:grey@10-19,0-30:field@p10,48/38,48/39,40/36,32/30,26/24,23/18,26/12,32/9,40:edge@11,0-11,24:edge@18,0-18,24:dash@14,0-14,24:dash@48,9-34,27:edge@48,2-30,25:edge@48,17-38,29",
     "flat:plan:paint@t8/3/0-48,0-48",
     "flat:plan:pale@0-48,0-48:field@p8,8/48,8/48,48/1,48/8,40:dark@p38,8/48,0/48,48:grass@p24,24/36,40/12,40:dirt@8-16,8-16:paint@9-10,9-10:paint@14-15,9-10:paint@9-10,14-15:paint@14-15,14-15",
-    "flat:plan:sand@0-48,0-48:dune@p24,0/48,0/36,48/24,48:sand@p36,48/48,48/42,36",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3:rail@0-48,12-13:rail@0-48,35-36",
     "tile:towel:stripes",
@@ -468,7 +446,6 @@ pub const GENERATORS: &[&str] = &[
     "hedge:maze",
     "fence:edge",
     "bridge:arch:half",
-    "ferris_wheel",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",
@@ -601,22 +578,12 @@ const HANGAR_OLIVE: Paint = Paint {
     bright: 16,
 };
 
-/// An island's bare rock: the olive ramp's darker levels.
-const ISLAND_ROCK: Paint = Paint {
-    base: 96,
-    dim: 2,
-    bright: 10,
-};
-
 /// A house lot's lawn: the green ramp.
 const GRASS: Paint = Paint {
     base: 192,
     dim: 1,
     bright: 7,
 };
-
-/// A pylon leg's square cross-section side.
-const PYLON_LEG: f32 = 0.04;
 
 /// Sides of the fried egg's white.
 const WHITE_SIDES: usize = 16;
@@ -649,7 +616,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
         "wireframe" => Some(wireframe()),
-        "bench:wood" => Some(bench_wood()),
         "building:flat:grey" => Some(flat_building(WALL_GREY)),
         "building:flat:tan" => Some(flat_building(WALL_TAN)),
         "building:flat:brick" => Some(flat_building(WALL_BRICK)),
@@ -665,9 +631,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "town_block:4" => Some(town_block(4)),
         "town_block:5" => Some(town_block(5)),
         "town_block:6" => Some(town_block(6)),
-        "pylon:lattice" => Some(pylon_lattice()),
-        "transformer" => Some(transformer()),
-        "wires" => Some(wires()),
         "tower:castle" => Some(tower_castle()),
         "tower:water" => Some(tower_water()),
         "rock:grey" => Some(nature::rock()),
@@ -676,7 +639,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         _ => nature::mesh(name)
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| plants::mesh(name))
-            .or_else(|| infrastructure::mesh(name))
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| flat_plan::mesh(name))
@@ -791,117 +753,6 @@ fn tower_chimney() -> OpenModelMesh {
 
 /// Sides of a chimney's bands.
 const CHIMNEY_SIDES: usize = 12;
-
-/// A lattice tower leg: its foot and its head as `(x, z)`; the head sits at `LATTICE_HEAD_Y`.
-type LatticeLeg = ((f32, f32), (f32, f32));
-
-const LEG_A: LatticeLeg = ((0.3, 0.2), (0.46, 0.46));
-const LEG_B: LatticeLeg = ((0.7, 0.2), (0.54, 0.46));
-const LEG_C: LatticeLeg = ((0.3, 0.8), (0.46, 0.54));
-const LEG_D: LatticeLeg = ((0.7, 0.8), (0.54, 0.54));
-
-/// The four faces of a lattice tower, each a pair of neighbouring legs.
-const LATTICE_FACES: [(LatticeLeg, LatticeLeg); 4] = [
-    (LEG_A, LEG_B),
-    (LEG_C, LEG_D),
-    (LEG_A, LEG_C),
-    (LEG_B, LEG_D),
-];
-
-/// The height of a lattice tower's leg heads.
-const LATTICE_HEAD_Y: f32 = 0.92;
-
-/// The point of `leg` at height `y`.
-fn lattice_leg_at(&((fx, fz), (hx, hz)): &LatticeLeg, y: f32) -> [f32; 3] {
-    let t = y / LATTICE_HEAD_Y;
-    [fx + (hx - fx) * t, y, fz + (hz - fz) * t]
-}
-
-/// The light-grey lattice transmission tower: four tapering legs, X-bracing and two cross-arms
-/// along x, in a unit box (#2216).
-fn pylon_lattice() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for leg in [LEG_A, LEG_B, LEG_C, LEG_D] {
-        let (foot, head) = (
-            lattice_leg_at(&leg, 0.0),
-            lattice_leg_at(&leg, LATTICE_HEAD_Y),
-        );
-        bar(&mut mesh, foot, head, PYLON_LEG, WALL_WHITE);
-    }
-    cuboid(
-        &mut mesh,
-        [0.46, LATTICE_HEAD_Y, 0.46],
-        [0.54, 1.0, 0.54],
-        WALL_WHITE,
-    );
-    for (a, b) in &LATTICE_FACES {
-        for (low, high) in [(0.0, 0.3), (0.3, 0.55), (0.55, 0.75)] {
-            let (a_low, a_high) = (lattice_leg_at(a, low), lattice_leg_at(a, high));
-            let (b_low, b_high) = (lattice_leg_at(b, low), lattice_leg_at(b, high));
-            bar(&mut mesh, a_low, b_high, PYLON_LEG / 2.0, WALL_WHITE);
-            bar(&mut mesh, b_low, a_high, PYLON_LEG / 2.0, WALL_WHITE);
-        }
-    }
-    cuboid(&mut mesh, [0.0, 0.62, 0.47], [1.0, 0.66, 0.53], WALL_WHITE);
-    cuboid(&mut mesh, [0.1, 0.78, 0.47], [0.9, 0.82, 0.53], WALL_WHITE);
-    // Cross-ties along z at each side's legs, so each arm is joined to the legs it passes.
-    for x in [0.391, 0.589] {
-        cuboid(
-            &mut mesh,
-            [x, 0.62, 0.36],
-            [x + 0.04, 0.66, 0.64],
-            WALL_WHITE,
-        );
-    }
-    for x in [0.419, 0.541] {
-        cuboid(
-            &mut mesh,
-            [x, 0.78, 0.40],
-            [x + 0.04, 0.82, 0.60],
-            WALL_WHITE,
-        );
-    }
-    mesh
-}
-
-/// A substation transformer on its pad, in a unit box: a grey tank with radiator fins and three
-/// porcelain bushings, with four conductors rising to the box top (#2229).
-///
-/// The game's shape is a low pad with two small frames and stays rising to the box top.
-fn transformer() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.25, 0.0, 0.0], [0.75, 0.07, 0.26], WALL_WHITE);
-    cuboid(&mut mesh, [0.75, 0.0, 0.0], [1.0, 0.04, 0.26], HANGAR_OLIVE);
-    cuboid(&mut mesh, [0.3, 0.07, 0.04], [0.7, 0.32, 0.2], WALL_GREY);
-    for x in [0.325, 0.4, 0.475, 0.525, 0.6, 0.675] {
-        cuboid(
-            &mut mesh,
-            [x - 0.01, 0.09, 0.2],
-            [x + 0.01, 0.3, 0.235],
-            WALL_GREY,
-        );
-    }
-    for x in [0.35, 0.5, 0.65] {
-        cuboid(
-            &mut mesh,
-            [x - 0.02, 0.32, 0.09],
-            [x + 0.02, 0.4, 0.15],
-            WALL_TAN,
-        );
-    }
-    for (x, to_x) in [(0.35, 0.01), (0.65, 0.99)] {
-        for to_z in [0.55, 0.99] {
-            bar(
-                &mut mesh,
-                [x, 0.4, 0.12],
-                [to_x, 0.99, to_z],
-                0.012,
-                WALL_GREY,
-            );
-        }
-    }
-    mesh
-}
 
 /// Appends a closed square tube of `side` between `a` and `b`, which differ in height.
 pub(super) fn bar(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], side: f32, paint: Paint) {
@@ -1164,14 +1015,6 @@ fn wall_paint(roll: f32) -> Paint {
     }
 }
 
-/// The overhead cables as two dark bars along x, in a unit box.
-fn wires() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.97, 0.0], [1.0, 1.0, 0.03], ROOF_DARK);
-    cuboid(&mut mesh, [0.0, 0.0, 0.97], [1.0, 0.03, 1.0], ROOF_DARK);
-    mesh
-}
-
 /// The castle tower as an eight-sided drum under eight merlons, in a unit box.
 fn tower_castle() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -1362,16 +1205,6 @@ pub(super) fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], pai
     }
 }
 
-/// A park bench: a seat, a backrest and two end frames, all in one wood tone (#2090).
-fn bench_wood() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.42, 0.0], [1.0, 0.52, 0.45], WALL_TAN);
-    cuboid(&mut mesh, [0.0, 0.52, 0.0], [1.0, 0.95, 0.1], WALL_TAN);
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.08, 0.42, 0.45], ROOF_DARK);
-    cuboid(&mut mesh, [0.92, 0.0, 0.0], [1.0, 0.42, 0.45], ROOF_DARK);
-    mesh
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1425,7 +1258,6 @@ mod tests {
             "town_block:4",
             "town_block:5",
             "town_block:6",
-            "wires",
             "tower:castle",
             "tower:water",
         ];
@@ -1484,69 +1316,6 @@ mod tests {
                 .all(|&p| on_ramp(p, CHIMNEY_CONCRETE))
         );
         assert!(!paints_between(0.2, 0.8).is_empty());
-    }
-
-    #[test]
-    fn the_transformer_has_four_conductors_and_nothing_dark() {
-        let mesh = generator_mesh("transformer").expect("transformer");
-        assert!(
-            mesh.triangles
-                .iter()
-                .all(|(_, paint)| !on_ramp(*paint, ROOF_DARK))
-        );
-        let high = mesh
-            .triangles
-            .iter()
-            .filter(|(corners, _)| corners.iter().any(|c| c[1] > 0.95))
-            .count();
-        assert!(
-            high >= 4 * 4,
-            "four conductors reach the top: {high} triangles"
-        );
-    }
-
-    #[test]
-    fn the_lattice_pylon_is_long_in_x_and_never_dark() {
-        let mesh = generator_mesh("pylon:lattice").expect("lattice pylon");
-        let (mut x, mut z) = (
-            (f32::INFINITY, f32::NEG_INFINITY),
-            (f32::INFINITY, f32::NEG_INFINITY),
-        );
-        for (corners, paint) in &mesh.triangles {
-            assert!(!on_ramp(*paint, ROOF_DARK), "no dark triangle");
-            for c in corners {
-                x = (x.0.min(c[0]), x.1.max(c[0]));
-                z = (z.0.min(c[2]), z.1.max(c[2]));
-            }
-        }
-        assert!(
-            x.1 - x.0 > z.1 - z.0,
-            "x extent {x:?} exceeds z extent {z:?}"
-        );
-    }
-
-    #[test]
-    fn the_lattice_pylon_cross_arms_are_tied_to_the_legs() {
-        let mesh = generator_mesh("pylon:lattice").expect("lattice pylon");
-        // A tie runs in z across an arm's height band, at a leg's x, from the front
-        // legs to the back legs; look for a triangle spanning that z on each side.
-        for (y0, y1, z_back) in [(0.62, 0.66, 0.60), (0.78, 0.82, 0.56)] {
-            for side in [0.42, 0.58] {
-                let tied = mesh.triangles.iter().any(|(corners, _)| {
-                    corners
-                        .iter()
-                        .all(|c| c[1] >= y0 - 1e-6 && c[1] <= y1 + 1e-6)
-                        && corners.iter().all(|c| (c[0] - side).abs() <= 0.03)
-                        && corners.iter().map(|c| c[2]).fold(f32::INFINITY, f32::min) < 0.45
-                        && corners
-                            .iter()
-                            .map(|c| c[2])
-                            .fold(f32::NEG_INFINITY, f32::max)
-                            > z_back
-                });
-                assert!(tied, "no tie at y {y0}..{y1} near x {side}");
-            }
-        }
     }
 
     #[test]

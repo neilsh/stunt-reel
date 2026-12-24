@@ -8,7 +8,9 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, push_mesh};
+use crate::draw_order::{
+    NIGHT_SKY, assert_grey, film_looking_at, push_mesh, shoot_fades, shoot_grey,
+};
 use crate::modern::{FACET_INDEX, UNSHADED, facet, pixel, tilted_facet};
 use crate::modern_lamps::{PLAIN, changed, world_dot};
 use crate::scene_renderer::world_of;
@@ -435,5 +437,61 @@ fn a_frame_drawn_again_is_the_same_after_another_camera_s() {
         assert_eq!(pages[0].rgba(), pages[1].rgba());
         assert_ne!(pages[0].rgba(), pages[2].rgba(), "the camera moved");
         assert_eq!(pages[0].rgba(), pages[3].rgba());
+    });
+}
+
+#[test]
+fn a_films_brightness_fades_a_lamps_light() {
+    common::gpu_test(|| {
+        // The film's own night lights the lamps, so a grey film's page has no preset's colour.
+        let effects = ModernEffects {
+            lamp_lights: true,
+            ..PLAIN
+        };
+        let shot = |lamps: &[[f32; 3]]| {
+            shoot_fades(
+                &scene(&Setup::of(Surface::Floor, lamps)),
+                Offscreen::new(640, 480),
+                effects,
+                Some(NIGHT_SKY),
+            )
+        };
+        let (Some(lit), Some(unlit)) = (shot(&[HIDDEN]), shot(&[])) else {
+            return;
+        };
+        let gain = |i: usize, (x, y): (usize, usize)| {
+            let (a, b) = (pixel(&lit[i], x, y), pixel(&unlit[i], x, y));
+            a.iter()
+                .zip(b)
+                .map(|(&a, b)| i32::from(a) - i32::from(b))
+                .sum::<i32>()
+        };
+        let brightest = changed(&lit[0], &unlit[0])
+            .into_iter()
+            .max_by_key(|&at| gain(0, at))
+            .expect("a lit floor");
+        // The light multiplies the scene, which fades too, so half brightness leaves less than half.
+        let [full, half] = [0, 1].map(|i| gain(i, brightest));
+        assert!(full > 40, "no light to fade: {full}");
+        // The apply pass's gain stays warm in a colour film.
+        let (a, b) = (
+            pixel(&lit[0], brightest.0, brightest.1),
+            pixel(&unlit[0], brightest.0, brightest.1),
+        );
+        let [red, blue] = [0, 2].map(|c| i32::from(a[c]) - i32::from(b[c]));
+        assert!(red > 5 * blue, "a warm light: red {red}, blue {blue}");
+        assert!(
+            (full / 5..=full / 2).contains(&half),
+            "{full} at full brightness, {half} at half"
+        );
+        assert!(lit[2].rgba() == unlit[2].rgba(), "light on a black screen");
+        let grey = shoot_grey(
+            &scene(&Setup::of(Surface::Floor, &[HIDDEN])),
+            Offscreen::new(640, 480),
+            effects,
+            Some(NIGHT_SKY),
+        )
+        .expect("a GPU drew the first pages");
+        assert_grey("lamp light", &grey);
     });
 }

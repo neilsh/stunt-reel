@@ -365,7 +365,6 @@ generator = "flat:fill:sage"
 [[prop]]
 id = 0x037F
 solid = true
-generator = "scenery:board:tan"
 
 [[prop]]
 id = 0x0388
@@ -415,7 +414,6 @@ id = 0x0390
 [[prop]]
 id = 0x03C6
 solid = true
-generator = "scenery:fountain:tiers"
 
 [[prop]]
 id = 0x03C8
@@ -522,13 +520,11 @@ generator = "animal:small:white"
 id = 0x0411
 min = [-4.0, 5.2, -4.0]
 max = [4.0, 8.2, 4.0]
-generator = "wires"
 
 [[prop]]
 id = 0x0413
 min = [-4.0, 5.2, -4.0]
 max = [4.0, 8.2, 4.0]
-generator = "wires"
 
 [[prop]]
 id = 0x0417
@@ -681,13 +677,11 @@ solid = true
 id = 0x058C
 min = [-42.0, 3.8, -4.0]
 max = [42.0, 8.2, 4.0]
-generator = "wires"
 
 [[prop]]
 id = 0x058D
 min = [-4.0, 3.8, -42.0]
 max = [4.0, 8.2, 42.0]
-generator = "wires"
 
 [[prop]]
 id = 0x05A4
@@ -697,7 +691,6 @@ solid = true
 id = 0x05A7
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
-generator = "transformer"
 
 [[prop]]
 id = 0x05AA
@@ -705,15 +698,12 @@ solid = true
 
 [[prop]]
 id = 0x05B3
-generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05B6
-generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05B9
-generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05C7
@@ -832,7 +822,6 @@ solid = true
 [[prop]]
 id = 0x0649
 solid = true
-generator = "scenery:post:crossbar"
 
 [[prop]]
 id = 0x064E
@@ -861,12 +850,10 @@ solid = true
 [[prop]]
 id = 0x0657
 solid = true
-generator = "scenery:lamp:street:z"
 
 [[prop]]
 id = 0x0659
 solid = true
-generator = "scenery:lamp:street:z:t"
 
 [[prop]]
 id = 0x065B

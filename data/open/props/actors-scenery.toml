@@ -275,20 +275,16 @@ solid = true
 
 [[prop]]
 id = 0x0648
-generator = "scenery:post:crossbar"
 
 [[prop]]
 id = 0x0658
-generator = "scenery:lamp:street:z"
 
 [[prop]]
 id = 0x065A
-generator = "scenery:lamp:street:z:t"
 
 [[prop]]
 id = 0x065D
 solid = true
-generator = "scenery:posts:wire"
 
 [[prop]]
 id = 0x0660
@@ -365,4 +361,3 @@ id = 0x07D0
 [[prop]]
 id = 0x3F4F
 solid = true
-generator = "scenery:fountain:tiers"

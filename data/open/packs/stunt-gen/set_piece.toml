@@ -25,6 +25,12 @@ yaw = 0
 params = { kind = "prickly_pear" }
 
 [[recipe]]
+id = 0x3F08                    # road checkpoint: gantry, booths, raised barriers
+recipe = "set_piece"
+yaw = 0
+params = { kind = "checkpoint" }
+
+[[recipe]]
 id = 0x4036                    # gallows (#2361, #2869)
 recipe = "set_piece"
 yaw = 0
