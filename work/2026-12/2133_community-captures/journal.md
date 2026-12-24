@@ -37,3 +37,13 @@ The frames compress to about 1–1.5 % of their raw 14 GiB.
 Four ended `hold` after under 1,000 frames and are near-empty: collage4-exit and collage4-exit2 (816 frames, 0 palette changes; both listed as capture stalls in `batch_stages.py`), flmonly-bigfoot (898), flmonly-bomberpl (889).
 The bucket lock refuses re-putting a pinned key, so a better recording of these four needs a new key.
 Rows 1-8 (amcrisis through britain-bob2) are Legion's.
+
+## 2026-12-23: first community baseline
+
+- **Question**: what do the pinned community captures score, and are the four small videos complete?
+- **Method**: on `c22d983`, `batch-parity --community-evidence --software-only` over the 96 pixel films in 12 batches of 8, `community-parity collect` per batch and `merge`, then `open-model-score --films` over the other 146 in four shards, in a 4-core cloud container.
+  `boz-intro2a` passed the fixed 600 s render limit twice and was rendered through a wrapper that set `batch_parity._RENDER_TIMEOUT` to 2400 s.
+- **Result**: 94 films scored (SSIM median 0.9215), 2 unscored, and `compare` of the baseline with itself shows no drift and no `not comparable` film.
+  The raw file is [`scores.toml`](../../../research/parity/community/scores.toml); the open-model figures are [`open-model-lane.md`](open-model-lane.md).
+- **Verdict**: adopted as the advisory baseline.
+- **Lives in**: [`batch.md`](../../../research/parity/surveys/batch.md#community-baseline).
