@@ -53,6 +53,7 @@ mod sod_census;
 mod sod_trace;
 mod sound_catalogue;
 mod sound_pages;
+mod stdout_panic;
 #[cfg(test)]
 mod test_support;
 mod timing_report;
@@ -122,6 +123,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
 }
 
 fn main() -> ExitCode {
+    stdout_panic::install();
     let mut subcommand_args = env::args().skip(1);
     if let Some(code) = dispatch(subcommand_args.next().as_deref(), subcommand_args) {
         return code;
