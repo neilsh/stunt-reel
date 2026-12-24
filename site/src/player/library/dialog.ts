@@ -104,25 +104,26 @@ export class Library {
     return this.options.catalogue.films.find((f) => f.status === "kit" && f.name.toUpperCase() === `${name}.FLM`)?.id;
   }
 
-  /** Downloads (or reads from the cache), checks and plays film *id*. */
-  async choose(id: string): Promise<void> {
+  /** Downloads (or reads from the cache), checks and plays film *id*; whether it was handed over
+   *  to play, rather than refused with a message. */
+  async choose(id: string): Promise<boolean> {
     const film = this.byId.get(id);
-    if (!film || this.busy) return;
+    if (!film || this.busy) return false;
     const blocked = unplayable(film, this.own);
     if (blocked) {
       this.options.say(`${film.name}: ${blocked}.`);
-      return;
+      return false;
     }
     this.dialog.close();
     if (this.own.has(id)) {
       this.played(film);
       this.options.playOwn(film);
-      return;
+      return true;
     }
     if (film.status === "kit") {
       this.played(film);
       this.options.play(film, null, false);
-      return;
+      return true;
     }
     this.busy = true;
     try {
@@ -135,9 +136,11 @@ export class Library {
       }
       this.played(film);
       this.options.play(film, script, cached);
+      return true;
     } catch (error) {
       if (error instanceof FilmUnavailable) this.options.say(`${film.name} is not available on this site.`);
       else this.options.say(`Could not get ${film.name}: ${error instanceof Error ? error.message : error}`, true);
+      return false;
     } finally {
       this.busy = false;
     }
