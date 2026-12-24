@@ -209,11 +209,26 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         [0.53, 0.93],
         swatch::BLACK.lighter(0.15),
     ));
+    // Frame and skirts down to the wheel tops, so no wheel hangs in open air below its body.
     pieces.push(box_piece(
         cx,
-        [0.30, 0.70],
-        [0.20, 0.42],
+        [0.18, 0.82],
+        [0.15, 0.42],
         [0.53, 0.90],
+        swatch::BLACK,
+    ));
+    pieces.push(box_piece(
+        cx,
+        [0.17, 0.83],
+        [0.13, 0.26],
+        [0.36, 0.55],
+        swatch::BLACK,
+    ));
+    pieces.push(box_piece(
+        cx,
+        [0.18, 0.82],
+        [0.11, 0.26],
+        [0.01, 0.31],
         swatch::BLACK,
     ));
     pieces.push(body(

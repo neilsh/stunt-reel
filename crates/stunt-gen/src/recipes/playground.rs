@@ -468,27 +468,12 @@ fn add_taper(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
     use stunt_core::world::OpenModelMesh;
 
     const SLIDE_ROW: &str = r#"{ kind = "slide" }"#;
     const SANDBOX_ROW: &str = r#"{ kind = "sandbox" }"#;
     const PICNIC_ROW: &str = r#"{ kind = "picnic_table" }"#;
-
-    fn row(text: &str) -> toml::Value {
-        let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
-        doc.get("p").cloned().expect("row value")
-    }
-
-    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, Params> {
-        let params: Params = row(text).try_into().expect("params");
-        RecipeCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -515,9 +500,9 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         let cases = [
-            case("slide", SLIDE_ROW),
-            case("sandbox", SANDBOX_ROW),
-            case("picnic-table", PICNIC_ROW),
+            recipe_case("slide", SLIDE_ROW),
+            recipe_case("sandbox", SANDBOX_ROW),
+            recipe_case("picnic-table", PICNIC_ROW),
         ];
         check_recipe::<Playground>(
             &cases,
@@ -533,8 +518,8 @@ mod tests {
     #[test]
     fn slide_climbs_from_its_run_out_to_a_railed_platform() {
         let size = [0.24, 1.03, 1.34];
-        let mesh =
-            build_row(Playground::NAME, row(SLIDE_ROW), &site(size, 1740)).expect("slide builds");
+        let mesh = build_row(Playground::NAME, toml_row(SLIDE_ROW), &site(size, 1740))
+            .expect("slide builds");
         let (lo, hi) = mesh_bounds(&mesh);
         let height = size[1];
         let length = hi[2] - lo[2];
@@ -560,8 +545,8 @@ mod tests {
     #[test]
     fn slide_is_z_long() {
         let size = [0.24, 1.03, 1.34];
-        let mesh =
-            build_row(Playground::NAME, row(SLIDE_ROW), &site(size, 1740)).expect("slide builds");
+        let mesh = build_row(Playground::NAME, toml_row(SLIDE_ROW), &site(size, 1740))
+            .expect("slide builds");
         let (lo, hi) = mesh_bounds(&mesh);
         let x_span = hi[0] - lo[0];
         let z_span = hi[2] - lo[2];
@@ -576,55 +561,37 @@ mod tests {
         let size = [0.66, 0.20, 0.66];
         let mesh = build_row(
             Playground::NAME,
-            row(SANDBOX_ROW),
+            toml_row(SANDBOX_ROW),
             &site(size, budget(85, 0)),
         )
         .expect("sandbox builds");
         let (lo, hi) = mesh_bounds(&mesh);
-        let corners = |colour: Colour| -> Vec<[f32; 3]> {
-            mesh.triangles
-                .iter()
-                .zip(&mesh.corner_colours)
-                .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-                .filter(|(_, c)| **c == colour.0)
-                .map(|(p, _)| *p)
-                .collect()
-        };
         let top = |points: &[[f32; 3]]| points.iter().fold(0.0f32, |high, p| high.max(p[1]));
-        let frame = corners(swatch::GREEN);
+        let frame = corners_in(&mesh, swatch::GREEN);
         for axis in [0, 2] {
             assert!(frame.iter().any(|p| (p[axis] - lo[axis]).abs() < 1e-4));
             assert!(frame.iter().any(|p| (p[axis] - hi[axis]).abs() < 1e-4));
         }
-        let sand = corners(swatch::SAND);
+        let sand = corners_in(&mesh, swatch::SAND);
         assert!(sand.iter().any(|p| p[1] < top(&frame)), "the sand bed");
         for (name, colour) in [("bucket", swatch::BLUE), ("shovel", swatch::RED)] {
-            let points = corners(colour);
+            let points = corners_in(&mesh, colour);
             assert!(
                 top(&points) > top(&frame),
                 "the {name} stands over the frame"
             );
         }
-        let handle = corners(swatch::BLUE.lighter(HANDLE_TINT));
+        let handle = corners_in(&mesh, swatch::BLUE.lighter(HANDLE_TINT));
         assert!((top(&handle) - hi[1]).abs() < 1e-4, "the handle is on top");
     }
 
     #[test]
     fn picnic_table_puts_its_top_over_two_benches_on_dark_trestles() {
         let size = [0.80, 0.40, 1.12];
-        let mesh =
-            build_row(Playground::NAME, row(PICNIC_ROW), &site(size, 640)).expect("table builds");
+        let mesh = build_row(Playground::NAME, toml_row(PICNIC_ROW), &site(size, 640))
+            .expect("table builds");
         let (lo, hi) = mesh_bounds(&mesh);
-        let corners = |colour: Colour| -> Vec<[f32; 3]> {
-            mesh.triangles
-                .iter()
-                .zip(&mesh.corner_colours)
-                .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-                .filter(|(_, c)| **c == colour.0)
-                .map(|(p, _)| *p)
-                .collect()
-        };
-        let top = corners(swatch::WOOD);
+        let top = corners_in(&mesh, swatch::WOOD);
         assert!(!top.is_empty(), "the table top");
         assert!(
             top.iter().all(|p| p[1] > lo[1] + 0.85 * (hi[1] - lo[1])),
@@ -632,7 +599,7 @@ mod tests {
             top.iter().map(|p| p[1]).fold(0.0f32, f32::max)
         );
         assert!((top.iter().map(|p| p[1]).fold(0.0f32, f32::max) - hi[1]).abs() < 1e-4);
-        let benches = corners(swatch::WOOD.darker(0.18));
+        let benches = corners_in(&mesh, swatch::WOOD.darker(0.18));
         assert!(!benches.is_empty(), "the benches");
         for p in &benches {
             let fy = (p[1] - lo[1]) / (hi[1] - lo[1]);
@@ -649,7 +616,7 @@ mod tests {
             benches.iter().any(|p| (p[0] - hi[0]).abs() < 1e-4),
             "a bench reaches the right edge"
         );
-        let frame = corners(swatch::DARK_WOOD);
+        let frame = corners_in(&mesh, swatch::DARK_WOOD);
         assert!(!frame.is_empty(), "the trestle frame");
         assert!(
             frame.iter().any(|p| (p[1] - lo[1]).abs() < 1e-4),

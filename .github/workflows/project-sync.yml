@@ -11,11 +11,6 @@ on:
     - cron: "17 6 * * *"
   workflow_dispatch:
 
-# One run per issue at a time; a queued run reads the issue afresh, so a newer one may replace it.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.issue.number || 'all' }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
@@ -26,6 +21,13 @@ jobs:
     # PAT. The hard boundary is a protected environment / main-only dispatch (#2612), since a
     # branch that can edit this workflow could remove the guard.
     if: github.ref == 'refs/heads/main'
+    # A run for an issue event syncs every issue updated lately, so one waiting run stands for all
+    # the events behind it: at most one such job runs and one waits, however many labels change.
+    # A run per issue filled the runner queue (#3400). The daily and manual `--all` runs have
+    # their own group, so no event cancels one. `clear-status` is in neither.
+    concurrency:
+      group: project-sync-${{ github.event_name == 'issues' && 'events' || 'all' }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -45,11 +47,12 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       # The scripts need only the standard library and gh, both on the runner, so no toolchain.
-      - name: Sync one issue
+      # Six hours covers two long queue waits in a row; the daily run catches anything older.
+      - name: Sync the recently updated issues
         if: github.event_name == 'issues'
         env:
           ISSUE: ${{ github.event.issue.number }}
-        run: python3 python/scripts/project_sync.py --repo "$REPO" --owner "$OWNER" --project "$PROJECT" "$ISSUE"
+        run: python3 python/scripts/project_sync.py --repo "$REPO" --owner "$OWNER" --project "$PROJECT" --since 6 "$ISSUE"
       - name: Sync every open issue and project item
         if: github.event_name != 'issues'
         run: python3 python/scripts/project_sync.py --repo "$REPO" --owner "$OWNER" --project "$PROJECT" --all

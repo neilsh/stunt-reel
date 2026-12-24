@@ -536,7 +536,7 @@ mod tests {
     use super::*;
     use crate::model::UPRIGHT_COS;
     use crate::solid::{dot, facet, unit};
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
 
     const ROWS: [(&str, &str); 8] = [
         (
@@ -571,12 +571,7 @@ mod tests {
     ];
 
     fn mesh(row: &str, budget: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size: [7.0, 10.0, 7.0],
-            seed: 0,
-            budget,
-        };
-        build_row(Balloon::NAME, toml_row(row), &site).expect("row")
+        row_mesh::<Balloon>(row, [7.0, 10.0, 7.0], 0, budget)
     }
 
     #[test]

@@ -11,8 +11,8 @@ use stunt_core::contracts::{
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{
-    DetailSource, DetailWindow, DetailWorld, FilmScene, GateView, SceneInputs, SceneReport,
-    ShapeSource, WorldFrom, detail_windows,
+    DetailSource, DetailWindow, DetailWorld, FilmScene, GateView, PlacedIsland, SceneInputs,
+    SceneReport, ShapeSource, WorldFrom, WorldSource, detail_windows,
 };
 use stunt_core::sod::{OP_ID, OP_IPG, OP_POLYZ, OP_RETURN};
 use stunt_core::vfs::{ResRegions, res_regions, write_all};
@@ -122,14 +122,13 @@ pub(crate) fn inputs<'a>(
         film: &[],
         shapes: Some(shapes),
         anchors: None,
-        map: None,
-        scenery: Some(scenery.into()),
-        scenery_detail: detail,
+        world: WorldSource::Placed(PlacedIsland {
+            scenery: Some(scenery.into()),
+            scenery_detail: detail,
+            ..PlacedIsland::default()
+        }),
         paint_actors: false,
-        open_models: None,
         open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
     }
 }
 
@@ -603,7 +602,7 @@ fn the_features_island_has_no_window_worlds() {
     let scenery = scenery();
     let all = archive();
     let inputs = SceneInputs {
-        open_models: Some(&features),
+        world: WorldSource::Features(&features),
         ..inputs(ShapeSource::Archive(&all), &scenery, 1)
     };
     let (_, _, source) = load(film(), &inputs, 32);

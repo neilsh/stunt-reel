@@ -361,7 +361,7 @@ fn moat_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh, toml_row};
 
     #[test]
     fn islet_fills_its_box_within_its_budget() {
@@ -383,22 +383,14 @@ mod tests {
 
     /// The mesh of the row `params` in a `size` box with `seed` at a full budget.
     fn mesh(params: &str, size: [f32; 3], seed: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size,
-            seed,
-            budget: 2000,
-        };
-        build_row("islet", toml_row(params), &site).unwrap()
+        row_mesh::<Islet>(params, size, seed, 2000)
     }
 
     /// The height of the highest corner painted `colour`.
     fn top_of(m: &stunt_core::world::OpenModelMesh, colour: Colour) -> f32 {
-        m.triangles
+        corners_in(m, colour)
             .iter()
-            .zip(&m.corner_colours)
-            .flat_map(|((tri, _), colours)| tri.iter().zip(colours))
-            .filter(|(_, c)| **c == colour.0)
-            .map(|(p, _)| p[1])
+            .map(|p| p[1])
             .fold(f32::NEG_INFINITY, f32::max)
     }
 

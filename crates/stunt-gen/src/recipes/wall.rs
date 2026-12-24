@@ -971,7 +971,7 @@ fn ruin_chimney(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
     use stunt_core::world::OpenModelMesh;
 
     #[test]
@@ -982,7 +982,7 @@ mod tests {
             seed: 0,
             budget: 1000,
         };
-        let row = crate::testing::toml_row(r#"{ kind = "ruin_wall" }"#);
+        let row = toml_row(r#"{ kind = "ruin_wall" }"#);
         let mesh = build_row("wall", row, &site).expect("ruin wall builds");
         let high: Vec<[f32; 3]> = mesh
             .triangles
@@ -1021,15 +1021,6 @@ mod tests {
         );
     }
 
-    /// A parsed TOML row value.
-    fn row(text: &str) -> toml::Value {
-        toml::from_str::<toml::Value>(&format!("p = {text}"))
-            .expect("TOML row")
-            .get("p")
-            .cloned()
-            .expect("row value")
-    }
-
     /// A site of `size` with a large budget and seed zero.
     fn site(size: [f32; 3]) -> Site {
         Site {
@@ -1054,7 +1045,7 @@ mod tests {
             r#"{ kind = "backdrop" }"#,
             r#"{ kind = "mural_stage" }"#,
         ] {
-            check_row("wall", row(good)).unwrap_or_else(|err| panic!("{good}: {err}"));
+            check_row("wall", toml_row(good)).unwrap_or_else(|err| panic!("{good}: {err}"));
         }
         for bad in [
             r#"{ kind = "flat" }"#,
@@ -1062,7 +1053,7 @@ mod tests {
             r#"{ kind = "mural_stage", style = "olive" }"#,
             r#"{ kind = "flat", style = "tan" }"#,
         ] {
-            let err = check_row("wall", row(bad)).expect_err(bad);
+            let err = check_row("wall", toml_row(bad)).expect_err(bad);
             assert!(err.to_string().contains("wall"), "{bad}: {err}");
             assert!(err.to_string().contains("style"), "{bad}: {err}");
         }
@@ -1240,7 +1231,7 @@ mod tests {
             r#"{ kind = "flat", style = "dark" }"#,
             r#"{ kind = "ruin_shell", style = "olive" }"#,
         ] {
-            let err = check_row("wall", row(bad)).expect_err(bad);
+            let err = check_row("wall", toml_row(bad)).expect_err(bad);
             assert!(err.to_string().contains("wall"), "{bad}: {err}");
         }
     }
@@ -1394,7 +1385,7 @@ mod tests {
     fn the_portal_mouth_is_deep_and_closed() {
         let size = [16.0f32, 32.5, 16.0];
         let bounds = Box3::from_size(size).expect("a valid box");
-        let params: Params = row(r#"{ kind = "portal_house" }"#)
+        let params: Params = toml_row(r#"{ kind = "portal_house" }"#)
             .try_into()
             .expect("params");
         let luma = |c: [u8; 3]| c.iter().map(|&v| u32::from(v)).sum::<u32>();
@@ -1463,17 +1454,6 @@ mod tests {
         exact_mesh(&params, &site(size))
     }
 
-    /// The corners of `mesh` painted `colour`.
-    fn painted(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-            .filter(|(_, c)| **c == colour.0)
-            .map(|(p, _)| *p)
-            .collect()
-    }
-
     #[test]
     fn the_chimney_is_the_tallest_part() {
         let size = [10.0, 6.0, 4.0];
@@ -1499,7 +1479,7 @@ mod tests {
     fn the_chimney_shoulders_are_wider_than_its_stack() {
         let size = [10.0, 6.0, 4.0];
         let mesh = ruin(Kind::RuinChimney, Vec::new(), size);
-        let brick = painted(&mesh, RUIN_BRICK);
+        let brick = corners_in(&mesh, RUIN_BRICK);
         let span = |y: f32| {
             let xs = brick
                 .iter()
@@ -1520,7 +1500,7 @@ mod tests {
     fn the_fireplace_opens_on_plus_z() {
         let size = [10.0, 6.0, 4.0];
         let mesh = ruin(Kind::RuinChimney, Vec::new(), size);
-        let mouth = painted(&mesh, FIREPLACE);
+        let mouth = corners_in(&mesh, FIREPLACE);
         assert!(!mouth.is_empty());
         // The flue on top is the only other fireplace face.
         assert!(
@@ -1537,8 +1517,8 @@ mod tests {
         let size = [6.0, 4.0, 10.0];
         let with = ruin(Kind::RuinShell, vec![Feature::Beams], size);
         let without = ruin(Kind::RuinShell, Vec::new(), size);
-        assert!(!painted(&with, CHARRED).is_empty());
-        assert!(painted(&without, CHARRED).is_empty());
+        assert!(!corners_in(&with, CHARRED).is_empty());
+        assert!(corners_in(&without, CHARRED).is_empty());
         let bounds = |mesh: &OpenModelMesh| {
             crate::solid::bounds(mesh.triangles.iter().flat_map(|(c, _)| c.iter().copied()))
         };
