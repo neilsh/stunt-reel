@@ -81,7 +81,6 @@ solid = true
 [[prop]]
 id = 0x4039
 solid = true
-generator = "tower:water"
 
 [[prop]]
 id = 0x407E

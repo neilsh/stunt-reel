@@ -1557,7 +1557,6 @@ generator = "crane:tower"
 [[prop]]
 id = 0x4099
 solid = true
-generator = "mast:radio"
 
 [[prop]]
 id = 0x4160

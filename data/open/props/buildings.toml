@@ -126,7 +126,6 @@ solid = true
 [[prop]]
 id = 0x04C1
 solid = true
-generator = "tower:control:complex"
 
 [[prop]]
 id = 0x04C5

@@ -2,6 +2,12 @@
 # None of these has a `generated` fallback: their `data/open/props/` rows name no generator (#3341).
 
 [[recipe]]
+id = 0x04C1                    # control tower over low wings (#3464)
+recipe = "tower"
+yaw = 0
+params = { kind = "control", features = ["wings"] }
+
+[[recipe]]
 id = 0x0578                    # offshore platform: deck on red legs, derrick, crane, hut, helipad
 recipe = "tower"
 yaw = 0
@@ -14,6 +20,12 @@ yaw = 0
 params = { kind = "oil_rig" }
 
 [[recipe]]
+id = 0x4039                    # open lookout tower: braced legs, railed deck, pyramid roof (#3464)
+recipe = "tower"
+yaw = 0
+params = { kind = "lookout" }
+
+[[recipe]]
 id = 0x4050                    # the same platform as 0x0578
 recipe = "tower"
 yaw = 0
@@ -24,3 +36,9 @@ id = 0x408D                    # studio-lot water tower: cream tank, blue triang
 recipe = "tower"
 yaw = 0
 params = { kind = "water_tank" }
+
+[[recipe]]
+id = 0x4099                    # red-and-white lattice radio mast (#3464)
+recipe = "tower"
+yaw = 0
+params = { kind = "radio_mast" }

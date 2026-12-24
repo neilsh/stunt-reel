@@ -1,4 +1,5 @@
-//! Structures on legs (#2338): a water tower and an offshore oil rig.
+//! Towers and masts (#2338, #3464): a water tower, an offshore oil rig, a radio mast, a lookout
+//! tower and control towers.
 //!
 //! Each kind builds in the box's own orientation. Kind is the only row parameter.
 
@@ -18,6 +19,10 @@ use crate::prelude::*;
 use crate::solid::{cross, facing, strip, unit};
 use crate::space::DetailTier;
 
+mod control;
+mod lookout;
+mod radio_mast;
+
 /// The structural tower recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Tower;
@@ -33,14 +38,31 @@ pub enum Kind {
     /// a helipad and a flag. A far version's low budget draws the same masses without the finer
     /// pieces.
     OilRig,
+    /// A tapering red-and-white lattice mast with two dishes and a beacon on its tip.
+    RadioMast,
+    /// An open lookout tower: braced legs, a railed deck with a ladder and a pyramid roof.
+    Lookout,
+    /// An airfield control tower with a night-lit cab and a beacon.
+    Control,
+}
+
+/// The buildings a control tower stands among.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// Low wings spread round the tower.
+    Wings,
 }
 
 /// What a tower row says.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
     /// Which tower it is.
     pub kind: Kind,
+    /// What a control tower stands among.
+    #[serde(default)]
+    pub features: Vec<Feature>,
 }
 
 // Per-prop likeness colours, by eye; no role names them.
@@ -86,7 +108,19 @@ impl Recipe for Tower {
         match p.kind {
             Kind::WaterTank => water_tank(bounds, &mut budget, m),
             Kind::OilRig => oil_rig(bounds, far, &mut budget, m),
+            Kind::RadioMast => radio_mast::build(bounds, &mut budget, m),
+            Kind::Lookout => lookout::build(bounds, &mut budget, m),
+            Kind::Control => control::build(bounds, &p.features, &mut budget, m),
         }
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        if !p.features.is_empty() && p.kind != Kind::Control {
+            return Err(RecipeError::invalid(
+                "only a control tower stands among buildings",
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -818,7 +852,14 @@ mod tests {
 
     fn corners(kind: Kind, size: [f32; 3], colour: Colour) -> Vec<[f32; 3]> {
         let mut m = Model::new();
-        Tower::build(&Params { kind }, &site(size), &mut m);
+        Tower::build(
+            &Params {
+                kind,
+                features: Vec::new(),
+            },
+            &site(size),
+            &mut m,
+        );
         corners_in(&m.finish_with(size, Tower::FIT), colour)
     }
 
@@ -850,7 +891,10 @@ mod tests {
             let count = |budget| {
                 let mut m = Model::new();
                 Tower::build(
-                    &Params { kind },
+                    &Params {
+                        kind,
+                        features: Vec::new(),
+                    },
                     &Site {
                         size,
                         seed: 0,
@@ -902,7 +946,14 @@ mod tests {
                 seed: 0,
                 budget: budget(tris, near),
             };
-            Tower::build(&Params { kind: Kind::OilRig }, &site, &mut m);
+            Tower::build(
+                &Params {
+                    kind: Kind::OilRig,
+                    features: Vec::new(),
+                },
+                &site,
+                &mut m,
+            );
             // Unstretched, so a mass that falls short of the near rig's reach shows.
             m.finish_with(RIG, FitMode::Exact)
         };
