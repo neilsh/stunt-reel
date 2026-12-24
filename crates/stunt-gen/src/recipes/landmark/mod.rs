@@ -1,13 +1,16 @@
-//! Landmarks (#2802): one kind per real place.
+//! Landmarks (#2802): one kind per real place, or per kind of landmark structure (#3466).
 //!
 //! Each kind builds in the box's own orientation from closed solids placed by shares of the box.
 
+mod bandstand;
 mod civic;
 mod complexes;
 mod figures;
+mod gate;
 mod halls;
 mod islands;
 mod monuments;
+mod observatory;
 mod skyline;
 mod stadiums;
 mod structures;
@@ -172,6 +175,14 @@ pub enum Kind {
     /// entrance at the south end and red seat backs.
     /// The field runs along `z`, south toward `+z`, and the entrance sign is left blank.
     RoseBowl,
+    /// An octagonal bandstand of our own: a stepped deck with front steps, slim posts, a railing
+    /// and a flared octagonal roof with a finial.
+    Bandstand,
+    /// An open gateway of our own under two tiers of hipped roofs with upturned eaves, with no
+    /// lettering.
+    PagodaGate,
+    /// An observatory: a round drum under a smooth dome with an open slit, a telescope showing.
+    Observatory,
 }
 
 /// A feature some landmark kinds add.
@@ -240,6 +251,9 @@ impl Recipe for Landmark {
             Kind::Parthenon => civic::parthenon(bounds, &mut budget, m),
             Kind::DodgerStadium => stadiums::dodger_stadium(bounds, &mut budget, m),
             Kind::RoseBowl => stadiums::rose_bowl(bounds, &mut budget, m),
+            Kind::Bandstand => bandstand::bandstand(bounds, &mut budget, m),
+            Kind::PagodaGate => gate::pagoda_gate(bounds, &mut budget, m),
+            Kind::Observatory => observatory::observatory(bounds, &mut budget, m),
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
@@ -385,6 +399,7 @@ pub(super) fn upright(b: Box3, at: [f32; 2], y: [f32; 2], r: f32, top: f32, side
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::budget;
     use crate::colour::LIGHTHOUSE_SHAFT_GLOW;
     use crate::testing::{CheckOpts, check_recipe, materials_in, recipe_case, row_mesh, toml_row};
     use stunt_core::contracts::EmissiveMaterial;
@@ -455,6 +470,9 @@ mod tests {
     const DODGER_SIZE: [f32; 3] = [59.82, 12.08, 46.44];
     const ROSE_BOWL: &str = r#"{ kind = "rose_bowl" }"#;
     const ROSE_BOWL_SIZE: [f32; 3] = [156.25, 39.06, 148.44];
+    const BANDSTAND: &str = r#"{ kind = "bandstand" }"#;
+    const GATE: &str = r#"{ kind = "pagoda_gate" }"#;
+    const OBSERVATORY: &str = r#"{ kind = "observatory" }"#;
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
     const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
     const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
@@ -501,6 +519,9 @@ mod tests {
             recipe_case("dodger_stadium", DODGER),
             recipe_case("rose_bowl", ROSE_BOWL),
             recipe_case("un_headquarters", HQ),
+            recipe_case("bandstand", BANDSTAND),
+            recipe_case("pagoda_gate", GATE),
+            recipe_case("observatory", OBSERVATORY),
         ];
         check_recipe::<Landmark>(
             &cases,
@@ -539,6 +560,10 @@ mod tests {
                 (58, 0),
                 (14, 0),
                 (450, 0),
+                (38, 1),
+                (7, 1),
+                (79, 0),
+                (260, 0),
             ],
             CheckOpts {
                 fit: Landmark::FIT,
@@ -1725,5 +1750,103 @@ mod tests {
         let reach = |axis: usize| field.iter().map(|c| c[axis].abs()).fold(0.0, f32::max);
         let (x, z) = (reach(0) / w, reach(2) / l);
         assert!(z > 1.2 * x, "the field reaches {x} across and {z} along");
+    }
+
+    const BANDSTAND_SIZE: [f32; 3] = [4.5, 2.5, 4.88];
+    const GATE_SIZE: [f32; 3] = [5.24, 3.58, 2.44];
+    const OBSERVATORY_SIZE: [f32; 3] = [6.1, 4.88, 6.1];
+
+    #[test]
+    fn the_sample_rows_draw_every_piece_at_their_own_budget() {
+        for (row, size, (tris, placed)) in [
+            (BANDSTAND, BANDSTAND_SIZE, (38, 1)),
+            (GATE, GATE_SIZE, (79, 0)),
+            (OBSERVATORY, OBSERVATORY_SIZE, (260, 0)),
+        ] {
+            let own = mesh_of(row, size, budget(tris, placed)).triangles.len();
+            let huge = mesh_of(row, size, 20_000).triangles.len();
+            assert_eq!(own, huge, "{row}: a piece was dropped");
+        }
+    }
+
+    #[test]
+    fn the_observatory_dome_is_one_closed_solid_slit_open_toward_plus_z() {
+        for budget in [200, 2000] {
+            let mut m = Model::new();
+            let site = Site {
+                size: OBSERVATORY_SIZE,
+                seed: 1,
+                budget,
+            };
+            observatory::slit_dome(
+                site.box3().unwrap(),
+                0.44,
+                1.0,
+                0.43,
+                &mut site.budget(),
+                &mut m,
+            );
+            let mesh = m.finish_with(site.size, Landmark::FIT);
+            let key = |p: [f32; 3]| p.map(f32::to_bits);
+            let edges: Vec<_> = mesh
+                .triangles
+                .iter()
+                .flat_map(|&([a, b, c], _)| [(a, b), (b, c), (c, a)])
+                .map(|(a, b)| (key(a), key(b)))
+                .collect();
+            for &(a, b) in &edges {
+                let count = |e| edges.iter().filter(|&&x| x == e).count();
+                assert_eq!(
+                    (count((a, b)), count((b, a))),
+                    (1, 1),
+                    "budget {budget}: open edge"
+                );
+            }
+            let dark: Vec<_> = mesh
+                .triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.iter().all(|c| *c == swatch::GLASS.0))
+                .collect();
+            assert!(!dark.is_empty(), "budget {budget}: no slit");
+            for ((corners, _), _) in dark {
+                assert!(
+                    corners.iter().all(|c| c[2] > -1e-4),
+                    "slit behind: {corners:?}"
+                );
+            }
+            let smooth = mesh
+                .corner_normals
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.iter().all(|c| *c == observatory::DOME.0))
+                .all(|(n, _)| {
+                    let bits = n.map(|normal| normal.map(f32::to_bits));
+                    bits[0] != bits[1] || bits[1] != bits[2]
+                });
+            assert!(smooth, "budget {budget}: a faceted dome face");
+        }
+    }
+
+    #[test]
+    fn the_pagoda_gate_is_open_through_its_middle() {
+        let mesh = mesh_of(GATE, GATE_SIZE, 790);
+        for u in [0.46, 0.5, 0.54] {
+            let eye = spot(GATE_SIZE, [u, 0.25, 3.0]);
+            let hit = first_hit(&mesh, eye, [0.0, 0.0, -1.0], true);
+            assert_eq!(hit, None, "something stands in the passage at {u}");
+        }
+    }
+
+    #[test]
+    fn the_bandstand_leaves_its_front_bay_unrailed() {
+        let mesh = mesh_of(BANDSTAND, BANDSTAND_SIZE, 380);
+        let eye = spot(BANDSTAND_SIZE, [0.5, 0.31, 3.0]);
+        let (t, _) = first_hit(&mesh, eye, [0.0, 0.0, -1.0], false).expect("the back rail");
+        assert!(
+            eye[2] - t < 0.0,
+            "the front bay is railed at z {}",
+            eye[2] - t
+        );
     }
 }

@@ -1,5 +1,5 @@
-# Landmarks (#2802, recipes/landmark/): one kind per real place, each built in its box's own
-# orientation from closed solids.
+# Landmarks (#2802, recipes/landmark/): one kind per real place, or per kind of landmark structure
+# (#3466), each built in its box's own orientation from closed solids.
 
 [[recipe]]
 id = 0x020E                    # Alcatraz, far twin of 0x020F
@@ -25,6 +25,17 @@ params = { kind = "alcatraz", features = ["far"] }
 id = 0x0212                    # Alcatraz
 recipe = "landmark"
 params = { kind = "alcatraz" }
+
+[[recipe]]
+id = 0x02A7                    # bandstand
+recipe = "landmark"
+params = { kind = "bandstand" }
+
+[[recipe]]
+id = 0x02A8                    # far version of 0x02A7
+recipe = "landmark"
+seed = 679
+params = { kind = "bandstand" }
 
 [[recipe]]
 id = 0x06B7                    # mourning angel statue
@@ -86,6 +97,11 @@ params = { kind = "dodger_stadium" }
 id = 0x400B                    # Big Ben
 recipe = "landmark"
 params = { kind = "big_ben" }
+
+[[recipe]]
+id = 0x400E                    # pagoda gate
+recipe = "landmark"
+params = { kind = "pagoda_gate" }
 
 [[recipe]]
 id = 0x4019                    # Chrysler Building
@@ -151,6 +167,11 @@ params = { kind = "statue_of_liberty" }
 id = 0x4049                    # El Castillo, Chichén Itzá
 recipe = "landmark"
 params = { kind = "el_castillo" }
+
+[[recipe]]
+id = 0x404D                    # domed observatory
+recipe = "landmark"
+params = { kind = "observatory" }
 
 [[recipe]]
 id = 0x405B                    # Parthenon

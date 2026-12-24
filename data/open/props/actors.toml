@@ -1339,7 +1339,6 @@ solid = true
 [[prop]]
 id = 0x400E
 solid = true
-generator = "landmark:pagoda"
 
 [[prop]]
 id = 0x4015
@@ -1422,7 +1421,6 @@ solid = true
 [[prop]]
 id = 0x404D
 solid = true
-generator = "landmark:observatory"
 
 [[prop]]
 id = 0x404E
