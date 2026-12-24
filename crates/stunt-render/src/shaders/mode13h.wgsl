@@ -4844,7 +4844,7 @@ const OCCLUSION_STRENGTH: f32 = 0.6;
 // The farthest the search reaches, as a share of the view's height, so it stays bounded up close.
 const OCCLUSION_REACH: f32 = 0.2;
 // The page pixels across one texel of the occlusion images, which are half the page's size each
-// way: at full size the passes and the main pass's lookup cost 8 to 10 ms a frame at 1920x1080
+// way: at full size the passes and the main pass's lookup cost about 8 to 11 ms a frame at 1920x1080
 // on an RTX 4070 in Chrome.
 const OCCLUSION_SCALE: f32 = 2.0;
 // The radius in pixels at and below which there is no occlusion, and from which it is full.
@@ -4960,7 +4960,7 @@ fn occlusion_on_plane(at: vec2<i32>, n: vec3<f32>, plane: f32) -> bool {
 }
 
 // A 4x4 ordered pattern's value at `at`, in `0..1`: it turns the directions and shifts the
-// steps, and the main pass's 4x4 average takes it out again. It depends on the pixel alone.
+// steps, and `fs_occlusion_average`'s 4x4 average takes it out again. It depends on the pixel alone.
 fn occlusion_pattern(at: vec2<i32>) -> f32 {
     let x = u32(at.x) & 3u;
     let y = u32(at.y) & 3u;

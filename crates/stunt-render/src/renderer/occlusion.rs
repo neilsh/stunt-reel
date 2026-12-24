@@ -70,7 +70,7 @@ fn prepare(device: &wgpu::Device, camera: &mut CameraGpuResources, view: [f32; 4
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
-        reason = "a view rectangle is whole, non-negative target pixels"
+        reason = "half a view rectangle, rounded up, is a whole, non-negative texel count"
     )]
     let size = [
         ((view[0] + view[2]) / SCALE).ceil() as u32,

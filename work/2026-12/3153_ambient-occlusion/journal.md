@@ -38,6 +38,7 @@
 
 - **Question**: does the option cost at most 2 ms a frame at 1920x1080 in Chrome?
 - **Method**: the owner's RTX 4070 laptop, build `dc93f13f7`, mean ms a frame, median of 3 rounds, Chrome 159 with vsync off (`research/render-perf/instanced-props.md` § 1), then native headless and `modern-bench`.
+  The film ticks timed, and the three passes' separate costs, were not reported.
   Built from a source export; the native rounds shared the machine with 6 to 14% other load.
 - **Result**:
 

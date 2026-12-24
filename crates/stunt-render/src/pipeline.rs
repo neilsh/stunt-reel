@@ -1786,7 +1786,7 @@ pub(crate) fn sun_depth_pipelines(
     }
 }
 
-/// The depth pass and search of the modern look's ambient occlusion (`renderer::occlusion`).
+/// The depth, search and average passes of the modern look's ambient occlusion (`renderer::occlusion`).
 #[derive(Debug)]
 pub(crate) struct OcclusionPipelines {
     /// The flat ground of streamed slices and shapes, each over what is there.
