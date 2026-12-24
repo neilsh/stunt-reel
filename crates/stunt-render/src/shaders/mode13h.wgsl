@@ -3198,7 +3198,7 @@ fn modern_sheen(
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
-// steps; an integer `s` gives exactly that entry. A facet takes `modern_light` about its
+// steps; an integer `s` gives exactly that entry. A facet takes `modern_light_open` about its
 // `modern_light_normal`, a lit OP_SPHERE's disc shaded as a sphere and darkened toward its limb
 // (`sphere_rim`).
 // The fill is a hemisphere term, more for a facet facing up than down, tinted by the zenith and

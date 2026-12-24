@@ -118,6 +118,9 @@ fn shoot(scene: &FilmScene, look: Look, ambient_occlusion: bool) -> Option<Rende
         },
     )?;
     let first = test.draw(&scene.frame(0.0));
+    let mut elsewhere = scene.frame(0.0);
+    elsewhere.view.eye[0] += 3.0;
+    let _between = test.draw(&elsewhere);
     let again = test.draw(&scene.frame(0.0));
     assert!(first.rgba() == again.rgba(), "a tick draws one page");
     Some(first)

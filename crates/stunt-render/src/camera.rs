@@ -92,7 +92,8 @@ pub struct ModernUniform {
     /// them; then the view's width in raster columns, `320 * widen`
     /// ([`CameraController::widen`]), which the parity look leaves 0 for 320; then 1 when an
     /// `OP_DOT` is drawn as a glowing lamp, as the modern look alone draws it, and 0 when it is
-    /// the one pixel `PLAYONE` plots; then padding.
+    /// the one pixel `PLAYONE` plots; then how far in metres a surface occludes another's sky
+    /// (`--ambient-occlusion`), 0 when off.
     pub raster: [f32; 4],
     /// The sun shadow maps' matrices (`--sun-shadows`), near to far: eye-relative
     /// position to each map's clip space, columns, orthographic along the sun, its texels
@@ -1303,8 +1304,8 @@ pub(crate) struct CameraGpuResources {
     /// The finish the modern look applies; both off for any other look.
     effects: ModernEffects,
     /// Bind group layout for `@group(0) @binding(0)` and `@binding(1)`, the sun shadow map
-    /// and its comparison sampler at `@binding(2)` and `@binding(3)`, and the materials at
-    /// `@binding(5)`.
+    /// and its comparison sampler at `@binding(2)` and `@binding(3)`, the materials at
+    /// `@binding(5)`, and the occlusion views at `@binding(6)` to `@binding(8)`.
     pub(crate) bind_group_layout: wgpu::BindGroupLayout,
     /// The main pass's bind group, naming [`Self::occlusion`]'s views when there are any.
     pub(crate) bind_group: wgpu::BindGroup,
