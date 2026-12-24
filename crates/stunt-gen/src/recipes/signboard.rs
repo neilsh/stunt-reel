@@ -154,7 +154,7 @@ const FERRY_WAVE: Colour = swatch::BLUE;
 const CALL_PALE: Colour = swatch::WALL;
 /// The call box housing's dark recess, a blue-black short of `swatch::BLACK`.
 const CALL_RECESS: Colour = Colour::rgb(0x2c, 0x30, 0x34);
-/// The metal of the road and street signs' posts and the road sign's plate back.
+/// The metal of the road, street and highway signs' posts and plate backs.
 const SIGN_METAL: Colour = swatch::CHROME;
 /// The road and street signs' brackets, collars, cap and the highway board's braces.
 const SIGN_BRACKET: Colour = swatch::NAVY_GREY;
@@ -166,7 +166,7 @@ const STOP_FACE: Colour = swatch::DARK_RED;
 const SIGN_WHITE: Colour = swatch::WHITE;
 /// The street-name blades.
 const STREET_BLADE: Colour = swatch::DARK_BLUE;
-/// The street-name blades' border lines and word bars.
+/// The street-name blades' word bars.
 const STREET_WHITE: Colour = swatch::WHITE;
 
 impl Recipe for Signboard {
@@ -805,13 +805,16 @@ fn add_footing(
 
 /// Builds the road sign into `m`: the post behind the plate, the octagonal rim, face and back,
 /// the bracket, the word bars, and the footing.
+///
+/// The plate's shares make a regular octagon only in a box about three times as tall as wide, as
+/// 0x3D50's is.
 fn road_sign(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let size = bounds.size();
     m.try_add_solid(
         budget,
         rod(
             at(bounds, [0.5, 0.0, 0.27]),
-            at(bounds, [0.5, 0.80, 0.27]),
+            at(bounds, [0.5, 0.79, 0.27]),
             0.25 * size[2],
             6,
         ),
@@ -854,23 +857,16 @@ fn road_sign(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         at(bounds, [0.64, 0.80, 0.50]),
         SIGN_BRACKET,
     );
-    for i in 0..4 {
-        let x0 = 0.245 + 0.14 * i as f32;
+    // Four blocks of uneven width, so they read as a word.
+    for [x0, x1] in [[0.21f32, 0.34], [0.38, 0.46], [0.50, 0.65], [0.69, 0.79]] {
         add_box(
             m,
             budget,
-            at(bounds, [x0, 0.80, 0.90]),
-            at(bounds, [x0 + 0.09, 0.87, 1.0]),
+            at(bounds, [x0, 0.795, 0.90]),
+            at(bounds, [x1, 0.875, 1.0]),
             SIGN_WHITE,
         );
     }
-    add_box(
-        m,
-        budget,
-        at(bounds, [0.25, 0.765, 0.90]),
-        at(bounds, [0.75, 0.78, 0.97]),
-        SIGN_WHITE,
-    );
     add_footing(
         bounds,
         budget,
@@ -1005,8 +1001,32 @@ fn add_plate_x(
     }
 }
 
+/// Adds the board's pale rim, its back face in bare metal.
+fn add_backed_rim(bounds: Box3, budget: &mut Budget, m: &mut Model, east: bool) {
+    let outline = board_outline(0.45, 1.0, 0.0, 1.0, 0.055, 0.04);
+    let x = if east { [0.45, 0.72] } else { [0.28, 0.55] };
+    let Some(solid) = Solid::plate(bounds, Axis::X, &outline, x) else {
+        return;
+    };
+    let back = if east { -1.0 } else { 1.0 };
+    let colours = solid
+        .faces
+        .iter()
+        .map(|&face| {
+            if crate::solid::unit(crate::solid::facet(solid.corners(face)))[0] * back > 0.5 {
+                SIGN_METAL.0
+            } else {
+                GANTRY_BORDER.0
+            }
+        })
+        .collect();
+    let mut child = Model::new();
+    child.add_painted(solid, colours, Look::Flat);
+    m.try_add(budget, child);
+}
+
 /// Builds the highway board into `m` for `front` east: two legs, the chamfer-cornered rim and
-/// green face with its back panel, pale word bars and an up arrow on the face, cross bracing
+/// metal back and green face, pale word bars and an up arrow on the face, cross bracing
 /// between the legs and a footing under each. For west every `x` share is mirrored, and the
 /// bars and arrow are mirrored in `z` too, so the bars still start on the viewer's left.
 fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
@@ -1027,15 +1047,7 @@ fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) 
     for z in [[0.14f32, 0.18], [0.82, 0.86]] {
         part([0.2, 0.0, z[0]], [0.6, 0.62, z[1]], SIGN_METAL);
     }
-    add_plate_x(
-        bounds,
-        budget,
-        m,
-        &board_outline(0.45, 1.0, 0.0, 1.0, 0.055, 0.04),
-        [0.45, 0.72],
-        GANTRY_BORDER,
-        east,
-    );
+    add_backed_rim(bounds, budget, m, east);
     add_plate_x(
         bounds,
         budget,
@@ -1045,17 +1057,7 @@ fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) 
         AIRPORT_GREEN,
         east,
     );
-    add_plate_x(
-        bounds,
-        budget,
-        m,
-        &board_outline(0.47, 0.98, 0.02, 0.98, 0.051, 0.038),
-        [0.3, 0.5],
-        SIGN_METAL,
-        east,
-    );
-    // Word bars starting at the viewer's left: for east that is the `+z` end, so the bars'
-    // east starts are the given starts mirrored in `z`; west mirrors them back.
+    // Word bars start at the viewer's left, which is `+z` for east; `fz` mirrors them for west.
     for (y, z) in [(0.80f32, [0.38f32, 0.90]), (0.68, [0.52, 0.90])] {
         let (z0, z1) = (fz(z[0]), fz(z[1]));
         let (x0, x1) = (fx(0.82), fx(0.95));
@@ -1094,10 +1096,10 @@ fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) 
             rod(
                 at(bounds, [fx(0.4), a[1], a[0]]),
                 at(bounds, [fx(0.4), b[1], b[0]]),
-                0.008 * size[2],
+                (0.008 * size[2]).min(0.15 * size[0]),
                 4,
             ),
-            SIGN_BRACKET,
+            GANTRY_POST,
             Look::Flat,
         );
     }
@@ -1109,7 +1111,7 @@ fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) 
         ) {
             m.try_add_solid(
                 budget,
-                taper_box([0.2, 0.2, 0.5, 0.5], true).fit_box(foot),
+                taper_box([0.2, 0.2, 0.2, 0.2], true).fit_box(foot),
                 SIGN_FOOTING,
                 Look::Flat,
             );
@@ -1495,7 +1497,7 @@ mod tests {
             (
                 "highway_board",
                 HIGHWAY_E_ROW,
-                [0.3f32, 2.0, 4.0],
+                [0.1f32, 3.0, 4.0],
                 budget(12, 8),
             ),
             ("road_sign", ROAD_ROW, [1.2, 1.0, 0.25], budget(38, 0)),
@@ -1523,7 +1525,7 @@ mod tests {
             &site(size, budget(38, 0)),
         )
         .expect("road sign builds");
-        // The post's centreline at 0.3 of the depth, in the stretched box's metres.
+        // Just past the post's centreline, which is at 0.27 of the depth.
         let post_z = -0.2 * size[2];
         let face = corners_in(&mesh, STOP_FACE);
         assert!(!face.is_empty(), "stop face corners");
@@ -1580,6 +1582,32 @@ mod tests {
         assert!(
             blue.iter().all(|p| p[2] >= post_z - 0.06 * size[2]),
             "no blue toward -z of the post: post_z {post_z}, blue {blue:?}"
+        );
+    }
+
+    #[test]
+    fn the_highway_braces_stay_within_the_legs() {
+        let size = [0.1f32, 3.0, 4.0];
+        let mesh = build_row(
+            Signboard::NAME,
+            toml_row(HIGHWAY_E_ROW),
+            &site(size, budget(12, 8)),
+        )
+        .expect("highway board builds");
+        let reach = |colour| {
+            let corners = corners_in(&mesh, colour);
+            assert!(!corners.is_empty(), "{colour:?} corners");
+            let lo = corners.iter().map(|p| p[0]).fold(f32::INFINITY, f32::min);
+            let hi = corners
+                .iter()
+                .map(|p| p[0])
+                .fold(f32::NEG_INFINITY, f32::max);
+            (lo, hi)
+        };
+        let ((brace_lo, brace_hi), (leg_lo, leg_hi)) = (reach(GANTRY_POST), reach(SIGN_METAL));
+        assert!(
+            brace_lo > leg_lo && brace_hi < leg_hi,
+            "braces {brace_lo}..{brace_hi} outside legs {leg_lo}..{leg_hi}"
         );
     }
 
