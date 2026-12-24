@@ -111,14 +111,15 @@ export class Library {
     this.choices++;
   }
 
-  /** Downloads (or reads from the cache), checks and plays film *id*, unless another is chosen first. */
-  async choose(id: string): Promise<void> {
+  /** Downloads (or reads from the cache), checks and plays film *id*, unless another is chosen
+   *  first; whether it was handed over to play. */
+  async choose(id: string): Promise<boolean> {
     const film = this.byId.get(id);
-    if (!film) return;
+    if (!film) return false;
     const blocked = unplayable(film, this.own);
     if (blocked) {
       this.options.say(`${film.name}: ${blocked}.`);
-      return;
+      return false;
     }
     this.dialog.close();
     this.supersede();
@@ -127,12 +128,12 @@ export class Library {
     if (this.own.has(id)) {
       this.played(film);
       this.options.playOwn(film);
-      return;
+      return true;
     }
     if (film.status === "kit") {
       this.played(film);
       this.options.play(film, null, false);
-      return;
+      return true;
     }
     try {
       let script = await this.options.cache.get(id).catch(() => null);
@@ -142,13 +143,15 @@ export class Library {
         script = await downloadFilm(this.options.base, id, film.sha256);
         cached = await this.keep(id, script);
       }
-      if (choice !== this.choices) return;
+      if (choice !== this.choices) return false;
       this.played(film);
       this.options.play(film, script, cached);
+      return true;
     } catch (error) {
-      if (choice !== this.choices) return;
+      if (choice !== this.choices) return false;
       if (error instanceof FilmUnavailable) this.options.say(`${film.name} is not available on this site.`);
       else this.options.say(`Could not get ${film.name}: ${error instanceof Error ? error.message : error}`, true);
+      return false;
     }
   }
 
