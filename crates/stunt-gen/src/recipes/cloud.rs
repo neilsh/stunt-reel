@@ -52,7 +52,7 @@ const FOOT: [(f32, f32); 1] = [(0.00, 0.78)];
 const BELLY: [(f32, f32); 2] = [(0.00, 0.45), (0.50, 0.82)];
 
 /// A bank puff's rings from its band up, one fewer than [`CROWN`] to pay for [`BELLY`].
-const DOME: [(f32, f32); 4] = [(0.00, 0.96), (0.35, 1.00), (0.72, 0.76), (1.00, 0.00)];
+const DOME: [(f32, f32); 4] = [(0.00, 0.96), (0.50, 0.90), (0.86, 0.56), (1.00, 0.00)];
 
 /// The share of a bank puff's height that is grey.
 const BANK_BAND: f32 = 0.20;
@@ -70,9 +70,9 @@ const CORNERS: usize = 8;
 const MOST_TRIS: u32 = 560;
 
 /// Bank puffs: `(centre x, half width, top, underside)`, in the order they are drawn.
-/// The second reaches the floor; the rest hang, their own distinct undersides kept apart.
+/// The third reaches the floor; the rest hang, their own distinct undersides kept apart.
 const BANK: [(f32, f32, f32, f32); 7] = [
-    (0.50, 0.42, 0.62, 0.17),
+    (0.50, 0.33, 0.62, 0.17),
     (0.38, 0.19, 1.00, 0.05),
     (0.63, 0.17, 0.80, 0.00),
     (0.19, 0.15, 0.74, 0.22),
