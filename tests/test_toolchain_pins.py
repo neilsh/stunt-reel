@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -704,35 +706,59 @@ def test_the_cloud_dsh_install_is_locked_and_script_free() -> None:
             assert str(entry.get("integrity", "")).startswith("sha512-"), (
                 f"the lockfile entry for {name} records no sha512 integrity"
             )
-    # Three dsh packages pin undici 8.11.2 exactly; the high-severity advisories
-    # against it are fixed only from 8.12.2, so the manifest overrides undici to
-    # a patched release and a regeneration must keep that override.
+    # rc.4 pins undici at 8.12.4, fflate at 0.8.2 and both MCP packages at
+    # 2.2.0. Its tar range (^7.5.22) admits vulnerable releases. A regeneration
+    # must keep every override, avoid lockfile copies at another version and
+    # never downgrade an exact request.
     overrides = manifest.get("overrides")
-    assert isinstance(overrides, dict), (
-        "tools/dsh/package.json must carry an overrides object, for undici"
+    assert isinstance(overrides, dict), "tools/dsh/package.json must carry an overrides object"
+    floors = {
+        "undici": (8, 12, 2),  # first release outside the high advisories against 8.11.2
+        "fflate": (0, 8, 3),  # first release outside the advisory against 0.8.2
+        "tar": (8, 1, 10),  # the node-tar 8 line, past every advisory against 7.x
+        "@modelcontextprotocol/server": (2, 6, 0),  # past GHSA-jm63-cq47-j5jp and two more
+        "@modelcontextprotocol/client": (2, 6, 0),  # past GHSA-6prh-2h8m-c8cw
+    }
+    assert set(overrides) == set(floors), (
+        f"tools/dsh/package.json must override exactly {sorted(floors)}, not {sorted(overrides)}"
     )
-    assert set(overrides) == {"undici"}, (
-        "tools/dsh/package.json must carry exactly one override, for undici"
-    )
-    undici_pin = str(overrides["undici"])
-    assert re.fullmatch(r"8\.\d+\.\d+", undici_pin), (
-        f"the undici override must be an exact 8.x version, not {undici_pin!r}"
-    )
-    assert tuple(map(int, undici_pin.split("."))) >= (8, 12, 2), (
-        "the undici override must stay at or above 8.12.2, the first release "
-        "outside the high-severity advisory ranges against 8.11.2"
-    )
-    for name, entry in packages.items():
-        if name.endswith("node_modules/undici"):
-            assert entry["version"] == undici_pin, (
-                f"the lockfile's undici entry at {name} must be the override version"
-            )
+    for dep, floor in floors.items():
+        override = str(overrides[dep])
+        assert re.fullmatch(r"\d+\.\d+\.\d+", override), (
+            f"the {dep} override must be an exact version, not {override!r}"
+        )
+        assert tuple(map(int, override.split("."))) >= floor, (
+            f"the {dep} override must stay at or above {'.'.join(map(str, floor))}"
+        )
+        copies = {
+            name: entry["version"]
+            for name, entry in packages.items()
+            if name == f"node_modules/{dep}" or name.endswith(f"/node_modules/{dep}")
+        }
+        assert copies, f"the lockfile must hold {dep}"
+        assert set(copies.values()) == {override}, (
+            f"every lockfile {dep} entry must be the override version {override}: {copies}"
+        )
+        for package_name, entry in packages.items():
+            requested = entry.get("dependencies", {}).get(dep)
+            if isinstance(requested, str) and re.fullmatch(r"\d+\.\d+\.\d+", requested):
+                assert tuple(map(int, override.split("."))) >= tuple(
+                    map(int, requested.split("."))
+                ), (
+                    f"the {dep} override {override} must not downgrade "
+                    f"{package_name}'s exact request {requested}"
+                )
     block = _install_dsh_block()
     assert "npm ci" in block
     assert "--ignore-scripts" in block
     assert '--prefix "$dsh_prefix"' in block
     assert "local dsh_prefix=/opt/dsh" in block
-    assert 'ln -sf "$dsh_bin" /usr/local/bin/dsh' in block
+    assert "for candidate in node /opt/node24/bin/node" in block, (
+        "the image's default node is too old for dsh, so its Node 24 is the fallback"
+    )
+    assert block.index("rm -f /usr/local/bin/dsh") < block.index(">/usr/local/bin/dsh"), (
+        "writing through an older symlink would overwrite dsh's own bin"
+    )
     assert "tools/dsh/package.json" in block
     assert "tools/dsh/package-lock.json" in block
     assert "npm install -g" not in block, "the floating global install must not return"
@@ -764,7 +790,7 @@ def test_overlapping_cloud_dsh_installs_take_turns() -> None:
     assert 'rm -rf "$dsh_prefix/node_modules"' in locked, (
         "the retry's tree clearing must run under the install lock (#2597)"
     )
-    assert "ln -sf" in locked
+    assert ">/usr/local/bin/dsh" in locked
     # The hook's 600 s budget must still cover its fetches after a foreground wait.
     wait = re.search(r'\[ "\$\{DSH_FOREGROUND:-\}" = 1 \] && dsh_lock_wait=(\d+)', block)
     assert wait, "the hook's foreground install must wait a shorter time on the lock"
@@ -784,7 +810,39 @@ def test_overlapping_cloud_dsh_installs_take_turns() -> None:
     assert "flock -n /opt/dsh.lock" in smoke, (
         "the smoke must tell a running install from a failed one"
     )
-    assert smoke.index("still installing") < smoke.index("dsh --version")
+    assert smoke.index("still installing") < smoke.index("dsh headless --help")
+
+
+@pytest.mark.skipif(shutil.which("flock") is None, reason="needs flock(1)")
+@pytest.mark.parametrize(
+    ("wrapper", "held", "expected"),
+    [
+        ("exit 1", True, "still installing"),
+        ("echo 0.0.1", True, "still installing"),
+        (None, True, "still installing"),
+        ("exit 1", False, "dsh --version fails"),
+        (None, False, "is missing or a broken link"),
+    ],
+)
+def test_a_reinstall_in_progress_reads_as_still_installing(
+    tmp_path: Path, wrapper: str | None, held: bool, expected: str
+) -> None:
+    """The wrapper outlives the tree it runs, so a held lock decides, not the wrapper's presence."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    if wrapper is not None:
+        dsh = bin_dir / "dsh"
+        dsh.write_text(f"#!/bin/sh\n{wrapper}\n", encoding="utf-8")
+        dsh.chmod(0o755)
+    lock = tmp_path / "dsh.lock"
+    lock.touch()
+    body = _dsh_smoke_block().replace("/usr/local/bin", str(bin_dir))
+    script = f"smoke() {{\n{body.replace('/opt/dsh.lock', str(lock))}}}\nsmoke 1.0.0\n"
+    command = ["bash", "-c", script]
+    if held:
+        command = ["flock", str(lock), *command]
+    result = subprocess.run(command, capture_output=True, text=True, check=True)  # noqa: S603  # our own script
+    assert expected in result.stdout
 
 
 def test_a_missing_cloud_dsh_is_visible_and_never_fails_the_session() -> None:

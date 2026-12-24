@@ -14,7 +14,7 @@ use super::{
     unit_to_box,
 };
 use crate::contracts::shape::SodModelIr;
-use crate::contracts::{JointTurn, arena_index};
+use crate::contracts::{EmissiveMaterial, JointTurn, Sheen, arena_index};
 
 /// Fuselage section half-sizes at the six stations along `z`, as shares of its widest section.
 const FIGHTER_PROFILE: [f32; 6] = [0.15, 0.45, 1.0, 1.0, 0.8, 0.5];
@@ -428,7 +428,16 @@ fn push_canopy(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, c: &PlacedC
                 ])
                 .map(|(t, [rx, ry])| [c.z[0] + (c.z[1] - c.z[0]) * t, centre, rx, ry])
                 .collect();
+            let first = ir.vertices.len();
             push_loft(ir, &place, &rings, GLASS, GLASS);
+            // A full table leaves the canopy matt.
+            let slot = ir.materials.intern(EmissiveMaterial {
+                sheen: Sheen::Glass,
+                ..EmissiveMaterial::default()
+            });
+            for v in ir.vertices.iter_mut().skip(first) {
+                v.set_surface(slot.unwrap_or(0));
+            }
         }
         // Cabin windows are painted on the fuselage sides with its markings.
         CanopyKind::None | CanopyKind::Windows => {}
@@ -1235,6 +1244,31 @@ mod tests {
             canopy_after[0] > canopy_before[0],
             "the canopy moves with the fuselage"
         );
+    }
+
+    #[test]
+    fn a_bubble_canopy_alone_has_a_glass_sheen() {
+        let p = test_box();
+        let build = |spec: &PlaneSpec| {
+            let mut ir = SodModelIr::new(String::new());
+            spec_builder(&mut ir, &p, spec);
+            ir
+        };
+        for spec in [prop_preset(), jet_preset()] {
+            let mut bare = spec.clone();
+            bare.canopy = None;
+            let (ir, bare) = (build(&spec), build(&bare));
+            let materials: Vec<_> = ir.materials.slots().collect();
+            let glass = ir
+                .vertices
+                .iter()
+                .filter(|v| v.surface() != 0)
+                .inspect(|v| assert_eq!(materials[usize::from(v.surface())].sheen, Sheen::Glass))
+                .count();
+            assert_eq!(glass, ir.vertices.len() - bare.vertices.len());
+            assert!(glass > 0);
+            assert!(bare.materials.is_empty());
+        }
     }
 
     #[test]
