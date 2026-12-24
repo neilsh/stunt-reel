@@ -25,3 +25,21 @@
   Candidates, neither tested: a plate actor paints over that ground (`[Hypothesis]`), or `PLAYONE` sets no clip flag on that object (`0x9126..0x914D`); the plan's trial of the exact condition, over every 8th captured page at `6e3fa0ae`, gave the same film mean as the corner test.
 - **Verdict**: adopted on the community films, as no reference film moved (the plan's decision 2).
 - **Lives in**: [`terrain-shade.md` § 5](../../../research/playone-exe/terrain-shade.md#5-index-composition) and [ADR 0062](../../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md).
+
+## 2026-12-24: the actor's light in integers
+
+- **Question**: does turning the light in `PLAYONE`'s integers, `2 * ((R · L) >> 16)` with the floored `R` of `0x8725` ([#3421](https://github.com/neilsh/stunt-reel/issues/3421)), match the captures better than the float rotation, without lowering a film or slowing `LOCATION`?
+- **Method**: this change against `cfe550f` (`main`, with #3420), two release builds, cloud lavapipe (`llvmpipe (LLVM 20.1.2, 256 bits)`).
+  `stuntreel --at-ticks 209,210,221,441,451,452,9835` on `twars2-b` at 320x200 for the matching-pixel shares (equal palette indices over rows 0 to 184 against the capture page of that film tick).
+  `mise run batch-parity -- --films twars2-b,britain-bob1,britain-bob2,collage4-todd --stages render,score --rerun render --software-only --no-build` once with each binary, and `mise run parity -- --no-build --software-only` likewise for the seven reference films.
+  `mise run ab -- --span 3680..=3979 --adapter lavapipe --rounds 4 --order alternate` for the loop time on `LOCATION`.
+- **Result**: the matching pixels of `twars2-b` rose from 52.2% to 91.1% at tick 210, 58.4% to 95.0% at 221, 49.6% to 96.8% at 441 and 52.0% to 98.4% at 452, and stayed at 94.0% at 9835.
+  ![twars2-b tick 441](images/twars2-b-441-actor-light.png)
+  The four community films' mean SSIM did not fall ([actor-light-community-scores.csv](actor-light-community-scores.csv)): SSIM barely sees one colour level.
+  `twars2-b`'s mean index agreement rose from 0.9472 to 0.9656; the other three changed by under 0.00001.
+  No frame of the four fell by more than 0.0005 SSIM.
+  The reference films' mean SSIM over scored frames, `main` then this change: `ctry` 0.976591 and 0.976591, `intro` 0.970418 and 0.970419, `land` 0.974598 and 0.974598, `balloon` 0.963610 and 0.963650, `traintnl` 0.968006 and 0.968006, `bomb` 0.970902 and 0.970902, `location` 0.953593 and 0.953594.
+  The largest frame fall among them is 0.00018, on `balloon`.
+  `LOCATION`'s median loop time was 3355.9 ms before and 3226.7 ms after, faster in 2 of 4 rounds, with byte-identical render stores ([actor-light-summary.md](actor-light-summary.md)).
+- **Verdict**: adopted on the community films, as no reference film fell (the plan's decision 2).
+- **Lives in**: [`light.md` § 1.3](../../../research/playone-exe/light.md#13-a-rotated-actor-is-lit-by-r--l).

@@ -2482,7 +2482,7 @@ mod tests {
         };
         assert_eq!(turned.light, ShadeLight::WORLD_0X2D.for_actor(pitched));
         assert_ne!(turned.light, ShadeLight::WORLD_0X2D);
-        assert_eq!(level.light, ShadeLight::WORLD_0X2D);
+        assert_eq!(level.light, ShadeLight([98, 32764, -18]));
         let relit = scene.relit_shapes();
         assert_eq!(
             relit.decode(9, ShadeLight::WORLD_0X2D, AngleBank::REST),

@@ -107,8 +107,12 @@ The one object on the `0x1CFB` path is the biplane, actor 0, shape `0x7F37`, pit
   A second list in the same object runs with the light turned about `Z` (the `z` component kept, for example `(12354, -29942, -4912)` at tick 176 against `(-19260, 26044, -4912)`): a sub-model's `ROTZ`, which turns `L` with the matrix (§ 1.2).
 
 So `PLAYONE` shades a rotated actor as if it were turned the opposite way, and a faithful renderer lights an actor's shape with `R · L`, `R` its slot rotation in DOS axes.
-Our evaluator's slot rotation reproduces the handed-on light to within about 120 per component at film ticks 166, 175 and 186.
 _Source: [the actor light observed live](../../work/2026-11/474_actor-light/journal.md#2026-11-16-the-actor-light-is-r--l-live)._
+
+`[Established]` for the arithmetic, from a static read of `0x8725` and `0x1D20..0x1D53`: each component of the handed-on light is `2 * ((R · L) >> 16)`, and `R`'s nine words are floored Q15 products, so an angle of zero gives a diagonal of 32766 and an actor at rest under `(99, 32766, -17)` is lit by `(98, 32764, -18)`.
+[`ShadeLight::for_actor`](../../crates/stunt-core/src/sod/light.rs) computes the same integers, reading the angle words back from the actor's quaternion, and gives `(-19300, 26134, -4224)` at tick 166, the handed-on light.
+With the pitch past 90 degrees the recovered words are another set for the same rotation, so the floored result can differ by a few units.
+_Source: [the actor's light in integers](../../work/2026-12/3399_clipped-gouraud-and-actor-light/journal.md#2026-12-24-the-actors-light-in-integers)._
 
 ### 1.4 How high the films set the sun
 
