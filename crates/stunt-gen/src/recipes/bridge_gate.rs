@@ -3,15 +3,15 @@
 use crate::prelude::*;
 
 /// Stone of the main walls.
-const STONE: Colour = Colour::rgb(130, 110, 95);
+const STONE: Colour = Colour::rgb(128, 128, 132);
 /// Lighter stone of the string course, plinth and rails.
-const STONE_LIGHT: Colour = Colour::rgb(156, 133, 113);
+const STONE_LIGHT: Colour = Colour::rgb(162, 162, 168);
 /// Darker stone of the plinth and alternating arch stones.
-const STONE_DARK: Colour = Colour::rgb(104, 88, 76);
+const STONE_DARK: Colour = Colour::rgb(94, 94, 100);
 /// Pale arch-ring stones.
-const ARCH_PALE: Colour = Colour::rgb(170, 148, 126);
+const ARCH_PALE: Colour = Colour::rgb(186, 186, 192);
 /// Near-black of the arrow slits.
-const SLIT: Colour = Colour::rgb(38, 32, 28);
+const SLIT: Colour = Colour::rgb(30, 30, 32);
 
 /// Passage half-width as a share of the box width (5.2 m on the nominal 8 m box).
 const PASSAGE_HW_SHARE: f32 = 0.325;
