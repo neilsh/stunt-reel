@@ -736,7 +736,7 @@ fn yield_sign(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
     use stunt_core::world::OpenModelMesh;
 
     const SCOREBOARD_ROW: &str = r#"{ kind = "scoreboard", features = ["pennants"] }"#;
@@ -746,21 +746,6 @@ mod tests {
     const FERRY_ROW: &str = r#"{ kind = "ferry" }"#;
     const YIELD_ROW: &str = r#"{ kind = "yield_sign" }"#;
 
-    fn row(text: &str) -> toml::Value {
-        let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
-        doc.get("p").cloned().expect("row value")
-    }
-
-    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, Params> {
-        let params: Params = row(text).try_into().expect("params");
-        RecipeCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
-
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
             size,
@@ -769,29 +754,17 @@ mod tests {
         }
     }
 
-    fn corners_with(mesh: &OpenModelMesh, colour: [u8; 3]) -> Vec<[f32; 3]> {
-        let mut out = Vec::new();
-        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
-            for (corner, rgb) in corners.iter().zip(colours) {
-                if *rgb == colour {
-                    out.push(*corner);
-                }
-            }
-        }
-        out
-    }
-
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         let cases = [
-            case("scoreboard-pennants", SCOREBOARD_ROW),
-            case("notice", NOTICE_ROW),
-            case("gantry", GANTRY_ROW),
-            case("airport-sign", r#"{ kind = "airport_sign" }"#),
-            case("ferry", FERRY_ROW),
-            case("call-box", r#"{ kind = "call_box", front = "w" }"#),
-            case("call-box", r#"{ kind = "call_box", front = "e" }"#),
-            case("yield-sign", YIELD_ROW),
+            recipe_case("scoreboard-pennants", SCOREBOARD_ROW),
+            recipe_case("notice", NOTICE_ROW),
+            recipe_case("gantry", GANTRY_ROW),
+            recipe_case("airport-sign", r#"{ kind = "airport_sign" }"#),
+            recipe_case("ferry", FERRY_ROW),
+            recipe_case("call-box", r#"{ kind = "call_box", front = "w" }"#),
+            recipe_case("call-box", r#"{ kind = "call_box", front = "e" }"#),
+            recipe_case("yield-sign", YIELD_ROW),
         ];
         check_recipe::<Signboard>(
             &cases,
@@ -822,7 +795,7 @@ mod tests {
             "{}",
             r#"{ kind = "notice", rise = 1.0 }"#,
         ] {
-            let err = check_row(Signboard::NAME, row(bad)).expect_err(bad);
+            let err = check_row(Signboard::NAME, toml_row(bad)).expect_err(bad);
             assert!(err.to_string().contains(Signboard::NAME), "{bad}: {err}");
         }
     }
@@ -831,8 +804,8 @@ mod tests {
     fn the_give_way_sign_points_down() {
         let size = [0.06, 4.0, 1.0];
         let mesh =
-            build_row(Signboard::NAME, row(YIELD_ROW), &site(size, 300)).expect("sign builds");
-        let corners = corners_with(&mesh, YIELD_FACE.into());
+            build_row(Signboard::NAME, toml_row(YIELD_ROW), &site(size, 300)).expect("sign builds");
+        let corners = corners_in(&mesh, YIELD_FACE);
         let low = corners.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
         let high = corners
             .iter()
@@ -867,9 +840,9 @@ mod tests {
                 0.75f32,
             ),
         ] {
-            let mesh = build_row(Signboard::NAME, row(text), &site(size, 3000))
+            let mesh = build_row(Signboard::NAME, toml_row(text), &site(size, 3000))
                 .unwrap_or_else(|err| panic!("{label}: {err}"));
-            let corners = corners_with(&mesh, colour);
+            let corners = corners_in(&mesh, Colour(colour));
             assert!(!corners.is_empty(), "{label}: board corners");
             let lowest = corners.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
             assert!(
@@ -884,11 +857,11 @@ mod tests {
     #[test]
     fn the_gantry_board_hangs_between_its_posts() {
         let size = [10.66, 4.69, 2.14];
-        let mesh =
-            build_row(Signboard::NAME, row(GANTRY_ROW), &site(size, 240)).expect("gantry builds");
-        let board = corners_with(&mesh, GANTRY_GREEN.into());
+        let mesh = build_row(Signboard::NAME, toml_row(GANTRY_ROW), &site(size, 240))
+            .expect("gantry builds");
+        let board = corners_in(&mesh, GANTRY_GREEN);
         assert!(!board.is_empty(), "board corners");
-        let posts = corners_with(&mesh, GANTRY_FOOTING.into());
+        let posts = corners_in(&mesh, GANTRY_FOOTING);
         assert!(
             posts.iter().any(|p| p[0] < -0.4 * size[0])
                 && posts.iter().any(|p| p[0] > 0.4 * size[0]),
@@ -909,12 +882,12 @@ mod tests {
         let size = [3.3, 2.2, 0.27];
         let mesh = build_row(
             Signboard::NAME,
-            row(r#"{ kind = "airport_sign" }"#),
+            toml_row(r#"{ kind = "airport_sign" }"#),
             &site(size, 650),
         )
         .expect("airport sign builds");
         // The border's own corners lie on the box's sides; every other pale corner is a mark's.
-        let pale = corners_with(&mesh, GANTRY_BORDER.into());
+        let pale = corners_in(&mesh, GANTRY_BORDER);
         let marks: Vec<_> = pale
             .iter()
             .filter(|p| p[0].abs() < 0.49 * size[0])
@@ -928,7 +901,7 @@ mod tests {
             "the arrow is on the right"
         );
         assert!(marks.iter().all(|p| p[2] > 0.0), "pale marks in front only");
-        let steel = corners_with(&mesh, GANTRY_POST.into());
+        let steel = corners_in(&mesh, GANTRY_POST);
         assert!(
             steel.iter().any(|p| p[2] < 0.0 && p[1] > 0.8 * size[1]),
             "posts and stiffeners stand behind the board"
@@ -938,9 +911,9 @@ mod tests {
     #[test]
     fn the_pennants_stand_above_the_board() {
         let size = [8.3, 18.3, 1.46];
-        let with = build_row(Signboard::NAME, row(SCOREBOARD_ROW), &site(size, 3000))
+        let with = build_row(Signboard::NAME, toml_row(SCOREBOARD_ROW), &site(size, 3000))
             .expect("scoreboard with pennants builds");
-        let red = corners_with(&with, [0xd0, 0x30, 0x30]);
+        let red = corners_in(&with, Colour([0xd0, 0x30, 0x30]));
         assert!(!red.is_empty(), "red pennant corners");
         assert!(
             red.iter().any(|p| p[1] > 0.86 * size[1]),
@@ -948,12 +921,12 @@ mod tests {
         );
         let without = build_row(
             Signboard::NAME,
-            row(SCOREBOARD_PLAIN_ROW),
+            toml_row(SCOREBOARD_PLAIN_ROW),
             &site(size, 3000),
         )
         .expect("plain scoreboard builds");
         assert!(
-            corners_with(&without, [0xd0, 0x30, 0x30]).is_empty(),
+            corners_in(&without, Colour([0xd0, 0x30, 0x30])).is_empty(),
             "a scoreboard without pennants has no pennant geometry"
         );
     }
@@ -963,17 +936,18 @@ mod tests {
     #[test]
     fn the_ferry_is_on_the_back_face_and_is_not_water() {
         let size = [0.46, 0.80, 0.04];
-        let mesh = build_row(Signboard::NAME, row(FERRY_ROW), &site(size, 200)).expect("ferry");
-        let cabin = corners_with(&mesh, FERRY_CABIN.into());
+        let mesh =
+            build_row(Signboard::NAME, toml_row(FERRY_ROW), &site(size, 200)).expect("ferry");
+        let cabin = corners_in(&mesh, FERRY_CABIN);
         assert!(!cabin.is_empty(), "cabin corners");
         assert!(cabin.iter().all(|p| p[2] < 0.0), "cabin on -z");
-        let funnel = corners_with(&mesh, FERRY_FUNNEL.into());
+        let funnel = corners_in(&mesh, FERRY_FUNNEL);
         assert!(funnel.iter().all(|p| p[2] < 0.0), "funnel on -z");
         assert!(!funnel.is_empty(), "the funnel fits the row's budget");
-        let car = corners_with(&mesh, FERRY_CAR.into());
+        let car = corners_in(&mesh, FERRY_CAR);
         assert!(!car.is_empty(), "the car fits the row's budget");
         assert!(car.iter().all(|p| p[2] < 0.0), "car on -z");
-        let footing = corners_with(&mesh, FERRY_FOOTING.into());
+        let footing = corners_in(&mesh, FERRY_FOOTING);
         assert!(!footing.is_empty(), "the footing fits the row's budget");
         for (index, colours) in mesh.corner_colours.iter().enumerate() {
             if colours[0] == FERRY_BACK.0 || colours[0] == FERRY_WAVE.0 {
@@ -994,7 +968,7 @@ mod tests {
         let build = |front| {
             build_row(
                 Signboard::NAME,
-                row(&format!(r#"{{ kind = "call_box", front = "{front}" }}"#)),
+                toml_row(&format!(r#"{{ kind = "call_box", front = "{front}" }}"#)),
                 &site(size, 280),
             )
             .expect("call box builds")
@@ -1003,7 +977,7 @@ mod tests {
         let east = build("e");
         // The housing is the pale work below the board; the board's pale rim sits above it.
         let housing = |mesh: &OpenModelMesh| -> Vec<[f32; 3]> {
-            corners_with(mesh, CALL_PALE.into())
+            corners_in(mesh, CALL_PALE)
                 .into_iter()
                 .filter(|p| p[1] < 0.62 * size[1])
                 .collect()
@@ -1032,7 +1006,7 @@ mod tests {
             "mirror twins in x"
         );
         for mesh in [&west, &east] {
-            let pale = corners_with(mesh, CALL_PALE.into())
+            let pale = corners_in(mesh, CALL_PALE)
                 .into_iter()
                 .filter(|p| p[1] > 0.71 * size[1] && p[1] < 0.92 * size[1])
                 .collect::<Vec<_>>();
@@ -1045,8 +1019,11 @@ mod tests {
                 "handset on the +x board face"
             );
         }
-        let err = check_row(Signboard::NAME, row(r#"{ kind = "ferry", front = "w" }"#))
-            .expect_err("front on a ferry");
+        let err = check_row(
+            Signboard::NAME,
+            toml_row(r#"{ kind = "ferry", front = "w" }"#),
+        )
+        .expect_err("front on a ferry");
         assert!(err.to_string().contains(Signboard::NAME), "{err}");
     }
 
@@ -1055,7 +1032,8 @@ mod tests {
     #[test]
     fn a_lit_scoreboard_glows_only_on_its_board_and_figures() {
         let size = [8.3, 18.3, 1.46];
-        let build = |text| build_row(Signboard::NAME, row(text), &site(size, 3000)).expect(text);
+        let build =
+            |text| build_row(Signboard::NAME, toml_row(text), &site(size, 3000)).expect(text);
         let plain = build(SCOREBOARD_ROW);
         let lit = build(r#"{ kind = "scoreboard", features = ["pennants", "lit"] }"#);
         assert_eq!(lit.triangles, plain.triangles);

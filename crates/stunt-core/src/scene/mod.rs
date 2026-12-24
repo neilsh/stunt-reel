@@ -38,8 +38,8 @@ pub use self::blast::{
 };
 pub use self::detail::{DetailSource, DetailWindow, DetailWorld, detail_windows, window_at};
 pub use self::film::{
-    ActorDraw, CelBlend, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport,
-    SpriteDraw, WorldFrom, WorldStats,
+    ActorDraw, CelBlend, DrawSource, FilmScene, PlacedIsland, SceneError, SceneFrame, SceneInputs,
+    SceneReport, SpriteDraw, WorldFrom, WorldSource, WorldStats,
 };
 pub use self::flown::{FLOWN_BLAST_SIZE, FlownActor, FlownBlast};
 pub use self::impact::{

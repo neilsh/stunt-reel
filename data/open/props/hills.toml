@@ -85,11 +85,9 @@ generator = "hill:wedge:stone:spur:z"
 
 [[prop]]
 id = 0x0367
-generator = "hill:ridge:brown"
 
 [[prop]]
 id = 0x0368
-generator = "hill:ramps:brown"
 
 [[prop]]
 id = 0x0369
@@ -98,7 +96,6 @@ generator = "hill:ridge:brown"
 [[prop]]
 id = 0x036B
 solid = true
-generator = "hill:ramp:brown"
 
 [[prop]]
 id = 0x03D4
@@ -154,7 +151,6 @@ generator = "hill:wedge:olive:road:2"
 
 [[prop]]
 id = 0x044B
-generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0450
@@ -303,7 +299,6 @@ solid = true
 [[prop]]
 id = 0x0493
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x0495
@@ -326,7 +321,6 @@ solid = true
 [[prop]]
 id = 0x049D
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x049F

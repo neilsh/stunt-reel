@@ -16,7 +16,7 @@
 use gltf::Gltf;
 use stunt_core::anchor::parse_anchor_table;
 use stunt_core::contracts::NodeKind;
-use stunt_core::scene::{FilmScene, SceneInputs, ShapeSource};
+use stunt_core::scene::{FilmScene, SceneInputs, ShapeSource, WorldSource};
 use stunt_core::sod::{DecodeMode, decode_sod};
 use stunt_gltf::{FilmExportOptions, export_film, export_scene_frame, export_shape};
 
@@ -97,14 +97,9 @@ fn exported_scene_frame_imports_and_validates() {
         film: &film,
         shapes: Some(ShapeSource::Archive(&all)),
         anchors: None,
-        map: None,
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::default(),
         paint_actors: false,
-        open_models: None,
-        open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
+        stand_ins: None,
     })
     .expect("load");
 
@@ -141,14 +136,9 @@ fn exported_film_animation_imports_and_validates() {
         film: &fixture("synthetic_timeline.flm"),
         shapes: Some(ShapeSource::Archive(&fixture("synthetic_minimal.all"))),
         anchors: None,
-        map: None,
-        scenery: None,
-        scenery_detail: 1,
+        world: WorldSource::default(),
         paint_actors: false,
-        open_models: None,
-        open_model_props: None,
-        open_model_scenery: &[],
-        open_hills: &[],
+        stand_ins: None,
     })
     .expect("load")
     .0;
