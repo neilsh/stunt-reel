@@ -411,4 +411,3 @@ id = 0x078E
 min = [-6.0, 0.0, -4.9]
 max = [4.8, 4.7, 6.0]
 solid = true
-generator = "tree:lowpoly:edge:light:anti:0.99:0.43:1.00"

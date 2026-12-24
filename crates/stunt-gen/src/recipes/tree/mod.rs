@@ -1,4 +1,5 @@
-//! Trees by species: round, pine, poplar, clump, palm or scatter.
+//! Trees and plants by species: round, pine, poplar, clump, palm, scatter, row, flower stalk or
+//! palm path.
 //!
 //! A row says which, its colours, how much of its height is bare trunk and how many lobes, tiers
 //! or fronds; the recipe builds them from balls, pyramids, a tube and leaf strips within the
@@ -14,6 +15,10 @@
     clippy::indexing_slicing,
     reason = "x, y and z of a `[f32; 3]` indexed by an axis in 0..3"
 )]
+
+mod palm_path;
+mod row;
+mod stalk;
 
 use core::f32::consts::{PI, TAU};
 
@@ -42,6 +47,22 @@ pub enum Species {
     Palm,
     /// Separate round crowns scattered over the box, no trunks.
     Scatter,
+    /// Overlapping crowns in a line over a shared bare base.
+    Row,
+    /// A tall flowering stalk with long arching leaves.
+    FlowerStalk,
+    /// A flat tile of grass crossed corner to corner by a sand path, palms on both sides.
+    PalmPath,
+}
+
+/// The diagonal a row of trees runs along.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Run {
+    /// From the `-x -z` corner to the `+x +z` corner.
+    Diagonal,
+    /// From the `-x +z` corner to the `+x -z` corner.
+    Antidiagonal,
 }
 
 /// What a tree row says.
@@ -70,6 +91,9 @@ pub struct TreeParams {
     /// The side a clipped hedge runs along; `scatter` only.
     #[serde(default)]
     pub hedge: Option<Side>,
+    /// The diagonal a `row` runs along; the box's longer side when absent.
+    #[serde(default)]
+    pub run: Option<Run>,
 }
 
 /// A pot's share of the height and of the width.
@@ -107,6 +131,9 @@ impl Species {
             Self::Clump => (0.0, 3),
             Self::Palm => (0.78, 8),
             Self::Scatter => (0.0, 8),
+            Self::Row => (0.25, 7),
+            Self::FlowerStalk => (0.0, 12),
+            Self::PalmPath => (0.78, 6),
         }
     }
 }
@@ -152,10 +179,23 @@ impl Recipe for Tree {
             Species::Clump => clump(m, &mut budget, bounds, &t, lobes),
             Species::Palm => palm(m, &mut budget, bounds, &t, bare, lobes),
             Species::Scatter => scatter(m, &mut budget, bounds, t.seed, lobes, p.hedge),
+            Species::Row => row::build(m, &mut budget, bounds, &t, bare, lobes, p.run),
+            Species::FlowerStalk => stalk::build(m, &mut budget, bounds, &t, lobes),
+            Species::PalmPath => palm_path::build(m, &mut budget, bounds, &t, bare, lobes),
         }
     }
 
     fn check(p: &TreeParams) -> Result<(), RecipeError> {
+        if p.run.is_some() && p.species != Species::Row {
+            return Err(RecipeError::invalid("a run is only for a row"));
+        }
+        let plant = matches!(
+            p.species,
+            Species::Row | Species::FlowerStalk | Species::PalmPath
+        );
+        if plant && p.pot.is_some() {
+            return Err(RecipeError::invalid("a plant takes no pot"));
+        }
         if p.species == Species::Scatter {
             if p.leaf.is_some() || p.bark.is_some() || p.trunk.is_some() || p.pot.is_some() {
                 return Err(RecipeError::invalid(
@@ -668,7 +708,7 @@ mod tests {
     use crate::recipe::build_row;
     use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
 
-    const ROWS: [&str; 7] = [
+    const ROWS: [&str; 10] = [
         r##"{ species = "round", leaf = "#647718" }"##,
         r##"{ species = "pine", leaf = "#546814", lobes = 5 }"##,
         r##"{ species = "poplar", leaf = "#607014" }"##,
@@ -676,6 +716,9 @@ mod tests {
         r##"{ species = "palm", leaf = "#607014", bark = "#8a7a5a", pot = "#8a7a5a" }"##,
         r##"{ species = "pine", leaf = "#546814", trunk = 0.0, lobes = 1 }"##,
         r#"{ species = "scatter", lobes = 9 }"#,
+        r##"{ species = "row", leaf = "#647718", run = "diagonal" }"##,
+        r##"{ species = "flower_stalk", leaf = "#607014" }"##,
+        r##"{ species = "palm_path", leaf = "#4c6a1e", bark = "#8a7a5a" }"##,
     ];
 
     /// Over species, sizes, seeds and budgets from the floor up: the mesh fills its box on the
@@ -690,6 +733,9 @@ mod tests {
             recipe_case("palm", ROWS[4]),
             recipe_case("bare-less pine", ROWS[5]),
             recipe_case("scatter", ROWS[6]),
+            recipe_case("row", ROWS[7]),
+            recipe_case("flower stalk", ROWS[8]),
+            recipe_case("palm path", ROWS[9]),
             recipe_case(
                 "hedge n",
                 r#"{ species = "scatter", lobes = 3, hedge = "n" }"#,

@@ -1045,7 +1045,6 @@ generator = "person:holding:red"
 
 [[prop]]
 id = 0x3B08
-generator = "plant:sapling"
 
 [[prop]]
 id = 0x3B09
@@ -1287,7 +1286,6 @@ solid = true
 
 [[prop]]
 id = 0x3F2D
-generator = "tile:path:diag"
 
 [[prop]]
 id = 0x3F30

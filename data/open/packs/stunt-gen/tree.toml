@@ -2,6 +2,7 @@
 # rows #2507 deleted: species and lobes are a kind and a count; leaf, bark, pot and trunk came from
 # the game trees' faces, which NOTICE.md § Game-derived data lists with the owner's approval.
 # The `scatter` rows give no colours.
+# The `row`, `flower_stalk` and `palm_path` rows (#3463) have colours chosen by eye.
 
 [[recipe]]
 id = 0x021E
@@ -741,6 +742,11 @@ recipe = "tree"
 params = { species = "scatter", lobes = 3, hedge = "w" }
 
 [[recipe]]
+id = 0x078E
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "diagonal" }
+
+[[recipe]]
 id = 0x07A1
 recipe = "tree"
 params = { species = "scatter", lobes = 8 }
@@ -816,6 +822,11 @@ params = { species = "scatter", lobes = 5 }
 id = 0x07AF
 recipe = "tree"
 params = { species = "scatter", lobes = 5 }
+
+[[recipe]]
+id = 0x3B08
+recipe = "tree"
+params = { species = "flower_stalk", leaf = "#567024" }
 
 [[recipe]]
 id = 0x3B13
@@ -1002,3 +1013,8 @@ id = 0x3B44
 recipe = "tree"
 seed = 15172
 params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.23, lobes = 12 }
+
+[[recipe]]
+id = 0x3F2D
+recipe = "tree"
+params = { species = "palm_path", leaf = "#4c6a1e", bark = "#8c7854" }
