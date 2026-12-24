@@ -24,9 +24,9 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
-    ActorCull, Bake, GroundPlane, Placements, ProbeActor, SceneryTree, ScnStop, ShapeStandIns,
-    SlotEntry, TapFailure, World, WorldInputs, WorldMesh, build_world_placed, place_props_among,
-    scenery_shape_ids,
+    ActorCull, ActorWalk, Bake, GroundPlane, Placements, ProbeActor, SceneryTree, ScnStop,
+    ShapeStandIns, SlotEntry, TapFailure, WalkEntry, World, WorldInputs, WorldMesh,
+    build_world_placed, place_props_among, scenery_shape_ids,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -353,6 +353,10 @@ pub struct SceneFrame {
     /// ([`ActorDraw::shadow_only`]). Actors sharing a shape each get their own draw; there is
     /// no de-duplication.
     pub actors: Vec<ActorDraw>,
+    /// Indices into [`Self::actors`] in the order `PLAYONE` paints them from the frame's
+    /// camera, each over the last ([`crate::world::ActorWalk`]); an actor it queues no draw
+    /// of is left out. Empty for a camera no slot drives.
+    pub paint_order: Vec<u32>,
     /// The images the actors' shapes draw at this tick, and a flown plane's explosion, in
     /// actor order.
     pub sprites: Vec<SpriteDraw>,
@@ -1274,6 +1278,7 @@ impl FilmScene {
                 palette: PaletteControls::default(),
                 credits: None,
                 terrain_ranks: Vec::new(),
+                paint_order: Vec::new(),
                 spin: SpinClock::default(),
             };
         };
@@ -1301,6 +1306,7 @@ impl FilmScene {
                 actors
             });
         let cull = ActorCull::new(camera);
+        let mut queued = Vec::new();
         let mut actors: Vec<ActorDraw> = record
             .actors
             .iter()
@@ -1309,7 +1315,8 @@ impl FilmScene {
                 let shape_id = self.drawn_shape(OverrideTarget::Actor(a.actor_id), a.shape_id);
                 Some((a, shape_id, self.shapes.get(&shape_id)?))
             })
-            .map(|(a, shape_id, shape)| {
+            .zip(0u32..)
+            .map(|((a, shape_id, shape), index)| {
                 let own = a.compute_world_matrix();
                 let faces = faces_view(shape);
                 let world_matrix = if faces {
@@ -1341,11 +1348,15 @@ impl FilmScene {
                         self.shadow_matrix(a.position_meters, top, &lifted(own, shape))
                     }),
                     shadow_only: a.view,
-                    culled: cull.zip(shape.decode()).is_some_and(|(cull, decode)| {
-                        let header = decode.header;
-                        cull.queue(a.position_meters, header.bounding_size, header.scale_index)
-                            .is_none()
-                    }),
+                    culled: match cull {
+                        Some(cull) => {
+                            let entry = self.walk_entry(&cull, index, a, shape_id, shape);
+                            // The view slot is queued no draw of its own (image `0x1E26`).
+                            queued.extend(entry.filter(|_| !a.view));
+                            entry.is_none()
+                        }
+                        None => false,
+                    },
                     light,
                     bank: match shape.decode() {
                         Some(decode) => banks.at(tick, a.animate()).only(&decode.bank_operands),
@@ -1357,6 +1368,10 @@ impl FilmScene {
                 }
             })
             .collect();
+        let paint_order = cull.map_or_else(Vec::new, |cull| match &self.world {
+            Some(world) => world.placements.walk.paint_order(camera, &cull, &queued),
+            None => ActorWalk::default().paint_order(camera, &cull, &queued),
+        });
         let gate_view = GateView::new(camera);
         let open = self.world.as_ref().map_or_else(OpenGates::default, |w| {
             OpenGates::new(&gate_view, &w.gate_nodes)
@@ -1452,6 +1467,7 @@ impl FilmScene {
             lens: camera.lens,
             world,
             actors,
+            paint_order,
             sprites,
             blasts,
             smoke,
@@ -1818,6 +1834,33 @@ impl FilmScene {
             words: BlastWords::new(&self.timeline, blasts),
             extents,
         }
+    }
+
+    /// The walk's entry for the actor `index` draws as `shape_id`, or `None` when `cull`
+    /// drops it; a shape with no header is never culled.
+    fn walk_entry(
+        &self,
+        cull: &ActorCull,
+        index: u32,
+        actor: &ActorTransform,
+        shape_id: u16,
+        shape: &SodModelIr,
+    ) -> Option<WalkEntry> {
+        let position = actor.position_meters;
+        let (queued, extent) = match shape.decode() {
+            Some(decode) => {
+                let header = decode.header;
+                (
+                    cull.queue(position, header.bounding_size, header.scale_index)?,
+                    SlotEntry::extent_of(header.bounding_size, header.scale_index),
+                )
+            }
+            None => (
+                cull.entry_unculled(position),
+                self.sprite_extents.get(&shape_id).copied().unwrap_or(1),
+            ),
+        };
+        Some(WalkEntry::new(index, position, extent, queued))
     }
 
     /// The drawn world placements the scenery walk from `camera` draws after `actor`'s
