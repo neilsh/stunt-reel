@@ -71,7 +71,7 @@ A `stunt-gen` recipe asks with `Model::sheen(sheen, matches_colour)`, which mark
 Call it only where every such face is that material, before adding pieces that share the colour.
 It joins a glow, a window or a ground kind; a window is drawn over it, so a building's glass keeps the window look and `Sheen::Glass` is for vehicles and aircraft.
 Each new pairing takes one of the scene's [material slots](#colour).
-The `vehicle` recipe's cars, racers and motorcycle, the helicopters `0x3E57`, `0x3E3E` and `0x3E12` and the bubble canopy of every `open_model_plane` plane name one; [#3208](https://github.com/neilsh/stunt-reel/issues/3208) adds other vehicles and aircraft, and the gate table `SHEEN_KINDS` lists the kinds that do.
+The `vehicle` recipe's cars, racers and motorcycle, the helicopters `0x3E57`, `0x3E3E` and `0x3E12` and the bubble canopy of every `open_model_plane` plane name one; [#3208](https://github.com/neilsh/stunt-reel/issues/3208) adds other vehicles and aircraft, and the gate table `SHEEN_KINDS` lists the `stunt-gen` kinds that do.
 `open_model_plane` sets the canopy's slot itself, as it has no `Model`.
 An olive (military) `vehicle` row stays matt, and a recipe marks its own materials before adding lamps, signs or riders that share their colours.
 
