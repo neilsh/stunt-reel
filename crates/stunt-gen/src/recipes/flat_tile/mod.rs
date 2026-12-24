@@ -180,6 +180,7 @@ impl Recipe for FlatTile {
         m.push(c.into_model());
         m.ground_swatches()
             .ground(GroundKind::Water, |c| c == swatch::WATER.0)
+            // The legacy road grey.
             .ground(GroundKind::Tarmac, |c| c == LEGACY_ROAD.0)
             // The farmland's pasture and yard; its crops keep their colour's look.
             .ground(GroundKind::Grass, |c| {
@@ -266,18 +267,26 @@ const DASH_M: f32 = 1.0;
 /// The diamond's corners are W `(0.32, 0.5)`, N `(0.55, 0.06)`, E `(0.78, 0.5)` and
 /// S `(0.55, 0.94)`.
 /// Each edge runs from 0.06 to 0.94 of the way along it, so the diamond breaks at every corner.
-/// Each arm stops short of the joint it would meet, so no two segments overlap.
-const ROUNDABOUT_LINES: [[[f32; 2]; 2]; 7] = [
+/// Five arms leave the box sides flush (`u = 0` and `u = 1` at `v = 37/48`, `v = 0` at
+/// `u = 9/48` and `u = 24/48`, `v = 1` at `u = 27/48`, in 48ths) and stop short of the joint
+/// each would meet: the west and east arms short of the S-W and E-S edges, the diagonal arm
+/// from `v = 0` short of the W-N edge, and the two stubs from `v = 0` and `v = 1` short of
+/// the N and S corners, so no two segments overlap.
+const ROUNDABOUT_LINES: [[[f32; 2]; 2]; 9] = [
     // The diamond: W-N, N-E, E-S and S-W.
     [[0.3338, 0.4736], [0.5362, 0.0864]],
     [[0.5638, 0.0864], [0.7662, 0.4736]],
     [[0.7662, 0.5264], [0.5638, 0.9136]],
     [[0.5362, 0.9136], [0.3338, 0.5264]],
-    // The west arm, past W, and the east arm.
-    [[0.0, 0.5], [0.3137, 0.5]],
-    [[0.7862, 0.5], [1.0, 0.5]],
-    // The diagonal arm, from past the middle of the N-W edge.
-    [[0.4247, 0.2734], [0.03, 0.02]],
+    // The west and east arms, each horizontal at `v = 37/48`.
+    [[0.0, 37.0 / 48.0], [0.447, 37.0 / 48.0]],
+    [[0.653, 37.0 / 48.0], [1.0, 37.0 / 48.0]],
+    // The diagonal arm from `v = 0`, short of the W-N edge.
+    [[9.0 / 48.0, 0.0], [0.425, 0.269]],
+    // The stub from `v = 0`, short of the N corner.
+    [[24.0 / 48.0, 0.0], [0.545, 0.047]],
+    // The stub from `v = 1`, short of the S corner.
+    [[27.0 / 48.0, 1.0], [0.552, 0.953]],
 ];
 
 /// Paints the roundabout's far view as thin lines 0.4 m wide, ends cut square.
@@ -528,7 +537,7 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     /// One prop row's test data: kind, id, real `shapes.csv` box and `budget(tris, placed)`.
-    const ROWS: [(Kind, u16, [f32; 3], u32); 12] = [
+    const ROWS: [(Kind, u16, [f32; 3], u32); 13] = [
         (Kind::Threshold, 0x0227, [20.0, 0.0, 10.5], 200),
         (Kind::PondField, 0x02AA, [1056.0, 0.0, 1472.0], 250),
         (Kind::Farmland, 0x0371, [1536.0, 0.0, 1536.0], 570),
@@ -538,6 +547,7 @@ mod tests {
         (Kind::CentreDashes, 0x05F6, [35.0, 0.0, 1.0], 200),
         (Kind::AirfieldLoop, 0x04CF, [128.0, 0.0, 384.0], 360),
         (Kind::RoadLoop, 0x04D2, [128.0, 0.0, 96.0], 200),
+        (Kind::Bands, 0x051A, [16.0, 0.0, 22.0], 200),
         (Kind::Bands, 0x0526, [64.0, 0.0, 22.0], 200),
         (Kind::Roundabout, 0x0543, [32.0, 0.0, 18.0], 200),
         (Kind::Road, 0x0572, [4.0, 0.0, 4.0], 60),
@@ -564,6 +574,32 @@ mod tests {
         .iter()
         .map(|&b| Band::try_from(b.to_owned()).expect("a valid band"))
         .collect()
+    }
+
+    /// The band rows of 0x051A, as its `flat_tile.toml` row names them.
+    fn highway_band_rows() -> Vec<Band> {
+        [
+            "verge@190-196+138-140",
+            "road@4-22+122-138/dashed",
+            "median@22-26+118-122",
+            "road@26-44+102-118/dashed",
+            "verge@44-50+100-102",
+        ]
+        .iter()
+        .map(|&b| Band::try_from(b.to_owned()).expect("a valid band"))
+        .collect()
+    }
+
+    /// The plain parameters of `id`'s `ROWS` row, where a kind has more than one row.
+    fn params_for_id(id: u16) -> Params {
+        match id {
+            0x051A => Params {
+                kind: Kind::Bands,
+                bands: highway_band_rows(),
+                ..of(Kind::Bands)
+            },
+            _ => params_for(Kind::Bands),
+        }
     }
 
     /// The plain parameters of `kind`'s `ROWS` row: the road row is 0x0572's dashes road.
@@ -597,12 +633,25 @@ mod tests {
         road_with(ends, &[])
     }
 
+    /// The parameters of the `ROWS` row `id` of `kind`.
+    fn row_params(kind: Kind, id: u16) -> Params {
+        if kind == Kind::Bands {
+            params_for_id(id)
+        } else {
+            params_for(kind)
+        }
+    }
+
     /// The mesh of `kind` in `size` at `seed` with `budget`.
     fn mesh(kind: Kind, size: [f32; 3], seed: u32, budget: u32) -> OpenModelMesh {
+        mesh_with(&params_for(kind), size, seed, budget)
+    }
+
+    /// The mesh of `params` in `size` at `seed` with `budget`.
+    fn mesh_with(params: &Params, size: [f32; 3], seed: u32, budget: u32) -> OpenModelMesh {
         let site = Site { size, seed, budget };
         let mut m = Model::new();
-        let params = params_for(kind);
-        FlatTile::build(&params, &site, &mut m);
+        FlatTile::build(params, &site, &mut m);
         m.finish_with(size, FlatTile::FIT)
     }
 
@@ -722,6 +771,15 @@ mod tests {
                 flat: true,
             },
             RecipeCase {
+                label: "highway-bands",
+                params: Params {
+                    bands: highway_band_rows(),
+                    ..of(Kind::Bands)
+                },
+                toml: r#"{ kind = "bands", bands = ["verge@190-196+138-140", "road@4-22+122-138/dashed", "median@22-26+118-122", "road@26-44+102-118/dashed", "verge@44-50+100-102"] }"#,
+                flat: true,
+            },
+            RecipeCase {
                 label: "roundabout-lines",
                 params: Params {
                     features: vec![Feature::Lines],
@@ -760,8 +818,8 @@ mod tests {
 
     #[test]
     fn every_kind_fits_the_floor_budget() {
-        for &(kind, _, size, budget) in &ROWS {
-            let mesh = mesh(kind, size, 0, budget);
+        for &(kind, id, size, budget) in &ROWS {
+            let mesh = mesh_with(&row_params(kind, id), size, 0, budget);
             let tris = u32::try_from(mesh.triangles.len()).expect("triangle count fits u32");
             assert!(
                 tris <= FlatTile::FLOOR,
@@ -778,7 +836,7 @@ mod tests {
     #[test]
     fn tiles_lie_on_the_ground() {
         for &(kind, id, size, budget) in &ROWS {
-            let mesh = mesh(kind, size, u32::from(id), budget);
+            let mesh = mesh_with(&row_params(kind, id), size, u32::from(id), budget);
             assert!(
                 mesh.lamps.is_empty(),
                 "{kind:?} has no lamps, got {:?}",
@@ -847,11 +905,10 @@ mod tests {
         const EDGE: f32 = 1e-4;
         for &(kind, id, size, budget) in &ROWS {
             // The pond field touches only the sides its neighbours rely on.
-            // The roundabout's lines stop short of the `v` edges, at the diamond's broken corners.
-            if kind == Kind::PondField || kind == Kind::Roundabout {
+            if kind == Kind::PondField {
                 continue;
             }
-            let mesh = mesh(kind, size, u32::from(id), budget);
+            let mesh = mesh_with(&row_params(kind, id), size, u32::from(id), budget);
             let mut edges = [false; 4];
             for (tri, _) in &mesh.triangles {
                 for p in tri {
@@ -1305,7 +1362,7 @@ mod tests {
         const EDGE: f32 = 1e-4;
         let &(_, id, size, budget) = ROWS
             .iter()
-            .find(|&&(kind, ..)| kind == Kind::Bands)
+            .find(|&&(_, id, ..)| id == 0x0526)
             .expect("bands row");
         let mesh = mesh(Kind::Bands, size, u32::from(id), budget);
         let mut on = [Vec::new(), Vec::new()];
@@ -1341,6 +1398,90 @@ mod tests {
             meets(&on[1], &[0.0, 4.0, 22.0, 26.0, 44.0, 48.0]),
             "u = 1 side: {:?}",
             on[1]
+        );
+    }
+
+    #[test]
+    fn the_highway_meets_the_v_sides_and_draws_yellow_edges_and_dashes() {
+        const EDGE: f32 = 1e-3;
+        let &(_, id, size, budget) = ROWS
+            .iter()
+            .find(|&&(_, id, ..)| id == 0x051A)
+            .expect("highway row");
+        let params = params_for_id(0x051A);
+        let mesh = mesh_with(&params, size, u32::from(id), budget);
+        // The row draws the same at its budget as at a huge one.
+        let huge = mesh_with(&params, size, u32::from(id), 100_000);
+        assert_eq!(
+            mesh.triangles.len(),
+            huge.triangles.len(),
+            "0x051A draws a different triangle count at budget {budget} than at a huge budget"
+        );
+        // The box is longer in `z`, so the band square is turned a quarter: its `v` runs along
+        // the box's `x`, and its `u` is `1 - v` of the box. The spans the row names are in 48ths
+        // of `u` on each `v` side of the square, the box's `x` sides. The corner-crossing verges
+        // meet the first of them at its corners, `u = 0` and `u = 1`.
+        let mut on = [Vec::new(), Vec::new()];
+        for (tri, _) in &mesh.triangles {
+            for p in tri {
+                let (u, v) = share(*p, size);
+                if u.abs() <= EDGE {
+                    on[0].push(1.0 - v);
+                } else if (u - 1.0).abs() <= EDGE {
+                    on[1].push(1.0 - v);
+                }
+            }
+        }
+        for (side, want) in [
+            (&on[0], [0.0, 4.0, 22.0, 26.0, 44.0, 48.0]),
+            (&on[1], [4.0, 6.0, 22.0, 26.0, 42.0, 44.0]),
+        ] {
+            for want in want.map(|w| w / 48.0) {
+                assert!(
+                    side.iter().any(|&u| (u - want).abs() <= EDGE),
+                    "no band meets the side at u = {want}: vertices {side:?}"
+                );
+            }
+        }
+        // Yellow edge lines and grey centre dashes are drawn.
+        let count = |colour: Colour| {
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.iter().all(|c| *c == colour.0))
+                .count()
+        };
+        assert!(count(swatch::YELLOW) > 0, "no yellow edge lines");
+        assert!(count(swatch::ROAD_DASH) > 0, "no centre dashes");
+        let bounds = Box3::from_size(size).expect("a box");
+        // The first carriageway's centreline runs from (13/48, 0) to (14/48, 1) of the band
+        // square: a point 1.5 m along it is in a dash, one 3 m along it is in the gap after it.
+        let turned = |u: f32, v: f32| at(bounds, v, 1.0 - u);
+        let length = (16.0f32.powi(2) + (22.0f32 / 48.0).powi(2)).sqrt();
+        let centre = |d: f32| {
+            let t = d / length;
+            turned((13.0 + t) / 48.0, t)
+        };
+        assert_eq!(
+            colour_at(&mesh, centre(1.5)),
+            swatch::ROAD_DASH.0,
+            "a dash 1.5 m along the first carriageway"
+        );
+        assert_eq!(
+            colour_at(&mesh, centre(3.0)),
+            LEGACY_ROAD.0,
+            "the gap 3 m along the first carriageway"
+        );
+        // A point in the yellow line inset 6% of the width from the first carriageway's
+        // left side, half a line width in, 5% of the way along it.
+        let t = 0.05f32;
+        let left48 = 4.0 + 2.0 * t;
+        let width48 = 18.0 - 2.0 * t;
+        let yellow48 = left48 + 0.06 * width48 + 0.285;
+        assert_eq!(
+            colour_at(&mesh, turned(yellow48 / 48.0, t)),
+            swatch::YELLOW.0,
+            "the yellow edge line"
         );
     }
 
@@ -1393,6 +1534,52 @@ mod tests {
     }
 
     #[test]
+    fn the_roundabout_arms_reach_the_box_sides() {
+        const EDGE: f32 = 1e-3;
+        // Along a side, a line's corner sits its half width (0.2 m) from its centreline.
+        const ALONG: f32 = 0.02;
+        let &(_, id, size, budget) = ROWS
+            .iter()
+            .find(|&&(_, id, ..)| id == 0x0543)
+            .expect("roundabout row");
+        let mesh = mesh(Kind::Roundabout, size, u32::from(id), budget);
+        let points: Vec<(f32, f32)> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(tri, _)| tri.map(|p| share(p, size)))
+            .collect();
+        let reaches = |on: fn(&(f32, f32)) -> bool, along: fn(&(f32, f32)) -> f32, want: f32| {
+            points
+                .iter()
+                .any(|p| on(p) && (along(p) - want).abs() <= ALONG)
+        };
+        let on_u0 = |p: &(f32, f32)| p.0.abs() <= EDGE;
+        let on_u1 = |p: &(f32, f32)| (p.0 - 1.0).abs() <= EDGE;
+        let on_v0 = |p: &(f32, f32)| p.1.abs() <= EDGE;
+        let on_v1 = |p: &(f32, f32)| (p.1 - 1.0).abs() <= EDGE;
+        assert!(
+            reaches(on_u0, |p| p.1, 37.0 / 48.0),
+            "no arm reaches u = 0 at v = 37/48"
+        );
+        assert!(
+            reaches(on_u1, |p| p.1, 37.0 / 48.0),
+            "no arm reaches u = 1 at v = 37/48"
+        );
+        assert!(
+            reaches(on_v0, |p| p.0, 9.0 / 48.0),
+            "no arm reaches v = 0 at u = 9/48"
+        );
+        assert!(
+            reaches(on_v0, |p| p.0, 24.0 / 48.0),
+            "no arm reaches v = 0 at u = 24/48"
+        );
+        assert!(
+            reaches(on_v1, |p| p.0, 27.0 / 48.0),
+            "no arm reaches v = 1 at u = 27/48"
+        );
+    }
+
+    #[test]
     fn check_counts_dashes_bands_and_roundabout_lines() {
         let dashes = road_with(&["w0-48", "e0-48"], &[Feature::Straight, Feature::Dashes]);
         assert!(
@@ -1442,6 +1629,25 @@ mod tests {
             Band::try_from("road@44-52".to_owned()).is_err(),
             "a span crossing a corner"
         );
+        for good in [
+            "verge@44-50+100-102",
+            "verge@190-196+138-140",
+            "road@4-22+122-138/dashed",
+        ] {
+            assert!(Band::try_from(good.to_owned()).is_ok(), "{good}");
+        }
+        for bad in [
+            "road@44-52~10",
+            "road@0-49+96-144",
+            "road@0-48+192-241",
+            "road@4-22+52-70/dashed",
+            "road@4-22+26-44/dashed",
+            "road@44-50+122-138/dashed",
+            "road@4-22~10/dashed",
+            "median@4-22+122-138/dashed",
+        ] {
+            assert!(Band::try_from(bad.to_owned()).is_err(), "{bad}");
+        }
 
         let lines = Params {
             features: vec![Feature::Lines],

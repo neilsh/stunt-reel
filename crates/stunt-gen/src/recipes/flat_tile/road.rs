@@ -263,7 +263,7 @@ impl Sides {
 
     /// One straight quad from cut `a` to cut `b`, its sides paired so they do not cross: `b` is
     /// ordered so left-to-left plus right-to-right is the shorter total.
-    fn straight(a: [P; 2], b: [P; 2]) -> Self {
+    pub(super) fn straight(a: [P; 2], b: [P; 2]) -> Self {
         let dist = |p: P, q: P| dot(sub(p, q), sub(p, q)).sqrt();
         let swapped = dist(a[0], b[1]) + dist(a[1], b[0]) < dist(a[0], b[0]) + dist(a[1], b[1]);
         let b = if swapped { [b[1], b[0]] } else { b };
@@ -412,13 +412,21 @@ impl Sides {
         }
     }
 
-    /// Paints the road lane by lane, so that no piece lies on another, with edge lines and,
-    /// where `dashed`, a centre dash; a `plain` road gets neither.
-    fn paint(&self, c: &mut Paving, plain: bool, dashed: bool) {
+    /// Paints the road lane by lane, so that no piece lies on another, in `road` with edge
+    /// lines in `edge` and, where `dashed`, a centre dash in `swatch::ROAD_DASH`; a `plain`
+    /// road gets neither line nor dash.
+    pub(super) fn paint(
+        &self,
+        c: &mut Paving,
+        plain: bool,
+        dashed: bool,
+        road: Colour,
+        edge: Colour,
+    ) {
         if plain {
             for (l, r) in self.left.windows(2).zip(self.right.windows(2)) {
                 if let (&[a, b], &[d, e]) = (l, r) {
-                    c.quad([a, b, e, d], swatch::ROAD);
+                    c.quad([a, b, e, d], road);
                 }
             }
             return;
@@ -434,10 +442,10 @@ impl Sides {
         let mut done = 0.0;
         for (i, w) in centre.windows(2).enumerate() {
             for lane in [0, 2, 4, 6] {
-                self.lane(c, i, lane, (0.0, 1.0), swatch::ROAD);
+                self.lane(c, i, lane, (0.0, 1.0), road);
             }
             for lane in [1, 5] {
-                self.lane(c, i, lane, (0.0, 1.0), PAINT);
+                self.lane(c, i, lane, (0.0, 1.0), edge);
             }
             let &[p, q] = w else {
                 continue;
@@ -455,13 +463,13 @@ impl Sides {
                     continue;
                 }
                 if s > at {
-                    self.lane(c, i, 3, (at, s), swatch::ROAD);
+                    self.lane(c, i, 3, (at, s), road);
                 }
                 self.lane(c, i, 3, (s, e), swatch::ROAD_DASH);
                 at = e;
             }
             if at < 1.0 {
-                self.lane(c, i, 3, (at, 1.0), swatch::ROAD);
+                self.lane(c, i, 3, (at, 1.0), road);
             }
             done += step;
         }
@@ -614,19 +622,19 @@ pub(super) fn paint(
     let main = road(a, b);
     if let [stub] = rest {
         let stub = stub_sides(stub.cut(bounds), &main);
-        stub.paint(&mut c, plain, false);
+        stub.paint(&mut c, plain, false, swatch::ROAD, PAINT);
         if flare && let Some([a, b, d]) = flare_triangle(&main, &stub) {
             c.quad([a, b, d, d], swatch::ROAD);
         }
     } else {
         for [x, y] in rest.as_chunks::<2>().0 {
-            road(x, y).paint(&mut c, plain, true);
+            road(x, y).paint(&mut c, plain, true, swatch::ROAD, PAINT);
         }
     }
     if dashes {
         main.paint_dashes(&mut c);
     } else {
-        main.paint(&mut c, plain, true);
+        main.paint(&mut c, plain, true, swatch::ROAD, PAINT);
     }
     c.into_model()
 }

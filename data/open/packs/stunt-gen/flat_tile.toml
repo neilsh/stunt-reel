@@ -119,6 +119,12 @@ yaw = 0
 params = { kind = "road_loop" }
 
 [[recipe]]
+id = 0x051A                    # highway, two carriageways (#3450)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["verge@190-196+138-140", "road@4-22+122-138/dashed", "median@22-26+118-122", "road@26-44+102-118/dashed", "verge@44-50+100-102"] }
+
+[[recipe]]
 id = 0x0526                    # highway narrowing to two roads, far view (#3450)
 recipe = "flat_tile"
 yaw = 0

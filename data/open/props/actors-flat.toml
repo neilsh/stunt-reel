@@ -280,7 +280,6 @@ generator = "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192
 
 [[prop]]
 id = 0x051A
-generator = "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/dashed:olive@22-26+118-122:grey@26-44+102-118/dashed:moss@44-50+100-102"
 
 [[prop]]
 id = 0x051C
