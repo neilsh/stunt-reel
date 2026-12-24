@@ -36,6 +36,7 @@ pub(super) fn junk(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) 
             trim,
         ),
     );
+    // Proud of the hull's bow cap (at z 1.0), so its face never shares that plane.
     built.try_add(
         budget,
         taper_piece(
@@ -45,7 +46,7 @@ pub(super) fn junk(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) 
             0.10,
             0.18,
             0.88,
-            1.0,
+            1.01,
             [0.3, 0.3, 0.0, 0.0],
             trim,
         ),
@@ -67,6 +68,8 @@ pub(super) fn junk(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) 
         strips.push(fore_battens);
         built.try_add(budget, strips);
     }
+    // The rudder stands proud aft of the hull's stern cap (at z 0), so its back
+    // face never shares that plane either.
     built.try_add(
         budget,
         taper_piece(
@@ -75,7 +78,7 @@ pub(super) fn junk(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) 
             0.6,
             0.0,
             0.14,
-            0.0,
+            -0.01,
             0.06,
             [0.2, 0.2, 0.0, 0.3],
             swatch::DARK_WOOD,
@@ -518,12 +521,13 @@ pub(super) fn tall_ship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
             rods_piece(&shrouds, 0.002 * b.width(), swatch::BLACK),
         );
     }
-    // The gunwale stands either side of the deck.
+    // The gunwale stands either side of the deck, its outer face proud of the hull's
+    // side (which runs at x 0.25 and 0.75) so the two never share a plane.
     let gunwale = Paint::Tan.colour();
     built.try_add(
         budget,
         together(
-            [(0.25, 0.27), (0.73, 0.75)]
+            [(0.24, 0.27), (0.73, 0.76)]
                 .map(|(x0, x1)| box_piece(b, x0, x1, 0.19, 0.25, 0.16, 0.74, gunwale)),
         ),
     );

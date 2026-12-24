@@ -56,7 +56,8 @@ pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
             paint.darker(0.2),
         ),
     );
-    let mast = [(at(b, 0.5, 0.38, 0.54), at(b, 0.5, 0.72, 0.54))];
+    // Down into the bridge's middle tier (its top is at 0.31), so the mast stands on it.
+    let mast = [(at(b, 0.5, 0.28, 0.54), at(b, 0.5, 0.72, 0.54))];
     built.try_add(
         budget,
         rods_piece(&mast, 0.009 * b.width(), swatch::NAVY_GREY.darker(0.12)),
