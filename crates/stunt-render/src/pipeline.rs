@@ -1855,6 +1855,157 @@ pub(crate) fn sun_depth_pipelines(
     }
 }
 
+/// The depth, search and average passes of the modern look's ambient occlusion (`renderer::occlusion`).
+#[derive(Debug)]
+pub(crate) struct OcclusionPipelines {
+    /// The flat ground of streamed slices and shapes, each over what is there.
+    pub(crate) ground: wgpu::RenderPipeline,
+    /// Base and decal slices, through `vs_occlusion_depth`, nearest winning.
+    pub(crate) streamed: wgpu::RenderPipeline,
+    /// The instanced props; `None` when [`RenderPipelines::instanced`] is.
+    pub(crate) instanced: Option<wgpu::RenderPipeline>,
+    /// The horizon search over a full-screen triangle.
+    pub(crate) search: wgpu::RenderPipeline,
+    /// The search's result averaged over each texel's facet.
+    pub(crate) average: wgpu::RenderPipeline,
+}
+
+/// The format of the depth the occlusion search reads: the scene's own is not readable as
+/// exactly.
+pub(crate) const OCCLUSION_DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// The format of the normals the occlusion search reads.
+pub(crate) const OCCLUSION_NORMAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
+/// The format of the openness the main pass reads.
+pub(crate) const OCCLUSION_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+
+/// The [`OcclusionPipelines`], whose `@group(0)` is `camera_layout`.
+pub(crate) fn occlusion_pipelines(
+    device: &wgpu::Device,
+    camera_layout: &wgpu::BindGroupLayout,
+    palette_layout: &wgpu::BindGroupLayout,
+    pipelines: &RenderPipelines,
+) -> OcclusionPipelines {
+    let shader = crate::shader::mode13h_module(device);
+    let model_layout = &pipelines.model_bind_group_layout;
+    let model_primitive = wgpu::PrimitiveState {
+        front_face: wgpu::FrontFace::Cw,
+        cull_mode: Some(wgpu::Face::Back),
+        ..primitive_state(wgpu::PrimitiveTopology::TriangleList)
+    };
+    let normals = [Some(screen_target_opaque(OCCLUSION_NORMAL_FORMAT))];
+    let make = |label: &str,
+                entry: &str,
+                buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+                groups: &[Option<&wgpu::BindGroupLayout>],
+                compare: wgpu::CompareFunction| {
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: groups,
+            immediate_size: 0,
+        });
+        crate::prewarm::render_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: vertex_state(&shader, entry, buffers),
+                fragment: Some(fragment_state(&shader, "fs_occlusion_depth", &normals)),
+                primitive: model_primitive,
+                depth_stencil: Some(depth_stencil(
+                    OCCLUSION_DEPTH_FORMAT,
+                    true,
+                    compare,
+                    wgpu::DepthBiasState::default(),
+                )),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            },
+        )
+    };
+    let buffers = [
+        Some(RenderPipelines::vertex_buffer_layout()),
+        Some(RenderPipelines::apex_buffer_layout()),
+    ];
+    let groups = [
+        Some(camera_layout),
+        Some(palette_layout),
+        Some(model_layout),
+        Some(&pipelines.gouraud_bind_group_layout),
+    ];
+    let ground = make(
+        "stunt_occlusion_ground_pipeline",
+        "vs_occlusion_depth",
+        &buffers,
+        &groups,
+        wgpu::CompareFunction::Always,
+    );
+    let streamed = make(
+        "stunt_occlusion_depth_pipeline",
+        "vs_occlusion_depth",
+        &buffers,
+        &groups,
+        wgpu::CompareFunction::GreaterEqual,
+    );
+    let instanced = pipelines.instanced.as_ref().map(|instanced| {
+        make(
+            "stunt_instanced_occlusion_depth_pipeline",
+            "vs_occlusion_depth_instanced",
+            &[Some(RenderPipelines::vertex_buffer_layout())],
+            &[
+                Some(camera_layout),
+                Some(palette_layout),
+                Some(model_layout),
+                Some(&instanced.layout),
+            ],
+            wgpu::CompareFunction::GreaterEqual,
+        )
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_occlusion_search_layout"),
+        bind_group_layouts: &[Some(camera_layout)],
+        immediate_size: 0,
+    });
+    let full_screen = |label: &str, entry: &str| {
+        crate::prewarm::render_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: vertex_state(&shader, "vs_occlusion_search", &[]),
+                fragment: Some(fragment_state(
+                    &shader,
+                    entry,
+                    &[Some(screen_target_opaque(OCCLUSION_FORMAT))],
+                )),
+                primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            },
+        )
+    };
+    let search = full_screen("stunt_occlusion_search_pipeline", "fs_occlusion_search");
+    let average = full_screen("stunt_occlusion_average_pipeline", "fs_occlusion_average");
+    OcclusionPipelines {
+        ground,
+        streamed,
+        instanced,
+        search,
+        average,
+    }
+}
+
+/// An unblended `format` colour target.
+fn screen_target_opaque(format: wgpu::TextureFormat) -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState {
+        format,
+        blend: None,
+        write_mask: wgpu::ColorWrites::ALL,
+    }
+}
+
 /// The colour target of every pipeline: the colour attachment, then the plane when the pass
 /// carries one. Mode 13h flat rendering writes opaque colours, so neither state blends.
 fn color_targets(
@@ -2243,6 +2394,7 @@ mod tests {
             sparks: plain.sparks,
             dust: plain.dust,
             sun: SunPreset::Dusk,
+            ambient_occlusion: plain.ambient_occlusion,
             lamp_lights: plain.lamp_lights,
             atmosphere: Atmosphere::Off,
         };
