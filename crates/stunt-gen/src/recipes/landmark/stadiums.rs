@@ -500,7 +500,7 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
     let edge = [0.490, 0.488, 0.68];
     let bank = [0.470, 0.470, 0.20];
     let outer_wall = add(m, budget, ring(bank, edge), STUCCO);
-    let turf = add_outline_tier(
+    add_outline_tier(
         m,
         budget,
         b,
@@ -593,17 +593,23 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
 
-    if turf {
-        // Yard lines and end zones, painted on the field.
-        let field = On::Top(0.04);
-        for x in [-0.20, -0.13, -0.065, 0.0, 0.065, 0.13, 0.20] {
-            let ring = line([0.5 + x, 0.37], [0.5 + x, 0.63], 0.0022);
-            mark(b, field, 0.004, &ring, CHALK).lay(m, budget);
-        }
-        for x in [0.5 - 0.232, 0.5 + 0.232] {
-            let ring = line([x, 0.40], [x, 0.60], 0.026);
-            mark(b, field, 0.004, &ring, ROSE[0]).lay(m, budget);
-        }
+    // Yard lines and end zones stand as thin slabs: as decals they fight the field's depth.
+    let slab = |a: [f32; 2], c: [f32; 2], half: f32, y: f32| {
+        let side = |dx: f32| {
+            [
+                b.point_at([a[0] + dx, y, a[1]]),
+                b.point_at([c[0] + dx, y, c[1]]),
+            ]
+        };
+        strip(&side(-half), &side(half))
+    };
+    for x in [-0.20, -0.13, -0.065, 0.0, 0.065, 0.13, 0.20] {
+        let chalk = slab([0.5 + x, 0.37], [0.5 + x, 0.63], 0.0022, 0.045);
+        add(m, budget, chalk, CHALK);
+    }
+    for x in [0.5 - 0.232, 0.5 + 0.232] {
+        let zone = slab([x, 0.40], [x, 0.60], 0.026, 0.043);
+        add(m, budget, zone, ROSE[0]);
     }
     for x in [0.242, 0.752] {
         add_box(

@@ -12,7 +12,8 @@
 | `arc_de_triomphe` | carved panels and courses | raised: relief |
 | `dodger_stadium` | warning track, infield, inner grass, foul lines, bases and aisles | painted |
 | `dodger_stadium` | wall line, concourse bands and fins | raised: bands and fins on the outer wall |
-| `rose_bowl` | aisles, yard lines, end zones, tunnels and press-box window | painted |
+| `rose_bowl` | aisles, tunnels and press-box window | painted |
+| `rose_bowl` | yard lines and end zones | raised: as decals they fight the field's depth on a model 156 m wide |
 | `big_ben` | no mark changed | its faces and belts stand proud of the shaft |
 | `pagoda_gate` | gold sign bars and plaques | painted |
 | `pagoda_gate` | red and gold beam bands | raised: beams |
