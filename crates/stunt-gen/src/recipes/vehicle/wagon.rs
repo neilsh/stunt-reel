@@ -5,6 +5,7 @@ use super::{
     tapered_piece,
 };
 use crate::parts::body::{Section, body, cab};
+use crate::parts::paint::Paint;
 use crate::parts::wheel::{Wheel, axle};
 use crate::prelude::*;
 use crate::solid::{Caps, Solid, facing, rod};
@@ -604,120 +605,139 @@ pub(super) fn horse_wagon(cx: &Cx) -> Vec<Model> {
     pieces
 }
 
-/// A street sweeper: a hopper body, a sloped cab, a gutter brush under each side and a broom
-/// roller on two arms at the tail.
+/// A street sweeper: a round debris tank behind an upright cab, disc brooms ahead of the
+/// front corners and a broom roller between the axles.
 pub(super) fn street_sweeper(cx: &Cx) -> Vec<Model> {
     let (paint, trim) = (cx.paint, cx.trim);
-    let bristle = swatch::OLIVE_DRAB.darker(0.1);
-    let hopper = |at: f32, y: [f32; 3], half: [f32; 3]| Section {
-        at,
-        y0: y[0],
-        belt: y[1],
-        y1: y[2],
-        bottom: half[0],
-        shoulder: half[1],
-        top: half[2],
-    };
+    let bristle = swatch::DARK_WOOD;
     let mut pieces = vec![
         tapered_piece(
             cx,
-            [0.16, 0.84],
-            [0.18, 0.32],
-            [0.14, 0.98],
+            [0.18, 0.82],
+            [0.16, 0.31],
+            [0.03, 0.88],
             [0.0; 4],
             swatch::BLACK,
         ),
-        body(
-            cx.b,
+        // The tank, domed at both ends, with two hoops round it.
+        round_piece(
+            cx,
+            [0.5, 0.59],
+            [0.40, 0.30],
             &[
-                hopper(0.15, [0.28, 0.55, 0.90], [0.72, 0.80, 0.62]),
-                hopper(0.38, [0.24, 0.55, 1.0], [0.74, 0.82, 0.60]),
-                hopper(0.63, [0.24, 0.55, 0.92], [0.74, 0.82, 0.62]),
-                hopper(0.74, [0.24, 0.50, 0.78], [0.74, 0.80, 0.66]),
+                [0.0, 0.55],
+                [0.04, 0.88],
+                [0.10, 1.0],
+                [0.50, 1.0],
+                [0.56, 0.80],
             ],
+            10,
             paint,
         ),
-        cab(
-            cx.at([0.10, 0.90], [0.30, 0.82], [0.735, 0.985]),
-            0.34,
-            trim.lighter(0.1),
-            swatch::GLASS,
-        ),
-        tapered_piece(
-            cx,
-            [0.10, 0.90],
-            [0.18, 0.36],
-            [0.92, 1.0],
-            [0.04, 0.04, 0.0, 0.2],
-            trim.darker(0.1),
-        ),
     ];
-    let narrow = cx.at([0.12, 0.88], [0.0, 1.0], [0.0, 1.0]);
-    let wheel = Wheel::for_detail(0.13 * cx.b.height(), 0.12 * narrow.width(), 0.5, cx.detail);
-    for z in [0.40, 0.89] {
+    for z in [0.17, 0.40] {
+        pieces.push(round_piece(
+            cx,
+            [0.5, 0.59],
+            [0.42, 0.315],
+            &[[z, 1.0], [z + 0.03, 1.0]],
+            10,
+            paint.darker(0.25),
+        ));
+    }
+    pieces.push(cab(
+        cx.at([0.12, 0.88], [0.28, 0.91], [0.60, 0.90]),
+        0.12,
+        trim,
+        swatch::GLASS,
+    ));
+    // The exhaust fan's cowl on the tank.
+    pieces.push(tapered_piece(
+        cx,
+        [0.30, 0.70],
+        [0.84, 0.97],
+        [0.20, 0.36],
+        [0.2, 0.2, 0.15, 0.15],
+        Paint::Slate.colour(),
+    ));
+    let narrow = cx.at([0.10, 0.90], [0.0, 1.0], [0.0, 1.0]);
+    let wheel = Wheel::for_detail(0.14 * cx.b.height(), 0.12 * narrow.width(), 0.5, cx.detail);
+    for z in [0.20, 0.70] {
         pieces.push(axle(narrow, z, wheel, swatch::TYRE, trim));
     }
-    // The gutter brushes, their bristles flaring to the ground.
-    for (x, side) in [(0.12, 0.30), (0.88, 0.70)] {
-        pieces.push(stack_piece(
-            cx,
-            [x, 0.68],
-            &[[0.0, 0.119], [0.14, 0.074]],
-            10,
-            bristle,
-        ));
-        pieces.push(stack_piece(
-            cx,
-            [x, 0.68],
-            &[[0.14, 0.079], [0.20, 0.05]],
-            10,
-            swatch::OCHRE,
-        ));
-        pieces.push(rod_piece(
-            cx,
-            [x, 0.19, 0.68],
-            [side, 0.32, 0.66],
-            0.018,
-            6,
-            swatch::BLACK,
-        ));
-    }
-    // The rear broom roller on its two arms.
+    // The broom roller between the axles.
     let [_, height, length] = cx.b.size();
-    let radius = 0.14 * height;
+    let radius = 0.13 * height;
     let ring = |x: f32| -> Vec<[f32; 3]> {
         (0..12u8)
             .map(|k| {
                 let (s, o) = (std::f32::consts::TAU * f32::from(k) / 12.0).sin_cos();
-                cx.pt(x, 0.14 + radius * s / height, 0.07 + radius * o / length)
+                cx.pt(x, 0.13 + radius * s / height, 0.44 + radius * o / length)
             })
             .collect()
     };
-    pieces.push(gouraud_loft(&[ring(0.10), ring(0.90)], bristle));
-    for x in [0.08, 0.92] {
+    pieces.push(gouraud_loft(&[ring(0.14), ring(0.86)], bristle));
+    for x in [0.16, 0.84] {
         pieces.push(rod_piece(
             cx,
-            [x, 0.14, 0.07],
-            [x, 0.40, 0.20],
+            [x, 0.13, 0.44],
+            [x, 0.24, 0.44],
             0.02,
             6,
             swatch::OCHRE,
         ));
     }
-    pieces.push(body(
-        cx.at([0.12, 0.88], [0.0, 0.42], [0.0, 1.0]),
-        &[
-            hopper(0.03, [0.62, 0.68, 0.74], [0.9, 1.0, 0.9]),
-            hopper(0.16, [0.72, 0.86, 1.0], [0.9, 1.0, 0.9]),
-        ],
-        paint.darker(0.15),
+    // The disc brooms, each on an arm from the chassis.
+    for (x, inner) in [(0.14, 0.26), (0.86, 0.74)] {
+        pieces.push(stack_piece(
+            cx,
+            [x, 0.924],
+            &[[0.0, 0.14], [0.10, 0.085]],
+            10,
+            bristle,
+        ));
+        pieces.push(stack_piece(
+            cx,
+            [x, 0.924],
+            &[[0.10, 0.09], [0.16, 0.05]],
+            10,
+            swatch::OCHRE,
+        ));
+        pieces.push(rod_piece(
+            cx,
+            [x, 0.15, 0.924],
+            [inner, 0.24, 0.86],
+            0.018,
+            6,
+            swatch::BLACK,
+        ));
+    }
+    // The rear bumper with its tail lamps, and the head lamps on the cab front.
+    pieces.push(box_piece(
+        cx,
+        [0.16, 0.84],
+        [0.18, 0.30],
+        [0.01, 0.05],
+        swatch::BLACK,
     ));
+    for x in [[0.18, 0.30], [0.70, 0.82]] {
+        pieces.push(box_piece(cx, x, [0.21, 0.27], [0.0, 0.012], swatch::RED));
+    }
+    for x in [[0.18, 0.30], [0.70, 0.82]] {
+        pieces.push(night_box_piece(
+            cx,
+            x,
+            [0.31, 0.37],
+            [0.895, 0.91],
+            swatch::WHITE,
+        ));
+    }
     cx.shine(&mut pieces, &[paint, trim], swatch::GLASS);
     pieces.push(night_box_piece(
         cx,
         [0.40, 0.60],
-        [0.82, 0.90],
-        [0.78, 0.84],
+        [0.91, 1.0],
+        [0.68, 0.76],
         swatch::OCHRE,
     ));
     pieces

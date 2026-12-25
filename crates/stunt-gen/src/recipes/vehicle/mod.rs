@@ -80,7 +80,7 @@ pub enum Kind {
     SteamLocomotive,
     /// An elongated airship with tail fins and no gondola.
     Airship,
-    /// A street sweeper with gutter brushes and a rear broom roller.
+    /// A street sweeper with a round tank, front disc brooms and a mid broom roller.
     StreetSweeper,
     /// A short tall streetcar with end windows and a raised roof.
     Streetcar,
@@ -1377,7 +1377,7 @@ mod tests {
             recipe_case("row-0x413d", r#"{ kind = "gondola_car", paint = "brown" }"#),
             recipe_case(
                 "row-0x4159",
-                r#"{ kind = "street_sweeper", paint = "tan", trim = "grey" }"#,
+                r#"{ kind = "street_sweeper", paint = "orange", trim = "white" }"#,
             ),
             recipe_case(
                 "row-0x415a",
