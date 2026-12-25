@@ -273,7 +273,7 @@ pub(super) fn gate_arch(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 /// Paints the dark arrow slits on both faces of the wall: two on the pillars, one over the arch.
 fn paint_slits(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let hw = PASSAGE_HW_SHARE;
-    let centres = [(0.5 - hw) / 2.0, 0.5, (1.5 + hw) / 2.0];
+    let centres = [f32::midpoint(0.0, 0.5 - hw), 0.5, f32::midpoint(1.5, hw)];
     for on in [
         On::Back(FACE_INSET_SHARE),
         On::Front(1.0 - FACE_INSET_SHARE),
