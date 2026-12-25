@@ -11,7 +11,8 @@ use crate::common;
 use crate::modern::pixel;
 
 use stunt_core::contracts::{
-    ActorTransform, BankVariables, CameraTransform, PaletteControls, TrajectoryRecord,
+    ActorTransform, BankVariables, CameraTransform, JointTurn, NodeKind, PaletteControls,
+    SodModelIr, SodVertex, TrajectoryRecord, VisibilityCondition,
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{FilmScene, RelitShapes};
@@ -92,6 +93,86 @@ fn scene(rate: u16) -> FilmScene {
     let streams = HashMap::from([(ROTOR, ("ROTOR".to_string(), stream))]);
     FilmScene::new(film(rate), HashMap::from([(ROTOR, shape)]), None)
         .with_relit_shapes(RelitShapes::new(streams, world))
+}
+
+/// The rotor film with var 10 climbing `rate` a tick, its blade one of ours: a shape with no
+/// decode record, 2 cm wide at its tip, turned about raw z by a joint.
+fn authored_scene(rate: u16) -> FilmScene {
+    let at = |[x, y]: [f32; 2]| SodVertex {
+        position: [x, y, 0.0],
+        normal: [0.0, 0.0, 1.0],
+        palette_index: 15,
+        flags: 4,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    };
+    let mut ir = SodModelIr::new("ROTOR");
+    let tip = [[-1.0, 0.0], [-6.0, 0.01], [-6.0, -0.01]];
+    ir.vertices = [tip[0], tip[1], tip[2], tip[0], tip[2], tip[1]]
+        .map(at)
+        .to_vec();
+    ir.indices = (0..6).collect();
+    let identity = glam::Mat4::IDENTITY.to_cols_array();
+    let mesh = ir.allocate_node(
+        "BLADE",
+        None,
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 6,
+            index_offset: 0,
+            index_count: 6,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes = vec![mesh];
+    ir.allocate_node(
+        "SPIN",
+        None,
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::ArticulatedJoint {
+            joint_tag: String::new(),
+            rest_matrix: identity,
+            turn: Some(JointTurn {
+                operand: 0x14,
+                pivot: [0.0; 3],
+                axis: [0.0, 0.0, 1.0],
+                vertex_offset: 0,
+                vertex_count: 6,
+            }),
+        },
+    );
+    let relit =
+        RelitShapes::new(HashMap::new(), ShadeLight::WORLD_0X2D).with_posable([(ROTOR, &ir)]);
+    FilmScene::new(film(rate), HashMap::from([(ROTOR, ir)]), None).with_relit_shapes(relit)
+}
+
+/// A blade of ours thin enough to keep its outline leaves neither it nor the blade behind in
+/// the opaque draw once it blurs.
+#[test]
+fn a_blurred_blade_of_ours_leaves_no_outline_behind() {
+    common::gpu_test(|| {
+        let Some(still) = shoot(&authored_scene(0), Look::Modern) else {
+            return;
+        };
+        let fast = shoot(&authored_scene(32), Look::Modern).expect("a GPU drew one page");
+        let (background, arm) = (pixel(&still, 5, ARM.1), pixel(&still, ARM.0, ARM.1));
+        assert_ne!(arm, background, "the still arm draws at {ARM:?}");
+        assert_ne!(pixel(&fast, ARM.0, ARM.1), arm, "no solid line is left");
+        for (x, y) in RING {
+            assert_ne!(
+                pixel(&fast, x, y),
+                pixel(&still, x, y),
+                "the disc covers the ring at ({x}, {y})"
+            );
+        }
+    });
 }
 
 /// `scene`'s page at [`TICK`] in `look`; `None` without a GPU.

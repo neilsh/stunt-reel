@@ -1996,8 +1996,16 @@ mod tests {
             style: None,
             curve: None,
             layout: None,
+            drawing: None,
+            footprint: None,
             inside: None,
             plan: Some(plan),
+            outline: None,
+            ground: None,
+            trim: None,
+            scene: None,
+            shape: None,
+            furrows: false,
         }
     }
 
@@ -2503,7 +2511,15 @@ mod tests {
             style: None,
             curve: None,
             layout: None,
+            drawing: None,
+            footprint: None,
             plan: Some(plan),
+            outline: None,
+            ground: None,
+            trim: None,
+            scene: None,
+            shape: None,
+            furrows: false,
         }
     }
 

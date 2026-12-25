@@ -15,6 +15,7 @@
 use serde::Deserialize;
 
 use crate::parts::cable::strut;
+use crate::parts::mark::{On, mark, rect};
 use crate::parts::post::post;
 use crate::parts::railing::{Railing, railing};
 use crate::prelude::*;
@@ -92,9 +93,11 @@ const LIP: f32 = 0.161;
 const VERGE: f32 = 0.12;
 const PATH: [f32; 2] = [0.045, 0.085];
 
-/// How far one piece is seated into its neighbour, as a share: no two solids of a closed
-/// mesh may share an edge.
-const SEAT: f32 = 0.002;
+/// The gap between neighbouring solids, metres: they may share no edge in a closed mesh, and
+/// solids set inside one another would flicker on the box's ends.
+const HAIR: f32 = 2e-4;
+/// How far the towpath and the verge lie below the grass beside them, a height share.
+const SINK: f32 = 0.004;
 
 /// The warm lamp on a leg, as the other recipes light theirs.
 const LAMP_INDEX: u8 = 218;
@@ -116,6 +119,11 @@ struct Shares {
 }
 
 impl Shares {
+    /// [`HAIR`] as a width share and as a height share.
+    fn hair(&self) -> [f32; 2] {
+        [HAIR / self.w, HAIR / self.h]
+    }
+
     fn at(&self, u: f32, v: f32, s: f32) -> [f32; 3] {
         [(u - 0.5) * self.w, v * self.h, (s - 0.5) * self.l]
     }
@@ -164,7 +172,7 @@ fn banks(b: Shares, stations: &[(f32, Section)]) -> Model {
             ]
         }));
         model.push(swept(b, stations, mirror, EARTH, |c| {
-            let v = APRON_TOP - SEAT;
+            let v = APRON_TOP + b.hair()[1];
             vec![
                 [0.0, v],
                 [c.foot, v],
@@ -181,7 +189,7 @@ fn banks(b: Shares, stations: &[(f32, Section)]) -> Model {
 /// The water, filling the slot between the quays.
 fn water(b: Shares, stations: &[(f32, Section)]) -> Model {
     swept(b, stations, false, swatch::WATER, |c| {
-        let quay = c.quay - SEAT;
+        let quay = c.quay + b.hair()[0];
         vec![
             [quay, 0.0],
             [1.0 - quay, 0.0],
@@ -196,14 +204,11 @@ fn shelves(b: Shares, spans: &[[f32; 2]]) -> Model {
     let mut model = Model::new();
     for &[s0, s1] in spans {
         let stations = [(s0, NARROW), (s1, NARROW)];
-        // The towpath and the verge lie a little below the grass beside them.
+        // The towpath and the verge lie a little below the grass beside them. Every strip
+        // stands a hair over the bank, a sunk one two, so no two share an edge.
         let mut strip = |mirror: bool, colour: Colour, x: [f32; 2], lip: f32, sunk: bool| {
-            let (seat, drop) = if sunk {
-                (2.0 * SEAT, 2.0 * SEAT)
-            } else {
-                (SEAT, 0.0)
-            };
-            let (base, top) = (GRASS_BASE - seat, 1.0 - drop);
+            let (hairs, drop) = if sunk { (2.0, SINK) } else { (1.0, 0.0) };
+            let (base, top) = (GRASS_BASE + hairs * b.hair()[1], 1.0 - drop);
             model.push(swept(b, &stations, mirror, colour, |_| {
                 vec![[x[0], base], [x[1], base], [lip, top], [x[0], top]]
             }));
@@ -223,7 +228,7 @@ fn coping(b: Shares, stations: &[(f32, Section)]) -> Model {
     let mut model = Model::new();
     for mirror in [false, true] {
         model.push(swept(b, stations, mirror, STONE, |c| {
-            let (base, top) = (APRON_TOP - SEAT, APRON_TOP + COPING);
+            let (base, top) = (APRON_TOP + b.hair()[1], APRON_TOP + COPING);
             vec![
                 [c.quay - 0.018, base],
                 [c.quay + 0.006, base],
@@ -306,18 +311,16 @@ fn rails(b: Shares) -> Model {
     model
 }
 
-/// Lane dashes along the road.
-fn dashes(b: Shares) -> Model {
-    let mut model = Model::new();
+/// Lane dashes painted along the road, on the asphalt.
+fn dashes(b: Shares, budget: &mut Budget, m: &mut Model) {
+    let Ok(bounds) = Box3::from_size([b.w, b.h, b.l]) else {
+        return;
+    };
+    let along = [b.road(0.496), b.road(0.504)];
     for u in [0.09, 0.36, 0.64, 0.91] {
-        if let Ok(dash) = Box3::try_new(
-            b.at(u - 0.05, ROAD_TOP, b.road(0.496)),
-            b.at(u + 0.05, ROAD_TOP + 0.004, b.road(0.504)),
-        ) {
-            model.add(Solid::box_(dash), swatch::ROAD_DASH, Look::Flat);
-        }
+        let ring = rect([u - 0.05, u + 0.05], along);
+        mark(bounds, On::Top(ROAD_TOP), 0.001, &ring, swatch::ROAD_DASH).lay(m, budget);
     }
-    model
 }
 
 /// The quay's `x` share at `z` share `s`, between the stations either side of it.
@@ -357,7 +360,7 @@ fn piles(b: Shares, stations: &[(f32, Section)], at: &[f32]) -> Model {
 impl Recipe for Canal {
     const NAME: &'static str = "canal";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -379,14 +382,18 @@ impl Recipe for Canal {
         m.try_add(&mut budget, banks(b, stations));
         m.try_add(&mut budget, water(b, stations));
         m.try_add(&mut budget, shelves(b, spans));
+        // The dashes are painted on the deck's road, so go only with it.
+        let mut road = false;
         if crossing {
-            m.try_add(&mut budget, deck(b));
+            road = m.try_add(&mut budget, deck(b));
             m.try_add(&mut budget, legs(b));
         }
         m.try_add(&mut budget, coping(b, stations));
         if crossing {
             m.try_add(&mut budget, rails(b));
-            m.try_add(&mut budget, dashes(b));
+            if road {
+                dashes(b, &mut budget, m);
+            }
             m.try_add(&mut budget, piles(b, stations, &[1.0 / 6.0, 5.0 / 6.0]));
         } else {
             m.try_add(
@@ -486,10 +493,10 @@ mod tests {
         // still fits. The crossings' last pieces fit too.
         for (kind, size, tris, near, full) in [
             (Kind::Cut, BOX, 24, 66, 228),
-            (Kind::Crossing, BOX, 54, 33, 532),
-            (Kind::PoolCrossing, BOX, 66, 1, 644),
+            (Kind::Crossing, BOX, 54, 33, 492),
+            (Kind::PoolCrossing, BOX, 66, 1, 604),
             (Kind::Cut, BOX, 24, 70, 228),
-            (Kind::Crossing, LONG, 66, 0, 532),
+            (Kind::Crossing, LONG, 66, 0, 492),
         ] {
             let built = mesh(kind, size, budget(tris, near));
             assert_eq!(built.triangles.len(), full, "{kind:?}");
@@ -561,7 +568,7 @@ mod tests {
             let (quay, bank) = (reach(&quays), reach(&earth));
             assert!(x0 < x1, "no water at z {z}");
             assert!(
-                x0 >= quay.0 - 1.5 * SEAT && x1 <= quay.1 + 1.5 * SEAT,
+                x0 >= quay.0 && x1 <= quay.1,
                 "water {x0}..{x1} past the quays {quay:?} at z {z}"
             );
             assert!(
@@ -605,6 +612,25 @@ mod tests {
         }
     }
 
+    /// Neighbouring pieces and the road meet on the box's ends, so they are exact.
+    #[test]
+    fn the_channel_and_the_road_reach_the_box_ends_to_a_millimetre() {
+        for size in [BOX, LONG] {
+            for kind in [Kind::Cut, Kind::Crossing, Kind::PoolCrossing] {
+                let built = mesh(kind, size, 2000);
+                let water = corners(&built, swatch::WATER, size);
+                let (z0, z1) = extent(&water, 2);
+                assert!(z0.abs() * size[2] < 1e-3 && (z1 - 1.0).abs() * size[2] < 1e-3);
+                if kind == Kind::Cut {
+                    continue;
+                }
+                let road = corners(&built, swatch::ASPHALT, size);
+                let (x0, x1) = extent(&road, 0);
+                assert!(x0.abs() * size[0] < 1e-3 && (x1 - 1.0).abs() * size[0] < 1e-3);
+            }
+        }
+    }
+
     #[test]
     fn the_road_spans_the_box_across_the_water() {
         for kind in [Kind::Crossing, Kind::PoolCrossing] {
@@ -615,6 +641,27 @@ mod tests {
             let (z0, z1) = extent(&road, 2);
             assert!(z0 > 0.39 && z1 < 0.61, "road spans z {z0}..{z1}");
             assert!(extent(&road, 1).0 > 0.9, "road is above the water");
+        }
+    }
+
+    /// Each painted mark a row shows is there at its own budget.
+    #[test]
+    fn the_rows_lose_no_mark_to_their_budgets() {
+        for (row, size, budget) in [
+            (r#"{ kind = "crossing" }"#, [40.0, 9.0, 80.0], 660),
+            (r#"{ kind = "pool_crossing" }"#, [40.0, 9.0, 16.0], 660),
+            (r#"{ kind = "crossing" }"#, [40.0, 9.0, 16.0], 540),
+        ] {
+            let drawn = |budget| {
+                crate::testing::row_mesh::<Canal>(row, size, 0, budget)
+                    .triangles
+                    .len()
+            };
+            assert_eq!(
+                drawn(budget),
+                drawn(100_000),
+                "{row} in {size:?} at {budget}"
+            );
         }
     }
 }

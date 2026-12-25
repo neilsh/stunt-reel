@@ -221,22 +221,23 @@ mod tests {
     }
 
     #[test]
-    fn the_tandem_portholes_lie_on_the_skin() {
+    fn the_tandem_portholes_are_decals_on_the_skin() {
         let size = [2.94, 1.92, 4.0];
         let mesh = row_mesh::<Helicopter>(TANDEM_ROW, size, 0, 2000);
-        // The canopy starts forward of the last window.
-        let glass: Vec<_> = corners_in(&mesh, parts::GLASS)
-            .into_iter()
-            .filter(|p| p[2] / size[2] + 0.5 < 0.75)
-            .collect();
-        assert_eq!(
-            glass.len(),
-            6 * 2 * 4 * 3,
-            "two glass sheets on each of six"
-        );
-        for p in glass {
-            let off = p[0].abs() / size[0];
-            assert!((0.16..0.176).contains(&off), "{off} of the width out");
+        let base = mesh.triangles.len() - mesh.decals;
+        let mut corners = 0;
+        for (i, (triangle, _)) in mesh.triangles.iter().enumerate() {
+            // The canopy starts forward of the last window.
+            let aft = triangle.iter().all(|p| p[2] / size[2] + 0.5 < 0.75);
+            if aft && mesh.corner_colours[i][0] == parts::GLASS.0 {
+                assert!(i >= base, "triangle {i} stands off the skin");
+                for p in triangle {
+                    let off = p[0].abs() / size[0];
+                    assert!((0.14..0.172).contains(&off), "{off} of the width out");
+                    corners += 1;
+                }
+            }
         }
+        assert!(corners >= 6 * 4 * 3, "six windows: {corners}");
     }
 }

@@ -108,6 +108,22 @@ pub struct Joint {
     pub operand: u16,
 }
 
+impl Joint {
+    /// This joint with its axis snapped to the principal one it names.
+    ///
+    /// # Errors
+    /// [`JointError::ZeroOperand`] or [`JointError::NonPrincipalAxis`].
+    pub(crate) fn checked(self) -> Result<Self, JointError> {
+        if self.operand == 0 {
+            return Err(JointError::ZeroOperand);
+        }
+        let Some(axis) = principal_axis(self.axis) else {
+            return Err(JointError::NonPrincipalAxis);
+        };
+        Ok(Self { axis, ..self })
+    }
+}
+
 /// Why a [`Joint`] cannot be added to a model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JointError {
@@ -178,7 +194,7 @@ pub(crate) struct ShadedSolid {
 /// A joint and the disjoint range of [`Model::solids`] that turns with it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct JointSpan {
-    joint: Joint,
+    pub(crate) joint: Joint,
     pub(crate) solid_range: Range<usize>,
 }
 
@@ -208,6 +224,19 @@ impl Model {
                 .iter()
                 .flat_map(|p| p.solid.verts.iter().copied()),
         );
+        Box3::try_new(lo, hi).ok()
+    }
+
+    /// [`Self::bounds`] with the decals left out, as a fit measures the model.
+    #[must_use]
+    pub fn face_bounds(&self) -> Option<Box3> {
+        let faces = || {
+            self.solids
+                .iter()
+                .filter(|p| p.decal.is_none() && !p.solid.verts.is_empty())
+        };
+        faces().next()?;
+        let (lo, hi) = bounds(faces().flat_map(|p| p.solid.verts.iter().copied()));
         Box3::try_new(lo, hi).ok()
     }
 
@@ -394,12 +423,7 @@ impl Model {
         if !child.joints.is_empty() {
             return Err(JointError::NestedJoint);
         }
-        if joint.operand == 0 {
-            return Err(JointError::ZeroOperand);
-        }
-        let Some(axis) = principal_axis(joint.axis) else {
-            return Err(JointError::NonPrincipalAxis);
-        };
+        let joint = joint.checked()?;
         let Self {
             solids,
             lamps,
@@ -416,7 +440,7 @@ impl Model {
         }));
         self.lamps.extend(lamps);
         self.joints.push(JointSpan {
-            joint: Joint { axis, ..joint },
+            joint,
             solid_range: base..end,
         });
         Ok(self)

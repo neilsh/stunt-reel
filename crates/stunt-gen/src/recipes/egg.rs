@@ -10,6 +10,7 @@
 
 use serde::Deserialize;
 
+use crate::parts::mark::{On, mark};
 use crate::prelude::*;
 use crate::solid::{BallTier, Round, SideShading, ball};
 
@@ -150,33 +151,38 @@ fn fried(bounds: Box3) -> Model {
     let mut model = Model::new();
     model.add(white, SHELL, Look::Flat);
 
-    // Browned arcs: thin crescent strips on the white's top along two rim arcs, their width
-    // tapering to nothing at both ends.
-    let arc = |start: usize, len: usize| {
+    // Browned arcs painted on the white's top along two rim arcs, their width tapering to
+    // nothing at both ends.
+    let mut arc = |start: usize, len: usize| {
         let shrink = |p: [f32; 2], by: f32| [0.5 + (p[0] - 0.5) * by, 0.5 + (p[1] - 0.5) * by];
-        let segment = outline.iter().skip(start).take(len);
-        let mut strip: Vec<[f32; 2]> = segment.clone().map(|&p| shrink(p, 0.98)).collect();
-        let inner: Vec<[f32; 2]> = segment
-            .skip(1)
-            .take(len.saturating_sub(2))
+        let edge: Vec<([f32; 2], [f32; 2])> = outline
+            .iter()
+            .skip(start)
+            .take(len)
             .enumerate()
             .map(|(k, &p)| {
-                let taper = ((k as f32 + 1.0) / (len - 1) as f32 * std::f32::consts::PI).sin();
-                shrink(p, 0.98 - 0.05 * taper)
+                let taper = (k as f32 / (len - 1) as f32 * std::f32::consts::PI).sin();
+                (shrink(p, 0.98), shrink(p, 0.98 - 0.05 * taper))
             })
             .collect();
-        strip.extend(inner.iter().rev().copied());
-        Solid::plate(
-            bounds,
-            Axis::Y,
-            &strip,
-            [WHITE_TOP - 0.015, WHITE_TOP + 0.025],
-        )
+        // Each step is two triangles, the end ones one, as a decal's ring is convex.
+        for (i, pair) in edge.windows(2).enumerate() {
+            let &[(a, a_in), (b, b_in)] = pair else {
+                continue;
+            };
+            let halves = [
+                (i + 1 < len - 1).then_some([a, b, b_in]),
+                (i > 0).then_some([a, b_in, a_in]),
+            ];
+            for ring in halves.into_iter().flatten() {
+                mark(bounds, On::Top(WHITE_TOP), 0.02, &ring, CRISP)
+                    .lay(&mut model, &mut Budget(u32::MAX));
+            }
+        }
     };
     // A longer arc towards `+z` and a shorter one across from it.
-    for strip in [arc(4, 6), arc(14, 5)].into_iter().flatten() {
-        model.add(strip, CRISP, Look::Flat);
-    }
+    arc(4, 6);
+    arc(14, 5);
 
     // The yolk: a dome sunk slightly into the white, its pole at the top of the box.
     let centre = bounds.point_at([0.42, WHITE_TOP - 0.02, 0.44]);

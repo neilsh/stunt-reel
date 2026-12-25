@@ -220,6 +220,7 @@ pub struct Params {
 
 impl Recipe for Landmark {
     const NAME: &'static str = "landmark";
+    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = 200;
     type Params = Params;
 
@@ -306,8 +307,8 @@ pub(super) fn part(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
 }
 
 /// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay for it.
-pub(super) fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    m.try_add_solid(budget, solid, colour, Look::Flat);
+pub(super) fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) -> bool {
+    m.try_add_solid(budget, solid, colour, Look::Flat)
 }
 
 /// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it.
@@ -318,10 +319,8 @@ pub(super) fn add_box(
     lo: [f32; 3],
     hi: [f32; 3],
     colour: Colour,
-) {
-    if let Some(piece) = part(b, lo, hi) {
-        add(m, budget, Solid::box_(piece), colour);
-    }
+) -> bool {
+    part(b, lo, hi).is_some_and(|piece| add(m, budget, Solid::box_(piece), colour))
 }
 
 /// Adds the polygon `points` (`[x, z]` shares of `b`), scaled about its own centre by
@@ -335,7 +334,7 @@ pub(super) fn add_outline_tier(
     y: [f32; 2],
     scale: [f32; 2],
     colour: Colour,
-) {
+) -> bool {
     let (lo, hi) = points
         .iter()
         .fold(([f32::MAX; 2], [f32::MIN; 2]), |(lo, hi), p| {
@@ -365,8 +364,9 @@ pub(super) fn add_outline_tier(
             let k = scale[0] + (scale[1] - scale[0]) * t;
             [cx + (x - cx) * k, py, cz + (z - cz) * k]
         });
-        add(m, budget, tapered, colour);
+        return add(m, budget, tapered, colour);
     }
+    false
 }
 
 /// An ellipse of `sides` corners about the share `at` (`x`, `z`) with half extents `half`.
@@ -412,7 +412,10 @@ mod tests {
     use super::*;
     use crate::budget;
     use crate::colour::LIGHTHOUSE_SHAFT_GLOW;
-    use crate::testing::{CheckOpts, check_recipe, materials_in, recipe_case, row_mesh, toml_row};
+    use crate::testing::{
+        CheckOpts, RecipeCase, RowSite, check_recipe, check_rows, materials_in, recipe_case,
+        row_mesh, toml_row,
+    };
     use stunt_core::contracts::EmissiveMaterial;
 
     const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
@@ -494,45 +497,23 @@ mod tests {
     #[test]
     fn landmark_fills_its_box_within_its_budget() {
         let cases = [
-            recipe_case("bulldog_cafe", PARAMS),
-            recipe_case("devils_tower", TOWER),
             recipe_case("moai", MOAI),
             recipe_case("mourning_angel", MOURNING_ANGEL),
-            recipe_case("statue_of_liberty", LIBERTY),
             recipe_case("great_sphinx", SPHINX),
             recipe_case("el_castillo", CASTILLO),
             recipe_case("gateway_arch", ARCH),
             recipe_case("arc_de_triomphe", ARC),
-            recipe_case("khufu", KHUFU),
-            recipe_case("khafre", KHAFRE),
-            recipe_case("menkaure", MENKAURE),
             recipe_case("randys_donuts", RANDYS),
-            recipe_case("alcatraz", ALCATRAZ),
-            recipe_case("alcatraz_far", FAR),
-            recipe_case("alcatraz_far_thin", FAR),
-            recipe_case("alcatraz_big", ALCATRAZ),
             recipe_case("world_trade_center", WTC),
-            recipe_case("transamerica_pyramid", PYRAMID),
-            recipe_case("coit_tower", COIT),
-            recipe_case("coit_tower_bare", COIT_BARE),
             recipe_case("empire_state", EMPIRE),
-            recipe_case("chrysler_building", CHRYSLER),
-            recipe_case("big_ben", BEN),
-            recipe_case("eiffel_tower", EIFFEL),
             recipe_case("la_city_hall", HALL),
             recipe_case("un_secretariat", SECRETARIAT),
-            recipe_case("un_general_assembly", ASSEMBLY),
             recipe_case("sydney_opera_house", OPERA),
             recipe_case("pentagon", PENTAGON),
-            recipe_case("taj_mahal", TAJ),
             recipe_case("tower_bridge", TOWER_BRIDGE),
             recipe_case("union_station", UNION_STATION),
             recipe_case("white_house", WHITE_HOUSE),
-            recipe_case("la_coliseum", LA_COLISEUM),
             recipe_case("parthenon", PARTHENON),
-            recipe_case("dodger_stadium", DODGER),
-            recipe_case("rose_bowl", ROSE_BOWL),
-            recipe_case("un_headquarters", HQ),
             recipe_case("bandstand", BANDSTAND),
             recipe_case("pagoda_gate", GATE),
             recipe_case("observatory", OBSERVATORY),
@@ -585,6 +566,112 @@ mod tests {
                 (20, 8),
                 (6, 4),
             ],
+            CheckOpts {
+                fit: Landmark::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+
+        // These reach a side of their box only at its true proportions, so each is checked in its
+        // own rows' boxes at their budgets.
+        let at = |size: [f32; 3], tris: u32, placed: u32| (size, (tris, placed));
+        let sized: &[(RecipeCase<'_, Params>, &[RowSite])] = &[
+            (
+                recipe_case("dodger_stadium", DODGER),
+                &[at(DODGER_SIZE, 330, 0)],
+            ),
+            (
+                recipe_case("bulldog_cafe", PARAMS),
+                &[at([3.9, 4.88, 7.81], 182, 0)],
+            ),
+            (
+                recipe_case("devils_tower", TOWER),
+                &[at([96.68, 93.76, 85.94], 56, 0)],
+            ),
+            (
+                recipe_case("statue_of_liberty", LIBERTY),
+                &[at([9.98, 40.84, 12.92], 261, 0)],
+            ),
+            (recipe_case("khufu", KHUFU), &[at([62.5, 37.5, 62.5], 4, 0)]),
+            (
+                recipe_case("khafre", KHAFRE),
+                &[at([57.16, 40.0, 57.16], 4, 0)],
+            ),
+            (
+                recipe_case("menkaure", MENKAURE),
+                &[at([43.14, 25.88, 43.14], 4, 0)],
+            ),
+            (
+                recipe_case("alcatraz", ALCATRAZ),
+                &[
+                    at([43.3, 16.9, 88.8], 274, 1),
+                    at([107.32, 43.82, 215.91], 274, 0),
+                ],
+            ),
+            (
+                recipe_case("alcatraz_far", FAR),
+                &[
+                    at([45.02, 21.06, 84.76], 169, 1),
+                    at([37.32, 21.06, 84.76], 89, 1),
+                    at([29.61, 21.06, 84.76], 36, 1),
+                    at([0.1, 15.65, 61.64], 8, 1),
+                ],
+            ),
+            (
+                recipe_case("transamerica_pyramid", PYRAMID),
+                &[at([20.24, 49.81, 20.24], 144, 0)],
+            ),
+            (
+                recipe_case("coit_tower", COIT),
+                &[at([32.96, 33.69, 26.86], 154, 0)],
+            ),
+            (
+                recipe_case("coit_tower_bare", COIT_BARE),
+                &[at([7.32, 27.82, 7.32], 120, 0)],
+            ),
+            (
+                recipe_case("chrysler_building", CHRYSLER),
+                &[at([14.08, 102.99, 14.08], 415, 0)],
+            ),
+            (
+                recipe_case("big_ben", BEN),
+                &[at([2.4, 12.84, 2.4], 1116, 0)],
+            ),
+            (
+                recipe_case("eiffel_tower", EIFFEL),
+                &[at([31.24, 64.46, 31.24], 116, 0)],
+            ),
+            (
+                recipe_case("un_general_assembly", ASSEMBLY),
+                &[at([32.0, 7.5, 16.0], 41, 2), at([32.0, 7.5, 16.0], 146, 2)],
+            ),
+            (
+                recipe_case("taj_mahal", TAJ),
+                &[at([14.64, 10.74, 8.78], 101, 0)],
+            ),
+            (
+                recipe_case("la_coliseum", LA_COLISEUM),
+                &[at([82.04, 21.48, 156.24], 195, 0)],
+            ),
+            (
+                recipe_case("rose_bowl", ROSE_BOWL),
+                &[
+                    at([156.24, 39.06, 148.44], 155, 0),
+                    at([156.26, 39.06, 148.44], 172, 0),
+                ],
+            ),
+            (
+                recipe_case("un_headquarters", HQ),
+                &[
+                    at([64.0, 50.0, 44.0], 225, 2),
+                    at([64.0, 50.0, 44.0], 58, 2),
+                    at([64.0, 50.0, 44.0], 14, 2),
+                ],
+            ),
+        ];
+        check_rows::<Landmark>(
+            sized,
             CheckOpts {
                 fit: Landmark::FIT,
                 closed_solids: false,
@@ -1097,6 +1184,30 @@ mod tests {
     /// The mesh of `row` in a box of `size` at seed 1 within `budget` triangles.
     fn built(row: &str, size: [f32; 3], budget: u32) -> stunt_core::world::OpenModelMesh {
         row_mesh::<Landmark>(row, size, 1, budget)
+    }
+
+    #[test]
+    fn every_painted_mark_is_still_there_at_its_rows_own_budget() {
+        for (row, size, tris, placed) in [
+            (ALCATRAZ, [43.3, 16.9, 88.8], 274, 1),
+            (ALCATRAZ, [107.32, 43.82, 215.91], 274, 0),
+            (DODGER, DODGER_SIZE, 330, 0),
+            (GATE, [5.24, 3.58, 2.44], 79, 0),
+            (PARAMS, [3.9, 4.88, 7.81], 182, 0),
+            (RANDYS, [2.92, 2.44, 2.92], 128, 0),
+            (MOAI, [0.22, 1.22, 0.44], 44, 0),
+            (CASTILLO, [14.64, 9.76, 14.64], 138, 0),
+            (OBSERVATORY, [6.1, 4.88, 6.1], 260, 0),
+            (DOME_TOWER, [4.8, 7.99, 4.8], 242, 0),
+            (PENTAGON, [48.0, 4.0, 48.0], 53, 0),
+            (ROSE_BOWL, [156.24, 39.06, 148.44], 155, 0),
+            (TAJ, [14.64, 10.74, 8.78], 101, 0),
+            (UNION_STATION, [39.06, 14.65, 13.42], 168, 0),
+        ] {
+            let at_row = built(row, size, crate::budget(tris, placed)).decals;
+            assert!(at_row > 0, "{row} {size:?} shows no mark");
+            assert_eq!(at_row, built(row, size, 100_000).decals, "{row} {size:?}");
+        }
     }
 
     /// The triangles' corners whose height is in `lo..hi` of `h`.

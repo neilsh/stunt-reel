@@ -114,6 +114,7 @@ fn facets(centres: &[f32], decal: bool, words: &[u16]) -> FilmScene {
             end: u32::try_from(4 * n + 4).unwrap(),
             // The run holds the shape id; the plane's word is one more.
             shape: shape - 1,
+            authored: false,
         })
         .collect();
     let film = film_looking_at([0.0, 0.0, 10.0], [0.0, 0.0, 0.0], Vec::new(), 0x002D);
@@ -670,6 +671,7 @@ fn flat_prop_scene() -> FilmScene {
         first: 0,
         end: 4,
         shape: 4,
+        authored: false,
     }];
     let film = film_looking_at([0.0, 12.0, 0.0], [0.0, 0.0, -80.0], Vec::new(), 0x002D);
     FilmScene::new(film, HashMap::new(), Some(world))

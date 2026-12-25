@@ -132,6 +132,10 @@ pub struct SodVertex {
     /// vertex with it slides in its facet's plane where any other world-mesh vertex slides
     /// horizontally, so the decal keeps its tie on a steep facet
     /// (`research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre`).
+    ///
+    /// Bit 0 alone is that flag: in the copy it uploads for the modern look, the renderer keeps
+    /// the width of a part of ours in bits 1..=6, and in bit 7 that [`Self::smooth_normal`] holds
+    /// the part's long axis (`stamp_widths` in `stunt-render`'s `outline.rs`).
     pub decal_tie: u8,
     /// The vertex's polygon's place in its shape's display list, from 1, when the shape
     /// is drawn in list order ([`SodModelIr::rank_spheres`]); 0, depth-tested by its own
@@ -333,7 +337,8 @@ pub enum NodeKind {
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct JointTurn {
-    /// The bank operand whose word is the angle, `0x10` to `0x1A` (`0x14` spins propellers).
+    /// The bank operand whose word is the angle: `0x10` to `0x1A` (`0x14` spins propellers), or
+    /// [`crate::sod::ROLL_OPERAND`], which rolls wheels.
     pub operand: u16,
     /// The point the part turns about, in model metres (`[I1]`).
     pub pivot: [f32; 3],

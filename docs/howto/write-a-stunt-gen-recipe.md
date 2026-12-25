@@ -111,7 +111,7 @@ The pack gates hold each row's model to its prop's box ([`fit.rs`](../../crates/
 
 - Width, height and length are each within 5% of the box's, no side reaches more than 5% past it, and the middle is within 5% of the box's in `x` and `z`.
 - The floor is the box's, to 1 mm.
-- A `flat_tile` row or zero-height prop meets the box's sides to 1 mm and has no height.
+- A `flat_tile` row or zero-height prop meets the box's sides to 1 mm and is either flat or as high as its box, to 5%.
 - A row further off names a table at the top of its file with `off_size = "cable"`, shared by rows alike:
 
   ```toml

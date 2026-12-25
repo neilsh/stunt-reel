@@ -66,7 +66,7 @@ impl Recipe for Fence {
     const NAME: &'static str = "fence";
     /// The panel, coping, posts and arms alone.
     const FLOOR: u32 = 120;
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -100,14 +100,14 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
 
     m.try_add_box(
         budget,
-        [x(0.02), y(0.0), z(0.35)],
-        [x(0.98), y(0.70), z(0.65)],
+        [x(0.02), y(0.0), z(0.20)],
+        [x(0.98), y(0.70), z(0.80)],
         PANEL,
     );
     m.try_add_box(
         budget,
-        [x(0.01), y(0.70), z(0.30)],
-        [x(0.99), y(0.74), z(0.70)],
+        [x(0.01), y(0.70), z(0.0)],
+        [x(0.99), y(0.74), z(1.0)],
         COPING,
     );
 
@@ -130,7 +130,7 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
         arms.add(
             Solid::beam(
                 [base[0], y(0.80), zc],
-                [base[0], y(0.95), z(0.25)],
+                [base[0], y(0.95), z(0.10)],
                 [1.0, 0.0, 0.0],
                 0.01 * height,
             ),
@@ -140,7 +140,7 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
     }
     m.try_add(budget, arms);
 
-    let strands = [(0.85, 0.45), (0.90, 0.35), (0.95, 0.25)];
+    let strands = [(0.85, 0.40), (0.90, 0.25), (0.95, 0.10)];
     let sag = 0.0f32;
     let half = 0.008 * height;
     let mut wires = Model::new();
@@ -235,8 +235,9 @@ fn rail_fence(b: Box3, budget: &mut Budget, m: &mut Model) {
     for (y0, y1) in [(0.28, 0.42), (0.58, 0.72)] {
         m.try_add_box(
             budget,
-            b.point_at([0.0, y0, 0.40]),
-            b.point_at([1.0, y1, 0.60]),
+            // From the middle of one end post to the middle of the other.
+            b.point_at([0.5 * RAIL_POST_WIDTH, y0, 0.40]),
+            b.point_at([1.0 - 0.5 * RAIL_POST_WIDTH, y1, 0.60]),
             swatch::WOOD,
         );
     }
@@ -374,13 +375,15 @@ fn edge_pair(b: Box3, front: Side, budget: &mut Budget, m: &mut Model) {
     let [width, height, depth] = b.size();
     let next = next_clockwise(front);
     let (tx, tz) = (0.10 * height / width, 0.10 * height / depth);
+    // A rail stops inside the posts' outer faces, so no face of it lies in one of theirs.
+    let (ix, iz) = (0.01 * height / width, 0.01 * height / depth);
     for side in [front, next] {
         for (y0, y1) in [(0.28, 0.42), (0.58, 0.72)] {
             let (lo, hi) = match side {
-                Side::N => ([0.0, y0, 1.0 - tz], [1.0, y1, 1.0]),
-                Side::E => ([1.0 - tx, y0, 0.0], [1.0, y1, 1.0]),
-                Side::S => ([0.0, y0, 0.0], [1.0, y1, tz]),
-                Side::W => ([0.0, y0, 0.0], [tx, y1, 1.0]),
+                Side::N => ([ix, y0, 1.0 - iz - tz], [1.0 - ix, y1, 1.0 - iz]),
+                Side::E => ([1.0 - ix - tx, y0, iz], [1.0 - ix, y1, 1.0 - iz]),
+                Side::S => ([ix, y0, iz], [1.0 - ix, y1, iz + tz]),
+                Side::W => ([ix, y0, iz], [ix + tx, y1, 1.0 - iz]),
             };
             m.try_add_box(budget, b.point_at(lo), b.point_at(hi), swatch::WOOD);
         }
@@ -596,7 +599,7 @@ fn goat_model(centre: [f32; 3], heading: f32) -> Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+    use crate::testing::{CheckOpts, check_recipe, check_rows, recipe_case, toml_row};
     use stunt_core::world::OpenModelMesh;
 
     const BARBED_WALL_ROW: &str = r#"{ kind = "barbed_wall" }"#;
@@ -635,8 +638,19 @@ mod tests {
 
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
+        // The barbed wall's barbs do not fit the made-up boxes, so it takes its row's box.
+        check_rows::<Fence>(
+            &[(
+                recipe_case("barbed-wall", BARBED_WALL_ROW),
+                &[([5.78, 2.5, 0.38], (38, 0))],
+            )],
+            CheckOpts {
+                fit: Fence::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
         let cases = [
-            recipe_case("barbed-wall", BARBED_WALL_ROW),
             recipe_case("paddock", PADDOCK_ROW),
             recipe_case("rail", RAIL_ROW),
         ];

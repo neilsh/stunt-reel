@@ -82,7 +82,7 @@ impl Player {
         };
         let at = session.poses().0.position_meters;
         let base = self.flight_world(at).and_then(|mut built| {
-            let planned = PlannedWorld::take_from(&mut built.world);
+            let planned = PlannedWorld::take_from(&mut built.world, self.look.render_look());
             self.swap_in(built, planned)
         });
         self.flight = Some(Flying { session, base });

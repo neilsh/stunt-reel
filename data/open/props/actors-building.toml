@@ -9,27 +9,22 @@ solid = true
 [[prop]]
 id = 0x0307
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x0308
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x031E
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x031F
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x0320
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x0359

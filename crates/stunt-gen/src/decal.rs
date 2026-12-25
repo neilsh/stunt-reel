@@ -8,7 +8,7 @@
 use stunt_core::world::{MeshJoint, OpenModelMesh, SmoothTriangle};
 
 use crate::colour::Colour;
-use crate::model::{Look, Marks, Model, ShadedSolid, emit};
+use crate::model::{Joint, JointError, JointSpan, Look, Marks, Model, ShadedSolid, emit};
 use crate::recipe::Budget;
 use crate::solid::{Face, Solid, dot, facet, unit};
 use crate::space::FaceFrame;
@@ -23,6 +23,8 @@ const MIN_AREA: f32 = 1e-6;
 const LIFT: f32 = 5e-4;
 /// How far rounding moves a decal's corner, as a share of its coordinates or of one metre.
 const ROUNDING: f32 = 4e-6;
+/// How far past `reach` a face may lie before it is left without clipping, in metres.
+const EXIT_SLACK: f32 = 1e-4;
 
 /// What a solid that is a decal remembers of the face under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,7 +62,52 @@ impl Model {
         ring: &[[f32; 2]],
         colour: impl Into<[u8; 3]>,
     ) -> bool {
-        self.lay(budget, frame, reach, ring, colour.into(), None)
+        self.lay(budget, frame, reach, ring, colour.into(), None, true)
+    }
+
+    /// [`Self::try_decal`] for a mark that turns about `joint` on faces that stay still, such as a
+    /// spoke on a hubcap; `ring` must stay on those faces at every angle. Marks given an equal
+    /// `joint` turn as one. `Ok(false)` also when a face under the mark already turns.
+    ///
+    /// # Errors
+    /// [`JointError::ZeroOperand`] or [`JointError::NonPrincipalAxis`], as
+    /// [`Model::add_joint`] refuses them.
+    pub fn try_decal_turning(
+        &mut self,
+        budget: &mut Budget,
+        frame: &FaceFrame,
+        reach: f32,
+        ring: &[[f32; 2]],
+        colour: impl Into<[u8; 3]>,
+        joint: Joint,
+    ) -> Result<bool, JointError> {
+        let joint = joint.checked()?;
+        let first = self.solids.len();
+        let still = self
+            .hits(frame, reach, ring)
+            .iter()
+            .all(|h| h.joint.is_none());
+        if !still || !self.lay(budget, frame, reach, ring, colour.into(), None, true) {
+            return Ok(false);
+        }
+        // A span holding no solid: the joint exists only for the marks that name it.
+        let at = self
+            .joints
+            .iter()
+            .position(|s| s.solid_range.is_empty() && s.joint == joint)
+            .unwrap_or_else(|| {
+                self.joints.push(JointSpan {
+                    joint,
+                    solid_range: first..first,
+                });
+                self.joints.len() - 1
+            });
+        for shaded in &mut self.solids[first..] {
+            if let Some(decal) = shaded.decal.as_mut() {
+                decal.joint = Some(at);
+            }
+        }
+        Ok(true)
     }
 
     /// [`Self::try_decal`] with `look` in place of the face's own, such as a window lit at night.
@@ -73,9 +120,27 @@ impl Model {
         colour: Colour,
         look: Look,
     ) -> bool {
-        self.lay(budget, frame, reach, ring, colour.0, Some(look))
+        self.lay(budget, frame, reach, ring, colour.0, Some(look), true)
     }
 
+    /// [`Self::try_decal`] for a recipe whose face may have been dropped for budget: a ring that
+    /// touches no face asserts only when the face is `required`.
+    pub(crate) fn try_decal_on_any(
+        &mut self,
+        budget: &mut Budget,
+        frame: &FaceFrame,
+        reach: f32,
+        ring: &[[f32; 2]],
+        colour: Colour,
+        required: bool,
+    ) -> bool {
+        self.lay(budget, frame, reach, ring, colour.0, None, required)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one decal's place, colour and whether its face must be there"
+    )]
     fn lay(
         &mut self,
         budget: &mut Budget,
@@ -84,10 +149,11 @@ impl Model {
         ring: &[[f32; 2]],
         rgb: [u8; 3],
         look: Option<Look>,
+        required: bool,
     ) -> bool {
         let hits = self.hits(frame, reach, ring);
         let Some(joint) = hits.first().map(|h| h.joint) else {
-            debug_assert!(false, "a decal touches no face: {frame:?} {ring:?}");
+            debug_assert!(!required, "a decal touches no face: {frame:?} {ring:?}");
             return false;
         };
         if hits.iter().any(|h| h.joint != joint) {
@@ -99,7 +165,7 @@ impl Model {
         }
         let normal = unit(frame.normal());
         let mut pieces = Vec::new();
-        for group in coplanar_groups(&hits) {
+        for group in coplanar_groups(frame, &hits) {
             let Some(&first) = group.first() else {
                 continue;
             };
@@ -160,6 +226,9 @@ impl Model {
         let ring = counter_clockwise(ring);
         // The area of one unit of the frame's `(s, t)` plane, in square metres.
         let unit_area = det.max(0.0).sqrt();
+        // The ring's corners bound what a face must reach to overlap it.
+        let [low, high] = [f32::min, f32::max]
+            .map(|pick| [0, 1].map(|k| ring.iter().map(|p| p[k]).reduce(pick).unwrap_or(0.0)));
         let mut hits = Vec::new();
         for (at, shaded) in self.solids.iter().enumerate() {
             if shaded.decal.is_some() {
@@ -171,6 +240,14 @@ impl Model {
                 .position(|span| span.solid_range.contains(&at));
             for (k, face) in shaded.solid.faces.iter().enumerate() {
                 let corners = shaded.solid.corners(*face);
+                // Most faces lie wholly beyond `reach`: leave them before any more work.
+                let off = corners.map(|p| dot([0, 1, 2].map(|a| p[a] - frame.o[a]), normal));
+                // The slack keeps a face lying at `reach`, which rounds to either side of it,
+                // for the clip below to judge.
+                let far = reach + EXIT_SLACK;
+                if off.iter().all(|&d| d > far) || off.iter().all(|&d| d < -far) {
+                    continue;
+                }
                 let n = unit(facet(corners));
                 let along = dot(n, normal);
                 if along <= FACING || det <= 0.0 {
@@ -182,6 +259,11 @@ impl Model {
                     let (du, dv) = (dot(d, frame.u), dot(d, frame.v));
                     [(du * vv - dv * uv) / det, (dv * uu - du * uv) / det]
                 });
+                if [0, 1].iter().any(|&k| {
+                    flat.iter().all(|p| p[k] < low[k]) || flat.iter().all(|p| p[k] > high[k])
+                }) {
+                    continue;
+                }
                 let mut poly = clip_convex(ring.clone(), &counter_clockwise(&flat));
                 // How far along the normal the face lies over a point of the frame.
                 let depth = |[s, t]: [f32; 2]| (offset - dot(n, frame.point_at(s, t))) / along;
@@ -206,15 +288,26 @@ impl Model {
 }
 
 /// The hits grouped by the plane and look they share.
-fn coplanar_groups(hits: &[Hit]) -> Vec<Vec<usize>> {
+fn coplanar_groups(frame: &FaceFrame, hits: &[Hit]) -> Vec<Vec<usize>> {
+    let normal = unit(frame.normal());
+    // Whether every corner of `hit`'s fragment lies on `o`'s plane, to well under the lift: faces
+    // nearly but not quite coplanar would sink part of a mark merged across them.
+    let lies_on = |hit: &Hit, o: &Hit| {
+        hit.poly.iter().all(|&[s, t]| {
+            let q = frame.point_at(s, t);
+            let d = (hit.offset - dot(hit.normal, q)) / dot(hit.normal, normal);
+            let p = [0, 1, 2].map(|a| q[a] + d * normal[a]);
+            (dot(o.normal, p) - o.offset).abs() < LIFT / 5.0
+        })
+    };
     let mut groups: Vec<Vec<usize>> = Vec::new();
     for (i, hit) in hits.iter().enumerate() {
         let same = groups.iter_mut().find(|g| {
             g.first().map(|&j| &hits[j]).is_some_and(|o| {
                 dot(o.normal, hit.normal) > 0.999_99
-                    && (o.offset - hit.offset).abs() < 1e-5
                     && o.look == hit.look
                     && o.marks == hit.marks
+                    && lies_on(hit, o)
             })
         });
         match same {
@@ -228,12 +321,17 @@ fn coplanar_groups(hits: &[Hit]) -> Vec<Vec<usize>> {
 /// The fragments of one plane as one convex polygon when they make one, else as they are.
 fn merged(polys: &[&[[f32; 2]]]) -> Vec<Vec<[f32; 2]>> {
     let points: Vec<[f32; 2]> = polys.iter().flat_map(|p| p.iter().copied()).collect();
-    let hull = hull(points);
+    let whole = hull(points);
     let sum: f32 = polys.iter().map(|p| area(p)).sum();
-    if polys.len() > 1 && (area(&hull) - sum).abs() <= 1e-4 * sum {
-        vec![hull]
+    if polys.len() > 1 && (area(&whole) - sum).abs() <= 1e-4 * sum {
+        vec![whole]
     } else {
-        polys.iter().map(|p| p.to_vec()).collect()
+        // Clipping can repeat a corner, so each fragment is tidied the same way.
+        polys
+            .iter()
+            .map(|p| hull(p.to_vec()))
+            .filter(|p| p.len() > 2)
+            .collect()
     }
 }
 
@@ -326,7 +424,10 @@ fn hull(mut points: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
         let mut chain: Vec<[f32; 2]> = Vec::new();
         for p in points {
             while let &[.., o, a] = chain.as_slice() {
-                if turn(o, a, p) > 1e-9 {
+                // Relative to the two edges, so rounding does not keep a corner that lies on
+                // a straight edge and leave the fan a sliver.
+                let edges = (a[0] - o[0]).hypot(a[1] - o[1]) * (p[0] - o[0]).hypot(p[1] - o[1]);
+                if turn(o, a, p) > 1e-5 * edges {
                     break;
                 }
                 chain.pop();
@@ -351,6 +452,8 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
     let base = mesh.triangles.len();
     let joints: Vec<MeshJoint> = mesh.joints.clone();
     let mut under = Vec::new();
+    // Each base face's direction, found once for all the decals.
+    let facing: Vec<[f32; 3]> = mesh.triangles.iter().map(|t| unit(facet(t.0))).collect();
     // The decals that stay still first, then each turning part's together.
     let parts = core::iter::once(None).chain((0..joints.len()).map(Some));
     for part in parts {
@@ -369,7 +472,7 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
                 mesh,
             );
             for triangle in first..mesh.triangles.len() {
-                shade_as_under(mesh, base, triangle, shaded.look, &mut under);
+                shade_as_under(mesh, &facing, triangle, shaded.look, &mut under);
             }
         }
         if let Some(joint) = part.and_then(|j| joints.get(j))
@@ -381,6 +484,8 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
             });
         }
     }
+    // A turning decal's joint turns no base triangle.
+    mesh.joints.retain(|j| !j.triangles.is_empty());
     under.sort_unstable();
     under.dedup();
     mesh.decals = mesh.triangles.len() - base;
@@ -391,7 +496,7 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
 /// those in `under`.
 fn shade_as_under(
     mesh: &mut OpenModelMesh,
-    base: usize,
+    facing: &[[f32; 3]],
     at: usize,
     look: Look,
     under: &mut Vec<usize>,
@@ -408,18 +513,21 @@ fn shade_as_under(
     // Every base triangle in this plane that shares some area with the decal.
     let drop = dominant(normal);
     let flat = |t: [[f32; 3]; 3]| t.map(|p| [p[(drop + 1) % 3], p[(drop + 2) % 3]]);
-    let own = counter_clockwise(&flat(corners));
-    let beneath: Vec<usize> = (0..base)
+    // For areas, measured from the mark's first corner: from the origin, rounding swamps a
+    // small mark's area far out.
+    let about = |t: [[f32; 3]; 3]| flat(t.map(|p| [0, 1, 2].map(|a| p[a] - corners[0][a])));
+    let own = counter_clockwise(&about(corners));
+    let beneath: Vec<usize> = (0..facing.len())
         .filter(|&i| {
-            let Some(&(t, _)) = mesh.triangles.get(i) else {
+            let (Some(&(t, _)), Some(&n)) = (mesh.triangles.get(i), facing.get(i)) else {
                 return false;
             };
-            let n = unit(facet(t));
             dot(n, normal) > 0.999
                 && corners
                     .iter()
                     .all(|c| dot(n, [0, 1, 2].map(|a| c[a] - t[0][a])).abs() <= 1e-4 * size)
-                && area(&clip_convex(own.clone(), &counter_clockwise(&flat(t)))) > 1e-3 * area(&own)
+                && area(&clip_convex(own.clone(), &counter_clockwise(&about(t))))
+                    > 1e-3 * area(&own)
         })
         .collect();
     debug_assert!(!beneath.is_empty(), "no face under a decal at {middle:?}");
@@ -492,7 +600,7 @@ mod tests {
     use stunt_core::contracts::Sheen;
 
     use super::*;
-    use crate::model::{FitMode, Joint, Look, Model};
+    use crate::model::{FitMode, Joint, JointError, Look, Model};
     use crate::parts::wheel::{Wheel, wheel};
     use crate::solid::{BallTier, ball};
     use crate::space::Side;
@@ -555,6 +663,18 @@ mod tests {
     }
 
     #[test]
+    fn a_slanted_ring_over_two_triangles_keeps_no_corner_on_a_straight_edge() {
+        let ring = [[0.11, 0.07], [0.83, 0.29], [0.77, 0.93], [0.13, 0.61]];
+        for k in 0..40 {
+            let nudge = k as f32 * 0.0013;
+            let ring = ring.map(|[s, t]| [s + nudge, t + 0.7 * nudge]);
+            let mut m = cube();
+            assert!(m.try_decal(&mut Budget(100), &front(), 0.01, &ring, RED));
+            assert_eq!(finish(m).decals, 2, "nudge {nudge}");
+        }
+    }
+
+    #[test]
     fn a_ring_is_clipped_to_the_faces_it_overlaps() {
         let mut m = cube();
         let ring = [[0.75, 0.25], [1.5, 0.25], [1.5, 0.75], [0.75, 0.75]];
@@ -578,6 +698,21 @@ mod tests {
         let mut budget = Budget(1);
         assert!(!m.try_decal(&mut budget, &front(), 0.01, &square(0.25, 0.75), RED));
         assert_eq!((m.tris(), budget.left()), (12, 1));
+    }
+
+    #[test]
+    fn a_face_at_the_reach_takes_the_mark_whichever_way_it_rounds() {
+        // The cube's front lies at z = 1; 1 - 0.997 rounds above 0.003, and 1 - 1.001 below
+        // -0.001.
+        for (z, reach) in [(0.997, 0.003), (1.001, 0.001)] {
+            let mut m = cube();
+            let frame = FaceFrame {
+                o: [-1.0, 0.0, z],
+                ..front()
+            };
+            assert!(m.try_decal(&mut Budget(100), &frame, reach, &square(0.25, 0.75), RED));
+            assert_eq!(finish(m).decals, 2);
+        }
     }
 
     #[test]
@@ -738,6 +873,123 @@ mod tests {
             .collect();
         assert!(m.try_decal(&mut Budget(100), &front(), 0.01, &ring, RED));
         assert_eq!(finish(m).decals, 6);
+    }
+
+    /// Five marks on a twelve-sided hubcap, whose triangle fan the marks' edges cross.
+    #[test]
+    fn marks_turn_on_a_hubcap_that_stays_still() {
+        let w = Wheel {
+            radius: 0.1007,
+            width: 0.093,
+            sides: 12,
+            hub: 0.4,
+        };
+        let centre = [0.0, 0.1007, -0.426];
+        let mut m = wheel(centre, w, Side::W, Colour(GREY), Colour(GREY));
+        let hub = w.radius * w.hub;
+        // The hubcap's outer face, facing `-x`.
+        let cap = [-w.width / 2.0 - 0.03 * w.radius, centre[1], centre[2]];
+        let frame = FaceFrame {
+            o: cap,
+            u: [0.0, 0.0, hub],
+            v: [0.0, hub, 0.0],
+        };
+        let joint = Joint {
+            pivot: cap,
+            axis: [1.0, 0.0, 0.0],
+            operand: 0x1C,
+        };
+        let body = m.tris() as usize;
+        for k in 0..5 {
+            let mid = std::f32::consts::TAU * k as f32 / 5.0;
+            let at = |r: f32, a: f32| [r * (mid + a).cos(), r * (mid + a).sin()];
+            let ring = [
+                at(0.28, -0.42),
+                at(0.80, -0.36),
+                at(0.80, 0.36),
+                at(0.28, 0.42),
+            ];
+            let laid = m.try_decal_turning(&mut Budget(100), &frame, 0.001, &ring, RED, joint);
+            assert_eq!(laid, Ok(true));
+        }
+        let mesh = m.finish_with([1.0; 3], FitMode::Exact);
+        let [turning] = mesh.joints.as_slice() else {
+            panic!("the marks share one joint: {:?}", mesh.joints);
+        };
+        assert_eq!(turning.operand, 0x1C);
+        assert_eq!(turning.triangles, body..mesh.triangles.len());
+        assert_eq!(mesh.decals, mesh.triangles.len() - body);
+    }
+
+    #[test]
+    fn a_turning_decal_refuses_a_zero_operand_a_slanted_axis_and_a_turning_face() {
+        let joint = Joint {
+            pivot: [0.0, 1.0, 1.0],
+            axis: [0.0, 0.0, 1.0],
+            operand: 0x1C,
+        };
+        let mut m = cube();
+        for (bad, error) in [
+            (
+                Joint {
+                    operand: 0,
+                    ..joint
+                },
+                JointError::ZeroOperand,
+            ),
+            (
+                Joint {
+                    axis: [0.6, 0.0, 0.8],
+                    ..joint
+                },
+                JointError::NonPrincipalAxis,
+            ),
+        ] {
+            let laid = m.try_decal_turning(
+                &mut Budget(100),
+                &front(),
+                0.01,
+                &square(0.25, 0.75),
+                RED,
+                bad,
+            );
+            assert_eq!(laid, Err(error));
+        }
+        assert_eq!(m.tris(), 12);
+        let mut turning = Model::new();
+        turning.add_joint(joint, cube()).unwrap();
+        let laid = turning.try_decal_turning(
+            &mut Budget(100),
+            &front(),
+            0.01,
+            &square(0.25, 0.75),
+            RED,
+            joint,
+        );
+        assert_eq!(laid, Ok(false));
+        assert_eq!(turning.tris(), 12);
+    }
+
+    /// Far from the origin a mark's area is lost to rounding unless measured from a corner.
+    #[test]
+    fn a_small_mark_far_from_the_origin_finds_the_face_under_it() {
+        const FAR: f32 = 40.0;
+        for k in 0..50 {
+            let mut m = Model::new();
+            let cube = Solid::cuboid(0.2, 0.2, 0.2).map(|p| [p[0] + FAR, p[1] + 0.1, p[2] + FAR]);
+            m.add(cube, GREY, Look::Flat);
+            // The top face, whose coordinates are both far out.
+            let top = FaceFrame {
+                o: [FAR - 0.1, 0.3, FAR + 0.1],
+                u: [0.2, 0.0, 0.0],
+                v: [0.0, 0.0, -0.2],
+            };
+            // A mark a centimetre across.
+            let nudge = k as f32 * 0.011;
+            let ring = square(0.3, 0.35).map(|[s, t]| [s + nudge, t + 0.7 * nudge]);
+            assert!(m.try_decal(&mut Budget(100), &top, 0.01, &ring, RED));
+            assert!(finish(m).decals > 0, "nudge {nudge}");
+        }
     }
 
     #[test]

@@ -749,6 +749,7 @@ fn a_world_props_run_reaches_the_shape_plane() {
                 first: 0,
                 end: 3,
                 shape: 40,
+                authored: false,
             }];
             let scene = FilmScene::new(timeline(Vec::new()), HashMap::new(), Some(world));
             let mut test = common::gpu_or_skip(&scene)?;
@@ -1658,6 +1659,7 @@ fn streamed_world() -> World {
         first: 6,
         end: 9,
         shape: 40,
+        authored: false,
     }];
     world
 }
@@ -1878,6 +1880,7 @@ fn unbaked_props_world() -> World {
     };
     let quad = SharedMesh {
         shape: 0x31,
+        authored: false,
         vertices: vec![
             vertex([-1.0, -1.0, 0.0], 60, 1),
             vertex([1.0, -1.0, 0.0], 61, 2),
@@ -2141,6 +2144,7 @@ fn casting_world(far: bool) -> World {
     let props = UnbakedProps {
         meshes: vec![SharedMesh {
             shape: 0x31,
+            authored: false,
             vertices,
             indices: vec![0, 1, 2, 0, 2, 3],
             rank_sphere: None,
@@ -2297,7 +2301,10 @@ fn instanced_props_draw_as_streamed_ones() {
             let offscreen = Offscreen::default();
             let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
             let _ = test.draw(&level(&scene));
-            let planned = stunt_render::PlannedWorld::take_from(&mut next.clone());
+            let planned = stunt_render::PlannedWorld::take_from(
+                &mut next.clone(),
+                stunt_render::Look::Modern,
+            );
             scene.swap_world(next).expect("the first world");
             test.renderer.swap_world(&scene, planned).expect("its plan");
             Some(test.draw(&level(&scene)))
@@ -2308,4 +2315,149 @@ fn instanced_props_draw_as_streamed_ones() {
         };
         assert!(got == want, "the swapped world draws its own props");
     });
+}
+
+/// The shape words of [`tied_world`]'s two props.
+const SEEN_SHAPE: u16 = 0x31;
+const HIDDEN_SHAPE: u16 = 0x32;
+
+/// Two un-baked props of one shared wall, 40 m by 20 m at `z = 0` facing +z: [`SEEN_SHAPE`]'s
+/// box reaches to +z, the visible side, and [`HIDDEN_SHAPE`]'s behind the wall. `seen_first`
+/// orders their nodes.
+fn tied_world(seen_first: bool) -> World {
+    use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps};
+
+    let mut ir = SodModelIr::new("WORLD");
+    ir.vertices = [[-99.0, 99.0], [-99.0, -99.0], [99.0, -99.0], [99.0, 99.0]]
+        .map(|[x, z]| crate::draw_order::vertex([x, -1.0, z], [0.0, 1.0, 0.0], 40, 0))
+        .to_vec();
+    for v in &mut ir.vertices {
+        v.scenery_class = SCENERY_TERRAIN;
+    }
+    crate::draw_order::push_mesh(&mut ir, GROUND_NODE, 4, &[0, 1, 2, 0, 2, 3], false);
+    let empty = NodeKind::Mesh {
+        vertex_offset: u32::try_from(ir.vertices.len()).unwrap(),
+        vertex_count: 0,
+        index_offset: u32::try_from(ir.indices.len()).unwrap(),
+        index_count: 0,
+        is_decal: false,
+    };
+    // The wall, then a face turned away from every eye below, which only sizes the box.
+    let mesh = |shape: u16, colour: u8, back: f32| {
+        let vertices = [
+            [-20.0, 0.0, 0.0],
+            [20.0, 0.0, 0.0],
+            [20.0, 20.0, 0.0],
+            [-20.0, 20.0, 0.0],
+            [-1.0, 1.0, back],
+            [1.0, 1.0, back],
+            [0.0, 2.0, back],
+        ]
+        .map(|position| {
+            let mut v = crate::draw_order::vertex(position, [0.0, 0.0, 1.0], colour, 0);
+            v.scenery_class = SCENERY_PROP;
+            v
+        })
+        .to_vec();
+        SharedMesh {
+            authored: false,
+            shape,
+            vertices,
+            indices: vec![0, 2, 1, 0, 3, 2, 4, 5, 6],
+            rank_sphere: None,
+        }
+    };
+    let mut meshes = vec![mesh(SEEN_SHAPE, 45, 8.0), mesh(HIDDEN_SHAPE, 60, -8.0)];
+    if !seen_first {
+        meshes.reverse();
+    }
+    let nodes = [0, 1]
+        .map(|mesh| UnbakedNode {
+            node: ir.allocate_node(
+                "WORLD_GATED",
+                None,
+                glam::Mat4::IDENTITY.to_cols_array(),
+                VisibilityCondition::Always,
+                empty.clone(),
+            ),
+            mesh,
+            pos: [0.0; 3],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        })
+        .to_vec();
+    let props = UnbakedProps { meshes, nodes };
+    let mut world = world_of(ir);
+    world.bounds = props.baked_extent(&world.ir).unwrap();
+    world.unbaked = props;
+    world
+}
+
+/// Two props that share a wall show the one on the visible side, whatever their node order: from
+/// every eye in the modern look, and from one in the classic and diagnostic looks.
+#[test]
+fn tied_props_show_the_visible_one_from_every_eye() {
+    common::gpu_test(|| {
+        let renderer = |world: World, look: Look| {
+            let scene = FilmScene::new(timeline(Vec::new()), HashMap::new(), Some(world));
+            let options = RenderOptions {
+                look,
+                ..RenderOptions::default()
+            };
+            let test = common::gpu_or_skip_offscreen(&scene, Offscreen::new(960, 720), options)?;
+            Some((scene, test))
+        };
+        // Metres out, and radians off the wall's normal across and upwards.
+        let eyes = [12.0_f32, 31.0, 77.0, 190.0, 440.0]
+            .into_iter()
+            .flat_map(|far| {
+                [
+                    (0.0, 0.05),
+                    (0.4, 0.3),
+                    (-0.9, 0.15),
+                    (1.2, 0.6),
+                    (-0.2, 1.1),
+                ]
+                .map(|(across, up): (f32, f32)| (far, across, up))
+            });
+        let eye_at = |scene: &FilmScene, (far, across, up): (f32, f32, f32)| {
+            let mut frame = scene.frame(0.0);
+            frame.view.target = [0.0, 10.0, 0.0];
+            frame.view.eye = [
+                far * across.sin() * up.cos(),
+                10.0 + far * up.sin(),
+                far * across.cos() * up.cos(),
+            ];
+            frame
+        };
+        for seen_first in [true, false] {
+            let Some((scene, mut test)) = renderer(tied_world(seen_first), Look::Modern) else {
+                return;
+            };
+            for eye in eyes.clone() {
+                let page = test.draw(&eye_at(&scene, eye));
+                let count = |shape: u16| {
+                    let word = u32::from(shape) + 1;
+                    page.shapes().iter().filter(|&&s| s == word).count()
+                };
+                let case = format!("seen first {seen_first}, eye {eye:?}");
+                assert_eq!(count(HIDDEN_SHAPE), 0, "{case}: the hidden prop shows");
+                assert!(count(SEEN_SHAPE) > 100, "{case}: the wall draws");
+            }
+
+            for look in [Look::Mode13h, Look::Diagnostic] {
+                let Some((scene, mut test)) = renderer(tied_world(seen_first), look) else {
+                    return;
+                };
+                let page = test.draw(&eye_at(&scene, (31.0, 0.4, 0.3)));
+                let count = |shape: u16| {
+                    let word = u32::from(shape) + 1;
+                    page.shapes().iter().filter(|&&s| s == word).count()
+                };
+                let case = format!("seen first {seen_first}, {look:?}");
+                assert_eq!(count(HIDDEN_SHAPE), 0, "{case}: the hidden prop shows");
+                assert!(count(SEEN_SHAPE) > 100, "{case}: the wall draws");
+            }
+        }
+    })
 }
