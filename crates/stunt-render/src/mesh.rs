@@ -479,11 +479,11 @@ impl GpuModel {
     /// its disc flag. With `outlined` (which vertices' triangles the outline takes), each slice
     /// gets its outline, and the outline list is returned; without, the list is empty. Each
     /// `unbaked` node gets its box and disc flag from its shared mesh and, with `outlined`, a
-    /// slice of its own ([`UnbakedSlices`]). `plain` is [`Self::plan_outlined`]'s.
+    /// slice of its own ([`UnbakedSlices`]). `ours` is [`Self::plan_outlined`]'s.
     fn plan(
         ir: &SodModelIr,
         outlined: Option<fn(&SodVertex) -> bool>,
-        plain: Option<&[PropRun]>,
+        ours: Option<OurProps<'_>>,
         unbaked: &UnbakedProps,
     ) -> (Self, Vec<u32>, UnbakedSlices) {
         // `meshes()` walks the nodes in arena order and already skips a node whose window is
@@ -505,11 +505,11 @@ impl GpuModel {
             })
             .collect();
         let edges = match outlined {
-            Some(keep) => plan_edges(&mut slices, ir, keep, plain),
+            Some(keep) => plan_edges(&mut slices, ir, keep, ours),
             None => Vec::new(),
         };
         let unbaked_slices = match outlined {
-            Some(keep) => plan_unbaked(&mut slices, ir, unbaked, keep, plain.is_some(), &edges),
+            Some(keep) => plan_unbaked(&mut slices, ir, unbaked, keep, ours, &edges),
             None => UnbakedSlices::default(),
         };
         let paint =
@@ -562,16 +562,14 @@ impl GpuModel {
     /// outline is computed once, for every node drawing it. An un-baked node's slice is
     /// streamed or instanced from its shared mesh.
     ///
-    /// `plain`, the world's prop runs, leaves no decal of our own props outlined: a shared mesh
-    /// that is [`PropRun::authored`], and a prop vertex in an authored run or in none, which is
-    /// the open island's own scenery.
+    /// `ours` says which props are our own and how the look outlines them ([`OurProps`]).
     pub(crate) fn plan_outlined(
         ir: &SodModelIr,
         unbaked: &UnbakedProps,
         outlined: fn(&SodVertex) -> bool,
-        plain: Option<&[PropRun]>,
+        ours: Option<OurProps<'_>>,
     ) -> (Self, Vec<u32>, UnbakedSlices) {
-        Self::plan(ir, Some(outlined), plain, unbaked)
+        Self::plan(ir, Some(outlined), ours, unbaked)
     }
 
     /// The bytes of the nodes held, their names and child lists included; the device buffers
@@ -810,12 +808,25 @@ impl GpuModel {
     }
 }
 
+/// The world's placed props of ours, and how a look outlines them.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct OurProps<'a> {
+    /// The world's prop runs: a shared mesh that is [`PropRun::authored`], and a prop vertex in
+    /// an authored run or in none, which is the open island's own scenery, is ours.
+    pub runs: &'a [PropRun],
+    /// Whether the look keeps our outlines only on thin parts and none on decals, as the modern
+    /// look does (not [`outlines_all`]); otherwise it outlines our [`shared_corners`] as one.
+    ///
+    /// [`shared_corners`]: crate::outline::shared_corners
+    pub thinned: bool,
+}
+
 /// Fills in each slice's outline and returns the model's outline list.
 pub(crate) fn plan_edges(
     slices: &mut [Option<GpuMeshSlice>],
     ir: &SodModelIr,
     keep: fn(&SodVertex) -> bool,
-    plain: Option<&[PropRun]>,
+    ours: Option<OurProps<'_>>,
 ) -> Vec<u32> {
     let kept = |i: u32| ir.vertices.get(i as usize).is_some_and(keep);
     let mut edges = Vec::new();
@@ -826,19 +837,27 @@ pub(crate) fn plan_edges(
             ir.indices.get(start..end)
         });
         if let (Some(slice), Some(triangles)) = (slice.as_mut(), triangles) {
-            let mut found = crate::outline::numbered_boundary_edges(triangles, kept);
-            if let Some(runs) = plain {
+            let is_ours = |t: &[u32; 3]| {
+                let i = t[0];
+                ours.is_some_and(|o| {
+                    ir.vertices
+                        .get(i as usize)
+                        .is_some_and(|v| is_our_prop(v, i, o.runs))
+                })
+            };
+            let counted = if ours.is_some_and(|o| !o.thinned) {
+                crate::outline::shared_corners(&ir.vertices, triangles, is_ours)
+            } else {
+                triangles.to_vec()
+            };
+            let mut found = crate::outline::numbered_boundary_edges(triangles, &counted, kept);
+            if ours.is_some_and(|o| o.thinned) {
                 let skip = crate::outline::unoutlined(&ir.vertices, triangles);
                 found.retain(|&(_, number)| {
                     let Some(t) = triangles.as_chunks::<3>().0.get(number) else {
                         return false;
                     };
-                    let i = t[0];
-                    let ours = ir
-                        .vertices
-                        .get(i as usize)
-                        .is_some_and(|v| is_our_prop(v, i, runs));
-                    !(ours && (slice.is_decal || skip.get(number) == Some(&true)))
+                    !(is_ours(t) && (slice.is_decal || skip.get(number) == Some(&true)))
                 });
             }
             slice.edge_offset = arena_index(edges.len());
@@ -863,8 +882,8 @@ pub(crate) fn is_our_prop(v: &SodVertex, i: u32, runs: &[PropRun]) -> bool {
 
 /// Gives each `unbaked` node a slice past the end of `ir`'s index arena and of `edges`, in
 /// node order, in place of its empty one; returns those slices with each shared mesh's
-/// outline, the triangles with a corner `keep` rejects left out, and with `plain` none for a
-/// decal node of an authored mesh.
+/// outline, the triangles with a corner `keep` rejects left out. `ours` is [`plan_edges`]': an
+/// authored mesh is one of ours.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "the virtual offsets count the indices and outline indices the baked world would hold, far below u32::MAX"
@@ -874,19 +893,25 @@ fn plan_unbaked(
     ir: &SodModelIr,
     unbaked: &UnbakedProps,
     keep: fn(&SodVertex) -> bool,
-    plain: bool,
+    ours: Option<OurProps<'_>>,
     edges: &[u32],
 ) -> UnbakedSlices {
+    let thinned = ours.is_some_and(|o| o.thinned);
     let outlines: Vec<Vec<u32>> = unbaked
         .meshes
         .iter()
         .map(|mesh| {
-            let skip = if plain && mesh.authored {
+            let skip = if thinned && mesh.authored {
                 crate::outline::unoutlined(&mesh.vertices, &mesh.indices)
             } else {
                 Vec::new()
             };
-            crate::outline::numbered_boundary_edges(&mesh.indices, |i| {
+            let counted = if ours.is_some() && !thinned && mesh.authored {
+                crate::outline::shared_corners(&mesh.vertices, &mesh.indices, |_| true)
+            } else {
+                mesh.indices.clone()
+            };
+            crate::outline::numbered_boundary_edges(&mesh.indices, &counted, |i| {
                 mesh.vertices.get(i as usize).is_some_and(keep)
             })
             .into_iter()
@@ -923,7 +948,7 @@ fn plan_unbaked(
             is_decal: slot.is_decal,
             edge_offset: edge_at,
             // A decal of ours has no outline; its mesh's is for the nodes that are not one.
-            edge_count: if plain && mesh.authored && slot.is_decal {
+            edge_count: if thinned && mesh.authored && slot.is_decal {
                 0
             } else {
                 arena_index(outline.len())
@@ -1805,7 +1830,7 @@ mod tests {
             authored,
         };
         let runs = [run(0, false), run(3, true)];
-        let ends = |is_decal, plain| {
+        let ends = |is_decal, ours| {
             let mut slices = [Some(GpuMeshSlice {
                 index_offset: 0,
                 index_count: 12,
@@ -1813,15 +1838,59 @@ mod tests {
                 edge_offset: 0,
                 edge_count: 0,
             })];
-            let mut edges = plan_edges(&mut slices, &ir, |_| true, plain);
+            let mut edges = plan_edges(&mut slices, &ir, |_| true, ours);
             edges.sort_unstable();
             edges.dedup();
             edges
         };
         let all: Vec<u32> = (0..12).collect();
-        assert_eq!(ends(false, Some(&runs[..])), all);
+        let thin = Some(OurProps {
+            runs: &runs,
+            thinned: true,
+        });
+        assert_eq!(ends(false, thin), all);
         assert_eq!(ends(true, None), all);
-        assert_eq!(ends(true, Some(&runs[..])), [0, 1, 2, 9, 10, 11]);
+        assert_eq!(ends(true, thin), [0, 1, 2, 9, 10, 11]);
+    }
+
+    /// Our props' corners in one place share their edges where the look outlines every polygon;
+    /// the game's and the modern look's do not.
+    #[test]
+    fn our_props_shared_corners_cancel_a_walls_diagonal() {
+        let mut ir = SodModelIr::new("WORLD");
+        let corners = [
+            [0.0, 0.0],
+            [1.0, 0.0],
+            [1.0, 1.0],
+            [0.0, 0.0],
+            [1.0, 1.0],
+            [0.0, 1.0],
+        ];
+        ir.vertices = corners
+            .map(|[x, y]| SodVertex {
+                position: [x, y, 0.0],
+                scenery_class: SCENERY_PROP,
+                ..quad_ir().vertices[0]
+            })
+            .to_vec();
+        ir.indices = (0..6).collect();
+        let edges = |authored, thinned| {
+            let runs = [PropRun {
+                first: 0,
+                end: 6,
+                shape: 1,
+                authored,
+            }];
+            let mut slices = [Some(slice(0, 6))];
+            let ours = Some(OurProps {
+                runs: &runs,
+                thinned,
+            });
+            plan_edges(&mut slices, &ir, |_| true, ours).len() / 2
+        };
+        assert_eq!(edges(true, false), 4);
+        assert_eq!(edges(false, false), 6);
+        assert_eq!(edges(true, true), 6);
     }
 
     /// Planning the world gives each node its own slice of the absolute index arena, the
@@ -1909,7 +1978,11 @@ mod tests {
             (&decal, &ours, Some(&[][..]), 0),
             (&ir, &ours, Some(&[][..]), 6),
         ] {
-            let (.., unbaked) = GpuModel::plan_outlined(ir, props, |_| true, plain);
+            let ours = plain.map(|runs| OurProps {
+                runs,
+                thinned: true,
+            });
+            let (.., unbaked) = GpuModel::plan_outlined(ir, props, |_| true, ours);
             assert!(unbaked.slices.iter().all(|(s, _)| s.edge_count == edges));
         }
 

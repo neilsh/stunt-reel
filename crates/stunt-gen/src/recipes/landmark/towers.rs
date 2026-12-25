@@ -206,7 +206,7 @@ fn fluted(
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn coit_tower(b: Box3, hill: bool, budget: &mut Budget, m: &mut Model) {
     let cream = swatch::WALL;
-    let r = if hill { 0.11 } else { 0.46 } * b.width();
+    let r = if hill { 0.11 } else { 0.50 } * b.width();
     // The shaft's radius at its head, as a share of its foot: a bare tower flares more.
     let scale = if hill { 0.93 } else { 0.72 };
     // The loggia and cap are sized by the head's radius, in units of `r` as the hill version had it.

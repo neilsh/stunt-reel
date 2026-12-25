@@ -108,6 +108,22 @@ pub struct Joint {
     pub operand: u16,
 }
 
+impl Joint {
+    /// This joint with its axis snapped to the principal one it names.
+    ///
+    /// # Errors
+    /// [`JointError::ZeroOperand`] or [`JointError::NonPrincipalAxis`].
+    pub(crate) fn checked(self) -> Result<Self, JointError> {
+        if self.operand == 0 {
+            return Err(JointError::ZeroOperand);
+        }
+        let Some(axis) = principal_axis(self.axis) else {
+            return Err(JointError::NonPrincipalAxis);
+        };
+        Ok(Self { axis, ..self })
+    }
+}
+
 /// Why a [`Joint`] cannot be added to a model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JointError {
@@ -178,7 +194,7 @@ pub(crate) struct ShadedSolid {
 /// A joint and the disjoint range of [`Model::solids`] that turns with it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct JointSpan {
-    joint: Joint,
+    pub(crate) joint: Joint,
     pub(crate) solid_range: Range<usize>,
 }
 
@@ -407,12 +423,7 @@ impl Model {
         if !child.joints.is_empty() {
             return Err(JointError::NestedJoint);
         }
-        if joint.operand == 0 {
-            return Err(JointError::ZeroOperand);
-        }
-        let Some(axis) = principal_axis(joint.axis) else {
-            return Err(JointError::NonPrincipalAxis);
-        };
+        let joint = joint.checked()?;
         let Self {
             solids,
             lamps,
@@ -429,7 +440,7 @@ impl Model {
         }));
         self.lamps.extend(lamps);
         self.joints.push(JointSpan {
-            joint: Joint { axis, ..joint },
+            joint,
             solid_range: base..end,
         });
         Ok(self)
