@@ -110,11 +110,11 @@ pub enum Feature {
     Deck,
     /// Four stay cables from a pylon's head.
     Stays,
-    /// Two pointed openings in a tower wall.
+    /// The near tower wall, whose tie beam carries a peaked gable.
     TwinArches,
-    /// One square window in a tower wall.
+    /// A far tower wall: the piers and tie alone.
     Window,
-    /// A wide notch down to the road in a tower wall, leaving a horn at each end.
+    /// The farthest tower wall, drawn as `window` is.
     Notch,
 }
 
@@ -2515,37 +2515,19 @@ mod tests {
     }
 
     #[test]
-    fn the_far_walls_open_as_their_shapes_do() {
+    fn the_far_walls_are_piers_and_a_tie_over_an_open_road() {
         let size = [12.0, 16.0, 2.0];
-        let through =
-            |mesh: &OpenModelMesh, x: f32, y: f32| segment_hits(mesh, [x, y, -2.0], [x, y, 2.0]);
-        let window = built(WINDOW_WALL_ROW, size);
-        for x in [-4.0, 0.0, 4.0] {
-            assert!(!through(&window, x, 11.0), "the window is blocked at x {x}");
-        }
-        assert!(through(&window, 0.0, 12.2), "the far wall has no tie");
-        let notch = built(NOTCH_WALL_ROW, size);
-        // The notch stays open above the beam; the beam (y 14.56..) and the thin centre
-        // post on the centre line, carried from the beam down to the road, meet a probe
-        // at x 0 from just above the road surface up to the beam.
-        assert!(
-            !through(&notch, 0.0, 15.8),
-            "the notch is blocked at y 15.8"
-        );
-        for y in [8.3, 11.0, 11.8, 14.6] {
-            assert!(through(&notch, 0.0, y), "no beam or centre post at y {y}");
-        }
-        for (x, y) in [-2.0, 2.0]
-            .into_iter()
-            .flat_map(|x| [8.3, 11.0, 14.0].map(|y| (x, y)))
-        {
-            assert!(
-                !through(&notch, x, y),
-                "the notch is blocked at x {x}, y {y}"
-            );
-        }
-        for x in [-5.3, 5.3] {
-            assert!(through(&notch, x, 15.8), "no horn at x {x}");
+        for row in [WINDOW_WALL_ROW, NOTCH_WALL_ROW] {
+            let mesh = built(row, size);
+            let through = |x: f32, y: f32| segment_hits(&mesh, [x, y, -2.0], [x, y, 2.0]);
+            for x in [-4.0, 0.0, 4.0] {
+                assert!(!through(x, 13.0), "{row}: the road is blocked at x {x}");
+                assert!(!through(x, 14.6), "{row}: a gable stands at x {x}");
+            }
+            assert!(through(0.0, 13.7), "{row}: no tie");
+            for x in [-4.83, 4.83] {
+                assert!(through(x, 15.2), "{row}: no pinnacle at x {x}");
+            }
         }
     }
 
@@ -2556,7 +2538,7 @@ mod tests {
         let through = |x: f32, y: f32| segment_hits(&mesh, [x, y, -2.0], [x, y, 2.0]);
         // No pier stands in the middle: the road stays clear between the edge piers.
         for x in [-4.0, -2.6, -0.5, 0.0, 0.5, 2.6, 4.0] {
-            for y in [8.05, 11.0, 11.6] {
+            for y in [8.05, 11.0, 13.3] {
                 assert!(!through(x, y), "the road is blocked at x {x}, y {y}");
             }
         }
@@ -2570,14 +2552,13 @@ mod tests {
                 "no road under the tie"
             );
             // The tie beam crosses above the road, with open triangles under the rafters.
-            assert!(through(x, 12.2), "no tie beam at x {x}");
-            assert!(!through(x, 12.9), "the gable triangle at x {x} is blocked");
-            assert!(through(x, 13.5), "no rafter at x {x}");
+            assert!(through(x, 13.7), "no tie beam at x {x}");
+            assert!(!through(x, 14.2), "the gable triangle at x {x} is blocked");
+            assert!(through(x, 14.6), "no rafter at x {x}");
+            assert!(!through(x, 15.6), "a flat cap closes the gable at x {x}");
         }
-        // The king post rises from the tie to the rafters' meeting, with no flat cap over it.
-        assert!(through(0.0, 12.2), "no tie beam at the centre");
-        assert!(through(0.0, 13.6), "no king post at the centre");
-        assert!(!through(0.0, 15.8), "a flat cap closes the gable");
+        // The king post rises from the tie to the rafters' meeting.
+        assert!(through(0.0, 14.6), "no king post at the centre");
         // Each edge pier carries a pinnacle reaching the top of the box.
         for x in [-4.83, 4.83] {
             assert!(through(x, 14.0), "no pier under the pinnacle at x {x}");
