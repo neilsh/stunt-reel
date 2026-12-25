@@ -972,6 +972,24 @@ mod tests {
                     assert!(drawn.contains(&colour.0), "{id} lacks its missile");
                 }
             }
+            // The black muzzle collar ends every long barrel; desert paint keeps black to it.
+            if matches!(
+                params.kind,
+                Kind::Tank
+                    | Kind::Turret
+                    | Kind::SpGun
+                    | Kind::TowedGun
+                    | Kind::Cannon
+                    | Kind::EmplacedGun
+            ) {
+                let mut plain = params;
+                (plain.paint, plain.trim) = (Paint::Desert, None);
+                let gun = mesh_of(&plain, size, budget(tris, placed), FitMode::Exact);
+                assert!(
+                    colours_of(&gun, false).contains(&swatch::BLACK.0),
+                    "{id} lacks its gun"
+                );
+            }
         }
     }
 

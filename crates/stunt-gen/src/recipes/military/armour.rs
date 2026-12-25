@@ -680,10 +680,10 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
     }
 
     // 2. The cab at the nose.
-    // The stowed truck's cab roof takes camouflage; its side panels are left plain, since the
-    // wheels reach up into them.
-    let stowed = !trailer && !pods;
-    let camo = stowed && has(p, Feature::Camo);
+    // A truck with its own rack, stowed or raised, takes camouflage on its cab roof; the cab's
+    // side panels are left plain, since the wheels reach up into them.
+    let own_rack = !trailer && !pods;
+    let camo = own_rack && has(p, Feature::Camo);
     let mut rng = site.rng("camo");
     let cab_roof = [Panel {
         plane: at(b, 1, cab[1]),
@@ -2790,7 +2790,6 @@ pub(super) fn radar_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budget,
     );
 }
 
-/// The APC's raised casemate: a sloped superstructure toward the tail, a step down to the nose and
 /// The vision slits painted on the sloped front of the casemate's upper house.
 fn casemate_slits(b: Box3, house: &mut Model) {
     // The slits, painted on the house's sloped front.
@@ -2813,6 +2812,7 @@ fn casemate_slits(b: Box3, house: &mut Model) {
     }
 }
 
+/// The APC's raised casemate: a sloped superstructure toward the tail, a step down to the nose and
 /// two thin raised guns.
 fn casemate(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, _) = colours(p);
