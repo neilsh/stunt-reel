@@ -1806,13 +1806,16 @@ fn push_fitted_mesh(
     push_framed_mesh(ir, p, mesh, mesh, scenery_class)
 }
 
-/// Whether `frame`'s triangles are flat in `y` (a ground tile): a fit has no height to stretch
-/// them by, so their lamps keep their height in metres above the box's floor.
+/// Whether `frame`'s triangles before its decals are flat in `y` (a ground tile): a fit has no
+/// height to stretch them by, so lamps and decals keep their height in metres above the box's
+/// floor.
 fn flat_in_y(frame: &OpenModelMesh) -> bool {
+    let base = frame.triangles.len().saturating_sub(frame.decals);
     let ys = || {
         frame
             .triangles
             .iter()
+            .take(base)
             .flat_map(|(t, _)| t.iter().map(|v| v[1]))
     };
     ys().fold(f32::NEG_INFINITY, f32::max) - ys().fold(f32::INFINITY, f32::min) <= 1e-6
@@ -1936,11 +1939,26 @@ impl OpenModelMesh {
                 (tz - lz).mul_add(sz, mz),
             ]
         };
+        // What a flat mesh stands off its floor keeps its height in metres.
+        let kept = |q: [f32; 3]| {
+            let [x, y, z] = place(q);
+            let y = if flat { q[1] - lo[1] + min[1] } else { y };
+            [x, y, z]
+        };
+        let first_decal = self.triangles.len().saturating_sub(self.decals);
         Self {
             triangles: self
                 .triangles
                 .iter()
-                .map(|(t, c)| (t.map(place), *c))
+                .enumerate()
+                .map(|(i, (t, c))| {
+                    let t = if i < first_decal {
+                        t.map(place)
+                    } else {
+                        t.map(kept)
+                    };
+                    (t, *c)
+                })
                 .collect(),
             yaw_quarters: 0,
             keep_orientation: false,
@@ -1962,11 +1980,7 @@ impl OpenModelMesh {
             lamps: self
                 .lamps
                 .iter()
-                .map(|&(at, index)| {
-                    let [x, y, z] = place(at);
-                    let y = if flat { at[1] - lo[1] + min[1] } else { y };
-                    ([x, y, z], index)
-                })
+                .map(|&(at, index)| (kept(at), index))
                 .collect(),
             exact_bounds: false,
             materials: self.materials.clone(),
@@ -2007,14 +2021,18 @@ fn push_framed_mesh(
             (z - lo[2]).mul_add(sz, p.min[2]),
         ]
     };
+    // What a flat frame stands off its floor keeps its height in metres.
+    let kept = |q: [f32; 3]| {
+        let [x, y, z] = place(q);
+        let y = if flat { q[1] - lo[1] + p.min[1] } else { y };
+        [x, y, z]
+    };
     let slots = ir.materials.absorb(&mesh.materials);
     let mut smooth = mesh.smooth.iter().peekable();
     let first_decal = mesh.triangles.len().saturating_sub(mesh.decals);
     let push_lamps = |ir: &mut SodModelIr| {
         for &(at, index) in &mesh.lamps {
-            let [x, y, z] = place(at);
-            let y = if flat { at[1] - lo[1] + p.min[1] } else { y };
-            push_lamp(ir, [x, y, z], index, scenery_class);
+            push_lamp(ir, kept(at), index, scenery_class);
         }
     };
     // Lamps go before the decals, so that they stay in the body's pass.
@@ -2031,7 +2049,11 @@ fn push_framed_mesh(
             ));
         }
         let tie = u8::from(index >= first_decal || mesh.under_decals.binary_search(&index).is_ok());
-        let [a, c, b] = tri.map(place);
+        let [a, c, b] = if index < first_decal {
+            tri.map(place)
+        } else {
+            tri.map(kept)
+        };
         let normal = triangle_normal(a, c, b);
         let start = arena_index(ir.vertices.len());
         for position in [a, b, c] {
@@ -3454,6 +3476,35 @@ mod tests {
             .map(|v| v.position[1])
             .fold(f32::MIN, f32::max);
         assert!((top - 0.3).abs() < 1e-5, "{top}");
+    }
+
+    /// A decal on a flat mesh stands off it by the same metres when fitted, and leaves it flat,
+    /// so its lamps keep their height.
+    #[test]
+    fn a_flat_mesh_keeps_its_decals_height_in_metres() {
+        let floor = [[0.0, 0.0, 0.0], [1.0, 0.0, 1.0], [1.0, 0.0, 0.0]];
+        let mesh = OpenModelMesh {
+            triangles: vec![(floor, 40), (floor.map(|[x, _, z]| [x, 0.001, z]), 41)],
+            decals: 1,
+            under_decals: vec![0],
+            keep_orientation: true,
+            lamps: vec![([0.5, 0.3, 0.5], 219)],
+            ..OpenModelMesh::default()
+        };
+        let (min, max) = ([0.0, 2.0, 0.0], [64.0, 2.0, 84.0]);
+        let drawn = open_model_shape(&prop_with(mesh.clone(), min, max, true));
+        let fitted = mesh.fitted(min, max);
+        for (index, lift) in [(40, 0.0), (41, 0.001), (219, 0.3)] {
+            let y = drawn
+                .vertices
+                .iter()
+                .find(|v| v.palette_index == index)
+                .map(|v| v.position[1])
+                .expect("drawn");
+            assert!((y - 2.0 - lift).abs() < 1e-5, "{index}: {y}");
+        }
+        assert!((fitted.triangles[1].0[0][1] - 2.001).abs() < 1e-5);
+        assert!((fitted.lamps[0].0[1] - 2.3).abs() < 1e-5);
     }
 
     fn prop_with(mesh: OpenModelMesh, min: [f32; 3], max: [f32; 3], flat: bool) -> PropOpenModel {

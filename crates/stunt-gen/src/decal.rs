@@ -47,7 +47,7 @@ impl Model {
     /// Coplanar neighbouring faces count as one, and earlier decals are not faces; a later decal
     /// draws over an earlier one. Lay decals after the faces they mark, and after any `warp`.
     /// The whole mark is added or, when `budget` cannot pay its triangles, none of it; `false` then,
-    /// and also when the ring touches no face or lies across two turning parts, which a debug
+    /// and also when the ring touches no face or lies across two parts that do not turn together, which a debug
     /// build asserts.
     pub fn try_decal(
         &mut self,
@@ -88,7 +88,10 @@ impl Model {
             return false;
         };
         if hits.iter().any(|h| h.joint != joint) {
-            debug_assert!(false, "a decal lies across two turning parts: {frame:?}");
+            debug_assert!(
+                false,
+                "a decal lies across two parts that do not turn together: {frame:?}"
+            );
             return false;
         }
         let normal = unit(frame.normal());
@@ -640,7 +643,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "two turning parts")]
+    #[should_panic(expected = "do not turn together")]
     fn a_decal_across_two_parts_is_refused() {
         let mut m = Model::new();
         let half = |x: f32| {
