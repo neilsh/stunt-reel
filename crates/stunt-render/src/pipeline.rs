@@ -30,8 +30,9 @@ pub(crate) struct ModelUniform {
     /// Base layer id (first word) written to the plane target, added to the vertex's scenery
     /// class (zero except for world vertices); the second word is nonzero for a shadow draw,
     /// which fills every polygon with palette index 0; the third is the shape word the plane
-    /// target keeps (`shape id + 1`, zero for no shape); the last is nonzero for a blitted
-    /// image, whose vertices the parity look leaves where they project.
+    /// target keeps (`shape id + 1`, zero for no shape); the last is nonzero for a draw whose
+    /// vertices the parity look leaves where they project: a blitted image, or an actor of our
+    /// own shape ([`Self::unplaced`]).
     pub(crate) layer: [u32; 4],
     /// The modern look's cel cross-fade ([`stunt_core::scene::CelBlend`]): the first word is
     /// 1 + the neighbouring cel's slot in the sprite atlas (0 for no fade), the second the
@@ -59,6 +60,16 @@ impl ModelUniform {
     /// its vertices where they project instead of on `PLAYONE`'s truncated pixels.
     #[must_use]
     pub(crate) fn blitted(mut self) -> Self {
+        self.layer[3] = 1;
+        self
+    }
+
+    /// This uniform drawing an actor of our own shape in the parity look: its corners stay where
+    /// they project, and its Gouraud faces are shaded across the whole face rather than by
+    /// `PLAYONE`'s edge walk, so its marks draw whole. Never set in the modern look, where
+    /// `layer[3]` is a sprite's cel slot.
+    #[must_use]
+    pub(crate) fn unplaced(mut self) -> Self {
         self.layer[3] = 1;
         self
     }

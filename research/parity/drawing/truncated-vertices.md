@@ -6,7 +6,8 @@ sidebar_label: "Truncated vertices"
 # Drawing Vertices on `PLAYONE`'s Truncated Pixels
 
 `PLAYONE`'s register projectors and anchor transform truncate each unclipped vertex's offset from the projection centre toward it ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre)).
-This note is how our renderer draws vertices on those pixels: where the two then differ (§ 1), the plane a vertex slides in (§ 2), a world prop's decal ties (§ 3), terrain (§ 4), and the viewer looks, which draw without them (§ 5).
+This note is how our renderer draws vertices on those pixels: where the two then differ (§ 1), the plane a vertex slides in (§ 2), a world prop's decal ties and our own models' draws (§ 3), terrain (§ 4), and the viewer looks, which draw without them (§ 5).
+An actor of our own shape is drawn off those pixels in the Mode 13h look too (§ 3).
 
 ## 1. Where our pixels and PLAYONE's differ
 
@@ -58,6 +59,16 @@ Those looks therefore match an authored triangle's corners by exact place and lo
 
 _Source: [outlines on inside edges, and the lift](../../../work/2026-12/3593_open-model-broken-marks/journal.md#2026-12-25-outlines-on-inside-edges-and-the-lift)._
 
+In the Mode 13h look an actor of our own shape (`SodModelIr::decode` is `None`) leaves `PLAYONE`'s pixels: its polygon and line corners are drawn where they project, its Gouraud faces are not walked but shade in perspective (`ModelUniform::unplaced`), and its outlines take the modern look's depth rule, without which the strips of two faces that meet speckle.
+`PLAYONE` draws none of these shapes.
+`[Bounded Observation]`, lavapipe at 640x480: with the walk and the corner placement their marks, about a Mode 13h pixel wide, broke up (#3619), and without the depth rule the two strips on a shared edge speckled.
+Shading in perspective keeps a face that reaches behind the eye within its corners' shades.
+Discs, spheres, blocks and outline widths on such an actor keep the Mode 13h pixel; the game's own shapes and world props are drawn as before, and shadows keep their walk-free flat fill on `PLAYONE`'s pixels.
+View-facing props of ours keep their walk and corners, but their outline quads, like those of our actors' shadows, are indexed in the new order, which can change a depth tie (no view-facing prop's frame compared).
+World props of ours were not looked at.
+
+_Source: [our actors leave the 320x200 grid](../../../work/2026-12/3619_actor-marks-classic/journal.md#2026-12-25-our-actors-leave-the-320x200-grid-in-the-classic-look)._
+
 ## 4. Terrain
 
 Terrain in the world's base slice (every `MAP.BIN` patch drawn there; flat ground is drawn in its own slices) is the exception: `vs_terrain` moves its vertices only in x and y, to the same pixel, and `fs_terrain` (the modern and diagnostic looks' `fs_modern_terrain*` and `fs_diagnostic_terrain*` too, #1247) writes each fragment's depth from the patch's own plane, no farther than the ground plane's along the pixel's ray ([ADR 0059](../../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md); the limit below is why).
@@ -71,7 +82,7 @@ _Source: [the hill's foot slides along a grazing ray](../../../work/2026-11/1197
 
 ## 5. The viewer looks on unsnapped vertices
 
-The modern and diagnostic looks draw through `vertex_output` and `vs_terrain`, but `ModernUniform::raster` (`camera.rs`, written only by the viewer looks; `unsnapped` in `mode13h.wgsl`) turns §§ 2 to 4 off for them: `playone_vertex`, `snap_edges` and `snap_disc` return their input, `sphere_corner` stands its box about the true projected centre, and terrain takes the rasteriser's depth, with no plane.
+The modern and diagnostic looks draw through `vertex_output` and `vs_terrain` (an actor of our own shape is off the grid in the Mode 13h look as well, § 3), but `ModernUniform::raster` (`camera.rs`, written only by the viewer looks; `unsnapped` in `mode13h.wgsl`) turns §§ 2 to 4 off for them: `playone_vertex`, `snap_edges` and `snap_disc` return their input, `sphere_corner` stands its box about the true projected centre, and terrain takes the rasteriser's depth, with no plane.
 On a 1280x960 page an edge moves a page pixel at a time, where the Mode 13h look's steps four; the Mode 13h look reads the flag's default of 0, and its pictures of the seven films' spike ticks are byte-identical to `main`'s before the flag.
 What still ties the viewer looks to the 320x200 raster's pixel is `line_half_ndc` (half a Mode 13h pixel in NDC, `camera.rs`), from which `widen_line`, `is_back_facing` and a sphere's or block's box size take their pixel, and `edge_brush` and the diagnostic hatch, which scale by the view's width over its raster columns.
 On a page wider than 4:3 (a 16:10 page excepted) the viewer looks widen that raster, keeping its pixel and the vertical field (Hor+, `CameraController::widen`): the projection's aspect, `line_half_ndc`'s columns and the sky's ray basis grow with the page, the page is drawn edge to edge, and the viewer looks skip `sphere_corner`'s drop of a sphere centred 256 or more raster pixels off the axis, at any width, so they draw such a sphere where its disc reaches into the view (a view wider than about 2.13:1 has such centres on screen); only `stunt-core`'s cull bounds stay at a 16:10 frame's corner.

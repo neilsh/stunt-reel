@@ -3,32 +3,11 @@
 # `crates/stunt-scene/src/packs/stunt_gen_overlaps.rs` fails on a row missing here, on a row
 # over its area and on a listed row with no overlap left, so the list only shrinks:
 # fix the recipe instead of adding a line or raising an area.
-0x0235 = 0.522
-0x0236 = 0.564
-0x0237 = 0.564
-0x023C = 0.037
-0x023D = 0.037
-0x023F = 0.077
-0x0240 = 0.077
-0x0242 = 0.021
-0x0243 = 0.021
-0x0244 = 0.021
-0x0245 = 0.021
-0x0248 = 0.024
-0x0249 = 0.024
-0x024A = 0.024
-0x024B = 0.024
 # Slivers of rounding where `Canvas` cuts one colour into another, 46 cm^2 on a 1 km tile (#3578).
 0x02AA = 0.005
-0x0328 = 7.421
-0x03D1 = 7.791
-0x03D2 = 7.791
-0x03D3 = 8.396
 0x03F0 = 2.826
 0x05A4 = 0.006
 0x05A5 = 0.006
-0x05E0 = 0.511
-0x05E1 = 0.511
 0x0676 = 11.553
 0x0677 = 8.665
 0x067B = 0.266
@@ -73,5 +52,4 @@
 0x4055 = 2.195
 0x4057 = 0.116
 0x4072 = 0.097
-0x407F = 7.763
 0x4093 = 1.762
