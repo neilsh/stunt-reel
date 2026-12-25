@@ -61,3 +61,4 @@ Limits:
 
 The classic and diagnostic looks draw nothing instanced, so no push reaches them.
 The search runs whenever a world is planned in the modern look or for a detail window or web flight, whatever that flight's look: in a cloud container it added roughly 0.1 to 0.3 s to the renderer's open on LOCATION and INTRO (three runs each, noisy), and 0.09 s and 0.27 s to the plans of the two LOCATION detail windows measured (one run each).
+Corrected 2026-12-25 by [#3574](https://github.com/neilsh/stunt-reel/issues/3574) ([PR 3603](https://github.com/neilsh/stunt-reel/pull/3603)): the search now runs for every planned world, and the classic and diagnostic looks draw the winner first within one draw list, so LAND 408 shows the green wall.
