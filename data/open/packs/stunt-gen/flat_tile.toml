@@ -185,6 +185,48 @@ yaw = 0
 params = { kind = "scene", scene = "masts_field" }
 
 [[recipe]]
+id = 0x02FA                    # a park lawn with rimmed pond and grey roads (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "park_pond" }
+
+[[recipe]]
+id = 0x02FB                    # a slanted ridged roof beside its lawn (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "slant_roof_lawn" }
+
+[[recipe]]
+id = 0x02FC                    # a notched paved block with lawn and pool (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "notch_pool_lawn" }
+
+[[recipe]]
+id = 0x02FD                    # far pier-side plaza (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "pool_steps" }
+
+[[recipe]]
+id = 0x02FE                    # three steps of ridged roofs on warm paving (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "step_down_roofs" }
+
+[[recipe]]
+id = 0x0301                    # a plant seen from far off, basin and thin lines (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "plant_yards" }
+
+[[recipe]]
+id = 0x0302                    # a plant seen from far off, basin and thin lines (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "plant_yards" }
+
+[[recipe]]
 id = 0x0307
 recipe = "flat_tile"
 yaw = 0
@@ -195,6 +237,36 @@ id = 0x0308
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "slab", ground = "road" }
+
+[[recipe]]
+id = 0x0309                    # an L of ridged roofs on warm paving (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "l_shaped_roofs" }
+
+[[recipe]]
+id = 0x030A                    # a wide L of ridged roofs on warm paving (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "l_wide_roofs" }
+
+[[recipe]]
+id = 0x030B                    # stepped ridged roofs on warm paving (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "stepped_roofs" }
+
+[[recipe]]
+id = 0x031C                    # concrete with short white lines (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "marked_concrete" }
+
+[[recipe]]
+id = 0x031D                    # concrete with two pale bays (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "concrete_bays" }
 
 [[recipe]]
 id = 0x031E
@@ -215,6 +287,18 @@ yaw = 0
 params = { kind = "slab", ground = "road" }
 
 [[recipe]]
+id = 0x0321                    # an L of ridged roofs on warm paving (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "l_shaped_roofs" }
+
+[[recipe]]
+id = 0x0322                    # a wide L of ridged roofs on warm paving (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "l_wide_roofs" }
+
+[[recipe]]
 id = 0x0323
 recipe = "flat_tile"
 yaw = 0
@@ -231,6 +315,12 @@ id = 0x0325
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "patches", layout = "field_wedge" }
+
+[[recipe]]
+id = 0x0354                    # warm quays round dark basin water (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "dock_basin" }
 
 [[recipe]]
 id = 0x0355
@@ -267,6 +357,18 @@ id = 0x0375
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "scene", scene = "plots_dark_west" }
+
+[[recipe]]
+id = 0x037C                    # a striped field with white lines and goal boxes (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "stadium_field" }
+
+[[recipe]]
+id = 0x037D                    # a striped field with white lines and goal boxes (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", footprint = "stadium_field" }
 
 [[recipe]]
 id = 0x037E
@@ -467,10 +569,34 @@ yaw = 0
 params = { kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["straight", "flare"] }
 
 [[recipe]]
+id = 0x0423                    # one grey slant (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "grey_slant" }
+
+[[recipe]]
 id = 0x0424
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "field", ground = "road", shape = "south_east" }
+
+[[recipe]]
+id = 0x042B                    # a grey junction cut by a triangle (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "cut_junction" }
+
+[[recipe]]
+id = 0x042C                    # a grey junction cut by a triangle (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "cut_junction" }
+
+[[recipe]]
+id = 0x042D                    # a grey junction cut by a triangle (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "cut_junction" }
 
 [[recipe]]
 id = 0x042E                    # straight plain road across the tile (#2886)
@@ -519,6 +645,18 @@ id = 0x043D
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "field", ground = "road", shape = "north_west" }
+
+[[recipe]]
+id = 0x0457                    # a grey hexagon with two cuts (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "cut_hexagon" }
+
+[[recipe]]
+id = 0x0458                    # a grey hexagon with two cuts (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "cut_hexagon" }
 
 [[recipe]]
 id = 0x0459                    # straight plain roads, far view of 0x042C and 0x042E-0x0430 (#2886)
@@ -621,6 +759,12 @@ id = 0x04B9
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "airfield", plan = "yard_lines" }
+
+[[recipe]]
+id = 0x04BA                    # a painted loop with a tail (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "loop_tail" }
 
 [[recipe]]
 id = 0x04BB
@@ -1163,6 +1307,18 @@ yaw = 0
 params = { kind = "patches", layout = "roundabout" }
 
 [[recipe]]
+id = 0x053F                    # a grey loop round a field (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "grey_field_loop" }
+
+[[recipe]]
+id = 0x0540                    # the grey field loop mirrored, with a road out (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "grey_field_mirror" }
+
+[[recipe]]
 id = 0x0541
 recipe = "flat_tile"
 yaw = 0
@@ -1179,6 +1335,18 @@ id = 0x0543                    # roundabout, far view in thin lines (#3450)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "roundabout", features = ["lines"] }
+
+[[recipe]]
+id = 0x0544                    # a grey loop round a field (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "grey_field_loop" }
+
+[[recipe]]
+id = 0x0545                    # the grey field loop mirrored, with a road out (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "grey_field_mirror" }
 
 [[recipe]]
 id = 0x0546
@@ -1235,6 +1403,12 @@ yaw = 0
 params = { kind = "curve", curve = "top_to_corner" }
 
 [[recipe]]
+id = 0x054F                    # two thin grey bands bending across (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "paired_bands" }
+
+[[recipe]]
 id = 0x0550
 recipe = "flat_tile"
 yaw = 0
@@ -1257,6 +1431,12 @@ id = 0x0553
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "curve", curve = "top_to_bottom" }
+
+[[recipe]]
+id = 0x0554                    # two thin grey bands bending across, turned (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "paired_bands_turned" }
 
 [[recipe]]
 id = 0x0555
@@ -1355,6 +1535,12 @@ yaw = 0
 params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"] }
 
 [[recipe]]
+id = 0x0567                    # the diagonal highway (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "highway_diagonal" }
+
+[[recipe]]
 id = 0x0568                    # diagonal highway, the far view of three tiles (#2888)
 recipe = "flat_tile"
 yaw = 0
@@ -1374,6 +1560,12 @@ params = { kind = "highway_diagonal" }
 
 [[recipe]]
 id = 0x056B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "highway_diagonal" }
+
+[[recipe]]
+id = 0x056C                    # the diagonal highway (#3453)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "highway_diagonal" }
@@ -1499,6 +1691,12 @@ yaw = 0
 params = { kind = "slab", ground = "road" }
 
 [[recipe]]
+id = 0x05A1                    # a grey and concrete yard (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "concrete_yard" }
+
+[[recipe]]
 id = 0x05BE
 recipe = "flat_tile"
 yaw = 0
@@ -1607,6 +1805,12 @@ yaw = 0
 params = { kind = "field", ground = "beige" }
 
 [[recipe]]
+id = 0x064A                    # apron and dark tarmac octagons (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "apron_octagons" }
+
+[[recipe]]
 id = 0x064B
 recipe = "flat_tile"
 yaw = 0
@@ -1637,6 +1841,36 @@ yaw = 0
 params = { kind = "slab", ground = "road" }
 
 [[recipe]]
+id = 0x06C7                    # far town grid (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "town_grid" }
+
+[[recipe]]
+id = 0x06C8                    # a far town grid over its whole extent (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "far_town_grid" }
+
+[[recipe]]
+id = 0x06C9                    # a grass park crossed by pale paths (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "park_paths" }
+
+[[recipe]]
+id = 0x06CA                    # a grass park crossed by pale paths (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "park_paths" }
+
+[[recipe]]
+id = 0x06CD                    # far rail bed, as 0x06D1 (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "rail_bed" }
+
+[[recipe]]
 id = 0x06CE
 recipe = "flat_tile"
 yaw = 0
@@ -1647,6 +1881,12 @@ id = 0x06CF
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "scene", scene = "rail_bed" }
+
+[[recipe]]
+id = 0x06D1                    # rail bed (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "rail_bed" }
 
 [[recipe]]
 id = 0x06D3
@@ -2057,6 +2297,12 @@ yaw = 0
 params = { kind = "scene", scene = "sand_deck" }
 
 [[recipe]]
+id = 0x4006                    # a field yard with a clay diamond (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "diamond_yard" }
+
+[[recipe]]
 id = 0x4056
 recipe = "flat_tile"
 yaw = 0
@@ -2067,3 +2313,21 @@ id = 0x4059
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "scene", scene = "marked_floor" }
+
+[[recipe]]
+id = 0x405E                    # a pale yard with a cyan pool (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "pool_yard" }
+
+[[recipe]]
+id = 0x405F                    # a pale yard with an earth pond (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "pond_yard" }
+
+[[recipe]]
+id = 0x4062                    # a pale yard with a field floor and a small water mark (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "pool_pond_yard" }
