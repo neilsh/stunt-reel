@@ -729,13 +729,13 @@ mod tests {
         ),
         (
             "3E0B",
-            r#"{ kind = "cannon", paint = "black", trim = "tan" }"#,
+            r#"{ kind = "cannon", paint = "black", trim = "tan", front = "s" }"#,
             [0.40, 0.56, 1.22],
             (872, 0),
         ),
         (
             "3E0C",
-            r#"{ kind = "catapult_base", paint = "olive", trim = "tan" }"#,
+            r#"{ kind = "catapult_base", paint = "olive", trim = "tan", front = "w" }"#,
             [2.34, 0.80, 1.32],
             (292, 0),
         ),
