@@ -116,7 +116,7 @@ mod tests {
         decode_open_models(&[0xff; 4]).unwrap_err();
     }
 
-    /// Exact placement, joints and materials survive a same-build Postcard round trip.
+    /// Exact placement, joints, decals and materials survive a same-build Postcard round trip.
     #[test]
     fn exact_bounds_joints_and_materials_roundtrip_through_the_handoff() {
         let mut models = read_open_models(&default_dir()).expect("committed open models");
@@ -134,6 +134,8 @@ mod tests {
             operand: 0x14,
         }];
         assert!(mesh.set_material(0, EmissiveMaterial::night([10, 20, 200])));
+        mesh.decals = 1;
+        mesh.under_decals = vec![0];
         let bytes = encode_open_models(&models).expect("encodes");
         let decoded = decode_open_models(&bytes).expect("decodes");
         assert_eq!(decoded, models);
@@ -144,6 +146,10 @@ mod tests {
             .find(|m| m.exact_bounds)
             .expect("exact_bounds survives");
         assert_eq!(carried.joints.len(), 1);
+        assert_eq!(
+            (carried.decals, carried.under_decals.as_slice()),
+            (1, [0].as_slice())
+        );
         assert_eq!(carried.material_slot(0), 8);
         assert_eq!(
             carried.materials.slots().nth(8),
