@@ -842,7 +842,7 @@ pub(crate) struct SceneRenderer {
     /// The frame's painted actor indices and their buffer.
     paint: PaintIndices,
     /// The open-model island's recolouring, which the modern look's sprite and smoke light
-    /// reads the film palette through, as the palette LUT does.
+    /// reads the film palette in (recoloured by day, then faded), as the palette LUT does.
     island: Option<IslandPalette>,
     /// The scene's shape override, its spare shape among [`Self::shapes`].
     overridden: Option<ActiveOverride>,
@@ -1206,8 +1206,10 @@ impl SceneRenderer {
         camera_uniform.terrain_ranks = terrain_ranks(&frame.terrain_ranks);
         camera_resources.upload(queue, &camera_uniform);
         let eye = controller.eye_position();
-        let palette = frame.palette.film_palette();
-        let palette = self.island.as_ref().map_or(palette, |i| i.apply(&palette));
+        let palette = self.island.as_ref().map_or_else(
+            || frame.palette.film_palette(),
+            |i| i.film_palette(frame.palette),
+        );
         let particle_lights = self
             .particles
             .as_mut()
@@ -1230,7 +1232,7 @@ impl SceneRenderer {
         };
         let lights =
             particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
-        camera_resources.upload_look(queue, frame.palette.sky, frame.tick, controller, &lights);
+        camera_resources.upload_look(queue, frame.palette, frame.tick, controller, &lights);
         // The world walk's gates: the film camera's eye and lens, whatever renders.
         let lod_view = CameraTransform {
             eye: frame.view.eye,

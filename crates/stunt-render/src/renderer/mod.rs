@@ -730,7 +730,8 @@ pub struct Renderer {
     labels: Option<LabelPass>,
     /// The modern look's shadow masks, made at the first frame with a shadow.
     shadow_mask: Option<ShadowMask>,
-    /// The summed light pool's light image (`--lamp-lights`), made at the first night frame.
+    /// The summed light pool's light image and scene copy (`--lamp-lights`), made at the first
+    /// night frame.
     lamp_image: Option<lamps::LampImage>,
     /// The sun shadow maps' depth pipelines, when the camera has sun maps (`--sun-shadows`).
     sun_depth: Option<SunDepthPipelines>,

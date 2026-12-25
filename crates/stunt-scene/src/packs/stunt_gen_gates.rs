@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::prop_assets::{PackFile, build_recipe, shape_budgets, snap_distance, snap_index};
 use crate::test_support::{read_props, repo_assets, repo_source, workspace_root};
-use stunt_core::contracts::palette::{PALETTE_CONTROL_FULL, PaletteControls};
 use stunt_core::contracts::{GroundKind, MODE_13H_PALETTE, Sheen, WindowMode};
 use stunt_core::island_palette::{GREY_CHROMA, IslandPalette, oklab};
 use stunt_core::world::{NIGHT_FACE_ENTRIES, OpenModelMesh, PropOpenModel};
@@ -409,35 +408,23 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     assert!(snapped_blue.is_empty(), "{}", snapped_blue.join("\n"));
 }
 
-/// The scene brightness, in 64ths, of the darkest dusk in a film that draws a canyon tile
-/// (`RETURN.FLM`).
-const DUSK: u16 = 41;
 /// The `OKLab` hues, in degrees, of tan, brown and olive: red lies below them, green above.
 const ROCK_HUES: std::ops::RangeInclusive<f32> = 45.0..=115.0;
 
-/// The brightness, in 64ths, at which palette entry `index` first draws off [`ROCK_HUES`] as a
-/// film darkens from full light to [`DUSK`]; `None` when it stays rock-coloured throughout.
-fn leaves_rock_hue(index: usize) -> Option<u16> {
-    let island = island_palette();
-    (DUSK..=64).rev().find(|&level| {
-        let film = PaletteControls {
-            brightness: level * (PALETTE_CONTROL_FULL / 64),
-            ..PaletteControls::default()
-        };
-        let (r, g, b) = island.apply(&film.film_palette())[index];
-        let [_, a, b] = oklab([r, g, b].map(f32::from));
-        a.hypot(b) <= GREY_CHROMA || !ROCK_HUES.contains(&b.atan2(a).to_degrees())
-    })
+/// Whether palette entry `index` draws off [`ROCK_HUES`], or as a grey, by day.
+fn off_rock_hue(index: usize) -> bool {
+    let (r, g, b) = island_snap()[index];
+    let [_, a, b] = oklab([r, g, b].map(f32::from));
+    a.hypot(b) <= GREY_CHROMA || !ROCK_HUES.contains(&b.atan2(a).to_degrees())
 }
 
-/// A film draws a scenery face by its palette entry and takes the island's hue after darkening
-/// it, so an entry can change hue as the light falls: every canyon colour, the bridge's
-/// included, stays tan, brown or olive down to dusk.
+/// Every canyon colour, the bridge's included, is tan, brown or olive by day; the film's fades
+/// apply to the recoloured entry, so this hue is the one a darkening film fades.
 #[test]
-fn canyon_rock_keeps_its_hue_as_a_film_darkens() {
-    // A slate, the two rusts that are brown in full light, and a blue-grey.
-    for index in [64, 134, 135, 157] {
-        assert!(leaves_rock_hue(index).is_some(), "entry {index} passes");
+fn canyon_rock_takes_a_rock_hue_by_day() {
+    // A slate and a blue-grey.
+    for index in [64, 157] {
+        assert!(off_rock_hue(index), "entry {index} passes");
     }
     let snap = island_snap();
     let pack = stunt_gen_pack();
@@ -452,11 +439,8 @@ fn canyon_rock_keeps_its_hue_as_a_film_darkens() {
     assert!(!entries.is_empty(), "no canyon colours");
     let failures: Vec<String> = entries
         .iter()
-        .filter_map(|(&index, id)| {
-            leaves_rock_hue(index).map(|level| {
-                format!("prop {id:#06X}: entry {index} leaves the rock hues at {level}/64 light")
-            })
-        })
+        .filter(|&(&index, _)| off_rock_hue(index))
+        .map(|(&index, id)| format!("prop {id:#06X}: entry {index} is off the rock hues"))
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
@@ -688,19 +672,23 @@ fn no_level_stunt_gen_face_draws_as_water_unmarked() {
 const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
     use GroundKind::{Grass, Sand, Tarmac};
     &[
-        ("bridge", &[Tarmac]),
+        ("bridge", &[Grass, Tarmac]),
         ("building", &[Grass, Sand, Tarmac]),
         ("canal", &[Grass, Sand, Tarmac]),
         ("canyon", &[Sand]),
         ("channel", &[Grass]),
+        ("crag", &[Grass]),
         ("flat_tile", &[Grass, Sand, Tarmac]),
         ("grounds", &[Grass, Sand, Tarmac]),
         ("interchange", &[Grass, Tarmac]),
         ("islet", &[Grass]),
         ("landmark", &[Grass, Sand, Tarmac]),
+        ("playground", &[Grass, Sand]),
         ("ramp", &[Grass, Sand, Tarmac]),
-        ("stadium", &[Grass, Sand]),
+        ("set_piece", &[Tarmac]),
+        ("stadium", &[Grass, Sand, Tarmac]),
         ("suspension_bridge", &[Tarmac]),
+        ("tower", &[Tarmac]),
         ("tree", &[Grass, Sand]),
         ("wall", &[Grass, Sand]),
     ]

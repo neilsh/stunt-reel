@@ -14,7 +14,7 @@ The sky entry points are `fs_sky_modern` and `fs_sky_modern_plane` in the modern
 
 `--clouds` ([#1761](https://github.com/neilsh/stunt-reel/issues/1761)) adds a cumulus layer at 1,500 m (`ModernUniform::CLOUD_HEIGHT`) to every film alike, off by default; with it off the page is byte-identical to one rendered without the flag.
 A sky ray meets the layer, and three octaves of value noise, the largest a 1,200 m cell (`CLOUD_CELL`), give the cover there; the layer drifts with the film tick, so a tick draws the same sky (`[I4]`).
-A cloud is white on its sunward side and grey where thick, and fades into the horizon colour from 3 km out and away by 30 km, so the horizon stays the fog's colour; water's sky reflection takes the clouds too (`modern_clouds` in `mode13h.wgsl`).
+A cloud is white on its sunward side and grey where thick (darkened by the [film's fades](#time-of-day)), and fades into the horizon colour from 3 km out and away by 30 km, so the horizon stays the fog's colour; water's sky reflection takes the clouds too (`modern_clouds` in `mode13h.wgsl`).
 Each facet point, lit or pre-shaded, and each relit point without a facet, looks up the same cover along the sun's direction and loses up to 30% of its colour under the thickest cloud (`CLOUD_SHADOW`, `modern_cloud_shadow`); flat shadows, lines with no facet and no paint ramp, and sprites take none.
 A film's own `OP_PERFDISK` cloud puffs are drawn as before, beside the layer, and take no cloud shadow.
 
@@ -35,7 +35,11 @@ Faces in palette entries 213 and 214, which `PLAYONE` switches from greys to nig
 Under the film's own sun or `dawn`, a film whose night term stays 0 draws byte-identical to before this rule; LOCATION, whose night term reaches `0x160b` (variable 13 up to `0x360b`), draws them about three quarters lit there, where `PLAYONE` still shows grey.
 Neil chose the smooth fade and the dusk lights on 2026-12-12. _Source: [#2484](https://github.com/neilsh/stunt-reel/issues/2484)_
 
-An open-model face with a material of its own glows in any colour ([#2500](https://github.com/neilsh/stunt-reel/issues/2500), `modern_glow`): the material's linear light, times that same night share, is added to the face's shaded colour as linear light and capped at white, so by day the face draws byte-identical to one with no material.
+The film's brightness and saturation variables fade the lights as they fade `PLAYONE`'s entries 213 and 214, without the night darkening ([#3499](https://github.com/neilsh/stunt-reel/issues/3499), `film_light` in `mode13h.wgsl`): night-lit faces, material glows, lit window panes, lamp cores, lamp pools and `--lamp-lights`, and the highlights on actors and discs take the brightness, so a film faded to black shows none of them.
+`--lamp-lights` multiplies the surface it lights, which fades too, so its light fades faster than the rest of the picture.
+The clouds' own colours and the unlit window glass's tint darken as the palette's scene entries do, night included.
+
+An open-model face with a material of its own glows in any colour ([#2500](https://github.com/neilsh/stunt-reel/issues/2500), `modern_glow`): the material's linear light, times that same night share and under the film's fades, is added to the face's shaded colour as linear light and capped at white, so by day the face draws byte-identical to one with no material.
 A material whose `activation` is `always` glows by day too.
 It lights no other surface, though the bloom may halo it, and no other look reads it.
 How a row or recipe gives a face one: [open models](open-models/README.md#colour).
@@ -48,3 +52,5 @@ At night (the night-lit faces' share, full under `--sun dusk`) each lamp of the 
 Screened over the scene, it never darkens a pixel nor passes white, so it reads with bloom off; it casts no shadow and ignores surface normals (a wall inside it brightens); an actor's lamps lay none; by day it is not drawn (`fs_modern_lamp_pool` and the `POOL_*` constants in `mode13h.wgsl`, `lamp_pools_on` in `renderer/lamps.rs`).
 Under `--lamp-lights` those lamps light surfaces instead ([#2489](https://github.com/neilsh/stunt-reel/issues/2489)): each adds its pool's colour, within 7 m across the ground and from 3 m above it to 15 m below, to a light image that cannot pass full, on surfaces that face it by an estimate from the depth buffer (the facing test fades out from 150 m and is ignored from 400 m).
 The image multiplies the scene's own colour, up to 3 times in red, and screens a tenth of itself over it; nothing blocks the light, so it passes walls (`fs_modern_lamp_light` and the `LIGHT_*` constants in `mode13h.wgsl`, `lamp_light.wgsl`).
+That gain is warm, and greys as the film does (the image's alpha carries the saturation).
+The light raises a pixel's brightest channel in full up to 0.6 and ever less past it, never past 0.85; it scales all channels alike and leaves none below its own, so a surface already at 0.85 or more in every channel is unchanged.

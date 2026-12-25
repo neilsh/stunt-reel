@@ -1,4 +1,5 @@
-//! Film-set pieces (#2869): two movie cameras, a gallows, a concrete block and a prickly pear.
+//! Film-set and yard pieces (#2869, #3460), from movie cameras and a gallows to a mailbox, a gun
+//! on a bipod and a satellite; [`Kind`] lists them.
 //!
 //! Each kind builds in the final box orientation and is stretched to its box.
 
@@ -7,10 +8,23 @@ use serde::Deserialize;
 use crate::prelude::*;
 use crate::solid::SideShading;
 
+mod basin;
+mod beams;
+mod bipod_gun;
 mod block;
+mod boombox;
+mod call_box;
 mod camera;
+mod checkpoint;
+mod chest;
+mod coffin;
 mod gallows;
+mod haystack;
+mod lean_to;
+mod mailbox;
 mod pear;
+mod satellite;
+mod spotlight;
 
 /// The set-piece recipe.
 #[derive(Clone, Copy, Debug)]
@@ -30,6 +44,41 @@ pub enum Kind {
     Block,
     /// A clump of prickly-pear pads with fruit and spines.
     PricklyPear,
+    /// A portable stereo with two round speakers, a cassette deck and a carry handle.
+    Boombox,
+    /// A mailbox with an arched roof and a raised flag, on a post.
+    Mailbox,
+    /// A roadside telephone box on a post under a blue sign.
+    CallBox,
+    /// A six-sided coffin with handles.
+    Coffin,
+    /// A film spotlight on a footed stand.
+    Spotlight,
+    /// A long gun resting on a bipod.
+    BipodGun,
+    /// A hand pump over a stone basin.
+    Basin,
+    /// A domed stack of hay.
+    Haystack,
+    /// Steel girders lying side by side, stacked when the box is tall.
+    Beams,
+    /// A metal trunk with latches.
+    Chest,
+    /// An open shelter with a sloped roof and stores under it.
+    LeanTo,
+    /// A spacecraft with solar panels, side pods and a dish.
+    Satellite,
+    /// A road checkpoint with a sign gantry, two booths and barrier arms.
+    Checkpoint,
+}
+
+/// A mailbox's paint.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// Blue with a metal door.
+    #[default]
+    Blue,
 }
 
 /// What a set-piece row says.
@@ -38,6 +87,9 @@ pub enum Kind {
 pub struct Params {
     /// Which piece it is.
     pub kind: Kind,
+    /// A mailbox's paint; blue when not named.
+    #[serde(default)]
+    pub style: Option<Style>,
 }
 
 impl Recipe for SetPiece {
@@ -57,7 +109,27 @@ impl Recipe for SetPiece {
             Kind::Gallows => gallows::build(bounds, &mut budget, m),
             Kind::Block => block::build(bounds, &mut budget, m),
             Kind::PricklyPear => pear::build(&mut budget, m),
+            Kind::Boombox => boombox::build(bounds, &mut budget, m),
+            Kind::Mailbox => mailbox::build(bounds, p.style.unwrap_or_default(), &mut budget, m),
+            Kind::CallBox => call_box::build(bounds, &mut budget, m),
+            Kind::Coffin => coffin::build(bounds, &mut budget, m),
+            Kind::Spotlight => spotlight::build(bounds, &mut budget, m),
+            Kind::BipodGun => bipod_gun::build(bounds, &mut budget, m),
+            Kind::Basin => basin::build(bounds, &mut budget, m),
+            Kind::Haystack => haystack::build(bounds, &mut budget, m),
+            Kind::Beams => beams::build(bounds, &mut budget, m),
+            Kind::Chest => chest::build(bounds, &mut budget, m),
+            Kind::LeanTo => lean_to::build(bounds, &mut budget, m),
+            Kind::Satellite => satellite::build(bounds, &mut budget, m),
+            Kind::Checkpoint => checkpoint::build(bounds, &mut budget, m),
         }
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        if p.style.is_some() && p.kind != Kind::Mailbox {
+            return Err(RecipeError::invalid("style is only for a mailbox"));
+        }
+        Ok(())
     }
 }
 
@@ -72,12 +144,25 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [(&str, &str); 5] = [
+    const ROWS: [(&str, &str); 18] = [
         ("movie_camera", r#"{ kind = "movie_camera" }"#),
         ("movie_camera_twin", r#"{ kind = "movie_camera_twin" }"#),
         ("gallows", r#"{ kind = "gallows" }"#),
         ("block", r#"{ kind = "block" }"#),
         ("prickly_pear", r#"{ kind = "prickly_pear" }"#),
+        ("boombox", r#"{ kind = "boombox" }"#),
+        ("mailbox", r#"{ kind = "mailbox" }"#),
+        ("call_box", r#"{ kind = "call_box" }"#),
+        ("coffin", r#"{ kind = "coffin" }"#),
+        ("spotlight", r#"{ kind = "spotlight" }"#),
+        ("bipod_gun", r#"{ kind = "bipod_gun" }"#),
+        ("basin", r#"{ kind = "basin" }"#),
+        ("haystack", r#"{ kind = "haystack" }"#),
+        ("beams", r#"{ kind = "beams" }"#),
+        ("chest", r#"{ kind = "chest" }"#),
+        ("lean_to", r#"{ kind = "lean_to" }"#),
+        ("satellite", r#"{ kind = "satellite" }"#),
+        ("checkpoint", r#"{ kind = "checkpoint" }"#),
     ];
     const SIZE: [f32; 3] = [1.0, 2.0, 3.0];
 
@@ -89,7 +174,29 @@ mod tests {
     fn rows_fill_their_boxes_with_closed_solids() {
         check_recipe::<SetPiece>(
             &ROWS.map(|(label, row)| recipe_case(label, row)),
-            &[(120, 0), (143, 0), (94, 0), (14, 0), (80, 0)],
+            &[
+                (120, 0),
+                (143, 0),
+                (94, 0),
+                (14, 0),
+                (80, 0),
+                (66, 0),
+                (86, 0),
+                (4, 1),
+                (77, 1),
+                (48, 0),
+                (24, 0),
+                (324, 0),
+                (82, 0),
+                (146, 0),
+                (38, 0),
+                (88, 0),
+                (168, 0),
+                (72, 0),
+                (113, 0),
+                (564, 0),
+                (40, 0),
+            ],
             CheckOpts {
                 fit: SetPiece::FIT,
                 closed_solids: true,
@@ -115,5 +222,22 @@ mod tests {
         let rope = corners_in(&mesh, gallows::ROPE);
         assert!(!rope.is_empty(), "rope");
         assert!(rope.iter().all(|p| p[1] > 0.5 * SIZE[1]), "over the deck");
+    }
+
+    #[test]
+    fn the_yard_rows_draw_every_piece_at_their_own_budgets() {
+        for (row, budget) in [(ROWS[5].1, 660), (ROWS[6].1, 860)] {
+            let full = built(row, 100_000).triangles.len();
+            assert_eq!(built(row, budget).triangles.len(), full, "{row}");
+        }
+    }
+
+    #[test]
+    fn a_style_is_refused_off_a_mailbox() {
+        let params = Params {
+            kind: Kind::Block,
+            style: Some(Style::Blue),
+        };
+        assert!(SetPiece::check(&params).is_err());
     }
 }
