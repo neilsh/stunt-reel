@@ -194,14 +194,32 @@ macro_rules! register_recipes {
             D: Deserializer<'de>,
             D::Error: Display,
         {
+            build_row_as(recipe, params, site, None)
+        }
+
+        /// As [`build_row`], settled into the box as `fit` says in place of the recipe's own
+        /// choice, or as the recipe says for `None`.
+        ///
+        /// # Errors
+        /// As [`build_row`].
+        pub fn build_row_as<'de, D>(
+            recipe: &str,
+            params: D,
+            site: &Site,
+            fit: Option<FitMode>,
+        ) -> Result<OpenModelMesh, RecipeError>
+        where
+            D: Deserializer<'de>,
+            D::Error: Display,
+        {
             match recipe {
-                $(<$recipe as Recipe>::NAME => Ok(build::<$recipe, D>(params, site)?),)+
+                $(<$recipe as Recipe>::NAME => Ok(build::<$recipe, D>(params, site, fit)?),)+
                 #[cfg(feature = "test-fixture")]
                 "test_mixed_night" => Ok(mixed_night_fixture()),
                 #[cfg(feature = "test-fixture")]
                 "test_flat_canvas" => {
                     Ok(build::<flat_canvas_fixture::FlatCanvasFixture, D>(
-                        params, site,
+                        params, site, fit,
                     )?)
                 }
                 other => Err(RecipeError::UnknownRecipe {
@@ -381,7 +399,11 @@ where
     Ok(p)
 }
 
-fn build<'de, T: Recipe, D>(params: D, site: &Site) -> Result<OpenModelMesh, RecipeError>
+fn build<'de, T: Recipe, D>(
+    params: D,
+    site: &Site,
+    fit: Option<FitMode>,
+) -> Result<OpenModelMesh, RecipeError>
 where
     D: Deserializer<'de>,
     D::Error: Display,
@@ -389,7 +411,7 @@ where
     let p = parse::<T, D>(params)?;
     let mut m = Model::new();
     T::build(&p, site, &mut m);
-    Ok(m.finish_with(site.size, T::fit(&p)))
+    Ok(m.finish_with(site.size, fit.unwrap_or_else(|| T::fit(&p))))
 }
 
 /// The triangle budget of a shape of `tris` triangles that the island places `placed` times.
@@ -550,6 +572,29 @@ mod tests {
     }
 
     #[test]
+    fn a_named_fit_replaces_the_recipes_own() {
+        let params = || real_params(r#"{ kind = "warehouse", front = "n" }"#);
+        let site = Site {
+            size: [12.0, 7.0, 9.0],
+            seed: 1,
+            budget: 2000,
+        };
+        let own = build_row("tree", tree(), &site).unwrap();
+        assert_eq!(own, build_row_as("tree", tree(), &site, None).unwrap());
+        assert!(!own.exact_bounds, "a tree stretches");
+        let exact = build_row_as("tree", tree(), &site, Some(FitMode::Exact)).unwrap();
+        assert!(exact.exact_bounds);
+        let stretched = build_row_as("building", params(), &site, Some(FitMode::Stretch)).unwrap();
+        assert!(!stretched.exact_bounds);
+    }
+
+    fn tree() -> toml::Value {
+        real_params(
+            r##"{ species = "pine", leaf = "#546814", bark = "#837048", trunk = 0.25, lobes = 4 }"##,
+        )
+    }
+
+    #[test]
     fn the_retired_building_kind_name_is_refused() {
         let params = real_params(r#"{ kind = "warehouse" }"#);
         let site = Site {
@@ -611,7 +656,7 @@ mod tests {
         };
         for exact in [true, false] {
             let params = real_params(&format!("{{ exact = {exact} }}"));
-            let mesh = build::<ByRow, _>(params, &site).unwrap();
+            let mesh = build::<ByRow, _>(params, &site, None).unwrap();
             assert_eq!(mesh.exact_bounds, exact, "exact = {exact}");
         }
     }

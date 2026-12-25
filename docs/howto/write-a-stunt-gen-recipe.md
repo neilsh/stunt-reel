@@ -125,6 +125,22 @@ The pack gates hold each row's model to its prop's box ([`fit.rs`](../../crates/
 
 A piece that meets a neighbour needs its own seam test when its size changes.
 
+#### See which rows miss their box
+
+`mise run open-model:sizes` builds each row as its recipe does today and again at `FitMode::Exact`, and prints a line per recipe.
+Its counts put each row in one of `exact` (built that way already), `fit`, `seat` (fits once centred and stood on the floor) or `off`.
+
+1. `mise run open-model:sizes -- --recipe tree` lists the rows, the furthest moved first; `--kind pine,palm` narrows it.
+   Fix or seat what faults.
+   A row marked `seat` loses a floor, middle or reach fault once centred and grounded, and may still be the wrong size.
+2. `-- --recipe tree --draft` prints `[off_size.<name>]` tables for sizes that are deliberate: write each one's reason.
+   Paste a draft only in the change that flips its rows to `Exact`, since a row that still stretches does not need its table and fails the gate.
+3. Draw the listed rows, if `--ids` lists any: `mise run prop-sheet -- --ids "$(mise run open-model:sizes -- --recipe tree --ids | tail -n 1)"`.
+   The list holds each row with a fault or with a corner that moves over 1% of its box's longest side.
+
+The move compares today's model with the exact one for the code as it stands, so the ids a redraw changes come from `mise run open-model-audit -- select --since <rev> --out <dir>`.
+It is measured before any seating.
+
 ### Build in the final orientation
 
 Build the model in its box's orientation, at `yaw` 0 or 2, with a strict long axis.
