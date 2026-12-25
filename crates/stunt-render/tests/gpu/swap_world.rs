@@ -1,6 +1,6 @@
 //! Pins `Renderer::swap_world`: the main view and an open inset draw the installed world as a
 //! renderer opened on it does, both ways, a shape the next world brings is uploaded, a pick
-//! names the installed world's placement, `--lamp-lights` lights with its lamps alone, and an
+//! names the installed world's placement, lamp light comes from its lamps alone, and an
 //! override of the old world's placement goes with it.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
