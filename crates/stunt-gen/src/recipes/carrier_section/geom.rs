@@ -1,8 +1,9 @@
 //! Deck, hull and marking geometry for carrier sections.
 
 use super::Kind;
+use crate::parts::mark::Mark;
 use crate::prelude::*;
-use crate::solid::{SideShading, facing, rod, taper_box};
+use crate::solid::{SideShading, rod, taper_box};
 
 /// Box measures in centred metres, with the deck top pinned at 5 m.
 #[derive(Clone, Copy)]
@@ -207,9 +208,24 @@ pub(super) fn rodm(
     }
 }
 
-/// A flat upward quad on the deck in `colour`.
-pub(super) fn sheetm(model: &mut Model, corners: [[f32; 3]; 4], colour: Colour) {
-    model.add(facing(&corners, [0.0, 1.0, 0.0]), colour, Look::Flat);
+/// A flat upward quad `corners` on the deck slab's top face, as a decal in `colour`.
+///
+/// The corners are in sheet order (across, then along); the frame swaps the axes so
+/// `u x v` points up, and the unit square ring then covers the quad exactly.
+pub(super) fn quad_mark(corners: [[f32; 3]; 4], colour: Colour) -> Mark {
+    let [c0, c1, _, c3] = corners;
+    let sub = |a: [f32; 3], b: [f32; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    Mark {
+        frame: FaceFrame {
+            o: c0,
+            u: sub(c3, c0),
+            v: sub(c1, c0),
+        },
+        reach: 0.01,
+        ring: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+        colour,
+        look: None,
+    }
 }
 
 /// Adds `piece` to `m` when `budget` can pay for it.
@@ -243,7 +259,9 @@ pub(super) fn hull(kind: Kind, d: Dims, stations: &[(f32, f32, f32)], centre_x: 
             f32::midpoint(xl, xr)
         };
         let yb = d.bot * hull_bottom(kind, t);
-        let yt = d.bot + 0.05;
+        // The hull top ends exactly at the deck slab's underside (`d.bot`): no overlap,
+        // and no second plane inside the slab.
+        let yt = d.bot;
         let ybelt = yb + (yt - yb) * 0.5;
         let (hb, hs) = (half_t * 0.55, half_t);
         let ht = half_t * 0.92;
@@ -289,9 +307,11 @@ pub(super) fn paint_white() -> Colour {
     swatch::WHITE.darker(0.2)
 }
 
-/// Deck markings: dashed white centreline and white lines 0.8 m inside each edge.
-pub(super) fn markings(kind: Kind, d: Dims, stations: &[(f32, f32, f32)]) -> Model {
-    let mut model = Model::new();
+/// Deck markings: dashed white centreline and white lines 0.8 m inside each edge, as decals
+/// on the deck slab's top face (`top - 0.02`), keeping the sheets' plan outline.
+pub(super) fn markings(kind: Kind, d: Dims, stations: &[(f32, f32, f32)]) -> Vec<Mark> {
+    let top = d.top - 0.02;
+    let mut marks = Vec::new();
     let cx = centre_x(kind, d, stations);
     for k in 0..64u16 {
         let z = -d.l / 2.0 + 1.0 + 4.0 * f32::from(k);
@@ -302,16 +322,15 @@ pub(super) fn markings(kind: Kind, d: Dims, stations: &[(f32, f32, f32)]) -> Mod
         let (xl, xr) = deck_at(stations, (z + end) / d.l);
         let whole_end = kind == Kind::Whole && ((z + end) / d.l).abs() > 0.75;
         if !whole_end && xr - xl > 0.7 && cx > xl + 0.25 && cx < xr - 0.25 && end > z {
-            sheetm(
-                &mut model,
+            marks.push(quad_mark(
                 [
-                    [cx - 0.08, d.top, z],
-                    [cx + 0.08, d.top, z],
-                    [cx + 0.08, d.top, end],
-                    [cx - 0.08, d.top, end],
+                    [cx - 0.08, top, z],
+                    [cx + 0.08, top, z],
+                    [cx + 0.08, top, end],
+                    [cx - 0.08, top, end],
                 ],
                 paint_white(),
-            );
+            ));
         }
     }
     for pair in stations.windows(2) {
@@ -322,29 +341,27 @@ pub(super) fn markings(kind: Kind, d: Dims, stations: &[(f32, f32, f32)]) -> Mod
         let z1 = t1 * d.l / 2.0;
         let whole_end = kind == Kind::Whole && (*t0 < -0.7 || *t1 > 0.7);
         if !whole_end && r0 - l0 > 1.3 && r1 - l1 > 1.3 {
-            sheetm(
-                &mut model,
+            marks.push(quad_mark(
                 [
-                    [l0 + 0.68, d.top, z0],
-                    [l0 + 0.8, d.top, z0],
-                    [l1 + 0.8, d.top, z1],
-                    [l1 + 0.68, d.top, z1],
+                    [l0 + 0.68, top, z0],
+                    [l0 + 0.8, top, z0],
+                    [l1 + 0.8, top, z1],
+                    [l1 + 0.68, top, z1],
                 ],
                 paint_white(),
-            );
-            sheetm(
-                &mut model,
+            ));
+            marks.push(quad_mark(
                 [
-                    [r0 - 0.8, d.top, z0],
-                    [r0 - 0.68, d.top, z0],
-                    [r1 - 0.68, d.top, z1],
-                    [r1 - 0.8, d.top, z1],
+                    [r0 - 0.8, top, z0],
+                    [r0 - 0.68, top, z0],
+                    [r1 - 0.68, top, z1],
+                    [r1 - 0.8, top, z1],
                 ],
                 paint_white(),
-            );
+            ));
         }
     }
-    model
+    marks
 }
 
 /// Light superstructure grey.
