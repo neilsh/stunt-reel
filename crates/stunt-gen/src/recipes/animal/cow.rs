@@ -37,6 +37,13 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             limb(b, x, sides, sections)
         }
     };
+    // A pale coat's grey takes a metal-like highlight on Gouraud polygons in the modern look, so
+    // it shades smooth without them.
+    let skin = if coat.is_light() {
+        Look::Smooth
+    } else {
+        Look::Gouraud
+    };
     // A deep barrel: level back near the top of the box, a slight hip ridge at the rear,
     // and a belly hanging well down between the legs. The first section sits at the tail end.
     let body = part(
@@ -52,7 +59,7 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
         ],
     );
     let mut barrel = Model::new();
-    barrel.add(body, coat, Look::Gouraud);
+    barrel.add(body, coat, skin);
     patches(b, coat, &mut barrel);
     barrel.join_decal_folds();
     m.try_add(budget, barrel);
@@ -86,7 +93,7 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             s(0.870, 0.510, 0.190, 0.090),
         ],
     );
-    m.try_add_solid(budget, neck, coat, Look::Gouraud);
+    m.try_add_solid(budget, neck, coat, skin);
     // Face running down-forward from a broad forehead, tapering to the muzzle at z = 1,
     // held well below the back line but no longer near the ground.
     let head = part(
@@ -100,10 +107,10 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             s(1.000, 0.350, 0.190, 0.068),
         ],
     );
-    m.try_add_solid(budget, head, coat, Look::Gouraud);
+    m.try_add_solid(budget, head, coat, skin);
     headgear(b, coat, budget, m);
     udder(b, budget, m);
-    tail(b, coat, budget, m);
+    tail(b, coat, skin, budget, m);
     hooves(b, budget, m);
     face(b, budget, m);
 }
@@ -251,7 +258,7 @@ fn udder(b: Box3, budget: &mut Budget, m: &mut Model) {
 }
 
 /// Adds the thin tail hanging at the rear, ending in a dark tuft that reaches z = 0.
-fn tail(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
+fn tail(b: Box3, coat: Colour, skin: Look, budget: &mut Budget, m: &mut Model) {
     let rope = limb(
         b,
         0.5,
@@ -262,7 +269,7 @@ fn tail(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             s(0.018, 0.320, 0.028, 0.010),
         ],
     );
-    m.try_add_solid(budget, rope, coat, Look::Gouraud);
+    m.try_add_solid(budget, rope, coat, skin);
     let tuft = limb(
         b,
         0.5,
