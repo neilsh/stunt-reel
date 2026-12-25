@@ -122,6 +122,30 @@ struct Puff {
     over: &'static [(f32, f32)],
 }
 
+/// `puffs` with their centres and half widths moved so the outermost edges lie on the box's sides.
+fn spread(mut puffs: Vec<Puff>) -> Vec<Puff> {
+    let edges = |p: &Puff| {
+        let widest = p
+            .under
+            .iter()
+            .chain(p.over)
+            .map(|r| r.1)
+            .fold(0.0, f32::max);
+        (p.at[0] - p.half[0] * widest, p.at[0] + p.half[0] * widest)
+    };
+    let (lo, hi) = puffs
+        .iter()
+        .map(edges)
+        .fold((f32::MAX, f32::MIN), |(lo, hi), (a, b)| {
+            (lo.min(a), hi.max(b))
+        });
+    for p in &mut puffs {
+        p.at[0] = (p.at[0] - lo) / (hi - lo);
+        p.half[0] /= hi - lo;
+    }
+    puffs
+}
+
 /// The puff in `b`: a closed round mound, grey below its band, with one colour per face.
 fn puff(b: Box3, p: Puff) -> (Solid, Vec<[u8; 3]>) {
     let ring = |y: f32, radius: f32| -> Vec<[f32; 3]> {
@@ -165,6 +189,7 @@ impl Recipe for Cloud {
     const NAME: &'static str = "cloud";
     /// Three puffs of eight corners.
     const FLOOR: u32 = 234;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -174,6 +199,7 @@ impl Recipe for Cloud {
         let mut rng = site.rng("cloud");
         let mirror = rng.chance(0.5);
         let mut budget = Budget(site.budget.min(MOST_TRIS));
+        let mut puffs = Vec::new();
         for i in 0..usize::from(p.lobes) {
             let row = match p.kind {
                 Kind::Bank => BANK.get(i).copied(),
@@ -202,18 +228,18 @@ impl Recipe for Cloud {
                 Kind::Bank => (base + BANK_BAND * (top - base), &BELLY, &DOME),
                 Kind::Layer => (LAYER_BAND, &FOOT, &CROWN),
             };
-            let (solid, colours) = puff(
-                b,
-                Puff {
-                    at: [if mirror { 1.0 - cx } else { cx }, cz],
-                    half: [rx, rz],
-                    base,
-                    band,
-                    top,
-                    under,
-                    over,
-                },
-            );
+            puffs.push(Puff {
+                at: [if mirror { 1.0 - cx } else { cx }, cz],
+                half: [rx, rz],
+                base,
+                band,
+                top,
+                under,
+                over,
+            });
+        }
+        for p in spread(puffs) {
+            let (solid, colours) = puff(b, p);
             let mut child = Model::new();
             child.add_painted(solid, colours, Look::Gouraud);
             m.try_add(&mut budget, child);

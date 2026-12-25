@@ -56,56 +56,56 @@ fn tent(b: Box3, p0: f32, p1: f32, q0: f32, q1: f32, top: f32) -> Solid {
     Solid::extrude(&profile, Axis::Z, z0..z1, Caps::Both).unwrap_or_default()
 }
 
-/// The distant army camp, drawn whole within 200 triangles: a hangar with a gabled roof
-/// at `p` 0.03..0.28, `q` 0.78..0.94 (walls to 0.30 of the height, ridge at 0.48); three
-/// armoured vehicles in a row at `p` 0.33..0.66, `q` 0.81..0.89 (hulls to 0.32, turrets
-/// to 0.46); five square pads in a diamond at `p` 0.74..1.0, `q` 0.62..0.98 (flat, at 0.02,
-/// in a darker olive); a 2×2 grid of ridge tents at `p` 0.33..0.57, `q` 0.57..0.73
-/// (ridges at 0.40); and supply truck hulls in two columns, three at `p` 0.07..0.12,
-/// `q` 0.04..0.48 and two at `p` 0.26..0.32, `q` 0.03..0.30 (hulls to 0.34).
+/// The distant army camp, drawn whole within 200 triangles and spanning its box: a hangar with
+/// a gabled roof at `p` 0..0.258, `q` 0.789..0.958 (walls to 0.625 of the height, ridge at 1.0);
+/// three armoured vehicles in a row at `p` 0.309..0.649, `q` 0.821..0.905 (hulls to 0.667,
+/// turrets to 0.958); five square pads in a diamond at `p` 0.732..1.0, `q` 0.621..1.0 (flat, at
+/// 0.042, in a darker olive); a 2×2 grid of ridge tents at `p` 0.309..0.557, `q` 0.568..0.737
+/// (ridges at 0.833); and supply truck hulls in two columns, three at `p` 0.041..0.093,
+/// `q` 0.011..0.474 and two at `p` 0.237..0.299, `q` 0..0.284 (hulls to 0.708).
 pub(super) fn camp(site: &Site, bounds: Box3, budget: &mut Budget, m: &mut Model) {
     item(
         site,
         "camp-hangar-walls",
-        rect(bounds, 0.03, 0.28, 0.78, 0.94, 0.0, 0.30),
+        rect(bounds, 0.0, 0.258, 0.789, 0.958, 0.0, 0.625),
         budget,
         m,
     );
     item(
         site,
         "camp-hangar-roof",
-        hangar_roof(bounds, 0.03, 0.28, 0.78, 0.94, 0.30, 0.48),
+        hangar_roof(bounds, 0.0, 0.258, 0.789, 0.958, 0.625, 1.0),
         budget,
         m,
     );
-    for (i, p0) in [0.33, 0.45, 0.57].iter().enumerate() {
+    for (i, p0) in [0.309, 0.433, 0.557].iter().enumerate() {
         item(
             site,
             &format!("camp-vehicle-{i}-hull"),
-            rect(bounds, *p0, *p0 + 0.09, 0.81, 0.89, 0.0, 0.32),
+            rect(bounds, *p0, *p0 + 0.093, 0.821, 0.905, 0.0, 0.667),
             budget,
             m,
         );
         item(
             site,
             &format!("camp-vehicle-{i}-turret"),
-            rect(bounds, *p0 + 0.02, *p0 + 0.07, 0.83, 0.87, 0.32, 0.46),
+            rect(bounds, *p0 + 0.021, *p0 + 0.072, 0.842, 0.884, 0.667, 0.958),
             budget,
             m,
         );
     }
     for (p, q) in [
-        (0.87, 0.80),
-        (0.87, 0.93),
-        (0.87, 0.67),
-        (0.77, 0.80),
-        (0.965, 0.80),
+        (0.866, 0.811),
+        (0.866, 0.947),
+        (0.866, 0.674),
+        (0.763, 0.811),
+        (0.964, 0.811),
     ] {
         let corners = [
-            at(bounds, p - 0.035, q - 0.05, 0.02),
-            at(bounds, p + 0.035, q - 0.05, 0.02),
-            at(bounds, p + 0.035, q + 0.05, 0.02),
-            at(bounds, p - 0.035, q + 0.05, 0.02),
+            at(bounds, p - 0.036, q - 0.053, 0.042),
+            at(bounds, p + 0.036, q - 0.053, 0.042),
+            at(bounds, p + 0.036, q + 0.053, 0.042),
+            at(bounds, p - 0.036, q + 0.053, 0.042),
         ];
         let mut child = Model::new();
         child.add(
@@ -115,32 +115,37 @@ pub(super) fn camp(site: &Site, bounds: Box3, budget: &mut Budget, m: &mut Model
         );
         m.try_add(budget, child);
     }
-    for (i, (p0, q0)) in [(0.33, 0.57), (0.48, 0.57), (0.33, 0.66), (0.48, 0.66)]
-        .iter()
-        .enumerate()
+    for (i, (p0, q0)) in [
+        (0.309, 0.568),
+        (0.464, 0.568),
+        (0.309, 0.663),
+        (0.464, 0.663),
+    ]
+    .iter()
+    .enumerate()
     {
         item(
             site,
             &format!("camp-tent-{i}"),
-            tent(bounds, *p0, *p0 + 0.09, *q0, *q0 + 0.07, 0.40),
+            tent(bounds, *p0, *p0 + 0.093, *q0, *q0 + 0.074, 0.833),
             budget,
             m,
         );
     }
-    for (i, q0) in [0.04, 0.20, 0.36].iter().enumerate() {
+    for (i, q0) in [0.011, 0.179, 0.347].iter().enumerate() {
         item(
             site,
             &format!("camp-truck-{i}"),
-            rect(bounds, 0.07, 0.12, *q0, *q0 + 0.12, 0.0, 0.34),
+            rect(bounds, 0.041, 0.093, *q0, *q0 + 0.126, 0.0, 0.708),
             budget,
             m,
         );
     }
-    for (i, q0) in [0.03, 0.18].iter().enumerate() {
+    for (i, q0) in [0.0, 0.158].iter().enumerate() {
         item(
             site,
             &format!("camp-truck-{}", i + 3),
-            rect(bounds, 0.26, 0.32, *q0, *q0 + 0.12, 0.0, 0.34),
+            rect(bounds, 0.237, 0.299, *q0, *q0 + 0.126, 0.0, 0.708),
             budget,
             m,
         );
