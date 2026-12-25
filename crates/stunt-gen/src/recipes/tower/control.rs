@@ -277,7 +277,7 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
         );
     }
 
-    // Shaft slits on two diagonal faces, set just proud of the tapering octagon.
+    // Shaft slits painted on the diagonal faces of the tapering octagon.
     let (cx, cz) = (22.0, 19.0);
     let ring_at = |r: f32, y: f32| -> [[f32; 3]; 8] {
         core::array::from_fn(|k| {
@@ -688,7 +688,7 @@ fn terminal(b: Box3, budget: &mut Budget, m: &mut Model) {
             ),
             [0.0, 0.0, 1.0],
             0.006 * l,
-            swatch::ASPHALT.darker(0.3),
+            swatch::ASPHALT.darker(0.35),
         );
     }
     for rib in [0.37, 0.425, 0.48] {
@@ -802,7 +802,7 @@ fn terminal(b: Box3, budget: &mut Budget, m: &mut Model) {
 /// The tower alone: an octagonal tapering shaft, a flared outward-leaning glass cab, a faceted
 /// roof cap, a railed gallery and a beacon mast. `centre`, `shaft`, `cab` and `height` are in
 /// metres from the box's min corner; `shaft` is the shaft's diameter and `cab` the glass's
-/// diameter at its foot, the glass leaning out to about 1.22 times it at the top.
+/// diameter at its foot, the glass leaning out to about 1.22 times it at the top. Says whether the shaft was drawn.
 fn tower(
     b: Box3,
     budget: &mut Budget,
@@ -1139,7 +1139,7 @@ mod tests {
     }
 
     /// No door triangle overlaps a window triangle on the same plane: both are axis-aligned
-    /// quads a hair proud of their walls, so sharing ground would flicker.
+    /// decals on their walls, so where two share ground one would hide the other.
     #[test]
     fn no_door_overlaps_a_window_on_the_same_plane() {
         let m = complex();

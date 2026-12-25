@@ -124,7 +124,8 @@ impl Cx {
     }
 }
 
-/// Adds `solid` in `colour` to `m` when `budget` can pay for it.
+/// Adds `solid` in `colour` to `m` when `budget` can pay for it, and says
+/// whether it did.
 fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) -> bool {
     m.try_add_solid(budget, solid, colour, Look::Flat)
 }
@@ -274,7 +275,7 @@ fn pavilion(cx: Cx, stripes: Stripes, budget: &mut Budget, m: &mut Model) {
                 [0.37, 0.36, 0.608],
             ],
             [0.0, 0.0, 1.0],
-            0.02,
+            0.05,
         );
     }
     for x in [0.25, 0.75] {

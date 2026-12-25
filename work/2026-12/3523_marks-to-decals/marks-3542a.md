@@ -21,7 +21,8 @@ Sized and marked together in #3583.
 | tower `tower_crane` | mast and jib bars | raised: the crane's members |
 | tower `storage_tank` | hoop bands, base ring, vent wheel | raised: stiffening rings, footing and valve |
 | tent `ridge` | doorway | painted |
-| tent `ridge` `camo` | doorway and its folded flaps | raised: a recess the flaps hang from |
+| tent `ridge` `camo` | doorway | painted on the front gable, which is now flat |
+| tent `ridge` `camo` | the doorway's folded flaps | raised: folded cloth, hung from the gable |
 | tent `ridge` `guys` | poles, guy lines and flaps | raised: poles and cloth |
 | tent `pavilion`, `big_top`, `tipi` | doorway | painted |
 | gravestone `cross` | none found | no mark |

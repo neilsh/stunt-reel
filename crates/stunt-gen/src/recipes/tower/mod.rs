@@ -148,12 +148,14 @@ impl Recipe for Tower {
     }
 }
 
-/// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay for it.
+/// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay for it, and says
+/// whether it did.
 fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) -> bool {
     m.try_add_solid(budget, solid, colour, Look::Flat)
 }
 
-/// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it.
+/// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it, and says
+/// whether it did.
 fn add_box(
     m: &mut Model,
     budget: &mut Budget,
@@ -848,7 +850,7 @@ fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
     const HUT_REACH: f32 = 0.08;
     const Z: [f32; 2] = HUT_Z;
     const EAVES: f32 = HUT_Y[0];
-    /// How far a window stands off its wall, as a share.
+    /// How far off its wall a window's outline is set, as a share; the decal itself lies on the wall.
     const PROUD: f32 = 0.0015;
     let (lo, hi) = ([X[0], deck, Z[0]], [X[1], EAVES, Z[1]]);
     let has_walls = add_box(m, budget, b, lo, hi, HUT);
@@ -924,9 +926,9 @@ mod tests {
             recipe_case("watch", r#"{ kind = "watch" }"#),
             recipe_case("storage-tank", r#"{ kind = "storage_tank" }"#),
         ];
-        // The water tower's braced legs, the rig's crane and the mast's, lookout's and crane's feet and
-        // the control layouts, drawn in metres, fit their rows' own boxes only; the two larger tanks run short of triangles before their outermost
-        // pieces.
+        // The water tower's braced legs, the rig's crane, the mast's, lookout's and crane's feet and
+        // the control layouts, drawn in metres, fit their rows' own boxes only; the two larger tanks
+        // run short of triangles before their outermost pieces.
         check_rows::<Tower>(
             &[
                 (
