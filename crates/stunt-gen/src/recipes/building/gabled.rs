@@ -620,6 +620,7 @@ pub(super) fn house_pair(f: Frame) -> BuildingParams {
     lawn.wall = Some(swatch::GRASS);
     lawn.roof_colour = Some(swatch::GRASS);
     lawn.storeys = Some(0);
+    lawn.blank = true;
     lawn.open_ground = true;
     let mut masses = vec![lawn];
     for (uv, along_u, wall, roof) in [
