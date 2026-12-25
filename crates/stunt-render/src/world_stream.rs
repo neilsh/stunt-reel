@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use stunt_core::contracts::{
     RankSphere, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index,
 };
-use stunt_core::world::{PropRun, TerrainRun, UnbakedNode, UnbakedProps, placed_position};
+use stunt_core::world::{PropRun, TerrainRun, UnbakedNode, UnbakedProps, World, placed_position};
 
 use crate::mesh::{ApexVertex, GpuMeshSlice, UnbakedSlices, apex_vertices, mark_terrain, shaped};
 use crate::outline::{Apex, own_apex, own_apexes_of};
@@ -89,6 +89,15 @@ impl StreamSource {
             unbaked: UnbakedProps::default(),
             unbaked_slices: UnbakedSlices::default(),
         }
+    }
+
+    /// Copies back into `world` what [`crate::PlannedWorld::free_mesh_copy`] freed.
+    pub(crate) fn copy_mesh_to(&self, world: &mut World) {
+        world.ir.vertices.clone_from(&self.vertices);
+        world.ir.indices.clone_from(&self.indices);
+        world.ir.rank_spheres.clone_from(&self.rank_spheres);
+        world.prop_runs.clone_from(&self.prop_runs);
+        world.unbaked.clone_from(&self.unbaked);
     }
 
     /// The bytes of the geometry, runs and un-baked props held.
