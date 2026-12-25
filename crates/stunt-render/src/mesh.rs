@@ -554,10 +554,9 @@ impl GpuModel {
     /// outline is computed once, for every node drawing it. An un-baked node's slice is
     /// streamed or instanced from its shared mesh.
     ///
-    /// `plain`, the world's prop runs, leaves only the thin parts of our own props outlined
-    /// ([`crate::outline::is_thin`]), and no decal of theirs: a shared mesh that is
-    /// [`PropRun::authored`], and a prop vertex in an authored run or in none, which is the
-    /// open island's own scenery.
+    /// `plain`, the world's prop runs, leaves no decal of our own props outlined: a shared mesh
+    /// that is [`PropRun::authored`], and a prop vertex in an authored run or in none, which is
+    /// the open island's own scenery.
     pub(crate) fn plan_outlined(
         ir: &SodModelIr,
         unbaked: &UnbakedProps,
@@ -830,7 +829,7 @@ pub(crate) fn plan_edges(
                         .vertices
                         .get(i as usize)
                         .is_some_and(|v| is_our_prop(v, i, runs));
-                    !ours || !slice.is_decal && crate::outline::is_thin(&ir.vertices, t)
+                    !(ours && slice.is_decal)
                 });
             }
             slice.edge_offset = arena_index(edges.len());
@@ -845,7 +844,7 @@ pub(crate) fn plan_edges(
 
 /// Whether the world vertex `v`, number `i`, is a prop of ours: a prop vertex in an authored
 /// run of `runs`, or in none.
-fn is_our_prop(v: &SodVertex, i: u32, runs: &[PropRun]) -> bool {
+pub(crate) fn is_our_prop(v: &SodVertex, i: u32, runs: &[PropRun]) -> bool {
     v.scenery_class == SCENERY_PROP
         && runs
             .get(runs.partition_point(|run| run.end <= i))
@@ -855,8 +854,8 @@ fn is_our_prop(v: &SodVertex, i: u32, runs: &[PropRun]) -> bool {
 
 /// Gives each `unbaked` node a slice past the end of `ir`'s index arena and of `edges`, in
 /// node order, in place of its empty one; returns those slices with each shared mesh's
-/// outline, the triangles with a corner `keep` rejects left out, and with `plain` only the
-/// thin triangles' edges of an authored mesh.
+/// outline, the triangles with a corner `keep` rejects left out, and with `plain` none for a
+/// decal node of an authored mesh.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "the virtual offsets count the indices and outline indices the baked world would hold, far below u32::MAX"
@@ -877,15 +876,6 @@ fn plan_unbaked(
                 mesh.vertices.get(i as usize).is_some_and(keep)
             })
             .into_iter()
-            .filter(|&(_, number)| {
-                !(plain && mesh.authored)
-                    || mesh
-                        .indices
-                        .as_chunks::<3>()
-                        .0
-                        .get(number)
-                        .is_some_and(|t| crate::outline::is_thin(&mesh.vertices, t))
-            })
             .flat_map(|(edge, _)| edge)
             .collect()
         })
@@ -1774,25 +1764,18 @@ mod tests {
         ir
     }
 
-    /// Of our props, those in an authored run or in none, only the thin triangles are
-    /// outlined; a game prop's and the terrain's all are.
+    /// A game prop's and the terrain's outlines are all planned, and ours too, in an authored
+    /// run or in none, but none of a decal slice of ours.
     #[test]
-    fn only_thin_triangles_of_our_props_get_a_world_outline() {
+    fn a_decal_slice_of_our_props_gets_no_world_outline() {
         use stunt_core::contracts::SCENERY_TERRAIN;
         let mut ir = SodModelIr::new("WORLD");
-        // Five triangles: a game prop, our prop, a prop in no run, terrain, and a thin prop
-        // in no run.
-        let classes = [
-            SCENERY_PROP,
-            SCENERY_PROP,
-            SCENERY_PROP,
-            SCENERY_TERRAIN,
-            SCENERY_PROP,
-        ];
-        for (class, width) in classes.into_iter().zip([10.0, 10.0, 10.0, 10.0, 0.2]) {
+        // Four triangles: a game prop, our prop, a prop in no run and terrain.
+        let classes = [SCENERY_PROP, SCENERY_PROP, SCENERY_PROP, SCENERY_TERRAIN];
+        for class in classes {
             let first = arena_index(ir.vertices.len());
             ir.vertices.extend((0u8..3).map(|k| SodVertex {
-                position: [f32::from(k) * 5.0, f32::from(k % 2) * width, 0.0],
+                position: [f32::from(k), f32::from(k % 2), 0.0],
                 scenery_class: class,
                 ..quad_ir().vertices[0]
             }));
@@ -1805,23 +1788,23 @@ mod tests {
             authored,
         };
         let runs = [run(0, false), run(3, true)];
-        let slices = || {
-            [Some(GpuMeshSlice {
+        let ends = |is_decal, plain| {
+            let mut slices = [Some(GpuMeshSlice {
                 index_offset: 0,
-                index_count: 15,
-                is_decal: false,
+                index_count: 12,
+                is_decal,
                 edge_offset: 0,
                 edge_count: 0,
-            })]
-        };
-        let ends = |plain| {
-            let mut edges = plan_edges(&mut slices(), &ir, |_| true, plain);
+            })];
+            let mut edges = plan_edges(&mut slices, &ir, |_| true, plain);
             edges.sort_unstable();
             edges.dedup();
             edges
         };
-        assert_eq!(ends(None), (0..15).collect::<Vec<_>>());
-        assert_eq!(ends(Some(&runs)), [0, 1, 2, 9, 10, 11, 12, 13, 14]);
+        let all: Vec<u32> = (0..12).collect();
+        assert_eq!(ends(false, Some(&runs[..])), all);
+        assert_eq!(ends(true, None), all);
+        assert_eq!(ends(true, Some(&runs[..])), [0, 1, 2, 9, 10, 11]);
     }
 
     /// Planning the world gives each node its own slice of the absolute index arena, the
@@ -1893,33 +1876,25 @@ mod tests {
             nodes: vec![placed(first), placed(second)],
         };
 
-        // Ours, a shared mesh of wide triangles gets no outline when the props are left
-        // plain, streamed or instanced, which both read these.
-        let mut ours = props.clone();
-        ours.meshes[0].authored = true;
-        // Scaled wide, so no triangle is thin.
-        for v in &mut ours.meshes[0].vertices {
-            v.position = v.position.map(|c| c * 10.0);
-        }
-        for (props, plain, edges) in [
-            (&ours, None, 6),
-            (&props, Some(&[][..]), 6),
-            (&ours, Some(&[][..]), 0),
-        ] {
-            let (.., unbaked) = GpuModel::plan_outlined(&ir, props, |_| true, plain);
-            assert_eq!(unbaked.outlines[0].len(), edges);
-        }
-        // Nor does a decal node of ours, however thin its mesh.
+        // A decal node of ours, streamed or instanced, which both read these, gets no
+        // outline when the props are left plain.
         let mut decal = ir.clone();
         for node in &mut decal.nodes {
             if let NodeKind::Mesh { is_decal, .. } = &mut node.kind {
                 *is_decal = true;
             }
         }
-        let mut thin = props.clone();
-        thin.meshes[0].authored = true;
-        let (.., planned) = GpuModel::plan_outlined(&decal, &thin, |_| true, Some(&[]));
-        assert!(planned.slices.iter().all(|(s, _)| s.edge_count == 0));
+        let mut ours = props.clone();
+        ours.meshes[0].authored = true;
+        for (ir, props, plain, edges) in [
+            (&decal, &ours, None, 6),
+            (&decal, &props, Some(&[][..]), 6),
+            (&decal, &ours, Some(&[][..]), 0),
+            (&ir, &ours, Some(&[][..]), 6),
+        ] {
+            let (.., unbaked) = GpuModel::plan_outlined(ir, props, |_| true, plain);
+            assert!(unbaked.slices.iter().all(|(s, _)| s.edge_count == edges));
+        }
 
         let (_, outline, unbaked) = GpuModel::plan_outlined(&ir, &props, |_| true, None);
         // Two triangles' outlines, three edges of two indices each.

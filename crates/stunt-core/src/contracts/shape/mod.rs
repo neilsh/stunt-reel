@@ -127,6 +127,9 @@ pub struct SodVertex {
     /// vertex with it slides in its facet's plane where any other world-mesh vertex slides
     /// horizontally, so the decal keeps its tie on a steep facet
     /// (`research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre`).
+    ///
+    /// Bit 0 alone is that flag: in the copy it uploads for the modern look, the renderer keeps
+    /// the width of a part of ours in bits 1..=7 (`width_code` in `stunt-render`'s `outline.rs`).
     pub decal_tie: u8,
     /// The vertex's polygon's place in its shape's display list, from 1, when the shape
     /// is drawn in list order ([`SodModelIr::rank_spheres`]); 0, depth-tested by its own

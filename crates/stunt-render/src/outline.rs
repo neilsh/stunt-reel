@@ -121,30 +121,72 @@ pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
 }
 
 /// Whether `look` outlines every polygon of a shape, or of a world prop, that is `authored`,
-/// or not: the modern look outlines only the thin parts of ours ([`is_thin`]), which have no
-/// `PLAYONE` pixels to give back.
+/// or not: in the modern look ours, which have no `PLAYONE` pixels to give back, keep an outline
+/// only where a part is about a pixel wide on the page ([`width_code`]), and none on a decal.
 pub(crate) fn outlines_all(look: Look, authored: bool) -> bool {
     !(authored && look == Look::Modern)
 }
 
-/// The width in metres under which a triangle of ours keeps its outline: a wire, cable, pole
-/// or rail this thin breaks up into dots at a distance without one.
-const THIN_PART_M: f32 = 1.0;
+/// The width in metres of width code 1, and the codes to a doubling; `part_width` in
+/// `mode13h.wgsl` decodes them.
+const CODE_FLOOR_M: f32 = 0.01;
+const CODES_PER_OCTAVE: f32 = 8.0;
 
-/// Whether the triangle `corners` (indices into `vertices`) is narrower than [`THIN_PART_M`]
-/// across its longest edge.
-pub(crate) fn is_thin(vertices: &[SodVertex], corners: &[u32]) -> bool {
+/// The width code, `1..=127`, of the triangle `corners` (indices into `vertices`): its width
+/// across its longest edge, on a log scale from 1 cm. `None` for a line corner's or a
+/// degenerate triangle.
+fn width_code(vertices: &[SodVertex], corners: &[u32]) -> Option<u8> {
     let at = |i: u32| {
         vertices
             .get(i as usize)
+            .filter(|v| v.flags & VERTEX_FLAG_LINE == 0)
             .map(|v| Vec3::from_array(v.position))
     };
-    let &[a, b, c] = corners else { return false };
-    let (Some(a), Some(b), Some(c)) = (at(a), at(b), at(c)) else {
-        return false;
-    };
+    let &[a, b, c] = corners else { return None };
+    let (a, b, c) = (at(a)?, at(b)?, at(c)?);
     let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
-    (b - a).cross(c - a).length() < THIN_PART_M * longest
+    let width = (b - a).cross(c - a).length() / longest;
+    if !(width.is_finite() && width > 1e-4) {
+        return None;
+    }
+    let code = 1.0 + CODES_PER_OCTAVE * (width / CODE_FLOOR_M).log2();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to 1..=127"
+    )]
+    Some(code.round().clamp(1.0, 127.0) as u8)
+}
+
+/// Puts width code `code` in bits 1..=7 of `v`'s [`SodVertex::decal_tie`], unless it already
+/// holds a narrower one.
+fn narrow(v: &mut SodVertex, code: u8) {
+    let held = v.decal_tie >> 1;
+    if held == 0 || code < held {
+        v.decal_tie = (v.decal_tie & 1) | (code << 1);
+    }
+}
+
+/// Gives each corner of the triangles of `indices` that `ours` takes the width code of the
+/// narrowest of them it is in, which the modern look's outline lists read as the part's width.
+pub(crate) fn stamp_widths(
+    vertices: &mut [SodVertex],
+    indices: &[u32],
+    ours: impl Fn(u32) -> bool,
+) {
+    for t in indices.as_chunks::<3>().0 {
+        if !ours(t[0]) {
+            continue;
+        }
+        let Some(code) = width_code(vertices, t) else {
+            continue;
+        };
+        for &i in t {
+            if let Some(v) = vertices.get_mut(i as usize) {
+                narrow(v, code);
+            }
+        }
+    }
 }
 
 /// `ir` with each mesh node's outline drawn after its triangles, in the same node, and
@@ -163,8 +205,9 @@ pub(crate) fn is_thin(vertices: &[SodVertex], corners: &[u32]) -> bool {
 /// A painted shape's [`SodModelIr::paint`] places are rebuilt in step: a copied triangle keeps
 /// its place, and each edge's four triangles take the place of the triangle using the edge.
 ///
-/// Where `look` does not [`outlines_all`] of `ir`, only a thin triangle's edges are drawn,
-/// and none of a decal node's, which holds marks on a surface.
+/// Where `look` does not [`outlines_all`] of `ir`, each line corner carries its triangle's
+/// [`width_code`], by which the shader drops the line where the part is wide on the page, and a
+/// decal node, which holds marks on a surface, gets no outline.
 ///
 /// The lines are wound both ways, like every line; the shader collapses a corner whose
 /// apex's triangle faces away, unless the polygon is two-sided, so a back-facing polygon's
@@ -220,7 +263,7 @@ pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32], look: Look) -> 
                 p.extend((0..source.len() / 3).map(place));
             }
             if !*is_decal {
-                append_outline(&mut sink, &ir.vertices, source, all, place);
+                append_outline(&mut sink, &ir.vertices, source, !all, place);
             }
         }
         *index_offset = start;
@@ -291,25 +334,28 @@ fn append_decal_fans(
 }
 
 /// Appends the outline of the filled triangles `triangles` (indices into `source`) to
-/// `vertices` and `indices`, only the thin ones' edges unless `all`.
+/// `vertices` and `indices`, each corner carrying its triangle's [`width_code`] when `sized`.
 fn append_outline(
     sink: &mut Sink<'_>,
     source: &[SodVertex],
     triangles: &[u32],
-    all: bool,
+    sized: bool,
     place: impl Fn(usize) -> u32,
 ) {
     let filled = |i: u32| source.get(i as usize).is_some_and(outlines);
-    let thin = |number: usize| {
-        triangles
+    for (edge, number) in numbered_boundary_edges_with_apex(triangles, filled) {
+        let first = sink.vertices.len();
+        push_edge(sink, source, edge, place(number));
+        let code = triangles
             .as_chunks::<3>()
             .0
             .get(number)
-            .is_some_and(|t| is_thin(source, t))
-    };
-    for (edge, number) in numbered_boundary_edges_with_apex(triangles, filled) {
-        if all || thin(number) {
-            push_edge(sink, source, edge, place(number));
+            .filter(|_| sized)
+            .and_then(|t| width_code(source, t));
+        if let (Some(code), Some(corners)) = (code, sink.vertices.get_mut(first..)) {
+            for v in corners {
+                narrow(v, code);
+            }
         }
     }
 }
@@ -643,7 +689,7 @@ mod tests {
     /// The modern look outlines the game's shapes, which carry a decode record, and only the
     /// thin parts of ours, but no decal of ours.
     #[test]
-    fn the_modern_look_outlines_only_the_thin_parts_of_ours() {
+    fn the_modern_look_sizes_the_outlines_of_ours_and_drops_their_decals() {
         let decoded = stunt_core::sod::decode_sod(
             include_bytes!("../../../tests/fixtures/synthetic_minimal.sod"),
             "MINIMAL",
@@ -651,28 +697,58 @@ mod tests {
             stunt_core::contracts::DecodeMode::Strict,
         )
         .expect("the fixture decodes");
-        let sized = |x: f32, y: f32| {
-            let mut ir = quad();
-            for v in &mut ir.vertices {
-                v.position = [v.position[0] * x, v.position[1] * y, 0.0];
-            }
-            ir
-        };
-        let (wide, pole) = (sized(10.0, 10.0), sized(0.2, 10.0));
+        let mut pole = quad();
+        for v in &mut pole.vertices {
+            v.position = [v.position[0] * 0.2, v.position[1] * 10.0, 0.0];
+        }
         let mut mark = pole.clone();
         if let Some(NodeKind::Mesh { is_decal, .. }) = mark.nodes.first_mut().map(|n| &mut n.kind) {
             *is_decal = true;
         }
         for look in [Look::Mode13h, Look::Modern, Look::Diagnostic] {
-            let added = |ir: &SodModelIr| {
-                crate::gouraud::outlined_shape(ir, look).0.ir.vertices.len() - ir.vertices.len()
-            };
             let modern = look == Look::Modern;
-            assert!(added(&decoded) > 0, "decoded, {look:?}");
-            assert_eq!(added(&wide) == 0, modern, "wide, {look:?}");
-            assert_eq!(added(&pole), 4 * 4, "thin, {look:?}");
-            assert_eq!(added(&mark) == 0, modern, "decal, {look:?}");
+            let outlined = |ir: &SodModelIr| crate::gouraud::outlined_shape(ir, look).0.ir;
+            let codes = |ir: &SodModelIr, from: usize| -> Vec<u8> {
+                ir.vertices[from..]
+                    .iter()
+                    .map(|v| v.decal_tie >> 1)
+                    .collect()
+            };
+            let game = outlined(&decoded);
+            assert!(game.vertices.len() > decoded.vertices.len(), "{look:?}");
+            assert!(codes(&game, 0).iter().all(|&c| c == 0), "decoded, {look:?}");
+            let ours = outlined(&pole);
+            // Four edges of four corners, each with the pole's 0.2 m: code 36.
+            let code = if modern { 36 } else { 0 };
+            assert_eq!(codes(&ours, 4), [code; 16], "{look:?}");
+            assert_eq!(codes(&ours, 0)[..4], [0; 4], "{look:?}");
+            let marked = outlined(&mark).vertices.len() == mark.vertices.len();
+            assert_eq!(marked, modern, "decal, {look:?}");
         }
+    }
+
+    #[test]
+    fn stamped_widths_keep_the_narrowest_part_and_the_decal_tie() {
+        let mut ir = quad();
+        let second: Vec<SodVertex> = ir
+            .vertices
+            .iter()
+            .map(|v| SodVertex {
+                position: [v.position[0] * 0.02, v.position[1], v.position[2]],
+                ..*v
+            })
+            .collect();
+        ir.vertices.extend(second);
+        ir.vertices[0].decal_tie = 1;
+        // A 1 m quad, 0.7 m across its diagonal, a 2 cm one sharing its first corner, and nothing on a skipped one.
+        let indices = [0, 1, 2, 0, 2, 3, 0, 5, 6, 0, 6, 7];
+        stamp_widths(&mut ir.vertices, &indices, |i| i == 0);
+        let codes: Vec<u8> = ir.vertices.iter().map(|v| v.decal_tie >> 1).collect();
+        assert_eq!(codes[0], 9);
+        assert_eq!(codes[1..4], [50; 3]);
+        assert_eq!(codes[4], 0);
+        assert_eq!(codes[5..], [9; 3]);
+        assert_eq!(ir.vertices[0].decal_tie & 1, 1);
     }
 
     #[test]

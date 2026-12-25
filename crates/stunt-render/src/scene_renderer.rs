@@ -58,7 +58,9 @@ use stunt_core::scene::{
 };
 use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
-use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
+use stunt_core::world::{
+    ArenaSpan, MeshSpans, PlacementRecords, PropRun, UnbakedProps, World, WorldMesh,
+};
 
 use crate::backdrop::is_space_backdrop;
 use crate::camera::{
@@ -67,7 +69,9 @@ use crate::camera::{
 };
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
-use crate::mesh::{GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices, frustum_keeps};
+use crate::mesh::{
+    GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices, frustum_keeps, is_our_prop,
+};
 use crate::outline::Outlined;
 use crate::outline::outlines_all;
 use crate::paint::PaintRun;
@@ -2953,8 +2957,9 @@ fn plan_stream(
     let (model, edges, unbaked_slices) =
         GpuModel::plan_outlined(ir, unbaked, outlines_in_world, plain);
     let placements = WorldPlacements::new(&ir.nodes, &world.placements);
+    let sized = plain.is_some();
     // Only the parts the stream reads are copied, never the whole mesh.
-    let (vertices, indices, rank_spheres, prop_runs, unbaked) = match taken {
+    let (mut vertices, indices, rank_spheres, prop_runs, mut unbaked) = match taken {
         Some(mut mesh) => (
             std::mem::take(&mut mesh.ir.vertices),
             std::mem::take(&mut mesh.ir.indices),
@@ -2970,6 +2975,9 @@ fn plan_stream(
             world.unbaked.clone(),
         ),
     };
+    if sized {
+        stamp_our_widths(&mut vertices, &indices, &prop_runs, &mut unbaked);
+    }
     let source = StreamSource {
         unbaked,
         unbaked_slices,
@@ -2977,6 +2985,24 @@ fn plan_stream(
         ..StreamSource::new(vertices, indices, edges, prop_runs, rank_spheres)
     };
     (model, source, placements)
+}
+
+/// Gives the vertices of our own props their parts' widths ([`crate::outline::stamp_widths`]),
+/// in the world's mesh and in our shared meshes.
+fn stamp_our_widths(
+    vertices: &mut [SodVertex],
+    indices: &[u32],
+    runs: &[PropRun],
+    unbaked: &mut UnbakedProps,
+) {
+    let ours: Vec<bool> = (0..)
+        .zip(vertices.iter())
+        .map(|(i, v)| is_our_prop(v, i, runs))
+        .collect();
+    crate::outline::stamp_widths(vertices, indices, |i| ours.get(i as usize) == Some(&true));
+    for mesh in unbaked.meshes.iter_mut().filter(|m| m.authored) {
+        crate::outline::stamp_widths(&mut mesh.vertices, &mesh.indices, |_| true);
+    }
 }
 
 /// Whether a world triangle with the corner `vertex` is outlined: a prop's or a terrain
