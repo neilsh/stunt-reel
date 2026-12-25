@@ -10,10 +10,11 @@ use stunt_core::contracts::{
 };
 use stunt_core::world::{UnbakedNode, UnbakedProps, placed_position};
 
-/// The widest gap, in metres, between two planes that tie. Wider ones are the depth buffer's:
-/// a push of `2^-18` swaps a loser this far in front only nearer than 65 m.
+/// The widest gap, in metres, between two planes that tie; wider ones are the depth buffer's.
+/// A push of `2^-18` puts a loser this far in front behind the winner only beyond 65 m.
 const GAP: f64 = 0.00025;
-/// The least dot of two tied faces' unit normals.
+/// The least dot of two tied faces' unit normals. The cells the candidates share assume nearer
+/// still, as two placements of one face give.
 const PARALLEL: f64 = 0.99999;
 /// The least area, in square metres, two tied faces overlap by.
 const OVERLAP: f64 = 1e-3;
