@@ -421,12 +421,10 @@ generator = "scenery:fountain:tiers"
 [[prop]]
 id = 0x03C8
 solid = true
-generator = "scenery:mailbox:dark:z"
 
 [[prop]]
 id = 0x03C9
 solid = true
-generator = "scenery:mailbox:light:z"
 
 [[prop]]
 id = 0x03CE
@@ -472,7 +470,6 @@ solid = true
 [[prop]]
 id = 0x03E0
 solid = true
-generator = "scenery:ramp:legs:z"
 
 [[prop]]
 id = 0x03E1

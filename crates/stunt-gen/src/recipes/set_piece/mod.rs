@@ -8,12 +8,22 @@ use serde::Deserialize;
 use crate::prelude::*;
 use crate::solid::SideShading;
 
+mod basin;
+mod beams;
+mod bipod_gun;
 mod block;
 mod boombox;
+mod call_box;
 mod camera;
+mod chest;
+mod coffin;
 mod gallows;
+mod haystack;
+mod lean_to;
 mod mailbox;
 mod pear;
+mod satellite;
+mod spotlight;
 
 /// The set-piece recipe.
 #[derive(Clone, Copy, Debug)]
@@ -37,6 +47,26 @@ pub enum Kind {
     Boombox,
     /// A mailbox with an arched roof and a raised flag, on a post.
     Mailbox,
+    /// A roadside telephone box on a post under a blue sign.
+    CallBox,
+    /// A six-sided coffin with handles.
+    Coffin,
+    /// A film spotlight on a footed stand.
+    Spotlight,
+    /// A long gun resting on a bipod.
+    BipodGun,
+    /// A hand pump over a stone basin.
+    Basin,
+    /// A domed stack of hay.
+    Haystack,
+    /// Steel girders lying side by side, stacked when the box is tall.
+    Beams,
+    /// A metal trunk with latches.
+    Chest,
+    /// An open shelter with a sloped roof and stores under it.
+    LeanTo,
+    /// A spacecraft with solar panels, side pods and a dish.
+    Satellite,
 }
 
 /// A mailbox's paint.
@@ -46,6 +76,10 @@ pub enum Style {
     /// Blue with a metal door.
     #[default]
     Blue,
+    /// Charcoal.
+    Dark,
+    /// Pale grey.
+    Light,
 }
 
 /// What a set-piece row says.
@@ -78,6 +112,16 @@ impl Recipe for SetPiece {
             Kind::PricklyPear => pear::build(&mut budget, m),
             Kind::Boombox => boombox::build(bounds, &mut budget, m),
             Kind::Mailbox => mailbox::build(bounds, p.style.unwrap_or_default(), &mut budget, m),
+            Kind::CallBox => call_box::build(bounds, &mut budget, m),
+            Kind::Coffin => coffin::build(bounds, &mut budget, m),
+            Kind::Spotlight => spotlight::build(bounds, &mut budget, m),
+            Kind::BipodGun => bipod_gun::build(bounds, &mut budget, m),
+            Kind::Basin => basin::build(bounds, &mut budget, m),
+            Kind::Haystack => haystack::build(bounds, &mut budget, m),
+            Kind::Beams => beams::build(bounds, &mut budget, m),
+            Kind::Chest => chest::build(bounds, &mut budget, m),
+            Kind::LeanTo => lean_to::build(bounds, &mut budget, m),
+            Kind::Satellite => satellite::build(bounds, &mut budget, m),
         }
     }
 
@@ -100,7 +144,7 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [(&str, &str); 7] = [
+    const ROWS: [(&str, &str); 19] = [
         ("movie_camera", r#"{ kind = "movie_camera" }"#),
         ("movie_camera_twin", r#"{ kind = "movie_camera_twin" }"#),
         ("gallows", r#"{ kind = "gallows" }"#),
@@ -108,6 +152,18 @@ mod tests {
         ("prickly_pear", r#"{ kind = "prickly_pear" }"#),
         ("boombox", r#"{ kind = "boombox" }"#),
         ("mailbox", r#"{ kind = "mailbox" }"#),
+        ("mailbox_dark", r#"{ kind = "mailbox", style = "dark" }"#),
+        ("mailbox_light", r#"{ kind = "mailbox", style = "light" }"#),
+        ("call_box", r#"{ kind = "call_box" }"#),
+        ("coffin", r#"{ kind = "coffin" }"#),
+        ("spotlight", r#"{ kind = "spotlight" }"#),
+        ("bipod_gun", r#"{ kind = "bipod_gun" }"#),
+        ("basin", r#"{ kind = "basin" }"#),
+        ("haystack", r#"{ kind = "haystack" }"#),
+        ("beams", r#"{ kind = "beams" }"#),
+        ("chest", r#"{ kind = "chest" }"#),
+        ("lean_to", r#"{ kind = "lean_to" }"#),
+        ("satellite", r#"{ kind = "satellite" }"#),
     ];
     const SIZE: [f32; 3] = [1.0, 2.0, 3.0];
 
@@ -127,6 +183,20 @@ mod tests {
                 (80, 0),
                 (66, 0),
                 (86, 0),
+                (34, 12),
+                (4, 0),
+                (77, 1),
+                (48, 0),
+                (24, 0),
+                (324, 0),
+                (82, 0),
+                (146, 0),
+                (38, 0),
+                (88, 0),
+                (168, 0),
+                (72, 0),
+                (113, 0),
+                (564, 0),
             ],
             CheckOpts {
                 fit: SetPiece::FIT,

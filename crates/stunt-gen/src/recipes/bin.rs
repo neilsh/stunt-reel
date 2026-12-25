@@ -25,6 +25,8 @@ pub enum Kind {
     Drum,
     /// A grey street bin with a sloped hood and a dark opening facing `+z`.
     HoodedBin,
+    /// A wheeled skip with a sloped two-leaf lid.
+    Dumpster,
 }
 
 /// What a bin row says.
@@ -48,6 +50,7 @@ impl Recipe for Bin {
             Kind::TrashCan => trash_can(p.front.unwrap_or(Side::N), site, m),
             Kind::Drum => drum(site, m),
             Kind::HoodedBin => hooded_bin(site, m),
+            Kind::Dumpster => dumpster(site, m),
         }
     }
 
@@ -409,10 +412,181 @@ fn hooded_bin(site: &Site, m: &mut Model) {
     }
 }
 
+/// A green wheeled skip: a tapered body on castors under a rim band and a sloped two-leaf lid,
+/// higher at the back (`-z`), with front ribs, side lifting pockets and a rear push bar.
+fn dumpster(site: &Site, m: &mut Model) {
+    let Ok(b) = site.box3() else {
+        return;
+    };
+    let mut budget = site.budget();
+    let height = b.height();
+    let at = |s: [f32; 3]| b.point_at(s);
+    let body_col = swatch::GREEN.darker(0.28);
+    let dark_col = swatch::GREEN.darker(0.48);
+    let rim_col = swatch::GREEN.darker(0.12);
+    // A chamfered rectangle ring at height share `y`, corners cut by share `c`.
+    let ring = |y: f32, x0: f32, x1: f32, z0: f32, z1: f32, c: f32| {
+        [
+            [x0 + c, y, z0],
+            [x1 - c, y, z0],
+            [x1, y, z0 + c],
+            [x1, y, z1 - c],
+            [x1 - c, y, z1],
+            [x0 + c, y, z1],
+            [x0, y, z1 - c],
+            [x0, y, z0 + c],
+        ]
+        .map(at)
+        .to_vec()
+    };
+    // A chamfered-rectangle loft through `rings` of `[y, x0, x1, z0, z1]`.
+    let loft = |rings: &[[f32; 5]], c: f32| {
+        let rings: Vec<_> = rings
+            .iter()
+            .map(|&[y, x0, x1, z0, z1]| ring(y, x0, x1, z0, z1, c))
+            .collect();
+        Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
+    };
+    // An extrusion along `x` between shares `x0` and `x1` of a `[y, z]` share outline.
+    let extrude_x = |x0: f32, x1: f32, outline: &[[f32; 2]]| {
+        let points: Vec<[f32; 2]> = outline
+            .iter()
+            .map(|&[y, z]| {
+                let p = at([0.0, y, z]);
+                [p[1], p[2]]
+            })
+            .collect();
+        let profile = Profile::poly(&points).ok()?;
+        Solid::extrude(
+            &profile,
+            Axis::X,
+            at([x0, 0.0, 0.0])[0]..at([x1, 0.0, 0.0])[0],
+            Caps::Both,
+        )
+        .ok()
+    };
+    // A smooth tube along `x` at `[y, z]` shares, radius `r` metres.
+    let tube_x = |x0: f32, x1: f32, y: f32, z: f32, r: f32, sides: usize| {
+        let c = at([0.0, y, z]);
+        let rings: Vec<Vec<[f32; 3]>> = [x0, x1]
+            .iter()
+            .map(|&x| {
+                (0..sides)
+                    .map(|k| {
+                        let t = std::f32::consts::TAU * k as f32 / sides as f32;
+                        let (s, co) = t.sin_cos();
+                        [at([x, 0.0, 0.0])[0], c[1] + r * s, c[2] + r * co]
+                    })
+                    .collect()
+            })
+            .collect();
+        Solid::loft(&rings, Caps::Both, SideShading::Smooth).ok()
+    };
+    let box_at = |lo: [f32; 3], hi: [f32; 3]| Box3::try_new(at(lo), at(hi)).ok().map(Solid::box_);
+
+    // The tapered body first, so even a small budget fills the box once the rim and one
+    // castor are in: bottom inset, a mid facet break, then the top under the rim.
+    if let Some(body) = loft(
+        &[
+            [0.14, 0.14, 0.86, 0.16, 0.84],
+            [0.47, 0.09, 0.91, 0.11, 0.89],
+            [0.80, 0.04, 0.96, 0.06, 0.94],
+        ],
+        0.07,
+    ) {
+        m.try_add_solid(&mut budget, body, body_col, Look::Flat);
+    }
+    // The rim band round the top, reaching every side of the box.
+    if let Some(rim) = loft(
+        &[[0.76, 0.0, 1.0, 0.0, 1.0], [0.86, 0.0, 1.0, 0.0, 1.0]],
+        0.06,
+    ) {
+        m.try_add_solid(&mut budget, rim, rim_col, Look::Flat);
+    }
+    // The sloped lid leaves, higher at the back, with a dark gap between them.
+    let back_leaf = [[0.84, 0.02], [1.0, 0.02], [0.945, 0.48], [0.84, 0.48]];
+    if let Some(leaf) = extrude_x(0.04, 0.96, &back_leaf) {
+        m.try_add_solid(&mut budget, leaf, body_col, Look::Flat);
+    }
+    let front_leaf = [[0.84, 0.98], [0.885, 0.98], [0.940, 0.52], [0.84, 0.52]];
+    if let Some(leaf) = extrude_x(0.04, 0.96, &front_leaf) {
+        m.try_add_solid(&mut budget, leaf, body_col, Look::Flat);
+    }
+    if let Some(gap) = box_at([0.045, 0.84, 0.475], [0.955, 0.925, 0.525]) {
+        m.try_add_solid(&mut budget, gap, swatch::BLACK, Look::Flat);
+    }
+    // Four castors: a black wheel under a dark fork block that overlaps the body's foot.
+    let wheel_r = 0.075 * height;
+    for cx in [0.15, 0.85] {
+        for cz in [0.16, 0.84] {
+            let c = at([cx, 0.075, cz]);
+            let sides = 8;
+            let rings: Vec<Vec<[f32; 3]>> = [cx - 0.045, cx + 0.045]
+                .iter()
+                .map(|&x| {
+                    (0..sides)
+                        .map(|k| {
+                            let t = std::f32::consts::TAU * k as f32 / sides as f32;
+                            let (s, co) = t.sin_cos();
+                            [
+                                at([x, 0.0, 0.0])[0],
+                                c[1] + wheel_r * s,
+                                c[2] + wheel_r * co,
+                            ]
+                        })
+                        .collect()
+                })
+                .collect();
+            if let Ok(wheel) = Solid::loft(&rings, Caps::Both, SideShading::Smooth) {
+                m.try_add_solid(&mut budget, wheel, swatch::TYRE, Look::Gouraud);
+            }
+            if let Some(fork) = box_at(
+                [cx - 0.062, 0.09, cz - 0.065],
+                [cx + 0.062, 0.19, cz + 0.065],
+            ) {
+                m.try_add_solid(&mut budget, fork, swatch::NAVY_GREY, Look::Flat);
+            }
+        }
+    }
+    // Two vertical ribs on the front, following the body's taper and standing proud of it.
+    let rib = [[0.22, 0.845], [0.74, 0.915], [0.74, 0.960], [0.22, 0.890]];
+    for x in [0.26, 0.65] {
+        if let Some(rib) = extrude_x(x, x + 0.09, &rib) {
+            m.try_add_solid(&mut budget, rib, dark_col, Look::Flat);
+        }
+    }
+    // Lifting pockets on both sides: a dark slot over a protruding lip bar.
+    for side in [0.0f32, 1.0] {
+        let (inner, outer, lip): (f32, f32, f32) = if side < 0.5 {
+            (0.13, 0.085, 0.075)
+        } else {
+            (0.87, 0.915, 0.925)
+        };
+        let (lo, hi) = (inner.min(outer), inner.max(outer));
+        if let Some(slot) = box_at([lo, 0.435, 0.28], [hi, 0.495, 0.72]) {
+            m.try_add_solid(&mut budget, slot, swatch::BLACK, Look::Flat);
+        }
+        let (lo, hi) = (inner.min(lip), inner.max(lip));
+        if let Some(lip) = box_at([lo, 0.37, 0.24], [hi, 0.435, 0.76]) {
+            m.try_add_solid(&mut budget, lip, dark_col, Look::Flat);
+        }
+    }
+    // The push bar across the back, on arms running into the body's back face.
+    if let Some(bar) = tube_x(0.16, 0.84, 0.70, 0.055, 0.017, 10) {
+        m.try_add_solid(&mut budget, bar, dark_col, Look::Gouraud);
+    }
+    for x in [0.17, 0.80] {
+        if let Some(arm) = box_at([x, 0.665, 0.04], [x + 0.035, 0.735, 0.14]) {
+            m.try_add_solid(&mut budget, arm, dark_col, Look::Flat);
+        }
+    }
+    fallback(b, &mut budget, body_col, m);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     #[test]
@@ -579,6 +753,75 @@ mod tests {
                 "{front:?}: {flap:?}"
             );
         }
+    }
+
+    #[test]
+    fn dumpster_fills_its_box_within_its_budget() {
+        let cases = [recipe_case("dumpster", r#"{ kind = "dumpster" }"#)];
+        check_recipe::<Bin>(
+            &cases,
+            &[(42, 0)],
+            CheckOpts {
+                fit: Bin::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn the_dumpster_drops_nothing_at_its_budget() {
+        let row = r#"{ kind = "dumpster" }"#;
+        let size = [0.84, 0.66, 0.66];
+        let at_budget = row_mesh::<Bin>(row, size, 0, 420);
+        let at_full = row_mesh::<Bin>(row, size, 0, 100_000);
+        assert_eq!(
+            at_budget.triangles.len(),
+            at_full.triangles.len(),
+            "nothing may be dropped at the row's budget of 420"
+        );
+        assert!(at_budget.triangles.len() <= 420);
+    }
+
+    #[test]
+    fn the_dumpster_lid_rises_to_the_back_over_castors_and_front_ribs() {
+        let size = [0.84, 0.66, 0.66];
+        let mesh = row_mesh::<Bin>(r#"{ kind = "dumpster" }"#, size, 0, 420);
+        let body = corners_in(&mesh, swatch::GREEN.darker(0.28));
+        let back_top = body
+            .iter()
+            .filter(|p| p[2] < -0.25)
+            .map(|p| p[1])
+            .fold(0.0f32, f32::max);
+        let front_top = body
+            .iter()
+            .filter(|p| p[2] > 0.25)
+            .map(|p| p[1])
+            .fold(0.0f32, f32::max);
+        assert!(
+            back_top > 0.64,
+            "the lid reaches the top at the back: {back_top}"
+        );
+        assert!(
+            front_top < 0.60,
+            "the lid slopes down to the front: {front_top}"
+        );
+        let tyres = corners_in(&mesh, swatch::TYRE);
+        assert!(
+            tyres.iter().any(|p| p[1] < 0.01),
+            "a castor touches the floor"
+        );
+        let dark = corners_in(&mesh, swatch::GREEN.darker(0.48));
+        assert!(
+            dark.iter()
+                .any(|p| p[2] > 0.27 && p[1] > 0.15 && p[1] < 0.5),
+            "a front rib stands on +z"
+        );
+        assert!(
+            dark.iter()
+                .any(|p| p[2] < -0.27 && p[1] > 0.4 && p[1] < 0.5),
+            "the push bar stands at the back"
+        );
     }
 
     #[test]
