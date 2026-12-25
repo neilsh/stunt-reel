@@ -596,13 +596,7 @@ impl Recipe for Vehicle {
         // A mark on a piece the budget left out would have nothing under it.
         if all && p.kind == Kind::Sedan {
             for mark in car::sedan_marks(&cx) {
-                local.try_decal(
-                    &mut budget,
-                    &mark.frame,
-                    mark.reach,
-                    &mark.ring,
-                    mark.colour,
-                );
+                mark.lay(&mut local, &mut budget);
             }
         }
         // The postal emblem is navy whatever the row's paints are.
