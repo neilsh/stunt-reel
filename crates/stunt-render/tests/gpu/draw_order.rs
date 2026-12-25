@@ -7,7 +7,7 @@
 //!
 //! Each case reads the winning palette index at probe pixels well inside its regions, so a
 //! depth-format or bias change that flips a class at range fails here, on lavapipe, before the
-//! GPU judge runs. Far near-coplanar ties fall to 24-bit depth rounding (#637) and a decal can
+//! GPU judge runs. Far near-coplanar ties fall to depth rounding, 24-bit in the parity look (#637), and a decal can
 //! lose to its own base when backend rounding outgrows its bias (#638), so the coplanar cases
 //! tilt their plane against the camera: a tie that rounds the same at every pixel would pass
 //! with no bias at all.
@@ -457,6 +457,123 @@ fn a_decal_on_a_near_horizontal_facet_wins_over_its_base_near_and_far() {
     assert_decal_wins_over_its_base(flat_plane, [-0.15 / n, 1.0 / n, -0.4 / n], 0);
 }
 
+/// A plane 75 degrees about the vertical, which the camera sees at a shallow angle.
+fn shallow_plane(x: f32, _y: f32) -> f32 {
+    x * 75f32.to_radians().tan()
+}
+
+/// A plane a degree or so off face-on: neighbouring pixels' depths differ by very little, so the
+/// triangulations' interpolation errors are not hidden by a large depth gradient.
+fn nearly_level(x: f32, y: f32) -> f32 {
+    0.017 * x + 0.011 * y
+}
+
+/// In the modern look's float depth, a mark whose triangles differ from its base's wins at
+/// every range, face-on and shallow. Lavapipe passes this with any constant bias, zero too: it
+/// pins the decal and pushed-back draws there, not the constant's size.
+#[test]
+fn a_modern_decal_wins_over_its_base_face_on_and_shallow() {
+    common::gpu_test(|| {
+        let level: fn(f32, f32) -> f32 = |_, _| 0.0;
+        let tilt = 75f32.to_radians();
+        let views = [
+            ("face-on", level, [0.0, 0.0, 1.0], 0.2),
+            (
+                "nearly face-on",
+                nearly_level,
+                [-0.017, -0.011, 0.9998],
+                0.2,
+            ),
+            (
+                "shallow",
+                shallow_plane,
+                [-tilt.sin(), 0.0, tilt.cos()],
+                0.1,
+            ),
+        ];
+        for d in [10.0, 100.0, 1000.0] {
+            for (view, plane, normal, scale) in views {
+                for class in [0, SCENERY_PROP] {
+                    let s = scale * d;
+                    let ir = decal_on_base(s, plane, normal, class);
+                    let film = film([0.0, 0.0, d], Vec::new());
+                    let scene = if class == 0 {
+                        FilmScene::with_single_model(film, ir)
+                    } else {
+                        FilmScene::new(film, HashMap::new(), Some(world_of(ir)))
+                    };
+                    let Some(shot) = shoot_in(&scene, Look::Modern) else {
+                        return;
+                    };
+                    let label = format!("{view} at {d} m, class {class}");
+                    // The diamond, shrunk clear of its own edges, as it lands on the page.
+                    let r = 0.55 * s;
+                    let corners = [(0.0, -r), (-r, 0.0), (0.0, r), (r, 0.0)]
+                        .map(|(x, y)| shot.screen([x, y, plane(x, y)]));
+                    let within = |(col, row): (usize, usize)| {
+                        #[expect(
+                            clippy::cast_precision_loss,
+                            reason = "a page is far smaller than 2^24 pixels across"
+                        )]
+                        let (x, y) = (col as f32 + 0.5, row as f32 + 0.5);
+                        let sides = (0..4).map(|k| {
+                            let (ax, ay) = corners[k];
+                            let (bx, by) = corners[(k + 1) % 4];
+                            (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+                        });
+                        sides.clone().all(|side| side > 0.0) || sides.clone().all(|side| side < 0.0)
+                    };
+                    let lost = shot
+                        .covering(BASE)
+                        .into_iter()
+                        .filter(|&p| within(p))
+                        .count();
+                    let won = shot
+                        .covering(DECAL)
+                        .into_iter()
+                        .filter(|&p| within(p))
+                        .count();
+                    assert!(won > 50, "{label}: the decal covers {won} pixels");
+                    assert_eq!(lost, 0, "{label}: the base shows through the decal");
+                }
+            }
+        }
+    });
+}
+
+/// Two world faces 10 cm apart at 1 km, the farther listed second, so drawn first, and keeping a
+/// depth tie:
+/// 24-bit depth holds them on one step (about 60 cm there), so only the modern look's float
+/// depth shows the nearer one (#3519).
+#[test]
+fn the_modern_look_resolves_faces_ten_centimetres_apart_at_a_kilometre() {
+    common::gpu_test(|| {
+        let mut ir = SodModelIr::new("CLOSE_FACES");
+        for (name, z, index) in [("NEAR", 0.0, DECAL), ("FAR", -0.1, BEHIND)] {
+            let first = u32::try_from(ir.vertices.len()).unwrap();
+            // Clockwise from the camera.
+            ir.vertices.extend(
+                [
+                    (-100.0, -100.0),
+                    (-100.0, 100.0),
+                    (100.0, 100.0),
+                    (100.0, -100.0),
+                ]
+                .map(|(x, y)| vertex([x, y, z], [0.0, 0.0, 1.0], index, SCENERY_PROP)),
+            );
+            let indices = [0, 1, 2, 0, 2, 3].map(|i| first + i);
+            push_mesh(&mut ir, name, 4, &indices, false);
+        }
+        let film = film([0.0, 0.0, 1000.0], Vec::new());
+        let scene = FilmScene::new(film, HashMap::new(), Some(world_of(ir)));
+        let Some(shot) = shoot_in(&scene, Look::Modern) else {
+            return;
+        };
+        let expected = [[0.0, 0.0, 0.0], [60.0, 20.0, 0.0], [-60.0, -20.0, 0.0]];
+        assert_winners("modern at 1 km", &shot, &expected.map(|p| (p, DECAL)));
+    });
+}
+
 // ---- A ZLINETO line on a coplanar facet -------------------------------------------------------
 
 const LINE: u8 = 33;
@@ -635,7 +752,7 @@ fn a_tile_within_the_lie_tolerance_wins_over_the_terrain_near_and_far() {
         for ((label, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
             // Snapped onto the ground, a tile 8 cm under it or over it (the tolerance is
             // 10 cm) is drawn after the terrain and wins; 8 cm is far under the 24-bit
-            // depth step at 2 km, so a tile left in the depth test would tie or lose.
+            // depth step at 2 km, so in the 24-bit looks a tile left in the depth test would tie or lose.
             for lift in [-0.08, 0.08] {
                 let Some(shot) = shoot_in(&tile_on_terrain(d, lift), look) else {
                     return;

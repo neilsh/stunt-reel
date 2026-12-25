@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use crate::camera::{CameraGpuResources, SunMap};
 use crate::palette::PaletteLut;
 use crate::pipeline::{PipelineKey, RenderPipelines, sun_depth_pipelines};
-use crate::renderer::{DEPTH_FORMAT, Look, PostChain, RenderOptions};
+use crate::renderer::{Look, PostChain, RenderOptions, depth_format};
 
 thread_local! {
     /// The pipelines of the part being made on this thread; `None` outside [`Prewarm::step`].
@@ -106,7 +106,7 @@ impl Prewarm {
         let pipelines = RenderPipelines::new(
             &self.device,
             self.format,
-            DEPTH_FORMAT,
+            depth_format(self.options.look),
             &self.camera,
             &self.palette,
             PipelineKey::new(self.options.look, self.options.effects),

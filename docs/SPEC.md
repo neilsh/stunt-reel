@@ -40,7 +40,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
   The web player may fly a film's aircraft on our own model, which takes nothing from `STUNT.EXE` ([ADR 0079](adr/0079-the-web-player-can-fly-a-films-plane.md)).
 * **No Authoring GUI Systems & Timeline Scrubbing:** the Set Designer, Prop Placement, Sound Stage and Editing Room DOS interfaces are excluded.
   In Milestone 2, GUI chrome and timeline scrubbing are deferred; playback launches by CLI argument with Space (pause/resume), M (sound on/off) and Esc (quit).
-* **No CPU Software Rasterizer:** GPU rasterization and depth buffering replace Mode 13h span filling, Sutherland-Hodgman CPU clipping and painter/BSP sorting; depth is reversed and infinite in `Depth24Plus` ([ADR 0054][adr0054]).
+* **No CPU Software Rasterizer:** GPU rasterization and depth buffering replace Mode 13h span filling, Sutherland-Hodgman CPU clipping and painter/BSP sorting; depth is reversed and infinite, in `Depth24Plus` ([ADR 0054][adr0054]) but `Depth32Float` in the Modern look ([ADR 0082](adr/0082-the-modern-look-takes-32-bit-depth.md)).
   Under the film's camera the parity look orders actors against each other on the CPU, as `PLAYONE`'s scenery walk does, and the GPU paints them in that order ([ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md)).
   Exceptions that follow `PLAYONE`:
   * inside a shape where at least a tenth of the display-list places are spheres, depth follows the display list, not geometry ([ADR 0056](adr/0056-sphere-shapes-are-drawn-in-list-order.md));
@@ -85,7 +85,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
 #### [I5] Coplanar Decal Resolution
 
   * *Decoder:* a polygon coplanar with an earlier polygon of its shape's stream (runway markings, insignias, roundels) is a decal: matched by its front normal (the side `FrontFace::Cw` keeps) against the stream's earlier polygons as decoded, flagged, and left where it lies; `SodModelIr` carries no decal offset ([ADR 0046](adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md)).
-  * *Phase 2 (`wgpu` Engine):* decals draw after all base geometry, in stream order, with `GreaterEqual` (nearer is larger), depth bias toward the viewer (`DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 }`, [ADR 0054][adr0054]) and no depth write, so a later coplanar decal covers an earlier one.
+  * *Phase 2 (`wgpu` Engine):* decals draw after all base geometry, in stream order, with `GreaterEqual` (nearer is larger), depth bias toward the viewer (`DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 }`, [ADR 0054][adr0054]; the Modern look's constant is 32, [ADR 0082](adr/0082-the-modern-look-takes-32-bit-depth.md)) and no depth write, so a later coplanar decal covers an earlier one.
     Before it, the decals' depth alone is drawn with the bias turned away from the viewer, so a decal that overhangs its base or has none hides what is drawn later behind it ([ADR 0080][adr0080]); ground shadows, painted actors, lines that bound no face and world decal outlines write none there.
     Outlines follow their fills per fan in a shape and per slice in the world; ungated world decals share one `WORLD_DECAL` node, whose outlines follow all fills of each draw slice.
     World decal outlines are a line list, which wgpu cannot bias, so they compare `GreaterEqual` unbiased and can lose pixels to a base in their plane.

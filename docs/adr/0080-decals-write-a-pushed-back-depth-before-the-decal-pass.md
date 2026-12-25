@@ -6,6 +6,7 @@ accepted 2026-12-24 for [#1728](https://github.com/neilsh/stunt-reel/issues/1728
 The owner chose that day to apply it in the Mode 13h look too, although the change does not pass the adoption rule there ([comment](https://github.com/neilsh/stunt-reel/issues/1728#issuecomment-8026143333)).
 Amends [ADR 0046](0046-coplanar-decals-are-drawn-in-an-ordered-pass.md): its decal pass still writes no depth, but a draw before it does, which ends its overhang consequence.
 Amends `[I5]` Phase 2 of [`SPEC.md`](../SPEC.md).
+Amended 2026-12-25 by [ADR 0082](0082-the-modern-look-takes-32-bit-depth.md): the constant is -32 in the modern look.
 
 ## Context
 

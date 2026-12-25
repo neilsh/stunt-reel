@@ -1,0 +1,37 @@
+# The modern look takes 32-bit depth
+
+## Status
+
+accepted 2026-12-25 for [#3519](https://github.com/neilsh/stunt-reel/issues/3519).
+Amends [ADR 0054](0054-depth-is-reversed-and-infinite.md): its `Depth24Plus` now holds for the Mode 13h and diagnostic looks only.
+Amends [ADR 0080](0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md): the constant of its pushed-back draw is -32 in the modern look.
+
+## Context
+
+With reversed depth and a 0.1 m near plane, one step of a 24-bit fixed-point buffer is about 60 cm at 1 km (ADR 0054), so close surfaces on a distant model cannot be told apart, and [#3519](https://github.com/neilsh/stunt-reel/issues/3519) reports them swapping from frame to frame in the modern look.
+ADR 0054 kept 24 bits because with `Depth32Float` lavapipe and the RTX 4070 disagreed on more pixels of the scored look.
+The modern look is never scored.
+
+## Decision
+
+* **The depth format follows the look** (`depth_format`): `Depth32Float` in the modern look, `Depth24Plus` in the other two.
+* **The modern look has its own `[I5]` constant**, 32 in place of 2, for both the decal pass and ADR 0080's pushed-back draw.
+  In a float buffer a constant step is `2^(e - 23)` of the triangle's largest depth, so for a triangle lying wholly at 1 km, 2 would be about 0.15 mm and 32 a few millimetres, and at 10 m 32 is a few hundredths of a millimetre (worked out from the format, not measured).
+  The slope term stays 2.
+
+## Considered Options
+
+* **32 bits in every look**: rejected for the reason ADR 0054 gives.
+* **Keep the constant at 2**: on lavapipe the decal tests pass with any constant tried from 0 to 128, so they do not choose one.
+  32 is what ADR 0054's float trial used, set from a rounding bound: that trial drew the same index planes on the RTX 4070 with 2, 16 and 64 on the ticks it sampled, under the parity look and a 0.5 m near plane ([journal](../../work/2026-11/637_reversed-z/journal.md#2026-11-16-the-decal-bias-constant-on-single-ticks)).
+
+## Consequences
+
+* Seen face-on, a decal that lies behind its base is forgiven by far less at distance in the modern look than before (a few millimetres at 1 km, not about 1.2 m); on a tilted face the slope term, unchanged, forgives more.
+* Coplanar faces that are not decals no longer tie by falling on one step, where the draw order settled them, so which one wins depends on the float depth of each pixel.
+  The game's own shapes and scenery flicker or change colour in places in the modern look, most likely on such faces: on LAND, a hangar's back wall breaks into stripes around tick 400 to 408 and turns dark green at 419, and a fighter's underside shows a toothed edge (stills on lavapipe, 960x720, 2026-12-25).
+  The owner accepted this; [#3532](https://github.com/neilsh/stunt-reel/issues/3532) tracks it.
+  Elsewhere in the same stills some edges come out cleaner; 71 of 84 stills differ, none by more than 0.31 % of pixels.
+* The classic look's renders do not change: the planes of all seven reference films are byte-identical.
+* `Depth24Plus` promises at least 24 bits, and a backend may already give it 32-bit float; the gain is where it does not.
+* Speed and a real graphics card are not measured ([#3524](https://github.com/neilsh/stunt-reel/issues/3524)).
