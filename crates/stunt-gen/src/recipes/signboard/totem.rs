@@ -7,11 +7,6 @@ use super::Scheme;
 use crate::prelude::*;
 use crate::solid::{SideShading, taper_box};
 
-/// The tan scheme's cedar wood.
-const CEDAR: Colour = Colour::rgb(0xb4, 0x84, 0x70);
-/// The paler cedar of the person's arms, hands and knees, so they read against the body.
-const CEDAR_LIGHT: Colour = Colour::rgb(0xcd, 0x96, 0x73);
-
 /// The pole's centre across the box.
 const CENTRE_X: f32 = 0.5;
 /// The pole's centre through the box.
@@ -22,10 +17,20 @@ const CENTRE_Z: f32 = 0.40;
 struct SchemeColours {
     /// The cedar wood.
     cedar: Colour,
+    /// The paler cedar of the person's arms, hands and knees.
+    cedar_light: Colour,
     /// The dark cedar.
     dark_cedar: Colour,
-    /// The teal paint.
+    /// The accent paint.
     teal: Colour,
+    /// The bear head and wing backing.
+    head: Colour,
+    /// The thunderbird head, body and wing white.
+    body_white: Colour,
+    /// The red feather paint.
+    feather: Colour,
+    /// The beak gold paint.
+    beak: Colour,
 }
 
 /// The flat front face's `z` share of a hexagonal ring point.
@@ -231,10 +236,19 @@ const LOWER_WING: [[f32; 2]; 7] = [
     [0.29, 0.430],
     [0.36, 0.400],
 ];
+/// The crowned style's small pale wing near the top, the left one.
+const CROWN_WING: [[f32; 2]; 6] = [
+    [0.41, 0.86],
+    [0.30, 0.87],
+    [0.20, 0.93],
+    [0.24, 0.885],
+    [0.30, 0.84],
+    [0.41, 0.83],
+];
 
 /// Adds the thunderbird's hooked beak: diamond sections that narrow and drop from the face to
 /// a tip at the front of the box.
-fn add_beak(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+fn add_beak(bounds: Box3, budget: &mut Budget, m: &mut Model, cols: &SchemeColours) {
     // Each section is its half width and its top, side and bottom heights at one depth.
     let rings: Vec<Vec<[f32; 3]>> = [
         (0.042f32, 0.915, 0.868, 0.830, 0.68f32),
@@ -256,7 +270,7 @@ fn add_beak(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     })
     .collect();
     if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
-        m.try_add_solid(budget, solid, swatch::GOLD, Look::Flat);
+        m.try_add_solid(budget, solid, cols.beak, Look::Flat);
     }
 }
 
@@ -280,12 +294,12 @@ fn add_wing_paint(
         ([0.44, 0.47], [0.465, 0.495], [0.49, 0.517]),
         ([0.31, 0.34], [0.285, 0.315], [0.258, 0.290]),
     ] {
-        add_plate(bounds, budget, m, Axis::Z, &white, white_z, swatch::WHITE);
+        add_plate(bounds, budget, m, Axis::Z, &white, white_z, cols.body_white);
         // Five long feather bars, narrow triangles with a pointed bottom.
         for cx in [0.375f32, 0.325, 0.275, 0.225, 0.175] {
             let c = mx(cx);
             let bar = [[c - 0.016, 0.728], [c + 0.016, 0.728], [c, 0.668]];
-            add_plate(bounds, budget, m, Axis::Z, &bar, detail_z, swatch::RED);
+            add_plate(bounds, budget, m, Axis::Z, &bar, detail_z, cols.feather);
         }
         // Three leading-edge ovals, each with a black dot proud of it.
         for cx in [0.36f32, 0.27, 0.18] {
@@ -319,14 +333,54 @@ pub(super) fn build(
     budget: &mut Budget,
     m: &mut Model,
     scheme: Scheme,
-    _style: super::Style,
+    style: super::Style,
 ) {
     let cols = match scheme {
-        Scheme::Tan | Scheme::Sage | Scheme::Moss | Scheme::Crimson => SchemeColours {
-            cedar: CEDAR,
+        Scheme::Tan => SchemeColours {
+            cedar: Colour::rgb(0xb4, 0x84, 0x70),
+            cedar_light: Colour::rgb(0xcd, 0x96, 0x73),
             dark_cedar: swatch::DARK_WOOD,
             teal: swatch::BLUE,
+            head: swatch::BLACK,
+            body_white: swatch::WHITE,
+            feather: swatch::RED,
+            beak: swatch::GOLD,
         },
+        Scheme::Sage => SchemeColours {
+            cedar: Colour::rgb(150, 160, 180),
+            cedar_light: Colour::rgb(230, 235, 240),
+            dark_cedar: Colour::rgb(81, 85, 102),
+            teal: swatch::RED,
+            head: Colour::rgb(58, 120, 62),
+            body_white: Colour::rgb(230, 235, 240),
+            feather: Colour::rgb(72, 150, 70),
+            beak: swatch::GOLD,
+        },
+        Scheme::Moss => SchemeColours {
+            cedar: Colour::rgb(72, 110, 70),
+            cedar_light: Colour::rgb(110, 140, 90),
+            dark_cedar: Colour::rgb(60, 72, 48),
+            teal: swatch::GOLD,
+            head: Colour::rgb(119, 100, 92),
+            body_white: Colour::rgb(190, 200, 170),
+            feather: Colour::rgb(150, 60, 60),
+            beak: swatch::YELLOW,
+        },
+        Scheme::Crimson => SchemeColours {
+            cedar: Colour::rgb(170, 60, 70),
+            cedar_light: Colour::rgb(200, 90, 90),
+            dark_cedar: Colour::rgb(110, 40, 45),
+            teal: swatch::GOLD,
+            head: Colour::rgb(130, 95, 70),
+            body_white: Colour::rgb(230, 200, 160),
+            feather: Colour::rgb(60, 110, 180),
+            beak: swatch::YELLOW,
+        },
+    };
+    let crowned = match style {
+        super::Style::Paired => false,
+        super::Style::Crowned => true,
+        _ => return,
     };
     // First pieces, spanning the box: plinth, wings, pole core, head, crest, beak.
     // P1. Plinth: tapered frustum reaching z = 0 at its back.
@@ -340,15 +394,7 @@ pub(super) fn build(
         cols.dark_cedar,
     );
     // P2. Both black wings along z.
-    add_plate(
-        bounds,
-        budget,
-        m,
-        Axis::Z,
-        &WING,
-        [0.34, 0.44],
-        swatch::BLACK,
-    );
+    add_plate(bounds, budget, m, Axis::Z, &WING, [0.34, 0.44], cols.head);
     let right_wing = mirrored(&WING);
     add_plate(
         bounds,
@@ -357,7 +403,7 @@ pub(super) fn build(
         Axis::Z,
         &right_wing,
         [0.34, 0.44],
-        swatch::BLACK,
+        cols.head,
     );
     // P3. Pole core.
     add_box_share(
@@ -379,7 +425,7 @@ pub(super) fn build(
         0.91,
         [0.095, 0.30],
         [0.110, 0.30],
-        swatch::WHITE,
+        cols.body_white,
     );
     add_taper(
         bounds,
@@ -388,7 +434,7 @@ pub(super) fn build(
         [0.39, 0.91, 0.10],
         [0.61, 0.95, 0.70],
         [0.114, 0.114, 0.0, 0.0],
-        swatch::WHITE,
+        cols.body_white,
     );
     // P5. Crest and ear tufts with smaller red triangles proud on the front.
     add_taper(
@@ -425,11 +471,11 @@ pub(super) fn build(
             Axis::Z,
             &inner,
             [0.50, 0.55],
-            swatch::RED,
+            cols.feather,
         );
     }
     // P6. Beak.
-    add_beak(bounds, budget, m);
+    add_beak(bounds, budget, m, &cols);
 
     // Thunderbird face on the head front (z = 0.70).
     let patch = [[0.408, 0.915], [0.420, 0.858], [0.478, 0.892]];
@@ -500,7 +546,7 @@ pub(super) fn build(
             [0.5, cy],
             [0.082, 0.007],
             [0.725, 0.755],
-            swatch::RED,
+            cols.feather,
         );
     }
 
@@ -515,7 +561,7 @@ pub(super) fn build(
         0.79,
         [0.075, 0.26],
         [0.095, 0.26],
-        swatch::WHITE,
+        cols.body_white,
     );
     for cx in [0.46f32, 0.54] {
         add_diamond(
@@ -545,7 +591,7 @@ pub(super) fn build(
         [0.45, 0.55],
         [0.675, 0.695],
         [0.64, 0.685],
-        swatch::RED,
+        cols.feather,
     );
     // A black U-shaped outline below the mouth, one plate.
     let u_outline = [
@@ -589,7 +635,7 @@ pub(super) fn build(
             [cx - 0.018, 0.560, 0.45],
             [cx + 0.018, 0.625, 0.75],
             [0.14, 0.14, 0.0, 0.0],
-            swatch::GOLD,
+            cols.beak,
         );
         let claw = [
             [cx - 0.030, 0.570],
@@ -626,7 +672,7 @@ pub(super) fn build(
         0.40,
         [0.105, 0.34],
         [0.125, 0.34],
-        swatch::BLACK,
+        cols.head,
     );
     add_box_share(
         bounds,
@@ -634,7 +680,7 @@ pub(super) fn build(
         m,
         [0.375, 0.40, 0.06],
         [0.625, 0.52, 0.74],
-        swatch::BLACK,
+        cols.head,
     );
     add_taper(
         bounds,
@@ -643,7 +689,7 @@ pub(super) fn build(
         [0.375, 0.52, 0.06],
         [0.625, 0.545, 0.74],
         [0.08, 0.08, 0.0, 0.0],
-        swatch::BLACK,
+        cols.head,
     );
     for (x0, x1) in [(0.375f32, 0.430f32), (0.570, 0.625)] {
         add_box_share(
@@ -652,7 +698,7 @@ pub(super) fn build(
             m,
             [x0, 0.520, 0.36],
             [x1, 0.585, 0.52],
-            swatch::BLACK,
+            cols.head,
         );
     }
     for inner in [
@@ -666,7 +712,7 @@ pub(super) fn build(
             Axis::Z,
             &inner,
             [0.50, 0.55],
-            swatch::RED,
+            cols.feather,
         );
     }
     // Bear face on the front (z = 0.74).
@@ -740,7 +786,7 @@ pub(super) fn build(
         Axis::X,
         &nose,
         [0.455, 0.545],
-        swatch::RED,
+        cols.feather,
     );
     for cx in [0.48f32, 0.52] {
         let nostril = [[cx - 0.009, 0.457], [cx + 0.009, 0.457], [cx, 0.443]];
@@ -762,7 +808,7 @@ pub(super) fn build(
         [0.5, 0.3965],
         [0.11, 0.0285],
         [0.72, 0.765],
-        swatch::RED,
+        cols.feather,
     );
     add_diamond(
         bounds,
@@ -810,37 +856,86 @@ pub(super) fn build(
         );
     }
 
-    // Short lower wings, striped on each face.
-    add_plate(
-        bounds,
-        budget,
-        m,
-        Axis::Z,
-        &LOWER_WING,
-        [0.32, 0.42],
-        swatch::BLACK,
-    );
-    let right_lower = mirrored(&LOWER_WING);
-    add_plate(
-        bounds,
-        budget,
-        m,
-        Axis::Z,
-        &right_lower,
-        [0.32, 0.42],
-        swatch::BLACK,
-    );
-    for left in [true, false] {
-        let mx = |x: f32| if left { x } else { 1.0 - x };
-        for (cx, colour) in [
-            (0.355f32, swatch::RED),
-            (0.315, swatch::WHITE),
-            (0.275, cols.teal),
-        ] {
-            let c = mx(cx);
-            let stripe = [[c - 0.010, 0.480], [c + 0.010, 0.480], [c, 0.435]];
-            add_plate(bounds, budget, m, Axis::Z, &stripe, [0.415, 0.445], colour);
-            add_plate(bounds, budget, m, Axis::Z, &stripe, [0.290, 0.325], colour);
+    // Short lower wings on the paired style, striped on each face; on the crowned style a
+    // small pale pair near the top instead, each with two tiny feather bars on each face.
+    if crowned {
+        add_plate(
+            bounds,
+            budget,
+            m,
+            Axis::Z,
+            &CROWN_WING,
+            [0.34, 0.44],
+            cols.body_white,
+        );
+        let right_crown = mirrored(&CROWN_WING);
+        add_plate(
+            bounds,
+            budget,
+            m,
+            Axis::Z,
+            &right_crown,
+            [0.34, 0.44],
+            cols.body_white,
+        );
+        for left in [true, false] {
+            for bar in [
+                [[0.350, 0.860], [0.370, 0.858], [0.360, 0.842]],
+                [[0.255, 0.888], [0.275, 0.884], [0.265, 0.874]],
+            ] {
+                let placed: Vec<[f32; 2]> = if left { bar.to_vec() } else { mirrored(&bar) };
+                add_plate(
+                    bounds,
+                    budget,
+                    m,
+                    Axis::Z,
+                    &placed,
+                    [0.435, 0.465],
+                    cols.feather,
+                );
+                add_plate(
+                    bounds,
+                    budget,
+                    m,
+                    Axis::Z,
+                    &placed,
+                    [0.315, 0.345],
+                    cols.feather,
+                );
+            }
+        }
+    } else {
+        add_plate(
+            bounds,
+            budget,
+            m,
+            Axis::Z,
+            &LOWER_WING,
+            [0.32, 0.42],
+            cols.head,
+        );
+        let right_lower = mirrored(&LOWER_WING);
+        add_plate(
+            bounds,
+            budget,
+            m,
+            Axis::Z,
+            &right_lower,
+            [0.32, 0.42],
+            cols.head,
+        );
+        for left in [true, false] {
+            let mx = |x: f32| if left { x } else { 1.0 - x };
+            for (cx, colour) in [
+                (0.355f32, cols.feather),
+                (0.315, cols.body_white),
+                (0.275, cols.teal),
+            ] {
+                let c = mx(cx);
+                let stripe = [[c - 0.010, 0.480], [c + 0.010, 0.480], [c, 0.435]];
+                add_plate(bounds, budget, m, Axis::Z, &stripe, [0.415, 0.445], colour);
+                add_plate(bounds, budget, m, Axis::Z, &stripe, [0.290, 0.325], colour);
+            }
         }
     }
 
@@ -880,7 +975,7 @@ pub(super) fn build(
         m,
         [0.415, 0.166, 0.52],
         [0.585, 0.175, 0.86],
-        swatch::GOLD,
+        cols.beak,
     );
     // Torso, front z = 0.74.
     add_frustum_hex(
@@ -904,7 +999,7 @@ pub(super) fn build(
             [cx, 0.142],
             [0.027, 0.020],
             [0.80, 0.90],
-            CEDAR_LIGHT,
+            cols.cedar_light,
         );
     }
     // Pale upper arms along both sides, forearms angled inward to the belly.
@@ -916,7 +1011,7 @@ pub(super) fn build(
             m,
             [arm_x, 0.19, 0.44],
             [arm_x + 0.052, 0.272, 0.70],
-            CEDAR_LIGHT,
+            cols.cedar_light,
         );
         let fore = if left {
             [[0.370, 0.62], [0.412, 0.62], [0.482, 0.83], [0.448, 0.85]]
@@ -930,7 +1025,7 @@ pub(super) fn build(
             Axis::Y,
             &fore,
             [0.190, 0.222],
-            CEDAR_LIGHT,
+            cols.cedar_light,
         );
     }
     // Hands folded on the belly, with dark-cedar finger grooves on the front.
@@ -941,7 +1036,7 @@ pub(super) fn build(
             m,
             [cx - 0.026, 0.195, 0.66],
             [cx + 0.026, 0.232, 0.88],
-            CEDAR_LIGHT,
+            cols.cedar_light,
         );
         for dy in [0.207f32, 0.220] {
             add_rect_z(
@@ -1008,7 +1103,7 @@ pub(super) fn build(
         [0.5, 0.289],
         [0.028, 0.007],
         [0.835, 0.865],
-        swatch::RED,
+        cols.feather,
     );
     // Black hair over the top of the mask, proud of its front.
     let hair = [
@@ -1028,5 +1123,7 @@ pub(super) fn build(
     );
     // The blue paint's level faces are paint, not water.
     let teal = cols.teal.0;
-    m.ground(GroundKind::Plain, |c| c == teal);
+    m.ground(GroundKind::Plain, |c| {
+        c == teal || c == swatch::BLUE.0 || c == swatch::DARK_BLUE.0
+    });
 }

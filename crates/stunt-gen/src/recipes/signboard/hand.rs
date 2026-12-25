@@ -92,9 +92,161 @@ pub(super) fn build(
     budget: &mut Budget,
     m: &mut Model,
     front: Side,
-    _style: super::Style,
+    style: super::Style,
 ) {
     let mirror = front == Side::W;
+    match style {
+        super::Style::Point => point(bounds, budget, m, mirror),
+        super::Style::Thumb => thumb(bounds, budget, m, mirror),
+        _ => {}
+    }
+}
+
+/// One curled finger of the thumbs-up fist: a horizontal tube on the front of the palm at
+/// centre height `y`, its tapered rounded end reaching `tip` on `x`.
+fn curled_finger(bounds: Box3, budget: &mut Budget, m: &mut Model, y: f32, tip: f32, mirror: bool) {
+    add_tube(
+        bounds,
+        budget,
+        m,
+        &[
+            [0.42, y, 0.068, 0.25, 0.66],
+            [tip - 0.16, y, 0.074, 0.27, 0.66],
+            [tip - 0.06, y, 0.066, 0.23, 0.66],
+            [tip, y, 0.024, 0.09, 0.66],
+        ],
+        8,
+        mirror,
+        SKIN,
+        Look::Gouraud,
+        SideShading::Smooth,
+    );
+}
+
+/// Builds the thumbs-up fist into `m`.
+///
+/// The spanning pieces come first (sleeve at `x` 0, top finger at `x` 1, lowest finger at
+/// `y` 0, thumb at `y` 1, cuff buttons at both `z` faces), then the cuff band, palm and the
+/// middle fingers, so a small budget still keeps a fist reaching every side of the box.
+fn thumb(bounds: Box3, budget: &mut Budget, m: &mut Model, mirror: bool) {
+    // 1. Sleeve from `x` 0.00 to 0.18, its first ring standing on the box's cuff end.
+    add_tube(
+        bounds,
+        budget,
+        m,
+        &[
+            [0.0, 0.33, 0.29, 0.48, 0.5],
+            [0.11, 0.33, 0.285, 0.47, 0.5],
+            [0.18, 0.33, 0.27, 0.45, 0.5],
+        ],
+        10,
+        mirror,
+        swatch::DARK_BLUE,
+        Look::Gouraud,
+        SideShading::Smooth,
+    );
+    // 2. The topmost and lowest curled fingers first: they reach `x` 1 and `y` 0.
+    curled_finger(bounds, budget, m, 0.503, 1.0, mirror);
+    curled_finger(bounds, budget, m, 0.074, 0.90, mirror);
+    // 3. The thumb rising from the palm to the top of the box.
+    add_tube(
+        bounds,
+        budget,
+        m,
+        &[
+            [0.40, 0.55, 0.12, 0.21, 0.60],
+            [0.44, 0.74, 0.11, 0.20, 0.60],
+            [0.48, 0.88, 0.10, 0.18, 0.60],
+            [0.56, 0.955, 0.06, 0.11, 0.60],
+        ],
+        8,
+        mirror,
+        SKIN,
+        Look::Gouraud,
+        SideShading::Smooth,
+    );
+    // 4. Cuff buttons standing out of both depth faces to the box's depth sides.
+    let bx = mx(0.21, mirror);
+    for (z0, z1) in [(0.86f32, 1.0f32), (0.14, 0.0)] {
+        m.try_add_solid(
+            budget,
+            rod(
+                bounds.point_at([bx, 0.20, z0]),
+                bounds.point_at([bx, 0.20, z1]),
+                0.065,
+                6,
+            ),
+            swatch::GOLD,
+            Look::Flat,
+        );
+    }
+    // 5. Shirt cuff band over the sleeve's wrist.
+    add_tube(
+        bounds,
+        budget,
+        m,
+        &[[0.17, 0.33, 0.30, 0.50, 0.5], [0.25, 0.33, 0.30, 0.50, 0.5]],
+        10,
+        mirror,
+        swatch::WHITE,
+        Look::Flat,
+        SideShading::Faceted,
+    );
+    // 6. The round palm/fist block behind the fingers.
+    add_tube(
+        bounds,
+        budget,
+        m,
+        &[
+            [0.22, 0.335, 0.20, 0.30, 0.5],
+            [0.34, 0.335, 0.28, 0.38, 0.5],
+            [0.48, 0.335, 0.285, 0.40, 0.5],
+            [0.62, 0.335, 0.26, 0.38, 0.5],
+            [0.74, 0.335, 0.18, 0.30, 0.5],
+        ],
+        10,
+        mirror,
+        SKIN,
+        Look::Gouraud,
+        SideShading::Smooth,
+    );
+    // 7. The two middle curled fingers, stacked between the top and lowest ones.
+    curled_finger(bounds, budget, m, 0.360, 0.97, mirror);
+    curled_finger(bounds, budget, m, 0.217, 0.94, mirror);
+    // 8. The thumb's crease band, just proud of its surface.
+    add_tube(
+        bounds,
+        budget,
+        m,
+        &[
+            [0.442, 0.755, 0.121, 0.211, 0.60],
+            [0.452, 0.785, 0.119, 0.208, 0.60],
+        ],
+        8,
+        mirror,
+        CREASE,
+        Look::Gouraud,
+        SideShading::Smooth,
+    );
+    // 9. Thumbnail plate standing proud of the thumb's front face near its tip.
+    let (na, nb) = (mx(0.470, mirror), mx(0.565, mirror));
+    let outline = [
+        [na.min(nb), 0.835],
+        [na.max(nb), 0.835],
+        [na.max(nb), 0.925],
+        [na.min(nb), 0.925],
+    ];
+    if let Some(solid) = Solid::plate(bounds, Axis::Z, &outline, [0.72, 0.80]) {
+        m.try_add_solid(budget, solid, NAIL, Look::Flat);
+    }
+    // The sleeve's level blue faces are paint, not water.
+    m.ground(GroundKind::Plain, |c| {
+        c == swatch::BLUE.0 || c == swatch::DARK_BLUE.0
+    });
+}
+
+/// Builds the pointing hand into `m`.
+fn point(bounds: Box3, budget: &mut Budget, m: &mut Model, mirror: bool) {
     // 1. Sleeve, its first ring standing exactly on the cuff end of the box.
     add_tube(
         bounds,

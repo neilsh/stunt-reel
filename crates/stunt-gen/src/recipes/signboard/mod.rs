@@ -20,6 +20,8 @@ mod arrow_blade;
 mod braced_board;
 mod hand;
 mod logo_board;
+#[cfg(test)]
+mod marker_tests;
 mod roadside;
 mod target;
 mod totem;
