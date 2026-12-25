@@ -6,6 +6,7 @@
 
 use serde::Deserialize;
 
+use crate::parts::mark::{On, mark, rect};
 use crate::parts::railing::{Railing, railing};
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism};
@@ -113,27 +114,27 @@ fn turbine(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let blade = |outline: &[[f32; 2]], span: [f32; 2]| {
         Solid::plate(bounds, Axis::Z, outline, span).map(pitch)
     };
+    // Blade and red tip meet end to end at share 0.895, so the tip is paint.
     let upper_main: [[f32; 2]; 6] = [
         [0.400, 0.600],
         [0.365, 0.720],
-        [0.430, 0.926],
-        [0.570, 0.926],
+        [0.420, 0.895],
+        [0.580, 0.895],
         [0.635, 0.720],
         [0.600, 0.600],
     ];
     if let Some(solid) = blade(&upper_main, [0.908, 0.924]) {
         m.try_add_solid(budget, solid, swatch::GREY.lighter(0.35), Look::Flat);
     }
-    // The upper blade's red tip, overlapping the blade's top end.
     let upper_tip: [[f32; 2]; 6] = [
-        [0.440, 0.895],
+        [0.420, 0.895],
         [0.445, 0.960],
         [0.475, 1.0],
         [0.525, 1.0],
         [0.555, 0.960],
-        [0.560, 0.895],
+        [0.580, 0.895],
     ];
-    if let Some(solid) = blade(&upper_tip, [0.904, 0.928]) {
+    if let Some(solid) = blade(&upper_tip, [0.908, 0.924]) {
         m.try_add_solid(budget, solid, swatch::RED, Look::Flat);
     }
 
@@ -157,9 +158,9 @@ fn turbine(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 
     // The tail fin at the back of the nacelle, its rear edge on the -z face.
     let fin: [[f32; 2]; 4] = [[0.575, 0.240], [0.685, 0.240], [0.695, 0.0], [0.565, 0.0]];
-    if let Some(solid) = Solid::plate(bounds, Axis::X, &fin, [0.460, 0.540]) {
-        m.try_add_solid(budget, solid, swatch::GREY.lighter(0.35), Look::Flat);
-    }
+    let fin_in = Solid::plate(bounds, Axis::X, &fin, [0.460, 0.540]).is_some_and(|solid| {
+        m.try_add_solid(budget, solid, swatch::GREY.lighter(0.35), Look::Flat)
+    });
 
     // The nacelle: an elliptical loft along z, fat amidships and tapering both ways.
     let nac_rx = 0.34 * w;
@@ -183,17 +184,32 @@ fn turbine(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             .collect()
     })
     .collect();
-    if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Smooth) {
-        m.try_add_solid(budget, solid, swatch::WHITE, Look::Gouraud);
+    if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Smooth)
+        && m.try_add_solid(budget, solid, swatch::WHITE, Look::Gouraud)
+    {
+        // Cooling vents painted on both flanks, on the side of the section above its widest.
+        let mid = bounds.point_at([0.5, HUB_Y, 0.510]);
+        let (sin, cos) = (std::f32::consts::TAU / 12.0).sin_cos();
+        for side in [-1.0f32, 1.0] {
+            let up = [-side * nac_rx * (1.0 - cos), nac_ry * sin, 0.0];
+            let half = side * 0.05 * l;
+            let vents = FaceFrame {
+                o: [mid[0] + side * nac_rx, mid[1], mid[2] + half],
+                u: [0.0, 0.0, -2.0 * half],
+                v: up,
+            };
+            let ring = rect([0.0, 1.0], [0.1, 0.55]);
+            m.try_decal(budget, &vents, 0.1 * nac_rx, &ring, swatch::ASPHALT);
+        }
     }
 
-    // The lower blade and the red tips, each tip overlapping its blade a little.
+    // The lower blade and its red tip.
     let lower_main: Vec<[f32; 2]> = upper_main.iter().map(|&[x, y]| [x, 1.26 - y]).collect();
     if let Some(solid) = blade(&lower_main, [0.908, 0.924]) {
         m.try_add_solid(budget, solid, swatch::GREY.lighter(0.35), Look::Flat);
     }
     let lower_tip: Vec<[f32; 2]> = upper_tip.iter().map(|&[x, y]| [x, 1.26 - y]).collect();
-    if let Some(solid) = blade(&lower_tip, [0.904, 0.928]) {
+    if let Some(solid) = blade(&lower_tip, [0.908, 0.924]) {
         m.try_add_solid(budget, solid, swatch::RED, Look::Flat);
     }
 
@@ -235,10 +251,14 @@ fn turbine(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         m.try_add_solid(budget, solid, swatch::GLASS, Look::Flat);
     }
 
-    // A red band on the fin's rear edge.
-    let fin_tip: [[f32; 2]; 4] = [[0.585, 0.0], [0.675, 0.0], [0.672, 0.042], [0.592, 0.038]];
-    if let Some(solid) = Solid::plate(bounds, Axis::X, &fin_tip, [0.440, 0.560]) {
-        m.try_add_solid(budget, solid, swatch::RED, Look::Flat);
+    // The fin's rear end painted red, on both sides and the edge.
+    if fin_in {
+        let side: [[f32; 2]; 4] = [[0.0, 0.585], [0.0, 0.675], [0.042, 0.672], [0.038, 0.592]];
+        for on in [On::Left(0.46), On::Right(0.54)] {
+            mark(bounds, on, 0.01, &side, swatch::RED).lay(m, budget);
+        }
+        let edge = rect([0.46, 0.54], [0.585, 0.675]);
+        mark(bounds, On::Back(0.0), 0.002, &edge, swatch::RED).lay(m, budget);
     }
 
     // A steel collar band part-way up the tower, proud of its taper there.
@@ -257,13 +277,6 @@ fn turbine(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
     if let Ok(solid) = collar {
         m.try_add_solid(budget, solid, swatch::GREY, Look::Gouraud);
-    }
-
-    // Cooling vents low on both sides of the nacelle.
-    for (lo_x, hi_x) in [(0.800, 0.870), (0.130, 0.200)] {
-        if let Some(b) = bounds.part([lo_x, 0.625, 0.460], [hi_x, 0.645, 0.560]) {
-            m.try_add_solid(budget, Solid::box_(b), swatch::ASPHALT, Look::Flat);
-        }
     }
 
     // The anemometer: a square mast on the nacelle's top, three arms and three cups.
@@ -385,7 +398,7 @@ fn tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         model
     };
 
-    m.try_add(
+    let base = m.try_add(
         budget,
         stage(
             [0.0, DECK[0]],
@@ -395,7 +408,7 @@ fn tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::BRICK,
         ),
     );
-    m.try_add(
+    let white = m.try_add(
         budget,
         stage(
             [DECK[1], 0.60],
@@ -517,28 +530,25 @@ fn tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         railing(Path::new(&corners), spec, swatch::DARK_WOOD),
     );
 
-    // The door under its lintel, and a window on the tower's front and back.
-    let mut door = block(
-        [-0.038, 0.0, 0.26],
-        [0.038, 0.14, 0.335],
-        swatch::FOLIAGE_DARK,
+    // The door and the windows on the tower's front and back are paint; the lintel stands out.
+    if base && let Ok(walls) = Box3::try_new(at(-0.5, 0.0, -0.5), at(0.5, 1.0, 0.5)) {
+        let ring = rect([0.462, 0.538], [0.0, 0.14]);
+        mark(walls, On::Front(0.81), 0.02, &ring, swatch::FOLIAGE_DARK).lay(m, budget);
+    }
+    m.try_add(
+        budget,
+        block([-0.052, 0.14, 0.26], [0.052, 0.165, 0.34], swatch::WALL),
     );
-    door.push(block(
-        [-0.052, 0.14, 0.26],
-        [0.052, 0.165, 0.34],
-        swatch::WALL,
-    ));
-    m.try_add(budget, door);
-    let mut windows = block([-0.024, 0.37, 0.16], [0.024, 0.45, 0.225], swatch::GLASS);
-    windows.push(block(
-        [-0.024, 0.37, -0.385],
-        [0.024, 0.45, -0.32],
-        swatch::GLASS,
-    ));
-    m.try_add(budget, windows);
+    if white && let Ok(walls) = Box3::try_new(at(-0.5, 0.0, -0.5), at(0.5, 1.0, 0.5)) {
+        for on in [On::Front(0.696), On::Back(0.144)] {
+            let ring = rect([0.476, 0.524], [0.37, 0.45]);
+            mark(walls, on, 0.02, &ring, swatch::GLASS).lay(m, budget);
+        }
+    }
     // The fantail that turns the cap into the wind.
+    // The boom stops at the upright's face.
     let mut tail = block(
-        [-0.007, HUB - 0.012, -0.47],
+        [-0.007, HUB - 0.012, -0.455],
         [0.007, HUB + 0.012, TOWER_Z],
         swatch::TRUNK,
     );
