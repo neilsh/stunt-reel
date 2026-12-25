@@ -184,6 +184,7 @@ impl Recipe for Crag {
     const NAME: &'static str = "crag";
     /// Every layout draws whole at 200 triangles; the largest rows come close to it.
     const FLOOR: u32 = 200;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

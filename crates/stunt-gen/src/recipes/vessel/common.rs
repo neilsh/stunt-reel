@@ -264,11 +264,20 @@ pub(super) fn transverse_sail(
     single(solid, colour)
 }
 
-/// A two-sided flat pad with a coloured border and dark centre.
+/// The frame of a sloped face of `b`, from the share points of a corner and of the ends of its
+/// `u` and `v` edges; it faces the way `u` cross `v` does.
 #[must_use]
-pub(super) fn marked_pad(b: Box3, colour: Colour, mark: Colour) -> Model {
-    let mut pad = box_piece(b, 0.22, 0.78, 0.26, 0.29, 0.12, 0.30, colour);
-    pad.push(box_piece(b, 0.25, 0.75, 0.29, 0.30, 0.15, 0.27, mark));
-    pad.push(box_piece(b, 0.30, 0.70, 0.30, 0.31, 0.18, 0.24, colour));
-    pad
+pub(super) fn face_frame(b: Box3, o: [f32; 3], u_end: [f32; 3], v_end: [f32; 3]) -> FaceFrame {
+    let [x, y, z] = o;
+    let corner = at(b, x, y, z);
+    let edge = |[x, y, z]: [f32; 3]| {
+        let [ex, ey, ez] = at(b, x, y, z);
+        let [ox, oy, oz] = corner;
+        [ex - ox, ey - oy, ez - oz]
+    };
+    FaceFrame {
+        o: corner,
+        u: edge(u_end),
+        v: edge(v_end),
+    }
 }
