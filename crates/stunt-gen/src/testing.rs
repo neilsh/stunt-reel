@@ -345,6 +345,8 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
     }
     let mut lo = [f32::INFINITY; 3];
     let mut hi = [f32::NEG_INFINITY; 3];
+    // A decal stands off its face, so it is left out of the bounds.
+    let base = n.saturating_sub(mesh.decals);
     for (index, (corners, paint)) in mesh.triangles.iter().enumerate() {
         assert!(
             *paint == 0 || is_night_face(*paint),
@@ -361,8 +363,10 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
                     value.is_finite(),
                     "{what}: triangle {index} has non-finite vertex {corner:?}"
                 );
-                lo[axis] = lo[axis].min(*value);
-                hi[axis] = hi[axis].max(*value);
+                if index < base {
+                    lo[axis] = lo[axis].min(*value);
+                    hi[axis] = hi[axis].max(*value);
+                }
             }
         }
     }
@@ -422,7 +426,9 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
         }
     }
     if opts.closed_solids {
-        assert!(is_closed(mesh), "{what}: mesh is not closed");
+        let mut base = mesh.clone();
+        base.triangles.truncate(n.saturating_sub(mesh.decals));
+        assert!(is_closed(&base), "{what}: mesh is not closed");
     }
 }
 
@@ -644,6 +650,33 @@ mod tests {
             true,
             "yawed non-square flat Exact fixture",
         );
+    }
+
+    #[test]
+    fn a_decal_on_a_flat_prop_leaves_it_flat() {
+        let ring = [
+            [-2.0, 0.0, -2.0],
+            [2.0, 0.0, -2.0],
+            [2.0, 0.0, 2.0],
+            [-2.0, 0.0, 2.0],
+        ];
+        let mut m = Model::new();
+        m.add(facing(&ring, [0.0, 1.0, 0.0]), [40, 80, 120], Look::Flat);
+        let top = crate::space::FaceFrame {
+            o: [-1.0, 0.0, 1.0],
+            u: [2.0, 0.0, 0.0],
+            v: [0.0, 0.0, -2.0],
+        };
+        let square = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        assert!(m.try_decal(&mut crate::Budget(10), &top, 0.01, &square, [200, 0, 0]));
+        let mesh = m.finish_with(FLAT_EXTENTS, FitMode::Exact);
+        assert!(mesh.triangles.iter().any(|(t, _)| t[0][1] > 0.0), "lifted");
+        let opts = CheckOpts {
+            fit: FitMode::Exact,
+            closed_solids: false,
+            allow_empty: false,
+        };
+        check_mesh(&mesh, &test_site(FLAT_EXTENTS), opts, true, "decal on flat");
     }
 
     #[test]
