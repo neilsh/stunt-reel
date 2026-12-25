@@ -230,62 +230,63 @@ fn flat_vertex(position: [f32; 3], scenery_class: u8) -> SodVertex {
     }
 }
 
+/// The 1280x960 page of `level_film` with one flat placed prop, ours or the game's. `None`
+/// without a GPU.
+fn placed_slab(corners: Vec<[f32; 3]>, ours: bool) -> Option<RenderedPage> {
+    let mesh = SharedMesh {
+        shape: 0x31,
+        authored: ours,
+        vertices: corners
+            .into_iter()
+            .map(|p| flat_vertex(p, SCENERY_PROP))
+            .collect(),
+        indices: vec![0, 1, 2, 0, 2, 3],
+        rank_sphere: None,
+    };
+    let mut ir = SodModelIr::new("WORLD");
+    let identity = glam::Mat4::IDENTITY.to_cols_array();
+    let node = ir.allocate_node(
+        "WORLD_PROP",
+        None,
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 0,
+            index_offset: 0,
+            index_count: 0,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes.push(node);
+    let mut world = world_of(ir);
+    world.unbaked = UnbakedProps {
+        meshes: vec![mesh],
+        nodes: vec![UnbakedNode {
+            node,
+            mesh: 0,
+            pos: [0.0; 3],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        }],
+    };
+    world.bounds = world.unbaked.baked_extent(&world.ir).expect("a prop");
+    let scene = FilmScene::new(level_film(), HashMap::new(), Some(world));
+    let mut test =
+        common::gpu_or_skip_offscreen(&scene, Offscreen::new(1280, 960), options(Look::Modern))?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
 /// A strip 0.6 m wide running away from the eye is foreshortened along its length, not across
-/// it: where it is 10 page pixels wide it has no outline of ours, as a placed prop.
+/// it: where it is 8 page pixels wide it has no outline of ours, as a placed prop.
 #[test]
 fn a_receding_part_of_ours_loses_its_outline_while_still_wide() {
     common::gpu_test(|| {
-        let shot = |ours| {
-            let mesh = SharedMesh {
-                shape: 0x31,
-                authored: ours,
-                vertices: slab(-0.3, 0.3, -200.0, -4.0)
-                    .into_iter()
-                    .map(|p| flat_vertex(p, SCENERY_PROP))
-                    .collect(),
-                indices: vec![0, 1, 2, 0, 2, 3],
-                rank_sphere: None,
-            };
-            let mut ir = SodModelIr::new("WORLD");
-            let identity = glam::Mat4::IDENTITY.to_cols_array();
-            let node = ir.allocate_node(
-                "WORLD_PROP",
-                None,
-                identity,
-                VisibilityCondition::Always,
-                NodeKind::Mesh {
-                    vertex_offset: 0,
-                    vertex_count: 0,
-                    index_offset: 0,
-                    index_count: 0,
-                    is_decal: false,
-                },
-            );
-            ir.root_nodes.push(node);
-            let mut world = world_of(ir);
-            world.unbaked = UnbakedProps {
-                meshes: vec![mesh],
-                nodes: vec![UnbakedNode {
-                    node,
-                    mesh: 0,
-                    pos: [0.0; 3],
-                    base_y: 0.0,
-                    rank_sphere_at: 0,
-                }],
-            };
-            world.bounds = world.unbaked.baked_extent(&world.ir).expect("a prop");
-            let scene = FilmScene::new(level_film(), HashMap::new(), Some(world));
-            let mut test = common::gpu_or_skip_offscreen(
-                &scene,
-                Offscreen::new(1280, 960),
-                options(Look::Modern),
-            )?;
-            Some(test.draw(&scene.frame(0.0)))
-        };
-        let Some(ours) = shot(true) else {
+        let strip = || slab(-0.3, 0.3, -200.0, -4.0);
+        let Some(ours) = placed_slab(strip(), true) else {
             return;
         };
-        let game = shot(false).expect("adapter");
+        let game = placed_slab(strip(), false).expect("adapter");
         // 33 rows below the horizon the strip is about 70 m off.
         let width = |page: &RenderedPage| {
             let w = page.width() as usize;
@@ -296,6 +297,21 @@ fn a_receding_part_of_ours_loses_its_outline_while_still_wide() {
         };
         let (ours, game) = (width(&ours), width(&game));
         assert!(ours > 4 && game >= ours + 2, "ours {ours}, game {game}");
+    });
+}
+
+/// A strip 0.6 m wide across the view, 40 m off and 2 m below the eye, is seen nearly edge-on,
+/// under a page pixel tall: it keeps its outline, as the game's does.
+#[test]
+fn a_part_of_ours_seen_edge_on_keeps_its_outline() {
+    common::gpu_test(|| {
+        let strip = || slab(-5.0, 5.0, -40.3, -39.7);
+        let Some(ours) = placed_slab(strip(), true) else {
+            return;
+        };
+        let game = placed_slab(strip(), false).expect("adapter");
+        assert!(ours.shapes().iter().any(|&word| word != 0), "nothing drawn");
+        assert!(ours.rgba() == game.rgba(), "the outline");
     });
 }
 
@@ -310,7 +326,6 @@ fn a_wide_actor_part_reaching_behind_the_eye_loses_its_outline() {
                 .into_iter()
                 .map(|p| flat_vertex(p, 0))
                 .collect();
-            // Both windings, so it shows however the pipeline takes it.
             ir.indices = vec![0, 1, 2, 0, 2, 3];
             let node = ir.allocate_node(
                 "DECK",

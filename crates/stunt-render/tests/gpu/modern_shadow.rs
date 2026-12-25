@@ -330,6 +330,12 @@ fn a_dropped_outline_leaves_no_lit_fringe_in_the_shadow() {
             "{undarkened} of {} shadow pixels are undarkened",
             shadow.len()
         );
+        // Nor does its mask carry the soft edge past the fill: 4012 pixels darken, 4112 with
+        // the dropped outline in the mask.
+        let darkened = (0..lit.indices().len())
+            .filter(|&n| rgb(&lit, n) != rgb(&unlit, n))
+            .count();
+        assert!(darkened < 4060, "{darkened} pixels darkened");
     });
 }
 

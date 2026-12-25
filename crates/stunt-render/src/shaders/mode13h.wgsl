@@ -919,7 +919,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 }
 
 // An outline of a part of ours is drawn only where the part is at most this many page pixels
-// wide, where it would break up into dots without one (#3518).
+// wide, where it would all but vanish without one (#3518).
 const THIN_PART_PX: f32 = 1.5;
 // The `disc.z` of an outline of ours that `is_dropped_outline` tests by the pixel, and of one it
 // always drops; neither is a sphere's, disc's, block's or lamp's value.
