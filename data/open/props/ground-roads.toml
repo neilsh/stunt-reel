@@ -7,7 +7,6 @@ id = 0x020D
 
 [[prop]]
 id = 0x031C
-generator = "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40"
 
 [[prop]]
 id = 0x041E
@@ -20,7 +19,6 @@ id = 0x0422
 
 [[prop]]
 id = 0x0423
-generator = "flat:plan:grey@p0,32/48,0/12,48/0,48"
 
 [[prop]]
 id = 0x0424
@@ -28,7 +26,6 @@ generator = "flat:triangle:grey"
 
 [[prop]]
 id = 0x042D
-generator = "flat:plan:grey@0-48,0-48:none@p0,16/48,24/0,32:edge@0,2-48,2:edge@0,46-48,46:mark@0,8-36,14-48,18:mark@0,40-36,34-48,30:edge@0,14-44,23:edge@0,34-44,25"
 
 [[prop]]
 id = 0x042E
@@ -58,7 +55,6 @@ generator = "flat:triangle:grey"
 
 [[prop]]
 id = 0x0457
-generator = "flat:plan:grey@p0,0/48,0/48,48/30,30/36,24/42,6/24,12/18,18:none@p24,3/42,3/24,9:none@p45,6/45,24/39,24"
 
 [[prop]]
 id = 0x0461
@@ -163,11 +159,9 @@ id = 0x052F
 
 [[prop]]
 id = 0x0544
-generator = "flat:plan:grey@p0,0/48,0/48,12/43,24/39,30/29,36/19,36/10,30/5,24/0,12:grey@10-19,30-48:field@p10,0/38,0/39,8/36,16/30,22/24,25/18,22/12,16/9,8:edge@11,30-11,48:edge@18,30-18,48:dash@14,31-14,48"
 
 [[prop]]
 id = 0x0545
-generator = "flat:plan:grey@p29,24/48,0/48,30:none@p48,18/48,30/40,26:grey@p0,48/48,48/48,30/40,24/19,24/10,30/5,36:grey@10-19,0-30:field@p10,48/38,48/39,40/36,32/30,26/24,23/18,26/12,32/9,40:edge@11,0-11,24:edge@18,0-18,24:dash@14,0-14,24:dash@48,9-34,27:edge@48,2-30,25:edge@48,17-38,29"
 
 [[prop]]
 id = 0x0546
@@ -189,7 +183,6 @@ id = 0x0566
 
 [[prop]]
 id = 0x056C
-generator = "flat:plan:grey@p0,0/29,0/48,48/19,48:edge@3,0-22,48:edge@25,0-44,48:dash@14,0-33,48"
 
 [[prop]]
 id = 0x0572
@@ -200,7 +193,6 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x064A
-generator = "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46"
 
 [[prop]]
 id = 0x064B

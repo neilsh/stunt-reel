@@ -20,8 +20,44 @@ use crate::prelude::*;
 pub enum Plan {
     /// A town seen from far off: thin streets over bare ground, with roof and tree patches.
     TownGrid,
+    /// A far town's streets over its whole extent, with sparse roofs and trees.
+    FarTownGrid,
     /// A railway bed: ballast, two rails and the sleepers between them only.
     RailBed,
+    /// Concrete with two pale bays (#3453).
+    ConcreteBays,
+    /// A grey square cut by a triangle, with edge and mark lines (#3453).
+    CutJunction,
+    /// A grey hexagon with two cuts (#3453).
+    CutHexagon,
+    /// A grey loop round a field, with edge and dash lines (#3453).
+    GreyFieldLoop,
+    /// The loop above mirrored, with a road out its far side (#3453).
+    GreyFieldMirror,
+    /// Two thin grey bands bending across the tile (#3453).
+    PairedBands,
+    /// The paired bands turned the other way (#3453).
+    PairedBandsTurned,
+    /// A grey and concrete yard with pale pads (#3453).
+    ConcreteYard,
+    /// A grass park crossed by pale paths (#3453).
+    ParkPaths,
+    /// A field yard with a clay diamond and white marks (#3453).
+    DiamondYard,
+    /// A pale yard with a sand strip and a cyan pool (#3453).
+    PoolYard,
+    /// A pale yard with an earth khaki pond (#3453).
+    PondYard,
+    /// The pool yard with a water strip in its pool (#3453).
+    PoolPondYard,
+    /// A lone `8` drawn from two octagonal rings (#3453).
+    NumeralEight,
+    /// Concrete marked out in a grid of white lines (#3453).
+    MarkedConcrete,
+    /// One grey slant filling the tile (#3453).
+    GreySlant,
+    /// Apron and dark tarmac octagons (#3453).
+    ApronOctagons,
 }
 
 /// Which drawn outline a `footprint` tile draws.
@@ -30,12 +66,32 @@ pub enum Plan {
 pub enum Outline {
     /// A pier-side plaza and lawn with two pools and mooring booms.
     PoolSteps,
+    /// An L of ridged roofs over warm paving.
+    LShapedRoofs,
+    /// A wider L of ridged roofs over warm paving.
+    LWideRoofs,
+    /// Three stepped bands of ridged roofs over warm paving.
+    SteppedRoofs,
+    /// A slanted ridged roof beside a triangular lawn.
+    SlantRoofLawn,
+    /// A notched paved block with a lawn and a rimmed pool.
+    NotchPoolLawn,
+    /// Three steps of ridged roofs on warm paving.
+    StepDownRoofs,
+    /// A park lawn with a rimmed pond and grey roads.
+    ParkPond,
+    /// A plant's yards, dark basin and thin lines.
+    PlantYards,
+    /// A dock basin: warm quays round dark water.
+    DockBasin,
+    /// A striped stadium field with white lines and goal boxes.
+    StadiumField,
 }
 
 /// Warm paving, ballast and paving joints.
-const PAVING_WARM: Colour = Colour::rgb(133, 120, 120);
-const BALLAST: Colour = Colour::rgb(92, 80, 80);
-const PAVING_JOINT: Colour = Colour::rgb(150, 136, 134);
+pub(super) const PAVING_WARM: Colour = Colour::rgb(133, 120, 120);
+pub(super) const BALLAST: Colour = Colour::rgb(92, 80, 80);
+pub(super) const PAVING_JOINT: Colour = Colour::rgb(150, 136, 134);
 
 /// The canvas metre point `[x, z]` of the top-view share `(a, b)`.
 fn pt(bounds: Box3, a: f32, b: f32) -> [f32; 2] {
@@ -83,7 +139,10 @@ pub(super) fn paint(bounds: Box3, plan: Option<Plan>, outline: Option<Outline>) 
     match (plan, outline) {
         (Some(Plan::RailBed), _) => rail_bed(bounds),
         (Some(Plan::TownGrid), _) => town_grid(bounds),
+        (Some(Plan::FarTownGrid), _) => far_town_grid(bounds),
+        (Some(plan), _) => super::pieces::paint(bounds, plan),
         (_, Some(Outline::PoolSteps)) => pool_steps(bounds),
+        (_, Some(outline)) => super::footprints::paint(bounds, outline),
         _ => Model::new(),
     }
 }
@@ -244,6 +303,113 @@ fn town_grid(bounds: Box3) -> Model {
         rect(&mut c, bounds, a0, b0, a1, b1, colour);
     }
     for &(a, b) in &TREES {
+        rect(
+            &mut c,
+            bounds,
+            a - 0.007,
+            b - 0.008,
+            a + 0.007,
+            b + 0.008,
+            swatch::FOLIAGE_DARK,
+        );
+    }
+    c.into_model()
+}
+
+/// Horizontal streets of the far town as `(b, a from, a to)`, over the legacy extent.
+const FAR_H_STREETS: [(f32, f32, f32); 8] = [
+    (0.990, 0.313, 0.500),
+    (0.823, 0.313, 0.500),
+    (0.656, 0.146, 0.667),
+    (0.490, 0.000, 1.000),
+    (0.323, 0.000, 1.000),
+    (0.156, 0.146, 0.833),
+    (0.010, 0.479, 0.667),
+    (0.010, 0.146, 0.333),
+];
+
+/// Vertical streets of the far town as `(a, b from, b to)`.
+const FAR_V_STREETS: [(f32, f32, f32); 7] = [
+    (0.990, 0.333, 0.500),
+    (0.823, 0.167, 0.500),
+    (0.656, 0.000, 0.667),
+    (0.490, 0.000, 1.000),
+    (0.323, 0.000, 1.000),
+    (0.177, 0.000, 0.667),
+    (0.010, 0.333, 0.500),
+];
+
+/// Sparse roofs in the far town's blocks, between its streets.
+const FAR_ROOFS: [(f32, f32, f32, f32, Colour); 14] = [
+    (0.050, 0.050, 0.120, 0.090, swatch::ROOF_BROWN),
+    (0.210, 0.050, 0.280, 0.090, swatch::WALL),
+    (0.370, 0.050, 0.440, 0.090, swatch::BRICK),
+    (0.700, 0.050, 0.780, 0.090, swatch::WALL),
+    (0.050, 0.380, 0.120, 0.420, swatch::BRICK),
+    (0.210, 0.380, 0.280, 0.420, swatch::ROOF_BROWN),
+    (0.540, 0.380, 0.610, 0.420, swatch::WALL),
+    (0.700, 0.380, 0.780, 0.420, swatch::BRICK),
+    (0.370, 0.550, 0.440, 0.590, swatch::WALL),
+    (0.540, 0.550, 0.610, 0.590, swatch::ROOF_BROWN),
+    (0.050, 0.710, 0.120, 0.750, swatch::WALL),
+    (0.210, 0.710, 0.280, 0.750, swatch::BRICK),
+    (0.700, 0.900, 0.780, 0.940, swatch::ROOF_BROWN),
+    (0.370, 0.900, 0.440, 0.940, swatch::WALL),
+];
+
+/// The far town: thin streets about 2.4 m wide over bare ground across the legacy
+/// drawing's whole extent, verticals cut at the crossings, with sparse roofs and trees.
+fn far_town_grid(bounds: Box3) -> Model {
+    let [sx, _, sz] = bounds.size();
+    let mut c = Paving::new(bounds);
+    let (ha, hb) = (1.2 / sx, 1.2 / sz);
+    let hband = |b: f32| ((b - hb).max(0.0), (b + hb).min(1.0));
+    let vband = |a: f32| ((a - ha).max(0.0), (a + ha).min(1.0));
+    for &(b, a0, a1) in &FAR_H_STREETS {
+        let (b0, b1) = hband(b);
+        rect(&mut c, bounds, a0, b0, a1, b1, swatch::ROAD);
+    }
+    for &(a, b0, b1) in &FAR_V_STREETS {
+        let (a0, a1) = vband(a);
+        let mut spans = vec![(b0, b1)];
+        for &(hb_c, ha0, ha1) in &FAR_H_STREETS {
+            if a1 < ha0 || a0 > ha1 {
+                continue;
+            }
+            let (cb0, cb1) = hband(hb_c);
+            let (cut0, cut1) = (cb0.max(b0), cb1.min(b1));
+            if cut1 <= cut0 {
+                continue;
+            }
+            spans = spans
+                .iter()
+                .flat_map(|&(s0, s1)| {
+                    let mut out = Vec::new();
+                    if cut0 > s0 {
+                        out.push((s0, cut0.min(s1)));
+                    }
+                    if cut1 < s1 {
+                        out.push((cut1.max(s0), s1));
+                    }
+                    out
+                })
+                .filter(|&(s0, s1)| s1 > s0)
+                .collect();
+        }
+        for (s0, s1) in spans {
+            rect(&mut c, bounds, a0, s0, a1, s1, swatch::ROAD);
+        }
+    }
+    for &(a0, b0, a1, b1, colour) in &FAR_ROOFS {
+        rect(&mut c, bounds, a0, b0, a1, b1, colour);
+    }
+    for &(a, b) in &[
+        (0.25, 0.24),
+        (0.58, 0.24),
+        (0.25, 0.57),
+        (0.74, 0.74),
+        (0.42, 0.74),
+    ] {
         rect(
             &mut c,
             bounds,

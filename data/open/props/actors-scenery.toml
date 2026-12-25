@@ -45,17 +45,14 @@ solid = true
 [[prop]]
 id = 0x02FA
 solid = true
-generator = "scenery:park:pond"
 
 [[prop]]
 id = 0x0301
 solid = true
-generator = "scenery:plant:flat:1"
 
 [[prop]]
 id = 0x0302
 solid = true
-generator = "scenery:plant:flat:1"
 
 [[prop]]
 id = 0x0319

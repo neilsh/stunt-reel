@@ -12,9 +12,11 @@ use crate::prelude::*;
 
 mod bands;
 mod curve;
+mod footprints;
 mod inside;
 mod link;
 mod patches;
+mod pieces;
 mod plan;
 mod plans;
 mod road;

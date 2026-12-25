@@ -1,15 +1,10 @@
 [waived]
 0x0201 = "far draws the game's own far shape, one flat strip where the near 0x0218 cuts a channel with water into it (#3070)"
 0x0217 = "far draws the game's own far shape, one flat strip where the near 0x0216 cuts a channel with water into it (#3070)"
+0x02F8 = "flat reads right beside the game's shape for the town_block, building and flat_tile shapes it replaces (#3453)"
 0x02F9 = "flat reads right beside the game's shape for the building, hangar, town_block shapes it replaces (#2918)"
-0x02FE = "flat reads right beside the game's shape for the building shapes it replaces (#2918)"
-0x031D = "far draws the game's own far shape, two light bays on the same concrete"
 0x04F6 = "far draws the game's own far shape, one plain field, without the path and palms of the near 0x04F7 (#3070)"
-0x054F = "far draws the game's own far shape, two thin lines along the two roads of the near 0x054E (#3070)"
-0x0554 = "far draws the game's own far shape, two thin lines along the two roads of the near 0x0553 (#3070)"
-0x06C8 = "flat plan of the town blocks it replaces, with their streets, roofs and trees as patches (#3198)"
 
 [todo]
-0x02FC = "#3453 redraws the near rows it replaces"
 0x06CE = "#3451 redraws it with flat_tile"
 0x07C5 = "#3451 redraws it with flat_tile"
