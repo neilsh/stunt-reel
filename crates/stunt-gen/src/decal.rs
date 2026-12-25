@@ -20,9 +20,10 @@ const MIN_AREA: f32 = 1e-6;
 /// How far each decal stands off its face, in metres: enough that rounding cannot sink it under
 /// a face cut into other triangles (`research/parity/drawing/truncated-vertices.md` § 3), too
 /// little to see.
-// Trial branch only (#3505): 0.5 mm, main's value, tears on a plane placed kilometres from the
-// island's origin.
-const LIFT: f32 = 2e-2;
+const LIFT: f32 = 5e-4;
+/// Trial branch only (#3505): the plane recipe's stand-off, since [`LIFT`] tears on a plane placed
+/// kilometres from the island's origin.
+const TRIAL_LIFT: f32 = 2e-2;
 /// How far rounding moves a decal's corner, as a share of its coordinates or of one metre.
 const ROUNDING: f32 = 4e-6;
 
@@ -31,6 +32,8 @@ const ROUNDING: f32 = 4e-6;
 pub(crate) struct Decal {
     /// The joint it turns with, as an index into [`Model::joints`].
     pub(crate) joint: Option<usize>,
+    /// Trial branch only (#3505): stands [`TRIAL_LIFT`] off its face, not [`LIFT`].
+    pub(crate) trial: bool,
 }
 
 /// A base face a ring overlaps: where it is, what it looks like and the fragment.
@@ -62,7 +65,19 @@ impl Model {
         ring: &[[f32; 2]],
         colour: impl Into<[u8; 3]>,
     ) -> bool {
-        self.lay(budget, frame, reach, ring, colour.into(), None)
+        self.lay(budget, frame, reach, ring, colour.into(), None, false)
+    }
+
+    /// [`Self::try_decal`] standing [`TRIAL_LIFT`] off its faces (#3505 trial only).
+    pub(crate) fn try_decal_trial(
+        &mut self,
+        budget: &mut Budget,
+        frame: &FaceFrame,
+        reach: f32,
+        ring: &[[f32; 2]],
+        colour: impl Into<[u8; 3]>,
+    ) -> bool {
+        self.lay(budget, frame, reach, ring, colour.into(), None, true)
     }
 
     /// [`Self::try_decal`] with `look` in place of the face's own, such as a window lit at night.
@@ -75,9 +90,10 @@ impl Model {
         colour: Colour,
         look: Look,
     ) -> bool {
-        self.lay(budget, frame, reach, ring, colour.0, Some(look))
+        self.lay(budget, frame, reach, ring, colour.0, Some(look), false)
     }
 
+    #[expect(clippy::too_many_arguments, reason = "trial branch only (#3505)")]
     fn lay(
         &mut self,
         budget: &mut Budget,
@@ -86,6 +102,7 @@ impl Model {
         ring: &[[f32; 2]],
         rgb: [u8; 3],
         look: Option<Look>,
+        trial: bool,
     ) -> bool {
         let hits = self.hits(frame, reach, ring);
         let Some(joint) = hits.first().map(|h| h.joint) else {
@@ -144,7 +161,7 @@ impl Model {
                 face_paint: Vec::new(),
                 look,
                 marks,
-                decal: Some(Decal { joint }),
+                decal: Some(Decal { joint, trial }),
             });
         }
         true
@@ -371,7 +388,12 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
                 mesh,
             );
             for triangle in first..mesh.triangles.len() {
-                shade_as_under(mesh, base, triangle, shaded.look, &mut under);
+                let lift = if shaded.decal.is_some_and(|d| d.trial) {
+                    TRIAL_LIFT
+                } else {
+                    LIFT
+                };
+                shade_as_under(mesh, base, triangle, shaded.look, lift, &mut under);
             }
         }
         if let Some(joint) = part.and_then(|j| joints.get(j))
@@ -396,6 +418,7 @@ fn shade_as_under(
     base: usize,
     at: usize,
     look: Look,
+    lift: f32,
     under: &mut Vec<usize>,
 ) {
     let Some(&(corners, _)) = mesh.triangles.get(at) else {
@@ -461,7 +484,7 @@ fn shade_as_under(
     under.extend(beneath);
     if let Some(triangle) = mesh.triangles.get_mut(at) {
         for corner in &mut triangle.0 {
-            *corner = [0, 1, 2].map(|a| corner[a] + LIFT * normal[a]);
+            *corner = [0, 1, 2].map(|a| corner[a] + lift * normal[a]);
         }
     }
 }

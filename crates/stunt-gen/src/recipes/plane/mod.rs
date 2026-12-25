@@ -654,7 +654,7 @@ mod tests {
             let mut model = base;
             let mut prev_len = base_mesh.triangles.len();
             for (mi, mark) in marks.iter().enumerate() {
-                let added = model.try_decal(
+                let added = model.try_decal_trial(
                     &mut ledger,
                     &mark.frame,
                     mark.reach,

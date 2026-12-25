@@ -1138,7 +1138,7 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
 /// Lays every mark on `m` in order, so a later mark draws over an earlier one.
 pub(super) fn apply(m: &mut Model, budget: &mut Budget, marks: &[Mark]) {
     for mark in marks {
-        let _added = m.try_decal(budget, &mark.frame, mark.reach, &mark.ring, mark.colour);
+        let _added = m.try_decal_trial(budget, &mark.frame, mark.reach, &mark.ring, mark.colour);
     }
 }
 
