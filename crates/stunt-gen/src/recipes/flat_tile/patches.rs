@@ -13,8 +13,6 @@ use crate::prelude::*;
 pub enum Layout {
     /// A field triangle cut across the tile.
     FieldWedge,
-    /// A dark green field with one side slanted.
-    DarkShoulder,
     /// Two short roads along opposite sides.
     TwoStrips,
     /// The paved roundabout, its arms and island.
@@ -59,7 +57,6 @@ impl Layout {
     fn patches(self) -> &'static [&'static str] {
         match self {
             Self::FieldWedge => &["field 0,0 0.5,0 1,0.5 1,1 1,1 0,0"],
-            Self::DarkShoulder => &["dark 0,0 0,0 1,0.5 1,0.5 0.5,1 0,1"],
             Self::TwoStrips => &["road 0,0 0.12,0 0.12,1 0,1", "road 0.88,0 1,0 1,1 0.88,1"],
             Self::Roundabout => &[
                 "road 0.3,0.8 0,0.8 0,0.6 0.3,0.6",
@@ -164,7 +161,6 @@ mod tests {
     fn every_layout_patch_parses() {
         let layouts = [
             Layout::FieldWedge,
-            Layout::DarkShoulder,
             Layout::TwoStrips,
             Layout::Roundabout,
             Layout::BentDiagonals,

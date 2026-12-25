@@ -72,7 +72,7 @@ pub enum Kind {
     Roundabout,
     /// A patch of growth inside a rim of its trim colour.
     Patch,
-    /// Water inside a bank of its trim colour.
+    /// Water in an irregular outline.
     Pool,
     /// A fringed beach mat with a trim diamond.
     Mat,
@@ -362,6 +362,9 @@ impl Recipe for FlatTile {
         let ground_kind = painted || matches!(p.kind, Kind::Field | Kind::Slab);
         if !painted && (p.outline.is_some() || p.trim.is_some()) {
             return refuse("outline and trim belong to the patch, pool and mat kinds");
+        }
+        if p.kind == Kind::Pool && p.trim.is_some() {
+            return refuse("a pool has no trim");
         }
         if ground_kind != p.ground.is_some() {
             return refuse("a patch, pool, mat, field or slab, and only they, name their ground");
@@ -857,7 +860,6 @@ mod tests {
             },
             Kind::Pool => Params {
                 ground: Some(BandColour::Sea),
-                trim: Some(BandColour::Verge),
                 outline: Some(Outline::Reach),
                 ..of(kind)
             },
@@ -948,6 +950,59 @@ mod tests {
             }
         }
         found.unwrap_or_else(|| panic!("no triangle covers {p:?}"))
+    }
+
+    /// The `field`, `slab` and `scene` kinds keep the recipe's rules, the rail bed at the lean
+    /// budget `0x06CE` may spend.
+    #[test]
+    fn fields_slabs_and_scenes_fill_their_boxes() {
+        let ground = |kind, colour| Params {
+            ground: Some(colour),
+            ..of(kind)
+        };
+        let scene = |scene| Params {
+            scene: Some(scene),
+            ..of(Kind::Scene)
+        };
+        let cases = [
+            RecipeCase {
+                label: "field",
+                params: Params {
+                    furrows: true,
+                    ..ground(Kind::Field, BandColour::Sand)
+                },
+                toml: r#"{ kind = "field", ground = "sand", furrows = true }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "slab",
+                params: ground(Kind::Slab, BandColour::Road),
+                toml: r#"{ kind = "slab", ground = "road" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "rail-bed",
+                params: scene(Scene::RailBed),
+                toml: r#"{ kind = "scene", scene = "rail_bed" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "tee",
+                params: scene(Scene::Tee),
+                toml: r#"{ kind = "scene", scene = "tee" }"#,
+                flat: false,
+            },
+        ];
+        check_recipe::<FlatTile>(
+            &cases,
+            // `0x06CE`'s (tris, placed), then an ordinary row's.
+            &[(12, 833), (20, 1)],
+            CheckOpts {
+                fit: FitMode::Exact,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
     }
 
     #[test]
@@ -2029,16 +2084,11 @@ mod tests {
     }
 
     #[test]
-    fn a_pool_is_water_inside_its_bank() {
+    fn a_pool_is_water() {
         let size = [44.0, 0.0, 13.44];
         let bounds = Box3::from_size(size).expect("box");
         let pool = mesh(Kind::Pool, size, 0x0537, 200);
         assert_eq!(colour_at(&pool, at(bounds, 0.8, 0.5)), swatch::SEA.0);
-        assert!(
-            pool.corner_colours
-                .iter()
-                .any(|c| c.contains(&swatch::VERGE.0))
-        );
     }
 
     #[test]

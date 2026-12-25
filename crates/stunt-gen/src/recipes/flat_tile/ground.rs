@@ -398,15 +398,10 @@ impl Outline {
             ],
         }
     }
-
-    /// The rim's width as a share of the box's shorter side.
-    fn rim(self) -> f32 {
-        match self {
-            Self::Reach => 0.07,
-            _ => 0.045,
-        }
-    }
 }
+
+/// A rim's width as a share of the box's shorter side.
+const RIM: f32 = 0.045;
 
 /// Angular clumps of darker growth inside [`Outline::Thicket`].
 const CLUMPS: [&[[f32; 2]]; 3] = [
@@ -494,7 +489,7 @@ pub(super) fn outlined(
         }
         return m;
     };
-    let inner = inset(&outer, outline.rim() * sx.min(sz));
+    let inner = inset(&outer, RIM * sx.min(sz));
     piece(&inner, ground);
     let corners: Vec<([f32; 2], [f32; 2])> =
         outer.iter().copied().zip(inner.iter().copied()).collect();

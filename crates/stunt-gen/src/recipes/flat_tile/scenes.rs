@@ -1,4 +1,4 @@
-//! The named layouts of the `scene`, `patch` and `pool` tiles (#3451), placed by eye.
+//! The named layouts of the `scene` tiles (#3451), placed by eye.
 //!
 //! Points are `x,y` shares of the top view as the prop sheet draws it, `x` rightwards and `y`
 //! downwards.
@@ -34,7 +34,7 @@ const fn flat(paint: &'static [&'static str]) -> Layers {
     }
 }
 
-/// Which scene a `scene` tile draws, or a `mat`'s pattern.
+/// Which scene a `scene` tile draws.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Scene {
@@ -307,8 +307,8 @@ impl Scene {
             ]),
             Self::RailBed => flat(&[
                 "earth 0,0 1,0 1,1 0,1",
-                "dash 0,0.18 1,0.18 1,0.32 0,0.32",
-                "dash 0,0.68 1,0.68 1,0.82 0,0.82",
+                "stone 0,0.18 1,0.18 1,0.32 0,0.32",
+                "stone 0,0.68 1,0.68 1,0.82 0,0.82",
             ]),
             Self::Shrubs => Layers {
                 paint: &["lawn 0,0 1,0 1,1 0,1"],
@@ -743,7 +743,12 @@ pub(super) fn paint(bounds: Box3, scene: Scene) -> Model {
     if scene.is_towel() {
         m.push(tassels(bounds));
     }
-    mark(&mut m);
+    // A towel is cloth and a rail bed is not paving: neither takes a ground pattern.
+    if scene.is_towel() || scene == Scene::RailBed {
+        m.ground(GroundKind::Plain, |_| true);
+    } else {
+        mark(&mut m);
+    }
     m
 }
 
