@@ -30,6 +30,7 @@ The modern look is never scored.
 * Seen face-on, a decal that lies behind its base is forgiven by far less at distance in the modern look than before (a few millimetres at 1 km, not about 1.2 m); on a tilted face the slope term, unchanged, forgives more.
 * Coplanar faces that are not decals no longer tie by falling on one step, where the draw order settled them, so which one wins depends on the float depth of each pixel.
   The game's own shapes and scenery flicker or change colour in places in the modern look, most likely on such faces: on LAND, a hangar's back wall breaks into stripes around tick 400 to 408 and turns dark green at 419, and a fighter's underside shows a toothed edge (stills on lavapipe, 960x720, 2026-12-25).
+  The owner accepted this; [#3532](https://github.com/neilsh/stunt-reel/issues/3532) tracks it.
   Elsewhere in the same stills some edges come out cleaner; 71 of 84 stills differ, none by more than 0.31 % of pixels.
 * The classic look's renders do not change: the planes of all seven reference films are byte-identical.
 * `Depth24Plus` promises at least 24 bits, and a backend may already give it 32-bit float; the gain is where it does not.
