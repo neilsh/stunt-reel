@@ -962,6 +962,7 @@ mod tests {
         ("3E0B", 132),
         ("3E13", 114),
         ("3E1F", 50),
+        ("3E27", 56),
         ("3E28", 440),
         ("3E29", 484),
         ("3E2B", 22),
@@ -1006,6 +1007,14 @@ mod tests {
                     .filter(|corners| corners[0] == swatch::BLACK.0)
                     .count();
                 assert_eq!(drawn, black, "{id} lacks part of its gun");
+                // The wedge tank's own barrel is dark navy, not black.
+                if id == "3E27" {
+                    let barrel = swatch::NAVY_GREY.darker(0.35).0;
+                    assert!(
+                        colours_of(&mesh, false).contains(&barrel),
+                        "{id} lacks its barrel"
+                    );
+                }
             }
         }
     }
