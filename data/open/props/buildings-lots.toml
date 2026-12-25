@@ -7,21 +7,18 @@ id = 0x02C9
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 12.0, 21.0]
 solid = true
-generator = "town_block:1"
 
 [[prop]]
 id = 0x02CB
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 16.0, 21.0]
 solid = true
-generator = "town_block:3"
 
 [[prop]]
 id = 0x02CD
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 16.0, 21.0]
 solid = true
-generator = "town_block:5"
 
 [[prop]]
 id = 0x02CF
@@ -34,14 +31,12 @@ id = 0x02D1
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 24.0, 21.0]
 solid = true
-generator = "town_block:1"
 
 [[prop]]
 id = 0x02D3
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 28.0, 21.0]
 solid = true
-generator = "town_block:3"
 
 [[prop]]
 id = 0x02D5
@@ -60,56 +55,48 @@ id = 0x02D8
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 4.0, 21.0]
 solid = true
-generator = "town_block:0"
 
 [[prop]]
 id = 0x02DA
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 4.0, 21.0]
 solid = true
-generator = "town_block:2"
 
 [[prop]]
 id = 0x02DC
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 4.0, 21.0]
 solid = true
-generator = "town_block:4"
 
 [[prop]]
 id = 0x02DE
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 4.0, 21.0]
 solid = true
-generator = "town_block:6"
 
 [[prop]]
 id = 0x02E0
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 4.0, 21.0]
 solid = true
-generator = "town_block:0"
 
 [[prop]]
 id = 0x02E2
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 4.0, 21.0]
 solid = true
-generator = "town_block:2"
 
 [[prop]]
 id = 0x02E4
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 4.0, 21.0]
 solid = true
-generator = "town_block:4"
 
 [[prop]]
 id = 0x02E6
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 12.0, 21.0]
 solid = true
-generator = "town_block:6"
 
 [[prop]]
 id = 0x0387

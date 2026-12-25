@@ -1,5 +1,5 @@
 # The `kenney` shape pack (ADR 0069, #2401): last in the default order `stunt-gen, people, picks, generated, kenney`, so it
-# draws only the ids no earlier pack covers; the building, town-block, city-tile and wall rows here are behind
+# draws only the ids no earlier pack covers; the building, city-tile and wall rows here are behind
 # a generator or a `stunt-gen` recipe until a user orders `kenney` before `generated`
 # (`--packs stunt-gen,people,picks,kenney,generated`), or before `stunt-gen` too for a recipe.
 # Rows take the form ./picks.toml's header describes.
@@ -320,40 +320,10 @@ models = ["kenney/City Kit - Industrial/Models/GLB format/building-h.glb"]
 id = 0x4097
 models = ["kenney/City Kit - Industrial/Models/GLB format/building-s.glb"]
 
-# Generator-copied town blocks and city tiles (issue #2164): a `split = true` row keeps each prop's
+# Generator-copied city tiles (issue #2164): a `split = true` row keeps each prop's
 # generator mesh but draws each of its building masses as the one of `models` whose proportions fit
-# it best, a wide mass first cut into up to 4 x 4 lots; the ground and plazas stay. Town blocks take
-# Commercial models, other city tiles any of the three kits.
-
-# Town blocks: one low-detail model per mass, as they tile the city.
-
-[[asset]]
-split = true
-lots = 1
-ids = [
-  0x02C8, 0x02C9, 0x02CA, 0x02CB, 0x02CC, 0x02CD, 0x02D0, 0x02D1,
-  0x02D2, 0x02D3, 0x02D7, 0x02D8, 0x02D9, 0x02DA, 0x02DB, 0x02DC,
-  0x02DD, 0x02DE, 0x02DF, 0x02E0, 0x02E1, 0x02E2, 0x02E3, 0x02E4,
-  0x02E5, 0x02E6,
-]
-models = [
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-a.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-b.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-c.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-d.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-e.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-f.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-g.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-h.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-i.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-j.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-k.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-l.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-m.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-n.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-wide-a.glb",
-  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-wide-b.glb",
-]
+# it best, a wide mass first cut into up to 4 x 4 lots; the ground and plazas stay. City tiles take
+# any of the three kits.
 
 # City tiles, compounds and long rows.
 

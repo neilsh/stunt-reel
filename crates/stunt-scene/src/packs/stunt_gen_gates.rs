@@ -183,7 +183,7 @@ fn stunt_gen_pack() -> PackFile {
 }
 
 /// Each recipe row's prop, budget and model as the loader builds it, unrecoloured.
-fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
+pub(super) fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
     let pack = stunt_gen_pack();
     assert!(
         pack.pack.keep_orientation,
@@ -728,6 +728,7 @@ const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
         ("stadium", &[Grass, Sand, Tarmac]),
         ("suspension_bridge", &[Tarmac]),
         ("tower", &[Tarmac]),
+        ("town_block", &[Grass, Tarmac]),
         ("wall", &[Grass, Sand]),
     ]
 };

@@ -727,7 +727,8 @@ fn floor_moved(bias: f32, eye_pos: vec4<f32>, origin: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(eye_pos.xyz + shift, eye_pos.w);
 }
 
-// The depth one place in a display list adds: eight steps of the 24-bit depth buffer. Depth
+// The depth one place in a display list adds: eight steps of a 24-bit depth buffer (the same
+// amount in the modern look's 32-bit float, ADR 0082). Depth
 // is near / distance, so a step spans a distance growing with its square (about 5 cm at
 // 100 m, 5 m at 1 km).
 const RANK_STEP: f32 = 4.8e-7;
@@ -1997,7 +1998,7 @@ const LAMP_GLOW_REACH: f32 = 0.1;
 const LAMP_CORE_PULL: f32 = 0.01;
 // How far, as a share of the core's depth, the depth at a lamp's centre may lie from it with the
 // core still taken to show (`fs_modern_lamp_glow`), and the least such distance: about two steps
-// of the 24-bit depth buffer.
+// of a 24-bit depth buffer (kept as the floor in the modern look's 32-bit float, ADR 0082).
 const LAMP_SEEN_SLACK: f32 = 0.003;
 const LAMP_SEEN_FLOOR: f32 = 1.2e-7;
 // The flicker: the share of `LAMP_CORE` it takes away at its deepest, and its rate in cycles a
@@ -3724,14 +3725,15 @@ const LIGHT_STRENGTH: f32 = 0.6;
 const LIGHT_ABOVE: f32 = 3.0;
 // A surface takes a lamp's light by how it faces the point `LIGHT_LIFT` metres above the lamp (a
 // lamp just off the ground would else only graze it): none from edge-on to turned away, whole
-// from a cosine of `LIGHT_FACING`. Past `LIGHT_FACING_NEAR` metres from the eye the depth is too
-// coarse to tell, and by `LIGHT_FACING_FAR` every surface takes it.
+// from a cosine of `LIGHT_FACING`. Past `LIGHT_FACING_NEAR` metres from the eye the facing is not
+// read from depth (tuned in 24 bits), and by `LIGHT_FACING_FAR` every surface takes it.
 const LIGHT_LIFT: f32 = 1.5;
 const LIGHT_FACING: f32 = 0.4;
 const LIGHT_FACING_NEAR: f32 = 150.0;
 const LIGHT_FACING_FAR: f32 = 400.0;
 // A neighbouring texel lies on the same flat facet when the depth extrapolated through it misses
-// by no more than this share of the depth, or than this many steps of a 24-bit depth buffer; and
+// by no more than this share of the depth, or than this many steps of a 24-bit depth buffer (kept
+// as the floor in the modern look's 32-bit float, ADR 0082); and
 // past this share of the depth a pixel, a difference is a step between surfaces, not a slope.
 const LIGHT_FLAT: f32 = 1e-4;
 const LIGHT_FLAT_STEPS: f32 = 4.0 / 16777216.0;
