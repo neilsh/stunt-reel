@@ -101,7 +101,7 @@ params = { kind = "footbridge" }
    A kind whose pieces do not centre themselves or stand on the floor calls `Model::seat` once everything, lamps and decals included, is in the model.
    Seating never scales: it is for a model built off-centre, not a cure for a wrong size.
    A kind that cannot pass `check_recipe`'s made-up boxes (4 × 6 × 4 m and two long ones) is tested with `testing::check_rows` instead, giving each case its committed rows' boxes and `(tris, placed)`.
-   An `Exact` mesh there is checked as `check_recipe` checks it, for a model too big or off the floor; one too short or off-centre is left to the pack gates, which know the row's `off_size`.
+   An `Exact` mesh there is checked as `check_recipe` checks it: a standing model that is short, or off-centre without reaching more than 5% past a side, passes and is left to the pack gates, which know the row's `off_size`.
 4. Spend the triangle budget with `Model::try_add`; a recipe reads its budget from `site.budget()`, which the loader computes with `stunt_gen::budget(tris, placed)`, where `tris` is the row's in `shapes.csv` and `placed` its `near` there plus its `placed` in `far-shapes.csv`.
    `check_recipe`'s `row_budgets` pairs are those `(tris, placed)` values.
 

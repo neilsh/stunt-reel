@@ -143,7 +143,7 @@ Both legacy bridge bindings, their square-mesh tie entries and the other #2330 r
 
 1. Implement `Recipe` in the recipe's module and add its type to the `register_recipes!` list in [`recipe.rs`](src/recipe.rs), which generates `RECIPES`, `build_row` and `check_row` from that single list.
 2. Write the recipe's unit test with [`testing::check_recipe`](src/testing.rs), giving each row a `RecipeCase { label, params, toml, flat }` and passing `(tris, placed)` pairs for real `budget(tris, placed)` values; `Recipe::FLOOR` and a budget above 2000 are always checked too, and every case's `Recipe::fit` must be `CheckOpts::fit`.
-   `testing::check_rows` runs the same checks only in committed rows' own boxes at their own budgets, for a kind that draws at true size.
+   `testing::check_rows` takes its boxes and budgets from committed rows instead, for a kind that draws at true size; a site under `Recipe::FLOOR` is only checked for aligned corner data, and the below-floor budgets still run.
    Set `flat` only for zero-height props, which the harness checks with zero-height sites; a `FitMode::Exact` mesh is checked in its yawed local box by [`fit.rs`](src/fit.rs): no more than 5% too long or past a side, on the floor, and a flat one on the box's edges; only its row can fault it as short or off-centre.
 3. Keep the recipe's unique behaviour assertions in focused tests beside the shared harness checks.
 `testing` is compiled only under `#[cfg(test)]`, so no test code reaches release or WASM builds.

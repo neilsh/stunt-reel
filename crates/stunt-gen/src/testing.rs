@@ -93,8 +93,9 @@ pub(crate) type RowSite = ([f32; 3], (u32, u32));
 /// recipe or kind that draws at true size: no made-up box, [`Recipe::FLOOR`] or generous budget.
 ///
 /// A site whose budget is under [`Recipe::FLOOR`] is only built and checked for aligned corner
-/// data. An `Exact` mesh is held to what [`check_recipe`] holds it to: a model that is short or
-/// off-centre passes here and is left to the pack gates, which know the row's `off_size`.
+/// data. An `Exact` mesh is held to what [`check_recipe`] holds it to: a standing model that is
+/// short, or off-centre without reaching more than 5% past a side, passes here and is left to the
+/// pack gates, which know the row's `off_size`.
 ///
 /// # Panics
 /// When any assertion fails, or a case has no site.
