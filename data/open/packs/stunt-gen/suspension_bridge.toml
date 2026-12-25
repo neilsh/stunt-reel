@@ -3,13 +3,22 @@
 # Bridge. A cable rises toward +z at yaw 0.
 
 [off_size.cable]
-reason = "A main cable is thinner than its box and hangs under its top."
-x = [0.25, 0.55]
-y = [0.7, 1.0]
+reason = "A main cable is thinner than its box."
+x = [0.25, 0.4]
+
+[off_size.cable_low]
+reason = "A main cable is thinner than its box and climbs short of its top."
+x = [0.25, 0.4]
+y = [0.9, 0.95]
+
+[off_size.centre_span]
+reason = "The centre tie sets the width and the low cable stays under the top."
+x = [0.5, 0.55]
+y = [0.7, 0.75]
 
 [off_size.deck]
-reason = "A far deck has no hand rails or lamps above its kerb."
-y = [0.7, 1.0]
+reason = "A far deck has no hand rails; its lamps mark the top but are not measured."
+y = [0.7, 0.75]
 
 [[recipe]]
 id = 0x0272
@@ -66,53 +75,53 @@ params = { kind = "cable", span = "upper", distance = "mid" }
 [[recipe]]
 id = 0x027A
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 yaw = 2
 params = { kind = "cable", span = "middle", distance = "mid" }
 
 [[recipe]]
 id = 0x027B
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 params = { kind = "cable", span = "middle", distance = "mid" }
 
 [[recipe]]
 id = 0x027C
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 yaw = 2
 params = { kind = "cable", span = "middle", distance = "mid" }
 
 [[recipe]]
 id = 0x027D
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 params = { kind = "cable", span = "middle", distance = "mid" }
 
 [[recipe]]
 id = 0x027E
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 yaw = 2
 params = { kind = "cable", span = "lower", distance = "mid" }
 
 [[recipe]]
 id = 0x027F
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 params = { kind = "cable", span = "lower", distance = "mid" }
 
 [[recipe]]
 id = 0x0280
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 yaw = 2
 params = { kind = "cable", span = "lower", distance = "mid" }
 
 [[recipe]]
 id = 0x0281
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 params = { kind = "cable", span = "lower", distance = "mid" }
 
 [[recipe]]
@@ -195,53 +204,53 @@ params = { kind = "cable", span = "upper", distance = "near" }
 [[recipe]]
 id = 0x02BF
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 yaw = 2
 params = { kind = "cable", span = "middle", distance = "near" }
 
 [[recipe]]
 id = 0x02C0
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 params = { kind = "cable", span = "middle", distance = "near" }
 
 [[recipe]]
 id = 0x02C1
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 yaw = 2
 params = { kind = "cable", span = "middle", distance = "near" }
 
 [[recipe]]
 id = 0x02C2
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 params = { kind = "cable", span = "middle", distance = "near" }
 
 [[recipe]]
 id = 0x02C3
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 yaw = 2
 params = { kind = "cable", span = "lower", distance = "near" }
 
 [[recipe]]
 id = 0x02C4
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 params = { kind = "cable", span = "lower", distance = "near" }
 
 [[recipe]]
 id = 0x02C5
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 yaw = 2
 params = { kind = "cable", span = "lower", distance = "near" }
 
 [[recipe]]
 id = 0x02C6
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 params = { kind = "cable", span = "lower", distance = "near" }
 
 [[recipe]]
@@ -299,53 +308,53 @@ params = { kind = "cable", span = "upper", distance = "far" }
 [[recipe]]
 id = 0x02F0
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 yaw = 2
 params = { kind = "cable", span = "middle", distance = "far" }
 
 [[recipe]]
 id = 0x02F1
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 params = { kind = "cable", span = "middle", distance = "far" }
 
 [[recipe]]
 id = 0x02F2
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 yaw = 2
 params = { kind = "cable", span = "middle", distance = "far" }
 
 [[recipe]]
 id = 0x02F3
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "cable_low"
 params = { kind = "cable", span = "middle", distance = "far" }
 
 [[recipe]]
 id = 0x02F4
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 yaw = 2
 params = { kind = "cable", span = "lower", distance = "far" }
 
 [[recipe]]
 id = 0x02F5
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 params = { kind = "cable", span = "lower", distance = "far" }
 
 [[recipe]]
 id = 0x02F6
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 yaw = 2
 params = { kind = "cable", span = "lower", distance = "far" }
 
 [[recipe]]
 id = 0x02F7
 recipe = "suspension_bridge"
-off_size = "cable"
+off_size = "centre_span"
 params = { kind = "cable", span = "lower", distance = "far" }
 
 [[recipe]]

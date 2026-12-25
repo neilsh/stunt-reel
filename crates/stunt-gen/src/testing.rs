@@ -10,7 +10,7 @@ use stunt_core::contracts::EmissiveMaterial;
 use stunt_core::world::{OpenModelMesh, is_night_face};
 
 use crate::colour::Colour;
-use crate::fit::{FREE, SizeRule, size_faults};
+use crate::fit::{FREE, SizeFault, SizeRule, size_faults};
 use crate::model::{FitMode, Model};
 use crate::recipe::{Recipe, RecipeError, Site};
 use crate::solid::{dot, facet};
@@ -368,12 +368,14 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
             }
         }
         FitMode::Exact => {
-            // The made-up boxes check overhang alone: a short model is its row's business.
+            // The made-up boxes check overhang alone: a standing model that is short or off-centre
+            // there may still suit its row's box.
             let rule = SizeRule {
                 off: [Some([0.0, 1.0 + FREE]); 3],
                 flat,
             };
-            let faults = size_faults(mesh, site.size, &rule);
+            let mut faults = size_faults(mesh, site.size, &rule);
+            faults.retain(|fault| !matches!(fault, SizeFault::Centre { .. }));
             assert!(
                 faults.is_empty(),
                 "{what}: outside Exact box {:?}: {faults:?}",

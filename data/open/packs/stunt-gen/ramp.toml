@@ -4,9 +4,13 @@
 # An overpass's corridor is wider than the original's where needed to clear the 4 m road beneath (#2886).
 
 [off_size.merge]
-reason = "The bank keeps its slope inside a longer box, and `rise` lowers the road."
-y = [0.85, 1.0]
-z = [0.85, 1.0]
+reason = "The bank reaches three half-widths of its exit road."
+z = [0.85, 0.9]
+
+[off_size.merge_low]
+reason = "The bank reaches three half-widths of its exit road, and `rise` lowers the road."
+y = [0.85, 0.9]
+z = [0.85, 0.9]
 
 [[recipe]]
 id = 0x025A                    # two roads up a grass bank merging into one, in from the west, far
@@ -23,7 +27,7 @@ params = { kind = "merge", road = ["w14-21", "w27-34", "e17-31"] }
 [[recipe]]
 id = 0x025C                    # two roads up a grass bank merging into one, in from the west
 recipe = "ramp"
-off_size = "merge"
+off_size = "merge_low"
 params = { kind = "merge", road = ["w14-21", "w27-34", "e17-31"], rise = 50 }
 
 [[recipe]]
@@ -41,7 +45,7 @@ params = { kind = "merge", road = ["e14-21", "e27-34", "w17-31"] }
 [[recipe]]
 id = 0x025F                    # two roads up a grass bank merging into one, in from the east
 recipe = "ramp"
-off_size = "merge"
+off_size = "merge_low"
 params = { kind = "merge", road = ["e14-21", "e27-34", "w17-31"], rise = 50 }
 
 [[recipe]]

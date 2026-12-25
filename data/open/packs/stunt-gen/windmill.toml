@@ -1,6 +1,6 @@
 [off_size.tower]
-reason = "Round sails set the width in a wide box."
-x = [0.65, 1.0]
+reason = "The sails are sized by the box's height, not its width."
+x = [0.65, 0.75]
 
 [[recipe]]
 id = 0x408F                    # tower windmill, sails and door on +z (#2362)

@@ -25,6 +25,8 @@ pub struct SizeRule {
 /// One way a model misses its box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SizeFault {
+    /// The model has no triangles.
+    Empty,
     /// A corner is not finite.
     NonFinite,
     /// The model measures `share` of the box's side along `axis`.
@@ -41,19 +43,25 @@ pub enum SizeFault {
         /// Metres past the box's side.
         past: f32,
     },
+    /// The model's middle is `off` metres from the box's along `axis`.
+    Centre {
+        /// 0 or 2 for the model's `x` or `z`.
+        axis: usize,
+        /// Metres between the two middles.
+        off: f32,
+    },
     /// The model's lowest point is this many metres above the box's floor.
     Floor(f32),
     /// A flat tile is this many metres high.
     Height(f32),
 }
 
-/// How `mesh`, floor-centred as a recipe builds it, misses a prop box of `size` under `rule`;
-/// empty for a mesh with no triangles.
+/// How `mesh`, floor-centred as a recipe builds it, misses a prop box of `size` under `rule`.
 #[must_use]
 pub fn size_faults(mesh: &OpenModelMesh, size: [f32; 3], rule: &SizeRule) -> Vec<SizeFault> {
     let corners = || mesh.triangles.iter().flat_map(|(t, _)| t.iter());
     if mesh.triangles.is_empty() {
-        return Vec::new();
+        return vec![SizeFault::Empty];
     }
     if corners().flatten().any(|v| !v.is_finite()) {
         return vec![SizeFault::NonFinite];
@@ -107,6 +115,10 @@ pub fn size_faults(mesh: &OpenModelMesh, size: [f32; 3], rule: &SizeRule) -> Vec
         if past > (most - 1.0).max(FREE).mul_add(side, SLOP) {
             faults.push(SizeFault::Reach { axis, past });
         }
+        let off = lo.midpoint(hi).abs();
+        if axis != 1 && off > FREE.mul_add(side, SLOP) {
+            faults.push(SizeFault::Centre { axis, off });
+        }
     }
     faults
 }
@@ -151,8 +163,32 @@ mod tests {
         let mesh = spanning([-1.7, 0.0, -5.0], [2.3, 2.0, 5.0]);
         assert!(matches!(
             size_faults(&mesh, BOX, &SizeRule::default())[..],
-            [SizeFault::Reach { axis: 0, .. }]
+            [
+                SizeFault::Reach { axis: 0, .. },
+                SizeFault::Centre { axis: 0, .. }
+            ]
         ));
+    }
+
+    #[test]
+    fn a_small_model_stands_in_the_middle_even_when_its_size_is_declared() {
+        let rule = SizeRule {
+            off: [Some([0.25, 0.55]), None, None],
+            flat: false,
+        };
+        let middle = spanning([-0.6, 0.0, -5.0], [0.6, 2.0, 5.0]);
+        assert!(size_faults(&middle, BOX, &rule).is_empty());
+        let aside = spanning([0.7, 0.0, -5.0], [1.9, 2.0, 5.0]);
+        assert!(matches!(
+            size_faults(&aside, BOX, &rule)[..],
+            [SizeFault::Centre { axis: 0, .. }]
+        ));
+    }
+
+    #[test]
+    fn a_model_with_no_triangles_is_a_fault() {
+        let faults = size_faults(&OpenModelMesh::default(), BOX, &SizeRule::default());
+        assert_eq!(faults, [SizeFault::Empty]);
     }
 
     #[test]

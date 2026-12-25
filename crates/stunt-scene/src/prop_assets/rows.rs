@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use stunt_core::contracts::Activation;
 use stunt_core::world::PropOpenModel;
-use stunt_gen::fit::{FREE, Share};
+use stunt_gen::fit::{FREE, Share, SizeRule};
 
 /// `prop_assets.toml`: island features and the `dress` rows beside a prop's own model.
 #[derive(Deserialize)]
@@ -89,6 +89,23 @@ pub(crate) struct RecipeRow {
     pub(crate) off: [Option<Share>; 3],
 }
 
+/// The recipe of the flat ground tiles, which meet their boxes' sides exactly.
+const FLAT_TILE: &str = "flat_tile";
+
+impl RecipeRow {
+    /// What this row's model is held to in `p`'s box.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the size report (#3538) will read it")
+    )]
+    pub(crate) fn size_rule(&self, p: &PropOpenModel) -> SizeRule {
+        SizeRule {
+            off: self.off,
+            flat: p.flat || self.recipe == FLAT_TILE,
+        }
+    }
+}
+
 /// Why some rows of a file are far bigger or smaller than their boxes, and by how much: the least
 /// and greatest share of the box's side along each axis they miss.
 #[derive(Deserialize)]
@@ -114,18 +131,27 @@ fn excuse_sizes(
         let sound = |[lo, hi]: Share| {
             lo > 0.0 && lo <= hi && hi.is_finite() && (lo < 1.0 - FREE || hi > 1.0 + FREE)
         };
-        if table.reason.trim().is_empty()
-            || shares.iter().all(Option::is_none)
-            || !shares.iter().flatten().all(|&s| sound(s))
-            || !rows.iter().any(|r| r.off_size.as_ref() == Some(name))
-        {
-            return Err(LoadError::message(format!(
-                "off_size.{name} needs a reason, a share range outside the free 5% and a row"
-            )));
-        }
+        let wrong = if table.reason.trim().is_empty() {
+            "has no reason"
+        } else if shares.iter().all(Option::is_none) {
+            "names no axis"
+        } else if !shares.iter().flatten().all(|&s| sound(s)) {
+            "has a share that is not a range reaching past the free 5%"
+        } else if !rows.iter().any(|r| r.off_size.as_ref() == Some(name)) {
+            "excuses no row"
+        } else {
+            continue;
+        };
+        return Err(LoadError::message(format!("off_size.{name} {wrong}")));
     }
     for row in rows {
         if let Some(name) = &row.off_size {
+            if row.recipe == FLAT_TILE {
+                return Err(LoadError::message(format!(
+                    "recipe row {:#06X}: a flat tile's size takes no excuse",
+                    row.id
+                )));
+            }
             let table = tables.get(name).ok_or_else(|| {
                 LoadError::message(format!("recipe row {:#06X}: no off_size.{name}", row.id))
             })?;

@@ -4,9 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use crate::prop_assets::{
-    PackFile, RecipeRow, build_recipe, shape_budgets, snap_distance, snap_index,
-};
+use crate::prop_assets::{PackFile, build_recipe, shape_budgets, snap_distance, snap_index};
 use crate::test_support::{read_props, repo_assets, repo_source, workspace_root};
 use stunt_core::contracts::{GroundKind, MODE_13H_PALETTE, Sheen, WindowMode};
 use stunt_core::island_palette::{GREY_CHROMA, IslandPalette, oklab};
@@ -216,63 +214,35 @@ fn every_stunt_gen_model_fills_its_box_on_the_ground_within_budget() {
             &prop,
             budget,
             &mesh,
-            &size_rule(row, prop.flat),
+            &row.size_rule(&prop),
         ));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// What `row`'s model is held to; `flat` is its prop's.
-pub(crate) fn size_rule(row: &RecipeRow, flat: bool) -> SizeRule {
-    SizeRule {
-        off: row.off,
-        flat: flat || row.recipe == "flat_tile",
-    }
-}
-
-/// Each row that names an `off_size` table misses its box without it, on an axis it declares, and
-/// each declared axis is one some such row misses, so a fixed model drops its excuse.
+/// Every axis a row's `off_size` table declares is one the row's model misses its box on, so a
+/// fixed model drops its excuse and a table excuses no more than its rows need.
 #[test]
 fn every_off_size_is_needed() {
     let pack = stunt_gen_pack();
     let mut stale = Vec::new();
-    let mut axes: BTreeMap<(String, String, usize), bool> = BTreeMap::new();
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         let Some(name) = &row.off_size else { continue };
         let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
-        let faults = size_faults(
-            &mesh,
-            size,
-            &SizeRule {
-                off: [None; 3],
-                ..size_rule(row, prop.flat)
-            },
-        );
-        let mut needed = false;
-        for axis in (0..3).filter(|&a| row.off[a].is_some()) {
-            let hit = faults.iter().any(|f| matches!(f, SizeFault::Size { axis: a, .. } | SizeFault::Reach { axis: a, .. } if *a == axis));
-            needed |= hit;
-            *axes
-                .entry((row.recipe.clone(), name.clone(), axis))
-                .or_default() |= hit;
-        }
-        if !needed {
-            stale.push(format!(
-                "prop {:#06X} no longer needs off_size {name:?}",
-                row.id
-            ));
+        let faults = size_faults(&mesh, size, &SizeRule::default());
+        for axis in (0..3).filter(|&axis| row.off[axis].is_some()) {
+            let missed = faults.iter().any(|fault| {
+                matches!(fault, SizeFault::Size { axis: a, .. } | SizeFault::Reach { axis: a, .. } if *a == axis)
+            });
+            if !missed {
+                stale.push(format!(
+                    "prop {:#06X} does not need off_size {name:?} along {}",
+                    row.id,
+                    ["x", "y", "z"][axis]
+                ));
+            }
         }
     }
-    stale.extend(
-        axes.iter()
-            .filter(|(_, hit)| !**hit)
-            .map(|((recipe, name, axis), _)| {
-                format!(
-                    "{recipe}.toml off_size.{name}: no row needs its {}",
-                    ["x", "y", "z"][*axis]
-                )
-            }),
-    );
     assert!(stale.is_empty(), "{}", stale.join("\n"));
 }
 

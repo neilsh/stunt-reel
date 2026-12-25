@@ -6,7 +6,7 @@
 //! which can only shrink.
 
 use super::pack_names;
-use super::stunt_gen_gates::{size_rule, stunt_gen_pack};
+use super::stunt_gen_gates::stunt_gen_pack;
 use crate::island_features::load_open_models;
 use crate::test_support::{repo_assets, repo_source, workspace_root};
 use std::collections::{BTreeMap, BTreeSet};
@@ -136,7 +136,7 @@ fn every_model_lies_along_its_box() {
                 let rule = rows
                     .get(&p.id)
                     .filter(|_| pack == "stunt-gen")
-                    .map_or_else(SizeRule::default, |r| size_rule(r, p.flat));
+                    .map_or_else(SizeRule::default, |r| r.size_rule(p));
                 if let Some(failure) = exact_placement_error(p, mesh, &rule) {
                     failures.push(format!("{failure} ({pack})"));
                 }
@@ -240,7 +240,7 @@ fn exact_bounds_meshes_place_by_yaw_alone() {
         flat: false,
     };
     let mesh = |yaw_quarters| OpenModelMesh {
-        triangles: vec![([[0.4, 0.0, 1.9], [-0.4, 0.0, 1.9], [0.4, 0.0, 0.6]], 7)],
+        triangles: vec![([[0.4, 0.0, 1.9], [-0.4, 0.0, 1.9], [0.4, 0.0, -1.9]], 7)],
         yaw_quarters,
         exact_bounds: true,
         ..OpenModelMesh::default()
