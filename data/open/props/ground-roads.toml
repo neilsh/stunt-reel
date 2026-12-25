@@ -64,54 +64,42 @@ max = [4.0, 8.05, 16.0]
 
 [[prop]]
 id = 0x04C2
-generator = "flat:apron:tiedown:64x44:5"
 
 [[prop]]
 id = 0x04C3
-generator = "flat:apron:stands:48x80:2"
 
 [[prop]]
 id = 0x04D5
 
 [[prop]]
 id = 0x04DA
-generator = "flat:air:grey@0-48,45-48:grey@0-6,0-48:grey@42-48,0-48:runway@8-19,0-16:grey@8-19,16-48:keys@8-19,25-30:runway@29-40,0-16:grey@29-40,16-48:keys@29-40,25-30"
 
 [[prop]]
 id = 0x04DB
-generator = "flat:air:grey@0-48,0-11:grey@0-7,0-48:grey@18-30,0-48:grey@41-48,0-48:keys@18-30,18-22"
 
 [[prop]]
 id = 0x04DC
-generator = "flat:air:grey@0-6,0-48:grey@42-48,0-48:runway@8-19,0-48:runway@29-40,0-48"
 
 [[prop]]
 id = 0x04DD
-generator = "flat:air:grey@0-6,0-48:grey@42-48,0-48:apron@6-8,0-5:runway@8-19,0-48:runway@29-40,0-48"
 
 [[prop]]
 id = 0x04DE
-generator = "flat:air:grey@0-6,0-48:grey@42-48,0-48:apron@6-8,44-48:grey@14,38-34,20~7:runway@8-19,0-48:runway@29-40,0-48"
 
 [[prop]]
 id = 0x04DF
-generator = "flat:air:grey@0-6,0-48:grey@42-48,0-48:grey@8-40,0-4:grey@19,10-29,30~4:grey@29,10-19,30~4:grey@8-19,0-48:keys@8-19,18-22:grey@29-40,0-48:keys@29-40,18-22"
 
 [[prop]]
 id = 0x04E0
-generator = "flat:air:grey@0-48,44-48:grey@0-7,0-48:grey@41-48,0-48:runway@18-30,0-16:grey@18-30,16-48:keys@18-30,25-30"
 
 [[prop]]
 id = 0x04E1
-generator = "flat:air:grey@0-7,0-48:grey@41-48,0-48:runway@18-30,0-48"
 
 [[prop]]
 id = 0x04E2
-generator = "flat:air:apron@41-48,0-48:apron@39-48,40-48:grey@33-39,0-48:grey@0-6,0-48:grey@3,2-17,20~5:grey@23,25-35,46~6:runway@15-24,0-48"
 
 [[prop]]
 id = 0x04E3
-generator = "flat:air:apron@41-48,0-48:apron@39-41,0-8:grey@33-39,0-48:grey@0-6,0-48:grey@3,46-17,28~5:grey@22,20-36,4~6:runway@15-24,0-48"
 
 [[prop]]
 id = 0x04E7
@@ -127,11 +115,9 @@ id = 0x04F3
 
 [[prop]]
 id = 0x04F4
-generator = "flat:spur:24x128:35-:none:grey@160-320"
 
 [[prop]]
 id = 0x04F5
-generator = "flat:spur:24x128:20+:none:grey@118-272"
 
 [[prop]]
 id = 0x051B
@@ -227,50 +213,39 @@ id = 0x06DC
 
 [[prop]]
 id = 0x0742
-generator = "flat:air:paint@t26/2/0-48,0-48"
 
 [[prop]]
 id = 0x0743
 
 [[prop]]
 id = 0x0746
-generator = "flat:air:paint@t8.L/3/0-48,0-48"
 
 [[prop]]
 id = 0x0747
-generator = "flat:air:paint@t8.R/3/0-48,0-48"
 
 [[prop]]
 id = 0x0748
-generator = "flat:air:grey@0-48,2-7:grey@0-33,0-2:grey@18-27,0-48"
 
 [[prop]]
 id = 0x0749
-generator = "flat:air:grey@0-3,0-48:runway@8-15,0-18:grey@8-15,18-42:keys@8-15,25-30:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48:keys@25-39,25-30"
 
 [[prop]]
 id = 0x074A
-generator = "flat:air:grey@0-3,0-48:runway@8-15,0-48:grey@43-48,0-48:grey@0-48,34-39:runway@25-39,0-48"
 
 [[prop]]
 id = 0x074B
-generator = "flat:air:grey@0-3,0-48:runway@8-15,0-18:grey@8-15,18-48:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48"
 
 [[prop]]
 id = 0x074C
-generator = "flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@3-15,45-48:grey@8-15,36-48:keys@9-14,45-48:runway@25-39,0-48"
 
 [[prop]]
 id = 0x074D
-generator = "flat:air:grey@0-3,0-48:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48"
 
 [[prop]]
 id = 0x074E
-generator = "flat:air:grey@25-34,0-48:grey@0-41,44-48:grey@37-48,35-39:grey@37-41,39-48"
 
 [[prop]]
 id = 0x074F
-generator = "flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@25-39,0-48:keys@25-39,18-22"
 
 [[prop]]
 id = 0x07C1

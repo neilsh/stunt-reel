@@ -2,7 +2,6 @@
 0x02FE = "flat reads right beside the game's shape for the building shapes it replaces (#2918)"
 0x030B = "the far view keeps one flat fill where the near 0x0320 is a panelled slab (#3451)"
 0x031D = "far draws the game's own far shape, two light bays on the same concrete"
-0x04D3 = "the far view keeps one flat fill beside the near 0x04D5 with its wall (#3451)"
 0x054F = "far draws the game's own far shape, two thin lines along the two roads of the near 0x054E (#3070)"
 0x0554 = "far draws the game's own far shape, two thin lines along the two roads of the near 0x0553 (#3070)"
 0x05A1 = "the far view keeps one flat fill where the near 0x031E is a panelled slab (#3451)"

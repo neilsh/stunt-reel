@@ -11,6 +11,7 @@ use serde::Deserialize;
 
 use crate::prelude::*;
 
+mod airfield;
 mod bands;
 mod curve;
 mod fields;
@@ -22,6 +23,7 @@ mod plan;
 mod road;
 mod scenes;
 
+pub use airfield::Plan;
 pub use bands::{Band, BandColour};
 pub use curve::Curve;
 pub use fields::Shape;
@@ -82,6 +84,14 @@ pub enum Kind {
     Slab,
     /// A named layout, some of it standing off the ground.
     Scene,
+    /// An airfield compound, runway, designator or rail yard.
+    Airfield,
+    /// An apron: aircraft stands or tie-downs.
+    Apron,
+    /// A taxiway spur past a runway's end, with a holding position.
+    Spur,
+    /// Grass with a windsock's segmented circle.
+    WindsockCircle,
 }
 
 /// Extras of a flat tile.
@@ -164,6 +174,9 @@ pub struct Params {
     /// Their second colour: a rim, or a mat's panel.
     #[serde(default)]
     pub trim: Option<BandColour>,
+    /// Which layout an `airfield` or `apron` tile draws.
+    #[serde(default)]
+    pub plan: Option<Plan>,
 }
 
 impl Recipe for FlatTile {
@@ -315,6 +328,12 @@ impl Recipe for FlatTile {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
             }
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle => {
+                if let Some(plan) = p.plan {
+                    let mut budget = site.budget();
+                    m.push(airfield::paint(bounds, plan, &mut budget));
+                }
+            }
         }
         m.push(c.into_model());
         m.ground_swatches()
@@ -378,6 +397,13 @@ impl Recipe for FlatTile {
         if matches!(p.kind, Kind::Patch | Kind::Pool) != p.outline.is_some() {
             return refuse("a patch and a pool, and only they, name their outline");
         }
+        if !matches!(
+            p.kind,
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+        ) && p.plan.is_some()
+        {
+            return refuse("plan belongs to the airfield, apron, spur and windsock kinds");
+        }
         if p.dash_count.is_some() && !(p.kind == Kind::Road && has(Feature::Dashes)) {
             return refuse("dash_count belongs to a dashes road");
         }
@@ -402,6 +428,16 @@ impl Recipe for FlatTile {
                 refuse("a curve takes lines and mirror only")
             }
             Kind::Patches if p.layout.is_none() => refuse("a patches tile names its layout"),
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+                if p.plan.is_none() =>
+            {
+                refuse("an airfield, apron, spur or windsock tile names its plan")
+            }
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+                if p.plan.is_some_and(|plan| plan.kind() != p.kind) =>
+            {
+                refuse("the plan belongs to another kind")
+            }
             Kind::Roundabout if p.features != [Feature::Lines] => {
                 refuse("a roundabout names lines for now")
             }
@@ -789,6 +825,7 @@ mod tests {
             scene: None,
             shape: None,
             furrows: false,
+            plan: None,
         }
     }
 
@@ -941,11 +978,8 @@ mod tests {
                 colours.iter().all(|colour| *colour == colours[0]),
                 "triangle {index} has one flat colour"
             );
-            if let Some(existing) = found {
-                assert_eq!(existing, colours[0], "triangles disagree at {p:?}");
-            } else {
-                found = Some(colours[0]);
-            }
+            // The last covering triangle wins, as a later decal draws over its ground.
+            found = Some(colours[0]);
         }
         found.unwrap_or_else(|| panic!("no triangle covers {p:?}"))
     }

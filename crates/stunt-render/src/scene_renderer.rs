@@ -169,7 +169,7 @@ impl PlannedWorld {
     #[must_use]
     pub fn take_from(world: &mut World) -> Self {
         let mesh = world.take_mesh();
-        let (model, source, placements) = plan_stream(world, Some(mesh));
+        let (model, source, placements) = plan_stream(world, Some(mesh), true);
         Self {
             model,
             source,
@@ -971,7 +971,7 @@ impl SceneRenderer {
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
-            let (model, source, placements) = plan_stream(w, taken);
+            let (model, source, placements) = plan_stream(w, taken, prop_layout.is_some());
             let mut world = StreamedWorld::new(model, source);
             world.instanced = prop_layout
                 .as_ref()
@@ -2941,15 +2941,21 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
 
 /// `world` planned for the stream, the source the stream copies from, and where its placements
 /// lie in the mesh, from `taken`, the mesh taken from `world`, or from a copy of `world`'s mesh
-/// when `None`.
+/// when `None`. With `rank`, the un-baked props that tie with another in one plane are ranked
+/// ([`crate::coplanar::push_ranks`]); only instanced draws read the ranks.
 fn plan_stream(
     world: &World,
     taken: Option<WorldMesh>,
+    rank: bool,
 ) -> (GpuModel, StreamSource, WorldPlacements) {
     let (ir, unbaked) = taken.as_ref().map_or((&world.ir, &world.unbaked), |mesh| {
         (&mesh.ir, &mesh.unbaked)
     });
-    let (model, edges, unbaked_slices) = GpuModel::plan_outlined(ir, unbaked, outlines_in_world);
+    let (model, edges, mut unbaked_slices) =
+        GpuModel::plan_outlined(ir, unbaked, outlines_in_world);
+    if rank {
+        unbaked_slices.push_ranks = crate::coplanar::push_ranks(ir, unbaked);
+    }
     let placements = WorldPlacements::new(&ir.nodes, &world.placements);
     // Only the parts the stream reads are copied, never the whole mesh.
     let (vertices, indices, rank_spheres, prop_runs, unbaked) = match taken {
@@ -3467,7 +3473,7 @@ mod tests {
         let streamed = |world: &World, take: bool| {
             let mut world = world.clone();
             let taken = take.then(|| world.take_mesh());
-            let (model, source, placements) = plan_stream(&world, taken);
+            let (model, source, placements) = plan_stream(&world, taken, true);
             let mut list: Vec<GpuMeshSlice> = model.nodes.iter().filter_map(|n| n.mesh).collect();
             let mut stream = WorldStream::default();
             stream
@@ -3662,7 +3668,7 @@ mod tests {
             "props share a slice in order"
         );
 
-        let (model, source, placements) = plan_stream(&world, None);
+        let (model, source, placements) = plan_stream(&world, None, true);
         let cut_source = source.source();
         let (base_node, whole) = model
             .nodes

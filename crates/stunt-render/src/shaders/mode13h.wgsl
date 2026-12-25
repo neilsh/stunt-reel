@@ -192,9 +192,11 @@ struct PropInstance {
     base_y: f32,
     // The copy's shape word, shape id + 1.
     prop_shape: u32,
+    // The share of its distance each vertex is pushed back by, ordering the copies that tie
+    // with another in one plane (`PLANE_PUSH` in `world_instances.rs`).
+    push: f32,
     pad0: u32,
     pad1: u32,
-    pad2: u32,
 }
 
 @group(3) @binding(5) var<storage, read> prop_instances: array<PropInstance>;
@@ -1409,7 +1411,9 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
 // `vs_terrain` for a shared mesh's vertex, one instance a copy.
 @vertex
 fn vs_terrain_instanced(v: SharedVertexInput, @builtin(instance_index) instance: u32) -> TerrainVertexOutput {
-    return terrain_vertex(placed_input(v, prop_instances[instance]));
+    var out = terrain_vertex(placed_input(v, prop_instances[instance]));
+    out.clip_position.z *= 1.0 - prop_instances[instance].push;
+    return out;
 }
 
 // `vs_terrain`'s work.
@@ -2133,7 +2137,9 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
 @vertex
 fn vs_modern_edge_instanced(v: SharedVertexInput, @builtin(instance_index) index: u32) -> ModernEdgeVertexOutput {
     let len = arrayLength(&prop_instances);
-    return modern_edge_vertex(placed_input(v, prop_instances[index % len]), index / len);
+    var out = modern_edge_vertex(placed_input(v, prop_instances[index % len]), index / len);
+    out.clip_position.z *= 1.0 - prop_instances[index % len].push;
+    return out;
 }
 
 // `vs_modern_edge`'s work.

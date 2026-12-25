@@ -129,7 +129,6 @@ solid = true
 [[prop]]
 id = 0x04B9
 solid = true
-generator = "scenery:yard:lines"
 
 [[prop]]
 id = 0x0516

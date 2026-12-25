@@ -65,13 +65,10 @@ STRUCTURE_CATEGORIES = frozenset(
     }
 )
 ROAD_GROUND = (
-    "flat:air",
     "flat:plan:grey",
     "flat:plan:apron",
     "flat:plan:tar",
     "flat:plan:concrete",
-    "flat:apron",
-    "flat:spur",
 )
 AIR_KINDS = frozenset({"helicopter", "balloon", "paraglider"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.

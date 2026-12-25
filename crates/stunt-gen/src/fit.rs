@@ -56,6 +56,44 @@ pub enum SizeFault {
     Height(f32),
 }
 
+impl std::fmt::Display for SizeFault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = |axis: usize| ["x", "y", "z"].get(axis).copied().unwrap_or("?");
+        match *self {
+            Self::Empty => f.write_str("no triangles"),
+            Self::NonFinite => f.write_str("a corner is not finite"),
+            Self::Size { axis, share } => write!(f, "{} is {share:.2} of the box", name(axis)),
+            Self::Reach { axis, past } => {
+                write!(f, "reaches {past:.3} m past the box in {}", name(axis))
+            }
+            Self::Centre { axis, off } => write!(f, "middle {off:.3} m off in {}", name(axis)),
+            Self::Floor(y) => {
+                let side = if y < 0.0 { "below" } else { "above" };
+                write!(f, "lowest point {:.3} m {side} the floor", y.abs())
+            }
+            Self::Height(h) => write!(f, "flat tile {h:.3} m high"),
+        }
+    }
+}
+
+/// The least and greatest corner of `mesh`'s faces, its decals left out, as [`size_faults`]
+/// measures it; infinite and inverted when it has none.
+#[must_use]
+pub fn face_bounds(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
+    let faces = mesh.triangles.len().saturating_sub(mesh.decals);
+    let mut lo = [f32::INFINITY; 3];
+    let mut hi = [f32::NEG_INFINITY; 3];
+    for (corners, _) in mesh.triangles.iter().take(faces) {
+        for corner in corners {
+            for ((lo, hi), &v) in lo.iter_mut().zip(&mut hi).zip(corner) {
+                *lo = lo.min(v);
+                *hi = hi.max(v);
+            }
+        }
+    }
+    (lo, hi)
+}
+
 /// How `mesh`, floor-centred as a recipe builds it, misses a prop box of `size` under `rule`.
 /// Its decals stand off their faces, so they are not measured.
 #[must_use]
@@ -76,14 +114,9 @@ pub fn size_faults(mesh: &OpenModelMesh, size: [f32; 3], rule: &SizeRule) -> Vec
         size
     };
     let mut faults = Vec::new();
-    for (axis, (&side, &off)) in size.iter().zip(&rule.off).enumerate() {
-        let along = || {
-            corners()
-                .take(faces * 3)
-                .filter_map(|p| p.get(axis).copied())
-        };
-        let lo = along().fold(f32::INFINITY, f32::min);
-        let hi = along().fold(f32::NEG_INFINITY, f32::max);
+    let (least_corner, greatest_corner) = face_bounds(mesh);
+    let bounds = least_corner.into_iter().zip(greatest_corner);
+    for (axis, ((&side, &off), (lo, hi))) in size.iter().zip(&rule.off).zip(bounds).enumerate() {
         if axis == 1 {
             if lo.abs() > SLOP {
                 faults.push(SizeFault::Floor(lo));
@@ -198,6 +231,18 @@ mod tests {
         mesh.triangles.extend(decal.triangles);
         mesh.decals = 1;
         assert!(size_faults(&mesh, BOX, &SizeRule::default()).is_empty());
+    }
+
+    #[test]
+    fn a_floor_fault_says_which_side_of_the_floor() {
+        assert_eq!(
+            SizeFault::Floor(-0.05).to_string(),
+            "lowest point 0.050 m below the floor"
+        );
+        assert_eq!(
+            SizeFault::Floor(0.05).to_string(),
+            "lowest point 0.050 m above the floor"
+        );
     }
 
     #[test]

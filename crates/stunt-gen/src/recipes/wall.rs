@@ -15,7 +15,7 @@ use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::parts::cable::strut;
 use crate::prelude::*;
 use crate::recipes::quarter_turned;
-use crate::solid::{BottomCap, PrismSpec, SideShading, facing, prism, taper_box};
+use crate::solid::{BottomCap, PrismSpec, SideShading, cross, dot, facing, prism, taper_box, unit};
 
 /// The wall recipe.
 #[derive(Clone, Copy, Debug)]
@@ -147,12 +147,8 @@ const CHIMNEY_COURSE: Colour = Colour::hex(0x93_6f_55);
 /// The dark fireplace opening.
 const FIREPLACE: Colour = Colour::hex(0x2c_20_20);
 
-/// One painted layer's thickness, in metres.
-const SCENE_THICKNESS: f32 = 0.005;
-/// The gap between successive painted layers, in metres.
-const SCENE_PITCH: f32 = 0.01;
-/// The whole painted stack's depth in metres: four layers at [`SCENE_PITCH`] with one thickness.
-const SCENE_SPAN: f32 = 3.0 * SCENE_PITCH + SCENE_THICKNESS;
+/// How far a face may lie from a painted mark's plane, in metres.
+const PAINT_REACH: f32 = 0.005;
 /// The three peak apex x fractions of the scene width.
 const PEAK_X: [f32; 3] = [0.2, 0.5, 0.8];
 /// The three peak apex y fractions of the scene height.
@@ -177,6 +173,7 @@ const BARRIER_DARK: Colour = Colour::hex(0x44_44_44);
 impl Recipe for Wall {
     const NAME: &'static str = "wall";
     const FLOOR: u32 = 10;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -194,6 +191,7 @@ impl Recipe for Wall {
                 let beams = p.features.contains(&Feature::Beams);
                 let [w, _, l] = bounds.size();
                 quarter_turned(bounds, w > l, m, |b, child| {
+                    let b = shell_frame(b, lawn);
                     ruin_shell(b, style, lawn, &mut budget, child);
                     if beams {
                         fallen_beams(b, &mut budget, child);
@@ -203,7 +201,14 @@ impl Recipe for Wall {
             Kind::RuinArch => ruin_arch(bounds, site.detail(), &mut budget, m),
             Kind::RuinChimney => ruin_chimney(bounds, &mut budget, m),
             Kind::RuinWall => ruin_wall(bounds, &mut budget, m),
-            Kind::PortalHouse => portal_house(bounds, &mut budget, m),
+            Kind::PortalHouse => {
+                let mut spare = budget;
+                if !portal_house(bounds, 0.965, &mut spare, m) {
+                    // A far row cannot buy the cap, so its back wall reaches the top instead.
+                    *m = Model::new();
+                    portal_house(bounds, 1.0, &mut budget, m);
+                }
+            }
             Kind::JerseyBarrier => jersey_barrier(bounds, &mut budget, m),
             Kind::CastleTower => castle_tower(bounds, &mut budget, m),
             Kind::Stone => {
@@ -287,75 +292,82 @@ fn add_box(
     m.try_add_box(budget, bounds.point_at(lo), bounds.point_at(hi), colour);
 }
 
-/// Adds a triangular prism fitted to the metre box `lo` to `hi`.
-fn add_triangle(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
-    let solid = prism(PrismSpec {
-        sides: 3,
-        top_radius: 0.0,
-        phase_radians: PI / 2.0,
-        side_shading: SideShading::Faceted,
-        bottom_cap: BottomCap::Capped,
-    })
-    .fit(lo, hi);
-    add_solid(m, budget, solid, colour);
+/// Paints the flat convex polygon `corners` in `colour` on the faces it lies on, which face the
+/// `out` side of it. Lay it only after those faces went in.
+fn paint(m: &mut Model, budget: &mut Budget, corners: &[[f32; 3]], out: [f32; 3], colour: Colour) {
+    let [o, a, b, ..] = corners else {
+        return;
+    };
+    let edge = |p: &[f32; 3]| [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
+    let mut n = unit(cross(edge(a), edge(b)));
+    if dot(n, out) < 0.0 {
+        n = n.map(|v| -v);
+    }
+    let up = if n[1].abs() > 0.9 {
+        [0.0, 0.0, -1.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let u = unit(cross(up, n));
+    let v = cross(n, u);
+    let ring: Vec<[f32; 2]> = corners
+        .iter()
+        .map(|p| [dot(edge(p), u), dot(edge(p), v)])
+        .collect();
+    let frame = FaceFrame { o: *o, u, v };
+    m.try_decal(budget, &frame, PAINT_REACH, &ring, colour);
 }
 
-/// Paints the mountain picture over `x0..x1`, `y0..y1`, its back layer at `z`, with layers
-/// 0.01 m apart in z and the front-most cap layer last.
+/// Paints the mountain picture's foothills and peaks over `x0..x1`, `y0..y1` on the face at `z`
+/// looking `+z`, the caps last.
 fn scene(m: &mut Model, budget: &mut Budget, x0: f32, x1: f32, y0: f32, y1: f32, z: f32) {
-    let layer_z = |k: f32| z + k * SCENE_PITCH;
-    m.try_add_box(
-        budget,
-        [x0, y0, layer_z(0.0)],
-        [x1, y1, layer_z(0.0) + SCENE_THICKNESS],
-        SKY,
-    );
+    let out = [0.0, 0.0, 1.0];
     let band_top = y0 + 0.25 * (y1 - y0);
-    m.try_add_box(
-        budget,
-        [x0, y0, layer_z(1.0)],
-        [x1, band_top, layer_z(1.0) + SCENE_THICKNESS],
-        BAND,
-    );
-    let peaks_z = layer_z(2.0);
-    let caps_z = layer_z(3.0);
+    let band = [
+        [x0, y0, z],
+        [x1, y0, z],
+        [x1, band_top, z],
+        [x0, band_top, z],
+    ];
+    paint(m, budget, &band, out, BAND);
     let width = x1 - x0;
     let height = y1 - y0;
     let base_half = 0.5 * PEAK_WIDTH * width;
     for (&fx, fy) in PEAK_X.iter().zip(PEAK_Y) {
         let cx = x0 + fx * width;
         let apex = y0 + fy * height;
-        add_triangle(
-            m,
-            budget,
-            [cx - base_half, band_top, peaks_z],
-            [cx + base_half, apex, peaks_z + SCENE_THICKNESS],
-            PEAK,
-        );
+        let peak = [
+            [cx - base_half, band_top, z],
+            [cx + base_half, band_top, z],
+            [cx, apex, z],
+        ];
+        paint(m, budget, &peak, out, PEAK);
         let cap_base = apex - 0.2 * (apex - band_top);
         let cap_half = base_half * 0.2;
-        add_triangle(
-            m,
-            budget,
-            [cx - cap_half, cap_base, caps_z],
-            [cx + cap_half, apex, caps_z + SCENE_THICKNESS],
-            CAP,
-        );
+        let cap = [
+            [cx - cap_half, cap_base, z],
+            [cx + cap_half, cap_base, z],
+            [cx, apex, z],
+        ];
+        paint(m, budget, &cap, out, CAP);
     }
 }
 
 /// Builds a painted backdrop with its back frame.
 fn backdrop(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let base_z = bounds.max()[2] - SCENE_SPAN;
-    scene(
-        m,
-        budget,
-        bounds.min()[0],
-        bounds.max()[0],
-        bounds.min()[1],
-        bounds.max()[1],
-        base_z,
-    );
+    // The canvas reaches from the frame to the front of the box.
+    let sky = m.try_add_box(budget, bounds.point_at([0.0, 0.0, 0.4]), bounds.max(), SKY);
+    if sky {
+        scene(
+            m,
+            budget,
+            bounds.min()[0],
+            bounds.max()[0],
+            bounds.min()[1],
+            bounds.max()[1],
+            bounds.max()[2],
+        );
+    }
     for [y0, y1] in BATTENS {
         add_box(m, budget, bounds, [0.0, y0, 0.0], [1.0, y1, 0.4], FRAME);
     }
@@ -406,8 +418,22 @@ fn flat(bounds: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
     );
     add_box(m, budget, bounds, [0.0, 0.45, 0.0], [1.0, 0.52, 0.4], FRAME);
     add_box(m, budget, bounds, [0.48, 0.0, 0.0], [0.52, 1.0, 0.4], FRAME);
-    add_box(m, budget, bounds, [0.0, 0.30, 0.6], [1.0, 0.34, 1.0], TRIM);
-    add_box(m, budget, bounds, [0.0, 0.02, 0.6], [1.0, 0.08, 1.0], TRIM);
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.02, 0.30, 0.6],
+        [0.98, 0.34, 1.0],
+        TRIM,
+    );
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.02, 0.02, 0.6],
+        [0.98, 0.08, 1.0],
+        TRIM,
+    );
 }
 
 /// Builds a small mural stage: the painted wall at z = 0, the open front, lip and footlights at z = 1.
@@ -421,20 +447,20 @@ fn mural_stage(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, 0.36, 1.0],
         STAGE,
     );
-    add_box(
-        m,
+    // The wall stands on the stage, so no face of it lies in one of the stage's.
+    let wall = m.try_add_box(
         budget,
-        bounds,
-        [0.0, 0.0, 0.0],
-        [1.0, 1.0, 0.12],
+        bounds.point_at([0.0, 0.30, 0.0]),
+        bounds.point_at([1.0, 1.0, 0.12]),
         MURAL_WALL,
     );
-    let wall_face = bounds.point_at([0.0, 0.0, 0.12]);
-    let x0 = bounds.point_at([0.04, 0.0, 0.0])[0];
-    let x1 = bounds.point_at([0.96, 0.0, 0.0])[0];
-    let y0 = bounds.point_at([0.0, 0.36, 0.0])[1];
-    let y1 = bounds.point_at([0.0, 0.98, 0.0])[1];
-    scene(m, budget, x0, x1, y0, y1, wall_face[2]);
+    if wall {
+        let [x0, y0, z] = bounds.point_at([0.04, 0.36, 0.12]);
+        let [x1, y1, _] = bounds.point_at([0.96, 0.98, 0.12]);
+        let sky = [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]];
+        paint(m, budget, &sky, [0.0, 0.0, 1.0], SKY);
+        scene(m, budget, x0, x1, y0, y1, z);
+    }
     for [x0, x1] in WINGS {
         add_box(m, budget, bounds, [x0, 0.30, 0.12], [x1, 0.80, 0.45], WING);
     }
@@ -451,6 +477,22 @@ fn mural_stage(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// The box a ruin shell's shares are taken in, around its own box `b`. The front gable's peak,
+/// at 0.95 of its height, reaches the top of `b`; without a lawn the walls, at 0.20 and 0.80
+/// across and 0.12 and 0.88 along, reach the sides of `b`.
+fn shell_frame(b: Box3, lawn: bool) -> Box3 {
+    let [w, h, l] = b.size();
+    let [x0, y0, z0] = b.min();
+    let [x1, _, z1] = b.max();
+    let (px, pz) = if lawn {
+        (0.0, 0.0)
+    } else {
+        (w / 0.60, l / 0.76)
+    };
+    let (px, pz) = (0.20 * px, 0.12 * pz);
+    Box3::from_min_max([x0 - px, y0, z0 - pz], [x1 + px, y0 + h / 0.95, z1 + pz]).unwrap_or(b)
+}
+
 /// Builds a roofless gabled house shell with a floor, open windows and doorways, and an optional lawn.
 fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &mut Model) {
     let wall = match style {
@@ -465,12 +507,13 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
     } else {
         0.0
     };
+    // The floor lies inside the walls, so no face of it lies in one of theirs.
     add_box(
         m,
         budget,
         bounds,
-        [0.20, base, 0.12],
-        [0.80, base + 0.02, 0.88],
+        [0.24, base, 0.16],
+        [0.76, base + 0.02, 0.84],
         RUIN_FLOOR,
     );
     let sides = [[0.20, 0.24], [0.76, 0.80]];
@@ -508,7 +551,7 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
         [0.60, 0.63],
         [0.52, 0.63],
         [0.48, 0.70],
-        [0.41, 0.70],
+        [0.42, 0.70],
         [0.37, 0.79],
         [0.34, 0.80],
         [0.31, 0.76],
@@ -555,13 +598,14 @@ fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
     let ret = [0.9, 0.68, 0.45];
+    let step = 0.86 / ret.len() as f32;
     for (k, &top) in ret.iter().enumerate() {
-        let x1 = 0.86 - k as f32 * 0.2;
+        let x1 = step * (ret.len() - k) as f32;
         add_box(
             m,
             budget,
             bounds,
-            [x1 - 0.2, 0.0, 0.0],
+            [x1 - step, 0.0, 0.0],
             [x1, top, 0.14],
             ARCH_WALL,
         );
@@ -570,8 +614,8 @@ fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         bounds,
-        [0.28, 0.0, 0.5],
-        [0.5, 0.1, 0.66],
+        [0.08, 0.0, 0.5],
+        [0.36, 0.1, 0.66],
         RUBBLE,
     );
     add_box(
@@ -583,7 +627,7 @@ fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         RUBBLE,
     );
     // What is left of the floor, broken into two slabs.
-    for (x, z) in [([0.2, 0.86], [0.14, 0.62]), ([0.46, 0.86], [0.62, 0.92])] {
+    for (x, z) in [([0.0, 0.86], [0.14, 0.62]), ([0.34, 0.86], [0.62, 0.92])] {
         add_box(
             m,
             budget,
@@ -625,14 +669,15 @@ fn mouth_outline(half: f32, spring: f32, rise: f32, grow: f32) -> Vec<[f32; 2]> 
 }
 
 /// Builds a stone portal house: a tapered foot and, on its rear half, a block with a deep dark
-/// round-headed mouth.
-fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
+/// round-headed mouth, its back wall up to `back_top` of the box's height. Whether `budget` paid
+/// for the cap.
+fn portal_house(b: Box3, back_top: f32, budget: &mut Budget, m: &mut Model) -> bool {
     let [w, h, _] = b.size();
     let z_at = |f: f32| b.point_at([0.0, 0.0, f])[2];
     let [cx, base, _] = b.point_at([0.5, 0.49, 0.0]);
     let mut foot = Model::new();
     let Ok(foot_box) = Box3::from_min_max(b.point_at([0.0; 3]), b.point_at([1.0, 0.5, 1.0])) else {
-        return;
+        return false;
     };
     foot.add(
         taper_box([0.05, 0.05, 0.02, 0.06], false).fit_box(foot_box),
@@ -659,7 +704,7 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.07, 0.485, 0.04],
-        [0.93, 0.965, 0.08],
+        [0.93, back_top, 0.08],
         PORTAL_STONE,
     );
     // The lining and back wall, painted a little inside the opening, one child so that the mouth
@@ -725,18 +770,14 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.975, 0.496, 0.97],
         PORTAL_TRIM,
     );
-    let Ok(cap) = Box3::from_min_max(
+    let capped = Box3::from_min_max(
         b.point_at([0.03, 0.945, 0.01]),
         b.point_at([0.97, 1.0, 0.62]),
-    ) else {
-        return;
-    };
-    add_solid(
-        m,
-        budget,
-        taper_box([0.05, 0.05, 0.06, 0.06], true).fit_box(cap),
-        PORTAL_CAP,
-    );
+    )
+    .is_ok_and(|cap| {
+        let solid = taper_box([0.05, 0.05, 0.06, 0.06], true).fit_box(cap);
+        m.try_add_solid(budget, solid, PORTAL_CAP, Look::Flat)
+    });
     for x in [[0.06f32, 0.22], [0.78, 0.94]] {
         let xs = x.map(|f| b.point_at([f, 0.0, 0.0])[0]);
         let ys = [0.835f32, 0.515].map(|f| b.point_at([0.0, f, 0.0])[1]);
@@ -758,6 +799,7 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         add_solid(m, budget, solid, PORTAL_TRIM);
     }
     add_box(m, budget, b, [0.0, 0.0, 0.0], [1.0, 0.03, 1.0], PORTAL_CAP);
+    capped
 }
 
 /// `solid` with every face reversed, to be seen from inside.
@@ -786,15 +828,11 @@ fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         yz(0.23, 0.22),
         yz(0.10, 0.0),
     ];
-    // Inset a hair at each end so the painted connector pins sit proud of the end faces
-    // but stay within the box.
-    let x_lo = bounds.point_at([0.004, 0.0, 0.0])[0];
-    let x_hi = bounds.point_at([0.996, 0.0, 0.0])[0];
-    if let Ok(profile) = Profile::poly(&profile)
-        && let Ok(solid) = Solid::extrude(&profile, Axis::X, x_lo..x_hi, Caps::Both)
-    {
-        add_solid(m, budget, solid, swatch::CONCRETE);
-    }
+    let [x_lo, x_hi] = [bounds.min()[0], bounds.max()[0]];
+    let solid = Profile::poly(&profile)
+        .ok()
+        .and_then(|p| Solid::extrude(&p, Axis::X, x_lo..x_hi, Caps::Both).ok());
+    let body = solid.is_some_and(|s| m.try_add_solid(budget, s, swatch::CONCRETE, Look::Flat));
     // Ten upright paddles with wide gaps between them, the first's outer edge at x 0.02 and
     // the last's at x 0.98.
     let paddle_w = 0.038;
@@ -811,25 +849,23 @@ fn jersey_barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::GREEN,
         );
     }
-    // Painted drainage slots in the foot, a hair proud of each face so the paint shows.
+    if !body {
+        return;
+    }
+    // Painted drainage slots in the foot.
     for [x0, x1] in [[0.22, 0.34], [0.66, 0.78]] {
-        for (zf, normal) in [(-0.0015, [0.0, 0.0, -1.0]), (1.0015, [0.0, 0.0, 1.0])] {
-            let ring: Vec<[f32; 3]> = [[x0, 0.02], [x1, 0.02], [x1, 0.08], [x0, 0.08]]
-                .iter()
-                .map(|&[fx, fy]| bounds.point_at([fx, fy, zf]))
-                .collect();
-            add_solid(m, budget, facing(&ring, normal), BARRIER_DARK);
+        for (zf, normal) in [(0.0, [0.0, 0.0, -1.0]), (1.0, [0.0, 0.0, 1.0])] {
+            let ring = [[x0, 0.02], [x1, 0.02], [x1, 0.08], [x0, 0.08]]
+                .map(|[fx, fy]| bounds.point_at([fx, fy, zf]));
+            paint(m, budget, &ring, normal, BARRIER_DARK);
         }
     }
-    // Two painted connector pins on each end face, one above the other on its centre line,
-    // on the box face and proud of the inset end.
+    // Two painted connector pins on each end face, one above the other on its centre line.
     for (xf, normal) in [(0.0, [-1.0, 0.0, 0.0]), (1.0, [1.0, 0.0, 0.0])] {
         for [y0, y1] in [[0.16, 0.22], [0.32, 0.38]] {
-            let ring: Vec<[f32; 3]> = [[y0, 0.47], [y1, 0.47], [y1, 0.53], [y0, 0.53]]
-                .iter()
-                .map(|&[fy, fz]| bounds.point_at([xf, fy, fz]))
-                .collect();
-            add_solid(m, budget, facing(&ring, normal), BARRIER_DARK);
+            let ring = [[y0, 0.47], [y1, 0.47], [y1, 0.53], [y0, 0.53]]
+                .map(|[fy, fz]| bounds.point_at([xf, fy, fz]));
+            paint(m, budget, &ring, normal, BARRIER_DARK);
         }
     }
 }
@@ -866,17 +902,15 @@ fn face_point(bounds: Box3, a: f32, radial: f32, u: f32, y: f32) -> [f32; 3] {
     ])
 }
 
-/// A painted mark on the face at angle `a`: one quad at radius `r`, `u` half-width and
-/// heights `y0..y1`, all in shares of half the width or of the height.
-fn face_mark(bounds: Box3, a: f32, r: f32, u: f32, y0: f32, y1: f32) -> Solid {
-    let ring = [
+/// A mark on the face at angle `a`: one quad on it at radius `r`, `u` half-width and heights
+/// `y0..y1`, all in shares of half the width or of the height.
+fn face_mark(bounds: Box3, a: f32, r: f32, u: f32, y0: f32, y1: f32) -> [[f32; 3]; 4] {
+    [
         face_point(bounds, a, r, -u, y0),
         face_point(bounds, a, r, u, y0),
         face_point(bounds, a, r, u, y1),
         face_point(bounds, a, r, -u, y1),
-    ];
-    let (s, c) = a.sin_cos();
-    facing(&ring, [c, 0.0, s])
+    ]
 }
 
 /// Builds a round castle tower: a battered drum with a corbelled parapet and sunken floor,
@@ -907,7 +941,7 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         (CASTLE_STONE, 24),
         (CASTLE_BASE, 20),
     ];
-    castle_loft(m, budget, &rings, &bands);
+    let drum = castle_loft(m, budget, &rings, &bands);
     // Six merlons on every other parapet face, their tops sloping down outward.
     let apothem = 0.97 * DRUM_APOTHEM;
     for k in 0..6 {
@@ -926,8 +960,10 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             add_solid(m, budget, merlon, CASTLE_TRIM);
         }
     }
-    // Arrow slits on four faces, alternating low and high, with a cross-bar each: painted
-    // single quads a hair proud of the shaft face, the bar a hair prouder still.
+    if !drum {
+        return;
+    }
+    // Painted arrow slits on four faces, alternating low and high, with a cross-bar each.
     let shaft_face = 0.86 * DRUM_APOTHEM;
     let slits: [(f32, f32, f32); 4] = [
         (PI / 2.0, 0.34, 0.46),
@@ -936,26 +972,14 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         (0.0, 0.52, 0.64),
     ];
     for &(a, y0, y1) in &slits {
-        add_solid(
-            m,
-            budget,
-            face_mark(bounds, a, shaft_face + 0.008, 0.032, y0, y1),
-            CASTLE_SLIT,
-        );
+        let (s, c) = a.sin_cos();
         let mid = f32::midpoint(y0, y1);
-        add_solid(
-            m,
-            budget,
-            face_mark(
-                bounds,
-                a,
-                shaft_face + 0.012,
-                0.075,
-                mid - 0.016,
-                mid + 0.016,
-            ),
-            CASTLE_SLIT,
-        );
+        for mark in [
+            face_mark(bounds, a, shaft_face, 0.032, y0, y1),
+            face_mark(bounds, a, shaft_face, 0.075, mid - 0.016, mid + 0.016),
+        ] {
+            paint(m, budget, &mark, [c, 0.0, s], CASTLE_SLIT);
+        }
     }
 }
 
@@ -995,7 +1019,7 @@ fn stone_merlon(bounds: Box3, [x0, x1]: [f32; 2], [z0, z1]: [f32; 2], fy_base: f
 /// Builds a castle curtain-wall segment: a battered body, a walkway between two chamfered
 /// parapet strips with merlons, and painted arrow slits on both long faces.
 fn stone_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let [length, _, depth] = bounds.size();
+    let [length, _, _] = bounds.size();
     // The body: a loft from the full-depth foot, battering in to the shaft at 0.20 and up to
     // the walkway at 0.82, its top cap the walkway between the parapets.
     let rings = [
@@ -1010,7 +1034,7 @@ fn stone_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         (CASTLE_BASE, 2),
         (CASTLE_STONE, 2),
     ];
-    castle_loft(m, budget, &rings, &bands);
+    let body = castle_loft(m, budget, &rings, &bands);
     // One parapet strip flush along each long edge, extruded the full length so segments join
     // end to end.
     let yz = |fy: f32, fz: f32| {
@@ -1037,26 +1061,23 @@ fn stone_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             add_solid(m, budget, stone_merlon(bounds, fx, fz, 0.885), CASTLE_TRIM);
         }
     }
-    // Painted arrow slits a hair proud of each long shaft face, one single quad each.
+    if !body {
+        return;
+    }
+    // Painted arrow slits on each long shaft face.
     let slits = stone_count(length, 7.0);
-    let proud = 0.01 / depth.max(f32::MIN_POSITIVE);
     let half_fx = 0.08 / length.max(f32::MIN_POSITIVE);
     for k in 0..slits {
         let centre = (k as f32 + 0.5) / slits as f32;
-        for (fz, normal) in [
-            (0.12 - proud, [0.0, 0.0, -1.0]),
-            (0.88 + proud, [0.0, 0.0, 1.0]),
-        ] {
-            let ring: Vec<[f32; 3]> = [
+        for (fz, normal) in [(0.12, [0.0, 0.0, -1.0]), (0.88, [0.0, 0.0, 1.0])] {
+            let ring = [
                 [centre - half_fx, 0.40],
                 [centre + half_fx, 0.40],
                 [centre + half_fx, 0.52],
                 [centre - half_fx, 0.52],
             ]
-            .iter()
-            .map(|&[fx, fy]| bounds.point_at([fx, fy, fz]))
-            .collect();
-            add_solid(m, budget, facing(&ring, normal), CASTLE_SLIT);
+            .map(|[fx, fy]| bounds.point_at([fx, fy, fz]));
+            paint(m, budget, &ring, normal, CASTLE_SLIT);
         }
     }
 }
@@ -1067,7 +1088,7 @@ fn castle_loft(
     budget: &mut Budget,
     rings: &[Vec<[f32; 3]>],
     bands: &[(Colour, usize)],
-) {
+) -> bool {
     if let Ok(solid) = Solid::loft(rings, Caps::Both, SideShading::Faceted) {
         let mut colours: Vec<[u8; 3]> = Vec::new();
         for &(colour, count) in bands {
@@ -1077,8 +1098,9 @@ fn castle_loft(
         colours.truncate(solid.faces.len());
         let mut child = Model::new();
         child.add_painted(solid, colours, Look::Flat);
-        m.try_add(budget, child);
+        return m.try_add(budget, child);
     }
+    false
 }
 
 /// One hip-roofed merlon from points `a, b, c, d, e, f`: outer bottom `a` to `b`, ridge `d` to
@@ -1174,13 +1196,14 @@ fn castle_ring(bounds: Box3, front: Side, budget: &mut Budget, m: &mut Model) {
         [1.0 - wi - 0.005, 1.0 - wo - 0.005],
         [1.0 - wi, 1.0 - wo],
     );
+    let mut walls = true;
     for (foot, shaft, top_range) in [low, high] {
         let rings = [
             level_ring(bounds, [wo, 1.0 - wo], foot, 0.0),
             level_ring(bounds, [wo, 1.0 - wo], shaft, 0.14),
             level_ring(bounds, [wo, 1.0 - wo], top_range, 0.50),
         ];
-        castle_loft(m, budget, &rings, &bands);
+        walls &= castle_loft(m, budget, &rings, &bands);
     }
     for (foot, shaft, top_range) in [low, high] {
         let rings = [
@@ -1188,7 +1211,7 @@ fn castle_ring(bounds: Box3, front: Side, budget: &mut Budget, m: &mut Model) {
             level_ring(bounds, shaft, [wi, 1.0 - wi], 0.14),
             level_ring(bounds, top_range, [wi, 1.0 - wi], 0.50),
         ];
-        castle_loft(m, budget, &rings, &bands);
+        walls &= castle_loft(m, budget, &rings, &bands);
     }
     // The gate block: the tallest piece, reaching the full box height on `front`.
     let (gx, gz): ([f32; 2], [f32; 2]) = match front {
@@ -1213,7 +1236,7 @@ fn castle_ring(bounds: Box3, front: Side, budget: &mut Budget, m: &mut Model) {
             1.0,
         ),
     ];
-    castle_loft(m, budget, &gate_rings, &bands);
+    let gate = castle_loft(m, budget, &gate_rings, &bands);
     // Square corner turrets: battered shaft, corbelled rim and a pyramid cap.
     for &[cx, cz] in &[[0.16, 0.16], [0.84, 0.16], [0.16, 0.84], [0.84, 0.84]] {
         let square = |half: f32, y: f32| {
@@ -1321,16 +1344,15 @@ fn castle_ring(bounds: Box3, front: Side, budget: &mut Budget, m: &mut Model) {
             );
         }
     }
-    // The painted dark arched gateway, one polygon a hair proud of the gate's outer face,
-    // following that face's batter up to the gate's shaft.
-    let (foot_out, shaft_out, sign): (f32, f32, f32) = match front {
-        Side::S => (gz[0] - pad, gz[0], -1.0),
-        Side::N => (gz[1] + pad, gz[1], 1.0),
-        Side::E => (gx[1] + pad, gx[1], 1.0),
-        Side::W => (gx[0] - pad, gx[0], -1.0),
+    // The painted dark arched gateway, on the gate's outer face, following that face's batter
+    // up to the gate's shaft.
+    let (foot_out, shaft_out): (f32, f32) = match front {
+        Side::S => (gz[0] - pad, gz[0]),
+        Side::N => (gz[1] + pad, gz[1]),
+        Side::E => (gx[1] + pad, gx[1]),
+        Side::W => (gx[0] - pad, gx[0]),
     };
-    let across_at =
-        |y: f32| foot_out + (shaft_out - foot_out) * (y / 0.55).min(1.0) + sign * 0.0015;
+    let across_at = |y: f32| foot_out + (shaft_out - foot_out) * (y / 0.55).min(1.0);
     let arch_point = |dx: f32, y: f32| match front {
         Side::S | Side::N => p(0.5 + dx, y, across_at(y)),
         Side::E | Side::W => p(across_at(y), y, 0.5 + dx),
@@ -1346,51 +1368,61 @@ fn castle_ring(bounds: Box3, front: Side, budget: &mut Budget, m: &mut Model) {
         arch.push(arch_point(half_w * c, spring + rise * s));
     }
     arch.push(arch_point(-half_w, spring));
-    add_solid(m, budget, facing(&arch, front.dir()), CASTLE_SLIT);
-    // Painted arrow slits, two a hair proud of each wall's outer shaft face.
-    let proud = 0.0012;
+    if gate {
+        paint(m, budget, &arch, front.dir(), CASTLE_SLIT);
+    }
+    if !walls {
+        return;
+    }
+    // Painted arrow slits, two on each wall's outer shaft face, which leans out as it rises.
+    let lean = |y: f32| 0.005 * (1.0 - (y - 0.14) / 0.36);
+    let (low_y, high_y) = (0.27, 0.37);
+    let (near, far) = (wo + lean(low_y), wo + lean(high_y));
     for t in [0.30, 0.70] {
         let u = wo + (1.0 - 2.0 * wo) * t;
         let v = wi + (1.0 - 2.0 * wi) * t;
-        let mut slit = |ring: [[f32; 3]; 4], normal: [f32; 3]| {
-            add_solid(m, budget, facing(&ring, normal), CASTLE_SLIT);
-        };
-        slit(
-            [
-                p(u - 0.008, 0.27, wo + 0.005 - proud),
-                p(u + 0.008, 0.27, wo + 0.005 - proud),
-                p(u + 0.008, 0.37, wo + 0.005 - proud),
-                p(u - 0.008, 0.37, wo + 0.005 - proud),
-            ],
-            [0.0, 0.0, -1.0],
-        );
-        slit(
-            [
-                p(u - 0.008, 0.27, 1.0 - wo - 0.005 + proud),
-                p(u + 0.008, 0.27, 1.0 - wo - 0.005 + proud),
-                p(u + 0.008, 0.37, 1.0 - wo - 0.005 + proud),
-                p(u - 0.008, 0.37, 1.0 - wo - 0.005 + proud),
-            ],
-            [0.0, 0.0, 1.0],
-        );
-        slit(
-            [
-                p(wo + 0.005 - proud, 0.27, v - 0.008),
-                p(wo + 0.005 - proud, 0.27, v + 0.008),
-                p(wo + 0.005 - proud, 0.37, v + 0.008),
-                p(wo + 0.005 - proud, 0.37, v - 0.008),
-            ],
-            [-1.0, 0.0, 0.0],
-        );
-        slit(
-            [
-                p(1.0 - wo - 0.005 + proud, 0.27, v - 0.008),
-                p(1.0 - wo - 0.005 + proud, 0.27, v + 0.008),
-                p(1.0 - wo - 0.005 + proud, 0.37, v + 0.008),
-                p(1.0 - wo - 0.005 + proud, 0.37, v - 0.008),
-            ],
-            [1.0, 0.0, 0.0],
-        );
+        let (u0, u1) = (u - 0.008, u + 0.008);
+        let (v0, v1) = (v - 0.008, v + 0.008);
+        for (ring, normal) in [
+            (
+                [
+                    p(u0, low_y, near),
+                    p(u1, low_y, near),
+                    p(u1, high_y, far),
+                    p(u0, high_y, far),
+                ],
+                [0.0, 0.0, -1.0],
+            ),
+            (
+                [
+                    p(u0, low_y, 1.0 - near),
+                    p(u1, low_y, 1.0 - near),
+                    p(u1, high_y, 1.0 - far),
+                    p(u0, high_y, 1.0 - far),
+                ],
+                [0.0, 0.0, 1.0],
+            ),
+            (
+                [
+                    p(near, low_y, v0),
+                    p(near, low_y, v1),
+                    p(far, high_y, v1),
+                    p(far, high_y, v0),
+                ],
+                [-1.0, 0.0, 0.0],
+            ),
+            (
+                [
+                    p(1.0 - near, low_y, v0),
+                    p(1.0 - near, low_y, v1),
+                    p(1.0 - far, high_y, v1),
+                    p(1.0 - far, high_y, v0),
+                ],
+                [1.0, 0.0, 0.0],
+            ),
+        ] {
+            paint(m, budget, &ring, normal, CASTLE_SLIT);
+        }
     }
 }
 
@@ -1412,8 +1444,8 @@ fn add_gable(
 /// Builds a ruined arch wall with a round-headed doorway, a stepped return and rubble.
 fn ruin_arch(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
     let Ok(sub) = Box3::from_min_max(
-        bounds.point_at([0.10, 0.0, 0.0]),
-        bounds.point_at([0.35, 1.0, 1.0]),
+        bounds.point_at([0.0, 0.0, 0.0]),
+        bounds.point_at([0.25, 1.0, 1.0]),
     ) else {
         return;
     };
@@ -1430,16 +1462,16 @@ fn ruin_arch(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         bounds,
-        [0.35, 0.0, 0.0],
-        [0.65, 0.55, 0.18],
+        [0.25, 0.0, 0.0],
+        [0.625, 0.55, 0.18],
         ARCH_WALL,
     );
     add_box(
         m,
         budget,
         bounds,
-        [0.65, 0.0, 0.0],
-        [0.95, 0.35, 0.18],
+        [0.625, 0.0, 0.0],
+        [1.0, 0.35, 0.18],
         ARCH_WALL,
     );
     let rubble = [[0.55, 0.45], [0.70, 0.70], [0.45, 0.85]];
@@ -1474,10 +1506,9 @@ fn level_ring(bounds: Box3, x: [f32; 2], z: [f32; 2], y: f32) -> Vec<[f32; 3]> {
 }
 
 /// Adds the closed loft through `rings` when `budget` can pay it.
-fn add_loft(m: &mut Model, budget: &mut Budget, rings: &[Vec<[f32; 3]>], colour: Colour) {
-    if let Ok(solid) = Solid::loft(rings, Caps::Both, SideShading::Faceted) {
-        add_solid(m, budget, solid, colour);
-    }
+fn add_loft(m: &mut Model, budget: &mut Budget, rings: &[Vec<[f32; 3]>], colour: Colour) -> bool {
+    Solid::loft(rings, Caps::Both, SideShading::Faceted)
+        .is_ok_and(|solid| m.try_add_solid(budget, solid, colour, Look::Flat))
 }
 
 /// A squat pyramid frustum over box fractions `lo` to `hi` with no floor.
@@ -1496,7 +1527,7 @@ fn heap(bounds: Box3, lo: [f32; 3], hi: [f32; 3], phase: f32) -> Solid {
 /// stack, on a scorched pad with stepped heaps and loose bricks.
 fn ruin_chimney(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // Breast, shoulders and stack.
-    add_loft(
+    let breast = add_loft(
         m,
         budget,
         &[
@@ -1527,7 +1558,7 @@ fn ruin_chimney(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         .iter()
         .map(|&[x, z]| bounds.point_at([x, top_y(x), z]))
         .collect();
-    add_loft(
+    let crown = add_loft(
         m,
         budget,
         &[
@@ -1538,19 +1569,15 @@ fn ruin_chimney(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         RUIN_BRICK,
     );
     let flue = [[0.345, 0.30], [0.455, 0.30], [0.455, 0.54], [0.345, 0.54]]
-        .map(|[x, z]| bounds.point_at([x, top_y(x) + 0.004, z]));
-    add_solid(m, budget, facing(&flue, [0.0, 1.0, 0.0]), FIREPLACE);
-    let proud = |x: f32, y: f32| {
-        let [x, y, z] = bounds.point_at([x, y, 0.60]);
-        [x, y, z + 0.005]
-    };
-    let mouth = [
-        proud(0.32, 0.05),
-        proud(0.48, 0.05),
-        proud(0.48, 0.21),
-        proud(0.32, 0.21),
-    ];
-    add_solid(m, budget, facing(&mouth, [0.0, 0.0, 1.0]), FIREPLACE);
+        .map(|[x, z]| bounds.point_at([x, top_y(x), z]));
+    if crown {
+        paint(m, budget, &flue, [0.0, 1.0, 0.0], FIREPLACE);
+    }
+    let mouth = [[0.32, 0.05], [0.48, 0.05], [0.48, 0.21], [0.32, 0.21]]
+        .map(|[x, y]| bounds.point_at([x, y, 0.60]));
+    if breast {
+        paint(m, budget, &mouth, [0.0, 0.0, 1.0], FIREPLACE);
+    }
     let mut jambs = Model::new();
     for [x0, x1] in [[0.28, 0.32], [0.48, 0.52]] {
         if let Some(jamb) = bounds
@@ -1601,7 +1628,7 @@ fn ruin_chimney(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
+    use crate::testing::{CheckOpts, check_recipe, check_rows, corners_in, recipe_case, toml_row};
     use stunt_core::world::OpenModelMesh;
 
     #[test]
@@ -1719,19 +1746,83 @@ mod tests {
         };
         let mesh = mesh(&params, &site(size));
         let depth = size[2];
-        for colour in [SKY, PEAK, BAND] {
+        for colour in [PEAK, BAND, CAP] {
             let zs = colour_z(&mesh, colour);
             assert!(!zs.is_empty(), "scene colour {colour:?} present");
             for z in zs {
                 let f = z_fraction(z, depth);
-                assert!(f >= 0.6 - 1e-4, "scene z fraction {f} before 0.6");
+                assert!(f >= 1.0 - 1e-3, "scene z fraction {f} behind the front");
             }
+        }
+        for z in colour_z(&mesh, SKY) {
+            let f = z_fraction(z, depth);
+            assert!(f >= 0.4 - 1e-4, "sky z fraction {f} inside the frame");
         }
         let frame = colour_z(&mesh, FRAME);
         assert!(!frame.is_empty(), "frame present");
         for z in frame {
             let f = z_fraction(z, depth);
             assert!(f <= 0.4 + 1e-4, "frame z fraction {f} past 0.4");
+        }
+    }
+
+    #[test]
+    fn portal_houses_and_ruin_shells_reach_the_top_of_their_boxes() {
+        let portal = [16.0, 32.5, 16.0];
+        let lawn = r#"{ kind = "ruin_shell", features = ["lawn"] }"#;
+        let bare = r#"{ kind = "ruin_shell", style = "brown" }"#;
+        for (row, size, budget) in [
+            (r#"{ kind = "portal_house" }"#, portal, 650),
+            (r#"{ kind = "portal_house" }"#, portal, 320),
+            (r#"{ kind = "portal_house" }"#, portal, 200),
+            (lawn, [4.4, 2.44, 5.86], 1370),
+            (bare, [3.9, 2.44, 2.92], 1250),
+        ] {
+            let site = Site {
+                size,
+                seed: 0,
+                budget,
+            };
+            let mesh = build_row(Wall::NAME, toml_row(row), &site).expect("the row builds");
+            let top = mesh
+                .triangles
+                .iter()
+                .flat_map(|(t, _)| t.iter())
+                .fold(0.0f32, |top, p| top.max(p[1]));
+            assert!(
+                (top - size[1]).abs() < 1e-3,
+                "{row} at {budget}: top {top} of {}",
+                size[1]
+            );
+        }
+    }
+
+    #[test]
+    fn slits_and_scenery_are_decals() {
+        for (row, colour) in [
+            (r#"{ kind = "backdrop" }"#, PEAK),
+            (r#"{ kind = "mural_stage" }"#, SKY),
+            (r#"{ kind = "stone" }"#, CASTLE_SLIT),
+            (r#"{ kind = "castle_tower" }"#, CASTLE_SLIT),
+            (r#"{ kind = "castle_ring" }"#, CASTLE_SLIT),
+            (r#"{ kind = "jersey_barrier" }"#, BARRIER_DARK),
+            (r#"{ kind = "ruin_chimney" }"#, FIREPLACE),
+        ] {
+            let params: Params = toml_row(row).try_into().expect("params");
+            let mesh = mesh(&params, &site([12.0, 6.0, 12.0]));
+            let faces = mesh.triangles.len() - mesh.decals;
+            let painted: Vec<usize> = mesh
+                .corner_colours
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| c.contains(&colour.0))
+                .map(|(i, _)| i)
+                .collect();
+            assert!(!painted.is_empty(), "{row}: no mark");
+            assert!(
+                painted.iter().all(|&i| i >= faces),
+                "{row}: a mark is a solid"
+            );
         }
     }
 
@@ -1790,31 +1881,55 @@ mod tests {
 
     #[test]
     fn ruins_fill_their_box_within_budget() {
-        let cases = [
-            recipe_case(
-                "ruin-shell-lawn",
-                r#"{ kind = "ruin_shell", features = ["lawn"] }"#,
-            ),
-            recipe_case(
-                "ruin-shell-dark",
-                r#"{ kind = "ruin_shell", style = "dark" }"#,
-            ),
-            recipe_case("ruin-arch", r#"{ kind = "ruin_arch" }"#),
-            recipe_case("ruin-chimney", r#"{ kind = "ruin_chimney" }"#),
-            recipe_case("portal-house", r#"{ kind = "portal_house" }"#),
-            recipe_case(
-                "ruin-shell-beams",
-                r#"{ kind = "ruin_shell", style = "dark", features = ["beams"] }"#,
-            ),
-            recipe_case("ruin-wall", r#"{ kind = "ruin_wall" }"#),
-            recipe_case(
-                "ruin-shell-brown",
-                r#"{ kind = "ruin_shell", style = "brown" }"#,
-            ),
-        ];
-        check_recipe::<Wall>(
-            &cases,
-            &[(137, 0), (50, 0), (88, 0), (2500, 1)],
+        // Their rows' boxes: a made-up box buys nothing that stands on the floor at the floor
+        // budget.
+        check_rows::<Wall>(
+            &[
+                (
+                    recipe_case(
+                        "ruin-shell-lawn",
+                        r#"{ kind = "ruin_shell", features = ["lawn"] }"#,
+                    ),
+                    &[
+                        ([1.96, 1.83, 2.92], (132, 0)),
+                        ([4.4, 2.44, 5.86], (137, 0)),
+                    ],
+                ),
+                (
+                    recipe_case(
+                        "ruin-shell-beams",
+                        r#"{ kind = "ruin_shell", style = "dark", features = ["beams"] }"#,
+                    ),
+                    &[([3.26, 3.05, 2.44], (120, 0))],
+                ),
+                (
+                    recipe_case(
+                        "ruin-shell-brown",
+                        r#"{ kind = "ruin_shell", style = "brown" }"#,
+                    ),
+                    &[([3.9, 2.44, 2.92], (125, 0))],
+                ),
+                (
+                    recipe_case("ruin-arch", r#"{ kind = "ruin_arch" }"#),
+                    &[([0.75, 1.2, 1.35], (50, 0))],
+                ),
+                (
+                    recipe_case("ruin-chimney", r#"{ kind = "ruin_chimney" }"#),
+                    &[([2.7, 2.5, 1.25], (88, 0))],
+                ),
+                (
+                    recipe_case("ruin-wall", r#"{ kind = "ruin_wall" }"#),
+                    &[([1.96, 1.96, 2.2], (73, 0))],
+                ),
+                (
+                    recipe_case("portal-house", r#"{ kind = "portal_house" }"#),
+                    &[
+                        ([16.0, 32.5, 16.0], (65, 1)),
+                        ([16.0, 32.5, 16.0], (32, 0)),
+                        ([16.0, 32.5, 16.0], (16, 0)),
+                    ],
+                ),
+            ],
             CheckOpts {
                 fit: Wall::FIT,
                 closed_solids: false,
@@ -2003,14 +2118,16 @@ mod tests {
 
     #[test]
     fn stone_wall_fills_its_box_within_budget() {
-        let cases = [
-            recipe_case("stone-20x9x4", r#"{ kind = "stone" }"#),
-            recipe_case("stone-30x9x4", r#"{ kind = "stone" }"#),
-            recipe_case("stone-4x9x32", r#"{ kind = "stone" }"#),
-        ];
-        check_recipe::<Wall>(
-            &cases,
-            &[(20, 0)],
+        check_rows::<Wall>(
+            &[(
+                recipe_case("stone", r#"{ kind = "stone" }"#),
+                &[
+                    ([20.0, 9.0, 4.0], (18, 2)),
+                    ([20.0, 9.0, 4.0], (6, 0)),
+                    ([30.0, 9.0, 4.0], (18, 2)),
+                    ([4.0, 9.0, 32.0], (18, 2)),
+                ],
+            )],
             CheckOpts {
                 fit: Wall::FIT,
                 closed_solids: false,
@@ -2435,13 +2552,14 @@ mod tests {
 
     #[test]
     fn castle_ring_fills_its_boxes_within_budget() {
-        let cases = [
-            recipe_case("castle-ring-112x18x115.5", r#"{ kind = "castle_ring" }"#),
-            recipe_case("castle-ring-128x18x132", r#"{ kind = "castle_ring" }"#),
-        ];
-        check_recipe::<Wall>(
-            &cases,
-            &[(36, 0)],
+        check_rows::<Wall>(
+            &[(
+                recipe_case("castle-ring", r#"{ kind = "castle_ring" }"#),
+                &[
+                    ([112.0, 18.0, 115.5], (36, 0)),
+                    ([128.0, 18.0, 132.0], (36, 0)),
+                ],
+            )],
             CheckOpts {
                 fit: Wall::FIT,
                 closed_solids: false,
