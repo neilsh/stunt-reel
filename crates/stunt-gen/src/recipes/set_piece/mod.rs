@@ -15,6 +15,7 @@ mod block;
 mod boombox;
 mod call_box;
 mod camera;
+mod checkpoint;
 mod chest;
 mod coffin;
 mod gallows;
@@ -67,6 +68,8 @@ pub enum Kind {
     LeanTo,
     /// A spacecraft with solar panels, side pods and a dish.
     Satellite,
+    /// A road checkpoint with a sign gantry, two booths and barrier arms.
+    Checkpoint,
 }
 
 /// A mailbox's paint.
@@ -122,6 +125,7 @@ impl Recipe for SetPiece {
             Kind::Chest => chest::build(bounds, &mut budget, m),
             Kind::LeanTo => lean_to::build(bounds, &mut budget, m),
             Kind::Satellite => satellite::build(bounds, &mut budget, m),
+            Kind::Checkpoint => checkpoint::build(bounds, &mut budget, m),
         }
     }
 
@@ -144,7 +148,7 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [(&str, &str); 19] = [
+    const ROWS: [(&str, &str); 20] = [
         ("movie_camera", r#"{ kind = "movie_camera" }"#),
         ("movie_camera_twin", r#"{ kind = "movie_camera_twin" }"#),
         ("gallows", r#"{ kind = "gallows" }"#),
@@ -164,6 +168,7 @@ mod tests {
         ("chest", r#"{ kind = "chest" }"#),
         ("lean_to", r#"{ kind = "lean_to" }"#),
         ("satellite", r#"{ kind = "satellite" }"#),
+        ("checkpoint", r#"{ kind = "checkpoint" }"#),
     ];
     const SIZE: [f32; 3] = [1.0, 2.0, 3.0];
 
@@ -197,6 +202,7 @@ mod tests {
                 (72, 0),
                 (113, 0),
                 (564, 0),
+                (40, 0),
             ],
             CheckOpts {
                 fit: SetPiece::FIT,

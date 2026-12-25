@@ -21,6 +21,7 @@
 //! (props' coplanar decals go into a separate batch so renderers can depth-bias them).
 
 mod actor_cull;
+mod actor_walk;
 mod assemble;
 mod ground_order;
 mod ground_split;
@@ -43,6 +44,7 @@ mod terrain;
 mod unbaked;
 
 pub use actor_cull::{ActorCull, QueuedActor};
+pub use actor_walk::{ActorWalk, WalkEntry};
 pub(crate) use assemble::build_world_placed;
 pub use assemble::{
     FacingProp, GateNode, World, WorldInputs, WorldMesh, build_world, build_world_as,
@@ -58,7 +60,7 @@ pub use open_model::{
     Scatter, SmoothTriangle, box_faces, build_open_model_world, class_colour, drop_town_roads,
     grid_streets, grounded_open_shape, is_night_face, open_model_shape, strip_quad,
 };
-pub use open_model_gen::{ANIMAL_COLOURS, ANIMAL_KINDS, GENERATORS, LETTER_NAMES, generator_mesh};
+pub use open_model_gen::{GENERATORS, LETTER_NAMES, generator_mesh};
 pub use open_model_masses::{Masses, building_masses};
 pub use open_model_person::{PERSON_COLOURS, PERSON_POSES};
 pub use open_model_plane::{

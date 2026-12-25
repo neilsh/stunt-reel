@@ -604,6 +604,7 @@ fn draw_shapes(
                     palette: PaletteControls::default(),
                     credits: None,
                     terrain_ranks: Vec::new(),
+                    paint_order: Vec::new(),
                     spin: stunt_core::scene::SpinClock::default(),
                 };
                 renderer

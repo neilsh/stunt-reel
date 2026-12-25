@@ -1,6 +1,6 @@
 # Stadium rows (#2346): flat plans, bowls, a ballfield, stands, floodlight towers (#2948), the football
-# stadium's side and end stands with their far versions, 0x0378-0x0385 (#2689), and a domed round
-# hall with its far versions, 0x0219-0x021C (#2949).
+# stadium's side and end stands with their far versions, 0x0378-0x0385 (#2689), a domed round
+# hall with its far versions, 0x0219-0x021C (#2949), and a seat block, 0x0267-0x0268 (#3462).
 
 # round hall under a ribbed dome (#2949): 0x0219 and its far versions share the kind and seed
 [[recipe]]
@@ -50,6 +50,19 @@ id = 0x0266
 recipe = "stadium"
 yaw = 0
 params = { kind = "ballfield", style = "blue", front = "n" }
+
+# free-standing seat block and its far version (#3462): the far row shares the kind and seed
+
+[[recipe]]
+id = 0x0267
+recipe = "stadium"
+params = { kind = "seat_block", front = "n" }
+
+[[recipe]]
+id = 0x0268
+recipe = "stadium"
+seed = 615
+params = { kind = "seat_block", front = "n" }
 
 # bowl with a gate, goalposts, a diamond and floodlights
 [[recipe]]
@@ -253,3 +266,10 @@ id = 0x0656
 recipe = "stadium"
 yaw = 0
 params = { kind = "light_tower", front = "s", features = ["supports"] }
+
+# racetrack with a roofed grandstand (#3459)
+[[recipe]]
+id = 0x403D
+recipe = "stadium"
+yaw = 0
+params = { kind = "racetrack" }

@@ -72,7 +72,7 @@ Headless rendering, video and glTF export, reference capture and the parity loop
 | Document | Covers |
 | --- | --- |
 | [`docs/development.md`](docs/development.md) | Requirements, setup, project layout, the how-to index; the `mise` task map is in `docs/tasks.md` |
-| [`docs/quality-gate.md`](docs/quality-gate.md) | The gate's steps and scope, its pre-commit hook and CI, the test kinds, and the GPU and Windows `PermissionError` notes |
+| [`docs/quality-gate.md`](docs/quality-gate.md), [`ci.md`](docs/ci.md) | The gate's steps and scope, its pre-commit hook, the test kinds, and the GPU and Windows `PermissionError` notes; CI's jobs and required checks |
 | [`docs/modern-look.md`](docs/modern-look.md), [`modern-look-finishes.md`](docs/modern-look-finishes.md), [`modern-look-particles.md`](docs/modern-look-particles.md), [`modern-look-sky.md`](docs/modern-look-sky.md) | How `--look modern` draws a film: geometry, light and fog; shadows, finishes and surface detail; explosions and smoke; sky, time of day and lamps |
 | [`docs/toolchain.md`](docs/toolchain.md) | Running pinned tools, shared caches and target seeding, Python dependency policy and Renovate |
 | [`docs/windows-acl.md`](docs/windows-acl.md) | Windows mandatory integrity labels and ACL failures on checkouts and shared caches, diagnosis and owner repair |

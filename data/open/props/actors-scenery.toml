@@ -9,7 +9,6 @@ solid = true
 [[prop]]
 id = 0x0250
 solid = true
-generator = "scenery:bridge:ramps"
 
 [[prop]]
 id = 0x0295
@@ -41,7 +40,6 @@ generator = "scenery:spikes:2"
 [[prop]]
 id = 0x02A8
 solid = true
-generator = "scenery:canopy:octagon"
 
 [[prop]]
 id = 0x02B8
@@ -65,12 +63,10 @@ generator = "scenery:plant:flat:1"
 [[prop]]
 id = 0x0319
 solid = true
-generator = "scenery:lot:lights"
 
 [[prop]]
 id = 0x031A
 solid = true
-generator = "scenery:lot:lights"
 
 [[prop]]
 id = 0x0355
@@ -80,7 +76,6 @@ generator = "scenery:slab:slant"
 [[prop]]
 id = 0x035D
 solid = true
-generator = "scenery:legs:four"
 
 [[prop]]
 id = 0x036F
@@ -103,7 +98,6 @@ generator = "scenery:camo:khaki"
 [[prop]]
 id = 0x03D0
 solid = true
-generator = "scenery:truss:twin:z"
 
 [[prop]]
 id = 0x03DF
@@ -235,12 +229,10 @@ solid = true
 [[prop]]
 id = 0x05C9
 solid = true
-generator = "scenery:sign:board:green:z"
 
 [[prop]]
 id = 0x05CA
 solid = true
-generator = "scenery:sign:board:sage:z"
 
 [[prop]]
 id = 0x05CE
@@ -278,20 +270,16 @@ solid = true
 
 [[prop]]
 id = 0x0648
-generator = "scenery:post:crossbar"
 
 [[prop]]
 id = 0x0658
-generator = "scenery:lamp:street:z"
 
 [[prop]]
 id = 0x065A
-generator = "scenery:lamp:street:z:t"
 
 [[prop]]
 id = 0x065D
 solid = true
-generator = "scenery:posts:wire"
 
 [[prop]]
 id = 0x0660
@@ -308,7 +296,6 @@ solid = true
 [[prop]]
 id = 0x0668
 solid = true
-generator = "scenery:tank:round"
 
 [[prop]]
 id = 0x06B8
@@ -368,4 +355,3 @@ id = 0x07D0
 [[prop]]
 id = 0x3F4F
 solid = true
-generator = "scenery:fountain:tiers"

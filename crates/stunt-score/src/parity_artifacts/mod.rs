@@ -176,7 +176,8 @@ pub struct RenderJournal {
     geometry: Geometry,
     ticks: Vec<RenderTick>,
     store: StoreWriter,
-    /// The open-model island's recolouring of every film palette, as the renderer draws it.
+    /// The open-model island's palette, as the renderer draws with it: scene entries recoloured
+    /// by day, then faded.
     island: Option<IslandPalette>,
 }
 
@@ -220,8 +221,8 @@ impl RenderJournal {
         })
     }
 
-    /// Checks and stores each page against its film palette recoloured by `island`, as a scene
-    /// drawn in the open-model island's palette is (issue #1949).
+    /// Checks and stores each page against its film palette in the colours of `island`, the scene
+    /// entries recoloured by day and then faded, as a scene drawn with open models is (issue #1949).
     #[must_use]
     pub fn with_island_palette(mut self, island: Option<IslandPalette>) -> Self {
         self.island = island;
@@ -247,8 +248,10 @@ impl RenderJournal {
         bank: TickBank,
         page: PageView<'_>,
     ) -> Result<(), StoreError> {
-        let palette = controls.film_palette();
-        let palette = self.island.as_ref().map_or(palette, |i| i.apply(&palette));
+        let palette = self
+            .island
+            .as_ref()
+            .map_or_else(|| controls.film_palette(), |i| i.film_palette(controls));
         check_derivable(&palette, page.indices, page.rgba, page.width).map_err(|message| {
             StoreError::Corrupt {
                 path: self.dir.clone(),

@@ -7,8 +7,10 @@
 //! normal words of the shape, so `L` is in the shape's raw model frame and needs no axis
 //! mapping: the decoder reads both in that frame
 //! (`research/playone-exe/sod-vm.md#polygon-colour-at-shade-time`). A rotated actor gets the world
-//! light turned by its own rotation `R`, as `R · L` ([`ShadeLight::for_actor`]).
+//! light turned by its own rotation `R`, as `R · L` in `PLAYONE`'s integers
+//! ([`ShadeLight::for_actor`]).
 
+use super::view::rotation_matrix;
 use crate::flm::{dos_to_i1_actor_quat, rotate_quat};
 
 /// A light vector in a shape's raw model frame, at 1.0 = 32767.
@@ -62,22 +64,61 @@ impl ShadeLight {
     /// The light `PLAYONE` hands an actor drawn with the `[I1]` rotation `rotation_quat`, this
     /// being the world light.
     ///
-    /// The actor path `0x1CFB` builds the actor's rotation `R` from its slot angles and hands
-    /// on `R · L` (`0824:071D` at `0x1D44`), not the object-frame `Rᵀ · L`; a live break shows
-    /// `OP_SHADES` dotting the actor's normals with it unchanged
-    /// (`research/playone-exe/light.md` § 1.3). `R` is in DOS axes, the shape's
-    /// raw model frame, so the `[I1]` quaternion is taken back through the 180 degree `Z`
-    /// conjugation first. Components are rounded and clamped to `i16`.
+    /// The actor path `0x1CFB` builds the actor's rotation `R` from its slot angles with
+    /// `0x8725` and hands on `2 * ((R · L) >> 16)` (`0x1D20` to `0x1D53`), not the
+    /// object-frame `Rᵀ · L`; a live break shows `OP_SHADES` dotting the actor's normals with
+    /// it unchanged (`research/playone-exe/light.md` § 1.3). The builder's products floor, so
+    /// an actor at rest gets a light a unit or two short of the world light.
+    ///
+    /// The angle words are read back from the quaternion, to the nearest step of the 4096 to
+    /// the turn. With the pitch at or past 90 degrees they are another set for the same
+    /// rotation, so the result can differ from `PLAYONE`'s by a few units.
     #[must_use]
+    #[expect(
+        clippy::arithmetic_side_effects,
+        reason = "three products of i16 words and their doubled high word fit in i64"
+    )]
     pub fn for_actor(self, rotation_quat: [f32; 4]) -> Self {
-        let world = self.0.map(f32::from);
-        let turned = rotate_quat(dos_to_i1_actor_quat(rotation_quat), world);
+        let world = self.0.map(i64::from);
+        Self(rotation_matrix(angle_words(rotation_quat)).map(|row| {
+            let dot: i64 = row.iter().zip(world).map(|(&r, l)| i64::from(r) * l).sum();
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "clamped to the i16 range before the cast"
+            )]
+            let word = (2 * (dot >> 16)).clamp(i64::from(i16::MIN), i64::from(i16::MAX)) as i16;
+            word
+        }))
+    }
+}
+
+/// The angle words `[roll, pitch, yaw]`, whole 12-bit steps, whose [`rotation_matrix`] is the
+/// `[I1]` actor rotation `rotation_quat`, with the pitch within 90 degrees.
+///
+/// `R` is in DOS axes, the shape's raw model frame, so the quaternion is taken back through
+/// the 180 degree `Z` conjugation first.
+fn angle_words(rotation_quat: [f32; 4]) -> [u16; 3] {
+    let q = dos_to_i1_actor_quat(rotation_quat);
+    // `R`'s columns.
+    let [[m00, m10, _], [m01, m11, _], [m02, m12, m22]] =
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|axis| rotate_quat(q, axis));
+    let cos_pitch = m10.hypot(m11);
+    // At a pitch of 90 degrees only the difference of roll and yaw shows: give it to roll. The
+    // smallest non-zero cosine of a 12-bit angle is 0.0015.
+    let (roll, yaw) = if cos_pitch < 0.001 {
+        ((-m01).atan2(m00), 0.0)
+    } else {
+        (m10.atan2(m11), (-m02).atan2(m22))
+    };
+    let pitch = (-m12).atan2(cos_pitch);
+    [roll, pitch, yaw].map(|radians| {
         #[expect(
             clippy::cast_possible_truncation,
-            reason = "clamped to the i16 range before the cast"
+            reason = "an atan2 is within half a turn, 2048 steps either way"
         )]
-        Self(turned.map(|c| c.round().clamp(-32768.0, 32767.0) as i16))
-    }
+        let step = (radians / std::f32::consts::TAU * 4096.0).round() as i16;
+        step.cast_unsigned() << 4
+    })
 }
 
 /// `PLAYONE`'s sine table at `work:0x19AA`, 4096 steps to the turn, `1.0 = 32767`: the
@@ -110,21 +151,38 @@ impl Default for ShadeLight {
 mod tests {
     use super::*;
 
+    /// The `[I1]` actor quaternion a film slot with angle words `rot_bam` draws with.
+    fn actor_quat(rot_bam: [u16; 3]) -> [f32; 4] {
+        dos_to_i1_actor_quat(crate::flm::rotation_quat_dos_from_bam(rot_bam))
+    }
+
     /// The light `PLAYONE` handed the `CTRY.FLM` biplane at film tick 166 (DOSBox-X break at
-    /// `0x1D49`, angle words `0xE5CB, 0x000E, 0x88D2`): `R · L`, doubled from the routine's
-    /// output, where `Rᵀ · L` would be about `(-19752, 26140, 38)`. The tolerance covers
-    /// `PLAYONE`'s 12-bit angle tables and Q15 products, 33 at most here.
+    /// `0x1D49`, angle words `0xE5CB, 0x000E, 0x88D2`): `R · L`, where `Rᵀ · L` would be
+    /// about `(-19752, 26140, 38)`.
     #[test]
     fn an_actor_is_lit_by_its_rotation_times_the_world_light() {
-        let rot_bam: [u16; 3] = [0xE5CB, 0x000E, 0x88D2];
-        let [rz, rx, ry] = rot_bam.map(|w| f32::from(w) / 65536.0 * std::f32::consts::TAU);
-        let dos = crate::flm::quat_from_euler(ry, -rx, rz);
-        let light = ShadeLight::WORLD_0X2D.for_actor(dos_to_i1_actor_quat(dos));
-        let observed = [-19300i16, 26134, -4224];
-        for (ours, theirs) in light.0.into_iter().zip(observed) {
-            assert!(
-                (i32::from(ours) - i32::from(theirs)).abs() <= 64,
-                "{light:?}"
+        let light = ShadeLight::WORLD_0X2D.for_actor(actor_quat([0xE5CB, 0x000E, 0x88D2]));
+        assert_eq!(light, ShadeLight([-19300, 26134, -4224]));
+    }
+
+    /// The floored products of `0x8725` and `0x1D20` under a light straight down: an actor
+    /// that only yaws gets `y` = 32764, and a roll or pitch moves it to its own axis.
+    #[test]
+    fn an_actors_light_is_floored_as_playones_products_are() {
+        let down = ShadeLight([0, 32766, 0]);
+        let cases = [
+            ([0x4000, 0, 0], [-32766, 0, 0]),
+            ([0xC000, 0, 0], [32764, 0, 0]),
+            ([0, 0x4000, 0], [0, 0, 32762]),
+            ([0, 0, 0x2000], [0, 32764, 0]),
+            ([0, 0, 0x4000], [0, 32764, 0]),
+            ([0, 0, 0xB000], [0, 32764, 0]),
+        ];
+        for (rot_bam, light) in cases {
+            assert_eq!(
+                down.for_actor(actor_quat(rot_bam)),
+                ShadeLight(light),
+                "{rot_bam:04X?}"
             );
         }
     }
@@ -170,10 +228,24 @@ mod tests {
         assert!(y > 0.9999);
     }
 
-    /// An unrotated actor keeps the world light.
+    /// The quaternion keeps every slot word to its step, short of a pitch of 90 degrees.
     #[test]
-    fn the_identity_keeps_the_world_light() {
+    fn the_angle_words_are_read_back_from_the_quaternion() {
+        let pitches = [0, 1, 0x200, 0x3FF, 0xC01, 0xF00, 0xFFF];
+        for roll in (0..0x1000).step_by(61) {
+            for pitch in pitches {
+                for yaw in (0..0x1000).step_by(67) {
+                    let words = [roll, pitch, yaw].map(|step: u16| step << 4);
+                    assert_eq!(angle_words(actor_quat(words)), words, "{words:04X?}");
+                }
+            }
+        }
+    }
+
+    /// An actor at rest is turned by the builder's identity, whose diagonal is 32766.
+    #[test]
+    fn an_unrotated_actors_light_is_a_little_short_of_the_world_light() {
         let light = ShadeLight::WORLD_0X2D.for_actor([0.0, 0.0, 0.0, 1.0]);
-        assert_eq!(light, ShadeLight::WORLD_0X2D);
+        assert_eq!(light, ShadeLight([98, 32764, -18]));
     }
 }

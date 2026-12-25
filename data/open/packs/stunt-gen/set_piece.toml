@@ -56,6 +56,12 @@ yaw = 0
 params = { kind = "boombox" }
 
 [[recipe]]
+id = 0x3F08                    # road checkpoint: gantry, booths, raised barriers
+recipe = "set_piece"
+yaw = 0
+params = { kind = "checkpoint" }
+
+[[recipe]]
 id = 0x3F0D                    # call box (#3460)
 recipe = "set_piece"
 yaw = 0

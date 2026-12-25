@@ -469,7 +469,9 @@ def draw_film(
         if out.exists():
             raise ValueError(f"{out} already exists; a picture is never replaced")
         ordinal = ordinals[picture.tick]
-        parity_probe.make_strip(capture, list(stores), ordinal, shown, box, scale, out)
+        parity_probe.make_strip(
+            capture, list(stores), ordinal, shown, box, scale, out, ("baseline", "candidate")
+        )
         written.append(out)
     return written
 

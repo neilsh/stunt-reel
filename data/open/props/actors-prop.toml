@@ -9,7 +9,6 @@ solid = true
 [[prop]]
 id = 0x3F08
 solid = true
-generator = "prop:pool"
 
 [[prop]]
 id = 0x3F0D
@@ -39,7 +38,6 @@ hide_inside = { min = [-0.3, -0.3, -0.3], max = [0.3, 0.4, 0.3] }
 [[prop]]
 id = 0x3F29
 solid = true
-generator = "prop:bench:plank:z"
 
 [[prop]]
 id = 0x3F2A
@@ -60,7 +58,6 @@ solid = true
 [[prop]]
 id = 0x3F33
 solid = true
-generator = "prop:bench:slats"
 
 [[prop]]
 id = 0x3F34
@@ -75,12 +72,10 @@ generator = "prop:toilet"
 [[prop]]
 id = 0x3F36
 solid = true
-generator = "prop:pavilion"
 
 [[prop]]
 id = 0x3F50
 solid = true
-generator = "prop:slide:water:z"
 
 [[prop]]
 id = 0x3F52

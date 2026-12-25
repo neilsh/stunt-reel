@@ -13,7 +13,7 @@ use super::{
     area_squared, cuboid, tri,
 };
 
-/// A grey-green totem: the road signs' grey green, ramp 160, drawn at indices 162-166.
+/// A grey-green totem: ramp 160, drawn at indices 162-166.
 const GREY_GREEN: Paint = Paint {
     base: 160,
     dim: 2,
