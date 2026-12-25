@@ -415,7 +415,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         bloom: true,
         sun_shadows: false,
         ambient_occlusion: false,
-        lamp_lights: false,
+        lamp_lights: true,
         atmosphere: Atmosphere::Fade,
         clouds: false,
         smoke: Smoke::Billboards,
@@ -475,6 +475,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
             smoke: Smoke::Billboards,
             explosions: Explosions::TexturedFacets,
             dust: true,
+            lamp_lights: true,
             sun: SunPreset::Film,
             ..ModernEffects::default()
         }
@@ -540,7 +541,7 @@ fn test_smoke_draws_billboards_in_the_modern_look_unless_it_asks_otherwise() {
 }
 
 #[test]
-fn test_lamp_lights_is_off_by_default_takes_no_value_and_needs_the_modern_look() {
+fn test_lamp_lights_is_on_in_the_modern_look_unless_turned_off() {
     let on = |args: &[&str]| {
         parse(args)
             .expect("parses")
@@ -548,13 +549,13 @@ fn test_lamp_lights_is_off_by_default_takes_no_value_and_needs_the_modern_look()
             .effects
             .lamp_lights
     };
-    assert!(!on(&["--look", "modern", "x.FLM"]));
-    assert!(on(&["--look", "modern", "--lamp-lights", "x.FLM"]));
-    parse(&["--look", "modern", "--lamp-lights=8", "x.FLM"]).expect_err("takes no value");
-    let error = parse(&["--lamp-lights", "x.FLM"]).expect_err("without --look modern");
+    assert!(on(&["--look", "modern", "x.FLM"]));
+    assert!(!on(&["--look", "modern", "--no-lamp-lights", "x.FLM"]));
+    assert!(!on(&["x.FLM"]));
+    let error = parse(&["--no-lamp-lights", "x.FLM"]).expect_err("without --look modern");
     let message = error.to_string();
     assert!(
-        message.contains("--lamp-lights") && message.contains("--look modern"),
+        message.contains("--no-lamp-lights") && message.contains("--look modern"),
         "{message}"
     );
 }

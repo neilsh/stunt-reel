@@ -19,7 +19,7 @@ use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, step
 use stunt_player::inspect::{Inspection, Swap};
 use stunt_player::preview::PreviewPacer;
 use stunt_render::pick::{Pick, PickedObject};
-use stunt_render::{InsetId, Prewarm, Renderer, SunPreset};
+use stunt_render::{InsetId, Prewarm, RenderOptions, Renderer, SunPreset};
 use stunt_scene::clock::{FilmClock, TickRange};
 use wasm_bindgen::prelude::*;
 
@@ -87,7 +87,7 @@ pub struct Player {
     queue: wgpu::Queue,
     renderer: Option<Renderer>,
     /// Modern's pipelines, compiled while Classic plays and held for the switch to reuse.
-    modern_pipelines: Option<(Quality, Prewarm)>,
+    modern_pipelines: Option<((Quality, bool), Prewarm)>,
     scene: Option<FilmScene>,
     /// The loaded film's seek-bar events, sorted by tick.
     events: Vec<FilmEvent>,
@@ -105,6 +105,8 @@ pub struct Player {
     quality: Quality,
     /// The modern look's time of day, kept across films, looks and qualities.
     sun: SunPreset,
+    /// Whether the modern looks draw lamp light, kept like `sun`.
+    lamp_lights: bool,
     camera: PlayerCamera,
     /// The camera restarts from the film's view at the next frame (a film or look just loaded).
     reseed_camera: bool,
@@ -234,6 +236,7 @@ impl Player {
             look: PlayerLook::Classic,
             quality: Quality::default(),
             sun: SunPreset::default(),
+            lamp_lights: true,
             camera: PlayerCamera::default(),
             reseed_camera: false,
             camera_choice: CameraChoice::Film,
@@ -422,14 +425,7 @@ impl Player {
     /// Redraws the loaded film in `look` (`classic`, `modern`, `smooth` or `diagnostic`) at the same tick.
     pub fn set_look(&mut self, look: &str) -> Result<(), JsValue> {
         let look = look_named(look)?;
-        let tick = self.clock.tick();
-        let Some(film) = self.film.take() else {
-            return Ok(());
-        };
-        let reuse = self.reusable_world();
-        let result = self.load(film, look, reuse);
-        self.clock.seek(tick);
-        result
+        self.redraw(look)
     }
 
     /// Sets the modern look's quality preset (`low`, `standard` or `high`) and redraws the loaded
@@ -439,17 +435,21 @@ impl Player {
             .parse()
             .map_err(|_| js_error(format!("unknown quality {name}")))?;
         let previous = std::mem::replace(&mut self.quality, quality);
-        let tick = self.clock.tick();
-        let Some(film) = self.film.take() else {
-            return Ok(());
-        };
-        let look = self.look;
-        let reuse = self.reusable_world();
-        let result = self.load(film, look, reuse);
+        let result = self.redraw(self.look);
         if result.is_err() {
             self.quality = previous;
         }
-        self.clock.seek(tick);
+        result
+    }
+
+    /// Turns the modern looks' lamp light on (the default) or off, which draws the lamps'
+    /// ground pools instead, and redraws the loaded film at the same tick, as `set_look` does.
+    pub fn set_lamp_lights(&mut self, on: bool) -> Result<(), JsValue> {
+        let previous = std::mem::replace(&mut self.lamp_lights, on);
+        let result = self.redraw(self.look);
+        if result.is_err() {
+            self.lamp_lights = previous;
+        }
         result
     }
 
@@ -1096,6 +1096,25 @@ impl Player {
         }
     }
 
+    /// Reloads the film in `look` at the same tick; with no film loaded, does nothing.
+    fn redraw(&mut self, look: PlayerLook) -> Result<(), JsValue> {
+        let tick = self.clock.tick();
+        let Some(film) = self.film.take() else {
+            return Ok(());
+        };
+        let reuse = self.reusable_world();
+        let result = self.load(film, look, reuse);
+        self.clock.seek(tick);
+        result
+    }
+
+    /// `look`'s render options at the player's quality, sun and lamp light.
+    fn render_options(&self, look: PlayerLook) -> RenderOptions {
+        let mut options = look.options(self.quality, self.sun);
+        options.effects.lamp_lights &= self.lamp_lights;
+        options
+    }
+
     /// Compiles a few more of Modern's pipelines while Classic plays, to shorten a later switch
     /// (#3158); a change of quality starts again.
     fn prewarm_modern(&mut self) {
@@ -1105,9 +1124,10 @@ impl Player {
         let Some(renderer) = self.renderer.as_ref() else {
             return;
         };
-        if !matches!(&self.modern_pipelines, Some((quality, _)) if *quality == self.quality) {
-            let options = PlayerLook::Modern.options(self.quality, self.sun);
-            self.modern_pipelines = Some((self.quality, renderer.prewarm(options)));
+        let settings = (self.quality, self.lamp_lights);
+        if !matches!(&self.modern_pipelines, Some((made, _)) if *made == settings) {
+            let options = self.render_options(PlayerLook::Modern);
+            self.modern_pipelines = Some((settings, renderer.prewarm(options)));
         }
         if let Some((_, pipelines)) = self.modern_pipelines.as_mut() {
             pipelines.step(PIPELINES_A_FRAME);
@@ -1172,7 +1192,7 @@ impl Player {
             &self.adapter,
             self.device.clone(),
             self.queue.clone(),
-            look.options(self.quality, self.sun),
+            self.render_options(look),
         )
         .map_err(js_error)?;
         // Configuring a surface sizes its canvas (1x1 at open), so pass the page's size on.
