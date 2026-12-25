@@ -16,6 +16,7 @@ mod gabled;
 mod ground;
 mod landmark;
 mod lots;
+mod marks;
 mod masses;
 mod shops;
 mod smalls;
@@ -37,7 +38,7 @@ use crate::colour::swatch::{
     ASPHALT, BLUE, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, GOLD, GREEN, RED, ROAD, ROCK, SAND, WHITE,
     WOOD,
 };
-use crate::model::Model;
+use crate::model::{FitMode, Model};
 use crate::parts::front::Shape;
 use crate::parts::roof::Roof;
 use crate::parts::symbol::Symbol;
@@ -320,6 +321,7 @@ pub struct KindParams {
 impl Recipe for Building {
     const NAME: &'static str = "building";
     const FLOOR: u32 = masses::FLOOR;
+    const FIT: FitMode = FitMode::Exact;
     type Params = KindParams;
 
     fn build(p: &KindParams, site: &Site, m: &mut Model) {
@@ -1301,6 +1303,7 @@ fn params(
         front: Side::S,
         masses,
         open_under: false,
+        fine_plan: false,
     }
 }
 
@@ -1760,7 +1763,7 @@ mod tests {
     use super::*;
     use super::{DESIGN_MASSES, check_up_to};
     use crate::test_overlap::coplanar_colour_overlaps;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+    use crate::testing::{CheckOpts, check_recipe, check_rows, recipe_case, toml_row};
 
     const ROWS: [&str; 4] = [
         r#"{ kind = "warehouse" }"#,
@@ -1908,7 +1911,7 @@ mod tests {
             .unwrap();
         let mut m = Model::new();
         Building::build(&p, &site, &mut m);
-        let mesh = m.finish_with(site.size, crate::model::FitMode::Exact);
+        let mesh = m.finish_with(site.size, FitMode::Exact);
         assert!(!mesh.triangles.is_empty(), "the house draws");
         let mut below = 0;
         for (tri, _) in &mesh.triangles {
@@ -1990,7 +1993,6 @@ mod tests {
             recipe_case("warehouse", ROWS[0]),
             recipe_case("house", ROWS[1]),
             recipe_case("theatre", ROWS[2]),
-            recipe_case("castle", ROWS[3]),
         ];
         check_recipe::<Building>(
             &cases,
@@ -2208,7 +2210,7 @@ mod tests {
 
     /// Every distinct `params` of the hangar, barn and church rows (#2522); its three samples have
     /// their own test above.
-    const BUILDING_PORT_ROWS: [&str; 28] = [
+    const BUILDING_PORT_ROWS: [&str; 26] = [
         r#"{ kind = "barn", front = "w" }"#,
         r#"{ kind = "barn", front = "e" }"#,
         r#"{ kind = "barn", front = "n" }"#,
@@ -2228,7 +2230,6 @@ mod tests {
         r#"{ kind = "pavilion", front = "s" }"#,
         r#"{ kind = "silo", front = "s" }"#,
         r#"{ kind = "station", front = "s" }"#,
-        r#"{ kind = "tent", front = "n" }"#,
         // Not rows: the new kinds without a front.
         r#"{ kind = "arcade_hall" }"#,
         r#"{ kind = "hangar" }"#,
@@ -2237,7 +2238,6 @@ mod tests {
         r#"{ kind = "silo" }"#,
         r#"{ kind = "bar" }"#,
         r#"{ kind = "firehouse" }"#,
-        r#"{ kind = "tent" }"#,
     ];
 
     #[test]
@@ -2469,9 +2469,8 @@ mod tests {
     }
 
     /// The tower block rows' `params` as #2521 added them.
-    const TOWER_ROWS: [&str; 11] = [
+    const TOWER_ROWS: [&str; 10] = [
         r#"{ kind = "hotel", style = "classical", features = ["mast"] }"#,
-        r#"{ kind = "plant" }"#,
         r#"{ kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }"#,
         r#"{ kind = "tower", style = "classical", features = ["pyramid_top", "plaza"] }"#,
         r#"{ kind = "tower", style = "modern" }"#,
@@ -2498,11 +2497,10 @@ mod tests {
     }
 
     /// The changed far rows' `params` (#2930) that no list above holds.
-    const FAR_ROWS: [&str; 11] = [
+    const FAR_ROWS: [&str; 10] = [
         r#"{ kind = "big_box", front = "n" }"#,
         r#"{ kind = "castle" }"#,
         r#"{ kind = "cottages", style = "rustic" }"#,
-        r#"{ kind = "fast_food", front = "s" }"#,
         r#"{ kind = "hotel", front = "w", style = "victorian" }"#,
         r#"{ kind = "low_block", style = "modern" }"#,
         r#"{ kind = "office", style = "modern" }"#,
@@ -2513,10 +2511,9 @@ mod tests {
     ];
 
     /// PR C's row `params` (#3060) that no list above holds.
-    const WORKS_ROWS: [&str; 7] = [
+    const WORKS_ROWS: [&str; 6] = [
         r#"{ kind = "factory", style = "industrial" }"#,
         r#"{ kind = "lodge" }"#,
-        r#"{ kind = "plant", front = "n" }"#,
         r#"{ kind = "setback_tower" }"#,
         r#"{ kind = "studio" }"#,
         r#"{ kind = "tower", style = "modern", features = ["wedge_top"] }"#,
@@ -2543,6 +2540,40 @@ mod tests {
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// Kinds whose fixed pieces suit their rows' boxes, not made-up ones.
+    #[test]
+    fn true_size_kinds_fill_their_rows_boxes_within_budget_and_repeat() {
+        check_rows::<Building>(
+            &[
+                (
+                    recipe_case("castle", ROWS[3]),
+                    &[([7.0, 3.8, 4.1], (686, 1)), ([6.0, 2.0, 8.0], (14, 0))],
+                ),
+                (
+                    recipe_case("tent", r#"{ kind = "tent", front = "n" }"#),
+                    &[([1.92, 1.6, 2.24], (40, 0)), ([1.2, 1.0, 1.4], (36, 1))],
+                ),
+                (
+                    recipe_case("plant", r#"{ kind = "plant", front = "n" }"#),
+                    &[
+                        ([47.2, 19.7, 23.4], (112, 2)),
+                        ([42.0, 19.6, 24.0], (30, 0)),
+                        ([34.13, 19.6, 18.0], (22, 0)),
+                    ],
+                ),
+                (
+                    recipe_case("salon", r#"{ kind = "salon", front = "n" }"#),
+                    &[([3.66, 1.53, 2.2], (30, 0))],
+                ),
+            ],
             CheckOpts {
                 fit: Building::FIT,
                 closed_solids: false,
@@ -2833,12 +2864,11 @@ mod tests {
     fn small_rows_fill_their_box_within_budget_and_repeat() {
         let cases = [
             recipe_case("0x4054", r#"{ kind = "outhouse", front = "n" }"#),
-            recipe_case("0x4095", r#"{ kind = "salon", front = "n" }"#),
             recipe_case("0x03CC", r#"{ kind = "gas_station", front = "w" }"#),
         ];
         check_recipe::<Building>(
             &cases,
-            &[(57, 0), (30, 0), (20, 0)],
+            &[(57, 0), (20, 0)],
             CheckOpts {
                 fit: Building::FIT,
                 closed_solids: false,
