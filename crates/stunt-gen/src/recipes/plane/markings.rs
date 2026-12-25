@@ -379,7 +379,7 @@ fn clip_affine(poly: &[[f32; 2]], coeff: [f32; 3]) -> Vec<[f32; 2]> {
     out
 }
 
-/// Twice the signed area of `poly`'s absolute value.
+/// The area of `poly`.
 fn poly_area(poly: &[[f32; 2]]) -> f32 {
     (poly
         .iter()

@@ -82,8 +82,9 @@ fn remap(outer: Box3, inner: Box3, bb: Box3) -> Box3 {
 }
 
 /// Builds `placed` in the inner box `b`, spending `budget` in priority order (fuselage,
-/// wings, hulls, struts, tail, engines, gear, pilot, rider, propeller, then the markings,
-/// then the fuselage-top attachments, all before the gear and propeller joints are added).
+/// wings, hulls, struts, tail, engines and propellers, gear, pilot, rider, then the
+/// markings, then the fuselage-top attachments, all before the gear and propeller joints are
+/// added).
 /// Returns the model and whether its fuselage and wings were built.
 fn build_inner(
     placed: &Placed,
@@ -319,8 +320,8 @@ fn spec_is_finite(p: &PlaneSpec) -> bool {
 
 impl Recipe for Plane {
     const NAME: &'static str = "plane";
-    // Fuselage, wings, tail, engines, canopy and one main leg over the three rows, so a
-    // floor-budget row still stands on a wheel.
+    // Room for the fuselage, wings, tail, engines and one main leg, so a floor-budget row
+    // still stands on a wheel.
     const FLOOR: u32 = 470;
     const FIT: FitMode = FitMode::Exact;
     type Params = PlaneSpec;

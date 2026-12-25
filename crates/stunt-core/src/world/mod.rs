@@ -69,7 +69,7 @@ pub use open_model_plane::{
     Nose, PROPELLER_OPERAND, PanelLines, Pilot, PlaneKind, PlaneSpec, Pose, Profile, Ramp, Rider,
     Tail, TailKind, Wing, WingPattern,
 };
-// The `plane` recipe trial (#3505) builds from the same placed parts.
+// stunt-gen's `plane` recipe builds from the same placed parts.
 pub use open_model_plane::{
     PROP_LEGS, PROP_WHEELS, Panel, Placed, PlacedCanopy, PlacedDome, PlacedEngine, PlacedRider,
     PlacedTail, PlacedWing, RING_SIDES, Ring, WHEEL_RADIUS, fuselage_rings, place, stroke_quads,

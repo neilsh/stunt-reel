@@ -85,7 +85,7 @@ pub struct PlacedEngine {
     pub at: [f32; 3],
     /// Its nacelle's length, as a share of the box's depth.
     pub length: f32,
-    /// Its nacelle's radius and, for a propeller, its blade length, as shares of the box's height.
+    /// Its radius (a propeller's blade length), as a share of the box's height.
     pub radius: f32,
     /// Its nacelle's radius, as a share of the box's height.
     pub nacelle: f32,

@@ -240,7 +240,7 @@ fn check_refuses_only_nonfinite_sizes_and_places_and_oversized_counts() {
     let all = rows();
     let base = row(&all, 0x7F02).spec.clone();
     assert!(Plane::check(&base).is_ok(), "the F-86 row is refused");
-    // Parts the trial did not draw are all accepted now.
+    // Every part a committed row uses is accepted.
     let mut wide = base.clone();
     wide.hulls = vec![Hull {
         paint: Ramp::White,
@@ -598,7 +598,7 @@ fn check_marks(
         // Within 0.03 m of the body it paints: every vertex of the decal this
         // mark added sits that close to a body face (they are lifted onto the
         // faces they paint).
-        let nearest = mesh
+        let farthest = mesh
             .triangles
             .iter()
             .skip(prev_len)
@@ -608,10 +608,10 @@ fn check_marks(
                     .map(|tri| dist_point_triangle(p, *tri))
                     .fold(f32::INFINITY, f32::min)
             })
-            .fold(f32::INFINITY, f32::min);
+            .fold(0.0, f32::max);
         assert!(
-            nearest <= 0.03,
-            "{id:#06X} mark {mi}: nearest body point {nearest} m away"
+            farthest <= 0.03,
+            "{id:#06X} mark {mi}: a vertex {farthest} m from the body"
         );
         let n = unit3(mark.frame.normal());
         let project = |p: [f32; 3]| {
@@ -818,10 +818,9 @@ fn blue_level_faces_are_plain_ground_marks_included() {
 }
 
 #[test]
-fn flat_wings_and_fins_read_their_edges_in_both_shadings() {
-    // In the flat look each face takes its own shade by its facing, so a white wing's
-    // level faces and its upright edges take different whites; in the smooth look the
-    // corner normals carry the same read.
+fn flat_wings_and_fins_take_a_shade_by_their_facing() {
+    // A wing's level faces and its upright edges take different shades of the paint, so
+    // the edges read; no wing, fin or tailplane face is smooth-shaded.
     let up = surfaces::shaded(swatch::WHITE, [0.0, 1.0, 0.0]);
     let side = surfaces::shaded(swatch::WHITE, [1.0, 0.0, 0.0]);
     let front = surfaces::shaded(swatch::WHITE, [0.0, 0.0, 1.0]);
@@ -831,32 +830,18 @@ fn flat_wings_and_fins_read_their_edges_in_both_shadings() {
     );
     let all = rows();
     let r = row(&all, 0x7F02);
-    let mesh = direct(&r.spec, r.size(), r.budget());
-    let smooth: std::collections::HashSet<usize> = mesh.smooth.iter().map(|s| s.triangle).collect();
-    let mut flat_level = 0;
-    for (i, (corners, _)) in mesh.triangles.iter().enumerate() {
-        let n = facet(*corners);
-        let len = dot(n, n).sqrt();
-        if len > 1e-12 && (n[1] / len).abs() > 0.9 && !smooth.contains(&i) {
-            flat_level += 1;
-        }
+    let b = Box3::from_size(r.size()).expect("a box");
+    let placed = place(&r.spec);
+    let mut parts = surfaces::tail_models(&placed, b);
+    assert!(!parts.is_empty(), "no fin or tailplane");
+    for wing in &placed.wings {
+        parts.extend(surfaces::wing_models(wing, b));
     }
-    assert!(
-        flat_level > 0,
-        "no flat-shaded level wing or tailplane face"
-    );
-    assert!(
-        !smooth.is_empty(),
-        "no smooth-shaded face for the other look"
-    );
-    assert!(
-        mesh.corner_normals.len() == mesh.triangles.len()
-            && mesh
-                .corner_normals
-                .iter()
-                .all(|ns| ns.iter().all(|n| (dot(*n, *n) - 1.0).abs() < 1e-3)),
-        "corner normals are missing or misaligned"
-    );
+    for part in parts {
+        let mesh = part.finish_with(r.size(), FitMode::Exact);
+        assert!(!mesh.triangles.is_empty(), "an empty part");
+        assert!(mesh.smooth.is_empty(), "a smooth-shaded wing or tail face");
+    }
 }
 
 #[test]
@@ -906,19 +891,23 @@ fn a_direct_build_ignores_the_seed() {
 fn an_engine_set_into_a_wing_gets_no_pylon() {
     // The `in_a_wing` rule beside `hull_covers`: an engine whose axis sits within its
     // nacelle of a wing panel it overlaps needs no pylon. No committed row sets one in
-    // a wing (0x7F02's hang below theirs and keep their pylons), so lift its engine to
+    // a wing (0x7F22's hang below theirs and keep their pylons), so lift its engine to
     // the wing's level to see the rule bite.
     let all = rows();
-    let r = row(&all, 0x7F02);
+    let r = row(&all, 0x7F22);
     let b = Box3::from_size(r.size()).expect("a box");
     let placed = place(&r.spec);
+    assert!(
+        placed.engines.iter().any(|e| e.kind == EngineKind::Jet),
+        "0x7F22: no jet to check"
+    );
     assert!(
         placed
             .engines
             .iter()
             .filter(|e| e.kind == EngineKind::Jet)
             .all(|e| surfaces::pylon_model(e, &placed, b).is_some()),
-        "0x7F02: an engine hanging below its wing lost its pylon"
+        "0x7F22: an engine hanging below its wing lost its pylon"
     );
     let mut lifted = r.spec.clone();
     for engine in &mut lifted.engines {
