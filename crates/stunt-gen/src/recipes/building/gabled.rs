@@ -674,13 +674,15 @@ pub(super) fn hut(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
 /// A raised deck's params: its masses stand over open water, which the island draws.
 fn open_water(mut p: BuildingParams) -> BuildingParams {
     p.open_under = true;
+    p.fine_plan = true;
     p
 }
 
-/// A thin post from the ground up to `top`, at `[u, v]`.
-fn post(f: Frame, at: [f32; 2], top: f32, colour: Colour) -> Mass {
+/// A thin post `plan` wide and deep from the ground up to `top`, at `[u, v]`.
+fn post(f: Frame, at: [f32; 2], plan: [f32; 2], top: f32, colour: Colour) -> Mass {
     let [u, v] = at;
-    let mut m = mass(f, [u, v, u + 0.05, v + 0.05], top);
+    let [width, depth] = plan;
+    let mut m = mass(f, [u, v, u + width, v + depth], top);
     m.roof = Roof::Flat;
     m.wall = Some(colour);
     m.roof_colour = Some(colour);
@@ -706,6 +708,7 @@ fn raised_deck(
     uv: [f32; 4],
     levels: DeckLevels,
     at: &[[f32; 2]],
+    plan: [f32; 2],
     post_colour: Colour,
     timber: Colour,
 ) -> (Mass, Vec<Mass>) {
@@ -717,7 +720,7 @@ fn raised_deck(
     deck.storeys = Some(0);
     let posts = at
         .iter()
-        .map(|&p| post(f, p, levels.under, post_colour))
+        .map(|&p| post(f, p, plan, levels.under, post_colour))
         .collect();
     (deck, posts)
 }
@@ -745,17 +748,18 @@ pub(super) fn stilt_huts(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
     // The deck, two huts and four posts fill the mass cap.
     let (deck, posts) = raised_deck(
         f,
-        [0.05, 0.15, 0.95, 0.85],
+        [0.0, 0.0, 1.0, 1.0],
         DeckLevels {
             top: deck_top,
             under: deck_under,
         },
-        &[[0.10, 0.15], [0.10, 0.80], [0.85, 0.15], [0.85, 0.80]],
+        &[[0.056, 0.0], [0.056, 0.929], [0.889, 0.0], [0.889, 0.929]],
+        [0.056, 0.071],
         post_colour,
         timber,
     );
     masses.push(deck);
-    for uv in [[0.10, 0.20, 0.45, 0.80], [0.55, 0.20, 0.90, 0.80]] {
+    for uv in [[0.056, 0.071, 0.444, 0.929], [0.556, 0.071, 0.944, 0.929]] {
         let mut hut = mass(f, uv, 1.0 - deck_top);
         hut.y0 = deck_top;
         hut.roof = Roof::Gable;
@@ -794,18 +798,19 @@ pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     // The deck, two buildings and four posts fill the mass cap.
     let (deck, posts) = raised_deck(
         f,
-        [0.05, 0.40, 0.95, 0.60],
+        [0.0, 0.0, 1.0, 1.0],
         DeckLevels {
             top: deck_top,
             under: deck_under,
         },
-        &[[0.05, 0.40], [0.05, 0.55], [0.90, 0.40], [0.90, 0.55]],
+        &[[0.0, 0.0], [0.0, 0.75], [0.944, 0.0], [0.944, 0.75]],
+        [0.056, 0.25],
         post_colour,
         timber,
     );
     masses.push(deck);
     // The building at the back end of the deck.
-    let mut building = mass(f, [0.60, 0.40, 0.95, 0.60], 1.0 - deck_top);
+    let mut building = mass(f, [0.611, 0.0, 1.0, 1.0], 1.0 - deck_top);
     building.y0 = deck_top;
     building.roof = Roof::Gable;
     building.ridge = Some(f.ridge(false));
@@ -815,7 +820,7 @@ pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     building.storeys = Some(1);
     masses.push(building);
     // The open shelter at the front end.
-    let mut shelter = mass(f, [0.05, 0.40, 0.25, 0.60], 0.25);
+    let mut shelter = mass(f, [0.0, 0.0, 0.222, 1.0], 0.25);
     shelter.y0 = deck_top;
     shelter.roof = Roof::Shed;
     shelter.low = Some(f.front);
@@ -880,6 +885,7 @@ mod tests {
                 under: 0.3,
             },
             &[[0.1, 0.2], [0.9, 0.8]],
+            [0.05, 0.1],
             post_colour,
             timber,
         );
@@ -898,7 +904,7 @@ mod tests {
         assert_eq!(deck.storeys, Some(0));
         assert_eq!(posts.len(), 2);
         for (p, at) in posts.iter().zip([[0.1, 0.2], [0.9, 0.8]]) {
-            assert_eq!(p.rect, [at[0], at[1], at[0] + 0.05, at[1] + 0.05]);
+            assert_eq!(p.rect, [at[0], at[1], at[0] + 0.05, at[1] + 0.1]);
             assert_eq!(p.y0, 0.0, "a post stands on the ground");
             assert!((p.h - 0.3).abs() < 1e-6, "a post reaches the underside");
             assert_eq!(p.wall, Some(post_colour));
