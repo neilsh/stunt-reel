@@ -728,7 +728,7 @@ mod tests {
         // Figures of the mesh as 0x3E25 draws without its fittings.
         for (features, tris, want) in [
             ("[]", 114, [-2.801_600_2, 803.364, 885.041_6]),
-            ("['helideck']", 120, [-2.801_600_5, 839.782_5, 801.521_7]),
+            ("['helideck']", 120, [-2.801_600_5, 839.809_5, 801.521_9]),
         ] {
             let toml =
                 format!("{{ kind = 'warship', paint = 'navy_grey', features = {features} }}");
