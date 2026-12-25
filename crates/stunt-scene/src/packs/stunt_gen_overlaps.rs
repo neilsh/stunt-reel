@@ -12,7 +12,8 @@
 //! - faces that cross at a shallow angle;
 //! - faces seen only from below;
 //! - an overlap whose middle is hidden while its edge shows;
-//! - a face whose colour differs only at its second or third corner.
+//! - a face whose colour differs only at its second or third corner;
+//! - overlaps that appear only when a turning part moves: models are measured at rest.
 //!
 //! `data/open/rules/coplanar-overlaps.toml` lists the rows that had a visible overlap when the
 //! gate was added, each with its area in square metres. The list only shrinks: fix the recipe
@@ -170,15 +171,9 @@ fn visible_overlap(mesh: &OpenModelMesh, directions: &[Point]) -> f64 {
             colour: mesh.corner_colours[index][0],
         });
     }
-    faces.sort_by(|a, b| a.offset.total_cmp(&b.offset));
     let mut total = 0.0;
     for (i, a) in faces.iter().enumerate() {
-        // The margin covers two nearly equal normals measured far from the origin; the plane
-        // test below is the exact one.
-        for b in faces[i + 1..]
-            .iter()
-            .take_while(|b| b.offset - a.offset <= 10.0 * PLANE_TOLERANCE)
-        {
+        for b in &faces[i + 1..] {
             if a.colour == b.colour
                 || dot(a.normal, b.normal) < 0.999_999
                 || dot(a.normal, sub(b.corners[0], a.corners[0])).abs() > PLANE_TOLERANCE
@@ -296,7 +291,7 @@ fn only_a_visible_overlap_of_two_colours_in_one_plane_counts() {
     let area = visible_overlap(&both(0.0, blue), &directions);
     assert!((area - 1.0).abs() < 1e-6, "{area}");
     assert!(visible_overlap(&both(0.0, red), &directions) < 1e-9);
-    assert!(visible_overlap(&both(0.001, blue), &directions) < 1e-9);
+    assert!(visible_overlap(&both(0.0005, blue), &directions) < 1e-9);
     // A wide lid just above hides the pair from every ray.
     let mut covered = both(0.0, blue);
     let [a, b, c, d] = [
@@ -308,6 +303,25 @@ fn only_a_visible_overlap_of_two_colours_in_one_plane_counts() {
     covered.triangles.extend([([a, b, c], 0), ([a, c, d], 0)]);
     covered.corner_colours.extend([[red; 3]; 2]);
     assert!(visible_overlap(&covered, &directions) < 1e-9);
+}
+
+/// A 0.2 m mark flush on a 4 m slope, far from the origin, where rounding gives their normals
+/// and so their planes' distances from the origin slightly different values.
+#[test]
+fn a_flush_mark_far_from_the_origin_is_found() {
+    let directions = ray_directions();
+    let at = |x: f32, z: f32| [176.0 + x, 0.3 * x + 0.1 * z, 200.0 + z];
+    for step in 0_u8..20 {
+        let lo = f32::from(step) * 0.17 + 0.013;
+        let mut mesh = OpenModelMesh::default();
+        for (from, to, colour) in [(0.0, 4.0, [255, 0, 0]), (lo, lo + 0.2, [0, 0, 255])] {
+            let [a, b, c, d] = [at(from, from), at(from, to), at(to, to), at(to, from)];
+            mesh.triangles.extend([([a, b, c], 0), ([a, c, d], 0)]);
+            mesh.corner_colours.extend([[colour; 3]; 2]);
+        }
+        let area = visible_overlap(&mesh, &directions);
+        assert!(area > 0.04, "mark at {lo}: {area}");
+    }
 }
 
 #[test]
