@@ -209,7 +209,7 @@ impl Recipe for Stonehenge {
 }
 
 /// Draws `draw` on a plan grown and shifted until its outer stones meet the sides of a `w` by
-/// `l` box, centred on it. A stone keeps its thickness, so only the gaps between stones grow.
+/// `l` box, centred on it. Only the plan is spread: what a stone is given in metres stays.
 fn fill(draw: impl Fn(Plan) -> Model, w: f32, l: f32) -> Model {
     let mut plan = Plan {
         w,

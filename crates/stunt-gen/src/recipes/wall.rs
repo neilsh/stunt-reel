@@ -191,16 +191,24 @@ impl Recipe for Wall {
                 let beams = p.features.contains(&Feature::Beams);
                 let [w, _, l] = bounds.size();
                 quarter_turned(bounds, w > l, m, |b, child| {
+                    let b = shell_frame(b, lawn);
                     ruin_shell(b, style, lawn, &mut budget, child);
                     if beams {
-                        fallen_beams(b, lawn, &mut budget, child);
+                        fallen_beams(b, &mut budget, child);
                     }
                 });
             }
             Kind::RuinArch => ruin_arch(bounds, site.detail(), &mut budget, m),
             Kind::RuinChimney => ruin_chimney(bounds, &mut budget, m),
             Kind::RuinWall => ruin_wall(bounds, &mut budget, m),
-            Kind::PortalHouse => portal_house(bounds, &mut budget, m),
+            Kind::PortalHouse => {
+                let mut spare = budget;
+                if !portal_house(bounds, 0.965, &mut spare, m) {
+                    // A far row cannot buy the cap, so its back wall reaches the top instead.
+                    *m = Model::new();
+                    portal_house(bounds, 1.0, &mut budget, m);
+                }
+            }
             Kind::JerseyBarrier => jersey_barrier(bounds, &mut budget, m),
             Kind::CastleTower => castle_tower(bounds, &mut budget, m),
             Kind::Stone => {
@@ -469,29 +477,20 @@ fn mural_stage(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// A ruin shell's wall thickness, as a share of its box.
-const SHELL_WALL: f32 = 0.04;
-
-/// The outer faces of a ruin shell's walls as shares of its box, `[x0, x1, z0, z1]`: inside a
-/// lawn's edges, else on the box's sides.
-const fn shell_sides(lawn: bool) -> [f32; 4] {
-    if lawn {
-        [0.20, 0.80, 0.12, 0.88]
+/// The box a ruin shell's shares are taken in, around its own box `b`. The front gable's peak,
+/// at 0.95 of its height, reaches the top of `b`; without a lawn the walls, at 0.20 and 0.80
+/// across and 0.12 and 0.88 along, reach the sides of `b`.
+fn shell_frame(b: Box3, lawn: bool) -> Box3 {
+    let [w, h, l] = b.size();
+    let [x0, y0, z0] = b.min();
+    let [x1, _, z1] = b.max();
+    let (px, pz) = if lawn {
+        (0.0, 0.0)
     } else {
-        [0.0, 1.0, 0.0, 1.0]
-    }
-}
-
-/// Maps an `x` share of the shell as drawn on a lawn to the shell's own walls.
-fn shell_x(lawn: bool) -> impl Fn(f32) -> f32 {
-    let [x0, x1, ..] = shell_sides(lawn);
-    move |u| x0 + (u - 0.20) / 0.60 * (x1 - x0)
-}
-
-/// [`shell_x`] along `z`.
-fn shell_z(lawn: bool) -> impl Fn(f32) -> f32 {
-    let [.., z0, z1] = shell_sides(lawn);
-    move |u| z0 + (u - 0.12) / 0.76 * (z1 - z0)
+        (w / 0.60, l / 0.76)
+    };
+    let (px, pz) = (0.20 * px, 0.12 * pz);
+    Box3::from_min_max([x0 - px, y0, z0 - pz], [x1 + px, y0 + h / 0.95, z1 + pz]).unwrap_or(b)
 }
 
 /// Builds a roofless gabled house shell with a floor, open windows and doorways, and an optional lawn.
@@ -508,27 +507,22 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
     } else {
         0.0
     };
-    let [x0, x1, z0, z1] = shell_sides(lawn);
-    let (x, z) = (shell_x(lawn), shell_z(lawn));
     // The floor lies inside the walls, so no face of it lies in one of theirs.
     add_box(
         m,
         budget,
         bounds,
-        [x0 + SHELL_WALL, base, z0 + SHELL_WALL],
-        [x1 - SHELL_WALL, base + 0.02, z1 - SHELL_WALL],
+        [0.24, base, 0.16],
+        [0.76, base + 0.02, 0.84],
         RUIN_FLOOR,
     );
-    for [a, b] in [[x0, x0 + SHELL_WALL], [x1 - SHELL_WALL, x1]] {
+    let sides = [[0.20, 0.24], [0.76, 0.80]];
+    for &[x0, x1] in &sides {
         // Pier, sill, pier and lintel round one broad open window in the middle.
-        for ([y0, y1], [from, to]) in [
-            ([base, 0.62], [0.12, 0.37]),
-            ([base, 0.20], [0.37, 0.63]),
-            ([base, 0.58], [0.63, 0.88]),
-            ([0.54, 0.60], [0.37, 0.63]),
-        ] {
-            add_box(m, budget, bounds, [a, y0, z(from)], [b, y1, z(to)], wall);
-        }
+        add_box(m, budget, bounds, [x0, base, 0.12], [x1, 0.62, 0.37], wall);
+        add_box(m, budget, bounds, [x0, base, 0.37], [x1, 0.20, 0.63], wall);
+        add_box(m, budget, bounds, [x0, base, 0.63], [x1, 0.58, 0.88], wall);
+        add_box(m, budget, bounds, [x0, 0.54, 0.37], [x1, 0.60, 0.63], wall);
     }
     let front = [
         [0.20, base],
@@ -543,9 +537,8 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
         [0.60, 0.815],
         [0.50, 0.95],
         [0.20, 0.62],
-    ]
-    .map(|[u, v]| [x(u), v]);
-    add_gable(m, budget, bounds, &front, z1 - SHELL_WALL, z1, wall);
+    ];
+    add_gable(m, budget, bounds, &front, 0.84, 0.88, wall);
     let back = [
         [0.20, base],
         [0.35, base],
@@ -563,9 +556,8 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
         [0.34, 0.80],
         [0.31, 0.76],
         [0.20, 0.72],
-    ]
-    .map(|[u, v]| [x(u), v]);
-    add_gable(m, budget, bounds, &back, z0, z0 + SHELL_WALL, wall);
+    ];
+    add_gable(m, budget, bounds, &back, 0.12, 0.16, wall);
     if lawn {
         // Fallen blocks outside the `+x` long wall near the front corner, clear of the
         // window (z 0.37..0.63) and of both doorways.
@@ -678,13 +670,13 @@ fn mouth_outline(half: f32, spring: f32, rise: f32, grow: f32) -> Vec<[f32; 2]> 
 
 /// Builds a stone portal house: a tapered foot and, on its rear half, a block with a deep dark
 /// round-headed mouth.
-fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
+fn portal_house(b: Box3, back_top: f32, budget: &mut Budget, m: &mut Model) -> bool {
     let [w, h, _] = b.size();
     let z_at = |f: f32| b.point_at([0.0, 0.0, f])[2];
     let [cx, base, _] = b.point_at([0.5, 0.49, 0.0]);
     let mut foot = Model::new();
     let Ok(foot_box) = Box3::from_min_max(b.point_at([0.0; 3]), b.point_at([1.0, 0.5, 1.0])) else {
-        return;
+        return false;
     };
     foot.add(
         taper_box([0.05, 0.05, 0.02, 0.06], false).fit_box(foot_box),
@@ -711,7 +703,7 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.07, 0.485, 0.04],
-        [0.93, 0.965, 0.08],
+        [0.93, back_top, 0.08],
         PORTAL_STONE,
     );
     // The lining and back wall, painted a little inside the opening, one child so that the mouth
@@ -777,18 +769,14 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.975, 0.496, 0.97],
         PORTAL_TRIM,
     );
-    let Ok(cap) = Box3::from_min_max(
+    let capped = Box3::from_min_max(
         b.point_at([0.03, 0.945, 0.01]),
         b.point_at([0.97, 1.0, 0.62]),
-    ) else {
-        return;
-    };
-    add_solid(
-        m,
-        budget,
-        taper_box([0.05, 0.05, 0.06, 0.06], true).fit_box(cap),
-        PORTAL_CAP,
-    );
+    )
+    .is_ok_and(|cap| {
+        let solid = taper_box([0.05, 0.05, 0.06, 0.06], true).fit_box(cap);
+        m.try_add_solid(budget, solid, PORTAL_CAP, Look::Flat)
+    });
     for x in [[0.06f32, 0.22], [0.78, 0.94]] {
         let xs = x.map(|f| b.point_at([f, 0.0, 0.0])[0]);
         let ys = [0.835f32, 0.515].map(|f| b.point_at([0.0, f, 0.0])[1]);
@@ -810,6 +798,7 @@ fn portal_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         add_solid(m, budget, solid, PORTAL_TRIM);
     }
     add_box(m, budget, b, [0.0, 0.0, 0.0], [1.0, 0.03, 1.0], PORTAL_CAP);
+    capped
 }
 
 /// `solid` with every face reversed, to be seen from inside.
@@ -1498,11 +1487,10 @@ fn ruin_arch(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
 }
 
 /// Two charred roof beams fallen across the z-long shell, drawn over it.
-fn fallen_beams(bounds: Box3, lawn: bool, budget: &mut Budget, m: &mut Model) {
+fn fallen_beams(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let half = 0.025 * bounds.height();
-    let (x, z) = (shell_x(lawn), shell_z(lawn));
-    let at = |[u, v, w]: [f32; 3]| bounds.point_at([x(u), v, z(w)]);
-    let beam = |a: [f32; 3], b: [f32; 3]| strut(at(a), at(b), half, CHARRED);
+    let beam =
+        |a: [f32; 3], b: [f32; 3]| strut(bounds.point_at(a), bounds.point_at(b), half, CHARRED);
     let mut child = beam([0.40, 0.74, 0.14], [0.77, 0.635, 0.52]);
     child.push(beam([0.235, 0.64, 0.46], [0.70, 0.055, 0.72]));
     m.try_add(budget, child);
