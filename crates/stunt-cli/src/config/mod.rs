@@ -979,7 +979,7 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
          M       Sound on / off (off at start)\n  \
@@ -991,6 +991,7 @@ fn after_help() -> String {
         indent(&crate::parity::usage()),
         indent(&export::usage()),
         indent(&crate::cad_export::usage()),
+        indent(&crate::model_sizes::usage()),
         indent(&shape_views::usage()),
         indent(&crate::shape_boxes::usage()),
         indent(&crate::palette_nearest::usage()),
