@@ -64,7 +64,7 @@ pub enum Drawing {
 /// Which drawn outline a `footprint` tile draws.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Outline {
+pub enum Footprint {
     /// A pier-side plaza and lawn with two pools and mooring booms.
     PoolSteps,
     /// An L of ridged roofs over warm paving.
@@ -136,15 +136,15 @@ fn line(
     );
 }
 
-/// Paints the `drawing` or `outline` tile named.
-pub(super) fn paint(bounds: Box3, drawing: Option<Drawing>, outline: Option<Outline>) -> Model {
-    match (drawing, outline) {
+/// Paints the `drawing` or `footprint` tile named.
+pub(super) fn paint(bounds: Box3, drawing: Option<Drawing>, footprint: Option<Footprint>) -> Model {
+    match (drawing, footprint) {
         (Some(Drawing::RailBed), _) => rail_bed(bounds),
         (Some(Drawing::TownGrid), _) => town_grid(bounds),
         (Some(Drawing::FarTownGrid), _) => far_town_grid(bounds),
         (Some(drawing), _) => pieces::paint(bounds, drawing),
-        (_, Some(Outline::PoolSteps)) => pool_steps(bounds),
-        (_, Some(outline)) => super::footprints::paint(bounds, outline),
+        (_, Some(Footprint::PoolSteps)) => pool_steps(bounds),
+        (_, Some(footprint)) => super::footprints::paint(bounds, footprint),
         _ => Model::new(),
     }
 }

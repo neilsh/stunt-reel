@@ -22,7 +22,6 @@ id = 0x0423
 
 [[prop]]
 id = 0x0424
-generator = "flat:triangle:grey"
 
 [[prop]]
 id = 0x042D
@@ -47,11 +46,9 @@ id = 0x043B
 
 [[prop]]
 id = 0x043C
-generator = "flat:triangle:grey"
 
 [[prop]]
 id = 0x043D
-generator = "flat:triangle:grey"
 
 [[prop]]
 id = 0x0457
@@ -69,7 +66,6 @@ id = 0x04C3
 
 [[prop]]
 id = 0x04D5
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x04DA
@@ -175,7 +171,6 @@ id = 0x0572
 
 [[prop]]
 id = 0x0589
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x064A
@@ -188,11 +183,9 @@ id = 0x064C
 
 [[prop]]
 id = 0x064F
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06B6
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06D1
@@ -214,7 +207,6 @@ id = 0x0742
 
 [[prop]]
 id = 0x0743
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0746

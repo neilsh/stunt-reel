@@ -687,7 +687,7 @@ const PROP_SLIDE_RAISED: f32 = 1.0;
 // in front of faces that hide it; just above, far beyond, behind faces it hides
 // (docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md).
 fn held_prop_slide(in: VertexInput, eye: vec4<f32>, placed: vec4<f32>, slid: vec4<f32>) -> vec4<f32> {
-    if (in.attr.z != SCENERY_PROP || in.attr.w != 0u || model.layer.y != 0u
+    if (in.attr.z != SCENERY_PROP || (in.attr.w & 1u) != 0u || model.layer.y != 0u
         || placed.w <= 0.0 || slid.w <= 0.0
         || eye.y <= model.model_matrix[3].y + PROP_SLIDE_RAISED
         || (slid.w >= PROP_SLIDE_PULL_MIN * placed.w && slid.w <= PROP_SLIDE_PUSH_MAX * placed.w)) {
@@ -779,7 +779,7 @@ fn slide_normal(in: VertexInput) -> vec3<f32> {
         n = cross(in.normal, in.apex.xyz - in.position);
     }
     let eye_n = (model.model_matrix * vec4<f32>(n, 0.0)).xyz;
-    let decal_tie = in.attr.z == SCENERY_PROP && in.attr.w != 0u;
+    let decal_tie = in.attr.z == SCENERY_PROP && (in.attr.w & 1u) != 0u;
     let world = in.attr.z != 0u && !decal_tie;
     if (model.layer.y != 0u || world || dot(eye_n, eye_n) == 0.0
         || abs(eye_n.y) >= NEAR_HORIZONTAL * length(eye_n)) {
@@ -920,6 +920,101 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     return vertex_output(in);
 }
 
+// An outline of a part of ours is drawn only where the part is at most this many page pixels
+// wide, where it would all but vanish without one (#3518).
+const THIN_PART_PX: f32 = 1.5;
+// The `disc.z` of an outline of ours that `is_dropped_outline` tests by the pixel, and of one it
+// always drops; neither is a sphere's, disc's, block's or lamp's value.
+const OUTLINE_SIZED: f32 = -0.75;
+const OUTLINE_DROP: f32 = -0.65;
+// The clip `w`, in metres of depth, `wide_on_page` brings an apex behind the eye to.
+const NEAR_W: f32 = 0.1;
+
+// `SodVertex::decal_tie`'s width code of a part of ours, 0 for none, and whether
+// `smooth_normal` holds the part's long axis instead of a corner normal (outline.rs `set_axis`).
+fn width_bits(in: VertexInput) -> u32 {
+    return (in.attr.w >> 1u) & 63u;
+}
+
+fn has_axis(in: VertexInput) -> bool {
+    return (in.attr.w & 128u) != 0u;
+}
+
+// `in`'s corner normal for lighting, zero where the vertex holds a part's axis there.
+fn corner_normal(in: VertexInput) -> vec3<f32> {
+    return select(in.smooth_normal.xyz, vec3<f32>(0.0), has_axis(in));
+}
+
+// The page's size in pixels per unit of NDC.
+fn ndc_to_pixels() -> vec2<f32> {
+    return modern.view.zw * 0.5;
+}
+
+// The `disc` of the outline list's endpoint `in`: `disc` itself unless `in` carries the width
+// code of a part of ours (outline.rs `width_code`: 1 cm at code 1, four codes to a doubling),
+// which only the modern look's vertices do. `xyw` is then the face's eye-relative unit normal
+// times `sqrt(width * focal / h)`, `h` the eye's distance from the face's plane: with the part's
+// long axis, what `is_dropped_outline` takes the width on the page from at each pixel. Endpoints
+// of one face and width carry the same value, which no clipped line can interpolate wrong.
+fn outline_width(in: VertexInput, disc: vec4<f32>) -> vec4<f32> {
+    let code = width_bits(in);
+    let n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
+    if (code == 0u || dot(n, n) == 0.0) {
+        return disc;
+    }
+    let width = 0.01 * exp2(f32(code - 1u) / 4.0);
+    let m = camera.rotation_proj;
+    let focal = length(vec3<f32>(m[0].y, m[1].y, m[2].y)) * ndc_to_pixels().y;
+    let eye = (model.model_matrix * vec4<f32>(in.position, 1.0)).xyz;
+    let unit = normalize(n);
+    let scaled = unit * sqrt(width * focal / max(abs(dot(unit, eye)), 1e-3));
+    return vec4<f32>(scaled.x, scaled.y, OUTLINE_SIZED, scaled.z);
+}
+
+// Whether a shape's outline corner with the edge `first` to `second` and the apex `apex`, all in
+// clip space, is of a triangle of ours more than `THIN_PART_PX` page pixels wide across that edge.
+// The edge's line on the page is that of its endpoints as homogeneous points, which may lie
+// behind the eye; an apex there is moved along its side to just in front of it.
+fn wide_on_page(in: VertexInput, first: vec4<f32>, second: vec4<f32>, apex: vec4<f32>) -> bool {
+    if (width_bits(in) == 0u) {
+        return false;
+    }
+    var c = apex;
+    if (c.w < NEAR_W) {
+        var front = first;
+        if (second.w > first.w) {
+            front = second;
+        }
+        if (front.w < NEAR_W) {
+            return false;
+        }
+        c = mix(apex, front, (NEAR_W - apex.w) / (front.w - apex.w));
+    }
+    let px = ndc_to_pixels();
+    let line = cross(vec3<f32>(first.xy * px, first.w), vec3<f32>(second.xy * px, second.w));
+    return abs(dot(line, vec3<f32>(c.xy * px, c.w))) > THIN_PART_PX * c.w * length(line.xy);
+}
+
+// Whether a modern fragment at page position `at` is of an outline too wide a part to draw.
+// `axis` is a sized outline's long axis, zero for none: a part running away from the eye is
+// foreshortened along its length, not across it.
+fn is_dropped_outline(disc: vec4<f32>, at: vec2<f32>, axis: vec3<f32>) -> bool {
+    if (abs(disc.z - OUTLINE_DROP) < 0.01) {
+        return true;
+    }
+    if (abs(disc.z - OUTLINE_SIZED) >= 0.01) {
+        return false;
+    }
+    let ndc = vec2<f32>(at.x / ndc_to_pixels().x - 1.0, 1.0 - at.y / ndc_to_pixels().y);
+    let ray = normalize(pixel_ray(ndc));
+    let across = dot(vec3<f32>(disc.x, disc.y, disc.w), ray);
+    var along = 0.0;
+    if (dot(axis, axis) > 0.0) {
+        along = dot(normalize(axis), ray);
+    }
+    return across * across > THIN_PART_PX * sqrt(max(1.0 - along * along, 1e-4));
+}
+
 // `vs_main`'s work, callable from the other vertex entry points.
 fn vertex_output(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
@@ -983,6 +1078,9 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
                 out.clip_position.z = placed.z / placed.w * out.clip_position.w;
             }
             out.clip_position = widen_line(out.clip_position, other, in.attr.y);
+            if (bounds_triangle && wide_on_page(in, first, second, apex)) {
+                out.disc = vec4<f32>(0.0, 0.0, OUTLINE_DROP, 0.0);
+            }
         }
     } else if (is_perfdisk(in.attr.y)) {
         let centre = camera.rotation_proj * (model.model_matrix * vec4<f32>(in.position + in.normal, 1.0));
@@ -1445,7 +1543,7 @@ fn terrain_vertex(in: VertexInput) -> TerrainVertexOutput {
     out.clip_xyw = out.clip_position.xyw;
     out.eye_pos = eye_pos.xyz;
     out.normal = modern_normal(in);
-    let corner = in.smooth_normal.xyz;
+    let corner = corner_normal(in);
     if (modern.raster.z != 0.0 && dot(out.normal, out.normal) > 0.0 && dot(corner, corner) > 1e-6
         && model.layer.y == 0u) {
         // In the modern look alone, an open model's corner normal, on its facet's side, as
@@ -1458,7 +1556,7 @@ fn terrain_vertex(in: VertexInput) -> TerrainVertexOutput {
     if (in.true_colour.a > 0.5 && model.layer.y == 0u) {
         colour = pack4x8unorm(in.true_colour);
     }
-    out.tie_class_shadow = vec4<u32>(in.attr.w, in.attr.z, model.layer.y, colour);
+    out.tie_class_shadow = vec4<u32>(in.attr.w & 1u, in.attr.z, model.layer.y, colour);
     return out;
 }
 
@@ -1970,7 +2068,7 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     out.facet = modern_facet_normal(in);
     if (model.layer.y == 0u) {
         out.true_colour = in.true_colour;
-        out.smooth_normal = (model.model_matrix * vec4<f32>(in.smooth_normal.xyz, 0.0)).xyz;
+        out.smooth_normal = (model.model_matrix * vec4<f32>(corner_normal(in), 0.0)).xyz;
     }
     return out;
 }
@@ -2072,7 +2170,7 @@ fn lamp_disc(in: VertexInput) -> vec4<f32> {
 // as `fragment_index` notes.
 fn is_lamp_disc(disc: vec4<f32>) -> bool {
     let finite = !is_non_finite(disc.x) && !is_non_finite(disc.y) && !is_non_finite(disc.w);
-    return finite && disc.z < -0.5 && disc.z > -1.5 && disc.w > 0.5;
+    return finite && disc.z < -0.9 && disc.z > -1.5 && disc.w > 0.5;
 }
 
 // The share of white a lamp fragment mixes in: `LAMP_CORE` at the centre, less the flicker at the
@@ -2156,8 +2254,13 @@ fn modern_edge_vertex(in: VertexInput, instance: u32) -> ModernEdgeVertexOutput 
     out.shape = v.shape;
     out.eye_pos = v.eye_pos;
     out.normal = v.normal;
-    out.disc = v.disc;
+    out.disc = outline_width(in, v.disc);
+    // A sized outline carries its part's long axis where a shape's Gouraud corner carries its
+    // normal, which no world vertex does and only an actor's fragment reads.
     out.gloss = v.gloss;
+    if (abs(out.disc.z - OUTLINE_SIZED) < 0.01 && has_axis(in)) {
+        out.gloss = (model.model_matrix * vec4<f32>(in.smooth_normal.xyz, 0.0)).xyz;
+    }
     out.facet = v.facet;
     // An outline keeps its palette colour: its line lights by its edge's facet, not the corners'.
     out.true_colour = vec4<f32>(0.0);
@@ -3010,7 +3113,7 @@ fn modern_perfdisk_disc(in: VertexInput, disc: vec4<f32>) -> vec4<f32> {
 // is not (`is_lamp_disc`).
 fn is_perfdisk_disc(disc: vec4<f32>) -> bool {
     let finite = !is_non_finite(disc.x) && !is_non_finite(disc.y) && !is_non_finite(disc.w);
-    return finite && disc.z > -1.5 && disc.z < -0.5 && disc.w < -1.5;
+    return finite && disc.z > -1.5 && disc.z < -0.9 && disc.w < -1.5;
 }
 
 // A modern OP_PERFDISK fragment's offset from its disc's centre over the radius.
@@ -3545,7 +3648,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
 @fragment
 fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     let colour = modern_colour(in, modern_shade(in));
-    if (modern_outside_sphere(in.disc, in.palette_index)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;
     }
     return colour;
@@ -3557,7 +3661,8 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     let index = fragment_index(parity_input(in));
     out.color = modern_colour(in, modern_shade(in));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
-    if (modern_outside_sphere(in.disc, in.palette_index)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;
     }
     return out;
@@ -3870,7 +3975,8 @@ fn fs_modern_lamp_light(in: PoolVertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     let clear = 1.0 - modern_fog_amount(modern_surface_point(in));
-    if (modern_outside_sphere(in.disc, in.palette_index)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;
     }
     // Each bound is read first and written only when the fragment widens it: an atomic write
@@ -3890,7 +3996,8 @@ fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
 // the channel it sets.
 @fragment
 fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
-    if (modern_outside_sphere(in.disc, in.palette_index)) {
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;
     }
     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
@@ -4698,7 +4805,7 @@ fn diagnostic_vertex(in: VertexInput) -> DiagnosticVertexOutput {
     out.eye_pos = v.eye_pos;
     out.normal = v.normal;
     out.disc = v.disc;
-    out.decal_tie = in.attr.w;
+    out.decal_tie = in.attr.w & 1u;
     out.scenery_class = in.attr.z;
     out.shadow = model.layer.y;
     out.edge = 0u;

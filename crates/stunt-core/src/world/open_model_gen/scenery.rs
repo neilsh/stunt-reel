@@ -44,25 +44,6 @@ fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) 
     super::cuboid(mesh, [x0, y0.min(y1), z0], [x1, y0.max(y1), z1], paint);
 }
 
-/// Appends [`super::geometry::beam`] from `a` to `b`, turned.
-fn beam(
-    mesh: &mut OpenModelMesh,
-    a: [f32; 3],
-    b: [f32; 3],
-    across: [f32; 3],
-    half: f32,
-    paint: Paint,
-) {
-    super::geometry::beam(mesh, turn(a), turn(b), across, half, paint);
-}
-
-/// A lawn: the green ramp.
-pub(super) const LAWN: Paint = Paint {
-    base: 192,
-    dim: 3,
-    bright: 6,
-};
-
 /// A flat piece's slab thickness in the unit box.
 pub(super) const SLAB: f32 = 0.02;
 
@@ -111,20 +92,6 @@ fn ramp(
         },
         paint,
     );
-}
-
-/// Appends a thin bar on the ground from `a` to `b` in plan, `half` wide each side.
-pub(super) fn line(
-    mesh: &mut OpenModelMesh,
-    [ax, az]: [f32; 2],
-    [bx, bz]: [f32; 2],
-    half: f32,
-    paint: Paint,
-) {
-    let y = SLAB / 2.0;
-    let pull = |v: f32| v.clamp(2.0 * half, 1.0 - 2.0 * half);
-    let [ax, az, bx, bz] = [ax, az, bx, bz].map(pull);
-    beam(mesh, [ax, y, az], [bx, y, bz], [0.0, 1.0, 0.0], half, paint);
 }
 
 /// The basin plant: a grey hall with a sloped end beside a blue settling basin crossed by

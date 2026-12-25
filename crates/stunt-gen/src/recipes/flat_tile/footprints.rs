@@ -12,7 +12,7 @@
 //! fitting's quarter turn `(u, v) -> (v, 1 - u)` as well, so each drawing sits where the
 //! legacy one sat in its box.
 
-use super::plans::{Outline, PAVING_JOINT, PAVING_WARM};
+use super::plans::{Footprint, PAVING_JOINT, PAVING_WARM};
 use crate::prelude::*;
 
 /// The two sides of a flat grey roof.
@@ -139,18 +139,18 @@ fn inset(bounds: Box3, r: Rect, m: f32) -> Rect {
     (u0 + m / sx, v0 + m / sz, u1 - m / sx, v1 - m / sz)
 }
 
-/// Paints the `outline` tile named.
-pub(super) fn paint(bounds: Box3, outline: Outline) -> Model {
+/// Paints the `footprint` tile named.
+pub(super) fn paint(bounds: Box3, footprint: Footprint) -> Model {
     let mut c = Canvas::blank(bounds);
     c.min_width(0.002);
     // The outlines whose legacy square met a box longer in `z`: the fitting turned them.
     let turn = matches!(
-        outline,
-        Outline::SlantRoofLawn
-            | Outline::NotchPoolLawn
-            | Outline::StepDownRoofs
-            | Outline::ParkPond
-            | Outline::StadiumField
+        footprint,
+        Footprint::SlantRoofLawn
+            | Footprint::NotchPoolLawn
+            | Footprint::StepDownRoofs
+            | Footprint::ParkPond
+            | Footprint::StadiumField
     );
     let mut p = Painter {
         c: &mut c,
@@ -158,30 +158,30 @@ pub(super) fn paint(bounds: Box3, outline: Outline) -> Model {
         turn,
     };
     {
-        match outline {
-            Outline::LShapedRoofs => {
+        match footprint {
+            Footprint::LShapedRoofs => {
                 p.layered(&[rect(0.53, 0.5, 1.0, 1.0), rect(0.0, 0.0, 1.0, 0.5)]);
             }
-            Outline::LWideRoofs => {
+            Footprint::LWideRoofs => {
                 p.layered(&[rect(0.67, 0.5, 1.0, 1.0), rect(0.0, 0.0, 1.0, 0.5)]);
             }
-            Outline::SteppedRoofs => p.layered(&[
+            Footprint::SteppedRoofs => p.layered(&[
                 rect(0.67, 0.66, 1.0, 1.0),
                 rect(0.34, 0.33, 1.0, 0.66),
                 rect(0.0, 0.0, 1.0, 0.33),
             ]),
-            Outline::StepDownRoofs => p.layered(&[
+            Footprint::StepDownRoofs => p.layered(&[
                 rect(0.0, 0.0, 0.5, 1.0),
                 rect(0.5, 0.0, 0.75, 0.67),
                 rect(0.75, 0.0, 1.0, 0.33),
             ]),
-            Outline::SlantRoofLawn => slant(&mut p),
-            Outline::NotchPoolLawn => notch(&mut p),
-            Outline::ParkPond => park(&mut p),
-            Outline::PlantYards => plant(&mut p),
-            Outline::DockBasin => dock(&mut p),
-            Outline::StadiumField => stadium(&mut p),
-            Outline::PoolSteps => {}
+            Footprint::SlantRoofLawn => slant(&mut p),
+            Footprint::NotchPoolLawn => notch(&mut p),
+            Footprint::ParkPond => park(&mut p),
+            Footprint::PlantYards => plant(&mut p),
+            Footprint::DockBasin => dock(&mut p),
+            Footprint::StadiumField => stadium(&mut p),
+            Footprint::PoolSteps => {}
         }
     }
     c.into_model()

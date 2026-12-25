@@ -101,7 +101,7 @@ impl DetailRender {
         let build = started.elapsed();
         let (props, unbaked) = (built.world.props_placed, built.world.unbaked.nodes.len());
         let started = Instant::now();
-        let planned = PlannedWorld::take_from(&mut built.world);
+        let planned = PlannedWorld::take_from(&mut built.world, renderer.look());
         let plan = started.elapsed();
         let bytes = planned.source_bytes();
         let started = Instant::now();

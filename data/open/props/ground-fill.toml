@@ -13,84 +13,65 @@ id = 0x0325
 
 [[prop]]
 id = 0x0370
-generator = "flat:farm"
 
 [[prop]]
 id = 0x0391
 min = [-16.0, -0.05, -32.0]
 max = [16.0, 0.05, 32.0]
-generator = "flat:fill:sand"
 
 [[prop]]
 id = 0x0392
-generator = "flat:fill:lawn"
 
 [[prop]]
 id = 0x0393
-generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x0394
-generator = "flat:fields"
 
 [[prop]]
 id = 0x0395
-generator = "flat:fill:field"
 
 [[prop]]
 id = 0x0396
-generator = "flat:fill:sand"
 
 [[prop]]
 id = 0x0397
-generator = "flat:fill:field"
 
 [[prop]]
 id = 0x0398
-generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x0399
-generator = "flat:fields"
 
 [[prop]]
 id = 0x039A
-generator = "flat:fields"
 
 [[prop]]
 id = 0x039B
-generator = "flat:fields"
 
 [[prop]]
 id = 0x039C
-generator = "flat:fields"
 
 [[prop]]
 id = 0x039D
 
 [[prop]]
 id = 0x039E
-generator = "flat:fill:lawn"
 
 [[prop]]
 id = 0x039F
-generator = "flat:fill:sand"
 
 [[prop]]
 id = 0x03A0
-generator = "flat:fill:sand"
 
 [[prop]]
 id = 0x03BE
-generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x03BF
-generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x03C0
-generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x03C1
@@ -100,29 +81,24 @@ id = 0x03C2
 
 [[prop]]
 id = 0x03C3
-generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x04A9
 min = [-64.0, -0.05, -128.0]
 max = [64.0, 0.05, 128.0]
-generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x04AA
 min = [-64.0, -0.05, -64.0]
 max = [64.0, 0.05, 64.0]
-generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x04AB
 min = [-64.0, -0.05, -62.0]
 max = [64.0, 0.05, 62.0]
-generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x04AC
-generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x04BA
@@ -135,22 +111,17 @@ id = 0x057B
 
 [[prop]]
 id = 0x0582
-generator = "flat:fill:lawn"
 
 [[prop]]
 id = 0x0584
-generator = "flat:triangle:grass"
-yaw = 3
 
 [[prop]]
 id = 0x0588
 min = [-84.0, -0.05, -78.8]
 max = [84.0, 0.05, 84.0]
-generator = "flat:fill:field"
 
 [[prop]]
 id = 0x05BE
-generator = "flat:fill:dirt"
 
 [[prop]]
 id = 0x05C0
@@ -160,33 +131,27 @@ id = 0x05C1
 
 [[prop]]
 id = 0x05C2
-generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x05C3
-generator = "flat:fill:moss"
 
 [[prop]]
 id = 0x05F6
 
 [[prop]]
 id = 0x0609
-generator = "flat:fill:dirt"
 
 [[prop]]
 id = 0x06C9
 
 [[prop]]
 id = 0x0724
-generator = "flat:fill:field"
 
 [[prop]]
 id = 0x0790
-generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x0791
-generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x0792
@@ -204,11 +169,9 @@ id = 0x0795
 
 [[prop]]
 id = 0x0796
-generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x07B0
-generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x07B1
@@ -218,17 +181,12 @@ id = 0x07B2
 
 [[prop]]
 id = 0x07B3
-generator = "flat:fill:olive"
 
 [[prop]]
 id = 0x07B4
-generator = "flat:triangle:olive"
 
 [[prop]]
 id = 0x07B6
-generator = "flat:triangle:olive"
-yaw = 3
 
 [[prop]]
 id = 0x07C6
-generator = "flat:disc:moss"
