@@ -36,7 +36,7 @@ fn text(plan: Plan) -> &'static str {
         Plan::GreyFieldMirror => {
             "grey@p29,24/48,0/48,30:none@p48,18/48,30/40,26:\
              grey@p0,48/48,48/48,30/40,24/19,24/10,30/5,36:grey@10-19,0-30:\
-             field@p10,48/38,48/39,40/36,32/30,26/24,23/18,26/12,32/9,40:\
+             field@p10,48/38,48/39,43.6/36,39/30,36/24,34.2/18,36/12,39/9,43.6:\
              edge@11,0-11,24:edge@18,0-18,24:dash@14,0-14,24:dash@48,9-34,27:\
              edge@48,2-30,25:edge@48,17-38,29"
         }
@@ -47,7 +47,7 @@ fn text(plan: Plan) -> &'static str {
              pale@6-12,18-24:pale@6-12,30-42"
         }
         Plan::ParkPaths => {
-            "grass@0-48,0-48:path@24-25,0-24:path@0-48,23-26:\
+            "grass@0-48,0-48:path@24-25,0-24:path@0-19,20-24:\
              path@p24,24/27,24/3,48/0,48:path@33-39,21-27"
         }
         Plan::DiamondYard => {
@@ -57,7 +57,7 @@ fn text(plan: Plan) -> &'static str {
         }
         Plan::PoolYard => {
             "field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:\
-             red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36"
+             red@9-10,19-24:field@9-39,9-39:cyan@30-36,27-36"
         }
         Plan::PondYard => {
             "field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:\
@@ -67,23 +67,23 @@ fn text(plan: Plan) -> &'static str {
         }
         Plan::PoolPondYard => {
             "field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:\
-             red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36:water@12-16,22-25"
+             red@9-10,19-24:field@9-39,9-39:water@13-16,22-25:white@10-13,22-25"
         }
-        Plan::NumeralEight => "paint@t8/3/0-48,0-48",
+        Plan::NumeralEight => {
+            "paint@0-24,30-36:paint@0-24,12-18:paint@0-6,18-30:paint@18-24,18-30:\
+             paint@p24,12/24,18/47,27/47,21"
+        }
         Plan::MarkedConcrete => {
-            "concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:\
-             mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:\
-             mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:\
-             mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:\
-             mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:\
-             mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:\
-             mark@44,32-44,40"
+            "concrete@0-48,0-48:mark@6,30-18,30:mark@6,27-18,27:mark@30,30-42,30:\
+             mark@30,27-42,27:mark@6,9-18,9:mark@6,6-18,6:mark@6,3-18,3:\
+             mark@30,9-42,9:mark@30,6-42,6:mark@30,3-42,3:mark@12,27-12,30:\
+             mark@36,27-36,30"
         }
         Plan::GreySlant => "grey@p0,32/48,0/12,48/0,48",
         Plan::ApronOctagons => {
             "apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:\
              tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:\
-             tar@2-22,32-46"
+             tar@2-22,32-38"
         }
         Plan::RailBed | Plan::TownGrid | Plan::FarTownGrid => "",
     }
@@ -158,10 +158,6 @@ fn paint_piece(c: &mut Canvas, bounds: Box3, piece: &str) {
         return;
     }
     let Some(colour) = colour(name) else { return };
-    if let Some(args) = shape.strip_prefix('t') {
-        paint_eight(c, bounds, args, colour);
-        return;
-    }
     for outline in parts(shape).unwrap_or_default() {
         paint_outline(c, bounds, &outline, Some(colour));
     }
@@ -363,48 +359,6 @@ fn offset(line: &[[f32; 2]], d: f32) -> Vec<[f32; 2]> {
         })
         .collect()
 }
-
-/// Our own `8` for the `t8` text piece: two octagonal rings side by side along `x`, as the
-/// piece's turn lays the glyph's upright along `x`, each ring an octagon with its middle cut
-/// out. No glyph data is copied.
-fn paint_eight(c: &mut Canvas, bounds: Box3, args: &str, colour: Colour) {
-    // `<lines>/<turn>/<rect>`; only the numeral and its full-tile rect are used here.
-    let Some((_, rest)) = args.split_once('/') else {
-        return;
-    };
-    let Some((_, area)) = rest.split_once('/') else {
-        return;
-    };
-    let Some([[x0, z0], [x1, z1]]) = rect(area) else {
-        return;
-    };
-    let (w, h) = (x1 - x0, z1 - z0);
-    for centre_u in [0.29, 0.71] {
-        let centre = [x0 + centre_u * w, z0 + 0.5 * h];
-        let (hx, hz) = (0.22 * w, 0.42 * h);
-        paint_outline(c, bounds, &octagon(centre, hx, hz), Some(colour));
-        let hole = octagon(centre, hx * 0.52, hz * 0.52);
-        paint_outline(c, bounds, &hole, None);
-    }
-}
-
-/// An octagon about `centre` with half extents `hx`, `hz`, its corners cut 0.3 of its
-/// shorter side, in unit shares.
-fn octagon(centre: [f32; 2], hx: f32, hz: f32) -> Vec<[f32; 2]> {
-    let cut = 0.3 * (2.0 * hx).min(2.0 * hz);
-    let [cx, cz] = centre;
-    vec![
-        [cx - hx + cut, cz - hz],
-        [cx + hx - cut, cz - hz],
-        [cx + hx, cz - hz + cut],
-        [cx + hx, cz + hz - cut],
-        [cx + hx - cut, cz + hz],
-        [cx - hx + cut, cz + hz],
-        [cx - hx, cz + hz - cut],
-        [cx - hx, cz - hz + cut],
-    ]
-}
-
 /// Two or more points `x,z` joined by `separator`, no two in a row the same.
 fn points(text: &str, separator: char) -> Option<Vec<[f32; 2]>> {
     let line = text

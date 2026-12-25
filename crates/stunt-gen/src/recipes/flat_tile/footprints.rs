@@ -12,6 +12,15 @@
 use super::plans::{Outline, PAVING_JOINT, PAVING_WARM};
 use crate::prelude::*;
 
+/// The two sides of a flat grey roof.
+const ROOF_LIT: Colour = Colour::rgb(112, 101, 101);
+const ROOF_SHADE: Colour = Colour::rgb(98, 88, 88);
+
+/// The box share of the top view's `(a, b)`, for an unturned outline.
+const fn ab(a: f32, b: f32) -> [f32; 2] {
+    [1.0 - a, 1.0 - b]
+}
+
 /// A rectangle in box shares, `(u0, v0, u1, v1)`.
 type Rect = (f32, f32, f32, f32);
 
@@ -96,24 +105,26 @@ impl Painter<'_> {
         let (u0, v0, u1, v1) = inset(self.bounds, r, 4.0);
         if u1 - u0 >= v1 - v0 {
             let mid = f32::midpoint(v0, v1);
-            self.rect(rect(u0, v0, u1, mid), swatch::ROOF_WOOD);
-            self.rect(rect(u0, mid, u1, v1), swatch::DARK_WOOD);
+            self.rect(rect(u0, v0, u1, mid), ROOF_LIT);
+            self.rect(rect(u0, mid, u1, v1), ROOF_SHADE);
         } else {
             let mid = f32::midpoint(u0, u1);
-            self.rect(rect(u0, v0, mid, v1), swatch::ROOF_WOOD);
-            self.rect(rect(mid, v0, u1, v1), swatch::DARK_WOOD);
+            self.rect(rect(u0, v0, mid, v1), ROOF_LIT);
+            self.rect(rect(mid, v0, u1, v1), ROOF_SHADE);
         }
+        // A rooftop unit.
+        self.square(
+            u0 + (u1 - u0) * 0.3,
+            v0 + (v1 - v0) * 0.3,
+            6.0,
+            PAVING_JOINT,
+        );
     }
 
-    /// Warm paving over `blocks`, a joint across the first band, then a ridged roof on each.
+    /// Warm paving over `blocks`, then a ridged roof on each.
     fn layered(&mut self, blocks: &[Rect]) {
         for &r in blocks {
             self.rect(r, PAVING_WARM);
-        }
-        if let Some(&(u0, v0, u1, v1)) = blocks.first() {
-            let mid_v = f32::midpoint(v0, v1);
-            let half = 0.6 / self.bounds.size()[2];
-            self.rect(rect(u0, mid_v - half, u1, mid_v + half), PAVING_JOINT);
         }
         for &r in blocks {
             self.roof(r);
@@ -160,9 +171,9 @@ pub(super) fn paint(bounds: Box3, outline: Outline) -> Model {
                 rect(0.0, 0.0, 1.0, 0.33),
             ]),
             Outline::StepDownRoofs => p.layered(&[
-                rect(0.0, 0.25, 0.33, 0.9),
-                rect(0.33, 0.25, 0.66, 0.63),
-                rect(0.66, 0.25, 1.0, 0.45),
+                rect(0.0, 0.0, 0.5, 1.0),
+                rect(0.5, 0.0, 0.75, 0.67),
+                rect(0.75, 0.0, 1.0, 0.33),
             ]),
             Outline::SlantRoofLawn => slant(&mut p),
             Outline::NotchPoolLawn => notch(&mut p),
@@ -181,108 +192,140 @@ fn slant(p: &mut Painter<'_>) {
     // The legacy roof polygon, turned: [(0,0),(1,.17),(1,.8),(0,.8)] -> [(0,1),(.17,0),(.8,0),(.8,1)].
     let roof_poly: [[f32; 2]; 4] = [[0.0, 1.0], [0.17, 0.0], [0.8, 0.0], [0.8, 1.0]];
     p.poly(&roof_poly, PAVING_WARM);
-    p.rect(rect(0.3, 0.47, 0.8, 0.48), PAVING_JOINT);
     // The ridged roof, inset, split two-tone at its middle in `v`.
     let upper: [[f32; 2]; 4] = [[0.02, 0.98], [0.1025, 0.5], [0.78, 0.5], [0.78, 0.98]];
     let lower: [[f32; 2]; 4] = [[0.1025, 0.5], [0.185, 0.02], [0.78, 0.02], [0.78, 0.5]];
-    p.poly(&upper, swatch::ROOF_WOOD);
-    p.poly(&lower, swatch::DARK_WOOD);
+    p.poly(&upper, ROOF_LIT);
+    p.poly(&lower, ROOF_SHADE);
     // The lawn triangle to the right, with two tree squares on it.
-    let lawn: [[f32; 2]; 3] = [[0.8, 1.0], [1.0, 0.0], [1.0, 1.0]];
+    let lawn: [[f32; 2]; 3] = [[0.8, 1.0], [0.8, 0.0], [1.0, 0.0]];
     p.poly(&lawn, swatch::GRASS);
-    for (u, v) in [(0.94, 0.82), (0.96, 0.45)] {
+    for (u, v) in [(0.94, 0.2), (0.86, 0.5)] {
         p.square(u, v, 7.0, swatch::FOLIAGE_DARK);
     }
 }
 
-/// The notch plan: a paved block and its strip, a lawn to the right and a rimmed pool
-/// in the block's left edge.
+/// The notch plan: a paved block ending on a slant, a band of lawn under it, a rimmed
+/// pool near its top and two thin booms off that edge. Drawn in the top view's `(a, b)`
+/// through `u = b`, `v = 1 - a`.
 fn notch(p: &mut Painter<'_>) {
-    p.rect(rect(0.03, 0.0, 0.8, 1.0), PAVING_WARM);
-    p.rect(rect(0.8, 0.0, 0.97, 0.25), PAVING_WARM);
-    p.rect(rect(0.03, 0.3, 0.8, 0.31), PAVING_JOINT);
-    p.roof(rect(0.03, 0.0, 0.8, 1.0));
-    p.roof(rect(0.8, 0.0, 0.97, 0.25));
-    // The lawn quad along the right edge, with a tree square.
-    let lawn: [[f32; 2]; 4] = [[0.8, 1.0], [0.8, 0.25], [1.0, 0.0], [1.0, 1.0]];
-    p.poly(&lawn, swatch::GRASS);
-    p.square(0.92, 0.85, 7.0, swatch::FOLIAGE_DARK);
-    // The pool in its white rim, over the roof's left edge (drawn last).
-    p.pool(rect(0.03, 0.45, 0.1, 0.8));
+    let at = |a: f32, b: f32| [b, 1.0 - a];
+    p.poly(
+        &[at(0.0, 0.15), at(0.5, 0.15), at(0.5, 0.8), at(0.0, 0.7)],
+        PAVING_WARM,
+    );
+    p.poly(
+        &[at(0.5, 0.095), at(1.0, 0.095), at(1.0, 0.9), at(0.5, 0.8)],
+        PAVING_WARM,
+    );
+    p.roof(rect(0.15, 0.5, 0.68, 1.0));
+    p.roof(rect(0.095, 0.0, 0.78, 0.5));
+    p.poly(
+        &[at(0.0, 0.7), at(1.0, 0.9), at(1.0, 1.0), at(0.0, 0.8)],
+        swatch::GRASS,
+    );
+    p.square(0.79, 0.8, 5.0, swatch::FOLIAGE_DARK);
+    p.pool(rect(0.19, 0.62, 0.24, 0.87));
+    p.line((0.05, 0.99), (0.15, 0.87), 1.5, swatch::CHROME);
+    p.line((0.01, 0.62), (0.095, 0.5), 1.5, swatch::CHROME);
 }
 
-/// The park pond: a triangular lawn with its dark pond in a pale rim, and the grey
-/// roads at its foot and corner.
+/// The park pond: a triangular lawn with its dark pond, the grey roads at its foot and
+/// corner, and a thin line up from the lawn's tip.
 fn park(p: &mut Painter<'_>) {
-    let lawn: [[f32; 2]; 3] = [[0.0, 1.0], [0.68, 0.3], [0.68, 1.0]];
+    let lawn: [[f32; 2]; 3] = [[0.25, 1.0], [0.7, 0.27], [0.7, 1.0]];
     p.poly(&lawn, swatch::GRASS);
-    p.rect(rect(0.68, 0.3, 1.0, 1.0), swatch::ROAD);
+    p.rect(rect(0.7, 0.27, 1.0, 1.0), swatch::ROAD);
     p.rect(rect(0.85, 0.02, 1.0, 0.2), swatch::ROAD);
-    // The pond: an irregular patch of dark water.
+    p.line((0.0, 0.99), (0.25, 0.99), 1.5, swatch::CHROME);
     let pond: [[f32; 2]; 6] = [
-        [0.3, 0.9],
-        [0.22, 0.8],
-        [0.26, 0.7],
-        [0.37, 0.66],
-        [0.4, 0.76],
-        [0.45, 0.83],
+        [0.56, 0.9],
+        [0.53, 0.8],
+        [0.58, 0.69],
+        [0.65, 0.66],
+        [0.67, 0.76],
+        [0.65, 0.88],
     ];
     p.poly(&pond, swatch::SEA);
-    for (u, v) in [(0.15, 0.9), (0.5, 0.85)] {
+    for (u, v) in [(0.63, 0.95), (0.46, 0.91)] {
         p.square(u, v, 7.0, swatch::FOLIAGE_DARK);
     }
 }
 
-/// The plant, seen from far off: grey yards either side, an angular dark water basin
-/// between them at the low edge, a white annex, and thin lines leading off the basin.
+/// The plant, seen from far off: a stepped grey shore round an angular dark basin, with
+/// three long piers and a stub running off it. Drawn in the top view's `(a, b)`.
 fn plant(p: &mut Painter<'_>) {
-    // The yards: warm paving left and right of the basin's ground.
-    p.rect(rect(0.0, 0.0, 0.4, 0.5), PAVING_WARM);
-    p.rect(rect(0.75, 0.0, 1.0, 0.4), PAVING_WARM);
-    p.rect(rect(0.4, 0.0, 0.75, 0.4), PAVING_WARM);
-    // The white annex block on the left yard and the small block at the far corner.
-    p.roof(rect(0.0, 0.0, 0.25, 0.25));
-    p.rect(rect(0.05, 0.85, 0.15, 0.95), swatch::WHITE);
-    // Thin lines leading off toward the basin, drawn before it.
-    p.line((1.0, 0.45), (0.62, 0.24), 1.5, swatch::CHROME);
-    p.line((0.65, 0.93), (0.4, 0.79), 1.5, swatch::CHROME);
-    p.line((0.95, 0.17), (0.66, 0.06), 1.5, swatch::GRASS);
-    // The angular dark basin where the blue block stood, cut into a pentagon.
-    let basin: [[f32; 2]; 5] = [
-        [0.42, 0.4],
-        [0.56, 0.08],
-        [0.7, 0.02],
-        [0.75, 0.2],
-        [0.73, 0.4],
-    ];
-    p.poly(&basin, swatch::SEA);
+    p.poly(&[ab(0.0, 1.0), ab(0.25, 0.75), ab(0.25, 1.0)], PAVING_WARM);
+    p.poly(
+        &[
+            ab(0.25, 0.75),
+            ab(0.44, 0.62),
+            ab(0.69, 0.62),
+            ab(0.75, 0.75),
+            ab(0.75, 1.0),
+            ab(0.25, 1.0),
+        ],
+        swatch::SEA,
+    );
+    p.poly(
+        &[
+            ab(0.69, 0.62),
+            ab(0.81, 0.62),
+            ab(1.0, 0.49),
+            ab(1.0, 0.75),
+            ab(0.75, 0.75),
+        ],
+        PAVING_WARM,
+    );
+    p.poly(
+        &[ab(0.75, 0.75), ab(1.0, 0.75), ab(1.0, 1.0), ab(0.75, 1.0)],
+        ROOF_LIT,
+    );
+    for (from, to) in [
+        ((0.06, 0.34), (0.25, 0.75)),
+        ((0.51, 0.0), (0.81, 0.62)),
+        ((0.81, 0.06), (0.99, 0.49)),
+        ((0.13, 0.76), (0.17, 0.85)),
+    ] {
+        let (a, b) = (ab(from.0, from.1), ab(to.0, to.1));
+        p.line((a[0], a[1]), (b[0], b[1]), 2.5, swatch::CHROME);
+    }
 }
 
-/// The dock basin: warm quay strips round dark water, with paving joints on the quay
-/// and bollard squares along its edges.
+/// The dock basin: warm quays along the top, the right and the lower left of dark water,
+/// with an angled jetty and a stepped one. Drawn in the top view's `(a, b)`.
 fn dock(p: &mut Painter<'_>) {
-    // Quay strips (the legacy L and stub, mirrored).
-    p.rect(rect(0.0, 0.0, 0.12, 1.0), PAVING_WARM);
-    p.rect(rect(0.12, 0.72, 0.5, 1.0), PAVING_WARM);
-    p.rect(rect(0.75, 0.0, 1.0, 0.25), PAVING_WARM);
-    // The water.
-    p.rect(rect(0.5, 0.72, 1.0, 1.0), swatch::SEA);
-    p.rect(rect(0.12, 0.0, 0.75, 0.72), swatch::SEA);
-    p.rect(rect(0.75, 0.25, 1.0, 0.72), swatch::SEA);
-    // Joints across the quay strips.
-    p.rect(rect(0.0, 0.35, 0.12, 0.365), PAVING_JOINT);
-    p.rect(rect(0.3, 0.72, 0.315, 1.0), PAVING_JOINT);
-    p.rect(rect(0.75, 0.1, 1.0, 0.125), PAVING_JOINT);
-    // Bollards along the water edges.
-    for (u, v) in [(0.06, 0.2), (0.06, 0.55), (0.3, 0.78), (0.87, 0.12)] {
+    p.rect(rect(0.0, 0.0, 1.0, 1.0), swatch::SEA);
+    let mut quay = |a0: f32, b0: f32, a1: f32, b1: f32| {
+        p.poly(
+            &[ab(a0, b0), ab(a1, b0), ab(a1, b1), ab(a0, b1)],
+            PAVING_WARM,
+        );
+    };
+    quay(0.5, 0.0, 1.0, 0.135);
+    quay(0.87, 0.135, 1.0, 1.0);
+    quay(0.0, 0.74, 0.25, 1.0);
+    quay(0.2, 0.45, 0.25, 0.74);
+    quay(0.25, 0.24, 0.31, 0.45);
+    p.poly(
+        &[
+            ab(0.02, 0.24),
+            ab(0.08, 0.24),
+            ab(0.18, 0.74),
+            ab(0.11, 0.74),
+        ],
+        PAVING_WARM,
+    );
+    for (a, b) in [(0.935, 0.3), (0.935, 0.7), (0.7, 0.07), (0.1, 0.87)] {
+        let [u, v] = ab(a, b);
         p.square(u, v, 2.0, swatch::DARK_WOOD);
     }
 }
 
-/// The stadium field: a grey surround, a mown pitch striped across its length, and white
-/// touch, halfway and goal-box lines.
+/// The stadium field: a grey-green surround, a mown pitch striped across its length, and
+/// white side lines and yard lines.
 fn stadium(p: &mut Painter<'_>) {
-    p.rect(rect(0.0, 0.0, 1.0, 1.0), Colour::rgb(120, 132, 112));
+    p.rect(rect(0.0, 0.0, 1.0, 1.0), Colour::rgb(112, 132, 120));
     let (u0, v0, u1, v1) = (0.12, 0.2, 0.88, 0.8);
     for k in 0..8u8 {
         let a = u0 + (u1 - u0) * f32::from(k) / 8.0;
@@ -297,19 +340,9 @@ fn stadium(p: &mut Painter<'_>) {
     let [sx, _, sz] = p.bounds.size();
     // Lines 1 m wide, on whichever side of the box each share runs along.
     let (wu, wv) = (1.0 / sx, 1.0 / sz);
-    for r in [
-        rect(u0, v0, u1, v0 + wv),
-        rect(u0, v1 - wv, u1, v1),
-        rect(u0, v0, u0 + wu, v1),
-        rect(u1 - wu, v0, u1, v1),
-        rect(0.5 - wu * 0.5, v0, 0.5 + wu * 0.5, v1),
-        rect(u0, 0.38, u0 + 0.1, 0.38 + wv),
-        rect(u0, 0.62 - wv, u0 + 0.1, 0.62),
-        rect(u0 + 0.1, 0.38, u0 + 0.1 + wu, 0.62),
-        rect(u1 - 0.1, 0.38, u1, 0.38 + wv),
-        rect(u1 - 0.1, 0.62 - wv, u1, 0.62),
-        rect(u1 - 0.1 - wu, 0.38, u1 - 0.1, 0.62),
-    ] {
-        p.rect(r, swatch::WHITE);
+    p.rect(rect(u0, v0, u1, v0 + wv), swatch::WHITE);
+    p.rect(rect(u0, v1 - wv, u1, v1), swatch::WHITE);
+    for u in [u0, 0.22, 0.31, 0.5, 0.69, 0.78, u1 - wu] {
+        p.rect(rect(u, v0, u + wu, v1), swatch::WHITE);
     }
 }
