@@ -150,7 +150,26 @@ pub(super) fn draw(site: &Site, b: Box3, base: Colour, budget: &mut Budget, m: &
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::recipes::crag::Crag;
     use crate::solid::facet;
+    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+
+    #[test]
+    fn mound_row_fills_its_box_within_its_budget() {
+        let cases = [recipe_case(
+            "mound",
+            r#"{ kind = "mound", stone = "umber" }"#,
+        )];
+        check_recipe::<Crag>(
+            &cases,
+            &[(54, 2), (9, 2)],
+            CheckOpts {
+                fit: Crag::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
 
     /// The mound drawn in its box at `budget` triangles, seed 0.
     fn built(budget: u32) -> Model {

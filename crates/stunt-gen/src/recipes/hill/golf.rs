@@ -22,13 +22,13 @@ const PROFILE: &[[f32; 2]] = &[
 /// The lift in metres that keeps a flat marking clear of the fairway under it.
 const DECAL_LIFT: f32 = 0.08;
 
-/// Dark mown fairway green (#27501a).
+/// Dark mown fairway green (#27501a); local, darker than the grass swatches so the markings show.
 const FAIRWAY_A: Colour = Colour::hex(0x27_50_1a);
-/// Slightly lighter mown fairway green (#2c581d).
+/// Slightly lighter mown fairway green (#2c581d), so alternate bands read as mowing stripes.
 const FAIRWAY_B: Colour = Colour::hex(0x2c_58_1d);
-/// Light putting-surface green (#4a8a30).
+/// Light putting-surface green (#4a8a30), picked by eye to stand out from the fairway.
 const PUTTING_GREEN: Colour = Colour::hex(0x4a_8a_30);
-/// Dark cup interior (#20261c), not pure black.
+/// Dark cup interior (#20261c), not pure black, so it reads as a hole in grass.
 const CUP_DARK: Colour = Colour::hex(0x20_26_1c);
 
 /// The point at plan shares `[p, q]` and height share `h` in box `b`.

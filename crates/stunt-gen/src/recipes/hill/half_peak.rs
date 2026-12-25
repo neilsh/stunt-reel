@@ -8,9 +8,9 @@ use crate::parts::rock::{surface, tones};
 use crate::prelude::*;
 use crate::solid::{BallTier, Face, ball, dot, facet, facing};
 
-/// Olive rough grass of the hill.
+/// Olive rough grass of the hill; local, as no swatch is this olive, and picked by eye on the sheet.
 const OLIVE: Colour = Colour::hex(0x58_6a_1e);
-/// Earth brown of the bank below the road.
+/// Earth brown of the bank below the road; local and picked by eye to read apart from the olive.
 const EARTH: Colour = Colour::hex(0x6e_5e_36);
 
 /// Centres of the white-grey dashes along the road, as `p` shares.
@@ -80,7 +80,7 @@ fn push_quad(solid: &mut Solid, a: [f32; 3], b_: [f32; 3], c: [f32; 3], d: [f32;
     push_up(solid, [a, c, d]);
 }
 
-/// The road ribbon between its two edges, lifted `0.08` m over the ground and the bank.
+/// The road ribbon between its two edges, lifted up to `0.08` m clear, never past the box top.
 fn road_solid(b: Box3) -> Solid {
     let lift = lift_share(b);
     let mut solid = Solid::default();
@@ -98,8 +98,7 @@ fn road_solid(b: Box3) -> Solid {
     solid
 }
 
-/// One centre dash on the road at `centre_p`, `0.08` m above the road surface and
-/// following its slope.
+/// One centre dash on the road at `centre_p`, clear of the road surface and following its slope.
 fn dash_solid(b: Box3, centre_p: f32) -> Solid {
     let lift = lift_share(b);
     let corner = |p: f32, side: f32| {

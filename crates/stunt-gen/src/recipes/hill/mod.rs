@@ -92,3 +92,35 @@ impl Recipe for Hill {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+
+    fn opts() -> CheckOpts {
+        CheckOpts {
+            fit: Hill::FIT,
+            closed_solids: false,
+            allow_empty: false,
+        }
+    }
+
+    #[test]
+    fn half_peak_fills_its_box_within_its_budget() {
+        let cases = [recipe_case(
+            "half_peak",
+            r#"{ kind = "half_peak", cover = "olive", features = ["road"] }"#,
+        )];
+        check_recipe::<Hill>(&cases, &[(9, 1)], opts());
+    }
+
+    #[test]
+    fn golf_mound_fills_its_box_within_its_budget() {
+        let cases = [recipe_case(
+            "golf_mound",
+            r#"{ kind = "golf_mound", cover = "fairway", features = ["bunker", "flag"] }"#,
+        )];
+        check_recipe::<Hill>(&cases, &[(47, 0)], opts());
+    }
+}

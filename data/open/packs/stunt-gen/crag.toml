@@ -1,5 +1,6 @@
 # Rock crags (recipes/crag/): boulders, sloping banks and ridges, tunnel mountains with
-# passages through them, standing spires by layout, slab boulders and a distant camp.
+# passages through them, standing spires by layout, slab boulders, a low mound over a dugout
+# and a distant camp.
 
 [[recipe]]
 id = 0x0213                    # tall snow-capped mountain with two shoulders
