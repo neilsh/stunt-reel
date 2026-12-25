@@ -213,8 +213,9 @@ fn bench(
             [x, 0.0, 0.0],
             swatch::DARK_WOOD,
         );
-        let support = Solid::cuboid(leg_t, back_len, back_t)
-            .translate([0.0, 0.0, -back_t / 2.0])
+        // Behind the back: in the same slab, the two colours would share its faces.
+        let support = Solid::cuboid(leg_t, 0.9 * back_len, back_t)
+            .translate([0.0, 0.0, back_t / 2.0])
             .rotate_deg(Axis::X, tilt.to_degrees());
         place(
             m,
