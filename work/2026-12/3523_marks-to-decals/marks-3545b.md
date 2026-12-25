@@ -23,16 +23,17 @@
 | `devils_tower` | no mark | |
 | `bulldog_cafe` | eyes, glints, ear insides and door arches | painted |
 | `bulldog_cafe` | muzzle, ears and pipe | raised: parts that stand off the body |
+| `bulldog_cafe` | toe lines | raised: they run along the top of each paw as ridges |
 | `bulldog_cafe` | mouth and nose | raised: each runs across parts at different depths |
 | `randys_donuts` | glazed front, mullions and takeaway window | painted |
 | `randys_donuts` | brown roof slab | raised: a slab edge |
 | `moai` | eye sockets | painted |
-| `moai` | brow, nose and topknot | raised: carving |
+| `moai` | ears, arms, hands and topknot | raised: carving that stands off the stone |
 | `eiffel_tower` | no mark | |
 | `empire_state` | lobby band | painted as a patch on the lowest tier |
 | `statue_of_liberty` | pedestal door | no change: hidden inside the pedestal |
 | `el_castillo` | temple doorways | painted |
-| `el_castillo` | stair and balustrades | raised: stonework |
+| `el_castillo` | stair, balustrades and serpent heads | raised: stonework |
 | `observatory` | drum door and windows | painted |
 | `observatory` | slit rails, railing, telescope bands and awning | raised: rails and fittings |
 | `dome_tower` | doors and spiral windows | painted |
