@@ -620,7 +620,7 @@ mod tests {
 
     #[test]
     fn every_row_paints_its_lines_at_its_own_budget() {
-        for (size, tris) in [(BOX, 90), (BOX, 59), (LOW_BOX, 10)] {
+        for (size, tris, painted) in [(BOX, 90, 6), (BOX, 59, 6), (LOW_BOX, 10, 14)] {
             let mesh = mesh(size, budget(tris, 0));
             let body = mesh.triangles.len() - mesh.decals;
             let white = mesh
@@ -629,7 +629,7 @@ mod tests {
                 .skip(body)
                 .filter(|c| c.contains(&swatch::WHITE.0))
                 .count();
-            assert!(white > 0, "no painted line at {tris} game triangles");
+            assert_eq!(white, painted, "painted lines at {tris} game triangles");
         }
     }
 }

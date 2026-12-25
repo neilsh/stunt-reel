@@ -2,7 +2,7 @@
 
 | Kind | Piece | Verdict |
 |---|---|---|
-| all carrier kinds | deck lines | painted on the deck slab |
+| all carrier kinds | deck lines | left raised 20 mm: painted flat, far lines drew as a dotted hairline |
 | `island_bridge`, `island_long`, `island_tower_guns` | glass bands | painted on the platform walls |
 | `deck_hangar` | dark door and the grey strip over it | painted on the door frame's front |
 | `deck_hangar` | door frame | raised: a frame |

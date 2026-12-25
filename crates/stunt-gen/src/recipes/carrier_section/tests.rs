@@ -115,7 +115,7 @@ fn every_rows_deck_is_at_five_metres_after_the_fit() {
         assert!((hi - 4.98).abs() < 0.001, "{id} {kind}: deck slab top {hi}");
         let marks = corners_in(&mesh, paint_white());
         assert!(
-            marks.iter().any(|p| (p[1] - 4.98).abs() < 0.001),
+            marks.iter().any(|p| (p[1] - 5.0).abs() < 0.001),
             "{id} {kind}: marking top"
         );
     }

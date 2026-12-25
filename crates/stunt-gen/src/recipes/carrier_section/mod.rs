@@ -110,13 +110,11 @@ impl Recipe for CarrierSection {
             stations.iter().map(|&(t, _, r)| [r, t * l / 2.0]).collect();
         deck_plan.extend(stations.iter().rev().map(|&(t, lft, _)| [lft, t * l / 2.0]));
         add(m, &mut budget, hull(p.kind, d, &stations, cx));
-        // The marks lie inside the deck piece with an unlimited budget, so `try_add`
-        // above pays for the deck and its marks together (parts::mark).
-        let mut deck = slab(&deck_plan, d.bot, top - 0.02, p.deck.colour());
-        for mark in markings(p.kind, d, &stations) {
-            mark.lay(&mut deck, &mut Budget(u32::MAX));
-        }
-        add(m, &mut budget, deck);
+        add(
+            m,
+            &mut budget,
+            slab(&deck_plan, d.bot, top - 0.02, p.deck.colour()),
+        );
         if p.kind == Kind::Whole {
             add(
                 m,
@@ -151,6 +149,7 @@ impl Recipe for CarrierSection {
                 ),
             );
         }
+        add(m, &mut budget, markings(p.kind, d, &stations));
         match p.kind {
             Kind::DeckTaper => {
                 let mut piece = Model::new();
