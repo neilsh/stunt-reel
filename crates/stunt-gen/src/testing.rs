@@ -10,6 +10,7 @@ use stunt_core::contracts::EmissiveMaterial;
 use stunt_core::world::{OpenModelMesh, is_night_face};
 
 use crate::colour::Colour;
+use crate::fit::{FREE, SizeFault, SizeRule, size_faults};
 use crate::model::{FitMode, Model};
 use crate::recipe::{Recipe, RecipeError, Site};
 use crate::solid::{dot, facet};
@@ -54,7 +55,7 @@ fn site_sizes(flat: bool) -> &'static [[f32; 3]; 3] {
 /// Checks `T` over `cases`, seeds, box aspect ratios and budgets derived from `row_budgets`.
 ///
 /// Each point builds directly through [`Recipe::build`] and through [`crate::build_row`], then
-/// checks both meshes for budget, geometry, fill or containment, grounding, determinism and
+/// checks both meshes for budget, geometry, fill or the Exact size rule, grounding, determinism and
 /// aligned corner data. A case's `flat` input selects zero-height sites and requires zero height;
 /// other cases use standing sites. `row_budgets` holds `(tris, placed)` pairs passed to
 /// [`crate::budget`]; [`Recipe::FLOOR`] and a budget above 2000 are always included. Invalid
@@ -402,27 +403,19 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
             }
         }
         FitMode::Exact => {
-            let tol = 1e-3 * site.size.iter().copied().fold(1.0f32, f32::max);
-            let turns = mesh.yaw_quarters % 4;
-            let (local_width, local_length) = if turns % 2 == 1 {
-                (site.size[2], site.size[0])
-            } else {
-                (site.size[0], site.size[2])
+            // A standing model that is short or off-centre in a made-up box may still suit its
+            // row's box, so those are left to the pack gates.
+            let rule = SizeRule {
+                off: [Some([0.0, 1.0 + FREE]); 3],
+                flat,
             };
-            let box_lo = [-local_width / 2.0, 0.0, -local_length / 2.0];
-            let box_hi = [local_width / 2.0, site.size[1], local_length / 2.0];
-            for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
-                for corner in corners {
-                    for axis in 0..3 {
-                        assert!(
-                            corner[axis] >= box_lo[axis] - tol
-                                && corner[axis] <= box_hi[axis] + tol,
-                            "{what}: triangle {index} vertex {corner:?} outside Exact box \
-                             {box_lo:?}..{box_hi:?} at yaw {turns}"
-                        );
-                    }
-                }
-            }
+            let mut faults = size_faults(mesh, site.size, &rule);
+            faults.retain(|fault| !matches!(fault, SizeFault::Centre { .. }));
+            assert!(
+                faults.is_empty(),
+                "{what}: outside Exact box {:?}: {faults:?}",
+                site.size
+            );
         }
     }
     if opts.closed_solids {
@@ -590,7 +583,7 @@ mod tests {
     }
 
     #[test]
-    fn exact_containment_uses_the_yawed_non_square_local_box() {
+    fn exact_size_uses_the_yawed_non_square_local_box() {
         let site = test_site(EXTENTS);
         let opts = CheckOpts {
             fit: FitMode::Exact,
@@ -608,7 +601,7 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "outside Exact box")]
-    fn exact_containment_rejects_a_mis_yawed_non_square_fixture() {
+    fn exact_size_rejects_a_mis_yawed_non_square_fixture() {
         let site = test_site(EXTENTS);
         let opts = CheckOpts {
             fit: FitMode::Exact,
@@ -655,10 +648,10 @@ mod tests {
     #[test]
     fn a_decal_on_a_flat_prop_leaves_it_flat() {
         let ring = [
-            [-2.0, 0.0, -2.0],
-            [2.0, 0.0, -2.0],
-            [2.0, 0.0, 2.0],
-            [-2.0, 0.0, 2.0],
+            [-8.0, 0.0, -2.0],
+            [8.0, 0.0, -2.0],
+            [8.0, 0.0, 2.0],
+            [-8.0, 0.0, 2.0],
         ];
         let mut m = Model::new();
         m.add(facing(&ring, [0.0, 1.0, 0.0]), [40, 80, 120], Look::Flat);

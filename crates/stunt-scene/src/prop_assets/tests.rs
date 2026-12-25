@@ -1220,6 +1220,8 @@ pub(super) fn mesh_extent(mesh: &OpenModelMesh) -> [f32; 3] {
 
 fn tree_recipe_row() -> RecipeRow {
     RecipeRow {
+        off_size: None,
+        off: [None; 3],
         line: None,
         id: 1,
         recipe: "tree".to_owned(),
@@ -1295,6 +1297,8 @@ fn build_recipe_checks_finite_and_flat_zero_boxes() {
 #[test]
 fn night_lit_recipe_faces_skip_snapping_and_recolouring() {
     let row = RecipeRow {
+        off_size: None,
+        off: [None; 3],
         line: None,
         id: 1,
         recipe: "test_mixed_night".to_owned(),
@@ -1405,6 +1409,8 @@ fn flat_canvas_recipe_places_flat_sod_geometry_and_lamps() {
         assert_ne!(width, depth, "the yawed box is genuinely non-square");
         let floor = min[1];
         let row = RecipeRow {
+            off_size: None,
+            off: [None; 3],
             line: None,
             id: 1,
             recipe: "test_flat_canvas".to_owned(),
@@ -1493,9 +1499,13 @@ fn flat_canvas_recipe_places_flat_sod_geometry_and_lamps() {
             "yaw {yaw}: base and overpaint colours both survive: {colours:?}"
         );
 
-        let placement = axis_gates::exact_placement_error(&prop, &mesh);
+        let rule = stunt_gen::fit::SizeRule {
+            flat: true,
+            ..Default::default()
+        };
+        let placement = axis_gates::exact_placement_error(&prop, &mesh, &rule);
         assert!(placement.is_none(), "yaw {yaw}: {placement:?}");
-        let failures = stunt_gen_gates::stunt_gen_gate_failures(&prop, budget, &mesh);
+        let failures = stunt_gen_gates::stunt_gen_gate_failures(&prop, budget, &mesh, &rule);
         assert!(
             failures.is_empty(),
             "yaw {yaw}: stunt-gen gate failures:\n{}",

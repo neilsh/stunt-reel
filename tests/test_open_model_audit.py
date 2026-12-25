@@ -250,6 +250,12 @@ def test_a_composite_edit_selects_the_row_that_draws_it(repo: Repo, tmp_path: Pa
     assert selected(select(repo, edits, tmp_path)) == {0x1105: ["row"]}
 
 
+def test_declaring_a_rows_off_size_selects_nothing(repo: Repo, tmp_path: Path) -> None:
+    table = '[off_size.thin]\nreason = "Thin."\nx = [0.5, 0.6]\n\n'
+    edited = f'{table}{TREE_TOML}off_size = "thin"\n'
+    assert selected(select(repo, {f"{STUNT_GEN}/tree.toml": edited}, tmp_path)) == {}
+
+
 def test_a_pack_table_edit_selects_every_id_the_pack_wins(repo: Repo, tmp_path: Path) -> None:
     edits = {f"{STUNT_GEN}/pack.toml": "[pack]\nkeep_orientation = false\n"}
     manifest = select(repo, edits, tmp_path)
