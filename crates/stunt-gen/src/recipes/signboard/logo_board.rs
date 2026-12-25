@@ -169,11 +169,11 @@ const BOWL: [[f32; 2]; 20] = [
     [0.0, 0.56],
 ];
 
-/// The dark band under the rim, tapered to the bowl's curve.
+/// The band under the rim, tapered to the bowl's curve.
 const RIM_BAND: [[f32; 2]; 4] = [[0.07, 0.49], [0.93, 0.49], [0.96, 0.55], [0.04, 0.55]];
-/// The dark band above the foot, tapered to the bowl's curve.
+/// The band above the foot, tapered to the bowl's curve.
 const FOOT_BAND: [[f32; 2]; 4] = [[0.40, 0.12], [0.60, 0.12], [0.67, 0.18], [0.33, 0.18]];
-/// The green cross in the disc's middle.
+/// The white cross in the disc's middle.
 const CROSS: [[f32; 2]; 12] = [
     [0.475, 0.42],
     [0.525, 0.42],
@@ -203,7 +203,7 @@ fn disc(centre: [f32; 2], radii: [f32; 2]) -> Vec<[f32; 2]> {
 /// Builds the mortar cut-out: bowl first, then the pestle reaching the
 /// top and a disc on each face reaching each `z` side, then bands and crosses.
 fn pharmacy(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    add_plate(m, budget, bounds, &BOWL, [0.3, 0.7], swatch::GOLD);
+    add_plate(m, budget, bounds, &BOWL, [0.3, 0.7], swatch::WHITE);
     let faces: [[f32; 2]; 2] = [[0.66, 0.97], [0.03, 0.34]];
     let disc_outline = disc([0.5, 0.32], [0.16, 0.15]);
     for (i, z) in faces.iter().enumerate() {
@@ -212,7 +212,7 @@ fn pharmacy(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         } else {
             disc_outline.clone()
         };
-        add_plate(m, budget, bounds, &outline, *z, swatch::WHITE);
+        add_plate(m, budget, bounds, &outline, *z, swatch::GREEN);
     }
     pestle(bounds, budget, m);
     let band_z: [[f32; 2]; 2] = [[0.66, 0.80], [0.20, 0.34]];
@@ -223,7 +223,7 @@ fn pharmacy(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             } else {
                 band.to_vec()
             };
-            add_plate(m, budget, bounds, &outline, *z, swatch::DARK_BLUE);
+            add_plate(m, budget, bounds, &outline, *z, swatch::GREEN);
         }
     }
     let cross_z: [[f32; 2]; 2] = [[0.93, 1.0], [0.0, 0.07]];
@@ -233,27 +233,25 @@ fn pharmacy(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         } else {
             CROSS.to_vec()
         };
-        add_plate(m, budget, bounds, &outline, *z, swatch::GREEN);
+        add_plate(m, budget, bounds, &outline, *z, swatch::WHITE);
     }
-    // The dark blue's level faces are paint, not water.
-    m.ground(GroundKind::Plain, |c| {
-        c == swatch::BLUE.0 || c == swatch::DARK_BLUE.0
-    });
+    // The green's level faces are paint, not grass.
+    m.ground(GroundKind::Plain, |c| c == swatch::GREEN.0);
 }
 
-/// The dark blue pestle: a tapered rod rising diagonally out of the bowl
-/// to a rounded knob at the top right.
+/// The wooden pestle: a tapered rod rising diagonally out of the bowl
+/// to a rounded knob at the top left.
 fn pestle(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let size = bounds.size();
-    let dark = swatch::DARK_BLUE;
+    let wood = swatch::DARK_WOOD;
     let knob = ball(BallTier::Ring).fit(
-        at(bounds, [0.86, 0.88, 0.26]),
-        at(bounds, [0.98, 1.0, 0.74]),
+        at(bounds, [0.02, 0.88, 0.26]),
+        at(bounds, [0.14, 1.0, 0.74]),
     );
-    m.try_add_solid(budget, knob, dark, Look::Flat);
-    let a = at(bounds, [0.47, 0.50, 0.5]);
-    let mid = at(bounds, [0.69, 0.71, 0.5]);
-    let b = at(bounds, [0.90, 0.92, 0.5]);
+    m.try_add_solid(budget, knob, wood, Look::Flat);
+    let a = at(bounds, [0.41, 0.62, 0.5]);
+    let mid = at(bounds, [0.25, 0.775, 0.5]);
+    let b = at(bounds, [0.10, 0.92, 0.5]);
     let [ax, ay, _] = a;
     let [bx, by, _] = b;
     let (dx, dy) = (bx - ax, by - ay);
@@ -279,6 +277,6 @@ fn pestle(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         ring(b, radius(0.019)),
     ];
     if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Smooth) {
-        m.try_add_solid(budget, solid, dark, Look::Flat);
+        m.try_add_solid(budget, solid, wood, Look::Flat);
     }
 }
