@@ -951,7 +951,7 @@ params = { species = "corn", leaf = "#5c8a2c" }
 [[recipe]]
 id = 0x3B0A                    # agave in flower
 recipe = "tree"
-params = { species = "agave", leaf = "#55762c", bloom = "#e2b21e" }
+params = { species = "agave", leaf = "#55762c", bloom = "#fed963" }
 
 [[recipe]]
 id = 0x3B0B                    # agave
