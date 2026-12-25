@@ -3,7 +3,7 @@
 //! Complies with Architectural Invariants:
 //! - `[I3]` VGA Mode 13h palette index color mapping and flat shading.
 //! - `[I5]` Ordered decal pass: `GreaterEqual` under reversed depth, no depth write, hardware
-//!   depth bias toward the viewer (`constant: 2, slope_scale: 2.0, clamp: 0.0`).
+//!   depth bias toward the viewer (`constant: 2, slope_scale: 2.0, clamp: 0.0`; the modern look's constant is 32, ADR 0082).
 
 use std::mem::offset_of;
 

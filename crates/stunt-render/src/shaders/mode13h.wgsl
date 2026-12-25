@@ -727,7 +727,8 @@ fn floor_moved(bias: f32, eye_pos: vec4<f32>, origin: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(eye_pos.xyz + shift, eye_pos.w);
 }
 
-// The depth one place in a display list adds: eight steps of the 24-bit depth buffer. Depth
+// The depth one place in a display list adds: eight steps of a 24-bit depth buffer (the same
+// amount in the modern look's 32-bit float, ADR 0082). Depth
 // is near / distance, so a step spans a distance growing with its square (about 5 cm at
 // 100 m, 5 m at 1 km).
 const RANK_STEP: f32 = 4.8e-7;
@@ -1997,7 +1998,7 @@ const LAMP_GLOW_REACH: f32 = 0.1;
 const LAMP_CORE_PULL: f32 = 0.01;
 // How far, as a share of the core's depth, the depth at a lamp's centre may lie from it with the
 // core still taken to show (`fs_modern_lamp_glow`), and the least such distance: about two steps
-// of the 24-bit depth buffer.
+// of a 24-bit depth buffer (kept as the floor in the modern look's 32-bit float, ADR 0082).
 const LAMP_SEEN_SLACK: f32 = 0.003;
 const LAMP_SEEN_FLOOR: f32 = 1.2e-7;
 // The flicker: the share of `LAMP_CORE` it takes away at its deepest, and its rate in cycles a

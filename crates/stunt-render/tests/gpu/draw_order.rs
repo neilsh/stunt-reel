@@ -7,7 +7,7 @@
 //!
 //! Each case reads the winning palette index at probe pixels well inside its regions, so a
 //! depth-format or bias change that flips a class at range fails here, on lavapipe, before the
-//! GPU judge runs. Far near-coplanar ties fall to 24-bit depth rounding (#637) and a decal can
+//! GPU judge runs. Far near-coplanar ties fall to depth rounding, 24-bit in the parity look (#637), and a decal can
 //! lose to its own base when backend rounding outgrows its bias (#638), so the coplanar cases
 //! tilt their plane against the camera: a tie that rounds the same at every pixel would pass
 //! with no bias at all.
@@ -752,7 +752,7 @@ fn a_tile_within_the_lie_tolerance_wins_over_the_terrain_near_and_far() {
         for ((label, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
             // Snapped onto the ground, a tile 8 cm under it or over it (the tolerance is
             // 10 cm) is drawn after the terrain and wins; 8 cm is far under the 24-bit
-            // depth step at 2 km, so a tile left in the depth test would tie or lose.
+            // depth step at 2 km, so in the 24-bit looks a tile left in the depth test would tie or lose.
             for lift in [-0.08, 0.08] {
                 let Some(shot) = shoot_in(&tile_on_terrain(d, lift), look) else {
                     return;
