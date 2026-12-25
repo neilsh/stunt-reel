@@ -56,3 +56,26 @@ pub mod vehicle;
 pub mod vessel;
 pub mod wall;
 pub mod windmill;
+
+use crate::prelude::*;
+
+/// Runs `draw` straight into `m`, or when `quarter`, into `bounds` with x and z swapped and then
+/// turns that quarter about `+y`, so a design with a fixed long axis follows the box's.
+pub(crate) fn quarter_turned(
+    bounds: Box3,
+    quarter: bool,
+    m: &mut Model,
+    draw: impl FnOnce(Box3, &mut Model),
+) {
+    if !quarter {
+        draw(bounds, m);
+        return;
+    }
+    let [w, h, l] = bounds.size();
+    let Ok(turned) = Box3::from_size([l, h, w]) else {
+        return;
+    };
+    let mut child = Model::new();
+    draw(turned, &mut child);
+    m.push(child.yaw_deg(90.0));
+}

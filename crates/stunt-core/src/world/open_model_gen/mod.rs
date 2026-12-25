@@ -70,8 +70,6 @@ pub const GENERATORS: &[&str] = &[
     "town_block:sparse:5",
     "town_block:sparse:6",
     "building:compound:three",
-    "tower:castle",
-    "stadium:seats",
     "stadium:field",
     "scenery:plant:flat:1",
     "scenery:plant:basin",
@@ -140,7 +138,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:spikes:1",
     "scenery:spikes:2",
     "scenery:park:pond",
-    "scenery:lot:lights",
     "scenery:slab:slant",
     "scenery:slab:rhomb",
     "scenery:patches:scrub",
@@ -179,8 +176,6 @@ pub const GENERATORS: &[&str] = &[
     "rock:stone",
     "cactus:green",
     "tent:camo",
-    "fence:rail",
-    "wall:stone",
     "hedge",
     "tunnel:mountain",
     "tunnel:mountain2",
@@ -417,7 +412,6 @@ pub const GENERATORS: &[&str] = &[
     "tile:path:diag",
     "mound:fairway",
     "hedge:maze",
-    "fence:edge",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",
@@ -462,7 +456,6 @@ pub const GENERATORS: &[&str] = &[
     "flag:triangle:green-red-white-black",
     "flag:triangle:white-navy-red",
     "flag:union:navy-white-red",
-    "dock:basin",
     "dock:basin:flat",
 ];
 
@@ -577,7 +570,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "town_block:4" => Some(town_block(4)),
         "town_block:5" => Some(town_block(5)),
         "town_block:6" => Some(town_block(6)),
-        "tower:castle" => Some(tower_castle()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
         "tent:camo" => Some(nature::tent()),
@@ -908,25 +900,6 @@ fn wall_paint(roll: f32) -> Paint {
     }
 }
 
-/// The castle tower as an eight-sided drum under eight merlons, in a unit box.
-fn tower_castle() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.88, 8, WALL_GREY);
-    for k in 0..8 {
-        let angle = core::f32::consts::TAU * k as f32 / 8.0;
-        let (sin, cos) = angle.sin_cos();
-        let x = 0.5 + 0.42 * cos;
-        let z = 0.5 + 0.42 * sin;
-        cuboid(
-            &mut mesh,
-            [x - 0.06, 0.88, z - 0.06],
-            [x + 0.06, 1.0, z + 0.06],
-            WALL_GREY,
-        );
-    }
-    mesh
-}
-
 /// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
 pub(super) fn prism(
     mesh: &mut OpenModelMesh,
@@ -1095,7 +1068,6 @@ mod tests {
             "town_block:4",
             "town_block:5",
             "town_block:6",
-            "tower:castle",
         ];
         for name in names {
             let mesh = generator_mesh(name).expect("a known building has a mesh");
