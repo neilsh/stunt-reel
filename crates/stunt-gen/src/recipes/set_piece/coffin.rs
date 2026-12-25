@@ -14,20 +14,12 @@ const HEX: [[f32; 2]; 6] = [
     [0.00, 0.74],
 ];
 
-/// The cross on the lid in box shares (`x`, `z`), centred toward the wide end.
-const CROSS: [[f32; 2]; 12] = [
-    [0.42, 0.4725],
-    [0.58, 0.4725],
-    [0.58, 0.60],
-    [0.84, 0.60],
-    [0.84, 0.68],
-    [0.58, 0.68],
-    [0.58, 0.8075],
-    [0.42, 0.8075],
-    [0.42, 0.68],
-    [0.16, 0.68],
-    [0.16, 0.60],
-    [0.42, 0.60],
+/// The cross on the lid as three rectangles `[z0, z1, x0, x1]` in box shares, its arms equal in
+/// metres, centred toward the wide end.
+const CROSS: [[f32; 4]; 3] = [
+    [0.4725, 0.8075, 0.42, 0.58],
+    [0.60, 0.68, 0.16, 0.42],
+    [0.60, 0.68, 0.58, 0.84],
 ];
 
 /// The coffin plan scaled about the box centre, at share height `y`.
@@ -108,16 +100,18 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         &[
             hex_ring(b, 0.52, 1.00),
             hex_ring(b, 0.70, 1.00),
-            hex_ring(b, 0.93, 0.90),
+            hex_ring(b, 1.0, 0.90),
         ],
         Caps::Both,
         SideShading::Faceted,
     )
     .unwrap_or_default();
-    m.try_add_solid(budget, lid, body.darker(0.12), Look::Flat);
-    // The brass cross lying on the lid, its arms equal in metres, reaching the top of the box.
-    if let Some(cross) = Solid::plate(b, Axis::Y, &CROSS, [0.92, 1.0]) {
-        m.try_add_solid(budget, cross, swatch::GOLD.darker(0.15), Look::Flat);
+    let lidded = m.try_add_solid(budget, lid, body.darker(0.12), Look::Flat);
+    // The brass cross painted on the lid's flat top.
+    let top = b.face_frame(BoxFace::Top);
+    for [z0, z1, x0, x1] in CROSS.into_iter().filter(|_| lidded) {
+        let ring = [[z0, x0], [z1, x0], [z1, x1], [z0, x1]];
+        m.try_decal(budget, &top, 0.01, &ring, swatch::GOLD.darker(0.15));
     }
     // Three brass bail handles along each long side.
     let edges = [
