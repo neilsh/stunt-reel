@@ -14,6 +14,7 @@ mod wagon;
 use serde::Deserialize;
 
 use crate::parts::body;
+use crate::parts::mark::{On, mark, rect};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::Wheel;
 use crate::prelude::*;
@@ -261,7 +262,9 @@ pub struct Params {
 /// Shares are of `b`: `x` across, `y` up from its floor and `z` from tail (0) to nose (1).
 #[derive(Clone, Debug)]
 pub(super) struct Cx {
-    /// The local box, centred in `x` and `z` and standing on `y = 0`.
+    /// The box the shares are of: the row's local box, centred in `x` and `z` and standing on
+    /// `y = 0`, or for a kind that draws at true size one grown and shifted so that its faces
+    /// fill that box.
     pub(super) b: Box3,
     /// The body paint colour.
     pub(super) paint: Colour,
@@ -358,6 +361,45 @@ impl Cx {
             self.detail,
         )
     }
+}
+
+/// Paints `ring` on the `on` side of the local box, over the faces of `model` within `reach` of
+/// it.
+///
+/// The mark is not budgeted here: the budget that takes `model` pays for it.
+pub(super) fn painted(
+    model: &mut Model,
+    cx: &Cx,
+    on: On,
+    reach: f32,
+    ring: &[[f32; 2]],
+    colour: Colour,
+) {
+    mark(cx.b, on, reach, ring, colour).lay(model, &mut Budget(u32::MAX));
+}
+
+/// Paints the same `z` by `y` rectangle on both sides of `model`, whose walls stand at the `x`
+/// shares.
+pub(super) fn painted_sides(
+    model: &mut Model,
+    cx: &Cx,
+    x: [f32; 2],
+    z: [f32; 2],
+    y: [f32; 2],
+    colour: Colour,
+) {
+    for on in [On::Left(x[0]), On::Right(x[1])] {
+        painted(model, cx, on, 0.02, &rect(z, y), colour);
+    }
+}
+
+/// `pieces` as one, so that marks can lie across them.
+pub(super) fn joined(pieces: impl IntoIterator<Item = Model>) -> Model {
+    let mut whole = Model::new();
+    for piece in pieces {
+        whole.push(piece);
+    }
+    whole
 }
 
 /// A flat box piece at the given shares of the local box.
@@ -526,17 +568,63 @@ fn level_paint(paint: Paint) -> Option<Colour> {
     }
 }
 
+/// Whether `kind` draws to its row's box itself.
+fn sized(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Sedan
+            | Kind::Limo
+            | Kind::Wagon
+            | Kind::Sports
+            | Kind::Supercar
+            | Kind::Van
+            | Kind::StepVan
+            | Kind::Motorhome
+            | Kind::Jeep
+            | Kind::FoodTruck
+            | Kind::Pickup
+            | Kind::Bus
+            | Kind::Combine
+            | Kind::Backhoe
+            | Kind::Tractor
+            | Kind::Dozer
+    )
+}
+
+/// `drawing` moved and grown by what `got`, drawn in it, misses of `whole`.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "x, y and z of a `[f32; 3]` indexed by an axis in 0..3"
+)]
+fn regrown(drawing: Box3, got: Box3, whole: Box3) -> Box3 {
+    let (mut lo, mut hi) = (drawing.min(), drawing.max());
+    for a in 0..3 {
+        let k = (whole.max()[a] - whole.min()[a]) / (got.max()[a] - got.min()[a]).max(1e-6);
+        let to = |v: f32| whole.min()[a] + (v - got.min()[a]) * k;
+        (lo[a], hi[a]) = (to(lo[a]), to(hi[a]));
+    }
+    Box3::from_min_max(lo, hi).unwrap_or(drawing)
+}
+
 impl Recipe for Vehicle {
     const NAME: &'static str = "vehicle";
     const FLOOR: u32 = 200;
     type Params = Params;
 
+    fn fit(p: &Params) -> FitMode {
+        if sized(p.kind) {
+            FitMode::Exact
+        } else {
+            FitMode::Stretch
+        }
+    }
+
     fn build(p: &Params, site: &Site, m: &mut Model) {
         let (size, frame) = body::heading(site.size, p.front);
-        let local_box = Box3::from_size(size).unwrap_or_else(|_| Box3::unit());
+        let whole = Box3::from_size(size).unwrap_or_else(|_| Box3::unit());
         let paint = p.paint.colour();
-        let cx = Cx {
-            b: local_box,
+        let mut cx = Cx {
+            b: whole,
             paint,
             trim: p.trim.map_or(paint, Paint::colour),
             has_trim: p.trim.is_some(),
@@ -546,12 +634,12 @@ impl Recipe for Vehicle {
             rng: site.rng("vehicle"),
             seed: site.seed,
         };
-        let pieces = match p.kind {
-            Kind::Sedan => car::sedan(&cx),
-            Kind::Wagon => car::wagon(&cx),
-            Kind::Limo => car::limo(&cx),
-            Kind::Sports => car::sports(&cx),
-            Kind::Supercar => car::supercar(&cx),
+        let draw = |cx: &Cx| match p.kind {
+            Kind::Sedan => car::sedan(cx),
+            Kind::Wagon => car::wagon(cx),
+            Kind::Limo => car::limo(cx),
+            Kind::Sports => car::sports(cx),
+            Kind::Supercar => car::supercar(cx),
             Kind::Van
             | Kind::StepVan
             | Kind::Motorhome
@@ -560,33 +648,47 @@ impl Recipe for Vehicle {
             | Kind::Pickup
             | Kind::Bus
             | Kind::Combine
-            | Kind::Backhoe => road::build(p.kind, &cx),
-            Kind::Truck => truck::truck(&cx),
-            Kind::GarbageTruck => truck::garbage_truck(&cx),
-            Kind::Semi => truck::semi(&cx),
-            Kind::Tractor => road::tractor(&cx),
-            Kind::Dozer => road::dozer(&cx),
-            Kind::TowTruck => truck::tow_truck(&cx),
-            Kind::MonsterTruck => truck::monster_truck(&cx),
-            Kind::Locomotive => rail::locomotive(&cx),
-            Kind::Coach => rail::coach(&cx),
-            Kind::BoxCar => rail::box_car(&cx),
-            Kind::Caboose => rail::caboose(&cx),
-            Kind::SteamLocomotive => freight::steam_locomotive(&cx),
-            Kind::Airship => wagon::airship(&cx),
-            Kind::StreetSweeper => wagon::street_sweeper(&cx),
-            Kind::Streetcar => freight::streetcar(&cx),
-            Kind::TankCar => freight::tank_car(&cx),
-            Kind::FlatCar => freight::flat_car(&cx),
-            Kind::GondolaCar => freight::gondola_car(&cx),
-            Kind::HorseWagon => wagon::horse_wagon(&cx),
-            Kind::Dragster => special::dragster(&cx),
-            Kind::Formula => special::formula(&cx),
-            Kind::Motorcycle => special::motorcycle(&cx),
-            Kind::Cart => special::cart(&cx),
-            Kind::CageWagon => special::cage_wagon(&cx),
-            Kind::Saucer => special::saucer(&cx),
+            | Kind::Backhoe => road::build(p.kind, cx),
+            Kind::Truck => truck::truck(cx),
+            Kind::GarbageTruck => truck::garbage_truck(cx),
+            Kind::Semi => truck::semi(cx),
+            Kind::Tractor => road::tractor(cx),
+            Kind::Dozer => road::dozer(cx),
+            Kind::TowTruck => truck::tow_truck(cx),
+            Kind::MonsterTruck => truck::monster_truck(cx),
+            Kind::Locomotive => rail::locomotive(cx),
+            Kind::Coach => rail::coach(cx),
+            Kind::BoxCar => rail::box_car(cx),
+            Kind::Caboose => rail::caboose(cx),
+            Kind::SteamLocomotive => freight::steam_locomotive(cx),
+            Kind::Airship => wagon::airship(cx),
+            Kind::StreetSweeper => wagon::street_sweeper(cx),
+            Kind::Streetcar => freight::streetcar(cx),
+            Kind::TankCar => freight::tank_car(cx),
+            Kind::FlatCar => freight::flat_car(cx),
+            Kind::GondolaCar => freight::gondola_car(cx),
+            Kind::HorseWagon => wagon::horse_wagon(cx),
+            Kind::Dragster => special::dragster(cx),
+            Kind::Formula => special::formula(cx),
+            Kind::Motorcycle => special::motorcycle(cx),
+            Kind::Cart => special::cart(cx),
+            Kind::CageWagon => special::cage_wagon(cx),
+            Kind::Saucer => special::saucer(cx),
         };
+        if sized(p.kind) {
+            // Round parts do not grow with every side of the drawing box, so it takes a few
+            // passes to settle.
+            for _ in 0..4 {
+                let (mut budget, mut trial) = (site.budget(), Model::new());
+                for piece in draw(&cx) {
+                    trial.try_add(&mut budget, piece);
+                }
+                if let Some(got) = trial.face_bounds() {
+                    cx.b = regrown(cx.b, got, whole);
+                }
+            }
+        }
+        let pieces = draw(&cx);
         let mut budget = site.budget();
         let mut local = Model::new();
         let mut all = true;
@@ -596,13 +698,7 @@ impl Recipe for Vehicle {
         // A mark on a piece the budget left out would have nothing under it.
         if all && p.kind == Kind::Sedan {
             for mark in car::sedan_marks(&cx) {
-                local.try_decal(
-                    &mut budget,
-                    &mark.frame,
-                    mark.reach,
-                    &mark.ring,
-                    mark.colour,
-                );
+                mark.lay(&mut local, &mut budget);
             }
         }
         // The postal emblem is navy whatever the row's paints are.
@@ -751,7 +847,9 @@ impl Recipe for Vehicle {
 mod tests {
     use super::*;
     use crate::solid::{facet, unit};
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
+    use crate::testing::{
+        CheckOpts, RecipeCase, RowSite, check_recipe, check_rows, corners_in, recipe_case,
+    };
     use stunt_core::contracts::Sheen;
     use stunt_core::world::OpenModelMesh;
 
@@ -776,7 +874,7 @@ mod tests {
         let site = Site { size, seed, budget };
         let mut m = Model::new();
         Vehicle::build(params, &site, &mut m);
-        m.finish_with(size, Vehicle::FIT)
+        m.finish_with(size, Vehicle::fit(params))
     }
 
     /// The min and max `y` coordinates carrying `colour` in `mesh`.
@@ -810,6 +908,68 @@ mod tests {
             .iter()
             .filter(|p| p[axis] >= from && p[axis] <= to)
             .count()
+    }
+
+    #[test]
+    fn a_car_sized_to_its_box_keeps_round_wheels() {
+        let params = row_params(Kind::Supercar, Paint::Tan, None, Vec::new());
+        let mesh = mesh_for(&params, [0.6, 0.3, 1.1], 2000);
+        let tyre = corners_in(&mesh, swatch::TYRE);
+        let front: Vec<[f32; 3]> = tyre.into_iter().filter(|p| p[2] > 0.0).collect();
+        let span = |k: usize| {
+            let values = front.iter().map(|p| p[k]);
+            values.clone().fold(f32::MIN, f32::max) - values.fold(f32::MAX, f32::min)
+        };
+        let ratio = span(2) / span(1);
+        assert!((ratio - 1.0).abs() < 0.02, "{ratio}");
+    }
+
+    #[test]
+    fn a_police_light_bar_stays_raised() {
+        let params = row_params(
+            Kind::Sedan,
+            Paint::White,
+            Some(Paint::Black),
+            vec![Feature::LightBar],
+        );
+        let mut mesh = mesh_for(&params, [0.6, 0.6, 1.4], 2000);
+        mesh.triangles.truncate(mesh.triangles.len() - mesh.decals);
+        mesh.decals = 0;
+        assert!(!corners_in(&mesh, swatch::BLUE).is_empty());
+    }
+
+    /// The box and budget of the row a case of a kind that draws at true size stands for.
+    fn row_site(label: &str) -> &'static [RowSite] {
+        match label {
+            "police-sedan" => &[([0.6, 0.6, 1.4], (2000, 0))],
+            "police-wagon" => &[([0.62, 0.53, 1.46], (2000, 0))],
+            "race-sedan" => &[([0.8, 0.5, 1.7], (2000, 0))],
+            "taxi" => &[([0.5, 0.34, 1.0], (2000, 0))],
+            "wagon" => &[([0.8, 0.6, 2.11], (2000, 0))],
+            "white-limo" | "black-limo" => &[([0.62, 0.5, 2.5], (2000, 0))],
+            "sports-coupe" | "sports-car" => &[([0.6, 0.41, 1.57], (2000, 0))],
+            "supercar" => &[([0.6, 0.3, 1.1], (2000, 0))],
+            "striped-van-a" | "striped-van-b" | "postal-van" => &[([0.74, 0.78, 2.2], (2000, 0))],
+            "blue-minibus" | "brown-minibus" | "panel-van" => &[([0.62, 0.62, 1.43], (2000, 0))],
+            "military-van" => &[([0.8, 1.03, 1.56], (2000, 0))],
+            "plain-van" => &[([0.8, 0.8, 2.0], (2000, 0))],
+            "swat-van" => &[([0.8, 0.92, 1.92], (2000, 0))],
+            "tan-pickup-light-bar" => &[([1.0, 0.82, 2.5], (2000, 0))],
+            "step-van" => &[([0.76, 1.1, 1.46], (2000, 0))],
+            "motorhome" => &[([0.8, 0.77, 2.18], (2000, 0))],
+            "jeep" => &[([0.8, 0.8, 1.68], (2000, 0))],
+            "closed-food-truck" => &[([0.84, 1.09, 2.08], (2000, 0))],
+            "open-food-truck" => &[([1.2, 1.1, 2.1], (2000, 0))],
+            "pickup-plants" | "pickup-flatbed" => &[([0.8, 0.95, 2.82], (2000, 0))],
+            "school-bus" => &[([0.62, 0.77, 2.14], (2000, 0))],
+            "finned-coupe" => &[([0.5, 0.26, 0.94], (2000, 0))],
+            "combine" => &[([1.52, 1.25, 2.85], (2000, 0))],
+            "farm-tractor" => &[([0.98, 1.17, 2.48], (2481, 0))],
+            "dozer" => &[([1.0, 0.78, 1.92], (1600, 0))],
+            "backhoe" => &[([0.7, 1.43, 3.3], (2000, 0))],
+            "row-0x411c" => &[([1.04, 1.72, 2.5], (2000, 0))],
+            _ => &[],
+        }
     }
 
     #[test]
@@ -1137,8 +1297,26 @@ mod tests {
                 r#"{ kind = "garbage_truck", paint = "green", trim = "white" }"#,
             ),
         ];
+        let (exact, stretch): (Vec<_>, Vec<_>) = cases
+            .into_iter()
+            .partition(|c: &RecipeCase<'_, Params>| sized(c.params.kind));
+        let exact: Vec<_> = exact
+            .into_iter()
+            .map(|case| {
+                let sites = row_site(case.label);
+                (case, sites)
+            })
+            .collect();
+        check_rows::<Vehicle>(
+            &exact,
+            CheckOpts {
+                fit: FitMode::Exact,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
         check_recipe::<Vehicle>(
-            &cases,
+            &stretch,
             &[
                 (1160, 0),
                 (1910, 0),
@@ -1153,7 +1331,7 @@ mod tests {
                 (2805, 0),
             ],
             CheckOpts {
-                fit: Vehicle::FIT,
+                fit: FitMode::Stretch,
                 closed_solids: false,
                 allow_empty: false,
             },

@@ -10,15 +10,13 @@ use stunt_core::world::{MeshJoint, OpenModelMesh, SmoothTriangle};
 use crate::colour::Colour;
 use crate::model::{Look, Marks, Model, ShadedSolid, emit};
 use crate::recipe::Budget;
-use crate::solid::{Face, Solid, cross, dot, facet, unit};
+use crate::solid::{Face, Solid, dot, facet, unit};
 use crate::space::FaceFrame;
 
 /// The least cosine between a face's normal and the frame's for a decal to lie on it (60°).
 const FACING: f32 = 0.5;
 /// The least area of a decal fragment, in square metres.
 const MIN_AREA: f32 = 1e-6;
-/// How near the line between its neighbours a corner is dropped as lying on it, in metres.
-const ON_LINE: f32 = 1e-5;
 /// How far each decal stands off its face, in metres: enough that rounding cannot sink it under
 /// a face cut into other triangles (`research/parity/drawing/truncated-vertices.md` § 3), too
 /// little to see.
@@ -101,7 +99,7 @@ impl Model {
         }
         let normal = unit(frame.normal());
         let mut pieces = Vec::new();
-        for group in coplanar_groups(&hits) {
+        for group in coplanar_groups(frame, &hits) {
             let Some(&first) = group.first() else {
                 continue;
             };
@@ -117,8 +115,6 @@ impl Model {
                         [0, 1, 2].map(|a| q[a] + d * normal[a])
                     })
                     .collect();
-                // Corners along an edge cost triangles that draw nothing new.
-                let verts = corners(verts);
                 // A corner on its neighbours' edge leaves a fan triangle with no area, whose
                 // normal is rounding noise.
                 let faces: Vec<Face> = (1..verts.len().saturating_sub(1))
@@ -209,34 +205,27 @@ impl Model {
     }
 }
 
-/// `ring` without the points that lie on the line between their neighbours, where clipping to a
-/// face's edges leaves them.
-fn corners(mut ring: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
-    let mut i = 0;
-    while ring.len() > 3 && i < ring.len() {
-        let [a, b, c] = [ring.len() - 1, 0, 1].map(|k| ring[(i + k) % ring.len()]);
-        let along = [0, 1, 2].map(|k| c[k] - a[k]);
-        let off = [0, 1, 2].map(|k| b[k] - a[k]);
-        let area = cross(along, off);
-        if dot(area, area).sqrt() <= ON_LINE * dot(along, along).sqrt() {
-            ring.remove(i);
-        } else {
-            i += 1;
-        }
-    }
-    ring
-}
-
 /// The hits grouped by the plane and look they share.
-fn coplanar_groups(hits: &[Hit]) -> Vec<Vec<usize>> {
+fn coplanar_groups(frame: &FaceFrame, hits: &[Hit]) -> Vec<Vec<usize>> {
+    let normal = unit(frame.normal());
+    // Whether every corner of `hit`'s fragment lies on `o`'s plane, to well under the lift: faces
+    // nearly but not quite coplanar would sink part of a mark merged across them.
+    let lies_on = |hit: &Hit, o: &Hit| {
+        hit.poly.iter().all(|&[s, t]| {
+            let q = frame.point_at(s, t);
+            let d = (hit.offset - dot(hit.normal, q)) / dot(hit.normal, normal);
+            let p = [0, 1, 2].map(|a| q[a] + d * normal[a]);
+            (dot(o.normal, p) - o.offset).abs() < LIFT / 5.0
+        })
+    };
     let mut groups: Vec<Vec<usize>> = Vec::new();
     for (i, hit) in hits.iter().enumerate() {
         let same = groups.iter_mut().find(|g| {
             g.first().map(|&j| &hits[j]).is_some_and(|o| {
                 dot(o.normal, hit.normal) > 0.999_99
-                    && (o.offset - hit.offset).abs() < 1e-5
                     && o.look == hit.look
                     && o.marks == hit.marks
+                    && lies_on(hit, o)
             })
         });
         match same {
@@ -250,12 +239,17 @@ fn coplanar_groups(hits: &[Hit]) -> Vec<Vec<usize>> {
 /// The fragments of one plane as one convex polygon when they make one, else as they are.
 fn merged(polys: &[&[[f32; 2]]]) -> Vec<Vec<[f32; 2]>> {
     let points: Vec<[f32; 2]> = polys.iter().flat_map(|p| p.iter().copied()).collect();
-    let hull = hull(points);
+    let whole = hull(points);
     let sum: f32 = polys.iter().map(|p| area(p)).sum();
-    if polys.len() > 1 && (area(&hull) - sum).abs() <= 1e-4 * sum {
-        vec![hull]
+    if polys.len() > 1 && (area(&whole) - sum).abs() <= 1e-4 * sum {
+        vec![whole]
     } else {
-        polys.iter().map(|p| p.to_vec()).collect()
+        // Clipping can repeat a corner, so each fragment is tidied the same way.
+        polys
+            .iter()
+            .map(|p| hull(p.to_vec()))
+            .filter(|p| p.len() > 2)
+            .collect()
     }
 }
 
@@ -348,7 +342,10 @@ fn hull(mut points: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
         let mut chain: Vec<[f32; 2]> = Vec::new();
         for p in points {
             while let &[.., o, a] = chain.as_slice() {
-                if turn(o, a, p) > 1e-9 {
+                // Relative to the two edges, so rounding does not keep a corner that lies on
+                // a straight edge and leave the fan a sliver.
+                let edges = (a[0] - o[0]).hypot(a[1] - o[1]) * (p[0] - o[0]).hypot(p[1] - o[1]);
+                if turn(o, a, p) > 1e-5 * edges {
                     break;
                 }
                 chain.pop();
@@ -516,7 +513,7 @@ mod tests {
     use super::*;
     use crate::model::{FitMode, Joint, Look, Model};
     use crate::parts::wheel::{Wheel, wheel};
-    use crate::solid::{BallTier, ball, facing};
+    use crate::solid::{BallTier, ball};
     use crate::space::Side;
 
     const RED: [u8; 3] = [200, 0, 0];
@@ -577,29 +574,14 @@ mod tests {
     }
 
     #[test]
-    fn a_ring_across_a_diagonal_costs_only_its_own_triangles() {
-        let wall = [
-            [0.221, 2.231],
-            [-0.487, 2.206],
-            [-0.487, 3.662],
-            [0.221, 3.687],
-        ]
-        .map(|[x, y]| [x, y, 0.0]);
-        let frame = FaceFrame {
-            o: [0.0; 3],
-            u: [1.0, 0.0, 0.0],
-            v: [0.0, 1.0, 0.0],
-        };
-        // Many places: only some leave the crossing points off the edge by a rounding step.
-        for k in 0..200u16 {
-            let shift = f32::from(k) * 0.0007;
-            let ring = [[-0.3, 2.8], [0.03, 2.93], [-0.24, 3.09]]
-                .map(|[x, y]| [x + shift * 0.3, y + shift]);
-            let mut m = Model::new();
-            m.add(facing(&wall, [0.0, 0.0, 1.0]), GREY, Look::Flat);
-            let mut budget = Budget(100);
-            assert!(m.try_decal(&mut budget, &frame, 0.01, &ring, RED));
-            assert_eq!(budget.left(), 99, "shift {shift}");
+    fn a_slanted_ring_over_two_triangles_keeps_no_corner_on_a_straight_edge() {
+        let ring = [[0.11, 0.07], [0.83, 0.29], [0.77, 0.93], [0.13, 0.61]];
+        for k in 0..40 {
+            let nudge = k as f32 * 0.0013;
+            let ring = ring.map(|[s, t]| [s + nudge, t + 0.7 * nudge]);
+            let mut m = cube();
+            assert!(m.try_decal(&mut Budget(100), &front(), 0.01, &ring, RED));
+            assert_eq!(finish(m).decals, 2, "nudge {nudge}");
         }
     }
 

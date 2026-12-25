@@ -72,6 +72,10 @@ Each place we imitate `PLAYONE`'s order is a rule that says which surface is "la
   Collision buckets and the place of shadows inside each list are not modelled.
   On the seven community films #3350 names, every film's mean SSIM rises, and no reference frame falls by more than 0.005 (`[Bounded Observation]`, lavapipe).
   _Source: [actors painted in the walk's order](../../../work/2026-12/3411_actor-paint-order/journal.md#2026-12-24-actors-painted-in-the-walks-order)._
+* **Between two placements in one plane** (modern look only, [ADR 0082](../../../docs/adr/0082-the-modern-look-takes-32-bit-depth.md)): two back-to-back hangars, shape `0x0745`, put an inside and an outside wall in one plane, and the capture shows the inside wall, the one of the hangar on the visible side (LAND ticks 288, 298, 309, 397 and 408).
+  The modern look pushes the other placement back; the parity look draws the other wall at LAND 408 ([#3574](https://github.com/neilsh/stunt-reel/issues/3574)).
+  `[Bounded Observation]`.
+  _Source: [the plan's capture and tie survey](https://github.com/neilsh/stunt-reel/issues/3532#issuecomment-8059301223)._
 
 The first two draw the decal after its base with `GreaterEqual` (depth is reversed), a bias toward the viewer and no depth write.
 A decal therefore wins any near-tie, not only the one against its own base, while still losing to anything clearly in front, as in the painter.

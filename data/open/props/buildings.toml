@@ -135,7 +135,6 @@ solid = true
 [[prop]]
 id = 0x04D9
 solid = true
-generator = "scenery:pad:cables"
 
 [[prop]]
 id = 0x04F8

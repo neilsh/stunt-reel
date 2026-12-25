@@ -60,7 +60,7 @@ pub use open_model::{
     Scatter, SmoothTriangle, box_faces, build_open_model_world, class_colour, drop_town_roads,
     grid_streets, grounded_open_shape, is_night_face, open_model_shape, strip_quad,
 };
-pub use open_model_gen::{GENERATORS, LETTER_NAMES, generator_mesh};
+pub use open_model_gen::{GENERATORS, GLYPHS, Glyph, LETTER_NAMES, generator_mesh};
 pub use open_model_masses::{Masses, building_masses};
 pub use open_model_person::{PERSON_COLOURS, PERSON_POSES};
 pub use open_model_plane::{

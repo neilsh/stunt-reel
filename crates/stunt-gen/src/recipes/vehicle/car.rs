@@ -1,12 +1,14 @@
 //! Passenger and sports-car kinds of the vehicle recipe.
 
-use super::{Cx, Feature, box_piece, lamps, night_box_piece, rod_piece, tapered_piece};
+use super::{
+    Cx, Feature, box_piece, joined, lamps, night_box_piece, painted, painted_sides, rod_piece,
+    tapered_piece,
+};
 use crate::parts::body::{Section, body, cab};
+use crate::parts::mark::{Mark, On, mark, rect, roundel};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::axle;
 use crate::prelude::*;
-use crate::profile::Profile;
-use crate::solid::{Axis, Caps, Solid};
 
 /// The sedan's pieces in budget order: body first, lamps last.
 ///
@@ -259,23 +261,22 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
         pieces.push(roof_light_bar(cx, 0.84, 0.44));
     }
 
-    if cx.has(Feature::Checker) {
-        let mut checks = Model::new();
+    if cx.has(Feature::Checker)
+        && let Some(shell) = pieces.first_mut()
+    {
         for row in 0..2 {
             for i in 0..8 {
                 let z0 = 0.29 + i as f32 * 0.052;
+                let y0 = 0.34 + row as f32 * 0.048;
                 let ink = if (i + row) % 2 == 0 {
                     swatch::BLACK
                 } else {
                     swatch::WHITE
                 };
-                for x in [[0.0, 0.025], [0.975, 1.0]] {
-                    let y0 = 0.34 + row as f32 * 0.048;
-                    checks.push(box_piece(cx, x, [y0, y0 + 0.048], [z0, z0 + 0.052], ink));
-                }
+                let (z, y) = ([z0, z0 + 0.052], [y0, y0 + 0.048]);
+                painted_sides(shell, cx, [0.01, 0.99], z, y, ink);
             }
         }
-        pieces.push(checks);
     }
 
     if cx.has(Feature::TaxiSign) {
@@ -299,107 +300,6 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
     pieces
 }
 
-/// A flat mark on a car: a convex ring on a frame, laid on the faces within `reach` of it.
-pub(super) struct Mark {
-    pub(super) frame: FaceFrame,
-    pub(super) reach: f32,
-    pub(super) ring: Vec<[f32; 2]>,
-    pub(super) colour: Colour,
-}
-
-/// The sides of the body a mark can lie on.
-#[derive(Clone, Copy)]
-enum On {
-    /// Level, at a height share; the ring is in `(x, z)` shares.
-    Top(f32),
-    /// Facing `-x` or `+x`, at a width share; the ring is in `(z, y)` shares.
-    Left(f32),
-    Right(f32),
-    /// Facing `+z`, at a length share; the ring is in `(x, y)` shares.
-    Front(f32),
-}
-
-/// `ring`, in the box's shares, on `on`, reaching `reach` of the box's size across the face.
-fn mark(cx: &Cx, on: On, reach: f32, ring: &[[f32; 2]], colour: Colour) -> Mark {
-    let [x0, y0, z0] = cx.b.min();
-    let [w, h, l] = cx.b.size();
-    // Each frame's `u` cross `v` points out of the face.
-    let (frame, across, flip) = match on {
-        On::Top(y) => (
-            FaceFrame {
-                o: [x0, y0 + y * h, z0 + l],
-                u: [w, 0.0, 0.0],
-                v: [0.0, 0.0, -l],
-            },
-            h,
-            [false, true],
-        ),
-        On::Left(x) => (
-            FaceFrame {
-                o: [x0 + x * w, y0, z0],
-                u: [0.0, 0.0, l],
-                v: [0.0, h, 0.0],
-            },
-            w,
-            [false, false],
-        ),
-        On::Right(x) => (
-            FaceFrame {
-                o: [x0 + x * w, y0, z0 + l],
-                u: [0.0, 0.0, -l],
-                v: [0.0, h, 0.0],
-            },
-            w,
-            [true, false],
-        ),
-        On::Front(z) => (
-            FaceFrame {
-                o: [x0, y0, z0 + z * l],
-                u: [w, 0.0, 0.0],
-                v: [0.0, h, 0.0],
-            },
-            l,
-            [false, false],
-        ),
-    };
-    let ring = ring
-        .iter()
-        .map(|&[s, t]| {
-            [
-                if flip[0] { 1.0 - s } else { s },
-                if flip[1] { 1.0 - t } else { t },
-            ]
-        })
-        .collect();
-    Mark {
-        frame,
-        reach: reach * across,
-        ring,
-        colour,
-    }
-}
-
-/// The rectangle from `s` to `s` and `t` to `t`.
-fn rect([s0, s1]: [f32; 2], [t0, t1]: [f32; 2]) -> [[f32; 2]; 4] {
-    [[s0, t0], [s1, t0], [s1, t1], [s0, t1]]
-}
-
-/// An octagon with half sizes `half` about `centre`.
-fn roundel([s, t]: [f32; 2], [hs, ht]: [f32; 2]) -> [[f32; 2]; 8] {
-    let (a, b) = (0.414, 1.0);
-    [
-        [a, b],
-        [b, a],
-        [b, -a],
-        [a, -b],
-        [-a, -b],
-        [-b, -a],
-        [-b, a],
-        [-a, b],
-    ]
-    .map(|[u, v]| [s + u * hs, t + v * ht])
-}
-
 /// The race sedan's painted marks, laid after its pieces: none for a sedan without stripes.
 pub(super) fn sedan_marks(cx: &Cx) -> Vec<Mark> {
     if !cx.has(Feature::Stripes) {
@@ -409,17 +309,17 @@ pub(super) fn sedan_marks(cx: &Cx) -> Vec<Mark> {
     // A silver-grey fascia frames the grille without adding the game's race number.
     let fascia = rect([0.08, 0.92], [0.14, 0.25]);
     marks.push(mark(
-        cx,
+        cx.b,
         On::Front(0.985),
         0.003,
         &fascia,
         Paint::Silver.colour(),
     ));
     let grille = rect([0.32, 0.68], [0.36, 0.49]);
-    marks.push(mark(cx, On::Front(0.985), 0.003, &grille, swatch::BLACK));
+    marks.push(mark(cx.b, On::Front(0.985), 0.003, &grille, swatch::BLACK));
     for y in [0.375, 0.41, 0.445, 0.48] {
         let bar = rect([0.32, 0.68], [y - 0.007, (y + 0.007f32).min(0.49)]);
-        marks.push(mark(cx, On::Front(0.985), 0.003, &bar, swatch::GREY));
+        marks.push(mark(cx.b, On::Front(0.985), 0.003, &bar, swatch::GREY));
     }
     // Unequal offset stripes lie on the rear deck, the flat roof and the hood.
     for x in [[0.31, 0.39], [0.52, 0.58]] {
@@ -428,19 +328,19 @@ pub(super) fn sedan_marks(cx: &Cx) -> Vec<Mark> {
             (0.86, 0.005, [0.26, 0.80]),
             (0.55, 0.02, [0.91, 0.985]),
         ] {
-            marks.push(mark(cx, On::Top(y), reach, &rect(x, z), cx.trim));
+            marks.push(mark(cx.b, On::Top(y), reach, &rect(x, z), cx.trim));
         }
     }
     for side in [On::Left(0.012), On::Right(0.988)] {
         for y in [[0.365, 0.415], [0.445, 0.465]] {
             let stripe = rect([0.28, 0.72], y);
-            marks.push(mark(cx, side, 0.015, &stripe, cx.trim));
+            marks.push(mark(cx.b, side, 0.015, &stripe, cx.trim));
         }
         // Blank side roundels keep this a race sedan without adding the game's number.
         let ring = roundel([0.485, 0.44], [0.085, 0.09]);
-        marks.push(mark(cx, side, 0.015, &ring, cx.trim));
+        marks.push(mark(cx.b, side, 0.015, &ring, cx.trim));
         let centre = roundel([0.485, 0.44], [0.052, 0.054]);
-        marks.push(mark(cx, side, 0.015, &centre, cx.paint));
+        marks.push(mark(cx.b, side, 0.015, &centre, cx.paint));
     }
     marks
 }
@@ -559,39 +459,31 @@ fn wagon_shell(cx: &Cx, sections: &[Section]) -> Vec<Model> {
     pieces
 }
 
-/// A seven-pointed star badge, blue on a gold rim and without lettering, on each front door.
-fn patrol_badges(cx: &Cx) -> Vec<Model> {
-    let [_, height, _] = cx.b.size();
-    let [_, y, z] = cx.pt(0.0, 0.36, 0.595);
-    let mut badges = Model::new();
-    for (radius, colour, spans) in [
-        (
-            0.17,
-            Paint::Ochre.colour(),
-            [[0.004, 0.012], [0.988, 0.996]],
-        ),
-        (0.13, swatch::DARK_BLUE, [[0.0, 0.008], [0.992, 1.0]]),
-    ] {
-        let points: Vec<[f32; 2]> = (0..14u8)
-            .map(|i| {
-                let r = radius * height * if i % 2 == 0 { 1.0 } else { 0.55 };
-                let (sin, cos) = (f32::from(i) * std::f32::consts::PI / 7.0).sin_cos();
-                [y + r * cos, z + r * sin]
-            })
-            .collect();
-        let Ok(star) = Profile::poly(&points) else {
-            continue;
-        };
-        for [x0, x1] in spans {
-            let span = cx.pt(x0, 0.0, 0.0)[0]..cx.pt(x1, 0.0, 0.0)[0];
-            if let Ok(solid) = Solid::extrude(&star, Axis::X, span, Caps::Both) {
-                badges.add(solid, colour, Look::Flat);
+/// Paints a seven-pointed star badge, blue on a gold rim and without lettering, on each front
+/// door of `shell`.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "indices into the 14 points are taken modulo 14"
+)]
+fn patrol_badges(shell: &mut Model, cx: &Cx) {
+    let [_, height, length] = cx.b.size();
+    let (y, z) = (0.36, 0.595);
+    for (radius, colour) in [(0.17, Paint::Ochre.colour()), (0.13, swatch::DARK_BLUE)] {
+        // Tips on the even points and hollows on the odd ones, in `(z, y)` shares.
+        let points: [[f32; 2]; 14] = std::array::from_fn(|i| {
+            let r = radius * if i % 2 == 0 { 1.0 } else { 0.55 };
+            let (sin, cos) = (i as f32 * std::f32::consts::PI / 7.0).sin_cos();
+            [z + r * cos * height / length, y + r * sin]
+        });
+        let hollows: [[f32; 2]; 7] = std::array::from_fn(|i| points[(2 * i + 1) % 14]);
+        for on in [On::Left(0.01), On::Right(0.99)] {
+            painted(shell, cx, on, 0.02, &hollows, colour);
+            for i in 0..7 {
+                let tip = [13, 0, 1].map(|k| points[(2 * i + k) % 14]);
+                painted(shell, cx, on, 0.02, &tip, colour);
             }
         }
     }
-    // Any near-level blue edge would otherwise draw as water.
-    badges.ground(GroundKind::Plain, |c| c == swatch::DARK_BLUE.0);
-    vec![badges]
 }
 
 /// A police roof light bar: a black base under a blue lamp, a white centre and a red lamp, with
@@ -625,7 +517,7 @@ fn roof_light_bar(cx: &Cx, y0: f32, z0: f32) -> Model {
 
 /// A sedan body with a longer, flat-roofed cabin and roof rails.
 pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
-    let mut pieces = wagon_shell(
+    let mut shell = joined(wagon_shell(
         cx,
         &[
             Section {
@@ -665,88 +557,92 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
                 top: 0.86,
             },
         ],
+    ));
+    let mut cabin = body(
+        cx.b,
+        &[
+            Section {
+                at: 0.06,
+                y0: 0.42,
+                belt: 0.60,
+                y1: 0.82,
+                bottom: 0.88,
+                shoulder: 0.88,
+                top: 0.80,
+            },
+            Section {
+                at: 0.20,
+                y0: 0.39,
+                belt: 0.60,
+                y1: 0.82,
+                bottom: 0.88,
+                shoulder: 0.88,
+                top: 0.80,
+            },
+            Section {
+                at: 0.62,
+                y0: 0.39,
+                belt: 0.60,
+                y1: 0.82,
+                bottom: 0.88,
+                shoulder: 0.88,
+                top: 0.80,
+            },
+            Section {
+                at: 0.66,
+                y0: 0.42,
+                belt: 0.60,
+                y1: 0.82,
+                bottom: 0.88,
+                shoulder: 0.88,
+                top: 0.80,
+            },
+        ],
+        cx.paint,
     );
-    pieces.extend([
-        body(
-            cx.b,
-            &[
-                Section {
-                    at: 0.06,
-                    y0: 0.42,
-                    belt: 0.60,
-                    y1: 0.82,
-                    bottom: 0.88,
-                    shoulder: 0.88,
-                    top: 0.80,
-                },
-                Section {
-                    at: 0.20,
-                    y0: 0.39,
-                    belt: 0.60,
-                    y1: 0.82,
-                    bottom: 0.88,
-                    shoulder: 0.88,
-                    top: 0.80,
-                },
-                Section {
-                    at: 0.62,
-                    y0: 0.39,
-                    belt: 0.60,
-                    y1: 0.82,
-                    bottom: 0.88,
-                    shoulder: 0.88,
-                    top: 0.80,
-                },
-                Section {
-                    at: 0.66,
-                    y0: 0.42,
-                    belt: 0.60,
-                    y1: 0.82,
-                    bottom: 0.88,
-                    shoulder: 0.88,
-                    top: 0.80,
-                },
-            ],
-            cx.paint,
-        ),
+    let rear = rect([0.20, 0.80], [0.57, 0.74]);
+    painted(&mut cabin, cx, On::Back(0.06), 0.01, &rear, swatch::GLASS);
+    // A patrol wagon has one long pane behind its front-door window.
+    let panes: &[[f32; 2]] = if cx.is_patrol() {
+        &[[0.14, 0.46], [0.50, 0.64]]
+    } else {
+        &[[0.11, 0.27], [0.30, 0.46], [0.49, 0.64]]
+    };
+    for &z in panes {
+        // The cabin's shoulder slants in above the belt line.
+        for on in [On::Left(0.06), On::Right(0.94)] {
+            painted(
+                &mut cabin,
+                cx,
+                on,
+                0.05,
+                &rect(z, [0.56, 0.73]),
+                swatch::GLASS,
+            );
+        }
+    }
+    if cx.is_patrol() {
+        patrol_badges(&mut shell, cx);
+    }
+    let mut pieces = vec![
+        shell,
+        cabin,
         cab(
             cx.at([0.08, 0.92], [0.52, 0.82], [0.66, 0.83]),
             0.25,
             cx.paint,
             swatch::GLASS,
         ),
-    ]);
+    ];
     let wheel = cx.wheel(0.19, 0.15, 0.4);
     for z in [0.20, 0.80] {
         pieces.push(axle(cx.b, z, wheel, swatch::TYRE, swatch::CHROME));
-    }
-    pieces.push(box_piece(
-        cx,
-        [0.20, 0.80],
-        [0.57, 0.74],
-        [0.04, 0.065],
-        swatch::GLASS,
-    ));
-    // Outer faces clear the cabin's slanted shoulder facet (widest x 0.06 and 0.94).
-    for x in [[0.053, 0.078], [0.922, 0.947]] {
-        // A patrol wagon has one long pane behind its front-door window.
-        let panes: &[[f32; 2]] = if cx.is_patrol() {
-            &[[0.14, 0.46], [0.50, 0.64]]
-        } else {
-            &[[0.11, 0.27], [0.30, 0.46], [0.49, 0.64]]
-        };
-        for &z in panes {
-            pieces.push(box_piece(cx, x, [0.56, 0.73], z, swatch::GLASS));
-        }
     }
     for x in [[0.105, 0.135], [0.865, 0.895]] {
         // Buried below the roof top (y 0.82), so no rail face shares the roof plane.
         pieces.push(box_piece(cx, x, [0.80, 0.845], [0.12, 0.64], swatch::BLACK));
     }
     cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
-    if cx.is_patrol() {
-        pieces.extend(patrol_badges(cx));
-    }
     if cx.light_bar {
         pieces.push(roof_light_bar(cx, 0.82, 0.33));
     }
@@ -757,30 +653,27 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
 /// A long sedan with a stretched cabin and three side-window bays.
 pub(super) fn limo(cx: &Cx) -> Vec<Model> {
     let mut pieces = sedan_shape(cx, true);
-    let mut pillars = Vec::new();
-    for x in [[0.055, 0.07], [0.93, 0.945]] {
-        for z in [[0.35, 0.37], [0.62, 0.66]] {
-            pillars.push(box_piece(cx, x, [0.56, 0.74], z, cx.paint));
+    // The grille, on the nose of the lower body.
+    if let Some(shell) = pieces.first_mut() {
+        let nose = On::Front(0.985);
+        let plate = rect([0.32, 0.68], [0.31, 0.42]);
+        painted(shell, cx, nose, 0.01, &plate, cx.paint.darker(0.18));
+        let half = 0.008 / cx.b.width();
+        for x in [0.35, 0.41, 0.47, 0.53, 0.59, 0.65] {
+            let bar = rect([x - half, x + half], [0.32, 0.41]);
+            painted(shell, cx, nose, 0.01, &bar, swatch::GREY);
         }
     }
-    cx.shine(&mut pillars, &[cx.paint], swatch::GLASS);
-    pieces.extend(pillars);
-    pieces.push(box_piece(
-        cx,
-        [0.32, 0.68],
-        [0.31, 0.42],
-        [0.985, 1.0],
-        cx.paint.darker(0.18),
-    ));
-    for x in [0.35, 0.41, 0.47, 0.53, 0.59, 0.65] {
-        pieces.push(rod_piece(
-            cx,
-            [x, 0.32, 0.998],
-            [x, 0.41, 0.998],
-            0.008,
-            6,
-            swatch::GREY,
-        ));
+    // The pillars, over the slanted glass.
+    if let Some(glass) = pieces.get_mut(1..2) {
+        for cabin in glass.iter_mut() {
+            for on in [On::Left(0.07), On::Right(0.93)] {
+                for z in [[0.35, 0.37], [0.62, 0.66]] {
+                    painted(cabin, cx, on, 0.08, &rect(z, [0.56, 0.74]), cx.paint);
+                }
+            }
+        }
+        cx.shine(glass, &[cx.paint], swatch::GLASS);
     }
     pieces.push(box_piece(
         cx,
@@ -896,6 +789,12 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
         [0.985, 1.0],
         trim,
     ));
+    if cx.has_trim
+        && !cx.has(Feature::RearFins)
+        && let Some(shell) = pieces.first_mut()
+    {
+        painted_sides(shell, cx, [0.10, 0.90], [0.10, 0.90], [0.30, 0.37], trim);
+    }
     // Wheel outer faces clear the body sides (widest x 0.10 and 0.90).
     pieces.push(axle(
         cx.at([0.09, 0.91], [0.0, 1.0], [0.0, 1.0]),
@@ -912,18 +811,6 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
         swatch::CHROME,
     ));
     if cx.has_trim {
-        if cx.has(Feature::RearFins) {
-            // Small muted shoulder marks replace the broad full-length pink panels.
-            let accent = trim.darker(0.08);
-            // Centred on each fin blade (centres x 0.13 and 0.87), straddling its top edge.
-            for x in [[0.08, 0.18], [0.82, 0.92]] {
-                pieces.push(box_piece(cx, x, [0.52, 0.59], [0.04, 0.14], accent));
-            }
-        } else {
-            for x in [[0.08, 0.12], [0.88, 0.92]] {
-                pieces.push(box_piece(cx, x, [0.30, 0.37], [0.10, 0.90], trim));
-            }
-        }
         for x in [0.27, 0.73] {
             pieces.push(rod_piece(
                 cx,
@@ -963,8 +850,8 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
         ));
     }
     if cx.has(Feature::RearFins) {
-        for x in [[0.02, 0.24], [0.76, 0.98]] {
-            pieces.push(body(
+        for (x, mark) in [([0.02, 0.24], [0.08, 0.18]), ([0.76, 0.98], [0.82, 0.92])] {
+            let mut fin = body(
                 cx.at(x, [0.30, 0.70], [0.0, 0.30]),
                 &[
                     Section {
@@ -987,7 +874,13 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
                     },
                 ],
                 paint,
-            ));
+            );
+            if cx.has_trim {
+                // Small muted shoulder marks, centred on the blade and laid on its top.
+                let top = rect(mark, [0.04, 0.14]);
+                painted(&mut fin, cx, On::Top(0.59), 0.07, &top, trim.darker(0.08));
+            }
+            pieces.push(fin);
         }
     }
     cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);

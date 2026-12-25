@@ -211,6 +211,19 @@ impl Model {
         Box3::try_new(lo, hi).ok()
     }
 
+    /// [`Self::bounds`] with the decals left out, as a fit measures the model.
+    #[must_use]
+    pub fn face_bounds(&self) -> Option<Box3> {
+        let faces = || {
+            self.solids
+                .iter()
+                .filter(|p| p.decal.is_none() && !p.solid.verts.is_empty())
+        };
+        faces().next()?;
+        let (lo, hi) = bounds(faces().flat_map(|p| p.solid.verts.iter().copied()));
+        Box3::try_new(lo, hi).ok()
+    }
+
     /// Adds `solid` in `colour` with `look`.
     pub fn add(&mut self, solid: Solid, colour: impl Into<[u8; 3]>, look: Look) -> &mut Self {
         self.solids.push(ShadedSolid {
@@ -458,6 +471,15 @@ impl Model {
         };
         let from = b.bottom_center();
         self.translate([0, 1, 2].map(|a| bottom_center[a] - from[a]))
+    }
+
+    /// Moves the model so its bounds are centred in `x` and `z` and it stands on `y = 0`, without
+    /// scaling it; an empty model is unchanged.
+    ///
+    /// Call it once everything, lamps and decals included, is in the model.
+    pub fn seat(&mut self) -> &mut Self {
+        *self = core::mem::take(self).at([0.0; 3]);
+        self
     }
 
     /// The model scaled about the origin by `factors`.
@@ -1216,6 +1238,7 @@ fn face_normals<'a>(
 mod tests {
     use super::*;
     use crate::solid::{BallTier, Face, ball, cross, facing, unit};
+    use crate::space::FaceFrame;
 
     /// Each triangle of `model`'s mesh: whether it faces away from upright, and its material.
     fn materials_of(model: Model) -> Vec<(bool, EmissiveMaterial)> {
@@ -1987,6 +2010,45 @@ mod tests {
             2..5,
             "the span covers the child's solids"
         );
+    }
+
+    #[test]
+    fn seat_centres_and_grounds_everything_without_scaling() {
+        let canopy = Canopy::new([10.0, 9.0, -6.0], [1.0; 3]);
+        let mut m = Model::new();
+        m.add(Solid::cuboid(2.0, 2.0, 2.0), [90, 90, 90], Look::Flat);
+        let front = FaceFrame {
+            o: [-1.0, 0.0, 1.0],
+            u: [2.0, 0.0, 0.0],
+            v: [0.0, 2.0, 0.0],
+        };
+        let square = [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]];
+        assert!(m.try_decal(&mut Budget(100), &front, 0.01, &square, [200, 0, 0]));
+        let mut m = m.translate([10.0, 8.0, -6.0]);
+        m.add(tri(), [10, 20, 30], Look::Canopy(canopy));
+        m.lamp([10.0, 12.0, -6.0], 217);
+        let mut child = Model::new();
+        child.add(tri(), [40, 50, 60], Look::Flat);
+        let joint = Joint {
+            pivot: [10.0, 9.0, -6.0],
+            axis: [0.0, 1.0, 0.0],
+            operand: 9,
+        };
+        m.add_joint(joint, child).unwrap();
+
+        let before = m.bounds().unwrap();
+        let from = before.bottom_center();
+        let want = m.clone().translate(from.map(|v| -v));
+        m.seat();
+        assert_eq!(m, want, "every part moved by one offset");
+        let after = m.bounds().unwrap();
+        assert_near(after.bottom_center(), [0.0; 3]);
+        assert_near(after.size(), before.size());
+        assert_near(m.joints[0].joint.axis, [0.0, 1.0, 0.0]);
+
+        let mut empty = Model::new();
+        empty.seat();
+        assert_eq!(empty, Model::new());
     }
 
     #[test]

@@ -1145,22 +1145,18 @@ solid = true
 [[prop]]
 id = 0x3F1A
 solid = true
-generator = "mound:fairway"
 
 [[prop]]
 id = 0x3F1B
 solid = true
-generator = "mound:fairway"
 
 [[prop]]
 id = 0x3F1C
 solid = true
-generator = "mound:fairway"
 
 [[prop]]
 id = 0x3F1D
 solid = true
-generator = "mound:fairway"
 
 [[prop]]
 id = 0x3F1E

@@ -1,10 +1,10 @@
-//! Generators for the distinct hills of issues #2328, #2329 and #2407: peaks, wedges, mesas,
-//! flat patches and canyon rocks, each a table of pieces laid out as the prop
+//! Generators for the distinct hills of issues #2328, #2329 and #2407: flat patches, each a
+//! table of pieces laid out as the prop
 //! sheet's top view shows the original (`u` across, `v` down), with heights as its side and front
 //! views show them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
 use super::scenery_misc::fill_plan;
-use super::scenery_ship::{orient, outward, prism, suffixes};
+use super::scenery_ship::{orient, prism, suffixes};
 use super::{OpenModelMesh, Paint};
 
 /// One part of a hill, in the sheet's plan coordinates `[u, v]` of the unit box.
@@ -12,12 +12,9 @@ enum Piece {
     /// A prism over a star-shaped polygon from `low` to `high`, its top scaled by the last value
     /// about the polygon's centre (1 for upright sides).
     Slab(&'static [[f32; 2]], f32, f32, f32, Paint),
-    /// A star-shaped polygon of `[u, v, height]` corners, upright sides from its lowest corner's
-    /// height to each corner's, and a roof fanned up to the apex `[u, v, height]`.
-    Peak(&'static [[f32; 3]], [f32; 3], Paint),
 }
 
-use Piece::{Peak, Slab};
+use Piece::Slab;
 
 /// The mesh of the hill `name` (less its `:z` and `:t` suffixes), or `None` for another name.
 ///
@@ -34,7 +31,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             Slab(points, low, high, top, paint) => {
                 slab(&mut mesh, points, (low, high), top, paint);
             }
-            Peak(points, apex, paint) => peak(&mut mesh, points, apex, paint),
         }
     }
     fill_plan(&mut mesh);
@@ -76,60 +72,11 @@ fn slab(
     );
 }
 
-/// Appends the polygon `points` fanned from its centre at its lowest corner's height, its
-/// upright sides up to each corner's height, and its roof fanned up to `apex`.
-fn peak(mesh: &mut OpenModelMesh, points: &[[f32; 3]], [au, av, ah]: [f32; 3], paint: Paint) {
-    let [cu, cv] = centre(points);
-    let base = points.iter().map(|p| p[2]).fold(f32::MAX, f32::min);
-    let inside = [
-        f32::midpoint(cu, au),
-        f32::midpoint(base, ah),
-        f32::midpoint(cv, av),
-    ];
-    let apex = [au, ah, av];
-    for (&[pu, pv, ph], &[qu, qv, qh]) in points.iter().zip(points.iter().cycle().skip(1)) {
-        let (p0, q0) = ([pu, base, pv], [qu, base, qv]);
-        let (p1, q1) = ([pu, ph, pv], [qu, qh, qv]);
-        outward(mesh, [[cu, base, cv], p0, q0], inside, paint);
-        outward(mesh, [p0, q0, q1], inside, paint);
-        outward(mesh, [p0, q1, p1], inside, paint);
-        outward(mesh, [p1, q1, apex], inside, paint);
-    }
-}
-
-/// Brown mountain rock: the brown ramp's light levels (its dark levels read olive).
-const BROWN: Paint = Paint {
-    base: 112,
-    dim: 11,
-    bright: 15,
-};
-
-/// Canyon walls: the sand ramp's mid levels.
-const TAN: Paint = Paint {
-    base: 80,
-    dim: 0,
-    bright: 8,
-};
-
 /// Olive hill slopes and patches: the olive hill ramp.
 const OLIVE: Paint = Paint {
     base: 176,
     dim: 3,
     bright: 9,
-};
-
-/// A road's grey.
-const ROAD: Paint = Paint {
-    base: 32,
-    dim: 4,
-    bright: 10,
-};
-
-/// Water beside a rock: the effect colours' navy, which the island palette leaves as it is.
-const WATER: Paint = Paint {
-    base: 205,
-    dim: 0,
-    bright: 0,
 };
 
 /// The thickness of a flat patch or a ground strip, a share of the box height.
@@ -142,84 +89,8 @@ macro_rules! rect {
     };
 }
 
-/// The olive wedge beside a road of 0x0446: high against its right edge, falling to a tip on the
-/// left, with the road along its foot.
-const WEDGE_ROAD: &[Piece] = &[
-    Peak(
-        &[
-            [0.0, 0.5, 0.0],
-            [0.75, 0.0, 0.0],
-            [1.0, 0.0, 0.3],
-            [1.0, 0.8, 1.0],
-            [0.5, 0.9, 0.5],
-        ],
-        [0.82, 0.55, 1.0],
-        OLIVE,
-    ),
-    Slab(
-        &[
-            [0.0, 0.97],
-            [1.0, 0.76],
-            [1.0, 0.84],
-            [0.2, 1.0],
-            [0.0, 1.0],
-        ],
-        0.0,
-        FLAT,
-        1.0,
-        ROAD,
-    ),
-];
-
 /// The hills, by generator name.
 const TABLE: &[(&str, &[Piece])] = &[
-    (
-        "hill:crag:brown:flat",
-        &[Slab(
-            &[
-                [0.0, 0.0],
-                [0.5, 0.0],
-                [0.95, 0.12],
-                [1.0, 0.56],
-                [0.5, 1.0],
-                [0.15, 0.46],
-            ],
-            0.0,
-            1.0,
-            0.3,
-            BROWN,
-        )],
-    ),
-    ("hill:wedge:olive:road", WEDGE_ROAD),
-    (
-        "hill:wedge:olive:road:2",
-        &[
-            Peak(
-                &[
-                    [0.0, 0.5, 0.0],
-                    [0.5, 0.1, 0.5],
-                    [1.0, 0.2, 1.0],
-                    [1.0, 1.0, 0.3],
-                    [0.75, 1.0, 0.0],
-                ],
-                [0.82, 0.45, 1.0],
-                OLIVE,
-            ),
-            Slab(
-                &[
-                    [0.0, 0.03],
-                    [0.0, 0.0],
-                    [0.2, 0.0],
-                    [1.0, 0.16],
-                    [1.0, 0.24],
-                ],
-                0.0,
-                FLAT,
-                1.0,
-                ROAD,
-            ),
-        ],
-    ),
     (
         "hill:patch:olive:0",
         &[
@@ -447,73 +318,11 @@ const TABLE: &[(&str, &[Piece])] = &[
             ),
         ],
     ),
-    (
-        "hill:canyon:water",
-        &[
-            Slab(rect!(0.0, 0.0, 1.0, 1.0), 0.0, 0.04, 1.0, TAN),
-            Slab(
-                &[
-                    [0.3, 0.6],
-                    [0.5, 0.35],
-                    [0.72, 0.5],
-                    [0.75, 1.0],
-                    [0.25, 1.0],
-                ],
-                0.04,
-                0.06,
-                1.0,
-                WATER,
-            ),
-            Slab(
-                &[
-                    [0.0, 0.15],
-                    [0.15, 0.05],
-                    [0.5, 0.0],
-                    [0.75, 0.05],
-                    [1.0, 0.25],
-                    [1.0, 0.45],
-                    [0.6, 0.3],
-                    [0.25, 0.45],
-                    [0.0, 0.5],
-                ],
-                0.0,
-                1.0,
-                0.85,
-                TAN,
-            ),
-            Slab(
-                &[
-                    [0.0, 0.5],
-                    [0.25, 0.45],
-                    [0.28, 0.8],
-                    [0.22, 1.0],
-                    [0.0, 1.0],
-                ],
-                0.0,
-                0.7,
-                0.8,
-                TAN,
-            ),
-            Slab(
-                &[
-                    [0.65, 0.35],
-                    [1.0, 0.45],
-                    [1.0, 1.0],
-                    [0.78, 1.0],
-                    [0.75, 0.6],
-                ],
-                0.0,
-                0.7,
-                0.8,
-                TAN,
-            ),
-        ],
-    ),
 ];
 
 #[cfg(test)]
 mod tests {
-    use super::{Peak, Slab, TABLE, mesh};
+    use super::{Slab, TABLE, mesh};
 
     /// The `(min, max)` corners of `name`'s mesh.
     fn bounds(name: &str) -> ([f32; 3], [f32; 3]) {
@@ -544,7 +353,6 @@ mod tests {
                 .iter()
                 .map(|p| match *p {
                     Slab(_, _, high, _, _) => high,
-                    Peak(points, apex, _) => points.iter().map(|p| p[2]).fold(apex[2], f32::max),
                 })
                 .fold(0.0f32, f32::max);
             assert!((hi[1] - top).abs() < 1e-5, "{name} keeps its height");
@@ -556,16 +364,5 @@ mod tests {
         for (name, _) in TABLE {
             assert!(super::super::GENERATORS.contains(name), "{name}");
         }
-    }
-
-    #[test]
-    fn a_peak_rises_to_its_apex() {
-        let mesh = mesh("hill:wedge:olive:road").expect("known");
-        let top = mesh
-            .triangles
-            .iter()
-            .flat_map(|(t, _)| t.iter())
-            .fold([0.0f32; 3], |a, c| if c[1] > a[1] { *c } else { a });
-        assert!((top[1] - 1.0).abs() < 1e-6, "{top:?}");
     }
 }
