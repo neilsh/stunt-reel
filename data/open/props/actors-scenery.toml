@@ -9,7 +9,6 @@ solid = true
 [[prop]]
 id = 0x0250
 solid = true
-generator = "scenery:bridge:ramps"
 
 [[prop]]
 id = 0x0295
@@ -99,7 +98,6 @@ generator = "scenery:camo:khaki"
 [[prop]]
 id = 0x03D0
 solid = true
-generator = "scenery:truss:twin:z"
 
 [[prop]]
 id = 0x03DF

@@ -378,15 +378,6 @@ def test_every_letters_shape_draws_a_letter() -> None:
     assert not unknown, f"unknown letter generators: {unknown}"
 
 
-def test_animal_rows_name_an_animal_generator() -> None:
-    """Each animal actor row draws an ``animal:`` generator or has a recipe row."""
-    generators = {row["id"]: row.get("generator", "") for _, row in open_props.read_rows(OPEN)}
-    wanted = {0x3B09, 0x3B0C, 0x3B10, 0x3B11, 0x3B12, 0x3B15, 0x3B16, 0x3B22}
-    assert wanted <= generators.keys()
-    recipes = _recipe_ids()
-    assert all(i in recipes or generators[i].startswith("animal:") for i in wanted)
-
-
 def _skipped_ids() -> list[int]:
     ids: list[int] = tomllib.loads((OPEN / "skip.toml").read_text(encoding="utf-8"))["ids"]
     return ids

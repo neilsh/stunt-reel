@@ -69,7 +69,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`parts/ramp.rs`](src/parts/ramp.rs), [`parts/sawtooth.rs`](src/parts/sawtooth.rs), [`parts/stilts.rs`](src/parts/stilts.rs), [`parts/tiers.rs`](src/parts/tiers.rs) | Structural parts (`stilts` has no production callers yet): `ramp(from, to, width, colour: Colour) -> Model`, `ramp_in(Box3, Side, Colour) -> Model`; for a road on a grass bank along a centreline of `Station { at, top }`s (#2836, for the `ramp` and `interchange` recipes): `bank(&[Station], Bank, Colour) -> Model`, `road(&[Station], half, thick, Colour) -> Model`, `road_marks(&[Station], half, Marks, max_tris) -> Model`; `sawtooth_roof(Box3, bays, Axis, glass: Colour, roof: Colour) -> Model`; `stilted_deck(Box3, thickness, posts, post: Colour, deck: Colour) -> Model`; `tiers(Box3, Side, steps, step_h: Option<f32>, colour: Colour) -> Model`. |
 | [`parts/arcade.rs`](src/parts/arcade.rs) | Arcade wall parts: `Head::{Flat, Round, Pointed}`, `Arcade { openings, opening_share, spring, head, sill }`, `arcade(Box3, along: Axis, Arcade, Detail, Colour) -> Model`; one closed comb-profile wall with equal bays and flat, round or pointed heads, plus a solid base under a positive sill. |
 | [`parts/post.rs`](src/parts/post.rs), [`parts/planks.rs`](src/parts/planks.rs), [`parts/railing.rs`](src/parts/railing.rs), [`parts/truss.rs`](src/parts/truss.rs), [`parts/cable.rs`](src/parts/cable.rs) | Shared structural parts for the span, linear and tower families (#2757); each returns one flat-look solid per kind of member: `post(base, height, half, Colour)`, `post_row(from, to, count, height, half, Colour)`, `spaced(from, to, count) -> Vec<[f32; 3]>`; `planks(Box3, along: Axis, count, gap, Colour, max_tris) -> Model` (fewer boards when `max_tris` is short, one slab when only one fits), `BOARD_TRIS`; `Railing { height, post_spacing, rails, post_half, rail_half }`, `Railing::new(height)`, `railing(Path<3>, Railing, Colour)`; `Pattern::{Warren, Pratt, Cross}`, `truss(lower: [p; 2], upper: [p; 2], bays, Pattern, half, Colour)`, `truss_in(Box3, along: Axis, bays, Pattern, half, Colour)`, `lattice_tower(Box3, top_share, bays, Pattern, half, Colour)`; `sag_curve(a, b, sag, segments) -> Vec<[f32; 3]>`, `cable(a, b, sag, half, Detail, Colour)` (`detail.facets` segments), `strut(a, b, half, Colour)` (one straight 12-triangle member). |
-| [`recipes/egg.rs`](src/recipes/egg.rs) | A hen's egg lying on its side. |
+| [`recipes/egg.rs`](src/recipes/egg.rs) | A hen's egg lying on its side, or a fried egg. |
 | [`recipes/paraglider.rs`](src/recipes/paraglider.rs) | A ram-air paraglider: an arced canopy, suspension lines and a seated pilot. |
 | [`recipes/tree.rs`](src/recipes/tree.rs) | Trees by species. |
 | [`recipes/vessel/mod.rs`](src/recipes/vessel/mod.rs) | Low-polygon vessels, built bow-first in the local box each row names. |
@@ -95,8 +95,18 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/bridge_arched.rs`](src/recipes/bridge_arched.rs) | Arched footbridge and trestle-bent geometry for `bridge`, built from the shared `curved_band` part. |
 | [`recipes/flat_tile/`](src/recipes/flat_tile/mod.rs) | Flat ground tiles, painted in layers with `Canvas`, and bending roads. |
 | [`recipes/harbour.rs`](src/recipes/harbour.rs) | Waterside pieces, such as quays and jetties. |
-| [`recipes/bridge.rs`](src/recipes/bridge.rs) | Bridge pieces, such as decks, ramps and piers, built in the final box orientation with `z` along the length. |
+| [`recipes/bridge.rs`](src/recipes/bridge.rs) | Bridge pieces, such as decks, ramps and piers, built in the final box orientation with `z` along the length, except where a kind's module says `x`. |
 | [`recipes/bridge_towers.rs`](src/recipes/bridge_towers.rs) | Pylon-frame, tower-wall and viaduct geometry for `bridge` (#2338). |
+| [`recipes/bridge_approach.rs`](src/recipes/bridge_approach.rs) | One climb of a long road ramp on a two-leg pier. |
+| [`recipes/bridge_cable.rs`](src/recipes/bridge_cable.rs) | Half of a suspension bridge's main cable, with hangers and lamps. |
+| [`recipes/bridge_portal.rs`](src/recipes/bridge_portal.rs) | The arched stone tunnel mouth with wing walls. |
+| [`recipes/bridge_half_arch.rs`](src/recipes/bridge_half_arch.rs) | Half a braced steel arch along `x`. |
+| [`recipes/bridge_road_span.rs`](src/recipes/bridge_road_span.rs) | A level road deck along `x` with lattice side rails. |
+| [`recipes/bridge_gate.rs`](src/recipes/bridge_gate.rs) | A stone gatehouse with a pointed passage and battlements. |
+| [`recipes/bridge_overpass.rs`](src/recipes/bridge_overpass.rs) | A road overpass between two end piers. |
+| [`recipes/bridge_twin_beam.rs`](src/recipes/bridge_twin_beam.rs) | Two lattice girders along `x` with cross ties. |
+| [`recipes/bridge_mound_span.rs`](src/recipes/bridge_mound_span.rs) | A road bridge between two grassed mounds, under a bow arch. |
+| [`recipes/bridge_long_truss.rs`](src/recipes/bridge_long_truss.rs) | A long truss bridge with two humps, seen from far off. |
 | [`recipes/tent.rs`](src/recipes/tent.rs) | Tents: a ridge tent, a striped pavilion, a sixteen-sided big top and a tipi, facing `+z`. |
 | [`recipes/tower.rs`](src/recipes/tower.rs) | Structures on legs, such as a water tower and an oil rig, built in the box's own orientation (#2338). |
 | [`recipes/gravestone.rs`](src/recipes/gravestone.rs) | Grave markers, such as crosses and headstones, facing `+z`. |
@@ -109,7 +119,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/windmill.rs`](src/recipes/windmill.rs) | Windmills. |
 | [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Vehicles, built nose `+z` in the local box. |
 | [`recipes/suspension_bridge.rs`](src/recipes/suspension_bridge.rs) | The red suspension bridge: towers, deck spans and main cable spans in real metres, so that neighbouring pieces meet. |
-| [`recipes/animal/`](src/recipes/animal/mod.rs) | Animals lofted through oval sections, head toward `+z`. |
+| [`recipes/animal/`](src/recipes/animal/mod.rs) | Animals lofted through oval sections, head toward `+z`, or `+x` in a box longer along `x`. |
 | [`recipes/flyer/`](src/recipes/flyer/mod.rs) | A raptor and a pterosaur in box shares, wings still. |
 | [`recipes/set_piece/`](src/recipes/set_piece/mod.rs) | Film-set pieces, such as movie cameras, a gallows and a road checkpoint. |
 | [`recipes/helicopter/`](src/recipes/helicopter/mod.rs) | Helicopters in exact box metres, every rotor jointed on the propeller word. |

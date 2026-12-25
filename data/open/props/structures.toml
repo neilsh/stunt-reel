@@ -11,43 +11,36 @@ id = 0x022A
 min = [1.9, 7.9, -16.0]
 max = [2.0, 16.0, 16.0]
 solid = true
-generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x022D
 min = [1.9, 7.9, -16.0]
 max = [2.0, 16.0, 16.0]
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x0230
 min = [-2.0, 7.9, -16.0]
 max = [-1.9, 16.0, 16.0]
 solid = true
-generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x0233
 min = [-2.0, 7.9, -16.0]
 max = [-1.9, 16.0, 16.0]
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x0235
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0236
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0237
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0238
@@ -74,37 +67,30 @@ solid = true
 [[prop]]
 id = 0x024E
 solid = true
-generator = "bridge:truss"
 
 [[prop]]
 id = 0x0253
 min = [-16.0, 3.8, -2.0]
 max = [16.0, 12.0, -1.8]
 solid = true
-generator = "bridge:arch:half"
 
 [[prop]]
 id = 0x0255
 min = [-16.0, 3.8, -2.0]
 max = [16.0, 12.0, -1.8]
 solid = true
-generator = "bridge:arch:half"
-yaw = 2
 
 [[prop]]
 id = 0x0257
 min = [-16.0, 3.8, 1.8]
 max = [16.0, 12.0, 2.0]
 solid = true
-generator = "bridge:arch:half"
 
 [[prop]]
 id = 0x0259
 min = [-16.0, 3.8, 1.8]
 max = [16.0, 12.0, 2.0]
 solid = true
-generator = "bridge:arch:half"
-yaw = 2
 
 [[prop]]
 id = 0x025C
@@ -270,7 +256,6 @@ id = 0x0328
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 12.8, 0.0]
 solid = true
-generator = "arch"
 
 [[prop]]
 id = 0x0329
@@ -291,8 +276,6 @@ solid = true
 [[prop]]
 id = 0x032D
 solid = true
-generator = "arch:tan"
-yaw = 1
 
 [[prop]]
 id = 0x034E
@@ -494,7 +477,6 @@ solid = true
 
 [[prop]]
 id = 0x040B
-generator = "animal:small:white"
 
 [[prop]]
 id = 0x0411
@@ -1041,4 +1023,3 @@ solid = true
 [[prop]]
 id = 0x4088
 solid = true
-generator = "tunnel:portal:arched"

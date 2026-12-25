@@ -11,7 +11,6 @@
 //! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
 //! Checklist across default, `stunt-gen`, `generated`, and affected alternate pack orders.
 
-mod animal;
 mod billboards;
 mod buildings;
 mod control_towers;
@@ -33,18 +32,15 @@ mod scenery_ship;
 mod signs;
 mod stadium;
 mod towers;
-mod tunnels;
 
 use super::open_model::{OpenModelMesh, crease_normals};
 use super::open_model_plane::{GLASS, Paint, TAIL, shade};
 use crate::contracts::shape::{EmissiveMaterial, GroundKind};
-pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
-/// Generator names [`generator_mesh`] knows, besides the `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `person:<pose>:<colour>` family and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
-    "fried_egg",
     "post",
     "wireframe",
     "building:flat:grey",
@@ -108,10 +104,8 @@ pub const GENERATORS: &[&str] = &[
     "prop:beams:2:z",
     "prop:gun:bipod:z",
     "prop:lean-to:z:t",
-    "scenery:bridge:ramps",
     "scenery:mailbox:dark",
     "scenery:mailbox:light",
-    "scenery:truss:twin",
     "scenery:ramp:legs",
     "scenery:blocks:scatter",
     "scenery:rubble:olive",
@@ -123,7 +117,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:mailbox:light:z",
     "scenery:ramp:legs:z",
     "scenery:rubble:olive:t",
-    "scenery:truss:twin:z",
     "ship:stern:0",
     "ship:deck:narrow",
     "ship:deck:taper",
@@ -196,12 +189,9 @@ pub const GENERATORS: &[&str] = &[
     "cactus:green",
     "tent:camo",
     "hedge",
-    "arch",
-    "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:hill",
-    "tunnel:portal:arched",
     "billboard:brown:grey:2:lines-gold",
     "blade:green:blue",
     "blade:dark:orange",
@@ -214,11 +204,6 @@ pub const GENERATORS: &[&str] = &[
     "prop:rx",
     "prop:board:toxic",
     "prop:drive-in",
-    "bridge:deck",
-    "bridge:cable",
-    "bridge:cable:fall",
-    "bridge:truss",
-    "bridge:overpass",
     "hill:peak:sand",
     "hill:peak:olive",
     "hill:corner:sand",
@@ -439,7 +424,6 @@ pub const GENERATORS: &[&str] = &[
     "tile:path:diag",
     "mound:fairway",
     "hedge:maze",
-    "bridge:arch:half",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",
@@ -499,13 +483,6 @@ const HULL: Paint = Paint {
     base: 0,
     dim: 7,
     bright: 12,
-};
-
-/// The fried egg's yolk: the light end of the 32-level sand ramp.
-const YOLK: Paint = Paint {
-    base: 64,
-    dim: 20,
-    bright: 30,
 };
 
 /// A plain building's walls: the grey ramp.
@@ -578,21 +555,11 @@ const GRASS: Paint = Paint {
     bright: 7,
 };
 
-/// Sides of the fried egg's white.
-const WHITE_SIDES: usize = 16;
-
-/// Sides of the fried egg's yolk.
-const YOLK_SIDES: usize = 12;
-
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
-    if name.starts_with("tree:lowpoly:")
-        || name.starts_with("animal:")
-        || name.starts_with("person:")
-        || name == "tower:chimney"
-    {
+    if name.starts_with("tree:lowpoly:") || name.starts_with("person:") || name == "tower:chimney" {
         mesh.corner_normals = crease_normals(&mesh, MODEL_CREASE_DEG);
     }
     Some(mesh)
@@ -606,7 +573,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         return letters::mesh(name);
     }
     match name {
-        "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
         "wireframe" => Some(wireframe()),
         "building:flat:grey" => Some(flat_building(WALL_GREY)),
@@ -639,7 +605,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| hills::mesh(name))
             .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
-            .or_else(|| animal::mesh(name))
             .or_else(|| billboards::mesh(name))
             .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))
@@ -647,17 +612,8 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| stadium::mesh(name))
             .or_else(|| towers::mesh(name))
             .or_else(|| control_towers::mesh(name))
-            .or_else(|| tunnels::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
-}
-
-/// The fried egg as a cream white under a yolk, in a unit box.
-fn fried_egg() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.3, WHITE_SIDES, CREAM);
-    prism(&mut mesh, (0.62, 0.42), 0.18, 0.3, 1.0, YOLK_SIDES, YOLK);
-    mesh
 }
 
 /// The post as a pole flying a flag, in a unit box.

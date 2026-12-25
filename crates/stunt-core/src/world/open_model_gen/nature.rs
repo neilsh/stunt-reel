@@ -1,5 +1,5 @@
 //! Generators for the scenery families of issue #1928 step 7 beyond buildings: flat ground pieces,
-//! tunnel portals and bridges, each in a unit box.
+//! and tunnel portals, each in a unit box.
 
 use super::geometry::{SlopeAxis, hexahedron, sloped_slab};
 use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, prism, quad, tri};
@@ -36,19 +36,12 @@ pub(super) const FLAT: &[&str] = &[
 ];
 
 #[cfg(test)]
-/// The solid generators: tunnels, bridges and other standing scenery.
+/// The solid generators: tunnels and other standing scenery.
 pub(super) const SOLID: &[&str] = &[
     "hedge",
-    "arch",
-    "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:hill",
-    "bridge:deck",
-    "bridge:arch:half",
-    "bridge:cable",
-    "bridge:cable:fall",
-    "bridge:truss",
     "hill:peak:sand",
     "hill:peak:olive",
     "hill:corner:sand",
@@ -123,22 +116,6 @@ const OLIVE_HILL: Paint = Paint {
     dim: 1,
     bright: 7,
 };
-const STEEL: Paint = Paint {
-    base: 32,
-    dim: 4,
-    bright: 18,
-};
-const GIRDER: Paint = Paint {
-    base: 136,
-    dim: 2,
-    bright: 7,
-};
-pub(super) const ROADBED: Paint = Paint {
-    base: 32,
-    dim: 2,
-    bright: 10,
-};
-
 /// Towel stripes (issue #2056): the red ramp, unshaded.
 const TOWEL_RED: Paint = flat_paint(20);
 
@@ -170,16 +147,9 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "flat:fill:olive" => flat_bands(&[(1.0, SCRUB)]),
         "flat:fill:dark" => flat_bands(&[(1.0, DARK_GREEN)]),
         "hedge" => hedge(),
-        "arch" => arch(STONE),
-        "arch:tan" => arch(super::WALL_TAN),
         "tunnel:mountain" => tunnel_mountain(false),
         "tunnel:mountain2" => tunnel_mountain(true),
         "tunnel:hill" => tunnel_hill(),
-        "bridge:deck" => bridge_deck(),
-        "bridge:arch:half" => bridge_arch(true),
-        "bridge:cable" => bridge_cable(false),
-        "bridge:cable:fall" => bridge_cable(true),
-        "bridge:truss" => bridge_truss(),
         "hill:peak:sand" => hill_peak(HILL_SAND),
         "hill:peak:olive" => hill_peak(OLIVE_HILL),
         "hill:corner:sand" => hill_corner(HILL_SAND),
@@ -449,15 +419,6 @@ fn hedge() -> OpenModelMesh {
     mesh
 }
 
-/// A gateway arch along `x` in `paint`: two piers and a lintel, open under the lintel.
-fn arch(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.2, 1.0, 1.0], paint);
-    cuboid(&mut mesh, [0.8, 0.0, 0.0], [1.0, 1.0, 1.0], paint);
-    cuboid(&mut mesh, [0.2, 0.6, 0.0], [0.8, 1.0, 1.0], paint);
-    mesh
-}
-
 /// The bore's sides, floor and top as a fraction of the mountain's width and height. The floor
 /// is where the community film PART3 (issue #1948) runs its train through 0x05E2, about 10 m
 /// up a 15 m mountain, centred on the shape's origin.
@@ -565,122 +526,6 @@ fn tunnel_hill() -> OpenModelMesh {
     slab(far, 1.0, 0.0);
     slab(near, 0.5, top);
     slab(0.5, far, top);
-    mesh
-}
-
-/// A deck along `x` on its own thickness, with a low parapet each side.
-fn bridge_deck() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.7, 1.0], ROADBED);
-    cuboid(&mut mesh, [0.0, 0.7, 0.0], [1.0, 1.0, 0.06], STEEL);
-    cuboid(&mut mesh, [0.0, 0.7, 0.94], [1.0, 1.0, 1.0], STEEL);
-    mesh
-}
-
-/// Appends a closed slab of `thickness` in `y` under the polyline `points` (`x`, `y`) across
-/// `z0..z1`.
-fn push_curve(
-    mesh: &mut OpenModelMesh,
-    points: &[[f32; 2]],
-    thickness: f32,
-    (z0, z1): (f32, f32),
-    paint: Paint,
-) {
-    for pair in points.windows(2) {
-        let &[[ax, ay], [bx, by]] = pair else {
-            continue;
-        };
-        sloped_slab(
-            mesh,
-            SlopeAxis::X,
-            [ax, bx],
-            [z0, z1],
-            [ay, by],
-            thickness,
-            paint,
-        );
-    }
-}
-
-/// Points on an arch along `x` from `(0, low)` up to `(0.5, 1)` and back to `(1, low)`.
-fn arch_points(low: f32, sag: bool) -> [[f32; 2]; 9] {
-    let mut points = [[0.0; 2]; 9];
-    for (i, point) in points.iter_mut().enumerate() {
-        #[expect(clippy::cast_precision_loss, reason = "i is below 9")]
-        let x = i as f32 / 8.0;
-        let bump = 1.0 - (2.0 * x - 1.0).powi(2);
-        let y = if sag {
-            1.0 - (1.0 - low) * bump
-        } else {
-            low + (1.0 - low) * bump
-        };
-        *point = [x, y];
-    }
-    points
-}
-
-/// A steel arch over a deck along `x`, with hangers from the arch to the deck; when `half`, only
-/// the arch's rising half, from the deck at `x = 0` to its crown at `x = 1`.
-fn bridge_arch(half: bool) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.06, 1.0], ROADBED);
-    let along = |x: f32| if half { x * 0.5 } else { x };
-    let points = arch_points(0.06, false);
-    let points: Vec<[f32; 2]> = if half {
-        // The rising half of the full arch, stretched over the whole length.
-        points.iter().take(5).map(|&[x, y]| [x * 2.0, y]).collect()
-    } else {
-        points.to_vec()
-    };
-    for (z0, z1) in [(0.0, 0.08), (0.92, 1.0)] {
-        push_curve(&mut mesh, &points, 0.06, (z0, z1), GIRDER);
-        for i in 1..8u8 {
-            let x = f32::from(i) / 8.0;
-            let top = 0.06 + 0.94 * (1.0 - (2.0 * along(x) - 1.0).powi(2)) - 0.06;
-            if top > 0.08 {
-                cuboid(
-                    &mut mesh,
-                    [x - 0.005, 0.06, z0 + 0.03],
-                    [x + 0.005, top, z1 - 0.03],
-                    GIRDER,
-                );
-            }
-        }
-    }
-    mesh
-}
-
-/// Half a main cable's sag along `x`, from a tower top at `x = 0` down to mid-span at `x = 1`;
-/// when `fall`, mirrored so the tower top is at `x = 1`.
-fn bridge_cable(fall: bool) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let points: Vec<[f32; 2]> = arch_points(0.04, true)
-        .iter()
-        .take(5)
-        .map(|&[x, y]| {
-            if fall {
-                [1.0 - x * 2.0, y]
-            } else {
-                [x * 2.0, y]
-            }
-        })
-        .collect();
-    push_curve(&mut mesh, &points, 0.04, (0.0, 1.0), STEEL);
-    mesh
-}
-
-/// A truss along `x`: a deck, top chords and diagonals in a box frame.
-fn bridge_truss() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.25, 1.0], ROADBED);
-    for (z0, z1) in [(0.0, 0.05), (0.95, 1.0)] {
-        cuboid(&mut mesh, [0.0, 0.92, z0], [1.0, 1.0, z1], GIRDER);
-        for i in 0..=8u8 {
-            let x = f32::from(i) / 8.0;
-            let (x0, x1) = ((x - 0.008).max(0.0), (x + 0.008).min(1.0));
-            cuboid(&mut mesh, [x0, 0.25, z0], [x1, 0.92, z1], GIRDER);
-        }
-    }
     mesh
 }
 
