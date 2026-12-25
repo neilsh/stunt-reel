@@ -2,8 +2,10 @@
 //! with a rooftop unit, lawns, pools with a thin white rim, a dock basin, a plant's yards and a
 //! marked field.
 //!
-//! The footprint outlines were later placed again by eye from each original's top view where
-//! the legacy one read wrong. Coordinates below are box shares `(u, v)`: `u` along `+x` from the box's `-x` end, `v`
+//! The L and stepped roofs and the stadiums keep the legacy outlines; the other outlines were
+//! placed by eye from each original's top view.
+//!
+//! Coordinates below are box shares `(u, v)`: `u` along `+x` from the box's `-x` end, `v`
 //! along `+z` from its `-z` end. The legacy outlines were taken through their own turns
 //! (`:z` quarter, `:t` half, the dock's mirror, the scenery turns) into these shares, and
 //! where the legacy mesh's square extent met a box longer in `z` than in `x`, through the
@@ -16,6 +18,8 @@ use crate::prelude::*;
 /// The two sides of a flat grey roof.
 const ROOF_LIT: Colour = Colour::rgb(112, 101, 101);
 const ROOF_SHADE: Colour = Colour::rgb(98, 88, 88);
+/// A rooftop unit, a shade off the paving joint so it is not marked as paving.
+const ROOF_UNIT: Colour = Colour::rgb(150, 138, 134);
 
 /// The box share of the top view's `(a, b)`, for an unturned outline.
 const fn ab(a: f32, b: f32) -> [f32; 2] {
@@ -114,12 +118,7 @@ impl Painter<'_> {
             self.rect(rect(mid, v0, u1, v1), ROOF_SHADE);
         }
         // A rooftop unit.
-        self.square(
-            u0 + (u1 - u0) * 0.3,
-            v0 + (v1 - v0) * 0.3,
-            6.0,
-            PAVING_JOINT,
-        );
+        self.square(u0 + (u1 - u0) * 0.3, v0 + (v1 - v0) * 0.3, 6.0, ROOF_UNIT);
     }
 
     /// Warm paving over `blocks`, then a ridged roof on each.

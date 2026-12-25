@@ -1303,7 +1303,7 @@ mod tests {
         ];
         check_recipe::<FlatTile>(
             &lean,
-            &[(230, 3312), (107, 3312)],
+            &[(38, 3312), (14, 2989)],
             CheckOpts {
                 fit: FitMode::Exact,
                 closed_solids: false,
@@ -1326,6 +1326,27 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn plan_concrete_and_paving_are_marked_as_tarmac() {
+        for params in [
+            Params {
+                plan: Some(Plan::ConcreteBays),
+                ..of(Kind::Plan)
+            },
+            Params {
+                outline: Some(Outline::LShapedRoofs),
+                ..of(Kind::Footprint)
+            },
+        ] {
+            let mesh = mesh_with(&params, [32.0, 0.0, 32.0], 0, 200);
+            let marked = (0..mesh.triangles.len()).any(|i| {
+                let slot = usize::from(mesh.material_slot(i));
+                mesh.materials.slots().nth(slot).map(|m| m.ground) == Some(GroundKind::Tarmac)
+            });
+            assert!(marked, "{:?} {:?}", params.plan, params.outline);
+        }
     }
 
     #[test]

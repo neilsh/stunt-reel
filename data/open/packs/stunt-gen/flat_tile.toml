@@ -203,7 +203,7 @@ yaw = 0
 params = { kind = "footprint", outline = "stepped_roofs" }
 
 [[recipe]]
-id = 0x031C                    # concrete marked out in a white grid (#3453)
+id = 0x031C                    # concrete with short white lines (#3453)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "plan", plan = "marked_concrete" }
@@ -1325,7 +1325,7 @@ yaw = 0
 params = { kind = "plan", plan = "pond_yard" }
 
 [[recipe]]
-id = 0x4062                    # a pale yard, pool and water strip (#3453)
+id = 0x4062                    # a pale yard with a field floor and a small water mark (#3453)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "plan", plan = "pool_pond_yard" }

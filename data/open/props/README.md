@@ -97,7 +97,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Flat plans and footprints (issue #3453): 44 flat rows are `flat_tile` rows of kind `plan`, `footprint` or `highway_diagonal`.
   The rail bed (`0x06D1`, `0x06CD`), town grid (`0x06C7`) and pier-side plaza (`0x02FD`) layouts were placed by eye from each original's top view, and the far town grid (`0x06C8`) over its earlier streets' extent.
   The other plans keep the areas and lines of their earlier `flat:plan` names (`flat_tile/pieces.rs`), except where a blind sheet showed a wrong shape (`0x031C`, `0x0540`, `0x0545`, `0x064A`, `0x405E`, `0x4062`), where pieces inside the tile were placed again by eye.
-  The footprint outlines (`flat_tile/footprints.rs`) were placed by eye from each original's top view.
+  The footprint outlines (`flat_tile/footprints.rs`) were placed by eye from each original's top view, but for the L and stepped roofs and the stadiums, which keep their earlier ones.
 - Flat ground tiles (issue #2354): 0x02AA, 0x0227 and 0x05F6 are drawn by the `flat_tile` stunt-gen recipe (rows in `data/open/packs/stunt-gen/flat_tile.toml`).
 - Flat roads, highways and rivers (issue #3450): 151 flat rows, the coasts, lake shores and grass patches among them, drawn by `flat_tile`.
   128 replace `flat:` names, and the side spans those names held moved unchanged.
