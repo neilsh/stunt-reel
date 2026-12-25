@@ -86,19 +86,19 @@ pub enum Scene {
     RailBed,
     /// A lawn scattered with shrubs.
     Shrubs,
-    /// Field squares in two greens and khaki.
+    /// Patchwork squares in greens and tan.
     Camo,
-    /// Two islands of scrub.
+    /// Two olive patches.
     Scrubs,
     /// A paved yard with two sand pits and a kerb stone.
     Yard,
     /// A round ploughed plot.
     Disc,
-    /// A sand square with a compass mark.
+    /// A sand square with a dark three-armed mark.
     SandMark,
-    /// An olive square with a target mark.
+    /// An olive square with a dark key and two dots.
     OliveMark,
-    /// A raised sand platform with a winding dark track.
+    /// A raised sand platform with a dark two-armed key and corner pads.
     Platform,
     /// A raised plain sand platform.
     SandDeck,
@@ -120,7 +120,7 @@ pub enum Scene {
     SlabSlant,
     /// A parallelogram slab, broad.
     SlabRhomb,
-    /// A grass wedge rising to one corner.
+    /// A level-topped triangular block of turf.
     Rise,
     /// A towel in broad stripes.
     TowelStripes,
@@ -832,6 +832,7 @@ fn mark(m: &mut Model) {
                 swatch::GRASS,
                 swatch::GREEN,
                 swatch::VERGE,
+                swatch::FOLIAGE,
                 swatch::FOLIAGE_DARK,
                 swatch::FOLIAGE_DARK.darker(0.2),
                 swatch::FOLIAGE_OLIVE,
@@ -869,4 +870,28 @@ fn mark(m: &mut Model) {
             ],
         )
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::FitMode;
+
+    #[test]
+    fn a_scenes_field_areas_are_marked_grass() {
+        let size = [32.0, 0.0, 32.0];
+        let mesh = paint(Box3::from_size(size).expect("box"), Scene::Camo)
+            .finish_with(size, FitMode::Exact);
+        let field: Vec<usize> = (0..mesh.triangles.len())
+            .filter(|&i| mesh.corner_colours[i].contains(&swatch::FOLIAGE.0))
+            .collect();
+        assert!(!field.is_empty());
+        for i in field {
+            let material = mesh
+                .materials
+                .slots()
+                .nth(usize::from(mesh.material_slot(i)));
+            assert_eq!(material.map(|m| m.ground), Some(GroundKind::Grass));
+        }
+    }
 }
