@@ -721,7 +721,7 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
             centre[1] + 0.558 * radii[1],
         ],
     );
-    // 4. The field paint: a pitch as decals on the field, a diamond as thin closed slabs.
+    // 4. The field paint: a pitch or a diamond, as decals on the field.
     if m.try_add(budget, solid_model(field, painted.field)) {
         bowl_paint(p, plan, painted, height, budget, m);
     }
@@ -2990,6 +2990,94 @@ mod tests {
             }
         }
         out
+    }
+
+    /// The pieces of a ground are placed edge to edge, so each row reaches its sides to 1 mm.
+    #[test]
+    fn the_stand_rows_reach_their_joins() {
+        let rows: [(&str, [f32; 3]); 16] = [
+            (
+                r#"{ kind = "stand", style = "blue", front = "e" }"#,
+                [15.98, 9.52, 64.0],
+            ),
+            (
+                r#"{ kind = "stand", style = "blue", front = "e" }"#,
+                [15.98, 9.52, 64.0],
+            ),
+            (
+                r#"{ kind = "stand", style = "blue", front = "w" }"#,
+                [15.98, 9.52, 64.0],
+            ),
+            (
+                r#"{ kind = "stand", style = "blue", front = "w" }"#,
+                [15.98, 9.52, 64.0],
+            ),
+            (
+                r#"{ kind = "stand", style = "blue", front = "s" }"#,
+                [64.0, 9.52, 16.0],
+            ),
+            (
+                r#"{ kind = "stand", style = "blue", front = "s" }"#,
+                [64.0, 9.52, 16.0],
+            ),
+            (
+                r#"{ kind = "side_stand", style = "rust", front = "e", features = ["press_box", "doorway"] }"#,
+                [48.0, 15.0, 81.24],
+            ),
+            (
+                r#"{ kind = "side_stand", style = "rust", front = "w", features = ["press_box"] }"#,
+                [48.0, 15.0, 81.24],
+            ),
+            (
+                r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box", "masts", "doorway"] }"#,
+                [128.0, 15.94, 26.85],
+            ),
+            (
+                r#"{ kind = "end_stand", style = "rust", front = "n", features = ["doorway"] }"#,
+                [128.0, 15.0, 39.06],
+            ),
+            (
+                r#"{ kind = "side_stand", style = "rust", front = "e", features = ["doorway"] }"#,
+                [48.0, 15.0, 80.0],
+            ),
+            (
+                r#"{ kind = "side_stand", style = "rust", front = "w" }"#,
+                [48.0, 15.0, 80.0],
+            ),
+            (
+                r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box"] }"#,
+                [128.0, 15.0, 26.85],
+            ),
+            (
+                r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back"] }"#,
+                [128.0, 15.0, 26.85],
+            ),
+            (
+                r#"{ kind = "end_stand", style = "rust", front = "n", features = ["doorway"] }"#,
+                [128.0, 15.0, 39.06],
+            ),
+            (
+                r#"{ kind = "end_stand", style = "rust", front = "n" }"#,
+                [128.0, 15.0, 39.06],
+            ),
+        ];
+        for (row, size) in rows {
+            let case = recipe_case("join", row);
+            let mesh = exact_mesh(&case.params, &site(size, 2000));
+            for axis in [0, 2] {
+                let along = mesh
+                    .triangles
+                    .iter()
+                    .flat_map(|(c, _)| c.iter().map(|p| p[axis]));
+                let (lo, hi) =
+                    along.fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+                assert!(
+                    (lo + size[axis] / 2.0).abs() < 1e-3 && (hi - size[axis] / 2.0).abs() < 1e-3,
+                    "{row}: axis {axis} spans {lo}..{hi} of {}",
+                    size[axis]
+                );
+            }
+        }
     }
 
     #[test]

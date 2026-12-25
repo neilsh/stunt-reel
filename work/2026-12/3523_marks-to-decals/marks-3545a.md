@@ -29,6 +29,7 @@ Sized and marked together in #3589.
 | stadium `light_tower` | footing, supports, racks and heads | raised: structure and lamps |
 | stadium `racetrack` | dirt track | painted |
 | stadium `racetrack` | stable doors and the tote board's pale face | painted |
+| stadium `racetrack` | start gate and finish post, in place of a painted start line | raised: posts and a crossbar |
 | stadium `racetrack` | rail, posts, stands, tote bar, flags, fences, hedges, pond | raised: real parts |
 | grounds `mound_round` | path across the plateau | painted |
 | grounds `mound_round` | ramp up to the plateau, hedges, tree | raised: earth and planting |
