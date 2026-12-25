@@ -1379,7 +1379,17 @@ mod tests {
                 let slot = usize::from(mesh.material_slot(i));
                 mesh.materials.slots().nth(slot).map(|m| m.ground) == Some(GroundKind::Tarmac)
             });
-            assert!(marked, "{:?} {:?}", params.plan, params.outline);
+            assert!(marked, "{:?} {:?}", params.drawing, params.outline);
+            if params.outline.is_some() {
+                // A rooftop unit is roof, so it is not paving.
+                let unit = mesh.corner_colours.iter().enumerate().any(|(i, corners)| {
+                    let slot = usize::from(mesh.material_slot(i));
+                    let ground = mesh.materials.slots().nth(slot).map(|m| m.ground);
+                    corners.iter().all(|c| *c == footprints::ROOF_UNIT.0)
+                        && ground != Some(GroundKind::Tarmac)
+                });
+                assert!(unit, "no unpaved rooftop unit");
+            }
         }
     }
 

@@ -1,4 +1,4 @@
-//! The `plan` and `footprint` kinds (#3453), and four drawings laid out by hand from the prop
+//! The `drawn` and `footprint` kinds (#3453), and four drawings laid out by hand from the prop
 //! sheet's top view: a rail bed, two town street grids and a pier-side plaza with pools.
 //!
 //! Every position is `(a, b)` in shares of that top view: `a` runs left to right, `b` top to
@@ -15,7 +15,7 @@ use super::pieces;
 use super::road::Paving;
 use crate::prelude::*;
 
-/// Which drawn plan a `plan` tile draws.
+/// Which drawing a `drawn` tile draws.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Drawing {
@@ -136,7 +136,7 @@ fn line(
     );
 }
 
-/// Paints the `plan` or `outline` tile named.
+/// Paints the `drawing` or `outline` tile named.
 pub(super) fn paint(bounds: Box3, drawing: Option<Drawing>, outline: Option<Outline>) -> Model {
     match (drawing, outline) {
         (Some(Drawing::RailBed), _) => rail_bed(bounds),

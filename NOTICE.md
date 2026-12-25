@@ -86,7 +86,8 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
   The owner approved them (2026-12-24).
   `flat_tile/airfield.rs` repeats, in its typed layouts, the side spans of the airfield tiles of #3452 (0x04B7-0x04B9, 0x04BB-0x04BC, 0x04BF-0x04C0, 0x04C6-0x04CE, 0x04D1, 0x04D3, 0x04DA-0x04E3, 0x04F4-0x04F5, 0x0738-0x0741, 0x0746-0x074F, and the runway number 0x0742), from our own earlier props rows (#2298, #2302, #2303, #2306 and #2464; 0x04B9 from our legacy `scenery:yard:lines` generator).
   It repeats the side spans of the flat plan rows of #3453 (from our own earlier `flat:plan` names, #2306) in `flat_tile/pieces.rs`, and those of `0x06C8`'s streets in `flat_tile/plans.rs`.
-  Where the streets of `0x06C7` and `0x06C8` (`flat_tile/plans.rs`) and the loop of `0x04BA` (`flat_tile/pieces.rs`) meet their sides is our own, placed by eye; the owner approved it (2026-12-25).
+  Where the footprint outlines of `flat_tile/footprints.rs` that were placed again by eye meet their sides is our own.
+  Where the streets of `0x06C7` (`flat_tile/plans.rs`) and the loop of `0x04BA` (`flat_tile/pieces.rs`) meet their sides is our own, placed by eye; the owner approved it (2026-12-25).
   `ROUNDABOUT_LINES` in `flat_tile/mod.rs` takes where the five arms of 0x0543 meet the box sides from the game shape's lines (`stuntreel export-gltf`), rounded to 48ths; where the arms end inside the box is our own.
   The owner approved reading them (2026-12-24).
 

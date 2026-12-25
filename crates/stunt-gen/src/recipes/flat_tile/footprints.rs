@@ -19,7 +19,7 @@ use crate::prelude::*;
 const ROOF_LIT: Colour = Colour::rgb(112, 101, 101);
 const ROOF_SHADE: Colour = Colour::rgb(98, 88, 88);
 /// A rooftop unit, a shade off the paving joint so it is not marked as paving.
-const ROOF_UNIT: Colour = Colour::rgb(150, 138, 134);
+pub(super) const ROOF_UNIT: Colour = Colour::rgb(150, 138, 134);
 
 /// The box share of the top view's `(a, b)`, for an unturned outline.
 const fn ab(a: f32, b: f32) -> [f32; 2] {
