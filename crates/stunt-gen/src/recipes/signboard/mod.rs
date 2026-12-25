@@ -2,8 +2,8 @@
 //!
 //! A scoreboard, a framed notice board (#2341), a gantry (#2353), a ferry sign (#2869), an
 //! airport sign and an emergency call box (#3086), a give-way sign (#2949), a road sign, a
-//! street-name sign, a highway board and a road barricade (#3448), and a roadside board, a
-//! pointing hand and a totem pole (#3449).
+//! street-name sign, a highway board and a road barricade (#3448), and the marker signs
+//! (#3449): roadside boards, blade signs, targets, logo and braced boards, hands and totem poles.
 //!
 //! Each kind builds from closed flat-shaded solids in the final box orientation;
 //! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`

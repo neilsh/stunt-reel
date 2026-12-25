@@ -1,4 +1,5 @@
-//! The roadside board (#3449): a peak-topped board on two posts with our own marks.
+//! The roadside boards (#3449), with our own marks: the cafe board on two posts, the bar's blade
+//! and the toxic warning board.
 
 use crate::prelude::*;
 use crate::solid::{SideShading, taper_box};
@@ -176,9 +177,7 @@ fn add_face(bounds: Box3, budget: &mut Budget, m: &mut Model, z: [f32; 2], mirro
     ] {
         add_plate(bounds, budget, m, &placed(outline, mirror), z, colour);
     }
-    // The back's cup has no steam, so the whole board fits the row's budget.
-    let wisps: &[f32] = if mirror { &[] } else { &[0.155, 0.215] };
-    for &cx in wisps {
+    for cx in [0.155f32, 0.215] {
         // A curl of steam: up, over to the right and back again, about 0.018 wide.
         let wisp = [
             [cx - 0.009, 0.780],
@@ -533,7 +532,7 @@ fn hazard(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         bounds,
         budget,
         m,
-        [0.0, 0.0, 0.97],
+        [0.0, 0.0, 0.96],
         [0.045, 1.0, 1.0],
         swatch::YELLOW,
     );
@@ -541,7 +540,7 @@ fn hazard(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         bounds,
         budget,
         m,
-        [0.955, 0.0, 0.97],
+        [0.955, 0.0, 0.96],
         [1.0, 1.0, 1.0],
         swatch::YELLOW,
     );
@@ -549,7 +548,7 @@ fn hazard(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         bounds,
         budget,
         m,
-        [0.045, 0.955, 0.97],
+        [0.045, 0.955, 0.96],
         [0.955, 1.0, 1.0],
         swatch::YELLOW,
     );
@@ -557,7 +556,7 @@ fn hazard(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         bounds,
         budget,
         m,
-        [0.045, 0.0, 0.97],
+        [0.045, 0.0, 0.96],
         [0.955, 0.045, 1.0],
         swatch::YELLOW,
     );
@@ -570,7 +569,7 @@ fn hazard(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
     // The pale skull on the front face, proud of the board.
-    add_plate(bounds, budget, m, &SKULL, [0.97, 0.985], HAZARD_BONE);
+    add_plate(bounds, budget, m, &SKULL, [0.96, 0.985], HAZARD_BONE);
     // The black eye octagons, nose triangle and tooth slits, a step prouder still.
     for centre in [[0.425f32, 0.655], [0.575, 0.655]] {
         let eye = octagon(centre, 0.052, 0.065);
@@ -600,7 +599,7 @@ fn hazard(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         m,
         &bone_outline([0.27, 0.23], [0.73, 0.41]),
-        [0.97, 0.985],
+        [0.96, 0.985],
         HAZARD_BONE,
     );
     add_plate(
@@ -627,6 +626,6 @@ fn hazard(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         } else {
             swatch::YELLOW
         };
-        add_plate(bounds, budget, m, &outline, [0.97, 0.99], colour);
+        add_plate(bounds, budget, m, &outline, [0.96, 0.99], colour);
     }
 }

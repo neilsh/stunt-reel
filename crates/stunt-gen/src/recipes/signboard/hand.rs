@@ -1,4 +1,4 @@
-//! The giant pointing hand (#3449).
+//! The giant hands (#3449): pointing and thumbs-up.
 
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
@@ -82,11 +82,8 @@ fn add_tube(
     }
 }
 
-/// Builds the hand into `m`, its fingers toward `front`.
-///
-/// The cuff stands at the `-front` end and the forefingertip at `front`; the sleeve's lower
-/// edge and the lowest curled finger touch the bottom, the thumb's top the top, and the cuff
-/// buttons the two depth faces.
+/// Builds the `style` of hand into `m`, its cuff at the `-front` end and its fingers toward
+/// `front`.
 pub(super) fn build(
     bounds: Box3,
     budget: &mut Budget,

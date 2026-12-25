@@ -232,9 +232,9 @@ fn add_notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.94, 0.83, 0.53],
         PANEL,
     );
-    // The front face at `z` proud of the panel, the back face its mirror in `x`.
-    add_notice_face(bounds, budget, m, [0.54, 0.56], false);
-    add_notice_face(bounds, budget, m, [0.44, 0.46], true);
+    // Marks on both faces of the panel, the back ones mirrored in `x`.
+    add_notice_face(bounds, budget, m, [0.53, 0.55], false);
+    add_notice_face(bounds, budget, m, [0.47, 0.49], true);
     m.ground(GroundKind::Plain, |c| c == PANEL.0 || c == SCRAP.0);
 }
 
@@ -380,4 +380,43 @@ fn add_torn(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         BRACE,
     );
     m.ground(GroundKind::Plain, |c| c == SCRAP.0 || c == PANEL.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BRACE, FRAME};
+    use crate::recipes::signboard::Signboard;
+    use crate::testing::{corners_in, row_mesh};
+
+    #[test]
+    fn the_braced_boards_and_their_braces_touch_the_ground_and_each_other() {
+        let size = [8.23, 4.28, 3.33];
+        for style in ["notice", "torn"] {
+            let row = format!(r#"{{ kind = "braced_board", style = "{style}" }}"#);
+            let mesh = row_mesh::<Signboard>(&row, size, 0, 2000);
+            let frame = corners_in(&mesh, FRAME);
+            let braces = corners_in(&mesh, BRACE);
+            assert!(frame.iter().any(|p| p[1].abs() < 1e-4), "{style}: frame");
+            let span = |axis: usize| {
+                frame.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| {
+                    (lo.min(p[axis]), hi.max(p[axis]))
+                })
+            };
+            let (near, far) = span(2);
+            for end in [-1.0f32, 1.0] {
+                let brace: Vec<_> = braces.iter().filter(|p| end * p[0] > 0.0).collect();
+                assert!(
+                    brace.iter().any(|p| p[1].abs() < 0.05),
+                    "{style}: brace {end} off the ground"
+                );
+                // It runs into the board's side post, at this end of the frame.
+                assert!(
+                    brace
+                        .iter()
+                        .any(|p| p[2] >= near && p[2] <= far && end * p[0] > 0.43 * size[0]),
+                    "{style}: brace {end} off the board"
+                );
+            }
+        }
+    }
 }
