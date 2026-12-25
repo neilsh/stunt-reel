@@ -58,7 +58,9 @@ use stunt_core::scene::{
 };
 use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
-use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, UnbakedProps, World, WorldMesh};
+use stunt_core::world::{
+    ArenaSpan, MeshSpans, PlacementRecords, PropRun, UnbakedProps, World, WorldMesh,
+};
 
 use crate::backdrop::is_space_backdrop;
 use crate::camera::{
@@ -67,8 +69,11 @@ use crate::camera::{
 };
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
-use crate::mesh::{GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices, frustum_keeps};
+use crate::mesh::{
+    GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices, frustum_keeps, is_our_prop,
+};
 use crate::outline::Outlined;
+use crate::outline::outlines_all;
 use crate::paint::PaintRun;
 use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
@@ -85,6 +90,7 @@ use crate::stream_buffers::{StreamBuffers, StreamBytes};
 use crate::world_instances::WorldInstances;
 use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
+use stunt_core::hash::FxBuild;
 use stunt_core::island_palette::IslandPalette;
 
 /// What a draw reads its geometry from: an uploaded shape's buffers, or the world stream's.
@@ -165,11 +171,11 @@ pub struct PlannedWorld {
 }
 
 impl PlannedWorld {
-    /// Plans `world`, moving its mesh out ([`World::take_mesh`]).
+    /// Plans `world` for a renderer drawing `look`, moving its mesh out ([`World::take_mesh`]).
     #[must_use]
-    pub fn take_from(world: &mut World) -> Self {
+    pub fn take_from(world: &mut World, look: Look) -> Self {
         let mesh = world.take_mesh();
-        let (model, source, placements) = plan_stream(world, Some(mesh));
+        let (model, source, placements) = plan_stream(world, Some(mesh), look);
         Self {
             model,
             source,
@@ -798,6 +804,8 @@ impl LabelSource {
 /// GPU renderer for the scene frames of one [`FilmScene`].
 #[derive(Debug)]
 pub(crate) struct SceneRenderer {
+    /// The look the renderer draws, which decides what is outlined ([`outlines_all`]).
+    look: Look,
     shapes: HashMap<u16, GpuModel>,
     /// Every sprite image of the scene as a unit square: its runs ([`sprite_ir`]), or in the
     /// modern look one quad ([`quad_ir`]) that samples [`Self::atlas`].
@@ -862,14 +870,15 @@ pub(crate) struct SceneRenderer {
     stand_in_at: usize,
 }
 
-/// `ir` outlined and uploaded, with its Gouraud corners bound through `corner_layout`.
+/// `ir` outlined for `look` and uploaded, with its Gouraud corners bound through `corner_layout`.
 fn upload_shape(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     corner_layout: &wgpu::BindGroupLayout,
     ir: &SodModelIr,
+    look: Look,
 ) -> GpuModel {
-    let (shape, corners) = outlined_shape(ir);
+    let (shape, corners) = outlined_shape(ir, look);
     GpuModel::from_outlined(device, queue, &shape).with_corners(device, corner_layout, &corners)
 }
 
@@ -882,13 +891,14 @@ fn upload_scene_shape(
     corner_layout: &wgpu::BindGroupLayout,
     (id, ir): (u16, &SodModelIr),
     overridden: Option<ActiveOverride>,
+    look: Look,
 ) -> GpuModel {
     let placement =
         overridden.filter(|o| o.drawn == id && matches!(o.target, OverrideTarget::Placement(_)));
     let Some(placement) = placement else {
-        return upload_shape(device, queue, corner_layout, ir);
+        return upload_shape(device, queue, corner_layout, ir, look);
     };
-    let (mut shape, corners) = outlined_shape(ir);
+    let (mut shape, corners) = outlined_shape(ir, look);
     shape
         .word
         .fill(u32::from(placement.shape).saturating_add(1));
@@ -914,6 +924,7 @@ impl SceneRenderer {
         pipelines: &RenderPipelines,
         scene: &FilmScene,
         taken: Option<WorldMesh>,
+        look: Look,
         effects: &ModernEffects,
     ) -> Self {
         let layout = &pipelines.model_bind_group_layout;
@@ -927,7 +938,7 @@ impl SceneRenderer {
             .map(|(id, ir)| {
                 let layout = &pipelines.gouraud_bind_group_layout;
                 let overridden = scene.active_override();
-                let model = upload_scene_shape(device, queue, layout, (id, ir), overridden);
+                let model = upload_scene_shape(device, queue, layout, (id, ir), overridden, look);
                 (id, model)
             })
             .collect();
@@ -971,7 +982,7 @@ impl SceneRenderer {
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
-            let (model, source, placements) = plan_stream(w, taken);
+            let (model, source, placements) = plan_stream(w, taken, look);
             let mut world = StreamedWorld::new(model, source);
             world.instanced = prop_layout
                 .as_ref()
@@ -984,6 +995,7 @@ impl SceneRenderer {
             Duration::ZERO
         };
         Self {
+            look,
             shapes,
             images,
             atlas,
@@ -1044,7 +1056,7 @@ impl SceneRenderer {
         for (id, ir) in scene.shapes() {
             self.shapes
                 .entry(id)
-                .or_insert_with(|| upload_shape(device, queue, &self.corner_layout, ir));
+                .or_insert_with(|| upload_shape(device, queue, &self.corner_layout, ir, self.look));
         }
         let PlannedWorld {
             model,
@@ -1098,7 +1110,14 @@ impl SceneRenderer {
             && let Some(ir) = scene.shape(new.drawn)
         {
             let shape = (new.drawn, ir);
-            let model = upload_scene_shape(device, queue, &self.corner_layout, shape, Some(new));
+            let model = upload_scene_shape(
+                device,
+                queue,
+                &self.corner_layout,
+                shape,
+                Some(new),
+                self.look,
+            );
             self.shapes.insert(new.drawn, model);
         }
         self.relit = scene.relit_shapes().clone();
@@ -1731,7 +1750,8 @@ impl SceneRenderer {
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
     /// the stream. The props drawn instanced leave the world draw's base list first
-    /// (`crate::world_instances`). The world draw's ground, base and decals are cut at
+    /// (`crate::world_instances`); where none are instanced, tied props are reordered instead
+    /// ([`overtake`]). The world draw's ground, base and decals are cut at
     /// `eye_clip`'s plane when it is `Some` ([`EyeClip`]); the walk steps' props are not.
     ///
     /// A slice outside the source is a bug: the frame draws no world, instanced props included,
@@ -1764,6 +1784,19 @@ impl SceneRenderer {
                         sun_clips.as_ref(),
                     );
                 }
+            }
+        }
+        // Nothing pushes the streamed props, so a tie goes to the first drawn.
+        if streamed.instanced.is_none() {
+            let source = streamed.source.source();
+            let overtakes = &source.unbaked_slices.overtakes;
+            let base = self
+                .prepared
+                .iter_mut()
+                .filter(|draw| matches!(draw.target, Target::World { .. }))
+                .map(|draw| &mut draw.base);
+            for list in base.chain(self.steps.iter_mut().map(|step| &mut step.props.base)) {
+                overtake(list, overtakes, |slice| source.unbaked_place(slice));
             }
         }
         let mut lists: Vec<&mut Vec<GpuMeshSlice>> = Vec::new();
@@ -2001,13 +2034,13 @@ impl SceneRenderer {
             .as_mut()
             .filter(|_| pose.2)
             .map(|rotors| rotors.posed(&self.relit, shape_id, pose.0, pose.1));
-        let relit = &self.relit;
+        let (relit, look) = (&self.relit, self.look);
         self.decodes
             .entry((shape_id, pose))
             .or_insert_with(|| {
                 relit.decode(shape_id, pose.0, pose.1).map(|ir| {
                     let Some(spinners) = &spinners else {
-                        return Rc::new(outlined_shape(&ir));
+                        return Rc::new(outlined_shape(&ir, look));
                     };
                     // The Gouraud walk lays each polygon's fan down again in place, so the
                     // spinners leave its fans afterwards.
@@ -2016,7 +2049,7 @@ impl SceneRenderer {
                         leave_out(&mut w.ir.indices, &spinner.triangles);
                     }
                     Rc::new((
-                        crate::outline::outlined_with_words(&w.ir, &w.word),
+                        crate::outline::outlined_with_words(&w.ir, &w.word, look),
                         w.corners,
                     ))
                 })
@@ -2939,20 +2972,69 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
     ir
 }
 
+/// Moves each loser of `overtakes` that `list` draws before its winner to just after it, so the
+/// winner, drawn first, takes the tie. `place` names a slice's node.
+fn overtake(
+    list: &mut [GpuMeshSlice],
+    overtakes: &[(u32, u32)],
+    place: impl Fn(GpuMeshSlice) -> Option<usize>,
+) {
+    if overtakes.is_empty() {
+        return;
+    }
+    let mut at: HashMap<usize, Option<usize>, FxBuild> = overtakes
+        .iter()
+        .flat_map(|&(winner, loser)| [(winner as usize, None), (loser as usize, None)])
+        .collect();
+    for (k, &slice) in list.iter().enumerate() {
+        if let Some(found) = place(slice).and_then(|node| at.get_mut(&node)) {
+            *found = Some(k);
+        }
+    }
+    for &(winner, loser) in overtakes {
+        let (winner, loser) = (winner as usize, loser as usize);
+        let (Some(&Some(w)), Some(&Some(l))) = (at.get(&winner), at.get(&loser)) else {
+            continue;
+        };
+        if l < w
+            && let Some(between) = list.get_mut(l..=w)
+        {
+            between.rotate_left(1);
+            for slot in at.values_mut().flatten() {
+                if *slot > l && *slot <= w {
+                    *slot -= 1;
+                }
+            }
+            at.insert(loser, Some(w));
+        }
+    }
+}
+
 /// `world` planned for the stream, the source the stream copies from, and where its placements
 /// lie in the mesh, from `taken`, the mesh taken from `world`, or from a copy of `world`'s mesh
-/// when `None`.
+/// when `None`. The un-baked props that tie with another in one plane are settled
+/// ([`crate::coplanar::ties`]): instanced draws push by rank, and the others reorder.
 fn plan_stream(
     world: &World,
     taken: Option<WorldMesh>,
+    look: Look,
 ) -> (GpuModel, StreamSource, WorldPlacements) {
     let (ir, unbaked) = taken.as_ref().map_or((&world.ir, &world.unbaked), |mesh| {
         (&mesh.ir, &mesh.unbaked)
     });
-    let (model, edges, unbaked_slices) = GpuModel::plan_outlined(ir, unbaked, outlines_in_world);
+    let prop_runs = taken
+        .as_ref()
+        .map_or(&world.prop_runs, |mesh| &mesh.prop_runs);
+    let plain = (!outlines_all(look, true)).then_some(prop_runs.as_slice());
+    let (model, edges, mut unbaked_slices) =
+        GpuModel::plan_outlined(ir, unbaked, outlines_in_world, plain);
+    let ties = crate::coplanar::ties(ir, unbaked);
+    unbaked_slices.push_ranks = ties.push_ranks;
+    unbaked_slices.overtakes = ties.overtakes;
     let placements = WorldPlacements::new(&ir.nodes, &world.placements);
+    let sized = plain.is_some();
     // Only the parts the stream reads are copied, never the whole mesh.
-    let (vertices, indices, rank_spheres, prop_runs, unbaked) = match taken {
+    let (mut vertices, indices, rank_spheres, prop_runs, mut unbaked) = match taken {
         Some(mut mesh) => (
             std::mem::take(&mut mesh.ir.vertices),
             std::mem::take(&mut mesh.ir.indices),
@@ -2968,6 +3050,9 @@ fn plan_stream(
             world.unbaked.clone(),
         ),
     };
+    if sized {
+        stamp_our_widths(&mut vertices, &indices, &prop_runs, &mut unbaked);
+    }
     let source = StreamSource {
         unbaked,
         unbaked_slices,
@@ -2975,6 +3060,24 @@ fn plan_stream(
         ..StreamSource::new(vertices, indices, edges, prop_runs, rank_spheres)
     };
     (model, source, placements)
+}
+
+/// Gives the vertices of our own props their parts' widths ([`crate::outline::stamp_widths`]),
+/// in the world's mesh and in our shared meshes.
+fn stamp_our_widths(
+    vertices: &mut [SodVertex],
+    indices: &[u32],
+    runs: &[PropRun],
+    unbaked: &mut UnbakedProps,
+) {
+    let ours: Vec<bool> = (0..)
+        .zip(vertices.iter())
+        .map(|(i, v)| is_our_prop(v, i, runs))
+        .collect();
+    crate::outline::stamp_widths(vertices, indices, |i| ours.get(i as usize) == Some(&true));
+    for mesh in unbaked.meshes.iter_mut().filter(|m| m.authored) {
+        crate::outline::stamp_widths(&mut mesh.vertices, &mesh.indices, |_| true);
+    }
 }
 
 /// Whether a world triangle with the corner `vertex` is outlined: a prop's or a terrain
@@ -2994,8 +3097,35 @@ fn caster_box(model: &GpuModel, matrix: &[f32; 16]) -> Option<(Mat4, NodeBounds)
 
 #[cfg(test)]
 mod tests {
-    use super::{LitLayout, Refresh};
+    use super::{GpuMeshSlice, LitLayout, Refresh, overtake};
     use stunt_core::contracts::{NodeKind, SodModelIr, SodVertex, VisibilityCondition};
+
+    #[test]
+    fn a_loser_drawn_first_moves_to_just_after_its_winner() {
+        // Slices stand for the nodes of their index offsets.
+        let drawn = |order: &[u32], overtakes: &[(u32, u32)]| {
+            let mut list: Vec<GpuMeshSlice> = order
+                .iter()
+                .map(|&node| GpuMeshSlice {
+                    index_offset: node,
+                    index_count: 3,
+                    is_decal: false,
+                    edge_offset: 0,
+                    edge_count: 0,
+                })
+                .collect();
+            overtake(&mut list, overtakes, |s| Some(s.index_offset as usize));
+            list.iter().map(|s| s.index_offset).collect::<Vec<_>>()
+        };
+        assert_eq!(drawn(&[1, 5, 2, 6], &[(2, 1)]), [5, 2, 1, 6]);
+        assert_eq!(drawn(&[2, 5, 1], &[(2, 1)]), [2, 5, 1], "already after");
+        assert_eq!(drawn(&[1, 5], &[(2, 1)]), [1, 5], "no winner drawn");
+        assert_eq!(drawn(&[5, 2], &[(2, 1)]), [5, 2], "no loser drawn");
+        // 3 beats 2 beats 1, listed from the chain's front.
+        assert_eq!(drawn(&[1, 2, 5, 3], &[(3, 2), (2, 1)]), [5, 3, 2, 1]);
+        // 1 loses to both 2 and 3.
+        assert_eq!(drawn(&[1, 3, 5, 2], &[(2, 1), (3, 1)]), [3, 5, 2, 1]);
+    }
 
     /// Two triangles over four vertices, each vertex at palette index `colour`, drawn by
     /// `indices`.
@@ -3467,7 +3597,7 @@ mod tests {
         let streamed = |world: &World, take: bool| {
             let mut world = world.clone();
             let taken = take.then(|| world.take_mesh());
-            let (model, source, placements) = plan_stream(&world, taken);
+            let (model, source, placements) = plan_stream(&world, taken, Look::Mode13h);
             let mut list: Vec<GpuMeshSlice> = model.nodes.iter().filter_map(|n| n.mesh).collect();
             let mut stream = WorldStream::default();
             stream
@@ -3662,7 +3792,7 @@ mod tests {
             "props share a slice in order"
         );
 
-        let (model, source, placements) = plan_stream(&world, None);
+        let (model, source, placements) = plan_stream(&world, None, Look::Mode13h);
         let cut_source = source.source();
         let (base_node, whole) = model
             .nodes

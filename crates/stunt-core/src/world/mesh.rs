@@ -97,7 +97,8 @@ pub const GROUND_NODE: &str = "WORLD_GROUND";
 /// visibility gate shows by camera depth (`super::ground_split`).
 const SPLIT_NODE: &str = "WORLD_SPLIT";
 
-/// A run of a world's vertices that placements of one prop shape appended, one after another.
+/// A run of a world's vertices that placements of one prop shape appended, one after another,
+/// all from models that are [`Self::authored`] or all decoded.
 ///
 /// Each placed prop mesh appends its own vertices, so every prop vertex of the world mesh lies
 /// in exactly one run and no other vertex lies in any (`World::prop_runs`).
@@ -110,18 +111,26 @@ pub struct PropRun {
     pub end: u32,
     /// Resource ID of the shape those placements draw.
     pub shape: u16,
+    /// Whether those placements draw an authored model ([`SodModelIr::decode`] is `None`),
+    /// not the game's shape.
+    pub authored: bool,
 }
 
 /// Appends vertices `first..end` of shape `shape` to `runs`, which are in vertex order,
 /// extending the last run when it ends at `first` with the same shape; an empty range adds
 /// nothing.
-pub(super) fn record_prop_run(runs: &mut Vec<PropRun>, first: u32, end: u32, shape: u16) {
-    if end <= first {
+pub(super) fn record_prop_run(runs: &mut Vec<PropRun>, run: PropRun) {
+    if run.end <= run.first {
         return;
     }
     match runs.last_mut() {
-        Some(last) if last.end == first && last.shape == shape => last.end = end,
-        _ => runs.push(PropRun { first, end, shape }),
+        Some(last)
+            if last.end == run.first
+                && (last.shape, last.authored) == (run.shape, run.authored) =>
+        {
+            last.end = run.end;
+        }
+        _ => runs.push(run),
     }
 }
 
@@ -422,6 +431,7 @@ fn shared_mesh(
 ) -> SharedMesh {
     let mut shared = SharedMesh {
         shape: placed.shape,
+        authored: placed.authored,
         rank_sphere: placed.rank_sphere.map(|s| (s.centre, s.radius)),
         ..SharedMesh::default()
     };
@@ -557,6 +567,7 @@ fn push_props(
                 ground: ground.as_deref(),
                 base_y,
                 shape: shape_id,
+                authored: model.decode().is_none(),
                 rank_sphere: model.rank_spheres.first(),
             };
             scratch.classify(&mesh, placed);
@@ -653,6 +664,7 @@ fn push_gated_props(
             ground: ground.as_deref(),
             base_y,
             shape: shape_id,
+            authored: model.decode().is_none(),
             rank_sphere: model.rank_spheres.first(),
         };
         let first_node = arena_index(ir.nodes.len());
@@ -852,6 +864,8 @@ struct Placed<'a> {
     ground: Option<&'a [[f32; 3]]>,
     base_y: f32,
     shape: u16,
+    /// [`PropRun::authored`] of the model placed.
+    authored: bool,
     /// The shape's [`RankSphere`] when it is drawn in list order.
     rank_sphere: Option<&'a RankSphere>,
 }
@@ -1010,7 +1024,15 @@ fn push_prop_mesh(
             radius: sphere.radius,
         });
     }
-    record_prop_run(prop_runs, first_vertex, end_vertex, placed.shape);
+    record_prop_run(
+        prop_runs,
+        PropRun {
+            first: first_vertex,
+            end: end_vertex,
+            shape: placed.shape,
+            authored: placed.authored,
+        },
+    );
     runs.into_iter().map(|(_, run)| run).collect()
 }
 
@@ -1243,7 +1265,12 @@ mod tests {
 
         // A run that ends where an empty range starts is left alone.
         let mut kept = runs.clone();
-        record_prop_run(&mut kept, runs[2].end, runs[2].end, 7);
+        let empty = PropRun {
+            first: runs[2].end,
+            shape: 7,
+            ..runs[2]
+        };
+        record_prop_run(&mut kept, empty);
         assert_eq!(kept, runs);
     }
 
@@ -1797,7 +1824,15 @@ mod tests {
                 radius: sphere.radius,
             });
         }
-        record_prop_run(prop_runs, first_vertex, end_vertex, placed.shape);
+        record_prop_run(
+            prop_runs,
+            PropRun {
+                first: first_vertex,
+                end: end_vertex,
+                shape: placed.shape,
+                authored: placed.authored,
+            },
+        );
         runs.into_iter().map(|(_, run)| run).collect()
     }
 
@@ -1817,6 +1852,7 @@ mod tests {
         }
         let mut shared = SharedMesh {
             shape: placed.shape,
+            authored: placed.authored,
             rank_sphere: placed.rank_sphere.map(|s| (s.centre, s.radius)),
             ..SharedMesh::default()
         };
@@ -1880,6 +1916,7 @@ mod tests {
                     ground,
                     base_y: 10.0,
                     shape,
+                    authored: true,
                     rank_sphere,
                 };
                 for (ordinal, mesh) in model.meshes().enumerate() {

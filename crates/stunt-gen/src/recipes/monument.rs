@@ -6,6 +6,7 @@
 
 use serde::Deserialize;
 
+use crate::parts::mark::{On, mark, rect};
 use crate::parts::roof::Roof;
 use crate::prelude::*;
 use crate::recipes::building::{
@@ -57,12 +58,16 @@ const BALL_PLINTH_GEM_SIDES: usize = 8;
 
 impl Recipe for Monument {
     const NAME: &'static str = "monument";
+    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         match p.kind {
-            Kind::Tank => build_masses(&design(), site, m),
+            Kind::Tank => {
+                build_masses(&design(), site, m);
+                paint_pit(site, m);
+            }
             Kind::BallPlinth => ball_plinth(site, m),
         }
     }
@@ -73,6 +78,33 @@ impl Recipe for Monument {
             Kind::BallPlinth => Ok(()),
         }
     }
+}
+
+/// The dark pit the turret stands in.
+const PIT: Colour = Colour::hex(0x4c_1020);
+/// The height of the bunker's roof, as a share of the box.
+const ROOF: f32 = 0.7;
+
+/// Paints the pit on the bunker's roof, when the roof was drawn.
+fn paint_pit(site: &Site, m: &mut Model) {
+    let Ok(b) = site.box3() else {
+        return;
+    };
+    let roof = ROOF * b.height();
+    let level = |c: [f32; 3]| (c[1] - roof).abs() < 1e-3;
+    let roofed = m.solids.iter().any(|part| {
+        let faces = part.solid.faces.iter();
+        faces
+            .into_iter()
+            .any(|face| part.solid.corners(*face).into_iter().all(level))
+    });
+    // A short budget draws the bunker coarser, with no roof at this height.
+    if !roofed {
+        return;
+    }
+    let mut budget = Budget(site.budget.saturating_sub(m.tris()));
+    let ring = rect([0.25, 0.75], [0.25, 0.75]);
+    mark(b, On::Top(ROOF), 1e-3, &ring, PIT).lay(m, &mut budget);
 }
 
 /// The tank design.
@@ -169,7 +201,6 @@ fn ball_plinth(site: &Site, m: &mut Model) {
 fn tank() -> BuildingParams {
     let tan = Colour::hex(0xa0_8850);
     let cream = Colour::hex(0xd8_b878);
-    let pit_colour = Colour::hex(0x4c_1020);
     let green = Colour::hex(0x8c_9c88);
     let masses = vec![
         Mass {
@@ -189,13 +220,6 @@ fn tank() -> BuildingParams {
                 check: true,
                 rows: 0,
             }),
-            ..Mass::default()
-        },
-        Mass {
-            rect: [0.25, 0.25, 0.75, 0.75],
-            h: 0.75,
-            wall: Some(pit_colour),
-            roof_colour: Some(pit_colour),
             ..Mass::default()
         },
         Mass {
@@ -275,5 +299,17 @@ mod tests {
     #[test]
     fn monument_design_validates_under_the_masses_cap() {
         check_up_to(&design(), MASSES).unwrap();
+    }
+
+    /// Each painted mark a row shows is there at its own budget.
+    #[test]
+    fn the_rows_lose_no_mark_to_their_budgets() {
+        let drawn = |budget| {
+            let row = r#"{ kind = "tank" }"#;
+            crate::testing::row_mesh::<Monument>(row, [1.62, 1.21, 1.62], 0, budget)
+                .triangles
+                .len()
+        };
+        assert_eq!(drawn(2000), drawn(100_000));
     }
 }

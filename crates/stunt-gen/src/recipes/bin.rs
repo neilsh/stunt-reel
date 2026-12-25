@@ -6,6 +6,7 @@
 use serde::Deserialize;
 
 use crate::parts::bands;
+use crate::parts::mark::rect;
 use crate::parts::symbol::{Symbol, symbols};
 use crate::prelude::*;
 use crate::recipes::building::MASSES_FLOOR;
@@ -42,6 +43,7 @@ pub struct Params {
 
 impl Recipe for Bin {
     const NAME: &'static str = "bin";
+    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
 
@@ -85,6 +87,24 @@ fn turned(
     let stations: Vec<_> = profile.iter().map(|&(y, r)| [y * height, r]).collect();
     Solid::revolve(round(sides, half), &stations, caps, shading).ok()
 }
+
+/// `patches` on `base` painted on the face `frame` lies on, as [`bands::paint`] would fill it.
+fn paint_on(
+    m: &mut Model,
+    budget: &mut Budget,
+    frame: &FaceFrame,
+    base: Colour,
+    patches: &[bands::Patch],
+) {
+    for ([s0, t0, s1, t1], ink, _) in bands::runs(base, patches) {
+        if let Some(ink) = ink {
+            m.try_decal(budget, frame, REACH, &rect([s0, s1], [t0, t1]), ink);
+        }
+    }
+}
+
+/// How far a mark's frame may stand from the face it paints, metres.
+const REACH: f32 = 1e-3;
 
 /// A model of the one solid `solid`, or an empty one.
 fn single(solid: Option<Solid>, colour: Colour, look: Look) -> Model {
@@ -169,8 +189,8 @@ fn drum(site: &Site, m: &mut Model) {
         m.try_add(&mut budget, single(bung, swatch::NAVY_GREY, Look::Flat));
     }
     for (face, z, proud) in [
-        (BoxFace::N, [0.88, 0.985], 0.995),
-        (BoxFace::S, [0.015, 0.12], 0.005),
+        (BoxFace::N, [0.88, 0.995], 0.995),
+        (BoxFace::S, [0.005, 0.12], 0.005),
     ] {
         let Ok(plate) = Box3::try_new(
             bounds.point_at([0.26, 0.38, z[0]]),
@@ -188,7 +208,13 @@ fn drum(site: &Site, m: &mut Model) {
             [0.0, 0.0, 1.0, 1.0],
             frame.size(),
         );
-        child.push(bands::paint(&frame, swatch::SAND, &gear));
+        paint_on(
+            &mut child,
+            &mut Budget(u32::MAX),
+            &frame,
+            swatch::SAND,
+            &gear,
+        );
         m.try_add(&mut budget, child);
     }
     // Below the body's triangles, a recognisable box still fills the site at the floor.
@@ -235,7 +261,7 @@ fn trash_can(front: Side, site: &Site, m: &mut Model) {
         Caps::Start,
         SideShading::Faceted,
     );
-    can.try_add(&mut budget, single(body, CAN_BODY, Look::Flat));
+    let walled = can.try_add(&mut budget, single(body, CAN_BODY, Look::Flat));
     let dome = turned(
         8,
         half,
@@ -244,7 +270,7 @@ fn trash_can(front: Side, site: &Site, m: &mut Model) {
         Caps::Neither,
         SideShading::Smooth,
     );
-    can.try_add(&mut budget, single(dome, CAN_DOME, Look::Gouraud));
+    let domed = can.try_add(&mut budget, single(dome, CAN_DOME, Look::Gouraud));
     let rim = turned(
         8,
         half,
@@ -254,11 +280,12 @@ fn trash_can(front: Side, site: &Site, m: &mut Model) {
         SideShading::Faceted,
     );
     can.try_add(&mut budget, single(rim, CAN_RIM, Look::Flat));
-    can.try_add(
-        &mut budget,
-        single(swing_flap(half, height), swatch::BLACK, Look::Flat),
-    );
-    can.try_add(&mut budget, crate_sign(half, height));
+    if domed {
+        swing_flap(half, height, &mut budget, &mut can);
+    }
+    if walled {
+        crate_sign(half, height, &mut budget, &mut can);
+    }
     let bar = Box3::try_new(
         [-0.24 * half[0], 0.765 * height, 0.92 * half[1]],
         [0.24 * half[0], 0.785 * height, half[1]],
@@ -283,32 +310,31 @@ fn trash_can(front: Side, site: &Site, m: &mut Model) {
     m.push(can.yaw_deg(turn));
 }
 
-/// The dark flap on the dome's `+z` facet, a slab 6 mm proud of it.
-fn swing_flap(half: [f32; 2], height: f32) -> Option<Solid> {
+/// The dark flap painted on the dome's `+z` facet.
+fn swing_flap(half: [f32; 2], height: f32, budget: &mut Budget, can: &mut Model) {
     let [(y0, r0), (y1, r1)] = CAN_FLAP;
     // The facet's half width per unit radius, inset 12% each side.
     let reach = (std::f32::consts::PI / 8.0).tan() * half[0] * 0.76;
-    let corner = |t: f32, side: f32| {
+    // The flap's foot and top, as half width, height and depth.
+    let edge = |t: f32| {
         let r = r0 + t * (r1 - r0);
-        [side * reach * r, (y0 + t * (y1 - y0)) * height, r * half[1]]
+        [reach * r, (y0 + t * (y1 - y0)) * height, r * half[1]]
     };
-    let base = [
-        corner(0.15, -1.0),
-        corner(0.15, 1.0),
-        corner(0.85, 1.0),
-        corner(0.85, -1.0),
-    ];
-    let (up, out) = ((r0 - r1) * half[1], (y1 - y0) * height);
-    let norm = up.hypot(out);
-    let lift = |[x, y, z]: [f32; 3]| [x, y + 0.006 * up / norm, z + 0.006 * out / norm];
-    let rings = [base.to_vec(), base.map(lift).to_vec()];
-    Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
+    let ([w0, low, near], [w1, high, far]) = (edge(0.15), edge(0.85));
+    let frame = FaceFrame {
+        o: [-w0, low, near],
+        u: [2.0 * w0, 0.0, 0.0],
+        v: [0.0, high - low, far - near],
+    };
+    let inset = 0.5 - 0.5 * w1 / w0;
+    let ring = [[0.0, 0.0], [1.0, 0.0], [1.0 - inset, 1.0], [inset, 1.0]];
+    can.try_decal(budget, &frame, REACH, &ring, swatch::BLACK);
 }
 
-/// The crate sign on the body's `+z` side, following its taper 2 mm proud.
-fn crate_sign(half: [f32; 2], height: f32) -> Model {
+/// The crate sign painted on the body's `+z` side, following its taper.
+fn crate_sign(half: [f32; 2], height: f32, budget: &mut Budget, can: &mut Model) {
     let [(y0, r0), (y1, r1)] = CAN_WALL;
-    let z = |y: f32| (r0 + (y - y0) / (y1 - y0) * (r1 - r0)) * half[1] + 0.002;
+    let z = |y: f32| (r0 + (y - y0) / (y1 - y0) * (r1 - r0)) * half[1];
     let (lo, hi) = (0.38, 0.605);
     let frame = FaceFrame {
         o: [-0.32 * half[0], lo * height, z(lo)],
@@ -322,7 +348,7 @@ fn crate_sign(half: [f32; 2], height: f32) -> Model {
         [0.0, 0.0, 1.0, 1.0],
         frame.size(),
     );
-    bands::paint(&frame, CAN_SIGN, &mark)
+    paint_on(can, budget, &frame, CAN_SIGN, &mark);
 }
 
 /// A grey street bin: a square body on a dark plinth under a collar and a sloped hood with a
@@ -361,7 +387,7 @@ fn hooded_bin(site: &Site, m: &mut Model) {
         model
     };
 
-    m.try_add(
+    let walled = m.try_add(
         &mut budget,
         block([-0.46, 0.05, -0.46], [0.46, 0.66, 0.46], swatch::GREY),
     );
@@ -383,17 +409,31 @@ fn hooded_bin(site: &Site, m: &mut Model) {
     let mut hood = slice([-0.48, -0.36], &outline(0.02), swatch::CHROME);
     hood.push(slice([-0.36, 0.36], &outline(0.0), swatch::CHROME));
     hood.push(slice([0.36, 0.48], &outline(0.02), swatch::CHROME));
-    m.try_add(&mut budget, hood);
-    let opening = [[0.73, 0.433], [0.87, 0.307], [0.87, 0.337], [0.73, 0.463]];
-    m.try_add(&mut budget, slice([-0.36, 0.36], &opening, swatch::BLACK));
+    if m.try_add(&mut budget, hood) {
+        // The opening, painted up the middle's slope from `y` 0.73 to 0.87.
+        let slope = |y: f32| 0.48 - (y - 0.70) * 0.9;
+        let frame = FaceFrame {
+            o: at(-0.36, 0.73, slope(0.73)),
+            u: [0.72 * size[0], 0.0, 0.0],
+            v: at(0.0, 0.87 - 0.73, slope(0.87) - slope(0.73)),
+        };
+        let whole = rect([0.0, 1.0], [0.0, 1.0]);
+        m.try_decal(&mut budget, &frame, REACH, &whole, swatch::BLACK);
+    }
     m.try_add(
         &mut budget,
         block([-0.5, 0.66, -0.5], [0.5, 0.70, 0.5], swatch::NAVY_GREY),
     );
-    m.try_add(
-        &mut budget,
-        block([-0.24, 0.30, 0.46], [0.24, 0.52, 0.48], swatch::GREEN),
-    );
+    // The green panel, painted on the body's front.
+    if walled {
+        let frame = FaceFrame {
+            o: at(-0.24, 0.30, 0.46),
+            u: [0.48 * size[0], 0.0, 0.0],
+            v: [0.0, 0.22 * size[1], 0.0],
+        };
+        let whole = rect([0.0, 1.0], [0.0, 1.0]);
+        m.try_decal(&mut budget, &frame, REACH, &whole, swatch::GREEN);
+    }
     let mut handles = block([-0.5, 0.54, -0.18], [-0.46, 0.58, 0.18], swatch::NAVY_GREY);
     handles.push(block(
         [0.46, 0.54, -0.18],
@@ -835,5 +875,26 @@ mod tests {
                 .fold(0.0f32, f32::max)
         };
         assert!(width(0.75) > width(0.90) && width(0.90) > width(0.97));
+    }
+
+    /// Each painted mark a row shows is there at its own budget.
+    #[test]
+    fn the_rows_lose_no_mark_to_their_budgets() {
+        for (row, size, budget) in [
+            (r#"{ kind = "drum" }"#, [0.24, 0.48, 0.24], 2000),
+            (r#"{ kind = "hooded_bin" }"#, [0.32, 0.56, 0.32], 330),
+            (
+                r#"{ kind = "trash_can", front = "n" }"#,
+                [0.28, 0.4, 0.28],
+                500,
+            ),
+        ] {
+            let drawn = |budget| row_mesh::<Bin>(row, size, 0, budget).triangles.len();
+            assert_eq!(
+                drawn(budget),
+                drawn(100_000),
+                "{row} in {size:?} at {budget}"
+            );
+        }
     }
 }

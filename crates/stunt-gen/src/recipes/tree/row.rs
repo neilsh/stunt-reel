@@ -136,6 +136,10 @@ pub(super) fn build(
             half_crown,
         ];
         let solid = crown_ball(centre, half, BallTier::Ico, &mut lumps, mirror);
+        // A trunk's triangles are held back, so a short budget still stands the row.
+        if b.left() < BallTier::Ico.tris() + TRUNK_TRIS {
+            continue;
+        }
         m.try_add_solid(
             b,
             solid,
@@ -273,6 +277,9 @@ pub(super) fn build(
         }
     }
 }
+
+/// A trunk's triangles: four sides, open below.
+const TRUNK_TRIS: u32 = 10;
 
 /// One crown in line order: its `(x, z)` centre and height band as shares of the box height.
 struct Crown {

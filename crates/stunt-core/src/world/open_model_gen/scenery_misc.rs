@@ -5,13 +5,6 @@
 use super::scenery_ship::{orient, prism, suffixes};
 use super::{OpenModelMesh, Paint, ROOF_DARK};
 
-/// The pennants' orange: the effect ramp's orange end, which the island recolour leaves alone.
-pub(super) const ORANGE: Paint = Paint {
-    base: 200,
-    dim: 0,
-    bright: 1,
-};
-
 /// One slab: its plan `[u, v]`, from `low` to `high`, its top scaled about the plan's centre.
 pub(super) struct Part(
     pub(super) &'static [[f32; 2]],
