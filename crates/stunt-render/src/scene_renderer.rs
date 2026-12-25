@@ -70,7 +70,8 @@ use crate::camera::{
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
 use crate::mesh::{
-    GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices, frustum_keeps, is_our_prop,
+    GpuMeshSlice, GpuModel, NodeBounds, OurProps, TaggedSlices, WorldSlices, frustum_keeps,
+    is_our_prop,
 };
 use crate::outline::Outlined;
 use crate::outline::outlines_all;
@@ -3025,14 +3026,17 @@ fn plan_stream(
     let prop_runs = taken
         .as_ref()
         .map_or(&world.prop_runs, |mesh| &mesh.prop_runs);
-    let plain = (!outlines_all(look, true)).then_some(prop_runs.as_slice());
+    let thinned = !outlines_all(look, true);
+    let ours = OurProps {
+        runs: prop_runs,
+        thinned,
+    };
     let (model, edges, mut unbaked_slices) =
-        GpuModel::plan_outlined(ir, unbaked, outlines_in_world, plain);
+        GpuModel::plan_outlined(ir, unbaked, outlines_in_world, Some(ours));
     let ties = crate::coplanar::ties(ir, unbaked);
     unbaked_slices.push_ranks = ties.push_ranks;
     unbaked_slices.overtakes = ties.overtakes;
     let placements = WorldPlacements::new(&ir.nodes, &world.placements);
-    let sized = plain.is_some();
     // Only the parts the stream reads are copied, never the whole mesh.
     let (mut vertices, indices, rank_spheres, prop_runs, mut unbaked) = match taken {
         Some(mut mesh) => (
@@ -3050,7 +3054,7 @@ fn plan_stream(
             world.unbaked.clone(),
         ),
     };
-    if sized {
+    if thinned {
         stamp_our_widths(&mut vertices, &indices, &prop_runs, &mut unbaked);
     }
     let source = StreamSource {
@@ -3854,14 +3858,13 @@ mod tests {
                 .0
                 .to_vec()
         };
-        let moved_edges: Vec<[u32; 2]> = numbered_boundary_edges(
-            &cut_source.indices
-                [moved.index_offset as usize..(moved.index_offset + moved.index_count) as usize],
-            |_| true,
-        )
-        .into_iter()
-        .map(|(edges, _)| edges)
-        .collect();
+        let moved_triangles = &cut_source.indices
+            [moved.index_offset as usize..(moved.index_offset + moved.index_count) as usize];
+        let moved_edges: Vec<[u32; 2]> =
+            numbered_boundary_edges(moved_triangles, moved_triangles, |_| true)
+                .into_iter()
+                .map(|(edges, _)| edges)
+                .collect();
         let moved_streamed = *list.last().expect("the step's moved piece");
         assert_eq!(
             at(&stream.vertices, &run(moved_streamed)),
