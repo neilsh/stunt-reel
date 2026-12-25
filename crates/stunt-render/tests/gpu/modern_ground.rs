@@ -3,9 +3,9 @@
 use crate::common;
 use crate::draw_order::film_looking_at;
 use crate::modern::{
-    DETAIL, LEVEL_FACES, LevelFace, brightness, flat_world, green_index, grey_index,
-    ground_and_actor, ground_scene, index_where, level_ir, level_scene, near, nothing, ocean_scene,
-    pixel, shoot, shoot_scene, shoot_scene_at,
+    DETAIL, LEVEL_FACES, LevelFace, flat_world, green_index, grey_index, ground_and_actor,
+    ground_scene, index_where, level_ir, level_scene, ocean_scene, pixel, shoot_scene,
+    shoot_scene_at,
 };
 use crate::scene_renderer::world_of;
 use std::collections::HashMap;

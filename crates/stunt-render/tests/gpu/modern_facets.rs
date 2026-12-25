@@ -2,7 +2,7 @@
 //! a pre-shaded one not at all, with its Gouraud ramp smoothed.
 
 use crate::common;
-use crate::draw_order::{film_looking_at, vertex};
+use crate::draw_order::film_looking_at;
 use crate::modern::{
     FACET_INDEX, UNSHADED, brightness, centre, facet, largest_step, shoot, shoot_scene_at,
     shoot_with_sky, tilted_facet,

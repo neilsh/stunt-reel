@@ -4,8 +4,8 @@
 use crate::common;
 use crate::modern::{
     DETAIL, FACET_INDEX, FOG_INDEX, Scaled, UNSHADED, centre, column, facet, ground_and_actor,
-    largest_step, near, palette_colour, pitched, pixel, preshaded, shoot, shoot_cloud_sky,
-    shoot_scene_at, shoot_sky, shoot_sky_with, sky_with_the_sun_below,
+    largest_step, palette_colour, pitched, pixel, shoot, shoot_cloud_sky, shoot_scene_at,
+    shoot_sky, shoot_sky_with, sky_with_the_sun_below,
 };
 use stunt_core::contracts::{PaletteControls, VERTEX_FLAG_PRESHADED};
 use stunt_core::sod::ShadeLight;

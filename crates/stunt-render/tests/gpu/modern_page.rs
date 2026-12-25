@@ -3,8 +3,7 @@
 use crate::common;
 use crate::draw_order::{film_looking_at, film_with_sky, push_mesh};
 use crate::modern::{
-    FACET_INDEX, UNSHADED, column, facet, pitched, pixel, shoot_page, shoot_sky_with,
-    sky_with_the_sun_below,
+    FACET_INDEX, UNSHADED, facet, pitched, shoot_page, shoot_sky_with, sky_with_the_sun_below,
 };
 use stunt_core::contracts::{PaletteControls, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED};
 use stunt_core::scene::FilmScene;

@@ -3,8 +3,8 @@
 use crate::common;
 use crate::draw_order::film_looking_at;
 use crate::modern::{
-    DETAIL, FOG_INDEX, OCEAN, brightness, distance, flat_world, green_index, near, ocean_scene,
-    palette_colour, pixel, shoot_scene, shoot_scene_at,
+    DETAIL, FOG_INDEX, OCEAN, distance, flat_world, green_index, ocean_scene, palette_colour,
+    pixel, shoot_scene, shoot_scene_at,
 };
 use crate::scene_renderer::world_of;
 use std::collections::HashMap;

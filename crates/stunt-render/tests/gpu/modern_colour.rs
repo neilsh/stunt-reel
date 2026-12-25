@@ -3,8 +3,8 @@
 use crate::common;
 use crate::draw_order::film_in_palette;
 use crate::modern::{
-    FACET_INDEX, LEVEL_FACES, LevelFace, UNSHADED, brightness, centre, facet, green_index,
-    grey_index, level_ir, level_scene, shoot, shoot_scene,
+    FACET_INDEX, LEVEL_FACES, LevelFace, UNSHADED, centre, facet, green_index, grey_index,
+    level_ir, level_scene, shoot, shoot_scene,
 };
 use stunt_core::contracts::{MaterialTable, PaletteControls, SodModelIr};
 use stunt_core::island_palette::IslandPalette;
