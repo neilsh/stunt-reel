@@ -947,21 +947,24 @@ fn tunnel_flank(b: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     }
 }
 
-/// The colour of legacy palette paint `index`: the raw entry, which the loader recolours as it
-/// did the legacy draw, except 32 and 144, which are authored as their recoloured values since
-/// raw they snap to a brown entry.
+/// The colour of legacy palette entry `index`, which the loader recolours as it did the legacy
+/// draw.
 #[expect(
     clippy::indexing_slicing,
     reason = "a palette index is one of 256 table entries"
 )]
 const fn idx_colour(index: u8) -> Colour {
-    let (r, g, b) = match index {
-        32 => (206, 217, 234),
-        144 => (166, 176, 197),
-        _ => MODE_13H_PALETTE[index as usize],
-    };
+    let (r, g, b) = MODE_13H_PALETTE[index as usize];
     Colour::rgb(r, g, b)
 }
+
+/// The entries the legacy cable pad's faces drew: its periwinkle pad and deck, its dark post,
+/// its blue tier and its cream cables. The loader recolours the tier's blue, which the legacy
+/// draw did not, so it reads a little greyer.
+const PAD_PERIWINKLE: u8 = 158;
+const PAD_POST: u8 = 10;
+const PAD_TIER: u8 = 224;
+const PAD_CABLE: u8 = 58;
 
 /// The cable pad (0x04D9), authored at the box's true size: a periwinkle square pad, a blue
 /// octagonal tier on it, a dark post and a periwinkle deck (the two-storey core), and four
@@ -971,7 +974,7 @@ fn cable_pad(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        Piece::new([0.0, 1.0], [0.0, 1.0], 0.04, idx_colour(144)),
+        Piece::new([0.0, 1.0], [0.0, 1.0], 0.04, idx_colour(PAD_PERIWINKLE)),
     );
     let tier = |r: f32, t: [f32; 2], colour: Colour| Mound {
         centre: [0.5, 0.5],
@@ -982,9 +985,14 @@ fn cable_pad(b: Box3, budget: &mut Budget, m: &mut Model) {
         phase: core::f32::consts::PI / 8.0,
         colour,
     };
-    mound(m, budget, b, tier(0.3, [0.04, 0.18], idx_colour(224)));
-    mound(m, budget, b, tier(0.08, [0.18, 0.5], idx_colour(0)));
-    mound(m, budget, b, tier(0.25, [0.5, 0.58], idx_colour(144)));
+    mound(m, budget, b, tier(0.3, [0.04, 0.18], idx_colour(PAD_TIER)));
+    mound(m, budget, b, tier(0.08, [0.18, 0.5], idx_colour(PAD_POST)));
+    mound(
+        m,
+        budget,
+        b,
+        tier(0.25, [0.5, 0.58], idx_colour(PAD_PERIWINKLE)),
+    );
     for (p, q) in [(0.02, 0.02), (0.98, 0.02), (0.02, 0.98), (0.98, 0.98)] {
         let from = at(b, p, q, 0.04);
         let to = at(b, 0.5, 0.5, 0.98);
@@ -999,16 +1007,16 @@ fn cable_pad(b: Box3, budget: &mut Budget, m: &mut Model) {
                 [0.0, b.height() / b.width().max(1e-6), 0.0],
                 0.006 * b.width(),
             ),
-            idx_colour(32),
+            idx_colour(PAD_CABLE),
         );
     }
     // The pad and tiers are blue paint, not water: mark their level faces plain so the
     // island palette's water ramp does not claim them.
     m.ground(GroundKind::Plain, |c| {
-        c == idx_colour(144).0
-            || c == idx_colour(224).0
-            || c == idx_colour(0).0
-            || c == idx_colour(32).0
+        c == idx_colour(PAD_PERIWINKLE).0
+            || c == idx_colour(PAD_TIER).0
+            || c == idx_colour(PAD_POST).0
+            || c == idx_colour(PAD_CABLE).0
     });
 }
 

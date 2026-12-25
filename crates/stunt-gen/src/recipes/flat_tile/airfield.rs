@@ -1907,8 +1907,8 @@ fn yard_lines(bounds: Box3) -> Model {
         paving.quad(*line, dark);
     }
     for (u0, v0, u1, v1, colour) in [
-        (0.38, 0.2, 0.62, 0.8, Colour::rgb(176, 187, 203)),
-        (0.18, 0.4, 0.38, 0.6, Colour::rgb(221, 233, 250)),
+        (0.38, 0.2, 0.62, 0.8, paint_idx(53)),
+        (0.18, 0.4, 0.38, 0.6, paint_idx(61)),
     ] {
         paving.quad(
             [at_s(u0, v0), at_s(u1, v0), at_s(u1, v1), at_s(u0, v1)],
@@ -3022,6 +3022,17 @@ mod tests {
             for &(plan, at) in sides {
                 assert_eq!(side(plan, at), want, "{plan:?} at {at:?}");
             }
+        }
+        let pairs = [
+            ((Tile04E2, Z0), (Tile04E3, Z48)),
+            ((Tile04C0, X0), (Tile04C0, X48)),
+            ((Tile04CC, X0), (Tile04CC, X48)),
+            ((Tile073B, X0), (Tile0739, X0)),
+            ((Tile073B, X0), (Tile073D, X48)),
+            ((Tile073E, X0), (Tile073F, X0)),
+        ];
+        for ((a, at_a), (b, at_b)) in pairs {
+            assert_eq!(side(a, at_a), side(b, at_b), "{a:?} and {b:?}");
         }
     }
 
