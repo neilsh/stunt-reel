@@ -101,9 +101,9 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Flat ground tiles (issue #2354): 0x02AA, 0x0227 and 0x05F6 are drawn by the `flat_tile` stunt-gen recipe (rows in `data/open/packs/stunt-gen/flat_tile.toml`).
 - Flat roads, highways and rivers (issue #3450): 151 flat rows, the coasts, lake shores and grass patches among them, drawn by `flat_tile`.
   128 replace `flat:` names, and the side spans those names held moved unchanged.
-  23 replace `scenery:` one-offs with rows of our own layout; [NOTICE.md](../../../NOTICE.md) lists what the roundabouts take from the game.
+  23 replace `scenery:` one-offs with rows of our own layout; [NOTICE.md](../../../NOTICE.md) lists what the thin-line roundabout `0x0543` takes from the game.
   `road` draws roads by their two end cuts, `bands` areas by the side spans they join, `link` a road between two openings, `curve` the paired bends, `patches` named outlines (the paved roundabout among them) and `roundabout` the far roundabout's thin lines.
-  Insides, lane lines and the roundabout's arms are our own, but for the arm ends in [`NOTICE.md`](../../../NOTICE.md).
+  Insides, lane lines and the roundabouts' arms are our own, but for where the arms of `0x0543` meet the box sides ([`NOTICE.md`](../../../NOTICE.md)).
   0x0568, 0x0569 and 0x056A (#2888), the far views of the diagonal highway, are drawn by it too.
   0x02AA keeps only the side touches its tile neighbours rely on (a corner, a stretch of one side and a point on another).
   `0x04CF` and `0x04D2` (#2950) are drawn by it too.
