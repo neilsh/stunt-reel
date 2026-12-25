@@ -908,7 +908,7 @@ params = { kind = "bands", bands = ["road@47-97+156-180"] }
 id = 0x0534
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "pool", ground = "sea", trim = "verge", outline = "creek" }
+params = { kind = "pool", ground = "sea", outline = "creek" }
 
 [[recipe]]
 id = 0x0535
@@ -920,49 +920,49 @@ params = { kind = "bands", bands = ["water@48-72+112-144"] }
 id = 0x0536
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "pool", ground = "sea", trim = "verge", outline = "tarn" }
+params = { kind = "pool", ground = "sea", outline = "tarn" }
 
 [[recipe]]
 id = 0x0537
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "pool", ground = "sea", trim = "verge", outline = "reach" }
+params = { kind = "pool", ground = "sea", outline = "reach" }
 
 [[recipe]]
 id = 0x0538
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "pool", ground = "sea", trim = "verge", outline = "pan" }
+params = { kind = "pool", ground = "sea", outline = "pan" }
 
 [[recipe]]
 id = 0x0539
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "pool", ground = "sea", trim = "verge", outline = "stream" }
+params = { kind = "pool", ground = "sea", outline = "stream" }
 
 [[recipe]]
 id = 0x053A
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "pool", ground = "sea", trim = "verge", outline = "mere" }
+params = { kind = "pool", ground = "sea", outline = "mere" }
 
 [[recipe]]
 id = 0x053B
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "pool", ground = "sea", trim = "verge", outline = "brook" }
+params = { kind = "pool", ground = "sea", outline = "brook" }
 
 [[recipe]]
 id = 0x053C
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "pool", ground = "sea", trim = "verge", outline = "pool" }
+params = { kind = "pool", ground = "sea", outline = "pool" }
 
 [[recipe]]
 id = 0x053D
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "pool", ground = "sea", trim = "verge", outline = "rill" }
+params = { kind = "pool", ground = "sea", outline = "rill" }
 
 [[recipe]]
 id = 0x053E
