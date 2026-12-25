@@ -612,6 +612,37 @@ pub(super) fn cottages(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     p
 }
 
+/// Two houses apart on a lawn, one long across the back and one end-on at the front, so their
+/// ridges cross.
+pub(super) fn house_pair(f: Frame) -> BuildingParams {
+    let mut lawn = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
+    lawn.roof = Roof::Flat;
+    lawn.wall = Some(swatch::GRASS);
+    lawn.roof_colour = Some(swatch::GRASS);
+    lawn.storeys = Some(0);
+    lawn.open_ground = true;
+    let mut masses = vec![lawn];
+    for (uv, along_u, wall, roof) in [
+        ([0.55, 0.5, 0.95, 0.75], true, WHITE, DARK_RED),
+        ([0.25, 0.05, 0.5, 0.4], false, SAND, ASPHALT),
+    ] {
+        let mut house = mass(f, uv, 0.95);
+        house.y0 = 0.05;
+        house.on_slab = true;
+        house.roof = Roof::Gable;
+        house.ridge = Some(f.ridge(along_u));
+        house.pitch = Some(0.35);
+        house.wall = Some(wall);
+        house.roof_colour = Some(roof);
+        house.door = Some(wall.darker(0.45));
+        house.door_at = Some([0.4, 0.6, 0.6]);
+        masses.push(house);
+    }
+    let mut p = params(WHITE, DARK_RED, Some(DARK_BLUE), masses);
+    p.storeys = 1;
+    p
+}
+
 /// A hut: a round octagonal thatch, a square one, or one with a low front porch.
 pub(super) fn hut(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     let (wall, roof) = pick(
