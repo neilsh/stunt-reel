@@ -30,12 +30,12 @@ pub(super) fn un_secretariat(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.0, 0.0, 0.0],
-        [1.0, 0.03, 1.0],
+        [1.0, 0.031, 1.0],
         GRANITE.lighter(0.1),
     );
-    add_box(m, budget, b, [0.0, 0.03, 0.0], [0.07, 0.90, 1.0], MARBLE);
-    add_box(m, budget, b, [0.93, 0.03, 0.0], [1.0, 0.90, 1.0], MARBLE);
-    if let Some(piece) = part(b, [0.07, 0.03, 0.03], [0.93, 0.90, 0.97]) {
+    add_box(m, budget, b, [0.0, 0.031, 0.0], [0.07, 0.928, 1.0], MARBLE);
+    add_box(m, budget, b, [0.93, 0.031, 0.0], [1.0, 0.928, 1.0], MARBLE);
+    if let Some(piece) = part(b, [0.07, 0.031, 0.03], [0.93, 0.928, 0.97]) {
         let panes = windows(GLASS_DARK, 39, 0, 0.0);
         for face in [BoxFace::N, BoxFace::S] {
             m.try_add(budget, paint(&piece.face_frame(face), GLASS_TEAL, &panes));
@@ -45,9 +45,9 @@ pub(super) fn un_secretariat(b: Box3, budget: &mut Budget, m: &mut Model) {
             paint(&piece.face_frame(BoxFace::Top), GLASS_TEAL.darker(0.2), &[]),
         );
     }
-    add_box(m, budget, b, [0.07, 0.42, 0.0], [0.93, 0.47, 1.0], GRILLE);
-    add_box(m, budget, b, [0.07, 0.84, 0.0], [0.93, 0.90, 1.0], GRILLE);
-    if let Some(piece) = part(b, [0.28, 0.90, 0.18], [0.72, 0.97, 0.82]) {
+    add_box(m, budget, b, [0.07, 0.433, 0.0], [0.93, 0.485, 1.0], GRILLE);
+    add_box(m, budget, b, [0.07, 0.866, 0.0], [0.93, 0.928, 1.0], GRILLE);
+    if let Some(piece) = part(b, [0.28, 0.928, 0.18], [0.72, 1.0, 0.82]) {
         add(
             m,
             budget,
@@ -59,8 +59,8 @@ pub(super) fn un_secretariat(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.07, 0.90, 0.03],
-        [0.93, 0.905, 0.97],
+        [0.07, 0.928, 0.03],
+        [0.93, 0.933, 0.97],
         GRILLE.lighter(0.2),
     );
     m.ground(GroundKind::Tarmac, |c| c == GRANITE.lighter(0.1).0);
@@ -92,22 +92,22 @@ pub(super) fn un_general_assembly(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.0, 0.0, 0.0],
-        [1.0, 0.06, 1.0],
+        [1.0, 0.075, 1.0],
         GRANITE.lighter(0.15),
     );
     m.ground(GroundKind::Tarmac, |c| c == GRANITE.lighter(0.15).0);
-    add_outline_tier(m, budget, b, &PLAN, [0.06, 0.52], [1.0, 1.0], MARBLE);
+    add_outline_tier(m, budget, b, &PLAN, [0.075, 0.65], [1.0, 1.0], MARBLE);
     add_outline_tier(
         m,
         budget,
         b,
         &PLAN,
-        [0.52, 0.60],
+        [0.65, 0.75],
         [0.97, 0.92],
         MARBLE.darker(0.12),
     );
     // The glazed entrance front: the painted face where the budget pays, else the plain box.
-    let painted = part(b, [0.0, 0.06, 0.0], [0.03, 0.55, 1.0]).is_some_and(|front| {
+    let painted = part(b, [0.002, 0.075, 0.0], [0.03, 0.688, 1.0]).is_some_and(|front| {
         m.try_add(
             budget,
             paint(
@@ -122,8 +122,8 @@ pub(super) fn un_general_assembly(b: Box3, budget: &mut Budget, m: &mut Model) {
             m,
             budget,
             b,
-            [0.0, 0.06, 0.0],
-            [0.03, 0.55, 1.0],
+            [0.002, 0.075, 0.0],
+            [0.03, 0.688, 1.0],
             GLASS_BLUE,
         );
     }
@@ -131,16 +131,16 @@ pub(super) fn un_general_assembly(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.0, 0.50, 0.0],
-        [0.06, 0.54, 1.0],
+        [0.0, 0.625, 0.0],
+        [0.06, 0.675, 1.0],
         MARBLE.darker(0.05),
     );
     // The shallow dome over the Assembly Hall, toward the wide front.
     let depth = b.size()[2];
     for (y, share, top, dark) in [
-        ([0.60, 0.68], 0.30, 0.85, 0.20),
-        ([0.68, 0.75], 0.255, 0.70, 0.25),
-        ([0.75, 0.80], 0.178, 0.35, 0.30),
+        ([0.75, 0.85], 0.30, 0.85, 0.20),
+        ([0.85, 0.938], 0.255, 0.70, 0.25),
+        ([0.938, 1.0], 0.178, 0.35, 0.30),
     ] {
         add(
             m,
@@ -156,9 +156,16 @@ pub(super) fn un_general_assembly(b: Box3, budget: &mut Budget, m: &mut Model) {
 /// to the slab by a link. A part its detailed form cannot pay for is drawn as plain masses, so
 /// all three stay at the floor budget.
 pub(super) fn un_headquarters(b: Box3, budget: &mut Budget, m: &mut Model) {
-    add_box(m, budget, b, [0.25, 0.0, 0.0], [0.75, 0.13, 0.27], MARBLE);
-    add_box(m, budget, b, [0.25, 0.13, 0.0], [0.75, 0.17, 0.27], GRILLE);
-    add_box(m, budget, b, [0.56, 0.0, 0.27], [0.66, 0.08, 0.38], GRILLE);
+    add_box(m, budget, b, [0.25, 0.0, 0.0], [0.75, 0.134, 0.27], MARBLE);
+    add_box(
+        m,
+        budget,
+        b,
+        [0.25, 0.134, 0.0],
+        [0.75, 0.175, 0.27],
+        GRILLE,
+    );
+    add_box(m, budget, b, [0.56, 0.0, 0.27], [0.66, 0.082, 0.38], GRILLE);
     let detailed = |lo, hi, draw: fn(Box3, &mut Budget, &mut Model)| {
         part(b, lo, hi).map(|piece| {
             let mut full = Model::new();
@@ -167,7 +174,7 @@ pub(super) fn un_headquarters(b: Box3, budget: &mut Budget, m: &mut Model) {
         })
     };
     let slab = ([0.5, 0.0, 0.38], [1.0, 1.0, 0.55]);
-    let hall = ([0.0, 0.0, 0.62], [0.5, 0.13, 1.0]);
+    let hall = ([0.0, 0.0, 0.62], [0.5, 0.107, 1.0]);
     // What the plain hall below costs, held back from the slab.
     let hall_floor = 2 * 12;
     let full = detailed(slab.0, slab.1, un_secretariat);
@@ -187,20 +194,20 @@ pub(super) fn un_headquarters(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     let full = detailed(hall.0, hall.1, un_general_assembly);
     if !full.is_some_and(|full| m.try_add(budget, full)) {
-        add_box(m, budget, b, hall.0, [0.5, 0.1, 1.0], MARBLE);
+        add_box(m, budget, b, hall.0, [0.5, 0.103, 1.0], MARBLE);
         add_box(
             m,
             budget,
             b,
-            [0.1, 0.1, 0.7],
-            [0.35, 0.13, 0.92],
+            [0.1, 0.103, 0.7],
+            [0.35, 0.134, 0.92],
             MARBLE.darker(0.2),
         );
     }
 }
 
 /// The podium top share of the Opera House box height.
-const YP: f32 = 0.12;
+const YP: f32 = 0.122;
 
 /// Adds one opera-house shell: the `[z, y]` share profile `profile` extruded across the `x`
 /// shares, its width about the hall centre narrowed by `taper` from its foot to its apex,
@@ -310,9 +317,9 @@ pub(super) fn sydney_opera_house(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.ground(GroundKind::Tarmac, |c| c == GRANITE.0);
     let halls: [[f32; 2]; 2] = [[0.05, 0.47], [0.53, 0.95]];
     let forward: [Sail; 3] = [
-        ([0.04, 0.34], 0.12, 0.98),
-        ([0.18, 0.48], 0.24, 0.80),
-        ([0.32, 0.62], 0.36, 0.62),
+        ([0.04, 0.34], 0.12, 1.0),
+        ([0.18, 0.48], 0.24, 0.816),
+        ([0.32, 0.62], 0.36, 0.633),
     ];
     for (index, &sail) in forward.iter().enumerate() {
         let colour = if index % 2 == 0 {
@@ -324,14 +331,14 @@ pub(super) fn sydney_opera_house(b: Box3, budget: &mut Budget, m: &mut Model) {
             add_forward_sail(m, budget, b, hall, sail, 0.35, colour);
         }
     }
-    let backward: [Sail; 2] = [([0.48, 0.74], 0.58, 0.56), ([0.58, 0.84], 0.68, 0.46)];
+    let backward: [Sail; 2] = [([0.48, 0.74], 0.58, 0.571), ([0.58, 0.84], 0.68, 0.469)];
     for &sail in &backward {
         for hall in halls {
             add_backward_sail(m, budget, b, hall, sail, 0.35, MARBLE.darker(0.04));
         }
     }
     // The smaller third group of shells at the front.
-    for (index, &sail) in [([0.74, 0.96], 0.78, 0.40), ([0.80, 0.98], 0.83, 0.30)]
+    for (index, &sail) in [([0.74, 0.96], 0.78, 0.408), ([0.80, 0.98], 0.83, 0.306)]
         .iter()
         .enumerate()
     {
@@ -349,14 +356,14 @@ pub(super) fn sydney_opera_house(b: Box3, budget: &mut Budget, m: &mut Model) {
             budget,
             b,
             [x0 + 0.03, YP, 0.50],
-            [x1 - 0.03, 0.40, 0.56],
+            [x1 - 0.03, 0.408, 0.56],
             GLASS_BLUE,
         );
     }
     // The wide flight of steps at the front of the podium, falling toward `+z`.
     for (lo, hi) in [
-        ([0.10, 0.0, 0.88], [0.90, 0.06, 0.94]),
-        ([0.10, 0.0, 0.94], [0.90, 0.03, 1.0]),
+        ([0.10, 0.0, 0.88], [0.90, 0.061, 0.94]),
+        ([0.10, 0.0, 0.94], [0.90, 0.031, 1.0]),
     ] {
         if let Some(piece) = part(b, lo, hi) {
             add(

@@ -47,10 +47,16 @@ The limit: a tied polygon's corners slide to other depths than the untied facets
 
 _Source: [the hangar is a world prop and the band a decal on its wall](../../../work/2026-11/1100_land-617-hangar-decal/journal.md#2026-11-26-the-hangar-is-a-world-prop-and-the-band-a-decal-on-its-wall), [#1100's variant `3` as the renderer's own rule](../../../work/2026-11/1127_land-617-decal-fix/journal.md#2026-11-26-1100s-variant-3-as-the-renderers-own-rule)._
 
-A decal of an authored mesh (`OpenModelMesh::decals`) stands `LIFT`, 0.5 mm, off its face.
+A decal of an authored mesh (`OpenModelMesh::decals`) stands `LIFT`, 2 mm, off its face.
+`[Bounded Observation]`, lavapipe: at 0.5 mm some marks lost part of themselves in film frames, and 2 mm drew the ones looked at whole or nearly so (a bank clock ring keeps a few breaks).
 `[Bounded Observation]`, one row's top view on lavapipe: exactly in the plane of a floor cut into other triangles, a stadium pitch lost the depth tie over part of itself in both looks.
 
-_Source: [a mesh decal exactly on a floor cut into other triangles](../../../work/2026-12/3521_mesh-decals/journal.md#2026-12-25-a-mesh-decal-exactly-on-a-floor-cut-into-other-triangles)._
+_Source: [a mesh decal exactly on a floor cut into other triangles](../../../work/2026-12/3521_mesh-decals/journal.md#2026-12-25-a-mesh-decal-exactly-on-a-floor-cut-into-other-triangles), [outlines on inside edges, and the lift](../../../work/2026-12/3593_open-model-broken-marks/journal.md#2026-12-25-outlines-on-inside-edges-and-the-lift)._
+
+An open model's triangles each own their three corners, where the game's decoder shares a polygon's, so an outline found by vertex number runs along each diagonal of a flat wall, and in a look that outlines every polygon that line can show through a mark over it.
+Those looks therefore match an authored triangle's corners by exact place and look, and normal to a thousandth, before finding boundary edges (`shared_corners` in `outline.rs`); an actor's smooth-shaded triangles, whose corners are lit one by one, are left out and keep their diagonals.
+
+_Source: [outlines on inside edges, and the lift](../../../work/2026-12/3593_open-model-broken-marks/journal.md#2026-12-25-outlines-on-inside-edges-and-the-lift)._
 
 ## 4. Terrain
 
@@ -108,6 +114,7 @@ Each entry in full, per-film scores included, is in [the Ruled out entries in fu
 * **`location`'s shore patches below sea level, tying with the ocean** (§ 5): the ocean at the farthest depth brought none of it back ([journal](../../../work/2026-12/1488_modern-unsnapped/journal.md#2026-12-01-locations-shore-against-the-capture)).
 * **Per-fragment plane depth for the flat ground, as what pivots `location`'s shore** (§ 2): no pixel changed at five ticks ([journal](../../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-spike-which-vertex-moves-the-shore)).
 * **Leaving far ground vertices unsnapped** (§ 2): it gives up the slide's ties out there by construction (unmeasured), and at `location` 6535 the ocean's mismatch rises ([journal](../../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-spike-which-vertex-moves-the-shore)).
+* **Sharing an open model's corners in the mesh itself, to clear its outlines' diagonals** (§ 3): the modern look, which keeps part widths on corners, changed too ([issue #3593's plan](https://github.com/neilsh/stunt-reel/issues/3593)).
 * **`stunt-core`'s 16:10 cull bounds as a loss at a Hor+ view's sides** (§ 5): widened bounds leave four spans byte-identical ([journal](../../../work/2026-12/1477_modern-unsnapped-spike/journal.md#2026-12-01-a-hor-view-loses-nothing-at-its-sides)).
 
 ## Open questions

@@ -3,6 +3,7 @@
 
 use serde::Deserialize;
 
+use crate::parts::mark::on_points;
 use crate::prelude::*;
 use crate::solid::{SideShading, facing, rod};
 
@@ -96,6 +97,21 @@ impl Cx {
         sheet
     }
 
+    /// Paints the convex ring through the shares `points` on the cloth within `reach` of the
+    /// box's length facing `out`, in black: a doorway.
+    fn doorway(
+        self,
+        m: &mut Model,
+        budget: &mut Budget,
+        points: &[[f32; 3]],
+        out: [f32; 3],
+        reach: f32,
+    ) {
+        let ring: Vec<[f32; 3]> = points.iter().map(|&[x, y, z]| self.p(x, y, z)).collect();
+        let length = self.b.size()[2];
+        on_points(&ring, out, reach * length, swatch::BLACK).lay(m, budget);
+    }
+
     /// A three-sided bar between the shares `a` and `b`, `r` a share of the height.
     fn bar(self, a: [f32; 3], b: [f32; 3], r: f32) -> Solid {
         let height = self.b.size()[1];
@@ -108,25 +124,33 @@ impl Cx {
     }
 }
 
-/// Adds `solid` in `colour` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    m.try_add_solid(budget, solid, colour, Look::Flat);
+/// Adds `solid` in `colour` to `m` when `budget` can pay for it, and says
+/// whether it did.
+fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) -> bool {
+    m.try_add_solid(budget, solid, colour, Look::Flat)
 }
 
 /// Upright side walls under a sagging ridge; `guys` adds end poles, lines and door flaps, and
 /// draws the body short enough to leave the lines room.
 fn ridge(cx: Cx, guys: bool, budget: &mut Budget, m: &mut Model) {
-    let [z0, z1] = if guys { [0.125, 0.87] } else { [0.0, 0.996] };
+    let [z0, z1] = if guys { [0.125, 0.87] } else { [0.0, 1.0] };
+    // The eaves, the ridge's ends and sag, and the door's peak: without end poles the cloth
+    // itself reaches the box's top.
+    let [low, high, sag, peak] = if guys {
+        [0.24, 0.97, 0.84, 0.80]
+    } else {
+        [0.247, 1.0, 0.866, 0.825]
+    };
     let cloth = swatch::OLIVE_DRAB;
     let (mut roof, mut walls) = (Solid::default(), Solid::default());
     for (eave, foot, out) in [(0.0, 0.05, -1.0), (1.0, 0.95, 1.0)] {
-        for (za, ya, zb, yb) in [(z0, 0.97, 0.5, 0.84), (0.5, 0.84, z1, 0.97)] {
+        for (za, ya, zb, yb) in [(z0, high, 0.5, sag), (0.5, sag, z1, high)] {
             roof.append(cx.face(
                 &[
-                    [eave, 0.24, za],
+                    [eave, low, za],
                     [0.5, ya, za],
                     [0.5, yb, zb],
-                    [eave, 0.24, zb],
+                    [eave, low, zb],
                 ],
                 [out, 1.0, 0.0],
             ));
@@ -134,8 +158,8 @@ fn ridge(cx: Cx, guys: bool, budget: &mut Budget, m: &mut Model) {
         walls.append(cx.face(
             &[
                 [foot, 0.0, z0],
-                [eave, 0.24, z0],
-                [eave, 0.24, z1],
+                [eave, low, z0],
+                [eave, low, z1],
                 [foot, 0.0, z1],
             ],
             [out, 0.0, 0.0],
@@ -148,32 +172,26 @@ fn ridge(cx: Cx, guys: bool, budget: &mut Budget, m: &mut Model) {
         ends.append(cx.face(
             &[
                 [0.05, 0.0, z],
-                [0.0, 0.24, z],
-                [0.5, 0.97, z],
-                [1.0, 0.24, z],
+                [0.0, low, z],
+                [0.5, high, z],
+                [1.0, low, z],
                 [0.95, 0.0, z],
             ],
             [0.0, 0.0, out],
         ));
     }
-    add(m, budget, ends, cloth.darker(0.15));
-    let front = z1 + 0.004;
-    let door = cx.face(
-        &[[0.34, 0.0, front], [0.5, 0.80, front], [0.66, 0.0, front]],
-        [0.0, 0.0, 1.0],
-    );
-    add(m, budget, door, swatch::BLACK);
+    let has_ends = add(m, budget, ends, cloth.darker(0.15));
+    let door = [[0.34, 0.0, z1], [0.5, peak, z1], [0.66, 0.0, z1]];
+    if has_ends {
+        cx.doorway(m, budget, &door, [0.0, 0.0, 1.0], 0.003);
+    }
     if !guys {
         return;
     }
     let mut flaps = Solid::default();
     for (near, far) in [(0.34, 0.17), (0.66, 0.83)] {
         flaps.append(cx.sheet(
-            &[
-                [0.5, 0.80, front],
-                [near, 0.0, front],
-                [far, 0.02, z1 + 0.055],
-            ],
+            &[[0.5, peak, z1], [near, 0.0, z1], [far, 0.02, z1 + 0.055]],
             [0.0, 0.0, 1.0],
         ));
     }
@@ -217,6 +235,7 @@ fn pavilion_corner(i: u8, y: f32, r: f32) -> [f32; 3] {
 fn pavilion(cx: Cx, stripes: Stripes, budget: &mut Budget, m: &mut Model) {
     let cloths = stripes.colours();
     let peak = [0.5, 0.965, PAVILION_Z];
+    let mut has_walls = true;
     for (first, colour) in (0u8..).zip(cloths) {
         let (mut walls, mut roof, mut valance) =
             (Solid::default(), Solid::default(), Solid::default());
@@ -237,24 +256,28 @@ fn pavilion(cx: Cx, stripes: Stripes, budget: &mut Budget, m: &mut Model) {
             ];
             valance.append(cx.sheet(&[v0, v1, drop], out));
         }
-        add(m, budget, walls, colour);
+        has_walls &= add(m, budget, walls, colour);
         add(m, budget, roof, colour);
         add(m, budget, valance, colour);
     }
     for (eave, colour) in [0.22f32, 0.78].into_iter().zip(cloths) {
         add(m, budget, porch_slope(cx, eave), colour);
     }
-    let door = cx.face(
-        &[
-            [0.37, 0.0, 0.616],
-            [0.63, 0.0, 0.616],
-            [0.63, 0.36, 0.608],
-            [0.5, 0.46, 0.604],
-            [0.37, 0.36, 0.608],
-        ],
-        [0.0, 0.0, 1.0],
-    );
-    add(m, budget, door, swatch::BLACK);
+    if has_walls {
+        cx.doorway(
+            m,
+            budget,
+            &[
+                [0.37, 0.0, 0.616],
+                [0.63, 0.0, 0.616],
+                [0.63, 0.36, 0.608],
+                [0.5, 0.46, 0.604],
+                [0.37, 0.36, 0.608],
+            ],
+            [0.0, 0.0, 1.0],
+            0.05,
+        );
+    }
     for x in [0.25, 0.75] {
         add(
             m,
@@ -312,6 +335,7 @@ fn bigtop_corner(i: u8, y: f32, r: f32) -> [f32; 3] {
 fn big_top(cx: Cx, budget: &mut Budget, m: &mut Model) {
     let cloths = [swatch::RED, swatch::WHITE];
     let peak = [0.5, 0.74, 0.5];
+    let mut has_walls = true;
     for (first, colour) in (0u8..).zip(cloths) {
         let (mut walls, mut roof, mut valance) =
             (Solid::default(), Solid::default(), Solid::default());
@@ -333,7 +357,7 @@ fn big_top(cx: Cx, budget: &mut Budget, m: &mut Model) {
             ];
             valance.append(cx.sheet(&[e0, e1, drop], out));
         }
-        add(m, budget, walls, colour);
+        has_walls &= add(m, budget, walls, colour);
         add(m, budget, roof, colour);
         add(m, budget, valance, colour);
     }
@@ -407,17 +431,21 @@ fn big_top(cx: Cx, budget: &mut Budget, m: &mut Model) {
         [0.0, 0.0, 1.0],
     );
     add(m, budget, king_pennon, swatch::GOLD);
-    let door = cx.face(
-        &[
-            [0.44, 0.0, 0.863],
-            [0.56, 0.0, 0.863],
-            [0.56, 0.20, 0.863],
-            [0.5, 0.26, 0.863],
-            [0.44, 0.20, 0.863],
-        ],
-        [0.0, 0.0, 1.0],
-    );
-    add(m, budget, door, swatch::BLACK);
+    if has_walls {
+        cx.doorway(
+            m,
+            budget,
+            &[
+                [0.44, 0.0, 0.863],
+                [0.56, 0.0, 0.863],
+                [0.56, 0.20, 0.863],
+                [0.5, 0.26, 0.863],
+                [0.44, 0.20, 0.863],
+            ],
+            [0.0, 0.0, 1.0],
+            0.006,
+        );
+    }
     let tan = swatch::SAND.darker(0.10);
     let mut porch = Solid::default();
     porch.append(cx.sheet(
@@ -445,8 +473,8 @@ fn big_top(cx: Cx, budget: &mut Budget, m: &mut Model) {
     for side in [-1.0f32, 1.0] {
         porch.append(cx.sheet(
             &[
-                [0.5 + 0.06 * side, 0.22, 0.863],
-                [0.5 + 0.06 * side, 0.0, 0.863],
+                [0.5 + 0.06 * side, 0.22, 0.86],
+                [0.5 + 0.06 * side, 0.0, 0.86],
                 [0.5 + 0.12 * side, 0.02, 0.93],
             ],
             [0.0, 0.0, 1.0],
@@ -468,7 +496,7 @@ const TIPI_TOP: f32 = 0.84;
 
 /// The `z` share of the tipi's axis at height `y`: it leans back, so the back is steeper.
 fn tipi_axis(y: f32) -> f32 {
-    0.5 - 0.10 * y / TIPI_TOP
+    0.5 - 0.105 * y / TIPI_TOP
 }
 
 /// The tipi's radius at height `y`, as a share of the half box.
@@ -476,17 +504,25 @@ fn tipi_radius(y: f32) -> f32 {
     1.0 - 0.88 * y / TIPI_TOP
 }
 
+/// The tipi's half depth at the floor as a share of the box's length: the ring's corners stop
+/// short of its axis, so it is more than half.
+const TIPI_DEPTH: f32 = 0.525;
+
 /// The corner `i` of the tipi's ten-sided ring at height `y`; the face from corner 2 to 3 faces
 /// `+z`.
 fn tipi_corner(i: u8, y: f32) -> [f32; 3] {
     let a = (36.0 * f32::from(i)).to_radians();
-    let r = 0.5 * tipi_radius(y);
-    [0.5 + r * a.cos(), y, tipi_axis(y) + r * a.sin()]
+    let r = tipi_radius(y);
+    [
+        0.5 + 0.5 * r * a.cos(),
+        y,
+        tipi_axis(y) + TIPI_DEPTH * r * a.sin(),
+    ]
 }
 
 /// The `z` share just proud of the tipi's front face at height `y`.
 fn tipi_front(y: f32) -> f32 {
-    tipi_axis(y) + 0.5 * tipi_radius(y) * 18.0f32.to_radians().cos() + 0.008
+    tipi_axis(y) + TIPI_DEPTH * tipi_radius(y) * 18.0f32.to_radians().cos() + 0.008
 }
 
 /// A hide cone with a zigzag belt and a dark cap, a pointed door, smoke flaps and crossed poles.
@@ -520,25 +556,24 @@ fn tipi(cx: Cx, budget: &mut Budget, m: &mut Model) {
         cone.append(cx.face(&[a0, tooth, b0], out));
         cone.append(cx.face(&[a1, b1, tooth], out));
     }
-    add(m, budget, cone, hide);
+    let has_cone = add(m, budget, cone, hide);
     add(m, budget, belt, swatch::BRICK);
     add(m, budget, cap, swatch::BRICK.darker(0.15));
-    let door = cx.face(
-        &[
-            [0.39, 0.0, tipi_front(0.0)],
-            [0.61, 0.0, tipi_front(0.0)],
-            [0.5, 0.40, tipi_front(0.40)],
-        ],
-        [0.0, 0.3, 1.0],
-    );
-    add(m, budget, door, swatch::BLACK);
+    let door = [
+        [0.39, 0.0, tipi_front(0.0)],
+        [0.61, 0.0, tipi_front(0.0)],
+        [0.5, 0.40, tipi_front(0.40)],
+    ];
+    if has_cone {
+        cx.doorway(m, budget, &door, [0.0, 0.3, 1.0], 0.012);
+    }
     let mut flaps = Solid::default();
     for side in [-1.0, 1.0] {
         flaps.append(cx.sheet(
             &[
                 [0.5, 0.66, tipi_front(0.66)],
                 [0.5, 0.80, tipi_front(0.80)],
-                [0.5 + 0.19 * side, 0.91, tipi_front(0.80) + 0.05],
+                [0.5 + 0.19 * side, 0.91, tipi_front(0.80) + 0.053],
             ],
             [0.0, 0.3, 1.0],
         ));
@@ -547,14 +582,15 @@ fn tipi(cx: Cx, budget: &mut Budget, m: &mut Model) {
     let top = tipi_axis(TIPI_TOP);
     for k in 0..6u8 {
         let a = (15.0 + 60.0 * f32::from(k)).to_radians();
-        let foot = [0.5 - 0.06 * a.cos(), 0.76, top - 0.06 * a.sin()];
-        let tip = [0.5 + 0.13 * a.cos(), 1.0, top + 0.13 * a.sin()];
+        let foot = [0.5 - 0.06 * a.cos(), 0.76, top - 0.063 * a.sin()];
+        let tip = [0.5 + 0.13 * a.cos(), 1.0, top + 0.137 * a.sin()];
         add(m, budget, cx.bar(foot, tip, 0.008), swatch::DARK_WOOD);
     }
 }
 
 impl Recipe for Tent {
     const NAME: &'static str = "tent";
+    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = 200;
     type Params = Params;
 

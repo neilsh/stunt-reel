@@ -2,7 +2,7 @@
 
 use core::f32::consts::{FRAC_PI_8, TAU};
 
-use super::{add, annulus, ribbon, skin};
+use super::{add, annulus, paint, ribbon, skin};
 use crate::prelude::*;
 use crate::solid::facing;
 
@@ -34,7 +34,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     ));
     shaft.append(facing(&ring(0.27, 0.0), [0.0, -1.0, 0.0]));
     shaft.append(facing(&ring(shaft_r(0.78), 0.78), [0.0, 1.0, 0.0]));
-    add(m, budget, shaft, swatch::DESERT);
+    let has_shaft = add(m, budget, shaft, swatch::DESERT);
 
     // 2. The pointed roof: a flared eave band reaching the box sides at 0.885, a steeper fall to
     // the apex at the top, and a closed underside over the cab.
@@ -54,7 +54,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         ];
         roof.append(facing(&[p, q, apex], out));
     }
-    add(m, budget, roof, TEAL);
+    let has_roof = add(m, budget, roof, TEAL);
 
     // 3. The corbelled gallery: a slope out from the shaft to a wider ledge at 0.78-0.80, its top
     // walking surface, and a low parapet round its outer edge.
@@ -110,35 +110,34 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     add(m, budget, posts, swatch::DARK_WOOD);
 
-    // 5. The red beacon: a red cap over the roof's tip and the lamp at the very top.
-    let tip_ring = ring(0.045, 0.988);
-    let mut tip = Solid::default();
+    // 5. The red beacon: the roof's own tip painted red, and the lamp at the very top.
+    let cap = ring(0.045, 0.987);
     for k in 0..8 {
-        let (p, q) = (tip_ring[k], tip_ring[(k + 1) % 8]);
+        let (p, q) = (cap[k], cap[(k + 1) % 8]);
         let out = [
             f32::midpoint(p[0], q[0]) - axis[0],
             1.0,
             f32::midpoint(p[2], q[2]) - axis[2],
         ];
-        tip.append(facing(&[p, q, apex], out));
+        if has_roof {
+            paint(m, budget, &[p, q, apex], out, 0.03, swatch::RED);
+        }
     }
-    add(m, budget, tip, swatch::RED);
     m.lamp(apex, 215);
 
     // 6. A door at the foot of the +z face, leaning with the plinth step, and three slit windows
     // up separate faces, clear of the door and of each other.
     let proud = 1.02;
-    let door = facing(
-        &[
-            b.point_at([0.435, 0.0, 0.5 + 0.27 * cos8 * proud]),
-            b.point_at([0.565, 0.0, 0.5 + 0.27 * cos8 * proud]),
-            b.point_at([0.565, 0.16, 0.5 + shaft_r(0.16) * cos8 * proud]),
-            b.point_at([0.435, 0.16, 0.5 + shaft_r(0.16) * cos8 * proud]),
-        ],
-        [0.0, 0.0, 1.0],
-    );
-    add(m, budget, door, swatch::DARK_WOOD);
-    let mut slits = Solid::default();
+    let door = [
+        b.point_at([0.435, 0.0, 0.5 + 0.27 * cos8 * proud]),
+        b.point_at([0.565, 0.0, 0.5 + 0.27 * cos8 * proud]),
+        b.point_at([0.565, 0.16, 0.5 + shaft_r(0.16) * cos8 * proud]),
+        b.point_at([0.435, 0.16, 0.5 + shaft_r(0.16) * cos8 * proud]),
+    ];
+    if has_shaft {
+        let reach = 0.016 * b.width().max(b.length());
+        paint(m, budget, &door, [0.0, 0.0, 1.0], reach, swatch::DARK_WOOD);
+    }
     // `(face, y0, y1)`: 0 is +z, 1 is +x, 2 is -z.
     for (face, y0, y1) in [(0u32, 0.30, 0.40), (1, 0.48, 0.58), (2, 0.62, 0.70)] {
         let (a0, a1) = (shaft_r(y0) * cos8 * proud, shaft_r(y1) * cos8 * proud);
@@ -167,9 +166,11 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             1 => [1.0, 0.0, 0.0],
             _ => [0.0, 0.0, -1.0],
         };
-        slits.append(facing(&quad, out));
+        if has_shaft {
+            let reach = 0.01 * b.width().max(b.length());
+            paint(m, budget, &quad, out, reach, swatch::GLASS);
+        }
     }
-    add(m, budget, slits, swatch::GLASS);
 }
 
 #[cfg(test)]
