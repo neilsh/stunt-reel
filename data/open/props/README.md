@@ -96,7 +96,8 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Islets (issue #2335, `recipes/islet.rs`), picked by eye from pictures of the shapes: `0x04F8` draws `islet` `lighthouse` (a red-and-white lit lighthouse on a grey rock outcrop), `0x04F9` the same with `plain` (no gallery or cap) and `0x4016` `moat_tower` (a square stone tower on a grass island ringed by water, with a plank bridge); the `picks` pack's `lighthouse-rock` composite they replaced is deleted.
 - Flat plans and footprints (issue #3453): 44 flat rows are `flat_tile` rows of kind `plan`, `footprint` or `highway_diagonal`.
   The rail bed (`0x06D1`, `0x06CD`), town grid (`0x06C7`, `0x06C8`) and pier-side plaza (`0x02FD`) layouts were placed by eye from each original's top view.
-  The other plans keep the areas and lines of their earlier `flat:plan` names (`flat_tile/pieces.rs`), and the footprints are our own outlines (`flat_tile/footprints.rs`).
+  The other plans keep the areas and lines of their earlier `flat:plan` names (`flat_tile/pieces.rs`), except where a blind sheet showed a wrong shape (`0x031C`, `0x04BA`, `0x053F`-`0x0545`, `0x064A`, `0x06C9`, `0x405E`, `0x4062`), where they were placed again by eye.
+  The footprint outlines (`flat_tile/footprints.rs`) were placed by eye from each original's top view.
 - Flat ground tiles (issue #2354): 0x02AA, 0x0227 and 0x05F6 are drawn by the `flat_tile` stunt-gen recipe (rows in `data/open/packs/stunt-gen/flat_tile.toml`).
 - Flat roads, highways and rivers (issue #3450): 151 flat rows, the coasts, lake shores and grass patches among them, drawn by `flat_tile`.
   128 replace `flat:` names, and the side spans those names held moved unchanged.
