@@ -277,7 +277,7 @@ mod tests {
             "park",
             r#"{ kind = "park_knoll", cover = "fairway", features = ["trees"] }"#,
         )];
-        // Its grass grid does not fit under the floor, so its own row budget is the least tried.
+        // Its grass grid does not fit under the floor, so no row budget below it is tried.
         check_recipe::<Hill>(&cases, &[(224, 0)], opts());
     }
 
