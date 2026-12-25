@@ -14,6 +14,10 @@ pub enum Outline {
     Thicket,
     /// A long reach of water, wide at one end and pinched near the other.
     Reach,
+    /// A patch pointed to the south.
+    Shield,
+    /// A patch with blunt spikes.
+    Burr,
     /// A patch with a squared notch in its west side.
     Scallop,
     /// A patch of two lobes with a waist between them.
@@ -97,6 +101,34 @@ impl Outline {
                 [0.71, 0.12],
                 [0.85, 0.08],
                 [0.98, 0.30],
+            ],
+            Self::Shield => &[
+                [0.00, 0.08],
+                [0.28, 0.00],
+                [0.52, 0.14],
+                [0.82, 0.04],
+                [1.00, 0.30],
+                [0.84, 0.60],
+                [0.56, 1.00],
+                [0.34, 0.74],
+                [0.10, 0.62],
+                [0.14, 0.36],
+            ],
+            Self::Burr => &[
+                [0.22, 0.00],
+                [0.44, 0.18],
+                [0.70, 0.06],
+                [0.78, 0.30],
+                [1.00, 0.40],
+                [0.82, 0.60],
+                [0.92, 0.90],
+                [0.64, 0.80],
+                [0.50, 1.00],
+                [0.32, 0.80],
+                [0.06, 0.94],
+                [0.14, 0.62],
+                [0.00, 0.46],
+                [0.20, 0.30],
             ],
             Self::Scallop => &[
                 [0.30, 0.00],

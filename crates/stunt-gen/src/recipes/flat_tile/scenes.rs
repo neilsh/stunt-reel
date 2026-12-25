@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 use super::ground::{sheet, tassels};
 use super::patches::Patch;
+use super::plan;
 use crate::prelude::*;
 
 /// A block of a scene that stands off the ground: its top view, the share of the box's height
@@ -52,8 +53,6 @@ pub enum Scene {
     Lake,
     /// A pond at the top with a path running off it.
     Pond,
-    /// [`Self::Pond`] with trees beside the path.
-    PondWood,
     /// A lake of three arms in a lawn.
     ArmLake,
     /// Ploughed plots, a lane and pasture round a farm.
@@ -160,43 +159,6 @@ impl Scene {
                 "stone 0.40,0.46 0.45,0.48 0.03,1 0,0.97",
                 "stone 0.88,0 1,0 1,0.14",
             ]),
-            Self::PondWood => Layers {
-                paint: Self::Pond.layers().paint,
-                top: 0.0,
-                wall: None,
-                blocks: &[
-                    (
-                        "dark 0.60,0.62 0.66,0.62 0.66,0.68 0.60,0.68",
-                        0.0,
-                        1.0,
-                        "dark",
-                    ),
-                    (
-                        "dark 0.72,0.66 0.77,0.66 0.77,0.71 0.72,0.71",
-                        0.0,
-                        0.8,
-                        "dark",
-                    ),
-                    (
-                        "dark 0.52,0.76 0.57,0.76 0.57,0.81 0.52,0.81",
-                        0.0,
-                        0.7,
-                        "dark",
-                    ),
-                    (
-                        "dark 0.78,0.80 0.85,0.80 0.85,0.87 0.78,0.87",
-                        0.0,
-                        1.0,
-                        "dark",
-                    ),
-                    (
-                        "dark 0.66,0.86 0.71,0.86 0.71,0.91 0.66,0.91",
-                        0.0,
-                        0.8,
-                        "dark",
-                    ),
-                ],
-            },
             Self::ArmLake => flat(&[
                 "lawn 0,0 1,0 1,1 0,1",
                 "water 0.14,0.12 0.30,0.02 0.52,0.08 0.70,0 0.96,0.22 0.80,0.42 0.98,0.60 0.86,0.68 1,0.80 0.74,0.94 0.62,0.82 0.66,0.62 0.48,0.44 0.50,0.22 0.30,0.28",
@@ -671,6 +633,7 @@ pub(super) fn paint(bounds: Box3, scene: Scene) -> Model {
         c.paint_profile(&profile, colour);
         base.get_or_insert(profile);
     }
+    c.min_width(plan::HAIRLINE_M);
     m.push(c.into_model().translate([0.0, layers.top * h, 0.0]));
     let wall = layers
         .wall
