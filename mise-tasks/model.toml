@@ -84,6 +84,12 @@ tags = ["model"]
 extends = "rust-build"
 run = "cargo run --release --locked -q -p stunt-cli --bin stuntreel -- cad-export"
 
+["open-model:sizes"]
+description = "Report how each stunt-gen row's model fits its box at its true size"
+tags = ["model"]
+extends = "rust-build"
+run = "cargo run --release --locked -q -p stunt-cli --bin stuntreel -- model-sizes"
+
 [shape-catalog]
 description = "Catalogue every stock shape and what the retail films show of it"
 tags = ["model"]
