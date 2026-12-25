@@ -1,5 +1,5 @@
-//! Three flat tiles laid out by hand from the prop sheet's top view (#3453): a rail bed, a
-//! town's street grid and a pier-side plaza with pools.
+//! The `plan` and `footprint` kinds (#3453), and four drawings laid out by hand from the prop
+//! sheet's top view: a rail bed, two town street grids and a pier-side plaza with pools.
 //!
 //! Every position is `(a, b)` in shares of that top view: `a` runs left to right, `b` top to
 //! bottom. The sheet's top view draws `-x` to the right and `+z` up, so the one helper [`pt`]
@@ -45,15 +45,15 @@ pub enum Plan {
     ParkPaths,
     /// A field yard with a clay diamond and white marks (#3453).
     DiamondYard,
-    /// A pale yard with a sand strip and a cyan pool (#3453).
+    /// A pale yard with a field floor and a cyan pool (#3453).
     PoolYard,
     /// A pale yard with an earth khaki pond (#3453).
     PondYard,
-    /// The pool yard with a water strip in its pool (#3453).
+    /// A pale yard with a field floor and a small water and white mark (#3453).
     PoolPondYard,
-    /// A square loop with a tail running toward the side (#3453).
+    /// A lone `8` drawn from two octagonal rings (#3453).
     NumeralEight,
-    /// Concrete marked out in a grid of white lines (#3453).
+    /// Concrete with two groups of short white lines (#3453).
     MarkedConcrete,
     /// One grey slant filling the tile (#3453).
     GreySlant,
@@ -91,6 +91,7 @@ pub enum Outline {
 
 /// Warm paving, ballast and paving joints.
 pub(super) const PAVING_WARM: Colour = Colour::rgb(133, 120, 120);
+pub(super) const CONCRETE: Colour = Colour::rgb(136, 128, 128);
 pub(super) const BALLAST: Colour = Colour::rgb(92, 80, 80);
 pub(super) const PAVING_JOINT: Colour = Colour::rgb(150, 136, 134);
 
@@ -319,8 +320,8 @@ const FAR_H_STREETS: [(f32, f32, f32); 8] = [
     (0.990, 0.313, 0.500),
     (0.823, 0.313, 0.500),
     (0.656, 0.146, 0.667),
-    (0.490, 0.080, 0.920),
-    (0.323, 0.080, 0.920),
+    (0.490, 0.000, 1.000),
+    (0.323, 0.000, 1.000),
     (0.156, 0.146, 0.833),
     (0.010, 0.479, 0.667),
     (0.010, 0.146, 0.333),
@@ -328,13 +329,13 @@ const FAR_H_STREETS: [(f32, f32, f32); 8] = [
 
 /// Vertical streets of the far town as `(a, b from, b to)`.
 const FAR_V_STREETS: [(f32, f32, f32); 7] = [
-    (0.920, 0.323, 0.490),
+    (0.990, 0.333, 0.500),
     (0.823, 0.167, 0.500),
     (0.656, 0.000, 0.667),
     (0.490, 0.000, 1.000),
     (0.323, 0.000, 1.000),
     (0.177, 0.000, 0.667),
-    (0.080, 0.323, 0.490),
+    (0.010, 0.333, 0.500),
 ];
 
 /// Sparse roofs in the far town's blocks, between its streets.
@@ -423,8 +424,6 @@ fn far_town_grid(bounds: Box3) -> Model {
         (0.25, 0.57),
         (0.60, 0.74),
         (0.42, 0.74),
-        (0.007, 0.41),
-        (0.993, 0.41),
     ] {
         rect(
             &mut c,

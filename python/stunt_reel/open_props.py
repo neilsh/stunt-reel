@@ -66,10 +66,6 @@ STRUCTURE_CATEGORIES = frozenset(
 )
 ROAD_GROUND = (
     "flat:air",
-    "flat:plan:grey",
-    "flat:plan:apron",
-    "flat:plan:tar",
-    "flat:plan:concrete",
     "flat:fill:grey",
     "flat:triangle:grey",
     "flat:apron",

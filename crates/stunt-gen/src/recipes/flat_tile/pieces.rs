@@ -1,9 +1,10 @@
-//! The moved legacy flat plans (#3453): each plan's piece string, kept verbatim, painted in
-//! order onto a [`Canvas`] in the grammar of the frozen legacy generator (see its doc comment):
-//! rectangles with `*n+dx` repeats, `~w` bands, `p` polygons, `o` octagons, `v` diamonds,
-//! `mark`/`dash`/`edge` lines, `none@` cuts and `t` text. Every number is in 48ths of a
-//! side, `x` first; a point is `x,z`. Painting onto a canvas cuts each later piece out of
-//! the ones under it, so no two faces overlap and every side crossing stays where it was.
+//! The flat plans moved from the legacy generator names (#3453): each plan's piece string,
+//! painted in order onto a [`Canvas`] in the legacy grammar: rectangles with `*n+dx` repeats,
+//! `~w` bands, `p` polygons, `o` octagons, `v` diamonds, `mark`/`dash`/`edge` lines, `none@` cuts
+//! and the `t` numeral. Every number is in 48ths of a side, `x` first; a point is `x,z`.
+//! Painting onto a canvas cuts each later piece out of the ones under it, so no two faces
+//! overlap. The strings are the legacy ones except where `data/open/props/README.md` says a row
+//! was placed again by eye; the side spans are the legacy ones.
 
 use super::plans::Plan;
 use crate::prelude::*;
@@ -15,7 +16,7 @@ const LINE: f32 = 0.008;
 const DASH_PERIOD: f32 = 0.12;
 const DASH_ON: f32 = 0.06;
 
-/// The piece string of `plan`, moved verbatim from its legacy generator name.
+/// The piece string of `plan`.
 fn text(plan: Plan) -> &'static str {
     match plan {
         Plan::ConcreteBays => "concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
@@ -47,7 +48,7 @@ fn text(plan: Plan) -> &'static str {
              pale@6-12,18-24:pale@6-12,30-42"
         }
         Plan::ParkPaths => {
-            "grass@0-48,0-48:path@24-25,0-24:path@0-19,20-24:\
+            "grass@0-48,0-48:path@24-25,0-24:path@0-48,23-26:\
              path@p24,24/27,24/3,48/0,48:path@33-39,21-27"
         }
         Plan::DiamondYard => {
@@ -57,7 +58,7 @@ fn text(plan: Plan) -> &'static str {
         }
         Plan::PoolYard => {
             "field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:\
-             red@9-10,19-24:field@9-39,9-39:cyan@30-36,27-36"
+             field@9-39,9-39:red@9-10,19-24:cyan@30-36,27-36"
         }
         Plan::PondYard => {
             "field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:\
@@ -67,12 +68,9 @@ fn text(plan: Plan) -> &'static str {
         }
         Plan::PoolPondYard => {
             "field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:\
-             red@9-10,19-24:field@9-39,9-39:water@13-16,22-25:white@10-13,22-25"
+             field@9-39,9-39:red@9-10,19-24:water@13-16,22-25:white@10-13,22-25"
         }
-        Plan::NumeralEight => {
-            "paint@0-24,36-48:paint@0-24,0-12:paint@0-6,12-36:paint@18-24,12-36:\
-             paint@p24,0/24,12/48,24/48,12"
-        }
+        Plan::NumeralEight => "paint@t8/3/0-48,0-48",
         Plan::MarkedConcrete => {
             "concrete@0-48,0-48:mark@6,30-18,30:mark@6,27-18,27:mark@30,30-42,30:\
              mark@30,27-42,27:mark@6,9-18,9:mark@6,6-18,6:mark@6,3-18,3:\
@@ -103,7 +101,7 @@ fn colour(name: &str) -> Option<Colour> {
         "earth" => Colour::rgb(84, 80, 48),
         "khaki" => swatch::FOLIAGE_OLIVE,
         "cyan" => swatch::WATER,
-        "concrete" => Colour::rgb(136, 128, 128),
+        "concrete" => super::plans::CONCRETE,
         // Warm paving, as in `plans`.
         "apron" => super::plans::PAVING_WARM,
         // The dark tarmac of the apron plan: the rail bed's ballast colour, not a road swatch.
@@ -158,6 +156,10 @@ fn paint_piece(c: &mut Canvas, bounds: Box3, piece: &str) {
         return;
     }
     let Some(colour) = colour(name) else { return };
+    if let Some(args) = shape.strip_prefix('t') {
+        paint_eight(c, bounds, args, colour);
+        return;
+    }
     for outline in parts(shape).unwrap_or_default() {
         paint_outline(c, bounds, &outline, Some(colour));
     }
@@ -359,6 +361,48 @@ fn offset(line: &[[f32; 2]], d: f32) -> Vec<[f32; 2]> {
         })
         .collect()
 }
+/// Our own `8` for the `t8` text piece: two octagonal rings side by side along `x`, as the
+/// piece's turn lays the glyph's upright along `x`, each ring an octagon with its middle cut
+/// out. No glyph data is copied.
+fn paint_eight(c: &mut Canvas, bounds: Box3, args: &str, colour: Colour) {
+    // `<lines>/<turn>/<rect>`; only the numeral and its full-tile rect are used here.
+    let Some((_, rest)) = args.split_once('/') else {
+        return;
+    };
+    let Some((_, area)) = rest.split_once('/') else {
+        return;
+    };
+    let Some([[x0, z0], [x1, z1]]) = rect(area) else {
+        return;
+    };
+    let (w, h) = (x1 - x0, z1 - z0);
+    for centre_u in [0.22 / 0.86, 0.64 / 0.86] {
+        let centre = [x0 + centre_u * w, z0 + 0.5 * h];
+        // The legacy drawing, stretched over the whole tile as the legacy fitting did.
+        let (hx, hz) = (0.22 / 0.86 * w, 0.5 * h);
+        paint_outline(c, bounds, &octagon(centre, hx, hz), Some(colour));
+        let hole = octagon(centre, hx * 0.52, hz * 0.52);
+        paint_outline(c, bounds, &hole, None);
+    }
+}
+
+/// An octagon about `centre` with half extents `hx`, `hz`, its corners cut 0.3 of its
+/// shorter side, in unit shares.
+fn octagon(centre: [f32; 2], hx: f32, hz: f32) -> Vec<[f32; 2]> {
+    let cut = 0.3 * (2.0 * hx).min(2.0 * hz);
+    let [cx, cz] = centre;
+    vec![
+        [cx - hx + cut, cz - hz],
+        [cx + hx - cut, cz - hz],
+        [cx + hx, cz - hz + cut],
+        [cx + hx, cz + hz - cut],
+        [cx + hx - cut, cz + hz],
+        [cx - hx + cut, cz + hz],
+        [cx - hx, cz + hz - cut],
+        [cx - hx, cz - hz + cut],
+    ]
+}
+
 /// Two or more points `x,z` joined by `separator`, no two in a row the same.
 fn points(text: &str, separator: char) -> Option<Vec<[f32; 2]>> {
     let line = text
@@ -395,4 +439,45 @@ fn numbers<const N: usize>(text: &str) -> Option<[f32; N]> {
 fn fraction(text: &str) -> Option<f32> {
     let value: u8 = text.parse().ok()?;
     (value <= 48).then(|| f32::from(value) / 48.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A piece the grammar cannot read is dropped without a word, so read every one here.
+    #[test]
+    fn every_piece_of_every_plan_parses() {
+        for plan in [
+            Plan::ConcreteBays,
+            Plan::CutJunction,
+            Plan::CutHexagon,
+            Plan::GreyFieldLoop,
+            Plan::GreyFieldMirror,
+            Plan::PairedBands,
+            Plan::PairedBandsTurned,
+            Plan::ConcreteYard,
+            Plan::ParkPaths,
+            Plan::DiamondYard,
+            Plan::PoolYard,
+            Plan::PondYard,
+            Plan::PoolPondYard,
+            Plan::NumeralEight,
+            Plan::MarkedConcrete,
+            Plan::GreySlant,
+            Plan::ApronOctagons,
+        ] {
+            for piece in text(plan).split(':') {
+                let (name, shape) = piece.split_once('@').expect(piece);
+                let known = name == "none" || colour(name).is_some();
+                let read = match name {
+                    "mark" | "dash" | "edge" => points(shape, '-').is_some(),
+                    _ if shape.starts_with('t') => true,
+                    _ => parts(shape).is_some_and(|p| !p.is_empty()),
+                };
+                let line = matches!(name, "mark" | "dash" | "edge");
+                assert!((known || line) && read, "{plan:?}: {piece}");
+            }
+        }
+    }
 }

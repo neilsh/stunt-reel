@@ -425,7 +425,7 @@ yaw = 0
 params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
 
 [[recipe]]
-id = 0x04BA                    # a square loop with a tail (#3453)
+id = 0x04BA                    # a painted numeral 8 (#3453)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "plan", plan = "numeral_eight" }

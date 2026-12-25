@@ -84,7 +84,7 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
   It repeats the side spans of the flat road, highway, river and coast tiles of #3450 (from our own earlier props rows, #2306) in their `road`, `bands` and `link` rows, `flat_tile/patches.rs` repeats them in its layouts, `crag/banks.rs` draws the foot of its `plateau` layout as a notched variant of the outline the flat `0x04AD` row drew before, keeping three of its corners (#3510), `flat_tile/curve.rs` repeats the curve plans of the retired curve names, and the tests in `flat_tile/mod.rs` repeat some of these spans.
   The two thin lines of `0x0532` (#3510) are side spans no earlier row held: they stand at the middles of the spans 152-163 and 173-184 of our own `0x0531` row, not read from the game.
   The owner approved them (2026-12-24).
-  It repeats the side spans of the flat plan rows of #3453 (from our own earlier `flat:plan` names, #2306) in `flat_tile/pieces.rs`.
+  It repeats the side spans of the flat plan rows of #3453 (from our own earlier `flat:plan` names, #2306) in `flat_tile/pieces.rs`, and those of `0x06C8`'s streets in `flat_tile/plans.rs`.
   `ROUNDABOUT_LINES` in `flat_tile/mod.rs` takes where the five arms of 0x0543 meet the box sides from the game shape's lines (`stuntreel export-gltf`), rounded to 48ths; where the arms end inside the box is our own.
   The owner approved reading them (2026-12-24).
 

@@ -1,8 +1,9 @@
-//! The moved legacy footprints (#3453), redrawn in the `pool_steps` style: each legacy
-//! outline kept in its place, then warm paving, ridged two-tone roofs, lawns with tree
-//! squares, pools with a thin white rim, a dock basin, a plant's yards and a marked field.
+//! The footprint tiles of #3453, in the `pool_steps` style: warm paving, flat two-tone roofs
+//! with a rooftop unit, lawns, pools with a thin white rim, a dock basin, a plant's yards and a
+//! marked field.
 //!
-//! Coordinates below are box shares `(u, v)`: `u` along `+x` from the box's `-x` end, `v`
+//! The footprint outlines were later placed again by eye from each original's top view where
+//! the legacy one read wrong. Coordinates below are box shares `(u, v)`: `u` along `+x` from the box's `-x` end, `v`
 //! along `+z` from its `-z` end. The legacy outlines were taken through their own turns
 //! (`:z` quarter, `:t` half, the dock's mirror, the scenery turns) into these shares, and
 //! where the legacy mesh's square extent met a box longer in `z` than in `x`, through the
