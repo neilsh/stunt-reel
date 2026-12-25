@@ -1,5 +1,6 @@
 //! The pagoda gate landmark.
 
+use crate::parts::mark::{On, mark, rect};
 use stunt_core::contracts::EmissiveMaterial;
 
 use crate::prelude::*;
@@ -111,7 +112,7 @@ pub(super) fn pagoda_gate(b: Box3, budget: &mut Budget, m: &mut Model) {
         add(m, budget, roof, TILE);
     }
     // 4. Upper storey between the roofs.
-    add_box(
+    let storey = add_box(
         m,
         budget,
         b,
@@ -172,7 +173,7 @@ pub(super) fn pagoda_gate(b: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
     // 10. A blank name board under the lintel: two pale bars on red, no words.
-    add_box(
+    let board = add_box(
         m,
         budget,
         b,
@@ -180,9 +181,11 @@ pub(super) fn pagoda_gate(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.57, 0.45, 0.80],
         swatch::DARK_RED,
     );
-    for [z0, z1] in [[0.80, 0.815], [0.745, 0.76]] {
-        for [x0, x1] in [[0.45, 0.49], [0.51, 0.55]] {
-            add_box(m, budget, b, [x0, 0.375, z0], [x1, 0.425, z1], swatch::GOLD);
+    if board {
+        for side in [On::Front(0.80), On::Back(0.76)] {
+            for x in [[0.45, 0.49], [0.51, 0.55]] {
+                mark(b, side, 0.004, &rect(x, [0.375, 0.425]), swatch::GOLD).lay(m, budget);
+            }
         }
     }
     // 11. Two red lanterns under the lintel, each with a thin gold cap.
@@ -202,23 +205,13 @@ pub(super) fn pagoda_gate(b: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::GOLD,
         );
     }
-    // 12. Blank gold plaques on the upper storey, front and back.
-    add_box(
-        m,
-        budget,
-        b,
-        [0.42, 0.69, 0.70],
-        [0.58, 0.75, 0.72],
-        swatch::GOLD,
-    );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.42, 0.69, 0.28],
-        [0.58, 0.75, 0.30],
-        swatch::GOLD,
-    );
+    if storey {
+        // 12. Blank gold plaques on the upper storey, front and back.
+        for side in [On::Front(0.70), On::Back(0.30)] {
+            let plaque = rect([0.42, 0.58], [0.69, 0.75]);
+            mark(b, side, 0.004, &plaque, swatch::GOLD).lay(m, budget);
+        }
+    }
     // 13. Two stone guardian blocks in front of the passage.
     for cx in [0.25, 0.75] {
         if let Some(plinth) = part(b, [cx - 0.045, 0.07, 0.85], [cx + 0.045, 0.16, 0.93]) {

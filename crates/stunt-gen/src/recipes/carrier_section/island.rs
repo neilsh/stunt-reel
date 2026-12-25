@@ -4,6 +4,7 @@ use super::Kind;
 use super::geom::{
     Dims, add, boxm, glass, interp, light, rodm, spon_centre, spon_stations, taperm,
 };
+use crate::parts::mark::Mark;
 use crate::prelude::*;
 use crate::solid::SideShading;
 
@@ -49,34 +50,52 @@ pub(super) fn bridge_island(
         ),
     );
     let plat_hx = (hx * 0.98).min(d.spon_w * 0.49).max(hx * 0.9);
-    add(
-        m,
-        budget,
-        boxy(
-            [cx - plat_hx, y_block, block_zc - lz * 0.85],
-            [cx + plat_hx, y_platform, block_zc + lz * 0.85],
-            light(),
-        ),
-    );
+    let (px0, px1) = (cx - plat_hx, cx + plat_hx);
+    let (pz0, pz1) = (block_zc - lz * 0.85, block_zc + lz * 0.85);
+    let mut platform = boxy([px0, y_block, pz0], [px1, y_platform, pz1], light());
     if !lean {
-        add(
-            m,
-            budget,
-            boxy(
-                [
-                    cx - plat_hx - 0.05,
-                    y_block + (y_platform - y_block) * 0.3,
-                    block_zc - lz * 0.85 - 0.05,
-                ],
-                [
-                    cx + plat_hx + 0.05,
-                    y_platform - 0.05,
-                    block_zc + lz * 0.85 + 0.05,
-                ],
-                glass(),
-            ),
-        );
+        // The window strip is painted on all four platform walls at the same heights
+        // the proud glass box stood at, laid inside the platform piece so `try_add`
+        // pays for both together.
+        let (gy0, gy1) = (y_block + (y_platform - y_block) * 0.3, y_platform - 0.05);
+        let gh = gy1 - gy0;
+        let wall = |frame: FaceFrame| Mark {
+            frame,
+            reach: 0.01,
+            ring: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+            colour: glass(),
+            look: None,
+        };
+        for frame in [
+            // `-x` wall.
+            FaceFrame {
+                o: [px0, gy0, pz0],
+                u: [0.0, 0.0, pz1 - pz0],
+                v: [0.0, gh, 0.0],
+            },
+            // `+x` wall.
+            FaceFrame {
+                o: [px1, gy0, pz1],
+                u: [0.0, 0.0, -(pz1 - pz0)],
+                v: [0.0, gh, 0.0],
+            },
+            // `+z` wall.
+            FaceFrame {
+                o: [px0, gy0, pz1],
+                u: [px1 - px0, 0.0, 0.0],
+                v: [0.0, gh, 0.0],
+            },
+            // `-z` wall.
+            FaceFrame {
+                o: [px1, gy0, pz0],
+                u: [-(px1 - px0), 0.0, 0.0],
+                v: [0.0, gh, 0.0],
+            },
+        ] {
+            wall(frame).lay(&mut platform, &mut Budget(u32::MAX));
+        }
     }
+    add(m, budget, platform);
     let mast_base = if lean {
         y_platform
     } else {
@@ -305,36 +324,43 @@ pub(super) fn crane(m: &mut Model, budget: &mut Budget, d: Dims, kind: Kind, t: 
 }
 
 /// The hangar door panel and frame on the `-x` hull side.
+///
+/// The grey frame plate really stands out (a 50 mm panel proud of the hull, 0.18 m
+/// past the door on every side), so it stays a solid. The dark door was a slab 60 mm
+/// proud of that plate, and the 20 mm grey centre strip a 15 mm slab 20 mm proud of
+/// the door face in the frame's own grey: both are paint, a dark doorway with a
+/// painted centre seam on the plate's front face, so both are decals there. The door
+/// is laid in the two segments either side of the seam, so no two decals overlap.
 pub(super) fn hangar(m: &mut Model, budget: &mut Budget, d: Dims) {
     let half = d.w / 2.0 * 0.82;
     let x = -half;
     let (y0, y1) = (d.bot * 0.28, d.bot * 0.92);
     let (z0, z1) = (-d.l * 0.3, d.l * 0.3);
-    add(
-        m,
-        budget,
-        boxm(
-            [x - 0.06, y0 - 0.18, z0 - 0.18],
-            [x - 0.01, y1 + 0.18, z1 + 0.18],
-            swatch::NAVY_GREY.lighter(0.12),
-        ),
+    let mut piece = boxm(
+        [x - 0.06, y0 - 0.18, z0 - 0.18],
+        [x - 0.01, y1 + 0.18, z1 + 0.18],
+        swatch::NAVY_GREY.lighter(0.12),
     );
-    add(
-        m,
-        budget,
-        boxm(
-            [x - 0.12, y0, z0],
-            [x - 0.07, y1, z1],
-            swatch::BLACK.lighter(0.06),
-        ),
-    );
-    add(
-        m,
-        budget,
-        boxm(
-            [x - 0.14, y0, -0.08],
-            [x - 0.125, y1, 0.08],
-            swatch::NAVY_GREY.lighter(0.12),
-        ),
-    );
+    let face_x = x - 0.06;
+    let seam = |za: f32, zb: f32, colour: Colour| Mark {
+        frame: FaceFrame {
+            o: [face_x, y0, za],
+            u: [0.0, 0.0, zb - za],
+            v: [0.0, y1 - y0, 0.0],
+        },
+        reach: 0.01,
+        ring: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+        colour,
+        look: None,
+    };
+    let door = swatch::BLACK.lighter(0.06);
+    let strip = swatch::NAVY_GREY.lighter(0.12);
+    for mark in [
+        seam(z0, -0.08, door),
+        seam(-0.08, 0.08, strip),
+        seam(0.08, z1, door),
+    ] {
+        mark.lay(&mut piece, &mut Budget(u32::MAX));
+    }
+    add(m, budget, piece);
 }

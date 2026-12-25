@@ -138,21 +138,21 @@ params = { kind = "warship", paint = "navy_grey", features = ["foredeck", "bridg
 id = 0x4114
 recipe = "vessel"
 seed = 16660
-params = { kind = "tall_ship", paint = "maroon", trim = "olive" }
+params = { kind = "tall_ship", paint = "navy_grey", trim = "ochre" }
 
 # 0x4115: as 0x4114.
 [[recipe]]
 id = 0x4115
 recipe = "vessel"
 seed = 16661
-params = { kind = "tall_ship", paint = "maroon", trim = "olive" }
+params = { kind = "tall_ship", paint = "navy_grey", trim = "ochre" }
 
 # 0x4116: the same ship under sail.
 [[recipe]]
 id = 0x4116
 recipe = "vessel"
 seed = 16662
-params = { kind = "tall_ship", paint = "maroon", trim = "olive", features = ["sails"] }
+params = { kind = "tall_ship", paint = "navy_grey", trim = "ochre", features = ["sails"] }
 
 # 0x4117: sailing ship with a tan and olive-brown hull, bare yards.
 [[recipe]]

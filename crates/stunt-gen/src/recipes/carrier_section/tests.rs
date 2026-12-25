@@ -1,6 +1,6 @@
 use super::geom::{glass, light, paint_white};
 use super::*;
-use crate::testing::{CheckOpts, corners_in, recipe_case, row_mesh};
+use crate::testing::{CheckOpts, check_rows, corners_in, recipe_case, row_mesh};
 
 const ROWS: [(&str, &str, [f32; 3], u32, u32); 28] = [
     ("0x032F", "bow", [10.0, 5.0, 8.0], 14, 0),
@@ -63,9 +63,7 @@ fn every_kind_fills_its_box_within_budget() {
         case("deck_nets", "deck_nets"),
         case("deck_end", "deck_end"),
         case("deck_hangar", "deck_hangar"),
-        case("island_tower_guns", "island_tower_guns"),
         case("island_funnel_guns", "island_funnel_guns"),
-        case("island_long", "island_long"),
         case("island_guns", "island_guns"),
         case("island_guns_rails", "island_guns_rails"),
         case("island_bridge", "island_bridge"),
@@ -75,6 +73,29 @@ fn every_kind_fills_its_box_within_budget() {
     crate::testing::check_recipe::<CarrierSection>(
         &cases,
         &[(14, 0), (49, 0), (111, 0)],
+        CheckOpts {
+            fit: CarrierSection::FIT,
+            closed_solids: false,
+            allow_empty: false,
+        },
+    );
+}
+
+/// Kinds too long for the made-up boxes of `check_recipe` are checked at their rows' own.
+#[test]
+fn the_long_islands_fill_their_rows_boxes() {
+    let case = |label: &'static str| {
+        let text: &'static str = Box::leak(row(label).into_boxed_str());
+        recipe_case(label, text)
+    };
+    check_rows::<CarrierSection>(
+        &[
+            (
+                case("island_tower_guns"),
+                &[([14.0, 16.25, 16.0], (111, 0))],
+            ),
+            (case("island_long"), &[([14.0, 16.25, 32.0], (108, 0))]),
+        ],
         CheckOpts {
             fit: CarrierSection::FIT,
             closed_solids: false,
@@ -97,6 +118,25 @@ fn every_rows_deck_is_at_five_metres_after_the_fit() {
             marks.iter().any(|p| (p[1] - 5.0).abs() < 0.001),
             "{id} {kind}: marking top"
         );
+    }
+}
+
+#[test]
+fn every_row_reaches_both_z_ends_in_deck_and_hull() {
+    let hull_colour = swatch::NAVY_GREY.darker(0.25);
+    for (id, kind, size, tris, near) in ROWS {
+        let mesh = row_mesh::<CarrierSection>(&row_for(id, kind), size, 0, budget(tris, near));
+        for (what, colour) in [("deck", Paint::Brown.colour()), ("hull", hull_colour)] {
+            let pts = corners_in(&mesh, colour);
+            assert!(!pts.is_empty(), "{id} {kind}: no {what} corners");
+            let lo = pts.iter().map(|p| p[2]).fold(f32::MAX, f32::min);
+            let hi = pts.iter().map(|p| p[2]).fold(f32::MIN, f32::max);
+            assert!(
+                (lo + size[2] / 2.0).abs() < 0.001 && (hi - size[2] / 2.0).abs() < 0.001,
+                "{id} {kind}: {what} z span {lo}..{hi} against +/-{}",
+                size[2] / 2.0
+            );
+        }
     }
 }
 
