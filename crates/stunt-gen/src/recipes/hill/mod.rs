@@ -176,6 +176,35 @@ impl Recipe for Hill {
     }
 }
 
+/// A level frame whose `(s, t)` are `b`'s plan shares `[p, q]` (`p` runs toward `-x`).
+fn plan_frame(b: Box3) -> FaceFrame {
+    let at = |p: f32, q: f32| b.point_at([1.0 - p, 0.5, q]);
+    let o = at(0.0, 0.0);
+    let edge = |to: [f32; 3]| [0, 1, 2].map(|a| to[a] - o[a]);
+    FaceFrame {
+        o,
+        u: edge(at(1.0, 0.0)),
+        v: edge(at(0.0, 1.0)),
+    }
+}
+
+/// Paints the convex plan-share `ring` as a decal on the upward faces of `m` under it.
+/// Draws nothing in a box too tall for its ground to lie within 60° of level.
+fn mark(b: Box3, ring: &[[f32; 2]], colour: Colour, budget: &mut Budget, m: &mut Model) {
+    if b.height() > 0.75 * b.width().min(b.length()) {
+        return;
+    }
+    m.try_decal(budget, &plan_frame(b), b.height().max(1.0), ring, colour);
+}
+
+/// An octagon about `[p, q]` with plan-share radii `[rp, rq]`, turned `turn` radians.
+fn octagon([p, q]: [f32; 2], [rp, rq]: [f32; 2], turn: f32) -> [[f32; 2]; 8] {
+    std::array::from_fn(|k| {
+        let (sin, cos) = (std::f32::consts::TAU * k as f32 / 8.0 + turn).sin_cos();
+        [p + rp * cos, q + rq * sin]
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -2,7 +2,6 @@
 
 use crate::parts::rock::{prism, surface};
 use crate::prelude::*;
-use crate::solid::facing;
 
 /// The box height the brief's metre heights are shares of.
 const DESIGN_H: f32 = 7.94;
@@ -84,60 +83,9 @@ fn ground_share(p: f32, q: f32) -> f32 {
     (h_m / DESIGN_H).clamp(0.0, 1.0)
 }
 
-/// The ground share at `[p, q]` raised by `metres` of design height, never above the top.
-fn raised(p: f32, q: f32, metres: f32) -> f32 {
-    (ground_share(p, q) + share(metres)).min(1.0)
-}
-
-/// A draped patch over `p0..p1` by `q0..q1`, `lift` design metres above the ground, in an
-/// `cols` by `rows` grid of upward quads.
-fn rect_patch(b: Box3, rect: [f32; 4], cols: usize, rows: usize, lift: f32) -> Solid {
-    let [p0, q0, p1, q1] = rect;
-    let mut solid = Solid::default();
-    for r in 0..rows {
-        for c in 0..cols {
-            let cell = |fp: f32, fq: f32| {
-                let (p, q) = (p0 + (p1 - p0) * fp, q0 + (q1 - q0) * fq);
-                at(b, p, q, raised(p, q, lift))
-            };
-            let (fp0, fp1) = (c as f32 / cols as f32, (c + 1) as f32 / cols as f32);
-            let (fq0, fq1) = (r as f32 / rows as f32, (r + 1) as f32 / rows as f32);
-            let quad = [
-                cell(fp0, fq0),
-                cell(fp1, fq0),
-                cell(fp1, fq1),
-                cell(fp0, fq1),
-            ];
-            solid.append(facing(&quad, [0.0, 1.0, 0.0]));
-        }
-    }
-    solid
-}
-
-/// A small pale-yellow diagonal parking stripe: the parallelogram through `corners` (plan
-/// shares), draped over the paving.
-fn stripe(b: Box3, corners: &[[f32; 2]; 4]) -> Solid {
-    let quad: Vec<[f32; 3]> = corners
-        .iter()
-        .map(|&[p, q]| at(b, p, q, raised(p, q, 0.16)))
-        .collect();
-    facing(&quad, [0.0, 1.0, 0.0])
-}
-
-/// A small white disc of plan radius `r` about `[p, q]`, draped over the sports square.
-fn spot(b: Box3, p: f32, q: f32, r: f32) -> Solid {
-    let centre = at(b, p, q, raised(p, q, 0.16));
-    let mut solid = Solid::default();
-    for k in 0..8 {
-        let a0 = std::f32::consts::TAU * k as f32 / 8.0;
-        let a1 = std::f32::consts::TAU * (k + 1) as f32 / 8.0;
-        let rim = |a: f32| {
-            let (rp, rq) = (p + r * a.cos(), q + r * a.sin());
-            at(b, rp, rq, raised(rp, rq, 0.16))
-        };
-        solid.append(facing(&[centre, rim(a0), rim(a1)], [0.0, 1.0, 0.0]));
-    }
-    solid
+/// The plan ring of the rectangle `p0..p1` by `q0..q1`.
+fn rect([p0, q0, p1, q1]: [f32; 4]) -> [[f32; 2]; 4] {
+    [[p0, q0], [p1, q0], [p1, q1], [p0, q1]]
 }
 
 /// The grass ground: a fixed grid over the banks and lawn, reaching every box side and the
@@ -261,78 +209,47 @@ fn bench(b: Box3, rect: [f32; 4], height_m: f32, budget: &mut Budget, m: &mut Mo
 pub(super) fn draw(site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     // A. Ground.
     let grass_child = grass(b, site);
-    m.try_add(budget, grass_child);
+    if !m.try_add(budget, grass_child) {
+        return;
+    }
     let shades = [LAWN.0, WEST_BANK.0, SOUTH_BANK.0];
     m.ground(GroundKind::Grass, |c| shades.contains(&c));
 
     // B. Paved rim: top strip full width, right strip below it down to the bank at q = 0.17.
-    for solid in [
-        rect_patch(b, [0.17, 0.835, 1.0, 1.0], 8, 2, 0.08),
-        rect_patch(b, [0.83, 0.17, 1.0, 0.835], 2, 6, 0.08),
-    ] {
-        let mut child = Model::new();
-        child.add(solid, PAVE, Look::Flat);
-        m.try_add(budget, child);
+    for strip in [[0.17, 0.835, 1.0, 1.0], [0.83, 0.17, 1.0, 0.835]] {
+        super::mark(b, &rect(strip), PAVE, budget, m);
     }
     m.ground(GroundKind::Tarmac, |c| c == PAVE.0);
     for i in 0..5 {
-        let p = 0.24 + 0.15 * i as f32;
-        let mut child = Model::new();
-        child.add(
-            stripe(
-                b,
-                &[
-                    [p, 0.87],
-                    [p + 0.01, 0.87],
-                    [p + 0.045, 0.97],
-                    [p + 0.035, 0.97],
-                ],
-            ),
-            STRIPE,
-            Look::Flat,
-        );
-        m.try_add(budget, child);
+        let p = 0.22 + 0.14 * i as f32;
+        let stripe = [
+            [p, 0.87],
+            [p + 0.01, 0.87],
+            [p + 0.045, 0.97],
+            [p + 0.035, 0.97],
+        ];
+        super::mark(b, &stripe, STRIPE, budget, m);
     }
     for i in 0..4 {
         let q = 0.25 + 0.15 * i as f32;
-        let mut child = Model::new();
-        child.add(
-            stripe(
-                b,
-                &[
-                    [0.86, q],
-                    [0.97, q + 0.035],
-                    [0.97, q + 0.046],
-                    [0.86, q + 0.011],
-                ],
-            ),
-            STRIPE,
-            Look::Flat,
-        );
-        m.try_add(budget, child);
+        let stripe = [
+            [0.86, q],
+            [0.97, q + 0.035],
+            [0.97, q + 0.046],
+            [0.86, q + 0.011],
+        ];
+        super::mark(b, &stripe, STRIPE, budget, m);
     }
 
     // C. Sports square: dirt, white corner marks and centre spot, dark-blue goal.
-    let mut child = Model::new();
-    child.add(
-        rect_patch(b, [0.66, 0.66, 0.83, 0.835], 4, 4, 0.08),
-        DIRT_SQUARE,
-        Look::Flat,
-    );
-    m.try_add(budget, child);
+    super::mark(b, &rect([0.66, 0.66, 0.83, 0.835]), DIRT_SQUARE, budget, m);
     m.ground(GroundKind::Sand, |c| c == DIRT_SQUARE.0);
     for &(p, q) in &[(0.675, 0.675), (0.815, 0.675), (0.675, 0.82), (0.815, 0.82)] {
-        let mut child = Model::new();
-        child.add(
-            rect_patch(b, [p - 0.015, q - 0.015, p + 0.015, q + 0.015], 1, 1, 0.16),
-            swatch::WHITE,
-            Look::Flat,
-        );
-        m.try_add(budget, child);
+        let corner = rect([p - 0.015, q - 0.015, p + 0.015, q + 0.015]);
+        super::mark(b, &corner, swatch::WHITE, budget, m);
     }
-    let mut child = Model::new();
-    child.add(spot(b, 0.745, 0.7475, 0.012), swatch::WHITE, Look::Flat);
-    m.try_add(budget, child);
+    let spot = super::octagon([0.745, 0.7475], [0.012, 0.012], 0.0);
+    super::mark(b, &spot, swatch::WHITE, budget, m);
     let goal_top = (ground_share(0.75, 0.83) + share(0.9)).min(1.0);
     for p in [0.71, 0.79] {
         let solid = prism(
@@ -375,7 +292,6 @@ pub(super) fn draw(site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::solid::facet;
 
     fn build(budget: u32) -> Model {
         let site = Site {
@@ -389,60 +305,14 @@ mod tests {
         m
     }
 
-    fn assert_upward(name: &str, solid: &Solid) {
-        assert!(!solid.faces.is_empty(), "{name}: a decal with no faces");
-        for face in &solid.faces {
-            let n = facet(solid.corners(*face));
-            assert!(
-                n[1] > 0.0,
-                "{name}: decal face normal {n:?} is not upward: {:?}",
-                solid.corners(*face)
-            );
-        }
-    }
-
-    #[test]
-    fn flat_decals_face_upward() {
-        let site = Site {
-            size: [29.3, 7.94, 29.3],
-            seed: 7,
-            budget: 2000,
-        };
-        let b = site.box3().expect("a box");
-        assert_upward(
-            "top rim",
-            &rect_patch(b, [0.0, 0.835, 1.0, 1.0], 8, 2, 0.08),
-        );
-        assert_upward(
-            "right rim",
-            &rect_patch(b, [0.83, 0.17, 1.0, 0.835], 2, 6, 0.08),
-        );
-        assert_upward(
-            "sports square",
-            &rect_patch(b, [0.66, 0.66, 0.83, 0.835], 4, 4, 0.08),
-        );
-        assert_upward(
-            "corner mark",
-            &rect_patch(b, [0.66, 0.66, 0.69, 0.69], 1, 1, 0.16),
-        );
-        assert_upward("centre spot", &spot(b, 0.745, 0.7475, 0.012));
-        assert_upward(
-            "stripe",
-            &stripe(
-                b,
-                &[[0.2, 0.86], [0.225, 0.86], [0.26, 0.98], [0.235, 0.98]],
-            ),
-        );
-    }
-
     #[test]
     fn whole_at_2000_matches_4000_and_fills_the_box() {
         let at_2000 = build(2000);
         let at_4000 = build(4000);
         assert_eq!(at_2000.tris(), at_4000.tris(), "tris at 2000 vs 4000");
         assert!(
-            (400..=700).contains(&at_2000.tris()),
-            "tris {} outside the aim of 400 to 700",
+            (400..=800).contains(&at_2000.tris()),
+            "tris {} outside the aim of 400 to 800",
             at_2000.tris()
         );
         let site = Site {

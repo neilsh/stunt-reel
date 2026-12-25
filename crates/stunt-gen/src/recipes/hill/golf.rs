@@ -20,9 +20,6 @@ const PROFILE: &[[f32; 2]] = &[
     [1.00, 0.016],
 ];
 
-/// The lift in metres that keeps a flat marking clear of the fairway under it.
-const DECAL_LIFT: f32 = 0.08;
-
 /// Dark mown fairway green (#27501a); local, darker than the grass swatches so the markings show.
 const FAIRWAY_A: Colour = Colour::hex(0x27_50_1a);
 /// Slightly lighter mown fairway green (#2c581d), so alternate bands read as mowing stripes.
@@ -80,241 +77,42 @@ fn push_up(solid: &mut Solid, corners: [[f32; 3]; 3]) {
     });
 }
 
-/// The `[p0, p1]` interval where `polygon` crosses the horizontal `q` line.
-fn row_interval(polygon: &[[f32; 2]], q: f32, centre_p: f32) -> [f32; 2] {
-    let mut lo = f32::INFINITY;
-    let mut hi = f32::NEG_INFINITY;
-    let edges = polygon
-        .iter()
-        .zip(polygon.iter().cycle().skip(1))
-        .take(polygon.len());
-    for (&[p1, q1], &[p2, q2]) in edges {
-        if (q1 <= q && q < q2) || (q2 <= q && q < q1) {
-            let t = (q - q1) / (q2 - q1);
-            let p = p1 + (p2 - p1) * t;
-            lo = lo.min(p);
-            hi = hi.max(p);
-        }
-    }
-    if lo.is_finite() && hi.is_finite() {
-        return [lo, hi];
-    }
-    for &[p, vq] in polygon {
-        if (vq - q).abs() < 1e-6 {
-            lo = lo.min(p);
-            hi = hi.max(p);
-        }
-    }
-    if lo.is_finite() && hi.is_finite() {
-        [lo, hi]
-    } else {
-        [centre_p, centre_p]
-    }
+/// The bunker: a hexagon about `[0.24, 0.565]`, touching the `p = 0` side, and its rim.
+fn bunker_ring(spread: [f32; 2]) -> [[f32; 2]; 6] {
+    std::array::from_fn(|k| {
+        let (sin, cos) = (std::f32::consts::TAU * k as f32 / 6.0).sin_cos();
+        [
+            0.24 + 0.24 * spread[0] * cos,
+            0.565 + 0.0425 * spread[1] * sin,
+        ]
+    })
 }
 
-/// A flat patch over `polygon` (plan shares, in order) draped 0.08 m above the profile.
-///
-/// Rows are taken at every polygon vertex `q` and every profile breakpoint inside the
-/// polygon, so no triangle spans a bend in the profile; within a row band both the
-/// profile and this patch are linear in `q`, so the patch follows the ground.
-fn draped_patch(b: Box3, centre: [f32; 2], polygon: &[[f32; 2]]) -> Solid {
-    let (mut q_lo, mut q_hi) = (f32::INFINITY, f32::NEG_INFINITY);
-    for &[_, q] in polygon {
-        q_lo = q_lo.min(q);
-        q_hi = q_hi.max(q);
-    }
-    let mut rows: Vec<f32> = polygon.iter().map(|&[_, q]| q).collect();
-    rows.extend(
-        PROFILE
-            .iter()
-            .map(|&[q, _]| q)
-            .filter(|&q| q > q_lo && q < q_hi),
-    );
-    rows.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    rows.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
-    let grid: Vec<[[f32; 3]; 3]> = rows
-        .iter()
-        .map(|&q| {
-            let [p_lo, p_hi] = row_interval(polygon, q, centre[0]);
-            let h = draped(b, q, DECAL_LIFT);
-            [
-                at(b, p_lo, q, h),
-                at(b, centre[0].clamp(p_lo, p_hi), q, h),
-                at(b, p_hi, q, h),
-            ]
-        })
-        .collect();
-    let mut solid = Solid::default();
-    for pair in grid.windows(2) {
-        let (Some(&lo), Some(&hi)) = (pair.first(), pair.get(1)) else {
-            continue;
-        };
-        for col in 0..2 {
-            let (Some(&a), Some(&bb), Some(&c), Some(&d)) =
-                (lo.get(col), lo.get(col + 1), hi.get(col + 1), hi.get(col))
-            else {
-                continue;
-            };
-            push_up(&mut solid, [a, bb, c]);
-            push_up(&mut solid, [a, c, d]);
-        }
-    }
-    solid
+/// The dark cup disc of radius `radius_m` at `[p, q]`.
+fn cup(b: Box3, p: f32, q: f32, radius_m: f32, budget: &mut Budget, m: &mut Model) {
+    let [width, _, length] = b.size();
+    let radii = [
+        radius_m / width.max(f32::MIN_POSITIVE),
+        radius_m / length.max(f32::MIN_POSITIVE),
+    ];
+    super::mark(b, &super::octagon([p, q], radii, 0.0), CUP_DARK, budget, m);
 }
 
-/// The putting surface: a scaled octagon about `[0.5, 0.24]`, radii 0.36 in `p`, 0.07 in `q`.
-fn putting_green(b: Box3) -> Solid {
-    let centre = [0.5, 0.24];
-    let polygon: Vec<[f32; 2]> = (0..8)
-        .map(|k| {
-            let angle = std::f32::consts::TAU * k as f32 / 8.0 + std::f32::consts::FRAC_PI_4;
-            let (sin, cos) = angle.sin_cos();
-            [centre[0] + 0.36 * cos, centre[1] + 0.07 * sin]
-        })
-        .collect();
-    draped_patch(b, centre, &polygon)
-}
-
-/// The bunker patch: a hexagon about `[0.24, 0.565]`, 0.48 wide in `p`, 0.085 long in `q`,
-/// touching the `p = 0` side at its west vertex.
-fn bunker_patch(b: Box3) -> Solid {
-    let centre = [0.24, 0.565];
-    let polygon: Vec<[f32; 2]> = (0..6)
-        .map(|k| {
-            let angle = std::f32::consts::TAU * k as f32 / 6.0;
-            let (sin, cos) = angle.sin_cos();
-            [centre[0] + 0.24 * cos, centre[1] + 0.0425 * sin]
-        })
-        .collect();
-    draped_patch(b, centre, &polygon)
-}
-
-/// A slightly raised rim band around the bunker hexagon, scaled out from its centre.
-fn bunker_rim(b: Box3) -> Solid {
-    let centre = [0.24, 0.565];
-    let inner: Vec<[f32; 2]> = (0..6)
-        .map(|k| {
-            let angle = std::f32::consts::TAU * k as f32 / 6.0;
-            let (sin, cos) = angle.sin_cos();
-            [centre[0] + 0.24 * cos, centre[1] + 0.0425 * sin]
-        })
-        .collect();
-    let outer: Vec<[f32; 2]> = inner
-        .iter()
-        .map(|&[p, q]| {
-            [
-                (centre[0] + (p - centre[0]) * 1.18).clamp(0.0, 1.0),
-                (centre[1] + (q - centre[1]) * 1.35).clamp(0.0, 1.0),
-            ]
-        })
-        .collect();
-    let mut solid = Solid::default();
-    for k in 0..inner.len() {
-        let k1 = (k + 1) % inner.len();
-        let (Some(&[ip, iq]), Some(&[ip1, iq1]), Some(&[op, oq]), Some(&[op1, oq1])) =
-            (inner.get(k), inner.get(k1), outer.get(k), outer.get(k1))
-        else {
-            continue;
-        };
-        let a = at(b, ip, iq, draped(b, iq, DECAL_LIFT));
-        let bb = at(b, ip1, iq1, draped(b, iq1, DECAL_LIFT));
-        // Where an outward point clamps onto its inner one (the p = 0 vertex), keep the
-        // same height so the band degenerates there instead of standing vertical.
-        let clamped =
-            |ip: f32, iq: f32, op: f32, oq: f32| (op - ip).abs() < 1e-6 && (oq - iq).abs() < 1e-6;
-        let c = at(
-            b,
-            op1,
-            oq1,
-            draped(
-                b,
-                oq1,
-                if clamped(ip1, iq1, op1, oq1) {
-                    DECAL_LIFT
-                } else {
-                    0.13
-                },
-            ),
-        );
-        let d = at(
-            b,
-            op,
-            oq,
-            draped(
-                b,
-                oq,
-                if clamped(ip, iq, op, oq) {
-                    DECAL_LIFT
-                } else {
-                    0.13
-                },
-            ),
-        );
-        push_up(&mut solid, [a, bb, c]);
-        push_up(&mut solid, [a, c, d]);
-    }
-    solid
-}
-
-/// The small putting surface around the flag, 0.02 m under the cup.
-fn flag_green(b: Box3) -> Solid {
-    let centre = [0.72, 0.65];
-    let polygon: Vec<[f32; 2]> = (0..8)
-        .map(|k| {
-            let angle = std::f32::consts::TAU * k as f32 / 8.0 + std::f32::consts::FRAC_PI_8;
-            let (sin, cos) = angle.sin_cos();
-            [centre[0] + 0.22 * cos, centre[1] + 0.052 * sin]
-        })
-        .collect();
-    draped_patch(b, centre, &polygon).translate([0.0, -0.02, 0.0])
-}
-
-/// The dark cup disc at `[p, q]`: an 8-sided fan of radius `radius_m`, 0.08 m above ground.
-fn cup_disc(b: Box3, p: f32, q: f32, radius_m: f32) -> Solid {
-    let size = b.size();
-    let (dp, dq) = (
-        if size.first().copied().unwrap_or(0.0) > 0.0 {
-            radius_m / size[0]
-        } else {
-            0.0
-        },
-        if size.get(2).copied().unwrap_or(0.0) > 0.0 {
-            radius_m / size[2]
-        } else {
-            0.0
-        },
-    );
-    let centre = at(b, p, q, draped(b, q, DECAL_LIFT));
-    let rim: Vec<[f32; 3]> = (0..8)
-        .map(|k| {
-            let angle = std::f32::consts::TAU * k as f32 / 8.0;
-            let (sin, cos) = angle.sin_cos();
-            let (rp, rq) = (p + dp * cos, q + dq * sin);
-            at(b, rp, rq, draped(b, rq, DECAL_LIFT))
-        })
-        .collect();
-    let mut solid = Solid::default();
-    for k in 0..rim.len() {
-        let k1 = (k + 1) % rim.len();
-        if let (Some(&a), Some(&bb)) = (rim.get(k), rim.get(k1)) {
-            push_up(&mut solid, [centre, a, bb]);
-        }
-    }
-    solid
+/// Pushes the upward quad `a`-`b`-`c`-`d` (in row order) onto `solid`.
+fn push_quad(solid: &mut Solid, a: [f32; 3], bb: [f32; 3], c: [f32; 3], d: [f32; 3]) {
+    push_up(solid, [a, bb, c]);
+    push_up(solid, [a, c, d]);
 }
 
 /// The fairway over the profile: mown bands, one per profile step, in two alternating greens,
 /// with walls down to the ground along both long sides and the low-`q` end.
 fn fairway(b: Box3) -> Model {
     let mut m = Model::new();
-    // The ground stops one lift short of the top, so the putting surface lies on the crest.
-    let crest = 1.0 - DECAL_LIFT / b.height().max(DECAL_LIFT);
     for (band, pair) in PROFILE.windows(2).enumerate() {
         let (Some(&[q0, h0]), Some(&[q1, h1])) = (pair.first(), pair.get(1)) else {
             continue;
         };
         let mut solid = Solid::default();
-        let (h0, h1) = (h0.min(crest), h1.min(crest));
         let (a, c) = (at(b, 0.0, q0, h0), at(b, 1.0, q1, h1));
         let (bb, d) = (at(b, 1.0, q0, h0), at(b, 0.0, q1, h1));
         push_up(&mut solid, [a, bb, c]);
@@ -354,69 +152,6 @@ pub(super) fn draw(b: Box3, layout: Layout, budget: &mut Budget, m: &mut Model) 
     }
 }
 
-/// The lift share of `metres` in box `b` (`0` for a flat box).
-fn lift_share(b: Box3, metres: f32) -> f32 {
-    if b.height() > 0.0 {
-        metres / b.height()
-    } else {
-        0.0
-    }
-}
-
-/// Pushes the upward quad `a`-`b`-`c`-`d` (in row order) onto `solid`.
-fn push_quad(solid: &mut Solid, a: [f32; 3], bb: [f32; 3], c: [f32; 3], d: [f32; 3]) {
-    push_up(solid, [a, bb, c]);
-    push_up(solid, [a, c, d]);
-}
-
-/// A patch over `polygon` (plan shares, in order) whose point at `[p, q]` sits at the height
-/// share `height(b, p, q)`. Rows are taken at every polygon vertex `q` and at each share in
-/// `extra_rows` inside the polygon, with a centre column, so the patch follows the ground.
-fn patch_on(
-    b: Box3,
-    centre: [f32; 2],
-    polygon: &[[f32; 2]],
-    extra_rows: &[f32],
-    height: fn(Box3, f32, f32) -> f32,
-) -> Solid {
-    let (mut q_lo, mut q_hi) = (f32::INFINITY, f32::NEG_INFINITY);
-    for &[_, q] in polygon {
-        q_lo = q_lo.min(q);
-        q_hi = q_hi.max(q);
-    }
-    let mut rows: Vec<f32> = polygon.iter().map(|&[_, q]| q).collect();
-    rows.extend(extra_rows.iter().copied().filter(|&q| q > q_lo && q < q_hi));
-    rows.sort_by(|a, bb| a.partial_cmp(bb).unwrap_or(std::cmp::Ordering::Equal));
-    rows.dedup_by(|a, bb| (*a - *bb).abs() < 1e-6);
-    let grid: Vec<[[f32; 3]; 3]> = rows
-        .iter()
-        .map(|&q| {
-            let [p_lo, p_hi] = row_interval(polygon, q, centre[0]);
-            let p_mid = centre[0].clamp(p_lo, p_hi);
-            [
-                at(b, p_lo, q, height(b, p_lo, q)),
-                at(b, p_mid, q, height(b, p_mid, q)),
-                at(b, p_hi, q, height(b, p_hi, q)),
-            ]
-        })
-        .collect();
-    let mut solid = Solid::default();
-    for pair in grid.windows(2) {
-        let (Some(&lo), Some(&hi)) = (pair.first(), pair.get(1)) else {
-            continue;
-        };
-        for col in 0..2 {
-            let (Some(&a), Some(&bb), Some(&c), Some(&d)) =
-                (lo.get(col), lo.get(col + 1), hi.get(col + 1), hi.get(col))
-            else {
-                continue;
-            };
-            push_quad(&mut solid, a, bb, c, d);
-        }
-    }
-    solid
-}
-
 /// The ridge height share at `[p, q]`: the ridge runs from `(0.25, 0.5, 0.52)` to
 /// `(0.75, 0.5, 1.0)`, falling to `h = 0` at every box side, with a small deterministic bump
 /// that vanishes on the sides and on the ridge line itself.
@@ -439,79 +174,8 @@ fn ridge_height(p: f32, q: f32) -> f32 {
     (ridge_p * q_fac + bump).clamp(0.0, 1.0)
 }
 
-/// The ridge decal height share at `[p, q]`: [`ridge_height`] plus 0.08 m, never above the top.
-fn ridge_decal_h(b: Box3, p: f32, q: f32) -> f32 {
-    (ridge_height(p, q) + lift_share(b, DECAL_LIFT)).min(1.0)
-}
-
-/// The ridge height share `metres` above the surface at `[p, q]`, never above the top.
-fn ridge_raised_h(b: Box3, p: f32, q: f32, metres: f32) -> f32 {
-    (ridge_height(p, q) + lift_share(b, metres)).min(1.0)
-}
-
-/// The sand wedge: base along `q = 0` from `p` 0.55 to 0.98, tip at `(0.75, 0.5)`, draped
-/// 0.08 m above the ridge surface.
-fn ridge_bunker(b: Box3) -> Solid {
-    let polygon = [[0.55, 0.0], [0.98, 0.0], [0.75, 0.5]];
-    patch_on(
-        b,
-        [0.75, 0.25],
-        &polygon,
-        &[0.125, 0.25, 0.375],
-        ridge_decal_h,
-    )
-}
-
-/// A slightly raised darker sand rim around [`ridge_bunker`]'s wedge.
-fn ridge_rim(b: Box3) -> Solid {
-    let inner: [[f32; 2]; 10] = [
-        [0.55, 0.0],
-        [0.765, 0.0],
-        [0.98, 0.0],
-        [0.9225, 0.125],
-        [0.865, 0.25],
-        [0.8075, 0.375],
-        [0.75, 0.5],
-        [0.70, 0.375],
-        [0.65, 0.25],
-        [0.60, 0.125],
-    ];
-    let centre = [0.76, 0.167];
-    let outer: Vec<[f32; 2]> = inner
-        .iter()
-        .map(|&[p, q]| {
-            [
-                (centre[0] + (p - centre[0]) * 1.25).clamp(0.0, 1.0),
-                (centre[1] + (q - centre[1]) * 1.35).clamp(0.0, 1.0),
-            ]
-        })
-        .collect();
-    let mut solid = Solid::default();
-    for k in 0..inner.len() {
-        let k1 = (k + 1) % inner.len();
-        let (Some(&[ip, iq]), Some(&[ip1, iq1]), Some(&[op, oq]), Some(&[op1, oq1])) =
-            (inner.get(k), inner.get(k1), outer.get(k), outer.get(k1))
-        else {
-            continue;
-        };
-        // The base segments lie on one `q` line, so their band would stand vertical; skip them.
-        if (iq - iq1).abs() < 1e-6 && (oq - oq1).abs() < 1e-6 {
-            continue;
-        }
-        let a = at(b, ip, iq, ridge_raised_h(b, ip, iq, DECAL_LIFT));
-        let bb = at(b, ip1, iq1, ridge_raised_h(b, ip1, iq1, DECAL_LIFT));
-        let c = at(b, op1, oq1, ridge_raised_h(b, op1, oq1, 0.13));
-        let d = at(b, op, oq, ridge_raised_h(b, op, oq, 0.13));
-        push_quad(&mut solid, a, bb, c, d);
-    }
-    solid
-}
-
-/// The pond triangle about `(0.26, 0.5)`, `(0.50, 0.5)` and `(0.37, 0.37)`, draped 0.08 m up.
-fn ridge_pond(b: Box3) -> Solid {
-    let polygon = [[0.26, 0.5], [0.50, 0.5], [0.37, 0.37]];
-    patch_on(b, [0.38, 0.45], &polygon, &[0.435], ridge_decal_h)
-}
+/// The sand wedge: base along `q = 0` from `p` 0.55 to 0.98, tip at `(0.75, 0.5)`.
+const RIDGE_BUNKER: [[f32; 2]; 3] = [[0.55, 0.0], [0.98, 0.0], [0.75, 0.5]];
 
 /// The ridged strip: a grid over the full box falling from the ridge at `q = 0.5` to `h = 0`
 /// at every side, in mown bands by `q`, with a sand bunker wedge, a pond with reeds, and tufts.
@@ -526,6 +190,7 @@ fn ridge(b: Box3, budget: &mut Budget, m: &mut Model) {
                 .collect()
         })
         .collect();
+    let mut ground = Model::new();
     for (band, pair) in grid.windows(2).enumerate() {
         let (Some(lo), Some(hi)) = (pair.first(), pair.get(1)) else {
             continue;
@@ -540,30 +205,26 @@ fn ridge(b: Box3, budget: &mut Budget, m: &mut Model) {
             push_quad(&mut solid, a, bb, c, d);
         }
         let colour = if band % 2 == 0 { FAIRWAY_A } else { FAIRWAY_B };
-        let mut child = Model::new();
-        child.add(solid, colour, Look::Flat);
-        m.try_add(budget, child);
+        ground.add(solid, colour, Look::Flat);
     }
 
+    if !m.try_add(budget, ground) {
+        return;
+    }
     let s = super::fit_scale(b, [15.0, 45.0]);
-
-    let mut child = Model::new();
-    child.add(ridge_bunker(b), swatch::SAND, Look::Flat);
-    m.try_add(budget, child);
-    m.ground(GroundKind::Sand, |c| c == swatch::SAND.0);
-
-    let rim_colour = swatch::SAND.darker(0.18);
-    let mut child = Model::new();
-    child.add(ridge_rim(b), rim_colour, Look::Flat);
-    m.try_add(budget, child);
-    m.ground(GroundKind::Sand, |c| c == rim_colour.0);
-
-    let mut child = Model::new();
-    child.add(ridge_pond(b), swatch::WATER, Look::Flat);
-    m.try_add(budget, child);
-    m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
-
     m.ground(GroundKind::Grass, |c| c == FAIRWAY_A.0 || c == FAIRWAY_B.0);
+
+    // The darker rim is the wedge spread about its middle, with the sand laid over it.
+    let rim_colour = swatch::SAND.darker(0.18);
+    let rim = RIDGE_BUNKER.map(|[p, q]| [0.76 + (p - 0.76) * 1.25, 0.167 + (q - 0.167) * 1.35]);
+    super::mark(b, &rim, rim_colour, budget, m);
+    super::mark(b, &RIDGE_BUNKER, swatch::SAND, budget, m);
+    m.ground(GroundKind::Sand, |c| {
+        c == swatch::SAND.0 || c == rim_colour.0
+    });
+    let pond = [[0.26, 0.5], [0.50, 0.5], [0.37, 0.37]];
+    super::mark(b, &pond, swatch::WATER, budget, m);
+    m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
 
     // Short reeds beside the pond, standing on the ridge surface.
     for &(p, q) in &[(0.22, 0.42), (0.53, 0.44), (0.30, 0.34)] {
@@ -626,105 +287,18 @@ fn berm_height(p: f32, q: f32) -> f32 {
     berm_profile_at(q) * west * chamfer
 }
 
-/// The berm decal height share at `[p, q]`: [`berm_height`] plus 0.08 m, never above the top.
-fn berm_decal_h(b: Box3, p: f32, q: f32) -> f32 {
-    (berm_height(p, q) + lift_share(b, DECAL_LIFT)).min(1.0)
-}
-
-/// The sand strip on the berm's flat ground, drawn 0.08 m up. Rows are spelled out so the jump
-/// at `q = 0.70` (from the west diagonal to the full width) stays sharp.
-fn berm_sand_strip(b: Box3) -> Solid {
-    let rows: [[f32; 3]; 7] = [
-        [0.48, 0.0, 0.0],
-        [0.59, 0.0, 0.10],
-        [0.70, 0.0, 0.20],
-        [0.70, 0.0, 1.0],
-        [0.775, 0.0, 1.0],
-        [0.8875, 0.10, 0.60],
-        [1.0, 0.20, 0.20],
-    ];
-    let grid: Vec<[[f32; 3]; 3]> = rows
-        .iter()
-        .map(|&[q, p_lo, p_hi]| {
-            let p_mid = f32::midpoint(p_lo, p_hi);
-            [
-                at(b, p_lo, q, berm_decal_h(b, p_lo, q)),
-                at(b, p_mid, q, berm_decal_h(b, p_mid, q)),
-                at(b, p_hi, q, berm_decal_h(b, p_hi, q)),
-            ]
-        })
-        .collect();
-    let mut solid = Solid::default();
-    for (pair, row_pair) in grid.windows(2).zip(rows.windows(2)) {
-        let (Some(&lo), Some(&hi)) = (pair.first(), pair.get(1)) else {
-            continue;
-        };
-        // The duplicated `q = 0.70` row only marks the jump in width; its band stands vertical.
-        let (Some(&[q_lo, _, _]), Some(&[q_hi, _, _])) = (row_pair.first(), row_pair.get(1)) else {
-            continue;
-        };
-        if (q_lo - q_hi).abs() < 1e-6 {
-            continue;
-        }
-        for col in 0..2 {
-            let (Some(&a), Some(&bb), Some(&c), Some(&d)) =
-                (lo.get(col), lo.get(col + 1), hi.get(col + 1), hi.get(col))
-            else {
-                continue;
-            };
-            push_quad(&mut solid, a, bb, c, d);
-        }
-    }
-    solid
-}
-
-/// The putting surface: an octagon about the cup at `(0.8, 0.51)`, draped 0.08 m above the berm.
-fn berm_putting_green(b: Box3) -> Solid {
-    let centre = [0.8, 0.51];
-    let polygon: Vec<[f32; 2]> = (0..8)
-        .map(|k| {
-            let angle = std::f32::consts::TAU * k as f32 / 8.0 + std::f32::consts::FRAC_PI_8;
-            let (sin, cos) = angle.sin_cos();
-            [centre[0] + 0.18 * cos, centre[1] + 0.035 * sin]
-        })
-        .collect();
-    // Sunk a little, so the cup disc lies clear over it.
-    patch_on(b, centre, &polygon, &[0.53], berm_decal_h).translate([0.0, -0.02, 0.0])
-}
-
-/// The dark cup disc at `[p, q]` on the berm: an 8-sided fan of `radius_m`, 0.08 m above it.
-fn berm_cup_disc(b: Box3, p: f32, q: f32, radius_m: f32) -> Solid {
-    let size = b.size();
-    let (dp, dq) = (
-        if size.first().copied().unwrap_or(0.0) > 0.0 {
-            radius_m / size[0]
-        } else {
-            0.0
-        },
-        if size.get(2).copied().unwrap_or(0.0) > 0.0 {
-            radius_m / size[2]
-        } else {
-            0.0
-        },
-    );
-    let centre_pt = at(b, p, q, berm_decal_h(b, p, q));
-    let rim: Vec<[f32; 3]> = (0..8)
-        .map(|k| {
-            let angle = std::f32::consts::TAU * k as f32 / 8.0;
-            let (sin, cos) = angle.sin_cos();
-            let (rp, rq) = (p + dp * cos, q + dq * sin);
-            at(b, rp, rq, berm_decal_h(b, rp, rq))
-        })
-        .collect();
-    let mut solid = Solid::default();
-    for k in 0..rim.len() {
-        let k1 = (k + 1) % rim.len();
-        if let (Some(&a), Some(&bb)) = (rim.get(k), rim.get(k1)) {
-            push_up(&mut solid, [centre_pt, a, bb]);
-        }
-    }
-    solid
-}
+/// The sand strip on the berm's flat ground, as two convex rings: it widens to the full
+/// width at `q = 0.70`.
+const BERM_SAND: [&[[f32; 2]]; 2] = [
+    &[[0.0, 0.48], [0.2, 0.70], [0.0, 0.70]],
+    &[
+        [0.0, 0.70],
+        [1.0, 0.70],
+        [1.0, 0.775],
+        [0.2, 1.0],
+        [0.0, 0.775],
+    ],
+];
 
 /// The berm with a sand strip behind it: the profile along `q` extruded across `p`, chamfered
 /// at the `p = 0` end, cut vertical at `p = 1`, in mown bands; a sand strip, a putting surface
@@ -744,6 +318,7 @@ fn berm(b: Box3, budget: &mut Budget, m: &mut Model) {
                 .collect()
         })
         .collect();
+    let mut ground = Model::new();
     for (band, pair) in grid.windows(2).enumerate() {
         let (Some(lo), Some(hi)) = (pair.first(), pair.get(1)) else {
             continue;
@@ -772,32 +347,25 @@ fn berm(b: Box3, budget: &mut Budget, m: &mut Model) {
             solid.append(facing(&wall, [-1.0, 0.0, 0.0]));
         }
         let colour = if band % 2 == 0 { FAIRWAY_A } else { FAIRWAY_B };
-        let mut child = Model::new();
-        child.add(solid, colour, Look::Flat);
-        m.try_add(budget, child);
+        ground.add(solid, colour, Look::Flat);
+    }
+    if !m.try_add(budget, ground) {
+        return;
     }
     m.ground(GroundKind::Grass, |c| c == FAIRWAY_A.0 || c == FAIRWAY_B.0);
 
     let s = super::fit_scale(b, [35.0, 15.0]);
 
-    let mut child = Model::new();
-    child.add(berm_sand_strip(b), swatch::SAND, Look::Flat);
-    m.try_add(budget, child);
+    for ring in BERM_SAND {
+        super::mark(b, ring, swatch::SAND, budget, m);
+    }
     m.ground(GroundKind::Sand, |c| c == swatch::SAND.0);
 
     let (cup_p, cup_q) = (0.8, 0.51);
-    let mut child = Model::new();
-    child.add(berm_putting_green(b), PUTTING_GREEN, Look::Flat);
-    m.try_add(budget, child);
+    let surface = super::octagon([cup_p, cup_q], [0.18, 0.035], std::f32::consts::FRAC_PI_8);
+    super::mark(b, &surface, PUTTING_GREEN, budget, m);
     m.ground(GroundKind::Grass, |c| c == PUTTING_GREEN.0);
-
-    let mut child = Model::new();
-    child.add(
-        berm_cup_disc(b, cup_p, cup_q, 0.9 * s),
-        CUP_DARK,
-        Look::Flat,
-    );
-    m.try_add(budget, child);
+    cup(b, cup_p, cup_q, 0.9 * s, budget, m);
 
     // The pin stands on the berm at the cup, its rise a share of the height left above it.
     let base = at(b, cup_p, cup_q, berm_height(cup_p, cup_q));
@@ -829,35 +397,28 @@ fn berm(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// The [`Layout::Tee`] hole.
 fn tee(b: Box3, budget: &mut Budget, m: &mut Model) {
-    m.try_add(budget, fairway(b));
+    let grassed = m.try_add(budget, fairway(b));
+    if !grassed {
+        return;
+    }
     m.ground(GroundKind::Grass, |c| c == FAIRWAY_A.0 || c == FAIRWAY_B.0);
 
-    let mut child = Model::new();
-    child.add(putting_green(b), PUTTING_GREEN, Look::Flat);
-    m.try_add(budget, child);
-    m.ground(GroundKind::Grass, |c| c == PUTTING_GREEN.0);
-
-    let mut child = Model::new();
-    child.add(bunker_patch(b), swatch::SAND, Look::Flat);
-    m.try_add(budget, child);
-    m.ground(GroundKind::Sand, |c| c == swatch::SAND.0);
+    let top_green = super::octagon([0.5, 0.24], [0.36, 0.07], std::f32::consts::FRAC_PI_4);
+    super::mark(b, &top_green, PUTTING_GREEN, budget, m);
 
     let rim_colour = swatch::SAND.darker(0.18);
-    let mut child = Model::new();
-    child.add(bunker_rim(b), rim_colour, Look::Flat);
-    m.try_add(budget, child);
-    m.ground(GroundKind::Sand, |c| c == rim_colour.0);
+    super::mark(b, &bunker_ring([1.18, 1.35]), rim_colour, budget, m);
+    super::mark(b, &bunker_ring([1.0, 1.0]), swatch::SAND, budget, m);
+    m.ground(GroundKind::Sand, |c| {
+        c == swatch::SAND.0 || c == rim_colour.0
+    });
 
     let (cup_p, cup_q) = (0.72, 0.65);
     let s = super::fit_scale(b, [19.9, 74.7]);
-    let mut child = Model::new();
-    child.add(flag_green(b), PUTTING_GREEN, Look::Flat);
-    m.try_add(budget, child);
+    let flag_green = super::octagon([cup_p, cup_q], [0.22, 0.052], std::f32::consts::FRAC_PI_8);
+    super::mark(b, &flag_green, PUTTING_GREEN, budget, m);
     m.ground(GroundKind::Grass, |c| c == PUTTING_GREEN.0);
-
-    let mut child = Model::new();
-    child.add(cup_disc(b, cup_p, cup_q, s), CUP_DARK, Look::Flat);
-    m.try_add(budget, child);
+    cup(b, cup_p, cup_q, s, budget, m);
 
     // The pin stands on the profile at the cup, rising 4.4 m through the disc.
     let base = at(b, cup_p, cup_q, profile_at(cup_q));
@@ -925,33 +486,6 @@ mod tests {
         m
     }
 
-    #[test]
-    fn flat_decals_face_upward() {
-        let site = Site {
-            size: [20.0, 5.0, 75.0],
-            seed: 7,
-            budget: 470,
-        };
-        let b = site.box3().expect("a box");
-        for (name, solid) in [
-            ("putting", putting_green(b)),
-            ("bunker", bunker_patch(b)),
-            ("rim", bunker_rim(b)),
-            ("flag green", flag_green(b)),
-            ("cup", cup_disc(b, 0.72, 0.65, 0.9)),
-        ] {
-            assert!(!solid.faces.is_empty(), "{name}: a decal with no faces");
-            for face in &solid.faces {
-                let n = facet(solid.corners(*face));
-                assert!(
-                    n[1] > 0.0,
-                    "{name}: decal face normal {n:?} is not upward: {:?}",
-                    solid.corners(*face)
-                );
-            }
-        }
-    }
-
     fn build_layout(layout: Layout, size: [f32; 3], budget: u32) -> Model {
         let site = Site {
             size,
@@ -986,41 +520,6 @@ mod tests {
                 b.max()[axis]
             );
         }
-    }
-
-    fn assert_upward(name: &str, solid: &Solid) {
-        assert!(!solid.faces.is_empty(), "{name}: a decal with no faces");
-        for face in &solid.faces {
-            let n = facet(solid.corners(*face));
-            assert!(
-                n[1] > 0.0,
-                "{name}: decal face normal {n:?} is not upward: {:?}",
-                solid.corners(*face)
-            );
-        }
-    }
-
-    #[test]
-    fn ridge_and_berm_decals_face_upward() {
-        let ridge_site = Site {
-            size: [15.0, 2.8, 45.0],
-            seed: 7,
-            budget: 200,
-        };
-        let rb = ridge_site.box3().expect("a box");
-        assert_upward("ridge bunker", &ridge_bunker(rb));
-        assert_upward("ridge rim", &ridge_rim(rb));
-        assert_upward("ridge pond", &ridge_pond(rb));
-
-        let berm_site = Site {
-            size: [35.0, 2.3, 15.0],
-            seed: 7,
-            budget: 310,
-        };
-        let bb = berm_site.box3().expect("a box");
-        assert_upward("berm sand", &berm_sand_strip(bb));
-        assert_upward("berm putting", &berm_putting_green(bb));
-        assert_upward("berm cup", &berm_cup_disc(bb, 0.8, 0.51, 0.9));
     }
 
     #[test]

@@ -224,25 +224,22 @@ fn road_solid(b: Box3, plan: &Plan) -> Solid {
     solid
 }
 
-/// One centre dash on the road at `centre_p`, clear of the road surface and following its slope.
-fn dash_solid(b: Box3, plan: &Plan, centre_p: f32) -> Solid {
+/// One centre dash on the road at `centre_p`: a frame along the road's slope there.
+fn dash_frame(b: Box3, plan: &Plan, centre_p: f32) -> FaceFrame {
     let lift = lift_share(b);
     let corner = |p: f32, side: f32| {
         let [uq, uh] = along(&plan.road_up, p);
         let [lq, lh] = along(&plan.road_low, p);
         let q = f32::midpoint(uq, lq) + side;
-        let h = lifted(f32::midpoint(uh, lh), 2.0 * lift);
-        at(b, p, q.clamp(0.0, 1.0), h)
+        at(b, p, q.clamp(0.0, 1.0), lifted(f32::midpoint(uh, lh), lift))
     };
-    let mut solid = Solid::default();
-    push_quad(
-        &mut solid,
-        corner(centre_p - 0.018, -0.003),
-        corner(centre_p + 0.018, -0.003),
-        corner(centre_p + 0.018, 0.003),
-        corner(centre_p - 0.018, 0.003),
-    );
-    solid
+    let o = corner(centre_p - 0.018, -0.003);
+    let edge = |to: [f32; 3]| [0, 1, 2].map(|a| to[a] - o[a]);
+    FaceFrame {
+        o,
+        u: edge(corner(centre_p + 0.018, -0.003)),
+        v: edge(corner(centre_p - 0.018, 0.003)),
+    }
 }
 
 /// The height share of the plan triangle `tri` (its `[p, q, h]` corners) at `[p, q]`.
@@ -285,7 +282,7 @@ pub(super) fn draw(site: &Site, b: Box3, plan: &Plan, budget: &mut Budget, m: &m
     let shades = [OLIVE.darker(0.09).0, OLIVE.0, OLIVE.lighter(0.06).0];
     m.ground(GroundKind::Grass, |c| shades.contains(&c));
 
-    m.try_add_solid(budget, road_solid(b, plan), swatch::ROAD, Look::Flat);
+    let paved = m.try_add_solid(budget, road_solid(b, plan), swatch::ROAD, Look::Flat);
     m.ground(GroundKind::Tarmac, |c| c == swatch::ROAD.0);
 
     let mut bank = Solid::default();
@@ -296,12 +293,11 @@ pub(super) fn draw(site: &Site, b: Box3, plan: &Plan, budget: &mut Budget, m: &m
     m.try_add_solid(budget, bank, EARTH, Look::Flat);
 
     for &centre in plan.dashes {
-        m.try_add_solid(
-            budget,
-            dash_solid(b, plan, centre),
-            swatch::ROAD_DASH,
-            Look::Flat,
-        );
+        if paved {
+            let square = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+            let frame = dash_frame(b, plan, centre);
+            m.try_decal(budget, &frame, 0.5, &square, swatch::ROAD_DASH);
+        }
     }
 
     let s = super::fit_scale(b, [60.0, 60.0]);
@@ -355,8 +351,7 @@ mod tests {
     fn road_and_dashes_face_upward() {
         for (name, plan, height) in PLANS {
             let b = Box3::from_size([60.0, height, 60.0]).expect("a box");
-            let mut solids = vec![road_solid(b, plan)];
-            solids.extend(plan.dashes.iter().map(|&p| dash_solid(b, plan, p)));
+            let solids = [road_solid(b, plan)];
             for solid in &solids {
                 assert!(!solid.faces.is_empty(), "{name}: a road or dash solid");
                 for face in &solid.faces {
