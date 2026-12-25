@@ -19,24 +19,24 @@ seed = 0x0708
 params = { kind = "cloth", pattern = "bands_h", colours = ["red", "white"] }
 
 [[recipe]]
-id = 0x0705                    # ensign navy red white
+id = 0x0705                    # ensign navy red white, star
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "ensign", colours = ["navy", "red", "white"] }
+params = { kind = "cloth", pattern = "ensign", colours = ["navy", "red", "white"], emblem = { shape = "star", colour = "white" } }
 
 [[recipe]]
 id = 0x0706                    # far version of 0x0705
 recipe = "flag"
 yaw = 2
 seed = 0x0705
-params = { kind = "cloth", pattern = "ensign", colours = ["navy", "red", "white"] }
+params = { kind = "cloth", pattern = "ensign", colours = ["navy", "red", "white"], emblem = { shape = "star", colour = "white" } }
 
 [[recipe]]
 id = 0x0707                    # far version of 0x0706
 recipe = "flag"
 yaw = 2
 seed = 0x0705
-params = { kind = "cloth", pattern = "ensign", colours = ["navy", "red", "white"] }
+params = { kind = "cloth", pattern = "ensign", colours = ["navy", "red", "white"], emblem = { shape = "star", colour = "white" } }
 
 [[recipe]]
 id = 0x0708                    # bands h red white
@@ -285,10 +285,10 @@ seed = 0x0733
 params = { kind = "cloth", pattern = "bands_h", colours = ["red", "white", "black"] }
 
 [[recipe]]
-id = 0x3D02                    # ensign navy red white
+id = 0x3D02                    # ensign navy red white, star
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "ensign", colours = ["navy", "red", "white"] }
+params = { kind = "cloth", pattern = "ensign", colours = ["navy", "red", "white"], emblem = { shape = "star", colour = "white" } }
 
 [[recipe]]
 id = 0x3D03                    # bands h red white red

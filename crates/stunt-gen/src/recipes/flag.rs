@@ -46,7 +46,7 @@ pub enum Pattern {
     Chevron,
     /// A rhombus with a disc inside.
     Diamond,
-    /// A plain field with a small union canton, two fly stars and a large one below.
+    /// A plain field with a small union canton and two fly stars.
     Ensign,
     /// A triangular pennant.
     Pennant,
@@ -97,6 +97,8 @@ pub enum Device {
     Trident,
     /// A sun and three stars in a hoist triangle.
     Sun,
+    /// A large star under a canton.
+    Star,
 }
 
 /// One convex piece of a cloth partition.
@@ -317,6 +319,7 @@ fn emblem_pieces(emblem: Emblem, aspect: f32) -> Vec<Piece> {
             }
             ([0.5, 0.5], 0.3, outlines)
         }
+        Device::Star => ([0.2, 0.25], 0.14, star(0.0, 0.0, 1.0, 1.0)),
         Device::Sun => {
             let mut outlines = vec![octagon(0.0, 0.0, 0.55, 1.0)];
             outlines.extend([diamond(0.0, 0.0, 0.18, 1.0), diamond(0.0, 0.0, 1.0, 0.18)]);
@@ -630,20 +633,14 @@ fn partition(pattern: Pattern, colours: &[Paint], aspect: f32, include_detail: b
     }
     let marks: Vec<Piece> = match (pattern, colours.get(2)) {
         (Pattern::StarsStripes, Some(&star)) if include_detail => stars(star, aspect).collect(),
-        (Pattern::Ensign, Some(&paint)) if include_detail => {
-            // Two small fly stars and a large one under the canton, left of the first fold.
-            [(0.75, 0.75), (0.75, 0.3)]
-                .map(|(cu, cv)| diamond(cu, cv, 0.035, 0.055))
-                .into_iter()
-                .chain(star(0.2, 0.25, 0.14, aspect))
-                .map(|poly| Piece {
-                    poly,
-                    colour: paint,
-                    detail: true,
-                    overlay: true,
-                })
-                .collect()
-        }
+        (Pattern::Ensign, Some(&paint)) if include_detail => [(0.75, 0.75), (0.75, 0.3)]
+            .map(|(cu, cv)| Piece {
+                poly: diamond(cu, cv, 0.035, 0.055),
+                colour: paint,
+                detail: true,
+                overlay: true,
+            })
+            .into(),
         _ => Vec::new(),
     };
     pieces.extend(
@@ -1013,7 +1010,13 @@ mod tests {
 
     #[test]
     fn every_device_lies_on_the_cloth() {
-        for shape in [Device::Leaf, Device::Eagle, Device::Trident, Device::Sun] {
+        for shape in [
+            Device::Leaf,
+            Device::Eagle,
+            Device::Trident,
+            Device::Sun,
+            Device::Star,
+        ] {
             let emblem = Emblem {
                 shape,
                 colour: Paint::Black,
