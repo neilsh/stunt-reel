@@ -60,4 +60,4 @@ Limits:
 * The classic look draws the brown wall at LAND 408, where the game shows green ([#3574](https://github.com/neilsh/stunt-reel/issues/3574)).
 
 The classic and diagnostic looks draw nothing instanced, so no push reaches them.
-The search runs whenever a world is planned in the modern look or for a detail window or web flight, whatever that flight's look: in a cloud container (three runs each, noisy) it added roughly 0.1 to 0.3 s to the renderer's open on LOCATION and INTRO, and 0.09 s and 0.27 s to the plans of the two LOCATION detail windows measured.
+The search runs whenever a world is planned in the modern look or for a detail window or web flight, whatever that flight's look: in a cloud container it added roughly 0.1 to 0.3 s to the renderer's open on LOCATION and INTRO (three runs each, noisy), and 0.09 s and 0.27 s to the plans of the two LOCATION detail windows measured (one run each).
