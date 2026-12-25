@@ -7,7 +7,7 @@ id = 0x0101
 recipe = "military"
 params = { kind = "bullet", paint = "orange" }
 
-# Far version of 0x05FB: the same row, which at its far budget keeps the hull and wheels only.
+# Far version of 0x05FB: the same row, which at its far budget draws plain tyres and no hubs.
 [[recipe]]
 id = 0x05F9
 recipe = "military"
