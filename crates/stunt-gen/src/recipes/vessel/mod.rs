@@ -399,7 +399,7 @@ mod tests {
         m.finish_with(size, Vessel::FIT)
     }
 
-    /// Widths across `across` in ten bins along `along`, from the mesh's vertices.
+    /// Widths across `across` in fifty bins along `along`, from the mesh's vertices.
     fn width_profile(mesh: &OpenModelMesh, along: usize, across: usize) -> Vec<f32> {
         let mut lo = [f32::INFINITY; 3];
         let mut hi = [f32::NEG_INFINITY; 3];
@@ -728,7 +728,7 @@ mod tests {
         // Figures of the mesh as 0x3E25 draws without its fittings.
         for (features, tris, want) in [
             ("[]", 114, [-2.801_600_2, 818.119_2, 885.041_6]),
-            ("['helideck']", 120, [-2.801_600_5, 855.611, 801.521_9]),
+            ("['helideck']", 130, [-2.801_602_3, 914.990_4, 662.321_6]),
         ] {
             let toml =
                 format!("{{ kind = 'warship', paint = 'navy_grey', features = {features} }}");

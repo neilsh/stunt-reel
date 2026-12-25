@@ -1087,9 +1087,12 @@ fn print_stunt_gen_pack_digests() {
     }
 }
 
-/// `(id, x share, z share, height)` of a bare point on each ship's main deck, in metres above the
+/// `(id, x share, z share, height)` of a bare point on each ship's main deck or pad, in metres above the
 /// lowest point of its box.
-const MAIN_DECKS: [(u16, f32, f32, f32); 34] = [
+const MAIN_DECKS: [(u16, f32, f32, f32); 36] = [
+    // The two helicopter pads.
+    (0x3E25, 0.488, 0.205, 1.59),
+    (0x3E44, 0.488, 0.205, 4.23),
     (0x3E03, 0.613, 0.465, 15.57),
     (0x3E04, 0.463, 0.485, 12.02),
     (0x3E06, 0.513, 0.195, 4.56),

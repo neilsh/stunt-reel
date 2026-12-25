@@ -27,7 +27,8 @@ A deck decal ends where the hull's sloping stern or bow rose through the old pla
 | tanker | deck plate | painted; the pipes lie on it |
 | warship | tan deck of a row with a `trim` | painted |
 | warship | grey deck plate under the hull's top | cut: it stuck out of the hull's sides as ledges |
-| warship | bridge band, helideck | painted |
+| warship | bridge band | painted |
+| warship | helideck | raised: a low pad at the height the old three slabs reached, its rings painted |
 | warship | foredeck | raised: a low forecastle, at the height the old floating sheet had |
 | warship | fore gun | raised: its roof lies under the hull's top, as before |
 | patrol boat | deck plate | painted |
