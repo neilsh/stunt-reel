@@ -179,8 +179,7 @@ pub(super) fn base_colour(stone: Stone) -> Colour {
 
 impl Recipe for Crag {
     const NAME: &'static str = "crag";
-    /// Room for the largest layout, the ridge wall at 198 triangles: every layout draws
-    /// whole at 200.
+    /// Every layout draws whole at 200 triangles; the largest rows come close to it.
     const FLOOR: u32 = 200;
     type Params = Params;
 
@@ -582,6 +581,19 @@ mod tests {
             features: Vec::new(),
         };
         assert!(Crag::check(&spires_without_layout).is_err());
+    }
+
+    #[test]
+    fn a_turf_or_strip_layout_without_its_feature_is_refused() {
+        for row in [
+            r#"{ kind = "wedge", layout = "turf_end", stone = "grey" }"#,
+            r#"{ kind = "wedge", layout = "turf_bank", stone = "grey" }"#,
+            r#"{ kind = "ridge", layout = "wall", stone = "grey" }"#,
+            r#"{ kind = "ridge", layout = "strip", stone = "grey" }"#,
+        ] {
+            let err = check_row("crag", crate::testing::toml_row(row)).unwrap_err();
+            assert!(err.to_string().contains("feature"), "{err}");
+        }
     }
 
     #[test]
@@ -987,7 +999,7 @@ mod tests {
         assert!(total > 0);
     }
 
-    /// Every row of the committed pack, built in a unit-sized box, has no two differently
+    /// Every row of the committed pack, built in a 64 x 32 x 64 m box, has no two differently
     /// coloured faces sharing a plane where they overlap.
     #[test]
     fn no_faces_of_different_colours_share_a_plane() {

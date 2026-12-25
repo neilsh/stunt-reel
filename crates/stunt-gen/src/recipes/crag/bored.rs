@@ -9,12 +9,13 @@ use crate::parts::rock::{Profile, Rock, rock, surface, tones};
 use crate::prelude::*;
 
 /// The straight layout's west mass points, chosen by eye: ground points west, passage-edge
-/// points at the passage height 0.28, and a shoulder at 0.85 inside.
+/// points at the passage height 0.28 inside, flaring to the frame's outer edge at 0.26 at
+/// each mouth so no rock shares the frame's face, and a shoulder at 0.85 inside.
 pub(super) const STRAIGHT_WEST_POINTS: &[[f32; 3]] = &[
     [0.0, 0.0, 0.0],
-    [0.43, 0.0, 0.28],
+    [0.40, 0.0, 0.26],
     [0.43, 0.5, 0.28],
-    [0.43, 1.0, 0.28],
+    [0.40, 1.0, 0.26],
     [0.0, 1.0, 0.0],
     [0.18, 0.48, 0.85],
 ];
@@ -24,12 +25,13 @@ pub(super) const STRAIGHT_WEST_TRIS: &[[usize; 3]] =
     &[[0, 1, 5], [1, 2, 5], [2, 3, 5], [3, 4, 5], [4, 0, 5]];
 
 /// The straight layout's east mass points, chosen by eye: ground points east,
-/// passage-edge points at height 0.28 and a shoulder at 0.90 inside.
+/// passage-edge points flaring from height 0.28 inside to 0.26 at the frame's outer edge,
+/// and a shoulder at 0.90 inside.
 pub(super) const STRAIGHT_EAST_POINTS: &[[f32; 3]] = &[
-    [0.57, 0.0, 0.28],
+    [0.60, 0.0, 0.26],
     [1.0, 0.0, 0.0],
     [1.0, 1.0, 0.0],
-    [0.57, 1.0, 0.28],
+    [0.60, 1.0, 0.26],
     [0.57, 0.5, 0.28],
     [0.82, 0.52, 0.90],
 ];
@@ -39,16 +41,16 @@ pub(super) const STRAIGHT_EAST_TRIS: &[[usize; 3]] =
     &[[0, 1, 5], [1, 2, 5], [2, 3, 5], [3, 4, 5], [4, 0, 5]];
 
 /// The straight layout's roof rock, chosen by eye: a broad 6-corner pointed rock spanning
-/// `p` 0.18..0.82 from `q = 0` to `q = 1`, wide enough to overlap both side masses,
+/// `p` 0.18..0.82, set back to `q` 0.012..0.988 behind the frames, wide enough to overlap both side masses,
 /// footing at the passage height 0.28, summit at full height over the passage near the
 /// middle.
 pub(super) const STRAIGHT_ROOF: Rock<'_> = Rock {
     outline: &[
-        [0.20, 0.0],
-        [0.80, 0.0],
+        [0.20, 0.012],
+        [0.80, 0.012],
         [0.82, 0.5],
-        [0.80, 1.0],
-        [0.20, 1.0],
+        [0.80, 0.988],
+        [0.20, 0.988],
         [0.18, 0.5],
     ],
     peak: [0.50, 0.48],
@@ -63,7 +65,7 @@ pub(super) const STRAIGHT_ROOF: Rock<'_> = Rock {
 /// shoulder at 0.85 inside west of the corridor.
 pub(super) const PORTAL_WEST_POINTS: &[[f32; 3]] = &[
     [0.0, 0.0, 0.0],
-    [0.44, 0.0, 0.15],
+    [0.41, 0.0, 0.14],
     [0.44, 0.45, 0.15],
     [0.61, 0.76, 0.15],
     [0.25, 1.0, 0.0],
@@ -84,7 +86,7 @@ pub(super) const PORTAL_WEST_TRIS: &[[usize; 3]] = &[
 /// The portal layout's east mass points, chosen by eye: ground points east, passage-edge
 /// points at height 0.15 along the bent corridor and a shoulder at 0.75 inside.
 pub(super) const PORTAL_EAST_POINTS: &[[f32; 3]] = &[
-    [0.56, 0.0, 0.15],
+    [0.59, 0.0, 0.14],
     [1.0, 0.0, 0.0],
     [1.0, 0.5, 0.0],
     [0.71, 0.70, 0.15],
@@ -100,7 +102,7 @@ pub(super) const PORTAL_EAST_TRIS: &[[usize; 3]] =
 /// rock over the first passage section, spanning `p` 0.30..0.70 so it overlaps both side
 /// masses, footing at the passage height 0.15, summit at full height over the passage.
 pub(super) const PORTAL_ROOF_1: Rock<'_> = Rock {
-    outline: &[[0.30, 0.0], [0.70, 0.0], [0.70, 0.48], [0.30, 0.48]],
+    outline: &[[0.30, 0.012], [0.70, 0.012], [0.70, 0.48], [0.30, 0.48]],
     peak: [0.50, 0.30],
     height: 1.0,
     foot: 0.15,
@@ -109,7 +111,7 @@ pub(super) const PORTAL_ROOF_1: Rock<'_> = Rock {
 };
 
 /// The portal layout's bent-section roof rock, chosen by eye: a broad 4-corner domed rock
-/// over the diagonal section, overlapping both side masses, footing at height 0.15,
+/// over the diagonal section, overlapping both side masses, footing at height 0.152,
 /// summit at 0.85.
 pub(super) const PORTAL_ROOF_2: Rock<'_> = Rock {
     outline: &[[0.36, 0.38], [0.66, 0.38], [0.74, 0.66], [0.56, 0.78]],
@@ -143,7 +145,8 @@ fn roof_rock(
 /// passage ceiling where it spans the passage, buried inside the side masses elsewhere,
 /// its sides overlapping both masses so the whole reads as one mountain with no sky
 /// between the parts), plus a masonry frame (two jambs and a lintel) inside the box at
-/// each mouth on the `q = 0` and `q = 1` faces. One summit at full height over the
+/// each mouth on the `q = 0` and `q = 1` faces, with the rock behind it set back so the
+/// masses still reach those faces beside it. One summit at full height over the
 /// passage near the middle (the roof rock), two lower shoulders joined to it (the surface
 /// points at 0.85 and 0.90).
 pub(super) fn straight(
@@ -188,14 +191,14 @@ pub(super) fn straight(
     );
     let mouths: [[&[[f32; 2]]; 3]; 2] = [
         [
-            &[[0.40, -0.006], [0.434, -0.006], [0.434, 0.03], [0.40, 0.03]],
-            &[[0.566, -0.006], [0.60, -0.006], [0.60, 0.03], [0.566, 0.03]],
-            &[[0.40, -0.006], [0.60, -0.006], [0.60, 0.03], [0.40, 0.03]],
+            &[[0.40, 0.0], [0.434, 0.0], [0.434, 0.03], [0.40, 0.03]],
+            &[[0.566, 0.0], [0.60, 0.0], [0.60, 0.03], [0.566, 0.03]],
+            &[[0.40, 0.0], [0.60, 0.0], [0.60, 0.03], [0.40, 0.03]],
         ],
         [
-            &[[0.40, 0.97], [0.434, 0.97], [0.434, 1.006], [0.40, 1.006]],
-            &[[0.566, 0.97], [0.60, 0.97], [0.60, 1.006], [0.566, 1.006]],
-            &[[0.40, 0.97], [0.60, 0.97], [0.60, 1.006], [0.40, 1.006]],
+            &[[0.40, 0.97], [0.434, 0.97], [0.434, 1.0], [0.40, 1.0]],
+            &[[0.566, 0.97], [0.60, 0.97], [0.60, 1.0], [0.566, 1.0]],
+            &[[0.40, 0.97], [0.60, 0.97], [0.60, 1.0], [0.40, 1.0]],
         ],
     ];
     for (mouth, pieces) in mouths.iter().enumerate() {
@@ -211,7 +214,7 @@ pub(super) fn straight(
 /// west and east surface masses either side of the bent passage (height 0.15 enters at
 /// `p` 0.44..0.56 on the `q = 0` face, runs north to about `q` 0.45, then bends to leave
 /// through the diagonal face around `[0.66, 0.73]`), two broad domed roof masses footing
-/// at 0.15 over its sections (their bottom caps are the passage ceiling where they span
+/// at 0.15 and 0.152 over its sections (their bottom caps are the passage ceiling where they span
 /// the passage, buried inside the side masses elsewhere, their sides overlapping both
 /// masses so the whole reads as one mountain), and a masonry frame (two jambs and a
 /// lintel) inside the box at each mouth. One summit at full height over the passage (the
@@ -261,9 +264,9 @@ pub(super) fn portal(site: &Site, bounds: Box3, base: Colour, budget: &mut Budge
         m,
     );
     let south: [&[[f32; 2]]; 3] = [
-        &[[0.41, -0.006], [0.444, -0.006], [0.444, 0.03], [0.41, 0.03]],
-        &[[0.556, -0.006], [0.59, -0.006], [0.59, 0.03], [0.556, 0.03]],
-        &[[0.41, -0.006], [0.59, -0.006], [0.59, 0.03], [0.41, 0.03]],
+        &[[0.41, 0.0], [0.444, 0.0], [0.444, 0.03], [0.41, 0.03]],
+        &[[0.556, 0.0], [0.59, 0.0], [0.59, 0.03], [0.556, 0.03]],
+        &[[0.41, 0.0], [0.59, 0.0], [0.59, 0.03], [0.41, 0.03]],
     ];
     for (i, outline) in south.iter().enumerate() {
         let span = if i == 2 { [0.145, 0.24] } else { [0.0, 0.145] };
