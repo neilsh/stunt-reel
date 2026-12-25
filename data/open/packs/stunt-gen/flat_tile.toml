@@ -293,10 +293,118 @@ yaw = 0
 params = { kind = "patches", layout = "dark_shoulder" }
 
 [[recipe]]
+id = 0x04B7
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04b7" }
+
+[[recipe]]
+id = 0x04B8
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04b8" }
+
+[[recipe]]
+id = 0x04B9
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "yard_lines" }
+
+[[recipe]]
+id = 0x04BB
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04bb" }
+
+[[recipe]]
+id = 0x04BC
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04bb" }
+
+[[recipe]]
+id = 0x04BE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "windsock_circle", plan = "windsock" }
+
+[[recipe]]
+id = 0x04BF
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04bf" }
+
+[[recipe]]
+id = 0x04C0
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04c0" }
+
+[[recipe]]
+id = 0x04C2
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "apron", plan = "tiedown" }
+
+[[recipe]]
 id = 0x04C3
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "apron", plan = "stands" }
+
+[[recipe]]
+id = 0x04C6
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04c6" }
+
+[[recipe]]
+id = 0x04C7
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04c7" }
+
+[[recipe]]
+id = 0x04C8
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04c8" }
+
+[[recipe]]
+id = 0x04C9
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04c9" }
+
+[[recipe]]
+id = 0x04CA
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04ca" }
+
+[[recipe]]
+id = 0x04CB
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04cb" }
+
+[[recipe]]
+id = 0x04CC
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04cc" }
+
+[[recipe]]
+id = 0x04CD
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04cd" }
+
+[[recipe]]
+id = 0x04CE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04ce" }
 
 [[recipe]]
 id = 0x04CF                    # the airport's road loop between two airfield ends (#2950)
@@ -305,16 +413,82 @@ yaw = 0
 params = { kind = "airfield_loop" }
 
 [[recipe]]
+id = 0x04D1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04d1" }
+
+[[recipe]]
 id = 0x04D2                    # the airport's road loop (#2950)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "road_loop" }
 
 [[recipe]]
+id = 0x04D3
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04d3" }
+
+[[recipe]]
+id = 0x04DA
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04da" }
+
+[[recipe]]
+id = 0x04DB
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04db" }
+
+[[recipe]]
 id = 0x04DC
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "airfield", plan = "parallel_runways" }
+
+[[recipe]]
+id = 0x04DD
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04dd" }
+
+[[recipe]]
+id = 0x04DE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04de" }
+
+[[recipe]]
+id = 0x04DF
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04df" }
+
+[[recipe]]
+id = 0x04E0
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04e0" }
+
+[[recipe]]
+id = 0x04E1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04e1" }
+
+[[recipe]]
+id = 0x04E2
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04e2" }
+
+[[recipe]]
+id = 0x04E3
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04e3" }
 
 [[recipe]]
 id = 0x04E4
@@ -411,6 +585,18 @@ id = 0x04F3
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "link", link = ["84-120", "168-204"], style = "taxiway" }
+
+[[recipe]]
+id = 0x04F4
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "spur", plan = "spur_35_minus" }
+
+[[recipe]]
+id = 0x04F5
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "spur", plan = "spur_20_plus" }
 
 [[recipe]]
 id = 0x0516
@@ -1001,10 +1187,130 @@ yaw = 0
 params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"] }
 
 [[recipe]]
+id = 0x0738
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0738" }
+
+[[recipe]]
+id = 0x0739
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0739" }
+
+[[recipe]]
+id = 0x073A
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073a" }
+
+[[recipe]]
+id = 0x073B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073b" }
+
+[[recipe]]
+id = 0x073C
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073c" }
+
+[[recipe]]
+id = 0x073D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073d" }
+
+[[recipe]]
+id = 0x073E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073e" }
+
+[[recipe]]
+id = 0x073F
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073f" }
+
+[[recipe]]
+id = 0x0740
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0740" }
+
+[[recipe]]
+id = 0x0741
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0738" }
+
+[[recipe]]
 id = 0x0742
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "airfield", plan = "designator_26" }
+
+[[recipe]]
+id = 0x0746
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0746" }
+
+[[recipe]]
+id = 0x0747
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0747" }
+
+[[recipe]]
+id = 0x0748
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0748" }
+
+[[recipe]]
+id = 0x0749
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0749" }
+
+[[recipe]]
+id = 0x074A
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074a" }
+
+[[recipe]]
+id = 0x074B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074b" }
+
+[[recipe]]
+id = 0x074C
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074c" }
+
+[[recipe]]
+id = 0x074D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074d" }
+
+[[recipe]]
+id = 0x074E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074e" }
+
+[[recipe]]
+id = 0x074F
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074f" }
 
 [[recipe]]
 id = 0x0792

@@ -69,6 +69,10 @@ pub enum Kind {
     Airfield,
     /// An apron tile: the stands apron.
     Apron,
+    /// A taxiway spur past a runway's end, with a holding position.
+    Spur,
+    /// Grass with a windsock's segmented circle.
+    WindsockCircle,
 }
 
 /// Extras of a flat tile.
@@ -249,7 +253,7 @@ impl Recipe for FlatTile {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
             }
-            Kind::Airfield | Kind::Apron => {
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle => {
                 if let Some(plan) = p.plan {
                     m.push(airfield::paint(bounds, plan));
                 }
@@ -297,8 +301,12 @@ impl Recipe for FlatTile {
         if p.kind != Kind::Patches && p.layout.is_some() {
             return refuse("layout belongs to the patches kind");
         }
-        if !matches!(p.kind, Kind::Airfield | Kind::Apron) && p.plan.is_some() {
-            return refuse("plan belongs to the airfield and apron kinds");
+        if !matches!(
+            p.kind,
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+        ) && p.plan.is_some()
+        {
+            return refuse("plan belongs to the airfield, apron, spur and windsock kinds");
         }
         if p.dash_count.is_some() && !(p.kind == Kind::Road && has(Feature::Dashes)) {
             return refuse("dash_count belongs to a dashes road");
@@ -324,8 +332,10 @@ impl Recipe for FlatTile {
                 refuse("a curve takes lines and mirror only")
             }
             Kind::Patches if p.layout.is_none() => refuse("a patches tile names its layout"),
-            Kind::Airfield | Kind::Apron if p.plan.is_none() => {
-                refuse("an airfield or apron tile names its plan")
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+                if p.plan.is_none() =>
+            {
+                refuse("an airfield, apron, spur or windsock tile names its plan")
             }
             Kind::Roundabout if p.features != [Feature::Lines] => {
                 refuse("a roundabout names lines for now")

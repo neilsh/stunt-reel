@@ -130,7 +130,6 @@ generator = "flat:plan:paint@t8/3/0-48,0-48"
 
 [[prop]]
 id = 0x04BE
-generator = "flat:windsock:12x16"
 
 [[prop]]
 id = 0x057B

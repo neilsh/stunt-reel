@@ -8,6 +8,7 @@
 //! 0x04D0.
 
 use serde::Deserialize;
+use stunt_core::contracts::MODE_13H_PALETTE;
 
 use crate::parts::cable::strut;
 use crate::parts::post::post;
@@ -42,6 +43,8 @@ pub enum Kind {
     TunnelMouth,
     /// The closed side of a tunnel hill: the mouth's rock leaning back over two spurs.
     TunnelFlank,
+    /// A square pad with a two-storey octagonal core and cables from its top to the corners.
+    CablePad,
 }
 
 /// What a grounds row says.
@@ -75,6 +78,7 @@ impl Recipe for Grounds {
             Kind::PavedDeck => paved_deck(bounds, &mut budget, m),
             Kind::TunnelMouth => tunnel_mouth(bounds, &mut budget, m, p.front.unwrap_or(Side::E)),
             Kind::TunnelFlank => tunnel_flank(bounds, &mut budget, m, p.front.unwrap_or(Side::N)),
+            Kind::CablePad => cable_pad(bounds, &mut budget, m),
             // These two mark their own ground: their hall roofs are in the tarmac swatch.
             Kind::TerminalPlaza => return terminal_plaza(bounds, &mut budget, m),
             Kind::TerminalLoop => return terminal_loop(bounds, &mut budget, m),
@@ -943,13 +947,73 @@ fn tunnel_flank(b: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     }
 }
 
+/// The colour of legacy palette paint `index` ("the cable pad"'s periwinkle, blue, dark roof
+/// and cream, under the island palette).
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a palette index is one of 256 table entries"
+)]
+const fn idx_colour(index: u8) -> Colour {
+    let (r, g, b) = MODE_13H_PALETTE[index as usize];
+    Colour::rgb(r, g, b)
+}
+
+/// The cable pad (0x04D9), authored at the box's true size: a periwinkle square pad, a blue
+/// octagonal tier on it, a dark post and a periwinkle deck (the two-storey core), and four
+/// cream cables from the pad's corners to a peak above the deck.
+fn cable_pad(b: Box3, budget: &mut Budget, m: &mut Model) {
+    e(
+        m,
+        budget,
+        b,
+        Piece::new([0.0, 1.0], [0.0, 1.0], 0.04, idx_colour(144)),
+    );
+    let tier = |r: f32, t: [f32; 2], colour: Colour| Mound {
+        centre: [0.5, 0.5],
+        sides: 8,
+        r,
+        r_top: r,
+        t,
+        phase: core::f32::consts::PI / 8.0,
+        colour,
+    };
+    mound(m, budget, b, tier(0.3, [0.04, 0.18], idx_colour(224)));
+    mound(m, budget, b, tier(0.08, [0.18, 0.5], idx_colour(0)));
+    mound(m, budget, b, tier(0.25, [0.5, 0.58], idx_colour(144)));
+    for (p, q) in [(0.02, 0.02), (0.98, 0.02), (0.02, 0.98), (0.98, 0.98)] {
+        let from = at(b, p, q, 0.04);
+        let to = at(b, 0.5, 0.5, 0.98);
+        // A beam square to the vertical, as the legacy cable was drawn; its vertical half is
+        // a share of the height, as the legacy fit scaled the unit cable.
+        add(
+            m,
+            budget,
+            Solid::beam(
+                from,
+                to,
+                [0.0, b.height() / b.width().max(1e-6), 0.0],
+                0.006 * b.width(),
+            ),
+            idx_colour(32),
+        );
+    }
+    // The pad and tiers are blue paint, not water: mark their level faces plain so the
+    // island palette's water ramp does not claim them.
+    m.ground(GroundKind::Plain, |c| {
+        c == idx_colour(144).0
+            || c == idx_colour(224).0
+            || c == idx_colour(0).0
+            || c == idx_colour(32).0
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [&str; 11] = [
+    const ROWS: [&str; 12] = [
         r#"{ kind = "mound_round" }"#,
         r#"{ kind = "berm" }"#,
         r#"{ kind = "bunker" }"#,
@@ -961,6 +1025,7 @@ mod tests {
         r#"{ kind = "tunnel_mouth", front = "w" }"#,
         r#"{ kind = "tunnel_flank", front = "n" }"#,
         r#"{ kind = "tunnel_flank", front = "s" }"#,
+        r#"{ kind = "cable_pad" }"#,
     ];
 
     fn site(size: [f32; 3], budget: u32) -> Site {
@@ -999,6 +1064,7 @@ mod tests {
             recipe_case("tunnel-mouth-w", ROWS[8]),
             recipe_case("tunnel-flank-n", ROWS[9]),
             recipe_case("tunnel-flank-s", ROWS[10]),
+            recipe_case("cable-pad", ROWS[11]),
         ];
         check_recipe::<Grounds>(
             &cases,
@@ -1016,6 +1082,7 @@ mod tests {
                 (125, 0),
                 (71, 1),
                 (14, 0),
+                (110, 1),
             ],
             CheckOpts {
                 fit: Grounds::FIT,
@@ -1349,6 +1416,27 @@ mod tests {
         ] {
             assert_eq!(covered(&road, LOOP, p, q), paved, "loop at p {p}, q {q}");
         }
+    }
+
+    #[test]
+    fn the_cable_pad_draws_the_same_at_its_budget_as_at_a_huge_one() {
+        let size = [32.0, 10.0, 32.0];
+        let at_budget = mesh(Kind::CablePad, size, 1100);
+        let at_huge = mesh(Kind::CablePad, size, 100_000);
+        assert_eq!(
+            at_budget.triangles.len(),
+            at_huge.triangles.len(),
+            "the cable pad draws differently at its budget"
+        );
+        assert!(
+            at_budget.triangles.len() <= 1100,
+            "the cable pad draws {} triangles, over its budget 1100",
+            at_budget.triangles.len()
+        );
+        assert!(
+            !at_budget.triangles.is_empty(),
+            "the cable pad draws nothing"
+        );
     }
 
     #[test]
