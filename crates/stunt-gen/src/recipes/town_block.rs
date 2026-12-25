@@ -1,6 +1,9 @@
 //! Town blocks: quilt tiles of touching flat-roofed blocks round open courts, and sparse
 //! scattered houses and trees.
 //!
+//! A quilt row's `open` rects are left unbuilt, where the game leaves open ground that films
+//! stage in.
+//!
 //! At a small (far-twin) budget the droppable pieces go first: parapets fall back to plain
 //! blocks, and roof details and window strips are left out; sparse rows also lose their
 //! chimneys. Blocks, court paving and court trees stay.
