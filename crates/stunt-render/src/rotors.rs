@@ -15,7 +15,7 @@ use stunt_core::scene::{
     ActorDraw, RelitShapes, SPIN_OPERAND, SPIN_PROBE, SPIN_STEPS, SpinClock, Spinner,
     find_spinners, pose_spinners, turn_about,
 };
-use stunt_core::sod::{AngleBank, ShadeLight};
+use stunt_core::sod::{AngleBank, ROLL_OPERAND, ShadeLight};
 
 use crate::camera::eye_relative_matrix;
 use crate::particles::RotorVertex;
@@ -78,7 +78,8 @@ impl Rotors {
         light: ShadeLight,
         bank: AngleBank,
     ) -> Rc<Vec<Spinner>> {
-        let shape_key = (shape_id, bank.with(SPIN_OPERAND, 0));
+        // Neither a propeller's step nor a wheel's angle changes which triangles spin.
+        let shape_key = (shape_id, bank.with(SPIN_OPERAND, 0).with(ROLL_OPERAND, 0));
         if self.found.len() >= CACHE_MAX && !self.found.contains_key(&shape_key) {
             self.found.clear();
         }

@@ -5,6 +5,7 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use stunt_core::sod::ROLL_OPERAND;
 
 use crate::colour::Colour;
+use crate::decal::LIFT;
 use crate::model::{Joint, Look, Model};
 use crate::profile::Profile;
 use crate::recipe::Budget;
@@ -95,6 +96,13 @@ pub const ROAD_HUB: f32 = 0.66;
 
 /// How many holes [`hub_holes`] lays.
 const HOLES: u8 = 5;
+
+/// The `x` out to which the [`hub_holes`] of the wheel at `centre` reach.
+#[must_use]
+pub fn hole_face(centre: [f32; 3], w: Wheel, outer: Side) -> f32 {
+    let out = if matches!(outer, Side::W) { -1.0 } else { 1.0 };
+    centre[0] + out * (w.width / 2.0 + HUB_LENGTH * w.radius + LIFT)
+}
 
 /// Five dark holes on the hub of the [`wheel`] drawn with the same `centre`, `w` and `outer`,
 /// which turn with the distance the vehicle drives along `z`; the tyre and hub stay still.

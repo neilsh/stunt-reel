@@ -19,13 +19,21 @@ use std::rc::Rc;
 use crate::parts::body;
 use crate::parts::mark::{On, mark, rect};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{ROAD_HUB, Wheel, axle, axle_ends, hub_holes};
+use crate::parts::wheel::{ROAD_HUB, Wheel, axle, axle_ends, hole_face, hub_holes, wheel};
 use crate::prelude::*;
 use crate::solid::{Caps, Round, SideShading, Solid, rod, taper_box};
 
 /// Each road wheel's centre, shape and outer side, shared between a [`Cx`] and its narrowed
 /// copies.
 type RoadWheels = Rc<RefCell<Vec<([f32; 3], Wheel, Side)>>>;
+
+/// `w` with a hub at least as wide as a road wheel's.
+fn road(w: Wheel) -> Wheel {
+    Wheel {
+        hub: w.hub.max(ROAD_HUB),
+        ..w
+    }
+}
 
 /// The vehicle recipe.
 #[derive(Clone, Copy, Debug)]
@@ -358,11 +366,31 @@ impl Cx {
     /// [`axle`] in `b` with wide hubs, whose holes turn as the vehicle drives.
     #[must_use]
     pub(super) fn road_axle(&self, b: Box3, z: f32, w: Wheel, hub: Colour) -> Model {
-        let w = Wheel { hub: ROAD_HUB, ..w };
+        let w = road(w);
         self.road_wheels
             .borrow_mut()
             .extend(axle_ends(b, z, w).map(|(centre, side)| (centre, w, side)));
         axle(b, z, w, swatch::TYRE, hub)
+    }
+
+    /// [`wheel`] with a wide hub, whose holes turn as the vehicle drives.
+    #[must_use]
+    pub(super) fn road_wheel(&self, centre: [f32; 3], w: Wheel, outer: Side, hub: Colour) -> Model {
+        let w = road(w);
+        self.road_wheels.borrow_mut().push((centre, w, outer));
+        wheel(centre, w, outer, swatch::TYRE, hub)
+    }
+
+    /// `got` widened to hold the holes of the road wheels drawn so far, which stand proud of
+    /// their hubs.
+    fn with_holes(&self, got: Box3) -> Box3 {
+        let (mut lo, mut hi) = (got.min(), got.max());
+        for &(centre, w, outer) in self.road_wheels.borrow().iter() {
+            let x = hole_face(centre, w, outer);
+            lo[0] = lo[0].min(x);
+            hi[0] = hi[0].max(x);
+        }
+        Box3::from_min_max(lo, hi).unwrap_or(got)
     }
 
     /// A wheel of `radius_share_of_height` of the height and `width_share_of_width` of the width.
@@ -720,10 +748,11 @@ impl Recipe for Vehicle {
             // passes to settle.
             for _ in 0..4 {
                 let (mut budget, mut trial) = (site.budget(), Model::new());
+                cx.road_wheels.borrow_mut().clear();
                 for piece in draw(&cx) {
                     trial.try_add(&mut budget, piece);
                 }
-                if let Some(got) = trial.face_bounds() {
+                if let Some(got) = trial.face_bounds().map(|got| cx.with_holes(got)) {
                     cx.b = regrown(cx.b, got, whole);
                 }
             }
@@ -1022,19 +1051,51 @@ mod tests {
         }
     }
 
+    /// The wheels of a `case` that turn. `None` for a rail kind, which this does not cover.
+    fn turning_wheels(params: &Params) -> Option<usize> {
+        let has = |f| params.features.contains(&f);
+        let truck_axles = if has(Feature::Lowboy) {
+            4
+        } else if has(Feature::Mixer) || has(Feature::Tank) || has(Feature::Flatbed) {
+            3
+        } else {
+            2
+        };
+        Some(match params.kind {
+            Kind::Locomotive
+            | Kind::Coach
+            | Kind::BoxCar
+            | Kind::Caboose
+            | Kind::SteamLocomotive
+            | Kind::Streetcar
+            | Kind::TankCar
+            | Kind::FlatCar
+            | Kind::GondolaCar => return None,
+            // No wheels, or tracks, or wheels too small or too many-spoked to turn.
+            Kind::Airship | Kind::Saucer | Kind::Dozer | Kind::Cart | Kind::CageWagon => 0,
+            Kind::Motorcycle => 2,
+            Kind::Truck => 2 * truck_axles,
+            Kind::GarbageTruck => 6,
+            Kind::Semi => 8,
+            _ => 4,
+        })
+    }
+
     #[test]
-    fn road_wheels_turn_about_one_axis_inside_still_tyres() {
-        for case in row_cases()
-            .iter()
-            .filter(|c| ["sports-coupe", "row-0x4119", "row-0x411a"].contains(&c.label))
-        {
+    fn every_road_wheel_turns_about_one_axis_inside_a_still_tyre() {
+        for case in row_cases() {
+            let Some(wheels) = turning_wheels(&case.params) else {
+                continue;
+            };
             // The budget a placed row gets, not the game shape's own count.
             for &(size, _) in row_site(case.label) {
                 let mesh = mesh_for(&case.params, size, 2000);
-                assert!(!mesh.joints.is_empty(), "{}: nothing turns", case.label);
+                let mut marks = std::collections::BTreeMap::new();
                 for joint in &mesh.joints {
                     assert_eq!(joint.operand, ROLL_OPERAND, "{}", case.label);
                     assert_eq!(joint.axis, [1.0, 0.0, 0.0], "{}", case.label);
+                    *marks.entry(joint.pivot.map(f32::to_bits)).or_insert(0) +=
+                        joint.triangles.len();
                     for i in joint.triangles.clone() {
                         let (corners, _) = mesh.triangles[i];
                         // Only the flat holes are tyre-coloured: the tyre itself stays still.
@@ -1046,6 +1107,13 @@ mod tests {
                         );
                     }
                 }
+                assert_eq!(marks.len(), wheels, "{}: turning wheels", case.label);
+                // Five holes of two triangles, or more spokes than that.
+                assert!(
+                    marks.values().all(|&n| n >= 10),
+                    "{}: holes missing {marks:?}",
+                    case.label
+                );
             }
         }
     }
