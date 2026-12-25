@@ -91,6 +91,7 @@ use crate::stream_buffers::{StreamBuffers, StreamBytes};
 use crate::world_instances::WorldInstances;
 use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
+use stunt_core::hash::FxBuild;
 use stunt_core::island_palette::IslandPalette;
 
 /// What a draw reads its geometry from: an uploaded shape's buffers, or the world stream's.
@@ -175,7 +176,7 @@ impl PlannedWorld {
     #[must_use]
     pub fn take_from(world: &mut World, look: Look) -> Self {
         let mesh = world.take_mesh();
-        let (model, source, placements) = plan_stream(world, Some(mesh), look, true);
+        let (model, source, placements) = plan_stream(world, Some(mesh), look);
         Self {
             model,
             source,
@@ -982,7 +983,7 @@ impl SceneRenderer {
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
-            let (model, source, placements) = plan_stream(w, taken, look, prop_layout.is_some());
+            let (model, source, placements) = plan_stream(w, taken, look);
             let mut world = StreamedWorld::new(model, source);
             world.instanced = prop_layout
                 .as_ref()
@@ -1750,7 +1751,8 @@ impl SceneRenderer {
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
     /// the stream. The props drawn instanced leave the world draw's base list first
-    /// (`crate::world_instances`). The world draw's ground, base and decals are cut at
+    /// (`crate::world_instances`); where none are instanced, tied props are reordered instead
+    /// ([`overtake`]). The world draw's ground, base and decals are cut at
     /// `eye_clip`'s plane when it is `Some` ([`EyeClip`]); the walk steps' props are not.
     ///
     /// A slice outside the source is a bug: the frame draws no world, instanced props included,
@@ -1783,6 +1785,19 @@ impl SceneRenderer {
                         sun_clips.as_ref(),
                     );
                 }
+            }
+        }
+        // Nothing pushes the streamed props, so a tie goes to the first drawn.
+        if streamed.instanced.is_none() {
+            let source = streamed.source.source();
+            let overtakes = &source.unbaked_slices.overtakes;
+            let base = self
+                .prepared
+                .iter_mut()
+                .filter(|draw| matches!(draw.target, Target::World { .. }))
+                .map(|draw| &mut draw.base);
+            for list in base.chain(self.steps.iter_mut().map(|step| &mut step.props.base)) {
+                overtake(list, overtakes, |slice| source.unbaked_place(slice));
             }
         }
         let mut lists: Vec<&mut Vec<GpuMeshSlice>> = Vec::new();
@@ -2958,15 +2973,52 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
     ir
 }
 
+/// Moves each loser of `overtakes` that `list` draws before its winner to just after it, so the
+/// winner, drawn first, takes the tie. `place` names a slice's node.
+fn overtake(
+    list: &mut [GpuMeshSlice],
+    overtakes: &[(u32, u32)],
+    place: impl Fn(GpuMeshSlice) -> Option<usize>,
+) {
+    if overtakes.is_empty() {
+        return;
+    }
+    let mut at: HashMap<usize, Option<usize>, FxBuild> = overtakes
+        .iter()
+        .flat_map(|&(winner, loser)| [(winner as usize, None), (loser as usize, None)])
+        .collect();
+    for (k, &slice) in list.iter().enumerate() {
+        if let Some(found) = place(slice).and_then(|node| at.get_mut(&node)) {
+            *found = Some(k);
+        }
+    }
+    for &(winner, loser) in overtakes {
+        let (winner, loser) = (winner as usize, loser as usize);
+        let (Some(&Some(w)), Some(&Some(l))) = (at.get(&winner), at.get(&loser)) else {
+            continue;
+        };
+        if l < w
+            && let Some(between) = list.get_mut(l..=w)
+        {
+            between.rotate_left(1);
+            for slot in at.values_mut().flatten() {
+                if *slot > l && *slot <= w {
+                    *slot -= 1;
+                }
+            }
+            at.insert(loser, Some(w));
+        }
+    }
+}
+
 /// `world` planned for the stream, the source the stream copies from, and where its placements
 /// lie in the mesh, from `taken`, the mesh taken from `world`, or from a copy of `world`'s mesh
-/// when `None`. With `rank`, the un-baked props that tie with another in one plane are ranked
-/// ([`crate::coplanar::push_ranks`]); only instanced draws read the ranks.
+/// when `None`. The un-baked props that tie with another in one plane are settled
+/// ([`crate::coplanar::ties`]): instanced draws push by rank, and the others reorder.
 fn plan_stream(
     world: &World,
     taken: Option<WorldMesh>,
     look: Look,
-    rank: bool,
 ) -> (GpuModel, StreamSource, WorldPlacements) {
     let (ir, unbaked) = taken.as_ref().map_or((&world.ir, &world.unbaked), |mesh| {
         (&mesh.ir, &mesh.unbaked)
@@ -2981,9 +3033,9 @@ fn plan_stream(
     };
     let (model, edges, mut unbaked_slices) =
         GpuModel::plan_outlined(ir, unbaked, outlines_in_world, Some(ours));
-    if rank {
-        unbaked_slices.push_ranks = crate::coplanar::push_ranks(ir, unbaked);
-    }
+    let ties = crate::coplanar::ties(ir, unbaked);
+    unbaked_slices.push_ranks = ties.push_ranks;
+    unbaked_slices.overtakes = ties.overtakes;
     let placements = WorldPlacements::new(&ir.nodes, &world.placements);
     // Only the parts the stream reads are copied, never the whole mesh.
     let (mut vertices, indices, rank_spheres, prop_runs, mut unbaked) = match taken {
@@ -3049,8 +3101,35 @@ fn caster_box(model: &GpuModel, matrix: &[f32; 16]) -> Option<(Mat4, NodeBounds)
 
 #[cfg(test)]
 mod tests {
-    use super::{LitLayout, Refresh};
+    use super::{GpuMeshSlice, LitLayout, Refresh, overtake};
     use stunt_core::contracts::{NodeKind, SodModelIr, SodVertex, VisibilityCondition};
+
+    #[test]
+    fn a_loser_drawn_first_moves_to_just_after_its_winner() {
+        // Slices stand for the nodes of their index offsets.
+        let drawn = |order: &[u32], overtakes: &[(u32, u32)]| {
+            let mut list: Vec<GpuMeshSlice> = order
+                .iter()
+                .map(|&node| GpuMeshSlice {
+                    index_offset: node,
+                    index_count: 3,
+                    is_decal: false,
+                    edge_offset: 0,
+                    edge_count: 0,
+                })
+                .collect();
+            overtake(&mut list, overtakes, |s| Some(s.index_offset as usize));
+            list.iter().map(|s| s.index_offset).collect::<Vec<_>>()
+        };
+        assert_eq!(drawn(&[1, 5, 2, 6], &[(2, 1)]), [5, 2, 1, 6]);
+        assert_eq!(drawn(&[2, 5, 1], &[(2, 1)]), [2, 5, 1], "already after");
+        assert_eq!(drawn(&[1, 5], &[(2, 1)]), [1, 5], "no winner drawn");
+        assert_eq!(drawn(&[5, 2], &[(2, 1)]), [5, 2], "no loser drawn");
+        // 3 beats 2 beats 1, listed from the chain's front.
+        assert_eq!(drawn(&[1, 2, 5, 3], &[(3, 2), (2, 1)]), [5, 3, 2, 1]);
+        // 1 loses to both 2 and 3.
+        assert_eq!(drawn(&[1, 3, 5, 2], &[(2, 1), (3, 1)]), [3, 5, 2, 1]);
+    }
 
     /// Two triangles over four vertices, each vertex at palette index `colour`, drawn by
     /// `indices`.
@@ -3522,7 +3601,7 @@ mod tests {
         let streamed = |world: &World, take: bool| {
             let mut world = world.clone();
             let taken = take.then(|| world.take_mesh());
-            let (model, source, placements) = plan_stream(&world, taken, Look::Mode13h, true);
+            let (model, source, placements) = plan_stream(&world, taken, Look::Mode13h);
             let mut list: Vec<GpuMeshSlice> = model.nodes.iter().filter_map(|n| n.mesh).collect();
             let mut stream = WorldStream::default();
             stream
@@ -3717,7 +3796,7 @@ mod tests {
             "props share a slice in order"
         );
 
-        let (model, source, placements) = plan_stream(&world, None, Look::Mode13h, true);
+        let (model, source, placements) = plan_stream(&world, None, Look::Mode13h);
         let cut_source = source.source();
         let (base_node, whole) = model
             .nodes
