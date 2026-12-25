@@ -311,7 +311,7 @@ fn only_a_visible_overlap_of_two_colours_in_one_plane_counts() {
 fn a_flush_mark_far_from_the_origin_is_found() {
     let directions = ray_directions();
     let at = |x: f32, z: f32| [176.0 + x, 0.3 * x + 0.1 * z, 200.0 + z];
-    for step in 0_u8..20 {
+    for step in 0u8..20 {
         let lo = f32::from(step) * 0.17 + 0.013;
         let mut mesh = OpenModelMesh::default();
         for (from, to, colour) in [(0.0, 4.0, [255, 0, 0]), (lo, lo + 0.2, [0, 0, 255])] {
