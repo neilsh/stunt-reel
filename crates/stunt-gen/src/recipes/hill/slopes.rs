@@ -116,13 +116,14 @@ pub(super) fn face(b: Box3, budget: &mut Budget, m: &mut Model) {
     let (front, back) = (side(0.0), side(1.0));
     let mut panel = facing(&front, [0.0, 0.0, -1.0]);
     panel.append(facing(&back, [0.0, 0.0, 1.0]));
-    // Each edge faces away from the corner it does not touch.
-    for (from, to, out) in [
-        (0, 1, [0.0, -1.0, 0.0]),
-        (1, 2, [-1.0, 0.0, 0.0]),
-        (2, 0, [1.0, 1.0, 0.0]),
+    // Each edge faces away from the corner it does not touch: the foot, the upright end and
+    // the slope.
+    let ([a, b_, c], [d, e, f]) = (front, back);
+    for (edge, out) in [
+        ([a, b_, e, d], [0.0, -1.0, 0.0]),
+        ([b_, c, f, e], [-1.0, 0.0, 0.0]),
+        ([c, a, d, f], [1.0, 1.0, 0.0]),
     ] {
-        let edge = [front[from], front[to], back[to], back[from]];
         panel.append(facing(&edge, out));
     }
     m.try_add_solid(budget, panel, PANEL_GREEN, Look::Flat);
