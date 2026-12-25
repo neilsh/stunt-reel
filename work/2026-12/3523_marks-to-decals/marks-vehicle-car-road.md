@@ -2,10 +2,11 @@
 
 | Kind | Piece | Verdict |
 |---|---|---|
+| every kind with wheels | tyres and hubs | raised: real wheel parts |
 | sedan | race stripes, grille, fascia, roundels | painted, before this batch (#3521) |
 | sedan | taxi checker on the doors | painted |
 | sedan | roof panel, taxi sign, light bar, lamps | raised: the roof itself, a sign, lamps |
-| sedan | patrol cabin pillars | raised: round posts that carry the roof |
+| sedan | patrol cabin pillars | raised: posts that carry the roof |
 | limo | cabin pillars on the glass, grille plate and bars | painted |
 | limo | bumper, roof | raised: a bumper and the roof |
 | wagon | side panes, rear window, patrol star | painted |

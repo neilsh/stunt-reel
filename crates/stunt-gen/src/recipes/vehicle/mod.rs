@@ -262,7 +262,9 @@ pub struct Params {
 /// Shares are of `b`: `x` across, `y` up from its floor and `z` from tail (0) to nose (1).
 #[derive(Clone, Debug)]
 pub(super) struct Cx {
-    /// The local box, centred in `x` and `z` and standing on `y = 0`.
+    /// The box the shares are of: the row's local box, centred in `x` and `z` and standing on
+    /// `y = 0`, or for a kind that draws at true size one grown and shifted so that its faces
+    /// fill that box.
     pub(super) b: Box3,
     /// The body paint colour.
     pub(super) paint: Colour,

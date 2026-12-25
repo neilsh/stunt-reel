@@ -789,13 +789,13 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
         [0.985, 1.0],
         trim,
     ));
-    // Wheel outer faces clear the body sides (widest x 0.10 and 0.90).
     if cx.has_trim
         && !cx.has(Feature::RearFins)
         && let Some(shell) = pieces.first_mut()
     {
         painted_sides(shell, cx, [0.10, 0.90], [0.10, 0.90], [0.30, 0.37], trim);
     }
+    // Wheel outer faces clear the body sides (widest x 0.10 and 0.90).
     pieces.push(axle(
         cx.at([0.09, 0.91], [0.0, 1.0], [0.0, 1.0]),
         0.20,
