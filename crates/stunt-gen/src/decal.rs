@@ -10,13 +10,15 @@ use stunt_core::world::{MeshJoint, OpenModelMesh, SmoothTriangle};
 use crate::colour::Colour;
 use crate::model::{Look, Marks, Model, ShadedSolid, emit};
 use crate::recipe::Budget;
-use crate::solid::{Face, Solid, dot, facet, unit};
+use crate::solid::{Face, Solid, cross, dot, facet, unit};
 use crate::space::FaceFrame;
 
 /// The least cosine between a face's normal and the frame's for a decal to lie on it (60°).
 const FACING: f32 = 0.5;
 /// The least area of a decal fragment, in square metres.
 const MIN_AREA: f32 = 1e-6;
+/// How near the line between its neighbours a corner is dropped as lying on it, in metres.
+const ON_LINE: f32 = 1e-5;
 /// How far each decal stands off its face, in metres: enough that rounding cannot sink it under
 /// a face cut into other triangles (`research/parity/drawing/truncated-vertices.md` § 3), too
 /// little to see.
@@ -113,10 +115,11 @@ impl Model {
                         [0, 1, 2].map(|a| q[a] + d * normal[a])
                     })
                     .collect();
-                pieces.push((verts, look.unwrap_or(under.look), under.marks));
+                pieces.push((corners(verts), look.unwrap_or(under.look), under.marks));
             }
         }
-        let tris: usize = pieces.iter().map(|p| p.0.len().saturating_sub(2)).sum();
+        pieces.retain(|p| p.0.len() > 2);
+        let tris: usize = pieces.iter().map(|p| p.0.len() - 2).sum();
         if tris == 0 || !budget.spend(u32::try_from(tris).unwrap_or(u32::MAX)) {
             return false;
         }
@@ -194,6 +197,24 @@ impl Model {
         }
         hits
     }
+}
+
+/// `ring` without the points that lie on the line between their neighbours, where clipping to a
+/// face's edges leaves them; a fan over one would make an empty triangle.
+fn corners(mut ring: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
+    let mut i = 0;
+    while ring.len() > 2 && i < ring.len() {
+        let [a, b, c] = [ring.len() - 1, 0, 1].map(|k| ring[(i + k) % ring.len()]);
+        let along = [0, 1, 2].map(|k| c[k] - a[k]);
+        let off = [0, 1, 2].map(|k| b[k] - a[k]);
+        let area = cross(along, off);
+        if dot(area, area).sqrt() <= ON_LINE * dot(along, along).sqrt() {
+            ring.remove(i);
+        } else {
+            i += 1;
+        }
+    }
+    ring
 }
 
 /// The hits grouped by the plane and look they share.
@@ -461,7 +482,7 @@ mod tests {
 
     use super::*;
     use crate::model::{FitMode, Joint, Look, Model};
-    use crate::solid::{BallTier, ball};
+    use crate::solid::{BallTier, ball, facing};
 
     const RED: [u8; 3] = [200, 0, 0];
     const GREY: [u8; 3] = [90, 90, 90];
@@ -518,6 +539,39 @@ mod tests {
         }
         assert_eq!(mesh.corner_normals[12], [[0.0, 0.0, 1.0]; 3]);
         assert_eq!(mesh.corner_colours[12], [RED; 3]);
+    }
+
+    /// A crossing of the wall's diagonal puts extra corners on the ring's edges, which must not
+    /// make empty triangles.
+    #[test]
+    fn a_ring_across_a_diagonal_has_no_empty_triangle() {
+        let wall = [
+            [0.221, 2.231],
+            [-0.487, 2.206],
+            [-0.487, 3.662],
+            [0.221, 3.687],
+        ]
+        .map(|[x, y]| [x, y, 0.0]);
+        for k in 0..200u16 {
+            let shift = f32::from(k) * 0.0031;
+            let at = |x: f32, y: f32| [x - 0.3 + shift * 0.7, y + 2.6 + shift];
+            let ring = [at(0.0, 0.0), at(0.33, 0.13), at(0.06, 0.29)];
+            let mut m = Model::new();
+            m.add(facing(&wall, [0.0, 0.0, 1.0]), GREY, Look::Flat);
+            let frame = FaceFrame {
+                o: [0.0; 3],
+                u: [1.0, 0.0, 0.0],
+                v: [0.0, 1.0, 0.0],
+            };
+            if !m.try_decal(&mut Budget(100), &frame, 0.01, &ring, RED) {
+                continue;
+            }
+            let mesh = finish(m);
+            for (c, _) in &mesh.triangles[mesh.triangles.len() - mesh.decals..] {
+                let n = facet(*c);
+                assert!(dot(n, n).sqrt() > 1e-5, "empty at shift {shift}: {c:?}");
+            }
+        }
     }
 
     #[test]
