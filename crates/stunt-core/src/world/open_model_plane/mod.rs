@@ -10,11 +10,16 @@ mod resolve;
 mod spec;
 
 pub(super) use build::{Built, push_spec as push_plane};
+pub use build::{Panel, fuselage_rings, wing_panels};
+pub use glyphs::{stroke_quads, text_width};
 #[expect(
     unreachable_pub,
     reason = "the presets are re-exported through the private plane module"
 )]
 pub use presets::{jet_preset, prop_preset};
+pub use resolve::{
+    Placed, PlacedCanopy, PlacedDome, PlacedEngine, PlacedRider, PlacedTail, PlacedWing, place,
+};
 pub use spec::{
     Canopy, CanopyKind, Code, CodeError, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
     Gear, Hull, Insignia, InsigniaKind, InsigniaOn, Markings, Nose, PanelLines, Pilot, PlaneSpec,
@@ -78,16 +83,16 @@ pub(super) const DARK: Paint = Paint {
 };
 
 /// One cross-section of a lofted body: unit-box `z`, centre `y`, and half-width and half-height.
-pub(super) type Ring = [f32; 4];
+pub type Ring = [f32; 4];
 
 /// The prop plane's main wheels: unit-box centre of each, on axles along `x`.
-pub(super) const PROP_WHEELS: [[f32; 3]; 2] = [[0.36, 0.07, 0.72], [0.64, 0.07, 0.72]];
+pub const PROP_WHEELS: [[f32; 3]; 2] = [[0.36, 0.07, 0.72], [0.64, 0.07, 0.72]];
 
 /// A wheel's radius as a share of the box's height.
-pub(super) const WHEEL_RADIUS: f32 = 0.07;
+pub const WHEEL_RADIUS: f32 = 0.07;
 
 /// The main legs' `x` and foot, each centred on its wheel; the builder sets each top and `z`.
-pub(super) const PROP_LEGS: [([f32; 3], [f32; 3]); 2] = [
+pub const PROP_LEGS: [([f32; 3], [f32; 3]); 2] = [
     ([0.35, 0.07, 0.715], [0.37, 0.30, 0.725]),
     ([0.63, 0.07, 0.715], [0.65, 0.30, 0.725]),
 ];
@@ -103,7 +108,7 @@ const TYRE: Paint = Paint {
 };
 
 /// Sides of a lofted body's cross-section.
-pub(super) const RING_SIDES: usize = 8;
+pub const RING_SIDES: usize = 8;
 
 /// The bank operand whose word is a propeller's phase, which every prop plane's `ROTZ` reads
 /// (`stuntreel sod-census --rot`).

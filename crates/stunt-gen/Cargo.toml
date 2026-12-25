@@ -17,7 +17,7 @@ workspace = true
 test-fixture = []
 
 [dependencies]
-stunt-core = { path = "../stunt-core" }
+stunt-core = { path = "../stunt-core", features = ["serde"] }
 serde.workspace = true
 
 [dev-dependencies]
