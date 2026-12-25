@@ -16,7 +16,8 @@
   What the line is was not traced.
   `world_upload` 14.4 to 28.7 ms, the film loop 2215 to 1898 ms, `shape_uploads` 19.4 to 19.8 ms.
   A first form of the key, a nested tuple under the Fx hasher, cost `world_upload` 64.5 ms against 13.5.
-  No game-shape frames were compared: every film here draws our models.
+  No game-shape frames were compared in these runs: every film here draws our models.
+  Later, at `aef2c91`, `mise run parity` scored all seven reference films, which draw the game's shapes, at `lavapipe.toml`'s recorded figures, delta 0.0000000 in SSIM.
 - **Verdict**: adopted, on the frames above.
   `outline_diagonals_stay_out_of_marks` fails on `main` (5 pixels of the mark for the actor, 7 each for the baked and shared props) and passes on the branch.
 - **Lives in**: [`truncated-vertices.md` § 3](../../../research/parity/drawing/truncated-vertices.md#3-decal-ties-on-world-props).
