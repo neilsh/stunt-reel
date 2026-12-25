@@ -81,8 +81,8 @@ fn stretch_ratio(own: [f32; 3], size: [f32; 3]) -> f32 {
 
 /// `p`'s `generator` mesh with each building mass ([`building_masses`]) cut into lots
 /// ([`lot_grid`]), each drawn as one of `models`: the best fit, or one within [`NEAR_BEST`] of it
-/// picked by the prop id and the lot's place. The ground and other pieces stay. The result is in
-/// `p`'s box, so it draws unstretched.
+/// picked by the prop id and the lot's place. The ground and other pieces stay. The result is
+/// `p`'s own mesh ([`OpenModelMesh::settled`]), so it draws unstretched.
 pub(super) fn compose_masses(
     p: &PropOpenModel,
     generator: &OpenModelMesh,
@@ -451,13 +451,34 @@ mod tests {
         }
     }
 
+    /// A composite is stretched by its bounds, which a model short of its placement would shift.
+    #[test]
+    fn compose_placements_rejects_an_exact_placement() {
+        let composite: CompositeRow = toml::from_str(
+            "name = \"one\"\nplacements = [{ model = \"a\", min = [0, 0, 0], max = [1, 1, 1] }]\n",
+        )
+        .expect("composite parses");
+        let err = compose_placements(
+            &composite,
+            |_| {
+                Ok(OpenModelMesh {
+                    triangles: vec![([[0.0; 3], [0.5, 0.0, 0.0], [0.0, 0.5, 0.5]], 1)],
+                    exact_bounds: true,
+                    ..OpenModelMesh::default()
+                })
+            },
+            &MODE_13H_PALETTE,
+        )
+        .expect_err("exact placement rejected");
+        assert!(err.to_string().contains("keeps its own size"), "{err}");
+    }
+
     /// A generator that keeps its own size inside its box still does once composed.
     #[test]
     fn a_partial_exact_generator_is_not_stretched_to_its_box() {
         let prop = recipe_prop([10.0, 2.0, -4.0], [18.0, 6.0, 4.0], false);
         let generator = OpenModelMesh {
             triangles: vec![([[-1.0, 0.0, -2.0], [3.0, 0.0, -2.0], [-1.0, 0.5, 2.0]], 7)],
-            lamps: vec![([1.0, 0.5, 0.0], 219)],
             exact_bounds: true,
             ..OpenModelMesh::default()
         };

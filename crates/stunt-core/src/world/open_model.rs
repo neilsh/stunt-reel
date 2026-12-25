@@ -1915,8 +1915,8 @@ impl OpenModelMesh {
     /// `yaw_quarters` and translated from its local floor centre to the box's floor centre,
     /// without stretching extents. The result is a static snapshot in the box's world metres
     /// with `yaw_quarters` 0, `exact_bounds` false and no turning `joints`; a prop whose mesh
-    /// fills that box draws it unchanged, while a partial exact snapshot assigned back to a prop
-    /// is fitted again as an ordinary mesh and stretched to the box.
+    /// fills that box draws it unchanged; [`Self::settled`] makes any snapshot that prop's mesh,
+    /// unstretched.
     #[must_use]
     pub fn fitted(&self, min: [f32; 3], max: [f32; 3]) -> Self {
         let (turns, lo, scale) = box_fit(self, min, max);
@@ -3539,6 +3539,20 @@ mod tests {
     }
 
     /// An odd exact-bounds yaw swaps the mesh's horizontal extents around its floor centre.
+    #[test]
+    fn a_settled_snapshot_draws_where_it_lay() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[-1.0, 0.0, -2.0], [1.0, 0.0, -2.0], [-1.0, 0.5, 1.0]], 7)],
+            lamps: vec![([0.5, 0.25, 1.0], 219)],
+            yaw_quarters: 1,
+            exact_bounds: true,
+            ..OpenModelMesh::default()
+        };
+        let (min, max) = ([10.0, 2.0, -4.0], [18.0, 6.0, 4.0]);
+        let once = mesh.fitted(min, max);
+        assert_eq!(once.clone().settled(min, max).fitted(min, max), once);
+    }
+
     #[test]
     fn exact_bounds_odd_yaw_swaps_horizontal_extents() {
         let mesh = OpenModelMesh {
