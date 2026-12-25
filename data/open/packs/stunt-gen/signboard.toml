@@ -71,10 +71,16 @@ yaw = 0
 params = { kind = "scoreboard", features = ["pennants", "lit"] }
 
 [[recipe]]
-id = 0x3D09                    # roadside board on two posts (#3449)
+id = 0x3D06                    # bar blade with a cocktail glass (#3449)
 recipe = "signboard"
 yaw = 0
-params = { kind = "roadside_board" }
+params = { kind = "roadside_board", style = "bar" }
+
+[[recipe]]
+id = 0x3D09                    # cafe board on two posts (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "roadside_board", style = "cafe" }
 
 [[recipe]]
 id = 0x3D0A                    # green airport sign with an aeroplane and an up arrow (#3086)
@@ -87,6 +93,12 @@ recipe = "signboard"
 params = { kind = "barricade" }
 
 [[recipe]]
+id = 0x3D0D                    # bull's-eye board with a wedge behind (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "target", style = "bullseye" }
+
+[[recipe]]
 id = 0x3D0E                    # diamond bus road sign with a header panel
 recipe = "signboard"
 params = { kind = "road_sign", plate = "diamond", symbol = "bus" }
@@ -97,6 +109,24 @@ recipe = "signboard"
 params = { kind = "road_sign", plate = "diamond", symbol = "wiggle" }
 
 [[recipe]]
+id = 0x3D12                    # braced notice board (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "braced_board", style = "notice" }
+
+[[recipe]]
+id = 0x3D14                    # braced torn frame (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "braced_board", style = "torn" }
+
+[[recipe]]
+id = 0x3D15                    # tall mark board (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "logo_board", style = "mark" }
+
+[[recipe]]
 id = 0x3D16                    # diamond winding-road road sign
 recipe = "signboard"
 params = { kind = "road_sign", plate = "diamond", symbol = "wiggle" }
@@ -105,6 +135,12 @@ params = { kind = "road_sign", plate = "diamond", symbol = "wiggle" }
 id = 0x3D19                    # square no-entry road sign
 recipe = "signboard"
 params = { kind = "road_sign", plate = "square", symbol = "no_entry" }
+
+[[recipe]]
+id = 0x3D1A                    # pharmacy mortar and pestle (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "logo_board", style = "pharmacy" }
 
 [[recipe]]
 id = 0x3D22                    # shield route number road sign
@@ -152,9 +188,39 @@ recipe = "signboard"
 params = { kind = "road_sign", plate = "dome", symbol = "number" }
 
 [[recipe]]
+id = 0x3D33                    # plain grey panel (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "logo_board", style = "panel" }
+
+[[recipe]]
 id = 0x3D3A                    # diamond merging-traffic road sign
 recipe = "signboard"
 params = { kind = "road_sign", plate = "diamond", symbol = "merge" }
+
+[[recipe]]
+id = 0x3D3D                    # motel blade (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "arrow_blade", style = "bed" }
+
+[[recipe]]
+id = 0x3D3E                    # diner blade with an arrow (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "arrow_blade", style = "fork" }
+
+[[recipe]]
+id = 0x3D3F                    # filling-station blade (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "arrow_blade", style = "pump" }
+
+[[recipe]]
+id = 0x3D40                    # tapered hotel blade (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "arrow_blade", style = "wedge" }
 
 [[recipe]]
 id = 0x3D44                    # square no U-turn road sign
@@ -188,15 +254,69 @@ recipe = "signboard"
 params = { kind = "street_name" }
 
 [[recipe]]
+id = 0x3D54                    # archery target on two legs (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "target", style = "archery" }
+
+[[recipe]]
+id = 0x3D55                    # giant thumbs-up (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "hand", style = "thumb", front = "e" }
+
+[[recipe]]
 id = 0x3D56                    # winged totem pole (#3449)
 recipe = "signboard"
 yaw = 0
 params = { kind = "totem", style = "paired", colours = "tan" }
 
 [[recipe]]
+id = 0x3D57                    # winged totem pole, sage (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "totem", style = "paired", colours = "sage" }
+
+[[recipe]]
+id = 0x3D58                    # winged totem pole, moss (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "totem", style = "paired", colours = "moss" }
+
+[[recipe]]
+id = 0x3D59                    # crowned totem pole, red (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "totem", style = "crowned", colours = "crimson" }
+
+[[recipe]]
+id = 0x3D5A                    # toxic warning board (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "roadside_board", style = "hazard" }
+
+[[recipe]]
 id = 0x3D5B                    # diamond bend-left road sign
 recipe = "signboard"
 params = { kind = "road_sign", plate = "diamond", symbol = "bend_left" }
+
+[[recipe]]
+id = 0x3D60                    # huge pointing hand, finger east (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "hand", style = "point", front = "e" }
+
+[[recipe]]
+id = 0x3D61                    # giant pointing hand, finger west (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "hand", style = "point", front = "w" }
+
+[[recipe]]
+id = 0x3D62                    # huge pointing hand, finger west (#3449)
+recipe = "signboard"
+yaw = 0
+params = { kind = "hand", style = "point", front = "w" }
 
 [[recipe]]
 id = 0x3F38                    # green scoreboard on two tall legs with pennants (#2341)

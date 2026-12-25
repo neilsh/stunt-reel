@@ -59,7 +59,7 @@ const HANDLE: [[f32; 2]; 10] = [
 const DIAMOND: [[f32; 2]; 4] = [[0.50, 0.86], [0.535, 0.905], [0.50, 0.95], [0.465, 0.905]];
 
 /// Builds the roadside board into `m`.
-pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model, _style: super::Style) {
     // The posts first, so they stand even on a small budget.
     for x in [[0.12f32, 0.17], [0.83, 0.88]] {
         add_taper(

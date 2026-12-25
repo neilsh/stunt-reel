@@ -314,9 +314,15 @@ fn add_wing_paint(
 }
 
 /// Builds the totem into `m` in `scheme`'s colours.
-pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model, scheme: Scheme) {
+pub(super) fn build(
+    bounds: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    scheme: Scheme,
+    _style: super::Style,
+) {
     let cols = match scheme {
-        Scheme::Tan => SchemeColours {
+        Scheme::Tan | Scheme::Sage | Scheme::Moss | Scheme::Crimson => SchemeColours {
             cedar: CEDAR,
             dark_cedar: swatch::DARK_WOOD,
             teal: swatch::BLUE,

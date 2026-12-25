@@ -16,8 +16,12 @@ use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::{rod, taper_box};
 
+mod arrow_blade;
+mod braced_board;
 mod hand;
+mod logo_board;
 mod roadside;
+mod target;
 mod totem;
 
 /// The signboard recipe.
@@ -53,30 +57,91 @@ pub enum Kind {
     HighwayBoard,
     /// A small A-frame road barrier with a stop octagon on top of `+z`.
     Barricade,
-    /// A peak-topped board on two posts with a cup pictogram and word bars on both faces.
+    /// A board for a roadside business or warning, its `style` saying which.
     RoadsideBoard,
+    /// A tall blade sign with fins and a pictogram, its `style` saying which.
+    ArrowBlade,
+    /// A ringed target braced from behind, its face looking `+z`.
+    Target,
+    /// A thin board or cut-out that carries a mark.
+    LogoBoard,
+    /// A wide framed board on the ground with a leaning brace behind each end and two lamps.
+    BracedBoard,
     /// A giant cuffed hand, its `style` saying the pose, its fingers toward `front`.
     Hand,
     /// A carved totem pole with two pairs of wings, its features toward `+z`.
     Totem,
 }
 
-/// The pose of a hand, or the wing layout of a totem.
+/// Which variant of its kind a hand, totem, board, blade or target is.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Style {
     /// A hand with its forefinger stretched out.
     Point,
+    /// A fist with its thumb standing up.
+    Thumb,
     /// A totem with a long upper pair of wings and a short lower pair.
     Paired,
+    /// A totem with a long pair of wings and a small pale pair near the top.
+    Crowned,
+    /// A roadside board with a cup and word bars, on two posts.
+    Cafe,
+    /// A bar's blade with a cocktail glass on top, on one post.
+    Bar,
+    /// A toxic warning board with a skull, braced from behind.
+    Hazard,
+    /// A motel's blade with swept fins and a bed.
+    Bed,
+    /// A diner's blade with an arrow and cutlery.
+    Fork,
+    /// A filling station's blade with square tiles.
+    Pump,
+    /// A hotel's tapered blade with side fins.
+    Wedge,
+    /// A flat bull's-eye board with a wedge behind it.
+    Bullseye,
+    /// A round archery target on two legs, with arrows in it.
+    Archery,
+    /// A tall board with a company mark.
+    Mark,
+    /// A pharmacy's cut-out mortar and pestle.
+    Pharmacy,
+    /// A plain grey panel.
+    Panel,
+    /// A braced board with a panel of pale bars.
+    Notice,
+    /// A braced empty frame with torn scraps.
+    Torn,
+}
+
+impl Style {
+    /// The kind of prop that draws this style.
+    const fn kind(self) -> Kind {
+        match self {
+            Self::Point | Self::Thumb => Kind::Hand,
+            Self::Paired | Self::Crowned => Kind::Totem,
+            Self::Cafe | Self::Bar | Self::Hazard => Kind::RoadsideBoard,
+            Self::Bed | Self::Fork | Self::Pump | Self::Wedge => Kind::ArrowBlade,
+            Self::Bullseye | Self::Archery => Kind::Target,
+            Self::Mark | Self::Pharmacy | Self::Panel => Kind::LogoBoard,
+            Self::Notice | Self::Torn => Kind::BracedBoard,
+        }
+    }
 }
 
 /// The colour scheme of a totem.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Scheme {
-    /// Tan wood, grey-green upper wings and red lower wings.
+    /// Warm cedar with blue paint.
     Tan,
+    /// Pale sage wood.
+    Sage,
+    /// Dark moss-green wood.
+    Moss,
+    /// Red-painted wood.
+    Crimson,
 }
 
 /// The shape of a road sign's plate.
@@ -152,7 +217,8 @@ pub struct Params {
     /// A road sign's pictogram; required for a road sign and rejected elsewhere.
     #[serde(default)]
     pub symbol: Option<Pictogram>,
-    /// A hand's pose or a totem's wings; required for both and rejected elsewhere.
+    /// The variant of a hand, totem, roadside board, blade, target, logo board or braced board;
+    /// required for those and rejected elsewhere.
     #[serde(default)]
     pub style: Option<Style>,
     /// A totem's colour scheme; required for a totem and rejected elsewhere.
@@ -268,9 +334,35 @@ impl Recipe for Signboard {
                 highway_board(bounds, &mut budget, m, p.front.unwrap_or(Side::W));
             }
             Kind::Barricade => barricade(bounds, &mut budget, m),
-            Kind::RoadsideBoard => roadside::build(bounds, &mut budget, m),
-            Kind::Hand => hand::build(bounds, &mut budget, m, p.front.unwrap_or(Side::E)),
-            Kind::Totem => totem::build(bounds, &mut budget, m, p.colours.unwrap_or(Scheme::Tan)),
+            Kind::RoadsideBoard => {
+                roadside::build(bounds, &mut budget, m, p.style.unwrap_or(Style::Cafe));
+            }
+            Kind::ArrowBlade => {
+                arrow_blade::build(bounds, &mut budget, m, p.style.unwrap_or(Style::Bed));
+            }
+            Kind::Target => {
+                target::build(bounds, &mut budget, m, p.style.unwrap_or(Style::Bullseye));
+            }
+            Kind::LogoBoard => {
+                logo_board::build(bounds, &mut budget, m, p.style.unwrap_or(Style::Panel));
+            }
+            Kind::BracedBoard => {
+                braced_board::build(bounds, &mut budget, m, p.style.unwrap_or(Style::Notice));
+            }
+            Kind::Hand => hand::build(
+                bounds,
+                &mut budget,
+                m,
+                p.front.unwrap_or(Side::E),
+                p.style.unwrap_or(Style::Point),
+            ),
+            Kind::Totem => totem::build(
+                bounds,
+                &mut budget,
+                m,
+                p.colours.unwrap_or(Scheme::Tan),
+                p.style.unwrap_or(Style::Paired),
+            ),
         }
     }
 
@@ -322,14 +414,20 @@ impl Recipe for Signboard {
             }
         }
         let styled = matches!(
-            (p.kind, p.style),
-            (Kind::Hand, Some(Style::Point)) | (Kind::Totem, Some(Style::Paired))
+            p.kind,
+            Kind::Hand
+                | Kind::Totem
+                | Kind::RoadsideBoard
+                | Kind::ArrowBlade
+                | Kind::Target
+                | Kind::LogoBoard
+                | Kind::BracedBoard
         );
-        if matches!(p.kind, Kind::Hand | Kind::Totem) && !styled {
-            return Err(RecipeError::invalid("a hand or totem needs its own style"));
+        if styled && p.style.is_none() {
+            return Err(RecipeError::invalid("that kind needs a style"));
         }
-        if p.style.is_some() && !styled {
-            return Err(RecipeError::invalid("style is only for a hand or a totem"));
+        if p.style.is_some_and(|style| style.kind() != p.kind) {
+            return Err(RecipeError::invalid("that style is not for that kind"));
         }
         if p.colours.is_some() != (p.kind == Kind::Totem) {
             return Err(RecipeError::invalid(

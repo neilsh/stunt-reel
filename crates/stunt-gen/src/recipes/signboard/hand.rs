@@ -87,7 +87,13 @@ fn add_tube(
 /// The cuff stands at the `-front` end and the forefingertip at `front`; the sleeve's lower
 /// edge and the lowest curled finger touch the bottom, the thumb's top the top, and the cuff
 /// buttons the two depth faces.
-pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
+pub(super) fn build(
+    bounds: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    front: Side,
+    _style: super::Style,
+) {
     let mirror = front == Side::W;
     // 1. Sleeve, its first ring standing exactly on the cuff end of the box.
     add_tube(
