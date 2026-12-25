@@ -453,9 +453,6 @@ fn mound(paint: Paint) -> OpenModelMesh {
     mesh
 }
 
-// The sand mesas take their shares off `shape-views`' top view (`x` across the page, `+z` up)
-// and side view (`z` across, `+z` right); each is mirrored in `x` by its caller.
-
 #[cfg(test)]
 mod tests {
     use super::*;

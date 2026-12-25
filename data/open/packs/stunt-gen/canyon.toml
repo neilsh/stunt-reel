@@ -1,6 +1,7 @@
 # Desert canyon tiles (#2332, #2333, recipes/canyon/): wide, low tiles of flat-topped rock with
 # open ground between. A far or lower copy takes its near row's kind and seed, so it draws the
-# same rock.
+# same rock, except where the game's own far shape differs: 0x047F (no dam), 0x04A0 (a sill),
+# 0x04A1 (closed) and 0x05E7 (no tunnel).
 
 [[recipe]]
 id = 0x0479                    # two mesas and one long one, split by crossing gorges

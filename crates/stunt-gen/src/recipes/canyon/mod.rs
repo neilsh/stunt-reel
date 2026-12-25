@@ -153,6 +153,8 @@ enum Piece {
     Arch(&'static [Rib]),
     /// A rock mass of any outline.
     Mass(Mass),
+    /// A [`Piece::Mass`] that keeps its corners on a box side where written, under a lip.
+    Pinned(Mass),
     /// A dry pan inside these corners, each `[p, q]`.
     Pan(&'static [[f32; 2]]),
     /// The hill spur surface.
@@ -355,9 +357,10 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             Piece::Mass(tiles::POOL_NORTH),
             Piece::Mass(tiles::POOL_SOUTH),
             Piece::Water(&[[1.00, 0.65], [0.70, 0.70], [0.70, 0.45], [1.00, 0.45]]),
+            // Up to where the seed puts the north butte's wall, foot and water line, on the side.
             Piece::Lip(
-                [[1.00, 0.50], [1.00, 0.65]],
-                [[1.00, 0.50], [1.00, 0.65]],
+                [[1.00, 0.50], [1.00, 0.645_747]],
+                [[1.00, 0.50], [1.00, 0.645_025]],
                 [1.0, 0.0],
             ),
             Piece::Stones(&[
@@ -446,10 +449,10 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             }]),
         ],
         Kind::GorgeDam => &[
-            Piece::Mass(tiles::GORGE_NW),
-            Piece::Mass(tiles::GORGE_NE),
-            Piece::Mass(tiles::GORGE_SW),
-            Piece::Mass(tiles::GORGE_SE),
+            Piece::Pinned(tiles::GORGE_NW),
+            Piece::Pinned(tiles::GORGE_NE),
+            Piece::Pinned(tiles::GORGE_SW),
+            Piece::Pinned(tiles::GORGE_SE),
             Piece::Water(&tiles::GORGE_WATER),
             Piece::Lip(
                 [[0.22, 1.00], [0.76, 1.00]],
@@ -469,10 +472,10 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             Piece::Dam,
         ],
         Kind::GorgePool => &[
-            Piece::Mass(tiles::GORGE_NW),
-            Piece::Mass(tiles::GORGE_NE),
-            Piece::Mass(tiles::GORGE_SW),
-            Piece::Mass(tiles::GORGE_SE),
+            Piece::Pinned(tiles::GORGE_NW),
+            Piece::Pinned(tiles::GORGE_NE),
+            Piece::Pinned(tiles::GORGE_SW),
+            Piece::Pinned(tiles::GORGE_SE),
             Piece::Water(&tiles::GORGE_WATER),
             Piece::Lip(
                 [[0.22, 1.00], [0.76, 1.00]],
@@ -496,9 +499,9 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             ),
         ],
         Kind::EdgePool => &[
-            Piece::Mass(tiles::EDGE_NORTH),
-            Piece::Mass(tiles::EDGE_SOUTH),
-            Piece::Mass(tiles::EDGE_SADDLE),
+            Piece::Pinned(tiles::EDGE_NORTH),
+            Piece::Pinned(tiles::EDGE_SOUTH),
+            Piece::Pinned(tiles::EDGE_SADDLE),
             Piece::Water(&[[0.00, 0.40], [0.50, 0.40], [0.50, 0.62], [0.00, 0.62]]),
             Piece::Lip(
                 [[0.00, 0.40], [0.00, 0.60]],
@@ -507,8 +510,8 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             ),
         ],
         Kind::Inlet => &[
-            Piece::Mass(tiles::INLET_WEST),
-            Piece::Mass(tiles::INLET_EAST),
+            Piece::Pinned(tiles::INLET_WEST),
+            Piece::Pinned(tiles::INLET_EAST),
             Piece::Water(&[
                 [0.20, 0.00],
                 [0.80, 0.00],
@@ -671,7 +674,8 @@ impl Piece {
         match self {
             Self::Mesa(cuts) => mesa(b, cuts, rng),
             Self::Arch(ribs) => arch(b, ribs, rng),
-            Self::Mass(mass) => tiles::mass(b, &mass, rng),
+            Self::Mass(mass) => tiles::mass(b, &mass, false, rng),
+            Self::Pinned(mass) => tiles::mass(b, &mass, true, rng),
             Self::Pan(ring) => tiles::pan(b, ring),
             Self::Spur => hills::spur(b, rng),
             Self::Water(ring) => features::water(b, ring),
@@ -1045,6 +1049,8 @@ mod tests {
             recipe_case("shoulder_cliff", "{ kind = \"shoulder_cliff\" }"),
             recipe_case("slant_cliff", "{ kind = \"slant_cliff\" }"),
             recipe_case("pool_basin", "{ kind = \"pool_basin\" }"),
+            recipe_case("pool_outlet", "{ kind = \"pool_outlet\" }"),
+            recipe_case("pool_sill", "{ kind = \"pool_sill\" }"),
             recipe_case("mesa_ramp", "{ kind = \"mesa_ramp\" }"),
             recipe_case("mesa_ramp_turned", "{ kind = \"mesa_ramp_turned\" }"),
             recipe_case("mesa_step", "{ kind = \"mesa_step\" }"),
@@ -1066,6 +1072,23 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn the_cliff_kinds_differ_from_each_other() {
+        let kinds = [
+            Kind::CleftRidge,
+            Kind::CappedCrag,
+            Kind::ApronCliff,
+            Kind::PointCliff,
+            Kind::ShoulderCliff,
+            Kind::SlantCliff,
+        ];
+        for (i, &a) in kinds.iter().enumerate() {
+            for &b in kinds.iter().skip(i + 1) {
+                assert_ne!(triangles(a, 7), triangles(b, 7), "{a:?} draws {b:?}");
+            }
+        }
     }
 
     #[test]
@@ -1141,7 +1164,7 @@ mod tests {
                         piece.model(b, &mut rng);
                         continue;
                     };
-                    let ring = tiles::walls(b, mass, &mut rng, &mut Model::new());
+                    let ring = tiles::walls(b, mass, false, &mut rng, &mut Model::new());
                     let roof = tiles::roof_triangles(&ring);
                     let covered: f32 = roof.iter().map(|tri| area(tri)).sum();
                     let whole = area(&ring);
@@ -1338,7 +1361,7 @@ mod tests {
         let b = Box3::from_size(TILE).expect("a valid box");
         for seed in 0..20 {
             let mut rng = Rng::new(seed, "rock");
-            let ring = tiles::walls(b, &SQUARE, &mut rng, &mut Model::new());
+            let ring = tiles::walls(b, &SQUARE, false, &mut rng, &mut Model::new());
             let want =
                 [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]].map(|[p, q]| point(b, p, q, 1.0));
             assert_eq!(ring, want, "seed {seed}");

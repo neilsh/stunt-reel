@@ -21,7 +21,7 @@ pub(super) struct Mass {
     pub(super) fold: f32,
     /// Whether its top stays [`TOP`] where it slopes, rather than wall rock.
     pub(super) capped: bool,
-    /// Whether its corners on a box side stay where written, and its side walls stay plain.
+    /// Whether its box-side coordinates stay on the side, and its side walls stay plain.
     pub(super) flush: bool,
 }
 
@@ -60,15 +60,25 @@ fn vertical(col: &Col) -> bool {
         .all(|(a, b)| a.to_bits() == b.to_bits())
 }
 
-/// A mass as the seed draws it: its walls, and the ring of its rim.
-pub(super) fn walls(b: Box3, mass: &Mass, rng: &mut Rng, model: &mut Model) -> Vec<[f32; 3]> {
-    // A corner on a side stays put both ways, so a lip can meet its wall without overlapping it.
+/// A mass as the seed draws it: its walls, and the ring of its rim. A `pinned` flush mass's
+/// corners on a box side stay put both ways, so a lip can meet its walls without overlapping them.
+pub(super) fn walls(
+    b: Box3,
+    mass: &Mass,
+    pinned: bool,
+    rng: &mut Rng,
+    model: &mut Model,
+) -> Vec<[f32; 3]> {
     let on_side = |v: f32| v.to_bits() == 0.0f32.to_bits() || v.to_bits() == 1.0f32.to_bits();
     let mut nudge = |at: [f32; 2]| {
-        let held = mass.flush && at.into_iter().any(on_side);
+        let held = pinned && at.into_iter().any(on_side);
         at.map(|v| {
             let nudged = (v + rng.range(-JITTER, JITTER)).clamp(0.0, 1.0);
-            if held { v } else { nudged }
+            if mass.flush && (held || on_side(v)) {
+                v
+            } else {
+                nudged
+            }
         })
     };
     let cols: Vec<Col> = mass
@@ -130,9 +140,9 @@ pub(super) fn walls(b: Box3, mass: &Mass, rng: &mut Rng, model: &mut Model) -> V
 }
 
 /// The mass in faceted wall rock under one dark top.
-pub(super) fn mass(b: Box3, mass: &Mass, rng: &mut Rng) -> Model {
+pub(super) fn mass(b: Box3, mass: &Mass, pinned: bool, rng: &mut Rng) -> Model {
     let mut model = Model::new();
-    let ring = walls(b, mass, rng, &mut model);
+    let ring = walls(b, mass, pinned, rng, &mut model);
     // Only a slope this mass leaves uncapped asks: at full height, not merely near it.
     let level = 0.999 * b.size()[1];
     let floor = b.point_at([0.5, 0.0, 0.5])[1];
