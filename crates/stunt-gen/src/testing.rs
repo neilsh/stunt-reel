@@ -371,7 +371,7 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
             // The made-up boxes check overhang alone: a short model is its row's business.
             let rule = SizeRule {
                 off: [Some([0.0, 1.0 + FREE]); 3],
-                flat: false,
+                flat,
             };
             let faults = size_faults(mesh, site.size, &rule);
             assert!(
