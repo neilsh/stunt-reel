@@ -165,6 +165,7 @@ impl Recipe for Cloud {
     const NAME: &'static str = "cloud";
     /// Three puffs of eight corners.
     const FLOOR: u32 = 234;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -174,6 +175,7 @@ impl Recipe for Cloud {
         let mut rng = site.rng("cloud");
         let mirror = rng.chance(0.5);
         let mut budget = Budget(site.budget.min(MOST_TRIS));
+        let mut puffs = Vec::new();
         for i in 0..usize::from(p.lobes) {
             let row = match p.kind {
                 Kind::Bank => BANK.get(i).copied(),
@@ -202,18 +204,36 @@ impl Recipe for Cloud {
                 Kind::Bank => (base + BANK_BAND * (top - base), &BELLY, &DOME),
                 Kind::Layer => (LAYER_BAND, &FOOT, &CROWN),
             };
-            let (solid, colours) = puff(
-                b,
-                Puff {
-                    at: [if mirror { 1.0 - cx } else { cx }, cz],
-                    half: [rx, rz],
-                    base,
-                    band,
-                    top,
-                    under,
-                    over,
-                },
-            );
+            puffs.push(Puff {
+                at: [if mirror { 1.0 - cx } else { cx }, cz],
+                half: [rx, rz],
+                base,
+                band,
+                top,
+                under,
+                over,
+            });
+        }
+        // The row of puffs spans the box's width.
+        let widest = |p: &Puff| {
+            p.under
+                .iter()
+                .chain(p.over)
+                .map(|r| r.1)
+                .fold(0.0, f32::max)
+        };
+        let lo = puffs
+            .iter()
+            .map(|p| p.at[0] - p.half[0] * widest(p))
+            .fold(1.0, f32::min);
+        let hi = puffs
+            .iter()
+            .map(|p| p.at[0] + p.half[0] * widest(p))
+            .fold(0.0, f32::max);
+        for mut p in puffs {
+            p.at[0] = (p.at[0] - lo) / (hi - lo);
+            p.half[0] /= hi - lo;
+            let (solid, colours) = puff(b, p);
             let mut child = Model::new();
             child.add_painted(solid, colours, Look::Gouraud);
             m.try_add(&mut budget, child);

@@ -526,14 +526,70 @@ fn level_paint(paint: Paint) -> Option<Colour> {
     }
 }
 
+/// The shares of its own drawing a car or road kind reaches: `[y0, y1, z0, x0, x1]`.
+fn drawn(p: &Params) -> Option<[f32; 5]> {
+    let has = |f| p.features.contains(&f);
+    let (y1, z0) = match p.kind {
+        Kind::Sedan if has(Feature::TaxiSign) => (0.97, 0.0),
+        Kind::Sedan if has(Feature::LightBar) => (0.95, 0.0),
+        Kind::Sedan | Kind::Limo => (0.86, 0.0),
+        Kind::Wagon if has(Feature::LightBar) => (0.93, 0.0),
+        Kind::Wagon => (0.845, 0.0),
+        Kind::Sports => (0.715, 0.0),
+        Kind::Supercar => (0.60, 0.0),
+        Kind::Van if has(Feature::LightBar) => (0.95, 0.062),
+        Kind::Van => (0.86, 0.062),
+        Kind::StepVan => (if has(Feature::RoofMark) { 0.91 } else { 0.893 }, 0.122),
+        Kind::Motorhome => (0.89, 0.032),
+        Kind::Jeep => (0.879, 0.0),
+        Kind::FoodTruck => (0.89, 0.102),
+        Kind::Pickup if has(Feature::LightBar) => (0.88, 0.04),
+        Kind::Pickup => (0.78, 0.04),
+        Kind::Bus => (0.88, 0.082),
+        Kind::Combine => (0.962, 0.08),
+        Kind::Backhoe => (0.88, 0.0),
+        Kind::Tractor => (0.90, 0.042),
+        Kind::Dozer => return Some([0.10, 0.98, 0.054, -0.02, 1.02]),
+        _ => return None,
+    };
+    let [x0, x1] = match p.kind {
+        Kind::Sports if has(Feature::RearFins) => [0.069, 0.931],
+        Kind::Sports => [0.09, 0.91],
+        Kind::FoodTruck if !has(Feature::Open) => [0.09, 0.88],
+        _ => [0.0, 1.0],
+    };
+    Some([0.0, y1, z0, x0, x1])
+}
+
 impl Recipe for Vehicle {
     const NAME: &'static str = "vehicle";
     const FLOOR: u32 = 200;
     type Params = Params;
 
+    fn fit(p: &Params) -> FitMode {
+        if drawn(p).is_some() {
+            FitMode::Exact
+        } else {
+            FitMode::Stretch
+        }
+    }
+
     fn build(p: &Params, site: &Site, m: &mut Model) {
         let (size, frame) = body::heading(site.size, p.front);
-        let local_box = Box3::from_size(size).unwrap_or_else(|_| Box3::unit());
+        let whole = Box3::from_size(size).unwrap_or_else(|_| Box3::unit());
+        let local_box = match drawn(p) {
+            Some([y0, y1, z0, x0, x1]) => {
+                let at = |a: f32, lo: f32, hi: f32, axis: usize| {
+                    whole.min()[axis] + (a - lo) / (hi - lo) * size[axis]
+                };
+                Box3::from_min_max(
+                    [at(0.0, x0, x1, 0), at(0.0, y0, y1, 1), at(0.0, z0, 1.0, 2)],
+                    [at(1.0, x0, x1, 0), at(1.0, y0, y1, 1), at(1.0, z0, 1.0, 2)],
+                )
+                .unwrap_or(whole)
+            }
+            None => whole,
+        };
         let paint = p.paint.colour();
         let cx = Cx {
             b: local_box,

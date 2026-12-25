@@ -149,6 +149,7 @@ impl Species {
 impl Recipe for Tree {
     const NAME: &'static str = "tree";
     const FLOOR: u32 = 60;
+    const FIT: FitMode = FitMode::Exact;
     type Params = TreeParams;
 
     fn build(p: &TreeParams, site: &Site, m: &mut Model) {
@@ -344,6 +345,29 @@ fn afford(b: Budget, cost: u32, want: u8) -> usize {
     usize::try_from((b.left() / cost.max(1)).clamp(1, u32::from(want))).unwrap_or(1)
 }
 
+/// Spreads `cells` over the crown's box: its sides, its top, and its foot when `foot`.
+fn fill(cells: &mut [([f32; 3], [f32; 3])], bounds: Box3, bare: f32) {
+    let (lo, hi) = (at(bounds, [0.0, bare, 0.0]), at(bounds, [1.0; 3]));
+    for a in 0..3 {
+        let mut from = cells.iter().map(|c| c.0[a]).fold(f32::INFINITY, f32::min);
+        let to = cells
+            .iter()
+            .map(|c| c.1[a])
+            .fold(f32::NEG_INFINITY, f32::max);
+        if a == 1 && bare > 0.0 {
+            from = lo[1];
+        }
+        if to - from <= 1e-6 {
+            continue;
+        }
+        let k = (hi[a] - lo[a]) / (to - from);
+        for c in cells.iter_mut() {
+            c.0[a] = lo[a] + (c.0[a] - from) * k;
+            c.1[a] = lo[a] + (c.1[a] - from) * k;
+        }
+    }
+}
+
 /// Balls filling the boxes `cells` (each a least and greatest corner, metres), each with its
 /// tier from the budget, lumpy, shaded by `canopy`.
 fn balls(
@@ -406,6 +430,7 @@ fn round(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, lobe
             [0, 1, 2].map(|a| centre[a] + half[a]),
         ));
     }
+    fill(&mut cells, bounds, bare);
     balls(m, b, t, &cells, crown, 0);
 }
 
@@ -505,6 +530,7 @@ fn poplar(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, lob
         );
         cells.push((lo, hi));
     }
+    fill(&mut cells, bounds, bare);
     balls(m, b, t, &cells, crown, 0);
 }
 
@@ -531,6 +557,7 @@ fn clump(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, lobes: u8) {
     }
     let [w, h, l] = bounds.size();
     let canopy = Canopy::new([0.0, 0.0, 0.0], [w / 2.0, h, l / 2.0]);
+    fill(&mut cells, bounds, 0.0);
     balls(m, b, t, &cells, canopy, 0);
 }
 
@@ -543,6 +570,37 @@ fn palm(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, frond
     // A frond is two strip segments seen from both sides.
     let frond_cost = 6;
     let lean = [shape.range(-0.12, 0.12) * w, shape.range(-0.12, 0.12) * l];
+    let left = Budget(b.left().saturating_sub(if b.left() >= trunk_cost {
+        trunk_cost
+    } else {
+        0
+    }));
+    let n = afford(left, frond_cost, fronds);
+    let spin = shape.range(0.0, TAU / n as f32);
+    let mut tips: Vec<[f32; 2]> = (0..n)
+        .map(|k| {
+            let (s, c) = (spin + TAU * k as f32 / n as f32).sin_cos();
+            let reach = shape.range(0.85, 1.0);
+            [c * w / 2.0 * reach, s * l / 2.0 * reach]
+        })
+        .collect();
+    // Tips on each side of the trunk top spread out until the farthest meets that side.
+    for (i, half) in [w / 2.0, l / 2.0].into_iter().enumerate() {
+        let from = lean[i];
+        let lo = tips.iter().map(|t| t[i]).fold(0.0, f32::min);
+        let hi = tips.iter().map(|t| t[i]).fold(0.0, f32::max);
+        for t in &mut tips {
+            let k = if t[i] > from {
+                (half - from) / (hi - from)
+            } else {
+                (half + from) / (from - lo)
+            };
+            t[i] = from + (t[i] - from) * k;
+        }
+    }
+    // A frond's middle is its highest point: the tallest one meets the box's top.
+    let span = |t: [f32; 2]| (t[0] - lean[0]).hypot(t[1] - lean[1]);
+    let bare = 1.0 - 0.15 * 0.45 * tips.iter().map(|t| span(*t)).fold(0.0, f32::max) / h;
     let top = [lean[0], bare * h, lean[1]];
     if b.left() >= trunk_cost {
         let r0 = 0.08 * w.min(l);
@@ -564,17 +622,13 @@ fn palm(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, frond
             look,
         );
     }
-    let n = afford(*b, frond_cost, fronds);
     let canopy = Canopy::new(top, [w / 2.0, (h * 0.35).max(1e-3), l / 2.0]);
-    let spin = shape.range(0.0, TAU / n as f32);
-    for k in 0..n {
+    for (k, far) in tips.into_iter().enumerate() {
         if b.left() < frond_cost {
             break;
         }
         let a = spin + TAU * k as f32 / n as f32;
         let (s, c) = a.sin_cos();
-        let reach = shape.range(0.85, 1.0);
-        let far = [c * w / 2.0 * reach, s * l / 2.0 * reach];
         let span = ((far[0] - top[0]).powi(2) + (far[1] - top[2]).powi(2)).sqrt();
         // Fronds rise gently to their middle and droop to the tip: level, not a fan.
         let tip = [

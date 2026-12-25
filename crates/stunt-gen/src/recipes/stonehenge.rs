@@ -125,15 +125,21 @@ pub struct Params {
 impl Recipe for Stonehenge {
     const NAME: &'static str = "stonehenge";
     const FLOOR: u32 = 88;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         let [w, h, l] = site.size;
-        let plan = Plan { w, l };
+        let plain = Plan {
+            w,
+            l,
+            grow: [1.0; 2],
+            shift: [0.0; 2],
+        };
         let mut budget = site.budget();
         // An arc drops its lintels before it draws nothing.
         for (rough, capped) in [(true, true), (false, true), (false, false)] {
-            let stones = match p.kind {
+            let draw = |plan: Plan| match p.kind {
                 Kind::Upright => match p.style {
                     Some(Style::Tapered) => tapered(site, plan, h, rough),
                     _ => slab(p.lie.unwrap_or(Lie::Z), site, plan, h, rough),
@@ -154,6 +160,20 @@ impl Recipe for Stonehenge {
                 Kind::Fallen => fallen(p, site, plan, h, rough),
                 Kind::Pointed => pointed(p.sides.unwrap_or(5), site, plan, h, rough),
             };
+            let mut plan = plain;
+            let mut stones = draw(plan);
+            for _ in 0..2 {
+                let Some(b) = stones.bounds() else { break };
+                for (i, (axis, side)) in [(0, w), (2, l)].into_iter().enumerate() {
+                    // A stone keeps its thickness, so only the plan's own share of the span moves.
+                    let span = b.max()[axis] - b.min()[axis];
+                    let laid = side * plan.grow[i];
+                    let k = ((laid + side - span) / laid).max(0.5);
+                    plan.grow[i] *= k;
+                    plan.shift[i] = plan.shift[i] * k - f32::midpoint(b.min()[axis], b.max()[axis]);
+                }
+                stones = draw(plan);
+            }
             if m.try_add(&mut budget, stones) {
                 return;
             }
@@ -212,12 +232,17 @@ impl Recipe for Stonehenge {
 struct Plan {
     w: f32,
     l: f32,
+    grow: [f32; 2],
+    shift: [f32; 2],
 }
 
 impl Plan {
     /// The `[x, z]` metres of `(u, v)`.
     fn at(self, u: f32, v: f32) -> [f32; 2] {
-        [(0.5 - u) * self.w, (0.5 - v) * self.l]
+        [
+            (0.5 - u) * self.w * self.grow[0] + self.shift[0],
+            (0.5 - v) * self.l * self.grow[1] + self.shift[1],
+        ]
     }
 }
 
