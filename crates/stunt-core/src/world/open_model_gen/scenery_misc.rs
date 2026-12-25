@@ -1,4 +1,4 @@
-//! Generators for the poles, decks, signs and rubble of issue #2154, each a table of slabs laid
+//! Generators for the poles, decks and signs of issue #2154, each a table of slabs laid
 //! out as the prop sheet's top view shows the original (`u` across, `v` down), with heights as
 //! its side view shows them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 

@@ -1,8 +1,8 @@
 //! Spire crags: standing rocks by layout — a snow-capped mountain, a leaning horn, a
 //! flat-topped mesa, scattered spikes, shards, twin masses, blades, a jagged group and a
 //! cluster. Each piece is a [`Rock`] standing on the floor, drawn from its own stream.
-//! Every piece over 0.25 high uses the pointed profile; smaller ground rubble keeps the
-//! domed profile.
+//! Pieces over 0.25 high use the pointed profile, but for the flat-topped mesa; that and
+//! the smaller ground rubble keep the domed profile.
 
 use super::Layout;
 use crate::parts::rock::{Profile, Rock, rock, tones};
@@ -78,8 +78,8 @@ const CAPPED: &[Rock<'_>] = &[
     },
 ];
 
-/// The horn layout's pieces, chosen by eye: a 7-corner main rock at full height reaching
-/// `p = 0`, `p = 1`, `q = 0` and `q = 1`, with its off-centre summit leaning east, and a
+/// The horn layout's pieces, chosen by eye: a 7-corner main rock at full height spanning
+/// `p` 0.02..1.0 and `q` 0.02..1.0, with its off-centre summit leaning east, and a
 /// 5-corner shoulder on its north-east flank at height 0.55.
 const HORN: &[Rock<'_>] = &[
     Rock {

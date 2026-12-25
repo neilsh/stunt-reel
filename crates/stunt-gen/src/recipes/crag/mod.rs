@@ -1,5 +1,5 @@
-//! The crag recipe: a field boulder, a sloping ledge surface beside a water strip, a
-//! sloping wedge surface beside a road, and standing rock spires by layout.
+//! The crag recipe: boulders, rock banks (ledges, wedges and ridges, some turf-topped or
+//! beside water), bored tunnel mountains, standing spires and a distant army camp.
 
 mod banks;
 mod bored;
@@ -144,7 +144,7 @@ pub enum Feature {
     Water,
     /// Snow on the upper faces of a spires layout.
     Snow,
-    /// Turf over the crag's top (a turf wedge top, a ridge wall's strip, a fin's crest).
+    /// Turf over the crag's top (a turf wedge's top, a ridge wall's strip).
     Turf,
     /// The narrow turf crest of a ridge fin.
     Strip,
@@ -240,6 +240,7 @@ impl Recipe for Crag {
                 }
             }
         }
+        m.ground(GroundKind::Grass, |c| c == banks::turf().0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
@@ -301,6 +302,18 @@ impl Recipe for Crag {
                 "this feature is not available for this kind and layout",
             ));
         }
+        // These layouts always paint their turf, so the row says so.
+        let required = match (p.kind, p.layout) {
+            (Kind::Wedge, Some(Layout::TurfEnd | Layout::TurfBank))
+            | (Kind::Ridge, Some(Layout::Wall)) => Some(Feature::Turf),
+            (Kind::Ridge, Some(Layout::Strip)) => Some(Feature::Strip),
+            _ => None,
+        };
+        if required.is_some_and(|f| !p.features.contains(&f)) {
+            return Err(RecipeError::invalid(
+                "this layout needs its turf or strip feature",
+            ));
+        }
         Ok(())
     }
 }
@@ -323,8 +336,8 @@ pub(super) fn stone(
     m.try_add(budget, child);
 }
 
-/// Masonry: pink-grey dressed stone, picked by eye.
-pub(super) const MASONRY: Colour = Colour::hex(0x8c_7c_7a);
+/// Masonry: brown dressed stone, picked by eye; its tones stay one hue apart from the grey rock.
+pub(super) const MASONRY: Colour = Colour::hex(0xa0_78_60);
 
 /// One masonry block: a prism over `outline` from `span[0]` to `span[1]`, painted in
 /// masonry tones from its own stream `stream`, added when `budget` can pay for it.
@@ -367,6 +380,7 @@ mod tests {
     use super::*;
     use crate::parts::rock::{prism, surface};
     use crate::solid::{dot, facet};
+    use crate::testing::row_mesh;
 
     /// Every spires layout, in row order.
     const SPIRES_LAYOUTS: [Layout; 11] = [
@@ -971,5 +985,31 @@ mod tests {
             total += wound_consistently(&solid);
         }
         assert!(total > 0);
+    }
+
+    /// Every row of the committed pack, built in a unit-sized box, has no two differently
+    /// coloured faces sharing a plane where they overlap.
+    #[test]
+    fn no_faces_of_different_colours_share_a_plane() {
+        use crate::test_overlap::coplanar_colour_overlaps;
+        let pack = include_str!("../../../../../data/open/packs/stunt-gen/crag.toml");
+        let mut hits = Vec::new();
+        for row in pack.split("[[recipe]]").skip(1) {
+            let id = row
+                .split("id = ")
+                .nth(1)
+                .and_then(|v| v.get(..6))
+                .unwrap_or_default();
+            let params = row
+                .lines()
+                .find_map(|l| l.strip_prefix("params = "))
+                .unwrap_or_default();
+            let mesh = row_mesh::<Crag>(params, [64.0, 32.0, 64.0], 1, 2000);
+            let found = coplanar_colour_overlaps(&mesh, 0.05);
+            if !found.is_empty() {
+                hits.push(format!("{id}: {} {}", found.len(), found[0]));
+            }
+        }
+        assert!(hits.is_empty(), "{hits:#?}");
     }
 }

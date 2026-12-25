@@ -59,10 +59,10 @@ fn tent(b: Box3, p0: f32, p1: f32, q0: f32, q1: f32, top: f32) -> Solid {
 /// The distant army camp, drawn whole within 200 triangles: a hangar with a gabled roof
 /// at `p` 0.03..0.28, `q` 0.78..0.94 (walls to 0.30 of the height, ridge at 0.48); three
 /// armoured vehicles in a row at `p` 0.33..0.66, `q` 0.81..0.89 (hulls to 0.32, turrets
-/// to 0.46); five square pads in a diamond at `p` 0.74..1.0, `q` 0.62..1.0 (flat, at 0.02,
+/// to 0.46); five square pads in a diamond at `p` 0.74..1.0, `q` 0.62..0.98 (flat, at 0.02,
 /// in a darker olive); a 2×2 grid of ridge tents at `p` 0.33..0.57, `q` 0.57..0.73
 /// (ridges at 0.40); and supply truck hulls in two columns, three at `p` 0.07..0.12,
-/// `q` 0.04..0.50 and two at `p` 0.26..0.32, `q` 0.03..0.30 (hulls to 0.34).
+/// `q` 0.04..0.48 and two at `p` 0.26..0.32, `q` 0.03..0.30 (hulls to 0.34).
 pub(super) fn camp(site: &Site, bounds: Box3, budget: &mut Budget, m: &mut Model) {
     item(
         site,
@@ -99,7 +99,7 @@ pub(super) fn camp(site: &Site, bounds: Box3, budget: &mut Budget, m: &mut Model
         (0.87, 0.93),
         (0.87, 0.67),
         (0.77, 0.80),
-        (0.97, 0.80),
+        (0.965, 0.80),
     ] {
         let corners = [
             at(bounds, p - 0.035, q - 0.05, 0.02),

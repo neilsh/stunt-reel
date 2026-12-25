@@ -219,12 +219,18 @@ pub fn surface(
         .collect();
     let at = |[p, q, h]: [f32; 3]| b.point_at([1.0 - p, h, q]);
     // Wind each input triangle upward before subdividing: its children keep the order, so a
-    // steep face that jitter folds past vertical still winds with its neighbours.
-    for t in &mut faces {
-        if facet(t.map(|i| at(pts.get(i).copied().unwrap_or_default())))[1] < 0.0 {
-            t.swap(1, 2);
-        }
-    }
+    // steep face that jitter folds past vertical still winds with its neighbours. Whether it
+    // was turned picks its walls' diagonal, so that follows the order the table declares.
+    let mut turned: Vec<bool> = faces
+        .iter_mut()
+        .map(|t| {
+            let down = facet(t.map(|i| at(pts.get(i).copied().unwrap_or_default())))[1] < 0.0;
+            if down {
+                t.swap(1, 2);
+            }
+            down
+        })
+        .collect();
     for _ in 0..levels {
         let mut counts: HashMap<(usize, usize), usize> = HashMap::new();
         for t in &faces {
@@ -249,6 +255,7 @@ pub fn surface(
             next.extend([[*a, ab, ca], [ab, *b, bc], [ca, bc, *c], [ab, bc, ca]]);
         }
         faces = next;
+        turned = turned.iter().flat_map(|&t| [t; 4]).collect();
     }
     let mut solid = Solid::default();
     for t in &faces {
@@ -266,7 +273,7 @@ pub fn surface(
             *counts.entry(key).or_insert(0) += 1;
         }
     }
-    for t in &faces {
+    for (t, &turned) in faces.iter().zip(&turned) {
         for (x, y) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
             if counts.get(&(x.min(y), x.max(y))) != Some(&1) {
                 continue;
@@ -279,8 +286,13 @@ pub fn surface(
             if hu > 0.0 || hv > 0.0 {
                 let (top_u, top_v) = (at([pu, qu, hu]), at([pv, qv, hv]));
                 let (bot_u, bot_v) = (at([pu, qu, 0.0]), at([pv, qv, 0.0]));
-                push_face(&mut solid, [top_v, top_u, bot_u]);
-                push_face(&mut solid, [top_v, bot_u, bot_v]);
+                if turned {
+                    push_face(&mut solid, [top_v, top_u, bot_u]);
+                    push_face(&mut solid, [top_v, bot_u, bot_v]);
+                } else {
+                    push_face(&mut solid, [top_v, top_u, bot_v]);
+                    push_face(&mut solid, [top_u, bot_u, bot_v]);
+                }
             }
         }
     }

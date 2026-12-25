@@ -1,5 +1,5 @@
-//! Bank crags: the sloping ledge surface beside its water strip, and the sloping wedge
-//! surface beside a road.
+//! Bank crags: ledges, wedges and ridges built from one broken surface each, with water,
+//! turf, masonry or loose stones by layout.
 
 use super::Feature;
 use super::{coping, masonry, stone};
@@ -199,10 +199,15 @@ fn inside_polygon([p, q]: [f32; 2], polygon: &[[f32; 2]]) -> bool {
     inside
 }
 
+/// The turf the banks paint.
+pub(super) fn turf() -> Colour {
+    swatch::GRASS.darker(0.25)
+}
+
 /// Paints every upward face of `solid` whose middle lies inside `polygon` (plan shares)
 /// turf green, in place in `colours`.
 fn paint_turf(solid: &Solid, colours: &mut [[u8; 3]], b: Box3, polygon: &[[f32; 2]]) {
-    let turf = swatch::GRASS.darker(0.25).0;
+    let turf = turf().0;
     let (lo, size) = (b.min(), b.size());
     for (face, colour) in solid.faces.iter().zip(colours.iter_mut()) {
         let corners = solid.corners(*face);
@@ -367,7 +372,6 @@ pub(super) const RIDGE_WALL_POINTS: &[[f32; 3]] = &[
 /// The ridge `wall` triangulation over [`RIDGE_WALL_POINTS`]; the last three triangles are
 /// the turf strip.
 pub(super) const RIDGE_WALL_TRIS: &[[usize; 3]] = &[
-    [0, 1, 2],
     [0, 5, 1],
     [1, 5, 2],
     [2, 6, 5],
@@ -712,7 +716,7 @@ pub(super) fn sea_wall(
         bounds,
         "ledge-sea-wall-south",
         SEA_WALL_SOUTH,
-        [0.0, 1.0],
+        [0.0, 0.93],
         budget,
         m,
     );
@@ -722,7 +726,7 @@ pub(super) fn sea_wall(
         bounds,
         "ledge-sea-wall-east",
         SEA_WALL_EAST,
-        [0.0, 1.0],
+        [0.0, 0.93],
         budget,
         m,
     );
@@ -769,7 +773,7 @@ pub(super) fn spur(site: &Site, bounds: Box3, base: Colour, budget: &mut Budget,
         bounds,
         "wedge-spur-abutment",
         ABUTMENT_OUTLINE,
-        [0.0, 0.45],
+        [0.0, 0.38],
         budget,
         m,
     );

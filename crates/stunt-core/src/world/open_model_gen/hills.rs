@@ -1,9 +1,8 @@
 //! Generators for the distinct hills of issues #2328, #2329 and #2407: peaks, wedges, mesas,
-//! flat patches, canyon rocks and bored fields, each a table of pieces laid out as the prop
+//! flat patches and canyon rocks, each a table of pieces laid out as the prop
 //! sheet's top view shows the original (`u` across, `v` down), with heights as its side and front
 //! views show them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
-use super::geometry::hexahedron;
 use super::scenery_misc::fill_plan;
 use super::scenery_ship::{orient, outward, prism, suffixes};
 use super::{OpenModelMesh, Paint};
@@ -16,23 +15,9 @@ enum Piece {
     /// A star-shaped polygon of `[u, v, height]` corners, upright sides from its lowest corner's
     /// height to each corner's, and a roof fanned up to the apex `[u, v, height]`.
     Peak(&'static [[f32; 3]], [f32; 3], Paint),
-    /// A height field over the grid lines `us` by `vs`, `heights[j][i]` over `(us[i], vs[j])`,
-    /// bored along `v` between `us[i0]` and `us[i1]` (grid lines) up to `top`.
-    Bored(
-        &'static [f32],
-        &'static [f32],
-        &'static [&'static [f32]],
-        Bore,
-        Paint,
-    ),
 }
 
-use Piece::{Bored, Peak, Slab};
-
-/// A bore along `v` through a [`Piece::Bored`] field: its sides as grid-line indices into `us`
-/// and its roof's height; `Bore(0, 0, 0.0)` bores nothing.
-#[derive(Clone, Copy)]
-struct Bore(usize, usize, f32);
+use Piece::{Peak, Slab};
 
 /// The mesh of the hill `name` (less its `:z` and `:t` suffixes), or `None` for another name.
 ///
@@ -50,7 +35,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
                 slab(&mut mesh, points, (low, high), top, paint);
             }
             Peak(points, apex, paint) => peak(&mut mesh, points, apex, paint),
-            Bored(us, vs, heights, bore, paint) => bored(&mut mesh, us, vs, heights, bore, paint),
         }
     }
     fill_plan(&mut mesh);
@@ -110,48 +94,6 @@ fn peak(mesh: &mut OpenModelMesh, points: &[[f32; 3]], [au, av, ah]: [f32; 3], p
         outward(mesh, [p0, q0, q1], inside, paint);
         outward(mesh, [p0, q1, p1], inside, paint);
         outward(mesh, [p1, q1, apex], inside, paint);
-    }
-}
-
-/// Appends the height field `heights` over `us` by `vs` as one column per cell from the ground,
-/// or from the bore's roof over the bore, as `tunnel_mountain` and `tunnel_hill` in
-/// [`super::nature`] build theirs.
-fn bored(
-    mesh: &mut OpenModelMesh,
-    us: &[f32],
-    vs: &[f32],
-    heights: &[&[f32]],
-    Bore(i0, i1, roof): Bore,
-    paint: Paint,
-) {
-    for (vv, rows) in vs.windows(2).zip(heights.windows(2)) {
-        let (&[v0, v1], &[near, far]) = (vv, rows) else {
-            continue;
-        };
-        let cells = us.windows(2).zip(near.windows(2)).zip(far.windows(2));
-        for (i, ((uu, hn), hf)) in cells.enumerate() {
-            let (&[u0, u1], &[h00, h10], &[h01, h11]) = (uu, hn, hf) else {
-                continue;
-            };
-            let low = if (i0..i1).contains(&i) { roof } else { 0.0 };
-            hexahedron(
-                mesh,
-                |hi_u, hi_y, hi_v| {
-                    let top = match (hi_u, hi_v) {
-                        (false, false) => h00,
-                        (true, false) => h10,
-                        (false, true) => h01,
-                        (true, true) => h11,
-                    };
-                    [
-                        if hi_u { u1 } else { u0 },
-                        if hi_y { top } else { low },
-                        if hi_v { v1 } else { v0 },
-                    ]
-                },
-                paint,
-            );
-        }
     }
 }
 
@@ -571,7 +513,7 @@ const TABLE: &[(&str, &[Piece])] = &[
 
 #[cfg(test)]
 mod tests {
-    use super::{Bored, Peak, Slab, TABLE, mesh};
+    use super::{Peak, Slab, TABLE, mesh};
 
     /// The `(min, max)` corners of `name`'s mesh.
     fn bounds(name: &str) -> ([f32; 3], [f32; 3]) {
@@ -603,11 +545,6 @@ mod tests {
                 .map(|p| match *p {
                     Slab(_, _, high, _, _) => high,
                     Peak(points, apex, _) => points.iter().map(|p| p[2]).fold(apex[2], f32::max),
-                    Bored(_, _, heights, _, _) => heights
-                        .iter()
-                        .flat_map(|r| r.iter())
-                        .copied()
-                        .fold(0.0, f32::max),
                 })
                 .fold(0.0f32, f32::max);
             assert!((hi[1] - top).abs() < 1e-5, "{name} keeps its height");
