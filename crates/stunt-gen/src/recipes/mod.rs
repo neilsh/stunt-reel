@@ -26,6 +26,7 @@ pub mod cloud;
 pub mod crag;
 pub mod egg;
 pub mod fence;
+pub mod flag;
 pub mod flat_tile;
 pub mod flyer;
 pub mod gravestone;

@@ -14,7 +14,6 @@
 mod billboards;
 mod buildings;
 mod dock;
-mod flags;
 mod flat_plan;
 mod geometry;
 mod hills;
@@ -28,7 +27,6 @@ mod scenery;
 mod scenery_ground;
 mod scenery_misc;
 mod scenery_ship;
-mod signs;
 mod stadium;
 
 use super::open_model::{OpenModelMesh, crease_normals};
@@ -215,40 +213,7 @@ pub const GENERATORS: &[&str] = &[
     "marker:totem:dark-sage",
     "marker:totem:red",
     "marker:panel",
-    "marker:race-flag:white-black",
-    "marker:race-flag:red-black",
     "marker:billboard:logo",
-    "flag:bands-h:black-red-yellow",
-    "flag:bands-h:green-yellow-red",
-    "flag:bands-h:red-white",
-    "flag:bands-h:red-white-black",
-    "flag:bands-h:yellow-blue-red",
-    "flag:bands-v:black-yellow-red",
-    "flag:bands-v:blue-white-red",
-    "flag:bands-v:blue-yellow",
-    "flag:bands-v:green-white-red",
-    "flag:bands-v:red-white",
-    "flag:bands-v:yellow-white-green",
-    "flag:canton:blue-blue-white",
-    "flag:canton:blue-red-white",
-    "flag:chevron:black-blue-yellow",
-    "flag:cross:blue-yellow",
-    "flag:cross:red-white",
-    "flag:cross:red-white-navy",
-    "flag:diamond:green-yellow-navy",
-    "flag:disc:white-red",
-    "flag:ensign:navy-red-white",
-    "flag:hoist:blue-white-red",
-    "flag:hoist:red-green-black",
-    "flag:hoist:white-red",
-    "flag:plain:red",
-    "flag:pennant:olive",
-    "flag:pennant:red",
-    "flag:pennant:gold",
-    "flag:stripes:white-navy",
-    "flag:triangle:green-red-white-black",
-    "flag:triangle:white-navy-red",
-    "flag:union:navy-white-red",
     "dock:basin:flat",
 ];
 
@@ -362,7 +327,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
             .or_else(|| billboards::mesh(name))
-            .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))

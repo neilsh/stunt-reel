@@ -64,6 +64,9 @@ pub enum Look {
     Emissive(EmissiveMaterial),
     /// As [`Self::Flat`], and the modern look draws these windows on the upright faces.
     Windows(WindowMode),
+    /// As [`Self::Flat`], and the faces take no outline, so fine marks keep their size at a
+    /// distance.
+    Crisp,
 }
 
 impl Look {
@@ -1015,9 +1018,11 @@ fn emit(
         let flat = unit(facet(corners));
         let (paint, normals) = match look {
             Look::NightLit => (NIGHT_FACE_ENTRIES[0], [flat; 3]),
-            Look::Flat | Look::FlatShaded(_) | Look::Emissive(_) | Look::Windows(_) => {
-                (0, [flat; 3])
-            }
+            Look::Flat
+            | Look::FlatShaded(_)
+            | Look::Emissive(_)
+            | Look::Windows(_)
+            | Look::Crisp => (0, [flat; 3]),
             Look::Smooth | Look::Gouraud => (0, vertex_normals),
             Look::Canopy(c) => {
                 let mut n = [[0.0; 3]; 3];
@@ -1047,7 +1052,8 @@ fn emit(
             | Look::Gouraud
             | Look::NightLit
             | Look::Emissive(_)
-            | Look::Windows(_) => [rgb; 3],
+            | Look::Windows(_)
+            | Look::Crisp => [rgb; 3],
         };
         emit_face(mesh, corners, paint, colours, normals);
         if look == Look::Gouraud && face.smooth {
@@ -1061,6 +1067,10 @@ fn emit(
         let upright = flat[1].abs() <= UPRIGHT_COS;
         let mut material = match look {
             Look::Emissive(material) => Some(material),
+            Look::Crisp => Some(EmissiveMaterial {
+                crisp: true,
+                ..EmissiveMaterial::default()
+            }),
             Look::Windows(window) if upright => Some(EmissiveMaterial {
                 window,
                 ..EmissiveMaterial::default()

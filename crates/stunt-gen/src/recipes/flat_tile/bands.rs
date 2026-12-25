@@ -3,6 +3,7 @@
 
 use serde::Deserialize;
 
+use super::Inside;
 use super::plan::{self, P, square};
 use super::road::{Paving, Sides};
 use crate::prelude::*;
@@ -197,6 +198,13 @@ impl TryFrom<String> for Band {
     }
 }
 
+impl Band {
+    /// How many spans, and so gaps, the band has.
+    pub(super) fn span_count(&self) -> usize {
+        self.spans.len()
+    }
+}
+
 /// The tip of a band reaching in to a point `depth` 48ths from `span`'s face: level with a
 /// corner end of the span when an end is a corner of the square, and with its middle otherwise.
 fn tip(span: [u16; 2], depth: u16) -> P {
@@ -225,11 +233,26 @@ fn tip(span: [u16; 2], depth: u16) -> P {
 
 /// The outline of `band`, whose spans open at `mouths`: its spans joined in order, dented in
 /// where two would join along a side, and zigzagged between them with `jag`.
-fn outline(band: &Band, mouths: &[Vec<P>], jag: Option<u32>) -> Vec<P> {
+/// A run of `inside` for band `index` takes the place of its gap's edge.
+fn outline(
+    band: &Band,
+    index: usize,
+    mouths: &[Vec<P>],
+    jag: Option<u32>,
+    inside: Option<Inside>,
+) -> Vec<P> {
+    let run = |gap| {
+        let i = inside?;
+        i.run(index, gap)
+    };
     let mut outline = Vec::new();
     let count = mouths.len();
     for (i, mouth) in mouths.iter().enumerate() {
         outline.extend_from_slice(mouth);
+        if let Some(points) = run(i) {
+            outline.extend_from_slice(points);
+            continue;
+        }
         let next = mouths.get(i + 1).or_else(|| mouths.first());
         let (Some(&from), Some(&to)) = (mouth.last(), next.and_then(|m| m.first())) else {
             continue;
@@ -247,6 +270,10 @@ fn outline(band: &Band, mouths: &[Vec<P>], jag: Option<u32>) -> Vec<P> {
     let [mouth] = mouths else {
         return outline;
     };
+    // A run has drawn the only gap, so the span does not reach in as well.
+    if run(0).is_some() {
+        return outline;
+    }
     match band.reach {
         Reach::Strip(depth) => {
             if let Some([a, b]) = plan::stub_by(mouth, f32::from(depth) / 48.0) {
@@ -302,13 +329,14 @@ pub(super) fn paint(
     base: Option<BandColour>,
     bands: &[Band],
     jag: Option<u32>,
+    inside: Option<Inside>,
 ) -> Model {
     let mut c = match base.and_then(BandColour::colour) {
         Some(colour) => Canvas::filled(bounds, colour),
         None => Canvas::blank(bounds),
     };
     let mut roads = Vec::new();
-    for band in bands {
+    for (index, band) in bands.iter().enumerate() {
         let mouths: Vec<Vec<P>> = band.spans.iter().map(|&s| plan::opening(s)).collect();
         if band.dashed {
             roads.extend(Road::new(&mouths));
@@ -316,7 +344,7 @@ pub(super) fn paint(
         plan::polygon(
             &mut c,
             bounds,
-            &outline(band, &mouths, jag),
+            &outline(band, index, &mouths, jag, inside),
             band.colour.colour(),
         );
     }
@@ -387,6 +415,110 @@ mod tests {
                 (r.id, bounds, r.params.try_into().expect("flat_tile params"))
             })
             .collect()
+    }
+
+    /// The army camp of `ARMYATTK.FLM` shows through the notch of 0x0795.
+    #[test]
+    fn the_camp_notch_stays_bare() {
+        let (_, bounds, params) = rows()
+            .into_iter()
+            .find(|&(id, _, _)| id == 0x0795)
+            .expect("the row");
+        let mesh = draw(0x0795, bounds, &params, 200);
+        let covers = |p: P| {
+            let [x, z] = square(bounds, p);
+            mesh.triangles.iter().any(|([a, b, c], _)| {
+                let side = |u: [f32; 3], v: [f32; 3]| {
+                    (v[0] - u[0]) * (z - u[2]) - (v[2] - u[2]) * (x - u[0])
+                };
+                let sides = [side(*a, *b), side(*b, *c), side(*c, *a)];
+                sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
+            })
+        };
+        for bare in [[0.5, 0.2], [0.4, 0.3], [0.6, 0.4]] {
+            assert!(!covers(bare), "{bare:?} is painted");
+        }
+        for painted in [[0.5, 0.8], [0.1, 0.5], [0.9, 0.2]] {
+            assert!(covers(painted), "{painted:?} is bare");
+        }
+    }
+
+    /// Inside points stay clear of the sides, so nothing new touches a neighbouring tile, and
+    /// each such row fits its floor budget whole.
+    #[test]
+    fn inside_rows_stay_off_the_sides_and_within_the_floor() {
+        let mut checked = 0;
+        for (id, bounds, params) in rows() {
+            let Some(inside) = params.inside else {
+                continue;
+            };
+            checked += 1;
+            for &(_, _, points) in inside.runs() {
+                for p in points {
+                    assert!(
+                        p.iter().all(|v| (0.02..=0.98).contains(v)),
+                        "0x{id:04X} {p:?} nears a side"
+                    );
+                }
+            }
+            assert_eq!(
+                draw(id, bounds, &params, FlatTile::FLOOR).triangles.len(),
+                draw(id, bounds, &params, 4000).triangles.len(),
+                "0x{id:04X} is cut short"
+            );
+        }
+        assert!(checked > 0, "no inside row checked");
+    }
+
+    #[test]
+    fn inside_is_refused_where_it_cannot_be_drawn() {
+        let base = rows()
+            .into_iter()
+            .find(|&(id, _, _)| id == 0x0795)
+            .expect("the row")
+            .2;
+        FlatTile::check(&base).expect("the row checks");
+        let jagged = Params {
+            jag: Some(1),
+            ..base.clone()
+        };
+        let no_band = Params {
+            bands: Vec::new(),
+            ..base.clone()
+        };
+        let road = Params {
+            kind: Kind::Road,
+            bands: Vec::new(),
+            road: ["w0-48", "e0-48"]
+                .map(|e| toml::Value::from(e).try_into().expect("an end"))
+                .to_vec(),
+            ..base
+        };
+        for (bad, why) in [
+            (jagged, "inside takes no jag"),
+            (no_band, "inside names a gap the bands lack"),
+            (road, "inside belong to the bands kind"),
+        ] {
+            let error = FlatTile::check(&bad).expect_err(why).to_string();
+            assert!(error.contains(why), "{error} is not {why}");
+        }
+    }
+
+    /// The mesh of `id`'s row at `budget`.
+    fn draw(
+        id: u16,
+        bounds: Box3,
+        params: &Params,
+        budget: u32,
+    ) -> stunt_core::world::OpenModelMesh {
+        let site = Site {
+            size: bounds.size(),
+            seed: u32::from(id),
+            budget,
+        };
+        let mut m = Model::new();
+        FlatTile::build(params, &site, &mut m);
+        m.finish_with(bounds.size(), FlatTile::FIT)
     }
 
     /// Every span a row names ends at a vertex on the box side, so that neighbouring tiles'
