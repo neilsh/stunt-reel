@@ -21,6 +21,8 @@ const MIN_AREA: f32 = 1e-6;
 /// a face cut into other triangles (`research/parity/drawing/truncated-vertices.md` § 3), too
 /// little to see.
 const LIFT: f32 = 5e-4;
+/// How near the line between its neighbours a corner counts as on it, in the frame's `(s, t)`.
+const STRAIGHT: f32 = 1e-5;
 
 /// What a solid that is a decal remembers of the face under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +76,13 @@ impl Model {
         self.lay(budget, frame, reach, ring, colour.0, Some(look))
     }
 
+    /// Whether [`Self::try_decal`] would find a face for `ring`, so that a recipe whose face was
+    /// dropped for budget can leave the mark off.
+    #[must_use]
+    pub(crate) fn takes_decal(&self, frame: &FaceFrame, reach: f32, ring: &[[f32; 2]]) -> bool {
+        !self.hits(frame, reach, ring).is_empty()
+    }
+
     fn lay(
         &mut self,
         budget: &mut Budget,
@@ -103,7 +112,7 @@ impl Model {
             };
             let under = &hits[first];
             let polys: Vec<&[[f32; 2]]> = group.iter().map(|&i| hits[i].poly.as_slice()).collect();
-            for poly in merged(&polys) {
+            for poly in merged(&polys).into_iter().map(without_straight) {
                 // Lift each corner along the frame's normal onto the face's plane.
                 let verts: Vec<[f32; 3]> = poly
                     .iter()
@@ -214,6 +223,25 @@ fn coplanar_groups(hits: &[Hit]) -> Vec<Vec<usize>> {
         }
     }
     groups
+}
+
+/// `poly` without the corners that lie on the line between their neighbours, so that no fan
+/// triangle is a sliver without a direction.
+fn without_straight(mut poly: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
+    let mut at = 0;
+    while poly.len() > 2 && at < poly.len() {
+        let n = poly.len();
+        let (a, p, b) = (poly[(at + n - 1) % n], poly[at], poly[(at + 1) % n]);
+        let (ab, ap) = ([b[0] - a[0], b[1] - a[1]], [p[0] - a[0], p[1] - a[1]]);
+        let off = (ab[0] * ap[1] - ab[1] * ap[0]).abs();
+        if off <= STRAIGHT * (ab[0] * ab[0] + ab[1] * ab[1]).sqrt() {
+            poly.remove(at);
+            at = 0;
+        } else {
+            at += 1;
+        }
+    }
+    if poly.len() > 2 { poly } else { Vec::new() }
 }
 
 /// The fragments of one plane as one convex polygon when they make one, else as they are.
@@ -518,6 +546,16 @@ mod tests {
         }
         assert_eq!(mesh.corner_normals[12], [[0.0, 0.0, 1.0]; 3]);
         assert_eq!(mesh.corner_colours[12], [RED; 3]);
+    }
+
+    #[test]
+    fn a_ring_across_the_walls_diagonal_leaves_no_sliver() {
+        let mut m = cube();
+        let ring = [[0.2, 0.1], [0.9, 0.3], [0.4, 0.8]];
+        assert!(m.try_decal(&mut Budget(100), &front(), 0.01, &ring, RED));
+        let mesh = finish(m);
+        assert_eq!(mesh.decals, 1, "a triangle stays one triangle");
+        assert!((decal_area(&mesh) - 0.9).abs() < 1e-4);
     }
 
     #[test]
