@@ -235,21 +235,10 @@ impl Sides {
         let (wa, wb) = (width(al, ar), width(bl, br));
         let mut left = vec![al];
         let mut right = vec![ar];
-        for i in 1..PIECES {
+        let curve = cubic(control, PIECES);
+        for (i, point) in (1..PIECES).zip(curve.iter().skip(1)) {
             let t = f32::from(i) / f32::from(PIECES);
-            let u = 1.0 - t;
-            let weights = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
-            let slopes = [u * u, 2.0 * u * t, t * t];
-            let mut centre = [0.0, 0.0];
-            for (w, p) in weights.iter().zip(control) {
-                centre = add(centre, scale(p, *w));
-            }
-            let mut along = [0.0, 0.0];
-            for (w, pair) in slopes.iter().zip(control.windows(2)) {
-                if let &[p, q] = pair {
-                    along = add(along, scale(sub(q, p), *w));
-                }
-            }
+            let (centre, along) = (point.position, point.slope);
             let len = dot(along, along).sqrt().max(1e-6);
             let side = [-along[1] / len, along[0] / len];
             let half = 0.5 * (wb - wa).mul_add(t, wa);
@@ -293,14 +282,9 @@ impl Sides {
             let level = add(from, [quarter, 0.0]);
             let control = add(from, [2.0 * quarter, 0.0]);
             let mut points = vec![from, level];
-            for i in 1..=PIECES {
-                let t = f32::from(i) / f32::from(PIECES);
-                let u = 1.0 - t;
-                points.push(add(
-                    add(scale(level, u * u), scale(control, 2.0 * u * t)),
-                    scale(to, t * t),
-                ));
-            }
+            // The curve's first point is `level`, already there.
+            let curve = quadratic([level, control, to], PIECES);
+            points.extend(curve.iter().skip(1).map(|p| p.position));
             points.into_iter().map(turn).collect()
         };
         Self {
@@ -578,4 +562,69 @@ pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, run: Run, flare: bo
     }
     main.paint(&mut c, plain, true);
     c.into_model()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Sides;
+
+    #[test]
+    fn a_bend_keeps_its_points() {
+        let sides = Sides::bend([[18.0, 0.0], [30.0, 0.0]], [[48.0, 18.0], [48.0, 36.0]]);
+        assert_eq!(
+            sides.left,
+            [
+                [18.0, 0.0],
+                [18.702_276, 8.003_58],
+                [21.424_21, 15.745_912],
+                [25.789_58, 22.896_069],
+                [31.631_287, 29.079_905],
+                [38.992_3, 33.770_622],
+                [48.0, 36.0],
+            ]
+        );
+        assert_eq!(
+            sides.right,
+            [
+                [30.0, 0.0],
+                [31.180_834, 4.358_638],
+                [33.668_41, 8.957_725],
+                [37.179_226, 13.135_128],
+                [41.220_627, 16.271_917],
+                [45.089_924, 17.901_817],
+                [48.0, 18.0],
+            ]
+        );
+    }
+
+    #[test]
+    fn a_slant_keeps_its_points() {
+        let sides = Sides::slant([[0.0, 6.0], [0.0, 18.0]], [[48.0, 30.0], [48.0, 45.0]]);
+        assert_eq!(
+            sides.left,
+            [
+                [0.0, 6.0],
+                [12.0, 6.0],
+                [16.333_334, 6.666_666_5],
+                [21.333_332, 8.666_666],
+                [27.0, 12.0],
+                [33.333_336, 16.666_668],
+                [40.333_332, 22.666_666],
+                [48.0, 30.0],
+            ]
+        );
+        assert_eq!(
+            sides.right,
+            [
+                [0.0, 18.0],
+                [12.0, 18.0],
+                [16.333_334, 18.75],
+                [21.333_332, 20.999_998],
+                [27.0, 24.75],
+                [33.333_336, 30.0],
+                [40.333_332, 36.75],
+                [48.0, 45.0],
+            ]
+        );
+    }
 }

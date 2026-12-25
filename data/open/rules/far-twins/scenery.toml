@@ -1,5 +1,4 @@
 [waived]
-0x0250 = "scenery:bridge reads right beside the game's shape for the bridge, ramp shapes it replaces (#2918)"
 0x02A2 = "brown pointed crags in the brown of the 0x02A0 and 0x02A1 crags it stands for; a few separate points, not one mass (#2933)"
 0x02A3 = "brown pointed crags in the brown of the 0x02A0 and 0x02A1 crags it stands for; a few separate points, not one mass (#2933)"
 0x02A4 = "brown pointed crags in the brown of the 0x02A0 and 0x02A1 crags it stands for; a few separate points, not one mass (#2933)"
@@ -9,7 +8,6 @@
 0x031A = "scenery:lot draws the game's far shape, a fenced pen with white dots for the goats; the near shapes are the fences and the goats themselves (#3120)"
 0x036F = "scenery:blocks reads right beside the game's shape for the barn, building, ground, scenery:crate, scenery:lot, scenery:sign, scenery:tank shapes it replaces (#2918)"
 0x0374 = "the game draws one shade of tan beside the green and no farm this far out, so it drops the lighter fields and farmstead of 0x0371"
-0x03D0 = "scenery:truss reads right beside the game's shape for the bridge, flat, tunnel, wires shapes it replaces (#2918)"
 0x0464 = "scenery:rubble reads right beside the game's shape for the ground, grounds, hill, scenery:trailer, vehicle shapes it replaces (#2918)"
 0x0478 = "scenery:patches reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x04B9 = "scenery:yard reads right beside the game's shape for the flat shapes it replaces (#2918)"
