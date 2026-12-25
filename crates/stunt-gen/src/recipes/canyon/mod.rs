@@ -7,12 +7,15 @@
 
 mod features;
 mod hills;
+mod roads;
 mod tiles;
 
 use serde::Deserialize;
 
+use features::Stone;
 use tiles::Mass;
 
+use crate::parts::rock::Profile;
 use crate::prelude::*;
 use crate::solid::{dot, facet, facing};
 
@@ -54,6 +57,48 @@ pub enum Kind {
     CleftRidge,
     /// Two dark-capped buttes round a lake inlet, with a low terrace and its pinnacles.
     PoolPoint,
+    /// A capped crag against the tile's sides, with a fallen stone.
+    CappedCrag,
+    /// A cliff aproned out to the far side, with fallen stones.
+    ApronCliff,
+    /// Four corner masses round a gorge pool, dammed across its south side.
+    GorgeDam,
+    /// Four corner masses round a gorge pool, closed by a rock lip.
+    GorgePool,
+    /// North and south cliffs and a saddle round a pool at its west edge.
+    EdgePool,
+    /// Two masses round an inlet opening on the near edge.
+    Inlet,
+    /// A point cliff jutting from the far side, with a fallen stone.
+    PointCliff,
+    /// A shoulder cliff along the near edge, with fallen stones.
+    ShoulderCliff,
+    /// A slanting cliff mass, with a fallen stone.
+    SlantCliff,
+    /// Four masses round a pool basin.
+    PoolBasin,
+    /// A sand mesa ramped up to a cap, with a road at its foot.
+    MesaRamp,
+    /// The mesa ramp turned end for end.
+    MesaRampTurned,
+    /// A stepped sand mesa beside a shelf, with a road along it.
+    MesaStep,
+    /// A peaked shelf with a ramp up to it, and a road along its foot.
+    Shelf,
+    /// A mountain bored through along `q`, with a road through the bore.
+    BoredWest,
+    /// The bored mountain turned end for end.
+    BoredEast,
+    /// A hill bored through along `p`.
+    BoredHill,
+    /// One pointed crest over most of its tile.
+    Crest,
+    /// Two peaks with a road through the pass between them.
+    Pass,
+    /// One pointed peak in a corner mass.
+    Corner,
+    /// One pointed peak over a many-sided outline.
+    Peaks,
 }
 
 /// What a canyon row says.
@@ -94,6 +139,7 @@ struct Rib([f32; 2], [f32; 2], [f32; 2], [f32; 2]);
 
 /// One piece of a tile, in shares of its box.
 #[derive(Clone, Copy, Debug)]
+#[expect(variant_size_differences, reason = "a few dozen static tables")]
 enum Piece {
     /// A flat-topped rock mass through its cuts, from the lowest `q` to the highest.
     Mesa(&'static [Cut]),
@@ -106,10 +152,20 @@ enum Piece {
     Pan(&'static [[f32; 2]]),
     /// The hill spur surface.
     Spur,
-    /// The cleft ridge's fallen boulders.
-    Boulders,
-    /// The inlet water and its stones.
-    PoolExtras,
+    /// Level water inside these corners, each `[p, q]`, at the water's height.
+    Water(&'static [[f32; 2]]),
+    /// A vertical rock wall along the segment, facing the third value's plan direction.
+    Lip([f32; 2], [f32; 2], [f32; 2]),
+    /// Fallen stones, one per entry.
+    Stones(&'static [Stone]),
+    /// A hexahedron from points `[p, q, h]`: bottom four, then top four.
+    Block([[f32; 3]; 8]),
+    /// A level road quad over these `p` and `q` ranges at this height.
+    Road([f32; 2], [f32; 2], f32),
+    /// A pointed peak over this outline to this apex at this height.
+    Peak(&'static [[f32; 2]], [f32; 2], Profile),
+    /// The gorge dam: two concrete blocks and two small piers.
+    Dam,
 }
 
 /// The pieces of `kind`.
@@ -269,15 +325,182 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             Piece::Mass(tiles::RIDGE_WEST),
             Piece::Mass(tiles::RIDGE_EAST),
             Piece::Pan(&tiles::CLEFT_FLOOR),
-            Piece::Boulders,
+            Piece::Stones(&[
+                Stone {
+                    at: [0.64, 0.91],
+                    half: [0.04, 0.04],
+                    foot: 0.0,
+                    height: 0.28,
+                    crown: 0.0,
+                },
+                Stone {
+                    at: [0.85, 0.87],
+                    half: [0.025, 0.03],
+                    foot: 0.0,
+                    height: 0.18,
+                    crown: 0.0,
+                },
+            ]),
         ],
         Kind::PoolPoint => &[
             Piece::Mass(tiles::POOL_BENCH),
             Piece::Mass(tiles::POOL_SADDLE),
             Piece::Mass(tiles::POOL_NORTH),
             Piece::Mass(tiles::POOL_SOUTH),
-            Piece::PoolExtras,
+            Piece::Water(&[[1.00, 0.65], [0.70, 0.70], [0.70, 0.45], [1.00, 0.45]]),
+            Piece::Lip([1.00, 0.50], [1.00, 0.65], [1.0, 0.0]),
+            Piece::Stones(&[
+                Stone {
+                    at: [0.28, 0.42],
+                    half: [0.035, 0.035],
+                    foot: 0.45,
+                    height: 0.88,
+                    crown: 0.35,
+                },
+                Stone {
+                    at: [0.41, 0.31],
+                    half: [0.028, 0.028],
+                    foot: 0.45,
+                    height: 0.68,
+                    crown: 0.35,
+                },
+            ]),
         ],
+        Kind::CappedCrag => &[
+            Piece::Mass(tiles::CAPPED_CRAG),
+            Piece::Stones(&[Stone {
+                at: [0.12, 0.12],
+                half: [0.05, 0.05],
+                foot: 0.0,
+                height: 0.30,
+                crown: 0.0,
+            }]),
+        ],
+        Kind::ApronCliff => &[
+            Piece::Mass(tiles::APRON),
+            Piece::Stones(&[
+                Stone {
+                    at: [0.92, 0.90],
+                    half: [0.04, 0.04],
+                    foot: 0.0,
+                    height: 0.25,
+                    crown: 0.0,
+                },
+                Stone {
+                    at: [0.96, 0.12],
+                    half: [0.025, 0.03],
+                    foot: 0.0,
+                    height: 0.18,
+                    crown: 0.0,
+                },
+            ]),
+        ],
+        Kind::PointCliff => &[
+            Piece::Mass(tiles::POINT),
+            Piece::Stones(&[Stone {
+                at: [0.12, 0.15],
+                half: [0.06, 0.05],
+                foot: 0.0,
+                height: 0.30,
+                crown: 0.0,
+            }]),
+        ],
+        Kind::ShoulderCliff => &[
+            Piece::Mass(tiles::SHOULDER),
+            Piece::Stones(&[
+                Stone {
+                    at: [0.90, 0.90],
+                    half: [0.05, 0.05],
+                    foot: 0.0,
+                    height: 0.28,
+                    crown: 0.0,
+                },
+                Stone {
+                    at: [0.95, 0.68],
+                    half: [0.025, 0.025],
+                    foot: 0.0,
+                    height: 0.18,
+                    crown: 0.0,
+                },
+            ]),
+        ],
+        Kind::SlantCliff => &[
+            Piece::Mass(tiles::SLANT),
+            Piece::Stones(&[Stone {
+                at: [0.85, 0.20],
+                half: [0.05, 0.05],
+                foot: 0.0,
+                height: 0.30,
+                crown: 0.0,
+            }]),
+        ],
+        Kind::GorgeDam => &[
+            Piece::Mass(tiles::GORGE_NW),
+            Piece::Mass(tiles::GORGE_NE),
+            Piece::Mass(tiles::GORGE_SW),
+            Piece::Mass(tiles::GORGE_SE),
+            Piece::Water(&tiles::GORGE_WATER),
+            Piece::Lip([0.22, 1.00], [0.78, 1.00], [0.0, 1.0]),
+            Piece::Lip([0.00, 0.35], [0.00, 0.70], [-1.0, 0.0]),
+            Piece::Lip([1.00, 0.35], [1.00, 0.70], [1.0, 0.0]),
+            Piece::Dam,
+        ],
+        Kind::GorgePool => &[
+            Piece::Mass(tiles::GORGE_NW),
+            Piece::Mass(tiles::GORGE_NE),
+            Piece::Mass(tiles::GORGE_SW),
+            Piece::Mass(tiles::GORGE_SE),
+            Piece::Water(&tiles::GORGE_WATER),
+            Piece::Lip([0.22, 1.00], [0.78, 1.00], [0.0, 1.0]),
+            Piece::Lip([0.00, 0.35], [0.00, 0.70], [-1.0, 0.0]),
+            Piece::Lip([1.00, 0.35], [1.00, 0.70], [1.0, 0.0]),
+            Piece::Lip([0.28, 0.27], [0.72, 0.27], [0.0, -1.0]),
+        ],
+        Kind::EdgePool => &[
+            Piece::Mass(tiles::EDGE_NORTH),
+            Piece::Mass(tiles::EDGE_SOUTH),
+            Piece::Mass(tiles::EDGE_SADDLE),
+            Piece::Water(&[[0.00, 0.40], [0.50, 0.40], [0.50, 0.62], [0.00, 0.62]]),
+            Piece::Lip([0.00, 0.40], [0.00, 0.62], [-1.0, 0.0]),
+        ],
+        Kind::Inlet => &[
+            Piece::Mass(tiles::INLET_WEST),
+            Piece::Mass(tiles::INLET_EAST),
+            Piece::Water(&[
+                [0.20, 0.00],
+                [0.80, 0.00],
+                [0.70, 0.30],
+                [0.50, 0.58],
+                [0.35, 0.30],
+            ]),
+            Piece::Lip([0.25, 0.00], [0.75, 0.00], [0.0, -1.0]),
+        ],
+        Kind::PoolBasin => &[
+            Piece::Mass(tiles::BASIN_WEST),
+            Piece::Mass(tiles::BASIN_NORTH),
+            Piece::Mass(tiles::BASIN_EAST),
+            Piece::Mass(tiles::BASIN_SOUTH),
+            Piece::Water(&[
+                [0.24, 0.24],
+                [0.34, 0.56],
+                [0.42, 0.72],
+                [0.56, 0.67],
+                [0.72, 0.56],
+                [0.70, 0.20],
+                [0.45, 0.18],
+            ]),
+        ],
+        Kind::MesaRamp => roads::MESA_RAMP,
+        Kind::MesaRampTurned => roads::MESA_RAMP_TURNED,
+        Kind::MesaStep => roads::MESA_STEP,
+        Kind::Shelf => roads::SHELF,
+        Kind::BoredWest => roads::BORED_WEST,
+        Kind::BoredEast => roads::BORED_EAST,
+        Kind::BoredHill => roads::BORED_HILL,
+        Kind::Pass => roads::PASS,
+        Kind::Corner => roads::CORNER,
+        Kind::Peaks => roads::PEAKS,
+        Kind::Crest => roads::CREST,
     }
 }
 
@@ -342,8 +565,13 @@ impl Piece {
             Self::Mass(mass) => tiles::mass(b, &mass, rng),
             Self::Pan(ring) => tiles::pan(b, ring),
             Self::Spur => hills::spur(b, rng),
-            Self::Boulders => features::boulders(b, rng),
-            Self::PoolExtras => features::pool_extras(b, rng),
+            Self::Water(ring) => features::water(b, ring),
+            Self::Lip(a, c, dir) => features::lip(b, a, c, dir, rng),
+            Self::Stones(stones) => features::stones(b, stones, rng),
+            Self::Block(pts) => roads::block_piece(b, &pts, rng),
+            Self::Road(pr, qr, h) => roads::road(b, pr, qr, h),
+            Self::Peak(outline, apex, profile) => roads::peak(b, outline, apex, profile, rng),
+            Self::Dam => roads::dam(b, rng),
         }
     }
 }
@@ -528,7 +756,7 @@ mod tests {
     const SAMPLES: [Kind; 3] = [Kind::Quartered, Kind::TwinRidge, Kind::NaturalBridge];
 
     /// Every kind.
-    const KINDS: [Kind; 15] = [
+    const KINDS: [Kind; 36] = [
         Kind::Quartered,
         Kind::TwinRidge,
         Kind::NaturalBridge,
@@ -544,10 +772,31 @@ mod tests {
         Kind::Spur,
         Kind::CleftRidge,
         Kind::PoolPoint,
+        Kind::CappedCrag,
+        Kind::ApronCliff,
+        Kind::GorgeDam,
+        Kind::GorgePool,
+        Kind::EdgePool,
+        Kind::Inlet,
+        Kind::PointCliff,
+        Kind::ShoulderCliff,
+        Kind::SlantCliff,
+        Kind::PoolBasin,
+        Kind::MesaRamp,
+        Kind::MesaRampTurned,
+        Kind::MesaStep,
+        Kind::Shelf,
+        Kind::BoredWest,
+        Kind::BoredEast,
+        Kind::BoredHill,
+        Kind::Crest,
+        Kind::Pass,
+        Kind::Corner,
+        Kind::Peaks,
     ];
 
     /// Each row's id, kind, seed, and the `tris` and `near` of its `shapes.csv` line.
-    const ROWS: [(u32, Kind, u32, (u32, u32)); 31] = [
+    const ROWS: [(u32, Kind, u32, (u32, u32)); 65] = [
         (0x0479, Kind::Quartered, 0x0479, (68, 1)),
         (0x0484, Kind::PoolPoint, 0x0484, (29, 1)),
         (0x0485, Kind::PoolPoint, 0x0484, (24, 0)),
@@ -579,6 +828,40 @@ mod tests {
         (0x04A8, Kind::Shards, 0x04A7, (31, 0)),
         (0x05EF, Kind::Spur, 0x05EF, (6, 1)),
         (0x05F0, Kind::Spur, 0x05EF, (5, 0)),
+        (0x047A, Kind::CappedCrag, 0x047A, (22, 1)),
+        (0x047B, Kind::CappedCrag, 0x047A, (19, 0)),
+        (0x047C, Kind::ApronCliff, 0x047C, (19, 1)),
+        (0x047D, Kind::ApronCliff, 0x047C, (13, 0)),
+        (0x047E, Kind::GorgeDam, 0x047E, (70, 1)),
+        (0x047F, Kind::GorgePool, 0x047E, (64, 0)),
+        (0x0480, Kind::EdgePool, 0x0480, (47, 1)),
+        (0x0481, Kind::EdgePool, 0x0480, (40, 0)),
+        (0x0482, Kind::Inlet, 0x0482, (37, 1)),
+        (0x0483, Kind::Inlet, 0x0482, (31, 0)),
+        (0x0486, Kind::PointCliff, 0x0486, (9, 1)),
+        (0x0487, Kind::PointCliff, 0x0486, (9, 0)),
+        (0x0488, Kind::ShoulderCliff, 0x0488, (13, 1)),
+        (0x0489, Kind::ShoulderCliff, 0x0488, (12, 0)),
+        (0x0495, Kind::SlantCliff, 0x0495, (15, 1)),
+        (0x0496, Kind::SlantCliff, 0x0495, (9, 0)),
+        (0x049F, Kind::PoolBasin, 0x049F, (80, 0)),
+        (0x04A0, Kind::PoolBasin, 0x049F, (36, 0)),
+        (0x04A1, Kind::PoolBasin, 0x049F, (17, 0)),
+        (0x05DB, Kind::MesaRamp, 0x05DB, (24, 0)),
+        (0x05DC, Kind::MesaRampTurned, 0x05DC, (24, 0)),
+        (0x05DD, Kind::MesaStep, 0x05DD, (19, 0)),
+        (0x05DE, Kind::Shelf, 0x05DE, (25, 1)),
+        (0x05DF, Kind::Shelf, 0x05DE, (14, 0)),
+        (0x05E2, Kind::BoredWest, 0x05E2, (59, 1)),
+        (0x05E3, Kind::BoredWest, 0x05E2, (26, 0)),
+        (0x05E4, Kind::BoredEast, 0x05E4, (59, 1)),
+        (0x05E5, Kind::BoredEast, 0x05E4, (26, 0)),
+        (0x05E6, Kind::BoredHill, 0x05E6, (22, 1)),
+        (0x05E7, Kind::Crest, 0x05E7, (4, 0)),
+        (0x05E8, Kind::Pass, 0x05E8, (11, 1)),
+        (0x05E9, Kind::Pass, 0x05E8, (8, 0)),
+        (0x05EE, Kind::Corner, 0x05EE, (6, 1)),
+        (0x05F5, Kind::Peaks, 0x05F5, (12, 0)),
     ];
 
     /// `kind`'s triangles at `seed`, unstretched: `x` and `z` about the centre.
@@ -640,6 +923,27 @@ mod tests {
             recipe_case("spur", "{ kind = \"spur\" }"),
             recipe_case("cleft_ridge", "{ kind = \"cleft_ridge\" }"),
             recipe_case("pool_point", "{ kind = \"pool_point\" }"),
+            recipe_case("capped_crag", "{ kind = \"capped_crag\" }"),
+            recipe_case("apron_cliff", "{ kind = \"apron_cliff\" }"),
+            recipe_case("gorge_dam", "{ kind = \"gorge_dam\" }"),
+            recipe_case("gorge_pool", "{ kind = \"gorge_pool\" }"),
+            recipe_case("edge_pool", "{ kind = \"edge_pool\" }"),
+            recipe_case("inlet", "{ kind = \"inlet\" }"),
+            recipe_case("point_cliff", "{ kind = \"point_cliff\" }"),
+            recipe_case("shoulder_cliff", "{ kind = \"shoulder_cliff\" }"),
+            recipe_case("slant_cliff", "{ kind = \"slant_cliff\" }"),
+            recipe_case("pool_basin", "{ kind = \"pool_basin\" }"),
+            recipe_case("mesa_ramp", "{ kind = \"mesa_ramp\" }"),
+            recipe_case("mesa_ramp_turned", "{ kind = \"mesa_ramp_turned\" }"),
+            recipe_case("mesa_step", "{ kind = \"mesa_step\" }"),
+            recipe_case("shelf", "{ kind = \"shelf\" }"),
+            recipe_case("bored_west", "{ kind = \"bored_west\" }"),
+            recipe_case("bored_east", "{ kind = \"bored_east\" }"),
+            recipe_case("bored_hill", "{ kind = \"bored_hill\" }"),
+            recipe_case("crest", "{ kind = \"crest\" }"),
+            recipe_case("pass", "{ kind = \"pass\" }"),
+            recipe_case("corner", "{ kind = \"corner\" }"),
+            recipe_case("peaks", "{ kind = \"peaks\" }"),
         ];
         check_recipe::<Canyon>(
             &cases,
@@ -650,6 +954,36 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn every_row_fills_its_box_unstretched() {
+        for (id, kind, seed, (tris, near)) in ROWS {
+            let site = Site {
+                size: TILE,
+                seed,
+                budget: budget(tris, near),
+            };
+            let mut m = Model::new();
+            Canyon::build(&Params { kind }, &site, &mut m);
+            // Unstretched, so the tables alone fill the box.
+            let mesh = m.finish_with(TILE, FitMode::Exact);
+            let corners = || mesh.triangles.iter().flat_map(|(tri, _)| tri);
+            let [width, height, length] = TILE;
+            for (axis, lo, hi) in [
+                (0, -width / 2.0, width / 2.0),
+                (1, 0.0, height),
+                (2, -length / 2.0, length / 2.0),
+            ] {
+                let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
+                let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
+                let slack = (hi - lo) * 0.015;
+                assert!(
+                    (low - lo).abs() <= slack && (high - hi).abs() <= slack,
+                    "{id:#06X} {kind:?} axis {axis}: {low}..{high} of {lo}..{hi}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -762,6 +1096,117 @@ mod tests {
             heights.iter().all(|&y| (y - first).abs() < 1e-3),
             "{heights:?}"
         );
+    }
+
+    /// A triangle's corners as shares `[p, q, h]` of the box.
+    fn shares(tri: &[[f32; 3]; 3]) -> [[f32; 3]; 3] {
+        tri.map(|[x, y, z]| [0.5 - x / TILE[0], z / TILE[2] + 0.5, y / TILE[1]])
+    }
+
+    /// Whether the axis segment from `from` to `to` (shares `[p, q, h]`) meets triangle
+    /// `tri` (Möller-Trumbore, in share space).
+    fn crosses_axis(tri: &[[f32; 3]; 3], from: [f32; 3], to: [f32; 3]) -> bool {
+        let sub = |a: [f32; 3], c: [f32; 3]| [a[0] - c[0], a[1] - c[1], a[2] - c[2]];
+        let cross = |a: [f32; 3], c: [f32; 3]| {
+            [
+                a[1] * c[2] - a[2] * c[1],
+                a[2] * c[0] - a[0] * c[2],
+                a[0] * c[1] - a[1] * c[0],
+            ]
+        };
+        let dot3 = |a: [f32; 3], c: [f32; 3]| a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+        let dir = sub(to, from);
+        let (e1, e2) = (sub(tri[1], tri[0]), sub(tri[2], tri[0]));
+        let pvec = cross(dir, e2);
+        let det = dot3(e1, pvec);
+        if det.abs() < 1e-12 {
+            return false;
+        }
+        let inv = 1.0 / det;
+        let tvec = sub(from, tri[0]);
+        let u = dot3(tvec, pvec) * inv;
+        if !(0.0..=1.0).contains(&u) {
+            return false;
+        }
+        let qvec = cross(tvec, e1);
+        let v = dot3(dir, qvec) * inv;
+        if v < 0.0 || u + v > 1.0 {
+            return false;
+        }
+        let t = dot3(e2, qvec) * inv;
+        (0.0..=1.0).contains(&t)
+    }
+
+    #[test]
+    fn the_bores_are_open() {
+        // (kind, seed, axis ends): the bore's centreline, left open all the way through.
+        // A road runs along a bore's floor without crossing its centreline.
+        for (kind, seed, from, to) in [
+            (
+                Kind::BoredWest,
+                0x05E2,
+                [0.365, 0.0, 0.77],
+                [0.365, 1.0, 0.77],
+            ),
+            (
+                Kind::BoredEast,
+                0x05E4,
+                [0.635, 0.0, 0.77],
+                [0.635, 1.0, 0.77],
+            ),
+            (Kind::BoredHill, 0x05E6, [0.0, 0.5, 0.17], [1.0, 0.5, 0.17]),
+        ] {
+            for s in [seed, 1, 7] {
+                for tri in triangles(kind, s) {
+                    let sh = shares(&tri);
+                    assert!(
+                        !crosses_axis(&sh, from, to),
+                        "{kind:?} at seed {s} crosses its bore with {tri:?} ({sh:?})"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn roads_lie_level_and_marked() {
+        for kind in [
+            Kind::MesaRamp,
+            Kind::MesaRampTurned,
+            Kind::MesaStep,
+            Kind::Shelf,
+            Kind::BoredWest,
+            Kind::BoredEast,
+            Kind::Pass,
+        ] {
+            let site = Site {
+                size: TILE,
+                seed: 7,
+                budget: 2000,
+            };
+            let mut m = Model::new();
+            Canyon::build(&Params { kind }, &site, &mut m);
+            let mesh = m.finish_with(TILE, FitMode::Exact);
+            let table: Vec<_> = mesh.materials.slots().copied().collect();
+            let mut roads = 0;
+            for (i, (tri, _)) in mesh.triangles.iter().enumerate() {
+                if table[usize::from(mesh.material_slot(i))].ground != GroundKind::Tarmac {
+                    continue;
+                }
+                roads += 1;
+                assert_eq!(
+                    mesh.corner_colours[i][0],
+                    swatch::ROAD.0,
+                    "{kind:?} road colour"
+                );
+                let ys = tri.map(|c| c[1]);
+                assert!(
+                    ys.iter().all(|&y| (y - ys[0]).abs() < 1e-3),
+                    "{kind:?} road not level: {ys:?}"
+                );
+            }
+            assert_eq!(roads, 2, "{kind:?} road triangles");
+        }
     }
 
     #[test]

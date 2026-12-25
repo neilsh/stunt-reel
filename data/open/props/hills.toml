@@ -192,45 +192,34 @@ solid = true
 [[prop]]
 id = 0x047A
 solid = true
-generator = "hill:crag:brown:flat:z"
 
 [[prop]]
 id = 0x047B
-generator = "hill:crag:brown:flat:z"
 
 [[prop]]
 id = 0x047C
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x047E
 solid = true
-generator = "crater:dam"
 
 [[prop]]
 id = 0x047F
-generator = "crater:pool"
 
 [[prop]]
 id = 0x0480
 solid = true
-generator = "crater:edge"
-yaw = 1
 
 [[prop]]
 id = 0x0481
-generator = "crater:edge"
-yaw = 1
 
 [[prop]]
 id = 0x0482
 solid = true
-generator = "hill:canyon:water"
 
 [[prop]]
 id = 0x0483
-generator = "hill:canyon:water"
 
 [[prop]]
 id = 0x0484
@@ -242,12 +231,10 @@ id = 0x0485
 [[prop]]
 id = 0x0486
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x0488
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x048A
@@ -272,7 +259,6 @@ solid = true
 [[prop]]
 id = 0x0495
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x0497
@@ -292,51 +278,40 @@ solid = true
 
 [[prop]]
 id = 0x049F
-generator = "crater"
 
 [[prop]]
 id = 0x04A0
-generator = "crater"
 
 [[prop]]
 id = 0x04A1
-generator = "crater"
 
 [[prop]]
 id = 0x05DB
-generator = "hill:mesa:ramp"
 
 [[prop]]
 id = 0x05DC
-generator = "hill:mesa:ramp2"
 
 [[prop]]
 id = 0x05DD
-generator = "hill:mesa:step"
 
 [[prop]]
 id = 0x05DE
 min = [-12.0, 0.0, -4.0]
 max = [7.5, 20.0, 4.0]
-generator = "hill:shelf:sand"
 
 [[prop]]
 id = 0x05DF
-generator = "hill:shelf:sand"
 
 [[prop]]
 id = 0x05E7
-generator = "hill:peak:sand"
 
 [[prop]]
 id = 0x05E8
 min = [-2.2, 0.0, -2.0]
 max = [9.0, 10.0, 2.0]
-generator = "hill:pass:sand"
 
 [[prop]]
 id = 0x05E9
-generator = "hill:pass:sand"
 
 [[prop]]
 id = 0x05EA
@@ -348,8 +323,6 @@ id = 0x05EC
 id = 0x05EE
 min = [-12.0, 0.0, -6.0]
 max = [12.0, 15.0, 6.0]
-generator = "hill:corner:sand"
-yaw = 1
 
 [[prop]]
 id = 0x05EF
@@ -363,7 +336,6 @@ max = [12.0, 15.0, 6.0]
 
 [[prop]]
 id = 0x05F5
-generator = "hill:peak:sand"
 
 [[prop]]
 id = 0x063B

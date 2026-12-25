@@ -525,7 +525,7 @@ fn a_dress_row_applies_only_over_a_generated_mesh() {
             "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
         ],
     );
-    let hill = || vec![car(0x05E6, generator_mesh("tunnel:hill"))];
+    let hill = || vec![car(0x05E6, generator_mesh("wireframe"))];
     let generated = applied(&source, "generated,other", hill()).expect("applies");
     assert!(
         generated[0].dressing.is_some(),

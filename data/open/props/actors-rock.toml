@@ -5,17 +5,14 @@ group = "actors-rock"
 [[prop]]
 id = 0x047D
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x0487
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x0489
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x048E
@@ -28,7 +25,6 @@ solid = true
 [[prop]]
 id = 0x0496
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x0498
