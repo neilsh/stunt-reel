@@ -7,7 +7,6 @@ use serde::Deserialize;
 
 use super::ground::{sheet, tassels};
 use super::patches::Patch;
-use super::plan;
 use crate::prelude::*;
 
 /// A block of a scene that stands off the ground: its top view, the share of the box's height
@@ -336,7 +335,7 @@ impl Scene {
                 "dash 0.80,0 0.90,0 0.90,0.12 0.80,0.12",
             ]),
             Self::Disc => flat(&[
-                "verge 0.30,0.04 0.70,0.04 0.96,0.30 1,0.50 0.96,0.70 0.70,0.96 0.50,1 0.30,0.96 0.04,0.70 0,0.50 0.04,0.30 0.50,0",
+                "verge 0.30,0.04 0.50,0 0.70,0.04 0.96,0.30 1,0.50 0.96,0.70 0.70,0.96 0.50,1 0.30,0.96 0.04,0.70 0,0.50 0.04,0.30",
                 "earth 0.36,0.20 0.64,0.20 0.80,0.36 0.80,0.64 0.64,0.80 0.36,0.80 0.20,0.64 0.20,0.36",
                 "verge 0.42,0.36 0.58,0.36 0.64,0.50 0.58,0.64 0.42,0.64 0.36,0.50",
             ]),
@@ -602,6 +601,9 @@ impl Scene {
     }
 }
 
+/// The narrowest piece a scene keeps, in metres.
+const HAIRLINE_M: f32 = 0.002;
+
 /// The outline of `patch` in metres, its sheet `y` squeezed into `from..to`.
 fn outline(bounds: Box3, patch: &Patch, [from, to]: [f32; 2]) -> Option<Profile> {
     let points: Vec<[f32; 2]> = patch
@@ -633,7 +635,8 @@ pub(super) fn paint(bounds: Box3, scene: Scene) -> Model {
         c.paint_profile(&profile, colour);
         base.get_or_insert(profile);
     }
-    c.min_width(plan::HAIRLINE_M);
+    // Only true hairlines: a towel's stripes are a few centimetres wide.
+    c.min_width(HAIRLINE_M);
     m.push(c.into_model().translate([0.0, layers.top * h, 0.0]));
     let wall = layers
         .wall
