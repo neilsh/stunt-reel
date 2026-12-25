@@ -243,7 +243,9 @@ pub(super) fn hull(kind: Kind, d: Dims, stations: &[(f32, f32, f32)], centre_x: 
             f32::midpoint(xl, xr)
         };
         let yb = d.bot * hull_bottom(kind, t);
-        let yt = d.bot + 0.05;
+        // The hull top ends exactly at the deck slab's underside (`d.bot`): no overlap,
+        // and no second plane inside the slab.
+        let yt = d.bot;
         let ybelt = yb + (yt - yb) * 0.5;
         let (hb, hs) = (half_t * 0.55, half_t);
         let ht = half_t * 0.92;

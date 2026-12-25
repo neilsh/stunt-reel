@@ -79,7 +79,7 @@ pub struct Params {
 impl Recipe for CarrierSection {
     const NAME: &'static str = "carrier_section";
     const FLOOR: u32 = 100;
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
