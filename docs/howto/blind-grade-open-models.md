@@ -78,7 +78,7 @@ A new family's three-row sample ([§ Three sample rows first](../open-models/REA
 1. Run steps 1 to 3 on the three sample ids, with Haiku at `xhigh` or dsh as the grader; an Opus grader is allowed but not needed.
 2. Redraw a row graded `too-close`, `wrong-kind` or `wrong-look` and grade it once more, or keep it and say why.
    Both cheaper graders flag rows that Opus passes, so a flag is a reason to look, not a verdict.
-3. Then have a fresh Opus subagent critique the sample's pictures, and fix what it finds or say on the go card why not ([§ Three sample rows first](../open-models/README.md#three-sample-rows-first)).
+3. Then have a fresh Opus subagent critique the sample's pictures, and fix what it finds or say on the go card why not; grade a row redrawn for it once more ([§ Three sample rows first](../open-models/README.md#three-sample-rows-first)).
    This critique is not a blind grade, and it follows the cheaper grade whichever grader gave it.
 4. Put the grades on the go card beside the pictures, and in the draft PR's `## Blind grades` section:
 
