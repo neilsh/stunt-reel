@@ -1881,19 +1881,17 @@ fn spur(bounds: Box3, hold48: u8, toward: f32, base: &[[f32; 2]], budget: &mut B
     model
 }
 
-/// Paints [`Plan::YardLines`]: track lines on the ground and the yard's two blocks as
-/// cuboids, turned a half turn as the legacy scenery frame turned them. A flat box gives
-/// the blocks a hair of height so their tops do not coincide with their bottoms.
+/// Paints [`Plan::YardLines`]: track lines and the yard's two flat blocks, turned a half turn
+/// as the legacy scenery frame turned them.
 /// No paving lies under the lines, so each line's own plain quad is the ground its decal
 /// is laid on, in the same dark paint and the same place.
 fn yard_lines(bounds: Box3, budget: &mut Budget) -> Model {
-    let [w, _, l] = bounds.size();
     let at_s = |x: f32, z: f32| super::at(bounds, x, z);
     // The roof-dark lines and the two wall paints as their top faces drew.
     let dark = Colour::rgb(42, 51, 63);
     let mut lines: Vec<[P; 4]> = Vec::new();
-    for z in [0.05, 0.09, 0.13, 0.85, 0.89, 0.93, 0.97] {
-        let zz = 1.0 - z;
+    // The outer tracks run along the box's edges, as a flat tile fills its box.
+    for zz in [0.998, 0.955, 0.912, 0.132, 0.089, 0.045, 0.002] {
         lines.push([
             at_s(0.15, zz - 0.002),
             at_s(1.0, zz - 0.002),
@@ -1911,23 +1909,18 @@ fn yard_lines(bounds: Box3, budget: &mut Budget) -> Model {
     for line in &lines {
         paving.quad(*line, dark);
     }
+    for (u0, v0, u1, v1, colour) in [
+        (0.38, 0.2, 0.62, 0.8, Colour::rgb(176, 187, 203)),
+        (0.18, 0.4, 0.38, 0.6, Colour::rgb(221, 233, 250)),
+    ] {
+        paving.quad(
+            [at_s(u0, v0), at_s(u1, v0), at_s(u1, v1), at_s(u0, v1)],
+            colour,
+        );
+    }
     let mut model = paving.into_model();
     for line in &lines {
         lay_decal(&mut model, budget, bounds, line, dark);
-    }
-    let hair = if bounds.height() > 0.0 {
-        bounds.height()
-    } else {
-        w.min(l) * 0.01
-    };
-    for (u0, v0, u1, v1, share, colour) in [
-        (0.38, 0.2, 0.62, 0.8, 0.03, Colour::rgb(176, 187, 203)),
-        (0.18, 0.4, 0.38, 0.6, 0.02, Colour::rgb(221, 233, 250)),
-    ] {
-        let centre = at_s(f32::midpoint(u0, u1), f32::midpoint(v0, v1));
-        let solid = Solid::cuboid((u1 - u0) * w, share * hair, (v1 - v0) * l)
-            .translate([centre[0], 0.0, centre[1]]);
-        model.add(solid, colour, Look::Flat);
     }
     model
 }
