@@ -2778,7 +2778,7 @@ impl SceneRenderer {
         }
         if let Some((instanced, twins)) = instanced {
             rpass.set_pipeline(&twins.edge);
-            instanced.draw_edges(rpass, edge_instances);
+            instanced.draw_edges(rpass);
         }
     }
 }
