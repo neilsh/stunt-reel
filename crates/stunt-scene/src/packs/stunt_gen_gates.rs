@@ -206,6 +206,69 @@ pub(super) fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
     models
 }
 
+/// Every tower, tent and gravestone row draws its painted marks whole at its own budget: the
+/// decal triangles and the area they cover, in square metres.
+#[test]
+fn tower_tent_and_gravestone_rows_draw_every_mark_at_their_budgets() {
+    const MARKS: &[(u16, usize, f32)] = &[
+        (0x3F32, 4, 0.0111),
+        (0x3F47, 2, 0.0021),
+        (0x3F48, 12, 0.0259),
+        (0x3F49, 2, 0.0021),
+        (0x0471, 1, 0.7680),
+        (0x0472, 1, 0.7920),
+        (0x3F0E, 1, 0.2174),
+        (0x4011, 7, 0.0597),
+        (0x4012, 7, 0.0597),
+        (0x4013, 7, 0.0597),
+        (0x401D, 3, 4.9400),
+        (0x4083, 1, 0.1482),
+        (0x03E3, 24, 21.9858),
+        (0x0409, 14, 12.0634),
+        (0x04C1, 88, 64.1022),
+        (0x0578, 50, 13.5426),
+        (0x0579, 22, 8.2820),
+        (0x0664, 8, 2.5323),
+        (0x0744, 34, 24.2880),
+        (0x07B8, 8, 3.0937),
+        (0x4050, 50, 13.5426),
+        (0x4060, 34, 0.2741),
+        (0x408D, 8, 1.2535),
+        (0x4092, 2, 0.1470),
+    ];
+    let pack = stunt_gen_pack();
+    let mut drawn = Vec::new();
+    for (row, (_, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
+        if !["tower", "tent", "gravestone"].contains(&row.recipe.as_str()) || mesh.decals == 0 {
+            continue;
+        }
+        let area: f32 = mesh
+            .triangles
+            .iter()
+            .skip(mesh.triangles.len() - mesh.decals)
+            .map(|&(corners, _)| triangle_area(corners))
+            .sum();
+        drawn.push((row.id, mesh.decals, area));
+    }
+    let same = drawn.len() == MARKS.len()
+        && drawn
+            .iter()
+            .zip(MARKS)
+            .all(|(a, b)| a.0 == b.0 && a.1 == b.1 && (a.2 - b.2).abs() <= 0.02 * b.2);
+    assert!(same, "marks changed: {drawn:04X?}");
+}
+
+fn triangle_area([a, b, c]: [[f32; 3]; 3]) -> f32 {
+    let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt()
+}
+
 /// Only the far flag rows the `flag.toml` header lists lose pieces to their own budget.
 #[test]
 fn only_the_listed_flag_rows_lose_pieces_to_their_budget() {
@@ -743,6 +806,7 @@ const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
         ("playground", &[Grass, Sand]),
         ("ramp", &[Grass, Sand, Tarmac]),
         ("set_piece", &[Tarmac]),
+        ("signboard", &[Grass]),
         ("stadium", &[Grass, Sand, Tarmac]),
         ("suspension_bridge", &[Tarmac]),
         ("tower", &[Tarmac]),

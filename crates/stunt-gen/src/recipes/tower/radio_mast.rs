@@ -137,7 +137,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             band as f32 * LEG_TOP / 3.0,
             (band as f32 + 1.0) * LEG_TOP / 3.0,
         );
-        let (low, high) = (legs(y0), legs(y1));
+        // The lowest braces start a brace's half-width up, so their corners stay above the floor.
+        let (low, high) = (legs(y0.max(0.0011)), legs(y1));
         for k in 0..3 {
             let next = (k + 1) % 3;
             for (a, c) in [(low[k], high[next]), (low[next], high[k])] {
