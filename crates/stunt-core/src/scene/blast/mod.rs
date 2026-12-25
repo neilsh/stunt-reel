@@ -15,7 +15,7 @@ use crate::contracts::{
 use crate::flm::FilmTimeline;
 use crate::world::{GroundPlane, PlacementRecords};
 
-use super::film::{ActorDraw, DrawSource};
+use super::frame::{ActorDraw, DrawSource};
 
 /// The bank word a multi-frame explosion's frame follows: the slot's animate word.
 pub const BLAST_SELECTOR: u16 = 0x16;

@@ -44,7 +44,7 @@ const FLAG_LINE_END: u32 = 0x20u;
 const FLAG_TWO_SIDED: u32 = 0x02u;
 
 // Whether the triangle `p`, `q`, `r` (clip space) winds back-facing on screen, as the
-// rasteriser culls it (pipeline.rs: `FrontFace::Cw`, `cull_mode: Some(Face::Back)`), and
+// rasteriser culls it (pipeline/mod.rs: `FrontFace::Cw`, `cull_mode: Some(Face::Back)`), and
 // covers at least one Mode 13h pixel. The determinant of their homogeneous screen coordinates
 // is positive when it winds back; over `|p.w q.w r.w|` it is twice its area in NDC, and a
 // pixel is `4 * line_half_ndc.x * line_half_ndc.y` of NDC. A thinner triangle (an edge-on
@@ -4039,7 +4039,7 @@ fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
 }
 
-// The modern look's OP_ANIMATE sprites (#1697, `pipeline.rs` `SpritePipelines`): each sprite is
+// The modern look's OP_ANIMATE sprites (#1697, `pipeline/sprites.rs` `SpritePipelines`): each sprite is
 // one quad (`sprite_atlas.rs` `quad_ir`) that samples its cel, the palette indices of the scene's
 // atlas at the rectangle `sprite_cels[model.layer.w - 1]`. The 4x4 nearest texels are resolved to
 // palette colours and coverage (index 0, or outside the cel, covers nothing) and filtered by hand
@@ -4253,7 +4253,7 @@ fn fs_modern_sprite_clear(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
 }
 
-// The modern look's particle explosions (`particles/mod.rs`, `pipeline.rs` `ParticlePipelines`):
+// The modern look's particle explosions (`particles/mod.rs`, `pipeline/actors.rs` `ParticlePipelines`):
 // each explosion is lit 3D spheres of fire and smoke, one instanced icosphere (smooth normals,
 // or each face's own for the faceted styles), drawn opaque in true depth, then additive spark
 // streaks, depth-tested, writing no depth. Each
