@@ -1,4 +1,5 @@
-//! Flags on poles: a folded two-sided cloth in many patterns, a stepped foot and a ball finial.
+//! Flags on poles: a folded two-sided cloth in many patterns, its marks laid on as decals, a
+//! stepped foot and a ball finial.
 
 use serde::Deserialize;
 
@@ -110,7 +111,7 @@ struct Piece {
     colour: Paint,
     /// Whether a low budget may drop this piece.
     detail: bool,
-    /// Whether this piece lies on top of others instead of beside them.
+    /// Whether this piece is a mark laid on the others, drawn as a decal, not beside them.
     overlay: bool,
 }
 
@@ -472,8 +473,7 @@ fn pattern_parts(pattern: Pattern, colours: &[Paint], aspect: f32) -> (Poly, Pai
             (full, b, layers)
         }
         Pattern::StarsStripes => {
-            // The seven stripes of the first stripe colour lie over a field of the second, so
-            // they stand proud and keep their width where outlines meet.
+            // The seven stripes of the first stripe colour are cut into a field of the second.
             let mut layers: Vec<Layer> = (0..7)
                 .map(|k| {
                     let (lo, hi) = (stripe_v(2 * k), stripe_v(2 * k + 1));
@@ -701,8 +701,8 @@ fn station_at(stations: &[Station], u: f32) -> (f32, f32) {
     stations.last().map_or((0.0, 0.0), |&(_, o, d)| (o, d))
 }
 
-/// The two-sided cloth of `pieces` folded through `stations`.
-fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig, lift: f32) -> Model {
+/// The two-sided cloth of `pieces` folded through `stations`, its marks laid on as decals.
+fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig) -> Model {
     let point = |[u, v]: [f32; 2]| {
         let (offset, droop) = station_at(stations, u);
         rig.at(
@@ -711,11 +711,8 @@ fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig, lift: f32) -> M
             offset,
         )
     };
-    let [ax, ay, az] = rig.at(0.0, 0.0, 0.0);
-    let [bx, by, bz] = rig.at(0.0, 0.0, 1.0);
-    let across = [bx - ax, by - ay, bz - az];
     let mut model = Model::new();
-    for piece in pieces {
+    for piece in pieces.iter().filter(|p| !p.overlay) {
         for pair in stations.windows(2) {
             let &[(u0, ..), (u1, ..)] = pair else {
                 continue;
@@ -740,31 +737,60 @@ fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig, lift: f32) -> M
                     }],
                 });
             }
-            let &[p, q, r, ..] = solid.verts.as_slice() else {
-                continue;
-            };
-            let ([px, py, pz], [qx, qy, qz], [rx, ry, rz]) = (p, q, r);
-            let normal = [
-                (qy - py) * (rz - pz) - (qz - pz) * (ry - py),
-                (qz - pz) * (rx - px) - (qx - px) * (rz - pz),
-                (qx - px) * (ry - py) - (qy - py) * (rx - px),
-            ];
-            let facing: f32 = normal.iter().zip(across).map(|(n, a)| n * a).sum();
-            // A piece lying on others stands `lift` proud of them on both sides.
-            let step = if piece.overlay { lift } else { 0.0 } * facing.signum();
-            let front = solid.verts.len();
-            let mut both = solid.two_sided();
-            for (i, vert) in both.verts.iter_mut().enumerate() {
-                let side = if i < front { step } else { -step };
-                for (v, a) in vert.iter_mut().zip(across) {
-                    *v += a * side;
-                }
-            }
-            // No outline: at a distance a stripe or star is under an outline's width.
-            model.add(both, piece.colour.colour(), Look::Crisp);
+            // No outline: at a distance a stripe is under an outline's width.
+            model.add(solid.two_sided(), piece.colour.colour(), Look::Crisp);
         }
     }
+    // The marks go on once every face they lie on is there.
+    for piece in pieces.iter().filter(|p| p.overlay) {
+        lay_mark(&mut model, piece, stations, rig);
+    }
     model
+}
+
+/// Lays `piece` as a decal on both sides of the cloth folded through `stations`.
+fn lay_mark(model: &mut Model, piece: &Piece, stations: &[Station], rig: Rig) {
+    // The faces the decals go on stand up to this far off the pole's plane.
+    let reach = stations.iter().fold(0.0f32, |m, s| m.max(s.1.abs())) + 0.01;
+    let fly = rig.at(1.0, 0.0, 0.0);
+    let up = [0.0, 1.0, 0.0];
+    // The cloth is planar between two stations, so the mark is laid a facet at a time.
+    for pair in stations.windows(2) {
+        let &[(u0, ..), (u1, ..)] = pair else {
+            continue;
+        };
+        let Some(part) = clip_u(&piece.poly, u0, u1) else {
+            continue;
+        };
+        // The part's corners as `(fly, y)` on the drooped cloth, in metres.
+        let ring: Vec<[f32; 2]> = part
+            .iter()
+            .map(|&[u, v]| {
+                let droop = station_at(stations, u).1;
+                [
+                    rig.pole - u * rig.run,
+                    rig.top - rig.height + v * rig.height - droop,
+                ]
+            })
+            .collect();
+        // A sliver under 10 mm² is left out, as it may touch no face.
+        if signed_area(&ring).abs() < 1e-5 {
+            continue;
+        }
+        let turned: Vec<[f32; 2]> = ring.iter().map(|&[s, t]| [t, s]).collect();
+        // Swapping the frame's edges turns it to face the other side.
+        for (u, v, ring) in [(fly, up, &ring), (up, fly, &turned)] {
+            let frame = FaceFrame { o: [0.0; 3], u, v };
+            // The whole cloth is paid for or left out, so its marks are not rationed here.
+            model.try_decal(
+                &mut Budget(u32::MAX),
+                &frame,
+                reach,
+                ring,
+                piece.colour.colour(),
+            );
+        }
+    }
 }
 
 /// The cloths to try, richest first: folded, flat, without detail, then the plain outline.
@@ -783,7 +809,6 @@ fn cloths(p: &Params, depth: f32, rig: Rig) -> Vec<Model> {
         })
         .into_iter()
         .collect();
-    let lift = (0.04 * depth).min(0.004);
     let mut out = Vec::new();
     if depth > 0.0 {
         let a = (0.33 * depth).min(0.05 * rig.run);
@@ -792,9 +817,9 @@ fn cloths(p: &Params, depth: f32, rig: Rig) -> Vec<Model> {
             .zip([0.0f32, 1.0, -1.0, 0.7, -0.35])
             .map(|(u, f)| (u, f * a, 0.07 * rig.height * u * u))
             .collect();
-        out.push(cloth_model(&all, &folded, rig, lift));
+        out.push(cloth_model(&all, &folded, rig));
     }
-    out.extend([&all, &no_detail, &base_only].map(|pieces| cloth_model(pieces, &FLAT, rig, lift)));
+    out.extend([&all, &no_detail, &base_only].map(|pieces| cloth_model(pieces, &FLAT, rig)));
     out
 }
 
@@ -1154,6 +1179,43 @@ mod tests {
             assert!(
                 (front - back).abs() < front * 0.05,
                 "{colour:?}: {front} vs {back}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_mark_is_a_decal_on_both_faces_of_the_cloth() {
+        // The fly runs along x, so the cloth faces ±z.
+        let size = [3.1, 3.83, 1.14];
+        for (row, mark) in [
+            (
+                r#"{ kind = "cloth", pattern = "plain", colours = ["white"], emblem = { shape = "leaf", colour = "red" } }"#,
+                Paint::Red,
+            ),
+            (
+                r#"{ kind = "cloth", pattern = "stars_stripes", colours = ["navy", "red", "white"] }"#,
+                Paint::White,
+            ),
+        ] {
+            let mesh = flag_mesh(row, size, 2000);
+            let decals = &mesh.triangles[mesh.triangles.len() - mesh.decals..];
+            assert!(!decals.is_empty(), "{row}");
+            let facing = |sign: f32| {
+                decals
+                    .iter()
+                    .filter(|(tri, _)| sign * facet(*tri)[2] > 0.0)
+                    .map(|(tri, _)| facet(*tri)[2].abs() * 0.5)
+                    .sum::<f32>()
+            };
+            let (front, back) = (facing(1.0), facing(-1.0));
+            assert!(front > 0.0 && (front - back).abs() < front * 0.05, "{row}");
+            let colours = &mesh.corner_colours[mesh.triangles.len() - mesh.decals..];
+            assert!(
+                colours
+                    .iter()
+                    .flatten()
+                    .all(|&rgb| Colour(rgb) == mark.colour()),
+                "{row}"
             );
         }
     }
