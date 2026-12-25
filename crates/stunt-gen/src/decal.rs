@@ -490,6 +490,8 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
     let mut joined = Vec::new();
     // Each base face's direction, found once for all the decals.
     let facing: Vec<[f32; 3]> = mesh.triangles.iter().map(|t| unit(facet(t.0))).collect();
+    // And each one's box.
+    let boxes: Vec<[[f32; 3]; 2]> = mesh.triangles.iter().map(|t| extent(t.0)).collect();
     // The decals that stay still first, then each turning part's together.
     let parts = core::iter::once(None).chain((0..joints.len()).map(Some));
     for part in parts {
@@ -508,7 +510,7 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
                 mesh,
             );
             for triangle in first..mesh.triangles.len() {
-                shade_as_under(mesh, &facing, triangle, shaded.look, &mut under);
+                shade_as_under(mesh, (&facing, &boxes), triangle, shaded.look, &mut under);
             }
             if shaded.decal.is_some_and(|d| d.joins_folds) {
                 joined.extend(first..mesh.triangles.len());
@@ -543,7 +545,7 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
 /// those in `under`.
 fn shade_as_under(
     mesh: &mut OpenModelMesh,
-    facing: &[[f32; 3]],
+    (facing, boxes): (&[[f32; 3]], &[[[f32; 3]; 2]]),
     at: usize,
     look: Look,
     under: &mut Vec<usize>,
@@ -564,8 +566,17 @@ fn shade_as_under(
     // small mark's area far out.
     let about = |t: [[f32; 3]; 3]| flat(t.map(|p| [0, 1, 2].map(|a| p[a] - corners[0][a])));
     let own = counter_clockwise(&about(corners));
+    let [low, high] = extent(corners);
+    // Wider than the coplanar and area tolerances below, so it drops no face they would keep.
+    let slack = EXIT_SLACK + 1e-3 * size;
     let beneath: Vec<usize> = (0..facing.len())
         .filter(|&i| {
+            // Most faces lie clear of the mark: leave them before any more work.
+            if boxes.get(i).is_some_and(|[l, h]| {
+                (0..3).any(|a| l[a] > high[a] + slack || h[a] < low[a] - slack)
+            }) {
+                return false;
+            }
             let (Some(&(t, _)), Some(&n)) = (mesh.triangles.get(i), facing.get(i)) else {
                 return false;
             };
@@ -641,6 +652,11 @@ fn mitre(triangles: &mut [([[f32; 3]; 3], u8)], joined: &[usize]) {
             [0, 1, 2].map(|a| corner[a] + offset[a])
         });
     }
+}
+
+/// The least and greatest corner of the triangle's box.
+fn extent(t: [[f32; 3]; 3]) -> [[f32; 3]; 2] {
+    [f32::min, f32::max].map(|pick| [0, 1, 2].map(|a| pick(pick(t[0][a], t[1][a]), t[2][a])))
 }
 
 /// The axis `n` points most along.
@@ -832,6 +848,16 @@ mod tests {
     fn a_ring_that_touches_no_face_fails() {
         let mut m = cube();
         m.try_decal(&mut Budget(100), &front(), 0.01, &square(2.0, 3.0), RED);
+    }
+
+    #[test]
+    fn a_decal_lists_only_the_faces_under_it_among_those_in_its_plane() {
+        let mut m = cube();
+        m.push(cube().translate([3.0, 0.0, 0.0]));
+        assert!(m.try_decal(&mut Budget(100), &front(), 0.01, &square(0.25, 0.75), RED));
+        let mesh = finish(m);
+        assert_eq!(mesh.under_decals.len(), 2);
+        assert!(mesh.under_decals.iter().all(|&i| i < 12));
     }
 
     #[test]
