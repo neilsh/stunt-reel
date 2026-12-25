@@ -138,9 +138,9 @@ recipe = "signboard"
 params = { kind = "road_sign", plate = "diamond", symbol = "wiggle" }
 
 [[recipe]]
-id = 0x3D19                    # square no-entry road sign
+id = 0x3D19                    # round no-entry road sign
 recipe = "signboard"
-params = { kind = "road_sign", plate = "square", symbol = "no_entry" }
+params = { kind = "road_sign", plate = "circle", symbol = "no_entry" }
 
 [[recipe]]
 id = 0x3D1A                    # pharmacy mortar and pestle (#3449)
@@ -229,9 +229,9 @@ yaw = 0
 params = { kind = "arrow_blade", style = "inn" }
 
 [[recipe]]
-id = 0x3D44                    # square no U-turn road sign
+id = 0x3D44                    # round no U-turn road sign
 recipe = "signboard"
-params = { kind = "road_sign", plate = "square", symbol = "no_uturn" }
+params = { kind = "road_sign", plate = "circle", symbol = "no_uturn" }
 
 [[recipe]]
 id = 0x3D4B                    # giant pointing hand, finger east (#3449)

@@ -159,6 +159,8 @@ pub enum Plate {
     Diamond,
     /// A square regulatory plate with cut corners.
     Square,
+    /// A round regulatory plate.
+    Circle,
     /// A shield-shaped route plate.
     Shield,
     /// A dome-topped route plate.
@@ -403,9 +405,10 @@ impl Recipe for Signboard {
                                 | Pictogram::Bus
                         )
                     )
+                    | (Some(Plate::Square), Some(Pictogram::TurnRight))
                     | (
-                        Some(Plate::Square),
-                        Some(Pictogram::TurnRight | Pictogram::NoEntry | Pictogram::NoUturn)
+                        Some(Plate::Circle),
+                        Some(Pictogram::NoEntry | Pictogram::NoUturn)
                     )
                     | (
                         Some(Plate::Shield | Plate::Dome | Plate::RouteMarker),
@@ -1135,6 +1138,37 @@ const SQUARE_OUTLINE: [[f32; 2]; 8] = [
     [-1.0, 0.85],
     [-1.0, -0.85],
 ];
+/// A round plate outline in plate coordinates, a 16-gon reaching all four sides.
+const CIRCLE_OUTLINE: [[f32; 2]; 16] = [
+    [1.0, 0.0],
+    [0.9239, 0.3827],
+    [
+        std::f32::consts::FRAC_1_SQRT_2,
+        std::f32::consts::FRAC_1_SQRT_2,
+    ],
+    [0.3827, 0.9239],
+    [0.0, 1.0],
+    [-0.3827, 0.9239],
+    [
+        -std::f32::consts::FRAC_1_SQRT_2,
+        std::f32::consts::FRAC_1_SQRT_2,
+    ],
+    [-0.9239, 0.3827],
+    [-1.0, 0.0],
+    [-0.9239, -0.3827],
+    [
+        -std::f32::consts::FRAC_1_SQRT_2,
+        -std::f32::consts::FRAC_1_SQRT_2,
+    ],
+    [-0.3827, -0.9239],
+    [0.0, -1.0],
+    [0.3827, -0.9239],
+    [
+        std::f32::consts::FRAC_1_SQRT_2,
+        -std::f32::consts::FRAC_1_SQRT_2,
+    ],
+    [0.9239, -0.3827],
+];
 /// A shield plate outline in plate coordinates.
 const SHIELD_OUTLINE: [[f32; 2]; 9] = [
     [0.0, -1.0],
@@ -1194,7 +1228,7 @@ impl PlateMap {
 /// The plate's height as a share of the box width, capped at half the box height.
 fn plate_height(plate: Plate, size: [f32; 3]) -> f32 {
     let aspect = match plate {
-        Plate::Octagon | Plate::Diamond | Plate::Square => 1.0,
+        Plate::Octagon | Plate::Diamond | Plate::Square | Plate::Circle => 1.0,
         Plate::Shield => 0.9,
         Plate::Dome => 0.85,
         Plate::RouteMarker => 0.65,
@@ -1210,6 +1244,7 @@ fn plate_outline(plate: Plate) -> &'static [[f32; 2]] {
     match plate {
         Plate::Octagon | Plate::Diamond => &DIAMOND_OUTLINE,
         Plate::Square => &SQUARE_OUTLINE,
+        Plate::Circle => &CIRCLE_OUTLINE,
         Plate::Shield => &SHIELD_OUTLINE,
         Plate::Dome => &DOME_OUTLINE,
         Plate::RouteMarker => &ROUTE_OUTLINE,
@@ -1220,7 +1255,7 @@ fn rim_face(plate: Plate, symbol: Pictogram) -> (Colour, Colour) {
     match (plate, symbol) {
         (Plate::Diamond, Pictogram::Bus) | (Plate::Shield, _) => (SIGN_WHITE, swatch::DARK_BLUE),
         (Plate::Diamond, _) => (swatch::BLACK, swatch::YELLOW),
-        (Plate::Square, Pictogram::NoEntry) => (swatch::RED, SIGN_WHITE),
+        (Plate::Circle, Pictogram::NoEntry) => (swatch::RED, swatch::RED),
         (Plate::Dome, _) => (SIGN_WHITE, swatch::GREEN),
         _ => (swatch::BLACK, SIGN_WHITE),
     }
@@ -1341,25 +1376,15 @@ fn add_turn_right(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMa
     );
 }
 
+/// The white bar across a red plate, with blocks above and below standing for its words.
 fn add_no_entry(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
-    add_mark(
-        bounds,
-        budget,
-        m,
-        &disc([0.0, -0.18], 0.55),
-        map,
-        swatch::RED,
-    );
-    add_mark_quad(
-        bounds,
-        budget,
-        m,
-        ([-0.38, 0.38], [-0.29, -0.07]),
-        map,
-        SIGN_WHITE,
-    );
-    for u in [[-0.6f32, -0.08], [0.04, 0.6]] {
-        add_mark_quad(bounds, budget, m, (u, [0.52, 0.68]), map, swatch::BLACK);
+    for (u, v) in [
+        ([-0.8f32, 0.8], [-0.17f32, 0.17]),
+        ([-0.52, -0.08], [0.34, 0.58]),
+        ([0.06, 0.56], [0.34, 0.58]),
+        ([-0.52, 0.52], [-0.58, -0.34]),
+    ] {
+        add_mark_quad(bounds, budget, m, (u, v), map, SIGN_WHITE);
     }
 }
 
@@ -2012,7 +2037,7 @@ mod tests {
             (
                 recipe_case(
                     "no-entry",
-                    r#"{ kind = "road_sign", plate = "square", symbol = "no_entry" }"#,
+                    r#"{ kind = "road_sign", plate = "circle", symbol = "no_entry" }"#,
                 ),
                 &[([0.30, 0.80, 0.04], (150, 0))],
             ),
@@ -2047,7 +2072,7 @@ mod tests {
             (
                 recipe_case(
                     "no-uturn",
-                    r#"{ kind = "road_sign", plate = "square", symbol = "no_uturn" }"#,
+                    r#"{ kind = "road_sign", plate = "circle", symbol = "no_uturn" }"#,
                 ),
                 &[([0.46, 1.24, 0.08], (56, 0))],
             ),
@@ -2437,13 +2462,13 @@ mod tests {
             ),
             (
                 "road_sign_no_entry",
-                r#"{ kind = "road_sign", plate = "square", symbol = "no_entry" }"#,
+                r#"{ kind = "road_sign", plate = "circle", symbol = "no_entry" }"#,
                 [0.30f32, 0.80, 0.1],
                 budget(150, 0),
             ),
             (
                 "road_sign_no_uturn",
-                r#"{ kind = "road_sign", plate = "square", symbol = "no_uturn" }"#,
+                r#"{ kind = "road_sign", plate = "circle", symbol = "no_uturn" }"#,
                 [0.30f32, 0.80, 0.1],
                 budget(56, 0),
             ),
@@ -2515,7 +2540,7 @@ mod tests {
     fn the_no_uturn_slash_lies_over_the_arrow() {
         let mesh = build_row(
             Signboard::NAME,
-            toml_row(r#"{ kind = "road_sign", plate = "square", symbol = "no_uturn" }"#),
+            toml_row(r#"{ kind = "road_sign", plate = "circle", symbol = "no_uturn" }"#),
             &site([0.30f32, 0.80, 0.1], budget(56, 0)),
         )
         .expect("no U-turn sign builds");
