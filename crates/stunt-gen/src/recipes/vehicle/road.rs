@@ -7,7 +7,7 @@ use super::{
 use crate::parts::body::{self, Section};
 use crate::parts::mark::{On, rect};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{axle, track_run};
+use crate::parts::wheel::track_run;
 use crate::prelude::*;
 use crate::solid::Solid;
 use crate::space::Side;
@@ -34,7 +34,7 @@ pub(super) fn build(kind: Kind, cx: &Cx) -> Vec<Model> {
 fn wheels(cx: &Cx, z: &[f32], radius: f32, width: f32) -> Vec<Model> {
     let wheel = cx.wheel(radius, width, 0.42);
     z.iter()
-        .map(|at| axle(cx.b, *at, wheel, swatch::TYRE, swatch::CHROME))
+        .map(|at| cx.road_axle(cx.b, *at, wheel, swatch::CHROME))
         .collect()
 }
 
@@ -475,7 +475,7 @@ fn food_truck(cx: &Cx) -> Vec<Model> {
     let wheel = cx.wheel(0.17, wheel_width, 0.42);
     let axle_box = cx.at(wheel_x, [0.0, 1.0], [0.0, 1.0]);
     for z in [0.22, 0.80] {
-        pieces.push(axle(axle_box, z, wheel, swatch::TYRE, swatch::CHROME));
+        pieces.push(cx.road_axle(axle_box, z, wheel, swatch::CHROME));
     }
     // The trim is only the black of the service openings.
     cx.shine(&mut pieces, &[cx.paint], swatch::GLASS);
@@ -709,20 +709,8 @@ pub(super) fn tractor(cx: &Cx) -> Vec<Model> {
             swatch::GREY,
         ),
     ];
-    pieces.push(axle(
-        cx.b,
-        0.25,
-        cx.wheel(0.38, 0.22, 0.42),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.b,
-        0.80,
-        cx.wheel(0.17, 0.14, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.25, cx.wheel(0.38, 0.22, 0.42), swatch::CHROME));
+    pieces.push(cx.road_axle(cx.b, 0.80, cx.wheel(0.17, 0.14, 0.40), swatch::CHROME));
     pieces.push(box_piece(
         cx,
         [0.22, 0.78],
@@ -842,20 +830,8 @@ fn combine(cx: &Cx) -> Vec<Model> {
             combine_paint,
         ),
     ];
-    pieces.push(axle(
-        cx.b,
-        0.76,
-        cx.wheel(0.30, 0.19, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.b,
-        0.18,
-        cx.wheel(0.16, 0.13, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.76, cx.wheel(0.30, 0.19, 0.40), swatch::CHROME));
+    pieces.push(cx.road_axle(cx.b, 0.18, cx.wheel(0.16, 0.13, 0.40), swatch::CHROME));
     let mut header = Model::new();
     for x in ends {
         let points: Vec<[f32; 3]> = (0..8)
@@ -1022,20 +998,8 @@ fn backhoe(cx: &Cx) -> Vec<Model> {
         [0.46, 0.49],
         swatch::BLACK,
     ));
-    pieces.push(axle(
-        cx.b,
-        0.26,
-        cx.wheel(0.33, 0.20, 0.42),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.b,
-        0.81,
-        cx.wheel(0.16, 0.13, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.26, cx.wheel(0.33, 0.20, 0.42), swatch::CHROME));
+    pieces.push(cx.road_axle(cx.b, 0.81, cx.wheel(0.16, 0.13, 0.40), swatch::CHROME));
     pieces.push(rod_piece(
         cx,
         [0.50, 0.54, 0.26],

@@ -13,12 +13,27 @@ mod wagon;
 
 use serde::Deserialize;
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use crate::parts::body;
 use crate::parts::mark::{On, mark, rect};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::Wheel;
+use crate::parts::wheel::{ROAD_HUB, Wheel, axle, axle_ends, hole_face, hub_holes, wheel};
 use crate::prelude::*;
 use crate::solid::{Caps, Round, SideShading, Solid, rod, taper_box};
+
+/// Each road wheel's centre, shape and outer side, shared between a [`Cx`] and its narrowed
+/// copies.
+type RoadWheels = Rc<RefCell<Vec<([f32; 3], Wheel, Side)>>>;
+
+/// `w` with a hub at least as wide as a road wheel's.
+fn road(w: Wheel) -> Wheel {
+    Wheel {
+        hub: w.hub.max(ROAD_HUB),
+        ..w
+    }
+}
 
 /// The vehicle recipe.
 #[derive(Clone, Copy, Debug)]
@@ -282,6 +297,8 @@ pub(super) struct Cx {
     pub(super) rng: Rng,
     /// The row seed, used to distinguish seeded designs.
     pub(super) seed: u32,
+    /// The road wheels drawn so far, whose hubs take turning holes once every piece is in.
+    pub(super) road_wheels: RoadWheels,
 }
 
 impl Cx {
@@ -335,6 +352,7 @@ impl Cx {
             b: self.at(x, [0.0, 1.0], [0.0, 1.0]),
             features: self.features.clone(),
             rng: self.rng.clone(),
+            road_wheels: Rc::clone(&self.road_wheels),
             ..*self
         }
     }
@@ -343,6 +361,36 @@ impl Cx {
     #[must_use]
     pub(super) fn pt(&self, x: f32, y: f32, z: f32) -> [f32; 3] {
         self.b.point_at([x, y, z])
+    }
+
+    /// [`axle`] in `b` with wide hubs, whose holes turn as the vehicle drives.
+    #[must_use]
+    pub(super) fn road_axle(&self, b: Box3, z: f32, w: Wheel, hub: Colour) -> Model {
+        let w = road(w);
+        self.road_wheels
+            .borrow_mut()
+            .extend(axle_ends(b, z, w).map(|(centre, side)| (centre, w, side)));
+        axle(b, z, w, swatch::TYRE, hub)
+    }
+
+    /// [`wheel`] with a wide hub, whose holes turn as the vehicle drives.
+    #[must_use]
+    pub(super) fn road_wheel(&self, centre: [f32; 3], w: Wheel, outer: Side, hub: Colour) -> Model {
+        let w = road(w);
+        self.road_wheels.borrow_mut().push((centre, w, outer));
+        wheel(centre, w, outer, swatch::TYRE, hub)
+    }
+
+    /// `got` widened to hold the holes of the road wheels drawn so far, which stand proud of
+    /// their hubs.
+    fn with_holes(&self, got: Box3) -> Box3 {
+        let (mut lo, mut hi) = (got.min(), got.max());
+        for &(centre, w, outer) in self.road_wheels.borrow().iter() {
+            let x = hole_face(centre, w, outer);
+            lo[0] = lo[0].min(x);
+            hi[0] = hi[0].max(x);
+        }
+        Box3::from_min_max(lo, hi).unwrap_or(got)
     }
 
     /// A wheel of `radius_share_of_height` of the height and `width_share_of_width` of the width.
@@ -652,6 +700,7 @@ impl Recipe for Vehicle {
             features: p.features.clone(),
             rng: site.rng("vehicle"),
             seed: site.seed,
+            road_wheels: Rc::default(),
         };
         let draw = |cx: &Cx| match p.kind {
             Kind::Sedan => car::sedan(cx),
@@ -699,14 +748,16 @@ impl Recipe for Vehicle {
             // passes to settle.
             for _ in 0..4 {
                 let (mut budget, mut trial) = (site.budget(), Model::new());
+                cx.road_wheels.borrow_mut().clear();
                 for piece in draw(&cx) {
                     trial.try_add(&mut budget, piece);
                 }
-                if let Some(got) = trial.face_bounds() {
+                if let Some(got) = trial.face_bounds().map(|got| cx.with_holes(got)) {
                     cx.b = regrown(cx.b, got, whole);
                 }
             }
         }
+        cx.road_wheels.borrow_mut().clear();
         let pieces = draw(&cx);
         let mut budget = site.budget();
         let mut local = Model::new();
@@ -719,6 +770,10 @@ impl Recipe for Vehicle {
             for mark in car::sedan_marks(&cx) {
                 mark.lay(&mut local, &mut budget);
             }
+        }
+        // Last, so that the holes never cost the row a piece or a mark.
+        for &(centre, wheel, side) in cx.road_wheels.borrow().iter() {
+            hub_holes(&mut local, &mut budget, centre, wheel, side, swatch::TYRE);
         }
         // The postal emblem is navy whatever the row's paints are.
         let emblem = p
@@ -864,6 +919,8 @@ impl Recipe for Vehicle {
 
 #[cfg(test)]
 mod tests {
+    use stunt_core::sod::ROLL_OPERAND;
+
     use super::*;
     use crate::solid::{facet, unit};
     use crate::testing::{
@@ -961,7 +1018,12 @@ mod tests {
             }
             groups.push((keys, b));
         }
-        groups.into_iter().map(|(_, b)| b).collect()
+        // The holes on a hub are tyre-coloured but flat, and no tyre is.
+        groups
+            .into_iter()
+            .map(|(_, b)| b)
+            .filter(|b| b[1] - b[0] > 1e-4)
+            .collect()
     }
 
     #[test]
@@ -986,6 +1048,111 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// The wheels of a `case` that turn. `None` for a rail kind, which this does not cover.
+    fn turning_wheels(params: &Params) -> Option<usize> {
+        let has = |f| params.features.contains(&f);
+        let truck_axles = if has(Feature::Lowboy) {
+            4
+        } else if has(Feature::Mixer) || has(Feature::Tank) || has(Feature::Flatbed) {
+            3
+        } else {
+            2
+        };
+        Some(match params.kind {
+            Kind::Locomotive
+            | Kind::Coach
+            | Kind::BoxCar
+            | Kind::Caboose
+            | Kind::SteamLocomotive
+            | Kind::Streetcar
+            | Kind::TankCar
+            | Kind::FlatCar
+            | Kind::GondolaCar => return None,
+            // No wheels, or tracks, or wheels too small or too many-spoked to turn.
+            Kind::Airship | Kind::Saucer | Kind::Dozer | Kind::Cart | Kind::CageWagon => 0,
+            Kind::Motorcycle => 2,
+            Kind::Truck => 2 * truck_axles,
+            Kind::GarbageTruck => 6,
+            Kind::Semi => 8,
+            _ => 4,
+        })
+    }
+
+    #[test]
+    fn every_road_wheel_turns_about_one_axis_inside_a_still_tyre() {
+        for case in row_cases() {
+            let Some(wheels) = turning_wheels(&case.params) else {
+                continue;
+            };
+            // The budget a row placed once gets, not the game shape's own count.
+            for &(size, (tris, _)) in row_site(case.label) {
+                let mesh = mesh_for(&case.params, size, budget(tris, 0));
+                let mut marks = std::collections::BTreeMap::new();
+                for joint in &mesh.joints {
+                    assert_eq!(joint.operand, ROLL_OPERAND, "{}", case.label);
+                    assert_eq!(joint.axis, [1.0, 0.0, 0.0], "{}", case.label);
+                    *marks.entry(joint.pivot.map(f32::to_bits)).or_insert(0) +=
+                        joint.triangles.len();
+                    // A wagon turns its spokes; any other wheel only the flat holes on its
+                    // hub, so neither the tyre nor the hub turns.
+                    for i in joint.triangles.clone() {
+                        let ((corners, _), colour) = (mesh.triangles[i], mesh.corner_colours[i][0]);
+                        let flat = corners.iter().all(|p| (p[0] - corners[0][0]).abs() < 1e-4);
+                        assert!(
+                            if case.params.kind == Kind::HorseWagon {
+                                colour == swatch::WOOD.0
+                            } else {
+                                colour == swatch::TYRE.0 && flat
+                            },
+                            "{}: a tyre or hub turns",
+                            case.label
+                        );
+                    }
+                }
+                assert_eq!(marks.len(), wheels, "{}: turning wheels", case.label);
+                // Five holes of two triangles, or more spokes than that.
+                assert!(
+                    marks.values().all(|&n| n >= 10),
+                    "{}: holes missing {marks:?}",
+                    case.label
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn hub_holes_never_cost_a_row_a_piece_or_a_mark() {
+        let mut checked = Vec::new();
+        for case in row_cases() {
+            for &(size, _) in row_site(case.label) {
+                // One budget in each detail tier.
+                for budget in [299, 999, 2000] {
+                    let mesh = mesh_for(&case.params, size, budget);
+                    let holes: usize = mesh
+                        .joints
+                        .iter()
+                        .flat_map(|joint| joint.triangles.clone())
+                        .filter(|&i| mesh.corner_colours[i][0] == swatch::TYRE.0)
+                        .count();
+                    let rest = u32::try_from(mesh.triangles.len() - holes).expect("a small model");
+                    // With room for everything but the holes, at the same detail.
+                    if holes > 0 && Detail::from_budget(rest) == Detail::from_budget(budget) {
+                        let tight = mesh_for(&case.params, size, rest);
+                        // Holes are all that turn on a road wheel, so none means no joint.
+                        if case.params.kind != Kind::HorseWagon {
+                            assert!(tight.joints.is_empty(), "{}: a hole first", case.label);
+                        }
+                        assert_eq!(tight.triangles.len(), rest as usize, "{}", case.label);
+                        checked.push(case.params.kind);
+                    }
+                }
+            }
+        }
+        for kind in [Kind::Sedan, Kind::Truck, Kind::Motorcycle] {
+            assert!(checked.contains(&kind), "no {kind:?} row checked");
         }
     }
 

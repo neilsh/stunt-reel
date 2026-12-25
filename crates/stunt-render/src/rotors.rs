@@ -15,7 +15,7 @@ use stunt_core::scene::{
     ActorDraw, RelitShapes, SPIN_OPERAND, SPIN_PROBE, SPIN_STEPS, SpinClock, Spinner,
     find_spinners, pose_spinners, turn_about,
 };
-use stunt_core::sod::{AngleBank, ShadeLight};
+use stunt_core::sod::{AngleBank, ROLL_OPERAND, ShadeLight};
 
 use crate::camera::eye_relative_matrix;
 use crate::particles::RotorVertex;
@@ -48,7 +48,8 @@ pub(crate) fn rotor_spin(step: i16) -> f32 {
 /// A scene's spinners, found once per shape and pose, and a frame's blended rotor triangles.
 #[derive(Debug, Default)]
 pub(crate) struct Rotors {
-    /// Each shape's spinners by its bank with word `0x14` cleared ([`find_spinners`]).
+    /// Each shape's spinners by its bank with word `0x14` and the wheel word cleared
+    /// ([`find_spinners`]).
     found: HashMap<(u16, AngleBank), Rc<Vec<Spinner>>>,
     /// Each shape's spinners with their triangles in a pose, by the light and bank it is
     /// decoded in ([`pose_spinners`]).
@@ -78,7 +79,8 @@ impl Rotors {
         light: ShadeLight,
         bank: AngleBank,
     ) -> Rc<Vec<Spinner>> {
-        let shape_key = (shape_id, bank.with(SPIN_OPERAND, 0));
+        // Neither a propeller's step nor a wheel's angle changes which triangles spin.
+        let shape_key = (shape_id, bank.with(SPIN_OPERAND, 0).with(ROLL_OPERAND, 0));
         if self.found.len() >= CACHE_MAX && !self.found.contains_key(&shape_key) {
             self.found.clear();
         }

@@ -7,7 +7,6 @@ use super::{
 use crate::parts::body::{Section, body, cab};
 use crate::parts::mark::{Mark, On, mark, rect, roundel};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::axle;
 use crate::prelude::*;
 
 /// The sedan's pieces in budget order: body first, lamps last.
@@ -248,7 +247,7 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
     } else {
         [0.20, 0.80]
     } {
-        pieces.push(axle(cx.b, z, wheel, swatch::TYRE, swatch::CHROME));
+        pieces.push(cx.road_axle(cx.b, z, wheel, swatch::CHROME));
     }
 
     if cx.is_patrol() {
@@ -636,7 +635,7 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
     ];
     let wheel = cx.wheel(0.19, 0.15, 0.4);
     for z in [0.20, 0.80] {
-        pieces.push(axle(cx.b, z, wheel, swatch::TYRE, swatch::CHROME));
+        pieces.push(cx.road_axle(cx.b, z, wheel, swatch::CHROME));
     }
     for x in [[0.105, 0.135], [0.865, 0.895]] {
         // Buried below the roof top (y 0.82), so no rail face shares the roof plane.
@@ -796,20 +795,14 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
         painted_sides(shell, cx, [0.10, 0.90], [0.10, 0.90], [0.30, 0.37], trim);
     }
     // Wheel outer faces clear the body sides (widest x 0.10 and 0.90).
-    pieces.push(axle(
-        cx.at([0.09, 0.91], [0.0, 1.0], [0.0, 1.0]),
-        0.20,
-        cx.wheel(0.16, 0.15, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.at([0.09, 0.91], [0.0, 1.0], [0.0, 1.0]),
-        0.80,
-        cx.wheel(0.16, 0.15, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    for z in [0.20, 0.80] {
+        pieces.push(cx.road_axle(
+            cx.at([0.09, 0.91], [0.0, 1.0], [0.0, 1.0]),
+            z,
+            cx.wheel(0.16, 0.15, 0.40),
+            swatch::CHROME,
+        ));
+    }
     if cx.has_trim {
         for x in [0.27, 0.73] {
             pieces.push(rod_piece(
@@ -942,20 +935,8 @@ pub(super) fn supercar(cx: &Cx) -> Vec<Model> {
             swatch::GLASS,
         ),
     ];
-    pieces.push(axle(
-        cx.b,
-        0.22,
-        cx.wheel(0.17, 0.15, 0.42),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.b,
-        0.80,
-        cx.wheel(0.14, 0.15, 0.42),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.22, cx.wheel(0.17, 0.15, 0.42), swatch::CHROME));
+    pieces.push(cx.road_axle(cx.b, 0.80, cx.wheel(0.14, 0.15, 0.42), swatch::CHROME));
     for x in [0.25, 0.75] {
         pieces.push(rod_piece(
             cx,

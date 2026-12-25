@@ -1,6 +1,8 @@
 //! Special kinds of the vehicle recipe: racers, a motorcycle and cart, a circus wagon and a saucer.
 
-use super::{Cx, Feature, box_piece, night_box_piece, painted, rod_piece, shade, tapered_piece};
+use super::{
+    Cx, Feature, box_piece, night_box_piece, painted, road, rod_piece, shade, tapered_piece,
+};
 use crate::parts::body::{Section, body};
 use crate::parts::mark::{On, rect};
 use crate::parts::paint::Paint;
@@ -52,18 +54,12 @@ pub(super) fn dragster(cx: &Cx) -> Vec<Model> {
         [0.08, 0.36],
         swatch::BLACK,
     ));
-    pieces.push(axle(
-        cx.b,
-        0.18,
-        cx.wheel(0.30, 0.22, 0.35),
-        swatch::TYRE,
-        swatch::GREY,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.18, cx.wheel(0.30, 0.22, 0.35), swatch::GREY));
     let front = cx.wheel(0.16, 0.035, 0.70);
     for (x, side) in [(0.24, Side::W), (0.76, Side::E)] {
         let mut centre = cx.pt(x, 0.0, 0.86);
         centre[1] += front.drop();
-        pieces.push(wheel(centre, front, side, swatch::TYRE, swatch::CHROME));
+        pieces.push(cx.road_wheel(centre, front, side, swatch::CHROME));
     }
     let hub_height = front.drop() / cx.b.size()[1];
     pieces.push(rod_piece(
@@ -208,20 +204,8 @@ pub(super) fn formula(cx: &Cx) -> Vec<Model> {
             shade(cx.paint, 0.12),
         ),
     ];
-    pieces.push(axle(
-        cx.b,
-        0.22,
-        cx.wheel(0.20, 0.20, 0.42),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.b,
-        0.78,
-        cx.wheel(0.15, 0.16, 0.42),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.22, cx.wheel(0.20, 0.20, 0.42), swatch::CHROME));
+    pieces.push(cx.road_axle(cx.b, 0.78, cx.wheel(0.15, 0.16, 0.42), swatch::CHROME));
     pieces.push(box_piece(
         cx,
         [0.42, 0.58],
@@ -310,15 +294,17 @@ pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
     for (z_share, tyre_width) in [(0.155, 0.24), (0.85, 0.13)] {
         let spec = cx.wheel(0.22, tyre_width, 0.55);
         let centre = [centre_x, y_min + spec.drop(), z_lo + z_share * length];
-        pieces.push(wheel(centre, spec, Side::E, swatch::TYRE, swatch::CHROME));
+        pieces.push(cx.road_wheel(centre, spec, Side::E, swatch::CHROME));
         // The wheel shows both sides, so the far one gets its hub disc too.
+        let wide = road(spec);
+        cx.road_wheels.borrow_mut().push((centre, wide, Side::W));
         let mut hub = Model::new();
         let face = centre_x - tyre_width * width / 2.0;
         hub.add(
             rod(
                 [face, centre[1], centre[2]],
                 [face - 0.03 * spec.radius, centre[1], centre[2]],
-                spec.hub * spec.radius,
+                wide.hub * spec.radius,
                 spec.sides,
             ),
             swatch::CHROME,
