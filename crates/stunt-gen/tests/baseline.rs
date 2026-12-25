@@ -199,16 +199,17 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
     cases
 }
 
-/// The pinned digests of [`generated_cases`], captured at `0115f731` before the migration.
+/// The pinned digests of [`generated_cases`], captured at `0115f731` before the migration; the pier and stilt
+/// huts again when they filled their boxes (#3587).
 const PINNED_GENERATED: [(&str, &str); 8] = [
     ("ship:deck:narrow", "1a6c4e67eaae0a15b754006f43bf9d84"),
     ("ship:bow:thin", "7aa4d81e9f64ab050ac25f84b8401580"),
-    ("Pier:0", "ba1ea940575421a9f0a163a82bb687d4"),
-    ("Pier:1", "6c16b6dd7f3ec52b3391f7835613e53e"),
-    ("Pier:2", "0c533a700a6960657adb3d57d1655e58"),
-    ("StiltHuts:0", "49e2aeee70956c1899d312fc95a919b1"),
-    ("StiltHuts:1", "de9951f0ded30d4cc52f0d67e1aca5dd"),
-    ("StiltHuts:2", "986226733eb6739cca99bf53f5dac695"),
+    ("Pier:0", "9038fc1124a7e08236be8affd866b43f"),
+    ("Pier:1", "7bc5734d62221f9cf721eb80ea3114a9"),
+    ("Pier:2", "c8f5c3538e94470a3d612f6723ce6bcf"),
+    ("StiltHuts:0", "bf06c6993bedf71a406392d01c69ad97"),
+    ("StiltHuts:1", "0e4e70fc7b57d61a2e7661b5b0fa2337"),
+    ("StiltHuts:2", "2043fa5e1cb93072c6d37de7c38442f7"),
 ];
 
 #[test]
@@ -282,6 +283,7 @@ fn building_compat_aliases_remain() {
         front: Side::S,
         masses: vec![mass],
         open_under: false,
+        fine_plan: false,
     };
     check_masses(&params, 4).unwrap();
     let site = Site {
