@@ -205,7 +205,7 @@ yaw = 0
 params = { kind = "arrow_blade", style = "bed" }
 
 [[recipe]]
-id = 0x3D3E                    # diner blade with an arrow (#3449)
+id = 0x3D3E                    # diner plate sign with chevrons (#3449)
 recipe = "signboard"
 yaw = 0
 params = { kind = "arrow_blade", style = "fork" }

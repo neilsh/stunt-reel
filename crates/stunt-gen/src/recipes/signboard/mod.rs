@@ -61,7 +61,7 @@ pub enum Kind {
     Barricade,
     /// A board for a roadside business or warning, its `style` saying which.
     RoadsideBoard,
-    /// A tall blade sign with fins and a pictogram, its `style` saying which.
+    /// A tall blade sign with pictograms, its `style` saying which.
     ArrowBlade,
     /// A ringed target braced from behind, its face looking `+z`.
     Target,
@@ -93,9 +93,9 @@ pub enum Style {
     Bar,
     /// A toxic warning board with a skull, braced from behind.
     Hazard,
-    /// A motel's blade with swept fins and a bed.
+    /// A motel's blade with a boomerang, a starburst, a bed and a key.
     Bed,
-    /// A diner's blade with an arrow and cutlery.
+    /// A diner's round plate sign with a chef's hat, cutlery and chevrons.
     Fork,
     /// A filling station's blade with square tiles.
     Pump,
