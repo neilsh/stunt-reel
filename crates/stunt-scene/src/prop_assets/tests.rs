@@ -603,7 +603,7 @@ fn picks_and_kenney_split_the_old_id_rows_by_generator() {
     let packs = committed_packs();
     let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
     let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 111));
+    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 110));
     assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
     assert!(people.is_disjoint(&kenney));
     let generator = |id: &u16| {
@@ -621,10 +621,10 @@ fn picks_and_kenney_split_the_old_id_rows_by_generator() {
         .collect();
     assert_eq!(
         bare,
-        [0x060C, 0x063C, 0x063E, 0x3E29],
+        [0x060C, 0x063C, 0x063E, 0x3E29, 0x4044, 0x407E],
         "people and picks ids with no generator"
     );
-    assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 74);
+    assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 76);
 }
 
 /// The pack name [`resolve`] picks for `p`: `generated`, the winning table pack's name, or

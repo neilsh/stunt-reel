@@ -7,7 +7,7 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, push_mesh, vertex};
+use crate::draw_order::{assert_fades, film_looking_at, push_mesh, shoot_fades, vertex};
 use crate::modern_sun_shadow::{
     GROUND_INDEX, KEEP, SUN_45, assert_share, pixel, rgb, scene_over, shadow_centre, shoot,
 };
@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use stunt_core::contracts::{ActorTransform, DecodeMode, SodModelIr, VERTEX_FLAG_PRESHADED};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_COLOR, OP_ID, OP_PERFDISK, OP_RETURN, OP_VECTORS, decode_sod};
-use stunt_render::{Look, RenderedPage};
+use stunt_render::{Look, ModernEffects, Offscreen, RenderedPage};
 
 /// Variable 13 for a sun nearly straight up (`CTRY.FLM`'s).
 const SUN_ZENITH: u16 = 0x002D;
@@ -211,5 +211,24 @@ fn a_preshaded_disc_is_not_lit() {
             brightness(&away, &b, [0.0; 3]),
         );
         assert!((t - w).abs() <= 3.0, "turned toward the sun {t}, away {w}");
+    });
+}
+
+#[test]
+fn a_films_brightness_fades_a_discs_shine() {
+    common::gpu_test(|| {
+        let eye = [0.0, 0.0, 10.0];
+        let disc = scene_of(disc_shape(2, TOWARD, HUB), eye, SUN_ZENITH);
+        let square = scene_of(lit_square(TOWARD_UP, HUB), eye, SUN_ZENITH);
+        let shot = |scene| shoot_fades(scene, Offscreen::default(), ModernEffects::default(), None);
+        let (Some(shiny), Some(flat)) = (shot(&disc), shot(&square)) else {
+            return;
+        };
+        #[expect(clippy::cast_possible_truncation, reason = "a sum of three bytes")]
+        let gain = |i: usize| {
+            (brightness(&disc, &shiny[i], [0.0; 3]) - brightness(&square, &flat[i], [0.0; 3]))
+                as i32
+        };
+        assert_fades("disc shine", [0, 1, 2].map(gain));
     });
 }

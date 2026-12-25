@@ -1,6 +1,5 @@
 //! Generators for the billboard rows of issue #2339: `billboard:<face>:<legs>:2[:<glyph>-<colour>]`
-//! boards in colour, `blade:<body>:<trim>[:wedge]` vertical blade signs, `prop:pavilion` (a striped
-//! parasol over a tent), and a table of `prop:` one-offs (bar sign, hung signs,
+//! boards in colour, `blade:<body>:<trim>[:wedge]` vertical blade signs, and a table of `prop:` one-offs (bar sign, hung signs,
 //! the Rx cut-out, the braced TOXIC board, the upright satellite and the drive-in). Colours and layouts are read by eye
 //! from pictures of the game shapes; no geometry is taken from them.
 
@@ -10,7 +9,7 @@ use super::scenery_misc::{ORANGE, Part, table_mesh};
 use super::scenery_ship::orient;
 use super::{
     CREAM, GRASS, HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, STEEL_RED, WALL_BRICK,
-    WALL_GREY, WALL_TAN, WALL_WHITE, cuboid, prism, tri,
+    WALL_GREY, WALL_TAN, WALL_WHITE, cuboid,
 };
 
 /// Sign-post wood: the same dark brown as the lean-to's posts (#2290) and the road-sign posts.
@@ -32,20 +31,6 @@ const GOLD: Paint = Paint {
     base: 203,
     dim: 0,
     bright: 0,
-};
-
-/// The pavilion's dusty pink gores: the brick ramp's light end.
-const ROSE: Paint = Paint {
-    base: 144,
-    dim: 4,
-    bright: 8,
-};
-
-/// The pavilion's pale grey-green walls and gores: the road-sign boards' grey-green ramp.
-const PALE_GREEN: Paint = Paint {
-    base: 160,
-    dim: 4,
-    bright: 10,
 };
 
 /// The drive-in's dark brown lot: the brick ramp's darkest levels.
@@ -117,7 +102,7 @@ const GLYPHS: &[(&str, &[[f32; 4]])] = &[
 /// The board's glyph slab, a little thicker than the board.
 const GLYPH_Z: (f32, f32) = (0.43, 0.57);
 
-/// The mesh for a billboard, blade sign, the pavilion or a one-off sign, or `None` for another
+/// The mesh for a billboard, blade sign or a one-off sign, or `None` for another
 /// name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     if let Some(rest) = name.strip_prefix("billboard:") {
@@ -125,9 +110,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     }
     if let Some(rest) = name.strip_prefix("blade:") {
         return blade(rest);
-    }
-    if name == "prop:pavilion" {
-        return Some(pavilion());
     }
     let mut mesh = table_mesh(TABLE, name)?;
     orient(&mut mesh, false, true);
@@ -254,59 +236,6 @@ fn blade(rest: &str) -> Option<OpenModelMesh> {
         cuboid(&mut mesh, [x0, y0, 0.47], [x1, y1, 0.53], trim);
     }
     Some(mesh)
-}
-
-/// The pavilion (0x3F36): a low pale octagonal tent with a striped roof, under a wide shallow
-/// parasol of eight alternating pink and green gores on a pole, with a thin dark spire.
-fn pavilion() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.34, 0.0, 0.12, SIDES, PALE_GREEN);
-    for (door, next) in [(0, 1), (2, 3), (4, 5), (6, 7)] {
-        let (a, b) = (ring(door, 0.35, 0.0), ring(next, 0.35, 0.0));
-        let (lo, hi) = (
-            [a[0] * 0.6 + b[0] * 0.4, a[2] * 0.6 + b[2] * 0.4],
-            [a[0] * 0.4 + b[0] * 0.6, a[2] * 0.4 + b[2] * 0.6],
-        );
-        cuboid(
-            &mut mesh,
-            [lo[0].min(hi[0]) - 0.015, 0.0, lo[1].min(hi[1]) - 0.015],
-            [lo[0].max(hi[0]) + 0.015, 0.09, lo[1].max(hi[1]) + 0.015],
-            ROOF_DARK,
-        );
-    }
-    striped_cone(&mut mesh, 0.4, 0.12, 0.32);
-    cuboid(&mut mesh, [0.49, 0.3, 0.49], [0.51, 0.74, 0.51], ROOF_DARK);
-    striped_cone(
-        &mut mesh,
-        0.5 / (core::f32::consts::PI / 8.0).cos(),
-        0.72,
-        0.84,
-    );
-    cuboid(&mut mesh, [0.485, 0.8, 0.485], [0.515, 1.0, 0.515], NAVY);
-    mesh
-}
-
-/// The pavilion's octagon sides.
-const SIDES: usize = 8;
-
-/// The point of the pavilion's octagon `segment` (faces between corners) at `radius` and `y`.
-fn ring(segment: usize, radius: f32, y: f32) -> [f32; 3] {
-    #[expect(clippy::cast_precision_loss, reason = "eight segments")]
-    let angle = core::f32::consts::TAU * (segment as f32 + 0.5) / SIDES as f32;
-    let (sin, cos) = angle.sin_cos();
-    [0.5 + radius * cos, y, 0.5 + radius * sin]
-}
-
-/// Appends a closed octagonal cone of alternating pink and green gores, from an eave of `radius`
-/// at `eave` to an apex at `apex`, centred in the plan.
-fn striped_cone(mesh: &mut OpenModelMesh, radius: f32, eave: f32, apex: f32) {
-    let (top, centre) = ([0.5, apex, 0.5], [0.5, eave, 0.5]);
-    for (segment, next) in (0..SIDES).zip((1..SIDES).chain(core::iter::once(0))) {
-        let (b0, b1) = (ring(segment, radius, eave), ring(next, radius, eave));
-        let paint = if segment % 2 == 0 { ROSE } else { SAGE };
-        tri(mesh, b0, top, b1, paint);
-        tri(mesh, centre, b0, b1, paint);
-    }
 }
 
 /// A slab over the rectangle `u0..u1` by `v0..v1`, from height `lo` to `hi`, in `paint`.
@@ -445,26 +374,6 @@ const TABLE: &[(&str, &[Part])] = &[
             slab!(0.74, 0.1, 0.8, 0.4, 0.35, 0.68, WOOD),
             slab!(0.2, 0.1, 0.26, 0.2, 0.68, 0.9, WOOD),
             slab!(0.74, 0.1, 0.8, 0.2, 0.68, 0.9, WOOD),
-        ],
-    ),
-    (
-        // 0x3F52: an upright satellite: three octagonal olive pods in a row across a thin dark
-        // mast, a dark solar panel above and below them, and a dark dish out of the middle pod.
-        "prop:satellite:upright",
-        &[
-            slab!(0.0, 0.0, 1.0, 1.0, 0.0, 0.002, ROOF_DARK),
-            slab!(0.49, 0.49, 0.51, 0.51, 0.002, 1.0, ROOF_DARK),
-            slab!(0.0, 0.4, 0.26, 0.6, 0.45, 0.55, HANGAR_OLIVE),
-            slab!(0.06, 0.4, 0.2, 0.6, 0.39, 0.61, HANGAR_OLIVE),
-            slab!(0.37, 0.4, 0.63, 0.6, 0.45, 0.55, HANGAR_OLIVE),
-            slab!(0.43, 0.4, 0.57, 0.6, 0.39, 0.61, HANGAR_OLIVE),
-            slab!(0.74, 0.4, 1.0, 0.6, 0.45, 0.55, HANGAR_OLIVE),
-            slab!(0.8, 0.4, 0.94, 0.6, 0.39, 0.61, HANGAR_OLIVE),
-            slab!(0.3, 0.47, 0.7, 0.53, 0.05, 0.25, ROOF_DARK),
-            slab!(0.3, 0.47, 0.7, 0.53, 0.75, 0.95, ROOF_DARK),
-            slab!(0.4, 0.6, 0.6, 0.7, 0.4, 0.6, ROOF_DARK),
-            slab!(0.44, 0.7, 0.56, 0.8, 0.44, 0.56, ROOF_DARK),
-            slab!(0.47, 0.8, 0.53, 0.88, 0.47, 0.53, ROOF_DARK),
         ],
     ),
     (
@@ -614,11 +523,7 @@ mod tests {
 
     #[test]
     fn every_one_off_is_a_listed_generator() {
-        for name in super::TABLE
-            .iter()
-            .map(|(name, _)| *name)
-            .chain(["prop:pavilion"])
-        {
+        for name in super::TABLE.iter().map(|(name, _)| *name) {
             assert!(GENERATORS.contains(&name), "{name}");
         }
     }

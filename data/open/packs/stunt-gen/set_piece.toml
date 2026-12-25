@@ -7,6 +7,19 @@ yaw = 0
 params = { kind = "block" }
 
 [[recipe]]
+id = 0x03DF                    # far bipod gun, as 0x03E0 (#3460)
+recipe = "set_piece"
+seed = 992
+yaw = 0
+params = { kind = "bipod_gun" }
+
+[[recipe]]
+id = 0x03E0                    # bipod gun (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "bipod_gun" }
+
+[[recipe]]
 id = 0x3A26                    # movie camera with a hooded lens (#2869)
 recipe = "set_piece"
 yaw = 0
@@ -23,6 +36,90 @@ id = 0x3B05                    # prickly pear (#2869)
 recipe = "set_piece"
 yaw = 0
 params = { kind = "prickly_pear" }
+
+[[recipe]]
+id = 0x3F07                    # boombox with two round speakers (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "boombox" }
+
+[[recipe]]
+id = 0x3F08                    # road checkpoint: gantry, booths, raised barriers
+recipe = "set_piece"
+yaw = 0
+params = { kind = "checkpoint" }
+
+[[recipe]]
+id = 0x3F0D                    # call box (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "call_box" }
+
+[[recipe]]
+id = 0x3F14                    # coffin (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "coffin" }
+
+[[recipe]]
+id = 0x3F21                    # film spotlight (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "spotlight" }
+
+[[recipe]]
+id = 0x3F22                    # small bipod gun (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "bipod_gun" }
+
+[[recipe]]
+id = 0x3F25                    # hand pump and basin (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "basin" }
+
+[[recipe]]
+id = 0x3F27                    # haystack (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "haystack" }
+
+[[recipe]]
+id = 0x3F2A                    # two steel girders (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "beams" }
+
+[[recipe]]
+id = 0x3F2B                    # stacked steel girders (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "beams" }
+
+[[recipe]]
+id = 0x3F2C                    # metal trunk (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "chest" }
+
+[[recipe]]
+id = 0x3F2E                    # lean-to with stores (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "lean_to" }
+
+[[recipe]]
+id = 0x3F2F                    # blue mailbox on a post (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "mailbox" }
+
+[[recipe]]
+id = 0x3F52                    # satellite (#3460)
+recipe = "set_piece"
+yaw = 0
+params = { kind = "satellite" }
 
 [[recipe]]
 id = 0x4036                    # gallows (#2361, #2869)

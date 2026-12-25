@@ -9,7 +9,7 @@ through the same adapter:
   render at the same film ticks: pixel count, bounding box and centroid in each, and the
   centroid offset. ``--film`` renders the ticks once, as ``mise run frame`` does; ``--ours``
   reads an existing render store instead.
-* ``crop``   - capture over ours, one frame region, as a PNG.
+* ``crop``   - capture left of ours, one frame region, as a PNG.
 * ``shift``  - best (dx, dy) that slides our actor silhouette onto the
   capture's object pixels, per scored frame.
 * ``iou``    - mean IoU of our actor pixels against the capture's object

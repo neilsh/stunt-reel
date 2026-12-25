@@ -11,8 +11,8 @@ page to show it at: the one with most of its pixels among pages where its box is
 viewport's edges, else among all. For each sheet's ``--per-group`` ids with most screen coverage,
 this script takes the film whose page shows the shape whole, then biggest, renders that tick
 twice in the modern look at detail 1 with no grade or vignette, once with the game's shapes and
-once with ``--force-open-models``, and draws the two side by side with the catalogued box in
-magenta on both. One sheet per group (``<out>/<group>.png``, or ``ids.png`` for ``--ids``) holds
+once with ``--force-open-models``, and draws the two side by side, the game's on the left, with the
+catalogued box in magenta on both. One sheet per group (``<out>/<group>.png``, or ``ids.png`` for ``--ids``) holds
 those rows, most screen coverage first, then ``prop-sheet`` writes the group's per-shape views
 beside it as ``<group>-views.png``. Each PNG's path is printed, one per line. Labels hold the id, the film's
 file name and the catalog figures, never a shape's game name (``NOTICE.md``).
@@ -44,7 +44,7 @@ from stunt_reel import (
     public_assets,
 )
 from stunt_reel.dataroot import REPO_ROOT
-from stunt_reel.images import load_rgb
+from stunt_reel.images import ORIGINAL_LABEL, OURS_LABEL, label_band, load_rgb
 from stunt_reel.link import binary_locked, binary_path
 
 #: The catalog schema that first records each film's path and each shape's peak page.
@@ -209,17 +209,19 @@ def draw_group_sheet(
     """Writes one row per ``(game, open, box, label)``: the two panels side by side, boxed.
 
     The box is inclusive panel bounds, drawn on both panels; the label sits in a black strip over
-    the row. Creates ``out``'s parent.
+    the row, and a band at the top names the two columns. Creates ``out``'s parent.
     """
     loaded = [(load_rgb(game), load_rgb(opened), box, text) for game, opened, box, text in rows]
     panel_w = max(max(g.width, o.width) for g, o, _, _ in loaded)
     panel_h = max(max(g.height, o.height) for g, o, _, _ in loaded)
     width = 2 * panel_w + GAP
-    sheet = Image.new("RGB", (width, len(loaded) * (LABEL + panel_h)), (0, 0, 0))
+    names = label_band((panel_w, panel_w), (ORIGINAL_LABEL, OURS_LABEL), GAP)
+    sheet = Image.new("RGB", (width, names.height + len(loaded) * (LABEL + panel_h)), (0, 0, 0))
+    sheet.paste(names, (0, 0))
     draw = ImageDraw.Draw(sheet)
     draw.fontmode = "1"
     for row, (game, opened, box, text) in enumerate(loaded):
-        top = row * (LABEL + panel_h)
+        top = names.height + row * (LABEL + panel_h)
         draw.text((2, top + 2), text, fill=(255, 255, 255))
         for column, panel in enumerate((game, opened)):
             left = column * (panel_w + GAP)

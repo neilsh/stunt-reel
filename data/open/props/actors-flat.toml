@@ -647,7 +647,6 @@ generator = "flat:fill:olive"
 
 [[prop]]
 id = 0x3F4E
-generator = "flat:plan:sand@0-48,0-48:dune@p24,0/48,0/36,48/24,48:sand@p36,48/48,48/42,36"
 
 [[prop]]
 id = 0x3F51
@@ -666,7 +665,6 @@ generator = "flat:plan:field@0-48,0-48:none@p0,0/3,0/0,3:clay@2-26,2-26:field@6-
 [[prop]]
 id = 0x403D
 solid = true
-generator = "flat:plan:field@0-48,0-48:pale@0-48,0-22:grey@21-27,0-4:red@2-6,4-15:red@10-38,17-25:red@17-31,15-17:clay@o4-44,26-44:field@o8-40,30-40"
 
 [[prop]]
 id = 0x4056

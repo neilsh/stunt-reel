@@ -1,4 +1,56 @@
 [[recipe]]
+id = 0x0316                    # far version of 0x0318
+recipe = "pole"
+seed = 0x0318
+yaw = 0
+params = { kind = "smokestack" }
+
+[[recipe]]
+id = 0x0317                    # far version of 0x0316
+recipe = "pole"
+seed = 0x0318
+yaw = 0
+params = { kind = "smokestack" }
+
+[[recipe]]
+id = 0x0318                    # tall banded chimney (#3464)
+recipe = "pole"
+yaw = 0
+params = { kind = "smokestack" }
+
+[[recipe]]
+id = 0x0648                    # far version of 0x0649
+recipe = "pole"
+params = { kind = "crossbar" }
+
+[[recipe]]
+id = 0x0649                    # wooden line post with a crossbar
+recipe = "pole"
+params = { kind = "crossbar" }
+
+[[recipe]]
+id = 0x0657                    # street lamp, arm toward -z
+recipe = "pole"
+params = { kind = "arm_lamp" }
+
+[[recipe]]
+id = 0x0658                    # far version of 0x0657
+recipe = "pole"
+params = { kind = "arm_lamp" }
+
+[[recipe]]
+id = 0x0659                    # street lamp, arm toward +z
+recipe = "pole"
+yaw = 2
+params = { kind = "arm_lamp" }
+
+[[recipe]]
+id = 0x065A                    # far version of 0x0659
+recipe = "pole"
+yaw = 2
+params = { kind = "arm_lamp" }
+
+[[recipe]]
 id = 0x3D49                    # tapered red-and-white race pylon with a ball and flag (#3086)
 recipe = "pole"
 params = { kind = "race_pylon" }
