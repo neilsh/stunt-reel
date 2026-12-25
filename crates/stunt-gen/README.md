@@ -19,7 +19,7 @@ What a caller must know before writing a recipe; the [module table](#current-pub
 1. **A recipe is pure.**
    A mesh is a function of its `Params`, its `Site` and its triangle budget, with no I/O, clock or globals; variation is drawn from a named `site.rng("stream")`, so a new stream never reshuffles an old one ([`rng.rs`](src/rng.rs)).
 2. **Metres, `y` up, on the floor** ([coordinates below](#coordinates-units-and-non-goals)).
-   A recipe is given `Site { size, seed, budget }` and implements `Recipe { NAME, FLOOR, FIT, Params, build, check }`.
+   A recipe is given `Site { size, seed, budget }` and implements `Recipe { NAME, FLOOR, FIT, Params, build, fit, check }`.
 3. **Spend the budget explicitly.**
    `Model::try_add(&mut budget, child)` charges `Budget::spend`, leaving model and budget untouched when it cannot pay, and `budget(tris, placed)` takes a `shapes.csv` row's `tris` and `near` columns, plus a far version's `placed` in `far-shapes.csv`.
 4. **Colour is true sRGB at the boundary.**
