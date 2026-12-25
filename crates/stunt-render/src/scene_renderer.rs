@@ -1750,7 +1750,8 @@ impl SceneRenderer {
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
     /// the stream. The props drawn instanced leave the world draw's base list first
-    /// (`crate::world_instances`). The world draw's ground, base and decals are cut at
+    /// (`crate::world_instances`); where none are instanced, tied props are reordered instead
+    /// ([`overtake`]). The world draw's ground, base and decals are cut at
     /// `eye_clip`'s plane when it is `Some` ([`EyeClip`]); the walk steps' props are not.
     ///
     /// A slice outside the source is a bug: the frame draws no world, instanced props included,
@@ -3096,6 +3097,9 @@ fn caster_box(model: &GpuModel, matrix: &[f32; 16]) -> Option<(Mat4, NodeBounds)
 
 #[cfg(test)]
 mod tests {
+    use super::{GpuMeshSlice, LitLayout, Refresh, overtake};
+    use stunt_core::contracts::{NodeKind, SodModelIr, SodVertex, VisibilityCondition};
+
     #[test]
     fn a_loser_drawn_first_moves_to_just_after_its_winner() {
         // Slices stand for the nodes of their index offsets.
@@ -3122,9 +3126,6 @@ mod tests {
         // 1 loses to both 2 and 3.
         assert_eq!(drawn(&[1, 3, 5, 2], &[(2, 1), (3, 1)]), [3, 5, 2, 1]);
     }
-
-    use super::{GpuMeshSlice, LitLayout, Refresh, overtake};
-    use stunt_core::contracts::{NodeKind, SodModelIr, SodVertex, VisibilityCondition};
 
     /// Two triangles over four vertices, each vertex at palette index `colour`, drawn by
     /// `indices`.

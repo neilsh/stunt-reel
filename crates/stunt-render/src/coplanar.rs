@@ -1,5 +1,5 @@
-//! Ties between the faces of different placements that lie in one plane, which the modern
-//! look's float depth does not settle
+//! Ties between the faces of different placements that lie in one plane, which no look's
+//! depth settles
 //! (`docs/adr/0082-the-modern-look-takes-32-bit-depth.md`).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
