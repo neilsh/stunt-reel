@@ -55,6 +55,9 @@ The [routing policy](../harness.md#policy-any-agent) applies, with these project
 * Questions pending across threads, and plan-review issues, go out as one daily digest from the coordinator ([plan-review-clearance](../agents/plan-review-clearance.md#daily-digest)), each with a recommended answer.
 * Render images are attached as PNGs in the thread, so the owner can annotate them, not only linked on GitHub.
 * A choice between visual options comes with a short animation of each option and of the original.
+* Before asking the owner to choose between looks, a fresh `Opus` subagent critiques what the owner will see, and the thread fixes what it finds, or says why not, before posting the question.
+  It also checks that the options are compared on equal terms: the same views and settings apart from what is being chosen.
+  A new family's sample gets the same critique ([three sample rows](../open-models/README.md#three-sample-rows-first)).
 * Before asking the owner to allow a host, a thread follows the whole download path, every host the tool fetches from, redirects and mirrors included, and asks for all of them in one request.
   The allowance applies to new threads only, so a running session keeps its old network policy.
 * Facts a later thread needs go in the project's memory or, when they are repository facts, in the repository.

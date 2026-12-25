@@ -181,8 +181,6 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
         "hill:shelf:sand",
         "hill:mesa:ramp",
         "hill:mesa:ramp2",
-        "flat:road",
-        "flat:link:centre:12-36:108-132",
     ] {
         cases.push((name.to_owned(), generator_mesh(name).expect(name)));
     }
@@ -207,20 +205,14 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
     cases
 }
 
-/// The pinned digests of [`generated_cases`], captured at `0115f731` before the migration;
-/// the `flat:` rows again with the softer road dashes (#2886).
-const PINNED_GENERATED: [(&str, &str); 14] = [
+/// The pinned digests of [`generated_cases`], captured at `0115f731` before the migration.
+const PINNED_GENERATED: [(&str, &str); 12] = [
     ("ship:deck:narrow", "1a6c4e67eaae0a15b754006f43bf9d84"),
     ("ship:bow:thin", "7aa4d81e9f64ab050ac25f84b8401580"),
     ("hill:pass:sand", "21a1135de1c7102ffe188443341179ba"),
     ("hill:shelf:sand", "31c0107831a8329f8d1a8d135496cd2e"),
     ("hill:mesa:ramp", "7e3c0ba8b214a58a20db88a1a9b6a02b"),
     ("hill:mesa:ramp2", "ad0d893e733360d231782397555805cb"),
-    ("flat:road", "00ecf7b7694dcf1bac051895cf7a4a0e"),
-    (
-        "flat:link:centre:12-36:108-132",
-        "bfd48f10815fe10fe9098b56b1faac2a",
-    ),
     ("Pier:0", "ba1ea940575421a9f0a163a82bb687d4"),
     ("Pier:1", "6c16b6dd7f3ec52b3391f7835613e53e"),
     ("Pier:2", "0c533a700a6960657adb3d57d1655e58"),

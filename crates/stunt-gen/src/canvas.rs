@@ -8,7 +8,7 @@
 //!
 //! Blank and lamp-only tiles are valid: `Canvas::blank` has an empty piece list and emits zero
 //! triangles, and lamps are emitted independently of the painted pieces. [`Canvas::overpaint`]
-//! recolours only existing painted ground and never fills blank ground.
+//! recolours only existing painted ground and never fills blank ground; [`Canvas::cut`] bares it.
 //!
 //! Corners within `VERTEX_EPS_M` may snap to a `Box3` edge without collapsing paint, so adjacent tiles
 //! sharing a `Box3` boundary meet flush along the same metre coordinate without gaps or overlap.
@@ -42,6 +42,7 @@ pub struct Canvas {
     bounds: Box3,
     pieces: Vec<(Profile, Colour)>,
     lamps: Vec<([f32; 2], u8)>,
+    min_width: f32,
 }
 
 impl Canvas {
@@ -52,6 +53,7 @@ impl Canvas {
             bounds,
             pieces: Vec::new(),
             lamps: Vec::new(),
+            min_width: 0.0,
         }
     }
 
@@ -102,6 +104,32 @@ impl Canvas {
         };
         self.subtract(&piece);
         self.pieces.push((piece, colour));
+        self
+    }
+
+    /// Leaves out of [`Self::into_model`] every triangle narrower than `metres` across its
+    /// longest side, the hairlines that cuts along nearly the same line leave behind.
+    pub fn min_width(&mut self, metres: f32) -> &mut Self {
+        self.min_width = metres;
+        self
+    }
+
+    /// Removes the ground painted under `profile`, clipped to the canvas bounds, leaving it
+    /// bare.
+    pub fn cut(&mut self, profile: &Profile) -> &mut Self {
+        let Ok(triangles) = profile.triangles() else {
+            return self;
+        };
+        let points = profile.points();
+        for [a, b, c] in triangles {
+            let (Some(&pa), Some(&pb), Some(&pc)) = (points.get(a), points.get(b), points.get(c))
+            else {
+                continue;
+            };
+            if let Some(hole) = self.clipped(&[pa, pb, pc]) {
+                self.subtract(&hole);
+            }
+        }
         self
     }
 
@@ -223,6 +251,13 @@ impl Canvas {
                 };
                 let cross = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
                 if cross.abs() * 0.5 < SLIVER_AREA_M2 {
+                    continue;
+                }
+                let longest = [(pa, pb), (pb, pc), (pc, pa)]
+                    .into_iter()
+                    .map(|(p, q)| (q[0] - p[0]).hypot(q[1] - p[1]))
+                    .fold(0.0, f32::max);
+                if cross.abs() < self.min_width * longest {
                     continue;
                 }
                 let (Some(a), Some(b), Some(c)) = (

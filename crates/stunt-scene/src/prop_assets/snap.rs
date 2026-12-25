@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::{IslandPalette, oklab};
 use stunt_core::world::OpenModelMesh;
-use stunt_gen::colour::swatch;
+use stunt_gen::colour::{Colour, swatch};
 
 /// How far, in palette entries, a Gouraud ramp reaches each side of its face's own entry.
 const RAMP_REACH: u8 = 5;
@@ -69,10 +69,20 @@ pub(super) fn ramp_around(index: u8, snap: &[(u8, u8, u8); 256]) -> [u8; 2] {
 /// [`SNAP_ENTRIES`].
 pub(super) const SIGNAL_ORANGE_ENTRY: u8 = 202;
 
+/// The palette entry of [`swatch::SEA`], the island's water, at or above [`SNAP_ENTRIES`].
+const SEA_ENTRY: u8 = 208;
+
+/// The swatches with an entry of their own.
+const OWN_ENTRIES: [(Colour, u8); 2] = [
+    (swatch::SIGNAL_ORANGE, SIGNAL_ORANGE_ENTRY),
+    (swatch::SEA, SEA_ENTRY),
+];
+
 /// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`.
 ///
 /// Night-lit faces stay as they are. A face wholly in [`swatch::SIGNAL_ORANGE`] takes
-/// `SIGNAL_ORANGE_ENTRY` and keeps its corner colours.
+/// `SIGNAL_ORANGE_ENTRY`, one wholly in [`swatch::SEA`] takes `SEA_ENTRY`, and either keeps its
+/// corner colours.
 pub(super) fn snap_recipe_mesh(
     mut mesh: OpenModelMesh,
     yaw: u8,
@@ -91,10 +101,13 @@ pub(super) fn snap_recipe_mesh(
         if stunt_core::world::is_night_face(*index) {
             continue;
         }
-        if colours.iter().all(|c| *c == swatch::SIGNAL_ORANGE.0) {
-            *index = SIGNAL_ORANGE_ENTRY;
+        let own = OWN_ENTRIES
+            .iter()
+            .find(|(swatch, _)| colours.iter().all(|c| *c == swatch.0));
+        if let Some(&(_, entry)) = own {
+            *index = entry;
             if let Some(shaded) = shaded {
-                shaded.ramp = [SIGNAL_ORANGE_ENTRY; 2];
+                shaded.ramp = [entry; 2];
             }
             continue;
         }
@@ -134,7 +147,8 @@ const CHROMA_LOSS_WEIGHT: f32 = 2.0;
 /// Entries from 200 hold effect colours (orange, magenta, yellow), the sky gradient (224-238,
 /// which a film's night fade rewrites) and the interface's, so a texel snapped there drew orange
 /// or sky blue (issue #1928).
-/// A recipe face wholly in [`swatch::SIGNAL_ORANGE`] is the one exception (issue #2952).
+/// A recipe face wholly in [`swatch::SIGNAL_ORANGE`] (issue #2952) or [`swatch::SEA`] (issue
+/// #3450) is the exception.
 pub const SNAP_ENTRIES: usize = 200;
 
 /// The [`MODE_13H_PALETTE`] index below [`SNAP_ENTRIES`] nearest `rgb` (0-255 sRGB per channel).
@@ -266,18 +280,21 @@ fn snap_cost(lab: [f32; 4], rgb_lab: [f32; 4]) -> f32 {
     CHROMA_LOSS_WEIGHT.mul_add(loss * loss, d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
 }
 
-/// Whether `rgb` (0-255 sRGB) is [`swatch::SIGNAL_ORANGE`].
+/// The entry of its own that `rgb` (0-255 sRGB) has, if any.
 #[cfg(test)]
-fn is_signal_orange(rgb: [f32; 3]) -> bool {
-    rgb.map(f32::to_bits) == swatch::SIGNAL_ORANGE.0.map(|c| f32::from(c).to_bits())
+fn own_entry(rgb: [f32; 3]) -> Option<u8> {
+    OWN_ENTRIES
+        .iter()
+        .find(|(swatch, _)| rgb.map(f32::to_bits) == swatch.0.map(|c| f32::from(c).to_bits()))
+        .map(|&(_, entry)| entry)
 }
 
 /// How far `rgb` (0-255 sRGB) lies from the palette entry a model snaps it to: the square root
-/// of the least [`snap_cost`] over the entries below [`SNAP_ENTRIES`]; `0` for
-/// [`swatch::SIGNAL_ORANGE`], which has an entry of its own.
+/// of the least [`snap_cost`] over the entries below [`SNAP_ENTRIES`]; `0` for a swatch with an
+/// entry of its own.
 #[cfg(test)]
 pub(crate) fn snap_distance(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> f32 {
-    if is_signal_orange(rgb) {
+    if own_entry(rgb).is_some() {
         return 0.0;
     }
     let rgb_lab = lab_chroma(rgb);
@@ -296,8 +313,8 @@ pub(crate) fn snap_distance(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> f32
 /// The index among the entries a model snaps to that is nearest `rgb` (0-255 sRGB).
 #[cfg(test)]
 pub(crate) fn snap_index(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> usize {
-    if is_signal_orange(rgb) {
-        return usize::from(SIGNAL_ORANGE_ENTRY);
+    if let Some(entry) = own_entry(rgb) {
+        return usize::from(entry);
     }
     let rgb_lab = lab_chroma(rgb);
     palette[..SNAP_ENTRIES]
@@ -392,7 +409,7 @@ mod tests {
     }
 
     #[test]
-    fn signal_orange_alone_reaches_an_effect_entry() {
+    fn only_own_entry_swatches_reach_an_entry_above_the_ramps() {
         use stunt_core::world::SmoothTriangle;
         use stunt_gen::colour::swatch;
         let mut mesh = OpenModelMesh::default();
@@ -418,16 +435,15 @@ mod tests {
             .iter()
             .zip(after.triangles.iter().zip(&after.corner_colours))
         {
-            if colour == swatch::SIGNAL_ORANGE {
-                assert_eq!(*index, SIGNAL_ORANGE_ENTRY, "{name}");
+            if let Some(&(_, entry)) = OWN_ENTRIES.iter().find(|(own, _)| *own == colour) {
+                assert_eq!(*index, entry, "{name}");
                 assert_eq!(*corners, [colour.0; 3], "{name} keeps its colour");
             } else {
                 assert!(usize::from(*index) < SNAP_ENTRIES, "{name} took {index}");
             }
         }
-        assert_eq!(
-            MODE_13H_PALETTE[usize::from(SIGNAL_ORANGE_ENTRY)],
-            swatch::SIGNAL_ORANGE.0.into()
-        );
+        for (swatch, entry) in OWN_ENTRIES {
+            assert_eq!(MODE_13H_PALETTE[usize::from(entry)], swatch.0.into());
+        }
     }
 }

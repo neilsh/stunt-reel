@@ -44,6 +44,7 @@ A film's night, brightness and saturation fades apply after the recolouring, to 
   The test `the_darkest_browns_snap_blue_on_the_island` ([`island_features.rs`](../../crates/stunt-scene/src/island_features.rs)) computes which entries of the brown and olive ramps (64-75, 100-127) snap blue from `palette.toml`; a palette change that moves them fails there, and this line moves with it.
 - The modern look draws a pack model's own corner colours instead of a palette index, but still gives each the hue and chroma of its nearest anchor, so the same snaps apply ([modern look](../modern-look.md)).
 - In a `stunt-gen` recipe, a face wholly in the swatch `SIGNAL_ORANGE` takes entry 202, the pennants' orange above the scene entries, and keeps its own colour in both looks ([#2952](https://github.com/neilsh/stunt-reel/issues/2952)).
+- A face wholly in the swatch `SEA` takes entry 208, the island's water, which is also above the scene entries, so a coast tile meets the sea around it ([#3450](https://github.com/neilsh/stunt-reel/issues/3450)).
 - Check every new colour on a prop sheet beside the game shape; a snap seen on a sheet but not yet tested goes on the family's issue, and joins this list with its test.
   The retro's other snaps (light olive to vivid green, grey-green, 64-67 and 102-108) have no test yet, so they are not rules here.
 - A recipe takes a role's colour from [`swatch`](../../crates/stunt-gen/src/colour.rs).
@@ -83,7 +84,7 @@ An olive (military) `vehicle` row stays matt, and a recipe marks its own materia
 The modern look draws a level face of a scenery prop (`abs(normal.y) > 0.95`) by its colour ([ground materials](../modern-look-finishes.md#ground-materials)) unless its material names a kind: plain, grass, sand, tarmac or water.
 A `stunt-gen` recipe names one with `Model::ground(kind, matches_colour)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which marks every solid added so far whose colour matches (a solid painted face by face, per face), on its faces with `|normal.y|` above 0.1; the kind shows only on the level ones.
 A face with a [sheen](#sheen) takes no ground pattern and no water, whatever it names.
-Water is `GroundKind::Water` on faces painted `swatch::WATER`, and a blue paint on a roof or awning is `GroundKind::Plain`; the building recipe marks its own blue paints.
+Water is `GroundKind::Water` on faces painted `swatch::WATER` or `swatch::SEA`, and a blue paint on a roof or awning is `GroundKind::Plain`; the building recipe marks its own blue paints.
 A face a recipe means as ground is marked too: grass as `Grass`, sand, dirt or clay as `Sand`, and a road or paving as `Tarmac`.
 The building recipe marks a mass with `open_ground` (a lawn, plaza, patio or lot) by its colour: green as `Grass`, `SAND` and `DIRT` as `Sand`, any other as `Tarmac`.
 `Model::ground_swatches` marks `swatch::GRASS`, `SAND`, `DIRT`, `ROAD` and `ASPHALT`, so call it only where every face in those colours is ground, since `DIRT` is also a vehicle paint.
@@ -101,7 +102,9 @@ A change request from him is answered with a new sample of the same three rows, 
 Whoever records his go, or a change request, on a sample messages the thread that owns the sample PR right away, naming the PR and quoting his words.
 A thread whose sample is waiting posts its go card once, puts the PR number on the issue, and is then stopped or handed off.
 Before he sees it, the sample gets one blind grade by a cheaper grader, Haiku at `xhigh` or dsh ([how-to](../howto/blind-grade-open-models.md#grade-a-new-familys-sample)): a row graded `too-close`, `wrong-kind` or `wrong-look` is redrawn, or shown with its grade and the reason to keep it.
-The grade only informs him; his eye is still the gate, and after the go the family takes the normal path: blind grade, review, merge.
+After that grade and before the go card, a fresh Opus subagent critiques the sample's pictures, and the thread fixes what it finds, or says on the card why not (#3514).
+A redrawn sample after a change request gets both steps again before it goes back to him.
+The grade and the critique do not replace his go; his eye is still the gate, and after the go the family takes the normal path: blind grade, review, merge.
 An approved row whose drawing changes after his go, for a later grade or any other reason, is shown to him again beside the approved picture and waits for a new go; the family's other rows do not wait for it.
 Counter-example: PRs 2546 and 2549 merged 99 block-building rows before Neil saw their sheets; many were exact copies, and the #2559 redo took the rest of that day.
 
@@ -124,6 +127,7 @@ Each rule above and where it was decided or proved:
 - **One family first:** generator retro R3 (#2508, Neil 2026-12-12); the example is the `stunt-gen` tree spike [#2449](https://github.com/neilsh/stunt-reel/issues/2449) and its [go](https://github.com/neilsh/stunt-reel/issues/2449#issuecomment-7644227284); the counter-example is sand3d, five templates in one day, then paused (#2508).
 - **Three sample rows:** retro 2026-12-17 item 3 (Neil chose "sample three rows first"), [#2740](https://github.com/neilsh/stunt-reel/issues/2740); the counter-example is PRs 2546 and 2549, 99 block-building rows merged before Neil saw their sheets, redone in #2559.
 - **Go relay and waiting sample:** project retro 2026-12-21, [#2915](https://github.com/neilsh/stunt-reel/issues/2915): PR 2874 got Neil's go on its samples and its branch had no new commit for about ten hours after.
+- **Opus critique before the card:** project retro 2026-12-24, [#3514](https://github.com/neilsh/stunt-reel/issues/3514): Neil had been asking for an Opus review thread by thread.
 - **Grade the sample first, show a changed row again:** retro 2026-12-23, [#3230](https://github.com/neilsh/stunt-reel/issues/3230): blind grades run after Neil's go called approved rows copies or wrong, and they were redrawn (PRs 3073, 3110 and 3112); in PR 3126 he kept a flagged one.
 
 What an open-model pull request attaches (prop sheet beside the game shape, `mise run open-model-stills`, film frames where films show the shape, a final Opus grade, with Haiku or dsh allowed on earlier rounds and Sonnet never (#2509, #2739)) is in [Write a stunt-gen recipe family § 9](../howto/write-a-stunt-gen-recipe.md#9-grade-blind-then-attach-the-evidence); the grade itself is blind, by [Blind-grade an open-model PR](../howto/blind-grade-open-models.md), and the reviewer blocks a pull request without it, except a new family's three-row sample on a draft PR with no recorded go, which needs only its sample round (§ Three sample rows first).
