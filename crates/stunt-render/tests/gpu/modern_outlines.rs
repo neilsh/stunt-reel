@@ -233,6 +233,11 @@ fn flat_vertex(position: [f32; 3], scenery_class: u8) -> SodVertex {
 /// The 1280x960 page of `level_film` with one flat placed prop, ours or the game's. `None`
 /// without a GPU.
 fn placed_slab(corners: Vec<[f32; 3]>, ours: bool) -> Option<RenderedPage> {
+    placed_page(corners, vec![0, 1, 2, 0, 2, 3], ours)
+}
+
+/// [`placed_slab`] with its triangles given.
+fn placed_page(corners: Vec<[f32; 3]>, indices: Vec<u32>, ours: bool) -> Option<RenderedPage> {
     let mesh = SharedMesh {
         shape: 0x31,
         authored: ours,
@@ -240,7 +245,7 @@ fn placed_slab(corners: Vec<[f32; 3]>, ours: bool) -> Option<RenderedPage> {
             .into_iter()
             .map(|p| flat_vertex(p, SCENERY_PROP))
             .collect(),
-        indices: vec![0, 1, 2, 0, 2, 3],
+        indices,
         rank_sphere: None,
     };
     let mut ir = SodModelIr::new("WORLD");
@@ -321,33 +326,8 @@ fn a_part_of_ours_seen_edge_on_keeps_its_outline() {
 fn a_wide_actor_part_reaching_behind_the_eye_loses_its_outline() {
     common::gpu_test(|| {
         let top_row = |near: f32| {
-            let mut ir = SodModelIr::new("DECK");
-            ir.vertices = slab(-3.0, 3.0, -20.0, near)
-                .into_iter()
-                .map(|p| flat_vertex(p, 0))
-                .collect();
-            ir.indices = vec![0, 1, 2, 0, 2, 3];
-            let node = ir.allocate_node(
-                "DECK",
-                None,
-                glam::Mat4::IDENTITY.to_cols_array(),
-                VisibilityCondition::Always,
-                NodeKind::Mesh {
-                    vertex_offset: 0,
-                    vertex_count: 4,
-                    index_offset: 0,
-                    index_count: 6,
-                    is_decal: false,
-                },
-            );
-            ir.root_nodes.push(node);
-            let scene = FilmScene::with_single_model(level_film(), ir);
-            let mut test = common::gpu_or_skip_offscreen(
-                &scene,
-                Offscreen::new(1280, 960),
-                options(Look::Modern),
-            )?;
-            let page = test.draw(&scene.frame(0.0));
+            // One winding, facing up at the eye above it.
+            let page = actor_page(slab(-3.0, 3.0, -20.0, near), vec![0, 1, 2, 0, 2, 3])?;
             let w = page.width() as usize;
             let first = page.layers().iter().position(|&l| l != LAYER_NONE)?;
             Some(first / w)
@@ -358,4 +338,70 @@ fn a_wide_actor_part_reaching_behind_the_eye_loses_its_outline() {
         let behind = top_row(10.0).expect("adapter");
         assert_eq!(behind, front, "the far edge");
     });
+}
+
+/// The sides of a box of no height, or of little height, are no thin part, so they leave no
+/// outline round its wide top, as a placed prop and as an actor.
+#[test]
+fn the_sides_of_a_thin_slab_of_ours_leave_no_outline() {
+    common::gpu_test(|| {
+        for (height, actor) in [(0.0, false), (0.0, true), (0.005, false), (0.005, true)] {
+            // The top, then the near side below its near edge.
+            let mut corners = slab(-1.0, 1.0, -8.0, -6.0);
+            corners.extend([
+                [-1.0, -height, -6.0],
+                [1.0, -height, -6.0],
+                [1.0, 0.0, -6.0],
+                [-1.0, 0.0, -6.0],
+            ]);
+            let indices = vec![0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6];
+            let top: Vec<u32> = indices[..6].to_vec();
+            let draw = |indices: Vec<u32>| {
+                if actor {
+                    actor_page(corners.clone(), indices)
+                } else {
+                    placed_page(corners.clone(), indices, true)
+                }
+            };
+            let Some(boxed) = draw(indices) else {
+                return;
+            };
+            let bare = draw(top).expect("adapter");
+            // The side's fill is under a row of the page; an outline of it is a column wide,
+            // over the top too.
+            let changed = boxed
+                .rgba()
+                .chunks_exact(4)
+                .zip(bare.rgba().chunks_exact(4))
+                .filter(|(a, b)| a != b)
+                .count();
+            assert!(changed < 700, "{height} {actor}: {changed} pixels differ");
+        }
+    });
+}
+
+/// The 1280x960 page of `level_film` with one actor of ours. `None` without a GPU.
+fn actor_page(corners: Vec<[f32; 3]>, indices: Vec<u32>) -> Option<RenderedPage> {
+    let mut ir = SodModelIr::new("DECK");
+    ir.vertices = corners.into_iter().map(|p| flat_vertex(p, 0)).collect();
+    let (vertex_count, index_count) = (ir.vertices.len() as u32, indices.len() as u32);
+    ir.indices = indices;
+    let node = ir.allocate_node(
+        "DECK",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count,
+            index_offset: 0,
+            index_count,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes.push(node);
+    let scene = FilmScene::with_single_model(level_film(), ir);
+    let mut test =
+        common::gpu_or_skip_offscreen(&scene, Offscreen::new(1280, 960), options(Look::Modern))?;
+    Some(test.draw(&scene.frame(0.0)))
 }

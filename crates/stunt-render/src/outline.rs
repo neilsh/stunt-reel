@@ -14,6 +14,7 @@
 //! indices an edge.
 
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 use glam::Vec3;
 
@@ -167,6 +168,142 @@ fn width_code(vertices: &[SodVertex], corners: &[u32]) -> Option<(u8, Vec3)> {
     ))
 }
 
+/// How many width codes wider the face across a long edge is for a triangle to be its rim:
+/// about three times as wide.
+const RIM_CODES: u8 = 6;
+
+/// The triangles [`unoutlined`] matches at a time, and how far past them it looks: more than
+/// a slab's sides lie from its faces, few enough that the edge table stays in the cache.
+const WINDOW: usize = 512;
+const MARGIN: usize = 64;
+
+/// A multiplicative hash of an edge's six position words: the standard one costs a whole
+/// world's load seconds.
+#[derive(Default)]
+struct EdgeHasher(u64);
+
+impl Hasher for EdgeHasher {
+    fn finish(&self) -> u64 {
+        self.0.rotate_left(26)
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_u32(u32::from(b));
+        }
+    }
+
+    fn write_u32(&mut self, i: u32) {
+        self.0 = (self.0.rotate_left(5) ^ u64::from(i)).wrapping_mul(0x51_7C_C1_B7_27_22_0A_95);
+    }
+}
+
+type Across = HashMap<([u32; 3], [u32; 3]), u8, BuildHasherDefault<EdgeHasher>>;
+
+/// For each of the triangles `triangles` (indices into `vertices`), whether a look that does
+/// not [`outlines_all`] gives it no outline: it is a point, or it is the rim of a much wider
+/// face, as the side of a thin slab is, and so no thin part. Faces meet where their corners
+/// are at the same places, and no more than [`MARGIN`] triangles past a [`WINDOW`] apart.
+pub(crate) fn unoutlined(vertices: &[SodVertex], triangles: &[u32]) -> Vec<bool> {
+    let corners = triangles.as_chunks::<3>().0;
+    // A triangle of no width but some length is a line of its own, as narrow as can be.
+    let own: Vec<u8> = corners
+        .iter()
+        .map(|t| {
+            width_code(vertices, t).map_or_else(
+                || {
+                    let at = t.map(|i| vertices.get(i as usize).map(|v| v.position));
+                    u8::from(at[0] != at[1] || at[1] != at[2])
+                },
+                |(code, _)| code,
+            )
+        })
+        .collect();
+    // The edges of `t` at least half as long as its longest, as pairs of places; the rest
+    // repeat the longest.
+    let long_edges = |t: &[u32; 3]| {
+        let at =
+            t.map(|i| Vec3::from_array(vertices.get(i as usize).map_or([0.0; 3], |v| v.position)));
+        let [a, b, c] = at;
+        let edges = [[a, b], [b, c], [c, a]];
+        let length = |[p, q]: [Vec3; 2]| p.distance_squared(q);
+        let [ab, bc, ca] = edges;
+        let longest =
+            [bc, ca].into_iter().fold(
+                ab,
+                |most, e| if length(e) > length(most) { e } else { most },
+            );
+        edges.map(|edge| {
+            let [p, q] = if length(edge) >= 0.25 * length(longest) {
+                edge
+            } else {
+                longest
+            };
+            let bits = |p: Vec3| p.to_array().map(f32::to_bits);
+            let (p, q) = (bits(p), bits(q));
+            (p.min(q), p.max(q))
+        })
+    };
+    let mut out = Vec::with_capacity(corners.len());
+    let mut across = Across::default();
+    for start in (0..corners.len()).step_by(WINDOW) {
+        let end = corners.len().min(start + WINDOW);
+        let seen = start.saturating_sub(MARGIN)..corners.len().min(end + MARGIN);
+        let edges: Vec<_> = corners
+            .iter()
+            .take(seen.end)
+            .skip(seen.start)
+            .map(long_edges)
+            .collect();
+        // The widest face each triangle reaches across its long edges. A raised triangle
+        // writes its width back, so the other half of a side's quad reaches the face too.
+        let mut widest: Vec<u8> = own
+            .iter()
+            .take(seen.end)
+            .skip(seen.start)
+            .copied()
+            .collect();
+        across.clear();
+        for (edges, &code) in edges.iter().zip(&widest) {
+            if code != 0 {
+                for &edge in edges {
+                    let held = across.entry(edge).or_insert(code);
+                    *held = code.max(*held);
+                }
+            }
+        }
+        // Forward then back: either half of a side's quad may be the one that meets the face.
+        let mut raise = |edges: &[([u32; 3], [u32; 3]); 3], code: &mut u8| {
+            let held = *code;
+            if held == 0 {
+                return;
+            }
+            for edge in edges {
+                *code = across.get(edge).map_or(*code, |&w| w.max(*code));
+            }
+            if *code > held {
+                for &edge in edges {
+                    across.insert(edge, *code);
+                }
+            }
+        };
+        for (edges, code) in edges.iter().zip(&mut widest) {
+            raise(edges, code);
+        }
+        for (edges, code) in edges.iter().zip(&mut widest).rev() {
+            raise(edges, code);
+        }
+        out.extend(
+            own.iter()
+                .take(end)
+                .skip(start)
+                .zip(widest.iter().skip(start - seen.start))
+                .map(|(&own, &widest)| own == 0 || widest >= own.saturating_add(RIM_CODES)),
+        );
+    }
+    out
+}
+
 /// Puts width code `code` in bits 1..=6 of `v`'s [`SodVertex::decal_tie`], unless it already
 /// holds a narrower one, and returns whether it did.
 fn narrow(v: &mut SodVertex, code: u8) -> bool {
@@ -244,8 +381,8 @@ pub(crate) fn stamp_widths(
 /// its place, and each edge's four triangles take the place of the triangle using the edge.
 ///
 /// Where `look` does not [`outlines_all`] of `ir`, each line corner carries its triangle's
-/// [`width_code`], by which the shader drops the line where the part is wide on the page, and a
-/// decal node, which holds marks on a surface, gets no outline.
+/// [`width_code`], by which the shader drops the line where the part is wide on the page; an
+/// [`unoutlined`] triangle and a decal node, which holds marks on a surface, get no outline.
 ///
 /// The lines are wound both ways, like every line; the shader collapses a corner whose
 /// apex's triangle faces away, unless the polygon is two-sided, so a back-facing polygon's
@@ -381,9 +518,12 @@ fn append_outline(
     place: impl Fn(usize) -> u32,
 ) {
     let filled = |i: u32| source.get(i as usize).is_some_and(outlines);
+    let skip = if sized {
+        unoutlined(source, triangles)
+    } else {
+        Vec::new()
+    };
     for (edge, number) in numbered_boundary_edges_with_apex(triangles, filled) {
-        let first = sink.vertices.len();
-        push_edge(sink, source, edge, place(number));
         let code = triangles
             .as_chunks::<3>()
             .0
@@ -391,6 +531,11 @@ fn append_outline(
             .filter(|_| sized)
             .and_then(|t| width_code(source, t))
             .map(|(code, _)| code);
+        if skip.get(number) == Some(&true) {
+            continue;
+        }
+        let first = sink.vertices.len();
+        push_edge(sink, source, edge, place(number));
         if let (Some(code), Some(corners)) = (code, sink.vertices.get_mut(first..)) {
             for v in corners {
                 narrow(v, code);

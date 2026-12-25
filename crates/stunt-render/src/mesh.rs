@@ -820,6 +820,7 @@ pub(crate) fn plan_edges(
         if let (Some(slice), Some(triangles)) = (slice.as_mut(), triangles) {
             let mut found = crate::outline::numbered_boundary_edges(triangles, kept);
             if let Some(runs) = plain {
+                let skip = crate::outline::unoutlined(&ir.vertices, triangles);
                 found.retain(|&(_, number)| {
                     let Some(t) = triangles.as_chunks::<3>().0.get(number) else {
                         return false;
@@ -829,7 +830,7 @@ pub(crate) fn plan_edges(
                         .vertices
                         .get(i as usize)
                         .is_some_and(|v| is_our_prop(v, i, runs));
-                    !(ours && slice.is_decal)
+                    !(ours && (slice.is_decal || skip.get(number) == Some(&true)))
                 });
             }
             slice.edge_offset = arena_index(edges.len());
@@ -872,10 +873,16 @@ fn plan_unbaked(
         .meshes
         .iter()
         .map(|mesh| {
+            let skip = if plain && mesh.authored {
+                crate::outline::unoutlined(&mesh.vertices, &mesh.indices)
+            } else {
+                Vec::new()
+            };
             crate::outline::numbered_boundary_edges(&mesh.indices, |i| {
                 mesh.vertices.get(i as usize).is_some_and(keep)
             })
             .into_iter()
+            .filter(|&(_, number)| skip.get(number) != Some(&true))
             .flat_map(|(edge, _)| edge)
             .collect()
         })
