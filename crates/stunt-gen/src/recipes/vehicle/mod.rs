@@ -589,8 +589,21 @@ impl Recipe for Vehicle {
         };
         let mut budget = site.budget();
         let mut local = Model::new();
+        let mut all = true;
         for piece in pieces {
-            local.try_add(&mut budget, piece);
+            all &= local.try_add(&mut budget, piece);
+        }
+        // A mark on a piece the budget left out would have nothing under it.
+        if all && p.kind == Kind::Sedan {
+            for mark in car::sedan_marks(&cx) {
+                local.try_decal(
+                    &mut budget,
+                    &mark.frame,
+                    mark.reach,
+                    &mark.ring,
+                    mark.colour,
+                );
+            }
         }
         // The postal emblem is navy whatever the row's paints are.
         let emblem = p

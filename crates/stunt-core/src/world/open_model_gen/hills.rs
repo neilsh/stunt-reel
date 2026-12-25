@@ -1,5 +1,5 @@
-//! Generators for the distinct hills of issues #2328, #2329 and #2407: mesas,
-//! flat patches and canyon rocks, each a table of pieces laid out as the prop
+//! Generators for the distinct hills of issues #2328, #2329 and #2407: flat patches, each a
+//! table of pieces laid out as the prop
 //! sheet's top view shows the original (`u` across, `v` down), with heights as its side and front
 //! views show them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
@@ -72,32 +72,11 @@ fn slab(
     );
 }
 
-/// Brown mountain rock: the brown ramp's light levels (its dark levels read olive).
-const BROWN: Paint = Paint {
-    base: 112,
-    dim: 11,
-    bright: 15,
-};
-
-/// Canyon walls: the sand ramp's mid levels.
-const TAN: Paint = Paint {
-    base: 80,
-    dim: 0,
-    bright: 8,
-};
-
 /// Olive hill slopes and patches: the olive hill ramp.
 const OLIVE: Paint = Paint {
     base: 176,
     dim: 3,
     bright: 9,
-};
-
-/// Water beside a rock: the effect colours' navy, which the island palette leaves as it is.
-const WATER: Paint = Paint {
-    base: 205,
-    dim: 0,
-    bright: 0,
 };
 
 /// The thickness of a flat patch or a ground strip, a share of the box height.
@@ -112,23 +91,6 @@ macro_rules! rect {
 
 /// The hills, by generator name.
 const TABLE: &[(&str, &[Piece])] = &[
-    (
-        "hill:crag:brown:flat",
-        &[Slab(
-            &[
-                [0.0, 0.0],
-                [0.5, 0.0],
-                [0.95, 0.12],
-                [1.0, 0.56],
-                [0.5, 1.0],
-                [0.15, 0.46],
-            ],
-            0.0,
-            1.0,
-            0.3,
-            BROWN,
-        )],
-    ),
     (
         "hill:patch:olive:0",
         &[
@@ -353,68 +315,6 @@ const TABLE: &[(&str, &[Piece])] = &[
                 FLAT,
                 1.0,
                 OLIVE,
-            ),
-        ],
-    ),
-    (
-        "hill:canyon:water",
-        &[
-            Slab(rect!(0.0, 0.0, 1.0, 1.0), 0.0, 0.04, 1.0, TAN),
-            Slab(
-                &[
-                    [0.3, 0.6],
-                    [0.5, 0.35],
-                    [0.72, 0.5],
-                    [0.75, 1.0],
-                    [0.25, 1.0],
-                ],
-                0.04,
-                0.06,
-                1.0,
-                WATER,
-            ),
-            Slab(
-                &[
-                    [0.0, 0.15],
-                    [0.15, 0.05],
-                    [0.5, 0.0],
-                    [0.75, 0.05],
-                    [1.0, 0.25],
-                    [1.0, 0.45],
-                    [0.6, 0.3],
-                    [0.25, 0.45],
-                    [0.0, 0.5],
-                ],
-                0.0,
-                1.0,
-                0.85,
-                TAN,
-            ),
-            Slab(
-                &[
-                    [0.0, 0.5],
-                    [0.25, 0.45],
-                    [0.28, 0.8],
-                    [0.22, 1.0],
-                    [0.0, 1.0],
-                ],
-                0.0,
-                0.7,
-                0.8,
-                TAN,
-            ),
-            Slab(
-                &[
-                    [0.65, 0.35],
-                    [1.0, 0.45],
-                    [1.0, 1.0],
-                    [0.78, 1.0],
-                    [0.75, 0.6],
-                ],
-                0.0,
-                0.7,
-                0.8,
-                TAN,
             ),
         ],
     ),
