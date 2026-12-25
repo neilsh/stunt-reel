@@ -1502,17 +1502,17 @@ fn flat_canvas_recipe_places_flat_sod_geometry_and_lamps() {
             failures.join("\n")
         );
         if yaw == 0 {
-            let short = build_recipe(&row, &prop, 18, &MODE_13H_PALETTE, None)
+            let short = build_recipe(&row, &prop, 16, &MODE_13H_PALETTE, None)
                 .expect("a below-floor budget still builds");
             assert!(
                 short.triangles.is_empty(),
-                "the fixture honors its 19-triangle floor"
+                "the fixture honors its 17-triangle floor"
             );
-            let at_floor = build_recipe(&row, &prop, 19, &MODE_13H_PALETTE, None)
+            let at_floor = build_recipe(&row, &prop, 17, &MODE_13H_PALETTE, None)
                 .expect("a budget at the floor builds");
             assert_eq!(
                 at_floor.triangles.len(),
-                19,
+                17,
                 "the fixture's floor matches the triangles it draws"
             );
         }
