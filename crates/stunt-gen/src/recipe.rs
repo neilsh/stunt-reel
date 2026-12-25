@@ -581,9 +581,9 @@ mod tests {
         };
         let own = build_row("tree", tree(), &site).unwrap();
         assert_eq!(own, build_row_as("tree", tree(), &site, None).unwrap());
-        assert!(!own.exact_bounds, "a tree stretches");
-        let exact = build_row_as("tree", tree(), &site, Some(FitMode::Exact)).unwrap();
-        assert!(exact.exact_bounds);
+        assert!(own.exact_bounds, "a tree is drawn at its box's size");
+        let stretched = build_row_as("tree", tree(), &site, Some(FitMode::Stretch)).unwrap();
+        assert!(!stretched.exact_bounds);
         let stretched = build_row_as("building", params(), &site, Some(FitMode::Stretch)).unwrap();
         assert!(!stretched.exact_bounds);
     }
