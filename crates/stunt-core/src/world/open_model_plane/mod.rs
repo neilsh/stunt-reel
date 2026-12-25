@@ -63,13 +63,6 @@ pub(super) const BODY: Paint = Paint {
     bright: 31,
 };
 
-/// The tail fin: the 16-level red ramp, levels 7 to 13.
-pub(super) const TAIL: Paint = Paint {
-    base: 16,
-    dim: 7,
-    bright: 13,
-};
-
 /// The canopy: the dark end of the grey ramp.
 pub(super) const GLASS: Paint = Paint {
     base: 32,
@@ -483,6 +476,11 @@ mod tests {
             63,
             "the back of a two-sided face"
         );
-        assert_eq!(shade(LIGHT, TAIL), 29, "the fin's brightest red");
+        let fin = Paint {
+            base: 16,
+            dim: 7,
+            bright: 13,
+        };
+        assert_eq!(shade(LIGHT, fin), 29, "the fin's brightest red");
     }
 }

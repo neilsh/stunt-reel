@@ -15,5 +15,7 @@ Work labelled `env:local-only` ([`triage-labels.md`](../../../docs/agents/triage
   See [`docs/windows-acl.md`](../../../docs/windows-acl.md#a-low-integrity-checkout-or-shared-cache) for the diagnosis and the owner repair.
   Until the owner has repaired it, run scratch analysis with plain `python` on a script written to `build/scratch/<name>.py`.
 - **Disk:** checkouts, worktrees and the data root share one drive; check its free space with `(Get-PSDrive <letter>).Free / 1GB` and tidy with `mise run reap` ([`managing-worktrees`](../managing-worktrees/SKILL.md)).
+  A session starting a batch of `env:local-only` work checks free space first and applies the thresholds and the `mise run reap` / `mise run clean` steps in [`running-unattended` § Clock and disk space](../running-unattended/loop-and-bounds.md#clock-and-disk-space).
+  If under 5 GB is still free after tidying, it does not start the batch and tells the owner; the unattended run's **Shutdown** does not apply.
   A device thread that finishes its work runs `mise run reap -- --yes` from the primary checkout once its terminals are closed, so its worktrees do not pile up.
   Leftovers from runs that did not finish are caught by no scheduled reap: #2199 asked for a weekly one, and it closed without one.

@@ -2,14 +2,12 @@
 //! and tunnel portals, each in a unit box.
 
 use super::geometry::{SlopeAxis, hexahedron, sloped_slab};
-use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, prism, quad, tri};
+use super::{OpenModelMesh, Paint, cuboid, mark_paving, prism, quad, tri};
 
 #[cfg(test)]
 /// The flat ground pieces' generator names: each is one-sided quads on `y = 0`, wound upward,
 /// tiled without overlap so no two of its faces share a point of the plane.
 pub(super) const FLAT: &[&str] = &[
-    "flat:road",
-    "flat:road:4m",
     "flat:coast",
     "flat:lake",
     "flat:fields",
@@ -60,7 +58,6 @@ pub(super) const SOLID: &[&str] = &[
     "hedge:maze",
     "rock:grey",
     "cactus:green",
-    "tent:camo",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -73,8 +70,6 @@ const fn flat_paint(index: u8) -> Paint {
 }
 
 const ASPHALT: Paint = flat_paint(38);
-/// A road's centre dashes, softer than its solid lines.
-const DASH: Paint = flat_paint(47);
 const WATER: Paint = flat_paint(208);
 const SAND: Paint = flat_paint(88);
 const LAWN: Paint = flat_paint(196);
@@ -128,8 +123,6 @@ const TOWEL_YELLOW: Paint = Paint {
 /// The mesh of generator `name` from this module, if it is one.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     Some(match name {
-        "flat:road" => flat_road(),
-        "flat:road:4m" => flat_road_4m(),
         "flat:coast" => flat_bands(&[(0.4, WATER), (0.55, SAND), (1.0, LAWN)]),
         "flat:lake" => flat_lake(),
         "flat:fields" => flat_fields(),
@@ -175,7 +168,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "hedge:maze" => hedge_maze(),
         "rock:grey" => rock(),
         "cactus:green" => cactus(),
-        "tent:camo" => tent(),
         _ => return None,
     })
 }
@@ -206,43 +198,6 @@ fn ground_tri(mesh: &mut OpenModelMesh, a: [f32; 2], b: [f32; 2], c: [f32; 2], p
     }
     if paint == ASPHALT {
         mark_paving(mesh, first);
-    }
-}
-
-/// The road along `x`: two lanes either side of a dashed centre line.
-fn flat_road() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    ground(&mut mesh, [0.0, 0.0], [1.0, 0.47], ASPHALT);
-    ground(&mut mesh, [0.0, 0.53], [1.0, 1.0], ASPHALT);
-    dashes(&mut mesh, 0.47, 0.53, 8, DASH);
-    mesh
-}
-
-/// A 4 m road square (issue #2481): its centre line four thin dashes along `x`, about the
-/// game's metre spacing, so squares laid end to end read as a dashed lane line, not dots.
-fn flat_road_4m() -> OpenModelMesh {
-    let (z0, z1) = (0.485, 0.515);
-    let mut mesh = OpenModelMesh::default();
-    ground(&mut mesh, [0.0, 0.0], [1.0, z0], ASPHALT);
-    ground(&mut mesh, [0.0, z1], [1.0, 1.0], ASPHALT);
-    let step = 0.25;
-    for i in 0..4u8 {
-        let x = step * f32::from(i);
-        let (a, b) = (x + 0.2 * step, x + 0.8 * step);
-        ground(&mut mesh, [x, z0], [a, z1], ASPHALT);
-        ground(&mut mesh, [a, z0], [b, z1], DASH);
-        ground(&mut mesh, [b, z0], [x + step, z1], ASPHALT);
-    }
-    mesh
-}
-
-/// Appends `count` dashes of `paint` along `x` between `z0` and `z1`, asphalt between them.
-fn dashes(mesh: &mut OpenModelMesh, z0: f32, z1: f32, count: u8, paint: Paint) {
-    let step = 1.0 / f32::from(count);
-    for i in 0..count {
-        let x = step * f32::from(i);
-        ground(mesh, [x, z0], [x + step * 0.5, z1], paint);
-        ground(mesh, [x + step * 0.5, z0], [x + step, z1], ASPHALT);
     }
 }
 
@@ -386,27 +341,6 @@ pub(super) fn cactus() -> OpenModelMesh {
     cuboid(&mut mesh, [0.18, 0.42, 0.42], [0.30, 0.70, 0.58], LEAF);
     cuboid(&mut mesh, [0.62, 0.58, 0.42], [0.82, 0.70, 0.58], LEAF);
     cuboid(&mut mesh, [0.70, 0.58, 0.42], [0.82, 0.86, 0.58], LEAF);
-    mesh
-}
-
-/// The tent's wall height as a share of its total height.
-const TENT_WALL: f32 = 0.62;
-
-/// A low tan tent: a wide box body under a shallow pitched roof, in the unit box.
-pub(super) fn tent() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(
-        &mut mesh,
-        [0.0, 0.0, 0.0],
-        [1.0, TENT_WALL, 1.0],
-        super::WALL_TAN,
-    );
-    gable_roof(
-        &mut mesh,
-        [0.0, TENT_WALL, 0.0],
-        [1.0, 1.0, 1.0],
-        super::WALL_TAN,
-    );
     mesh
 }
 

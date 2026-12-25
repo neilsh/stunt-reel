@@ -109,7 +109,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/bridge_twin_beam.rs`](src/recipes/bridge_twin_beam.rs) | Two lattice girders along `x` with cross ties. |
 | [`recipes/bridge_mound_span.rs`](src/recipes/bridge_mound_span.rs) | A road bridge between two grassed mounds, under a bow arch. |
 | [`recipes/bridge_long_truss.rs`](src/recipes/bridge_long_truss.rs) | A long truss bridge with two humps, seen from far off. |
-| [`recipes/tent.rs`](src/recipes/tent.rs) | Tents: a ridge tent, a striped pavilion, a sixteen-sided big top and a tipi, facing `+z`. |
+| [`recipes/tent/`](src/recipes/tent/mod.rs) | Tents: a ridge tent, a striped pavilion, a sixteen-sided big top and a tipi, facing `+z`. |
 | [`recipes/tower/`](src/recipes/tower/mod.rs) | Towers and masts: a water tower, an oil rig, a radio mast, a lookout tower, control towers, a watch tower, a tower crane and a round storage tank, built in the box's own orientation (#2338, #3464). |
 | [`recipes/gravestone.rs`](src/recipes/gravestone.rs) | Grave markers, such as crosses and headstones, facing `+z`. |
 | [`recipes/barrier.rs`](src/recipes/barrier.rs) | Barrier arms, such as a lowered crossing arm. |
@@ -123,7 +123,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/suspension_bridge.rs`](src/recipes/suspension_bridge.rs) | The red suspension bridge: towers, deck spans and main cable spans in real metres, so that neighbouring pieces meet. |
 | [`recipes/animal/`](src/recipes/animal/mod.rs) | Animals lofted through oval sections, head toward `+z`, or `+x` in a box longer along `x`. |
 | [`recipes/flyer/`](src/recipes/flyer/mod.rs) | A raptor and a pterosaur in box shares, wings still. |
-| [`recipes/set_piece/`](src/recipes/set_piece/mod.rs) | Film-set pieces, such as movie cameras, a gallows and a road checkpoint. |
+| [`recipes/set_piece/`](src/recipes/set_piece/mod.rs) | Film-set and yard pieces, such as movie cameras, a road checkpoint and a mailbox. |
 | [`recipes/helicopter/`](src/recipes/helicopter/mod.rs) | Helicopters in exact box metres, every rotor jointed on the propeller word. |
 | [`recipes/canyon/`](src/recipes/canyon/mod.rs) | Desert canyon tiles of flat-topped rock, ramps and shards, with dry pans, one natural rock arch, a saddle between two mesas, a lake inlet and a hill spur. |
 | [`recipes/crag/mod.rs`](src/recipes/crag/mod.rs) | Rock crags: boulders (the sample three stones and the wide `slab` layout), banks built from subdivided surfaces and stones — the ledge and wedge samples, turf wedges, a turf-topped ridge wall, a turf-crested fin, a bare spine, a vee ledge, a masonry sea wall, a spur, a slope, a fin and a pair (`banks.rs`) — tunnel mountains with straight or bent passages and masonry mouth frames (`bored.rs`), a distant olive army camp (`camp.rs`), and standing spires by layout — capped, horn, mesa, scattered spikes, shards, twin, blades, jagged and cluster (`spires.rs`) — built in the box's own orientation. |

@@ -631,10 +631,14 @@ fn stunt_gen_island_models() -> Vec<(PropOpenModel, OpenModelMesh)> {
 
 /// No level face of a stunt-gen model draws as rippling water in the modern look unless its
 /// recipe marks it `Water`: a blue (or other) colour that snaps into the water ramp stays on
-/// walls, slopes and faces of another ground kind. Only `swatch::WATER` faces are marked.
+/// walls, slopes and faces of another ground kind. Only `swatch::WATER` and `swatch::SEA` faces
+/// are marked.
 #[test]
 fn no_level_stunt_gen_face_draws_as_water_unmarked() {
-    let water = stunt_gen::colour::swatch::WATER.0;
+    let waters = [
+        stunt_gen::colour::swatch::WATER.0,
+        stunt_gen::colour::swatch::SEA.0,
+    ];
     let mut offending: Vec<String> = Vec::new();
     let mut marked = 0;
     for (prop, mesh) in stunt_gen_island_models() {
@@ -647,8 +651,8 @@ fn no_level_stunt_gen_face_draws_as_water_unmarked() {
                 assert!(
                     mesh.corner_colours
                         .get(i)
-                        .is_some_and(|corners| corners.iter().all(|c| *c == water)),
-                    "{:#06X}: face {i} is marked water but not painted swatch::WATER",
+                        .is_some_and(|corners| corners.iter().all(|c| waters.contains(c))),
+                    "{:#06X}: face {i} is marked water but painted neither WATER nor SEA",
                     prop.id
                 );
             }
@@ -668,6 +672,40 @@ fn no_level_stunt_gen_face_draws_as_water_unmarked() {
         offending.join(", ")
     );
     assert!(marked > 0, "no face is marked water");
+}
+
+/// No flat tile keeps a hairline, the sliver under a millimetre wide that cuts along nearly
+/// the same line leave behind and that draws as a crack.
+#[test]
+fn no_flat_tile_keeps_a_hairline() {
+    let mut offending: Vec<String> = Vec::new();
+    for (row, (prop, _, mesh)) in stunt_gen_pack().recipe.iter().zip(stunt_gen_models()) {
+        if row.recipe != "flat_tile" {
+            continue;
+        }
+        let hairline = mesh.triangles.iter().any(|(tri, _)| {
+            let longest = (0..3)
+                .map(|i| {
+                    let (a, b) = (tri[i], tri[(i + 1) % 3]);
+                    (0..3).map(|k| (b[k] - a[k]).powi(2)).sum::<f32>().sqrt()
+                })
+                .fold(0.0, f32::max);
+            let twice_area = stunt_gen::solid::facet(*tri)
+                .iter()
+                .map(|n| n * n)
+                .sum::<f32>()
+                .sqrt();
+            twice_area / longest < 0.001
+        });
+        if hairline {
+            offending.push(format!("{:#06X}", prop.id));
+        }
+    }
+    assert!(
+        offending.is_empty(),
+        "hairline triangles in props {}: paint them with `Canvas::min_width`",
+        offending.join(", ")
+    );
 }
 
 /// The ground kinds each recipe's rows carry between them (#2936); a recipe with no line marks

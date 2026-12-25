@@ -11,6 +11,12 @@ recipe = "tent"
 params = { kind = "ridge" }
 
 [[recipe]]
+id = 0x3F0E                    # camouflage ridge tent (#3460)
+recipe = "tent"
+yaw = 0
+params = { kind = "ridge", features = ["camo", "guys"] }
+
+[[recipe]]
 id = 0x4011                    # red-and-white round pavilion with a porch
 recipe = "tent"
 params = { kind = "pavilion", stripes = "red_white" }
