@@ -97,7 +97,7 @@ Part of the [`running-unattended`](SKILL.md) skill.
    A push after a review does not get a new one unless a person asks again; do not wait for it.
 5. **Merge bar:** Arm squash auto-merge (`gh pr merge <n> --squash --auto`) on a PR based on `main` only when all of these hold.
    Never arm a PR that touches `crates/` or `tests/`: arming leaves a gap in which `main` can move.
-   Once these hold, merge it at once at the reviewed head (`gh pr merge <n> --squash --match-head-commit <sha>`).
+   Once these hold and CI is green, merge it at once at the reviewed head (`gh pr merge <n> --squash --match-head-commit <sha>`).
    Leave out `--delete-branch`: on a PR that merges at once it also deletes the local worktree holding the branch, and the repo deletes the remote branch on merge anyway.
    GitHub then merges once the `main` ruleset's required checks pass and every review thread is resolved, but it reads neither the review comment nor review-body findings, so arm last, and disarm (`gh pr merge <n> --disable-auto`) before pushing a fix.
    No go-ahead from Neil is needed for this merge once CI is green and the review is clean (his standing rule, 2026-12-09 retro).
@@ -120,13 +120,14 @@ Part of the [`running-unattended`](SKILL.md) skill.
      On a missing, stale or `needs changes` review comment, dispatch a re-review at `HEAD` (step 2).
    - Every `body` finding of that review is fixed in the PR body, as the worker's report confirms.
    - **Current main:** for an open PR that touches `crates/` or `tests/`, `mise run merge-bar`'s `main` line fails when `origin/main` has commits since the merge base that touch either; check the PR against current `main` once its CI is green.
+     Whatever the line says, so is a PR that adds a repo-wide test, and any PR when `main` has gained one since the merge base.
      Read those commits' diff (`git diff <merge base> origin/main -- crates tests`; subjects do not show it) for a changed struct field, shared signature or new repo-wide test.
      In a worktree made with `mise run review-worktree -- <n>`, run `git merge --no-commit --no-ff origin/main`, then `mise exec -- cargo check --locked --workspace --all-targets --all-features`, `mise exec -- cargo check --locked -p stunt-render --test gpu` (that target has `test = false`, so `--all-targets` skips it) and the repo-wide test by name when there is one; end with `git merge --abort`.
      Push nothing when it passes, so the clean review stands: rerun the bar with `--main-checked <the origin/main SHA you merged>`, which passes until another such commit lands, and merge at once.
      A PR that does not use the review-comment format fails other lines of the bar; its `main` line still binds.
      `main` went red twice within 18 hours through pairs that were each green alone (PRs 3044 with 3049, and 3185 with 3187).
    - The worker's report says each acceptance item is met; the `body` line of `mise run merge-bar --issue <N>` covers the `Fixes`, `Closes` or `Part of #<N>` line, so do not open the body.
-   - **Environment:** a rendering PR is judged on lavapipe and armed under this bar in either environment; none takes `env:local-only` for a GPU check ([`cloud.md` § Rendering](../working-in-an-environment/cloud.md#rendering), [ADR 0055](../../../docs/adr/0055-fidelity-pins-on-lavapipe-and-agreement-is-measured-apart.md)).
+   - **Environment:** a rendering PR is judged on lavapipe and merged under this bar in either environment; none takes `env:local-only` for a GPU check ([`cloud.md` § Rendering](../working-in-an-environment/cloud.md#rendering), [ADR 0055](../../../docs/adr/0055-fidelity-pins-on-lavapipe-and-agreement-is-measured-apart.md)).
    - **Allowed vs blocked changes:** `mise run merge-bar`'s `human paths` line reads the PR's changed file names (REST `pulls/<n>/files`), so the coordinator never lists them or the diff by hand; a path under `docs/adr/`, `crates/stunt-core/Cargo.toml` or `research/parity/references.toml` fails the bar naming it, and sends a worker or the reviewer to say whether it is a blocked change before arming; once they confirm every named path is allowed (the **Never** rule below), that failure alone does not hold the PR back.
      A draft (`gh api repos/{owner}/{repo}/pulls/<n> --jq .draft` prints `true`) goes to a human without a worker, per the **Never** rule that follows.
      Updating `research/parity/expected/<class>.toml` for an adopted parity change is **allowed** to merge (`crates` must be `git rev-parse HEAD:crates` with `crates/` clean).

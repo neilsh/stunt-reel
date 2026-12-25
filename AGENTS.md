@@ -59,7 +59,7 @@ New procedural open models go in [`crates/stunt-gen/`](crates/stunt-gen/README.m
 5. Before a push that changes `research/`, `NOTICE.md`, `docs/howto/`, `docs/*.md`, `site/guides/` or `site/reading.md`, or before committing a work spec or plan, a fresh reviewer (a subagent or person) reads the diff and its cited notes, reports any claim broader than its evidence (`only`, `all`, `noise`, `within`, `equivalent`), checks each behavioural claim against the code, recomputes each quoted figure or verdict (a sweep's with `mise run judge -- --recheck`), rereads each `site/guides/` guide linking to a changed file (`rg -l '<file base name>' site/guides/`), and reports any guide claim it makes false or stale.
    A run's deadline or disk-stop `chore: wip` push is exempt.
    A commit changing a work `spec.md`, `plan.md`, `spec-<topic>.md` or `plan-<topic>.md` records the pass in a `Fresh-review: <what it read>` trailer, checked by the commit-msg hook.
-6. A PR touching `crates/` or `tests/`: never arm auto-merge; merge at once when `mise run merge-bar -- <n>`'s `main` line passes.
+6. A PR touching `crates/` or `tests/`: never arm auto-merge; merge at once on green CI when `mise run merge-bar -- <n>`'s `main` line passes.
 
 ### Working economically
 
