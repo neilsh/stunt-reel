@@ -8,7 +8,7 @@
 use stunt_core::world::{MeshJoint, OpenModelMesh, SmoothTriangle};
 
 use crate::colour::Colour;
-use crate::model::{Look, Marks, Model, ShadedSolid, emit};
+use crate::model::{Joint, JointSpan, Look, Marks, Model, ShadedSolid, emit};
 use crate::recipe::Budget;
 use crate::solid::{Face, Solid, dot, facet, unit};
 use crate::space::FaceFrame;
@@ -59,6 +59,48 @@ impl Model {
         colour: impl Into<[u8; 3]>,
     ) -> bool {
         self.lay(budget, frame, reach, ring, colour.into(), None)
+    }
+
+    /// [`Self::try_decal`] for a mark that turns about `joint` on faces that stay still, such as a
+    /// spoke on a hubcap; `ring` must stay on those faces at every angle. Marks sharing a
+    /// `joint` turn as one. `false` also when a face under the mark already turns.
+    ///
+    /// `joint` takes the same axis and operand rules as [`Model::add_joint`].
+    pub fn try_decal_turning(
+        &mut self,
+        budget: &mut Budget,
+        frame: &FaceFrame,
+        reach: f32,
+        ring: &[[f32; 2]],
+        colour: impl Into<[u8; 3]>,
+        joint: Joint,
+    ) -> bool {
+        let first = self.solids.len();
+        let still = self
+            .hits(frame, reach, ring)
+            .iter()
+            .all(|h| h.joint.is_none());
+        if !still || !self.lay(budget, frame, reach, ring, colour.into(), None) {
+            return false;
+        }
+        // A span holding no solid: the joint exists only for the marks that name it.
+        let at = self
+            .joints
+            .iter()
+            .position(|s| s.solid_range.is_empty() && s.joint == joint)
+            .unwrap_or_else(|| {
+                self.joints.push(JointSpan {
+                    joint,
+                    solid_range: first..first,
+                });
+                self.joints.len() - 1
+            });
+        for shaded in &mut self.solids[first..] {
+            if let Some(decal) = shaded.decal.as_mut() {
+                decal.joint = Some(at);
+            }
+        }
+        true
     }
 
     /// [`Self::try_decal`] with `look` in place of the face's own, such as a window lit at night.
@@ -121,7 +163,10 @@ impl Model {
             return false;
         }
         for (verts, look, marks) in pieces {
+            // A corner lying on its neighbours' edge leaves a fan triangle with no area, whose
+            // normal is rounding noise.
             let faces = (1..verts.len().saturating_sub(1))
+                .filter(|&k| area_of([verts[0], verts[k], verts[k + 1]]) > MIN_AREA)
                 .map(|k| Face {
                     v: [0, k, k + 1].map(|i| u32::try_from(i).unwrap_or(u32::MAX)),
                     smooth: false,
@@ -235,6 +280,17 @@ fn signed_area(p: &[[f32; 2]]) -> f32 {
         .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
         .sum::<f32>()
         / 2.0
+}
+
+/// The area of the triangle `p`, in square metres.
+fn area_of([a, b, c]: [[f32; 3]; 3]) -> f32 {
+    let [u, v] = [b, c].map(|p| [p[0] - a[0], p[1] - a[1], p[2] - a[2]]);
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    dot(n, n).sqrt() / 2.0
 }
 
 fn area(p: &[[f32; 2]]) -> f32 {
@@ -460,8 +516,10 @@ mod tests {
     use stunt_core::contracts::Sheen;
 
     use super::*;
-    use crate::model::{FitMode, Joint, Look, Model};
+    use crate::model::{FitMode, Look, Model};
+    use crate::parts::wheel::{Wheel, wheel};
     use crate::solid::{BallTier, ball};
+    use crate::space::Side;
 
     const RED: [u8; 3] = [200, 0, 0];
     const GREY: [u8; 3] = [90, 90, 90];
@@ -641,6 +699,53 @@ mod tests {
         let mesh = finish(outer);
         let ranges: Vec<_> = mesh.joints.iter().map(|j| j.triangles.clone()).collect();
         assert_eq!(ranges, vec![0..12, 12..14]);
+    }
+
+    /// Five marks on a twelve-sided hubcap, whose triangle fan the marks' edges cross.
+    #[test]
+    fn marks_turn_on_a_hubcap_that_stays_still() {
+        let w = Wheel {
+            radius: 0.1007,
+            width: 0.093,
+            sides: 12,
+            hub: 0.4,
+        };
+        let centre = [0.0, 0.1007, -0.426];
+        let mut m = wheel(centre, w, Side::W, Colour(GREY), Colour(GREY));
+        let hub = w.radius * w.hub;
+        // The hubcap's outer face, facing `-x`.
+        let cap = [-w.width / 2.0 - 0.03 * w.radius, centre[1], centre[2]];
+        let frame = FaceFrame {
+            o: cap,
+            u: [0.0, 0.0, hub],
+            v: [0.0, hub, 0.0],
+        };
+        let joint = Joint {
+            pivot: cap,
+            axis: [1.0, 0.0, 0.0],
+            operand: 0x18,
+        };
+        let body = m.tris() as usize;
+        for k in 0..5 {
+            let mid = std::f32::consts::TAU * k as f32 / 5.0;
+            let at = |r: f32, a: f32| [r * (mid + a).cos(), r * (mid + a).sin()];
+            let ring = [
+                at(0.28, -0.42),
+                at(0.80, -0.36),
+                at(0.80, 0.36),
+                at(0.28, 0.42),
+            ];
+            assert!(m.try_decal_turning(&mut Budget(100), &frame, 0.001, &ring, RED, joint));
+        }
+        let mesh = m.finish_with([1.0; 3], FitMode::Exact);
+        let turning: Vec<_> = mesh
+            .joints
+            .iter()
+            .filter(|j| !j.triangles.is_empty())
+            .collect();
+        assert_eq!(turning.len(), 1, "the marks share one joint");
+        assert_eq!(turning[0].triangles, body..mesh.triangles.len());
+        assert_eq!(mesh.decals, mesh.triangles.len() - body);
     }
 
     #[test]

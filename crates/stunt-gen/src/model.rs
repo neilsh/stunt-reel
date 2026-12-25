@@ -178,7 +178,7 @@ pub(crate) struct ShadedSolid {
 /// A joint and the disjoint range of [`Model::solids`] that turns with it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct JointSpan {
-    joint: Joint,
+    pub(crate) joint: Joint,
     pub(crate) solid_range: Range<usize>,
 }
 
