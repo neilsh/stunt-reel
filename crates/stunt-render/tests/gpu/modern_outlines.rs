@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use crate::common;
-use crate::draw_order::film_looking_at;
+use crate::draw_order::{film_looking_at, shoot_at};
 use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
@@ -16,6 +16,7 @@ use stunt_core::contracts::{
     VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
+use stunt_core::sod::{DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, decode_sod};
 use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps, World};
 use stunt_render::{LAYER_NONE, Look, Offscreen, PlannedWorld, RenderOptions, RenderedPage};
 
@@ -413,4 +414,105 @@ fn actor_page(corners: Vec<[f32; 3]>, indices: Vec<u32>) -> Option<RenderedPage>
     let mut test =
         common::gpu_or_skip_offscreen(&scene, Offscreen::new(1280, 960), options(Look::Modern))?;
     Some(test.draw(&scene.frame(0.0)))
+}
+
+const LEFT: u8 = 40;
+const RIGHT: u8 = 15;
+
+/// A shape of two facets of different colours that share the slanted edge from vertex 0 to
+/// vertex 1, the left one folded well back from the right.
+fn two_facets() -> SodModelIr {
+    let vertices: [[i16; 3]; 6] = [
+        [-60, -300, 70],
+        [60, 300, -70],
+        [-210, -300, -190],
+        [-90, 300, -330],
+        [240, -300, 20],
+        [360, 300, -120],
+    ];
+    let mut words: Vec<u16> = vec![OP_ID, 0, 0, 0, 0, OP_VECTORS, 6, 0];
+    words.extend(vertices.iter().flatten().map(|&c| c.cast_unsigned()));
+    // A register is 12 bytes: vertex `n` sits at `12 n`. Both wound clockwise from +z, so the
+    // two cross the shared edge in opposite directions.
+    for (colour, polygon) in [(LEFT, [2, 3, 1, 0]), (RIGHT, [0, 1, 5, 4])] {
+        words.extend([OP_COLOR, u16::from(colour), OP_POLYZ, 4]);
+        words.extend(polygon.map(|n: u16| n * 12));
+    }
+    words.push(OP_RETURN);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    decode_sod(&bytes, "TWOFACET", None, DecodeMode::Strict).expect("the facets decode")
+}
+
+/// The outlines of two faces along the edge they share show one colour from end to end, from
+/// every side both faces are seen from, near edge-on and face-on ones included (#3573).
+#[test]
+fn a_shared_edges_outline_has_one_colour_in_the_modern_look() {
+    common::gpu_test(|| {
+        let ir = two_facets();
+        let at = |n: usize| glam::Vec3::from_array(ir.vertices[n].position);
+        // The shared edge's ends: the left facet's third and fourth corners.
+        let (e0, e1) = (at(3), at(2));
+        let size = e0.distance(e1);
+        let (mut drawn, mut faults) = (0, Vec::new());
+        let around = (-15..=15).flat_map(|yaw| {
+            let (sin, cos) = (yaw as f32 * 6.0).to_radians().sin_cos();
+            [(-0.45, 2.0), (-0.1, 3.0), (0.25, 4.5), (0.6, 2.5)]
+                .map(|(rise, reach)| glam::Vec3::new(sin, rise, cos) * size * reach)
+        });
+        // Straight down the right facet's normal, where its fill lies as deep as its outline.
+        let face_on = [2.0, 2.5, 3.0, 3.5, 4.5]
+            .map(|reach| -glam::Vec3::from_array(ir.vertices[4].normal) * size * reach);
+        for eye in around.chain(face_on) {
+            // Both facets must face the eye, so that both outline the shared edge.
+            let facing = |v: &SodVertex| {
+                -glam::Vec3::from_array(v.normal)
+                    .dot((eye - glam::Vec3::from_array(v.position)).normalize())
+            };
+            if facing(&ir.vertices[0]).min(facing(&ir.vertices[4])) < 0.03 {
+                continue;
+            }
+            drawn += 1;
+            let film = film_looking_at(
+                eye.to_array(),
+                [0.0; 3],
+                Vec::new(),
+                PaletteControls::default().sky,
+            );
+            let scene = FilmScene::with_single_model(film, ir.clone());
+            let Some(shot) = shoot_at(&scene, Look::Modern, Offscreen::new(960, 720)) else {
+                return;
+            };
+            let [a, b] = [e0, e1].map(|e| {
+                let (x, y) = shot.screen(e.to_array());
+                glam::Vec2::new(x, y)
+            });
+            let along = b - a;
+            // Across the edge: along its minor screen axis.
+            let across = if along.x.abs() >= along.y.abs() {
+                glam::Vec2::Y
+            } else {
+                glam::Vec2::X
+            };
+            let steps = along.length() as usize;
+            // Each side of the edge on its own, a pixel off it: a face that comes toward the
+            // eye covers its side of the strip, all the way along.
+            for side in [-0.7, 0.7] {
+                let seen: Vec<Option<u8>> = (16..steps.saturating_sub(16))
+                    .map(|k| {
+                        let p = a + along * (k as f32 / steps as f32) + across * side;
+                        shot.at((p.x as usize, p.y as usize))
+                    })
+                    .collect();
+                assert!(seen.len() > 100, "the edge is {steps} pixels from {eye}");
+                let count = |i: u8| seen.iter().filter(|&&s| s == Some(i)).count();
+                let most = count(LEFT).max(count(RIGHT));
+                // One pixel may fall to another edge's strip.
+                if seen.len() - most > 1 {
+                    faults.push((eye, side, seen.len() - most, seen.len()));
+                }
+            }
+        }
+        assert!(drawn >= 20, "{drawn} poses show both facets");
+        assert!(faults.is_empty(), "(eye, side, other, of): {faults:?}");
+    });
 }

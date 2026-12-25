@@ -433,6 +433,7 @@ pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32], look: Look) -> 
             apex: &mut apex,
             word: &mut words,
             places: places.as_mut(),
+            aligned: look == Look::Modern,
         };
         if *is_decal && all {
             append_decal_fans(&mut sink, &ir.vertices, source, place);
@@ -467,6 +468,8 @@ struct Sink<'a> {
     word: &'a mut Vec<u32>,
     /// A painted shape's place per triangle of `indices`; `None` for any other shape.
     places: Option<&'a mut Vec<u32>>,
+    /// Whether an edge's quad is laid out the same way from either face ([`push_segment`]).
+    aligned: bool,
 }
 
 impl Sink<'_> {
@@ -553,7 +556,7 @@ fn append_outline(
 fn push_edge(sink: &mut Sink<'_>, source: &[SodVertex], [p, q, r]: [u32; 3], place: u32) {
     let at = |i: u32| source.get(i as usize);
     if let (Some(a), Some(b), Some(c)) = (at(p), at(q), at(r)) {
-        push_segment(sink.vertices, sink.indices, a, b);
+        push_segment(sink.vertices, sink.indices, a, b, sink.aligned);
         sink.placed(place, 4);
         let [x, y, z] = c.position;
         sink.apex.resize(sink.vertices.len(), [x, y, z, 0.0]);
@@ -619,11 +622,15 @@ fn numbered_boundary_edges_with_apex(
 /// `ZLINETO` (`stunt_core::sod` `push_line`): two corners at each end, one per side, each
 /// carrying the vector to the other end in `normal`, wound both ways so back-face culling
 /// keeps one.
+///
+/// When `aligned`, the indices start from the end whose position sorts first, so the two faces
+/// of a shared edge lay the same triangles and their depths tie to the bit (#3573).
 fn push_segment(
     vertices: &mut Vec<SodVertex>,
     indices: &mut Vec<u32>,
     a: &SodVertex,
     b: &SodVertex,
+    aligned: bool,
 ) {
     let ab = [
         b.position[0] - a.position[0],
@@ -644,6 +651,11 @@ fn push_segment(
         corner(b, ba, VERTEX_FLAG_LINE_END),
     ]);
     let [q, r, s] = [1, 2, 3].map(|k| p.saturating_add(k));
+    let [p, q, r, s] = if aligned && b.position < a.position {
+        [s, r, q, p]
+    } else {
+        [p, q, r, s]
+    };
     indices.extend([p, q, r, p, r, s, p, r, q, p, s, r]);
 }
 
@@ -955,6 +967,63 @@ mod tests {
         assert_eq!(ir.vertices[0].decal_tie, 1);
         assert!(ir.vertices[1..].iter().all(|v| v.decal_tie == 0));
         assert!(ir.vertices.iter().all(|v| v.smooth_normal == [0; 4]));
+    }
+
+    /// Two faces' outlines on the edge they share are laid corner for corner alike in the
+    /// modern look, so that their depths tie exactly; other looks keep the order each face
+    /// crosses it in (#3573).
+    #[test]
+    fn the_modern_look_lays_a_shared_edges_two_outlines_alike() {
+        let mut ir = SodModelIr::new("TWO");
+        ir.vertices = vec![
+            vertex([0.0, 0.0, 0.0], 7),
+            vertex([0.0, 1.0, 0.0], 7),
+            vertex([-1.0, 0.0, 0.0], 7),
+            vertex([0.0, 1.0, 0.0], 9),
+            vertex([0.0, 0.0, 0.0], 9),
+            vertex([1.0, 0.0, 0.0], 9),
+        ];
+        ir.indices = vec![0, 2, 1, 3, 5, 4];
+        ir.allocate_node(
+            "BASE",
+            None,
+            [0.0; 16],
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: 0,
+                vertex_count: 6,
+                index_offset: 0,
+                index_count: 6,
+                is_decal: false,
+            },
+        );
+        // The corners each outline's twelve indices name, for the two on the shared edge.
+        let shared = |look| {
+            let out = outlined_with_words(&ir, &[], look).ir;
+            out.indices[6..]
+                .as_chunks::<12>()
+                .0
+                .iter()
+                .map(|strip| {
+                    strip
+                        .iter()
+                        .map(|&i| {
+                            let v = out.vertices[i as usize];
+                            (v.position, v.flags & VERTEX_FLAG_LINE_SIDE)
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .filter(|corners| corners.iter().all(|(p, _)| p[0] == 0.0))
+                .collect::<Vec<_>>()
+        };
+        let modern = shared(Look::Modern);
+        assert_eq!(modern.len(), 2);
+        assert_eq!(modern[0], modern[1]);
+        let parity = shared(Look::Mode13h);
+        assert_ne!(parity[0], parity[1]);
+        let out = outlined_with_words(&ir, &[], Look::Mode13h).ir;
+        let [p, q, r, s] = [0, 1, 2, 3].map(|k| 6 + k);
+        assert_eq!(out.indices[6..18], [p, q, r, p, r, s, p, r, q, p, s, r]);
     }
 
     #[test]
