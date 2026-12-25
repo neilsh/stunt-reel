@@ -1,11 +1,9 @@
-//! Generators for the ground and road one-offs of issues #2149 and #2167: strips, roundabouts,
-//! spikes, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of
+//! Generators for the ground one-offs of issues #2149 and #2167 that are still here: lawns, camo
+//! and scrub patches, hedge walls, blocks and slabs, each a table of
 //! pieces laid out as the top-view sheet shows the original (see [`super::scenery::turn`]).
 
 use super::scenery::{BLUE, LAWN, SLAB, line, turn};
-use super::{
-    HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, tri,
-};
+use super::{OpenModelMesh, Paint, ROOF_DARK, WALL_BRICK, WALL_GREY, tri};
 
 /// A road's grey.
 const ROAD: Paint = Paint {
@@ -21,22 +19,12 @@ const SCRUB: Paint = Paint {
     bright: 20,
 };
 
-/// A water channel: the sky ramp's deep end.
-const NAVY: Paint = Paint {
-    base: 224,
-    dim: 0,
-    bright: 2,
-};
-
 /// Camo green: the leaf ramp's mid levels.
 const CAMO_GREEN: Paint = Paint {
     base: 168,
     dim: 3,
     bright: 8,
 };
-
-/// Sand: the tan ramp.
-const SAND: Paint = WALL_TAN;
 
 /// Khaki scrub earth: the olive ramp's bright levels.
 const KHAKI: Paint = Paint {
@@ -45,25 +33,11 @@ const KHAKI: Paint = Paint {
     bright: 24,
 };
 
-/// Brown crag rock: the mountains' brown ramp levels (#2933).
-const CRAG_BROWN: Paint = Paint {
-    base: 112,
-    dim: 11,
-    bright: 15,
-};
-
 /// Bright olive scrub: the leaf ramp.
 const LEAF: Paint = Paint {
     base: 168,
     dim: 6,
     bright: 14,
-};
-
-/// Dark green island: the leaf ramp's dark levels.
-const DARK_LEAF: Paint = Paint {
-    base: 168,
-    dim: 1,
-    bright: 5,
 };
 
 /// Light olive earth: the olive ramp's bright levels.
@@ -80,11 +54,9 @@ enum Piece {
     Slab(&'static [[f32; 2]], f32, f32, f32, Paint),
     /// A thin bar along a polyline, `half` wide each side.
     Line(&'static [[f32; 2]], f32, Paint),
-    /// A three-sided spike about a centre: base radius, height, base phase in turns.
-    Spike([f32; 2], f32, f32, f32, Paint),
 }
 
-use Piece::{Line, Slab, Spike};
+use Piece::{Line, Slab};
 
 /// A rectangle's corners.
 macro_rules! rect {
@@ -110,62 +82,9 @@ macro_rules! octagon {
 }
 
 const H: f32 = SLAB;
-const HAIR: f32 = 0.003;
-
-/// A roundabout: a grey ring round an olive island, a road across and a spur to one corner.
-macro_rules! roundabout {
-    ($half:expr) => {
-        &[
-            Line(&[[0.0, 0.5], [1.0, 0.5]], $half, ROAD),
-            Line(&[[0.55, 0.7], [0.97, 0.98]], $half, ROAD),
-            Slab(octagon!(0.45, 0.5, 0.3, 0.48), 0.0, H * 1.5, 1.0, ROAD),
-            Slab(octagon!(0.45, 0.5, 0.19, 0.3), 0.0, H * 2.0, 1.0, DARK_LEAF),
-        ]
-    };
-}
-
-/// A water strip: a navy parallelogram.
-macro_rules! strip {
-    ($($p:expr),*) => {
-        &[Slab(&[$($p),*], 0.0, H, 1.0, NAVY)]
-    };
-}
 
 /// Generator names and their pieces.
 const TABLE: &[(&str, &[Piece])] = &[
-    (
-        "scenery:wall:stepped",
-        &[
-            Slab(rect!(0.4, 0.0, 0.6, 1.0), 0.1, 0.4, 1.0, HANGAR_OLIVE),
-            Slab(rect!(0.4, 0.0, 0.6, 0.5), 0.4, 0.7, 1.0, HANGAR_OLIVE),
-        ],
-    ),
-    (
-        "scenery:spikes:0",
-        &[
-            Spike([0.15, 0.2], 0.12, 1.0, 0.05, CRAG_BROWN),
-            Spike([0.8, 0.2], 0.15, 0.5, 0.4, CRAG_BROWN),
-            Spike([0.8, 0.6], 0.12, 1.0, 0.2, CRAG_BROWN),
-            Spike([0.35, 0.85], 0.14, 0.8, 0.6, CRAG_BROWN),
-        ],
-    ),
-    (
-        "scenery:spikes:1",
-        &[
-            Spike([0.3, 0.2], 0.17, 0.6, 0.1, CRAG_BROWN),
-            Spike([0.7, 0.65], 0.2, 1.0, 0.5, CRAG_BROWN),
-            Spike([0.17, 0.8], 0.15, 0.55, 0.3, CRAG_BROWN),
-        ],
-    ),
-    (
-        "scenery:spikes:2",
-        &[
-            Spike([0.3, 0.25], 0.25, 1.0, 0.0, CRAG_BROWN),
-            Spike([0.7, 0.8], 0.18, 0.6, 0.45, CRAG_BROWN),
-            // A pebble keeps the pair a solid's 12 triangles or more.
-            Spike([0.9, 0.15], 0.04, 0.15, 0.2, CRAG_BROWN),
-        ],
-    ),
     (
         "scenery:park:pond",
         &[
@@ -179,24 +98,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             ),
             Slab(rect!(0.0, 0.68, 0.7, 1.0), 0.0, H, 1.0, ROAD),
             Slab(rect!(0.8, 0.85, 0.98, 1.0), 0.0, H, 1.0, ROAD),
-        ],
-    ),
-    (
-        "scenery:lot:lights",
-        &[
-            Line(
-                &[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0], [0.0, 0.0]],
-                0.004,
-                WALL_TAN,
-            ),
-            Slab(rect!(0.05, 0.2, 0.08, 0.27), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.25, 0.15, 0.28, 0.22), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.45, 0.1, 0.48, 0.17), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.55, 0.3, 0.58, 0.37), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.85, 0.3, 0.88, 0.37), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.13, 0.55, 0.16, 0.62), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.38, 0.75, 0.41, 0.82), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.75, 0.6, 0.78, 0.67), 0.0, 1.0, 1.0, WALL_WHITE),
         ],
     ),
     (
@@ -269,29 +170,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             ),
         ],
     ),
-    ("scenery:roundabout", roundabout!(0.035)),
-    (
-        "scenery:roads:pair",
-        &[
-            Line(&[[0.04, 0.02], [0.53, 0.59], [0.99, 0.98]], HAIR, ROAD),
-            Line(&[[0.27, 0.02], [0.53, 0.29], [0.99, 0.7]], HAIR, ROAD),
-        ],
-    ),
-    (
-        "scenery:roads:bend",
-        &[
-            Line(&[[0.07, 0.0], [0.5, 0.8], [1.0, 0.85]], 0.08, ROAD),
-            Line(&[[0.45, 0.0], [0.62, 0.25], [1.0, 0.4]], 0.08, ROAD),
-        ],
-    ),
-    (
-        "scenery:road:kink",
-        &[Line(&[[0.04, 0.02], [0.5, 0.2], [0.99, 0.97]], HAIR, ROAD)],
-    ),
-    (
-        "scenery:road:diagonal",
-        &[Line(&[[0.02, 0.02], [0.5, 0.48], [0.98, 0.98]], HAIR, ROAD)],
-    ),
     (
         "scenery:lawn:road",
         &[
@@ -357,275 +235,6 @@ const TABLE: &[(&str, &[Piece])] = &[
     (
         "scenery:block:olive",
         &[Slab(rect!(0.0, 0.0, 1.0, 1.0), 0.0, 1.0, 1.0, OLIVE)],
-    ),
-    (
-        "scenery:strip:water:0",
-        strip!([0.04, 0.0], [0.3, 0.0], [1.0, 1.0], [0.74, 1.0]),
-    ),
-    (
-        "scenery:strip:water:1",
-        strip!([0.73, 0.0], [1.0, 0.0], [0.31, 1.0], [0.04, 1.0]),
-    ),
-    (
-        "scenery:strip:water:2",
-        strip!([0.04, 0.0], [0.18, 0.0], [1.0, 1.0], [0.86, 1.0]),
-    ),
-    (
-        "scenery:strip:water:3",
-        strip!([0.84, 0.0], [1.0, 0.0], [0.15, 1.0], [0.0, 1.0]),
-    ),
-    (
-        "scenery:strip:water:4",
-        strip!(
-            [0.0, 0.0],
-            [0.05, 0.0],
-            [1.0, 0.9],
-            [1.0, 1.0],
-            [0.95, 1.0],
-            [0.0, 0.1]
-        ),
-    ),
-    (
-        "scenery:strip:water:5",
-        strip!(
-            [0.0, 0.9],
-            [0.95, 0.0],
-            [1.0, 0.0],
-            [1.0, 0.1],
-            [0.05, 1.0],
-            [0.0, 1.0]
-        ),
-    ),
-    (
-        "scenery:line:water:0",
-        &[Line(&[[0.04, 1.0], [0.96, 0.0]], HAIR, NAVY)],
-    ),
-    (
-        "scenery:line:water:1",
-        &[Line(&[[0.0, 0.0], [1.0, 1.0]], HAIR, NAVY)],
-    ),
-    (
-        "scenery:line:water:2",
-        &[Line(&[[0.0, 1.0], [1.0, 0.0]], HAIR, NAVY)],
-    ),
-    (
-        "scenery:camo:sand",
-        &[
-            Slab(
-                rect!(0.4286, 0.0000, 0.5714, 0.0714),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.2143, 0.0714, 0.4286, 0.1429), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.4286, 0.0714, 0.5714, 0.1429),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.5714, 0.0714, 0.7857, 0.1429), 0.0, 1.0, 1.0, SAND),
-            Slab(rect!(0.1429, 0.1429, 0.3571, 0.2143), 0.0, 1.0, 1.0, KHAKI),
-            Slab(
-                rect!(0.3571, 0.1429, 0.6429, 0.2143),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.6429, 0.1429, 0.7143, 0.2143), 0.0, 1.0, 1.0, KHAKI),
-            Slab(rect!(0.7143, 0.1429, 0.8571, 0.2143), 0.0, 1.0, 1.0, SAND),
-            Slab(rect!(0.1429, 0.2143, 0.3571, 0.2857), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.3571, 0.2143, 0.6429, 0.2857),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.6429, 0.2143, 0.7143, 0.2857), 0.0, 1.0, 1.0, KHAKI),
-            Slab(rect!(0.7143, 0.2143, 0.8571, 0.2857), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.8571, 0.2143, 1.0000, 0.2857),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.1429, 0.2857, 0.3571, 0.3571), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.3571, 0.2857, 0.6429, 0.3571),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.6429, 0.2857, 0.7143, 0.3571), 0.0, 1.0, 1.0, KHAKI),
-            Slab(rect!(0.7143, 0.2857, 0.8571, 0.3571), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.8571, 0.2857, 1.0000, 0.3571),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.0000, 0.3571, 0.2857, 0.4286), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.2857, 0.3571, 0.4286, 0.4286),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.4286, 0.3571, 0.5000, 0.4286), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.5000, 0.3571, 0.5714, 0.4286),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(
-                rect!(0.5714, 0.3571, 0.6429, 0.4286),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(
-                rect!(0.6429, 0.3571, 1.0000, 0.4286),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(
-                rect!(0.0000, 0.4286, 0.1429, 0.5000),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.1429, 0.4286, 0.2857, 0.5000), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.2857, 0.4286, 0.4286, 0.5000),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.4286, 0.4286, 0.5000, 0.5000), 0.0, 1.0, 1.0, SAND),
-            Slab(rect!(0.5000, 0.4286, 0.6429, 0.5000), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.6429, 0.4286, 0.8571, 0.5000),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.8571, 0.4286, 0.9286, 0.5000), 0.0, 1.0, 1.0, KHAKI),
-            Slab(
-                rect!(0.0000, 0.5000, 0.1429, 0.5714),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.1429, 0.5000, 0.2857, 0.5714), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.2857, 0.5000, 0.5000, 0.5714),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.5000, 0.5000, 0.6429, 0.5714), 0.0, 1.0, 1.0, SAND),
-            Slab(rect!(0.0714, 0.5714, 0.2857, 0.6429), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.2857, 0.5714, 0.5000, 0.6429),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.5000, 0.5714, 0.5714, 0.6429), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.5714, 0.5714, 0.8571, 0.6429),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(
-                rect!(0.1429, 0.6429, 0.5000, 0.7143),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.5000, 0.6429, 0.5714, 0.7143), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.5714, 0.6429, 0.8571, 0.7143),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(
-                rect!(0.1429, 0.7143, 0.5000, 0.7857),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.5000, 0.7143, 0.5714, 0.7857), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.5714, 0.7143, 0.9286, 0.7857),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(
-                rect!(0.1429, 0.7857, 0.5000, 0.8571),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.5000, 0.7857, 0.5714, 0.8571), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.5714, 0.7857, 0.9286, 0.8571),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(
-                rect!(0.1429, 0.8571, 0.3571, 0.9286),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(rect!(0.4286, 0.8571, 0.5714, 0.9286), 0.0, 1.0, 1.0, SAND),
-            Slab(
-                rect!(0.5714, 0.8571, 0.9286, 0.9286),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-            Slab(
-                rect!(0.1429, 0.9286, 0.3571, 1.0000),
-                0.0,
-                1.0,
-                1.0,
-                CAMO_GREEN,
-            ),
-        ],
     ),
     (
         "scenery:camo:khaki",
@@ -891,16 +500,7 @@ const TABLE: &[(&str, &[Piece])] = &[
 ///
 /// The fitting gives such a box's mesh a quarter turn, so these are built with `x` and `z`
 /// swapped, which lands the sheet's layout back where the original has it.
-const LONG_Z: &[&str] = &[
-    "scenery:wall:stepped",
-    "scenery:slab:slant",
-    "scenery:park:pond",
-    "scenery:strip:water:0",
-    "scenery:strip:water:1",
-    "scenery:strip:water:2",
-    "scenery:strip:water:3",
-    "scenery:line:water:0",
-];
+const LONG_Z: &[&str] = &["scenery:slab:slant", "scenery:park:pond"];
 
 /// The mesh for the ground one-off `name`, or `None` for another name.
 ///
@@ -938,9 +538,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
                         }
                     }
                 }
-            }
-            Spike(centre, radius, height, phase, paint) => {
-                spike(&mut mesh, at(centre), radius, height, phase, paint);
             }
         }
     }
@@ -1006,28 +603,6 @@ fn slab(
         outward(mesh, [[cx, high, cz], roof(p), roof(q)], inside, paint);
         outward(mesh, [base(p), base(q), roof(q)], inside, paint);
         outward(mesh, [base(p), roof(q), roof(p)], inside, paint);
-    }
-}
-
-/// Appends a three-sided spike about `centre`.
-fn spike(
-    mesh: &mut OpenModelMesh,
-    [x, z]: [f32; 2],
-    radius: f32,
-    height: f32,
-    phase: f32,
-    paint: Paint,
-) {
-    let corner = |k: f32| {
-        let angle = core::f32::consts::TAU * (phase + k / 3.0);
-        let (sin, cos) = angle.sin_cos();
-        [x + radius * cos, 0.0, z + radius * sin]
-    };
-    let [a, b, c] = [corner(0.0), corner(1.0), corner(2.0)];
-    let apex = [x, height, z];
-    let inside = [x, height / 4.0, z];
-    for face in [[a, b, c], [a, b, apex], [b, c, apex], [c, a, apex]] {
-        outward(mesh, face, inside, paint);
     }
 }
 

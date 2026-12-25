@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 
 use crate::contracts::{ShapeCollision, SodModelIr};
 
+use super::actor_walk::ActorWalk;
 use super::scenery::{PartitionStep, Placement, ScnNode};
 
 /// One placement the scenery walk and dedup leave, sub-pixel ones included.
@@ -91,6 +92,8 @@ pub struct PlacementRecords {
     /// `[I1]` metres a model unit of each entry of [`Self::collisions`], which the lists'
     /// words are in.
     pub collision_scales: Vec<f32>,
+    /// The tree the records were walked from, as the actor walk reads it.
+    pub walk: ActorWalk,
     /// [`Self::collision_bearing`], built on first use; set it with `..Default::default()`.
     /// A cache: `==` ignores it, and a clone keeps it.
     #[cfg_attr(feature = "serde", serde(skip))]
@@ -105,6 +108,7 @@ impl PartialEq for PlacementRecords {
             && self.steps == other.steps
             && self.collisions == other.collisions
             && self.collision_scales == other.collision_scales
+            && self.walk == other.walk
     }
 }
 
@@ -159,6 +163,7 @@ impl PlacementRecords {
             steps,
             collisions,
             collision_scales,
+            walk: ActorWalk::default(),
             collision_index: OnceLock::new(),
         }
     }

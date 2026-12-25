@@ -160,14 +160,18 @@ fn node_bounds(ir: &SodModelIr, unbaked: &UnbakedProps) -> Vec<Option<NodeBounds
             *slot = Some(own.union(*slot));
         }
     }
+    let local: Vec<Option<NodeBounds>> = unbaked
+        .meshes
+        .iter()
+        .map(|mesh| NodeBounds::around(mesh.vertices.iter().map(|v| v.position)))
+        .collect();
     for node in &unbaked.nodes {
-        let Some(mesh) = unbaked.meshes.get(node.mesh as usize) else {
+        let Some(Some(own)) = local.get(node.mesh as usize) else {
             continue;
         };
-        let placed = mesh
-            .vertices
-            .iter()
-            .map(|v| placed_position(v.position, node.pos, node.base_y));
+        let placed = [own.min, own.max]
+            .into_iter()
+            .map(|p| placed_position(p.to_array(), node.pos, node.base_y));
         if let (Some(own), Some(slot)) = (
             NodeBounds::around(placed),
             bounds.get_mut(node.node.0 as usize),
@@ -185,18 +189,21 @@ fn node_bounds(ir: &SodModelIr, unbaked: &UnbakedProps) -> Vec<Option<NodeBounds
 /// them, an `unbaked` node's being its shared mesh's.
 fn node_discs(ir: &SodModelIr, unbaked: &UnbakedProps) -> Vec<bool> {
     let mut discs = vec![false; ir.nodes.len()];
-    let unbaked_meshes = unbaked.nodes.iter().filter_map(|node| {
-        let mesh = unbaked.meshes.get(node.mesh as usize)?;
-        Some((node.node, mesh.vertices.as_slice()))
-    });
-    for (node, vertices) in ir
+    let shared: Vec<bool> = unbaked
+        .meshes
+        .iter()
+        .map(|m| has_disc(&m.vertices))
+        .collect();
+    let unbaked_meshes = unbaked
+        .nodes
+        .iter()
+        .filter_map(|node| Some((node.node, *shared.get(node.mesh as usize)?)));
+    for (node, disc) in ir
         .meshes()
-        .map(|mesh| (mesh.node.id, mesh.vertices))
+        .map(|mesh| (mesh.node.id, has_disc(mesh.vertices)))
         .chain(unbaked_meshes)
     {
-        if has_disc(vertices)
-            && let Some(slot) = discs.get_mut(node.0 as usize)
-        {
+        if disc && let Some(slot) = discs.get_mut(node.0 as usize) {
             *slot = true;
         }
     }
@@ -500,6 +507,7 @@ impl GpuModel {
             crate::paint::PaintOrder::of(ir, &slices.iter().flatten().copied().collect::<Vec<_>>());
         let bounds = node_bounds(ir, unbaked);
         let discs = node_discs(ir, unbaked);
+        let any_disc_node = discs.contains(&true);
         let nodes = ir
             .nodes
             .iter()
@@ -524,13 +532,7 @@ impl GpuModel {
             nodes,
             root_nodes: ir.root_nodes.clone(),
             bounds,
-            discs: has_disc(&ir.vertices)
-                || unbaked.nodes.iter().any(|node| {
-                    unbaked
-                        .meshes
-                        .get(node.mesh as usize)
-                        .is_some_and(|mesh| has_disc(&mesh.vertices))
-                }),
+            discs: has_disc(&ir.vertices) || any_disc_node,
             corners: None,
             register_tape: ir.register_tape.clone(),
             paint,

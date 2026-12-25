@@ -1271,11 +1271,11 @@ mod tests {
     fn rows_sharing_a_generator_keep_their_own_yaw() {
         let row = |id: u16, yaw: u8| {
             format!(
-                "[[prop]]\nid = {id}\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"car\"\nsolid = true\npass_through = false\nflat = false\nsprite = false\ngenerator = \"helicopter\"\nyaw = {yaw}\n"
+                "[[prop]]\nid = {id}\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"car\"\nsolid = true\npass_through = false\nflat = false\nsprite = false\ngenerator = \"lot:church\"\nyaw = {yaw}\n"
             )
         };
         let props = parse_props(&format!("{}{}", row(1, 1), row(2, 3)), &[]).expect("props parse");
-        let mut built = generator_mesh("helicopter").expect("a generator");
+        let mut built = generator_mesh("lot:church").expect("a generator");
         for (prop, yaw) in props.iter().zip([1, 3]) {
             built.yaw_quarters = yaw;
             assert_eq!(prop.mesh.as_ref(), Some(&built));
@@ -1485,8 +1485,9 @@ mod tests {
             })
     }
 
-    /// Hills with a closed part wound both ways, a few turned faces each.
-    const MIXED_WINDING: [u16; 2] = [0x030E, 0x030F];
+    /// Hills with a closed part wound both ways: none, since the crag turf wedges were
+    /// redrawn with every closed part facing outward.
+    const MIXED_WINDING: [u16; 0] = [];
 
     #[test]
     fn every_closed_part_of_an_open_model_faces_outward() {
@@ -1596,10 +1597,11 @@ mod tests {
                 "[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"other\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\ngenerator = \"{generator}\"\n"
             )
         };
-        let props = parse_props(&row("balloon"), &[]).expect("balloon parses");
+        let props =
+            parse_props(&row("person:standing:brown"), &[]).expect("person:standing:brown parses");
         assert!(
             props.first().is_some_and(|p| p.mesh.is_some()),
-            "balloon has a mesh"
+            "person:standing:brown has a mesh"
         );
         let err = parse_props(&row("nope"), &[]).unwrap_err();
         assert!(err.to_string().contains("unknown generator"), "{err}");

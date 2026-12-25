@@ -6,11 +6,13 @@
 
 use serde::Deserialize;
 
+use crate::colour::LIGHTHOUSE_SHAFT_GLOW;
 use crate::parts::cable::strut;
 use crate::parts::post::post;
 use crate::parts::truss::{self, Pattern};
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, dot, facet, rod, taper_sides};
+use crate::solid::{Caps, Round, SideShading, dot, facet, rod, taper_sides};
+use stunt_core::contracts::EmissiveMaterial;
 
 /// The harbour recipe.
 #[derive(Clone, Copy, Debug)]
@@ -707,31 +709,41 @@ fn pier_light(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, deck);
     let (cx, cz) = (0.88, 0.925);
     // A ring of `sides` corners about the head, `rx` and `rz` shares of the box wide.
-    let ring = |sides: u8, rx: f32, rz: f32, y: f32| -> Vec<[f32; 3]> {
-        (0..sides)
-            .map(|k| {
-                let turn = (f32::from(k) + 0.3) / f32::from(sides) * std::f32::consts::TAU;
-                let (sin, cos) = turn.sin_cos();
-                b.point_at([cx + rx * cos, y, cz + rz * sin])
-            })
-            .collect()
+    let ring = |sides: u8, rx: f32, rz: f32, y: f32| {
+        Round {
+            axis: Axis::Y,
+            centre: b.point_at([cx, y, cz]),
+            radii: [rx * b.width(), rz * b.length()],
+            sides: usize::from(sides),
+            turn: 0.3,
+        }
+        .ring(0.0, 1.0)
     };
-    let round = |sides: u8, [x0, z0]: [f32; 2], [x1, z1]: [f32; 2], y: [f32; 2], colour| {
+    let round = |sides: u8, [x0, z0]: [f32; 2], [x1, z1]: [f32; 2], y: [f32; 2], colour, look| {
         let mut model = Model::new();
         let rings = [ring(sides, x0, z0, y[0]), ring(sides, x1, z1, y[1])];
         if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
-            model.add(solid, colour, Look::Flat);
+            model.add(solid, colour, look);
         }
         model
     };
+    let shaft_glow = Look::Emissive(EmissiveMaterial::night(LIGHTHOUSE_SHAFT_GLOW));
     for child in [
-        round(7, [0.12, 0.075], [0.06, 0.035], [0.0, 0.42], swatch::ROCK),
+        round(
+            7,
+            [0.12, 0.075],
+            [0.06, 0.035],
+            [0.0, 0.42],
+            swatch::ROCK,
+            Look::Flat,
+        ),
         round(
             6,
             [0.03, 0.0157],
             [0.022, 0.0115],
             [0.41, 0.88],
             swatch::WHITE,
+            shaft_glow,
         ),
         round(
             6,
@@ -739,6 +751,7 @@ fn pier_light(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.012, 0.0063],
             [0.87, 1.0],
             swatch::RED,
+            Look::Flat,
         ),
     ] {
         m.try_add(budget, child);
@@ -748,7 +761,7 @@ fn pier_light(b: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
+    use crate::testing::{CheckOpts, RecipeCase, check_recipe, materials_in};
     use stunt_core::world::OpenModelMesh;
 
     /// The model of `kind` in `size` before it is settled into its box.
@@ -1042,6 +1055,18 @@ mod tests {
                 (0..far.triangles.len()).any(|index| painted(&far, index, colour)),
                 "the far stand-in lost {colour:?}"
             );
+        }
+    }
+
+    #[test]
+    fn the_pier_lighthouse_shaft_glows_at_night() {
+        let built = mesh(Kind::PierLight, [20.0, 20.0, 80.0]);
+        let white = materials_in(&built, swatch::WHITE);
+        let glow = EmissiveMaterial::night(LIGHTHOUSE_SHAFT_GLOW);
+        assert!(!white.is_empty() && white.iter().all(|(_, _, m)| *m == glow));
+        for colour in [swatch::RED, swatch::ROCK] {
+            let bare = materials_in(&built, colour);
+            assert!(!bare.is_empty() && bare.iter().all(|(_, slot, _)| *slot == 0));
         }
     }
 

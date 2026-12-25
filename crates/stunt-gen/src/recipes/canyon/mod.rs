@@ -276,16 +276,14 @@ const TONE_JITTER: f32 = 0.6;
 
 /// The rock of a wall face, from one that faces the sun to one turned away.
 ///
-/// Local, as no swatch is olive-tan. A film draws a colour by its palette entry and darkens the
-/// palette at dusk, where most browns turn red and the darkest olives slate; these entries stay
-/// tan or olive.
+/// Local, as no swatch is olive-tan.
 const WALL: [Colour; 4] = [
     Colour::hex(0xcc_ae_7c),
     Colour::hex(0xbc_9f_6e),
     Colour::hex(0xb2_8a_66),
     Colour::hex(0xa2_7a_58),
 ];
-/// Every level top: the darkest olive that is not slate at dusk.
+/// Every level top: an olive.
 const TOP: Colour = Colour::hex(0x70_6c_40);
 /// The lowest top that is level enough for [`TOP`], as a share of the box height.
 const LEVEL: f32 = 0.7;

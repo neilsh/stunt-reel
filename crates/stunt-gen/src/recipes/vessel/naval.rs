@@ -56,7 +56,8 @@ pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
             paint.darker(0.2),
         ),
     );
-    let mast = [(at(b, 0.5, 0.38, 0.54), at(b, 0.5, 0.72, 0.54))];
+    // Down into the bridge's middle tier (its top is at 0.31), so the mast stands on it.
+    let mast = [(at(b, 0.5, 0.28, 0.54), at(b, 0.5, 0.72, 0.54))];
     built.try_add(
         budget,
         rods_piece(&mast, 0.009 * b.width(), swatch::NAVY_GREY.darker(0.12)),
@@ -599,19 +600,7 @@ pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
 
 /// A plan polygon of share points `(x, z)`, extruded between the share heights `y0` and `y1`.
 fn slab(b: Box3, plan: &[[f32; 2]], y0: f32, y1: f32, colour: Colour) -> Model {
-    let points: Vec<[f32; 2]> = plan
-        .iter()
-        .map(|&[x, z]| {
-            let [x, _, z] = at(b, x, 0.0, z);
-            [x, z]
-        })
-        .collect();
-    let [_, lo, _] = at(b, 0.0, y0, 0.0);
-    let [_, hi, _] = at(b, 0.0, y1, 0.0);
-    Profile::poly(&points)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::Y, lo..hi, Caps::Both).ok())
-        .map_or_else(Model::new, |s| single(s, colour))
+    Solid::plate(b, Axis::Y, plan, [y0, y1]).map_or_else(Model::new, |s| single(s, colour))
 }
 
 /// A carrier with a diagonal landing strip, its island on an outrigger to starboard (`-x`).

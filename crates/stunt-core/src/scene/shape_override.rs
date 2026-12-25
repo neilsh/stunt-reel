@@ -211,6 +211,7 @@ impl FilmScene {
             distance: distance(eye, position),
             shadow_matrix: None,
             shadow_only: false,
+            culled: false,
             light: self.relit.light(),
             bank: AngleBank::REST,
         })
@@ -857,6 +858,7 @@ mod tests {
             corners: Vec::new(),
             values: Vec::new(),
             normals: Vec::new(),
+            flat: None,
             indices: start..start + 3,
         };
         ir.gouraud = vec![fan(6), fan(9)];
@@ -938,6 +940,7 @@ mod tests {
             corners: vec![0, 3, 2],
             values: Vec::new(),
             normals: Vec::new(),
+            flat: None,
             indices: 3..6,
         }];
         move_flat_to_ground(&mut ir, 1.0);
@@ -976,6 +979,7 @@ mod tests {
             corners: vec![0, 1, 2],
             values: vec![0; 3],
             normals: Vec::new(),
+            flat: None,
             indices: 0..3,
         }];
         for (target, kept) in [

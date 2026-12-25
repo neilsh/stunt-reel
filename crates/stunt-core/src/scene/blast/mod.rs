@@ -45,21 +45,25 @@ pub const BLAST_GROUND_CELLS: usize = 9;
 /// One explosion of a [`super::SceneFrame`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct BlastDraw {
-    /// The slot whose shape draws it.
+    /// The slot whose shape draws it, or the flown plane's.
     pub source: DrawSource,
-    /// The sprite's index among its shape's [`crate::contracts::shape::SodModelIr::sprites`].
+    /// The sprite's index among its shape's [`crate::contracts::shape::SodModelIr::sprites`];
+    /// `u16::MAX` for a flown plane's explosion, which no shape holds.
     pub ordinal: u16,
-    /// Index into [`super::SceneFrame::actors`] of that slot's draw.
+    /// Index into [`super::SceneFrame::actors`] of that slot's draw; `usize::MAX` for a flown
+    /// plane whose shape the scene lacks.
     pub actor: usize,
     /// The anchor in world `[I1]` metres (the cel's centre).
     pub centre: [f32; 3],
     /// The cel's side in metres.
     pub size: f32,
-    /// The animate word at this tick.
+    /// The animate word at this tick; 0 for a flown plane's explosion.
     pub word: u16,
-    /// The age, 0 to 1 ([`blast_age`]), from the scene's [`BlastWords`].
+    /// The age, 0 to 1 ([`blast_age`]), from the scene's [`BlastWords`], or from the flight
+    /// for a flown plane's.
     pub age: f32,
-    /// The cel `PLAYONE` draws, when the archive holds it.
+    /// The cel `PLAYONE` draws, when the archive holds it; for a flown plane's explosion, the
+    /// one nearest its age among those the scene holds.
     pub image_id: Option<u16>,
     /// The ground round the anchor.
     pub ground: BlastGround,

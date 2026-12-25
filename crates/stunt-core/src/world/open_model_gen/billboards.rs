@@ -1,6 +1,5 @@
-//! Generators for the billboard rows of issue #2339: `billboard:<face>:<legs>:<count>[:<glyph>-<colour>]`
-//! boards in colour, `blade:<body>:<trim>[:wedge]` vertical blade signs, `prop:pavilion` (a striped
-//! parasol over a tent), and a table of `prop:` one-offs (call box, signpost, bar sign, hung signs,
+//! Generators for the billboard rows of issue #2339: `billboard:<face>:<legs>:2[:<glyph>-<colour>]`
+//! boards in colour, `blade:<body>:<trim>[:wedge]` vertical blade signs, and a table of `prop:` one-offs (bar sign, hung signs,
 //! the Rx cut-out, the braced TOXIC board, the upright satellite and the drive-in). Colours and layouts are read by eye
 //! from pictures of the game shapes; no geometry is taken from them.
 
@@ -10,7 +9,7 @@ use super::scenery_misc::{ORANGE, Part, table_mesh};
 use super::scenery_ship::orient;
 use super::{
     CREAM, GRASS, HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, STEEL_RED, WALL_BRICK,
-    WALL_GREY, WALL_TAN, WALL_WHITE, cuboid, prism, tri,
+    WALL_GREY, WALL_TAN, WALL_WHITE, cuboid,
 };
 
 /// Sign-post wood: the same dark brown as the lean-to's posts (#2290) and the road-sign posts.
@@ -32,20 +31,6 @@ const GOLD: Paint = Paint {
     base: 203,
     dim: 0,
     bright: 0,
-};
-
-/// The pavilion's dusty pink gores: the brick ramp's light end.
-const ROSE: Paint = Paint {
-    base: 144,
-    dim: 4,
-    bright: 8,
-};
-
-/// The pavilion's pale grey-green walls and gores: the road-sign boards' grey-green ramp.
-const PALE_GREEN: Paint = Paint {
-    base: 160,
-    dim: 4,
-    bright: 10,
 };
 
 /// The drive-in's dark brown lot: the brick ramp's darkest levels.
@@ -112,21 +97,12 @@ const GLYPHS: &[(&str, &[[f32; 4]])] = &[
             [0.66, 0.18, 0.78, 0.42],
         ],
     ),
-    // An aeroplane seen from below: fuselage, wings and tailplane.
-    (
-        "plane",
-        &[
-            [0.66, 0.45, 0.92, 0.55],
-            [0.74, 0.2, 0.8, 0.8],
-            [0.66, 0.35, 0.69, 0.65],
-        ],
-    ),
 ];
 
 /// The board's glyph slab, a little thicker than the board.
 const GLYPH_Z: (f32, f32) = (0.43, 0.57);
 
-/// The mesh for a billboard, blade sign, the pavilion or a one-off sign, or `None` for another
+/// The mesh for a billboard, blade sign or a one-off sign, or `None` for another
 /// name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     if let Some(rest) = name.strip_prefix("billboard:") {
@@ -135,27 +111,22 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     if let Some(rest) = name.strip_prefix("blade:") {
         return blade(rest);
     }
-    if name == "prop:pavilion" {
-        return Some(pavilion());
-    }
     let mut mesh = table_mesh(TABLE, name)?;
     orient(&mut mesh, false, true);
     Some(mesh)
 }
 
-/// The billboard `<face>:<legs>:<count>[:<glyph>-<colour>]`: a board in `face` over `count`
-/// legs in `legs` on a dark foot plate. Three legs carry a shallow board high up, as the plain
-/// `billboard` does; two legs at the ends carry a deep road-side board. `None` for an unknown
-/// colour, count or glyph.
+/// The billboard `<face>:<legs>:2[:<glyph>-<colour>]`: a deep road-side board in `face` on a
+/// leg in `legs` at each end, over a dark foot plate. `None` for an unknown colour or glyph, or
+/// another leg count.
 fn billboard(rest: &str) -> Option<OpenModelMesh> {
     let mut parts = rest.split(':');
     let face = colour(parts.next()?)?;
     let legs = colour(parts.next()?)?;
-    let (bottom, xs): (f32, &[f32]) = match parts.next()? {
-        "2" => (0.4, &[0.08, 0.92]),
-        "3" => (0.7, &[0.2, 0.5, 0.8]),
-        _ => return None,
-    };
+    if parts.next()? != "2" {
+        return None;
+    }
+    let bottom = 0.4;
     let glyph = match parts.next() {
         Some(spec) => {
             let (glyph, paint) = spec.split_once('-')?;
@@ -175,7 +146,7 @@ fn billboard(rest: &str) -> Option<OpenModelMesh> {
         [1.0, bottom, 0.56],
         legs,
     );
-    for &x in xs {
+    for x in [0.08, 0.92] {
         cuboid(
             &mut mesh,
             [x - 0.03, 0.0, 0.47],
@@ -267,59 +238,6 @@ fn blade(rest: &str) -> Option<OpenModelMesh> {
     Some(mesh)
 }
 
-/// The pavilion (0x3F36): a low pale octagonal tent with a striped roof, under a wide shallow
-/// parasol of eight alternating pink and green gores on a pole, with a thin dark spire.
-fn pavilion() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.34, 0.0, 0.12, SIDES, PALE_GREEN);
-    for (door, next) in [(0, 1), (2, 3), (4, 5), (6, 7)] {
-        let (a, b) = (ring(door, 0.35, 0.0), ring(next, 0.35, 0.0));
-        let (lo, hi) = (
-            [a[0] * 0.6 + b[0] * 0.4, a[2] * 0.6 + b[2] * 0.4],
-            [a[0] * 0.4 + b[0] * 0.6, a[2] * 0.4 + b[2] * 0.6],
-        );
-        cuboid(
-            &mut mesh,
-            [lo[0].min(hi[0]) - 0.015, 0.0, lo[1].min(hi[1]) - 0.015],
-            [lo[0].max(hi[0]) + 0.015, 0.09, lo[1].max(hi[1]) + 0.015],
-            ROOF_DARK,
-        );
-    }
-    striped_cone(&mut mesh, 0.4, 0.12, 0.32);
-    cuboid(&mut mesh, [0.49, 0.3, 0.49], [0.51, 0.74, 0.51], ROOF_DARK);
-    striped_cone(
-        &mut mesh,
-        0.5 / (core::f32::consts::PI / 8.0).cos(),
-        0.72,
-        0.84,
-    );
-    cuboid(&mut mesh, [0.485, 0.8, 0.485], [0.515, 1.0, 0.515], NAVY);
-    mesh
-}
-
-/// The pavilion's octagon sides.
-const SIDES: usize = 8;
-
-/// The point of the pavilion's octagon `segment` (faces between corners) at `radius` and `y`.
-fn ring(segment: usize, radius: f32, y: f32) -> [f32; 3] {
-    #[expect(clippy::cast_precision_loss, reason = "eight segments")]
-    let angle = core::f32::consts::TAU * (segment as f32 + 0.5) / SIDES as f32;
-    let (sin, cos) = angle.sin_cos();
-    [0.5 + radius * cos, y, 0.5 + radius * sin]
-}
-
-/// Appends a closed octagonal cone of alternating pink and green gores, from an eave of `radius`
-/// at `eave` to an apex at `apex`, centred in the plan.
-fn striped_cone(mesh: &mut OpenModelMesh, radius: f32, eave: f32, apex: f32) {
-    let (top, centre) = ([0.5, apex, 0.5], [0.5, eave, 0.5]);
-    for (segment, next) in (0..SIDES).zip((1..SIDES).chain(core::iter::once(0))) {
-        let (b0, b1) = (ring(segment, radius, eave), ring(next, radius, eave));
-        let paint = if segment % 2 == 0 { ROSE } else { SAGE };
-        tri(mesh, b0, top, b1, paint);
-        tri(mesh, centre, b0, b1, paint);
-    }
-}
-
 /// A slab over the rectangle `u0..u1` by `v0..v1`, from height `lo` to `hi`, in `paint`.
 macro_rules! slab {
     ($u0:expr, $v0:expr, $u1:expr, $v1:expr, $lo:expr, $hi:expr, $paint:expr) => {
@@ -336,27 +254,6 @@ macro_rules! slab {
 /// The one-off signs and roadside objects, laid out as the prop sheet's top view shows the
 /// original (`u` across, `v` down), with heights as its side and front views show them.
 const TABLE: &[(&str, &[Part])] = &[
-    (
-        // 0x02B9: a call box half-way up a tall post, a blue sign on top, on a tan pad.
-        "prop:callbox:post",
-        &[
-            slab!(0.4, 0.02, 0.6, 0.13, 0.0, 0.86, WOOD),
-            slab!(0.0, 0.15, 1.0, 1.0, 0.45, 0.6, WALL_TAN),
-            slab!(0.0, 0.01, 1.0, 0.15, 0.84, 1.0, BLUE),
-            slab!(0.15, 0.0, 0.85, 0.2, 0.88, 0.96, WALL_WHITE),
-        ],
-    ),
-    (
-        // 0x02BA: a brown post with a tan plate half-way up and a round brown head.
-        "prop:signpost:round",
-        &[
-            slab!(0.36, 0.02, 0.64, 0.13, 0.0, 0.84, WOOD),
-            slab!(0.0, 0.15, 1.0, 1.0, 0.46, 0.57, WALL_TAN),
-            slab!(0.15, 0.0, 0.85, 0.15, 0.8, 0.84, BROWN),
-            slab!(0.0, 0.0, 1.0, 0.15, 0.84, 0.96, BROWN),
-            slab!(0.15, 0.0, 0.85, 0.15, 0.96, 1.0, BROWN),
-        ],
-    ),
     (
         // 0x3D06: a dark blade sign lettered BAR in gold down both faces, a cocktail glass on top,
         // on a single grey pole between two low footings.
@@ -387,6 +284,7 @@ const TABLE: &[(&str, &[Part])] = &[
             slab!(0.47, 0.05, 0.53, 0.64, 0.96, 1.0, ROOF_DARK),
             slab!(0.7, 0.06, 0.75, 0.1, 0.88, 0.97, WALL_GREY),
             slab!(0.25, 0.06, 0.3, 0.1, 0.88, 0.97, WALL_GREY),
+            slab!(0.22, 0.05, 0.78, 0.11, 0.94, 0.99, ROOF_DARK),
             slab!(0.0, 0.05, 1.0, 0.11, 0.4, 0.88, BROWN),
             slab!(0.05, 0.04, 0.95, 0.12, 0.45, 0.83, BLUE),
             slab!(0.12, 0.03, 0.88, 0.13, 0.57, 0.71, ORANGE),
@@ -402,8 +300,9 @@ const TABLE: &[(&str, &[Part])] = &[
             slab!(0.47, 0.58, 0.53, 0.7, 0.5, 0.75, ROOF_DARK),
             slab!(0.47, 0.58, 0.53, 0.64, 0.75, 1.0, ROOF_DARK),
             slab!(0.47, 0.05, 0.53, 0.64, 0.96, 1.0, ROOF_DARK),
-            slab!(0.7, 0.06, 0.75, 0.1, 0.88, 0.97, WALL_GREY),
             slab!(0.25, 0.06, 0.3, 0.1, 0.88, 0.97, WALL_GREY),
+            slab!(0.7, 0.06, 0.75, 0.1, 0.88, 0.97, WALL_GREY),
+            slab!(0.22, 0.05, 0.78, 0.11, 0.94, 0.99, ROOF_DARK),
             slab!(0.0, 0.05, 1.0, 0.11, 0.82, 0.88, BROWN),
             slab!(0.0, 0.05, 1.0, 0.11, 0.4, 0.46, BROWN),
             slab!(0.95, 0.05, 1.0, 0.11, 0.46, 0.82, BROWN),
@@ -478,26 +377,6 @@ const TABLE: &[(&str, &[Part])] = &[
         ],
     ),
     (
-        // 0x3F52: an upright satellite: three octagonal olive pods in a row across a thin dark
-        // mast, a dark solar panel above and below them, and a dark dish out of the middle pod.
-        "prop:satellite:upright",
-        &[
-            slab!(0.0, 0.0, 1.0, 1.0, 0.0, 0.002, ROOF_DARK),
-            slab!(0.49, 0.49, 0.51, 0.51, 0.002, 1.0, ROOF_DARK),
-            slab!(0.0, 0.4, 0.26, 0.6, 0.45, 0.55, HANGAR_OLIVE),
-            slab!(0.06, 0.4, 0.2, 0.6, 0.39, 0.61, HANGAR_OLIVE),
-            slab!(0.37, 0.4, 0.63, 0.6, 0.45, 0.55, HANGAR_OLIVE),
-            slab!(0.43, 0.4, 0.57, 0.6, 0.39, 0.61, HANGAR_OLIVE),
-            slab!(0.74, 0.4, 1.0, 0.6, 0.45, 0.55, HANGAR_OLIVE),
-            slab!(0.8, 0.4, 0.94, 0.6, 0.39, 0.61, HANGAR_OLIVE),
-            slab!(0.3, 0.47, 0.7, 0.53, 0.05, 0.25, ROOF_DARK),
-            slab!(0.3, 0.47, 0.7, 0.53, 0.75, 0.95, ROOF_DARK),
-            slab!(0.4, 0.6, 0.6, 0.7, 0.4, 0.6, ROOF_DARK),
-            slab!(0.44, 0.7, 0.56, 0.8, 0.44, 0.56, ROOF_DARK),
-            slab!(0.47, 0.8, 0.53, 0.88, 0.47, 0.53, ROOF_DARK),
-        ],
-    ),
-    (
         // 0x402A: a drive-in cinema: a dark lot with rows of speaker posts, a projection booth,
         // a sand entry strip, and a tall blue screen with two dark heads on a dark base.
         "prop:drive-in",
@@ -548,7 +427,7 @@ mod tests {
     fn a_coloured_billboard_has_its_face_and_leg_paints() {
         let board = mesh("billboard:green:red:2").expect("a coloured billboard");
         assert!(has(&board, GRASS) && has(&board, STEEL_RED));
-        let board = mesh("billboard:olive:dark:3:lines-red").expect("a billboard with a glyph");
+        let board = mesh("billboard:olive:dark:2:lines-red").expect("a billboard with a glyph");
         assert!(has(&board, HANGAR_OLIVE) && has(&board, ROOF_DARK) && has(&board, STEEL_RED));
     }
 
@@ -561,12 +440,13 @@ mod tests {
     #[test]
     fn an_unknown_billboard_or_blade_has_no_mesh() {
         for name in [
-            "billboard:purple:red:3",
+            "billboard:purple:red:2",
             "billboard:red:red:4",
             "billboard:red",
-            "billboard:red:red:3:star-red",
-            "billboard:red:red:3:lines-purple",
-            "billboard:red:red:3:lines-red:x",
+            "billboard:red:red:3",
+            "billboard:red:red:2:star-red",
+            "billboard:red:red:2:lines-purple",
+            "billboard:red:red:2:lines-red:x",
             "blade:red",
             "blade:red:purple",
             "blade:red:red:red",
@@ -601,12 +481,49 @@ mod tests {
     }
 
     #[test]
+    fn hung_sign_hangers_touch_a_yard_on_the_bracket_arm() {
+        for name in ["prop:hung-sign:board", "prop:hung-sign:banner"] {
+            let (_, parts) = super::TABLE
+                .iter()
+                .find(|(known, _)| *known == name)
+                .expect("hung sign table");
+            let rect = |p: &super::Part| {
+                let [[u0, v0], _, [u1, v1], ..] = p.0 else {
+                    panic!("{name}: a slab needs at least three corners");
+                };
+                (*u0, *v0, *u1, *v1)
+            };
+            let overlaps = |a: &super::Part, b: &super::Part| {
+                let (au0, av0, au1, av1) = rect(a);
+                let (bu0, bv0, bu1, bv1) = rect(b);
+                au0 < bu1 && bu0 < au1 && av0 < bv1 && bv0 < av1 && a.1 < b.2 && b.1 < a.2
+            };
+            let hangers: Vec<&super::Part> = parts
+                .iter()
+                .filter(|p| (p.1 - 0.88).abs() < 1e-6 && p.4 == super::WALL_GREY)
+                .collect();
+            assert_eq!(hangers.len(), 2, "{name}: hangers");
+            // The bracket arm is the tall central slab reaching the hangers' v.
+            let arm = parts
+                .iter()
+                .find(|p| rect(p).1 < 0.1 && (p.2 - 1.0).abs() < 1e-6 && p.4 == ROOF_DARK)
+                .expect("bracket arm");
+            let yard = parts
+                .iter()
+                .find(|p| {
+                    p.4 == ROOF_DARK && overlaps(p, arm) && hangers.iter().all(|h| overlaps(p, h))
+                })
+                .unwrap_or_else(|| panic!("{name}: no yard touches arm and both hangers"));
+            assert!(
+                rect(yard).0 < 0.3 && rect(yard).2 > 0.7,
+                "{name}: yard span"
+            );
+        }
+    }
+
+    #[test]
     fn every_one_off_is_a_listed_generator() {
-        for name in super::TABLE
-            .iter()
-            .map(|(name, _)| *name)
-            .chain(["prop:pavilion"])
-        {
+        for name in super::TABLE.iter().map(|(name, _)| *name) {
             assert!(GENERATORS.contains(&name), "{name}");
         }
     }

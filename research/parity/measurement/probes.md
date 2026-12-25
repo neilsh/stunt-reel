@@ -17,7 +17,7 @@ All probes read a capture directory (`<data root>/captures/<film>/<id>`, `tick_N
 python python/scripts/parity_probe.py crop --ours build/parity/ours/ctry 9 97 60 20 260 160 --out build/scratch/crop.png
 ```
 
-Capture on top, ours below, one frame region, nearest-neighbour scaled.
+Capture on the left, ours on the right, each named, one frame region, nearest-neighbour scaled.
 Use it on any frame before trusting a score change: it is how the orientation sweep's best candidate was seen to be a plan view of the wrong aircraft.
 
 ## 2. Silhouette offset (`shift`)

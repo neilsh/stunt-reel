@@ -1,10 +1,11 @@
 //! Gravestones (#2870): a flared-arm cross on a tapered pillar, a shield-shaped slab, a slant
-//! marker with a plaque, and a graveyard plot of small headstones, all of our own design.
+//! marker with a plaque, a graveyard plot of small headstones and an open grave, all of our own
+//! design.
 
 use serde::Deserialize;
 
 use crate::prelude::*;
-use crate::solid::{SideShading, facing, taper_box};
+use crate::solid::{BallTier, Ends, SideShading, ball, facing, taper_box};
 
 /// The gravestone recipe.
 #[derive(Clone, Copy, Debug)]
@@ -22,6 +23,8 @@ pub enum Kind {
     Slant,
     /// A small plot of assorted headstones about an open path.
     Graveyard,
+    /// An open grave: a headstone, a pit and its slab pushed aside.
+    OpenGrave,
 }
 
 /// An extra a gravestone row may add.
@@ -182,42 +185,30 @@ fn cross(cx: Cx, ring: bool, stone: Stone, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// An octagonal hoop round the crossing, as flat quads: rims in and out, faces front and back.
+/// A flat-sided ring of sixteen lengths round the crossing.
 fn hoop(cx: Cx) -> Solid {
     const OUTER: f32 = 0.31;
     const INNER: f32 = 0.235;
     const Z: [f32; 2] = [0.44, 0.56];
-    let [width, height, _] = cx.b.size();
+    let [width, height, length] = cx.b.size();
     let aspect = width / height.max(1e-6);
-    let at = |k: usize, r: f32, z: f32| {
-        let a = (22.5 + 45.0 * k as f32).to_radians();
-        cx.p(0.5 + r * a.cos(), 0.755 + aspect * r * a.sin(), z)
-    };
-    let mut hoop = Solid::default();
-    for k in 0..8 {
-        let mid = (45.0 + 45.0 * k as f32).to_radians();
-        let out = [mid.cos(), mid.sin(), 0.0];
-        let inward = [-out[0], -out[1], 0.0];
-        for (r, normal) in [(OUTER, out), (INNER, inward)] {
-            let ring = [
-                at(k, r, Z[0]),
-                at(k + 1, r, Z[0]),
-                at(k + 1, r, Z[1]),
-                at(k, r, Z[1]),
-            ];
-            hoop.append(facing(&ring, normal));
-        }
-        for (z, normal) in [(Z[0], [0.0, 0.0, -1.0]), (Z[1], [0.0, 0.0, 1.0])] {
-            let ring = [
-                at(k, OUTER, z),
-                at(k + 1, OUTER, z),
-                at(k + 1, INNER, z),
-                at(k, INNER, z),
-            ];
-            hoop.append(facing(&ring, normal));
-        }
-    }
-    hoop
+    let mid = f32::midpoint(OUTER, INNER);
+    let path: Vec<_> = (0..16)
+        .map(|k| {
+            let (sin, cos) = (std::f32::consts::TAU * (k as f32 + 0.5) / 16.0).sin_cos();
+            (cx.p(0.5 + mid * cos, 0.755 + aspect * mid * sin, 0.5), 1.0)
+        })
+        .collect();
+    let (a, c) = (0.5 * (OUTER - INNER) * width, 0.5 * (Z[1] - Z[0]) * length);
+    let section = [[-a, -c], [a, -c], [a, c], [-a, c]];
+    Solid::sweep(
+        &section,
+        &path,
+        [0.0, 0.0, 1.0],
+        Ends::Closed,
+        SideShading::Faceted,
+    )
+    .unwrap_or_default()
 }
 
 /// The shield's outline, as `(x, y)` shares.
@@ -489,6 +480,7 @@ impl Recipe for Gravestone {
             Kind::Shield => shield(cx, p.stone.unwrap_or(Stone::Dark), &mut budget, m),
             Kind::Slant => slant(cx, &mut budget, m),
             Kind::Graveyard => graveyard(cx, &mut budget, m),
+            Kind::OpenGrave => open_grave(cx, &mut budget, m),
         }
         m.ground(GroundKind::Plain, |_| true);
     }
@@ -497,6 +489,11 @@ impl Recipe for Gravestone {
         if p.kind == Kind::Graveyard && (!p.features.is_empty() || p.stone.is_some()) {
             return Err(RecipeError::invalid(
                 "a graveyard takes no features or stone",
+            ));
+        }
+        if p.kind == Kind::OpenGrave && (!p.features.is_empty() || p.stone.is_some()) {
+            return Err(RecipeError::invalid(
+                "an open grave takes no features or stone",
             ));
         }
         if p.features.contains(&Feature::Ring) && p.kind != Kind::Cross {
@@ -509,10 +506,253 @@ impl Recipe for Gravestone {
     }
 }
 
+/// The pointed-arch outline of the open grave's headstone, as `(x, y)` shares.
+const HEADSTONE: [[f32; 2]; 9] = [
+    [0.20, 0.15],
+    [0.80, 0.15],
+    [0.80, 0.68],
+    [0.74, 0.84],
+    [0.62, 0.95],
+    [0.50, 1.0],
+    [0.38, 0.95],
+    [0.26, 0.84],
+    [0.20, 0.68],
+];
+
+/// One pit wall panel: four `(x, y, z)` share points.
+type Quad3 = [[f32; 3]; 4];
+
+/// An open grave: a grass plot with a sunk dark pit, its lid pushed askew across it, a dirt
+/// mound beside the pit and a pointed headstone at the front (+z) end.
+fn open_grave(cx: Cx, budget: &mut Budget, m: &mut Model) {
+    // A closed box over the shares `x`, `y`, `z`.
+    let bx = |x: [f32; 2], y: [f32; 2], z: [f32; 2]| {
+        Box3::from_min_max(cx.p(x[0], y[0], z[0]), cx.p(x[1], y[1], z[1]))
+            .ok()
+            .map(Solid::box_)
+    };
+    let stone = swatch::GREY.darker(0.45);
+    let pit = swatch::BLACK.darker(0.20);
+    // The plot base first: it reaches the floor and all four sides, so it fills the box alone.
+    add(
+        m,
+        budget,
+        cx.taper(
+            [0.0, 1.0],
+            [0.0, 0.12],
+            [0.0, 1.0],
+            [0.04, 0.04, 0.03, 0.03],
+        ),
+        swatch::GRASS.darker(0.12),
+    );
+    // The headstone next, reaching the top of the box: a bevelled pointed arch at the +z end.
+    let bevel: Vec<[f32; 2]> = HEADSTONE
+        .iter()
+        .map(|&[x, y]| [0.5 + (x - 0.5) * 0.84, 0.60 + (y - 0.60) * 0.90])
+        .collect();
+    add(
+        m,
+        budget,
+        cx.loft_xy(&[(&HEADSTONE, 0.845), (&HEADSTONE, 0.925), (&*bevel, 0.965)]),
+        stone,
+    );
+    // Its lighter raised face field, shrunk about the same middle.
+    let field: Vec<[f32; 2]> = HEADSTONE
+        .iter()
+        .map(|&[x, y]| [0.5 + (x - 0.5) * 0.78, 0.60 + (y - 0.60) * 0.84])
+        .collect();
+    add(
+        m,
+        budget,
+        cx.loft_xy(&[(&*field, 0.95), (&*field, 0.985)]),
+        swatch::GREY.lighter(0.15),
+    );
+    // A simple cross in relief on that field, the horizontal arm a shade prouder than the upright.
+    add(
+        m,
+        budget,
+        bx([0.47, 0.53], [0.38, 0.82], [0.96, 0.988]),
+        stone,
+    );
+    add(
+        m,
+        budget,
+        bx([0.35, 0.65], [0.63, 0.71], [0.96, 0.994]),
+        stone,
+    );
+    // The headstone's wider plinth, sunk into the grass at the front end.
+    add(
+        m,
+        budget,
+        cx.taper(
+            [0.12, 0.88],
+            [0.10, 0.26],
+            [0.80, 0.99],
+            [0.10, 0.10, 0.08, 0.08],
+        ),
+        swatch::GREY.darker(0.30),
+    );
+    // The grass top, in four strips about the pit opening (8 cm thick over the base).
+    for (x, z) in [
+        ([0.0, 0.26], [0.0, 1.0]),
+        ([0.68, 1.0], [0.0, 1.0]),
+        ([0.26, 0.68], [0.0, 0.14]),
+        ([0.26, 0.68], [0.80, 1.0]),
+    ] {
+        add(m, budget, bx(x, [0.10, 0.22], z), swatch::GRASS);
+    }
+    // The pit: a near-black floor sunk below the grass, with four sloped walls rising to it.
+    add(m, budget, bx([0.31, 0.63], [0.07, 0.16], [0.20, 0.76]), pit);
+    let panel = |a: &[[f32; 3]], b: &[[f32; 3]]| {
+        let rings: Vec<Vec<[f32; 3]>> = [a, b]
+            .iter()
+            .map(|ring| ring.iter().map(|&[x, y, z]| cx.p(x, y, z)).collect())
+            .collect();
+        Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
+    };
+    // Each wall's quad runs visible-top, visible-bottom, back-bottom, back-top.
+    let walls: [(Quad3, Quad3); 4] = [
+        (
+            [
+                [0.24, 0.23, 0.10],
+                [0.34, 0.155, 0.10],
+                [0.26, 0.10, 0.10],
+                [0.18, 0.18, 0.10],
+            ],
+            [
+                [0.24, 0.23, 0.84],
+                [0.34, 0.155, 0.84],
+                [0.26, 0.10, 0.84],
+                [0.18, 0.18, 0.84],
+            ],
+        ),
+        (
+            [
+                [0.70, 0.23, 0.10],
+                [0.60, 0.155, 0.10],
+                [0.68, 0.10, 0.10],
+                [0.76, 0.18, 0.10],
+            ],
+            [
+                [0.70, 0.23, 0.84],
+                [0.60, 0.155, 0.84],
+                [0.68, 0.10, 0.84],
+                [0.76, 0.18, 0.84],
+            ],
+        ),
+        (
+            [
+                [0.22, 0.23, 0.12],
+                [0.22, 0.155, 0.22],
+                [0.22, 0.10, 0.14],
+                [0.22, 0.18, 0.06],
+            ],
+            [
+                [0.72, 0.23, 0.12],
+                [0.72, 0.155, 0.22],
+                [0.72, 0.10, 0.14],
+                [0.72, 0.18, 0.06],
+            ],
+        ),
+        (
+            [
+                [0.22, 0.23, 0.82],
+                [0.22, 0.155, 0.72],
+                [0.22, 0.10, 0.80],
+                [0.22, 0.18, 0.88],
+            ],
+            [
+                [0.72, 0.23, 0.82],
+                [0.72, 0.155, 0.72],
+                [0.72, 0.10, 0.80],
+                [0.72, 0.18, 0.88],
+            ],
+        ),
+    ];
+    for (a, b) in &walls {
+        add(m, budget, panel(a, b), pit);
+    }
+    // The coffin lid pushed askew over the pit: a bevelled slab in plan-rotated shares (so it
+    // stays in the box at any aspect), with a raised rim panel and a darker inset on top.
+    let ring = |hx: f32, hz: f32, y: f32, scale: f32| {
+        let (sin, cos) = 0.20f32.sin_cos();
+        [(-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz)]
+            .iter()
+            .map(|&(sx, sz)| {
+                cx.p(
+                    0.44 + (sx * cos + sz * sin) * scale,
+                    y,
+                    0.38 + (-sx * sin + sz * cos) * scale,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let slab = |hx: f32, hz: f32, y0: f32, y1: f32| {
+        Solid::loft(
+            &[ring(hx, hz, y0, 1.0), ring(hx, hz, y1, 0.88)],
+            Caps::Both,
+            SideShading::Faceted,
+        )
+        .ok()
+    };
+    add(
+        m,
+        budget,
+        slab(0.15, 0.27, 0.19, 0.31),
+        swatch::GREY.darker(0.35),
+    );
+    add(
+        m,
+        budget,
+        slab(0.105, 0.20, 0.295, 0.345),
+        swatch::GREY.darker(0.20),
+    );
+    add(m, budget, slab(0.07, 0.145, 0.335, 0.37), stone);
+    // A low faceted dirt mound beside the pit on the +x grass strip: pentagon sections along
+    // `z`, widest and highest in the middle, their feet sunk into the grass.
+    let mound_rings: Vec<Vec<[f32; 3]>> = [
+        (0.28, 0.05, 0.24),
+        (0.37, 0.10, 0.32),
+        (0.47, 0.11, 0.35),
+        (0.57, 0.10, 0.32),
+        (0.65, 0.05, 0.24),
+    ]
+    .iter()
+    .map(|&(z, half, top)| {
+        [
+            cx.p(0.84 - half, 0.16, z),
+            cx.p(0.84 + half, 0.16, z),
+            cx.p(0.84 + half * 0.55, top, z),
+            cx.p(0.84, top + 0.02, z),
+            cx.p(0.84 - half * 0.55, top, z),
+        ]
+        .to_vec()
+    })
+    .collect();
+    add(
+        m,
+        budget,
+        Solid::loft(&mound_rings, Caps::Both, SideShading::Faceted).ok(),
+        swatch::DIRT.darker(0.38),
+    );
+    for (x, z, s) in [
+        (0.10, 0.72, 0.05),
+        (0.20, 0.24, 0.045),
+        (0.84, 0.24, 0.04),
+        (0.82, 0.72, 0.035),
+    ] {
+        let clod = ball(BallTier::Ring).fit(
+            cx.p(x - s, 0.17, z - s * 1.6),
+            cx.p(x + s, 0.17 + s * 0.8, z + s * 1.6),
+        );
+        m.try_add_solid(budget, clod, swatch::DIRT.darker(0.40), Look::Gouraud);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
 
     #[test]
     fn gravestones_fill_their_boxes_within_their_budgets() {
@@ -523,6 +763,7 @@ mod tests {
             recipe_case("light-shield", r#"{ kind = "shield", stone = "light" }"#),
             recipe_case("slant", r#"{ kind = "slant" }"#),
             recipe_case("graveyard", r#"{ kind = "graveyard" }"#),
+            recipe_case("open-grave", r#"{ kind = "open_grave" }"#),
         ];
         check_recipe::<Gravestone>(
             &cases,
@@ -591,22 +832,12 @@ mod tests {
 
     /// The corners of the mesh of `text`, in a 1 by 2 by 1 box, that carry `colour`.
     fn corners(text: &str, colour: Colour) -> Vec<[f32; 3]> {
-        let mut model = Model::new();
-        let site = Site {
-            size: [1.0, 2.0, 1.0],
-            seed: 0,
-            budget: 2000,
-        };
-        let params: Params = toml::from_str(text).expect("params");
-        Gravestone::build(&params, &site, &mut model);
-        let mesh = model.finish_with(site.size, Gravestone::FIT);
-        mesh.corner_colours
-            .iter()
-            .zip(&mesh.triangles)
-            .flat_map(|(colours, (corners, _))| colours.iter().zip(corners))
-            .filter(|(c, _)| **c == colour.0)
-            .map(|(_, p)| *p)
-            .collect()
+        // The tests write rows as TOML lines; an inline table separates its keys with commas.
+        let row = format!("{{ {} }}", text.replace('\n', ", "));
+        corners_in(
+            &row_mesh::<Gravestone>(&row, [1.0, 2.0, 1.0], 0, 2000),
+            colour,
+        )
     }
 
     #[test]
@@ -673,6 +904,19 @@ mod tests {
         ] {
             assert!(Gravestone::check(&params).is_err(), "{params:?}");
         }
+    }
+
+    #[test]
+    fn the_open_grave_spends_no_more_at_a_wide_budget() {
+        let size = [0.61, 0.36, 1.01];
+        let at_budget = row_mesh::<Gravestone>(r#"{ kind = "open_grave" }"#, size, 0, 620);
+        let wide = row_mesh::<Gravestone>(r#"{ kind = "open_grave" }"#, size, 0, 100_000);
+        assert_eq!(at_budget.triangles.len(), wide.triangles.len());
+        assert!(
+            at_budget.triangles.len() <= 620,
+            "{}",
+            at_budget.triangles.len()
+        );
     }
 
     #[test]

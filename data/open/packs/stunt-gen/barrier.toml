@@ -13,6 +13,11 @@ yaw = 0
 params = { kind = "boxed_arm" }
 
 [[recipe]]
+id = 0x065D                    # far row of 0x065C barrier arms
+recipe = "barrier"
+params = { kind = "arm_row" }
+
+[[recipe]]
 id = 0x400D                    # crossing barrier arm with a counterweight
 recipe = "barrier"
 params = { kind = "crossing_arm" }

@@ -29,7 +29,7 @@ impl SceneryTree<'_> {
     /// names, and the bias to add to a non-zero link first: 0 for [`Self::Scn`], whose links
     /// carry it, and 2 for [`Self::Image`]. Every 16-bit word is zero-extended, as
     /// `SCENERY.scn`'s are.
-    fn words(self) -> (Vec<i32>, u32) {
+    pub(super) fn words(self) -> (Vec<i32>, u32) {
         match self {
             Self::Scn(bytes) => {
                 let (chunks, _) = bytes.as_chunks::<4>();
@@ -441,7 +441,7 @@ pub(crate) fn place_props_within(
         chain_frame_ids: Vec::new(),
         chain_ids: HashMap::from([(Vec::new(), 0)]),
         chains: vec![Vec::new()],
-        on_path: HashSet::new(),
+        on_path: HashSet::default(),
         visits: 0,
         budget: words.len().saturating_mul(SCN_VISITS_PER_WORD),
         stop: None,
@@ -509,7 +509,7 @@ pub fn scenery_shape_ids<'a>(scenery: impl Into<SceneryTree<'a>>) -> SceneryShap
         chain_frame_ids: Vec::new(),
         chain_ids: HashMap::new(),
         chains: Vec::new(),
-        on_path: HashSet::new(),
+        on_path: HashSet::default(),
         visits: 0,
         budget: words.len().saturating_mul(SCN_VISITS_PER_WORD),
         stop: None,
@@ -849,7 +849,7 @@ struct ScnWalk<'a> {
     chains: Vec<Vec<LodGate>>,
     /// Nodes the active frames are inside, to catch a pointer back to an ancestor. A node
     /// reached again from a sibling branch is not an ancestor and is walked again.
-    on_path: HashSet<usize>,
+    on_path: HashSet<usize, crate::hash::FxBuild>,
     /// Node visits so far.
     visits: usize,
     /// Visits allowed before the walk stops with [`ScnStopReason::Budget`].
@@ -1362,18 +1362,18 @@ impl ScnWalk<'_> {
 }
 
 /// The `N` operand words after the `SCENERY.scn` opcode at `ni`, or `None` past the end.
-fn scn_operands<const N: usize>(words: &[i32], ni: usize) -> Option<[i32; N]> {
+pub(super) fn scn_operands<const N: usize>(words: &[i32], ni: usize) -> Option<[i32; N]> {
     words.get(ni.checked_add(1)?..)?.first_chunk().copied()
 }
 
 /// The low half of a `SCENERY.scn` word, where the format keeps a 16-bit operand.
-fn scn_u16(word: i32) -> u16 {
+pub(super) fn scn_u16(word: i32) -> u16 {
     let [lo, hi, ..] = word.to_le_bytes();
     u16::from_le_bytes([lo, hi])
 }
 
 /// The low half of a `SCENERY.scn` word read as a signed 16-bit operand.
-fn scn_i16(word: i32) -> i32 {
+pub(super) fn scn_i16(word: i32) -> i32 {
     i32::from(scn_u16(word).cast_signed())
 }
 

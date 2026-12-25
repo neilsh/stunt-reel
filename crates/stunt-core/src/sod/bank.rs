@@ -8,7 +8,6 @@
 //! bank's words are filled per frame and per actor (`research/playone-exe/angle-bank.md`).
 
 use crate::contracts::{JointTurn, SodModelIr};
-use crate::world::snorm8;
 
 /// First operand the bank defines, `work:0x811E`.
 const FIRST: u16 = 0x10;
@@ -203,6 +202,15 @@ pub(crate) fn mul3(a: &Mat3, b: &Mat3) -> Mat3 {
 /// `m · v`.
 pub(crate) fn apply3(m: &Mat3, v: [f32; 3]) -> [f32; 3] {
     m.map(|row| row[0].mul_add(v[0], row[1].mul_add(v[1], row[2] * v[2])))
+}
+
+/// `v` in `-1..=1` as a signed 8-bit unit, over 127.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the value is clamped to -127..=127 first"
+)]
+pub(crate) fn snorm8(v: f32) -> i8 {
+    (v.clamp(-1.0, 1.0) * 127.0).round() as i8
 }
 
 /// The light `OP_ROTZ` leaves for `OP_SHADES`: `ROTZ` also turns the light's x and y words

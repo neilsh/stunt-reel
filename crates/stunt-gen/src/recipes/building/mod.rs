@@ -174,7 +174,7 @@ pub enum Kind {
     TwinBlock,
     /// A kiosk: a low red-and-white counter ring under a long red gable roof on two posts (#2941).
     Kiosk,
-    /// A soundstage: a tall plain box shed with a big door on one end.
+    /// A soundstage: one tall plain box shed.
     Soundstage,
     /// A police station: a badged two-storey block, an engine bay beside it and a low glazed wing behind.
     PoliceStation,
@@ -908,6 +908,28 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
         } else {
             top_of(Feature::Tower)
         };
+        // A twin tower's striped front and back must not lie in an overlapping
+        // body's front or back plane: step it off its anchor's front, proud when
+        // that place is free, otherwise back inside the anchor.
+        let v0 = if twin && !block_tower {
+            let free = |cand: f32| {
+                cand >= 0.0
+                    && cand + depth <= 1.0 + 1e-4
+                    && b.masses.iter().all(|m| {
+                        let [ou0, ov0, ou1, ov1] = f.uv(m.rect);
+                        ((ov0 - cand).abs() > 1e-4 && (ov1 - (cand + depth)).abs() > 1e-4)
+                            || !(ou0 < u0 + tw && u0 < ou1)
+                            || !(m.y0 < top && 0.0 < m.y0 + m.h)
+                    })
+            };
+            [mv0 - 0.05, mv0 + 0.05, mv0 - 0.1, mv0 + 0.1]
+                .into_iter()
+                .map(|cand| snap(cand, 0.0, 1.0))
+                .find(|&cand| free(cand))
+                .unwrap_or(v0)
+        } else {
+            v0
+        };
         let mut t = mass(f, [u0, v0, u0 + tw, v0 + depth], top);
         t.wall = Some(wall.darker(0.1));
         t.roof = if spire || twin {
@@ -1041,7 +1063,37 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
     if has(Feature::Mast) {
         let u0 = snap(mid(mu0, mu1) + 0.1, 0.0, 0.95);
         let v0 = snap(mid(mv0, mv1), 0.0, 0.95);
-        let mut c = mass(f, [u0, v0, u0 + thin, v0 + thin], top_of(Feature::Mast));
+        // The mast's front and back must not lie in an overlapping body's front
+        // or back plane: step it along `v` off any such plane, staying inside
+        // the box and still intersecting the main body it rises through.
+        let mast_top = top_of(Feature::Mast);
+        let free = |cand: f32| {
+            cand >= 0.0
+                && cand + thin <= 1.0 + 1e-4
+                && cand < mv1
+                && mv0 < cand + thin
+                && b.masses.iter().all(|m| {
+                    let [ou0, ov0, ou1, ov1] = f.uv(m.rect);
+                    ((ov0 - cand).abs() > 1e-4 && (ov1 - (cand + thin)).abs() > 1e-4)
+                        || !(ou0 < u0 + thin && u0 < ou1)
+                        || !(m.y0 < mast_top && 0.0 < m.y0 + m.h)
+                        || m.wall.unwrap_or(b.wall) == ROAD
+                })
+        };
+        let v0 = [
+            v0,
+            v0 - 0.05,
+            v0 + 0.05,
+            v0 - 0.1,
+            v0 + 0.1,
+            v0 - 0.15,
+            v0 + 0.15,
+        ]
+        .into_iter()
+        .map(|cand| snap(cand, 0.0, 1.0 - thin))
+        .find(|&cand| free(cand))
+        .unwrap_or(v0);
+        let mut c = mass(f, [u0, v0, u0 + thin, v0 + thin], mast_top);
         c.wall = Some(ROAD);
         c.storeys = Some(0);
         add(b, c);
@@ -1452,6 +1504,8 @@ fn theatre(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     );
     let [across, _] = f.span(site.size);
     let mut masses = Vec::new();
+    // The lobby front steps one grid step back from the blade fin's front, so
+    // their differently coloured faces never share the box's front plane.
     let lobby_tall = r.plan.chance(0.5);
     let depth = grid(&mut r.plan, 0.25, 0.4);
     let hall_roof = pick(&mut r.roof, &[Roof::Flat, Roof::Barrel, Roof::Gable]);
@@ -1466,7 +1520,7 @@ fn theatre(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         hall.roof = hall_roof;
         hall.ridge = Some(f.ridge(false));
         masses.push(hall);
-        let mut lobby = mass(f, [0.0, 0.0, 1.0, depth], grid(&mut r.plan, 0.7, 0.9));
+        let mut lobby = mass(f, [0.0, 0.05, 1.0, depth], grid(&mut r.plan, 0.7, 0.9));
         lobby.wall = Some(front_wall);
         masses.push(lobby);
     } else {
@@ -1476,7 +1530,7 @@ fn theatre(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         hall.roof = hall_roof;
         hall.ridge = Some(f.ridge(false));
         masses.push(hall);
-        let mut lobby = mass(f, [0.0, 0.0, 1.0, depth], grid(&mut r.plan, 0.45, 0.65));
+        let mut lobby = mass(f, [0.0, 0.05, 1.0, depth], grid(&mut r.plan, 0.45, 0.65));
         lobby.wall = Some(front_wall);
         masses.push(lobby);
     }
@@ -1705,21 +1759,8 @@ fn low_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 mod tests {
     use super::*;
     use super::{DESIGN_MASSES, check_up_to};
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
-
-    fn row(text: &str) -> toml::Value {
-        toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
-    }
-
-    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, KindParams> {
-        let params: KindParams = row(text).try_into().unwrap();
-        RecipeCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
+    use crate::test_overlap::coplanar_colour_overlaps;
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
 
     const ROWS: [&str; 4] = [
         r#"{ kind = "warehouse" }"#,
@@ -1840,7 +1881,7 @@ mod tests {
             budget: 2000,
         };
         let p: KindParams =
-            row(r#"{ kind = "tower", style = "modern", features = ["wedge_top"] }"#)
+            toml_row(r#"{ kind = "tower", style = "modern", features = ["wedge_top"] }"#)
                 .try_into()
                 .unwrap();
         let d = design(&p, &site);
@@ -1862,7 +1903,7 @@ mod tests {
             seed: 0,
             budget: 2000,
         };
-        let p: KindParams = row(r#"{ kind = "house", features = ["deep_eaves"] }"#)
+        let p: KindParams = toml_row(r#"{ kind = "house", features = ["deep_eaves"] }"#)
             .try_into()
             .unwrap();
         let mut m = Model::new();
@@ -1946,10 +1987,10 @@ mod tests {
     #[test]
     fn kinds_fill_their_box_within_budget_and_repeat() {
         let cases = [
-            case("warehouse", ROWS[0]),
-            case("house", ROWS[1]),
-            case("theatre", ROWS[2]),
-            case("castle", ROWS[3]),
+            recipe_case("warehouse", ROWS[0]),
+            recipe_case("house", ROWS[1]),
+            recipe_case("theatre", ROWS[2]),
+            recipe_case("castle", ROWS[3]),
         ];
         check_recipe::<Building>(
             &cases,
@@ -1965,12 +2006,12 @@ mod tests {
     #[test]
     fn building_port_samples_fill_their_box_within_budget_and_repeat() {
         let cases = [
-            case("city block", r#"{ kind = "city_block" }"#),
-            case(
+            recipe_case("city block", r#"{ kind = "city_block" }"#),
+            recipe_case(
                 "hangar",
                 r#"{ kind = "hangar", front = "e", features = ["open_front"] }"#,
             ),
-            case(
+            recipe_case(
                 "church with twin spires",
                 r#"{ kind = "church", front = "s", features = ["twin_spires"] }"#,
             ),
@@ -1993,7 +2034,7 @@ mod tests {
             seed: 31,
             budget: 400,
         };
-        let p: KindParams = row(r#"{ kind = "church", features = ["twin_spires"] }"#)
+        let p: KindParams = toml_row(r#"{ kind = "church", features = ["twin_spires"] }"#)
             .try_into()
             .unwrap();
         let d = design(&p, &site);
@@ -2063,7 +2104,7 @@ mod tests {
             seed: 31,
             budget: 2000,
         };
-        let p: KindParams = row(r#"{ kind = "church" }"#).try_into().unwrap();
+        let p: KindParams = toml_row(r#"{ kind = "church" }"#).try_into().unwrap();
         let d = design(&p, &site);
         assert_eq!(design(&p, &site), d, "a plain church repeats");
         check_up_to(&d, DESIGN_MASSES).unwrap();
@@ -2081,9 +2122,9 @@ mod tests {
     #[test]
     fn landmark_kinds_fill_their_box_within_budget_and_repeat() {
         let cases = [
-            case("domed-hall", r#"{ kind = "domed_hall" }"#),
-            case("spired-hall", r#"{ kind = "spired_hall" }"#),
-            case("rotunda", r#"{ kind = "rotunda" }"#),
+            recipe_case("domed-hall", r#"{ kind = "domed_hall" }"#),
+            recipe_case("spired-hall", r#"{ kind = "spired_hall" }"#),
+            recipe_case("rotunda", r#"{ kind = "rotunda" }"#),
         ];
         check_recipe::<Building>(
             &cases,
@@ -2153,7 +2194,7 @@ mod tests {
 
     #[test]
     fn house_and_lot_rows_fill_their_box_within_budget_and_repeat() {
-        let cases: Vec<_> = HOUSE_LOT_ROWS.iter().map(|t| case(t, t)).collect();
+        let cases: Vec<_> = HOUSE_LOT_ROWS.iter().map(|t| recipe_case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
@@ -2201,7 +2242,10 @@ mod tests {
 
     #[test]
     fn building_port_rows_fill_their_box_within_budget_and_repeat() {
-        let cases: Vec<_> = BUILDING_PORT_ROWS.iter().map(|t| case(t, t)).collect();
+        let cases: Vec<_> = BUILDING_PORT_ROWS
+            .iter()
+            .map(|t| recipe_case(t, t))
+            .collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
@@ -2441,7 +2485,7 @@ mod tests {
 
     #[test]
     fn tower_block_rows_fill_their_box_within_budget_and_repeat() {
-        let cases: Vec<_> = TOWER_ROWS.iter().map(|t| case(t, t)).collect();
+        let cases: Vec<_> = TOWER_ROWS.iter().map(|t| recipe_case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
@@ -2481,7 +2525,7 @@ mod tests {
 
     #[test]
     fn works_rows_fill_their_box_within_budget_and_repeat() {
-        let cases: Vec<_> = WORKS_ROWS.iter().map(|t| case(t, t)).collect();
+        let cases: Vec<_> = WORKS_ROWS.iter().map(|t| recipe_case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
@@ -2495,7 +2539,7 @@ mod tests {
 
     #[test]
     fn far_rows_fill_their_box_within_budget_and_repeat() {
-        let cases: Vec<_> = FAR_ROWS.iter().map(|t| case(t, t)).collect();
+        let cases: Vec<_> = FAR_ROWS.iter().map(|t| recipe_case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
@@ -2759,7 +2803,7 @@ mod tests {
     /// A row's triangles as shares of its box, with the first corner's colour and the
     /// triangle count.
     fn shares(text: &str, size: [f32; 3], budget: u32) -> (Vec<Tri>, u32) {
-        let p: KindParams = row(text).try_into().unwrap();
+        let p: KindParams = toml_row(text).try_into().unwrap();
         let site = Site {
             size,
             seed: 975,
@@ -2788,9 +2832,9 @@ mod tests {
     #[test]
     fn small_rows_fill_their_box_within_budget_and_repeat() {
         let cases = [
-            case("0x4054", r#"{ kind = "outhouse", front = "n" }"#),
-            case("0x4095", r#"{ kind = "salon", front = "n" }"#),
-            case("0x03CC", r#"{ kind = "gas_station", front = "w" }"#),
+            recipe_case("0x4054", r#"{ kind = "outhouse", front = "n" }"#),
+            recipe_case("0x4095", r#"{ kind = "salon", front = "n" }"#),
+            recipe_case("0x03CC", r#"{ kind = "gas_station", front = "w" }"#),
         ];
         check_recipe::<Building>(
             &cases,
@@ -2893,6 +2937,82 @@ mod tests {
             );
         }
         assert!(mesh.iter().any(|t| t.1[1] > 0.99), "canopy reaches the top");
+    }
+
+    /// No striped front mass of a theatre shares its front or back plane with a
+    /// body it overlaps in plan and height.
+    #[test]
+    fn theatre_front_fins_do_not_share_the_front_plane() {
+        for seed in [0, 1, 2, 3, 16472] {
+            for front in [Side::S, Side::N, Side::E, Side::W] {
+                let p = KindParams {
+                    kind: Kind::Theatre,
+                    front: Some(front),
+                    style: Some(Style::ArtDeco),
+                    features: vec![Feature::TwinTowers, Feature::Mast],
+                };
+                let site = Site {
+                    size: [14.0, 9.0, 8.0],
+                    seed,
+                    budget: 2000,
+                };
+                let d = design(&p, &site);
+                check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+                let frame = Frame { front };
+                let uv = |m: &Mass| frame.uv(m.rect);
+                let wall_of = |m: &Mass| m.wall.unwrap_or(d.wall);
+                for fin in d.masses.iter().filter(|m| m.bands.is_some()) {
+                    let [fu0, fv0, fu1, fv1] = uv(fin);
+                    for body in d.masses.iter().filter(|m| !std::ptr::eq(*m, fin)) {
+                        let [bu0, bv0, bu1, bv1] = uv(body);
+                        let overlap_u = fu0 < bu1 && bu0 < fu1;
+                        let overlap_y = fin.y0 < body.y0 + body.h && body.y0 < fin.y0 + fin.h;
+                        assert!(
+                            !(((fv0 - bv0).abs() < 1e-4 || (fv1 - bv1).abs() < 1e-4)
+                                && overlap_u
+                                && overlap_y
+                                && wall_of(fin) != wall_of(body)),
+                            "seed {seed} front {front:?}: fin {:?} shares a face plane with body {:?}",
+                            fin.rect,
+                            body.rect
+                        );
+                    }
+                }
+                let mut m = Model::new();
+                Building::build(&p, &site, &mut m);
+                assert!(
+                    m.tris() > 0 && m.tris() <= 2000,
+                    "seed {seed} within budget"
+                );
+            }
+        }
+        // The 0x4058 row at its real box: no two differently coloured triangles
+        // (the mast included) may overlap coplanar facing the same way.
+        let p = KindParams {
+            kind: Kind::Theatre,
+            front: Some(Side::N),
+            style: Some(Style::ArtDeco),
+            features: vec![Feature::TwinTowers, Feature::Mast],
+        };
+        let site = Site {
+            size: [14.64, 16.48, 7.32],
+            seed: 16472,
+            budget: crate::recipe::budget(78, 0),
+        };
+        let mut m = Model::new();
+        Building::build(&p, &site, &mut m);
+        assert!(
+            m.tris() > 0 && m.tris() <= site.budget,
+            "0x4058 within budget {}",
+            site.budget
+        );
+        let mesh = m.finish_with(site.size, Building::FIT);
+        let hits = coplanar_colour_overlaps(&mesh, 1e-3);
+        assert!(
+            hits.is_empty(),
+            "0x4058 coplanar overlaps:\n{}",
+            hits.join("\n")
+        );
     }
 
     #[test]

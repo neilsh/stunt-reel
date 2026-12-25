@@ -8,7 +8,7 @@ use super::common::{
 };
 use crate::parts::body;
 use crate::prelude::*;
-use crate::solid::{SideShading, facing};
+use crate::solid::{Round, SideShading, facing};
 
 /// A plan rectangle `[x0, x1, z0, z1]` in shares at height `y`, pulled in by `pull` `(x, z)`,
 /// its corners rounded, the bow's more than the stern's.
@@ -55,13 +55,14 @@ fn skirt(b: Box3, budget: &mut Budget, built: &mut Model) {
 
 /// A ring of `sides` corners facing along `z`, centred on share `(x, y, z)`, `radius` metres.
 fn duct_ring(b: Box3, centre: [f32; 3], radius: f32, sides: u8) -> Vec<[f32; 3]> {
-    let [cx, cy, cz] = at(b, centre[0], centre[1], centre[2]);
-    (0..sides)
-        .map(|k| {
-            let (s, c) = (TAU * f32::from(k) / f32::from(sides)).sin_cos();
-            [cx + radius * c, cy + radius * s, cz]
-        })
-        .collect()
+    Round {
+        axis: Axis::Z,
+        centre: at(b, centre[0], centre[1], centre[2]),
+        radii: [radius; 2],
+        sides: usize::from(sides),
+        turn: 0.0,
+    }
+    .ring(0.0, 1.0)
 }
 
 /// The flat ring between `outer` and `inner`, seen from both ends.
@@ -72,8 +73,7 @@ fn rim(outer: &[[f32; 3]], inner: &[[f32; 3]], colour: Colour) -> Model {
         let (Some(b), Some(c)) = (next(outer, k), next(inner, k)) else {
             continue;
         };
-        let mut quad = facing(&[a, b, c, d], [0.0, 0.0, -1.0]);
-        quad.append(facing(&[a, b, c, d], [0.0, 0.0, 1.0]));
+        let quad = facing(&[a, b, c, d], [0.0, 0.0, -1.0]).two_sided();
         model.push(single(quad, colour));
     }
     model
@@ -121,8 +121,7 @@ fn duct(b: Box3, x: f32, radius: f32, budget: &mut Budget, built: &mut Model) {
             tip(0.16, 0.84),
             tip(0.5, 0.18),
         ];
-        let mut face = facing(&quad, [0.0, 0.0, -1.0]);
-        face.append(facing(&quad, [0.0, 0.0, 1.0]));
+        let face = facing(&quad, [0.0, 0.0, -1.0]).two_sided();
         rotor.push(single(face, blade));
     }
     rotor.push(round_piece(

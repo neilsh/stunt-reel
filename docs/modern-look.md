@@ -45,6 +45,8 @@ On the whole BOMB film, 8 (the old default) drew 18% slower than 1 on lavapipe a
 
 ## Lighting and fog
 
+The default [cel shading](modern-look-finishes.md#cel-shading) leans this light toward flat tones; the rest of this section is the light under `--no-cel`.
+
 A facet takes its palette colour at full brightness times its light, the sun by the facet's lambert plus a sky fill, capped at 1 per channel.
 The fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky.
 The light is measured channel by channel against what level ground takes, so level ground takes its palette colour under a high sun, without the sky's tint, and walls and slopes turned from the sun take distinct shades below it; a slope facing the sun can still clip ([#3148](https://github.com/neilsh/stunt-reel/issues/3148); `modern_sun_fill` in `mode13h.wgsl`; `ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN`, `FILL_TINT`, `LEVEL_LOW_SUN` and `LEVEL_SUN_GAIN` in `camera.rs`).
@@ -69,15 +71,18 @@ Its outline is relit the same way.
 A disc, sphere, block, line or dot in a pre-shaded colour, a scenery prop and an `open_model_plane` aircraft keep their baked colour.
 Until then the blend between entries also ran past a run's end, so a fully lit corner took the next run's first colour.
 
-An open model from a pack (Kenney's) draws in its own colours, not the palette index it snaps to in the Mode 13h look ([#1950](https://github.com/neilsh/stunt-reel/issues/1950)): each corner keeps its material colour times its texture at the corner's own texture point, given the hue and chroma of its nearest island anchor at its own lightness, a near-grey a cool blue-grey (`IslandPalette::recolour`), and its authored normal, unless a primitive of the model has none, when the whole model lights by its facets (`load_glb` in `prop_assets.rs` fills `OpenModelMesh::corner_colours` and `corner_normals`; `push_fitted_mesh` copies them into `SodVertex::true_colour` and `smooth_normal`).
-A `stunt-gen` recipe's corner colours take their anchor's hue the same way, except that a face wholly in the swatch `SIGNAL_ORANGE` keeps that colour (`snap_recipe_mesh` in `prop_assets.rs`).
+An open model from a pack (Kenney's) draws in its own colours, not the palette index it snaps to in the Mode 13h look ([#1950](https://github.com/neilsh/stunt-reel/issues/1950)): each corner keeps its material colour times its texture at the corner's own texture point, given the hue and chroma of its nearest island anchor at its own lightness, a near-grey a cool blue-grey (`IslandPalette::recolour`), and its authored normal, unless a primitive of the model has none, when the whole model lights by its facets (`load_glb` in `prop_assets/glb.rs` fills `OpenModelMesh::corner_colours` and `corner_normals`; `push_fitted_mesh` copies them into `SodVertex::true_colour` and `smooth_normal`).
+A `stunt-gen` recipe's corner colours take their anchor's hue the same way, except that a face wholly in the swatch `SIGNAL_ORANGE` or `SEA` keeps that colour (`snap_recipe_mesh` in `prop_assets/snap.rs`).
 An actor's triangle interpolates its corner colours; a world prop, drawn in the terrain pass, takes its first corner's colour, as that pass has no interpolator left; both light by the interpolated corner normals, so a curved body shades smoothly.
 Its outline keeps the palette colour, and its shadow its shadow colour.
 The colour maps of most Kenney kits the open-model tables map (`Textures/colormap.png`) are swatches of flat colour or a vertical gradient, so per-corner colour keeps them without a texture lookup.
 A painted face, whose texture area spans at least a texel on both axes (Blocky Characters' faces and clothes), instead takes its texture's mean on every corner, flat (`sample_painted_face`); the diagnostic look keeps the facet normals.
+A film's night, brightness and saturation variables darken and grey a corner's own colour as they do the palette's scene entries (`film_tone` in `mode13h.wgsl`, [#3495](https://github.com/neilsh/stunt-reel/issues/3495)), so a fade darkens the model's paint with the picture.
 
 Before the fog, distance takes an aerial haze ([#1759](https://github.com/neilsh/stunt-reel/issues/1759)): a mix toward a blue-grey (the horizon colour halfway to sky entry 228, warmer toward the sun) by `0.4 * (1 - exp(-max(d - 300 m, 0) / 2500 m))`, falling toward 60% of that with height above y = 0 by `exp(-height / 1200 m)`, and fading out as the fog takes over (`modern_atmosphere` and its `HAZE_*` constants in `mode13h.wgsl`).
 Polygons, sprites and particles take it; sparks and shadow masks, which add light or scale it, take the fog's fade only.
+A space backdrop takes neither haze nor fog, so a film's outer space stays black ([#3433](https://github.com/neilsh/stunt-reel/issues/3433)): an actor's shape at least 1,500 m long with at least 60% of its filled area black (palette index 0, 1 or 128), such as the 8.5 km black boxes some community films hang round a scene.
+`is_space_backdrop` in `backdrop.rs` picks them when the renderer is made; the objects in front of one keep their haze and fog.
 
 An explosion lights what is round it ([#1715](https://github.com/neilsh/stunt-reel/issues/1715)): up to 8 `OP_ANIMATE` sprites a frame whose cels have fiery texels are each a point light at the sprite's centre, always on in the modern look and in no other.
 Its strength is 1.5 times the cel's emissive share (each texel weighted by how fiery the sprite rule above counts it, its chroma from 0.15 to 0.45 or its luma from 0.75 to 0.90, over all the cel's texels, transparent ones included) and its colour the weighted mean of those texels at unit luma, both under the frame's palette, so the light swells and fades with the explosion's cels and with a palette fade, fire lights warm, and mid-grey smoke lights nothing.

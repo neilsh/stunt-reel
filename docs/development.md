@@ -6,7 +6,7 @@ The project overview is in the [README](../README.md); contributor and agent rul
 ## Requirements
 
 - **[mise](https://mise.jdx.dev/)** (recommended environment and tool manager)
-- **[Rust](https://www.rust-lang.org/)** 2024 edition (MSRV 1.100; the pinned toolchain is 1.100.0), managed via `mise` or `rustup`
+- **[Rust](https://www.rust-lang.org/)** 2024 edition (MSRV 1.100; the pinned toolchain is 1.100.1), managed via `mise` or `rustup`
 - **[uv](https://docs.astral.sh/uv/)** (installed by `mise`, which pins the exact version; `required-version` in [`pyproject.toml`](../pyproject.toml) refuses a standalone uv older than that pin) and **Python ≥ 3.15** (mise installs the pinned interpreter; under `mise`, `[tool.uv] python-preference` keeps uv on it instead of downloading a newer one the floor allows)
 - **ALSA headers, on Linux** (`sudo apt install libasound2-dev pkg-config`): `stuntreel`'s sound builds against them; `mise run ensure` prints this line when they are missing, and `cargo build -p stunt-cli --no-default-features` builds without them
 - **[ffmpeg](https://ffmpeg.org/)** on `PATH` (for `--video` export, `composite-video`, `video-derive` and `stream-encode`)
@@ -132,7 +132,7 @@ One task per file in [`docs/howto/`](howto/):
 
 ## Development & Quality Assurance
 
-The gate script, its step list, the pre-commit hook, its lanes and CI are in [quality gate](quality-gate.md).
+The gate script, its step list, the pre-commit hook and its lanes are in [quality gate](quality-gate.md), and CI in [CI](ci.md).
 
 A quick map of the common tasks (the gate and its halves, formatting, lint, typecheck, coverage, the capture and parity tools) is [`tasks.md`](tasks.md); `mise run help` lists the tasks by group (`-- --group parity` for one group, `-- --hidden` adds the hidden ones), and `mise tasks` lists them flat.
 

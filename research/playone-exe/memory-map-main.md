@@ -30,6 +30,7 @@ VM-segment routines that the main program calls by name, such as the matrix rout
 | Offset | Evidentiary Tier | Purpose |
 |---|---|---|
 | `DS:0x474A + 0x7E + 2n` | `[Established]` | Live film variable `n` (`u16[16]`), interpolated per frame between `+0xBE + 2n` and `+0xDE + 2n` |
+| `DS:0x474A + 0x1E` | `[Established]` | `max_obj`, the scene walk's slot count (`0x1E0A`): written by opcode `0x9B` (`CS:0x3DD0..0x3DD4`), 0 at film reset (`CS:0x37BA`) ([`actor-shadow.md` § 1](actor-shadow.md#1-the-scene-walk-queues-a-shadow)) |
 | `DS:0x474A + 0x98` | `[Established]` | Var 13, palette night term |
 | `DS:0x474A + 0x9A`, `+ 0x9C` | `[Established]` | Var 14 (palette brightness) and var 15 (palette saturation); 32768 = full |
 | `DS:0x09DE` | `[Established]` | Six `(day, night)` sky colour pairs, 6-bit DAC units; blended by the night term into `DS:0x09EA` (zenith, horizon) |

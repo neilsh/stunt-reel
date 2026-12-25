@@ -52,7 +52,7 @@ struct Options {
     #[arg(long, requires = "animate")]
     no_lens_pointer: bool,
     /// Directory searched first for ANCHORPT.DAT, MAP.BIN and SCENERY.scn
-    #[arg(long, value_name = "DIR")]
+    #[arg(long, value_name = "DIR", value_parser = crate::scene::parse_existing_dir)]
     sidata: Option<PathBuf>,
     /// Output file
     #[arg(long, value_name = "FILE.GLB")]
@@ -97,7 +97,7 @@ pub(crate) fn parse_shape_id(text: &str) -> Result<u16, String> {
     parsed.map_err(|e| format!("Invalid shape id {text:?}: {e}"))
 }
 
-fn parse_tick(text: &str) -> Result<f32, String> {
+pub(crate) fn parse_tick(text: &str) -> Result<f32, String> {
     let tick = text.parse::<f32>().map_err(|e| e.to_string())?;
     if !tick.is_finite() || tick < 0.0 {
         return Err("expected a finite number >= 0".to_string());

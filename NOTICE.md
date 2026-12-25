@@ -61,7 +61,7 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
   It holds ids and counts only, no coordinates, shape geometry or bytes of a game file.
   Its placement count joins `near` in a far version's triangle budget (#2932).
 - `data/open/hills.toml` (#1928), one row per `OP_TAP` hill shape (14): the indices into PLAYONE's anchor table that the shape's `OP_TAP` loads and the palette index of its first face, both read with `stuntreel sod-trace`; the owner confirmed these (2026-12-07). It holds no coordinates, faces or bytes of a game file; the sheets drawn from those anchors are ours (`world::OpenHill`), and the anchors themselves come from the user's own kit `PLAYONE.EXE` at run time.
-- `data/open/planes.toml` (#1884) is ours: for each plane shape reference, the real aircraft we judged it depicts and our own part parameters (wing count, sweep, engines, paint ramps and so on) as shares of that shape's `props/` box or of its open model fuselage and wings (#1905), chosen by eye from renders of the shapes; no vertex, face or colour in it was read from a game file, and no tool extracts them.
+- `data/open/planes.toml` (#1884) is ours: for each plane shape reference, the real aircraft we judged it depicts and our own part parameters (wing count, sweep, engines, paint ramps and so on) as shares of that shape's `props/` box or of its open model fuselage and wings (#1905), chosen by eye from renders of the shapes, and for the B-2, F-117A and SR-71 also from photographs of the real aircraft (#3408); no vertex, face or colour in it was read from a game file, and no tool extracts them.
   A row replaces the shape's `prop` or `jet` preset, so a shape the census calls `jet` may still draw with a propeller.
 - `data/open/palette.toml` (#1949) is ours: 24 anchor colours picked by hand in the style of the Kenney packs, which the open-model island recolours the scene palette entries toward; the school-bus yellow for #2523 was approved by Neil in the project thread on 2026-12-21, and the warm stone grey for #2769 by Neil in the project thread on 2026-12-22; no colour in it was read from a game file.
 - `data/films/catalogue.csv`, `sources.toml` and `loads.csv` (#2413) are facts about the community and retail film files, like the archive manifests below: each film's sha256, sizes, file and folder names, its length and event counts, and the stock shape ids it binds, read by `stuntreel film-catalogue` from the user's own corpus; `sources.toml` quotes a few words of some films' credits as the evidence for sorting them, and `loads.csv` is our own sweep's result.
@@ -74,13 +74,16 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
   Each `rise`, how far a piece's box reaches above its road's high end (room for its rails or posts), was read off the same faces in centimetres, and each dirt ramp's `front`, the side it rises toward, off its slope.
   Four values in `crates/stunt-gen/src/recipes/ramp.rs` come from game faces: `DECK_UNDER`, 0.78, the share of 0x0417's box height its deck's underside stands at; `DECK_DEPTH`, 0.06, the share of 0x0460's box height its deck and road take; `KICK`, 2/3, the share of 0x036C's run its slope takes before its flat top; and `EARTH`, a dark brown between the two dirt ramps' earth colours.
   The owner approved keeping these values (2026-12-20); the rows hold no vertices or faces, and their game-read values are face and axis letters, sides, spans in 48ths of a box side and heights in centimetres.
-- `data/open/packs/stunt-gen/flat_tile.toml` (#2886), the `road` rows: each end of a road or stub is the straight cut across it, written as a span on a box face or as two points.
+- `data/open/packs/stunt-gen/flat_tile.toml` (#2886), its `road` rows and those of #3093 (not the whole-side ones of #3450): each end of a road or stub is the straight cut across it, written as a span on a box face or as two points.
   The points on box faces were read off the game shape's faces (`stuntreel export-gltf`) and rounded to 48ths of the box, so that a piece's road can meet the next piece's where the game's does.
   The one corner of some cuts that lies inside the box was not taken from the game: it is the cut's face corner offset by the road's 4 m width at its 1-in-2 slant.
   The tests in `crates/stunt-gen/src/recipes/flat_tile/mod.rs` repeat these rows' ends.
   The owner approved reading the road ends on box faces (2026-12-21) and estimating the inner corners (2026-12-22).
   `data/open/packs/stunt-gen/flat_tile.toml` repeats the side spans of 0x055A to 0x055D (from our own earlier props rows) for their road rows (#3093).
   The level first quarter those roads draw (`flat_tile/road.rs`) also comes from the `80-108` span of the earlier row.
+  It repeats the side spans of the flat road, highway, river and coast tiles of #3450 (from our own earlier props rows, #2306) in their `road`, `bands` and `link` rows, `flat_tile/patches.rs` repeats them in its layouts, `flat_tile/curve.rs` repeats the curve plans of the retired curve names, and the tests in `flat_tile/mod.rs` repeat some of these spans.
+  `ROUNDABOUT_LINES` in `flat_tile/mod.rs` takes where the five arms of 0x0543 meet the box sides from the game shape's lines (`stuntreel export-gltf`), rounded to 48ths; where the arms end inside the box is our own.
+  The owner approved reading them (2026-12-24).
 
 Which values an open-model row may read from a game shape, and how a new one is approved and listed here, is the [provenance rule](docs/open-models/provenance.md) (#2507).
 
@@ -143,7 +146,7 @@ Key credits:
 - **Fabrice Bellard** — LZEXE; `python/stunt_reel/unlzexe.py` is a minimal Python unpacker written for analysis, not a copy of LZEXE, and `python/scripts/unlzexe.py` is its CLI.
 - **Adrian Stephens** — original Assembly Line engine developer.
 - **Neil Halelamien** — original `.SET` format notes (2004).
-- **Rand Monster contributors** — [lowpoly-tree-generator](https://github.com/pajama-studio/lowpoly-tree-generator) (MIT, © 2026); `crates/stunt-core/src/world/open_model_gen/lowpoly_tree.rs` ports its trunk, branch and canopy recipes to Rust for the broadleaf, oak, birch and willow trees, without its CSG step, and carries its MIT licence text; the `round` crown the island's trees use is our own.
+- **Rand Monster contributors** — [lowpoly-tree-generator](https://github.com/pajama-studio/lowpoly-tree-generator) (MIT, © 2026); `crates/stunt-core/src/world/open_model_gen/lowpoly_tree.rs` ports its swept tube (for the palm strip and the plants) and its hash and jittered icosahedron crowns (for the forest edges) to Rust, without its CSG step, and carries its MIT licence text.
 
 ## Open model packs
 

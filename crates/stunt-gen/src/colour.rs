@@ -98,6 +98,9 @@ impl<'de> Deserialize<'de> for Colour {
     }
 }
 
+/// The night glow of a lighthouse's white shaft, which lamp light leaves dark.
+pub(crate) const LIGHTHOUSE_SHAFT_GLOW: [u8; 3] = [122, 110, 86];
+
 /// Named role colours for recipes: ground, materials, greys, paint and plants; a recipe takes a role's colour from here.
 pub mod swatch {
     use super::Colour;
@@ -118,6 +121,12 @@ pub mod swatch {
     pub const ASPHALT: Colour = Colour::hex(0x51_55_66);
     /// Blue-green water.
     pub const WATER: Colour = Colour::hex(0x3c_6e_a0);
+    /// The island's sea, palette entry 208, for coasts that meet it (#3450).
+    pub const SEA: Colour = Colour::rgb(16, 72, 120);
+    /// Shore sand that draws as the island's own.
+    pub const BEACH: Colour = Colour::rgb(206, 176, 126);
+    /// The olive-brown verge of the island's highways.
+    pub const VERGE: Colour = Colour::rgb(108, 104, 60);
 
     /// Warm wood.
     pub const WOOD: Colour = Colour::rgb(170, 130, 95);
@@ -165,8 +174,8 @@ pub mod swatch {
     pub const DARK_BLUE: Colour = Colour::rgb(60, 110, 180);
     /// Olive-brown-green vehicle paint.
     pub const OLIVE_DRAB: Colour = Colour::hex(0x6b_70_40);
-    /// The pennants' orange, palette entry 202: the only swatch a recipe face may draw from
-    /// above the scene ramps (#2952).
+    /// The pennants' orange, palette entry 202 (#2952); with [`SEA`], the only swatches a recipe
+    /// face draws from above the scene ramps.
     pub const SIGNAL_ORANGE: Colour = Colour::rgb(252, 128, 0);
     /// Pale warm desert tan vehicle paint.
     pub const DESERT: Colour = Colour::hex(0xc9_b4_8a);
@@ -192,6 +201,9 @@ pub mod swatch {
         ("sand", SAND),
         ("asphalt", ASPHALT),
         ("water", WATER),
+        ("sea", SEA),
+        ("beach", BEACH),
+        ("verge", VERGE),
         ("wood", WOOD),
         ("dark_wood", DARK_WOOD),
         ("brick", BRICK),
@@ -290,7 +302,7 @@ mod tests {
             );
             assert!(seen.insert(name), "{name:?} is listed twice");
         }
-        assert_eq!(swatch::ALL.len(), 37);
+        assert_eq!(swatch::ALL.len(), 40);
         assert_eq!(swatch::CONCRETE, swatch::GREY);
     }
 }

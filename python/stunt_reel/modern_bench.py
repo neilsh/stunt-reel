@@ -36,11 +36,12 @@ VARIANTS: tuple[Variant, ...] = (
     Variant("defaults"),
     Variant("clouds", ("--clouds",)),
     Variant("sun-shadows", ("--sun-shadows",)),
+    Variant("ambient-occlusion", ("--ambient-occlusion",)),
     Variant("no-detail", ("--no-detail",)),
     Variant("no-grade", ("--no-grade",)),
-    Variant("no-vignette", ("--no-vignette",)),
     Variant("no-bloom", ("--no-bloom",)),
     Variant("no-antialias", ("--no-antialias",)),
+    Variant("no-cel", ("--no-cel",)),
 )
 
 

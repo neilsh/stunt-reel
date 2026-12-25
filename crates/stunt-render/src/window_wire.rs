@@ -268,7 +268,7 @@ mod tests {
             lod_spans: &LodSpan::path(&eyes, 1, 0.804),
             scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
-            open_hills: &[],
+            stand_ins: None,
             light: ShadeLight::default(),
         };
         build_world(&inputs, &HashMap::from([(SHAPE, shape)])).expect("world")

@@ -18,6 +18,15 @@ PERSON_GENERATOR = re.compile(
 )
 
 
+def _recipe_ids() -> set[int]:
+    """The ids the ``stunt-gen`` pack has a ``[[recipe]]`` row for."""
+    return {
+        row["id"]
+        for path in (OPEN / "packs" / "stunt-gen").glob("*.toml")
+        for row in tomllib.loads(path.read_text(encoding="utf-8")).get("recipe", [])
+    }
+
+
 def test_every_group_has_its_file() -> None:
     assert {path.stem for path in FILES} == set(open_props.GROUPS)
 
@@ -36,10 +45,12 @@ def test_a_group_file_is_small_named_and_in_id_order(path: Path) -> None:
 
 def test_every_row_is_in_its_group_file() -> None:
     shapes = open_props.read_shapes(OPEN)
+    recipes = _recipe_ids()
     misplaced = [
         f"{row['id']:#06x} is in {path.name}, belongs in {group}.toml"
         for path, row in open_props.read_rows(OPEN)
-        if (group := open_props.group_of(row, shapes.get(row["id"]))) != path.stem
+        if ("generator" in row or row["id"] not in recipes)
+        and (group := open_props.group_of(row, shapes.get(row["id"]))) != path.stem
     ]
     assert not misplaced, "\n".join(misplaced)
 
@@ -307,41 +318,34 @@ def test_a_flat_tile_at_ground_height_is_not_sunk_below_it() -> None:
     assert not sunk, f"give these a min and max with a floor within 0.1 m of the ground: {sunk}"
 
 
-def _generated_boxes(generator: str) -> dict[int, tuple[list[float], list[float]]]:
+def _marker_boxes(kind: str) -> dict[int, tuple[list[float], list[float]]]:
+    """Boxes of the rows the ``prod_tool`` recipe's ``kind`` draws."""
+    rows = (OPEN / "packs" / "stunt-gen" / "prod_tool.toml").read_text(encoding="utf-8")
     shapes = open_props.read_shapes(OPEN)
     boxes = {}
-    for _, row in open_props.read_rows(OPEN):
-        if row.get("generator") == generator:
+    for row in tomllib.loads(rows)["recipe"]:
+        if row["params"]["kind"] == kind:
             box = _expected_box(shapes[row["id"]])
             assert box is not None, f"{row['id']:#06x} has no shapes.csv box"
             boxes[row["id"]] = box
     return boxes
 
 
-def test_a_plate_row_is_thin_on_one_axis() -> None:
-    plates = _generated_boxes("plate:outline")
-    assert plates
-    for ident, (lo, hi) in plates.items():
+def test_a_frame_row_is_thin_on_one_axis() -> None:
+    frames = _marker_boxes("frame")
+    assert frames
+    for ident, (lo, hi) in frames.items():
         sizes = sorted(hi[a] - lo[a] for a in range(3))
         assert sizes[0] <= 0.1 + 1e-6 < sizes[1], f"{ident:#06x} sizes {sizes}"
 
 
-# Scenery spheres lifted off the shape origin: the sphere fills its box, so it is centred on
-# the box centre, not the origin. 0x0754's box is 1.96 x 1.96 x 1.98 m, so the cube check
-# allows that 0.02 m rounding; it still checks the cube.
-SPHERE_OFF_ORIGIN = frozenset({0x0261, 0x0754})
-SPHERE_CUBE_TOLERANCE = 0.02
-
-
-def test_a_sphere_row_is_a_centred_cube() -> None:
-    spheres = _generated_boxes("sphere")
-    assert spheres
-    for ident, (lo, hi) in spheres.items():
+def test_a_ball_row_is_a_centred_cube() -> None:
+    balls = _marker_boxes("ball")
+    assert balls
+    for ident, (lo, hi) in balls.items():
         for a in range(3):
-            if ident not in SPHERE_OFF_ORIGIN:
-                assert abs(lo[a] + hi[a]) <= 0.01, f"{ident:#06x} is off centre on axis {a}"
-            tol = SPHERE_CUBE_TOLERANCE if ident in SPHERE_OFF_ORIGIN else 0.01
-            assert abs((hi[a] - lo[a]) - (hi[0] - lo[0])) <= tol + 1e-6, f"{ident:#06x} is no cube"
+            assert abs(lo[a] + hi[a]) <= 0.01, f"{ident:#06x} is off centre on axis {a}"
+            assert abs((hi[a] - lo[a]) - (hi[0] - lo[0])) <= 0.01 + 1e-6, f"{ident:#06x} is no cube"
 
 
 @pytest.mark.docs
@@ -372,14 +376,6 @@ def test_every_letters_shape_draws_a_letter() -> None:
     ]
     assert not missing, f"LETTERS shapes without a letter: {missing}"
     assert not unknown, f"unknown letter generators: {unknown}"
-
-
-def test_animal_rows_name_an_animal_generator() -> None:
-    """Each animal actor row draws an ``animal:`` generator."""
-    generators = {row["id"]: row.get("generator", "") for _, row in open_props.read_rows(OPEN)}
-    wanted = {0x3B09, 0x3B0C, 0x3B10, 0x3B11, 0x3B12, 0x3B15, 0x3B16, 0x3B22}
-    assert wanted <= generators.keys()
-    assert all(generators[ident].startswith("animal:") for ident in wanted)
 
 
 def _skipped_ids() -> list[int]:

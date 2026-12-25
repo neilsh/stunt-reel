@@ -3,8 +3,8 @@
 Code path to the documents that govern it.
 Every cell links to its single home: anchors resolve through the registry in [`doc_anchors.py`](../python/stunt_reel/doc_anchors.py) and byte layouts live in the `.ksy` schemas next to each format document.
 Nothing else is defined here, so a stale row is a broken link or a missing path and fails `mise run check`.
-It routes the Rust crates and research directories, with their paired Python files; the rest of the Python package and scripts route from [`architecture-python.md`](architecture-python.md).
-Each seam's contract type is named in the table's first five rows; in a `crates/` row, a seam cell of `—` alone marks game data read at run time.
+It routes the Rust crates, `research/formats/` and `research/playone-exe/`, with their paired Python files; the rest of the Python package and scripts route from [`architecture-python.md`](architecture-python.md).
+The first five rows name each seam's contract type; in a `crates/` row, a seam cell of `—` alone marks game data read at run time.
 
 ## 1. 1-Hop Module Routing Table
 
@@ -28,6 +28,7 @@ Each seam's contract type is named in the table's first five rows; in a `crates/
 | [`crates/stunt-core/src/world/placed.rs`](../crates/stunt-core/src/world/placed.rs) (placement records) | Static world, Seam 3 | [`[I1]`][I1], [`[I2]`][I2] | [`sod.md`][], [`scene-walk-actors.md`][] |
 | [`crates/stunt-core/src/world/unbaked.rs`](../crates/stunt-core/src/world/unbaked.rs) (gated props a shared build keeps out of the world mesh) | Static world, Seam 3 | [`[I2]`][I2] | [ADR 0060][] |
 | [`crates/stunt-core/src/world/probe.rs`](../crates/stunt-core/src/world/probe.rs) (the ground probe's collision half) | Static world, film scene | [`[I1]`][I1] | [`actor-shadow.md`](../research/playone-exe/actor-shadow.md), [`sod.md`][] |
+| [`crates/stunt-core/src/world/actor_cull.rs`](../crates/stunt-core/src/world/actor_cull.rs) (`PLAYONE`'s cull of a queued actor) | Film scene | [`[I1]`][I1] | [`scene-walk-actors.md`][], [`actor-shadow.md`](../research/playone-exe/actor-shadow.md) |
 | [`crates/stunt-core/src/world/slot_order.rs`](../crates/stunt-core/src/world/slot_order.rs) (an actor's walk slot; `scene_tree.walk_slot` in Rust) | Static world | [`[I1]`][I1] | [`scene-walk-actors.md`][], [`sod-animate.md`][] |
 | [`crates/stunt-core/src/world/open_model.rs`](../crates/stunt-core/src/world/open_model.rs) (the `--open-models` island and actor boxes, from [`data/open/`](../data/open/features.toml), with no terrain relief) | Static world, Seam 3 | [`[I1]`][I1], [`[I3]`][I3], [`[I7]`][I7] | [`NOTICE.md`](../NOTICE.md), [ADR 0072][] |
 | [`crates/stunt-core/src/world/ground_order.rs`](../crates/stunt-core/src/world/ground_order.rs) (each area's place in the walk's Ground paint order) | Static world | [`[I1]`][I1] | [`world-scene-ground-pass.md`][] |
@@ -42,7 +43,7 @@ Each seam's contract type is named in the table's first five rows; in a `crates/
 | [`crates/stunt-core/src/frame.rs`](../crates/stunt-core/src/frame.rs) (Mode 13h frame geometry and layer ids) | Seam 4 | [`[I3]`][I3] | [`method.md`][], [`attribution.md`][] |
 | [`crates/stunt-gltf/`](../crates/stunt-gltf/) | Seam 3 | [`[I1]`][I1], [`[I3]`][I3], [`[I4]`][I4], [`[I5]`][I5] | [`sod.md`][], [`palette-and-shading.md`][], [ADR 0046][] |
 | [`crates/stunt-plane-wasm/`](../crates/stunt-plane-wasm/) (the web plane toy) | Seam 3 | [`[I1]`][I1], [`[I3]`][I3] | [`palette-and-shading.md`][] |
-| [`crates/stunt-player/`](../crates/stunt-player/) (camera, events, `?debug` picks), `stunt-player-wasm` (page bindings) and `stunt-open-assets` (the open-assets zip's file list) | Seam 2 | [`[I1]`][I1], [`[I4]`][I4] | [ADR 0067][] |
+| [`crates/stunt-player/`](../crates/stunt-player/) (camera, events, `?debug` picks, flight), `stunt-player-wasm` (page bindings) and `stunt-open-assets` (the open-assets zip's file list) | Seam 2 | [`[I1]`][I1], [`[I4]`][I4] | [ADR 0067][] |
 | [`crates/stunt-gen/`](../crates/stunt-gen/) (open models built at load time from a pack's `[[recipe]]` rows) | Static world | [`[I1]`][I1], [`[I3]`][I3] | [ADR 0069](adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md), [ADR 0072][] |
 | [`data/open/`](../data/open/palette.toml) and [`assets/packs/`][] (open-model rows and pack models) | Static world | [`[I3]`][I3] | [`docs/open-models/`](open-models/README.md) |
 | [`crates/stunt-scene/`](../crates/stunt-scene/) (file-free, wasm32-safe film loading for the CLI and web player through an `AssetSource`: the 50 Hz clock, open-model loader, scene assembly; file, environment and clock calls banned) | Seam 2 | [`[I1]`][I1], [`[I3]`][I3], [`[I4]`][I4], [`[I7]`][I7], [`[I8]`][I8] | [`timeline-and-ticks.md`][], [ADR 0067][] |

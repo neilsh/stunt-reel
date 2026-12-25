@@ -212,7 +212,7 @@ The detail scale matches the article: `0xFFFF` is 100%, and the in-game slider w
 * It replaces a static stand-in rule that chose one branch per film by the camera path's Euclidean distance against the threshold at a fixed scale of 0.5, leaving out the halving and the lens, so its threshold was between a quarter and a half of `PLAYONE`'s true-depth threshold at the default lens, and measured on distance rather than depth.
 * **Parity effect** (mean SSIM, RTX 4070; the static rule as rendered at `1308da0`): no film of `CTRY`, `INTRO`, `LAND`, `BALLOON`, `TRAINTNL`, `BOMB` and `LOCATION` fell by more than 0.002, and five rose by more than 0.002, so it is adopted on the evidence-backed track.
   The gain is in props the static rule had swapped for stand-ins, such as a ship in `LOCATION` that was missing at tick 5292.
-  `INTRO` camera 1, at lens 44236, loses on every scored tick it holds, through sub-pixel lines rather than the gate (section 4.4).
+  `INTRO` camera 1, at lens 44236, lost on every scored tick it held while lines were drawn sub-pixel, not through the gate (section 4.4).
   _Source: [2026-11-11: rescoring the per-frame gate](../../work/2026-12/distill-lod/journal.md#2026-11-11-rescoring-the-per-frame-gate)._
 
 ### 4.2 The Hill Fins In `CTRY`'s Airfield Shot
@@ -239,12 +239,13 @@ _Source: [2026-11-11: why CTRY drew no hill fins](../../work/2026-11/255_sp1node
   Drawing the default lens at the raw zoom `0x7FFF / 0x8000` (45.0012° against the then 45° base) moved `CTRY` by -0.0028, past the 0.002 bound, so any change to the base projection needs both films rescored, as the 2026-11-02 change to 256 px square pixels was.
   _Source: [2026-10-23: the lens sets the field of view](../../work/2026-12/distill-lod/journal.md#2026-10-23-the-lens-sets-the-field-of-view)._
 
-### 4.4 `INTRO` Camera 1 Loses On Sub-Pixel Lines
+### 4.4 `INTRO` Camera 1 Lost On Sub-Pixel Lines
 
-* With the gate of section 4.1, `INTRO` camera 1 (lens 44236) loses 0.0012 to 0.0023 SSIM on each of its 17 scored ticks against the render before it, in about 100 pixels per frame in one band across the frame: a power line about 437 m away, which the capture draws as two continuous one-pixel cables.
+* With the gate of section 4.1, `INTRO` camera 1 (lens 44236) lost 0.0012 to 0.0023 SSIM on each of its 17 scored ticks against the render before it, in about 100 pixels per frame in one band across the frame: a power line about 437 m away, which the capture draws as two continuous one-pixel cables.
 * The gate keeps the line's finest spans, `0x058C`, between pylons `0x05B6`–`0x05B8` (`CX` 27 against a span threshold of 61).
-  `0x058C` and its stand-in `0x0590` draw only `MOVETO`/`ZLINETO` lines, which `line_polygons` in `sod/vm.rs` turns into ribbons 0.03 m wide, about 0.04 px at that range, since our render draws this shot at a 17.76° field of view over 185 rows, a focal length of about 592 px (`render.json`); so the cables show as scattered dots.
-* Ribbons widened to 0.75 m, about a pixel there, on the line's eight shapes lift all 17 ticks 0.0023 to 0.0050 above the render before the gate, so the loss is lines drawn sub-pixel ([#415](https://github.com/neilsh/stunt-reel/issues/415)); the gate's threshold is not shown to be wrong.
+  `0x058C` and its stand-in `0x0590` draw only `MOVETO`/`ZLINETO` lines, which this render built as ribbons 0.03 m wide, about 0.04 px at that range, as it draws this shot at a 17.76° field of view over 185 rows, a focal length of about 592 px (`render.json`); so the cables showed as dots.
+  Lines are now one pixel wide at any distance ([lines](sod-vm-lines.md#lines-moveto-zlineto-and-linecol)), which gains on these shots. _Source: [one-pixel screen lines scored](../../work/2026-11/415_screen-space-lines/journal.md#2026-11-11-one-pixel-screen-lines-scored-on-the-seven-reference-films)._
+* Ribbons widened to 0.75 m, about a pixel there, on the line's eight shapes lift all 17 ticks 0.0023 to 0.0050 above the render before the gate, so the loss was lines drawn sub-pixel ([#415](https://github.com/neilsh/stunt-reel/issues/415)); the gate's threshold is not shown to be wrong.
 
 `[Bounded Observation]` for the scores and pixels, `[Supported Inference]` for the cause.
 _Source: [2026-11-11: what camera 1 loses](../../work/2026-12/distill-lod/journal.md#2026-11-11-what-camera-1-loses)._
@@ -281,7 +282,7 @@ _Source: [The scenery detail capped at the fog's end (#2458)](../../work/2026-12
 
 * **Per-frame selection from true view-space depth** at a lens or fixed scale, without the halving or the `0x229E` shift: on the 2026-10-23 scorer, CTRY gained at most 0.0005 and INTRO lost up to 0.0018 against the static rule, neither past the 0.002 bound, so it was reverted; the zoomed INTRO shots moved neither score at four decimals ([2026-10-23](../../work/2026-12/distill-lod/journal.md#2026-10-23-per-frame-selection-from-view-space-depth)).
 * **The per-frame gate without the halving**, on true depth or depth shifted by `0x229E` alone (the reading [#255](https://github.com/neilsh/stunt-reel/issues/255) proposed): each lost 0.0077 to 0.0101 on `LAND`, `BOMB` and `LOCATION`, and 0.0108 and 0.0022 on `TRAINTNL`, against the static rule ([2026-11-11](../../work/2026-12/distill-lod/journal.md#2026-11-11-rescoring-the-per-frame-gate)).
-* **A wrong gate threshold as the cause of `INTRO` camera 1's loss**: wider ribbons recover it (section 4.4); the static rule's shapes on this line were not traced ([2026-11-11](../../work/2026-12/distill-lod/journal.md#2026-11-11-what-camera-1-loses)).
+* **A wrong gate threshold as `INTRO` camera 1's cause**: wider ribbons recover it (section 4.4); the static rule's shapes on this line were not traced ([2026-11-11](../../work/2026-12/distill-lod/journal.md#2026-11-11-what-camera-1-loses)).
 * **Keeping every gate with any missing shape behind it at `PLAYONE`'s split distance, at `--scenery-detail 8`**: it left `BOMB`'s town-centre block as squares at tick 1904, 14 of its 39 shapes missing from `BOMB.ALL`, though without the fallback the block draws the same with `BOMB.ALL` as with `SUPERSET.ALL` ([2026-12-04](../../work/2026-12/distill-lod/journal.md#2026-12-04-which-gates-keep-playones-split-distance)).
 
 * **Capping the scaled split distance itself, `min(split × 32, max(split, N))`, to bound the modern look's scenery.**
@@ -295,7 +296,7 @@ _Source: [The scenery detail capped at the fog's end (#2458)](../../work/2026-12
   The fixed pixel scale it multiplies, and so the absolute field of view at lens 8192, hasn't been traced to the divide.
   The renderer's 42.67° (a 256 px focal length on square raster pixels) is fitted to the capture's horizon and matches the `× 256` screen slopes `0x22A0`/`0x22A2`, but the multiply that applies it has not been read ([`../parity/framing-and-actors.md`](../parity/drawing/framing-and-actors.md) § 2).
 * **Which power-line level `PLAYONE` draws in `INTRO` camera 1.**
-  The gate keeps the spans `0x058C`; their stand-in `0x0590` also draws two lines, so the frames cannot confirm it until lines draw one pixel wide ([#415](https://github.com/neilsh/stunt-reel/issues/415), section 4.4).
+  The gate keeps the spans `0x058C`; their stand-in `0x0590` also draws two lines, and the frames with one-pixel lines (section 4.4) have not been checked for which.
 * **An 8x reference stage.**
   `PLAYONE1.EXE` can be produced from the corpus copy by XOR with the `si-8x` v0 diff (section 1.2) and staged for DOSBox-X.
   One film captured at 800% detail would test the gate's reading of `CX` directly; not run.

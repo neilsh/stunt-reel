@@ -26,15 +26,29 @@ Under a sun below about 3 degrees the maps are not drawn and the flat shadows da
 On lavapipe at 1280x960 a frame of the prototype took about 30% longer with them on, over a `CTRY` and a `LOCATION` span.
 _Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../work/2026-12/1478_modern-sun-shadows/journal.md#2026-12-02-why-the-owner-found-ctrys-plane-and-locations-canyon-odd)._
 
+## Ambient occlusion
+
+`--ambient-occlusion`, off by default, takes some of the sky fill from a facet where nearby geometry hides the sky from it: the foot of a wall, a corner, the ground under a parked plane or a mast (`renderer/occlusion.rs`, `fs_occlusion_search` in `mode13h.wgsl`, [#3153](https://github.com/neilsh/stunt-reel/issues/3153)).
+Only the fill is scaled, by up to 0.6 less, so the sun's own light, lamps, lit windows, glowing faces and the sky keep their colour, and fog and haze fade the darkening with distance.
+Ahead of the main pass, in images half the page's size each way, the opaque scene is drawn once more for its depth and facet normals, and a horizon search (Jimenez and others, "Practical Realtime Strategies for Accurate Indirect Occlusion", 2016) reads them in three directions, both ways, four steps each.
+An occluder counts whole within 1.5 m and not at all beyond 3 m, so a plane 3 m or more up leaves no halo on the ground; the search reaches at most a fifth of the view's height, and fades out where 3 m is under 8 pixels down to none under 2.
+A second pass averages the result over the 4x4 texels round each texel that lie on its own facet, which takes out the search's ordered pattern, and the main pass reads the four texels round each pixel that lie on the pixel's facet; nothing carries over between frames.
+It runs at half size because at full size it cost about 8 to 11 ms a frame at 1920x1080 in Chrome on an RTX 4070 laptop.
+At half size it still added 3.2 ms on `LOCATION` 2650..=2850 and 2.5 ms on `BOMB` 2600..=2800, over the 2 ms bar set for it; the owner chose on 2026-12-24 to ship it off by default at that cost.
+A fragment with no facet (a disc, a sphere, a block, a `ZLINETO` line) is left as it is, as are particles, smoke, rotors, sprites and a pre-shaded polygon with no paint ramp, which takes no fill; an outline takes its facet's value.
+Lines, discs, spheres, blocks, sprites and the flat shadows occlude nothing.
+The one-pixel outline of a ground polygon keeps the ground's openness where it lies over a darkened wall's foot, and can show as a faint dashed line.
+A parallel view takes no occlusion, and the web player has no control for it.
+
 ## Antialiasing
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
 It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
-`--no-antialias` turns it off: with `--no-bloom` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
+`--no-antialias` turns it off: with `--no-bloom` and `--no-cel` too, and without `--lamp-lights`, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## Grade, vignette and bloom
 
-Three finishes sit on top, grade, vignette and bloom, each on unless its `--no-` flag is given; with all three off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass).
+Three finishes sit on top, grade, vignette and bloom, each on unless its `--no-` flag is given, the vignette only with `--no-cel`; with all three off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass).
 
 The grade raises saturation and contrast about mid-grey a little and warms the colour a touch, in the target's sRGB values (`ModernUniform::GRADE_SATURATION` 1.10, `GRADE_CONTRAST` 1.05, `GRADE_WARM` 0.010, added to red, 0.35 of it to green, taken from blue).
 The vignette darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the frame, or its top `--viewport-rows` rows headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
@@ -45,6 +59,20 @@ A bright pass takes the finished colour, graded, with the vignette undone so a b
 It is blurred by the dual-filter chain of Jimenez (SIGGRAPH 2014): 13-tap downsamples, the first level a quarter of the page (`BLOOM_FIRST_DIVISOR`, 4) and each later level half the last, until a level is at most `BLOOM_LEVEL_ROWS` (32) rows tall, then tent upsamples summed back up, so on a page over 128 rows tall the halo is roughly the same share of the picture, within a factor of two, at any size.
 The sum, times `BLOOM_INTENSITY` (0.5) over the number of levels and vignetted like the rest, is added to each pixel after FXAA.
 A pixel the halo does not reach gains exactly 0 and is byte-identical to the page with `--no-bloom`, with FXAA on or off; the bars, the rows below `--viewport-rows` and the planes are untouched, and with `--no-bloom` no bloom pass is built.
+
+## Cel shading
+
+The modern look has a faint cartoon finish by default.
+`--no-cel`, or the web player's look `Modern, no cel shading`, leaves it out.
+The sun's lambert moves 0.35 of the way toward three tones (none, 0.55 and 0.95, `CEL_BANDING` and `cel_lambert` in `mode13h.wgsl`), the sky fill's facing falls into three, a sphere's limb darkening into two, and the sun's highlight on a pre-shaded actor or a disc is a hard-edged spot (a sheen's and the water's glint stay soft).
+The ground takes 0.7 of its material pattern (`CEL_GROUND`); water, windows and the other surface detail are as with `--no-cel`.
+The vignette is drawn only without cel shading.
+Ink lines come from the post pass (`post.wgsl`): where the depth's second difference is large, which is 0 across a flat face, a pixel loses up to 0.3 of its colour.
+A silhouette inks the pixel on its far side and, fainter, the one on its near side, so its line is two pixels wide up to 599 rows and wider in proportion above; a convex crease takes the fainter line.
+The lines fade out between 350 m and 1,600 m.
+A line darkens what is there, so a frame faded to black shows none.
+Actors' decals write their depth for the colour passes only behind them ([ADR 0080](adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)), so under cel shading their depth, and that of a replaced prop's stand-in, is written once more at the decals after every pass that reads depth (`encode_ink_depth` in `scene_renderer.rs`), for the ink lines alone; without that, parts such as a plane's wings had no outline, or a second line inside their edge.
+Smoke, sprites and blurred rotors write no depth, so a line behind one still shows through it.
 
 ## Surface detail
 

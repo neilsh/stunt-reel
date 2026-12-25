@@ -7,9 +7,7 @@
 use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::parts::cable::strut;
 use crate::prelude::*;
-use crate::profile::Profile;
 use crate::recipes::bridge::Feature;
-use crate::solid::Caps;
 
 // Per-prop likeness colours, by eye; no role names them.
 
@@ -290,17 +288,8 @@ pub(super) fn viaduct(b: Box3, budget: &mut Budget, m: &mut Model) {
             }
         }
     }
-    let outline = BRACE.map(|[y, z]| {
-        let [_, y, z] = b.point_at([0.0, y, z]);
-        [y, z]
-    });
     for x in [0.008, 0.952] {
-        let from = b.point_at([x, 0.0, 0.0])[0];
-        let to = b.point_at([x + 0.040, 0.0, 0.0])[0];
-        let Ok(profile) = Profile::poly(&outline) else {
-            return;
-        };
-        if let Ok(brace) = Solid::extrude(&profile, Axis::X, from..to, Caps::Both) {
+        if let Some(brace) = Solid::plate(b, Axis::X, &BRACE, [x, x + 0.040]) {
             add(m, budget, brace, STRUT_GREY);
         }
     }

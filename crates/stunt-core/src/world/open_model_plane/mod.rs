@@ -17,8 +17,8 @@ pub(super) use build::push_spec as push_plane;
 pub use presets::{jet_preset, prop_preset};
 pub use spec::{
     Canopy, CanopyKind, Code, CodeError, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
-    Gear, Insignia, InsigniaKind, InsigniaOn, Markings, Nose, PanelLines, Pilot, PlaneSpec, Pose,
-    Profile, Ramp, Rider, Tail, TailKind, Wing, WingPattern,
+    Gear, Hull, Insignia, InsigniaKind, InsigniaOn, Markings, Nose, PanelLines, Pilot, PlaneSpec,
+    Pose, Profile, Ramp, Rider, Tail, TailKind, Wing, WingPattern,
 };
 
 use super::open_model::{
@@ -63,13 +63,6 @@ pub(super) const BODY: Paint = Paint {
     bright: 31,
 };
 
-/// The tail fin: the 16-level red ramp, levels 7 to 13.
-pub(super) const TAIL: Paint = Paint {
-    base: 16,
-    dim: 7,
-    bright: 13,
-};
-
 /// The canopy: the dark end of the grey ramp.
 pub(super) const GLASS: Paint = Paint {
     base: 32,
@@ -93,10 +86,10 @@ pub(super) const PROP_WHEELS: [[f32; 3]; 2] = [[0.36, 0.07, 0.72], [0.64, 0.07, 
 /// A wheel's radius as a share of the box's height.
 pub(super) const WHEEL_RADIUS: f32 = 0.07;
 
-/// The legs from the fuselage down to each wheel.
+/// The main legs' `x` and foot, each centred on its wheel; the builder sets each top and `z`.
 pub(super) const PROP_LEGS: [([f32; 3], [f32; 3]); 2] = [
-    ([0.38, 0.07, 0.715], [0.40, 0.30, 0.725]),
-    ([0.60, 0.07, 0.715], [0.62, 0.30, 0.725]),
+    ([0.35, 0.07, 0.715], [0.37, 0.30, 0.725]),
+    ([0.63, 0.07, 0.715], [0.65, 0.30, 0.725]),
 ];
 
 /// Rim corners of an open-model wheel disc.
@@ -284,6 +277,7 @@ pub(super) fn push_smooth(
             .map(|&n| shade_8_8(n, paint))
             .collect(),
         normals: normals.iter().take(count).copied().collect(),
+        flat: None,
         indices: fan..arena_index(ir.indices.len()),
     });
 }
@@ -482,6 +476,11 @@ mod tests {
             63,
             "the back of a two-sided face"
         );
-        assert_eq!(shade(LIGHT, TAIL), 29, "the fin's brightest red");
+        let fin = Paint {
+            base: 16,
+            dim: 7,
+            bright: 13,
+        };
+        assert_eq!(shade(LIGHT, fin), 29, "the fin's brightest red");
     }
 }

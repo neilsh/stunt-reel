@@ -2,8 +2,9 @@
 //! crossbar along `x`, the rope and noose, then braces, the dropped leaf, plank seams and a
 //! ladder.
 
-use super::{block_of, lofted};
+use super::lofted;
 use crate::prelude::*;
+use crate::solid::{Ends, SideShading, circle};
 
 /// The deck's and crossbar's timber.
 pub(super) const DECK: Colour = swatch::WOOD;
@@ -50,19 +51,25 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         ([0.004, 0.473, 0.280], [0.345, 0.537, 0.580]),
         ([0.655, 0.473, 0.280], [0.996, 0.537, 0.580]),
     ] {
-        deck.add(block_of(b, lo, hi), DECK, Look::Flat);
+        deck.add(
+            b.part(lo, hi).map_or_else(Solid::default, Solid::box_),
+            DECK,
+            Look::Flat,
+        );
     }
     m.try_add(budget, deck);
     let mut frame = Model::new();
     for x in [0.065f32, 0.935] {
         frame.add(
-            block_of(b, [x - 0.035, 0.505, 0.392], [x + 0.035, 0.970, 0.462]),
+            b.part([x - 0.035, 0.505, 0.392], [x + 0.035, 0.970, 0.462])
+                .map_or_else(Solid::default, Solid::box_),
             TIMBER,
             Look::Flat,
         );
     }
     frame.add(
-        block_of(b, [0.000, 0.935, 0.387], [1.000, 1.000, 0.467]),
+        b.part([0.000, 0.935, 0.387], [1.000, 1.000, 0.467])
+            .map_or_else(Solid::default, Solid::box_),
         DECK,
         Look::Flat,
     );
@@ -92,7 +99,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, knees);
     m.try_add_solid(
         budget,
-        block_of(b, [0.360, 0.195, 0.292], [0.640, 0.490, 0.320]),
+        b.part([0.360, 0.195, 0.292], [0.640, 0.490, 0.320])
+            .map_or_else(Solid::default, Solid::box_),
         LEAF,
         Look::Flat,
     );
@@ -102,23 +110,27 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     ladder(b, budget, m);
 }
 
-/// Adds the eight-sided loop at the rope's end, facing `+z`.
+/// Adds the rope loop at the rope's end, facing `+z`.
 fn noose(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let at = |k: usize| {
-        let (sin, cos) = (std::f32::consts::TAU * k as f32 / 8.0).sin_cos();
-        b.point_at([0.5 + 0.055 * sin, 0.705 + 0.075 * cos, 0.427])
-    };
-    let mut loop_ = Model::new();
-    for k in 0..8 {
-        // Alternate thicknesses, so neighbouring lengths share no edge.
-        let half = if k % 2 == 0 { 0.011 } else { 0.0095 } * b.width();
-        loop_.add(
-            Solid::beam(at(k), at(k + 1), [0.0, 0.0, 1.0], half),
-            ROPE,
-            Look::Flat,
-        );
+    let loop_: Vec<_> = (0..12)
+        .map(|k| {
+            let (sin, cos) = (std::f32::consts::TAU * k as f32 / 12.0).sin_cos();
+            (
+                b.point_at([0.5 + 0.055 * sin, 0.705 + 0.075 * cos, 0.427]),
+                1.0,
+            )
+        })
+        .collect();
+    let rope = circle(0.0115 * b.width(), 4, 0.5);
+    if let Ok(solid) = Solid::sweep(
+        &rope,
+        &loop_,
+        [0.0, 0.0, 1.0],
+        Ends::Closed,
+        SideShading::Smooth,
+    ) {
+        m.try_add_solid(budget, solid, ROPE, Look::Gouraud);
     }
-    m.try_add(budget, loop_);
 }
 
 /// Adds crossed braces between the legs on all four sides.
@@ -152,7 +164,8 @@ fn seams(b: Box3, budget: &mut Budget, m: &mut Model) {
     let mut seams = Model::new();
     for z in [0.095f32, 0.190, 0.665, 0.760] {
         seams.add(
-            block_of(b, [0.008, 0.530, z - 0.005], [0.992, 0.544, z + 0.005]),
+            b.part([0.008, 0.530, z - 0.005], [0.992, 0.544, z + 0.005])
+                .map_or_else(Solid::default, Solid::box_),
             TIMBER,
             Look::Flat,
         );
@@ -160,7 +173,8 @@ fn seams(b: Box3, budget: &mut Budget, m: &mut Model) {
     for z in [0.375f32, 0.480] {
         for (x0, x1) in [(0.012f32, 0.338f32), (0.662, 0.988)] {
             seams.add(
-                block_of(b, [x0, 0.528, z - 0.005], [x1, 0.543, z + 0.005]),
+                b.part([x0, 0.528, z - 0.005], [x1, 0.543, z + 0.005])
+                    .map_or_else(Solid::default, Solid::box_),
                 TIMBER,
                 Look::Flat,
             );

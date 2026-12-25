@@ -28,7 +28,6 @@ id = 0x02CF
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 20.0, 21.0]
 solid = true
-generator = "hangar:open:grey"
 
 [[prop]]
 id = 0x02D1
@@ -49,14 +48,12 @@ id = 0x02D5
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 32.0, 21.0]
 solid = true
-generator = "town_block:5"
 
 [[prop]]
 id = 0x02D6
 min = [-21.0, 0.0, -15.1]
 max = [15.1, 4.0, 21.0]
 solid = true
-generator = "town_block:6"
 
 [[prop]]
 id = 0x02D8
@@ -117,36 +114,30 @@ generator = "town_block:6"
 [[prop]]
 id = 0x0387
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0469
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x046B
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x04D7
 min = [-16.0, 0.0, -16.0]
 max = [16.0, 4.0, 16.0]
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x04D8
 min = [-16.0, 0.0, -16.0]
 max = [16.0, 4.0, 16.0]
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0665
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x0670
@@ -163,151 +154,121 @@ generator = "lot:fire_hall"
 [[prop]]
 id = 0x0675
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0676
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x0678
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0679
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x067B
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x067F
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x0681
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0685
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x0687
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0689
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x068B
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x068E
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x068F
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0693
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x0695
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0697
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x0699
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x069F
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x06A1
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06A5
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x06A8
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06AA
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x06AC
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06AE
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x06B0
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06B2
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x06B4
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x06DE
 solid = true
-generator = "lot:house:2"
 
 [[prop]]
 id = 0x06ED
 solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x0725
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 2.5, 4.0]
 solid = true
-generator = "lot:house:2"

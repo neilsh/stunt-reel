@@ -72,7 +72,7 @@ struct Options {
     #[arg(long, value_name = "LOOK", default_value = "mode13h")]
     look: LookArg,
     /// Directory searched first for ANCHORPT.DAT
-    #[arg(long, value_name = "DIR")]
+    #[arg(long, value_name = "DIR", value_parser = crate::scene::parse_existing_dir)]
     sidata: Option<PathBuf>,
     /// Draw each shape as its open model in the committed `data/open` (a `props/` row, else
     /// its shapes.csv catch-all box, lifted as scenery); a shape with neither keeps its geometry
@@ -592,6 +592,7 @@ fn draw_shapes(
                         distance: 0.0,
                         shadow_matrix: None,
                         shadow_only: false,
+                        culled: false,
                         light: ShadeLight::default(),
                         bank: AngleBank::REST,
                     }],
@@ -603,6 +604,7 @@ fn draw_shapes(
                     palette: PaletteControls::default(),
                     credits: None,
                     terrain_ranks: Vec::new(),
+                    paint_order: Vec::new(),
                     spin: stunt_core::scene::SpinClock::default(),
                 };
                 renderer

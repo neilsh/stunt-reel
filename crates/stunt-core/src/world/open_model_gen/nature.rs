@@ -1,25 +1,18 @@
 //! Generators for the scenery families of issue #1928 step 7 beyond buildings: flat ground pieces,
-//! trees and bushes, fences and walls, tunnel portals and bridges, each in a unit box.
+//! and tunnel portals, each in a unit box.
 
 use super::geometry::{SlopeAxis, hexahedron, sloped_slab};
-use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, prism, quad, tri};
+use super::{OpenModelMesh, Paint, cuboid, mark_paving, prism, quad, tri};
 
 #[cfg(test)]
 /// The flat ground pieces' generator names: each is one-sided quads on `y = 0`, wound upward,
 /// tiled without overlap so no two of its faces share a point of the plane.
 pub(super) const FLAT: &[&str] = &[
-    "flat:road",
-    "flat:road:4m",
-    "flat:highway",
-    "flat:road:diag",
-    "flat:road:diag2",
-    "flat:runways",
     "flat:coast",
     "flat:lake",
     "flat:fields",
     "flat:farm",
     "flat:patch:olive",
-    "flat:patch:grass",
     "flat:triangle:grey",
     "flat:triangle:olive",
     "flat:triangle:grass",
@@ -41,35 +34,16 @@ pub(super) const FLAT: &[&str] = &[
 ];
 
 #[cfg(test)]
-/// The solid generators: trees, bushes, fences, walls, tunnels and bridges.
+/// The solid generators: tunnels and other standing scenery.
 pub(super) const SOLID: &[&str] = &[
-    "bush:clump",
-    "fence:rail",
-    "fence:edge",
-    "wall:brick",
-    "wall:stone",
     "hedge",
-    "hedge:ell",
-    "arch",
-    "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:hill",
-    "bridge:deck",
-    "bridge:arch",
-    "bridge:arch:half",
-    "bridge:cable",
-    "bridge:cable:fall",
-    "bridge:hangers",
-    "bridge:hangers:up",
-    "bridge:truss",
-    "ramp",
     "hill:peak:sand",
-    "hill:peak:grass",
     "hill:peak:olive",
     "hill:corner:sand",
     "hill:corner:olive",
-    "hill:notch:sand",
     "hill:pass:sand",
     "hill:shelf:sand",
     "hill:spur:sand",
@@ -83,9 +57,7 @@ pub(super) const SOLID: &[&str] = &[
     "mound:fairway",
     "hedge:maze",
     "rock:grey",
-    "rock:stone",
     "cactus:green",
-    "tent:camo",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -98,9 +70,6 @@ const fn flat_paint(index: u8) -> Paint {
 }
 
 const ASPHALT: Paint = flat_paint(38);
-const MARKING: Paint = flat_paint(63);
-/// A road's centre dashes, softer than its solid lines.
-const DASH: Paint = flat_paint(47);
 const WATER: Paint = flat_paint(208);
 const SAND: Paint = flat_paint(88);
 const LAWN: Paint = flat_paint(196);
@@ -115,16 +84,6 @@ const LEAF: Paint = Paint {
     bright: 14,
 };
 
-const TIMBER: Paint = Paint {
-    base: 64,
-    dim: 4,
-    bright: 14,
-};
-const BRICK: Paint = Paint {
-    base: 144,
-    dim: 0,
-    bright: 6,
-};
 const STONE: Paint = Paint {
     base: 0,
     dim: 5,
@@ -151,27 +110,6 @@ const OLIVE_HILL: Paint = Paint {
     dim: 1,
     bright: 7,
 };
-const STEEL: Paint = Paint {
-    base: 32,
-    dim: 4,
-    bright: 18,
-};
-const GIRDER: Paint = Paint {
-    base: 136,
-    dim: 2,
-    bright: 7,
-};
-const CABLE: Paint = Paint {
-    base: 16,
-    dim: 2,
-    bright: 10,
-};
-pub(super) const ROADBED: Paint = Paint {
-    base: 32,
-    dim: 2,
-    bright: 10,
-};
-
 /// Towel stripes (issue #2056): the red ramp, unshaded.
 const TOWEL_RED: Paint = flat_paint(20);
 
@@ -181,28 +119,15 @@ const TOWEL_YELLOW: Paint = Paint {
     dim: 20,
     bright: 30,
 };
-/// Cloud puffs (issue #2056): the grey ramp's top, white under the island palette.
-const CLOUD: Paint = Paint {
-    base: 0,
-    dim: 12,
-    bright: 15,
-};
 
 /// The mesh of generator `name` from this module, if it is one.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     Some(match name {
-        "flat:road" => flat_road(),
-        "flat:road:4m" => flat_road_4m(),
-        "flat:highway" => flat_highway(),
-        "flat:road:diag" => flat_strip(&[[0.06, 0.06], [0.94, 0.94]], 0.16, ASPHALT),
-        "flat:road:diag2" => flat_strip(&[[0.94, 0.06], [0.06, 0.94]], 0.16, ASPHALT),
-        "flat:runways" => flat_runways(),
         "flat:coast" => flat_bands(&[(0.4, WATER), (0.55, SAND), (1.0, LAWN)]),
         "flat:lake" => flat_lake(),
         "flat:fields" => flat_fields(),
         "flat:farm" => flat_farm(),
         "flat:patch:olive" => flat_octagon(SCRUB),
-        "flat:patch:grass" => flat_octagon(LAWN),
         "flat:triangle:grey" => flat_triangle(ASPHALT),
         "flat:triangle:olive" => flat_triangle(SCRUB),
         "flat:triangle:grass" => flat_triangle(LAWN),
@@ -213,33 +138,14 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "flat:fill:water" => flat_bands(&[(1.0, WATER)]),
         "flat:fill:olive" => flat_bands(&[(1.0, SCRUB)]),
         "flat:fill:dark" => flat_bands(&[(1.0, DARK_GREEN)]),
-        "bush:clump" => bush_clump(),
-        "fence:rail" => fence_rail(),
-        "fence:edge" => fence_edge(),
-        "wall:brick" => wall(BRICK),
-        "wall:stone" => wall(STONE),
         "hedge" => hedge(),
-        "hedge:ell" => hedge_ell(),
-        "arch" => arch(STONE),
-        "arch:tan" => arch(super::WALL_TAN),
         "tunnel:mountain" => tunnel_mountain(false),
         "tunnel:mountain2" => tunnel_mountain(true),
         "tunnel:hill" => tunnel_hill(),
-        "bridge:deck" => bridge_deck(),
-        "bridge:arch" => bridge_arch(false),
-        "bridge:arch:half" => bridge_arch(true),
-        "bridge:cable" => bridge_cable(false),
-        "bridge:cable:fall" => bridge_cable(true),
-        "bridge:hangers" => bridge_hangers(false),
-        "bridge:hangers:up" => bridge_hangers(true),
-        "bridge:truss" => bridge_truss(),
-        "ramp" => ramp(),
         "hill:peak:sand" => hill_peak(HILL_SAND),
-        "hill:peak:grass" => hill_peak(GRASS_HILL),
         "hill:peak:olive" => hill_peak(OLIVE_HILL),
         "hill:corner:sand" => hill_corner(HILL_SAND),
         "hill:corner:olive" => hill_corner(OLIVE_HILL),
-        "hill:notch:sand" => hill_notch(HILL_SAND),
         "hill:pass:sand" => mirror_x(hill_pass(HILL_SAND)),
         "hill:spur:sand" => hill_spur(HILL_SAND),
         "hill:mesa:step" => mirror_x(mesa_step(HILL_SAND)),
@@ -261,11 +167,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "mound:fairway" => mound(GRASS_HILL),
         "hedge:maze" => hedge_maze(),
         "rock:grey" => rock(),
-        "rock:stone" => rock_in(super::WALL_GREY),
         "cactus:green" => cactus(),
-        "tent:camo" => tent(),
-        "blocks:stone" => blocks(STONE),
-        "cloud:bank" => cloud_bank(),
         _ => return None,
     })
 }
@@ -297,69 +199,6 @@ fn ground_tri(mesh: &mut OpenModelMesh, a: [f32; 2], b: [f32; 2], c: [f32; 2], p
     if paint == ASPHALT {
         mark_paving(mesh, first);
     }
-}
-
-/// The road along `x`: two lanes either side of a dashed centre line.
-fn flat_road() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    ground(&mut mesh, [0.0, 0.0], [1.0, 0.47], ASPHALT);
-    ground(&mut mesh, [0.0, 0.53], [1.0, 1.0], ASPHALT);
-    dashes(&mut mesh, 0.47, 0.53, 8, DASH);
-    mesh
-}
-
-/// A 4 m road square (issue #2481): its centre line four thin dashes along `x`, about the
-/// game's metre spacing, so squares laid end to end read as a dashed lane line, not dots.
-fn flat_road_4m() -> OpenModelMesh {
-    let (z0, z1) = (0.485, 0.515);
-    let mut mesh = OpenModelMesh::default();
-    ground(&mut mesh, [0.0, 0.0], [1.0, z0], ASPHALT);
-    ground(&mut mesh, [0.0, z1], [1.0, 1.0], ASPHALT);
-    let step = 0.25;
-    for i in 0..4u8 {
-        let x = step * f32::from(i);
-        let (a, b) = (x + 0.2 * step, x + 0.8 * step);
-        ground(&mut mesh, [x, z0], [a, z1], ASPHALT);
-        ground(&mut mesh, [a, z0], [b, z1], DASH);
-        ground(&mut mesh, [b, z0], [x + step, z1], ASPHALT);
-    }
-    mesh
-}
-
-/// Appends `count` dashes of `paint` along `x` between `z0` and `z1`, asphalt between them.
-fn dashes(mesh: &mut OpenModelMesh, z0: f32, z1: f32, count: u8, paint: Paint) {
-    let step = 1.0 / f32::from(count);
-    for i in 0..count {
-        let x = step * f32::from(i);
-        ground(mesh, [x, z0], [x + step * 0.5, z1], paint);
-        ground(mesh, [x + step * 0.5, z0], [x + step, z1], ASPHALT);
-    }
-}
-
-/// The dual carriageway along `x`: two dashed roadways either side of a grass median.
-fn flat_highway() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for (z0, z1) in [(0.0f32, 0.42), (0.58, 1.0)] {
-        let mid = z0.midpoint(z1);
-        ground(&mut mesh, [0.0, z0], [1.0, mid - 0.02], ASPHALT);
-        ground(&mut mesh, [0.0, mid + 0.02], [1.0, z1], ASPHALT);
-        dashes(&mut mesh, mid - 0.02, mid + 0.02, 6, DASH);
-    }
-    ground(&mut mesh, [0.0, 0.42], [1.0, 0.58], LAWN);
-    mesh
-}
-
-/// Two parallel runways along `x`, each with a dashed centre line.
-fn flat_runways() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for (z0, z1) in [(0.0f32, 0.3), (0.55, 0.85)] {
-        let mid = z0.midpoint(z1);
-        ground(&mut mesh, [0.0, z0], [1.0, mid - 0.015], ASPHALT);
-        ground(&mut mesh, [0.0, mid + 0.015], [1.0, z1], ASPHALT);
-        dashes(&mut mesh, mid - 0.015, mid + 0.015, 10, MARKING);
-    }
-    ground(&mut mesh, [0.0, 0.95], [1.0, 1.0], ASPHALT);
-    mesh
 }
 
 /// Bands across `z`, each running to its listed `z` from the last.
@@ -457,44 +296,6 @@ fn flat_triangle(paint: Paint) -> OpenModelMesh {
     mesh
 }
 
-/// A strip of `width` along `line`, one quad per segment.
-fn flat_strip(line: &[[f32; 2]], width: f32, paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let half = width * 0.5;
-    let at = |i: usize| {
-        line.get(i.min(line.len().saturating_sub(1)))
-            .copied()
-            .unwrap_or_default()
-    };
-    let side = |i: usize| -> [f32; 2] {
-        let (prev, next) = (at(i.saturating_sub(1)), at(i.saturating_add(1)));
-        let [dx, dz] = [next[0] - prev[0], next[1] - prev[1]];
-        let len = dx.hypot(dz).max(1e-6);
-        [-dz / len * half, dx / len * half]
-    };
-    for (i, pair) in line.windows(2).enumerate() {
-        let &[a, b] = pair else { continue };
-        let [sa, sb] = [side(i), side(i.saturating_add(1))];
-        let clamp = |[x, z]: [f32; 2]| [x.clamp(0.0, 1.0), z.clamp(0.0, 1.0)];
-        let a0 = clamp([a[0] - sa[0], a[1] - sa[1]]);
-        let a1 = clamp([a[0] + sa[0], a[1] + sa[1]]);
-        let b0 = clamp([b[0] - sb[0], b[1] - sb[1]]);
-        let b1 = clamp([b[0] + sb[0], b[1] + sb[1]]);
-        ground_tri(&mut mesh, a0, b0, b1, paint);
-        ground_tri(&mut mesh, a0, b1, a1, paint);
-    }
-    mesh
-}
-
-/// Three rounded bushes of different heights.
-fn bush_clump() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.32, 0.38), 0.32, 0.0, 1.0, 8, LEAF);
-    prism(&mut mesh, (0.7, 0.32), 0.3, 0.0, 0.75, 8, LEAF);
-    prism(&mut mesh, (0.62, 0.72), 0.28, 0.0, 0.6, 8, LEAF);
-    mesh
-}
-
 /// The boulder's eight corners, indexed as a [`hexahedron`]'s: the low ring then the high one,
 /// with fixed offsets that keep its silhouette irregular.
 const BOULDER: [[f32; 3]; 8] = [
@@ -543,86 +344,10 @@ pub(super) fn cactus() -> OpenModelMesh {
     mesh
 }
 
-/// The tent's wall height as a share of its total height.
-const TENT_WALL: f32 = 0.62;
-
-/// A low tan tent: a wide box body under a shallow pitched roof, in the unit box.
-pub(super) fn tent() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(
-        &mut mesh,
-        [0.0, 0.0, 0.0],
-        [1.0, TENT_WALL, 1.0],
-        super::WALL_TAN,
-    );
-    gable_roof(
-        &mut mesh,
-        [0.0, TENT_WALL, 0.0],
-        [1.0, 1.0, 1.0],
-        super::WALL_TAN,
-    );
-    mesh
-}
-
-/// A post-and-rail fence along `x`: nine posts and two rails.
-fn fence_rail() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for i in 0..9u8 {
-        let x = f32::from(i) / 8.0;
-        let (x0, x1) = ((x - 0.01).max(0.0), (x + 0.01).min(1.0));
-        cuboid(&mut mesh, [x0, 0.0, 0.0], [x1, 1.0, 1.0], TIMBER);
-    }
-    for (y0, y1) in [(0.4, 0.5), (0.8, 0.9)] {
-        cuboid(&mut mesh, [0.0, y0, 0.3], [1.0, y1, 0.7], TIMBER);
-    }
-    mesh
-}
-
-/// A post-and-rail fence along the `z = 0` edge of its box, the rest of the box open.
-fn fence_edge() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for i in 0..5u8 {
-        let x = f32::from(i) / 4.0;
-        let (x0, x1) = ((x - 0.02).max(0.0), (x + 0.02).min(1.0));
-        cuboid(&mut mesh, [x0, 0.0, 0.0], [x1, 1.0, 0.04], TIMBER);
-    }
-    for (y0, y1) in [(0.4, 0.5), (0.8, 0.9)] {
-        cuboid(&mut mesh, [0.0, y0, 0.01], [1.0, y1, 0.03], TIMBER);
-    }
-    // A pin at the far corner keeps the mesh's extent the whole box, so the fit does not stretch it.
-    cuboid(&mut mesh, [0.98, 0.0, 0.98], [1.0, 0.02, 1.0], TIMBER);
-    mesh
-}
-
-/// A wall along `x` with a coping on top.
-fn wall(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.1], [1.0, 0.92, 0.9], paint);
-    cuboid(&mut mesh, [0.0, 0.92, 0.0], [1.0, 1.0, 1.0], paint);
-    mesh
-}
-
 /// A clipped hedge along `x`.
 fn hedge() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], LEAF);
-    mesh
-}
-
-/// A thin hedge along the `x = 0` and `z = 1` edges of its box: an L.
-fn hedge_ell() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.12, 1.0, 1.0], LEAF);
-    cuboid(&mut mesh, [0.0, 0.0, 0.88], [1.0, 1.0, 1.0], LEAF);
-    mesh
-}
-
-/// A gateway arch along `x` in `paint`: two piers and a lintel, open under the lintel.
-fn arch(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.2, 1.0, 1.0], paint);
-    cuboid(&mut mesh, [0.8, 0.0, 0.0], [1.0, 1.0, 1.0], paint);
-    cuboid(&mut mesh, [0.2, 0.6, 0.0], [0.8, 1.0, 1.0], paint);
     mesh
 }
 
@@ -733,162 +458,6 @@ fn tunnel_hill() -> OpenModelMesh {
     slab(far, 1.0, 0.0);
     slab(near, 0.5, top);
     slab(0.5, far, top);
-    mesh
-}
-
-/// A deck along `x` on its own thickness, with a low parapet each side.
-fn bridge_deck() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.7, 1.0], ROADBED);
-    cuboid(&mut mesh, [0.0, 0.7, 0.0], [1.0, 1.0, 0.06], STEEL);
-    cuboid(&mut mesh, [0.0, 0.7, 0.94], [1.0, 1.0, 1.0], STEEL);
-    mesh
-}
-
-/// Appends a closed slab of `thickness` in `y` under the polyline `points` (`x`, `y`) across
-/// `z0..z1`.
-fn push_curve(
-    mesh: &mut OpenModelMesh,
-    points: &[[f32; 2]],
-    thickness: f32,
-    (z0, z1): (f32, f32),
-    paint: Paint,
-) {
-    for pair in points.windows(2) {
-        let &[[ax, ay], [bx, by]] = pair else {
-            continue;
-        };
-        sloped_slab(
-            mesh,
-            SlopeAxis::X,
-            [ax, bx],
-            [z0, z1],
-            [ay, by],
-            thickness,
-            paint,
-        );
-    }
-}
-
-/// Points on an arch along `x` from `(0, low)` up to `(0.5, 1)` and back to `(1, low)`.
-fn arch_points(low: f32, sag: bool) -> [[f32; 2]; 9] {
-    let mut points = [[0.0; 2]; 9];
-    for (i, point) in points.iter_mut().enumerate() {
-        #[expect(clippy::cast_precision_loss, reason = "i is below 9")]
-        let x = i as f32 / 8.0;
-        let bump = 1.0 - (2.0 * x - 1.0).powi(2);
-        let y = if sag {
-            1.0 - (1.0 - low) * bump
-        } else {
-            low + (1.0 - low) * bump
-        };
-        *point = [x, y];
-    }
-    points
-}
-
-/// A steel arch over a deck along `x`, with hangers from the arch to the deck; when `half`, only
-/// the arch's rising half, from the deck at `x = 0` to its crown at `x = 1`.
-fn bridge_arch(half: bool) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.06, 1.0], ROADBED);
-    let along = |x: f32| if half { x * 0.5 } else { x };
-    let points = arch_points(0.06, false);
-    let points: Vec<[f32; 2]> = if half {
-        // The rising half of the full arch, stretched over the whole length.
-        points.iter().take(5).map(|&[x, y]| [x * 2.0, y]).collect()
-    } else {
-        points.to_vec()
-    };
-    for (z0, z1) in [(0.0, 0.08), (0.92, 1.0)] {
-        push_curve(&mut mesh, &points, 0.06, (z0, z1), GIRDER);
-        for i in 1..8u8 {
-            let x = f32::from(i) / 8.0;
-            let top = 0.06 + 0.94 * (1.0 - (2.0 * along(x) - 1.0).powi(2)) - 0.06;
-            if top > 0.08 {
-                cuboid(
-                    &mut mesh,
-                    [x - 0.005, 0.06, z0 + 0.03],
-                    [x + 0.005, top, z1 - 0.03],
-                    GIRDER,
-                );
-            }
-        }
-    }
-    mesh
-}
-
-/// Half a main cable's sag along `x`, from a tower top at `x = 0` down to mid-span at `x = 1`;
-/// when `fall`, mirrored so the tower top is at `x = 1`.
-fn bridge_cable(fall: bool) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let points: Vec<[f32; 2]> = arch_points(0.04, true)
-        .iter()
-        .take(5)
-        .map(|&[x, y]| {
-            if fall {
-                [1.0 - x * 2.0, y]
-            } else {
-                [x * 2.0, y]
-            }
-        })
-        .collect();
-    push_curve(&mut mesh, &points, 0.04, (0.0, 1.0), STEEL);
-    mesh
-}
-
-/// A sloping cable along `x` from `y = 1` at `x = 0` down to `y = 0.3` (rising instead when `up`),
-/// with hangers to `y = 0`.
-fn bridge_hangers(up: bool) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let cable = |x: f32| if up { 0.3 + 0.7 * x } else { 1.0 - 0.7 * x };
-    push_curve(
-        &mut mesh,
-        &[[0.0, cable(0.0)], [1.0, cable(1.0)]],
-        0.04,
-        (0.0, 1.0),
-        CABLE,
-    );
-    for i in 0..=6u8 {
-        let x = f32::from(i) / 6.0;
-        let (x0, x1) = ((x - 0.006).max(0.0), (x + 0.006).min(1.0));
-        cuboid(&mut mesh, [x0, 0.0, 0.3], [x1, cable(x) - 0.04, 0.7], CABLE);
-    }
-    mesh
-}
-
-/// A truss along `x`: a deck, top chords and diagonals in a box frame.
-fn bridge_truss() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.25, 1.0], ROADBED);
-    for (z0, z1) in [(0.0, 0.05), (0.95, 1.0)] {
-        cuboid(&mut mesh, [0.0, 0.92, z0], [1.0, 1.0, z1], GIRDER);
-        for i in 0..=8u8 {
-            let x = f32::from(i) / 8.0;
-            let (x0, x1) = ((x - 0.008).max(0.0), (x + 0.008).min(1.0));
-            cuboid(&mut mesh, [x0, 0.25, z0], [x1, 0.92, z1], GIRDER);
-        }
-    }
-    mesh
-}
-
-/// An earth ramp along `x` from the ground at `x = 0` to full height at `x = 1`, its top the
-/// middle of its width.
-fn ramp() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    hexahedron(
-        &mut mesh,
-        |i, j, k| {
-            let x = if i { 1.0 } else { 0.0 };
-            match (j, k) {
-                (false, false) => [x, 0.0, 0.0],
-                (false, true) => [x, 0.0, 1.0],
-                (true, false) => [x, if i { 1.0 } else { 0.02 }, 0.3],
-                (true, true) => [x, if i { 1.0 } else { 0.02 }, 0.7],
-            }
-        },
-        LEAF,
-    );
     mesh
 }
 
@@ -1103,38 +672,6 @@ fn hill_corner(paint: Paint) -> OpenModelMesh {
     mesh
 }
 
-/// The notch of [`hill_notch`] across `x` and its floor up `y`, as shares of the box.
-const HILL_NOTCH: (f32, f32, f32) = (0.4, 0.6, 0.7);
-
-/// A ridge along `x` whose sides fall to the box's `x` ends, cut by a notch along `z`
-/// ([`HILL_NOTCH`]) that a road runs through (issue #1966).
-fn hill_notch(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let (left, right, floor) = HILL_NOTCH;
-    let height = |x: f32| (0.3 + 0.7 * (1.0 - (2.0 * x - 1.0).abs()) * 2.0).min(1.0);
-    let mut slab = |x0: f32, x1: f32, cap: Option<f32>| {
-        hexahedron(
-            &mut mesh,
-            |i, j, k| {
-                let x = if i { x1 } else { x0 };
-                let y = if j {
-                    cap.unwrap_or_else(|| height(x))
-                } else {
-                    0.0
-                };
-                [x, y, if k { 1.0 } else { 0.0 }]
-            },
-            paint,
-        );
-    };
-    slab(0.0, 0.2, None);
-    slab(0.2, left, None);
-    slab(left, right, Some(floor));
-    slab(right, 0.8, None);
-    slab(0.8, 1.0, None);
-    mesh
-}
-
 /// Five stripes along `x`, alternating `a` and `b`: a beach towel or mat (issue #2056).
 fn flat_stripes(a: Paint, b: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -1312,51 +849,6 @@ fn hedge_maze() -> OpenModelMesh {
     wall(0.75 - T, 0.25, 0.75, 0.75);
     wall(0.25 + T, 0.25, 0.75 - T, 0.25 + T);
     wall(0.45, 0.45, 0.55, 0.55);
-    mesh
-}
-
-/// A three by four grid of small blocks across the box floor.
-fn blocks(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for i in 0..3u8 {
-        for k in 0..4u8 {
-            let x = f32::from(i) * 0.4;
-            let z = f32::from(k) * 0.3;
-            cuboid(&mut mesh, [x, 0.0, z], [x + 0.2, 1.0, z + 0.1], paint);
-        }
-    }
-    mesh
-}
-
-/// Puffs of a cloud bank (issue #2056) as `(x0, x1, y0, y1)` in the unit box, each full depth.
-const CLOUD_PUFFS: [(f32, f32, f32, f32); 5] = [
-    (0.0, 0.26, 0.35, 0.6),
-    (0.18, 0.46, 0.25, 0.8),
-    (0.38, 0.66, 0.2, 1.0),
-    (0.58, 0.84, 0.3, 0.75),
-    (0.76, 1.0, 0.4, 0.62),
-];
-
-/// A cloud bank across `x`: overlapping white puffs, tallest in the middle.
-fn cloud_bank() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for (x0, x1, y0, y1) in CLOUD_PUFFS {
-        // Each puff narrows toward its top, so its sides catch the light.
-        let inset = (x1 - x0) * 0.15;
-        hexahedron(
-            &mut mesh,
-            |i, j, k| {
-                let x = match (i, j) {
-                    (false, false) => x0,
-                    (true, false) => x1,
-                    (false, true) => x0 + inset,
-                    (true, true) => x1 - inset,
-                };
-                [x, if j { y1 } else { y0 }, if k { 1.0 } else { 0.0 }]
-            },
-            CLOUD,
-        );
-    }
     mesh
 }
 
@@ -1580,21 +1072,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hanger_cables_slope_down_or_up_along_x() {
-        let top_at = |up: bool, x: f32| {
-            bridge_hangers(up)
-                .triangles
-                .iter()
-                .flat_map(|(corners, _)| corners.iter())
-                .filter(|c| (c[0] - x).abs() < 1e-6)
-                .map(|c| c[1])
-                .fold(0.0f32, f32::max)
-        };
-        assert!(top_at(false, 0.0) > top_at(false, 1.0));
-        assert!(top_at(true, 0.0) < top_at(true, 1.0));
-    }
-
-    #[test]
     fn every_name_has_a_mesh_and_ground_pieces_lie_flat() {
         for &name in FLAT.iter().chain(SOLID) {
             let mesh = mesh(name).expect(name);
@@ -1620,21 +1097,6 @@ mod tests {
                     paint.base
                 );
             }
-        }
-    }
-
-    #[test]
-    fn the_hill_notch_is_open_along_its_length() {
-        let (left, right, floor) = HILL_NOTCH;
-        let (x, y) = (left.midpoint(right), floor.midpoint(1.0));
-        for ([a, b, c], _) in &mesh("hill:notch:sand").expect("notch").triangles {
-            // Seen along z, no face may cover the notch's centre.
-            let d = |p: &[f32; 3], q: &[f32; 3]| {
-                (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])
-            };
-            let (s0, s1, s2) = (d(a, b), d(b, c), d(c, a));
-            let inside = (s0 > 0.0 && s1 > 0.0 && s2 > 0.0) || (s0 < 0.0 && s1 < 0.0 && s2 < 0.0);
-            assert!(!inside, "{a:?} {b:?} {c:?} blocks the notch");
         }
     }
 
@@ -1744,25 +1206,6 @@ mod tests {
                 assert!(!inside, "{a:?} {b:?} {c:?} blocks the bore at {p:?}");
             }
         }
-    }
-
-    #[test]
-    fn the_cloud_bank_fills_its_box() {
-        let mesh = mesh("cloud:bank").expect("cloud:bank");
-        let corners: Vec<[f32; 3]> = mesh.triangles.iter().flat_map(|(c, _)| *c).collect();
-        assert!(corners.iter().flatten().all(|v| (0.0..=1.0).contains(v)));
-        let span = |axis: usize| {
-            let (lo, hi) = corners.iter().fold((1.0f32, 0.0f32), |(lo, hi), c| {
-                (lo.min(c[axis]), hi.max(c[axis]))
-            });
-            hi - lo
-        };
-        assert!(
-            span(0) >= 0.9 && span(2) >= 0.9,
-            "x {} z {}",
-            span(0),
-            span(2)
-        );
     }
 
     #[test]

@@ -5,6 +5,7 @@ use std::fmt;
 use std::str::FromStr;
 use stunt_audio::music::Songs;
 use stunt_audio::sound::{SoundBank, cued_res_sounds};
+use stunt_core::contracts::CameraTransform;
 use stunt_core::contracts::palette::MODE_13H_PALETTE;
 use stunt_core::credits::{ClipRect, CreditLines, draw_credits};
 use stunt_core::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline};
@@ -15,8 +16,8 @@ use stunt_core::island_palette::IslandPalette;
 
 use stunt_core::link::{SHAPE_INDEX_LIMIT, shape_chunks};
 use stunt_core::scene::{
-    DetailSource, DetailWindow, DetailWorld, FilmScene, SceneInputs, SceneReport, ShapeNames,
-    ShapeSource, WorldFrom,
+    DetailSource, DetailWindow, DetailWorld, FilmScene, PlacedIsland, SceneInputs, SceneReport,
+    ShapeNames, ShapeSource, WorldFrom, WorldSource,
 };
 use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::{PropOpenModel, SceneryTree, World};
@@ -330,27 +331,35 @@ impl Kit {
     }
 
     /// The [`SceneInputs`] both archive- and game-drawn films share: the kit island's
-    /// anchors and scenery tree, no film bytes or map of their own, and the look's scenery
-    /// detail and paint-actors choice; only `shapes` and the stand-in `open_model_props`
-    /// differ between them.
+    /// anchors and scenery tree, no film bytes or map of their own, and the look's
+    /// paint-actors choice; only `shapes`, the stand-in `open_model_props` and the
+    /// `scenery_detail` differ between loads.
     fn inputs<'a>(
         &'a self,
         look: PlayerLook,
+        scenery_detail: u8,
         shapes: ShapeSource<'a>,
         open_model_props: Option<&'a [PropOpenModel]>,
     ) -> SceneInputs<'a> {
+        let stand_ins = open_model_props.map(|props| {
+            let arc: std::sync::Arc<dyn stunt_core::world::ShapeStandIns> =
+                std::sync::Arc::new(stunt_core::world::OpenModelStandIns {
+                    actors: Some(props.to_vec()),
+                    ..stunt_core::world::OpenModelStandIns::default()
+                });
+            arc
+        });
         SceneInputs {
             film: &[],
             shapes: Some(shapes),
             anchors: Some(&self.island.anchor_table),
-            map: None,
-            scenery: Some(SceneryTree::Image(&self.island.tree)),
-            scenery_detail: look.scenery_detail(),
+            world: WorldSource::Placed(PlacedIsland {
+                scenery: Some(SceneryTree::Image(&self.island.tree)),
+                scenery_detail,
+                ..PlacedIsland::default()
+            }),
             paint_actors: look == PlayerLook::Classic,
-            open_models: None,
-            open_model_props,
-            open_model_scenery: &[],
-            open_hills: &[],
+            stand_ins,
         }
     }
 
@@ -424,6 +433,28 @@ impl Kit {
         source.build(scenery, None, window, detail)
     }
 
+    /// The world a flight of the film `flm` from `at` draws, to swap into its loaded scene:
+    /// classic-detail scenery seen from the film's cameras and from all round `at`.
+    ///
+    /// `None` for [`FilmShapes::Archive`], whose shapes are only those the film saw.
+    ///
+    /// # Errors
+    /// As [`Self::scene`].
+    pub fn flight_world(
+        &self,
+        flm: &[u8],
+        shapes: FilmShapes<'_>,
+        look: PlayerLook,
+        at: [f32; 3],
+    ) -> Result<Option<DetailWorld>, PlayerError> {
+        if matches!(shapes, FilmShapes::Archive(_)) {
+            return Ok(None);
+        }
+        let world = WorldFrom::Around(flight_cameras(at));
+        let (scene, _source) = self.build_scene(flm, shapes, look, true, world)?;
+        Ok(scene.into_detail_world())
+    }
+
     fn build_scene(
         &self,
         flm: &[u8],
@@ -435,7 +466,12 @@ impl Kit {
         // Only a load that keeps a detail source takes a world; its source is dropped when
         // the look has no finer detail.
         let takes_world = windowed || matches!(world, WorldFrom::Resident(_));
-        let source_detail = takes_world.then(|| look.scenery_detail());
+        // A flight's world is at classic detail in every look, as is its choice of shapes: a
+        // grid walked at a finer detail would decode far more than the world places.
+        let source_detail = takes_world.then(|| match world {
+            WorldFrom::Around(_) => 1,
+            _ => look.scenery_detail(),
+        });
         let scenery_detail = if windowed { 1 } else { look.scenery_detail() };
         let film_error = |error: &dyn fmt::Display| PlayerError::Film(error.to_string());
         let load = |timeline, inputs: &SceneInputs<'_>, world| match source_detail {
@@ -449,10 +485,7 @@ impl Kit {
                 let timeline = FilmTimeline::from_bytes_within(flm, self.film_limit)
                     .and_then(FilmTimeline::within_limit)
                     .map_err(|e| film_error(&e))?;
-                let inputs = SceneInputs {
-                    scenery_detail,
-                    ..self.inputs(look, ShapeSource::Archive(all), None)
-                };
+                let inputs = self.inputs(look, scenery_detail, ShapeSource::Archive(all), None);
                 let (scene, source) = load(timeline, &inputs, world).map_err(|e| film_error(&e))?;
                 (scene.drawn_only(), source)
             }
@@ -470,10 +503,12 @@ impl Kit {
                     .map(|actor| actor.shape_id)
                     .collect();
                 let actors = models.actors_among(|id| in_film.contains(&id));
-                let inputs = SceneInputs {
+                let inputs = self.inputs(
+                    look,
                     scenery_detail,
-                    ..self.inputs(look, ShapeSource::Res(&regions), Some(&actors))
-                };
+                    ShapeSource::Res(&regions),
+                    Some(&actors),
+                );
                 let (scene, source) = load(timeline, &inputs, world).map_err(|e| film_error(&e))?;
                 let scene = scene
                     .drawn_only()
@@ -510,13 +545,49 @@ impl Kit {
             }
         };
         let scene = scene.with_font(self.font.clone());
-        let scene = if look == PlayerLook::Modern {
+        let scene = if look.is_modern() {
             scene.with_blasts().with_smoke().with_impacts()
         } else {
             scene
         };
         Ok((scene, source))
     }
+}
+
+/// Metres between the cameras a flight's world is seen from.
+const FLIGHT_GRID_STEP: f32 = 500.0;
+/// Cameras of that grid between the takeover and its edge.
+const FLIGHT_GRID_RINGS: i16 = 12;
+/// How high over sea level they stand, in metres.
+const FLIGHT_GRID_HEIGHT: f32 = 100.0;
+/// Half the side of the square about the origin outside which the island has nothing to see.
+const ISLAND_HALF_SIDE: f32 = 9_000.0;
+
+/// The cameras a flight from `at` adds to the film's: a level one at each point of a grid
+/// within 6 km of `at` and over the island.
+fn flight_cameras(at: [f32; 3]) -> Vec<CameraTransform> {
+    let [x, _, z] = at;
+    let reach = f32::from(FLIGHT_GRID_RINGS) * FLIGHT_GRID_STEP;
+    let steps = -FLIGHT_GRID_RINGS..=FLIGHT_GRID_RINGS;
+    steps
+        .clone()
+        .flat_map(|i| steps.clone().map(move |k| (i, k)))
+        .map(|(i, k)| {
+            (
+                f32::from(i) * FLIGHT_GRID_STEP,
+                f32::from(k) * FLIGHT_GRID_STEP,
+            )
+        })
+        .filter(|&(dx, dz)| dx.hypot(dz) <= reach)
+        .map(|(dx, dz)| [x + dx, FLIGHT_GRID_HEIGHT, z + dz])
+        .filter(|&[x, _, z]| x.abs() <= ISLAND_HALF_SIDE && z.abs() <= ISLAND_HALF_SIDE)
+        .map(|eye| CameraTransform {
+            eye,
+            target: [eye[0], eye[1], eye[2] - 1_000.0],
+            cut_from_previous: true,
+            ..CameraTransform::default()
+        })
+        .collect()
 }
 
 /// `VDATA.BIN` from `source`, if it is there and reads as a timbre bank.
@@ -651,13 +722,16 @@ pub fn credits_rgba(font: &PFont, island: Option<&IslandPalette>, lines: &Credit
     rgba
 }
 
-/// The player's three looks.
+/// The player's looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerLook {
     /// The game's own Mode 13h look.
     Classic,
-    /// The modern look with `stuntreel --look modern`'s default finish.
+    /// The modern look with `stuntreel --look modern`'s default finish, faint cel shading
+    /// included.
     Modern,
+    /// The modern look without cel shading (`stuntreel --look modern --no-cel`).
+    Smooth,
     /// The diagnostic look, objects labelled.
     Diagnostic,
 }
@@ -702,11 +776,12 @@ impl fmt::Display for Quality {
 impl FromStr for PlayerLook {
     type Err = String;
 
-    /// The look named `name` (`classic`, `modern` or `diagnostic`).
+    /// The look named `name` (`classic`, `modern`, `smooth` or `diagnostic`).
     fn from_str(name: &str) -> Result<Self, Self::Err> {
         match name {
             "classic" => Ok(Self::Classic),
             "modern" => Ok(Self::Modern),
+            "smooth" => Ok(Self::Smooth),
             "diagnostic" => Ok(Self::Diagnostic),
             _ => Err(format!("unknown look {name:?}")),
         }
@@ -719,16 +794,23 @@ impl fmt::Display for PlayerLook {
         f.write_str(match self {
             Self::Classic => "classic",
             Self::Modern => "modern",
+            Self::Smooth => "smooth",
             Self::Diagnostic => "diagnostic",
         })
     }
 }
 
 impl PlayerLook {
+    /// Whether this is the modern look, with cel shading or without.
+    #[must_use]
+    pub fn is_modern(self) -> bool {
+        matches!(self, Self::Modern | Self::Smooth)
+    }
+
     /// How many times `PLAYONE`'s scenery detail this look draws.
     #[must_use]
     pub fn scenery_detail(self) -> u8 {
-        if self == Self::Modern {
+        if self.is_modern() {
             MODERN_SCENERY_DETAIL
         } else {
             1
@@ -740,16 +822,18 @@ impl PlayerLook {
     /// effects, and `sun` its time of day; the classic and diagnostic looks ignore both.
     #[must_use]
     pub fn options(self, quality: Quality, sun: SunPreset) -> RenderOptions {
-        let modern = self == Self::Modern;
+        let modern = self.is_modern();
+        let cel = self == Self::Modern;
         let mut options = RenderOptions {
             look: match self {
                 Self::Classic => Look::Mode13h,
-                Self::Modern => Look::Modern,
+                Self::Modern | Self::Smooth => Look::Modern,
                 Self::Diagnostic => Look::Diagnostic,
             },
             effects: ModernEffects {
                 grade: modern,
-                vignette: modern,
+                vignette: modern && !cel,
+                cel,
                 detail: modern,
                 antialias: modern,
                 bloom: modern,
@@ -803,6 +887,7 @@ mod tests {
     fn looks_parse_by_name() {
         assert_eq!("classic".parse(), Ok(PlayerLook::Classic));
         assert_eq!("modern".parse(), Ok(PlayerLook::Modern));
+        assert_eq!("smooth".parse(), Ok(PlayerLook::Smooth));
         assert_eq!("diagnostic".parse(), Ok(PlayerLook::Diagnostic));
         assert_eq!(
             "Modern".parse::<PlayerLook>(),
@@ -876,6 +961,23 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn modern_is_cel_shaded_and_smooth_has_the_vignette_instead() {
+        let modern = PlayerLook::Modern.options(Quality::Standard, SunPreset::Film);
+        let smooth = PlayerLook::Smooth.options(Quality::Standard, SunPreset::Film);
+        assert!(modern.effects.cel && !modern.effects.vignette);
+        assert_eq!(smooth.look, Look::Modern);
+        assert_eq!(
+            smooth.effects,
+            ModernEffects {
+                cel: false,
+                vignette: true,
+                ..modern.effects
+            }
+        );
+        assert_eq!(PlayerLook::Smooth.scenery_detail(), MODERN_SCENERY_DETAIL);
     }
 
     #[test]
@@ -1411,5 +1513,106 @@ mod tests {
             Kit::from_zip(b"not a zip"),
             Err(PlayerError::Kit(_))
         ));
+    }
+
+    /// [`bare_kit`] whose island places one level-of-detail node `x` metres along `-X`: the
+    /// shape `0x0103` from afar, `0x0101` and `0x0102` from near.
+    fn kit_with_a_node(x: i16) -> Kit {
+        // The words of an `SP_LIST` over an `SP_POS`, an `SP_1NODE` and an `SP_LIST`, as a
+        // file holds them; `PLAYONE`'s own tree holds each link two bytes lower, in 16 bits.
+        let links = [2, 8, 13, 15, 16];
+        let x = i32::from(x);
+        let words: [i32; 22] = [
+            0, 20, 8, 0, 0, x, 0, 0, 18, 2, 0x0103, 10, 105, 28, 20, 36, 40, 0, 10, 0x0101, 10,
+            0x0102,
+        ];
+        let mut kit = bare_kit();
+        kit.island.tree = words
+            .iter()
+            .enumerate()
+            .skip(1)
+            .flat_map(|(i, &word)| {
+                let word = if links.contains(&i) { word - 2 } else { word };
+                u16::try_from(word).unwrap().to_le_bytes()
+            })
+            .collect();
+        kit
+    }
+
+    /// Game files with three triangles, the shapes `0x0101` to `0x0103`.
+    fn triangles() -> GameFiles {
+        let triangle = {
+            use stunt_core::sod::{OP_ID, OP_IPG, OP_POLYZ, OP_RETURN};
+            move |flags: u16| {
+                [
+                    OP_ID, 100, 0, flags, 0, OP_IPG, 8, 100, 50, 0, OP_POLYZ, 3, 0, 12, 24,
+                    OP_RETURN,
+                ]
+                .iter()
+                .flat_map(|w| w.to_le_bytes())
+                .collect::<Vec<u8>>()
+            }
+        };
+        let mut game = GameFiles::default();
+        let items = [triangle(0x0100), triangle(0), triangle(0)];
+        let items: Vec<&[u8]> = items.iter().map(Vec::as_slice).collect();
+        assert!(game.add("SHAPES.RES", res_file(0x01, &items)).unwrap());
+        game
+    }
+
+    fn placed_shapes(world: &World) -> BTreeSet<u16> {
+        world.placements.records.iter().map(|r| r.shape).collect()
+    }
+
+    #[test]
+    fn a_flight_world_places_what_stands_far_from_the_films_cameras() {
+        let kit = kit_with_a_node(7_000);
+        let models = bare_open_models();
+        let game = triangles();
+        let shapes = FilmShapes::Game {
+            game: &game,
+            models: &models,
+        };
+        let film = kit.scene(MINIMAL_FLM, shapes, PlayerLook::Classic).unwrap();
+        assert!(!placed_shapes(film.world().unwrap()).contains(&0x0101));
+        let at = [-7_000.0, 50.0, 0.0];
+        let [classic, modern] = [PlayerLook::Classic, PlayerLook::Modern].map(|look| {
+            kit.flight_world(MINIMAL_FLM, shapes, look, at)
+                .unwrap()
+                .expect("a world")
+        });
+        assert!(placed_shapes(&classic.world).contains(&0x0101));
+        assert_eq!(classic.world.placements, modern.world.placements);
+        let facing: Vec<u16> = classic.facing_shapes.iter().map(|(id, _)| *id).collect();
+        assert_eq!(facing, [0x0101]);
+    }
+
+    #[test]
+    fn a_flight_has_a_world_of_its_own_on_the_open_models_alone() {
+        let kit = bare_kit();
+        let models = bare_open_models();
+        let flight = |shapes| {
+            kit.flight_world(MINIMAL_FLM, shapes, PlayerLook::Modern, [0.0; 3])
+                .unwrap()
+        };
+        assert!(flight(FilmShapes::Open(&models)).is_some());
+        assert!(flight(FilmShapes::Archive(MINIMAL_ALL)).is_none());
+    }
+
+    #[test]
+    fn a_flights_cameras_cover_6_km_round_the_takeover_and_stay_over_the_island() {
+        let eyes = |at| -> Vec<[f32; 3]> { flight_cameras(at).iter().map(|c| c.eye).collect() };
+        let middle = eyes([100.0, 700.0, -200.0]);
+        assert!(middle.contains(&[100.0, 100.0, -200.0]));
+        assert!(middle.contains(&[6_100.0, 100.0, -200.0]));
+        assert!(middle.contains(&[100.0, 100.0, -6_200.0]));
+        assert!(!middle.contains(&[6_100.0, 100.0, 5_800.0]), "a corner");
+        assert_eq!(middle.len(), 441, "a disc 12 steps in radius");
+        let corner = eyes([8_800.0, 0.0, 8_800.0]);
+        assert!(corner.iter().all(|e| e[0] <= 9_000.0 && e[2] <= 9_000.0));
+        assert!(corner.len() < middle.len() / 2);
+        let camera = flight_cameras([0.0; 3])[0];
+        assert!(camera.cut_from_previous);
+        assert_eq!(camera.target[1], camera.eye[1], "level");
     }
 }

@@ -11,6 +11,9 @@ This supersedes the #2514 D2 note that the other 20 audit-fix families (the "res
 Amended 2026-12-22 (Neil): asked whether the flat roads in the frozen code may be marked where they stand, he chose "Yes, allow ground marks there" ([#3047](https://github.com/neilsh/stunt-reel/issues/3047#issuecomment-7969055542)).
 The first Decision bullet now allows a third kind of change, a ground mark.
 
+Amended 2026-12-24 (Neil): asked "Allow night glow on the control tower's old code?", Neil chose "Yes, allow night glow there" ([#3428](https://github.com/neilsh/stunt-reel/issues/3428#issuecomment-8031926163)).
+The first Decision bullet now allows a fourth kind of change, a night-gated glow.
+
 ## Context
 
 Non-plane procedural open-model generators are split between the legacy unit-box string dispatcher in `crates/stunt-core/src/world/open_model_gen/` (22,602 lines across 31 files at `90848a8d`, plus sibling `open_model_vehicle.rs` and `open_model_person.rs`) and the pure recipe crate `crates/stunt-gen/` (8,149 lines across 23 files under `src/` at `90848a8d`) that backs `data/open/packs/stunt-gen.toml`.
@@ -23,7 +26,7 @@ At the same time, moving 22k lines of legacy `open_model_gen` code directly into
   All new procedural open-model families, recipes, and reusable parts live in `crates/stunt-gen/` and ship as `[[recipe]]` rows in the `stunt-gen` pack, `data/open/packs/stunt-gen/<recipe>.toml` (one file per recipe since #2782).
   `crates/stunt-core/src/world/open_model_gen/` (with `open_model_vehicle.rs` and `open_model_person.rs`) is soft-frozen, enforced by review rather than a shrink-only CI gate.
   Any new or changed model shape for an open-model row, including a geometry fix to a shape a legacy generator already draws, is a `stunt-gen` recipe.
-  The legacy code keeps only three kinds of change: a data-only rebinding of a `data/open/props/` row to a generator name that already exists, a narrow defect fix that leaves every other user of that generator unchanged, and a ground mark (`GroundKind`) on faces a legacy generator already paints, changing no geometry, colour or row.
+  The legacy code keeps only four kinds of change: a data-only rebinding of a `data/open/props/` row to a generator name that already exists, a narrow defect fix that leaves every other user of that generator unchanged, a ground mark (`GroundKind`) on faces a legacy generator already paints, changing no geometry, colour or row, and a night-gated glow (`EmissiveMaterial::night`) on faces a legacy generator already paints, changing no geometry, colour or row, and no day frame.
 * **Keep legacy code out of `stunt-gen` and gate deletions on pack compatibility.**
   Legacy generators remain in `open_model_gen` until superseded by `stunt-gen` pack recipes and deleted in family-sized slices after passing the [Legacy Deletion Pack-Compatibility Checklist](../../work/2026-12/2627_stunt-gen-consolidation/plan.md#legacy-deletion-pack-compatibility-checklist) across `generated`, `stunt-gen`, default, and affected alternate pack orders (including `split`, `dress`, odd `yaw`, and axis tie-gate allowlists).
 * **Follow a `sand3d`-inspired, idiomatic Rust value API with explicit non-goals.**
@@ -40,7 +43,7 @@ At the same time, moving 22k lines of legacy `open_model_gen` code directly into
 * **Move `open_model_gen` into a `stunt-gen::legacy` module immediately.**
   Removes generator code from `stunt-core`, but brings 22k lines of unit-box string-dispatched patterns into `crates/stunt-gen/`, hurting agent context efficiency and blurring idioms.
 * **Add a shrink-only CI check forbidding edits to `open_model_gen`.**
-  Prevents accidental additions mechanically, but blocks the rebinding, narrow defect fixes and ground marks the soft-freeze still allows and creates friction when cleaning up shared legacy helpers.
+  Prevents accidental additions mechanically, but blocks the rebinding, narrow defect fixes, ground marks and night glows the soft-freeze still allows and creates friction when cleaning up shared legacy helpers.
 
 ## Consequences
 

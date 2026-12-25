@@ -1,5 +1,6 @@
 //! Rail kinds of the vehicle recipe: freight cars, a coach, a caboose and a diesel.
 
+use super::truck::pane;
 use super::{Cx, Feature, box_piece, night_box_piece, rod_piece, shade, tapered_piece};
 use crate::parts::body::{Section, body};
 use crate::parts::wheel::bogie;
@@ -217,7 +218,13 @@ pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
     let glass = if cx.has_trim { cx.trim } else { swatch::GLASS };
     let dark = shade(cx.paint, 0.2);
     let mut pieces = vec![
-        box_piece(cx, [0.22, 0.78], [0.14, 0.20], [0.0, 1.0], swatch::BLACK),
+        box_piece(
+            cx,
+            [0.22, 0.78],
+            [0.14, 0.20],
+            [0.012, 0.988],
+            swatch::BLACK,
+        ),
         box_piece(cx, [0.14, 0.86], [0.20, 0.68], [0.09, 0.91], cx.paint),
         box_piece(cx, [0.08, 0.92], [0.68, 0.73], [0.02, 0.98], dark),
         box_piece(cx, [0.20, 0.80], [0.73, 0.91], [0.60, 0.84], cx.paint),
@@ -299,7 +306,8 @@ pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
     for x in [[0.14, 0.26], [0.74, 0.86]] {
         for z in [[0.0, 0.07], [0.93, 1.0]] {
             pieces.push(box_piece(cx, x, [0.08, 0.12], z, cx.paint));
-            pieces.push(box_piece(cx, x, [0.12, 0.20], z, dark));
+            // Top below the underframe top (y 0.20) it overlaps, so the faces share no plane.
+            pieces.push(box_piece(cx, x, [0.12, 0.19], z, dark));
         }
     }
     let thin = 0.014 * cx.b.width();
@@ -396,11 +404,15 @@ pub(super) fn coach(cx: &Cx) -> Vec<Model> {
         }
     }
     for z in [[0.12, 0.20], [0.80, 0.88]] {
-        for x in [[0.112 - out, 0.120 - out], [0.880 + out, 0.888 + out]] {
+        // The door window stands proud of the door panel under it.
+        for (x, window) in [
+            ([0.112 - out, 0.120 - out], [0.100 - out, 0.120 - out]),
+            ([0.880 + out, 0.888 + out], [0.880 + out, 0.900 + out]),
+        ] {
             pieces.push(box_piece(cx, x, [0.26, 0.76], z, shade(cx.paint, 0.12)));
             pieces.push(box_piece(
                 cx,
-                x,
+                window,
                 [0.52, 0.70],
                 [z[0] + 0.015, z[1] - 0.015],
                 swatch::GLASS,
@@ -655,17 +667,23 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
         [0.975, 1.0],
         swatch::RED,
     ));
-    // Two windscreens lying on the cab slope, or a split trim band wrapping the streamlined cab.
+    // Two windscreens lying on the cab slope: glass, or trim on the streamlined cab.
     if streamlined {
-        for x in [[0.115, 0.48], [0.52, 0.885]] {
-            pieces.push(body(
-                cx.at(x, [0.0, 1.0], [0.81, 0.895]),
-                &[
-                    section(0.0, 0.83, 0.905, 1.0),
-                    section(1.0, 0.68, 0.755, 1.0),
-                ],
-                cx.trim,
-            ));
+        // The roof falls from (0.80, 0.90) to (0.90, 0.72), flat out to 0.76 of the cab's width.
+        let slope = |x: f32, z: f32| cx.pt(x, 0.90 - 1.8 * (z - 0.80), z);
+        for [left, right] in [[0.225, 0.485], [0.515, 0.775]] {
+            let quad = [
+                slope(left, 0.895),
+                slope(right, 0.895),
+                slope(right, 0.81),
+                slope(left, 0.81),
+            ];
+            // One depth step at about 150 m.
+            let proud = 0.016 * cx.b.height();
+            let glass = pane(quad, [0.0, 1.0], [0.0, 1.0], [0.0, 1.0, 0.0], proud);
+            let mut screen = Model::new();
+            screen.add(glass, cx.trim, Look::Flat);
+            pieces.push(screen);
         }
         for x in [[0.108, 0.124], [0.876, 0.892]] {
             pieces.push(box_piece(cx, x, [0.64, 0.74], [0.68, 0.82], cx.trim));

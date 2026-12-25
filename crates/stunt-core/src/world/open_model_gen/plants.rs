@@ -8,38 +8,6 @@ use super::OpenModelMesh;
 use super::Paint;
 use super::lowpoly_tree::{Tris, V, add, fit, sub, sweep_tube};
 
-/// A palm's trunk and fronds: `olive` after 0x0595 (fronds 178-181; its bark, 64, snaps blue on
-/// the island, so the pine's 69-73), `green` after 0x3B13 (bark 76, fronds 195-197).
-fn palm_paints(fronds: &str) -> Option<(Paint, Paint)> {
-    Some(match fronds {
-        "olive" => (
-            Paint {
-                base: 64,
-                dim: 5,
-                bright: 9,
-            },
-            Paint {
-                base: 168,
-                dim: 9,
-                bright: 14,
-            },
-        ),
-        "green" => (
-            Paint {
-                base: 72,
-                dim: 2,
-                bright: 6,
-            },
-            Paint {
-                base: 192,
-                dim: 2,
-                bright: 6,
-            },
-        ),
-        _ => return None,
-    })
-}
-
 /// Both faces of the flat blade from `root` to `tip`, `half` wide each side of its root.
 fn blade(tris: &mut Tris, root: V, tip: V, half: V, paint: Paint) {
     let (l, r) = (add(root, half), sub(root, half));
@@ -51,31 +19,6 @@ fn blade(tris: &mut Tris, root: V, tip: V, half: V, paint: Paint) {
 fn across(angle: f32, half: f32) -> V {
     let (s, c) = angle.sin_cos();
     [-s * half, 0.0, c * half]
-}
-
-/// `tree:lowpoly:palm:<fronds>`: a leaning trunk under eight drooping two-sided fronds.
-fn palm(fronds: &str) -> Option<Tris> {
-    let (bark, leaf) = palm_paints(fronds)?;
-    let mut tris = Tris::new();
-    let top = [0.06, 0.92, 0.0];
-    sweep_tube(
-        &mut tris,
-        &[[0.0, 0.0, 0.0], [0.03, 0.5, 0.0], top],
-        &[0.05, 0.04, 0.03],
-        6,
-        bark,
-    );
-    for f in 0..8 {
-        #[expect(clippy::cast_precision_loss, reason = "eight fronds")]
-        let a = 0.3 + f as f32 * TAU / 8.0;
-        let (s, c) = a.sin_cos();
-        let mid = [top[0] + c * 0.22, top[1] + 0.05, top[2] + s * 0.22];
-        let tip = [top[0] + c * 0.45, top[1] - 0.16, top[2] + s * 0.45];
-        // Two blades a frond: up from the crown to its crest, then down to its tip.
-        blade(&mut tris, top, mid, across(a, 0.02), leaf);
-        blade(&mut tris, mid, tip, across(a, 0.06), leaf);
-    }
-    Some(tris)
 }
 
 /// The agaves' brown and green (193-197) blades, sampled from 0x3B0A and 0x3B0B: their browns,
@@ -207,7 +150,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "plant:agave" => agave(),
         "plant:agave:flower" => agave_flower(),
         "plant:sapling" => sapling(),
-        _ => palm(name.strip_prefix("tree:lowpoly:palm:")?)?,
+        _ => return None,
     };
     Some(fit(tris, [1.0; 3]))
 }
@@ -218,20 +161,12 @@ mod tests {
 
     #[test]
     fn every_plant_has_a_mesh_and_a_bad_one_none() {
-        for name in [
-            "tree:lowpoly:palm:olive",
-            "tree:lowpoly:palm:green",
-            "plant:agave",
-            "plant:agave:flower",
-            "plant:sapling",
-        ] {
+        for name in ["plant:agave", "plant:agave:flower", "plant:sapling"] {
             assert!(
                 mesh(name).is_some_and(|m| !m.triangles.is_empty()),
                 "{name}"
             );
         }
-        assert!(mesh("tree:lowpoly:palm:pink").is_none());
-        assert!(mesh("tree:lowpoly:palm").is_none());
         assert!(mesh("plant:cactus").is_none());
     }
 }

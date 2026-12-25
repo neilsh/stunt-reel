@@ -35,7 +35,8 @@ pub(crate) struct ModelUniform {
     pub(crate) layer: [u32; 4],
     /// The modern look's cel cross-fade ([`stunt_core::scene::CelBlend`]): the first word is
     /// 1 + the neighbouring cel's slot in the sprite atlas (0 for no fade), the second the
-    /// neighbour's weight as `f32` bits; the rest are 0.
+    /// neighbour's weight as `f32` bits; the third is nonzero for a shape the modern look draws
+    /// without fog or haze ([`Self::airless`]); the last is 0.
     pub(crate) cel_blend: [u32; 4],
 }
 
@@ -78,6 +79,13 @@ impl ModelUniform {
         self
     }
 
+    /// This uniform drawing a space backdrop (`crate::backdrop`), without fog or haze.
+    #[must_use]
+    pub(crate) fn airless(mut self) -> Self {
+        self.cel_blend[2] = 1;
+        self
+    }
+
     /// This uniform marking its pixels in the plane target as shape `shape_id`'s.
     #[must_use]
     pub(crate) fn with_shape(mut self, shape_id: u16) -> Self {
@@ -116,6 +124,8 @@ pub(crate) struct PipelineKey {
     cards: bool,
     /// [`ModernEffects::lamp_lights`].
     lamp_lights: bool,
+    /// Cel shading, whose ink lines need [`RenderPipelines::ink_depth`].
+    cel: bool,
 }
 
 impl PipelineKey {
@@ -128,6 +138,7 @@ impl PipelineKey {
                 .then_some(effects.sparks.blend),
             cards: modern && (effects.smoke == Smoke::Billboards || effects.dust),
             lamp_lights: modern && effects.lamp_lights,
+            cel: modern && effects.cel,
         }
     }
 }
@@ -163,6 +174,10 @@ pub(crate) struct RenderPipelines {
     /// Decal mesh pipeline conforming to `[I5]`: hardware depth bias, `GreaterEqual` compare and
     /// no depth write, so decals drawn in stream order cover the earlier ones on their base.
     pub(crate) decal_pipeline: wgpu::RenderPipeline,
+    /// The depth of decals alone, pushed away from the eye by the `[I5]` bias, drawn before the
+    /// decal pass: where a decal overhangs its base or has none it hides what is drawn later
+    /// behind it (docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md).
+    pub(crate) decal_depth_pipeline: wgpu::RenderPipeline,
     /// The decal pipeline without back-face culling, for an actor's ground shadow: its
     /// faces are flattened onto the ground, so a face's winding there no longer says whether
     /// it faces the eye, and culling dropped every face wound downward (a wing's underside)
@@ -180,6 +195,10 @@ pub(crate) struct RenderPipelines {
     pub(crate) particles: Option<ParticlePipelines>,
     /// The parity look's painted actors (`crate::paint`); `None` in every other look.
     pub(crate) actor_paint: Option<ActorPaintPipelines>,
+    /// Under cel shading, the depth-only pipeline for actors' decals
+    /// (`SceneRenderer::encode_ink_depth`): a flat part drawn as a decal otherwise leaves its depth
+    /// only behind it, which outlines it in the wrong place.
+    pub(crate) ink_depth: Option<wgpu::RenderPipeline>,
     /// Fullscreen pipeline that paints the sky bands behind all geometry.
     pub(crate) sky_pipeline: wgpu::RenderPipeline,
     /// Solid-black fullscreen pipeline used to paint `[I6]` letterbox bars.
@@ -241,13 +260,12 @@ pub(crate) struct LampGlowPipeline {
 #[derive(Debug)]
 pub(crate) struct LampLightPipelines {
     /// `vs_modern_lamp_light` and `fs_modern_lamp_light` into a [`LAMP_LIGHT_FORMAT`] light
-    /// image, screened (`One`, `OneMinusSrc`); same layout as the glow.
+    /// image, the colour screened (`One`, `OneMinusSrc`), the alpha the film's saturation
+    /// ([`light_image_target`]); same layout as the glow.
     pub(crate) patch: wgpu::RenderPipeline,
-    /// `fs_lamp_multiply` (`lamp_light.wgsl`), blended over the scene as `scene * (1 + out)`.
-    pub(crate) multiply: wgpu::RenderPipeline,
-    /// `fs_lamp_veil`, screened over the scene.
-    pub(crate) veil: wgpu::RenderPipeline,
-    /// `@group(0)` of `lamp_light.wgsl`: binding 0 the light image.
+    /// `fs_lamp_apply` (`lamp_light.wgsl`), which writes the lit scene over the colour target.
+    pub(crate) apply: wgpu::RenderPipeline,
+    /// `@group(0)` of `lamp_light.wgsl`: binding 0 the light image, 1 the scene copy.
     pub(crate) image_layout: wgpu::BindGroupLayout,
 }
 
@@ -524,6 +542,7 @@ impl RenderPipelines {
             sparks,
             cards,
             lamp_lights,
+            cel,
         } = key;
         let fragment_entry = if plane_format.is_some() {
             "fs_main_plane"
@@ -543,6 +562,11 @@ impl RenderPipelines {
             }
             Look::Diagnostic => ("vs_diagnostic", "vs_diagnostic_edge", "fs_diagnostic"),
         };
+        let (decal_depth_vertex, decal_depth_fragment) = match look {
+            Look::Mode13h => ("vs_decal_depth", "fs_decal_depth"),
+            Look::Modern => ("vs_modern_decal_depth", "fs_modern_decal_depth"),
+            Look::Diagnostic => ("vs_diagnostic_decal_depth", "fs_diagnostic_decal_depth"),
+        };
         // The world's base slice draws terrain through entry points that take its depth per
         // fragment from its own plane, in every look (`vs_terrain`; ADR 0059, #1247).
         let terrain_fragment = match (look, plane_format.is_some()) {
@@ -552,6 +576,12 @@ impl RenderPipelines {
             (Look::Modern, false) => "fs_modern_terrain",
             (Look::Diagnostic, true) => "fs_diagnostic_terrain_plane",
             (Look::Diagnostic, false) => "fs_diagnostic_terrain",
+        };
+        // Painted actors exist in the parity look alone.
+        let painted_fragment = if plane_format.is_some() {
+            "fs_painted_plane"
+        } else {
+            "fs_painted"
         };
         let sky_fragment_entry = match (look, plane_format.is_some()) {
             (Look::Mode13h, true) => "fs_sky_plane",
@@ -597,10 +627,10 @@ impl RenderPipelines {
         // A decal is coplanar with the surface it sits on, so it has to be nudged toward the
         // viewer to win that tie. Depth is reversed (nearer is larger), so the bias toward the
         // viewer is positive; under the standard depth it was negative, and a bias away from the
-        // viewer hid decals (work/2026-10/parity-log/log.md, 2026-10-23). Decals write no depth,
-        // so each is tested against the base geometry's depth, not other decals', and a later
-        // coplanar decal covers an earlier one, as PLAYONE's painter does. The values are
-        // in docs/adr/0054-depth-is-reversed-and-infinite.md.
+        // viewer hid decals (work/2026-10/parity-log/log.md, 2026-10-23). The decal pass writes
+        // no depth, so a later coplanar decal covers an earlier one, as PLAYONE's painter does;
+        // `decal_depth_pipeline` writes theirs first, behind them, so overhangs still hide. The
+        // values are in docs/adr/0054-depth-is-reversed-and-infinite.md.
         let decal_depth_stencil = depth_stencil(
             depth_format,
             false,
@@ -716,12 +746,60 @@ impl RenderPipelines {
                     decal_depth_stencil.clone(),
                 )
             });
+            // The colour targets are masked: the draw writes depth alone, in the main pass.
+            let decal_depth_pipeline = spawn(scope, || {
+                let mut targets = targets.clone();
+                for target in targets.iter_mut().flatten() {
+                    target.write_mask = wgpu::ColorWrites::empty();
+                }
+                create_pipeline(
+                    device,
+                    "stunt_decal_depth_pipeline",
+                    Some(&pipeline_layout),
+                    vertex_state(&shader_module, decal_depth_vertex, &vertex_buffers),
+                    fragment_state(&shader_module, decal_depth_fragment, &targets),
+                    model_primitive,
+                    wgpu::DepthStencilState {
+                        depth_write_enabled: Some(true),
+                        bias: wgpu::DepthBiasState {
+                            constant: -DECAL_DEPTH_BIAS_CONSTANT,
+                            slope_scale: -DECAL_DEPTH_BIAS_SLOPE_SCALE,
+                            clamp: 0.0,
+                        },
+                        ..decal_depth_stencil.clone()
+                    },
+                )
+            });
             // A painted actor's decal runs draw through `decal_pipeline`, whose state is the
             // model primitive with the `[I5]` decal depth: the bias then decides only ties with
             // other objects
             // (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
             let actor_paint = spawn(scope, || {
+                let over_ground = |label: &str, depth_stencil: wgpu::DepthStencilState| {
+                    create_pipeline(
+                        device,
+                        label,
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, "vs_painted", &vertex_buffers),
+                        fragment_state(&shader_module, painted_fragment, &targets),
+                        model_primitive,
+                        depth_stencil,
+                    )
+                };
                 (look == Look::Mode13h).then(|| ActorPaintPipelines {
+                    walk: over_ground(
+                        "stunt_actor_walk_pipeline",
+                        depth_stencil(
+                            depth_format,
+                            false,
+                            wgpu::CompareFunction::Greater,
+                            wgpu::DepthBiasState::default(),
+                        ),
+                    ),
+                    walk_decal: over_ground(
+                        "stunt_actor_walk_decal_pipeline",
+                        decal_depth_stencil.clone(),
+                    ),
                     paint: scene_pipeline(
                         "stunt_actor_paint_pipeline",
                         model_primitive,
@@ -747,6 +825,24 @@ impl RenderPipelines {
                             base_depth_stencil.clone(),
                         )
                     },
+                })
+            });
+
+            let ink_depth = spawn(scope, || {
+                cel.then(|| {
+                    create_pipeline(
+                        device,
+                        "stunt_ink_depth_pipeline",
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                        // No colour: the fragment shader only discards.
+                        fragment_state(&shader_module, scene_fragment, &[]),
+                        model_primitive,
+                        wgpu::DepthStencilState {
+                            depth_write_enabled: Some(true),
+                            ..decal_depth_stencil.clone()
+                        },
+                    )
                 })
             });
 
@@ -1006,11 +1102,13 @@ impl RenderPipelines {
                 terrain_pipeline: join(terrain_pipeline),
                 sprite_pipeline: join(sprite_pipeline),
                 decal_pipeline: join(decal_pipeline),
+                decal_depth_pipeline: join(decal_depth_pipeline),
                 shadow_pipeline: join(shadow_pipeline),
                 edge_pipeline: join(edge_pipeline),
                 edge_decal_pipeline: join(edge_decal_pipeline),
                 particles: join(particles),
                 actor_paint: join(actor_paint),
+                ink_depth: join(ink_depth),
                 sky_pipeline: join(sky_pipeline),
                 bar_pipeline: join(bar_pipeline),
                 model_bind_group_layout: model_bind_group_layout.clone(),
@@ -1216,6 +1314,20 @@ fn screen_target(format: wgpu::TextureFormat) -> wgpu::ColorTargetState {
     )
 }
 
+/// [`screen_target`] onto the light image, whose alpha keeps the greatest written: every patch
+/// writes the film's saturation there.
+fn light_image_target() -> wgpu::ColorTargetState {
+    let mut target = screen_target(LAMP_LIGHT_FORMAT);
+    if let Some(blend) = &mut target.blend {
+        blend.alpha = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::One,
+            operation: wgpu::BlendOperation::Max,
+        };
+    }
+    target
+}
+
 /// [`LampLightPipelines`] whose patches take the glow's `patch_layout`, onto a `color_format`
 /// scene.
 fn lamp_light_pipelines(
@@ -1226,18 +1338,19 @@ fn lamp_light_pipelines(
     color_format: wgpu::TextureFormat,
     primitive: wgpu::PrimitiveState,
 ) -> LampLightPipelines {
+    let texel = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
     let image_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("stunt_lamp_light_image_layout"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        }],
+        entries: &[texel(0), texel(1)],
     });
     let apply_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("stunt_lamp_light_apply_layout"),
@@ -1261,22 +1374,15 @@ fn lamp_light_pipelines(
             },
         )
     };
-    let image = [Some(screen_target(LAMP_LIGHT_FORMAT))];
-    let times = [Some(blend_target(
-        color_format,
-        wgpu::BlendFactor::Dst,
-        wgpu::BlendFactor::One,
-    ))];
-    let screen = [Some(screen_target(color_format))];
-    let apply = |label, entry, targets| {
-        pipeline(
-            label,
-            &apply_layout,
-            vertex_state(&apply_shader, "vs_lamp_apply", &[]),
-            fragment_state(&apply_shader, entry, targets),
-            primitive_state(wgpu::PrimitiveTopology::TriangleList),
-        )
-    };
+    let image = [Some(light_image_target())];
+    let lit = [Some(screen_target_opaque(color_format))];
+    let apply = pipeline(
+        "stunt_lamp_light_apply_pipeline",
+        &apply_layout,
+        vertex_state(&apply_shader, "vs_lamp_apply", &[]),
+        fragment_state(&apply_shader, "fs_lamp_apply", &lit),
+        primitive_state(wgpu::PrimitiveTopology::TriangleList),
+    );
     LampLightPipelines {
         patch: pipeline(
             "stunt_modern_lamp_light_pipeline",
@@ -1285,12 +1391,7 @@ fn lamp_light_pipelines(
             fragment_state(shader, "fs_modern_lamp_light", &image),
             primitive,
         ),
-        multiply: apply(
-            "stunt_lamp_light_multiply_pipeline",
-            "fs_lamp_multiply",
-            &times,
-        ),
-        veil: apply("stunt_lamp_light_veil_pipeline", "fs_lamp_veil", &screen),
+        apply,
         image_layout,
     }
 }
@@ -1786,6 +1887,157 @@ pub(crate) fn sun_depth_pipelines(
     }
 }
 
+/// The depth, search and average passes of the modern look's ambient occlusion (`renderer::occlusion`).
+#[derive(Debug)]
+pub(crate) struct OcclusionPipelines {
+    /// The flat ground of streamed slices and shapes, each over what is there.
+    pub(crate) ground: wgpu::RenderPipeline,
+    /// Base and decal slices, through `vs_occlusion_depth`, nearest winning.
+    pub(crate) streamed: wgpu::RenderPipeline,
+    /// The instanced props; `None` when [`RenderPipelines::instanced`] is.
+    pub(crate) instanced: Option<wgpu::RenderPipeline>,
+    /// The horizon search over a full-screen triangle.
+    pub(crate) search: wgpu::RenderPipeline,
+    /// The search's result averaged over each texel's facet.
+    pub(crate) average: wgpu::RenderPipeline,
+}
+
+/// The format of the depth the occlusion search reads: the scene's own is not readable as
+/// exactly.
+pub(crate) const OCCLUSION_DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// The format of the normals the occlusion search reads.
+pub(crate) const OCCLUSION_NORMAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
+/// The format of the openness the main pass reads.
+pub(crate) const OCCLUSION_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+
+/// The [`OcclusionPipelines`], whose `@group(0)` is `camera_layout`.
+pub(crate) fn occlusion_pipelines(
+    device: &wgpu::Device,
+    camera_layout: &wgpu::BindGroupLayout,
+    palette_layout: &wgpu::BindGroupLayout,
+    pipelines: &RenderPipelines,
+) -> OcclusionPipelines {
+    let shader = crate::shader::mode13h_module(device);
+    let model_layout = &pipelines.model_bind_group_layout;
+    let model_primitive = wgpu::PrimitiveState {
+        front_face: wgpu::FrontFace::Cw,
+        cull_mode: Some(wgpu::Face::Back),
+        ..primitive_state(wgpu::PrimitiveTopology::TriangleList)
+    };
+    let normals = [Some(screen_target_opaque(OCCLUSION_NORMAL_FORMAT))];
+    let make = |label: &str,
+                entry: &str,
+                buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+                groups: &[Option<&wgpu::BindGroupLayout>],
+                compare: wgpu::CompareFunction| {
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: groups,
+            immediate_size: 0,
+        });
+        crate::prewarm::render_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: vertex_state(&shader, entry, buffers),
+                fragment: Some(fragment_state(&shader, "fs_occlusion_depth", &normals)),
+                primitive: model_primitive,
+                depth_stencil: Some(depth_stencil(
+                    OCCLUSION_DEPTH_FORMAT,
+                    true,
+                    compare,
+                    wgpu::DepthBiasState::default(),
+                )),
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            },
+        )
+    };
+    let buffers = [
+        Some(RenderPipelines::vertex_buffer_layout()),
+        Some(RenderPipelines::apex_buffer_layout()),
+    ];
+    let groups = [
+        Some(camera_layout),
+        Some(palette_layout),
+        Some(model_layout),
+        Some(&pipelines.gouraud_bind_group_layout),
+    ];
+    let ground = make(
+        "stunt_occlusion_ground_pipeline",
+        "vs_occlusion_depth",
+        &buffers,
+        &groups,
+        wgpu::CompareFunction::Always,
+    );
+    let streamed = make(
+        "stunt_occlusion_depth_pipeline",
+        "vs_occlusion_depth",
+        &buffers,
+        &groups,
+        wgpu::CompareFunction::GreaterEqual,
+    );
+    let instanced = pipelines.instanced.as_ref().map(|instanced| {
+        make(
+            "stunt_instanced_occlusion_depth_pipeline",
+            "vs_occlusion_depth_instanced",
+            &[Some(RenderPipelines::vertex_buffer_layout())],
+            &[
+                Some(camera_layout),
+                Some(palette_layout),
+                Some(model_layout),
+                Some(&instanced.layout),
+            ],
+            wgpu::CompareFunction::GreaterEqual,
+        )
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_occlusion_search_layout"),
+        bind_group_layouts: &[Some(camera_layout)],
+        immediate_size: 0,
+    });
+    let full_screen = |label: &str, entry: &str| {
+        crate::prewarm::render_pipeline(
+            device,
+            &wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: vertex_state(&shader, "vs_occlusion_search", &[]),
+                fragment: Some(fragment_state(
+                    &shader,
+                    entry,
+                    &[Some(screen_target_opaque(OCCLUSION_FORMAT))],
+                )),
+                primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            },
+        )
+    };
+    let search = full_screen("stunt_occlusion_search_pipeline", "fs_occlusion_search");
+    let average = full_screen("stunt_occlusion_average_pipeline", "fs_occlusion_average");
+    OcclusionPipelines {
+        ground,
+        streamed,
+        instanced,
+        search,
+        average,
+    }
+}
+
+/// An unblended `format` colour target.
+fn screen_target_opaque(format: wgpu::TextureFormat) -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState {
+        format,
+        blend: None,
+        write_mask: wgpu::ColorWrites::ALL,
+    }
+}
+
 /// The colour target of every pipeline: the colour attachment, then the plane when the pass
 /// carries one. Mode 13h flat rendering writes opaque colours, so neither state blends.
 fn color_targets(
@@ -1901,6 +2153,11 @@ pub(crate) struct ActorPaintPipelines {
     pub(crate) paint: wgpu::RenderPipeline,
     /// Its own depth afterwards, writing no colour, so later objects test against it.
     pub(crate) depth: wgpu::RenderPipeline,
+    /// [`Self::paint`] for an actor painted in the scenery walk's order, which the ground
+    /// plane never hides (`mode13h.wgsl` `painted_depth`).
+    pub(crate) walk: wgpu::RenderPipeline,
+    /// Its decal triangles, as [`Self::walk`] with the decal depth state.
+    pub(crate) walk_decal: wgpu::RenderPipeline,
 }
 
 /// The modern look's particle explosions and smoke (`crate::particles`): instanced lit spheres
@@ -2165,6 +2422,7 @@ mod tests {
             vignette: true,
             detail: true,
             antialias: true,
+            cel: false,
             bloom: true,
             sun_shadows: true,
             clouds: true,
@@ -2173,6 +2431,7 @@ mod tests {
             sparks: plain.sparks,
             dust: plain.dust,
             sun: SunPreset::Dusk,
+            ambient_occlusion: plain.ambient_occlusion,
             lamp_lights: plain.lamp_lights,
             atmosphere: Atmosphere::Off,
         };

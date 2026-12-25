@@ -302,8 +302,7 @@ def test_draw_labels_the_sheets_only_by_row_number(
     assert code == 0
     assert texts
     assert all(
-        text in {"stand-in model", "original shape", "no render"}
-        or re.fullmatch(r"row \d{2,}", text)
+        text in {"original game", "ours", "no render"} or re.fullmatch(r"row \d{2,}", text)
         for text in texts
     )
     assert any(text.startswith("row ") for text in texts)

@@ -17,9 +17,10 @@ use crate::contracts::shape::{
     VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_PRESHADED, VisibilityCondition, arena_index,
     is_sphere_corner,
 };
+use crate::hash::FxBuild;
 use crate::sod::SodError;
 use crate::sod::collision::decode_collision;
-use crate::sod::decal::{FxBuild, decal_ties, identify_coplanar_decals};
+use crate::sod::decal::{decal_ties, identify_coplanar_decals};
 use crate::sod::vm::{Policy, RawPolygon, run_vm};
 use crate::sod::{AngleBank, ShadeLight};
 
@@ -114,7 +115,7 @@ pub(crate) fn build_tied_sod_model_ir(
     // batches are runs of consecutive polygons of one visibility, so the nodes in arena order
     // reproduce the stream order the ordered decal pass relies on.
     let ranks = list_ranks(polygons);
-    if painted && ranks.is_none() {
+    if painted {
         ir.paint = Some(ListPaint::default());
     }
     let paint = ir.paint.is_some();
@@ -404,6 +405,7 @@ fn push_polygon(
             corners: poly_indices,
             values: poly.vertex_shade.clone(),
             normals: poly.vertex_normal.clone(),
+            flat: poly.flat,
             indices: fan_start..arena_index(ir.indices.len()),
         });
     }

@@ -82,7 +82,7 @@ enum Table {
              with --corpus. seconds and peak_pct round half away from zero, dc is the mean rounded half up minus 128, and rms_db is formatted to one decimal."
 )]
 struct Args {
-    /// The game folder whose `RES` directory holds the sound files (default: `builds/patched`
+    /// The game folder whose `RES` directory holds the sound files (default: `builds/patch3`
     /// beside the corpus that `STUNT_CORPUS` names)
     #[arg(long, value_name = "DIR")]
     game: Option<PathBuf>,
@@ -707,7 +707,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     let game = match args.game {
         Some(dir) => dir,
         None => std::env::var_os("STUNT_CORPUS")
-            .map(|corpus| Path::new(&corpus).join("..").join("builds").join("patched"))
+            .map(|corpus| Path::new(&corpus).join("..").join("builds").join("patch3"))
             .ok_or("pass --game, or run through `mise run sound-catalogue`")?,
     };
     if let Some(out) = &args.out {

@@ -222,7 +222,7 @@ markers = [
     "docs: documentation tests; the gate's docs step runs them (test-py-docs)",
 ]
 
-# Test coverage (mise run cov-py; the CI `coverage` job, #860): lines and branches of the
+# Test coverage (mise run cov-py; the CI `coverage-py` job, #860): lines and branches of the
 # package and the scripts the suite exercises. `parallel` gives each process its own data file
 # and `patch = ["subprocess"]` starts measurement in the interpreters that nine test files
 # spawn (pytest-cov 7 no longer follows them), so cov-py combines the files before reporting.

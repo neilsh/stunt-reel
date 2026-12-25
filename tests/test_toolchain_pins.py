@@ -192,6 +192,16 @@ def test_every_renovate_rule_states_its_reason() -> None:
         assert rule.get("description"), f"a packageRules entry states no reason: {rule}"
 
 
+@pytest.mark.parametrize(
+    ("group", "files"), [("research site", ["site/**"]), ("dsh", ["tools/dsh/**"])]
+)
+def test_renovate_groups_each_npm_project_apart(group: str, files: list[str]) -> None:
+    """A group with no file filter would pull dsh into the research site's PR."""
+    rules: list[dict[str, Any]] = _renovate_config()["packageRules"]
+    [rule] = [rule for rule in rules if rule.get("groupName") == group]
+    assert rule.get("matchFileNames") == files
+
+
 def test_renovate_moves_the_uv_floor_with_the_mise_pin() -> None:
     """A uv bump that leaves `required-version` behind fails the floor test below."""
     [manager] = _renovate_config()["customManagers"]

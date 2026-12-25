@@ -330,10 +330,11 @@ fn tipper(cx: &Cx) -> Vec<Model> {
     ));
     for z in [0.18, 0.36, 0.54] {
         for x in [[0.015, 0.06], [0.94, 0.985]] {
+            // Tops above the bin rim (y 0.84), so no top face shares the rim plane.
             pieces.push(box_piece(
                 cx,
                 x,
-                [0.42, 0.84],
+                [0.42, 0.875],
                 [z, z + 0.035],
                 paint.darker(0.25),
             ));
@@ -404,11 +405,12 @@ fn tipper(cx: &Cx) -> Vec<Model> {
     };
     cx.shine(&mut pieces, &[paint], glass);
     for x in [0.30, 0.70] {
+        // Front faces proud of the hood cap (z 1.0) under them.
         pieces.push(night_box_piece(
             cx,
             [x - 0.04, x + 0.04],
             [0.355, 0.425],
-            [0.975, 1.0],
+            [0.965, 1.008],
             swatch::YELLOW,
         ));
     }
@@ -587,12 +589,13 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
             ],
             cx.trim,
         ));
-        for x in [[0.06, 0.12], [0.88, 0.94]] {
+        // Stand proud of the grey bed box sides (x 0.06 and 0.94) and its front face (z 0.66).
+        for x in [[0.044, 0.12], [0.88, 0.956]] {
             pieces.push(box_piece(
                 cx,
                 x,
                 [0.28, 0.40],
-                [0.06, 0.66],
+                [0.06, 0.672],
                 cx.paint.darker(0.08),
             ));
         }
@@ -826,19 +829,9 @@ fn lofted(rings: &[Vec<[f32; 3]>], colour: Colour) -> Model {
 
 /// A closed prism along `x` over the width shares `x`, through `(z, y)` share corners.
 fn side_prism(cx: &Cx, x: [f32; 2], outline: &[(f32, f32)], colour: Colour) -> Model {
-    let points: Vec<[f32; 2]> = outline
-        .iter()
-        .map(|&(z, y)| {
-            let p = cx.pt(0.0, y, z);
-            [p[1], p[2]]
-        })
-        .collect();
-    let span = cx.pt(x[0], 0.0, 0.0)[0]..cx.pt(x[1], 0.0, 0.0)[0];
+    let points: Vec<[f32; 2]> = outline.iter().map(|&(z, y)| [y, z]).collect();
     let mut model = Model::new();
-    if let Ok(solid) = Profile::poly(&points)
-        .map_err(|_| ())
-        .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).map_err(|_| ()))
-    {
+    if let Some(solid) = Solid::plate(cx.b, Axis::X, &points, x) {
         model.add(solid, colour, Look::Flat);
     }
     model
@@ -887,7 +880,13 @@ fn cab_ring(cx: &Cx, y: f32, x: f32, front: f32) -> Vec<[f32; 3]> {
 
 /// A window on the planar quad `quad` (bottom-left, bottom-right, top-right, top-left), covering
 /// the `u` (across) and `v` (up) shares and standing just proud of it toward `hint`.
-fn pane(quad: [[f32; 3]; 4], u: [f32; 2], v: [f32; 2], hint: [f32; 3], proud: f32) -> Solid {
+pub(super) fn pane(
+    quad: [[f32; 3]; 4],
+    u: [f32; 2],
+    v: [f32; 2],
+    hint: [f32; 3],
+    proud: f32,
+) -> Solid {
     let mix = |a: [f32; 3], b: [f32; 3], t: f32| {
         let [ax, ay, az] = a;
         let [bx, by, bz] = b;

@@ -435,7 +435,7 @@ recipe = "vehicle"
 params = { kind = "steam_locomotive", paint = "black", trim = "red" }
 
 [[recipe]]
-id = 0x4167                 # olive streamlined locomotive with a blue windscreen band
+id = 0x4167                 # olive streamlined locomotive with two blue windscreens
 recipe = "vehicle"
 params = { kind = "locomotive", paint = "olive", trim = "blue", features = ["wedge_cab", "streamlined"] }
 

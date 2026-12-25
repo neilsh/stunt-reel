@@ -1,6 +1,6 @@
 # Task map
 
-A quick map of the `mise` tasks a developer runs most, mostly one row each; `mise run help` lists the tasks by group, one per file in [`mise-tasks/`](../mise-tasks/) (`-- --hidden` adds the hidden ones; `mise tasks` lists them flat), and the gate script, its step list, the pre-commit hook, its lanes and CI are in [quality gate](quality-gate.md).
+A quick map of the `mise` tasks a developer runs most, mostly one row each; `mise run help` lists the tasks by group, one per file in [`mise-tasks/`](../mise-tasks/) (`-- --hidden` adds the hidden ones; `mise tasks` lists them flat), and the gate script, its step list, the pre-commit hook and its lanes are in [quality gate](quality-gate.md), and CI in [CI](ci.md).
 For setup and project layout see the [development guide](development.md).
 
 | Task | Runs |
@@ -31,7 +31,7 @@ For setup and project layout see the [development guide](development.md).
 | `cov-rust` | `cargo llvm-cov` test coverage (line and region) of the whole Rust workspace, GPU tests included (they skip without an adapter, and `STUNT_REQUIRE_GPU=1` fails instead); prints a summary and writes `target/coverage/lcov.info`; not part of `check`; the local whole run |
 | `cov-rust-part` | one part of the sharded run the CI `coverage` job does on main: `STUNT_GPU_PART=0/n` the workspace tests, `k/n` the `k`-th deal of the `gpu` tests; writes `target/coverage/lcov-part-<k>.info` |
 | `cov-merge` | sums the `lcov-part-*.info` files into `target/coverage/lcov.info` (the CI `coverage-report` job) |
-| `cov-py` | `pytest` with coverage.py over `python/stunt_reel` and `python/scripts` (lines and branches, subprocesses included, [`[tool.coverage]`](../pyproject.toml)); prints a term-missing report and writes `target/coverage/coverage.xml` and `coverage.json`; no fail-under; run by part 0/2 of the CI `coverage` job on main |
+| `cov-py` | `pytest` with coverage.py over `python/stunt_reel` and `python/scripts` (lines and branches, subprocesses included, [`[tool.coverage]`](../pyproject.toml)); prints a term-missing report and writes `target/coverage/coverage.xml` and `coverage.json`; no fail-under; run by the CI `coverage-py` job on main |
 | `cov-summary` | the Rust table (a row per crate) and the Python table (a row per package) from the files `cov-rust` (or `cov-merge`) and `cov-py` wrote, as Markdown (the CI `coverage-report` job's summary) |
 | `deny` | `cargo deny --locked check` on the root graph and on `fuzz/`'s, against [`deny.toml`](../deny.toml): advisories, license allow-list, duplicate versions, wildcard bans and registry sources; a step of `check`'s Rust half and of CI's `deny` job; it fetches the RustSec database and fails without the network |
 | `fuzz-lock` | [fuzz_lock.py](../python/scripts/fuzz_lock.py): rewrites `fuzz/Cargo.lock` from the root `Cargo.lock`; run it when `deny` finds the fuzz lockfile stale, and commit the result |

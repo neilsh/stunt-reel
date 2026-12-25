@@ -584,6 +584,67 @@ The page's transitional `PreviewPlayer` shim in `site/src/player/main.ts` is rem
 Not measured here: the frame-rate check on the owner's AMD laptop in Chrome, which stays with that run from the PR; the bench block above is what that run executes.
 A local bench run needs the kit zip staged under the built player page, which a plain `mise run site` build does not do.
 
+### Laptop check and the second pass (2026-12-24)
+
+The strip failed the frame-rate check on the owner's laptop in the modern look ([figures](https://github.com/neilsh/stunt-reel/issues/2276#issuecomment-8021606969)).
+Two things were wrong.
+The strip sat in the controls above the stage, so opening it shrank the main view and hid part of the cost.
+Every frame drew one whole preview, whose scene frame, world walk and world stream cost CPU time however small its canvas: in a CPU profile of INTRO in modern (headless Chromium, lavapipe, 4-core cloud container, 30 s each way, one run), the busy time outside idle and `(program)` went from 8.8 ms a frame closed to 27 ms open.
+
+The strip now lies over the stage: down its left side where the stage is wider than 4:3, along its bottom otherwise.
+The picture's drawing size on INTRO in classic stayed 848x636 open and closed at a 1280x800 window.
+`stunt_player::preview::PreviewPacer` spaces the previews; an opened strip first draws each camera once, a frame apiece.
+Its first setting, at most 3% of the frame time by each preview's measured call time, gave 14 ms a frame open against 8.1 ms closed in the same profile.
+
+#### Laptop rerun at `8f38704`
+
+AMD integrated GPU, headed Chrome 159 capped at 165 Hz, AC power; each timing repeated three times with the film reloaded first, so both of a pair play the same stretch.
+The picture's size was the same open and closed (841x631 in a 1280x800 window, 1413x1061 maximized).
+
+| Modern look, fps closed to open | 1280x800 | Maximized |
+|---|---|---|
+| `CTRY` | 99.6 to 98.2 | 37.7 to 34.9 (−7.4%, fails) |
+| `INTRO` | 103.5 to 102.9 | 38.3 to 37.9 |
+| `CTRY`, open models | 44.2 to 42.8 (−3%) | 20.5 to 19.3 (−5.9%, fails) |
+
+The classic pairs were within 1%.
+`CTRY` in modern drew about 11 previews a second per camera maximized, and `INTRO` in modern 1.3.
+In longer `INTRO` runs two cameras stopped updating for 12 s: their slots (3 and 4) hold no live object from 61 s to 72 s of the film, so there is nothing to draw.
+
+The measured call time leaves out the GPU's work, which in the two failing maximized `CTRY` cases was as much again or more.
+The pacer now allows at most 2% of the frame time and at most one preview every fourth frame.
+The gap bounds the cheap-to-call previews that are drawn often, and the lower share the slow ones.
+From the rerun's figures this should put the two failing cases near 3–4% (an estimate, not measured), and lowers `INTRO` in modern to under one update a second per camera.
+A preview over 40 ms still comes round every 2 s of frames, past that share.
+
+A low update rate also means an uneven frame: the frames that draw a preview take longer than their neighbours.
+Coarser scenery for the previews (the plan's decision 4(c)) would raise the rate and is not built.
+`browser-bench/drive.mjs` now records the picture's size with each paired timing, reloads the film before each, times `CTRY` on the open models in modern as well as classic, and `MAXIMIZED=1` with `HEADED=1` draws at the display's own size and scaling.
+
+#### Laptop rerun at `521be84`: passes
+
+The same laptop and browser.
+Maximized, the three modern cases that matter (median of three, fps closed to open):
+
+| Modern look, maximized | fps closed to open | Previews a second per camera |
+|---|---|---|
+| `CTRY` | 37.5 to 36.6 (−2.5%) | 4.3 to 4.7 |
+| `INTRO` | 38.1 to 37.9 (−0.5%) | 0.8 to 1.0 |
+| `CTRY`, open models | 20.3 to 19.8 (−2.6%) | 1.7 |
+
+At 1280x800, one pass over all six pairs, classic and modern, each lost under 3%.
+JavaScript time per frame at 1280x800 (`drive.mjs`, median / p95 ms, closed to open), since the classic pairs start near the 165 Hz cap:
+
+| | classic | modern |
+|---|---|---|
+| `CTRY` | 1.0 / 1.3 to 1.1 / 1.4 | 1.9 / 2.4 to 2.1 / 3.0 |
+| `INTRO` | 0.7 / 0.8 to 0.7 / 1.2 | 1.6 / 1.9 to 1.6 / 2.1 |
+| `CTRY`, open models | 1.0 / 1.3 to 1.0 / 1.5 | 4.2 / 8.6 to 4.3 / 10.1 |
+
+One `CTRY` run with the strip closed was an unexplained outlier, which the median drops.
+No browser crash was seen.
+The frame-rate check the plan set (within 5% with the strip open) is met.
+
 ## Release zip (#2428)
 
 `mise run player-release` (`python/stunt_reel/player_release.py`) packs the built player into `site/dist/player/stunt-reel-player-<sha256[:16]>.zip`: the two player pages, the `_astro/` files they need (the static-import closure and the relative `new URL` literals for the wasm and the fit worker; the lazy mermaid chunks a dynamic import names are left out), the three open zips, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE.md` and a `README.txt`.
@@ -1007,3 +1068,32 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 - **Incognito**: offered within the window after a reload, and nothing once its windows were closed.
 - **Verdict**: adopted, with one change from the plan's trial patch, the drop not waiting for the handle, because the wait stopped a drop of `Downloads` from opening anything.
 - **Lives in**: `site/src/player/own/folder.ts`, `site/src/player/own/pick.ts`, `site/src/player/main.ts`.
+
+## 2026-12-24: The switch's wait was the wasm heap growing (#3158)
+
+- **Question**: what is the 1.3 to 5 s task of each switch to Modern under `?detail=stream`, and what are the tasks over 100 ms in `ACCIDENT`'s `seeks`?
+- **Method**: one RTX 4070 laptop, headed Chrome 159, open models, `main` af925444f against the same tree with the change below.
+  A CPU profile of one switch a build; then `detail-stream.cjs stream` with 20 s of play, six runs a film and build, each film's `main` runs before its fix runs ([`results.json`](images/3158-heap/results.json)).
+  The seeks were profiled on PR #3292's build (8353fa32) and its base (379710bf), two rounds each of windows 10, 13, 25 and 27 of `ACCIDENT`, visited twice.
+- **Cause**: of the 2352 ms profiled switch on `main`, 1829 ms was the allocator's own `memory.grow`; it grows the heap 64 KiB at a time, and in one unprofiled run the heap went from 470 to 682 MiB over the switch.
+- **Change**: before the first switch the player allocates and frees one block of half the heap's size (`reserve_heap`), so most of that growth is one step.
+  The same profile then takes 378 ms with no growth among its rows.
+- **Result**, medians and ranges:
+
+  | | `ACCIDENT` `main` | `ACCIDENT` fix | `BACKSTAB` `main` | `BACKSTAB` fix |
+  |---|---|---|---|---|
+  | Classic load, ms | 878 | 911 | 951 | 924 |
+  | Modern moving, ms | 2283 (1681-2545) | 424 (400-730) | 1299 (1023-1372) | 326 (306-345) |
+  | Runs within classic's load plus 10% | 0 of 6 | 6 of 6 | 1 of 6 | 6 of 6 |
+  | Longest task of the switch, ms | 1627-2490 | 348-678 | 954-1314 | 248-280 |
+  | Page heap over classic's | 1.95-2.10 | 1.88-2.12 | 1.44-1.51 | 1.50 |
+
+  No task was over 100 ms in the 20 s of play in any run.
+  One `seeks` run of the fix on `ACCIDENT` had none either, with all 20 windows in and the page heap at most 879 MiB, 2.16 times classic's 408; `main`'s one run, also with all 20 in, had 18, of 101 to 204 ms, and reached 917 MiB, 2.25 times.
+- **Seeks**: the base had no task over 100 ms in either round and the PR's build had eight in each, of 101 to 113 ms.
+  Six of each eight had no swap in them: they are frames of an explosion, whose particles take most of the time.
+  The PR's mesh copy took 4 to 5 ms, on swaps back to the classic world alone, all of them under 90 ms.
+  On those explosion frames the PR's build spends 22 ms in `BlastSolid::entry` against 7 ms on the base, from source the PR does not change; `Keep::place` is a function of its own in its profile and not in the base's, so the compiler laying the code out differently is the likely cause `[Hypothesis]`.
+- **Verdict**: Modern moving within the classic load plus 10% is met in these runs; the switch is still one task over 100 ms, now spread over building the scene (147 ms) and opening the renderer (163 ms).
+- **Not covered**: the reservation runs once a page, so a small film switched first leaves less for a larger one; the default player, without `?detail`, is unchanged.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player-wasm/src/web/detail.rs`.

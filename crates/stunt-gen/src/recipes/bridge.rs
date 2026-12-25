@@ -1,7 +1,8 @@
 //! Bridge structures (#2331): decks, ramps, trestle bents, piers, abutments and portals.
 //!
 //! Each kind builds in the final box orientation, `x` across the width, `y` up the height and `z`
-//! along the length: the truss deck runs along `z` with two Warren truss panels either side of the
+//! along the length, except `half_arch`, `road_span`, `twin_beam` and `mound_span`, which run
+//! along `x`: the truss deck runs along `z` with two Warren truss panels either side of the
 //! slab, the pillar pair stands two separate posts on footings at the `z` ends, and the rope
 //! footbridge hangs separate boards on a sagging curve between four corner posts with two hand
 //! ropes. The remaining kinds are plank decks, sloping ramp decks, an approach ramp on a two-leg
@@ -13,7 +14,11 @@
 
 use serde::Deserialize;
 
-use super::{bridge_arched, bridge_towers};
+use super::{
+    bridge_approach, bridge_arched, bridge_cable, bridge_gate, bridge_half_arch, bridge_long_truss,
+    bridge_mound_span, bridge_overpass, bridge_portal, bridge_road_span, bridge_towers,
+    bridge_twin_beam,
+};
 use crate::parts::cable::{cable, sag_curve};
 use crate::parts::curved_band::curved_band;
 use crate::parts::planks::{BOARD_TRIS, planks};
@@ -42,7 +47,7 @@ pub enum Kind {
     PlankDeck,
     /// A thin grey ramp deck sloping up along `z` with a light centre strip.
     RampDeck,
-    /// A sloping road deck running up to a two-leg bent with a cap beam at the high end.
+    /// One 2 m climb of a long road ramp: a sloping deck on a two-leg pier at its high end.
     Approach,
     /// A deck on two legs with four olive knee braces splaying out to the deck underside.
     BracedSpan,
@@ -76,6 +81,24 @@ pub enum Kind {
     TowerWall,
     /// A grey viaduct section along `z`: a thin deck on many posts and splayed braces.
     Viaduct,
+    /// Half a main cable: a sagging strand rising to the `+z` end.
+    Cable,
+    /// A stone tunnel mouth facing `+z`: an arch in a leaning face between two wing walls.
+    ArchedPortal,
+    /// Half a braced steel arch over a deck chord along `x`, rising to the `+x` end.
+    HalfArch,
+    /// A level road deck along `x` with a lattice side rail on each `z` edge.
+    RoadSpan,
+    /// A stone gatehouse with a pointed passage along `z` and battlements.
+    GateArch,
+    /// A road overpass along `z` between two end piers.
+    Overpass,
+    /// Two lattice girders along `x`, joined by cross ties.
+    TwinBeam,
+    /// A road bridge along `x` between two grassed mounds, under a bow arch.
+    MoundSpan,
+    /// A long, flat truss bridge along `z` with two humps, seen from far off.
+    LongTruss,
 }
 
 /// A feature a tower kind adds.
@@ -181,8 +204,9 @@ const ROPE_CABLE_HALF: f32 = 0.02;
 
 /// The new deck and stone colours.
 const ROAD_GREY: Colour = Colour::rgb(124, 124, 124);
+/// The blue of the grey bridge's arches and rails.
+const STEEL_BLUE: Colour = Colour::rgb(60, 90, 170);
 const STRIPE: Colour = Colour::rgb(205, 205, 195);
-const KERB: Colour = Colour::rgb(104, 104, 104);
 const PLANK: Colour = Colour::rgb(140, 100, 60);
 const OLIVE: Colour = Colour::rgb(110, 110, 60);
 const PINK_BROWN: Colour = Colour::rgb(176, 130, 120);
@@ -198,19 +222,6 @@ const PLANK_GAP: f32 = 0.03;
 /// Ramp deck centre stripe width and raise, as shares of width and height.
 const RAMP_STRIPE_WIDTH: f32 = 0.08;
 const RAMP_RAISE: f32 = 0.005;
-
-/// Approach cap, legs and kerb extents, as shares of the box.
-const APPROACH_CAP_X0: f32 = 0.08;
-const APPROACH_CAP_X1: f32 = 0.92;
-const APPROACH_CAP_BOTTOM: f32 = 0.92;
-const APPROACH_CAP_TOP: f32 = 0.98;
-const APPROACH_LEG_X0: f32 = 0.15;
-const APPROACH_LEG_X1: f32 = 0.85;
-const APPROACH_LEG_Z: f32 = 0.88;
-const APPROACH_LEG_HALF: f32 = 0.05;
-const APPROACH_CAP_HALF_Z: f32 = 0.06;
-const APPROACH_KERB_WIDTH: f32 = 0.05;
-const APPROACH_KERB_OVERLAP: f32 = 0.01;
 
 /// Braced span deck, legs and knee brace extents, as shares of the box.
 const SPAN_DECK_BOTTOM: f32 = 0.62;
@@ -311,7 +322,9 @@ const BOWSTRING_MEMBER_HALF: f32 = 0.02;
 
 const CABLE_SPAN_DECK_Q: [f32; 2] = [0.20, 0.80];
 const CABLE_SPAN_DECK_T: [f32; 2] = [0.0, 0.10];
-const CABLE_SPAN_RIB_Q: f32 = 0.90;
+const CABLE_SPAN_RIB_Q: f32 = 0.78;
+/// The hangers' foot, as a share of the box height: midway into the deck slab.
+const CABLE_SPAN_HANGER_BOTTOM_T: f32 = 0.05;
 /// The arch rib's `(p, t)` points, rising from both deck ends to a crown.
 const CABLE_SPAN_RIB_P_T: [[f32; 2]; 7] = [
     [0.01, 0.10],
@@ -361,7 +374,7 @@ impl Recipe for Bridge {
             Kind::RopeFootbridge => rope_footbridge(bounds, site.detail(), &mut budget, m),
             Kind::PlankDeck => plank_deck(bounds, &mut budget, m),
             Kind::RampDeck => ramp_deck(bounds, &mut budget, m),
-            Kind::Approach => approach(bounds, &mut budget, m),
+            Kind::Approach => bridge_approach::approach(bounds, &mut budget, m),
             Kind::BracedSpan => braced_span(bounds, site.detail(), &mut budget, m),
             Kind::TrestleBent => trestle_bent(bounds, &mut budget, m),
             Kind::PierWall => pier_wall(bounds, &mut budget, m),
@@ -388,9 +401,20 @@ impl Recipe for Bridge {
                 }
             }
             Kind::Viaduct => bridge_towers::viaduct(bounds, &mut budget, m),
+            Kind::Cable => bridge_cable::cable(bounds, &mut budget, m),
+            Kind::ArchedPortal => bridge_portal::arched_portal(bounds, &mut budget, m),
+            Kind::HalfArch => bridge_half_arch::half_arch(bounds, &mut budget, m),
+            Kind::RoadSpan => bridge_road_span::road_span(bounds, &mut budget, m),
+            Kind::GateArch => bridge_gate::gate_arch(bounds, &mut budget, m),
+            Kind::Overpass => bridge_overpass::overpass(bounds, &mut budget, m),
+            Kind::TwinBeam => bridge_twin_beam::twin_beam(bounds, &mut budget, m),
+            Kind::MoundSpan => bridge_mound_span::mound_span(bounds, &mut budget, m),
+            Kind::LongTruss => bridge_long_truss::long_truss(bounds, &mut budget, m),
         }
         // Each piece in these greys is a road deck, or the slab one rests on.
         m.ground(GroundKind::Tarmac, |c| c == ROAD_GREY.0 || c == DECK.0);
+        // Level faces of the blue steelwork are paint, not water.
+        m.ground(GroundKind::Plain, |c| c == STEEL_BLUE.0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
@@ -705,86 +729,6 @@ fn ramp_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             STRIPE,
         ),
     );
-}
-
-/// The pure slope end points of an approach road.
-fn approach_slope(bounds: Box3) -> ([f32; 3], [f32; 3]) {
-    let min = bounds.min();
-    let max = bounds.max();
-    let cx = bounds.center()[0];
-    ([cx, min[1], min[2]], [cx, max[1], max[2]])
-}
-
-/// The pure ground base points of an approach's two legs.
-fn approach_leg_bases(bounds: Box3) -> [[f32; 3]; 2] {
-    let min = bounds.min();
-    let x_at = |share: f32| min[0] + bounds.width() * share;
-    let z = min[2] + bounds.length() * APPROACH_LEG_Z;
-    [
-        [x_at(APPROACH_LEG_X0), min[1], z],
-        [x_at(APPROACH_LEG_X1), min[1], z],
-    ]
-}
-
-/// The pure cap beam box across an approach's high end.
-fn approach_cap_bounds(bounds: Box3) -> Box3 {
-    let min = bounds.min();
-    let z0 = min[2] + bounds.length() * (APPROACH_LEG_Z - APPROACH_CAP_HALF_Z);
-    let z1 = min[2] + bounds.length() * (APPROACH_LEG_Z + APPROACH_CAP_HALF_Z);
-    let lo = [
-        min[0] + bounds.width() * APPROACH_CAP_X0,
-        min[1] + bounds.height() * APPROACH_CAP_BOTTOM,
-        z0,
-    ];
-    let hi = [
-        min[0] + bounds.width() * APPROACH_CAP_X1,
-        min[1] + bounds.height() * APPROACH_CAP_TOP,
-        z1,
-    ];
-    Box3::try_new(lo, hi).unwrap_or(bounds)
-}
-
-/// The pure `x` centres of an approach's two edge kerbs.
-fn approach_kerb_centres(bounds: Box3) -> [f32; 2] {
-    let min = bounds.min();
-    let width = bounds.width();
-    [
-        min[0] + width * APPROACH_KERB_WIDTH / 2.0,
-        min[0] + width * (1.0 - APPROACH_KERB_WIDTH / 2.0),
-    ]
-}
-
-/// Builds the approach: sloping road, two legs and cap beam at the high end, then kerbs.
-fn approach(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let (from, to) = approach_slope(bounds);
-    let [width, height, length] = bounds.size();
-    let road_width = width * (1.0 - 2.0 * (APPROACH_KERB_WIDTH - APPROACH_KERB_OVERLAP));
-    if !m.try_add(budget, ramp(from, to, road_width, ROAD_GREY)) {
-        return;
-    }
-    let bases = approach_leg_bases(bounds);
-    let legs = post_row(
-        bases[0],
-        bases[1],
-        2,
-        height * APPROACH_CAP_BOTTOM,
-        width.min(length) * APPROACH_LEG_HALF,
-        PINK_BROWN,
-    );
-    m.try_add(budget, legs);
-    let cap = approach_cap_bounds(bounds);
-    m.try_add_box(budget, cap.min(), cap.max(), PINK_BROWN_CAP);
-    for cx in approach_kerb_centres(bounds) {
-        m.try_add(
-            budget,
-            ramp(
-                [cx, from[1], from[2]],
-                [cx, to[1], to[2]],
-                width * APPROACH_KERB_WIDTH,
-                KERB,
-            ),
-        );
-    }
 }
 
 /// The pure end points of the four knee braces of a braced span.
@@ -1361,7 +1305,11 @@ fn cable_span(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     for p in CABLE_SPAN_HANGER_P {
         let t = rib_height(p);
         let top = [frame_x(bounds, p), frame_y(bounds, t), z];
-        let bottom = [frame_x(bounds, p), frame_y(bounds, CABLE_SPAN_DECK_T[1]), z];
+        let bottom = [
+            frame_x(bounds, p),
+            frame_y(bounds, CABLE_SPAN_HANGER_BOTTOM_T),
+            z,
+        ];
         rib.add(
             Solid::beam(top, bottom, across, half),
             BOWSTRING_TRUSS,
@@ -1394,7 +1342,7 @@ mod tests {
     };
     use super::*;
     use crate::solid::{cross, dot, facet};
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
     use std::collections::BTreeMap;
     use stunt_core::world::OpenModelMesh;
 
@@ -1420,11 +1368,30 @@ mod tests {
     const PYLON_ROW: &str = r#"{ kind = "pylon_frame", features = ["deck", "stays"] }"#;
     const TOWER_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["twin_arches"] }"#;
     const VIADUCT_ROW: &str = r#"{ kind = "viaduct" }"#;
+    const CABLE_ROW: &str = r#"{ kind = "cable" }"#;
+    const ARCHED_PORTAL_ROW: &str = r#"{ kind = "arched_portal" }"#;
     const PYLON_DECK_ROW: &str = r#"{ kind = "pylon_frame", features = ["deck"] }"#;
     const WINDOW_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["window"] }"#;
     const NOTCH_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["notch"] }"#;
 
-    const ALL_ROWS: [&str; 25] = [
+    const HALF_ARCH_ROW: &str = r#"{ kind = "half_arch" }"#;
+    const ROAD_SPAN_ROW: &str = r#"{ kind = "road_span" }"#;
+    const GATE_ARCH_ROW: &str = r#"{ kind = "gate_arch" }"#;
+    const OVERPASS_ROW: &str = r#"{ kind = "overpass" }"#;
+    const TWIN_BEAM_ROW: &str = r#"{ kind = "twin_beam" }"#;
+    const MOUND_SPAN_ROW: &str = r#"{ kind = "mound_span" }"#;
+    const LONG_TRUSS_ROW: &str = r#"{ kind = "long_truss" }"#;
+
+    const ALL_ROWS: [&str; 34] = [
+        HALF_ARCH_ROW,
+        ROAD_SPAN_ROW,
+        GATE_ARCH_ROW,
+        OVERPASS_ROW,
+        TWIN_BEAM_ROW,
+        MOUND_SPAN_ROW,
+        LONG_TRUSS_ROW,
+        CABLE_ROW,
+        ARCHED_PORTAL_ROW,
         TRUSS_DECK_ROW,
         PILLAR_PAIR_ROW,
         ROPE_FOOTBRIDGE_ROW,
@@ -1451,21 +1418,6 @@ mod tests {
         WINDOW_WALL_ROW,
         NOTCH_WALL_ROW,
     ];
-
-    fn row(text: &str) -> toml::Value {
-        let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
-        doc.get("p").cloned().expect("row value")
-    }
-
-    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, Params> {
-        let params: Params = row(text).try_into().expect("params");
-        RecipeCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -1616,31 +1568,39 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         let cases = [
-            case("truss-deck", TRUSS_DECK_ROW),
-            case("pillar-pair", PILLAR_PAIR_ROW),
-            case("rope-footbridge", ROPE_FOOTBRIDGE_ROW),
-            case("plank-deck", PLANK_DECK_ROW),
-            case("ramp-deck", RAMP_DECK_ROW),
-            case("approach", APPROACH_ROW),
-            case("braced-span", BRACED_SPAN_ROW),
-            case("trestle-bent", TRESTLE_BENT_ROW),
-            case("pier-wall", PIER_WALL_ROW),
-            case("pier-block", PIER_BLOCK_ROW),
-            case("abutment", ABUTMENT_ROW),
-            case("portal", PORTAL_ROW),
-            case("footbridge", FOOTBRIDGE_ROW),
-            case("pier-bent", PIER_BENT_ROW),
-            case("post-ramp", POST_RAMP_ROW),
-            case("pier-ramp", PIER_RAMP_ROW),
-            case("trestle-ramp", TRESTLE_RAMP_ROW),
-            case("bowstring", BOWSTRING_ROW),
-            case("cable-span", CABLE_SPAN_ROW),
-            case("pylon", PYLON_ROW),
-            case("tower-wall", TOWER_WALL_ROW),
-            case("viaduct", VIADUCT_ROW),
-            case("pylon-deck", PYLON_DECK_ROW),
-            case("window-wall", WINDOW_WALL_ROW),
-            case("notch-wall", NOTCH_WALL_ROW),
+            recipe_case("truss-deck", TRUSS_DECK_ROW),
+            recipe_case("pillar-pair", PILLAR_PAIR_ROW),
+            recipe_case("rope-footbridge", ROPE_FOOTBRIDGE_ROW),
+            recipe_case("plank-deck", PLANK_DECK_ROW),
+            recipe_case("ramp-deck", RAMP_DECK_ROW),
+            recipe_case("approach", APPROACH_ROW),
+            recipe_case("braced-span", BRACED_SPAN_ROW),
+            recipe_case("trestle-bent", TRESTLE_BENT_ROW),
+            recipe_case("pier-wall", PIER_WALL_ROW),
+            recipe_case("pier-block", PIER_BLOCK_ROW),
+            recipe_case("abutment", ABUTMENT_ROW),
+            recipe_case("portal", PORTAL_ROW),
+            recipe_case("footbridge", FOOTBRIDGE_ROW),
+            recipe_case("pier-bent", PIER_BENT_ROW),
+            recipe_case("post-ramp", POST_RAMP_ROW),
+            recipe_case("pier-ramp", PIER_RAMP_ROW),
+            recipe_case("trestle-ramp", TRESTLE_RAMP_ROW),
+            recipe_case("bowstring", BOWSTRING_ROW),
+            recipe_case("cable-span", CABLE_SPAN_ROW),
+            recipe_case("pylon", PYLON_ROW),
+            recipe_case("tower-wall", TOWER_WALL_ROW),
+            recipe_case("viaduct", VIADUCT_ROW),
+            recipe_case("pylon-deck", PYLON_DECK_ROW),
+            recipe_case("window-wall", WINDOW_WALL_ROW),
+            recipe_case("notch-wall", NOTCH_WALL_ROW),
+            recipe_case("cable", CABLE_ROW),
+            recipe_case("half-arch", HALF_ARCH_ROW),
+            recipe_case("road-span", ROAD_SPAN_ROW),
+            recipe_case("gate-arch", GATE_ARCH_ROW),
+            recipe_case("overpass", OVERPASS_ROW),
+            recipe_case("twin-beam", TWIN_BEAM_ROW),
+            recipe_case("mound-span", MOUND_SPAN_ROW),
+            recipe_case("long-truss", LONG_TRUSS_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,
@@ -1674,10 +1634,22 @@ mod tests {
                 (18, 0),
                 (30, 0),
                 (12, 0),
+                (32, 4),
+                (32, 2),
             ],
             CheckOpts {
                 fit: Bridge::FIT,
                 closed_solids: true,
+                allow_empty: false,
+            },
+        );
+        // Its bore ends in a one-sided sheet; `bridge_portal` checks the solids are closed.
+        check_recipe::<Bridge>(
+            &[recipe_case("arched-portal", ARCHED_PORTAL_ROW)],
+            &[(52, 0)],
+            CheckOpts {
+                fit: Bridge::FIT,
+                closed_solids: false,
                 allow_empty: false,
             },
         );
@@ -1686,7 +1658,7 @@ mod tests {
     #[test]
     fn kind_is_the_only_required_parameter() {
         for text in ALL_ROWS {
-            check_row(Bridge::NAME, row(text)).unwrap_or_else(|err| panic!("{text}: {err}"));
+            check_row(Bridge::NAME, toml_row(text)).unwrap_or_else(|err| panic!("{text}: {err}"));
         }
         for bad in [
             "{}",
@@ -1694,7 +1666,7 @@ mod tests {
             r#"{ kind = "truss_deck", bays = 4 }"#,
             r#"{ kind = "footbridge", rise = 1.0 }"#,
         ] {
-            let err = check_row(Bridge::NAME, row(bad)).expect_err(bad);
+            let err = check_row(Bridge::NAME, toml_row(bad)).expect_err(bad);
             assert!(err.to_string().contains(Bridge::NAME), "{bad}: {err}");
         }
     }
@@ -1702,8 +1674,12 @@ mod tests {
     #[test]
     fn rope_footbridge_has_separate_short_boards_with_distinct_centres() {
         let size = [0.5, 0.6, 3.0];
-        let mesh = build_row(Bridge::NAME, row(ROPE_FOOTBRIDGE_ROW), &site(size, 2000))
-            .expect("rope footbridge builds");
+        let mesh = build_row(
+            Bridge::NAME,
+            toml_row(ROPE_FOOTBRIDGE_ROW),
+            &site(size, 2000),
+        )
+        .expect("rope footbridge builds");
         let boards: Vec<Component> = components(&mesh)
             .into_iter()
             .filter(|c| c.size()[0] > size[0] * 0.5)
@@ -1730,7 +1706,7 @@ mod tests {
     #[test]
     fn pillar_pair_has_two_disjoint_posts_at_the_z_ends() {
         let size = [1.0, 8.0, 18.0];
-        let mesh = build_row(Bridge::NAME, row(PILLAR_PAIR_ROW), &site(size, 2000))
+        let mesh = build_row(Bridge::NAME, toml_row(PILLAR_PAIR_ROW), &site(size, 2000))
             .expect("pillar pair builds");
         let posts: Vec<Component> = components(&mesh)
             .into_iter()
@@ -1768,7 +1744,7 @@ mod tests {
     #[test]
     fn truss_deck_stays_within_budget_with_lattice_along_z() {
         let size = [8.0, 1.0, 8.0];
-        let mesh = build_row(Bridge::NAME, row(TRUSS_DECK_ROW), &site(size, 200))
+        let mesh = build_row(Bridge::NAME, toml_row(TRUSS_DECK_ROW), &site(size, 200))
             .expect("truss deck builds");
         assert!(
             mesh.triangles.len() <= 200,
@@ -1811,7 +1787,7 @@ mod tests {
     #[test]
     fn plank_deck_has_separate_boards_spanning_the_full_length() {
         let size = [4.0, 0.5, 8.0];
-        let mesh = build_row(Bridge::NAME, row(PLANK_DECK_ROW), &site(size, 200))
+        let mesh = build_row(Bridge::NAME, toml_row(PLANK_DECK_ROW), &site(size, 200))
             .expect("plank deck builds");
         let boards = components(&mesh);
         assert!(boards.len() >= 6, "boards: {}", boards.len());
@@ -1875,7 +1851,7 @@ mod tests {
         }
         let mesh = build_row(
             Bridge::NAME,
-            row(BRACED_SPAN_ROW),
+            toml_row(BRACED_SPAN_ROW),
             &site([4.0, 6.0, 8.0], 520),
         )
         .expect("braced span builds");
@@ -1921,57 +1897,13 @@ mod tests {
     }
 
     #[test]
-    fn approach_rises_to_a_two_leg_bent_with_a_cross_cap_and_kerbs() {
-        let size = [6.0, 6.0, 12.0];
-        let bounds = Box3::from_size(size).expect("a box");
-        let (from, to) = approach_slope(bounds);
-        assert!(to[1] > from[1], "road rises in y");
-        assert!(to[2] > from[2], "road rises along z");
-        assert!((to[2] - bounds.max()[2]).abs() < 1e-5, "high end at z end");
-        let bases = approach_leg_bases(bounds);
-        for (base, share) in bases.iter().zip([APPROACH_LEG_X0, APPROACH_LEG_X1]) {
-            let x_share = (base[0] - bounds.min()[0]) / size[0];
-            assert!((x_share - share).abs() < 1e-5, "leg x share {x_share}");
-            assert!((base[1] - bounds.min()[1]).abs() < 1e-5, "leg on ground");
-            assert!(base[2] > bounds.center()[2], "leg at the high end");
-        }
-        let cap = approach_cap_bounds(bounds);
-        assert!(
-            cap.min()[0] <= bases[0][0] && cap.max()[0] >= bases[1][0],
-            "cap spans both legs across x"
-        );
-        assert!(
-            cap.min()[1] > bounds.min()[1] && cap.max()[1] > cap.min()[1],
-            "cap beam off the ground"
-        );
-        assert!(
-            cap.min()[2] <= bases[0][2] && cap.max()[2] >= bases[0][2],
-            "cap over the high-end legs"
-        );
-        let kerbs = approach_kerb_centres(bounds);
-        assert!(kerbs[0] < bounds.center()[0] && kerbs[1] > bounds.center()[0]);
-        let kerb_half = size[0] * APPROACH_KERB_WIDTH / 2.0;
-        assert!(
-            (kerbs[0] - kerb_half - bounds.min()[0]).abs() < 1e-4
-                && (kerbs[1] + kerb_half - bounds.max()[0]).abs() < 1e-4,
-            "kerbs sit on the outer edges"
-        );
-        let road_half = size[0] * (1.0 - 2.0 * (APPROACH_KERB_WIDTH - APPROACH_KERB_OVERLAP)) / 2.0;
-        assert!(
-            kerbs[0] + kerb_half >= bounds.center()[0] - road_half - 1e-4
-                && kerbs[1] - kerb_half <= bounds.center()[0] + road_half + 1e-4,
-            "kerbs and road overlap without a gap"
-        );
-    }
-
-    #[test]
     fn ramps_rise_along_their_length() {
         for (label, text, size) in [
             ("post-ramp", POST_RAMP_ROW, [8.0f32, 8.0, 120.0]),
             ("pier-ramp", PIER_RAMP_ROW, [8.0, 16.0, 132.0]),
             ("trestle-ramp", TRESTLE_RAMP_ROW, [16.0, 16.0, 144.0]),
         ] {
-            let mesh = build_row(Bridge::NAME, row(text), &site(size, 2000))
+            let mesh = build_row(Bridge::NAME, toml_row(text), &site(size, 2000))
                 .unwrap_or_else(|err| panic!("{label}: {err}"));
             let deck_colour = DECK.0;
             let mut points = Vec::new();
@@ -2010,7 +1942,7 @@ mod tests {
     #[test]
     fn bowstring_arches() {
         let size = [64.0f32, 12.0, 8.0];
-        let mesh = build_row(Bridge::NAME, row(BOWSTRING_ROW), &site(size, 200))
+        let mesh = build_row(Bridge::NAME, toml_row(BOWSTRING_ROW), &site(size, 200))
             .expect("bowstring builds");
         assert!(mesh.triangles.len() <= 200, "within its budget");
         let truss_colour = BOWSTRING_TRUSS.0;
@@ -2109,7 +2041,7 @@ mod tests {
         ];
         let round = |v: [f32; 3]| v.map(|x| (x * 1e4).round() / 1e4);
         for (label, text, size, budget, want_tris, want_lo, want_hi) in cases {
-            let mesh = build_row(Bridge::NAME, row(text), &site(size, budget))
+            let mesh = build_row(Bridge::NAME, toml_row(text), &site(size, budget))
                 .unwrap_or_else(|err| panic!("{label} budget {budget}: {err}"));
             let (lo, hi) = mesh_bounds(&mesh);
             let what = format!("{label} budget {budget}");
@@ -2122,7 +2054,7 @@ mod tests {
     #[test]
     fn footbridge_grounds_at_both_approaches_with_a_clear_underpass() {
         let size = [1.0, 2.0, 10.0];
-        let mesh = build_row(Bridge::NAME, row(FOOTBRIDGE_ROW), &site(size, 440))
+        let mesh = build_row(Bridge::NAME, toml_row(FOOTBRIDGE_ROW), &site(size, 440))
             .expect("footbridge builds");
         assert!(mesh.triangles.len() <= 440, "within budget");
         assert!(mesh.keep_orientation, "kept orientation");
@@ -2159,8 +2091,8 @@ mod tests {
     #[test]
     fn pier_bent_has_two_grounded_supports_a_connected_crown_and_open_between_legs() {
         let size = [3.0, 10.3, 12.0];
-        let mesh =
-            build_row(Bridge::NAME, row(PIER_BENT_ROW), &site(size, 1740)).expect("bent builds");
+        let mesh = build_row(Bridge::NAME, toml_row(PIER_BENT_ROW), &site(size, 1740))
+            .expect("bent builds");
         assert!(mesh.triangles.len() <= 1740, "within budget");
         assert!(mesh.keep_orientation, "kept orientation");
         assert_eq!(mesh.yaw_quarters, 0, "yaw 0");
@@ -2335,10 +2267,7 @@ mod tests {
     }
 
     fn built(text: &'static str, size: [f32; 3]) -> OpenModelMesh {
-        let params: Params = row(text).try_into().expect("params");
-        let mut m = Model::new();
-        Bridge::build(&params, &site(size, 1500), &mut m);
-        m.finish_with(size, FitMode::Stretch)
+        row_mesh::<Bridge>(text, size, 0, 1500)
     }
 
     #[test]
@@ -2354,7 +2283,7 @@ mod tests {
             (NOTCH_WALL_ROW, [12.0, 16.0, 2.0], 12, 0),
             (VIADUCT_ROW, [4.02, 6.9, 17.24], 92, 0),
         ] {
-            let params: Params = row(text).try_into().expect("params");
+            let params: Params = toml_row(text).try_into().expect("params");
             let count = |mut left: Budget| {
                 let before = left.left();
                 let mut m = Model::new();
@@ -2427,7 +2356,7 @@ mod tests {
             (ABUTMENT_ROW, [16.0, 31.88, 8.0], 64),
         ] {
             let count = |budget| {
-                build_row(Bridge::NAME, row(text), &site(size, budget))
+                build_row(Bridge::NAME, toml_row(text), &site(size, budget))
                     .expect("builds")
                     .triangles
                     .len()
@@ -2558,6 +2487,63 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::assertions_on_constants,
+        reason = "the span shares are the geometry under test"
+    )]
+    fn the_cable_span_rib_overlaps_the_deck_edge_and_hangers_enter_it() {
+        let rib = [
+            CABLE_SPAN_RIB_Q - CABLE_SPAN_MEMBER_HALF,
+            CABLE_SPAN_RIB_Q + CABLE_SPAN_MEMBER_HALF,
+        ];
+        let overlap = rib[1].min(CABLE_SPAN_DECK_Q[1]) - rib[0].max(CABLE_SPAN_DECK_Q[0]);
+        assert!(
+            overlap > 0.0,
+            "rib z {rib:?} misses deck {CABLE_SPAN_DECK_Q:?}"
+        );
+        assert!(
+            CABLE_SPAN_HANGER_BOTTOM_T < CABLE_SPAN_DECK_T[1]
+                && CABLE_SPAN_HANGER_BOTTOM_T > CABLE_SPAN_DECK_T[0],
+            "hanger foot {} is not inside the deck {}..{}",
+            CABLE_SPAN_HANGER_BOTTOM_T,
+            CABLE_SPAN_DECK_T[0],
+            CABLE_SPAN_DECK_T[1]
+        );
+    }
+
+    #[test]
+    fn the_sample_rows_draw_whole_at_their_own_budgets() {
+        for (text, size, tris, placed) in [
+            (CABLE_ROW, [0.1, 8.1, 32.0], 32, 4),
+            (APPROACH_ROW, [8.0, 6.0, 30.0], 32, 2),
+            (APPROACH_ROW, [9.0, 8.0, 30.0], 34, 2),
+            (ARCHED_PORTAL_ROW, [4.4, 1.96, 1.22], 52, 0),
+        ] {
+            let own = budget(tris, placed);
+            let drawn = |budget| {
+                build_row(Bridge::NAME, toml_row(text), &site(size, budget))
+                    .expect("a row builds")
+                    .triangles
+                    .len()
+            };
+            assert_eq!(drawn(own), drawn(100_000), "{text} at {own}");
+        }
+    }
+
+    #[test]
+    fn a_far_cable_keeps_its_hangers_and_drops_every_collar() {
+        let size = [0.1, 8.0, 32.0];
+        let built = |budget| {
+            build_row(Bridge::NAME, toml_row(CABLE_ROW), &site(size, budget)).expect("a row builds")
+        };
+        let (near, far) = (built(320), built(budget(12, 8)));
+        assert_eq!(near.lamps.len(), 4);
+        assert_eq!(far.lamps, near.lamps);
+        // Five collars of 20 triangles each.
+        assert_eq!(near.triangles.len() - far.triangles.len(), 100);
+    }
+
+    #[test]
     fn a_bridge_feature_belongs_to_its_kind() {
         for bad in [
             r#"{ kind = "viaduct", features = ["deck"] }"#,
@@ -2566,7 +2552,7 @@ mod tests {
             r#"{ kind = "tower_wall", features = ["window", "notch"] }"#,
             r#"{ kind = "pylon_frame", features = ["window"] }"#,
         ] {
-            assert!(check_row(Bridge::NAME, row(bad)).is_err(), "{bad}");
+            assert!(check_row(Bridge::NAME, toml_row(bad)).is_err(), "{bad}");
         }
     }
 }

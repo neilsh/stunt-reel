@@ -1,13 +1,17 @@
-//! Landmarks (#2802): one kind per real place.
+//! Landmarks (#2802): one kind per real place, or per kind of landmark structure (#3466).
 //!
 //! Each kind builds in the box's own orientation from closed solids placed by shares of the box.
 
+mod bandstand;
 mod civic;
 mod complexes;
+mod farstands;
 mod figures;
+mod gate;
 mod halls;
 mod islands;
 mod monuments;
+mod observatory;
 mod skyline;
 mod stadiums;
 mod structures;
@@ -172,6 +176,21 @@ pub enum Kind {
     /// entrance at the south end and red seat backs.
     /// The field runs along `z`, south toward `+z`, and the entrance sign is left blank.
     RoseBowl,
+    /// An octagonal bandstand of our own: a stepped deck with front steps, slim posts, a railing
+    /// and a flared octagonal roof with a finial.
+    Bandstand,
+    /// An open gateway of our own under two tiers of hipped roofs with upturned eaves, with no
+    /// lettering.
+    PagodaGate,
+    /// An observatory: a round drum under a smooth dome with an open slit, a telescope showing.
+    Observatory,
+    /// A tall round tower under a smooth dome with an open slit, the observatory's sibling.
+    DomeTower,
+    /// Four small ball plinths at the corners of the box, seen from afar in place of the
+    /// monuments they stand for.
+    FourLegs,
+    /// A bare octagonal roof, seen from afar in place of a hut.
+    HipRoof,
 }
 
 /// A feature some landmark kinds add.
@@ -240,6 +259,12 @@ impl Recipe for Landmark {
             Kind::Parthenon => civic::parthenon(bounds, &mut budget, m),
             Kind::DodgerStadium => stadiums::dodger_stadium(bounds, &mut budget, m),
             Kind::RoseBowl => stadiums::rose_bowl(bounds, &mut budget, m),
+            Kind::Bandstand => bandstand::bandstand(bounds, &mut budget, m),
+            Kind::PagodaGate => gate::pagoda_gate(bounds, &mut budget, m),
+            Kind::Observatory => observatory::observatory(bounds, &mut budget, m),
+            Kind::DomeTower => observatory::dome_tower(bounds, &mut budget, m),
+            Kind::FourLegs => farstands::four_legs(bounds, &mut budget, m),
+            Kind::HipRoof => farstands::hip_roof(bounds, &mut budget, m),
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
@@ -276,7 +301,7 @@ impl Recipe for Landmark {
 
 /// The box spanning the shares `lo`..`hi` of `b` when it has volume.
 pub(super) fn part(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
-    let piece = Box3::try_new(b.point_at(lo), b.point_at(hi)).ok()?;
+    let piece = b.part(lo, hi)?;
     piece.has_volume().then_some(piece)
 }
 
@@ -385,7 +410,10 @@ pub(super) fn upright(b: Box3, at: [f32; 2], y: [f32; 2], r: f32, top: f32, side
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+    use crate::budget;
+    use crate::colour::LIGHTHOUSE_SHAFT_GLOW;
+    use crate::testing::{CheckOpts, check_recipe, materials_in, recipe_case, row_mesh, toml_row};
+    use stunt_core::contracts::EmissiveMaterial;
 
     const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
     const TOWER: &str = r#"{ kind = "devils_tower" }"#;
@@ -453,6 +481,12 @@ mod tests {
     const DODGER_SIZE: [f32; 3] = [59.82, 12.08, 46.44];
     const ROSE_BOWL: &str = r#"{ kind = "rose_bowl" }"#;
     const ROSE_BOWL_SIZE: [f32; 3] = [156.25, 39.06, 148.44];
+    const BANDSTAND: &str = r#"{ kind = "bandstand" }"#;
+    const GATE: &str = r#"{ kind = "pagoda_gate" }"#;
+    const OBSERVATORY: &str = r#"{ kind = "observatory" }"#;
+    const DOME_TOWER: &str = r#"{ kind = "dome_tower" }"#;
+    const FOUR_LEGS: &str = r#"{ kind = "four_legs" }"#;
+    const HIP_ROOF: &str = r#"{ kind = "hip_roof" }"#;
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
     const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
     const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
@@ -499,6 +533,12 @@ mod tests {
             recipe_case("dodger_stadium", DODGER),
             recipe_case("rose_bowl", ROSE_BOWL),
             recipe_case("un_headquarters", HQ),
+            recipe_case("bandstand", BANDSTAND),
+            recipe_case("pagoda_gate", GATE),
+            recipe_case("observatory", OBSERVATORY),
+            recipe_case("dome_tower", DOME_TOWER),
+            recipe_case("four_legs", FOUR_LEGS),
+            recipe_case("hip_roof", HIP_ROOF),
         ];
         check_recipe::<Landmark>(
             &cases,
@@ -537,6 +577,13 @@ mod tests {
                 (58, 0),
                 (14, 0),
                 (450, 0),
+                (38, 1),
+                (7, 1),
+                (79, 0),
+                (260, 0),
+                (242, 0),
+                (20, 8),
+                (6, 4),
             ],
             CheckOpts {
                 fit: Landmark::FIT,
@@ -703,22 +750,12 @@ mod tests {
 
     /// The mesh of `row` in a box of `size` at seed 1 and a full budget.
     fn mesh_of(row: &str, size: [f32; 3], budget: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size,
-            seed: 1,
-            budget,
-        };
-        build_row("landmark", toml_row(row), &site).unwrap()
+        row_mesh::<Landmark>(row, size, 1, budget)
     }
 
     /// The mesh of an Alcatraz row in the `ALCATRAZ_SIZE` box at seed 1 and `budget`.
     fn alcatraz(row: &str, budget: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size: ALCATRAZ_SIZE,
-            seed: 1,
-            budget,
-        };
-        build_row("landmark", toml_row(row), &site).unwrap()
+        row_mesh::<Landmark>(row, ALCATRAZ_SIZE, 1, budget)
     }
 
     /// Every corner of `mesh`.
@@ -1035,6 +1072,15 @@ mod tests {
     }
 
     #[test]
+    fn the_alcatraz_shaft_glows_at_night() {
+        for row in [ALCATRAZ, FAR] {
+            let glow = EmissiveMaterial::night(LIGHTHOUSE_SHAFT_GLOW);
+            let white = materials_in(&alcatraz(row, 2000), swatch::WHITE);
+            assert!(white.iter().any(|(_, _, m)| *m == glow), "{row}");
+        }
+    }
+
+    #[test]
     fn alcatraz_far_has_no_outbuildings() {
         let full = alcatraz(ALCATRAZ, 2000);
         let far = alcatraz(FAR, 2000);
@@ -1050,12 +1096,7 @@ mod tests {
 
     /// The mesh of `row` in a box of `size` at seed 1 within `budget` triangles.
     fn built(row: &str, size: [f32; 3], budget: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size,
-            seed: 1,
-            budget,
-        };
-        build_row("landmark", toml_row(row), &site).unwrap()
+        row_mesh::<Landmark>(row, size, 1, budget)
     }
 
     /// The triangles' corners whose height is in `lo..hi` of `h`.
@@ -1165,6 +1206,38 @@ mod tests {
             .iter()
             .any(|c| c[0].abs() < 0.2 * EIFFEL_SIZE[0] && c[2].abs() < 0.2 * EIFFEL_SIZE[2]);
         assert!(!centre, "the ground between the legs is open");
+    }
+
+    #[test]
+    fn the_eiffel_arch_ends_run_into_the_legs() {
+        // Outer leg centre share at the arch ends' height, interpolated on EIFFEL_LEG.
+        let leg_at = |y: f32| {
+            for pair in skyline::EIFFEL_LEG.windows(2) {
+                let [[y0, w0], [y1, w1]] = *pair else {
+                    continue;
+                };
+                if (y0..=y1).contains(&y) {
+                    return w0 + (w1 - w0) * (y - y0) / (y1 - y0);
+                }
+            }
+            0.0
+        };
+        for (s, y) in [skyline::EIFFEL_ARCH[0], skyline::EIFFEL_ARCH[5]] {
+            let w = leg_at(y);
+            // Leg centre sits at share w from the centre; the arch end at s on a face
+            // whose edge is 0.04 from the box side. Tube half-widths sum to 0.03+0.024.
+            let (centre, edge) = if s < 0.5 {
+                (0.5 - w, 0.04)
+            } else {
+                (0.5 + w, 0.96)
+            };
+            let along = (s - centre).abs();
+            let across = (edge - centre).abs();
+            assert!(
+                along.hypot(across) < 0.03 + 0.024,
+                "arch end ({s}, {y}) misses leg centre x {centre}, z 0.04"
+            );
+        }
     }
 
     #[test]
@@ -1697,5 +1770,121 @@ mod tests {
         let reach = |axis: usize| field.iter().map(|c| c[axis].abs()).fold(0.0, f32::max);
         let (x, z) = (reach(0) / w, reach(2) / l);
         assert!(z > 1.2 * x, "the field reaches {x} across and {z} along");
+    }
+
+    const BANDSTAND_SIZE: [f32; 3] = [4.5, 2.5, 4.88];
+    const GATE_SIZE: [f32; 3] = [5.24, 3.58, 2.44];
+    const OBSERVATORY_SIZE: [f32; 3] = [6.1, 4.88, 6.1];
+
+    #[test]
+    fn the_structure_rows_draw_every_piece_at_their_own_budget() {
+        for (row, size, (tris, placed)) in [
+            (BANDSTAND, BANDSTAND_SIZE, (38, 1)),
+            (GATE, GATE_SIZE, (79, 0)),
+            (OBSERVATORY, OBSERVATORY_SIZE, (260, 0)),
+            (DOME_TOWER, [4.8, 7.99, 4.8], (242, 0)),
+            (FOUR_LEGS, [9.26, 5.63, 9.26], (20, 8)),
+            (HIP_ROOF, [2.0, 0.8, 2.0], (6, 4)),
+        ] {
+            let own = mesh_of(row, size, budget(tris, placed)).triangles.len();
+            let huge = mesh_of(row, size, 20_000).triangles.len();
+            assert_eq!(own, huge, "{row}: a piece was dropped");
+        }
+    }
+
+    #[test]
+    fn the_observatory_dome_is_one_closed_solid_slit_open_toward_plus_z() {
+        for budget in [200, 2000] {
+            let mut m = Model::new();
+            let site = Site {
+                size: OBSERVATORY_SIZE,
+                seed: 1,
+                budget,
+            };
+            observatory::slit_dome(
+                site.box3().unwrap(),
+                0.44,
+                1.0,
+                0.43,
+                &mut site.budget(),
+                &mut m,
+            );
+            let mesh = m.finish_with(site.size, Landmark::FIT);
+            let key = |p: [f32; 3]| p.map(f32::to_bits);
+            let edges: Vec<_> = mesh
+                .triangles
+                .iter()
+                .flat_map(|&([a, b, c], _)| [(a, b), (b, c), (c, a)])
+                .map(|(a, b)| (key(a), key(b)))
+                .collect();
+            for &(a, b) in &edges {
+                let count = |e| edges.iter().filter(|&&x| x == e).count();
+                assert_eq!(
+                    (count((a, b)), count((b, a))),
+                    (1, 1),
+                    "budget {budget}: open edge"
+                );
+            }
+            let dark: Vec<_> = mesh
+                .triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.iter().all(|c| *c == swatch::GLASS.0))
+                .collect();
+            assert!(!dark.is_empty(), "budget {budget}: no slit");
+            for ((corners, _), _) in dark {
+                assert!(
+                    corners.iter().all(|c| c[2] > -1e-4),
+                    "slit behind: {corners:?}"
+                );
+            }
+            let smooth = mesh
+                .corner_normals
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.iter().all(|c| *c == observatory::DOME.0))
+                .all(|(n, _)| {
+                    let bits = n.map(|normal| normal.map(f32::to_bits));
+                    bits[0] != bits[1] || bits[1] != bits[2]
+                });
+            assert!(smooth, "budget {budget}: a faceted dome face");
+        }
+    }
+
+    #[test]
+    fn the_pagoda_gate_is_open_through_its_middle() {
+        let mesh = mesh_of(GATE, GATE_SIZE, 790);
+        for u in [0.46, 0.5, 0.54] {
+            let eye = spot(GATE_SIZE, [u, 0.25, 3.0]);
+            let hit = first_hit(&mesh, eye, [0.0, 0.0, -1.0], true);
+            assert_eq!(hit, None, "something stands in the passage at {u}");
+        }
+    }
+
+    #[test]
+    fn the_far_bandstand_drops_only_its_rails_and_trim() {
+        let size = [4.5, 2.0, 4.5];
+        let far = mesh_of(BANDSTAND, size, budget(7, 1));
+        let full = mesh_of(BANDSTAND, size, 20_000);
+        // Seven three-sided rails, and the trim band's sixteen sides and twelve cap triangles.
+        assert_eq!(full.triangles.len() - far.triangles.len(), 7 * 8 + 28);
+        let eye = spot(size, [0.5, 0.31, 3.0]);
+        let hit = first_hit(&far, eye, [0.0, 0.0, -1.0], true);
+        assert!(
+            hit.is_none_or(|(t, _)| eye[2] - t > 0.0),
+            "a back rail survives the lean build"
+        );
+    }
+
+    #[test]
+    fn the_bandstand_leaves_its_front_bay_unrailed() {
+        let mesh = mesh_of(BANDSTAND, BANDSTAND_SIZE, 380);
+        let eye = spot(BANDSTAND_SIZE, [0.5, 0.31, 3.0]);
+        let (t, _) = first_hit(&mesh, eye, [0.0, 0.0, -1.0], false).expect("the back rail");
+        assert!(
+            eye[2] - t < 0.0,
+            "the front bay is railed at z {}",
+            eye[2] - t
+        );
     }
 }

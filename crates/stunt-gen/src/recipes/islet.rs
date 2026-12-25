@@ -1,13 +1,16 @@
-//! Islets (#2335): a rock or island carrying a landmark.
+//! Islets (#2335): a lighthouse or tower on its rock, island or yard.
 //!
 //! Each kind builds in the box's own orientation from closed solids: a grey rocky outcrop (two
-//! irregular rock tiers whose outline is drawn from the seed) under a lit lighthouse, or a
-//! square stone tower with a flat roof on a grass island ringed by a moat.
+//! irregular rock tiers whose outline is drawn from the seed) under a lit lighthouse, a
+//! square stone tower with a flat roof on a grass island ringed by a moat, or a lit lighthouse
+//! beside a keeper's house on a paved yard.
 
 use core::f32::consts::{FRAC_PI_4, TAU};
 
 use serde::Deserialize;
+use stunt_core::contracts::EmissiveMaterial;
 
+use crate::colour::LIGHTHOUSE_SHAFT_GLOW;
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, prism, tube};
@@ -24,6 +27,8 @@ pub enum Kind {
     Lighthouse,
     /// A square grey tower with a flat roof and a pennant on a grass island ringed by a moat.
     MoatTower,
+    /// A lighthouse beside a low keeper's house under a hip roof, with no island.
+    KeepersLight,
 }
 
 /// A feature some islet kinds add.
@@ -63,6 +68,7 @@ impl Recipe for Islet {
                 lighthouse(bounds, plain, &mut site.rng("outline"), &mut budget, m);
             }
             Kind::MoatTower => moat_tower(bounds, &mut budget, m),
+            Kind::KeepersLight => keepers_light(bounds, &mut budget, m),
         }
         m.ground_swatches()
             .ground(GroundKind::Water, |c| c == swatch::WATER.0);
@@ -114,6 +120,12 @@ fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
     m.try_add_solid(budget, solid, colour, Look::Flat);
 }
 
+/// As [`add`], and the solid glows `glow` at night.
+fn add_glowing(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, glow: [u8; 3]) {
+    let look = Look::Emissive(EmissiveMaterial::night(glow));
+    m.try_add_solid(budget, solid, colour, look);
+}
+
 /// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it.
 fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, lo: [f32; 3], hi: [f32; 3], c: Colour) {
     m.try_add_box(budget, b.point_at(lo), b.point_at(hi), c);
@@ -134,6 +146,8 @@ fn upright(b: Box3, at: [f32; 2], y: [f32; 2], r: f32, top: f32, sides: usize) -
     prism(spec).scale([r, height, r]).translate(foot)
 }
 
+/// The night glow of a lighthouse's red band, which lamp light leaves dark.
+const BAND_GLOW: [u8; 3] = [120, 26, 16];
 /// A lit lantern's warm glass.
 const LANTERN: Colour = Colour::rgb(0xf0, 0xd8, 0x90);
 /// The palette entry a lantern's lamp glows in.
@@ -153,18 +167,20 @@ fn tower_light(
 ) {
     let span = y[1] - y[0];
     let [foot, shaft, lamp] = [y[0], y[0] + 0.72 * span, y[0] + 0.86 * span];
-    add(
+    add_glowing(
         m,
         budget,
         upright(b, at, [foot, shaft], r, 0.75, 8),
         swatch::WHITE,
+        LIGHTHOUSE_SHAFT_GLOW,
     );
     let band = [foot + 0.45 * span, foot + 0.53 * span];
-    add(
+    add_glowing(
         m,
         budget,
         upright(b, at, band, 0.9 * r * 1.04, 0.97, 8),
         swatch::RED,
+        BAND_GLOW,
     );
     let lantern_y = if plain {
         [shaft, y[1]]
@@ -219,6 +235,111 @@ fn lighthouse(b: Box3, plain: bool, rng: &mut Rng, budget: &mut Budget, m: &mut 
     );
     let r = 0.07 * b.width().min(b.length());
     tower_light(b, [0.45, 0.58], [0.3, 1.0], r, plain, budget, m);
+}
+
+/// A lighthouse beside a low keeper's house, in `b`.
+fn keepers_light(b: Box3, budget: &mut Budget, m: &mut Model) {
+    // 1. Paved apron over the whole footprint.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.0, 0.0, 0.0],
+        [1.0, 0.025, 1.0],
+        swatch::GREY,
+    );
+    // 2. The tower in the +x, +z corner, giving the top of the box.
+    let r = 0.075 * b.width().min(b.length());
+    tower_light(b, [0.86, 0.84], [0.0, 1.0], r, false, budget, m);
+    // 3. The low keeper's house walls.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.04, 0.025, 0.08],
+        [0.66, 0.13, 0.72],
+        swatch::WALL,
+    );
+    // 4. Hip roof: eave over the walls up to a short ridge along x at z 0.40.
+    let roof = crate::solid::taper_box([0.18 / 0.66, 0.18 / 0.66, 0.5, 0.5], true).fit(
+        b.point_at([0.02, 0.13, 0.05]),
+        b.point_at([0.68, 0.25, 0.75]),
+    );
+    add(m, budget, roof, swatch::BRICK);
+    // 5. Door and windows, thin boxes slightly proud of the house walls.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.16, 0.025, 0.72],
+        [0.26, 0.105, 0.728],
+        swatch::DARK_WOOD,
+    );
+    for x in [0.34, 0.50] {
+        add_box(
+            m,
+            budget,
+            b,
+            [x, 0.06, 0.72],
+            [x + 0.10, 0.105, 0.726],
+            swatch::GLASS,
+        );
+    }
+    for x in [0.18, 0.42] {
+        add_box(
+            m,
+            budget,
+            b,
+            [x, 0.06, 0.074],
+            [x + 0.10, 0.105, 0.08],
+            swatch::GLASS,
+        );
+    }
+    // 6. Chimney through the roof near its ridge.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.30, 0.16, 0.36],
+        [0.38, 0.29, 0.44],
+        swatch::BRICK.darker(0.2),
+    );
+    // 7. Covered passage from the house toward the tower, with a flat cap.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.66, 0.025, 0.62],
+        [0.82, 0.10, 0.72],
+        swatch::WALL,
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.645, 0.10, 0.605],
+        [0.835, 0.112, 0.735],
+        swatch::BRICK,
+    );
+    // 8. Low white fence along the -z edge.
+    for x in [0.05, 0.30, 0.55, 0.80] {
+        add_box(
+            m,
+            budget,
+            b,
+            [x, 0.025, 0.020],
+            [x + 0.018, 0.08, 0.035],
+            swatch::WHITE,
+        );
+    }
+    add_box(
+        m,
+        budget,
+        b,
+        [0.04, 0.055, 0.024],
+        [0.84, 0.068, 0.031],
+        swatch::WHITE,
+    );
 }
 
 /// The moat tower's stone.
@@ -361,7 +482,10 @@ fn moat_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+    use crate::testing::{
+        CheckOpts, check_recipe, corners_in, materials_in, recipe_case, row_mesh, toml_row,
+    };
+    use stunt_core::contracts::Activation;
 
     #[test]
     fn islet_fills_its_box_within_its_budget() {
@@ -369,10 +493,11 @@ mod tests {
             recipe_case("lighthouse", r#"{ kind = "lighthouse" }"#),
             recipe_case("plain", r#"{ kind = "lighthouse", features = ["plain"] }"#),
             recipe_case("moat_tower", r#"{ kind = "moat_tower" }"#),
+            recipe_case("keepers_light", r#"{ kind = "keepers_light" }"#),
         ];
         check_recipe::<Islet>(
             &cases,
-            &[(85, 1), (43, 0), (106, 0)],
+            &[(85, 1), (43, 0), (106, 0), (40, 0)],
             CheckOpts {
                 fit: Islet::FIT,
                 closed_solids: false,
@@ -383,22 +508,14 @@ mod tests {
 
     /// The mesh of the row `params` in a `size` box with `seed` at a full budget.
     fn mesh(params: &str, size: [f32; 3], seed: u32) -> stunt_core::world::OpenModelMesh {
-        let site = Site {
-            size,
-            seed,
-            budget: 2000,
-        };
-        build_row("islet", toml_row(params), &site).unwrap()
+        row_mesh::<Islet>(params, size, seed, 2000)
     }
 
     /// The height of the highest corner painted `colour`.
     fn top_of(m: &stunt_core::world::OpenModelMesh, colour: Colour) -> f32 {
-        m.triangles
+        corners_in(m, colour)
             .iter()
-            .zip(&m.corner_colours)
-            .flat_map(|((tri, _), colours)| tri.iter().zip(colours))
-            .filter(|(_, c)| **c == colour.0)
-            .map(|(p, _)| p[1])
+            .map(|p| p[1])
             .fold(f32::NEG_INFINITY, f32::max)
     }
 
@@ -434,9 +551,46 @@ mod tests {
         let lit = mesh(LIGHTHOUSE, ROCK, 1);
         assert_eq!(lit.lamps.len(), 1);
         assert!(lit.triangles.iter().any(|(_, paint)| *paint != 0));
+        for row in [LIGHTHOUSE, PLAIN] {
+            let m = mesh(row, ROCK, 1);
+            let white = materials_in(&m, swatch::WHITE);
+            assert!(!white.is_empty(), "{row}");
+            for (_, _, material) in white {
+                assert_eq!(material, EmissiveMaterial::night(LIGHTHOUSE_SHAFT_GLOW));
+                assert_eq!(material.activation, Activation::NightGated);
+            }
+            // The band and the full lighthouse's cap share a red; the cap stands higher.
+            let (cap, band): (Vec<_>, Vec<_>) = materials_in(&m, swatch::RED)
+                .into_iter()
+                .partition(|(corners, _, _)| corners.iter().all(|p| p[1] > 0.8 * ROCK[1]));
+            assert!(!band.is_empty(), "{row}");
+            for (_, _, material) in band {
+                assert_eq!(material, EmissiveMaterial::night(BAND_GLOW));
+                assert_eq!(material.activation, Activation::NightGated);
+            }
+            assert_eq!(cap.is_empty(), row == PLAIN, "{row}");
+            assert!(cap.iter().all(|(_, slot, _)| *slot == 0), "{row}");
+            let lantern = materials_in(&m, LANTERN);
+            assert!(!lantern.is_empty() && lantern.iter().all(|(_, slot, _)| *slot == 0));
+        }
         let dark = mesh(r#"{ kind = "moat_tower" }"#, [13.2, 19.2, 13.9], 1);
         assert!(dark.lamps.is_empty());
         assert!(dark.triangles.iter().all(|(_, paint)| *paint == 0));
+        assert!(dark.materials.is_empty());
+    }
+
+    #[test]
+    fn the_keepers_light_draws_every_piece_at_its_own_budget_and_keeps_a_lamp() {
+        let params = r#"{ kind = "keepers_light" }"#;
+        let size = [6.04, 5.18, 4.38];
+        let own = row_mesh::<Islet>(params, size, 1, budget(40, 0));
+        let huge = row_mesh::<Islet>(params, size, 1, 20_000);
+        assert_eq!(
+            own.triangles.len(),
+            huge.triangles.len(),
+            "a piece was dropped"
+        );
+        assert_eq!(own.lamps.len(), 1);
     }
 
     #[test]

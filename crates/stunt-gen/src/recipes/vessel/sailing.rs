@@ -36,6 +36,7 @@ pub(super) fn junk(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) 
             trim,
         ),
     );
+    // Proud of the hull's bow cap (at z 1.0), so its face never shares that plane.
     built.try_add(
         budget,
         taper_piece(
@@ -45,7 +46,7 @@ pub(super) fn junk(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) 
             0.10,
             0.18,
             0.88,
-            1.0,
+            1.01,
             [0.3, 0.3, 0.0, 0.0],
             trim,
         ),
@@ -67,6 +68,8 @@ pub(super) fn junk(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) 
         strips.push(fore_battens);
         built.try_add(budget, strips);
     }
+    // The rudder stands proud aft of the hull's stern cap (at z 0), so its back
+    // face never shares that plane either.
     built.try_add(
         budget,
         taper_piece(
@@ -75,7 +78,7 @@ pub(super) fn junk(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) 
             0.6,
             0.0,
             0.14,
-            0.0,
+            -0.01,
             0.06,
             [0.2, 0.2, 0.0, 0.3],
             swatch::DARK_WOOD,
@@ -104,9 +107,7 @@ fn junk_sail(
         edge.map(|(y, reach_scale)| at(b, 0.5, y, mast_z + direction * reach * reach_scale)),
     );
     outline.push(at(b, 0.5, top, mast_z));
-    let mut solid = facing(&outline, [1.0, 0.0, 0.0]);
-    solid.append(facing(&outline, [-1.0, 0.0, 0.0]));
-    let sail = single(solid, colour);
+    let sail = single(facing(&outline, [1.0, 0.0, 0.0]).two_sided(), colour);
     let battens = [0.2, 0.4, 0.6, 0.8]
         .into_iter()
         .fold(Model::new(), |mut model, fraction| {
@@ -227,8 +228,7 @@ fn gaff_sail(b: Box3, z: f32, aft: f32) -> (Model, Model) {
     let (tack, clew) = ([0.28, z], [0.28, aft]);
     let (peak, throat) = ([0.80, aft + 0.08], [0.66, z]);
     let corners = [tack, clew, peak, throat].map(|[y, z]| at(b, 0.505, y, z));
-    let mut solid = facing(&corners, [1.0, 0.0, 0.0]);
-    solid.append(facing(&corners, [-1.0, 0.0, 0.0]));
+    let solid = facing(&corners, [1.0, 0.0, 0.0]).two_sided();
     let spars = rods_piece(
         &[[tack, clew], [throat, peak]]
             .map(|[[y0, z0], [y1, z1]]| (at(b, 0.5, y0, z0), at(b, 0.5, y1, z1))),
@@ -315,8 +315,7 @@ pub(super) fn brigantine(p: &Params, b: Box3, budget: &mut Budget, built: &mut M
         at(b, 0.505, 0.73, 0.13),
         at(b, 0.505, 0.66, main_z),
     ];
-    let mut mainsail = facing(&gaff, [1.0, 0.0, 0.0]);
-    mainsail.append(facing(&gaff, [-1.0, 0.0, 0.0]));
+    let mainsail = facing(&gaff, [1.0, 0.0, 0.0]).two_sided();
     sails.push(single(mainsail, swatch::WHITE));
     spars.push(rods_piece(
         &[
@@ -518,12 +517,13 @@ pub(super) fn tall_ship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
             rods_piece(&shrouds, 0.002 * b.width(), swatch::BLACK),
         );
     }
-    // The gunwale stands either side of the deck.
+    // The gunwale stands either side of the deck, its outer face proud of the hull's
+    // side (which runs at x 0.25 and 0.75) so the two never share a plane.
     let gunwale = Paint::Tan.colour();
     built.try_add(
         budget,
         together(
-            [(0.25, 0.27), (0.73, 0.75)]
+            [(0.24, 0.27), (0.73, 0.76)]
                 .map(|(x0, x1)| box_piece(b, x0, x1, 0.19, 0.25, 0.16, 0.74, gunwale)),
         ),
     );
