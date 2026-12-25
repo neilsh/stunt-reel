@@ -299,8 +299,8 @@ fn a_style_of_another_kind_or_none_is_rejected() {
 #[test]
 fn every_marker_row_is_authored_at_its_true_size() {
     for &(id, row, size, tris, near) in ROWS {
-        let params: <Signboard as Recipe>::Params = serde::Deserialize::deserialize(toml_row(row))
-            .unwrap_or_else(|err| panic!("{id}: {err}"));
+        let params: <Signboard as Recipe>::Params =
+            Deserialize::deserialize(toml_row(row)).unwrap_or_else(|err| panic!("{id}: {err}"));
         let site = Site {
             size,
             seed: 0,

@@ -51,12 +51,12 @@ fn add_dressing(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
     plate(
         &[[0.07, 0.17], [0.15, 0.17], [0.07, 0.34]],
-        [0.49, 0.53],
+        [0.48, 0.54],
         FRAME,
     );
     plate(
         &[[0.85, 0.17], [0.93, 0.17], [0.93, 0.34]],
-        [0.49, 0.53],
+        [0.48, 0.54],
         FRAME,
     );
     for i in 0..5 {
@@ -228,8 +228,8 @@ fn add_notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         bounds,
         budget,
         m,
-        [0.06, 0.16, 0.49],
-        [0.94, 0.83, 0.53],
+        [0.07, 0.17, 0.49],
+        [0.93, 0.82, 0.53],
         PANEL,
     );
     // Marks on both faces of the panel, the back ones mirrored in `x`.
