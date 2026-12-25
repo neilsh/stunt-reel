@@ -52,6 +52,8 @@ pub enum Pattern {
     Pennant,
     /// Two or three bands with a hoist triangle.
     Triangle,
+    /// Three bands with a blunt hoist wedge.
+    Trapezoid,
     /// Stripes and a star.
     Stripes,
     /// Saltires and a cross.
@@ -117,6 +119,7 @@ fn colour_span(pattern: Pattern) -> (usize, usize) {
         Pattern::BandsH | Pattern::BandsV | Pattern::Cross | Pattern::Disc => (2, 3),
         Pattern::Hoist => (2, 4),
         Pattern::Triangle => (3, 4),
+        Pattern::Trapezoid => (4, 4),
         Pattern::Serrated | Pattern::Stripes => (2, 2),
         Pattern::StarCanton
         | Pattern::CrossCanton
@@ -535,6 +538,19 @@ fn pattern_parts(pattern: Pattern, colours: &[Paint], aspect: f32) -> (Poly, Pai
             layers.push(layer(vec![[0.0, 0.0], [0.4, 0.5], [0.0, 1.0]], a, false));
             (full, b, layers)
         }
+        Pattern::Trapezoid => {
+            let third = 1.0 / 3.0;
+            let wedge = vec![[0.0, 0.0], [0.27, third], [0.27, 2.0 * third], [0.0, 1.0]];
+            (
+                full,
+                b,
+                vec![
+                    layer(rect(0.0, third, 1.0, 2.0 * third), c, false),
+                    layer(rect(0.0, 0.0, 1.0, third), d, false),
+                    layer(wedge, a, false),
+                ],
+            )
+        }
         Pattern::Stripes => (
             full,
             a,
@@ -614,15 +630,19 @@ fn partition(pattern: Pattern, colours: &[Paint], aspect: f32, include_detail: b
     }
     let marks: Vec<Piece> = match (pattern, colours.get(2)) {
         (Pattern::StarsStripes, Some(&star)) if include_detail => stars(star, aspect).collect(),
-        (Pattern::Ensign, Some(&star)) if include_detail => {
+        (Pattern::Ensign, Some(&paint)) if include_detail => {
+            // Three small fly stars and a large one under the canton.
             [(0.75, 0.72), (0.66, 0.3), (0.86, 0.4)]
-                .map(|(cu, cv)| Piece {
-                    poly: diamond(cu, cv, 0.035, 0.055),
-                    colour: star,
+                .map(|(cu, cv)| diamond(cu, cv, 0.035, 0.055))
+                .into_iter()
+                .chain(star(0.25, 0.25, 0.14, aspect))
+                .map(|poly| Piece {
+                    poly,
+                    colour: paint,
                     detail: true,
                     overlay: true,
                 })
-                .into()
+                .collect()
         }
         _ => Vec::new(),
     };
@@ -969,6 +989,7 @@ mod tests {
             (Pattern::Pennant, vec![Red]),
             (Pattern::Triangle, vec![White, Navy, Red]),
             (Pattern::Triangle, vec![Green, Red, White, Black]),
+            (Pattern::Trapezoid, vec![Black, Green, White, Red]),
             (Pattern::Stripes, vec![White, Navy]),
             (Pattern::Union, vec![Navy, White, Red]),
         ]
@@ -1037,7 +1058,7 @@ mod tests {
             }
             seen.push((pattern, layout));
         }
-        assert_eq!(seen.len(), 17);
+        assert_eq!(seen.len(), 18);
     }
 
     #[test]

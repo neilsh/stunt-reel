@@ -450,10 +450,10 @@ yaw = 2
 params = { kind = "cloth", pattern = "disc", colours = ["white", "red"] }
 
 [[recipe]]
-id = 0x3D35                    # triangle black green white red
+id = 0x3D35                    # trapezoid black green white red
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "triangle", colours = ["black", "green", "white", "red"] }
+params = { kind = "cloth", pattern = "trapezoid", colours = ["black", "green", "white", "red"] }
 
 [[recipe]]
 id = 0x3D36                    # bands h red white red
