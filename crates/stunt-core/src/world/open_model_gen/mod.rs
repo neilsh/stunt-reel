@@ -16,7 +16,6 @@ mod buildings;
 mod flat_plan;
 mod geometry;
 mod letters;
-mod marker;
 mod props;
 mod scenery;
 mod scenery_ground;
@@ -76,30 +75,15 @@ pub const GENERATORS: &[&str] = &[
     "ship:stern:0:z",
     "scenery:block:brick",
     "scenery:block:olive",
-    "billboard:brown:grey:2:lines-gold",
-    "blade:green:blue",
-    "blade:dark:orange",
-    "blade:red:tan",
-    "blade:red:tan:wedge",
-    "prop:bar-sign",
-    "prop:hung-sign:board",
-    "prop:hung-sign:banner",
-    "prop:rx",
-    "prop:board:toxic",
     "prop:drive-in",
-    "marker:bullseye",
-    "marker:target",
-    "marker:hand:point",
-    "marker:hand:point-left",
-    "marker:hand:thumb",
-    "marker:totem",
-    "marker:totem:sage",
-    "marker:totem:dark-sage",
-    "marker:totem:red",
-    "marker:panel",
-    "marker:billboard:logo",
 ];
 
+/// The navy at index 208, unshaded: its ramp's brighter steps leave the island palette.
+const NAVY: Paint = Paint {
+    base: 208,
+    dim: 0,
+    bright: 0,
+};
 /// The light stripe: the grey ramp's bright end.
 const CREAM: Paint = Paint {
     base: 32,
@@ -203,7 +187,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
             .or_else(|| billboards::mesh(name))
-            .or_else(|| marker::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
 }
@@ -597,7 +580,6 @@ mod tests {
     fn every_generator_is_closed() {
         use std::collections::BTreeMap;
 
-        // Ground pieces are one-sided quads on the ground, not closed.
         for &name in GENERATORS.iter().chain(LETTER_NAMES) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();

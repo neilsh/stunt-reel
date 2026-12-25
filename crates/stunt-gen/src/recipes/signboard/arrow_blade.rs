@@ -1,0 +1,453 @@
+//! Tall American roadside blade signs (#3449): a motel bed, a diner plate, a filling
+//! station's price sign and a hotel board, each read from both faces.
+
+use crate::prelude::*;
+use crate::solid::taper_box;
+
+use super::{Style, add_box, at, paint_z};
+
+/// The motel board's purple.
+const MOTEL_PURPLE: Colour = Colour::rgb(120, 90, 160);
+
+/// Builds the `style` of this kind into `m`.
+pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model, style: Style) {
+    match style {
+        Style::Bed => bed(bounds, budget, m),
+        Style::Fork => fork(bounds, budget, m),
+        Style::Pump => pump(bounds, budget, m),
+        Style::Inn => inn(bounds, budget, m),
+        _ => {}
+    }
+}
+
+/// A small tapered concrete footing under a pole at `cx`, spanning the full depth.
+fn footing(bounds: Box3, budget: &mut Budget, m: &mut Model, cx: f32, half: f32) {
+    let lo = at(bounds, [cx - half, 0.0, 0.0]);
+    let hi = at(bounds, [cx + half, 0.04, 1.0]);
+    if let Ok(b) = Box3::try_new(lo, hi) {
+        m.try_add_solid(
+            budget,
+            taper_box([0.2, 0.2, 0.15, 0.15], true).fit_box(b),
+            swatch::CONCRETE,
+            Look::Flat,
+        );
+    }
+}
+
+/// The rectangle outline from its `x` and `y` ranges.
+fn rect([x0, x1]: [f32; 2], [y0, y1]: [f32; 2]) -> [[f32; 2]; 4] {
+    [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+}
+
+/// `outline` mirrored about the `x` share `cx`, as it reads on the back face.
+fn mirrored(outline: &[[f32; 2]], cx: f32) -> Vec<[f32; 2]> {
+    outline.iter().map(|&[x, y]| [2.0 * cx - x, y]).collect()
+}
+
+/// Adds a closed plate of `outline` extruded over `z` shares, in `colour`.
+fn plate(
+    bounds: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    outline: &[[f32; 2]],
+    z: [f32; 2],
+    colour: Colour,
+) {
+    if let Some(solid) = Solid::plate(bounds, Axis::Z, outline, z) {
+        m.try_add_solid(budget, solid, colour, Look::Flat);
+    }
+}
+
+/// Paints the same mark on both faces of a board centred at the `x` share `cx`: `outline` on
+/// the face at the `z` share `faces[0]`, and mirrored about `cx` on the back one at `faces[1]`.
+fn mark_pair(
+    bounds: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    outline: &[[f32; 2]],
+    faces: [f32; 2],
+    cx: f32,
+    colour: Colour,
+) {
+    let [front, back] = faces;
+    paint_z(bounds, budget, m, outline, front, true, colour);
+    paint_z(
+        bounds,
+        budget,
+        m,
+        &mirrored(outline, cx),
+        back,
+        false,
+        colour,
+    );
+}
+
+/// A five-pointed star outline centred at (`cx`, `cy`) with the given radii, in shares.
+fn star(cx: f32, cy: f32, rx: f32, ry: f32) -> Vec<[f32; 2]> {
+    (0..10)
+        .map(|i| {
+            let a = std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;
+            let (sin, cos) = a.sin_cos();
+            let r = if i % 2 == 0 { 1.0 } else { 0.45 };
+            [cx + rx * r * cos, cy + ry * r * sin]
+        })
+        .collect()
+}
+
+/// A twelve-sided disc outline centred at (`cx`, `cy`) with the given radii, in shares.
+fn disc(cx: f32, cy: f32, rx: f32, ry: f32) -> Vec<[f32; 2]> {
+    (0..12)
+        .map(|i| {
+            let a = std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::FRAC_PI_6;
+            let (sin, cos) = a.sin_cos();
+            [cx + rx * cos, cy + ry * sin]
+        })
+        .collect()
+}
+
+/// The motel blade: the footing, a boomerang behind a shield-shaped board and a starburst
+/// on top, then the pole, and a bed over a room key on both faces.
+fn bed(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    footing(bounds, budget, m, 0.50, 0.10);
+    let behind = [0.42, 0.58];
+    let boomerang = [
+        [0.0, 0.34],
+        [0.24, 0.47],
+        [0.50, 0.52],
+        [0.77, 0.47],
+        [1.0, 0.36],
+        [0.82, 0.58],
+        [0.52, 0.66],
+        [0.19, 0.60],
+    ];
+    plate(bounds, budget, m, &boomerang, behind, swatch::SIGNAL_ORANGE);
+    plate(
+        bounds,
+        budget,
+        m,
+        &star(0.50, 0.915, 0.22, 0.085),
+        behind,
+        swatch::YELLOW,
+    );
+    plate(
+        bounds,
+        budget,
+        m,
+        &[
+            [0.50, 0.19],
+            [0.68, 0.29],
+            [0.72, 0.83],
+            [0.50, 0.87],
+            [0.28, 0.83],
+            [0.32, 0.29],
+        ],
+        [0.30, 0.70],
+        MOTEL_PURPLE,
+    );
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.46, 0.02, 0.44]),
+        at(bounds, [0.54, 0.25, 0.56]),
+        swatch::CHROME,
+    );
+    for (x, y) in [
+        ([0.335, 0.370], [0.655, 0.790]),
+        ([0.370, 0.640], [0.690, 0.722]),
+        ([0.385, 0.455], [0.728, 0.760]),
+        ([0.480, 0.630], [0.722, 0.752]),
+        ([0.630, 0.665], [0.655, 0.755]),
+    ] {
+        mark_pair(
+            bounds,
+            budget,
+            m,
+            &rect(x, y),
+            [0.70, 0.30],
+            0.5,
+            swatch::WHITE,
+        );
+    }
+    // The room key: its bow, the shaft and two teeth.
+    let bow = disc(0.50, 0.545, 0.10, 0.042);
+    mark_pair(bounds, budget, m, &bow, [0.70, 0.30], 0.5, swatch::GOLD);
+    for (x, y) in [
+        ([0.478, 0.522], [0.315, 0.510]),
+        ([0.522, 0.600], [0.380, 0.405]),
+        ([0.522, 0.575], [0.325, 0.350]),
+    ] {
+        mark_pair(
+            bounds,
+            budget,
+            m,
+            &rect(x, y),
+            [0.70, 0.30],
+            0.5,
+            swatch::GOLD,
+        );
+    }
+    let eye = disc(0.50, 0.545, 0.045, 0.019);
+    mark_pair(bounds, budget, m, &eye, [0.70, 0.30], 0.5, MOTEL_PURPLE);
+    m.ground(GroundKind::Plain, |c| c == MOTEL_PURPLE.0);
+}
+
+/// The diner blade: the footing, a round plate-shaped board with a chef's hat on top, the
+/// pole, a fork and knife on both faces and three chevrons hung from an arm.
+fn fork(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    footing(bounds, budget, m, 0.40, 0.09);
+    plate(
+        bounds,
+        budget,
+        m,
+        &disc(0.40, 0.67, 0.40, 0.18),
+        [0.30, 0.70],
+        swatch::DARK_RED,
+    );
+    let hat = [
+        [0.28, 0.835],
+        [0.52, 0.835],
+        [0.52, 0.91],
+        [0.61, 0.945],
+        [0.56, 0.99],
+        [0.47, 0.975],
+        [0.40, 1.0],
+        [0.33, 0.975],
+        [0.24, 0.99],
+        [0.19, 0.945],
+        [0.28, 0.91],
+    ];
+    plate(bounds, budget, m, &hat, [0.36, 0.64], swatch::WHITE);
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.36, 0.02, 0.44]),
+        at(bounds, [0.44, 0.50, 0.56]),
+        swatch::CHROME,
+    );
+    // The arm and the hanger the chevrons sit on.
+    for (x, y) in [([0.44, 0.87], [0.43, 0.455]), ([0.83, 0.87], [0.17, 0.43])] {
+        plate(bounds, budget, m, &rect(x, y), [0.46, 0.54], swatch::CHROME);
+    }
+    for y in [0.34f32, 0.25, 0.16] {
+        let chevron = [
+            [0.70, y + 0.055],
+            [0.85, y],
+            [1.0, y + 0.055],
+            [1.0, y + 0.085],
+            [0.85, y + 0.03],
+            [0.70, y + 0.085],
+        ];
+        plate(bounds, budget, m, &chevron, [0.40, 0.60], swatch::YELLOW);
+    }
+    let face = disc(0.40, 0.67, 0.33, 0.148);
+    mark_pair(bounds, budget, m, &face, [0.70, 0.30], 0.40, swatch::WHITE);
+    for (x, y) in [
+        ([0.265, 0.305], [0.555, 0.680]),
+        ([0.230, 0.340], [0.680, 0.700]),
+        ([0.230, 0.252], [0.700, 0.775]),
+        ([0.274, 0.296], [0.700, 0.775]),
+        ([0.319, 0.340], [0.700, 0.775]),
+    ] {
+        mark_pair(
+            bounds,
+            budget,
+            m,
+            &rect(x, y),
+            [0.70, 0.30],
+            0.40,
+            swatch::BLACK,
+        );
+    }
+    let knife = [
+        [0.47, 0.555],
+        [0.51, 0.555],
+        [0.51, 0.665],
+        [0.565, 0.705],
+        [0.555, 0.755],
+        [0.505, 0.785],
+        [0.47, 0.765],
+    ];
+    mark_pair(bounds, budget, m, &knife, [0.70, 0.30], 0.40, swatch::BLACK);
+}
+
+/// The filling station's sign: the footing and pole, an orange roundel on top, a black price
+/// board under it and an orange strip below, with a fuel pump and three prices on both faces.
+fn pump(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    footing(bounds, budget, m, 0.50, 0.10);
+    plate(
+        bounds,
+        budget,
+        m,
+        &disc(0.50, 0.875, 0.50, 0.125),
+        [0.30, 0.70],
+        swatch::SIGNAL_ORANGE,
+    );
+    plate(
+        bounds,
+        budget,
+        m,
+        &rect([0.06, 0.94], [0.50, 0.70]),
+        [0.32, 0.68],
+        swatch::BLACK,
+    );
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.43, 0.02, 0.42]),
+        at(bounds, [0.57, 0.78, 0.58]),
+        swatch::CHROME,
+    );
+    plate(
+        bounds,
+        budget,
+        m,
+        &rect([0.14, 0.86], [0.41, 0.465]),
+        [0.34, 0.66],
+        swatch::SIGNAL_ORANGE,
+    );
+    let roundel = [0.70, 0.30];
+    let face = disc(0.50, 0.875, 0.40, 0.10);
+    mark_pair(bounds, budget, m, &face, roundel, 0.5, swatch::WHITE);
+    // The fuel pump: body, top, base, and the hose down its right side.
+    for (x, y) in [
+        ([0.30, 0.58], [0.822, 0.915]),
+        ([0.27, 0.61], [0.915, 0.928]),
+        ([0.27, 0.61], [0.810, 0.822]),
+        ([0.58, 0.72], [0.840, 0.852]),
+        ([0.67, 0.72], [0.852, 0.910]),
+    ] {
+        mark_pair(bounds, budget, m, &rect(x, y), roundel, 0.5, swatch::BLACK);
+    }
+    let screen = rect([0.35, 0.53], [0.875, 0.902]);
+    mark_pair(bounds, budget, m, &screen, roundel, 0.5, swatch::WHITE);
+    // A grade square and a price bar a row.
+    for (y, grade) in [
+        (0.635, swatch::GREEN),
+        (0.575, swatch::YELLOW),
+        (0.515, swatch::RED),
+    ] {
+        for (x, colour) in [([0.14, 0.30], grade), ([0.38, 0.86], swatch::WHITE)] {
+            mark_pair(
+                bounds,
+                budget,
+                m,
+                &rect(x, [y, y + 0.045]),
+                [0.68, 0.32],
+                0.5,
+                colour,
+            );
+        }
+    }
+}
+
+/// The hotel sign: the grass pad, two posts and a tall dark-red board with a domed top under a
+/// gold star, a pointed banner across it, and a moon and bed over stars on both faces.
+fn inn(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.0, 0.0, 0.0]),
+        at(bounds, [1.0, 0.03, 1.0]),
+        swatch::GRASS,
+    );
+    plate(
+        bounds,
+        budget,
+        m,
+        &[
+            [0.20, 0.20],
+            [0.80, 0.20],
+            [0.80, 0.82],
+            [0.70, 0.90],
+            [0.58, 0.93],
+            [0.42, 0.93],
+            [0.30, 0.90],
+            [0.20, 0.82],
+        ],
+        [0.30, 0.70],
+        swatch::DARK_RED,
+    );
+    for x in [[0.30f32, 0.37], [0.63, 0.70]] {
+        add_box(
+            m,
+            budget,
+            at(bounds, [x[0], 0.02, 0.44]),
+            at(bounds, [x[1], 0.22, 0.56]),
+            swatch::CHROME,
+        );
+    }
+    plate(
+        bounds,
+        budget,
+        m,
+        &star(0.50, 0.958, 0.13, 0.042),
+        [0.42, 0.58],
+        swatch::GOLD,
+    );
+    plate(
+        bounds,
+        budget,
+        m,
+        &[
+            [0.0, 0.345],
+            [0.10, 0.28],
+            [0.90, 0.28],
+            [1.0, 0.345],
+            [0.90, 0.41],
+            [0.10, 0.41],
+        ],
+        [0.25, 0.75],
+        swatch::WALL,
+    );
+    let faces = [0.70, 0.30];
+    let panel = [
+        [0.26, 0.47],
+        [0.74, 0.47],
+        [0.74, 0.80],
+        [0.64, 0.87],
+        [0.36, 0.87],
+        [0.26, 0.80],
+    ];
+    mark_pair(bounds, budget, m, &panel, faces, 0.5, swatch::WALL);
+    let crescent = [
+        [0.53, 0.855],
+        [0.47, 0.835],
+        [0.44, 0.795],
+        [0.44, 0.755],
+        [0.47, 0.715],
+        [0.53, 0.695],
+        [0.51, 0.735],
+        [0.50, 0.775],
+        [0.51, 0.815],
+    ];
+    mark_pair(bounds, budget, m, &crescent, faces, 0.5, swatch::DARK_BLUE);
+    for (x, y) in [
+        ([0.335, 0.370], [0.525, 0.660]),
+        ([0.370, 0.640], [0.560, 0.592]),
+        ([0.385, 0.455], [0.598, 0.630]),
+        ([0.480, 0.630], [0.592, 0.622]),
+        ([0.630, 0.665], [0.525, 0.625]),
+    ] {
+        mark_pair(
+            bounds,
+            budget,
+            m,
+            &rect(x, y),
+            faces,
+            0.5,
+            swatch::DARK_BLUE,
+        );
+    }
+    for cx in [0.30f32, 0.50, 0.70] {
+        mark_pair(
+            bounds,
+            budget,
+            m,
+            &star(cx, 0.345, 0.07, 0.038),
+            [0.75, 0.25],
+            0.5,
+            swatch::DARK_RED,
+        );
+    }
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
+}

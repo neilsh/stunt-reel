@@ -39,26 +39,17 @@ const TABLE: &[(&str, &[Piece])] = &[
     ),
 ];
 
-/// Names drawn for boxes longer in `z` than in `x`.
-///
-/// The fitting gives such a box's mesh a quarter turn, so these are built with `x` and `z`
-/// swapped, which lands the sheet's layout back where the original has it.
-const LONG_Z: &[&str] = &[];
-
 /// The mesh for the ground one-off `name`, or `None` for another name.
 ///
 /// The mesh is stretched to fill the unit square in plan, so the fitting's long-axis test
 /// sees a tie whatever the pieces span.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let (_, pieces) = TABLE.iter().find(|(n, _)| *n == name)?;
-    let swap = LONG_Z.contains(&name);
-    let at = |[x, z]: [f32; 2]| if swap { [1.0 - z, x] } else { [x, z] };
     let mut mesh = OpenModelMesh::default();
     for piece in *pieces {
         match *piece {
             Slab(points, low, high, top, paint) => {
-                let points: Vec<[f32; 2]> = points.iter().copied().map(at).collect();
-                slab(&mut mesh, &points, (low, high), top, paint);
+                slab(&mut mesh, points, (low, high), top, paint);
             }
         }
     }
@@ -124,15 +115,5 @@ fn slab(
         outward(mesh, [[cx, high, cz], roof(p), roof(q)], inside, paint);
         outward(mesh, [base(p), base(q), roof(q)], inside, paint);
         outward(mesh, [base(p), roof(q), roof(p)], inside, paint);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn every_long_z_name_is_in_the_table() {
-        for name in super::LONG_Z {
-            assert!(super::TABLE.iter().any(|(n, _)| n == name), "{name}");
-        }
     }
 }
