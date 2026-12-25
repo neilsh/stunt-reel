@@ -41,7 +41,7 @@ GROUPS: dict[str, str] = {
     "hills": "hills and rock mounds",
     "markers": "flags, signs, pylons, totems, fingers, targets and the other MARKERS catalog shapes",
     "nature": "trees and bushes",
-    "planes": "fixed-wing planes, the rows planes.toml dresses",
+    "planes": "fixed-wing planes, drawn by the stunt-gen plane recipe",
     "structures": "bridges, ramps, fences, walls, tunnels, towers, masts, docks, signs and stands",
     "vehicles-air": "helicopters, balloons and the paraglider",
     "vehicles-military": "tanks, missiles, guns and the rest of the MILITARY catalog",

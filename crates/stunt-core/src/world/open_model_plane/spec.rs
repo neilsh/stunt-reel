@@ -1,6 +1,6 @@
 //! A plane's open-model parameters (issues #1884, #1905): our own description of a plane's parts,
-//! read from `data/open/planes.toml`, in shares of the prop's measured box (a plane that
-//! overshoots it is shrunk back in). No game geometry.
+//! read as a `plane` recipe row's params from `data/open/packs/stunt-gen/plane.toml`, in shares
+//! of the prop's measured box (a plane that overshoots it is shrunk back in). No game geometry.
 //!
 //! Unit-box axes: `x` across (span, `0.5` on the centreline), `y` up, `z` tail (`0`) to nose (`1`).
 //!
@@ -327,7 +327,7 @@ pub enum EnginePart {
 /// What an engine hangs on: `"nose"`, `"fuselage"`, or a wing by its index in
 /// [`PlaneSpec::wings`].
 ///
-/// Text formats such as `planes.toml` write it untagged; binary ones, which cannot read an
+/// Text formats such as a plane recipe row write it untagged; binary ones, which cannot read an
 /// untagged enum, write it tagged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -338,7 +338,7 @@ pub enum EngineOn {
     Part(EnginePart),
 }
 
-/// [`EngineOn`] as `planes.toml` writes it: a wing index or a part name.
+/// [`EngineOn`] as a plane recipe row writes it: a wing index or a part name.
 #[cfg(feature = "serde")]
 #[derive(Serialize, Deserialize)]
 #[serde(untagged, remote = "EngineOn")]
@@ -438,6 +438,10 @@ pub enum Gear {
     serde(deny_unknown_fields)
 )]
 pub struct PlaneSpec {
+    /// The real aircraft the row was modelled on, for people; empty for a preset or a toy row.
+    /// It changes no geometry.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub aircraft: String,
     /// The fuselage, or none for a flying wing or hang glider.
     #[cfg_attr(feature = "serde", serde(default))]
     pub fuselage: Option<Fuselage>,

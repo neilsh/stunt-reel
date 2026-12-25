@@ -27,9 +27,22 @@ fn read(name: &str) -> String {
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// The `[[plane]]` rows of a `planes.toml` file.
+/// The `[[recipe]]` rows of the plane recipe file, as their `params` with the `id` kept.
 fn plane_rows(text: &str) -> Vec<toml::Table> {
-    rows(text, "plane")
+    rows(text, "recipe")
+        .into_iter()
+        .map(|mut row| {
+            let id = row.remove("id");
+            let mut params = row
+                .remove("params")
+                .and_then(|v| v.as_table().cloned())
+                .expect("a plane row has params");
+            if let Some(id) = id {
+                params.insert("id".to_owned(), id);
+            }
+            params
+        })
+        .collect()
 }
 
 /// The `[[prop]]` rows of a `props/` group file.
@@ -73,31 +86,36 @@ fn f32_of(value: &toml::Value) -> f32 {
     number as f32
 }
 
-/// The row wrapped in a one-entry `[[plane]]` file, as `planes.toml` writes it.
+/// The row wrapped in a one-entry `[[recipe]]` file, as the plane recipe file writes it.
 fn wrapped(row: &toml::Table) -> String {
+    let mut params = row.clone();
+    let id = params.remove("id").unwrap_or(toml::Value::Integer(0));
+    let mut entry = toml::Table::new();
+    entry.insert("id".to_owned(), id);
+    entry.insert("recipe".to_owned(), toml::Value::String("plane".to_owned()));
+    entry.insert("params".to_owned(), toml::Value::Table(params));
     let mut file = toml::Table::new();
     file.insert(
-        "plane".to_owned(),
-        toml::Value::Array(vec![toml::Value::Table(row.clone())]),
+        "recipe".to_owned(),
+        toml::Value::Array(vec![toml::Value::Table(entry)]),
     );
     toml::to_string(&file).unwrap()
 }
 
-/// The row as bare TOML, without its `id` and `aircraft` keys.
+/// The row as bare TOML, without its `id` key.
 fn bare(row: &toml::Table) -> String {
     let mut row = row.clone();
     row.remove("id");
-    row.remove("aircraft");
     toml::to_string(&row).unwrap()
 }
 
 #[test]
 fn every_plane_row_builds_inside_its_prop_box() {
-    let planes = plane_rows(&read("planes.toml"));
+    let planes = plane_rows(&read("packs/stunt-gen/plane.toml"));
     let props = prop_rows(&read("props/planes.toml"));
     assert!(
         planes.len() >= 46,
-        "planes.toml holds at least 46 rows, has {}",
+        "plane.toml holds at least 46 rows, has {}",
         planes.len()
     );
     for row in &planes {
@@ -172,7 +190,7 @@ const PINNED_SUM: f64 = 4_096.979_419;
 fn an_untouched_row_builds_as_before_pilots_and_wing_patterns() {
     // 0x7F09's mesh, pinned on the commit before #2349 added `pilot` and `pattern`: rows
     // without them must build the same.
-    let row = plane_rows(&read("planes.toml"))
+    let row = plane_rows(&read("packs/stunt-gen/plane.toml"))
         .into_iter()
         .find(|row| id_of(row) == 0x7F09)
         .unwrap();
@@ -196,14 +214,14 @@ fn an_untouched_row_builds_as_before_pilots_and_wing_patterns() {
 
 #[test]
 fn toml_and_json_rows_build_the_same_mesh_and_wrapped_form_parses() {
-    let planes = plane_rows(&read("planes.toml"));
+    let planes = plane_rows(&read("packs/stunt-gen/plane.toml"));
     let row = planes.first().unwrap();
     let wrapped = wrapped(row);
     let spec = parse_row(&wrapped).unwrap();
     assert_eq!(
         parse_row(&bare(row)).unwrap(),
         spec,
-        "a bare row parses like a one-entry [[plane]] file"
+        "a bare row parses like a one-entry [[recipe]] file"
     );
     let json = serde_json::to_string(&spec).unwrap();
     let json_spec = parse_row(&json).unwrap();
@@ -379,7 +397,7 @@ fn a_smooth_gouraud_corner_takes_its_shade_colour() {
 
 #[test]
 fn every_wing_pod_overlaps_its_wing_chord() {
-    for row in plane_rows(&read("planes.toml")) {
+    for row in plane_rows(&read("packs/stunt-gen/plane.toml")) {
         let id = id_of(&row);
         let wings = row.get("wings").and_then(toml::Value::as_array);
         let engines = row.get("engines").and_then(toml::Value::as_array);

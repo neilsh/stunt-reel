@@ -83,7 +83,14 @@ mod tests {
     #[test]
     fn committed_open_models_decode_equal_to_the_fit() {
         let fitted = read_open_models(&default_dir()).expect("committed open models");
-        assert!(fitted.props.iter().any(|p| p.plane.is_some()) && !fitted.cels.is_empty());
+        assert!(
+            fitted
+                .props
+                .iter()
+                .any(|p| p.id == 0x7F02 && p.mesh.as_ref().is_some_and(|m| !m.triangles.is_empty()))
+                && !fitted.cels.is_empty(),
+            "a plane recipe mesh and the cels ride the handoff"
+        );
         assert!(
             fitted
                 .props
