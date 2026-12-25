@@ -5,13 +5,6 @@
 use super::scenery_ship::{orient, prism, suffixes};
 use super::{HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK};
 
-/// The mauve grey of the game's rubble, rails and tanks: the roof ramp's light end.
-const MAUVE: Paint = Paint {
-    base: 0,
-    dim: 12,
-    bright: 16,
-};
-
 /// One slab: its plan `[u, v]`, from `low` to `high`, its top scaled about the plan's centre.
 pub(super) struct Part(
     pub(super) &'static [[f32; 2]],
@@ -88,25 +81,6 @@ const TABLE: &[(&str, &[Part])] = &[
                 0.6,
                 1.0,
                 ROOF_DARK,
-            ),
-        ],
-    ),
-    (
-        "scenery:blocks:pair",
-        &[
-            Part(
-                &[[0.0, 0.25], [0.12, 0.25], [0.12, 0.75], [0.0, 0.75]],
-                0.0,
-                1.0,
-                1.0,
-                MAUVE,
-            ),
-            Part(
-                &[[0.88, 0.25], [1.0, 0.25], [1.0, 0.75], [0.88, 0.75]],
-                0.0,
-                1.0,
-                1.0,
-                MAUVE,
             ),
         ],
     ),

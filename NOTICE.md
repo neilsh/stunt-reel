@@ -74,13 +74,16 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
   Each `rise`, how far a piece's box reaches above its road's high end (room for its rails or posts), was read off the same faces in centimetres, and each dirt ramp's `front`, the side it rises toward, off its slope.
   Four values in `crates/stunt-gen/src/recipes/ramp.rs` come from game faces: `DECK_UNDER`, 0.78, the share of 0x0417's box height its deck's underside stands at; `DECK_DEPTH`, 0.06, the share of 0x0460's box height its deck and road take; `KICK`, 2/3, the share of 0x036C's run its slope takes before its flat top; and `EARTH`, a dark brown between the two dirt ramps' earth colours.
   The owner approved keeping these values (2026-12-20); the rows hold no vertices or faces, and their game-read values are face and axis letters, sides, spans in 48ths of a box side and heights in centimetres.
-- `data/open/packs/stunt-gen/flat_tile.toml` (#2886), the `road` rows: each end of a road or stub is the straight cut across it, written as a span on a box face or as two points.
+- `data/open/packs/stunt-gen/flat_tile.toml` (#2886), its `road` rows and those of #3093 (not the whole-side ones of #3450): each end of a road or stub is the straight cut across it, written as a span on a box face or as two points.
   The points on box faces were read off the game shape's faces (`stuntreel export-gltf`) and rounded to 48ths of the box, so that a piece's road can meet the next piece's where the game's does.
   The one corner of some cuts that lies inside the box was not taken from the game: it is the cut's face corner offset by the road's 4 m width at its 1-in-2 slant.
   The tests in `crates/stunt-gen/src/recipes/flat_tile/mod.rs` repeat these rows' ends.
   The owner approved reading the road ends on box faces (2026-12-21) and estimating the inner corners (2026-12-22).
   `data/open/packs/stunt-gen/flat_tile.toml` repeats the side spans of 0x055A to 0x055D (from our own earlier props rows) for their road rows (#3093).
   The level first quarter those roads draw (`flat_tile/road.rs`) also comes from the `80-108` span of the earlier row.
+  It repeats the side spans of the flat road, highway, river and coast tiles of #3450 (from our own earlier props rows, #2306) in their `road`, `bands` and `link` rows, `flat_tile/patches.rs` repeats them in its layouts, `flat_tile/curve.rs` repeats the curve plans of the retired curve names, and the tests in `flat_tile/mod.rs` repeat some of these spans.
+  `ROUNDABOUT_LINES` in `flat_tile/mod.rs` takes where the five arms of 0x0543 meet the box sides from the game shape's lines (`stuntreel export-gltf`), rounded to 48ths; where the arms end inside the box is our own.
+  The owner approved reading them (2026-12-24).
 
 Which values an open-model row may read from a game shape, and how a new one is approved and listed here, is the [provenance rule](docs/open-models/provenance.md) (#2507).
 
