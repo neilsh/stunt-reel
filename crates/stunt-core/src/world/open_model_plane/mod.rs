@@ -9,7 +9,7 @@ mod presets;
 mod resolve;
 mod spec;
 
-pub(super) use build::push_spec as push_plane;
+pub(super) use build::{Built, push_spec as push_plane};
 #[expect(
     unreachable_pub,
     reason = "the presets are re-exported through the private plane module"

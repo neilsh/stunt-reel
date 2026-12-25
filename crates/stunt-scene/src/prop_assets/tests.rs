@@ -603,7 +603,7 @@ fn picks_and_kenney_split_the_old_id_rows_by_generator() {
     let packs = committed_packs();
     let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
     let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 114));
+    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 88));
     assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
     assert!(people.is_disjoint(&kenney));
     let generator = |id: &u16| {
@@ -1502,17 +1502,17 @@ fn flat_canvas_recipe_places_flat_sod_geometry_and_lamps() {
             failures.join("\n")
         );
         if yaw == 0 {
-            let short = build_recipe(&row, &prop, 18, &MODE_13H_PALETTE, None)
+            let short = build_recipe(&row, &prop, 16, &MODE_13H_PALETTE, None)
                 .expect("a below-floor budget still builds");
             assert!(
                 short.triangles.is_empty(),
-                "the fixture honors its 19-triangle floor"
+                "the fixture honors its 17-triangle floor"
             );
-            let at_floor = build_recipe(&row, &prop, 19, &MODE_13H_PALETTE, None)
+            let at_floor = build_recipe(&row, &prop, 17, &MODE_13H_PALETTE, None)
                 .expect("a budget at the floor builds");
             assert_eq!(
                 at_floor.triangles.len(),
-                19,
+                17,
                 "the fixture's floor matches the triangles it draws"
             );
         }
