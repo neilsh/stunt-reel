@@ -4,7 +4,8 @@ use core::f32::consts::{FRAC_PI_8, TAU};
 
 use stunt_core::contracts::EmissiveMaterial;
 
-use super::{Feature, add, add_box, annulus, bar, ribbon, skin};
+use super::{Feature, add, add_box, annulus, bar, paint, ribbon, skin};
+use crate::parts::mark::on_points;
 use crate::parts::roof::{Roof, roof};
 use crate::parts::wall::Plan;
 use crate::prelude::*;
@@ -15,21 +16,25 @@ const SHAFT_GLOW: [u8; 3] = [104, 96, 82];
 const CAB_GLOW: [u8; 3] = [70, 65, 62];
 const ROOF_GLOW: [u8; 3] = [58, 54, 52];
 
-/// Adds `solid` in `colour`, glowing `glow` at night.
-fn add_glowing(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, glow: [u8; 3]) {
+/// Adds `solid` in `colour`, glowing `glow` at night, and says whether it did.
+fn add_glowing(
+    m: &mut Model,
+    budget: &mut Budget,
+    solid: Solid,
+    colour: Colour,
+    glow: [u8; 3],
+) -> bool {
     m.try_add_solid(
         budget,
         solid,
         colour,
         Look::Emissive(EmissiveMaterial::night(glow)),
-    );
+    )
 }
 
-/// Appends one quad `low0, low1, high1, high0` facing `out` to `solid`.
-fn quad(solid: &mut Solid, low0: [f32; 3], low1: [f32; 3], y1: f32, out: [f32; 3]) {
-    let high0 = [low0[0], y1, low0[2]];
-    let high1 = [low1[0], y1, low1[2]];
-    solid.append(facing(&[low0, low1, high1, high0], out));
+/// The corners of the upright quad over `low0` to `low1`, up to height `y1`.
+fn quad(low0: [f32; 3], low1: [f32; 3], y1: f32) -> [[f32; 3]; 4] {
+    [low0, low1, [low1[0], y1, low1[2]], [low0[0], y1, low0[2]]]
 }
 
 /// Builds it into `m`, filling `b`, within `budget`.
@@ -42,7 +47,9 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
         match features.first() {
             Some(Feature::Annex) => annex(b, budget, m),
             Some(Feature::Terminal) => terminal(b, budget, m),
-            _ => tower(b, budget, m, [w / 2.0, l / 2.0], 0.34 * w, 0.58 * w, h),
+            _ => {
+                tower(b, budget, m, [w / 2.0, l / 2.0], 0.34 * w, 0.58 * w, h);
+            }
         }
         return;
     }
@@ -72,6 +79,7 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
     // 1. Three low wings, pulled well in from the box sides: white walls about 2.2 m tall and
     // dark set-back roof slabs leaving a pale parapet lip; the largest wing carries a low hip
     // roof instead, so the wings are not one flat plate.
+    let mut has_wings = true;
     for (wing, ([x0, z0], [x1, z1])) in [
         ([3.0, 3.0], [33.0, 13.0]),
         ([4.0, 13.0], [18.0, 34.0]),
@@ -80,7 +88,7 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
     .into_iter()
     .enumerate()
     {
-        m.try_add_box(budget, pt(x0, 0.0, z0), pt(x1, 2.05, z1), swatch::WALL);
+        has_wings &= m.try_add_box(budget, pt(x0, 0.0, z0), pt(x1, 2.05, z1), swatch::WALL);
         if wing == 0 {
             if let Ok(hip_box) = Box3::try_new(pt(x0, 2.05, z0), pt(x1, 2.05 + 1.2, z1)) {
                 let hip = roof(
@@ -106,11 +114,11 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
     }
 
     // 2-6. The tower over the wings' junction: a 4.8 m shaft under a cab about 9 m across.
-    tower(b, budget, m, [22.0, 19.0], 4.8, 7.4, 12.0);
+    let has_shaft = tower(b, budget, m, [22.0, 19.0], 4.8, 7.4, 12.0);
 
     // 7. The raised block under the tower, top at about 3.4 m, with a band of windows. It
     // stands on the apron and through the wings it overlaps, so it reads as one mass.
-    m.try_add_box(
+    let has_block = m.try_add_box(
         budget,
         pt(16.0, 0.0, 13.0),
         pt(28.0, 3.25, 25.0),
@@ -122,126 +130,152 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
         pt(27.65, 3.4, 24.65),
         swatch::ASPHALT.lighter(0.12),
     );
-    let mut raised_windows = Solid::default();
-    for k in 0..3 {
+    for k in (0..3).filter(|_| has_block) {
         let t0 = 0.18 + 0.28 * k as f32;
         let t1 = t0 + 0.16;
         let seg = |a: f32, c: f32| a + (c - a) * t0;
         let seg1 = |a: f32, c: f32| a + (c - a) * t1;
-        quad(
-            &mut raised_windows,
-            pt(seg(16.0, 28.0), 2.5, 12.97),
-            pt(seg1(16.0, 28.0), 2.5, 12.97),
-            pt(0.0, 3.05, 0.0)[1],
+        paint(
+            m,
+            budget,
+            &quad(
+                pt(seg(16.0, 28.0), 2.5, 12.97),
+                pt(seg1(16.0, 28.0), 2.5, 12.97),
+                pt(0.0, 3.05, 0.0)[1],
+            ),
             [0.0, 0.0, -1.0],
+            0.05,
+            swatch::GLASS.lighter(0.35),
         );
-        quad(
-            &mut raised_windows,
-            pt(seg(16.0, 28.0), 2.5, 25.03),
-            pt(seg1(16.0, 28.0), 2.5, 25.03),
-            pt(0.0, 3.05, 0.0)[1],
+        paint(
+            m,
+            budget,
+            &quad(
+                pt(seg(16.0, 28.0), 2.5, 25.03),
+                pt(seg1(16.0, 28.0), 2.5, 25.03),
+                pt(0.0, 3.05, 0.0)[1],
+            ),
             [0.0, 0.0, 1.0],
+            0.05,
+            swatch::GLASS.lighter(0.35),
         );
-        quad(
-            &mut raised_windows,
-            pt(15.97, 2.5, seg(13.0, 25.0)),
-            pt(15.97, 2.5, seg1(13.0, 25.0)),
-            pt(0.0, 3.05, 0.0)[1],
+        paint(
+            m,
+            budget,
+            &quad(
+                pt(15.97, 2.5, seg(13.0, 25.0)),
+                pt(15.97, 2.5, seg1(13.0, 25.0)),
+                pt(0.0, 3.05, 0.0)[1],
+            ),
             [-1.0, 0.0, 0.0],
+            0.05,
+            swatch::GLASS.lighter(0.35),
         );
-        quad(
-            &mut raised_windows,
-            pt(28.03, 2.5, seg(13.0, 25.0)),
-            pt(28.03, 2.5, seg1(13.0, 25.0)),
-            pt(0.0, 3.05, 0.0)[1],
+        paint(
+            m,
+            budget,
+            &quad(
+                pt(28.03, 2.5, seg(13.0, 25.0)),
+                pt(28.03, 2.5, seg1(13.0, 25.0)),
+                pt(0.0, 3.05, 0.0)[1],
+            ),
             [1.0, 0.0, 0.0],
+            0.05,
+            swatch::GLASS.lighter(0.35),
         );
     }
-    add(m, budget, raised_windows, swatch::GLASS.lighter(0.35));
 
     // 8. Window bands on the exposed wing faces, in segments with piers the doors stand in,
     // so no door overlaps a pane on its plane; then the doors, shaft slits and rooftop details.
     let win_y = pt(0.0, 1.75, 0.0)[1];
-    let mut windows = Solid::default();
-    // The south wing's faces (x 3..33, z 3..13); its door stands in the x segment gap.
-    for (a, c) in [
-        (4.0, 8.0),
-        (9.0, 12.0),
-        (15.5, 19.0),
-        (20.0, 24.0),
-        (25.0, 29.0),
-        (30.0, 32.0),
-    ] {
-        quad(
-            &mut windows,
-            pt(a, 1.15, 2.97),
-            pt(c, 1.15, 2.97),
-            win_y,
-            [0.0, 0.0, -1.0],
-        );
-    }
-    for (a, c) in [(4.0, 6.5), (7.5, 12.0)] {
-        quad(
-            &mut windows,
-            pt(2.97, 1.15, a),
-            pt(2.97, 1.15, c),
-            win_y,
-            [-1.0, 0.0, 0.0],
-        );
-        quad(
-            &mut windows,
-            pt(33.03, 1.15, a),
-            pt(33.03, 1.15, c),
-            win_y,
+    if has_wings {
+        // The south wing's faces (x 3..33, z 3..13); its door stands in the x segment gap.
+        for (a, c) in [
+            (4.0, 8.0),
+            (9.0, 12.0),
+            (15.5, 19.0),
+            (20.0, 24.0),
+            (25.0, 29.0),
+            (30.0, 32.0),
+        ] {
+            paint(
+                m,
+                budget,
+                &quad(pt(a, 1.15, 2.97), pt(c, 1.15, 2.97), win_y),
+                [0.0, 0.0, -1.0],
+                0.05,
+                swatch::GLASS.lighter(0.35),
+            );
+        }
+        for (a, c) in [(4.0, 6.5), (7.5, 12.0)] {
+            paint(
+                m,
+                budget,
+                &quad(pt(2.97, 1.15, a), pt(2.97, 1.15, c), win_y),
+                [-1.0, 0.0, 0.0],
+                0.05,
+                swatch::GLASS.lighter(0.35),
+            );
+            paint(
+                m,
+                budget,
+                &quad(pt(33.03, 1.15, a), pt(33.03, 1.15, c), win_y),
+                [1.0, 0.0, 0.0],
+                0.05,
+                swatch::GLASS.lighter(0.35),
+            );
+        }
+        // The middle wing's west end and the strip of its east end clear of the third wing.
+        for (a, c) in [(14.0, 18.0), (19.0, 23.0), (24.0, 28.0), (29.0, 33.0)] {
+            paint(
+                m,
+                budget,
+                &quad(pt(3.97, 1.15, a), pt(3.97, 1.15, c), win_y),
+                [-1.0, 0.0, 0.0],
+                0.05,
+                swatch::GLASS.lighter(0.35),
+            );
+        }
+        paint(
+            m,
+            budget,
+            &quad(pt(18.03, 1.15, 29.0), pt(18.03, 1.15, 33.0), win_y),
             [1.0, 0.0, 0.0],
+            0.05,
+            swatch::GLASS.lighter(0.35),
+        );
+        // The middle wing's north end (z = 34); its door stands in the x segment gap.
+        for (a, c) in [(5.0, 7.5), (8.5, 11.0), (14.0, 17.0)] {
+            paint(
+                m,
+                budget,
+                &quad(pt(a, 1.15, 34.03), pt(c, 1.15, 34.03), win_y),
+                [0.0, 0.0, 1.0],
+                0.05,
+                swatch::GLASS.lighter(0.35),
+            );
+        }
+        // The third wing's exposed north end and east strip clear of the raised block; its door
+        // stands in the x segment gap on the north face.
+        for (a, c) in [(19.0, 21.4), (23.2, 25.4)] {
+            paint(
+                m,
+                budget,
+                &quad(pt(a, 1.15, 28.03), pt(c, 1.15, 28.03), win_y),
+                [0.0, 0.0, 1.0],
+                0.05,
+                swatch::GLASS.lighter(0.35),
+            );
+        }
+        paint(
+            m,
+            budget,
+            &quad(pt(26.03, 1.15, 25.3), pt(26.03, 1.15, 27.7), win_y),
+            [1.0, 0.0, 0.0],
+            0.05,
+            swatch::GLASS.lighter(0.35),
         );
     }
-    // The middle wing's west end and the strip of its east end clear of the third wing.
-    for (a, c) in [(14.0, 18.0), (19.0, 23.0), (24.0, 28.0), (29.0, 33.0)] {
-        quad(
-            &mut windows,
-            pt(3.97, 1.15, a),
-            pt(3.97, 1.15, c),
-            win_y,
-            [-1.0, 0.0, 0.0],
-        );
-    }
-    quad(
-        &mut windows,
-        pt(18.03, 1.15, 29.0),
-        pt(18.03, 1.15, 33.0),
-        win_y,
-        [1.0, 0.0, 0.0],
-    );
-    // The middle wing's north end (z = 34); its door stands in the x segment gap.
-    for (a, c) in [(5.0, 7.5), (8.5, 11.0), (14.0, 17.0)] {
-        quad(
-            &mut windows,
-            pt(a, 1.15, 34.03),
-            pt(c, 1.15, 34.03),
-            win_y,
-            [0.0, 0.0, 1.0],
-        );
-    }
-    // The third wing's exposed north end and east strip clear of the raised block; its door
-    // stands in the x segment gap on the north face.
-    for (a, c) in [(19.0, 21.4), (23.2, 25.4)] {
-        quad(
-            &mut windows,
-            pt(a, 1.15, 28.03),
-            pt(c, 1.15, 28.03),
-            win_y,
-            [0.0, 0.0, 1.0],
-        );
-    }
-    quad(
-        &mut windows,
-        pt(26.03, 1.15, 25.3),
-        pt(26.03, 1.15, 27.7),
-        win_y,
-        [1.0, 0.0, 0.0],
-    );
-    add(m, budget, windows, swatch::GLASS.lighter(0.35));
 
     // Shaft slits on two diagonal faces, set just proud of the tapering octagon.
     let (cx, cz) = (22.0, 19.0);
@@ -251,8 +285,7 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
             pt(cx + r * a.cos(), y, cz + r * a.sin())
         })
     };
-    let mut slits = Solid::default();
-    for face in [0usize, 2, 4, 6] {
+    for face in [0usize, 2, 4, 6].into_iter().filter(|_| has_shaft) {
         let next = (face + 1) % 8;
         for (y0, y1, r0, r1) in [(5.8, 6.6, 1.96, 1.9), (6.9, 7.6, 1.87, 1.82)] {
             let (lo, hi) = (ring_at(r0 * 1.02, y0), ring_at(r1 * 1.02, y1));
@@ -267,40 +300,43 @@ pub(super) fn build(b: Box3, features: &[Feature], budget: &mut Budget, m: &mut 
                 0.0,
                 mid[2] - pt(cx, 0.0, cz)[2],
             ];
-            slits.append(facing(
-                &[lp(&lo, 0.38), lp(&lo, 0.62), lp(&hi, 0.62), lp(&hi, 0.38)],
-                out,
-            ));
+            let slit = [lp(&lo, 0.38), lp(&lo, 0.62), lp(&hi, 0.62), lp(&hi, 0.38)];
+            // Dark glass, not glowing with the shaft it is painted on.
+            on_points(&slit, out, 0.08, swatch::GLASS)
+                .with_look(Look::Flat)
+                .lay(m, budget);
         }
     }
-    add(m, budget, slits, swatch::GLASS);
 
     // Doors in the piers between window segments, on the south wing's south face, the middle
     // wing's north face and the third wing's north face.
     let door_top = pt(0.0, 1.9, 0.0)[1];
-    let mut doors = Solid::default();
-    quad(
-        &mut doors,
-        pt(13.2, 0.0, 2.97),
-        pt(14.6, 0.0, 2.97),
-        door_top,
-        [0.0, 0.0, -1.0],
-    );
-    quad(
-        &mut doors,
-        pt(11.8, 0.0, 34.03),
-        pt(13.2, 0.0, 34.03),
-        door_top,
-        [0.0, 0.0, 1.0],
-    );
-    quad(
-        &mut doors,
-        pt(21.7, 0.0, 28.03),
-        pt(22.9, 0.0, 28.03),
-        door_top,
-        [0.0, 0.0, 1.0],
-    );
-    add(m, budget, doors, swatch::ASPHALT.darker(0.3));
+    if has_wings {
+        paint(
+            m,
+            budget,
+            &quad(pt(13.2, 0.0, 2.97), pt(14.6, 0.0, 2.97), door_top),
+            [0.0, 0.0, -1.0],
+            0.05,
+            swatch::ASPHALT.darker(0.3),
+        );
+        paint(
+            m,
+            budget,
+            &quad(pt(11.8, 0.0, 34.03), pt(13.2, 0.0, 34.03), door_top),
+            [0.0, 0.0, 1.0],
+            0.05,
+            swatch::ASPHALT.darker(0.3),
+        );
+        paint(
+            m,
+            budget,
+            &quad(pt(21.7, 0.0, 28.03), pt(22.9, 0.0, 28.03), door_top),
+            [0.0, 0.0, 1.0],
+            0.05,
+            swatch::ASPHALT.darker(0.3),
+        );
+    }
 
     // Vent boxes on the flat wing roofs (the hip-roofed south wing keeps its slope clear).
     m.try_add_box(
@@ -356,7 +392,7 @@ fn annex(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.30, 0.06, 0.80],
         swatch::GREY.darker(0.15),
     );
-    add_box(
+    let has_walls = add_box(
         m,
         budget,
         b,
@@ -399,41 +435,46 @@ fn annex(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
     // 5. Two window bands on both long faces and the `+x` end; the door stands in a pier
     // clear of every pane on the `+z` face.
-    let mut windows = Solid::default();
-    for (zf, sign) in [(-0.004, -1.0), (1.004, 1.0)] {
+    if has_walls {
+        for (zf, sign) in [(-0.004, -1.0), (1.004, 1.0)] {
+            for (y0, y1) in [(0.10, 0.185), (0.215, 0.285)] {
+                for (x0, x1) in [(0.30, 0.45), (0.50, 0.65), (0.70, 0.85)] {
+                    paint(
+                        m,
+                        budget,
+                        &quad(pt3(x0, y0, zf), pt3(x1, y0, zf), pt3(0.0, y1, 0.0)[1]),
+                        [0.0, 0.0, sign],
+                        0.07,
+                        swatch::GLASS.lighter(0.35),
+                    );
+                }
+            }
+        }
         for (y0, y1) in [(0.10, 0.185), (0.215, 0.285)] {
-            for (x0, x1) in [(0.30, 0.45), (0.50, 0.65), (0.70, 0.85)] {
-                quad(
-                    &mut windows,
-                    pt3(x0, y0, zf),
-                    pt3(x1, y0, zf),
-                    pt3(0.0, y1, 0.0)[1],
-                    [0.0, 0.0, sign],
+            for (z0, z1) in [(0.15, 0.35), (0.65, 0.85)] {
+                paint(
+                    m,
+                    budget,
+                    &quad(pt3(1.004, y0, z0), pt3(1.004, y0, z1), pt3(0.0, y1, 0.0)[1]),
+                    [1.0, 0.0, 0.0],
+                    0.07,
+                    swatch::GLASS.lighter(0.35),
                 );
             }
         }
+        paint(
+            m,
+            budget,
+            &quad(
+                pt3(0.875, 0.0, 1.004),
+                pt3(0.925, 0.0, 1.004),
+                pt3(0.0, 0.17, 0.0)[1],
+            ),
+            [0.0, 0.0, 1.0],
+            0.07,
+            swatch::ASPHALT.darker(0.3),
+        );
     }
-    for (y0, y1) in [(0.10, 0.185), (0.215, 0.285)] {
-        for (z0, z1) in [(0.15, 0.35), (0.65, 0.85)] {
-            quad(
-                &mut windows,
-                pt3(1.004, y0, z0),
-                pt3(1.004, y0, z1),
-                pt3(0.0, y1, 0.0)[1],
-                [1.0, 0.0, 0.0],
-            );
-        }
-    }
-    add(m, budget, windows, swatch::GLASS.lighter(0.35));
-    let mut doors = Solid::default();
-    quad(
-        &mut doors,
-        pt3(0.875, 0.0, 1.004),
-        pt3(0.925, 0.0, 1.004),
-        pt3(0.0, 0.17, 0.0)[1],
-        [0.0, 0.0, 1.0],
-    );
-    add(m, budget, doors, swatch::ASPHALT.darker(0.3));
     // 6. A vent box by the ridge and an antenna near the `+x` end.
     add_box(
         m,
@@ -455,7 +496,7 @@ fn terminal(b: Box3, budget: &mut Budget, m: &mut Model) {
     let pt3 = |x: f32, y: f32, z: f32| b.point_at([x, y, z]);
     if budget.0 < 400 {
         // Lean: the masses, a box shaft, a night-lit cab box, a pyramid roof and the beacon.
-        add_box(
+        let has_office = add_box(
             m,
             budget,
             b,
@@ -463,7 +504,7 @@ fn terminal(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.24, 0.39, 0.93],
             swatch::WALL,
         );
-        add_box(
+        let has_hall = add_box(
             m,
             budget,
             b,
@@ -519,44 +560,62 @@ fn terminal(b: Box3, budget: &mut Budget, m: &mut Model) {
             );
             m.try_add(budget, barrel.model);
         }
-        let mut lean_windows = Solid::default();
-        quad(
-            &mut lean_windows,
-            pt3(0.30, 0.0, 1.004),
-            pt3(0.55, 0.0, 1.004),
-            pt3(0.0, 0.40, 0.0)[1],
-            [0.0, 0.0, 1.0],
-        );
-        add(m, budget, lean_windows, swatch::ASPHALT.darker(0.35));
-        let mut lit = Solid::default();
-        for (x0, x1) in [(0.30, 0.40), (0.44, 0.54), (0.58, 0.68)] {
-            quad(
-                &mut lit,
-                pt3(x0, 0.30, -0.004),
-                pt3(x1, 0.30, -0.004),
-                pt3(0.0, 0.42, 0.0)[1],
-                [0.0, 0.0, -1.0],
-            );
-        }
-        m.try_add_solid(budget, lit, swatch::GLASS.lighter(0.35), Look::NightLit);
-        let mut office = Solid::default();
-        for (x0, x1) in [(0.03, 0.09), (0.12, 0.18)] {
-            quad(
-                &mut office,
-                pt3(x0, 0.19, 0.934),
-                pt3(x1, 0.19, 0.934),
-                pt3(0.0, 0.31, 0.0)[1],
+        if has_hall {
+            paint(
+                m,
+                budget,
+                &quad(
+                    pt3(0.30, 0.0, 1.004),
+                    pt3(0.55, 0.0, 1.004),
+                    pt3(0.0, 0.40, 0.0)[1],
+                ),
                 [0.0, 0.0, 1.0],
+                0.006 * l,
+                swatch::ASPHALT.darker(0.35),
+            );
+            for (x0, x1) in [(0.30, 0.40), (0.44, 0.54), (0.58, 0.68)] {
+                on_points(
+                    &quad(
+                        pt3(x0, 0.30, -0.004),
+                        pt3(x1, 0.30, -0.004),
+                        pt3(0.0, 0.42, 0.0)[1],
+                    ),
+                    [0.0, 0.0, -1.0],
+                    0.006 * l,
+                    swatch::GLASS.lighter(0.35),
+                )
+                .with_look(Look::NightLit)
+                .lay(m, budget);
+            }
+        }
+        if has_office {
+            for (x0, x1) in [(0.03, 0.09), (0.12, 0.18)] {
+                paint(
+                    m,
+                    budget,
+                    &quad(
+                        pt3(x0, 0.19, 0.934),
+                        pt3(x1, 0.19, 0.934),
+                        pt3(0.0, 0.31, 0.0)[1],
+                    ),
+                    [0.0, 0.0, 1.0],
+                    0.07,
+                    swatch::GLASS.lighter(0.35),
+                );
+            }
+            paint(
+                m,
+                budget,
+                &quad(
+                    pt3(-0.004, 0.19, 0.25),
+                    pt3(-0.004, 0.19, 0.45),
+                    pt3(0.0, 0.31, 0.0)[1],
+                ),
+                [-1.0, 0.0, 0.0],
+                0.07,
+                swatch::GLASS.lighter(0.35),
             );
         }
-        quad(
-            &mut office,
-            pt3(-0.004, 0.19, 0.25),
-            pt3(-0.004, 0.19, 0.45),
-            pt3(0.0, 0.31, 0.0)[1],
-            [-1.0, 0.0, 0.0],
-        );
-        add(m, budget, office, swatch::GLASS.lighter(0.35));
         add_box(
             m,
             budget,
@@ -569,7 +628,7 @@ fn terminal(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     // 1. The office wing and the hall mass: together they reach `-x`, both `z` sides and the
     // floor inside a few dozen triangles.
-    add_box(
+    let has_office = add_box(
         m,
         budget,
         b,
@@ -577,7 +636,7 @@ fn terminal(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.24, 0.39, 0.93],
         swatch::WALL,
     );
-    add_box(
+    let has_hall = add_box(
         m,
         budget,
         b,
@@ -618,15 +677,20 @@ fn terminal(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::DESERT,
     );
     // 4. The wide dark door on `+z` with rib boxes proud of it.
-    let mut doors = Solid::default();
-    quad(
-        &mut doors,
-        pt3(0.30, 0.0, 1.004),
-        pt3(0.55, 0.0, 1.004),
-        pt3(0.0, 0.40, 0.0)[1],
-        [0.0, 0.0, 1.0],
-    );
-    add(m, budget, doors, swatch::ASPHALT.darker(0.35));
+    if has_hall {
+        paint(
+            m,
+            budget,
+            &quad(
+                pt3(0.30, 0.0, 1.004),
+                pt3(0.55, 0.0, 1.004),
+                pt3(0.0, 0.40, 0.0)[1],
+            ),
+            [0.0, 0.0, 1.0],
+            0.006 * l,
+            swatch::ASPHALT.darker(0.3),
+        );
+    }
     for rib in [0.37, 0.425, 0.48] {
         add_box(
             m,
@@ -638,59 +702,76 @@ fn terminal(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
     // 5. Night-lit panes high on the hall's back wall, and a side door clear of them.
-    let mut lit = Solid::default();
-    for (x0, x1) in [(0.30, 0.40), (0.44, 0.54), (0.58, 0.68)] {
-        quad(
-            &mut lit,
-            pt3(x0, 0.30, -0.004),
-            pt3(x1, 0.30, -0.004),
-            pt3(0.0, 0.42, 0.0)[1],
+    if has_hall {
+        for (x0, x1) in [(0.30, 0.40), (0.44, 0.54), (0.58, 0.68)] {
+            on_points(
+                &quad(
+                    pt3(x0, 0.30, -0.004),
+                    pt3(x1, 0.30, -0.004),
+                    pt3(0.0, 0.42, 0.0)[1],
+                ),
+                [0.0, 0.0, -1.0],
+                0.006 * l,
+                swatch::GLASS.lighter(0.35),
+            )
+            .with_look(Look::NightLit)
+            .lay(m, budget);
+        }
+        paint(
+            m,
+            budget,
+            &quad(
+                pt3(0.705, 0.0, -0.004),
+                pt3(0.75, 0.0, -0.004),
+                pt3(0.0, 0.28, 0.0)[1],
+            ),
             [0.0, 0.0, -1.0],
+            0.006 * l,
+            swatch::ASPHALT.darker(0.35),
         );
     }
-    m.try_add_solid(budget, lit, swatch::GLASS.lighter(0.35), Look::NightLit);
-    let mut back_door = Solid::default();
-    quad(
-        &mut back_door,
-        pt3(0.705, 0.0, -0.004),
-        pt3(0.75, 0.0, -0.004),
-        pt3(0.0, 0.28, 0.0)[1],
-        [0.0, 0.0, -1.0],
-    );
-    add(m, budget, back_door, swatch::ASPHALT.darker(0.35));
     // 6. Office windows on three faces and its door in a pier clear of the `+z` panes.
-    let mut office = Solid::default();
-    for zf in [0.934, 0.066] {
-        let sign = if zf > 0.5 { 1.0 } else { -1.0 };
-        for (x0, x1) in [(0.03, 0.09), (0.12, 0.18)] {
-            quad(
-                &mut office,
-                pt3(x0, 0.19, zf),
-                pt3(x1, 0.19, zf),
-                pt3(0.0, 0.31, 0.0)[1],
-                [0.0, 0.0, sign],
+    if has_office {
+        for zf in [0.934, 0.066] {
+            let sign = if zf > 0.5 { 1.0 } else { -1.0 };
+            for (x0, x1) in [(0.03, 0.09), (0.12, 0.18)] {
+                paint(
+                    m,
+                    budget,
+                    &quad(pt3(x0, 0.19, zf), pt3(x1, 0.19, zf), pt3(0.0, 0.31, 0.0)[1]),
+                    [0.0, 0.0, sign],
+                    0.07,
+                    swatch::GLASS.lighter(0.35),
+                );
+            }
+        }
+        for (z0, z1) in [(0.25, 0.45), (0.55, 0.75)] {
+            paint(
+                m,
+                budget,
+                &quad(
+                    pt3(-0.004, 0.19, z0),
+                    pt3(-0.004, 0.19, z1),
+                    pt3(0.0, 0.31, 0.0)[1],
+                ),
+                [-1.0, 0.0, 0.0],
+                0.07,
+                swatch::GLASS.lighter(0.35),
             );
         }
-    }
-    for (z0, z1) in [(0.25, 0.45), (0.55, 0.75)] {
-        quad(
-            &mut office,
-            pt3(-0.004, 0.19, z0),
-            pt3(-0.004, 0.19, z1),
-            pt3(0.0, 0.31, 0.0)[1],
-            [-1.0, 0.0, 0.0],
+        paint(
+            m,
+            budget,
+            &quad(
+                pt3(0.195, 0.0, 0.934),
+                pt3(0.225, 0.0, 0.934),
+                pt3(0.0, 0.26, 0.0)[1],
+            ),
+            [0.0, 0.0, 1.0],
+            0.006 * l,
+            swatch::ASPHALT.darker(0.35),
         );
     }
-    add(m, budget, office, swatch::GLASS.lighter(0.35));
-    let mut office_door = Solid::default();
-    quad(
-        &mut office_door,
-        pt3(0.195, 0.0, 0.934),
-        pt3(0.225, 0.0, 0.934),
-        pt3(0.0, 0.26, 0.0)[1],
-        [0.0, 0.0, 1.0],
-    );
-    add(m, budget, office_door, swatch::ASPHALT.darker(0.35));
     // 7. The office roof slab, a vent on it and a ridge cap on the barrel.
     add_box(
         m,
@@ -730,7 +811,7 @@ fn tower(
     shaft: f32,
     cab: f32,
     height: f32,
-) {
+) -> bool {
     let (w, h, l) = (b.width(), b.height(), b.length());
     let pt = |x: f32, y: f32, z: f32| b.point_at([x / w, y / h, z / l]);
     let [cx, cz] = centre;
@@ -758,7 +839,7 @@ fn tower(
         ring(0.75 * r_shaft, y_neck),
         axis,
     ));
-    add_glowing(
+    let has_shaft = add_glowing(
         m,
         budget,
         shaft_solid,
@@ -874,6 +955,7 @@ fn tower(
         axis,
     ));
     add(m, budget, rail, swatch::GREY.darker(0.15));
+    has_shaft
 }
 
 #[cfg(test)]

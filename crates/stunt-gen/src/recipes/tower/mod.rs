@@ -13,6 +13,7 @@ use core::f32::consts::{FRAC_1_SQRT_2, FRAC_PI_8, TAU};
 
 use serde::Deserialize;
 
+use crate::parts::mark::on_points;
 use crate::parts::post::lerp;
 use crate::parts::roof::{Roof, roof};
 use crate::parts::wall::Plan;
@@ -109,6 +110,7 @@ const DECK_Y: [f32; 2] = [0.31, 0.46];
 
 impl Recipe for Tower {
     const NAME: &'static str = "tower";
+    const FIT: FitMode = FitMode::Exact;
     /// The smallest real budget (`stunt_gen::budget` never gives less): the main masses fit it.
     const FLOOR: u32 = 120;
     type Params = Params;
@@ -147,18 +149,37 @@ impl Recipe for Tower {
 }
 
 /// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    m.try_add_solid(budget, solid, colour, Look::Flat);
+fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) -> bool {
+    m.try_add_solid(budget, solid, colour, Look::Flat)
 }
 
 /// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it.
-fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, lo: [f32; 3], hi: [f32; 3], c: Colour) {
-    m.try_add_box(budget, b.point_at(lo), b.point_at(hi), c);
+fn add_box(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    lo: [f32; 3],
+    hi: [f32; 3],
+    c: Colour,
+) -> bool {
+    m.try_add_box(budget, b.point_at(lo), b.point_at(hi), c)
 }
 
 /// `p` moved by `k` times `v`.
 fn along(p: [f32; 3], v: [f32; 3], k: f32) -> [f32; 3] {
     [0, 1, 2].map(|a| p[a] + v[a] * k)
+}
+
+/// Paints the convex ring through `points` on the faces within `reach` metres facing `out`.
+fn paint(
+    m: &mut Model,
+    budget: &mut Budget,
+    points: &[[f32; 3]],
+    out: [f32; 3],
+    reach: f32,
+    c: Colour,
+) {
+    on_points(points, out, reach, c).lay(m, budget);
 }
 
 /// The four long sides of a square bar of half-width `half` metres from `a` to `c`: 8 triangles,
@@ -252,7 +273,7 @@ fn water_tank(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     add(m, budget, frame, CREAM_SHADE);
     let tank = skin(ring(TANK, TANK_Y[0]), ring(TANK, TANK_Y[1]), axis);
-    add(m, budget, tank, CREAM);
+    let has_tank = add(m, budget, tank, CREAM);
     let eaves = ring(0.35, TANK_Y[1]);
     let apex = b.point_at([0.5, 0.985, 0.5]);
     let mut cap = Solid::default();
@@ -277,7 +298,9 @@ fn water_tank(b: Box3, budget: &mut Budget, m: &mut Model) {
         annulus(ring(TANK, TANK_Y[1]), eaves, false),
         CREAM_SHADE,
     );
-    emblems(b, TANK, TANK_Y, budget, m);
+    if has_tank {
+        emblems(b, TANK, TANK_Y, budget, m);
+    }
 
     let floor = [TANK_Y[0] - 0.006, TANK_Y[0] + 0.006];
     let mut walkway = annulus(ring(TANK, floor[1]), ring(WALK, floor[1]), true);
@@ -342,26 +365,25 @@ fn emblems(b: Box3, tank: f32, tank_y: [f32; 2], budget: &mut Budget, m: &mut Mo
     const Y: [f32; 2] = [0.27, 0.88];
     /// How much of a tank side each half covers.
     const REACH: f32 = 0.96;
-    /// How far out the emblem stands, as a share of the tank's radius.
-    const PROUD: f32 = 1.012;
     let point = |p: [f32; 2], y: f32| {
         let y = tank_y[0] + (tank_y[1] - tank_y[0]) * y;
         b.point_at([0.5 + p[0], y, 0.5 + p[1]])
     };
-    let mut halves = Solid::default();
+    // The outline lies on the tank's own faces.
+    let reach = 1e-3 * b.width().max(b.length());
     for side in [-1.0, 1.0] {
         for quarter in 0..4 {
             let corner = |k: f32| {
                 let a = TAU * (quarter as f32 / 4.0 + k / 12.0);
-                [tank * PROUD * a.cos(), tank * PROUD * a.sin()]
+                [tank * a.cos(), tank * a.sin()]
             };
             let (fold, far) = (corner(0.0), corner(side));
             let end = [0, 1].map(|a| fold[a] + (far[a] - fold[a]) * REACH);
             let half = [point(fold, Y[0]), point(end, Y[0]), point(fold, Y[1])];
-            halves.append(facing(&half, [fold[0] + far[0], 0.0, fold[1] + far[1]]));
+            let out = [fold[0] + far[0], 0.0, fold[1] + far[1]];
+            paint(m, budget, &half, out, reach, swatch::DARK_BLUE);
         }
     }
-    add(m, budget, halves, swatch::DARK_BLUE);
 }
 
 /// The oil rig: the platform on its legs, the derrick, the crane, the hut, the helipad and the
@@ -731,13 +753,7 @@ fn helipad(b: Box3, deck: f32, far: bool, budget: &mut Budget, m: &mut Model) {
             at(r * a.cos(), y, r * a.sin())
         })
     };
-    let circle = |r: f32, y: f32| -> [[f32; 3]; 16] {
-        core::array::from_fn(|k| {
-            let a = TAU * k as f32 / 16.0;
-            at(r * a.cos(), y, r * a.sin())
-        })
-    };
-    let (pad, paint) = (deck + 0.004, deck + 0.006);
+    let (pad, paint_y) = (deck + 0.004, deck + 0.006);
     let mut rim = annulus(octagon(RIM[1], pad), octagon(RIM[0], pad), true);
     if !far {
         rim.append(skin(
@@ -748,44 +764,56 @@ fn helipad(b: Box3, deck: f32, far: bool, budget: &mut Budget, m: &mut Model) {
     }
     add(m, budget, rim, PAD_RIM);
     let green = facing(&octagon(RIM[1], pad), [0.0, 1.0, 0.0]);
-    add(m, budget, green, PAD);
-    let ring = if far {
-        annulus(octagon(CIRCLE[0], paint), octagon(CIRCLE[1], paint), true)
-    } else {
-        annulus(circle(CIRCLE[0], paint), circle(CIRCLE[1], paint), true)
+    let has_pad = add(m, budget, green, PAD);
+    // Paint on steel, not grass or sand.
+    m.ground(GroundKind::Plain, |c| {
+        c == PAD.0 || c == PAD_RIM.0 || c == swatch::YELLOW.0
+    });
+    // The circle and the `H` are paint on the pad.
+    if !has_pad {
+        return;
+    }
+    const REACH: f32 = 0.06;
+    let sides = if far { 8 } else { 16 };
+    let corner = |r: f32, k: usize| {
+        let turn = if far { FRAC_PI_8 } else { 0.0 };
+        let a = turn + TAU * (k % sides) as f32 / sides as f32;
+        at(r * a.cos(), paint_y, r * a.sin())
     };
-    add(m, budget, ring, swatch::YELLOW);
+    for k in 0..sides {
+        let ring = [
+            corner(CIRCLE[0], k),
+            corner(CIRCLE[0], k + 1),
+            corner(CIRCLE[1], k + 1),
+            corner(CIRCLE[1], k),
+        ];
+        paint(m, budget, &ring, [0.0, 1.0, 0.0], REACH, swatch::YELLOW);
+    }
     // The two legs of the `H` run along `x`, its bar along `z`.
     let [x, z] = LETTER;
-    let mut letter = Solid::default();
     for (from, to) in [
         ([-x, -z], [x, -z]),
         ([-x, z], [x, z]),
         ([0.0, STROKE - z], [0.0, z - STROKE]),
     ] {
-        let [from, to] = [from, to].map(|[dx, dz]| at(dx, paint, dz));
-        letter.append(stripe(from, to, width * STROKE));
+        let [from, to] = [from, to].map(|[dx, dz]| at(dx, paint_y, dz));
+        let ring = stripe(from, to, width * STROKE);
+        paint(m, budget, &ring, [0.0, 1.0, 0.0], REACH, swatch::WHITE);
     }
-    add(m, budget, letter, swatch::WHITE);
-    // Paint on steel, not grass or sand.
-    m.ground(GroundKind::Plain, |c| {
-        c == PAD.0 || c == PAD_RIM.0 || c == swatch::YELLOW.0
-    });
 }
 
-/// A level stripe of half-width `half` metres from `from` to `to`, facing up.
-fn stripe(from: [f32; 3], to: [f32; 3], half: f32) -> Solid {
+/// The corners of a level stripe of half-width `half` metres from `from` to `to`.
+fn stripe(from: [f32; 3], to: [f32; 3], half: f32) -> [[f32; 3]; 4] {
     let (dx, dz) = (to[0] - from[0], to[2] - from[2]);
     let scale = half / dx.hypot(dz).max(f32::EPSILON);
     let (sx, sz) = (-dz * scale, dx * scale);
     let side = |p: [f32; 3], sign: f32| [p[0] + sign * sx, p[1], p[2] + sign * sz];
-    let ring = [
+    [
         side(from, -1.0),
         side(to, -1.0),
         side(to, 1.0),
         side(from, 1.0),
-    ];
-    facing(&ring, [0.0, 1.0, 0.0])
+    ]
 }
 
 /// The hut's walls on the platform, its eaves and its ridge.
@@ -820,7 +848,7 @@ fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
     /// How far a window stands off its wall, as a share.
     const PROUD: f32 = 0.0015;
     let (lo, hi) = ([X[0], deck, Z[0]], [X[1], EAVES, Z[1]]);
-    add_box(m, budget, b, lo, hi, HUT);
+    let has_walls = add_box(m, budget, b, lo, hi, HUT);
     if let Ok(top) = Box3::try_new(
         b.point_at([X[0] - 0.01, EAVES, Z[0] - 0.01]),
         b.point_at([X[1] + 0.01, HUT_Y[1], Z[1] + 0.01]),
@@ -837,32 +865,35 @@ fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
         );
         m.try_add(budget, gable.model);
     }
+    if !has_walls {
+        return;
+    }
+    /// How far off its wall a mark's outline may lie, in metres.
+    const REACH: f32 = 0.08;
     let front = Z[1] + PROUD;
     let on_front = |x: [f32; 2], y: [f32; 2]| {
         let ring = [[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]];
-        facing(
-            &ring.map(|[x, y]| b.point_at([x, y, front])),
-            [0.0, 0.0, 1.0],
-        )
+        ring.map(|[x, y]| b.point_at([x, y, front]))
     };
+    let out = [0.0, 0.0, 1.0];
     let door = on_front([0.27, 0.295], [deck, 0.535]);
-    add(m, budget, door, swatch::DARK_WOOD);
-    let mut windows = on_front([0.315, 0.35], [0.505, 0.54]);
+    paint(m, budget, &door, out, REACH, swatch::DARK_WOOD);
+    let pane = on_front([0.315, 0.35], [0.505, 0.54]);
+    paint(m, budget, &pane, out, REACH, WINDOW);
     for (x, out) in [(X[0] - PROUD, -1.0), (X[1] + PROUD, 1.0)] {
         for z in [0.07, 0.155] {
             let ring = [[0.505, z], [0.505, z + 0.045], [0.54, z + 0.045], [0.54, z]];
             let ring = ring.map(|[y, z]| b.point_at([x, y, z]));
-            windows.append(facing(&ring, [out, 0.0, 0.0]));
+            paint(m, budget, &ring, [out, 0.0, 0.0], REACH, WINDOW);
         }
     }
-    add(m, budget, windows, WINDOW);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::test_overlap::coplanar_colour_overlaps;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, check_rows, corners_in, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
     fn site(size: [f32; 3]) -> Site {
@@ -889,20 +920,60 @@ mod tests {
     #[test]
     fn towers_fill_their_box_within_their_budget() {
         let cases = [
-            recipe_case("water-tank", r#"{ kind = "water_tank" }"#),
-            recipe_case("oil-rig", r#"{ kind = "oil_rig" }"#),
-            recipe_case("radio-mast", r#"{ kind = "radio_mast" }"#),
-            recipe_case("lookout", r#"{ kind = "lookout" }"#),
-            recipe_case("control", r#"{ kind = "control", features = ["wings"] }"#),
-            recipe_case("annex", r#"{ kind = "control", features = ["annex"] }"#),
-            recipe_case(
-                "terminal",
-                r#"{ kind = "control", features = ["terminal"] }"#,
-            ),
             recipe_case("watch", r#"{ kind = "watch" }"#),
-            recipe_case("tower-crane", r#"{ kind = "tower_crane" }"#),
             recipe_case("storage-tank", r#"{ kind = "storage_tank" }"#),
         ];
+        // The water tower's braced legs, the rig's crane and the mast's, lookout's and crane's feet and
+        // the control layouts, drawn in metres, fit their rows' own boxes only; the two larger tanks run short of triangles before their outermost
+        // pieces.
+        check_rows::<Tower>(
+            &[
+                (
+                    recipe_case("water-tank", r#"{ kind = "water_tank" }"#),
+                    &[
+                        ([3.4, 7.8, 3.4], (38, 0)),
+                        ([4.0, 8.1, 4.0], (2, 0)),
+                        ([2.44, 5.38, 2.44], (58, 0)),
+                    ],
+                ),
+                (
+                    recipe_case("oil-rig", r#"{ kind = "oil_rig" }"#),
+                    &[(RIG, (79, 4)), (RIG, (79, 0)), (RIG, (10, 0))],
+                ),
+                (
+                    recipe_case("radio-mast", r#"{ kind = "radio_mast" }"#),
+                    &[([3.56, 20.15, 3.56], (20, 0))],
+                ),
+                (
+                    recipe_case("lookout", r#"{ kind = "lookout" }"#),
+                    &[([1.06, 2.66, 1.06], (76, 0))],
+                ),
+                (
+                    recipe_case("tower-crane", r#"{ kind = "tower_crane" }"#),
+                    &[([1.5, 5.0, 4.76], (20, 0))],
+                ),
+                (
+                    recipe_case("control", r#"{ kind = "control", features = ["wings"] }"#),
+                    &[([40.0, 12.0, 40.0], (78, 1))],
+                ),
+                (
+                    recipe_case("annex", r#"{ kind = "control", features = ["annex"] }"#),
+                    &[([12.0, 12.0, 4.0], (50, 1))],
+                ),
+                (
+                    recipe_case(
+                        "terminal",
+                        r#"{ kind = "control", features = ["terminal"] }"#,
+                    ),
+                    &[([13.0, 8.2, 5.7], (96, 1)), ([10.0, 7.32, 6.0], (20, 0))],
+                ),
+            ],
+            CheckOpts {
+                fit: Tower::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
         check_recipe::<Tower>(
             &cases,
             // Each row's `(tris, near)`.
