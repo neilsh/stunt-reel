@@ -415,9 +415,7 @@ impl Recipe for FlatTile {
 fn mark_as(model: &mut Model, name: Option<BandColour>, main: Colour) {
     let kind = match name {
         Some(BandColour::Water | BandColour::Sea) => GroundKind::Water,
-        Some(BandColour::Sand | BandColour::Beige | BandColour::Wheat | BandColour::Ochre) => {
-            GroundKind::Sand
-        }
+        Some(BandColour::Sand | BandColour::Beige | BandColour::Wheat) => GroundKind::Sand,
         Some(BandColour::Road | BandColour::Stone | BandColour::Dash) => GroundKind::Tarmac,
         Some(BandColour::Earth) => GroundKind::Plain,
         _ => GroundKind::Grass,
@@ -1141,10 +1139,10 @@ mod tests {
             RecipeCase {
                 label: "patches",
                 params: Params {
-                    layout: Some(Layout::Diagonal),
+                    layout: Some(Layout::EarthRight),
                     ..of(Kind::Patches)
                 },
-                toml: r#"{ kind = "patches", layout = "diagonal" }"#,
+                toml: r#"{ kind = "patches", layout = "earth_right" }"#,
                 flat: true,
             },
         ];
@@ -1957,7 +1955,7 @@ mod tests {
             ..of(Kind::Curve)
         };
         let patches = Params {
-            layout: Some(Layout::Diagonal),
+            layout: Some(Layout::EarthRight),
             ..of(Kind::Patches)
         };
         for params in [link(2), curve(vec![Feature::Lines]), patches] {
@@ -1981,7 +1979,7 @@ mod tests {
             },
             of(Kind::Patches),
             Params {
-                layout: Some(Layout::Diagonal),
+                layout: Some(Layout::EarthRight),
                 ..of(Kind::Farmland)
             },
             Params {

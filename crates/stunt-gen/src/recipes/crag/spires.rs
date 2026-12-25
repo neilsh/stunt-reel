@@ -582,6 +582,7 @@ pub(super) fn pieces(layout: Layout) -> &'static [Rock<'static>] {
         Layout::Slab
         | Layout::TurfEnd
         | Layout::TurfBank
+        | Layout::Plateau
         | Layout::Wall
         | Layout::Strip
         | Layout::Spine

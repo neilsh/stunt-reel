@@ -11,7 +11,6 @@
 0x054A = "far draws the game's own far shape, two thin lines along the forked road of the near 0x0549 (#3070)"
 0x055E = "far draws the game's own far shape, one thin bent line along the road of the near 0x055D (#3070)"
 0x0568 = "flat_tile reads right beside the game's shape for the flat shapes it replaces: one diagonal road like 0x0567's (#2888)"
-0x056B = "one diagonal road, reading right beside the game's shape for the flat_tile road it replaces (#2888)"
 0x057D = "far draws the game's own far shape, the lawn's flat plan with its grey corner, without the trees and road of the near 0x057C (#3070)"
 0x06CE = "a rail bed of bare earth; the far stand-in 0x06CD keeps its own fill (#3451)"
 0x07B5 = "a flat triangle of turf, where the near 0x07B6 rises (#3451)"

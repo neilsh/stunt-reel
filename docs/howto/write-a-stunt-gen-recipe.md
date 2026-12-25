@@ -31,7 +31,6 @@ A fix that redraws a shape (new pieces, new proportions, a new look) is a recipe
 | `src/parts/`: reusable sub-builders only | `src/parts/` as the home of whole-prop builders |
 
 A plan or issue text that still carries an old name is stale: rewrite it before planning.
-The Legacy Deletion checklist in the consolidation work folder (`work/2026-12/2627_stunt-gen-consolidation/plan.md`) still says `[[template]]`, `parts.toml` and `parts`; the version in § 10 is current.
 
 ## 3. Look first
 
@@ -64,7 +63,6 @@ Run these checks first; in the 2026-12-19 review of the uncertain game shapes, s
    `open-compare` prints "not on screen in catalogued films" for a shape no film draws.
 
 `--views` defaults to `top,side,front`.
-`back` (from `-z`) and `iso` (from `+x, +y, +z`) are available now, so items 2 and 3 can use them.
 `stuntreel shape-views --archive <SUPERSET.ALL> --shapes <ids> --out <dir> --views front,back,iso` draws them.
 `mise run prop-sheet -- --ids <ids> --views front,back,iso` draws them for each prop beside its original shape.
 
@@ -98,8 +96,29 @@ params = { kind = "footbridge" }
 1. Add `crates/stunt-gen/src/recipes/<family>.rs` implementing `Recipe { NAME, FLOOR, FIT, Params, build, check }`, and add the module to [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs).
 2. Add the type to the `register_recipes!` list in [`recipe.rs`](../../crates/stunt-gen/src/recipe.rs); it generates `RECIPES`, `build_row` and `check_row`.
 3. Write the recipe's tests with `testing::check_recipe`, one `RecipeCase { label, params, toml, flat }` per row ([`testing.rs`](../../crates/stunt-gen/src/testing.rs)), plus focused tests for what is unique to the family.
+   A new recipe sets `const FIT: FitMode = FitMode::Exact`, building its model in the box's own metres ([size rule](#size-rule)).
 4. Spend the triangle budget with `Model::try_add`; a recipe reads its budget from `site.budget()`, which the loader computes with `stunt_gen::budget(tris, placed)`, where `tris` is the row's in `shapes.csv` and `placed` its `near` there plus its `placed` in `far-shapes.csv`.
    `check_recipe`'s `row_budgets` pairs are those `(tris, placed)` values.
+
+### Size rule
+
+The pack gates hold each row's model to its prop's box ([`fit.rs`](../../crates/stunt-gen/src/fit.rs)).
+
+- Width, height and length are each within 5% of the box's, no side reaches more than 5% past it, and the middle is within 5% of the box's in `x` and `z`.
+- The floor is the box's, to 1 mm.
+- A `flat_tile` row or zero-height prop meets the box's sides to 1 mm and is either flat or as high as its box, to 5%.
+- A row further off names a table at the top of its file with `off_size = "cable"`, shared by rows alike:
+
+  ```toml
+  [off_size.cable]
+  reason = "A main cable is thinner than its box."
+  x = [0.25, 0.4]
+  ```
+
+  The pair is the least and greatest share of the box's side; a share above 1.05 also widens the reach.
+  Nothing excuses the floor, the middle or a flat tile, and a row that no longer needs an axis fails.
+
+A piece that meets a neighbour needs its own seam test when its size changes.
 
 ### Build in the final orientation
 
@@ -126,7 +145,6 @@ All of it is added or, when the budget cannot pay, none; a ring that touches no 
 
 Once each kind's pieces are chosen, write them as a table of solids, box shares and colours, one row per piece in budget order, and hand the code, rows and tests to the `light` model through [opencode](../harness/opencode.md#delegating) ([models](../harness/models.md)).
 When the brief also retires an `open_model_gen` generator, list every touched crate's `cargo clippy -p <crate> --all-targets` in its checks: in #2802 a delegate ran the listed ones and left a `stunt-core` lint ([models](../harness/models.md#notes)).
-The trial behind this is in [models](../harness/models.md#notes).
 The table, the pictures, the grade and the review stay with the lead.
 
 ## 6. Reuse parts, add shared ones
@@ -160,8 +178,6 @@ A family PR's rows and code sit in files of its own, so parallel family PRs meet
 It also adds one line each to `register_recipes!` (`recipe.rs`) and `recipes/mod.rs`, which stay one entry per line in name order.
 A change to a shared part, gate or the loader lands first in its own small PR.
 The loader refuses a row in another recipe's file, ids out of order, and an id in two files (`parse_pack_dir` in [`prop_assets/rows.rs`](../../crates/stunt-scene/src/prop_assets/rows.rs)).
-A branch made before #2782 that still edits `data/open/packs/stunt-gen.toml` crosses over once: `git merge origin/main`, then, since git may merge the old file's rows into a shard by rename detection, take main's shards and the branch's old file (`git checkout MERGE_HEAD -- data/open/packs/stunt-gen/` and `git checkout HEAD -- data/open/packs/stunt-gen.toml`) and run `mise exec -- uv run python/scripts/shard_stunt_gen.py`.
-The script applies only the branch's own row changes since its fork point (added, edited and deleted rows) and refuses a row both sides changed or one main deleted that the branch edited.
 
 ## 8. Show three sample rows first
 
@@ -245,4 +261,4 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 - **Sample rows and row contract:** #2740, #2559, #2507.
 - **Grading:** #2509 and #2739.
 - **Budget:** #2510.
-- **Deletion checklist:** the #2627 consolidation plan; this page restates it with current names so the pages agree with the code; the plan's own copy still carries the old ones.
+- **Deletion checklist:** the #2627 consolidation plan, restated with current names.

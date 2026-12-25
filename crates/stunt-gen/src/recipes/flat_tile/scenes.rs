@@ -38,6 +38,10 @@ const fn flat(paint: &'static [&'static str]) -> Layers {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Scene {
+    /// A dark field with a road along its top.
+    DarkByRoad,
+    /// A lawn with a road down its left side and along its foot.
+    LawnByRoads,
     /// A coast with a bay of sea on the right and a scrub strand.
     ShoreBay,
     /// A small corner of sea behind a strand.
@@ -122,8 +126,8 @@ pub enum Scene {
     TowelStripes,
     /// A towel with three blocks down its middle.
     TowelBlocks,
-    /// A towel in slanting bands.
-    TowelDiagonal,
+    /// A towel in broad crosswise bands.
+    TowelBroad,
     /// A towel in a pinwheel of four panels.
     TowelQuarters,
 }
@@ -131,6 +135,12 @@ pub enum Scene {
 impl Scene {
     pub(super) fn layers(self) -> Layers {
         match self {
+            Self::DarkByRoad => flat(&["dark 0,0 1,0 1,1 0,1", "road 0,0 1,0 1,0.05 0,0.05"]),
+            Self::LawnByRoads => flat(&[
+                "lawn 0,0 1,0 1,1 0,1",
+                "road 0,0 0.04,0 0.04,1 0,1",
+                "road 0.04,0.95 1,0.95 1,1 0.04,1",
+            ]),
             Self::ShoreBay => flat(&[
                 "field 0,0 1,0 1,1 0,1",
                 "sea 0.56,0 1,0 1,0.94 0.82,0.78 0.66,0.62 0.52,0.44 0.62,0.22",
@@ -235,7 +245,7 @@ impl Scene {
                 "beige 0,0.56 0.22,0.56 0.22,0.76 0,0.76",
                 "lawn 0,0.76 0.22,0.76 0.22,1 0,1",
                 "wheat 0.22,0.56 0.46,0.56 0.46,1 0.22,1",
-                "ochre 0.46,0.56 1,0.56 1,1 0.46,1",
+                "beige 0.46,0.56 1,0.56 1,1 0.46,1",
             ]),
             Self::PlotsMeadow => flat(&[
                 "khaki 0,0 1,0 1,0.54 0.46,0.54 0.46,0.78 0,0.78",
@@ -254,7 +264,7 @@ impl Scene {
             Self::LaneLawn => Layers {
                 paint: &[
                     "field 0,0 1,0 1,0.94",
-                    "stone 0,0 0.06,0 1,0.86 1,0.96 0,0.10",
+                    "stone 0,0 0.06,0 1,0.86 1,1 0,0.10",
                     "dash 0.74,0 1,0 1,0.46 0.74,0.46",
                 ],
                 top: 0.0,
@@ -390,8 +400,8 @@ impl Scene {
                 "field 0.22,0.74 0.46,0.74 0.46,1 0.30,1 0.30,0.86 0.22,0.86",
             ]),
             Self::Scrubs => flat(&[
-                "scrub 0,0.04 0.22,0 0.46,0.20 0.44,0.38 0.34,0.50 0.36,0.66 0.24,0.80 0.12,0.72 0.20,0.56 0.16,0.34 0,0.28",
-                "scrub 0.48,0.50 0.64,0.38 0.78,0.54 0.92,0.56 1,0.72 0.88,0.86 0.58,0.88 0.46,0.70",
+                "scrub 0,0 0.22,0 0.46,0.20 0.44,0.38 0.34,0.50 0.36,0.66 0.24,0.80 0.12,0.72 0.20,0.56 0.16,0.34 0,0.28",
+                "scrub 0.48,0.50 0.64,0.38 0.78,0.54 0.92,0.56 1,0.72 0.88,0.86 0.58,1 0.46,0.70",
             ]),
             Self::Yard => flat(&[
                 "stone 0,0 1,0 1,1 0,1",
@@ -618,7 +628,7 @@ impl Scene {
                 ],
             },
             Self::SlabSlant => Layers {
-                paint: &["dash 0.16,0 0.42,0 1,1 0.74,1"],
+                paint: &["dash 0,0 0.30,0 1,1 0.70,1"],
                 top: 1.0,
                 wall: Some("stone"),
                 blocks: &[],
@@ -645,11 +655,11 @@ impl Scene {
                 "navy 0.14,0 0.17,0 0.17,1 0.14,1",
                 "navy 0.83,0 0.86,0 0.86,1 0.83,1",
             ]),
-            Self::TowelDiagonal => flat(&[
+            Self::TowelBroad => flat(&[
                 "yellow 0,0 1,0 1,1 0,1",
-                "towel 0.20,0 0.44,0 0,0.62 0,0.34",
-                "towel 0.72,0 0.96,0 0.24,1 0,1",
-                "towel 1,0.30 1,0.66 0.76,1 0.52,1",
+                "towel 0,0.14 1,0.14 1,0.30 0,0.30",
+                "towel 0,0.44 1,0.44 1,0.52 0,0.52",
+                "towel 0,0.66 1,0.66 1,0.86 0,0.86",
             ]),
             Self::TowelQuarters => flat(&[
                 "field 0,0 0.64,0 0.64,0.38 0,0.38",
@@ -666,7 +676,7 @@ impl Scene {
     fn is_towel(self) -> bool {
         matches!(
             self,
-            Self::TowelStripes | Self::TowelBlocks | Self::TowelDiagonal | Self::TowelQuarters
+            Self::TowelStripes | Self::TowelBlocks | Self::TowelBroad | Self::TowelQuarters
         )
     }
 }

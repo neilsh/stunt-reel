@@ -24,13 +24,13 @@ pub enum BandColour {
     Sea,
     /// Sand.
     Sand,
-    /// Dark pasture green.
+    /// Pasture green, as the land behind a shore.
     Field,
     /// Olive scrub.
     Khaki,
     /// The darkest green.
     Dark,
-    /// Bare earth.
+    /// Pale bare earth, darker than a beach.
     Beige,
     /// Lawn green.
     Lawn,
@@ -46,8 +46,6 @@ pub enum BandColour {
     Rust,
     /// Ripe wheat.
     Wheat,
-    /// Ochre stubble.
-    Ochre,
     /// Dark red.
     Maroon,
     /// Deep blue.
@@ -78,17 +76,16 @@ impl BandColour {
             Self::Water => swatch::WATER,
             Self::Sea => swatch::SEA,
             Self::Sand => swatch::BEACH,
-            Self::Field => swatch::FOLIAGE_DARK,
+            Self::Field => swatch::FOLIAGE,
             Self::Khaki => swatch::FOLIAGE_OLIVE,
             Self::Dark => swatch::FOLIAGE_DARK.darker(0.2),
-            Self::Beige => swatch::DIRT,
+            Self::Beige => swatch::OCHRE,
             Self::Dash => swatch::ROAD_DASH,
             Self::Earth => swatch::TRUNK,
             Self::Scrub => swatch::SCRUB,
             Self::Towel => swatch::DARK_BLUE,
             Self::Rust => swatch::ROOF_BROWN,
             Self::Wheat => swatch::GOLD,
-            Self::Ochre => swatch::OCHRE,
             Self::Maroon => swatch::DARK_RED,
             Self::Navy => swatch::DARK_BLUE.darker(0.3),
             Self::Cream => swatch::WALL,
@@ -348,6 +345,9 @@ pub(super) fn paint(
             band.colour.colour(),
         );
     }
+    for &(colour, points) in inside.map_or(&[][..], Inside::islets) {
+        plan::polygon(&mut c, bounds, points, colour.colour());
+    }
     let over = bands.iter().any(|b| matches!(b.reach, Reach::Strip(_)));
     let mut lanes = Paving::new(bounds);
     for road in &roads {
@@ -453,7 +453,13 @@ mod tests {
                 continue;
             };
             checked += 1;
-            for &(_, _, points) in inside.runs() {
+            let islets = inside.islets().iter().map(|&(_, points)| points);
+            for points in inside
+                .runs()
+                .iter()
+                .map(|&(_, _, points)| points)
+                .chain(islets)
+            {
                 for p in points {
                     assert!(
                         p.iter().all(|v| (0.02..=0.98).contains(v)),
@@ -468,6 +474,32 @@ mod tests {
             );
         }
         assert!(checked > 0, "no inside row checked");
+    }
+
+    /// The modern look draws grass and earth as ground.
+    #[test]
+    fn shore_land_and_pale_earth_are_marked_as_ground() {
+        for (id, colour, ground) in [
+            (0x0288, swatch::FOLIAGE, GroundKind::Grass),
+            (0x039D, swatch::OCHRE, GroundKind::Sand),
+        ] {
+            let (_, bounds, params) = rows()
+                .into_iter()
+                .find(|&(row, _, _)| row == id)
+                .expect("the row");
+            let mesh = draw(id, bounds, &params, FlatTile::FLOOR);
+            let table: Vec<_> = mesh.materials.slots().copied().collect();
+            let mut painted = 0;
+            for (i, corners) in mesh.corner_colours.iter().enumerate() {
+                if corners[0] != colour.0 {
+                    continue;
+                }
+                painted += 1;
+                let material = table.get(usize::from(mesh.material_slot(i)));
+                assert_eq!(material.map(|m| m.ground), Some(ground), "0x{id:04X}");
+            }
+            assert!(painted > 0, "0x{id:04X} paints none");
+        }
     }
 
     #[test]
