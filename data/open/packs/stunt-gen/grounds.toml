@@ -78,13 +78,13 @@ seed = 1239
 yaw = 0
 params = { kind = "paved_deck" }
 
-# The closed sides of the tunnel hill (#2345): `front` is the side the rock faces.
-
 [[recipe]]
 id = 0x04D9
 recipe = "grounds"
 yaw = 0
 params = { kind = "cable_pad" }
+
+# The closed sides of the tunnel hill (#2345): `front` is the side the rock faces.
 
 [[recipe]]
 id = 0x05EA

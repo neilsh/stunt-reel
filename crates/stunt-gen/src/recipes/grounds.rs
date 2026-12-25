@@ -947,19 +947,17 @@ fn tunnel_flank(b: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     }
 }
 
-/// The colour the legacy draw showed palette paint `index` as: the modern look's recolouring of
-/// the game's scene palette, which differs from recolouring [`MODE_13H_PALETTE`] for near greys.
+/// The colour of legacy palette paint `index`: the raw entry, which the loader recolours as it
+/// did the legacy draw, except 32 and 144, which are authored as their recoloured values since
+/// raw they snap to a brown entry.
 #[expect(
     clippy::indexing_slicing,
     reason = "a palette index is one of 256 table entries"
 )]
 const fn idx_colour(index: u8) -> Colour {
     let (r, g, b) = match index {
-        // The cable pad's dark core and cream cables, as our legacy generator drew them.
-        0 => (66, 76, 90),
         32 => (206, 217, 234),
         144 => (166, 176, 197),
-        224 => (74, 144, 203),
         _ => MODE_13H_PALETTE[index as usize],
     };
     Colour::rgb(r, g, b)

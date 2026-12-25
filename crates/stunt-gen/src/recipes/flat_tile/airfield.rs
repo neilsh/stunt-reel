@@ -14,35 +14,22 @@ use serde::Deserialize;
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::world::GLYPHS;
 
+use super::Kind;
 use super::plan::{self, P};
 use super::road::Paving;
 use crate::prelude::*;
 
-/// The colour of legacy palette paint `index`, so each tile keeps the shade the legacy
-/// painter's index drew under the island palette.
+/// The colour of legacy palette paint `index`: the raw entry, which the loader recolours as it
+/// did the legacy draw. 38 and 39 are authored as their recoloured values, since raw they snap
+/// to a brown entry.
 #[expect(
     clippy::indexing_slicing,
     reason = "a palette index is one of 256 table entries"
 )]
-/// The colour a legacy palette paint drew as: the modern look's recolouring of the game's
-/// scene palette, which differs from recolouring [`MODE_13H_PALETTE`] for near greys.
 const fn paint_idx(index: u8) -> Colour {
     let (r, g, b) = match index {
-        22 => (126, 38, 40),
         38 => (91, 101, 115),
         39 => (98, 108, 122),
-        43 => (121, 131, 146),
-        45 => (132, 143, 158),
-        46 => (136, 147, 162),
-        48 => (148, 159, 175),
-        52 => (171, 182, 198),
-        63 => (233, 245, 255),
-        80 => (166, 126, 91),
-        84 => (188, 147, 111),
-        153 => (82, 86, 103),
-        177 => (84, 115, 50),
-        178 => (90, 122, 57),
-        194 => (61, 90, 24),
         _ => MODE_13H_PALETTE[index as usize],
     };
     Colour::rgb(r, g, b)
@@ -78,138 +65,150 @@ pub enum Plan {
     Spur20Plus,
     /// The rail yard's lines and blocks: `scenery:yard:lines`.
     YardLines,
-    /// 0x04B7: `flat:air:grey@2-4,0-5:grey@2-48,1-4:grey@2-48,6-8:grey@2-4,41-48:grey@2-48,43-46:apron@34-48,10-41:roof@45-48,20-29:roof@28-36,19-30:pale@v37,16,2,2:pale@v44,16,2,2:pale@v37,35,2,2:pale@v44,35,2,2:field@40-43,20-22:field@40-43,28-30:slate@v41,25,2,2:olive@v2,24,2,8`
+    /// 0x04B7.
     #[serde(rename = "tile_04b7")]
     Tile04B7,
-    /// 0x04B8: `flat:air:grey@0-48,0-3:grey@0-48,5-8:apron@0-10,9-31:pale@v3,13,2,2:pale@v7,13,2,2:roof@10-15,9-19:pale@11-14,18-26:grey@0-24,46-48`
+    /// 0x04B8.
     #[serde(rename = "tile_04b8")]
     Tile04B8,
-    /// 0x04BB, 0x04BC: `flat:air:grey@0-48,0-6:grey@0-48,42-48:grey@46-48,0-48:runway@0-48,8-19:runway@0-48,29-40`
+    /// 0x04BB, 0x04BC.
     #[serde(rename = "tile_04bb")]
     Tile04BB,
-    /// 0x04BF: `flat:air:grey@0-48,0-6:grey@0-48,42-48:runway@0-48,8-19:runway@0-48,29-40`
+    /// 0x04BF.
     #[serde(rename = "tile_04bf")]
     Tile04BF,
-    /// 0x04C0: `flat:air:apron@0-48,32-48:grey@0-48,0-4:grey@0-48,28-32:grey@13,10-33,22~6:runway@0-48,5-13:runway@0-48,19-26:pale@o7-17,38-48:pale@o31-41,38-48`
+    /// 0x04C0.
     #[serde(rename = "tile_04c0")]
     Tile04C0,
-    /// 0x04C6: `flat:air:grey@0-48,0-6:grey@0-48,42-48:grey@0-3,19-29:grey@9,20-17,28~2:grey@17,20-9,28~2:runway@0-48,8-19:runway@0-48,29-40`
+    /// 0x04C6.
     #[serde(rename = "tile_04c6")]
     Tile04C6,
-    /// 0x04C7: `flat:air:grey@0-48,0-7:grey@0-48,41-48:grey@45-48,0-48:runway@0-48,18-30`
+    /// 0x04C7.
     #[serde(rename = "tile_04c7")]
     Tile04C7,
-    /// 0x04C8: `flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@0-8,46-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48`
+    /// 0x04C8.
     #[serde(rename = "tile_04c8")]
     Tile04C8,
-    /// 0x04C9: `flat:air:grey@0-48,0-7:grey@0-48,41-48:runway@0-48,18-30`
+    /// 0x04C9.
     #[serde(rename = "tile_04c9")]
     Tile04C9,
-    /// 0x04CA: `flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@18-37,0-48:none@19-28,18-44:none@18-20,44-48:none@28-30,40-48:roof@22-28,30-42:pale@v34,13,3,5:pale@v34,35,3,5`
+    /// 0x04CA.
     #[serde(rename = "tile_04ca")]
     Tile04CA,
-    /// 0x04CB: `flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@18-30,0-48:none@19-29,0-25`
+    /// 0x04CB.
     #[serde(rename = "tile_04cb")]
     Tile04CB,
-    /// 0x04CC: `flat:air:apron@0-48,0-22:grey@0-48,22-48:none@0-48,26-32:none@0-48,38-44:grey@6,32-12,26~2:grey@36,26-42,32~2:grey@14,38-20,44~2:grey@28,44-34,38~2:runway@0-48,32-38:none@5-43,19-21:pale@o7-17,0-10:pale@o31-41,0-10`
+    /// 0x04CC.
     #[serde(rename = "tile_04cc")]
     Tile04CC,
-    /// 0x04CD: `flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@8-37,0-48:pale@20-28,0-12:pale@20-28,36-48:pale@v14,13,3,5:pale@v14,35,3,5:pale@v34,13,3,5:pale@v34,35,3,5:field@16-19,19-30:field@29-32,19-30:slate@v24,24,3,6`
+    /// 0x04CD.
     #[serde(rename = "tile_04cd")]
     Tile04CD,
-    /// 0x04CE: `flat:air:grey@0-48,0-7:grey@0-48,41-48:grey@0-4,0-48:runway@0-48,18-30`
+    /// 0x04CE.
     #[serde(rename = "tile_04ce")]
     Tile04CE,
-    /// 0x04D1: `flat:air:apron@0-48,0-48:none@0-31,4-44:pale@34-45,6-22:pale@34-45,26-42`
+    /// 0x04D1.
     #[serde(rename = "tile_04d1")]
     Tile04D1,
-    /// 0x04D3: `flat:air:khaki@v42,10,6,12:khaki@v42,38,6,12:grey@39-45,0-48:apron@0-48,22-23:apron@0-48,25-26`
+    /// 0x04D3.
     #[serde(rename = "tile_04d3")]
     Tile04D3,
-    /// 0x04DA: `flat:air:grey@0-48,45-48:grey@0-6,0-48:grey@42-48,0-48:runway@8-19,0-16:grey@8-19,16-48:keys@8-19,25-30:runway@29-40,0-16:grey@29-40,16-48:keys@29-40,25-30`
+    /// 0x04DA.
     #[serde(rename = "tile_04da")]
     Tile04DA,
-    /// 0x04DB: `flat:air:grey@0-48,0-11:grey@0-7,0-48:grey@18-30,0-48:grey@41-48,0-48:keys@18-30,18-22`
+    /// 0x04DB.
     #[serde(rename = "tile_04db")]
     Tile04DB,
-    /// 0x04DD: `flat:air:grey@0-6,0-48:grey@42-48,0-48:apron@6-8,0-5:runway@8-19,0-48:runway@29-40,0-48`
+    /// 0x04DD.
     #[serde(rename = "tile_04dd")]
     Tile04DD,
-    /// 0x04DE: `flat:air:grey@0-6,0-48:grey@42-48,0-48:apron@6-8,44-48:grey@14,38-34,20~7:runway@8-19,0-48:runway@29-40,0-48`
+    /// 0x04DE.
     #[serde(rename = "tile_04de")]
     Tile04DE,
-    /// 0x04DF: `flat:air:grey@0-6,0-48:grey@42-48,0-48:grey@8-40,0-4:grey@19,10-29,30~4:grey@29,10-19,30~4:grey@8-19,0-48:keys@8-19,18-22:grey@29-40,0-48:keys@29-40,18-22`
+    /// 0x04DF.
     #[serde(rename = "tile_04df")]
     Tile04DF,
-    /// 0x04E0: `flat:air:grey@0-48,44-48:grey@0-7,0-48:grey@41-48,0-48:runway@18-30,0-16:grey@18-30,16-48:keys@18-30,25-30`
+    /// 0x04E0.
     #[serde(rename = "tile_04e0")]
     Tile04E0,
-    /// 0x04E1: `flat:air:grey@0-7,0-48:grey@41-48,0-48:runway@18-30,0-48`
+    /// 0x04E1.
     #[serde(rename = "tile_04e1")]
     Tile04E1,
-    /// 0x04E2: `flat:air:apron@41-48,0-48:apron@39-48,40-48:grey@33-39,0-48:grey@0-6,0-48:grey@3,2-17,20~5:grey@23,25-35,46~6:runway@15-24,0-48`
+    /// 0x04E2.
     #[serde(rename = "tile_04e2")]
     Tile04E2,
-    /// 0x04E3: `flat:air:apron@41-48,0-48:apron@39-41,0-8:grey@33-39,0-48:grey@0-6,0-48:grey@3,46-17,28~5:grey@22,20-36,4~6:runway@15-24,0-48`
+    /// 0x04E3.
     #[serde(rename = "tile_04e3")]
     Tile04E3,
-    /// 0x0738, 0x0741: `flat:air:grey@3-43,13-16:grey@19-43,33-36:grey@5-44,40-41:grey@43-44,3-41:grey@38-39,13-41:grey@4-5,13-46:apron@9-28,0-13:apron@32-36,0-13:apron@33-36,41-48:roof@10-11,0-9*3+2:roof@17-19,0-9:roof@22-23,3-10:roof@25-26,2-9*2+2:roof@34-35,3-12:roof@44-45,0-12:red@33-35,42-48:roof@2-3,6-12:roof@3-4,42-48*2+2:runway@0-48,19-26`
+    /// 0x0738, 0x0741.
     #[serde(rename = "tile_0738")]
     Tile0738,
-    /// 0x0739: `flat:air:grey@0-39,13-16:grey@0-38,33-36:grey@0-40,40-41:grey@39-40,3-41:grey@37-38,33-41:grey@28-29,13-41:apron@15-23,0-13:apron@0-8,0-13:apron@17-23,41-48:roof@19-21,3-12:roof@1-3,2-9*2+3:roof@40-42,0-12:red@17-20,42-48:red@21-22,45-48:runway@0-48,19-26`
+    /// 0x0739.
     #[serde(rename = "tile_0739")]
     Tile0739,
-    /// 0x073A: `flat:air:grey@23-26,4-48:grey@0-22,15-19:grey@0-19,38-42:grey@0-25,46-48:grey@17-19,38-48:roof@25-31,0-14:runway@0-48,22-31`
+    /// 0x073A.
     #[serde(rename = "tile_073a")]
     Tile073A,
-    /// 0x073B: `flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:red@16-20,45-48:runway@0-48,19-26`
+    /// 0x073B.
     #[serde(rename = "tile_073b")]
     Tile073B,
-    /// 0x073C: `flat:air:apron@0-24,0-15:roof@3-8,2-11:roof@13-18,2-11:grey@0-48,15-19:grey@0-48,38-42:grey@0-48,46-48:runway@0-48,22-31`
+    /// 0x073C.
     #[serde(rename = "tile_073c")]
     Tile073C,
-    /// 0x073D: `flat:air:grey@8-48,13-16:grey@39-48,33-36:grey@40-41,36-39:grey@10-48,40-41:grey@8-9,7-13:grey@9-10,13-46:apron@18-48,0-13:roof@20-23,0-9*3+4:roof@34-38,0-9:roof@46-47,3-10:roof@6-8,6-12:roof@7-9,42-48*2+3:runway@0-48,19-26`
+    /// 0x073D.
     #[serde(rename = "tile_073d")]
     Tile073D,
-    /// 0x073E: `flat:air:apron@0-48,0-15:roof@3-15,0-11:roof@40-45,3-12:grey@0-48,15-19:grey@19-48,38-42:grey@23-25,42-46:grey@0-48,46-48:runway@0-48,22-31`
+    /// 0x073E.
     #[serde(rename = "tile_073e")]
     Tile073E,
-    /// 0x073F: `flat:air:apron@0-48,0-15:roof@6-18,0-11:roof@21-33,0-11:roof@36-48,0-11:grey@0-48,15-19:grey@0-48,46-48:runway@0-48,22-31`
+    /// 0x073F.
     #[serde(rename = "tile_073f")]
     Tile073F,
-    /// 0x0740: `flat:air:grey@20-23,1-8:grey@20-48,8-12:grey@25-28,8-46:grey@28-48,38-40:roof@15-20,0-7:roof@20-25,41-48:roof@28-33,41-48:runway@0-48,14-23`
+    /// 0x0740.
     #[serde(rename = "tile_0740")]
     Tile0740,
-    /// 0x0746: `flat:air:paint@t8.L/3/0-48,0-48`
+    /// 0x0746.
     #[serde(rename = "tile_0746")]
     Tile0746,
-    /// 0x0747: `flat:air:paint@t8.R/3/0-48,0-48`
+    /// 0x0747.
     #[serde(rename = "tile_0747")]
     Tile0747,
-    /// 0x0748: `flat:air:grey@0-48,2-7:grey@0-33,0-2:grey@18-27,0-48`
+    /// 0x0748.
     #[serde(rename = "tile_0748")]
     Tile0748,
-    /// 0x0749: `flat:air:grey@0-3,0-48:runway@8-15,0-18:grey@8-15,18-42:keys@8-15,25-30:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48:keys@25-39,25-30`
+    /// 0x0749.
     #[serde(rename = "tile_0749")]
     Tile0749,
-    /// 0x074A: `flat:air:grey@0-3,0-48:runway@8-15,0-48:grey@43-48,0-48:grey@0-48,34-39:runway@25-39,0-48`
+    /// 0x074A.
     #[serde(rename = "tile_074a")]
     Tile074A,
-    /// 0x074B: `flat:air:grey@0-3,0-48:runway@8-15,0-18:grey@8-15,18-48:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48`
+    /// 0x074B.
     #[serde(rename = "tile_074b")]
     Tile074B,
-    /// 0x074C: `flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@3-15,45-48:grey@8-15,36-48:keys@9-14,45-48:runway@25-39,0-48`
+    /// 0x074C.
     #[serde(rename = "tile_074c")]
     Tile074C,
-    /// 0x074D: `flat:air:grey@0-3,0-48:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48`
+    /// 0x074D.
     #[serde(rename = "tile_074d")]
     Tile074D,
-    /// 0x074E: `flat:air:grey@25-34,0-48:grey@0-41,44-48:grey@37-48,35-39:grey@37-41,39-48`
+    /// 0x074E.
     #[serde(rename = "tile_074e")]
     Tile074E,
-    /// 0x074F: `flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@25-39,0-48:keys@25-39,18-22`
+    /// 0x074F.
     #[serde(rename = "tile_074f")]
     Tile074F,
+}
+
+impl Plan {
+    /// The kind whose rows may name this plan.
+    pub(super) const fn kind(self) -> Kind {
+        match self {
+            Self::Stands | Self::Tiedown => Kind::Apron,
+            Self::Spur35Minus | Self::Spur20Plus => Kind::Spur,
+            Self::Windsock => Kind::WindsockCircle,
+            _ => Kind::Airfield,
+        }
+    }
 }
 
 /// One piece of an airfield layout, in 48ths of a side: a rectangle in palette `index`, a
@@ -1089,7 +1088,7 @@ pub(super) fn paint(bounds: Box3, plan: Plan, budget: &mut Budget) -> Model {
         Plan::Windsock => windsock(bounds, budget),
         Plan::Spur35Minus => spur(bounds, 35, -1.0, SPUR35_BASE, budget),
         Plan::Spur20Plus => spur(bounds, 20, 1.0, SPUR20_BASE, budget),
-        Plan::YardLines => yard_lines(bounds, budget),
+        Plan::YardLines => yard_lines(bounds),
         plan => layout(bounds, plan_pieces(plan), budget),
     }
 }
@@ -1883,12 +1882,10 @@ fn spur(bounds: Box3, hold48: u8, toward: f32, base: &[[f32; 2]], budget: &mut B
 
 /// Paints [`Plan::YardLines`]: track lines and the yard's two flat blocks, turned a half turn
 /// as the legacy scenery frame turned them.
-/// No paving lies under the lines, so each line's own plain quad is the ground its decal
-/// is laid on, in the same dark paint and the same place.
-fn yard_lines(bounds: Box3, budget: &mut Budget) -> Model {
+fn yard_lines(bounds: Box3) -> Model {
     let at_s = |x: f32, z: f32| super::at(bounds, x, z);
-    // The roof-dark lines and the two wall paints as their top faces drew.
-    let dark = Colour::rgb(42, 51, 63);
+    // The tracks in the roof-dark paint, the blocks in the two wall paints.
+    let dark = paint_idx(10);
     let mut lines: Vec<[P; 4]> = Vec::new();
     // The outer tracks run along the box's edges, as a flat tile fills its box.
     for zz in [0.998, 0.955, 0.912, 0.132, 0.089, 0.045, 0.002] {
@@ -1918,18 +1915,63 @@ fn yard_lines(bounds: Box3, budget: &mut Budget) -> Model {
             colour,
         );
     }
-    let mut model = paving.into_model();
-    for line in &lines {
-        lay_decal(&mut model, budget, bounds, line, dark);
-    }
-    model
+    paving.into_model()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::{FlatTile, Kind, Params};
+    use super::super::{FlatTile, Params};
     use super::*;
     use stunt_core::world::OpenModelMesh;
+
+    const ALL: [Plan; 46] = [
+        Plan::ParallelRunways,
+        Plan::Designator26,
+        Plan::Tile04B7,
+        Plan::Tile04B8,
+        Plan::Tile04BB,
+        Plan::Tile04BF,
+        Plan::Tile04C0,
+        Plan::Tile04C6,
+        Plan::Tile04C7,
+        Plan::Tile04C8,
+        Plan::Tile04C9,
+        Plan::Tile04CA,
+        Plan::Tile04CB,
+        Plan::Tile04CC,
+        Plan::Tile04CD,
+        Plan::Tile04CE,
+        Plan::Tile04D1,
+        Plan::Tile04D3,
+        Plan::Tile04DA,
+        Plan::Tile04DB,
+        Plan::Tile04DD,
+        Plan::Tile04DE,
+        Plan::Tile04DF,
+        Plan::Tile04E0,
+        Plan::Tile04E1,
+        Plan::Tile04E2,
+        Plan::Tile04E3,
+        Plan::Tile0738,
+        Plan::Tile0739,
+        Plan::Tile073A,
+        Plan::Tile073B,
+        Plan::Tile073C,
+        Plan::Tile073D,
+        Plan::Tile073E,
+        Plan::Tile073F,
+        Plan::Tile0740,
+        Plan::Tile0746,
+        Plan::Tile0747,
+        Plan::Tile0748,
+        Plan::Tile0749,
+        Plan::Tile074A,
+        Plan::Tile074B,
+        Plan::Tile074C,
+        Plan::Tile074D,
+        Plan::Tile074E,
+        Plan::Tile074F,
+    ];
 
     /// The real box of the row drawing `plan`, and its kind.
     fn row(plan: Plan) -> (Kind, [f32; 3]) {
@@ -2497,6 +2539,24 @@ mod tests {
         use crate::testing::{CheckOpts, RecipeCase, check_recipe};
         let cases: Vec<RecipeCase<'_, Params>> = vec![
             RecipeCase {
+                label: "0x04dc",
+                params: params_kind(Kind::Airfield, Plan::ParallelRunways),
+                toml: r#"{ kind = "airfield", plan = "parallel_runways" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "0x04c3",
+                params: params_kind(Kind::Apron, Plan::Stands),
+                toml: r#"{ kind = "apron", plan = "stands" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "0x0742",
+                params: params_kind(Kind::Airfield, Plan::Designator26),
+                toml: r#"{ kind = "airfield", plan = "designator_26" }"#,
+                flat: true,
+            },
+            RecipeCase {
                 label: "0x04b7",
                 params: params_kind(Kind::Airfield, Plan::Tile04B7),
                 toml: r#"{ kind = "airfield", plan = "tile_04b7" }"#,
@@ -2812,5 +2872,163 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    /// Each plan's white edge lamps and yellow threshold lamps.
+    #[rustfmt::skip]
+    const LAMPS: [(Plan, usize, usize); 33] = [
+        (Plan::ParallelRunways, 24, 0), (Plan::Tile04BB, 24, 0), (Plan::Tile04BF, 24, 0),
+        (Plan::Tile04C0, 24, 0), (Plan::Tile04C6, 24, 0), (Plan::Tile04C7, 12, 0),
+        (Plan::Tile04C9, 12, 0), (Plan::Tile04CC, 12, 0), (Plan::Tile04CE, 12, 0),
+        (Plan::Tile04DA, 8, 22), (Plan::Tile04DB, 0, 12), (Plan::Tile04DD, 24, 0),
+        (Plan::Tile04DE, 24, 0), (Plan::Tile04DF, 0, 22), (Plan::Tile04E0, 4, 12),
+        (Plan::Tile04E1, 12, 0), (Plan::Tile04E2, 12, 0), (Plan::Tile04E3, 12, 0),
+        (Plan::Tile0738, 12, 0), (Plan::Tile0739, 12, 0), (Plan::Tile073A, 12, 0),
+        (Plan::Tile073B, 12, 0), (Plan::Tile073C, 12, 0), (Plan::Tile073D, 12, 0),
+        (Plan::Tile073E, 12, 0), (Plan::Tile073F, 12, 0), (Plan::Tile0740, 12, 0),
+        (Plan::Tile0749, 8, 20), (Plan::Tile074A, 24, 0), (Plan::Tile074B, 8, 0),
+        (Plan::Tile074C, 12, 4), (Plan::Tile074D, 4, 0), (Plan::Tile074F, 0, 14),
+    ];
+
+    #[test]
+    fn each_plan_carries_its_lamps() {
+        for plan in ALL {
+            let want = LAMPS
+                .iter()
+                .find(|l| l.0 == plan)
+                .map_or((0, 0), |l| (l.1, l.2));
+            let lamps = mesh(plan, 100_000).lamps;
+            let of = |paint: u8| lamps.iter().filter(|l| l.1 == paint).count();
+            assert_eq!((of(EDGE_LAMP), of(THRESHOLD_LAMP)), want, "{plan:?}");
+            assert_eq!(lamps.len(), want.0 + want.1, "{plan:?}");
+        }
+    }
+
+    #[test]
+    fn edge_lamps_stand_on_the_tile_grid() {
+        for plan in ALL {
+            let (_, size) = row(plan);
+            let bounds = Box3::from_size(size).unwrap();
+            let (min, [w, _, l]) = (bounds.min(), bounds.size());
+            for ([x, y, z], paint) in mesh(plan, 100_000).lamps {
+                assert!((y - 0.3).abs() < 1e-4, "{plan:?}: a lamp at height {y}");
+                if paint != EDGE_LAMP {
+                    continue;
+                }
+                // Stations lie 4, 12, ... 44 of 48 along the runway, whichever way it runs.
+                let on_grid = |share: f32| {
+                    let station = (share * 48.0 - 4.0) / EDGE_LAMP_STEP_48;
+                    (station - station.round()).abs() < 1e-3
+                };
+                assert!(
+                    on_grid((x - min[0]) / w) || on_grid((z - min[2]) / l),
+                    "{plan:?}: a lamp off the grid at [{x}, {z}]"
+                );
+            }
+        }
+    }
+
+    /// The paved spans, in 48ths, along one side of `plan`'s canvas: `z` 0 or 48, `x` 0 or 48.
+    fn side(plan: Plan, side: Edge) -> String {
+        let mesh = mesh(plan, 100_000);
+        let bounds = Box3::from_size(row(plan).1).unwrap();
+        let mut spans = Vec::new();
+        let mut from = None;
+        for k in 0..=48u8 {
+            let t = f32::from(k) + 0.5;
+            let [x, z] = match side {
+                Edge::Z0 => [t, 0.2],
+                Edge::Z48 => [t, 47.8],
+                Edge::X0 => [0.2, t],
+                Edge::X48 => [47.8, t],
+            };
+            let paved = k < 48 && colour_at(&mesh, at48(bounds, x, z)).is_some();
+            match (paved, from) {
+                (true, None) => from = Some(k),
+                (false, Some(start)) => {
+                    spans.push(format!("{start}-{k}"));
+                    from = None;
+                }
+                _ => {}
+            }
+        }
+        spans.join("+")
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum Edge {
+        Z0,
+        Z48,
+        X0,
+        X48,
+    }
+
+    #[test]
+    fn the_runway_sides_of_neighbouring_plans_agree() {
+        use Edge::{X0, X48, Z0, Z48};
+        use Plan::*;
+        let groups: [(&str, &[(Plan, Edge)]); 4] = [
+            (
+                "0-6+8-19+29-40+42-48",
+                &[
+                    (ParallelRunways, Z0),
+                    (ParallelRunways, Z48),
+                    (Tile04BB, X0),
+                    (Tile04BF, X0),
+                    (Tile04BF, X48),
+                    (Tile04C6, X48),
+                    (Tile04DA, Z0),
+                    (Tile04DD, Z48),
+                    (Tile04DE, Z0),
+                    (Tile04DF, Z48),
+                ],
+            ),
+            (
+                "0-7+18-30+41-48",
+                &[
+                    (Tile04C7, X0),
+                    (Tile04C9, X0),
+                    (Tile04C9, X48),
+                    (Tile04CE, X48),
+                    (Tile04DB, Z48),
+                    (Tile04E0, Z0),
+                    (Tile04E1, Z0),
+                    (Tile04E1, Z48),
+                ],
+            ),
+            (
+                "0-3+8-15+25-39+43-48",
+                &[
+                    (Tile0749, Z0),
+                    (Tile074A, Z0),
+                    (Tile074A, Z48),
+                    (Tile074B, Z0),
+                    (Tile074B, Z48),
+                ],
+            ),
+            (
+                "0-3+25-39+43-48",
+                &[
+                    (Tile0749, Z48),
+                    (Tile074C, Z0),
+                    (Tile074D, Z0),
+                    (Tile074D, Z48),
+                    (Tile074F, Z0),
+                    (Tile074F, Z48),
+                ],
+            ),
+        ];
+        for (want, sides) in groups {
+            for &(plan, at) in sides {
+                assert_eq!(side(plan, at), want, "{plan:?} at {at:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_row_cannot_name_another_kinds_plan() {
+        let mut params = params(Plan::Stands);
+        params.kind = Kind::Spur;
+        assert!(FlatTile::check(&params).is_err());
     }
 }

@@ -65,9 +65,9 @@ pub enum Kind {
     Patches,
     /// A far view in thin lines: a broken diamond with thin arms.
     Roundabout,
-    /// An airfield tile: parallel runways or a runway designator.
+    /// An airfield compound, runway, designator or rail yard.
     Airfield,
-    /// An apron tile: the stands apron.
+    /// An apron: aircraft stands or tie-downs.
     Apron,
     /// A taxiway spur past a runway's end, with a holding position.
     Spur,
@@ -337,6 +337,11 @@ impl Recipe for FlatTile {
                 if p.plan.is_none() =>
             {
                 refuse("an airfield, apron, spur or windsock tile names its plan")
+            }
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+                if p.plan.is_some_and(|plan| plan.kind() != p.kind) =>
+            {
+                refuse("the plan belongs to another kind")
             }
             Kind::Roundabout if p.features != [Feature::Lines] => {
                 refuse("a roundabout names lines for now")
