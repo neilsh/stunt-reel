@@ -1,4 +1,4 @@
-//! Flat ground plans (issues #2298-#2306): the fills, discs and `flat:plan` compounds still
+//! Flat ground plans (issues #2298-#2306): the `flat:plan` compounds still
 //! drawn here (the `flat:air` airfield tiles and the apron, spur and windsock tiles are
 //! `stunt-gen` recipes now), each painted onto a [`Canvas`] in layers.
 //!
@@ -16,10 +16,6 @@ pub use runway_glyphs::{GLYPHS, Glyph};
 #[cfg(test)]
 /// Every name of this module's families that a prop row draws, or a test pins.
 pub(super) const FLAT: &[&str] = &[
-    "flat:fill:sage",
-    "flat:fill:dirt",
-    "flat:fill:moss",
-    "flat:disc:moss",
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
@@ -119,26 +115,10 @@ fn colour(name: &str) -> Option<Paint> {
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let parts: Vec<&str> = name.strip_prefix("flat:")?.split(':').collect();
     let canvas = match parts.as_slice() {
-        ["fill", c] => Canvas::filled(colour(c)?),
-        ["disc", c] => disc(colour(c)?),
         ["air" | "plan", pieces @ ..] => air::compound(pieces)?,
         _ => return None,
     };
     Some(canvas.into_mesh())
-}
-
-/// A round patch filling the square.
-fn disc(paint: Paint) -> Canvas {
-    let ring: Vec<[f32; 2]> = (0..32u8)
-        .map(|i| {
-            let angle = core::f32::consts::TAU * f32::from(i) / 32.0;
-            let (sin, cos) = angle.sin_cos();
-            [0.5 + 0.5 * cos, 0.5 + 0.5 * sin]
-        })
-        .collect();
-    let mut canvas = Canvas::blank();
-    canvas.polygon(&ring, paint);
-    canvas
 }
 
 /// The distance from `from` to `to`.
@@ -181,13 +161,6 @@ impl Canvas {
         if at.iter().all(|v| (0.0..=1.0).contains(v)) {
             self.lamps.push((at, index));
         }
-    }
-
-    /// The whole square in `paint`.
-    fn filled(paint: Paint) -> Self {
-        let mut canvas = Self::blank();
-        canvas.rect([0.0, 0.0], [1.0, 1.0], paint);
-        canvas
     }
 
     /// Paints the rectangle from `low` to `high`.
@@ -430,40 +403,9 @@ mod tests {
         }
     }
 
-    /// A fingerprint of `mesh`: its triangle count and a position-weighted sum of its corners and
-    /// paints.
-    fn fingerprint(mesh: &OpenModelMesh) -> (usize, f64) {
-        let mut sum = 0.0f64;
-        for (i, (corners, paint)) in mesh.triangles.iter().enumerate() {
-            let weight = f64::from(u32::try_from(i).unwrap_or(0)) + 1.0;
-            for (k, corner) in corners.iter().enumerate() {
-                for (axis, value) in corner.iter().enumerate() {
-                    let place = f64::from(u8::try_from(k).unwrap_or(0)) * 3.0
-                        + f64::from(u8::try_from(axis).unwrap_or(0))
-                        + 1.0;
-                    sum += weight * place * f64::from(*value);
-                }
-            }
-            sum += weight * f64::from(*paint);
-        }
-        (mesh.triangles.len(), sum)
-    }
-
-    #[test]
-    fn the_older_ground_pieces_are_unchanged() {
-        // Pinned before this module landed (#2306): its families leave the older pieces alone.
-        let (name, want) = ("flat:coast", PINNED_COAST);
-        let got = fingerprint(&super::super::generator_mesh(name).expect(name));
-        assert_eq!(got.0, want.0, "{name} triangle count");
-        assert!((got.1 - want.1).abs() < 1e-3, "{name}: {got:?} is {want:?}");
-    }
-
-    const PINNED_COAST: (usize, f64) = (6, 3_821.400_002);
-
     #[test]
     fn unknown_parameters_have_no_mesh() {
         for name in [
-            "flat:fill:mauve",
             "flat:plan:mauve@0-24,0-48",
             "flat:plan:grey@24",
             "flat:plan:grey@0-49,0-48",

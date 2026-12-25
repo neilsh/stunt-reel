@@ -5,6 +5,7 @@
 //! of the diagonal highway (#2888).
 //! Roads and the bending roads of the interchanges (#2886), and the flat highways, coasts,
 //! links, curves and roundabouts (#3450).
+//! Fields, pools and beach mats (#3451).
 
 use serde::Deserialize;
 
@@ -13,20 +14,26 @@ use crate::prelude::*;
 mod airfield;
 mod bands;
 mod curve;
+mod fields;
+mod ground;
 mod inside;
 mod link;
 mod patches;
 mod plan;
 mod road;
+mod scenes;
 
 pub use airfield::Plan;
 pub use bands::{Band, BandColour};
 pub use curve::Curve;
+pub use fields::Shape;
+pub use ground::Outline;
 pub use inside::Inside;
 pub use link::Mouth;
 pub use patches::Layout;
 pub use plan::Style;
 pub use road::End;
+pub use scenes::Scene;
 
 /// The flat tile recipe.
 #[derive(Clone, Copy, Debug)]
@@ -65,6 +72,18 @@ pub enum Kind {
     Patches,
     /// A far view in thin lines: a broken diamond with thin arms.
     Roundabout,
+    /// A patch of growth inside a rim of its trim colour.
+    Patch,
+    /// Water in an irregular outline.
+    Pool,
+    /// A fringed beach mat with a trim diamond.
+    Mat,
+    /// Ground of one colour, whole or in a shape.
+    Field,
+    /// A checker of paving panels.
+    Slab,
+    /// A named layout, some of it standing off the ground.
+    Scene,
     /// An airfield compound, runway, designator or rail yard.
     Airfield,
     /// An apron: aircraft stands or tie-downs.
@@ -137,6 +156,24 @@ pub struct Params {
     /// Which layout a `patches` tile draws.
     #[serde(default)]
     pub layout: Option<Layout>,
+    /// Which outline a `patch` or a `pool` draws.
+    #[serde(default)]
+    pub outline: Option<Outline>,
+    /// Which scene a `scene` tile draws.
+    #[serde(default)]
+    pub scene: Option<Scene>,
+    /// The part of its box a `field` covers; all of it without one.
+    #[serde(default)]
+    pub shape: Option<Shape>,
+    /// Whether a `field` is laid in strips of two shades.
+    #[serde(default)]
+    pub furrows: bool,
+    /// The main colour of a `patch`, a `pool`, a `mat`, a `field` or a `slab`.
+    #[serde(default)]
+    pub ground: Option<BandColour>,
+    /// Their second colour: a rim, or a mat's panel.
+    #[serde(default)]
+    pub trim: Option<BandColour>,
     /// Which layout an `airfield` or `apron` tile draws.
     #[serde(default)]
     pub plan: Option<Plan>,
@@ -249,6 +286,44 @@ impl Recipe for FlatTile {
                     m.push(patches::paint(bounds, layout));
                 }
             }
+            Kind::Patch | Kind::Pool => {
+                if let (Some(outline), Some(main)) =
+                    (p.outline, p.ground.and_then(BandColour::colour))
+                {
+                    let trim = p.trim.and_then(BandColour::colour);
+                    let mut tile = ground::outlined(bounds, outline, main, trim);
+                    // A patch is growth; a pool's water is marked below.
+                    if p.kind == Kind::Patch {
+                        tile.ground(GroundKind::Grass, |_| true);
+                    }
+                    m.push(tile);
+                }
+            }
+            Kind::Field | Kind::Slab => {
+                if let Some(main) = p.ground.and_then(BandColour::colour) {
+                    let mut tile = if p.kind == Kind::Slab {
+                        fields::slab(bounds, main)
+                    } else {
+                        fields::field(bounds, main, p.shape, p.furrows)
+                    };
+                    mark_as(&mut tile, p.ground, main);
+                    m.push(tile);
+                }
+            }
+            Kind::Scene => {
+                if let Some(scene) = p.scene {
+                    m.push(scenes::paint(bounds, scene));
+                }
+            }
+            Kind::Mat => {
+                if let Some(main) = p.ground.and_then(BandColour::colour) {
+                    let trim = p.trim.and_then(BandColour::colour);
+                    let mut tile = ground::mat(bounds, main, trim);
+                    // A mat's blue would otherwise ripple as water.
+                    tile.ground(GroundKind::Plain, |_| true);
+                    m.push(tile);
+                }
+            }
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
@@ -302,6 +377,26 @@ impl Recipe for FlatTile {
         if p.kind != Kind::Patches && p.layout.is_some() {
             return refuse("layout belongs to the patches kind");
         }
+        let painted = matches!(p.kind, Kind::Patch | Kind::Pool | Kind::Mat);
+        let ground_kind = painted || matches!(p.kind, Kind::Field | Kind::Slab);
+        if !painted && (p.outline.is_some() || p.trim.is_some()) {
+            return refuse("outline and trim belong to the patch, pool and mat kinds");
+        }
+        if p.kind == Kind::Pool && p.trim.is_some() {
+            return refuse("a pool has no trim");
+        }
+        if ground_kind != p.ground.is_some() {
+            return refuse("a patch, pool, mat, field or slab, and only they, name their ground");
+        }
+        if p.kind != Kind::Field && (p.shape.is_some() || p.furrows) {
+            return refuse("shape and furrows belong to the field kind");
+        }
+        if (p.kind == Kind::Scene) != p.scene.is_some() {
+            return refuse("a scene, and only it, names its scene");
+        }
+        if matches!(p.kind, Kind::Patch | Kind::Pool) != p.outline.is_some() {
+            return refuse("a patch and a pool, and only they, name their outline");
+        }
         if !matches!(
             p.kind,
             Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
@@ -350,6 +445,18 @@ impl Recipe for FlatTile {
             _ => Ok(()),
         }
     }
+}
+
+/// Gives a field or slab of `main` and its darker shade the ground pattern `name` stands for.
+fn mark_as(model: &mut Model, name: Option<BandColour>, main: Colour) {
+    let kind = match name {
+        Some(BandColour::Water | BandColour::Sea) => GroundKind::Water,
+        Some(BandColour::Sand | BandColour::Beige | BandColour::Wheat) => GroundKind::Sand,
+        Some(BandColour::Road | BandColour::Stone | BandColour::Dash) => GroundKind::Tarmac,
+        Some(BandColour::Earth) => GroundKind::Plain,
+        _ => GroundKind::Grass,
+    };
+    model.ground(kind, |c| c == main.0 || c == main.darker(0.1).0);
 }
 
 /// The checks of a `road` row's ends and features.
@@ -679,7 +786,7 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     /// One prop row's test data: kind, id, real `shapes.csv` box and `budget(tris, placed)`.
-    const ROWS: [(Kind, u16, [f32; 3], u32); 13] = [
+    const ROWS: [(Kind, u16, [f32; 3], u32); 16] = [
         (Kind::Threshold, 0x0227, [20.0, 0.0, 10.5], 200),
         (Kind::PondField, 0x02AA, [1056.0, 0.0, 1472.0], 250),
         (Kind::Farmland, 0x0371, [1536.0, 0.0, 1536.0], 570),
@@ -693,6 +800,9 @@ mod tests {
         (Kind::Bands, 0x0526, [64.0, 0.0, 22.0], 200),
         (Kind::Roundabout, 0x0543, [32.0, 0.0, 18.0], 200),
         (Kind::Road, 0x0572, [4.0, 0.0, 4.0], 60),
+        (Kind::Patch, 0x03BE, [256.0, 0.0, 256.0], 200),
+        (Kind::Pool, 0x0537, [44.0, 0.0, 13.44], 200),
+        (Kind::Mat, 0x3F05, [0.82, 0.02, 1.02], 200),
     ];
 
     fn of(kind: Kind) -> Params {
@@ -709,6 +819,12 @@ mod tests {
             style: None,
             curve: None,
             layout: None,
+            outline: None,
+            ground: None,
+            trim: None,
+            scene: None,
+            shape: None,
+            furrows: false,
             plan: None,
         }
     }
@@ -772,6 +888,21 @@ mod tests {
                 ..of(kind)
             },
             Kind::Road => road_with(&["w0-48", "e0-48"], &[Feature::Straight, Feature::Dashes]),
+            Kind::Patch => Params {
+                ground: Some(BandColour::Scrub),
+                outline: Some(Outline::Thicket),
+                ..of(kind)
+            },
+            Kind::Pool => Params {
+                ground: Some(BandColour::Sea),
+                outline: Some(Outline::Reach),
+                ..of(kind)
+            },
+            Kind::Mat => Params {
+                ground: Some(BandColour::Towel),
+                trim: Some(BandColour::Rust),
+                ..of(kind)
+            },
             _ => of(kind),
         }
     }
@@ -851,6 +982,59 @@ mod tests {
             found = Some(colours[0]);
         }
         found.unwrap_or_else(|| panic!("no triangle covers {p:?}"))
+    }
+
+    /// The `field`, `slab` and `scene` kinds keep the recipe's rules, the rail bed at the lean
+    /// budget `0x06CE` may spend.
+    #[test]
+    fn fields_slabs_and_scenes_fill_their_boxes() {
+        let ground = |kind, colour| Params {
+            ground: Some(colour),
+            ..of(kind)
+        };
+        let scene = |scene| Params {
+            scene: Some(scene),
+            ..of(Kind::Scene)
+        };
+        let cases = [
+            RecipeCase {
+                label: "field",
+                params: Params {
+                    furrows: true,
+                    ..ground(Kind::Field, BandColour::Sand)
+                },
+                toml: r#"{ kind = "field", ground = "sand", furrows = true }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "slab",
+                params: ground(Kind::Slab, BandColour::Road),
+                toml: r#"{ kind = "slab", ground = "road" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "rail-bed",
+                params: scene(Scene::RailBed),
+                toml: r#"{ kind = "scene", scene = "rail_bed" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "tee",
+                params: scene(Scene::Tee),
+                toml: r#"{ kind = "scene", scene = "tee" }"#,
+                flat: false,
+            },
+        ];
+        check_recipe::<FlatTile>(
+            &cases,
+            // `0x06CE`'s (tris, placed), then an ordinary row's.
+            &[(12, 833), (20, 1)],
+            CheckOpts {
+                fit: FitMode::Exact,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
     }
 
     #[test]
@@ -1929,6 +2113,14 @@ mod tests {
         ] {
             assert!(FlatTile::check(&params).is_err(), "lines refuse {params:?}");
         }
+    }
+
+    #[test]
+    fn a_pool_is_water() {
+        let size = [44.0, 0.0, 13.44];
+        let bounds = Box3::from_size(size).expect("box");
+        let pool = mesh(Kind::Pool, size, 0x0537, 200);
+        assert_eq!(colour_at(&pool, at(bounds, 0.8, 0.5)), swatch::SEA.0);
     }
 
     #[test]

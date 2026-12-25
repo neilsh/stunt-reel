@@ -479,6 +479,7 @@ mod tests {
                 vec![0, 1, 2, 0, 2, 3]
             };
             props.meshes.push(SharedMesh {
+                authored: false,
                 shape: face.shape,
                 vertices,
                 indices,
