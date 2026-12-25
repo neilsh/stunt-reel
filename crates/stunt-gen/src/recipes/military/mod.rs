@@ -1167,6 +1167,9 @@ mod tests {
             .count()
     }
 
+    /// Triangles wanted of each colour.
+    type Counts<'a> = &'a [(Colour, usize)];
+
     #[test]
     fn every_ordnance_row_keeps_its_bands_and_marks_at_its_own_budget() {
         let dark = swatch::BLACK.lighter(0.12);
@@ -1176,7 +1179,7 @@ mod tests {
             let (_, trim) = colours(&params);
             // Triangles per colour, counted so that a lost band or slit shows even where another
             // part shares its colour: faces first, then decals.
-            let (face, decals): (&[(Colour, usize)], &[(Colour, usize)]) = match id {
+            let (face, decals): (Counts<'_>, Counts<'_>) = match id {
                 "3E02" | "3E24" => (&[(swatch::OCHRE, 16), (dark, 64)], &[]),
                 "3E07" | "3E09" | "3E21" => (&[(swatch::OCHRE, 24)], &[]),
                 "3E08" => (&[(dark, 72), (trim, 72)], &[]),
