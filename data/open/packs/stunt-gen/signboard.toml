@@ -15,6 +15,16 @@ yaw = 0
 params = { kind = "ferry" }
 
 [[recipe]]
+id = 0x03C8                    # route sign on a post, facing +x (#3460)
+recipe = "signboard"
+params = { kind = "road_sign", plate = "shield", symbol = "number", front = "e" }
+
+[[recipe]]
+id = 0x03C9                    # route sign on a post, facing -x (#3460)
+recipe = "signboard"
+params = { kind = "road_sign", plate = "shield", symbol = "number", front = "w" }
+
+[[recipe]]
 id = 0x05A4                    # give-way triangle, point down, on a thin post (#2949)
 recipe = "signboard"
 yaw = 0

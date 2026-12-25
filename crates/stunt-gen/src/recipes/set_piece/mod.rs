@@ -79,10 +79,6 @@ pub enum Style {
     /// Blue with a metal door.
     #[default]
     Blue,
-    /// Charcoal.
-    Dark,
-    /// Pale grey.
-    Light,
 }
 
 /// What a set-piece row says.
@@ -148,7 +144,7 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [(&str, &str); 20] = [
+    const ROWS: [(&str, &str); 18] = [
         ("movie_camera", r#"{ kind = "movie_camera" }"#),
         ("movie_camera_twin", r#"{ kind = "movie_camera_twin" }"#),
         ("gallows", r#"{ kind = "gallows" }"#),
@@ -156,8 +152,6 @@ mod tests {
         ("prickly_pear", r#"{ kind = "prickly_pear" }"#),
         ("boombox", r#"{ kind = "boombox" }"#),
         ("mailbox", r#"{ kind = "mailbox" }"#),
-        ("mailbox_dark", r#"{ kind = "mailbox", style = "dark" }"#),
-        ("mailbox_light", r#"{ kind = "mailbox", style = "light" }"#),
         ("call_box", r#"{ kind = "call_box" }"#),
         ("coffin", r#"{ kind = "coffin" }"#),
         ("spotlight", r#"{ kind = "spotlight" }"#),
@@ -188,7 +182,6 @@ mod tests {
                 (80, 0),
                 (66, 0),
                 (86, 0),
-                (34, 12),
                 (4, 0),
                 (77, 1),
                 (48, 0),

@@ -7,18 +7,6 @@ yaw = 0
 params = { kind = "block" }
 
 [[recipe]]
-id = 0x03C8                    # dark mailbox on a post (#3460)
-recipe = "set_piece"
-yaw = 0
-params = { kind = "mailbox", style = "dark" }
-
-[[recipe]]
-id = 0x03C9                    # pale mailbox on a post (#3460)
-recipe = "set_piece"
-yaw = 0
-params = { kind = "mailbox", style = "light" }
-
-[[recipe]]
 id = 0x03DF                    # far bipod gun, as 0x03E0 (#3460)
 recipe = "set_piece"
 seed = 992
