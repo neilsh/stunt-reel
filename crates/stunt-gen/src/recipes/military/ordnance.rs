@@ -881,13 +881,13 @@ pub(super) fn rail_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mod
         add_box(m, budget, column, dark);
     }
     for foot in [
-        [0.008, 0.0348, 0.491],
-        [0.992, 0.0348, 0.491],
-        [0.5, 0.0348, 0.995],
-        [0.5, 0.0348, 0.065],
+        [0.008, 0.035, 0.491],
+        [0.992, 0.035, 0.491],
+        [0.5, 0.035, 0.995],
+        [0.5, 0.035, 0.065],
     ] {
         let leg = solid::rod(
-            b.point_at([0.5, 0.124, 0.491]),
+            b.point_at([0.5, 0.085, 0.491]),
             b.point_at(foot),
             0.035 * w,
             4,
