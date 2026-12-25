@@ -12,7 +12,8 @@ Plan: [`plan.md`](plan.md).
 ## Handoff
 
 All six decisions are made (plan, 2026-12-07); steps 1 to 6 are done.
-#1928 closed on 2026-12-23, and further model work is tracked outside this folder.
+Steps 7 (scenery families) and 8 (actor families) are recorded below, step 9 (animated parts, #1864) is closed, and step 10 (`features.toml`) is not recorded as done.
+#1928 closed on 2026-12-23; further model work is tracked on #3260 and #3536.
 
 Step 1 (2026-12-07, code read, not run): beside shape geometry, a render takes sprite cels, the smoke cels `0x1F11`-`0x1F14`, explosion cels and `SMOKE.BIN` (shape `0x3A80`) from the `.ALL` or `RES` tree.
 Palette, sky and fonts do not come from it.
