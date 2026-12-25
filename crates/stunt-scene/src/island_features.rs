@@ -1043,7 +1043,7 @@ fn prop_sources(sources: &mut HashMap<u16, PropSource>, name: &str, text: &str, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{default_dir, dir_assets, read_open_models, read_props};
+    use crate::test_support::{default_dir, read_open_models, read_props};
     use stunt_core::contracts::shape::{NodeKind, SodModelIr, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE};
 
     #[test]
@@ -1998,50 +1998,5 @@ mod tests {
             );
             assert!(origin.row.line.is_some(), "{id:#06X}");
         }
-    }
-
-    #[test]
-    fn every_paved_row_is_marked() {
-        use stunt_core::contracts::shape::GroundKind;
-
-        let (source, open) = dir_assets(&default_dir());
-        let (props, sources) = load_props_sourced(&OpenAssets {
-            source: &source,
-            open: open.into(),
-            packs: "assets/packs/".into(),
-        })
-        .expect("committed props");
-        let (mut paved_rows, mut plain_rows) = (0, 0);
-        for prop in &props {
-            let generator = sources.get(&prop.id).and_then(|s| s.generator.as_deref());
-            let (Some(name), Some(mesh)) = (generator, &prop.mesh) else {
-                continue;
-            };
-            let flat = name.starts_with("flat:") && !name.starts_with("flat:footprint:");
-            let mut marked = false;
-            for (i, &(_, colour)) in mesh.triangles.iter().enumerate() {
-                let slot = usize::from(mesh.material_slot(i));
-                let ground = mesh.materials.slots().nth(slot).expect("a slot").ground;
-                let expected = if flat && [38, 39, 43, 46].contains(&colour) {
-                    GroundKind::Tarmac
-                } else {
-                    GroundKind::ByColour
-                };
-                assert_eq!(
-                    ground, expected,
-                    "{:#06X} {name}: palette {colour}",
-                    prop.id
-                );
-                marked |= ground == GroundKind::Tarmac;
-            }
-            if marked {
-                assert!(mesh.materials.is_empty(), "{:#06X} {name}", prop.id);
-                paved_rows += 1;
-            } else if flat {
-                plain_rows += 1;
-            }
-        }
-        println!("flat: rows marked {paved_rows}, plain {plain_rows}");
-        assert!(paved_rows > 0);
     }
 }

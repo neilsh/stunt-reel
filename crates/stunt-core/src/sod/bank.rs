@@ -11,13 +11,17 @@ use crate::contracts::{JointTurn, SodModelIr};
 
 /// First operand the bank defines, `work:0x811E`.
 const FIRST: u16 = 0x10;
-/// Number of words the bank defines: operands `0x10` to `0x1A`.
-const WORDS: usize = 6;
+/// Number of words the bank holds: the game's, at operands `0x10` to `0x1A`, and ours.
+const WORDS: usize = 7;
 
-/// The angle-bank words a shape reads, by `ROT*` or `OP_ANIMATE` operand.
+/// Our own word, not one of `PLAYONE`'s: how far an actor's wheels have rolled, which only an
+/// authored joint reads ([`JointTurn`]).
+pub const ROLL_OPERAND: u16 = 0x1C;
+
+/// The angle-bank words a shape reads, by `ROT*` or `OP_ANIMATE` operand or a [`JointTurn`]'s.
 ///
-/// Operands `0x10` to `0x1A` (`work:0x811E..0x8128`) hold the words `PLAYONE` fills; every
-/// other operand reads as 0, a rotation it skips.
+/// Operands `0x10` to `0x1A` (`work:0x811E..0x8128`) hold the words `PLAYONE` fills and
+/// [`ROLL_OPERAND`] holds ours; every other operand reads as 0, a rotation it skips.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct AngleBank([u16; WORDS]);
 
@@ -25,13 +29,15 @@ impl AngleBank {
     /// Every word 0: each `ROT*` is skipped and the shape decodes in its rest pose.
     pub const REST: Self = Self([0; WORDS]);
 
-    /// The bank holding `words` at operands `0x10`, `0x12`, `0x14`, `0x16`, `0x18` and `0x1A`.
+    /// The bank holding `words` at operands `0x10`, `0x12`, `0x14`, `0x16`, `0x18` and `0x1A`,
+    /// and 0 at [`ROLL_OPERAND`].
     #[must_use]
-    pub const fn new(words: [u16; WORDS]) -> Self {
-        Self(words)
+    pub const fn new(words: [u16; 6]) -> Self {
+        let [a, b, c, d, e, f] = words;
+        Self([a, b, c, d, e, f, 0])
     }
 
-    /// The word at `operand`, 0 outside `0x10..=0x1A` or at an odd operand.
+    /// The word at `operand`, 0 outside `0x10..=0x1C` or at an odd operand.
     #[must_use]
     pub fn word(&self, operand: u16) -> u16 {
         slot(operand)

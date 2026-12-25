@@ -1,6 +1,10 @@
 # Landmarks (#2802, recipes/landmark/): one kind per real place, or per kind of landmark structure
 # (#3466), each built in its box's own orientation from closed solids.
 
+[off_size.far_alcatraz]
+reason = "Drawn from afar, the island leaves out the top of the lighthouse."
+y = [0.89, 0.9]
+
 [[recipe]]
 id = 0x020E                    # Alcatraz, far twin of 0x020F
 recipe = "landmark"
@@ -19,6 +23,7 @@ params = { kind = "alcatraz", features = ["far"] }
 [[recipe]]
 id = 0x0211                    # far twin of 0x0210: Alcatraz, a narrow slice of the same
 recipe = "landmark"
+off_size = "far_alcatraz"
 params = { kind = "alcatraz", features = ["far"] }
 
 [[recipe]]
