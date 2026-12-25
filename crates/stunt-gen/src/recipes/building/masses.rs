@@ -769,6 +769,11 @@ pub enum MassesError {
         /// The mass's index.
         mass: usize,
     },
+    /// A mass's `door_at` is not `0 <= s0 < s1 <= 1` with `0 < t1 <= 1`.
+    DoorRange {
+        /// The mass's index.
+        mass: usize,
+    },
     /// A mass's text or symbol needs a sign.
     Sign {
         /// The mass's index.
@@ -806,6 +811,10 @@ impl std::fmt::Display for MassesError {
             Self::Awning { mass } => write!(
                 f,
                 "mass {mass}: an awning needs colours, depth 0..0.5 and at 0..1"
+            ),
+            Self::DoorRange { mass } => write!(
+                f,
+                "mass {mass}: door_at needs 0 <= s0 < s1 <= 1 and 0 < t1 <= 1"
             ),
             Self::Sign { mass } => write!(f, "mass {mass}: text or a symbol needs a sign"),
             Self::Reach => write!(
@@ -877,6 +886,11 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), MassesE
                 || !(0.0..=1.0).contains(&a.at))
         {
             return Err(MassesError::Awning { mass: k });
+        }
+        if m.door_at.is_some_and(|[s0, s1, t1]| {
+            !(0.0 <= s0 && s0 < s1 && s1 <= 1.0 && 0.0 < t1 && t1 <= 1.0)
+        }) {
+            return Err(MassesError::DoorRange { mass: k });
         }
         if (m.text.is_some() || m.symbol.is_some()) && m.sign.is_none() {
             return Err(MassesError::Sign { mass: k });
