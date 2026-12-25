@@ -252,7 +252,7 @@ impl Sides {
 
     /// One straight quad from cut `a` to cut `b`, its sides paired so they do not cross: `b` is
     /// ordered so left-to-left plus right-to-right is the shorter total.
-    fn straight(a: [P; 2], b: [P; 2]) -> Self {
+    pub(super) fn straight(a: [P; 2], b: [P; 2]) -> Self {
         let dist = |p: P, q: P| dot(sub(p, q), sub(p, q)).sqrt();
         let swapped = dist(a[0], b[1]) + dist(a[1], b[0]) < dist(a[0], b[0]) + dist(a[1], b[1]);
         let b = if swapped { [b[1], b[0]] } else { b };
@@ -356,13 +356,71 @@ impl Sides {
         );
     }
 
-    /// Paints the road lane by lane, so that no piece lies on another, with edge lines and,
-    /// where `dashed`, a centre dash; a `plain` road gets neither.
-    fn paint(&self, c: &mut Paving, plain: bool, dashed: bool) {
+    /// Paints the road with no edge lines, its centre strip cut into road and, in each of
+    /// `count` equal parts of its length, one dash covering 0.2 to 0.8 of that part.
+    ///
+    /// The strip is 3% of the road's width, centred, so no piece lies on another.
+    fn paint_dashes(&self, c: &mut Paving, count: u8) {
+        let (Some(&l0), Some(&l1), Some(&r0), Some(&r1)) = (
+            self.left.first(),
+            self.left.get(1),
+            self.right.first(),
+            self.right.get(1),
+        ) else {
+            return;
+        };
+        let point = |along: f32, share: f32| {
+            let start = add(l0, scale(sub(r0, l0), share));
+            let end = add(l1, scale(sub(r1, l1), share));
+            add(start, scale(sub(end, start), along))
+        };
+        let mut strip = |along: (f32, f32), share: (f32, f32), colour: Colour| {
+            c.quad(
+                [
+                    point(along.0, share.0),
+                    point(along.1, share.0),
+                    point(along.1, share.1),
+                    point(along.0, share.1),
+                ],
+                colour,
+            );
+        };
+        strip((0.0, 1.0), (0.0, 0.485), swatch::ROAD);
+        strip((0.0, 1.0), (0.515, 1.0), swatch::ROAD);
+        let part = 1.0 / f32::from(count.max(1));
+        for k in 0..count {
+            let from = f32::from(k) * part;
+            let dash = (from + 0.2 * part, from + 0.8 * part);
+            strip((from, dash.0), (0.485, 0.515), swatch::ROAD);
+            strip(dash, (0.485, 0.515), swatch::ROAD_DASH);
+            strip((dash.1, from + part), (0.485, 0.515), swatch::ROAD);
+        }
+    }
+
+    /// The outline of a straight road: its left side, then its right side reversed.
+    pub(super) fn quad(&self) -> Vec<P> {
+        self.left
+            .iter()
+            .chain(self.right.iter().rev())
+            .copied()
+            .collect()
+    }
+
+    /// Paints the road lane by lane, so that no piece lies on another, in `road` with edge
+    /// lines in `edge` and, where `dashed`, a centre dash in `swatch::ROAD_DASH`; a `plain`
+    /// road gets neither line nor dash.
+    pub(super) fn paint(
+        &self,
+        c: &mut Paving,
+        plain: bool,
+        dashed: bool,
+        road: Colour,
+        edge: Colour,
+    ) {
         if plain {
             for (l, r) in self.left.windows(2).zip(self.right.windows(2)) {
                 if let (&[a, b], &[d, e]) = (l, r) {
-                    c.quad([a, b, e, d], swatch::ROAD);
+                    c.quad([a, b, e, d], road);
                 }
             }
             return;
@@ -378,10 +436,10 @@ impl Sides {
         let mut done = 0.0;
         for (i, w) in centre.windows(2).enumerate() {
             for lane in [0, 2, 4, 6] {
-                self.lane(c, i, lane, (0.0, 1.0), swatch::ROAD);
+                self.lane(c, i, lane, (0.0, 1.0), road);
             }
             for lane in [1, 5] {
-                self.lane(c, i, lane, (0.0, 1.0), PAINT);
+                self.lane(c, i, lane, (0.0, 1.0), edge);
             }
             let &[p, q] = w else {
                 continue;
@@ -399,13 +457,13 @@ impl Sides {
                     continue;
                 }
                 if s > at {
-                    self.lane(c, i, 3, (at, s), swatch::ROAD);
+                    self.lane(c, i, 3, (at, s), road);
                 }
                 self.lane(c, i, 3, (s, e), swatch::ROAD_DASH);
                 at = e;
             }
             if at < 1.0 {
-                self.lane(c, i, 3, (at, 1.0), swatch::ROAD);
+                self.lane(c, i, 3, (at, 1.0), road);
             }
             done += step;
         }
@@ -535,7 +593,14 @@ fn flare_triangle(main: &Sides, stub: &Sides) -> Option<[P; 3]> {
 /// Paints the road between the first two `ends`, with edge lines and a centre dash unless
 /// `plain`, running as `run` says. A third end is a stub to that
 /// road; further ends are taken in pairs as separate roads of the same kind.
-pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, run: Run, flare: bool) -> Model {
+pub(super) fn paint(
+    bounds: Box3,
+    ends: &[End],
+    plain: bool,
+    run: Run,
+    flare: bool,
+    dashes: Option<u8>,
+) -> Model {
     let mut c = Paving::new(bounds);
     let [a, b, rest @ ..] = ends else {
         return Model::new();
@@ -551,16 +616,20 @@ pub(super) fn paint(bounds: Box3, ends: &[End], plain: bool, run: Run, flare: bo
     let main = road(a, b);
     if let [stub] = rest {
         let stub = stub_sides(stub.cut(bounds), &main);
-        stub.paint(&mut c, plain, false);
+        stub.paint(&mut c, plain, false, swatch::ROAD, PAINT);
         if flare && let Some([a, b, d]) = flare_triangle(&main, &stub) {
             c.quad([a, b, d, d], swatch::ROAD);
         }
     } else {
         for [x, y] in rest.as_chunks::<2>().0 {
-            road(x, y).paint(&mut c, plain, true);
+            road(x, y).paint(&mut c, plain, true, swatch::ROAD, PAINT);
         }
     }
-    main.paint(&mut c, plain, true);
+    if let Some(count) = dashes {
+        main.paint_dashes(&mut c, count);
+    } else {
+        main.paint(&mut c, plain, true, swatch::ROAD, PAINT);
+    }
     c.into_model()
 }
 

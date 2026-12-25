@@ -1,5 +1,5 @@
-//! Generators for the ground and road one-offs of issues #2149 and #2167: strips, roundabouts,
-//! lawns, road lines, camo patches, hedge walls and a striped plate, each a table of
+//! Generators for the ground one-offs of issues #2149 and #2167 that are still here: lawns, camo
+//! and scrub patches, hedge walls, blocks and slabs, each a table of
 //! pieces laid out as the top-view sheet shows the original (see [`super::scenery::turn`]).
 
 use super::scenery::{BLUE, LAWN, SLAB, line, turn};
@@ -17,13 +17,6 @@ const SCRUB: Paint = Paint {
     base: 96,
     dim: 10,
     bright: 20,
-};
-
-/// A water channel: the sky ramp's deep end.
-const NAVY: Paint = Paint {
-    base: 224,
-    dim: 0,
-    bright: 2,
 };
 
 /// Camo green: the leaf ramp's mid levels.
@@ -45,13 +38,6 @@ const LEAF: Paint = Paint {
     base: 168,
     dim: 6,
     bright: 14,
-};
-
-/// Dark green island: the leaf ramp's dark levels.
-const DARK_LEAF: Paint = Paint {
-    base: 168,
-    dim: 1,
-    bright: 5,
 };
 
 /// Light olive earth: the olive ramp's bright levels.
@@ -96,26 +82,6 @@ macro_rules! octagon {
 }
 
 const H: f32 = SLAB;
-const HAIR: f32 = 0.003;
-
-/// A roundabout: a grey ring round an olive island, a road across and a spur to one corner.
-macro_rules! roundabout {
-    ($half:expr) => {
-        &[
-            Line(&[[0.0, 0.5], [1.0, 0.5]], $half, ROAD),
-            Line(&[[0.55, 0.7], [0.97, 0.98]], $half, ROAD),
-            Slab(octagon!(0.45, 0.5, 0.3, 0.48), 0.0, H * 1.5, 1.0, ROAD),
-            Slab(octagon!(0.45, 0.5, 0.19, 0.3), 0.0, H * 2.0, 1.0, DARK_LEAF),
-        ]
-    };
-}
-
-/// A water strip: a navy parallelogram.
-macro_rules! strip {
-    ($($p:expr),*) => {
-        &[Slab(&[$($p),*], 0.0, H, 1.0, NAVY)]
-    };
-}
 
 /// Generator names and their pieces.
 const TABLE: &[(&str, &[Piece])] = &[
@@ -204,29 +170,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             ),
         ],
     ),
-    ("scenery:roundabout", roundabout!(0.035)),
-    (
-        "scenery:roads:pair",
-        &[
-            Line(&[[0.04, 0.02], [0.53, 0.59], [0.99, 0.98]], HAIR, ROAD),
-            Line(&[[0.27, 0.02], [0.53, 0.29], [0.99, 0.7]], HAIR, ROAD),
-        ],
-    ),
-    (
-        "scenery:roads:bend",
-        &[
-            Line(&[[0.07, 0.0], [0.5, 0.8], [1.0, 0.85]], 0.08, ROAD),
-            Line(&[[0.45, 0.0], [0.62, 0.25], [1.0, 0.4]], 0.08, ROAD),
-        ],
-    ),
-    (
-        "scenery:road:kink",
-        &[Line(&[[0.04, 0.02], [0.5, 0.2], [0.99, 0.97]], HAIR, ROAD)],
-    ),
-    (
-        "scenery:road:diagonal",
-        &[Line(&[[0.02, 0.02], [0.5, 0.48], [0.98, 0.98]], HAIR, ROAD)],
-    ),
     (
         "scenery:lawn:road",
         &[
@@ -292,52 +235,6 @@ const TABLE: &[(&str, &[Piece])] = &[
     (
         "scenery:block:olive",
         &[Slab(rect!(0.0, 0.0, 1.0, 1.0), 0.0, 1.0, 1.0, OLIVE)],
-    ),
-    (
-        "scenery:strip:water:0",
-        strip!([0.04, 0.0], [0.3, 0.0], [1.0, 1.0], [0.74, 1.0]),
-    ),
-    (
-        "scenery:strip:water:1",
-        strip!([0.73, 0.0], [1.0, 0.0], [0.31, 1.0], [0.04, 1.0]),
-    ),
-    (
-        "scenery:strip:water:2",
-        strip!([0.04, 0.0], [0.18, 0.0], [1.0, 1.0], [0.86, 1.0]),
-    ),
-    (
-        "scenery:strip:water:3",
-        strip!([0.84, 0.0], [1.0, 0.0], [0.15, 1.0], [0.0, 1.0]),
-    ),
-    (
-        "scenery:strip:water:4",
-        strip!(
-            [0.0, 0.0],
-            [0.05, 0.0],
-            [1.0, 0.9],
-            [1.0, 1.0],
-            [0.95, 1.0],
-            [0.0, 0.1]
-        ),
-    ),
-    (
-        "scenery:strip:water:5",
-        strip!(
-            [0.0, 0.9],
-            [0.95, 0.0],
-            [1.0, 0.0],
-            [1.0, 0.1],
-            [0.05, 1.0],
-            [0.0, 1.0]
-        ),
-    ),
-    (
-        "scenery:line:water:1",
-        &[Line(&[[0.0, 0.0], [1.0, 1.0]], HAIR, NAVY)],
-    ),
-    (
-        "scenery:line:water:2",
-        &[Line(&[[0.0, 1.0], [1.0, 0.0]], HAIR, NAVY)],
     ),
     (
         "scenery:camo:khaki",
@@ -603,14 +500,7 @@ const TABLE: &[(&str, &[Piece])] = &[
 ///
 /// The fitting gives such a box's mesh a quarter turn, so these are built with `x` and `z`
 /// swapped, which lands the sheet's layout back where the original has it.
-const LONG_Z: &[&str] = &[
-    "scenery:slab:slant",
-    "scenery:park:pond",
-    "scenery:strip:water:0",
-    "scenery:strip:water:1",
-    "scenery:strip:water:2",
-    "scenery:strip:water:3",
-];
+const LONG_Z: &[&str] = &["scenery:slab:slant", "scenery:park:pond"];
 
 /// The mesh for the ground one-off `name`, or `None` for another name.
 ///
