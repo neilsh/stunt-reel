@@ -25,17 +25,14 @@ solid = true
 [[prop]]
 id = 0x02A2
 solid = true
-generator = "scenery:spikes:0"
 
 [[prop]]
 id = 0x02A3
 solid = true
-generator = "scenery:spikes:1"
 
 [[prop]]
 id = 0x02A4
 solid = true
-generator = "scenery:spikes:2"
 
 [[prop]]
 id = 0x02A8
@@ -127,7 +124,6 @@ solid = true
 [[prop]]
 id = 0x0464
 solid = true
-generator = "scenery:rubble:olive:t"
 
 [[prop]]
 id = 0x0478

@@ -1,5 +1,5 @@
 //! Generators for the ground and road one-offs of issues #2149 and #2167: strips, roundabouts,
-//! spikes, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of
+//! lawns, road lines, camo patches, hedge walls and a striped plate, each a table of
 //! pieces laid out as the top-view sheet shows the original (see [`super::scenery::turn`]).
 
 use super::scenery::{BLUE, LAWN, SLAB, line, turn};
@@ -40,13 +40,6 @@ const KHAKI: Paint = Paint {
     bright: 24,
 };
 
-/// Brown crag rock: the mountains' brown ramp levels (#2933).
-const CRAG_BROWN: Paint = Paint {
-    base: 112,
-    dim: 11,
-    bright: 15,
-};
-
 /// Bright olive scrub: the leaf ramp.
 const LEAF: Paint = Paint {
     base: 168,
@@ -75,11 +68,9 @@ enum Piece {
     Slab(&'static [[f32; 2]], f32, f32, f32, Paint),
     /// A thin bar along a polyline, `half` wide each side.
     Line(&'static [[f32; 2]], f32, Paint),
-    /// A three-sided spike about a centre: base radius, height, base phase in turns.
-    Spike([f32; 2], f32, f32, f32, Paint),
 }
 
-use Piece::{Line, Slab, Spike};
+use Piece::{Line, Slab};
 
 /// A rectangle's corners.
 macro_rules! rect {
@@ -128,32 +119,6 @@ macro_rules! strip {
 
 /// Generator names and their pieces.
 const TABLE: &[(&str, &[Piece])] = &[
-    (
-        "scenery:spikes:0",
-        &[
-            Spike([0.15, 0.2], 0.12, 1.0, 0.05, CRAG_BROWN),
-            Spike([0.8, 0.2], 0.15, 0.5, 0.4, CRAG_BROWN),
-            Spike([0.8, 0.6], 0.12, 1.0, 0.2, CRAG_BROWN),
-            Spike([0.35, 0.85], 0.14, 0.8, 0.6, CRAG_BROWN),
-        ],
-    ),
-    (
-        "scenery:spikes:1",
-        &[
-            Spike([0.3, 0.2], 0.17, 0.6, 0.1, CRAG_BROWN),
-            Spike([0.7, 0.65], 0.2, 1.0, 0.5, CRAG_BROWN),
-            Spike([0.17, 0.8], 0.15, 0.55, 0.3, CRAG_BROWN),
-        ],
-    ),
-    (
-        "scenery:spikes:2",
-        &[
-            Spike([0.3, 0.25], 0.25, 1.0, 0.0, CRAG_BROWN),
-            Spike([0.7, 0.8], 0.18, 0.6, 0.45, CRAG_BROWN),
-            // A pebble keeps the pair a solid's 12 triangles or more.
-            Spike([0.9, 0.15], 0.04, 0.15, 0.2, CRAG_BROWN),
-        ],
-    ),
     (
         "scenery:park:pond",
         &[
@@ -684,9 +649,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
                     }
                 }
             }
-            Spike(centre, radius, height, phase, paint) => {
-                spike(&mut mesh, at(centre), radius, height, phase, paint);
-            }
         }
     }
     fill_plan(&mut mesh);
@@ -751,28 +713,6 @@ fn slab(
         outward(mesh, [[cx, high, cz], roof(p), roof(q)], inside, paint);
         outward(mesh, [base(p), base(q), roof(q)], inside, paint);
         outward(mesh, [base(p), roof(q), roof(p)], inside, paint);
-    }
-}
-
-/// Appends a three-sided spike about `centre`.
-fn spike(
-    mesh: &mut OpenModelMesh,
-    [x, z]: [f32; 2],
-    radius: f32,
-    height: f32,
-    phase: f32,
-    paint: Paint,
-) {
-    let corner = |k: f32| {
-        let angle = core::f32::consts::TAU * (phase + k / 3.0);
-        let (sin, cos) = angle.sin_cos();
-        [x + radius * cos, 0.0, z + radius * sin]
-    };
-    let [a, b, c] = [corner(0.0), corner(1.0), corner(2.0)];
-    let apex = [x, height, z];
-    let inside = [x, height / 4.0, z];
-    for face in [[a, b, c], [a, b, apex], [b, c, apex], [c, a, apex]] {
-        outward(mesh, face, inside, paint);
     }
 }
 
