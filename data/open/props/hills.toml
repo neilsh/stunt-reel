@@ -112,7 +112,6 @@ yaw = 3
 
 [[prop]]
 id = 0x0445
-generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0446
@@ -148,12 +147,10 @@ max = [16.0, 8.0, 16.0]
 [[prop]]
 id = 0x0465
 solid = true
-generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0466
 solid = true
-generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0467

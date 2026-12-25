@@ -166,6 +166,17 @@ recipe = "crag"
 params = { kind = "far_camp", stone = "brown" }
 
 [[recipe]]
+id = 0x0465                    # a low eight-sided rock mound over a dugout
+recipe = "crag"
+params = { kind = "mound", stone = "umber" }
+
+[[recipe]]
+id = 0x0466                    # 0x0465 from far off
+recipe = "crag"
+seed = 0x0465
+params = { kind = "mound", stone = "umber" }
+
+[[recipe]]
 id = 0x063B                    # a central massif with small outlying rocks
 recipe = "crag"
 params = { kind = "spires", layout = "cluster", stone = "grey" }

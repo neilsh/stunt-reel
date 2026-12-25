@@ -1,0 +1,11 @@
+# Hills (recipes/hill/): half hills beside a climbing road and golf mounds (#3456).
+
+[[recipe]]
+id = 0x0445                    # half a flat-topped hill, road up its south flank
+recipe = "hill"
+params = { kind = "half_peak", cover = "olive", features = ["road"] }
+
+[[recipe]]
+id = 0x3F1B                    # a golf hole with a raised green, bunker and flag
+recipe = "hill"
+params = { kind = "golf_mound", cover = "fairway", features = ["bunker", "flag"] }

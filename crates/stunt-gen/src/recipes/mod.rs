@@ -33,6 +33,7 @@ pub mod grounds;
 pub mod harbour;
 pub mod hedge;
 pub mod helicopter;
+pub mod hill;
 pub mod interchange;
 pub mod islet;
 pub mod landmark;
