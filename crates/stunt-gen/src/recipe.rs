@@ -148,12 +148,19 @@ pub trait Recipe {
     const NAME: &'static str;
     /// The fewest triangles it draws recognisably: a budget at or above it is never exceeded.
     const FLOOR: u32;
-    /// How the built model is settled into the site's box.
+    /// The default for [`Recipe::fit`].
     const FIT: FitMode = FitMode::Stretch;
     /// What a row says.
     type Params: DeserializeOwned;
     /// Builds the model of `p` at `site` into `m`, within `site.budget` triangles.
     fn build(p: &Self::Params, site: &Site, m: &mut Model);
+
+    /// How the model of `p` is settled into the site's box: [`Recipe::FIT`] unless the recipe
+    /// chooses by row.
+    #[must_use]
+    fn fit(_p: &Self::Params) -> FitMode {
+        Self::FIT
+    }
 
     /// Whether `p` is a row this recipe can build as it says: the checks a parse cannot make.
     ///
@@ -382,7 +389,7 @@ where
     let p = parse::<T, D>(params)?;
     let mut m = Model::new();
     T::build(&p, site, &mut m);
-    Ok(m.finish_with(site.size, T::FIT))
+    Ok(m.finish_with(site.size, T::fit(&p)))
 }
 
 /// The triangle budget of a shape of `tris` triangles that the island places `placed` times.
@@ -562,6 +569,50 @@ mod tests {
                     .contains("the recipes are animal, balloon, barrier, bin, bridge, building"),
                 "{err}"
             );
+        }
+    }
+
+    /// A test-only recipe whose params choose its fit.
+    struct ByRow;
+
+    #[derive(serde::Deserialize)]
+    struct ByRowParams {
+        exact: bool,
+    }
+
+    impl Recipe for ByRow {
+        const NAME: &'static str = "by_row_fixture";
+        const FLOOR: u32 = 12;
+        type Params = ByRowParams;
+
+        fn build(_p: &ByRowParams, _site: &Site, m: &mut Model) {
+            m.add(
+                crate::solid::Solid::cuboid(1.0, 1.0, 1.0),
+                [90, 90, 90],
+                crate::model::Look::Flat,
+            );
+        }
+
+        fn fit(p: &ByRowParams) -> FitMode {
+            if p.exact {
+                FitMode::Exact
+            } else {
+                FitMode::Stretch
+            }
+        }
+    }
+
+    #[test]
+    fn a_row_builds_with_the_fit_its_params_choose() {
+        let site = Site {
+            size: [4.0, 3.0, 2.0],
+            seed: 1,
+            budget: 200,
+        };
+        for exact in [true, false] {
+            let params = real_params(&format!("{{ exact = {exact} }}"));
+            let mesh = build::<ByRow, _>(params, &site).unwrap();
+            assert_eq!(mesh.exact_bounds, exact, "exact = {exact}");
         }
     }
 

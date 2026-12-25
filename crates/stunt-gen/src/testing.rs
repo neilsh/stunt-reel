@@ -30,10 +30,10 @@ pub struct RecipeCase<'a, P> {
     pub flat: bool,
 }
 
-/// What [`check_recipe`] expects of the recipe's meshes.
+/// What [`check_recipe`] and [`check_rows`] expect of the recipe's meshes.
 #[derive(Clone, Copy, Debug)]
 pub struct CheckOpts {
-    /// The recipe's fit mode, matching [`Recipe::FIT`].
+    /// The fit of every case's row, matching [`Recipe::fit`].
     pub fit: FitMode,
     /// Whether the mesh's triangles must close into a surface.
     pub closed_solids: bool,
@@ -58,7 +58,8 @@ fn site_sizes(flat: bool) -> &'static [[f32; 3]; 3] {
 /// checks both meshes for budget, geometry, fill or the Exact size rule, grounding, determinism and
 /// aligned corner data. A case's `flat` input selects zero-height sites and requires zero height;
 /// other cases use standing sites. `row_budgets` holds `(tris, placed)` pairs passed to
-/// [`crate::budget`]; [`Recipe::FLOOR`] and a budget above 2000 are always included. Invalid
+/// [`crate::budget`]; [`Recipe::FLOOR`] and a budget above 2000 are always included. Every case's
+/// [`Recipe::fit`] must be `opts.fit`, so a recipe whose rows differ takes one call per fit. Invalid
 /// TOML parameters must fail [`crate::check_row`], and budgets below [`Recipe::FLOOR`] must
 /// not panic.
 ///
@@ -69,10 +70,11 @@ pub fn check_recipe<T: Recipe>(
     row_budgets: &[(u32, u32)],
     opts: CheckOpts,
 ) {
+    check_fits::<T>(cases.iter(), opts.fit);
     check_harness(
         RecipeSpec {
             name: T::NAME,
-            fit: T::FIT,
+            fit: opts.fit,
             floor: T::FLOOR,
         },
         cases,
@@ -82,6 +84,104 @@ pub fn check_recipe<T: Recipe>(
         |value| crate::check_row(T::NAME, value),
         |value, site| crate::build_row(T::NAME, value, site),
     );
+}
+
+/// A committed row's box and `(tris, placed)`.
+pub(crate) type RowSite = ([f32; 3], (u32, u32));
+
+/// As [`check_recipe`], but each case only in its rows' own boxes at their own budgets, for a
+/// recipe or kind that draws at true size: no made-up box, [`Recipe::FLOOR`] or generous budget.
+///
+/// A site whose budget is under [`Recipe::FLOOR`] is only built and checked for aligned corner
+/// data. An `Exact` mesh is held to what [`check_recipe`] holds it to: a standing model that is
+/// short, or off-centre without reaching more than 5% past a side, passes here and is left to the
+/// pack gates, which know the row's `off_size`.
+///
+/// # Panics
+/// When any assertion fails, or a case has no site.
+pub(crate) fn check_rows<T: Recipe>(
+    cases: &[(RecipeCase<'_, T::Params>, &[RowSite])],
+    opts: CheckOpts,
+) {
+    check_fits::<T>(cases.iter().map(|(case, _)| case), opts.fit);
+    check_row_sites(
+        RecipeSpec {
+            name: T::NAME,
+            fit: opts.fit,
+            floor: T::FLOOR,
+        },
+        cases,
+        opts,
+        T::build,
+        |value| crate::check_row(T::NAME, value),
+        |value, site| crate::build_row(T::NAME, value, site),
+    );
+}
+
+/// Asserts that `T` fits every one of `cases` as `fit`.
+fn check_fits<'a, T: Recipe>(
+    cases: impl Iterator<Item = &'a RecipeCase<'a, T::Params>>,
+    fit: FitMode,
+) where
+    T::Params: 'a,
+{
+    for case in cases {
+        assert_eq!(
+            fit,
+            T::fit(&case.params),
+            "{} ({}): check_recipe fit disagrees with Recipe::fit",
+            T::NAME,
+            case.label
+        );
+    }
+}
+
+/// [`check_rows`]'s matrix with its row entry points injected, as [`check_harness`].
+fn check_row_sites<P, B, C, R>(
+    spec: RecipeSpec<'_>,
+    cases: &[(RecipeCase<'_, P>, &[RowSite])],
+    opts: CheckOpts,
+    build: B,
+    check_row: C,
+    build_row: R,
+) where
+    B: Fn(&P, &Site, &mut Model),
+    C: Fn(toml::Value) -> Result<(), RecipeError>,
+    R: Fn(toml::Value, &Site) -> Result<OpenModelMesh, RecipeError>,
+{
+    let cases: Vec<_> = cases
+        .iter()
+        .map(|(case, sites)| {
+            assert!(
+                !sites.is_empty(),
+                "{} ({}): check_rows was given no row sites",
+                spec.name,
+                case.label
+            );
+            let runs = sites
+                .iter()
+                .map(|&(size, (tris, placed))| {
+                    let budget = crate::budget(tris, placed);
+                    Run {
+                        size,
+                        budget,
+                        outline_only: budget < spec.floor,
+                    }
+                })
+                .collect();
+            (case, runs)
+        })
+        .collect();
+    check_matrix(spec, &cases, opts, build, check_row, build_row);
+}
+
+/// One box and budget a case is checked at, under every seed.
+#[derive(Clone, Copy, Debug)]
+struct Run {
+    size: [f32; 3],
+    budget: u32,
+    /// Whether only the corner data is checked, the budget being under the recipe's floor.
+    outline_only: bool,
 }
 
 /// A recipe's name and invariants for [`check_harness`].
@@ -107,9 +207,50 @@ pub(crate) fn check_harness<P, B, C, R>(
     C: Fn(toml::Value) -> Result<(), RecipeError>,
     R: Fn(toml::Value, &Site) -> Result<OpenModelMesh, RecipeError>,
 {
+    let mut budgets: Vec<u32> = row_budgets
+        .iter()
+        .map(|&(tris, near)| crate::budget(tris, near))
+        .collect();
+    budgets.push(spec.floor);
+    budgets.push(crate::budget(2500, 1));
+    budgets.sort_unstable();
+    budgets.dedup();
+    let cases: Vec<_> = cases
+        .iter()
+        .map(|case| {
+            let runs = site_sizes(case.flat)
+                .iter()
+                .flat_map(|&size| {
+                    budgets.iter().map(move |&budget| Run {
+                        size,
+                        budget,
+                        outline_only: false,
+                    })
+                })
+                .collect();
+            (case, runs)
+        })
+        .collect();
+    check_matrix(spec, &cases, opts, build, check_row, build_row);
+}
+
+/// Builds each case at each of its runs under every seed, directly and as a row, and checks both
+/// meshes; then, once per case at its first run's box, the budgets below the floor.
+fn check_matrix<P, B, C, R>(
+    spec: RecipeSpec<'_>,
+    cases: &[(&RecipeCase<'_, P>, Vec<Run>)],
+    opts: CheckOpts,
+    build: B,
+    check_row: C,
+    build_row: R,
+) where
+    B: Fn(&P, &Site, &mut Model),
+    C: Fn(toml::Value) -> Result<(), RecipeError>,
+    R: Fn(toml::Value, &Site) -> Result<OpenModelMesh, RecipeError>,
+{
     assert_eq!(
         opts.fit, spec.fit,
-        "{}: check_recipe fit disagrees with Recipe::FIT",
+        "{}: the check's fit disagrees with the recipe's",
         spec.name
     );
     match check_row(toml::Value::String("not a row".to_owned())) {
@@ -121,15 +262,26 @@ pub(crate) fn check_harness<P, B, C, R>(
         ),
     }
 
-    let mut budgets: Vec<u32> = row_budgets
-        .iter()
-        .map(|&(tris, near)| crate::budget(tris, near))
-        .collect();
-    budgets.push(spec.floor);
-    budgets.push(crate::budget(2500, 1));
-    budgets.sort_unstable();
-    budgets.dedup();
-    for case in cases {
+    let check_aligned = |case: &RecipeCase<'_, P>, value: &toml::Value, site: Site, what: &str| {
+        let mut m = Model::new();
+        build(&case.params, &site, &mut m);
+        let direct = m.finish_with(site.size, spec.fit);
+        let row = build_row(value.clone(), &site)
+            .unwrap_or_else(|err| panic!("{what}: build_row failed: {err}"));
+        for (name, mesh) in [("direct", &direct), ("row", &row)] {
+            assert_eq!(
+                mesh.corner_colours.len(),
+                mesh.triangles.len(),
+                "{what} {name}: corner colours misaligned"
+            );
+            assert_eq!(
+                mesh.corner_normals.len(),
+                mesh.triangles.len(),
+                "{what} {name}: corner normals misaligned"
+            );
+        }
+    };
+    for (case, runs) in cases {
         let value = toml_row(case.toml);
         check_row(value.clone()).unwrap_or_else(|err| {
             panic!(
@@ -137,51 +289,43 @@ pub(crate) fn check_harness<P, B, C, R>(
                 spec.name, case.label
             );
         });
-        let sizes = site_sizes(case.flat);
-        for &size in sizes {
+        for &Run {
+            size,
+            budget,
+            outline_only,
+        } in runs
+        {
             for seed in SEEDS {
-                for &budget in &budgets {
-                    let site = Site { size, seed, budget };
-                    let what = format!(
-                        "{} ({}) size {size:?} seed {seed} budget {budget}",
-                        spec.name, case.label
-                    );
-                    let mut m = Model::new();
-                    build(&case.params, &site, &mut m);
-                    let direct = m.finish_with(site.size, spec.fit);
-                    let row = build_row(value.clone(), &site)
-                        .unwrap_or_else(|err| panic!("{what}: build_row failed: {err}"));
-                    check_mesh(&direct, &site, opts, case.flat, &format!("{what} direct"));
-                    check_mesh(&row, &site, opts, case.flat, &what);
-                    assert_eq!(direct, row, "{what}: direct and row builds differ");
+                let site = Site { size, seed, budget };
+                let what = format!(
+                    "{} ({}) size {size:?} seed {seed} budget {budget}",
+                    spec.name, case.label
+                );
+                if outline_only {
+                    check_aligned(case, &value, site, &what);
+                    continue;
                 }
-            }
-        }
-        if spec.floor > 0 {
-            for budget in [0, spec.floor - 1] {
-                let site = Site {
-                    size: sizes[0],
-                    seed: SEEDS[0],
-                    budget,
-                };
-                let what = format!("{} ({}) below floor budget {budget}", spec.name, case.label);
                 let mut m = Model::new();
                 build(&case.params, &site, &mut m);
                 let direct = m.finish_with(site.size, spec.fit);
                 let row = build_row(value.clone(), &site)
                     .unwrap_or_else(|err| panic!("{what}: build_row failed: {err}"));
-                for (name, mesh) in [("direct", &direct), ("row", &row)] {
-                    assert_eq!(
-                        mesh.corner_colours.len(),
-                        mesh.triangles.len(),
-                        "{what} {name}: corner colours misaligned"
-                    );
-                    assert_eq!(
-                        mesh.corner_normals.len(),
-                        mesh.triangles.len(),
-                        "{what} {name}: corner normals misaligned"
-                    );
-                }
+                check_mesh(&direct, &site, opts, case.flat, &format!("{what} direct"));
+                check_mesh(&row, &site, opts, case.flat, &what);
+                assert_eq!(direct, row, "{what}: direct and row builds differ");
+            }
+        }
+        if let Some(first) = runs.first()
+            && spec.floor > 0
+        {
+            for budget in [0, spec.floor - 1] {
+                let site = Site {
+                    size: first.size,
+                    seed: SEEDS[0],
+                    budget,
+                };
+                let what = format!("{} ({}) below floor budget {budget}", spec.name, case.label);
+                check_aligned(case, &value, site, &what);
             }
         }
     }
@@ -446,7 +590,7 @@ pub(crate) fn is_closed(mesh: &OpenModelMesh) -> bool {
 mod tests {
     use super::*;
     use crate::model::Look;
-    use crate::solid::{facing, taper_box};
+    use crate::solid::{Solid, facing, taper_box};
     use serde::Deserialize;
 
     const EXTENTS: [f32; 3] = [16.0, 6.0, 4.0];
@@ -549,6 +693,84 @@ mod tests {
                 let mut m = Model::new();
                 ExactFlatFixture::build(&params, site, &mut m);
                 Ok(m.finish_with(site.size, ExactFlatFixture::FIT))
+            },
+        );
+    }
+
+    /// A real box the standing fixture fits, too wide for [`check_recipe`]'s made-up ones.
+    const ROW_BOX: [f32; 3] = [5.0, 3.0, 2.0];
+
+    /// Runs `check_rows`'s matrix at `floor` over a 5 × 3 × 2 m `Exact` block at `sites`.
+    fn check_block_rows(floor: u32, sites: &[RowSite]) {
+        let name = ExactFlatFixture::NAME;
+        let block = |_: &FlatFixtureParams, _: &Site, m: &mut Model| {
+            m.add(Solid::cuboid(5.0, 3.0, 2.0), [40, 80, 120], Look::Flat);
+        };
+        let mut case = fixture_case("block", "{ rise = 0.0 }");
+        case.flat = false;
+        check_row_sites(
+            RecipeSpec {
+                name,
+                fit: FitMode::Exact,
+                floor,
+            },
+            &[(case, sites)],
+            CheckOpts {
+                fit: FitMode::Exact,
+                closed_solids: true,
+                allow_empty: false,
+            },
+            block,
+            |value| fixture_row(name, value).map(|_| ()),
+            |value, site| {
+                let params = fixture_row(name, value)?;
+                let mut m = Model::new();
+                block(&params, site, &mut m);
+                Ok(m.finish_with(site.size, FitMode::Exact))
+            },
+        );
+    }
+
+    #[test]
+    fn check_rows_holds_a_case_to_its_own_boxes_only() {
+        check_block_rows(12, &[(ROW_BOX, (20, 0))]);
+    }
+
+    #[test]
+    #[should_panic(expected = "outside Exact box")]
+    fn check_rows_rejects_a_model_too_long_for_its_box() {
+        check_block_rows(12, &[(ROW_BOX, (20, 0)), ([5.0, 3.0, 1.88], (20, 0))]);
+    }
+
+    #[test]
+    fn check_rows_leaves_a_site_under_the_floor_unsized() {
+        // budget(0, 2000) is 60, under this floor of 100.
+        check_block_rows(100, &[([5.0, 3.0, 1.88], (0, 2000))]);
+    }
+
+    #[test]
+    #[should_panic(expected = "check_rows was given no row sites")]
+    fn check_rows_refuses_a_case_with_no_sites() {
+        check_rows::<crate::recipes::bin::Bin>(
+            &[(recipe_case("bin", r#"{ kind = "drum" }"#), &[])],
+            CheckOpts {
+                fit: FitMode::Stretch,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "check_recipe fit disagrees with Recipe::fit")]
+    fn check_recipe_refuses_the_wrong_fit() {
+        check_recipe::<crate::recipes::bin::Bin>(
+            &[recipe_case("bin", r#"{ kind = "drum" }"#)],
+            &[],
+            CheckOpts {
+                fit: FitMode::Exact,
+                closed_solids: false,
+                allow_empty: false,
             },
         );
     }
