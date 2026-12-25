@@ -435,7 +435,7 @@ pub(super) fn brigantine(p: &Params, b: Box3, budget: &mut Budget, built: &mut M
 /// The raised stern cabin, glazed on every side under a plank roof.
 fn sterncastle(b: Box3, colour: Colour) -> Model {
     let windows = [Patch::new([0.12, 0.52, 0.88, 0.77], swatch::GLASS)];
-    let mut castle = painted_box(b, [0.293, 0.707, 0.16, 0.30, 0.03, 0.23], colour, &windows);
+    let mut castle = painted_box(b, [0.31, 0.69, 0.16, 0.30, 0.03, 0.23], colour, &windows);
     castle.push(box_piece(
         b,
         0.272,

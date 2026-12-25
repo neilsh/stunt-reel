@@ -106,6 +106,19 @@ pub(super) fn rowboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
                 swatch::DARK_WOOD,
             ));
         }
+        // A rowlock on each gunwale holds its oar.
+        for [x0, x1] in [[0.34, 0.365], [0.635, 0.66]] {
+            blades.push(box_piece(
+                b,
+                x0,
+                x1,
+                0.84,
+                0.95,
+                0.555,
+                0.585,
+                swatch::DARK_WOOD,
+            ));
+        }
         built.try_add(budget, blades);
     }
 }

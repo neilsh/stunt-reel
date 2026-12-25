@@ -31,7 +31,7 @@ pub(super) fn tugboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
         budget,
         painted_box(
             b,
-            [0.3, 0.7, 0.26, 0.552, 0.18, 0.42],
+            [0.3, 0.7, 0.25, 0.552, 0.18, 0.42],
             trim_colour(p, swatch::RED),
             &windows,
         ),
@@ -41,7 +41,7 @@ pub(super) fn tugboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
         budget,
         painted_box(
             b,
-            [0.389, 0.611, 0.26, 0.917, 0.54, 0.70],
+            [0.389, 0.611, 0.25, 0.917, 0.54, 0.70],
             swatch::RED,
             &stack,
         ),
@@ -51,7 +51,7 @@ pub(super) fn tugboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
         (at(b, 0.5, 0.854, 0.28), at(b, 0.744, 0.854, 0.28)),
     ];
     built.try_add(budget, rods_piece(&mast, 0.0133 * b.width(), swatch::WHITE));
-    let mut towgear = box_piece(b, 0.322, 0.678, 0.26, 0.375, 0.72, 0.89, swatch::DARK_RED);
+    let mut towgear = box_piece(b, 0.322, 0.678, 0.25, 0.375, 0.72, 0.89, swatch::DARK_RED);
     towgear.push(rods_piece(
         &[
             (at(b, 0.367, 0.375, 0.78), at(b, 0.367, 0.521, 0.78)),

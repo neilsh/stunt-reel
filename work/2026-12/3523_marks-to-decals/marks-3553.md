@@ -37,7 +37,8 @@ A deck decal ends where the hull's sloping stern or bow rose through the old pla
 | minesweeper | blue transom and stripes | painted |
 | landing craft | red boot, cabin window, black bars on the ramp | painted |
 | landing craft | side strakes, tyres, crates, ramp | raised: real parts |
-| hovercraft | yellow floor lines, inlets and hatches, ramp ribs, stern gate stripe, thruster mouths | painted; the ribs are 3 mm strips, lines and not cleats |
+| landing craft | gunwale along the top of the sides | raised: the lip of the hull's walls |
+| hovercraft | yellow floor lines, inlets and hatches, ramp ribs, stern gate stripe, thruster mouths | painted; the ribs stood 29 mm proud and read as lines, not cleats |
 | hovercraft | floor, fan rings, blades | raised: real parts |
 | tall ship | deck sheet | painted on the hull's flat top |
 | tall ship | gunwales | raised: real rails |
