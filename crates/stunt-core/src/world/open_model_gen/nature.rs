@@ -1,5 +1,5 @@
 //! Generators for the scenery families of issue #1928 step 7 beyond buildings: flat ground pieces,
-//! fences and walls, tunnel portals and bridges, each in a unit box.
+//! and tunnel portals, each in a unit box.
 
 use super::geometry::{SlopeAxis, hexahedron, sloped_slab};
 use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, prism, quad, tri};
@@ -36,11 +36,8 @@ pub(super) const FLAT: &[&str] = &[
 ];
 
 #[cfg(test)]
-/// The solid generators: fences, walls and tunnels.
+/// The solid generators: tunnels and other standing scenery.
 pub(super) const SOLID: &[&str] = &[
-    "fence:rail",
-    "fence:edge",
-    "wall:stone",
     "hedge",
     "tunnel:mountain",
     "tunnel:mountain2",
@@ -92,11 +89,6 @@ const LEAF: Paint = Paint {
     bright: 14,
 };
 
-const TIMBER: Paint = Paint {
-    base: 64,
-    dim: 4,
-    bright: 14,
-};
 const STONE: Paint = Paint {
     base: 0,
     dim: 5,
@@ -153,9 +145,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "flat:fill:water" => flat_bands(&[(1.0, WATER)]),
         "flat:fill:olive" => flat_bands(&[(1.0, SCRUB)]),
         "flat:fill:dark" => flat_bands(&[(1.0, DARK_GREEN)]),
-        "fence:rail" => fence_rail(),
-        "fence:edge" => fence_edge(),
-        "wall:stone" => wall(STONE),
         "hedge" => hedge(),
         "tunnel:mountain" => tunnel_mountain(false),
         "tunnel:mountain2" => tunnel_mountain(true),
@@ -418,44 +407,6 @@ pub(super) fn tent() -> OpenModelMesh {
         [1.0, 1.0, 1.0],
         super::WALL_TAN,
     );
-    mesh
-}
-
-/// A post-and-rail fence along `x`: nine posts and two rails.
-fn fence_rail() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for i in 0..9u8 {
-        let x = f32::from(i) / 8.0;
-        let (x0, x1) = ((x - 0.01).max(0.0), (x + 0.01).min(1.0));
-        cuboid(&mut mesh, [x0, 0.0, 0.0], [x1, 1.0, 1.0], TIMBER);
-    }
-    for (y0, y1) in [(0.4, 0.5), (0.8, 0.9)] {
-        cuboid(&mut mesh, [0.0, y0, 0.3], [1.0, y1, 0.7], TIMBER);
-    }
-    mesh
-}
-
-/// A post-and-rail fence along the `z = 0` edge of its box, the rest of the box open.
-fn fence_edge() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for i in 0..5u8 {
-        let x = f32::from(i) / 4.0;
-        let (x0, x1) = ((x - 0.02).max(0.0), (x + 0.02).min(1.0));
-        cuboid(&mut mesh, [x0, 0.0, 0.0], [x1, 1.0, 0.04], TIMBER);
-    }
-    for (y0, y1) in [(0.4, 0.5), (0.8, 0.9)] {
-        cuboid(&mut mesh, [0.0, y0, 0.01], [1.0, y1, 0.03], TIMBER);
-    }
-    // A pin at the far corner keeps the mesh's extent the whole box, so the fit does not stretch it.
-    cuboid(&mut mesh, [0.98, 0.0, 0.98], [1.0, 0.02, 1.0], TIMBER);
-    mesh
-}
-
-/// A wall along `x` with a coping on top.
-fn wall(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.1], [1.0, 0.92, 0.9], paint);
-    cuboid(&mut mesh, [0.0, 0.92, 0.0], [1.0, 1.0, 1.0], paint);
     mesh
 }
 

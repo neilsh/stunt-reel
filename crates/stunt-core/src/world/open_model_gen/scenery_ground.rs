@@ -3,7 +3,7 @@
 //! pieces laid out as the top-view sheet shows the original (see [`super::scenery::turn`]).
 
 use super::scenery::{BLUE, LAWN, SLAB, line, turn};
-use super::{OpenModelMesh, Paint, ROOF_DARK, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, tri};
+use super::{OpenModelMesh, Paint, ROOF_DARK, WALL_BRICK, WALL_GREY, tri};
 
 /// A road's grey.
 const ROAD: Paint = Paint {
@@ -132,24 +132,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             ),
             Slab(rect!(0.0, 0.68, 0.7, 1.0), 0.0, H, 1.0, ROAD),
             Slab(rect!(0.8, 0.85, 0.98, 1.0), 0.0, H, 1.0, ROAD),
-        ],
-    ),
-    (
-        "scenery:lot:lights",
-        &[
-            Line(
-                &[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0], [0.0, 0.0]],
-                0.004,
-                WALL_TAN,
-            ),
-            Slab(rect!(0.05, 0.2, 0.08, 0.27), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.25, 0.15, 0.28, 0.22), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.45, 0.1, 0.48, 0.17), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.55, 0.3, 0.58, 0.37), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.85, 0.3, 0.88, 0.37), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.13, 0.55, 0.16, 0.62), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.38, 0.75, 0.41, 0.82), 0.0, 1.0, 1.0, WALL_WHITE),
-            Slab(rect!(0.75, 0.6, 0.78, 0.67), 0.0, 1.0, 1.0, WALL_WHITE),
         ],
     ),
     (
