@@ -3,12 +3,11 @@
 //! Every share is of the local box `b` (x across, y up, z tail to nose), built into the local
 //! model the caller places by the row's heading frame.
 
-use crate::parts::bands::{self, Patch};
 use crate::prelude::*;
 use crate::solid::{self, Caps, SideShading, Solid};
-use crate::space::{BoxFace, FaceFrame};
+use crate::space::FaceFrame;
 
-use super::armour::{add, add_box, at, cut_ring, round_bar, share_rod, slab, tapered_box};
+use super::armour::{add, at, cut_ring, round_bar, share_rod, slab, tapered_box};
 use super::ordnance::add_round;
 use super::{Feature, Params, colours, has};
 
@@ -31,25 +30,28 @@ const DISH_PROFILE: [[f32; 2]; 6] = [
 /// How many rings of [`DISH_PROFILE`] make the face.
 const FACE_RINGS: usize = 3;
 
-/// A tilted dish: the centre of its face, its radius and the unit axis it looks along, which
-/// lies in the y-z plane, raised from +z.
+/// A tilted dish: the centre of its face, its sizes across (`radius`), up the face (`up`) and
+/// along its axis (`deep`), and the unit axis it looks along, which lies in the y-z plane,
+/// raised from +z.
 #[derive(Clone, Copy)]
 struct Dish {
     centre: [f32; 3],
     radius: f32,
+    up: f32,
+    deep: f32,
     axis: [f32; 3],
 }
 
 impl Dish {
     /// The point `r` radii from the axis at `angle` (0 is +x, a quarter turn is up the face) and
-    /// `depth` radii along the axis.
+    /// `depth` radii along the axis, each radius in its own size.
     fn point(self, r: f32, angle: f32, depth: f32) -> [f32; 3] {
         let [_, sin, cos] = self.axis;
         let (x, up) = (r * angle.cos(), r * angle.sin());
         [
             self.centre[0] + self.radius * x,
-            self.centre[1] + self.radius * (up * cos + depth * sin),
-            self.centre[2] + self.radius * (depth * cos - up * sin),
+            self.centre[1] + self.up * up * cos + self.deep * depth * sin,
+            self.centre[2] + self.deep * depth * cos - self.up * up * sin,
         ]
     }
 
@@ -84,35 +86,45 @@ pub(super) fn radar_dish(p: &Params, site: &Site, b: Box3, budget: &mut Budget, 
     let (paint, _) = colours(p);
     let facets = site.detail().facets;
     let [w, _, _] = b.size();
-    let (sin, cos) = 40.0f32.to_radians().sin_cos();
+    let (sin, cos) = 55.0f32.to_radians().sin_cos();
     let dish = Dish {
-        centre: b.point_at([0.5, 0.73, 0.52]),
-        radius: 0.5 * w,
+        centre: b.point_at([0.5, 0.659, 0.442]),
+        radius: 0.5176 * w,
+        up: 0.612 * w,
+        deep: 0.592 * w,
         axis: [0.0, sin, cos],
     };
 
     // 1-2. The pad and the pedestal.
-    if let Some(pad) = b.part([0.24, 0.0, 0.27], [0.76, 0.045, 0.73]) {
+    if let Some(pad) = b.part([0.231, 0.0, 0.0], [0.769, 0.042, 0.707]) {
         add(m, budget, tapered(pad, 0.07), swatch::CONCRETE);
     }
-    if let Some(column) = b.part([0.37, 0.045, 0.39], [0.63, 0.58, 0.61]) {
+    if let Some(column) = b.part([0.365, 0.042, 0.184], [0.635, 0.547, 0.522]) {
         add(m, budget, tapered(column, 0.18), paint.darker(0.45));
     }
 
-    // An equipment cabinet on the pad, with a dark door.
-    if let Some(cabinet) = b.part([0.64, 0.045, 0.30], [0.74, 0.13, 0.42]) {
-        add(m, budget, Solid::box_(cabinet), paint.darker(0.15));
-    }
-    if let Some(door) = b.part([0.67, 0.045, 0.415], [0.71, 0.11, 0.425]) {
-        add(m, budget, Solid::box_(door), swatch::BLACK.lighter(0.1));
+    // An equipment cabinet on the pad, with a dark door painted on its front.
+    if let Some(cabinet) = b.part([0.645, 0.042, 0.046], [0.748, 0.123, 0.230]) {
+        let mut piece = Model::new();
+        let free = &mut Budget(u32::MAX);
+        add(&mut piece, free, Solid::box_(cabinet), paint.darker(0.15));
+        crate::parts::mark::mark(
+            b,
+            crate::parts::mark::On::Front(0.230),
+            0.002,
+            &crate::parts::mark::rect([0.676, 0.717], [0.042, 0.104]),
+            swatch::BLACK.lighter(0.1),
+        )
+        .lay(&mut piece, free);
+        m.try_add(budget, piece);
     }
 
     // 3. The yoke: a turntable block and two arms reaching up behind the dish.
     let yoke = paint.darker(0.3);
     for (lo, hi) in [
-        ([0.34, 0.56, 0.40], [0.66, 0.62, 0.60]),
-        ([0.34, 0.62, 0.42], [0.41, 0.73, 0.52]),
-        ([0.59, 0.62, 0.42], [0.66, 0.73, 0.52]),
+        ([0.334, 0.528, 0.200], [0.666, 0.584, 0.507]),
+        ([0.334, 0.584, 0.230], [0.407, 0.688, 0.384]),
+        ([0.593, 0.584, 0.230], [0.666, 0.688, 0.384]),
     ] {
         if let Some(part) = b.part(lo, hi) {
             add(m, budget, Solid::box_(part), yoke);
@@ -141,8 +153,13 @@ pub(super) fn radar_dish(p: &Params, site: &Site, b: Box3, budget: &mut Budget, 
     );
 
     // 6. Four struts from the yoke to the back of the dish.
-    for (arm, angle) in [(0.63, 45.0f32), (0.37, 135.0), (0.37, 225.0), (0.63, 315.0)] {
-        let from = b.point_at([arm, 0.66, 0.46]);
+    for (arm, angle) in [
+        (0.635, 45.0f32),
+        (0.365, 135.0),
+        (0.365, 225.0),
+        (0.635, 315.0),
+    ] {
+        let from = b.point_at([arm, 0.622, 0.292]);
         let to = dish.point(0.72, angle.to_radians(), 0.12);
         add(m, budget, solid::rod(from, to, 0.012 * w, facets), yoke);
     }
@@ -182,16 +199,56 @@ pub(super) fn radar_station(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mo
     let (paint, _) = colours(p);
     let mast = paint.darker(0.5);
     let s = b.width() / 3.42;
-    // 1. The hut's walls, under a hip roof whose foot is buried in them so no two colours share
-    // a plane.
-    add_station_box(
-        m,
-        budget,
-        b,
-        [-1.67, 0.0, -1.67],
-        [1.67, 0.55, 1.67],
-        swatch::DESERT,
-    );
+    // 1. The hut's walls, with its door, window and side panels painted on them, under a hip
+    // roof whose foot is buried in them so no two colours share a plane.
+    if let Some(walls) = station_box(b, [-1.67, 0.0, -1.67], [1.67, 0.55, 1.67]) {
+        let mut piece = Model::new();
+        let free = &mut Budget(u32::MAX);
+        add(&mut piece, free, Solid::box_(walls), swatch::DESERT);
+        let q = |v: f32| (v + 1.71) / 3.42;
+        let hh = |v: f32| v / 3.90;
+        // The doorway frame first, then its dark leaf over it.
+        for mark in [
+            crate::parts::mark::mark(
+                b,
+                crate::parts::mark::On::Front(q(1.67)),
+                0.002,
+                &crate::parts::mark::rect([q(-0.34), q(0.34)], [0.0, hh(0.50)]),
+                swatch::WALL,
+            ),
+            crate::parts::mark::mark(
+                b,
+                crate::parts::mark::On::Front(q(1.67)),
+                0.002,
+                &crate::parts::mark::rect([q(-0.27), q(0.27)], [hh(0.02), hh(0.44)]),
+                swatch::BLACK.lighter(0.1),
+            ),
+            crate::parts::mark::mark(
+                b,
+                crate::parts::mark::On::Back(q(-1.67)),
+                0.002,
+                &crate::parts::mark::rect([q(-0.45), q(0.45)], [hh(0.22), hh(0.48)]),
+                swatch::GLASS,
+            ),
+            crate::parts::mark::mark(
+                b,
+                crate::parts::mark::On::Right(q(1.67)),
+                0.002,
+                &crate::parts::mark::rect([q(-0.45), q(0.45)], [hh(0.22), hh(0.48)]),
+                swatch::RED,
+            ),
+            crate::parts::mark::mark(
+                b,
+                crate::parts::mark::On::Left(q(-1.67)),
+                0.002,
+                &crate::parts::mark::rect([q(-0.45), q(0.45)], [hh(0.22), hh(0.48)]),
+                swatch::GOLD,
+            ),
+        ] {
+            mark.lay(&mut piece, free);
+        }
+        m.try_add(budget, piece);
+    }
     add(
         m,
         budget,
@@ -200,50 +257,6 @@ pub(super) fn radar_station(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mo
             station_point(b, [1.63, 0.95, 1.63]),
         ),
         swatch::DARK_RED,
-    );
-
-    // The doorway on the +z wall, its dark leaf proud of a lighter frame.
-    add_station_box(
-        m,
-        budget,
-        b,
-        [-0.34, 0.0, 1.60],
-        [0.34, 0.50, 1.69],
-        swatch::WALL,
-    );
-    add_station_box(
-        m,
-        budget,
-        b,
-        [-0.27, 0.02, 1.61],
-        [0.27, 0.44, 1.705],
-        swatch::BLACK.lighter(0.1),
-    );
-    // A dark window on the -z wall and red and gold panels on the side walls, each sunk into
-    // its wall and standing proud of it.
-    add_station_box(
-        m,
-        budget,
-        b,
-        [-0.45, 0.22, -1.70],
-        [0.45, 0.48, -1.64],
-        swatch::GLASS,
-    );
-    add_station_box(
-        m,
-        budget,
-        b,
-        [1.64, 0.22, -0.45],
-        [1.70, 0.48, 0.45],
-        swatch::RED,
-    );
-    add_station_box(
-        m,
-        budget,
-        b,
-        [-1.70, 0.22, -0.45],
-        [-1.64, 0.48, 0.45],
-        swatch::GOLD,
     );
 
     // 2. Four whip aerials near the roof corners, rooted inside the roof.
@@ -270,6 +283,8 @@ pub(super) fn radar_station(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mo
     let dish = Dish {
         centre: station_point(b, [0.0, 3.90 - 1.65 * highest, 0.0]),
         radius: 1.65 * s,
+        up: 1.65 * s,
+        deep: 1.65 * s,
         axis: [0.0, sin, cos],
     };
     if let Some([face, back]) = dish.shell() {
@@ -412,29 +427,62 @@ pub(super) fn bunker(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, _) = colours(p);
     let slit = swatch::BLACK.lighter(0.1);
 
-    // 1. The casemate and its roof slab.
+    // 1. The casemate, with the firing slits painted on its leaning walls, and its roof slab.
     if let Some(hull) = b.part([0.0, 0.0, 0.0], [1.0, 0.56, 0.82]) {
-        add(m, budget, tapered(hull, 0.20), paint);
+        let mut piece = Model::new();
+        let free = &mut Budget(u32::MAX);
+        add(&mut piece, free, tapered(hull, 0.20), paint);
+        for mark in [
+            crate::parts::mark::mark(
+                b,
+                crate::parts::mark::On::Left(0.118),
+                0.03,
+                &crate::parts::mark::rect([0.30, 0.52], [0.29, 0.37]),
+                slit,
+            ),
+            crate::parts::mark::mark(
+                b,
+                crate::parts::mark::On::Right(0.882),
+                0.03,
+                &crate::parts::mark::rect([0.30, 0.52], [0.29, 0.37]),
+                slit,
+            ),
+            crate::parts::mark::mark(
+                b,
+                crate::parts::mark::On::Back(0.097),
+                0.03,
+                &crate::parts::mark::rect([0.40, 0.60], [0.29, 0.37]),
+                slit,
+            ),
+        ] {
+            mark.lay(&mut piece, free);
+        }
+        m.try_add(budget, piece);
     }
     if let Some(roof) = b.part([0.19, 0.56, 0.15], [0.81, 0.62, 0.66]) {
         add(m, budget, tapered(roof, 0.06), paint.darker(0.2));
     }
-    // 2. The porch and door at the nose.
-    if let Some(porch) = b.part([0.28, 0.0, 0.66], [0.72, 0.40, 0.98]) {
-        add(m, budget, tapered(porch, 0.06), paint.darker(0.1));
+    // 2. The porch, run to the nose, with the door painted on its front.
+    if let Some(porch) = b.part([0.28, 0.0, 0.66], [0.72, 0.40, 1.0]) {
+        let mut piece = Model::new();
+        let free = &mut Budget(u32::MAX);
+        add(&mut piece, free, tapered(porch, 0.06), paint.darker(0.1));
+        crate::parts::mark::mark(
+            b,
+            crate::parts::mark::On::Front(0.99),
+            0.02,
+            &crate::parts::mark::rect([0.40, 0.60], [0.0, 0.30]),
+            swatch::ROOF_WOOD.darker(0.3),
+        )
+        .lay(&mut piece, free);
+        m.try_add(budget, piece);
     }
-    if let Some(door) = b.part([0.40, 0.0, 0.955], [0.60, 0.30, 1.0]) {
-        add(m, budget, Solid::box_(door), swatch::ROOF_WOOD.darker(0.3));
-    }
-    // 3. Firing slits: one each side and one at the back, each under a lintel.
+    // 3. A lintel over each slit, sunk into the leaning wall it stands on.
     for (lo, hi) in [
-        ([0.04, 0.29, 0.30], [0.12, 0.37, 0.52]),
-        ([0.88, 0.29, 0.30], [0.96, 0.37, 0.52]),
-        ([0.40, 0.29, 0.04], [0.60, 0.37, 0.14]),
+        ([0.085, 0.29, 0.30], [0.15, 0.37, 0.52]),
+        ([0.85, 0.29, 0.30], [0.915, 0.37, 0.52]),
+        ([0.40, 0.29, 0.06], [0.60, 0.37, 0.14]),
     ] {
-        if let Some(opening) = b.part(lo, hi) {
-            add(m, budget, Solid::box_(opening), slit);
-        }
         if let Some(lintel) = b.part([lo[0], hi[1], lo[2]], [hi[0], hi[1] + 0.035, hi[2]]) {
             add(m, budget, Solid::box_(lintel), paint.lighter(0.12));
         }
@@ -471,17 +519,92 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (rx, rz) = ([0.235, 0.765], [0.16, 0.78]);
     let (eave, apex) = (0.46, 1.0);
     if let Some(walls) = b.part([0.25, 0.0, 0.17], [0.75, eave + 0.02, 0.77]) {
-        // The ends stay upright, so the door lies flat on the front one.
+        // The ends stay upright, so the door lies flat on the front one; the door and the
+        // rolled-up side windows are painted on the walls, in their own piece.
+        let mut piece = Model::new();
+        let free = &mut Budget(u32::MAX);
         add(
-            m,
-            budget,
+            &mut piece,
+            free,
             tent_taper(walls, [0.03, 0.03, 0.0, 0.0]),
             canvas.darker(0.2),
         );
+        crate::parts::mark::mark(
+            b,
+            crate::parts::mark::On::Front(0.77),
+            0.002,
+            &crate::parts::mark::rect([0.43, 0.57], [0.0, 0.40]),
+            swatch::BLACK,
+        )
+        .lay(&mut piece, free);
+        for on in [
+            crate::parts::mark::On::Left(0.255),
+            crate::parts::mark::On::Right(0.745),
+        ] {
+            for z in [[0.27, 0.37], [0.55, 0.65]] {
+                crate::parts::mark::mark(
+                    b,
+                    on,
+                    0.02,
+                    &crate::parts::mark::rect(z, [0.20, 0.32]),
+                    swatch::GLASS,
+                )
+                .lay(&mut piece, free);
+            }
+        }
+        m.try_add(budget, piece);
     }
     let gable = |z: f32| vec![[rx[0], eave, z], [rx[1], eave, z], [0.5, apex - 0.02, z]];
     if let Some(roof) = slab(b, &[gable(rz[0]), gable(rz[1])]) {
-        add(m, budget, roof, canvas);
+        if has(p, Feature::Medic) {
+            let mut piece = Model::new();
+            let free = &mut Budget(u32::MAX);
+            add(&mut piece, free, roof, canvas);
+            let reach = 0.01 * b.height();
+            for side in [1.0, -1.0] {
+                let edge = if side > 0.0 { rx[1] } else { rx[0] };
+                let slope =
+                    |t: f32, z: f32| [edge + (0.5 - edge) * t, eave + (apex - 0.02 - eave) * t, z];
+                let (z0, z1) = if side > 0.0 {
+                    (0.54, 0.40)
+                } else {
+                    (0.40, 0.54)
+                };
+                let o = b.point_at(slope(0.24, z0));
+                let from = |p: [f32; 3]| [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
+                let face = FaceFrame {
+                    o,
+                    u: from(b.point_at(slope(0.24, z1))),
+                    v: from(b.point_at(slope(0.76, z0))),
+                };
+                let patch =
+                    |s0: f32, t0: f32, s1: f32, t1: f32| [[s0, t0], [s1, t0], [s1, t1], [s0, t1]];
+                piece.try_decal(
+                    free,
+                    &face,
+                    reach,
+                    &patch(0.0, 0.0, 1.0, 1.0),
+                    swatch::WHITE.darker(0.15),
+                );
+                piece.try_decal(
+                    free,
+                    &face,
+                    reach,
+                    &patch(0.40, 0.12, 0.60, 0.88),
+                    swatch::RED,
+                );
+                piece.try_decal(
+                    free,
+                    &face,
+                    reach,
+                    &patch(0.12, 0.40, 0.88, 0.60),
+                    swatch::RED,
+                );
+            }
+            m.try_add(budget, piece);
+        } else {
+            add(m, budget, roof, canvas);
+        }
     }
     // The ridge pole shows past both gables.
     add(
@@ -520,59 +643,8 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::DARK_WOOD,
         );
     }
-    if has(p, Feature::Medic) {
-        for side in [1.0, -1.0] {
-            let edge = if side > 0.0 { rx[1] } else { rx[0] };
-            let slope = |t: f32, z: f32| {
-                [
-                    edge + (0.5 - edge) * t + side * 0.006,
-                    eave + (apex - 0.02 - eave) * t + 0.004,
-                    z,
-                ]
-            };
-            let (z0, z1) = if side > 0.0 {
-                (0.54, 0.40)
-            } else {
-                (0.40, 0.54)
-            };
-            let o = b.point_at(slope(0.24, z0));
-            let from = |p: [f32; 3]| [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
-            let face = FaceFrame {
-                o,
-                u: from(b.point_at(slope(0.24, z1))),
-                v: from(b.point_at(slope(0.76, z0))),
-            };
-            m.try_add(
-                budget,
-                bands::paint(
-                    &face,
-                    // Full white blooms on a roof that faces the sun.
-                    swatch::WHITE.darker(0.15),
-                    &[
-                        Patch::new([0.40, 0.12, 0.60, 0.88], swatch::RED),
-                        Patch::new([0.12, 0.40, 0.88, 0.60], swatch::RED),
-                    ],
-                ),
-            );
-        }
-    }
-    // The open door: a dark gap on the front wall.
-    if let Some(gap) = b.part([0.43, 0.0, 0.76], [0.57, 0.40, 0.772]) {
-        add(
-            m,
-            budget,
-            bands::rect_solid(&gap.face_frame(BoxFace::N)),
-            swatch::BLACK,
-        );
-    }
-    // Two rolled-up windows in each side wall.
-    for x in [[0.249, 0.262], [0.738, 0.751]] {
-        for z in [[0.27, 0.37], [0.55, 0.65]] {
-            if let Some(pane) = b.part([x[0], 0.20, z[0]], [x[1], 0.32, z[1]]) {
-                add_box(m, budget, pane, swatch::GLASS);
-            }
-        }
-    }
+    // The medic cross is painted on the roof above; the door and windows on the walls. A full
+    // white blooms on a roof that faces the sun, so the patch is darkened, as before.
     let radius = 0.0035 * b.width();
     for (sx, sz) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
         let from = [
@@ -583,7 +655,7 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         add(
             m,
             budget,
-            solid::rod(b.point_at(from), b.point_at([sx, 0.0, sz]), radius, 3),
+            solid::rod(b.point_at(from), b.point_at([sx, 0.0099, sz]), radius, 3),
             swatch::OCHRE,
         );
     }
@@ -608,12 +680,12 @@ pub(super) fn gun_mount(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
 fn mortar(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, _) = colours(p);
     let w = b.width();
-    let plate = |y: f32| cut_ring([0.30, 0.08], [0.70, 0.36], y, 0.29, [0.0; 2]);
-    if let Some(plate) = slab(b, &[plate(0.0), plate(0.07)]) {
+    let plate = |y: f32| cut_ring([0.293, 0.0], [0.706, 0.309], y, 0.29, [0.0; 2]);
+    if let Some(plate) = slab(b, &[plate(0.0), plate(0.078)]) {
         add(m, budget, plate, swatch::BLACK);
     }
 
-    let tube_at = |t: f32| [0.5, 0.10 + 0.86 * t, 0.22 + 0.50 * t];
+    let tube_at = |t: f32| [0.5, 0.106 + 0.789 * t, 0.154 + 0.551 * t];
     let point = |t: f32| b.point_at(tube_at(t));
     add_round(
         m,
@@ -633,27 +705,27 @@ fn mortar(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         round_bar(point(0.58), point(0.68), 0.081 * w, 12),
         paint.darker(0.3),
     );
-    for x in [0.30, 0.70] {
+    for x in [0.293, 0.706] {
         add_round(
             m,
             budget,
-            round_bar(point(0.63), b.point_at([x, 0.02, 0.74]), 0.021 * w, 6),
+            round_bar(point(0.63), b.point_at([x, 0.032, 0.727]), 0.021 * w, 6),
             paint.darker(0.3),
         );
     }
     // The sandbags: two courses round the front and sides, the upper one staggered.
     let spot = |deg: f32, y: f32| {
         let (sin, cos) = deg.to_radians().sin_cos();
-        b.point_at([0.5 + 0.42 * sin, y, 0.52 + 0.42 * cos])
+        b.point_at([0.5 + 0.434 * sin, y, 0.485 + 0.463 * cos])
     };
-    for (course, y, first, count) in [(0, 0.07, -122.0, 7), (1, 0.19, -104.0, 6)] {
+    for (course, y, first, count) in [(0, 0.0873, -122.0, 7), (1, 0.190, -104.0, 6)] {
         for k in 0..count {
             let from = first + 35.0 * k as f32;
             let tone = if (k + course) % 2 == 0 { 0.30 } else { 0.40 };
             add_round(
                 m,
                 budget,
-                round_bar(spot(from, y), spot(from + 31.0, y), 0.065 * w, 6),
+                round_bar(spot(from, y), spot(from + 31.0, y), 0.067 * w, 6),
                 swatch::DESERT.darker(tone),
             );
         }
@@ -662,18 +734,18 @@ fn mortar(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [[0.58, 0.0, 0.34], [0.76, 0.14, 0.50]],
+        [[0.584, 0.0, 0.286], [0.768, 0.143, 0.463]],
         [0.08; 4],
         swatch::DARK_WOOD,
         true,
     );
-    for z in [0.54, 0.60, 0.66] {
+    for z in [0.507, 0.573, 0.639] {
         add_round(
             m,
             budget,
             round_bar(
-                b.point_at([0.62, 0.05, z]),
-                b.point_at([0.76, 0.05, z]),
+                b.point_at([0.624, 0.035, z]),
+                b.point_at([0.768, 0.035, z]),
                 0.026 * w,
                 6,
             ),

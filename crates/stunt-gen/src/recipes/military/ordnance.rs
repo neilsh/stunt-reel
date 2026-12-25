@@ -96,9 +96,10 @@ pub(super) fn bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         radius: [w / 2.0, h / 2.0],
     };
 
-    // 1. The body, widest just behind the middle.
+    // 1. The body, widest just behind the middle. Its end cap stands 0.005 of the length ahead
+    // of the tail fins' rear edges, so the two never share a plane.
     let stations = [
-        [0.0, 0.28],
+        [0.005, 0.28],
         [0.18, 0.62],
         [0.40, 0.96],
         [0.56, 1.0],
@@ -107,7 +108,7 @@ pub(super) fn bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     ];
     // The painted variants carry a long barrel with a blunt nose instead.
     let barrel = [
-        [0.0, 0.28],
+        [0.005, 0.28],
         [0.18, 0.62],
         [0.36, 0.92],
         [0.72, 0.94],
@@ -115,8 +116,21 @@ pub(super) fn bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.93, 0.50],
     ];
     let stations = if blunt { barrel } else { stations };
-    if let Some(body) = spindle(b, axle, &stations, sides) {
-        add_round(m, budget, body, paint);
+    let shoulder = if blunt { (0.62, 0.655) } else { (0.70, 0.735) };
+    let band_ink = if banded {
+        trim
+    } else if red_fins {
+        swatch::BLACK.lighter(0.12)
+    } else {
+        swatch::OCHRE
+    };
+    let mut bands: Vec<([f32; 2], Colour)> = vec![([shoulder.0, shoulder.1], band_ink)];
+    if blunt {
+        bands.push(([0.80, 0.84], trim));
+    }
+    if let Some(body) = spindle(b, axle, &with_bands(&stations, &bands), sides) {
+        let colours = band_colours(&body, &|p| share_of(b, 2, p[2]), paint, &bands);
+        add_painted_round(m, budget, body, colours);
     }
 
     // 2. The four tail fins, a + cross reaching the ring.
@@ -141,35 +155,18 @@ pub(super) fn bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
 
-    // 3. The tail ring round the fin tips, and 4. the band at the shoulder.
+    // 3. The tail ring round the fin tips. The shoulder band is painted into the body above.
     let ring_ink = if red_fins {
         trim.darker(0.35)
     } else {
         swatch::BLACK.lighter(0.12)
     };
-    let band_ink = if banded {
-        trim
-    } else if red_fins {
-        swatch::BLACK.lighter(0.12)
-    } else {
-        swatch::OCHRE
-    };
-    let shoulder = if blunt {
-        (0.62, 0.655, 0.945, 0.945)
-    } else {
-        (0.70, 0.735, 0.915, 0.885)
-    };
-    for (z0, z1, r0, r1, ink) in [
-        (0.01, 0.11, 0.97, 0.97, ring_ink),
-        (shoulder.0, shoulder.1, shoulder.2, shoulder.3, band_ink),
-    ] {
-        let rings = [
-            ring(axle, at(b, 2, z0), r0, sides),
-            ring(axle, at(b, 2, z1), r1, sides),
-        ];
-        if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-            add_round(m, budget, band.two_sided(), ink);
-        }
+    let rings = [
+        ring(axle, at(b, 2, 0.01), 0.97, sides),
+        ring(axle, at(b, 2, 0.11), 0.97, sides),
+    ];
+    if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
+        add_round(m, budget, band.two_sided(), ring_ink);
     }
 
     // 5. The nose tip and the fuze on it, or a fuze spike with its arming vane and two lugs.
@@ -188,7 +185,6 @@ pub(super) fn bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
 /// The blunt bomb's front end: a fuze spike with a four-bladed arming vane, and two suspension
 /// lugs on its back.
 fn blunt_nose(p: &Params, b: Box3, axle: Axle, budget: &mut Budget, m: &mut Model) {
-    let (_, trim) = colours(p);
     let [cx, cy] = axle.centre;
     let [rx, ry] = axle.radius;
     let vane_ink = if has(p, Feature::Banded) {
@@ -196,15 +192,8 @@ fn blunt_nose(p: &Params, b: Box3, axle: Axle, budget: &mut Budget, m: &mut Mode
     } else {
         swatch::BLACK.lighter(0.12)
     };
-    // 1. A painted ring where the nose starts to close.
-    let rings = [
-        ring(axle, at(b, 2, 0.80), 0.90, ROUND_SIDES),
-        ring(axle, at(b, 2, 0.84), 0.865, ROUND_SIDES),
-    ];
-    if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-        add_round(m, budget, band.two_sided(), trim);
-    }
-    // 2. The spike.
+    // The ring where the nose starts to close is painted into the body in `bomb`.
+    // 1. The spike.
     if let Some(spike) = spindle(b, axle, &[[0.93, 0.12], [1.0, 0.08]], 8) {
         add(m, budget, spike, swatch::BLACK);
     }
@@ -244,16 +233,15 @@ fn upright_bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         Solid::loft(&rings, caps, SideShading::Smooth).ok()
     };
 
-    // 1. The casing and its pointed nose.
-    if let Some(casing) = loft(&[[0.02, 0.50], [0.09, 0.66], [0.74, 0.66]], Caps::Both) {
-        add_round(m, budget, casing, paint);
+    // 1. The casing, with the collar under the nose painted into it, and its pointed nose.
+    let bands: Vec<([f32; 2], Colour)> = vec![([0.70, 0.73], swatch::OCHRE)];
+    let stations = with_bands(&[[0.02, 0.50], [0.09, 0.66], [0.74, 0.66]], &bands);
+    if let Some(casing) = loft(&stations, Caps::Both) {
+        let colours = band_colours(&casing, &|p| share_of(b, 1, p[1]), paint, &bands);
+        add_painted_round(m, budget, casing, colours);
     }
     if let Some(nose) = loft(&[[0.74, 0.66], [0.88, 0.40], [1.0, 0.0]], Caps::Both) {
         add_round(m, budget, nose, paint.darker(0.15));
-    }
-    // 2. The collar under the nose.
-    if let Some(collar) = loft(&[[0.70, 0.69], [0.73, 0.69]], Caps::Neither) {
-        add_round(m, budget, collar.two_sided(), swatch::OCHRE);
     }
     // 3. Four fins it stands on.
     for angle in [0.0f32, 90.0, 180.0, 270.0] {
@@ -336,13 +324,17 @@ pub(super) fn cruise_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut M
         centre: [cx, cy],
         radius: [radius, radius],
     };
-    let z = |share: f32| at(b, 2, share);
+    // Length shares run 0.04 past the tail to the nose, remapped into the box.
+    let z = |share: f32| at(b, 2, (share + 0.04) / 1.04);
 
-    // 1-2. The fuselage and the rounded nose.
-    if let Some(body) = spindle(b, axle, &[[0.0, 0.74], [0.09, 1.0], [0.84, 1.0]], sides) {
-        add_round(m, budget, body, paint);
+    // 1-2. The fuselage, its dark collar painted into it, and the rounded nose.
+    let bands: Vec<([f32; 2], Colour)> = vec![([0.8125, 0.8413], swatch::BLACK.lighter(0.12))];
+    let stations = with_bands(&[[0.0385, 0.74], [0.125, 1.0], [0.846, 1.0]], &bands);
+    if let Some(body) = spindle(b, axle, &stations, sides) {
+        let colours = band_colours(&body, &|p| share_of(b, 2, p[2]), paint, &bands);
+        add_painted_round(m, budget, body, colours);
     }
-    let dome = [[0.84, 1.0], [0.91, 0.90], [0.97, 0.62], [1.0, 0.22]];
+    let dome = [[0.846, 1.0], [0.913, 0.90], [0.971, 0.62], [1.0, 0.22]];
     if let Some(nose) = spindle(b, axle, &dome, sides) {
         add_round(m, budget, nose, trim);
     }
@@ -395,27 +387,24 @@ pub(super) fn cruise_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut M
         }
     }
 
-    // 5. A dark band behind the nose.
-    let collar = [
-        ring(axle, z(0.805), 1.03, sides),
-        ring(axle, z(0.835), 1.03, sides),
-    ];
-    if let Ok(band) = Solid::loft(&collar, Caps::Neither, SideShading::Smooth) {
-        add_round(m, budget, band.two_sided(), swatch::BLACK.lighter(0.12));
-    }
-
-    // 6. The intake under the belly.
-    if let Some(intake) = b.part([0.46, 0.0, 0.30], [0.54, 0.22, 0.48]) {
+    // 5. The intake under the belly.
+    if let Some(intake) = b.part([0.46, 0.0, 0.327], [0.54, 0.22, 0.5]) {
         add_box(m, budget, intake, swatch::BLACK.lighter(0.12));
     }
 
-    // 7. The exhaust nozzle at the tail.
-    if let Some(nozzle) = spindle(b, axle, &[[-0.035, 0.66], [0.01, 0.50]], sides) {
-        add_round(m, budget, nozzle, swatch::BLACK);
-    }
-    // The glow inside it.
-    if let Some(glow) = spindle(b, axle, &[[-0.04, 0.34], [-0.03, 0.34]], sides) {
-        add(m, budget, glow, swatch::OCHRE);
+    // 6. The exhaust nozzle at the tail, its glow painted on its end.
+    if let Some(nozzle) = spindle(b, axle, &[[0.0, 0.66], [0.048, 0.50]], sides) {
+        let mut piece = Model::new();
+        let free = &mut Budget(u32::MAX);
+        add_round(&mut piece, free, nozzle, swatch::BLACK);
+        crate::parts::mark::on_points(
+            &ring(axle, at(b, 2, 0.0), 0.34, sides),
+            [0.0, 0.0, -1.0],
+            0.002,
+            swatch::OCHRE,
+        )
+        .lay(&mut piece, free);
+        m.try_add(budget, piece);
     }
 }
 
@@ -445,7 +434,7 @@ fn missile_parts(p: &Params, b: Box3, axle: Axle) -> Vec<(Solid, Colour, bool)> 
     let z = |share: f32| at(b, 2, share);
     let mut out = Vec::new();
     let body = [[0.03, CASING * 0.8], [0.08, CASING], [0.80, CASING]];
-    if let Some(body) = spindle(b, axle, &body, 8) {
+    if let Some(body) = spindle(b, axle, &with_bands(&body, &missile_bands(p)), 8) {
         out.push((body, paint, true));
     }
     let nose = [[0.80, CASING], [0.91, CASING * 0.62], [1.0, 0.0]];
@@ -484,15 +473,6 @@ fn missile_parts(p: &Params, b: Box3, axle: Axle) -> Vec<(Solid, Colour, bool)> 
             }
         }
     }
-    for (z0, share) in [(0.50, CASING * 1.04), (0.76, CASING * 1.04)] {
-        let rings = [
-            ring(axle, z(z0), share, 8),
-            ring(axle, z(z0 + 0.025), share, 8),
-        ];
-        if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-            out.push((band.two_sided(), swatch::BLACK.lighter(0.12), true));
-        }
-    }
     out
 }
 
@@ -503,7 +483,7 @@ fn homing_parts(p: &Params, b: Box3, axle: Axle) -> Vec<(Solid, Colour, bool)> {
     let z = |share: f32| at(b, 2, share);
     let mut out = Vec::new();
     let body = [[0.0, CASING * 0.8], [0.05, CASING], [0.92, CASING]];
-    if let Some(body) = spindle(b, axle, &body, 8) {
+    if let Some(body) = spindle(b, axle, &with_bands(&body, &missile_bands(p)), 8) {
         out.push((body, paint, true));
     }
     let banded = has(p, Feature::Banded);
@@ -546,20 +526,6 @@ fn homing_parts(p: &Params, b: Box3, axle: Axle) -> Vec<(Solid, Colour, bool)> {
                     out.push((solid, ink, false));
                 }
             }
-        }
-    }
-    let bands: &[(f32, Colour)] = if banded {
-        &[(0.30, trim), (0.55, trim), (0.80, trim)]
-    } else {
-        &[(0.72, swatch::OCHRE), (0.40, swatch::BLACK.lighter(0.12))]
-    };
-    for &(z0, ink) in bands {
-        let rings = [
-            ring(axle, z(z0), CASING * 1.04, 8),
-            ring(axle, z(z0 + 0.04), CASING * 1.04, 8),
-        ];
-        if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
-            out.push((band.two_sided(), ink, true));
         }
     }
     out
@@ -622,7 +588,7 @@ fn cross_fins(
 /// The casings are a pale shade of the paint; the nose and fins take the trim.
 fn staged_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let w = b.width();
-    let radius = w / 2.0;
+    let radius = 0.651 * w;
     let centre = b.point_at([0.5, 0.5, 0.0]);
     let axle = Axle {
         centre: [centre[0], centre[1]],
@@ -633,19 +599,25 @@ fn staged_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     for (stations, sides, ink) in [
         (&[[0.11, 0.26], [0.14, 0.32], [0.37, 0.32]][..], 12, pale),
         (&[[0.37, 0.32], [0.40, 0.20]][..], 12, swatch::NAVY_GREY),
-        (&[[0.50, 0.17], [0.88, 0.17]][..], 12, pale),
         (&[[0.88, 0.172], [0.95, 0.10], [1.0, 0.0]][..], 12, trim),
     ] {
         if let Some(part) = spindle(b, axle, stations, sides) {
             add_round(m, budget, part, ink);
         }
     }
+    // The sustainer, with its dark band painted into it.
+    let bands: Vec<([f32; 2], Colour)> = vec![([0.56, 0.60], swatch::BLACK.lighter(0.12))];
+    let stations = with_bands(&[[0.50, 0.17], [0.88, 0.17]], &bands);
+    if let Some(body) = spindle(b, axle, &stations, 12) {
+        let colours = band_colours(&body, &|p| share_of(b, 2, p[2]), pale, &bands);
+        add_painted_round(m, budget, body, colours);
+    }
     // The open interstage: four struts from the booster to the sustainer.
-    for (x, y) in [(0.62, 0.50), (0.38, 0.50), (0.50, 0.62), (0.50, 0.38)] {
+    for (x, y) in [(0.656, 0.50), (0.344, 0.50), (0.50, 0.656), (0.50, 0.344)] {
         let strut = super::armour::round_bar(
             b.point_at([x, y, 0.39]),
             b.point_at([0.5 + 0.5 * (x - 0.5), 0.5 + 0.5 * (y - 0.5), 0.51]),
-            0.035 * w,
+            0.046 * w,
             4,
         );
         add_round(m, budget, strut, swatch::NAVY_GREY);
@@ -657,29 +629,26 @@ fn staged_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         b,
         [0.76, 0.86],
         [0.76, 0.79],
-        0.24,
+        0.312,
         trim.lighter(0.35),
     );
     // Four lattice fins round the booster's tail: a frame and a cross bar each.
     for (sx, sy) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)] {
         let at = |r: f32, z: f32| b.point_at([0.5 + sx * r, 0.5 + sy * r, z]);
         for (from, to) in [
-            (at(0.10, 0.15), at(0.36, 0.15)),
-            (at(0.10, 0.27), at(0.36, 0.27)),
-            (at(0.36, 0.15), at(0.36, 0.27)),
-            (at(0.23, 0.15), at(0.23, 0.27)),
-            (at(0.10, 0.21), at(0.36, 0.21)),
+            (at(0.13, 0.15), at(0.469, 0.15)),
+            (at(0.13, 0.27), at(0.469, 0.27)),
+            (at(0.469, 0.15), at(0.469, 0.27)),
+            (at(0.30, 0.15), at(0.30, 0.27)),
+            (at(0.13, 0.21), at(0.469, 0.21)),
         ] {
             add(
                 m,
                 budget,
-                solid::rod(from, to, 0.024 * w, 4),
+                solid::rod(from, to, 0.031 * w, 4),
                 trim.lighter(0.35),
             );
         }
-    }
-    if let Some(band) = spindle(b, axle, &[[0.56, 0.19], [0.60, 0.19]], 12) {
-        add_round(m, budget, band, swatch::BLACK.lighter(0.12));
     }
     if has(p, Feature::Flame) {
         let tongues = [
@@ -708,28 +677,34 @@ pub(super) fn missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         staged_missile(p, b, budget, m);
         return;
     }
-    let centre = b.point_at([0.5, 0.5, 0.5]);
+    let tilted = has(p, Feature::Pitched);
+    let centre = b.point_at(if tilted {
+        [0.5, 0.6485, 0.525]
+    } else {
+        [0.5, 0.5, 0.5]
+    });
     let [w, h, l] = b.size();
     let radius = w / 2.0;
     let axle = Axle {
         centre: [centre[0], centre[1]],
         radius: [radius, radius],
     };
-    let tilt = if has(p, Feature::Pitched) {
-        (0.72 * h).atan2(l)
-    } else {
-        0.0
-    };
-    // With a flame the casing gives up the tail of the box to it.
+    let tilt = if tilted { (0.590 * h).atan2(l) } else { 0.0 };
+    // With a flame the casing gives up the tail of the box to it; a pitched missile is built
+    // round over 0.99 of the length about its centre, then turned.
     let flame = has(p, Feature::Flame);
     let casing = if flame {
         b.part([0.0, 0.0, 0.14], [1.0, 1.0, 1.0]).unwrap_or(b)
+    } else if tilted {
+        Box3::from_min_max(
+            [b.min()[0], b.min()[1], centre[2] - 0.99 * l / 2.0],
+            [b.max()[0], b.max()[1], centre[2] + 0.99 * l / 2.0],
+        )
+        .unwrap_or(b)
     } else {
         b
     };
-    for (solid, ink, round) in missile_parts(p, casing, axle) {
-        add_piece(m, budget, pitched(solid, centre, tilt), ink, round);
-    }
+    add_missile(p, casing, axle, centre, tilt, budget, m);
 
     if flame {
         // A gold root at the nozzle drawing out to a red tip.
@@ -756,48 +731,163 @@ const FLAME_AMBER: u8 = 217;
 /// The lamp palette entry at the flame's tip.
 const FLAME_RED: u8 = 218;
 
+/// The bands painted into a missile's casing, as `(from, to, colour)` length shares: the plain
+/// missile's two dark bands, a flame missile's ochre and dark bands, or a banded missile's three
+/// trim bands.
+fn missile_bands(p: &Params) -> Vec<([f32; 2], Colour)> {
+    let (_, trim) = colours(p);
+    let dark = swatch::BLACK.lighter(0.12);
+    if !has(p, Feature::Flame) {
+        return vec![([0.50, 0.525], dark), ([0.76, 0.785], dark)];
+    }
+    if has(p, Feature::Banded) {
+        return vec![
+            ([0.30, 0.34], trim),
+            ([0.55, 0.59], trim),
+            ([0.80, 0.84], trim),
+        ];
+    }
+    vec![([0.72, 0.76], swatch::OCHRE), ([0.40, 0.44], dark)]
+}
+
+/// The radius share of `stations` at length share `share`, between the surrounding stations.
+fn share_at(stations: &[[f32; 2]], share: f32) -> f32 {
+    for (&[z0, r0], &[z1, r1]) in stations.iter().zip(stations.iter().skip(1)) {
+        if share >= z0 && share <= z1 {
+            return r0 + (r1 - r0) * (share - z0) / (z1 - z0);
+        }
+    }
+    0.0
+}
+
+/// `stations` with a station added at each edge of each band in `bands`, so the faces between a
+/// band's edges can be painted the band's colour in the one solid.
+fn with_bands(stations: &[[f32; 2]], bands: &[([f32; 2], Colour)]) -> Vec<[f32; 2]> {
+    let mut out: Vec<[f32; 2]> = stations.to_vec();
+    for (edge, _) in bands
+        .iter()
+        .flat_map(|&([lo, hi], ink)| [(lo, ink), (hi, ink)])
+    {
+        out.push([edge, share_at(stations, edge)]);
+    }
+    out.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    out
+}
+
+/// The per-face colours of `solid`: `base`, except faces lying wholly inside a band, their
+/// shares along the banded axis coming from `share_of_point`, take the band's colour.
+fn band_colours(
+    solid: &Solid,
+    share_of_point: &dyn Fn([f32; 3]) -> f32,
+    base: Colour,
+    bands: &[([f32; 2], Colour)],
+) -> Vec<[u8; 3]> {
+    solid
+        .faces
+        .iter()
+        .map(|face| {
+            let corners = solid.corners(*face);
+            let lo = corners
+                .iter()
+                .map(|p| share_of_point(*p))
+                .fold(f32::INFINITY, f32::min);
+            let hi = corners
+                .iter()
+                .map(|p| share_of_point(*p))
+                .fold(f32::NEG_INFINITY, f32::max);
+            bands
+                .iter()
+                .find(|&([s0, s1], _)| hi - lo > 1e-6 && lo >= s0 - 1e-5 && hi <= s1 + 1e-5)
+                .map_or(base.0, |&(_, ink)| ink.0)
+        })
+        .collect()
+}
+
+/// The share of `b`'s side along `axis` at the metre `v`.
+fn share_of(b: Box3, axis: usize, v: f32) -> f32 {
+    let [x0, y0, z0] = b.min();
+    let [w, h, l] = b.size();
+    match axis {
+        0 => (v - x0) / w,
+        1 => (v - y0) / h,
+        _ => (v - z0) / l,
+    }
+}
+
+/// Adds `solid`, painted face by face in `colours`, Gouraud-shaded, when `budget` can pay.
+fn add_painted_round(m: &mut Model, budget: &mut Budget, solid: Solid, colours: Vec<[u8; 3]>) {
+    let mut child = Model::new();
+    child.add_painted(solid, colours, Look::Gouraud);
+    m.try_add(budget, child);
+}
+
+/// Adds the pieces of `missile_parts` in `b` about `axle`, pitched by `tilt` about `centre`,
+/// the first piece (the casing) with its bands painted into it before the turn.
+fn add_missile(
+    p: &Params,
+    b: Box3,
+    axle: Axle,
+    centre: [f32; 3],
+    tilt: f32,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    for (index, (solid, ink, round)) in missile_parts(p, b, axle).into_iter().enumerate() {
+        if index == 0 {
+            let bands = missile_bands(p);
+            let colours = band_colours(&solid, &|p| share_of(b, 2, p[2]), ink, &bands);
+            add_painted_round(m, budget, pitched(solid, centre, tilt), colours);
+        } else {
+            add_piece(m, budget, pitched(solid, centre, tilt), ink, round);
+        }
+    }
+}
+
 /// The missile on its launcher: dark legs, a rail slab in trim, and the missile resting nose-up
 /// above it.
 pub(super) fn rail_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (_, trim) = colours(p);
     let dark = swatch::BLACK.lighter(0.18);
 
-    // 1. The missile.
-    let centre = b.point_at([0.5, 0.68, 0.5]);
+    // 1. The missile: built round over 0.966 of the length, then turned about its centre.
+    let centre = b.point_at([0.5, 0.645, 0.530]);
     let [w, h, l] = b.size();
-    let radius = 0.42 * w;
+    let radius = 0.40 * w;
     let axle = Axle {
         centre: [centre[0], centre[1]],
         radius: [radius, radius],
     };
-    let tilt = (0.42 * h).atan2(l);
-    for (solid, ink, round) in missile_parts(p, b, axle) {
-        add_piece(m, budget, pitched(solid, centre, tilt), ink, round);
-    }
+    let long = Box3::from_min_max(
+        [b.min()[0], b.min()[1], centre[2] - 0.966 * l / 2.0],
+        [b.max()[0], b.max()[1], centre[2] + 0.966 * l / 2.0],
+    )
+    .unwrap_or(b);
+    let tilt = (0.398 * h).atan2(l);
+    add_missile(p, long, axle, centre, tilt, budget, m);
 
     // 2. The launcher bed, the pedestal under it and four splayed legs.
-    if let Some(bed) = b.part([0.24, 0.24, 0.20], [0.76, 0.34, 0.70]) {
+    if let Some(bed) = b.part([0.222, 0.252, 0.239], [0.778, 0.344, 0.723]) {
         add_box(m, budget, bed, trim);
     }
     for (lo, hi) in [
-        ([0.22, 0.34, 0.24], [0.30, 0.40, 0.66]),
-        ([0.70, 0.34, 0.24], [0.78, 0.40, 0.66]),
+        ([0.200, 0.344, 0.278], [0.286, 0.399, 0.685]),
+        ([0.715, 0.344, 0.278], [0.800, 0.399, 0.685]),
     ] {
         if let Some(lip) = b.part(lo, hi) {
             add_box(m, budget, lip, trim.darker(0.2));
         }
     }
-    if let Some(column) = b.part([0.42, 0.04, 0.40], [0.58, 0.24, 0.52]) {
+    if let Some(column) = b.part([0.414, 0.069, 0.433], [0.586, 0.252, 0.550]) {
         add_box(m, budget, column, dark);
     }
     for foot in [
-        [0.04, 0.0, 0.46],
-        [0.96, 0.0, 0.46],
-        [0.5, 0.0, 0.98],
-        [0.5, 0.0, 0.02],
+        [0.008, 0.0348, 0.491],
+        [0.992, 0.0348, 0.491],
+        [0.5, 0.0348, 0.995],
+        [0.5, 0.0348, 0.065],
     ] {
         let leg = solid::rod(
-            b.point_at([0.5, 0.10, 0.46]),
+            b.point_at([0.5, 0.124, 0.491]),
             b.point_at(foot),
             0.035 * w,
             4,
@@ -806,8 +896,8 @@ pub(super) fn rail_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mod
     }
     // 3. The arm holding the missile.
     let arm = solid::rod(
-        b.point_at([0.5, 0.34, 0.52]),
-        b.point_at([0.5, 0.62, 0.56]),
+        b.point_at([0.5, 0.344, 0.550]),
+        b.point_at([0.5, 0.601, 0.589]),
         0.05 * w,
         4,
     );
@@ -824,7 +914,8 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
     let (paint, trim) = colours(p);
     let [cx, _, cz] = b.point_at([0.5, 0.0, 0.5]);
     let [w, _, d] = b.size();
-    let radius = [w / 2.0, d / 2.0];
+    let half = if has(p, Feature::Pit) { 0.541 } else { 0.5 };
+    let radius = [half * w, half * d];
     let y = |share: f32| at(b, 1, share);
     let loft = |stations: &[[f32; 2]], caps: Caps, sides: usize| {
         let rings: Vec<_> = stations
@@ -889,8 +980,16 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
                 add_round(m, budget, part, ink);
             }
         }
-    } else if let Some(body) = loft(&[[foot, casing], [shoulder, casing]], caps, 12) {
-        add_round(m, budget, body, paint);
+    } else {
+        let bands: Vec<([f32; 2], Colour)> = vec![
+            ([foot + 0.30, foot + 0.322], swatch::BLACK.lighter(0.12)),
+            ([shoulder - 0.09, shoulder - 0.068], swatch::OCHRE),
+        ];
+        let stations = with_bands(&[[foot, casing], [shoulder, casing]], &bands);
+        if let Some(body) = loft(&stations, caps, 12) {
+            let colours = band_colours(&body, &|p| share_of(b, 1, p[1]), paint, &bands);
+            add_painted_round(m, budget, body, colours);
+        }
     }
     // 2. The tube's mouth, the finless or staged tip, the fat missile's cone, or a blunt cap.
     if tube {
@@ -925,41 +1024,30 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             add_round(m, budget, nose, ink);
         }
     }
-    // 3. Bands round the casing; a finless missile's one trim band is part of its casing.
-    if !finless {
-        for (at, ink) in [
-            (shoulder - 0.09, swatch::OCHRE),
-            (foot + 0.30, swatch::BLACK.lighter(0.12)),
-        ] {
-            if let Some(band) = loft(
-                &[
-                    [at, casing * 0.99],
-                    [at, casing * 1.04],
-                    [at + 0.022, casing * 1.04],
-                    [at + 0.022, casing * 0.99],
-                ],
-                Caps::Neither,
-                12,
-            ) {
-                add_round(m, budget, band, ink);
-            }
-        }
-    }
+    // The bands round a finned casing are painted into it above; a finless missile's one trim
+    // band is a slice of its casing already.
     // 4. The nozzle under it, flared.
     let flare = if skirt { 0.62 } else { casing * 0.95 };
     if let Some(nozzle) = loft(&[[0.0, flare], [foot, casing * 0.6]], Caps::Both, 8) {
-        add_round(m, budget, nozzle, paint.darker(0.35));
-    }
-    // 5. The fat missile's exhaust throat, fins and skirt, or a cable raceway and grid fins.
-    if skirt {
-        if let Some(throat) = loft(&[[0.0, 0.26], [0.004, 0.26]], Caps::Both, 8) {
-            add(
-                m,
-                budget,
-                throat.map(|[x, y, z]| [x, y - 0.006, z]),
+        if skirt {
+            // The exhaust throat is painted on the nozzle's underside, in its own piece.
+            let mut piece = Model::new();
+            let free = &mut Budget(u32::MAX);
+            add_round(&mut piece, free, nozzle, paint.darker(0.35));
+            crate::parts::mark::on_points(
+                &level_ring([cx, cz], radius, y(0.0), 0.26, 8),
+                [0.0, -1.0, 0.0],
+                0.005,
                 swatch::OCHRE,
-            );
+            )
+            .lay(&mut piece, free);
+            m.try_add(budget, piece);
+        } else {
+            add_round(m, budget, nozzle, paint.darker(0.35));
         }
+    }
+    // 5. The fat missile's fins and skirt, or a cable raceway and grid fins.
+    if skirt {
         for angle in [0.0f32, 90.0, 180.0, 270.0] {
             let points = [
                 [casing * 0.8, y(0.0)],
@@ -988,14 +1076,19 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             grid_fins(p, b, [cx, cz], radius, casing, budget, m);
         }
     }
-    // 6. The pit.
-    if pit {
-        if let Some(slab) = loft(&[[0.0, 1.0], [0.004, 1.0]], Caps::Both, 8) {
-            add(m, budget, slab, swatch::BLACK);
-        }
-        if let Some(scorch) = loft(&[[0.0045, 0.78], [0.0065, 0.78]], Caps::Both, 8) {
-            add(m, budget, scorch, swatch::ROOF_BROWN.darker(0.45));
-        }
+    // 6. The pit, with the scorch painted on its floor in its own piece.
+    if pit && let Some(slab) = loft(&[[0.0, 1.0], [0.004, 1.0]], Caps::Both, 8) {
+        let mut piece = Model::new();
+        let free = &mut Budget(u32::MAX);
+        add(&mut piece, free, slab, swatch::BLACK);
+        crate::parts::mark::on_points(
+            &level_ring([cx, cz], radius, y(0.004), 0.78, 8),
+            [0.0, 1.0, 0.0],
+            0.002,
+            swatch::ROOF_BROWN.darker(0.45),
+        )
+        .lay(&mut piece, free);
+        m.try_add(budget, piece);
     }
 }
 
@@ -1043,7 +1136,7 @@ pub(super) fn bullet(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let [w, h, _] = b.size();
     let axle = Axle {
         centre: [cx, cy],
-        radius: [w / 2.0, h / 2.0],
+        radius: [0.577 * w, h / 2.0],
     };
     let rings: Vec<_> = [[0.0, 0.7], [0.15, 1.0], [0.6, 1.0], [1.0, 0.0]]
         .iter()
@@ -1066,7 +1159,7 @@ pub(super) fn mine(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
     let [cx, _, cz] = b.point_at([0.5, 0.0, 0.5]);
     let [w, _, d] = b.size();
-    let radius = [w / 2.0, d / 2.0];
+    let radius = [0.541 * w, 0.541 * d];
     let y = |share: f32| at(b, 1, share);
     let slab = |stations: &[[f32; 2]]| {
         let rings: Vec<_> = stations
