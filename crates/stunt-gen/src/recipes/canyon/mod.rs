@@ -125,9 +125,11 @@ impl Recipe for Canyon {
         };
         let mut rng = site.rng("rock");
         let mut budget = site.budget();
+        let mut whole = true;
         for piece in pieces(p.kind) {
-            m.try_add(&mut budget, piece.model(bounds, &mut rng));
+            whole &= piece.lay(bounds, &mut rng, &mut budget, m, whole);
         }
+        m.ground(GroundKind::Tarmac, |colour| colour == swatch::ROAD.0);
     }
 }
 
@@ -655,7 +657,16 @@ fn wall_tone(cosine: f32) -> Colour {
 }
 
 impl Piece {
-    /// The piece's model.
+    /// Adds the piece to `m`, when `budget` can pay for it, and says whether it did. A road is
+    /// only painted when `whole`: every piece before it, one of which it lies on, is there.
+    fn lay(self, b: Box3, rng: &mut Rng, budget: &mut Budget, m: &mut Model, whole: bool) -> bool {
+        match self {
+            Self::Road(pr, qr, h) => whole && roads::road(m, budget, b, pr, qr, h),
+            _ => m.try_add(budget, self.model(b, rng)),
+        }
+    }
+
+    /// The piece's own solids; a road has none, being painted on the others.
     fn model(self, b: Box3, rng: &mut Rng) -> Model {
         match self {
             Self::Mesa(cuts) => mesa(b, cuts, rng),
@@ -668,7 +679,7 @@ impl Piece {
             Self::Stones(stones) => features::stones(b, stones, rng),
             Self::Block(pts) => roads::block_piece(b, &pts, rng),
             Self::Sill(pts) => roads::sill(b, &pts, rng),
-            Self::Road(pr, qr, h) => roads::road(b, pr, qr, h),
+            Self::Road(..) => Model::new(),
             Self::Peak(outline, apex, profile) => roads::peak(b, outline, apex, profile, rng),
             Self::Dam => roads::dam(b, rng),
         }
@@ -1306,7 +1317,8 @@ mod tests {
                     "{kind:?} road not level: {ys:?}"
                 );
             }
-            assert_eq!(roads, 2, "{kind:?} road triangles");
+            assert!(roads >= 2, "{kind:?} road triangles");
+            assert_eq!(roads, mesh.decals, "{kind:?} roads are decals");
         }
     }
 
@@ -1621,7 +1633,11 @@ mod tests {
                 triangles(kind, 2),
                 "{kind:?}: the seed changes nothing"
             );
-            for piece in pieces(kind) {
+            // A road is painted on the others, so it has no geometry of its own.
+            for piece in pieces(kind)
+                .iter()
+                .filter(|piece| !matches!(piece, Piece::Road(..)))
+            {
                 // Each piece alone: the middle of its plan and its height.
                 let [one, two] = [1, 2].map(|seed| {
                     let m = piece.model(b, &mut Rng::new(seed, "rock"));

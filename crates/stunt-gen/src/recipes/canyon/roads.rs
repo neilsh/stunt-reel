@@ -1,4 +1,4 @@
-//! Sand mesas, roads and tunnels: hexahedron blocks, level road quads and pointed peaks.
+//! Sand mesas, roads and tunnels: hexahedron blocks, the roads painted on them and pointed peaks.
 
 use super::features::Stone;
 use super::{Piece, TOP, point, rock};
@@ -126,31 +126,31 @@ pub(super) fn block_piece(b: Box3, pts: &[[f32; 3]; 8], rng: &mut Rng) -> Model 
     block(b, pts, None, rng)
 }
 
-/// A level road quad: `p` from `pr`, `q` from `qr`, at height `h`.
-pub(super) fn road(b: Box3, pr: [f32; 2], qr: [f32; 2], h: f32) -> Model {
-    let mut model = Model::new();
+/// Paints a road on the level faces of `m` over these `p` and `q` ranges at height `h`.
+pub(super) fn road(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    pr: [f32; 2],
+    qr: [f32; 2],
+    h: f32,
+) -> bool {
     let [p0, p1] = pr;
     let [q0, q1] = qr;
-    let quad = [
-        point(b, p0, q0, h),
-        point(b, p1, q0, h),
-        point(b, p1, q1, h),
-        point(b, p0, q1, h),
-    ];
-    add_flat(
-        [quad[0], quad[1], quad[2]],
-        [0.0, 1.0, 0.0],
-        swatch::ROAD,
-        &mut model,
-    );
-    add_flat(
-        [quad[0], quad[2], quad[3]],
-        [0.0, 1.0, 0.0],
-        swatch::ROAD,
-        &mut model,
-    );
-    model.ground(GroundKind::Tarmac, |colour| colour == swatch::ROAD.0);
-    model
+    let o = point(b, p0, q0, h);
+    let to = |end: [f32; 3]| {
+        let [x, y, z] = end;
+        let [ox, oy, oz] = o;
+        [x - ox, y - oy, z - oz]
+    };
+    let frame = FaceFrame {
+        o,
+        u: to(point(b, p1, q0, h)),
+        v: to(point(b, p0, q1, h)),
+    };
+    let [_, height, _] = b.size();
+    let ring = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    m.try_decal(budget, &frame, 0.002 * height, &ring, swatch::ROAD)
 }
 
 /// Whether the plan outline `outline` is convex (collinear corners allowed).
@@ -345,7 +345,7 @@ pub(super) const MESA_RAMP: &[Piece] = &[
     Piece::Block(MR_STEP),
     Piece::Block(MR_CAP),
     Piece::Block(MR_APRON),
-    Piece::Road([0.37, 0.63], [0.0, 0.2], 0.635),
+    Piece::Road([0.37, 0.63], [0.0, 0.2], 0.63),
     Piece::Stones(&[
         Stone {
             at: [0.14, 0.55],
@@ -390,7 +390,7 @@ pub(super) const MESA_RAMP_TURNED: &[Piece] = &[
     Piece::Block(turn_block(MR_STEP)),
     Piece::Block(turn_block(MR_CAP)),
     Piece::Block(turn_block(MR_APRON)),
-    Piece::Road([0.37, 0.63], [0.8, 1.0], 0.635),
+    Piece::Road([0.37, 0.63], [0.8, 1.0], 0.63),
     Piece::Stones(&[
         Stone {
             at: [0.86, 0.45],
@@ -472,7 +472,7 @@ pub(super) const MESA_STEP: &[Piece] = &[
         [0.66, 1.0, 0.48],
         [0.66, 0.0, 0.48],
     ]),
-    Piece::Road([0.18, 0.50], [0.0, 1.0], 0.485),
+    Piece::Road([0.18, 0.48], [0.0, 1.0], 0.48),
     Piece::Stones(&[
         Stone {
             at: [0.58, 0.85],
@@ -520,7 +520,18 @@ pub(super) const SHELF: &[Piece] = &[
         [0.31, 0.95, 0.48],
         [0.31, 0.05, 0.48],
     ]),
-    Piece::Road([0.30, 0.47], [0.0, 1.0], 0.485),
+    // The deck of the bridge to the ramp, and the road on it.
+    Piece::Sill([
+        [0.30, 0.0, 0.44],
+        [0.30, 1.0, 0.44],
+        [0.48, 1.0, 0.44],
+        [0.48, 0.0, 0.44],
+        [0.30, 0.0, 0.48],
+        [0.30, 1.0, 0.48],
+        [0.48, 1.0, 0.48],
+        [0.48, 0.0, 0.48],
+    ]),
+    Piece::Road([0.32, 0.47], [0.0, 1.0], 0.48),
 ];
 
 /// `pass` pieces.
@@ -555,7 +566,7 @@ pub(super) const PASS: &[Piece] = &[
         [1.0, 0.55, 0.0],
         [1.0, 0.45, 0.0],
     ]),
-    Piece::Road([0.40, 0.66], [0.0, 1.0], 0.735),
+    Piece::Road([0.40, 0.66], [0.0, 1.0], 0.73),
 ];
 
 /// The bored mountain's blocks along `p`.
@@ -628,7 +639,7 @@ pub(super) const BORED_WEST: &[Piece] = &[
     Piece::Block(BW_OVER),
     Piece::Block(BW_SHOULDER),
     Piece::Block(BW_LONG),
-    Piece::Road([0.28, 0.45], [0.5, 1.0], 0.665),
+    Piece::Road([0.28, 0.45], [0.5, 1.0], 0.66),
 ];
 /// `bored_west` turned.
 pub(super) const BORED_EAST: &[Piece] = &[
@@ -638,7 +649,7 @@ pub(super) const BORED_EAST: &[Piece] = &[
     Piece::Block(turn_block(BW_OVER)),
     Piece::Block(turn_block(BW_SHOULDER)),
     Piece::Block(turn_block(BW_LONG)),
-    Piece::Road([0.55, 0.72], [0.0, 0.5], 0.665),
+    Piece::Road([0.55, 0.72], [0.0, 0.5], 0.66),
 ];
 
 /// `bored_hill` pieces.
