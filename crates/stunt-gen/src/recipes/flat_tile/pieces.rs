@@ -4,7 +4,7 @@
 //! cuts. Every number is in 48ths of a side, `x` first; a point is `x,z`.
 //! Painting onto a canvas cuts each later piece out of the ones under it, so no two faces
 //! overlap. The strings are the legacy ones except where `data/open/props/README.md` says a row
-//! was placed again by eye; the side spans are the legacy ones.
+//! was placed again by eye.
 
 use super::plans::Drawing;
 use crate::prelude::*;
