@@ -1256,6 +1256,7 @@ fn rim_face(plate: Plate, symbol: Pictogram) -> (Colour, Colour) {
         (Plate::Diamond, Pictogram::Bus) | (Plate::Shield, _) => (SIGN_WHITE, swatch::DARK_BLUE),
         (Plate::Diamond, _) => (swatch::BLACK, swatch::YELLOW),
         (Plate::Circle, Pictogram::NoEntry) => (swatch::RED, swatch::RED),
+        (Plate::Circle, Pictogram::NoUturn) => (SIGN_WHITE, SIGN_WHITE),
         (Plate::Dome, _) => (SIGN_WHITE, swatch::GREEN),
         _ => (swatch::BLACK, SIGN_WHITE),
     }
@@ -1376,16 +1377,10 @@ fn add_turn_right(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMa
     );
 }
 
-/// The white bar across a red plate, with blocks above and below standing for its words.
+/// The single white bar across a red plate.
 fn add_no_entry(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
-    for (u, v) in [
-        ([-0.8f32, 0.8], [-0.17f32, 0.17]),
-        ([-0.52, -0.08], [0.34, 0.58]),
-        ([0.06, 0.56], [0.34, 0.58]),
-        ([-0.52, 0.52], [-0.58, -0.34]),
-    ] {
-        add_mark_quad(bounds, budget, m, (u, v), map, SIGN_WHITE);
-    }
+    let bar = ([-0.8, 0.8], [-0.17, 0.17]);
+    add_mark_quad(bounds, budget, m, bar, map, SIGN_WHITE);
 }
 
 fn add_no_uturn(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
