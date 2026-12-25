@@ -2,7 +2,7 @@
 title: "Combine the PLAYONE island layout with open models"
 started: 2026-12-07
 issue: 1928
-outcome: ""
+outcome: "films with no .ALL play on the kit island with open models (#1940 and later)"
 ---
 
 # Combine the PLAYONE island layout with open models
@@ -11,7 +11,8 @@ Plan: [`plan.md`](plan.md).
 
 ## Handoff
 
-All six decisions are made (plan, 2026-12-07); steps 1 to 6 are done, steps 7 to 10 are next.
+All six decisions are made (plan, 2026-12-07); steps 1 to 6 are done.
+#1928 closed on 2026-12-23, and further model work is tracked outside this folder.
 
 Step 1 (2026-12-07, code read, not run): beside shape geometry, a render takes sprite cels, the smoke cels `0x1F11`-`0x1F14`, explosion cels and `SMOKE.BIN` (shape `0x3A80`) from the `.ALL` or `RES` tree.
 Palette, sky and fonts do not come from it.
@@ -39,7 +40,7 @@ LOD, CTRY on lavapipe, release build, 336 frames (`--frame-step 4`, `--report-ti
 Review stills (not committed): `/mnt/project-files/1928-open-models/step5/` (CTRY forced, BOMB, ARMYATTK, AIRWAR, three ticks each at a quarter, half and three quarters).
 Seen in them: barns and buildings as crimson and grey boxes, flat pieces mostly hidden in the ground, one ARMYATTK frame inside a box; models replace boxes family by family in steps 7 and 8.
 `shape-views --open-models` now draws every shape as the kit path does (a `props.toml` row, else its `shapes.csv` box lifted as scenery), for the family contact sheets.
-Open from step 5: separating contact misses into loader bugs and box-extent errors by running CTRY and INTRO with the kit's own `.ALL` (plan, measuring item 2) is not done.
+Open from step 5: separating contact misses into loader bugs and box-extent errors by running CTRY and INTRO with the kit's own `.ALL` (plan, measuring item 2) is not done, and no issue was filed for it.
 
 Step 7, buildings, town blocks, towers and masts (2026-12-07): 169 of the 171 `building`, `town block` and `tower and mast` ids now draw a model; 0x04D9 (a domed stand) waits for the stadium family, and 0x0729 has no vertices, so it has no box and draws nothing.
 Each id was tagged by style from a `shape-views` picture (scratch, not committed): Kenney City Commercial, Industrial and Suburban models where one is within the plan's 1.5 times proportion guard (29 ids, worst pair of axes 1.49; worst axis against the mean stretch: long 1.20, height 1.25, short 1.22), otherwise a new `generator` in `open_model_gen.rs`: `building:{flat,gable,tower}:<colour>`, `hangar:curved:<colour>`, `tower:{control,castle,water,bridge}`, `church`, `lot:house`, `town_block:0`–`7` (a seeded 3 by 3 block of separate buildings, one full height), `pylon`, `wires`, `billboard`.
