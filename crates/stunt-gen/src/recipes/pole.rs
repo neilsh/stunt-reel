@@ -540,7 +540,7 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
     m.try_add(
         budget,
-        post([cx, y0, cz], 0.80 * height, 0.06 * min_side, LANTERN_DARK),
+        post([cx, y0, cz], 0.82 * height, 0.06 * min_side, LANTERN_DARK),
     );
     let bar_half = 0.03 * min_side;
     let bar_lo = at(bounds, [0.083, 0.78, 0.5]);
@@ -1187,12 +1187,12 @@ fn utility_pole(bounds: Box3, budget: &mut Budget, m: &mut Model, transformer: b
         );
     }
     if transformer {
-        let radius = 0.12 * width;
         let box_w = 0.24 * width;
         let y_lo = at(bounds, [0.5, 0.62, 0.5])[1];
         let y_hi = at(bounds, [0.5, 0.74, 0.5])[1];
         let z_half = 0.07 * length;
-        let wanted_z = cz - pole_half - radius;
+        // Sunk half a pole radius into the post, so the drum touches it.
+        let wanted_z = cz - 0.5 * pole_half - z_half;
         let z_min = bounds.min()[2] + z_half;
         let z_max = bounds.max()[2] - z_half;
         let z_centre = if z_min <= z_max {
@@ -1561,7 +1561,7 @@ mod tests {
         let size = [0.3, 0.3, 0.3];
         let mesh = build_row(Pole::NAME, toml_row(SIGNAL_HEAD_ROW), &site(size, 1803))
             .expect("signal head builds");
-        let (lo, hi) = mesh_bounds(&mesh);
+        let (lo, hi) = crate::fit::face_bounds(&mesh);
         for axis in 0..3 {
             let want_lo = if axis == 1 { 0.0 } else { -size[axis] / 2.0 };
             let want_hi = if axis == 1 { size[1] } else { size[axis] / 2.0 };

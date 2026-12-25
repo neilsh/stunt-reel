@@ -2528,7 +2528,7 @@ mod tests {
         assert!(last(swatch::RED) > last(swatch::BLACK));
     }
 
-    /// A pictogram is paint: every one of its corners is on the plate's front, which is the box's.
+    /// A pictogram is paint: the sign draws it as decals, not as solids.
     #[test]
     fn a_road_signs_pictogram_is_decals_on_the_plate() {
         let size = [0.54f32, 1.22, 0.09];

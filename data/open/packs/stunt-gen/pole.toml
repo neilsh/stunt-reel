@@ -1,6 +1,6 @@
 [off_size.thin_arms]
 reason = "A crossarm is thinner than the box it sweeps."
-z = [0.44, 0.69]
+z = [0.44, 0.45]
 
 [[recipe]]
 id = 0x0316                    # far version of 0x0318

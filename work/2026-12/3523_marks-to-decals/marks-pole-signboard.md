@@ -20,6 +20,7 @@ Sized and marked together in #3549.
 | signboard `notice` | panel and word bars | painted on the frame |
 | signboard `gantry` | green panels | painted on the board |
 | signboard `airport_sign` | green faces, aeroplane and arrow | painted on the board |
+| signboard `airport_sign` | posts | raised: the posts the board stands on |
 | signboard `ferry` | blue panel and the car ferry pictogram | painted on the board |
 | signboard `call_box` | blue faces, handsets and the dark recess | painted |
 | signboard `call_box` | housing, hood and cap | raised: a box, its hood and a roof |
