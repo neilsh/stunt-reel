@@ -6,6 +6,8 @@ use serde::Deserialize;
 use crate::prelude::*;
 use crate::solid::{SideShading, facing, rod};
 
+mod camo;
+
 /// The tent recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Tent;
@@ -28,8 +30,10 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Feature {
-    /// End poles, guy lines and folded-back door flaps on a ridge tent.
+    /// End poles and guy lines on a ridge tent, and door flaps on a plain one.
     Guys,
+    /// Faceted camouflage cloth on a ridge tent.
+    Camo,
 }
 
 /// The two cloths of a pavilion's panels.
@@ -561,6 +565,15 @@ impl Recipe for Tent {
         let cx = Cx { b };
         let mut budget = site.budget();
         match p.kind {
+            Kind::Ridge if p.features.contains(&Feature::Camo) => {
+                camo::build(
+                    cx,
+                    p.features.contains(&Feature::Guys),
+                    site,
+                    &mut budget,
+                    m,
+                );
+            }
             Kind::Ridge => ridge(cx, p.features.contains(&Feature::Guys), &mut budget, m),
             Kind::Pavilion => pavilion(cx, p.stripes.unwrap_or(Stripes::RedWhite), &mut budget, m),
             Kind::BigTop => big_top(cx, &mut budget, m),
@@ -572,6 +585,9 @@ impl Recipe for Tent {
     fn check(p: &Params) -> Result<(), RecipeError> {
         if p.features.contains(&Feature::Guys) && p.kind != Kind::Ridge {
             return Err(RecipeError::invalid("guy lines are only for a ridge tent"));
+        }
+        if p.features.contains(&Feature::Camo) && p.kind != Kind::Ridge {
+            return Err(RecipeError::invalid("camouflage is only for a ridge tent"));
         }
         if p.stripes.is_some() && p.kind != Kind::Pavilion {
             return Err(RecipeError::invalid("stripes are only for a pavilion"));
@@ -598,6 +614,10 @@ mod tests {
             recipe_case("guyed-ridge", r#"{ kind = "ridge", features = ["guys"] }"#),
             recipe_case("plain-ridge", r#"{ kind = "ridge" }"#),
             recipe_case(
+                "camo-ridge",
+                r#"{ kind = "ridge", features = ["camo", "guys"] }"#,
+            ),
+            recipe_case(
                 "pavilion",
                 r#"{ kind = "pavilion", stripes = "red_white" }"#,
             ),
@@ -617,6 +637,7 @@ mod tests {
             &[
                 (16, 8),
                 (6, 0),
+                (110, 0),
                 (88, 0),
                 (88, 0),
                 (87, 0),
@@ -672,6 +693,7 @@ mod tests {
         for (kind, features, stripes) in [
             (Kind::Tipi, vec![Feature::Guys], None),
             (Kind::Ridge, Vec::new(), Some(Stripes::RedWhite)),
+            (Kind::Tipi, vec![Feature::Camo], None),
         ] {
             let params = Params {
                 kind,
@@ -680,5 +702,16 @@ mod tests {
             };
             assert!(Tent::check(&params).is_err(), "{params:?}");
         }
+    }
+
+    #[test]
+    fn the_camo_tent_draws_every_piece_at_its_own_budget() {
+        let row = r#"{ kind = "ridge", features = ["camo", "guys"] }"#;
+        let tris = |budget| {
+            row_mesh::<Tent>(row, [1.44, 1.2, 1.68], 0, budget)
+                .triangles
+                .len()
+        };
+        assert_eq!(tris(1100), tris(100_000));
     }
 }

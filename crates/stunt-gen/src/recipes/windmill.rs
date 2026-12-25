@@ -1,13 +1,14 @@
-//! The windmill recipe (#2362): a tower windmill whose sails and door face `+z`, long along `x`.
+//! The windmill recipe (#2362): a tower windmill whose sails and door face `+z`, long along `x`,
+//! and a two-bladed wind turbine (#3460).
 //!
-//! The pieces are shares of the box chosen by eye: an eight-sided brick base, a timber gallery, a
+//! The tower mill's pieces are shares of the box chosen by eye: an eight-sided brick base, a timber gallery, a
 //! white tower, a dark gabled cap, four red lattice sails and a fantail.
 
 use serde::Deserialize;
 
 use crate::parts::railing::{Railing, railing};
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, prism};
+use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism};
 
 /// The windmill recipe.
 #[derive(Clone, Copy, Debug)]
@@ -19,6 +20,8 @@ pub struct Windmill;
 pub enum Kind {
     /// A white tower mill on a brick base, with four lattice sails.
     Tower,
+    /// A two-bladed wind turbine on a tubular tower.
+    Turbine,
 }
 
 /// What a windmill row says.
@@ -55,8 +58,299 @@ impl Recipe for Windmill {
         let mut budget = site.budget();
         match p.kind {
             Kind::Tower => tower(bounds, &mut budget, m),
+            Kind::Turbine => turbine(bounds, &mut budget, m),
         }
     }
+}
+
+/// Builds the wind turbine into `m`: a tapered tubular tower at share 0.39 in `z`, a nacelle
+/// along `z` at share 0.63 in `y`, and two vertical blades at the `+z` end.
+fn turbine(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    const TZ: f32 = 0.39;
+    const HUB_Y: f32 = 0.63;
+    let size = bounds.size();
+    let (w, h, l) = (size[0], size[1], size[2]);
+    let centre = bounds.point_at([0.5, 0.0, TZ]);
+
+    // The tower as one revolution: a full-width flange foot, a shoulder, then the taper up into
+    // the nacelle. Ten smooth sides keep the core cheap enough to fill the box at 160 tris.
+    let flange_rx = 0.5 * w;
+    let flange_rz = flange_rx.min(0.30 * l);
+    let tower = Solid::revolve(
+        Round {
+            axis: Axis::Y,
+            centre,
+            radii: [flange_rx, flange_rz],
+            sides: 10,
+            turn: 0.0,
+        },
+        &[
+            [0.0, 1.0],
+            [0.028 * h, 1.0],
+            [0.042 * h, 0.78],
+            [0.64 * h, 0.42],
+        ],
+        Caps::Both,
+        SideShading::Smooth,
+    );
+    if let Ok(solid) = tower {
+        m.try_add_solid(budget, solid, swatch::WHITE, Look::Gouraud);
+    }
+
+    // Blades in share outlines, pitched a little about their own centreline.
+    let pitch = |solid: Solid| {
+        let (cx, cz) = (
+            bounds.point_at([0.5, 0.0, 0.0])[0],
+            bounds.point_at([0.0, 0.0, 0.916])[2],
+        );
+        let s = (12.0f32.to_radians().sin()).min(0.05 * l / (0.135 * w).max(f32::EPSILON));
+        let c = (1.0 - s * s).sqrt();
+        solid.map(move |[x, y, z]| {
+            let (dx, dz) = (x - cx, z - cz);
+            [cx + c * dx + s * dz, y, cz - s * dx + c * dz]
+        })
+    };
+    let blade = |outline: &[[f32; 2]], span: [f32; 2]| {
+        Solid::plate(bounds, Axis::Z, outline, span).map(pitch)
+    };
+    let upper_main: [[f32; 2]; 6] = [
+        [0.400, 0.600],
+        [0.365, 0.720],
+        [0.430, 0.926],
+        [0.570, 0.926],
+        [0.635, 0.720],
+        [0.600, 0.600],
+    ];
+    if let Some(solid) = blade(&upper_main, [0.908, 0.924]) {
+        m.try_add_solid(budget, solid, swatch::GREY.lighter(0.35), Look::Flat);
+    }
+    // The upper blade's red tip, overlapping the blade's top end.
+    let upper_tip: [[f32; 2]; 6] = [
+        [0.440, 0.895],
+        [0.445, 0.960],
+        [0.475, 1.0],
+        [0.525, 1.0],
+        [0.555, 0.960],
+        [0.560, 0.895],
+    ];
+    if let Some(solid) = blade(&upper_tip, [0.904, 0.928]) {
+        m.try_add_solid(budget, solid, swatch::RED, Look::Flat);
+    }
+
+    // The red spinner cone, its tip on the +z face of the box.
+    let spinner_rx = 0.30 * w;
+    let spinner = Solid::revolve(
+        Round {
+            axis: Axis::Z,
+            centre: bounds.point_at([0.5, HUB_Y, 0.895]),
+            radii: [spinner_rx, spinner_rx.min(0.05 * h)],
+            sides: 12,
+            turn: 0.0,
+        },
+        &[[0.0, 1.0], [0.105 * l, 0.0]],
+        Caps::Both,
+        SideShading::Smooth,
+    );
+    if let Ok(solid) = spinner {
+        m.try_add_solid(budget, solid, swatch::RED, Look::Gouraud);
+    }
+
+    // The tail fin at the back of the nacelle, its rear edge on the -z face.
+    let fin: [[f32; 2]; 4] = [[0.575, 0.240], [0.685, 0.240], [0.695, 0.0], [0.565, 0.0]];
+    if let Some(solid) = Solid::plate(bounds, Axis::X, &fin, [0.460, 0.540]) {
+        m.try_add_solid(budget, solid, swatch::GREY.lighter(0.35), Look::Flat);
+    }
+
+    // The nacelle: an elliptical loft along z, fat amidships and tapering both ways.
+    let nac_rx = 0.34 * w;
+    let nac_ry = nac_rx.min(0.03 * h);
+    let rings: Vec<Vec<[f32; 3]>> = [
+        (0.10, 0.45),
+        (0.22, 0.75),
+        (0.48, 1.00),
+        (0.70, 0.96),
+        (0.84, 0.82),
+        (0.90, 0.60),
+    ]
+    .iter()
+    .map(|&(z, f)| {
+        let c = bounds.point_at([0.5, HUB_Y, z]);
+        (0..12)
+            .map(|k| {
+                let (s, co) = (std::f32::consts::TAU * k as f32 / 12.0).sin_cos();
+                [c[0] + nac_rx * f * co, c[1] + nac_ry * f * s, c[2]]
+            })
+            .collect()
+    })
+    .collect();
+    if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Smooth) {
+        m.try_add_solid(budget, solid, swatch::WHITE, Look::Gouraud);
+    }
+
+    // The lower blade and the red tips, each tip overlapping its blade a little.
+    let lower_main: Vec<[f32; 2]> = upper_main.iter().map(|&[x, y]| [x, 1.26 - y]).collect();
+    if let Some(solid) = blade(&lower_main, [0.908, 0.924]) {
+        m.try_add_solid(budget, solid, swatch::GREY.lighter(0.35), Look::Flat);
+    }
+    let lower_tip: Vec<[f32; 2]> = upper_tip.iter().map(|&[x, y]| [x, 1.26 - y]).collect();
+    if let Some(solid) = blade(&lower_tip, [0.904, 0.928]) {
+        m.try_add_solid(budget, solid, swatch::RED, Look::Flat);
+    }
+
+    // The hub disc the blade roots sit in, ahead of the nacelle's front face.
+    let hub_r = 0.27 * w;
+    let hub = Solid::revolve(
+        Round {
+            axis: Axis::Z,
+            centre: bounds.point_at([0.5, HUB_Y, 0.880]),
+            radii: [hub_r, hub_r.min(0.03 * h)],
+            sides: 12,
+            turn: 0.0,
+        },
+        &[[0.0, 1.0], [0.050 * l, 1.0]],
+        Caps::Both,
+        SideShading::Smooth,
+    );
+    if let Ok(solid) = hub {
+        m.try_add_solid(budget, solid, swatch::WHITE.darker(0.15), Look::Gouraud);
+    }
+
+    // The tower door on the +z face and a small window above it.
+    let door: [[f32; 2]; 4] = [
+        [0.435, 0.002],
+        [0.565, 0.002],
+        [0.550, 0.155],
+        [0.450, 0.155],
+    ];
+    if let Some(solid) = Solid::plate(bounds, Axis::Z, &door, [0.432, 0.495]) {
+        m.try_add_solid(budget, solid, swatch::GLASS, Look::Flat);
+    }
+    let win: [[f32; 2]; 4] = [
+        [0.470, 0.300],
+        [0.530, 0.300],
+        [0.525, 0.360],
+        [0.475, 0.360],
+    ];
+    if let Some(solid) = Solid::plate(bounds, Axis::Z, &win, [0.430, 0.478]) {
+        m.try_add_solid(budget, solid, swatch::GLASS, Look::Flat);
+    }
+
+    // A red band on the fin's rear edge.
+    let fin_tip: [[f32; 2]; 4] = [[0.585, 0.0], [0.675, 0.0], [0.672, 0.042], [0.592, 0.038]];
+    if let Some(solid) = Solid::plate(bounds, Axis::X, &fin_tip, [0.440, 0.560]) {
+        m.try_add_solid(budget, solid, swatch::RED, Look::Flat);
+    }
+
+    // A steel collar band part-way up the tower, proud of its taper there.
+    let collar_rx = 0.360 * w;
+    let collar = Solid::revolve(
+        Round {
+            axis: Axis::Y,
+            centre: bounds.point_at([0.5, 0.285, TZ]),
+            radii: [collar_rx, collar_rx.min(0.25 * l)],
+            sides: 12,
+            turn: 0.0,
+        },
+        &[[0.0, 1.0], [0.030 * h, 0.94]],
+        Caps::Both,
+        SideShading::Smooth,
+    );
+    if let Ok(solid) = collar {
+        m.try_add_solid(budget, solid, swatch::GREY, Look::Gouraud);
+    }
+
+    // Cooling vents low on both sides of the nacelle.
+    for (lo_x, hi_x) in [(0.800, 0.870), (0.130, 0.200)] {
+        if let Some(b) = bounds.part([lo_x, 0.625, 0.460], [hi_x, 0.645, 0.560]) {
+            m.try_add_solid(budget, Solid::box_(b), swatch::ASPHALT, Look::Flat);
+        }
+    }
+
+    // The anemometer: a square mast on the nacelle's top, three arms and three cups.
+    let mut anem = Model::new();
+    let mast_base = bounds.point_at([0.5, 0.620, 0.280]);
+    let mast_top = bounds.point_at([0.5, 0.715, 0.280]);
+    let post_half = (0.045 * w).min(0.020 * l);
+    anem.add(
+        Solid::beam(mast_base, mast_top, [1.0, 0.0, 0.0], post_half),
+        swatch::GREY.darker(0.30),
+        Look::Flat,
+    );
+    let arm_len = (0.20 * w).min(0.12 * l);
+    let cup_half = [0.060 * w, 0.009 * h, (0.028 * l).min(0.060 * w)];
+    for k in 0..3 {
+        let (s, c) = (std::f32::consts::TAU * k as f32 / 3.0 + 0.5).sin_cos();
+        let cup = [
+            mast_top[0] + arm_len * c,
+            mast_top[1],
+            mast_top[2] + arm_len * s,
+        ];
+        anem.add(
+            Solid::beam(mast_top, cup, [0.0, 1.0, 0.0], post_half * 0.7),
+            swatch::GREY.darker(0.30),
+            Look::Flat,
+        );
+        let lo = [
+            cup[0] - cup_half[0],
+            cup[1] - cup_half[1],
+            cup[2] - cup_half[2],
+        ];
+        let hi = [
+            cup[0] + cup_half[0],
+            cup[1] + cup_half[1],
+            cup[2] + cup_half[2],
+        ];
+        if let Ok(b) = Box3::try_new(lo, hi) {
+            anem.add(
+                ball(BallTier::Ring).fit_box(b),
+                swatch::BLACK,
+                Look::Gouraud,
+            );
+        }
+    }
+    let hub_half = [0.050 * w, 0.006 * h, (0.025 * l).min(0.050 * w)];
+    let lo = [
+        mast_top[0] - hub_half[0],
+        mast_top[1] - hub_half[1],
+        mast_top[2] - hub_half[2],
+    ];
+    let hi = [
+        mast_top[0] + hub_half[0],
+        mast_top[1] + hub_half[1],
+        mast_top[2] + hub_half[2],
+    ];
+    if let Ok(b) = Box3::try_new(lo, hi) {
+        anem.add(
+            ball(BallTier::Ring).fit_box(b),
+            swatch::GREY.darker(0.30),
+            Look::Gouraud,
+        );
+    }
+    m.try_add(budget, anem);
+
+    // Flange bolts standing on the flange's shoulder, clear of the door.
+    let mut bolts = Model::new();
+    let bolt_rx = 0.44 * w;
+    let bolt_rz = bolt_rx.min(0.22 * l);
+    let bolt_half = [0.035 * w, 0.008 * h, (0.035 * w).min(0.020 * l)];
+    for deg in [0.0f32, 60.0, 120.0, 180.0, 240.0, 300.0] {
+        let (s, c) = deg.to_radians().sin_cos();
+        let p = [centre[0] + bolt_rx * c, 0.035 * h, centre[2] + bolt_rz * s];
+        let lo = [
+            p[0] - bolt_half[0],
+            p[1] - bolt_half[1],
+            p[2] - bolt_half[2],
+        ];
+        let hi = [
+            p[0] + bolt_half[0],
+            p[1] + bolt_half[1],
+            p[2] + bolt_half[2],
+        ];
+        if let Ok(b) = Box3::try_new(lo, hi) {
+            bolts.add(Solid::box_(b), swatch::GREY.darker(0.20), Look::Flat);
+        }
+    }
+    m.try_add(budget, bolts);
 }
 
 /// Builds the tower mill into `m`, spending from `budget` in piece order.
@@ -264,12 +558,17 @@ fn tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
+    use crate::testing::{
+        CheckOpts, check_recipe, corners_in, recipe_case, row_mesh, smooth_corners_in,
+    };
     use stunt_core::world::OpenModelMesh;
 
     /// The row of `0x408F`, and its box.
     const ROW: &str = r#"{ kind = "tower" }"#;
     const SIZE: [f32; 3] = [7.27, 6.72, 2.42];
+    /// The row of `0x4090`, and its box.
+    const TURBINE_ROW: &str = r#"{ kind = "turbine" }"#;
+    const TURBINE_SIZE: [f32; 3] = [0.4, 7.3, 1.8];
 
     fn mesh() -> OpenModelMesh {
         let site = Site {
@@ -283,8 +582,11 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         check_recipe::<Windmill>(
-            &[recipe_case("tower", ROW)],
-            &[(88, 0)],
+            &[
+                recipe_case("tower", ROW),
+                recipe_case("turbine", TURBINE_ROW),
+            ],
+            &[(88, 0), (78, 0)],
             CheckOpts {
                 fit: Windmill::FIT,
                 closed_solids: false,
@@ -358,5 +660,94 @@ mod tests {
                 .all(|p| p[1] > 0.15 * SIZE[1]),
             "a sail at the ground"
         );
+    }
+
+    fn turbine_mesh(budget: u32) -> OpenModelMesh {
+        row_mesh::<Windmill>(TURBINE_ROW, TURBINE_SIZE, 0, budget)
+    }
+
+    #[test]
+    fn the_turbine_row_draws_the_same_at_its_budget_as_unlimited() {
+        let at_budget = turbine_mesh(780).triangles.len();
+        let unlimited = turbine_mesh(100_000).triangles.len();
+        assert_eq!(
+            at_budget, unlimited,
+            "a turbine piece was dropped at 780 tris"
+        );
+        assert!(at_budget <= 780, "{at_budget} tris over the row budget");
+    }
+
+    #[test]
+    fn the_turbine_fills_its_box_with_red_tips_and_a_front_spinner() {
+        let mesh = turbine_mesh(780);
+        let lo = [0, 1, 2].map(|a| {
+            mesh.triangles
+                .iter()
+                .flat_map(|(c, _)| c.map(|p| p[a]))
+                .fold(f32::MAX, f32::min)
+        });
+        let hi = [0, 1, 2].map(|a| {
+            mesh.triangles
+                .iter()
+                .flat_map(|(c, _)| c.map(|p| p[a]))
+                .fold(f32::MIN, f32::max)
+        });
+        let want_lo = [-0.2, 0.0, -0.9];
+        let want_hi = [0.2, TURBINE_SIZE[1], 0.9];
+        for a in 0..3 {
+            assert!(
+                (lo[a] - want_lo[a]).abs() < 1e-3,
+                "axis {a} low {} want {}",
+                lo[a],
+                want_lo[a]
+            );
+            assert!(
+                (hi[a] - want_hi[a]).abs() < 1e-3,
+                "axis {a} high {} want {}",
+                hi[a],
+                want_hi[a]
+            );
+        }
+        let red = corners_in(&mesh, swatch::RED);
+        assert!(red.iter().any(|p| p[1] > 7.2), "no upper red tip");
+        assert!(
+            red.iter().any(|p| p[1] < 2.0 && p[2] > 0.7),
+            "no lower red tip"
+        );
+        assert!(red.iter().any(|p| p[2] > 0.89), "no spinner tip at +z");
+        assert!(
+            !smooth_corners_in(&mesh, swatch::WHITE).is_empty(),
+            "tower not smooth"
+        );
+    }
+
+    #[test]
+    fn the_turbine_core_already_fills_the_box_at_160() {
+        let mesh = turbine_mesh(160);
+        assert!(!mesh.triangles.is_empty());
+        let hi_y = mesh
+            .triangles
+            .iter()
+            .flat_map(|(c, _)| c.map(|p| p[1]))
+            .fold(f32::MIN, f32::max);
+        let hi_z = mesh
+            .triangles
+            .iter()
+            .flat_map(|(c, _)| c.map(|p| p[2]))
+            .fold(f32::MIN, f32::max);
+        let lo_z = mesh
+            .triangles
+            .iter()
+            .flat_map(|(c, _)| c.map(|p| p[2]))
+            .fold(f32::MAX, f32::min);
+        let hi_x = mesh
+            .triangles
+            .iter()
+            .flat_map(|(c, _)| c.map(|p| p[0]))
+            .fold(f32::MIN, f32::max);
+        assert!(hi_y > 7.29, "core top {hi_y}");
+        assert!(hi_z > 0.89, "core front {hi_z}");
+        assert!(lo_z < -0.89, "core back {lo_z}");
+        assert!(hi_x > 0.19, "core side {hi_x}");
     }
 }

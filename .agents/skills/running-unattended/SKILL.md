@@ -37,7 +37,7 @@ Copy this checklist to your task list:
 - [ ] 1. Check clock cutoff; on local-windows, also free disk space with reap/clean (loop-and-bounds.md)
 - [ ] 2. Refresh the queue with mise run queue, and append transitions to run-state.md (loop-and-bounds.md, coordinator.md)
 - [ ] 3. Claim up to two disjoint-area items (implementers in worktrees, planners read-only), cap at 3 hypothesis rounds, ship any clean slice, file blocked pieces as status:needs-triage (loop-and-bounds.md)
-- [ ] 4. Review PRs at HEAD (reviewer by default; first review per harness/review.md; re-review to Antigravity when quota allows, else reviewer), triage CI and threads, arm squash auto-merge (pr-and-filing.md)
+- [ ] 4. Review PRs at HEAD (reviewer by default; first review per harness/review.md; re-review to Antigravity when quota allows, else reviewer), triage CI and threads, merge (pr-and-filing.md)
 - [ ] 5. File out-of-scope or split issues via build/scratch/*.md and --body-file (pr-and-filing.md)
 - [ ] 6. At empty queue, deadline, or (local-windows) < 5 GB free, run Shutdown and print the report (loop-and-bounds.md)
 ```
