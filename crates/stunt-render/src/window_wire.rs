@@ -277,7 +277,7 @@ mod tests {
     #[test]
     fn a_window_reads_back_as_the_world_and_plan_written() {
         let mut world = world();
-        let mut planned = PlannedWorld::take_from(&mut world);
+        let mut planned = PlannedWorld::take_from(&mut world, crate::renderer::Look::Mode13h);
         // The build has neither; a dropped field must still show.
         planned.source.terrain.push(TerrainRun {
             first_vertex: 1,

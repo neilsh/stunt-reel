@@ -220,7 +220,7 @@ fn check_look(look: Look) -> Option<()> {
     assert_same_page(&small, &inset_a);
 
     let mut next = second_world();
-    let planned = PlannedWorld::take_from(&mut next);
+    let planned = PlannedWorld::take_from(&mut next, stunt_render::Look::Mode13h);
     assert!(planned.source_bytes() > 0);
     // As the web player's worker hands it over.
     let bytes = planned.into_window(&next).expect("encodes");
@@ -301,7 +301,7 @@ fn a_swap_drops_an_override_of_the_old_world_s_placement() {
             );
 
             let mut next = second_world();
-            let planned = PlannedWorld::take_from(&mut next);
+            let planned = PlannedWorld::take_from(&mut next, stunt_render::Look::Mode13h);
             scene.adopt_detail_shapes(second_shapes(), HashMap::new());
             scene.swap_world(next).expect("the first world");
             test.renderer.swap_world(&scene, planned).expect("its plan");
@@ -327,7 +327,7 @@ fn a_renderer_with_no_world_takes_the_first_one_swapped_in() {
             return;
         };
         let mut next = second_world();
-        let planned = PlannedWorld::take_from(&mut next);
+        let planned = PlannedWorld::take_from(&mut next, stunt_render::Look::Mode13h);
         scene.adopt_detail_shapes(second_shapes(), HashMap::new());
         assert!(scene.swap_world(next).is_none());
         assert!(test.renderer.swap_world(&scene, planned).is_none());
@@ -385,7 +385,7 @@ fn a_swap_leaves_only_the_installed_world_s_lamp_lights() {
             };
             pages(&mut test, &scene, inset, &sink);
             let mut next = lamp_world(to);
-            let planned = PlannedWorld::take_from(&mut next);
+            let planned = PlannedWorld::take_from(&mut next, stunt_render::Look::Mode13h);
             scene.swap_world(next).expect("the world swapped out");
             test.renderer.swap_world(&scene, planned).expect("its plan");
             let (main, small) = pages(&mut test, &scene, inset, &sink);

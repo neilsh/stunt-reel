@@ -15,11 +15,15 @@
 
 use std::collections::HashMap;
 
+use glam::Vec3;
+
 use stunt_core::contracts::{
     NodeKind, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END,
     VERTEX_FLAG_LINE_SIDE, arena_index,
 };
 use stunt_core::hash::FxBuild;
+
+use crate::renderer::Look;
 
 /// Every line-corner bit of `SodVertex::flags`.
 const LINE_FLAGS: u8 = VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE | VERTEX_FLAG_LINE_END;
@@ -113,7 +117,34 @@ pub(crate) struct Outlined {
 #[cfg(test)]
 #[must_use]
 pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
-    outlined_with_words(ir, &[])
+    outlined_with_words(ir, &[], Look::Mode13h)
+}
+
+/// Whether `look` outlines every polygon of a shape, or of a world prop, that is `authored`,
+/// or not: the modern look outlines only the thin parts of ours ([`is_thin`]), which have no
+/// `PLAYONE` pixels to give back.
+pub(crate) fn outlines_all(look: Look, authored: bool) -> bool {
+    !(authored && look == Look::Modern)
+}
+
+/// The width in metres under which a triangle of ours keeps its outline: a wire, cable, pole
+/// or rail this thin breaks up into dots at a distance without one.
+const THIN_PART_M: f32 = 1.0;
+
+/// Whether the triangle `corners` (indices into `vertices`) is narrower than [`THIN_PART_M`]
+/// across its longest edge.
+pub(crate) fn is_thin(vertices: &[SodVertex], corners: &[u32]) -> bool {
+    let at = |i: u32| {
+        vertices
+            .get(i as usize)
+            .map(|v| Vec3::from_array(v.position))
+    };
+    let &[a, b, c] = corners else { return false };
+    let (Some(a), Some(b), Some(c)) = (at(a), at(b), at(c)) else {
+        return false;
+    };
+    let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
+    (b - a).cross(c - a).length() < THIN_PART_M * longest
 }
 
 /// `ir` with each mesh node's outline drawn after its triangles, in the same node, and
@@ -132,11 +163,15 @@ pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
 /// A painted shape's [`SodModelIr::paint`] places are rebuilt in step: a copied triangle keeps
 /// its place, and each edge's four triangles take the place of the triangle using the edge.
 ///
+/// Where `look` does not [`outlines_all`] of `ir`, only a thin triangle's edges are drawn,
+/// and none of a decal node's, which holds marks on a surface.
+///
 /// The lines are wound both ways, like every line; the shader collapses a corner whose
 /// apex's triangle faces away, unless the polygon is two-sided, so a back-facing polygon's
 /// outline is culled with it as `PLAYONE` culls it.
 #[must_use]
-pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32]) -> Outlined {
+pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32], look: Look) -> Outlined {
+    let all = outlines_all(look, ir.decode().is_none());
     let triangles: HashMap<_, &[u32]> = ir.meshes().map(|m| (m.node.id, m.indices)).collect();
     let mut out = ir.clone();
     let mut apex = own_apexes(&out);
@@ -177,14 +212,16 @@ pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32]) -> Outlined {
             word: &mut words,
             places: places.as_mut(),
         };
-        if *is_decal {
+        if *is_decal && all {
             append_decal_fans(&mut sink, &ir.vertices, source, place);
         } else {
             sink.indices.extend_from_slice(source);
             if let Some(p) = sink.places.as_deref_mut() {
                 p.extend((0..source.len() / 3).map(place));
             }
-            append_outline(&mut sink, &ir.vertices, source, place);
+            if !*is_decal {
+                append_outline(&mut sink, &ir.vertices, source, all, place);
+            }
         }
         *index_offset = start;
         *index_count = arena_index(out.indices.len()).saturating_sub(start);
@@ -254,16 +291,26 @@ fn append_decal_fans(
 }
 
 /// Appends the outline of the filled triangles `triangles` (indices into `source`) to
-/// `vertices` and `indices`.
+/// `vertices` and `indices`, only the thin ones' edges unless `all`.
 fn append_outline(
     sink: &mut Sink<'_>,
     source: &[SodVertex],
     triangles: &[u32],
+    all: bool,
     place: impl Fn(usize) -> u32,
 ) {
     let filled = |i: u32| source.get(i as usize).is_some_and(outlines);
+    let thin = |number: usize| {
+        triangles
+            .as_chunks::<3>()
+            .0
+            .get(number)
+            .is_some_and(|t| is_thin(source, t))
+    };
     for (edge, number) in numbered_boundary_edges_with_apex(triangles, filled) {
-        push_edge(sink, source, edge, place(number));
+        if all || thin(number) {
+            push_edge(sink, source, edge, place(number));
+        }
     }
 }
 
@@ -591,6 +638,41 @@ mod tests {
             assert_eq!(out.indices, ir.indices, "decal {decal}");
         }
         assert_eq!(outlined(&quad()).ir.vertices.len(), 4 + 4 * 4);
+    }
+
+    /// The modern look outlines the game's shapes, which carry a decode record, and only the
+    /// thin parts of ours, but no decal of ours.
+    #[test]
+    fn the_modern_look_outlines_only_the_thin_parts_of_ours() {
+        let decoded = stunt_core::sod::decode_sod(
+            include_bytes!("../../../tests/fixtures/synthetic_minimal.sod"),
+            "MINIMAL",
+            None,
+            stunt_core::contracts::DecodeMode::Strict,
+        )
+        .expect("the fixture decodes");
+        let sized = |x: f32, y: f32| {
+            let mut ir = quad();
+            for v in &mut ir.vertices {
+                v.position = [v.position[0] * x, v.position[1] * y, 0.0];
+            }
+            ir
+        };
+        let (wide, pole) = (sized(10.0, 10.0), sized(0.2, 10.0));
+        let mut mark = pole.clone();
+        if let Some(NodeKind::Mesh { is_decal, .. }) = mark.nodes.first_mut().map(|n| &mut n.kind) {
+            *is_decal = true;
+        }
+        for look in [Look::Mode13h, Look::Modern, Look::Diagnostic] {
+            let added = |ir: &SodModelIr| {
+                crate::gouraud::outlined_shape(ir, look).0.ir.vertices.len() - ir.vertices.len()
+            };
+            let modern = look == Look::Modern;
+            assert!(added(&decoded) > 0, "decoded, {look:?}");
+            assert_eq!(added(&wide) == 0, modern, "wide, {look:?}");
+            assert_eq!(added(&pole), 4 * 4, "thin, {look:?}");
+            assert_eq!(added(&mark) == 0, modern, "decal, {look:?}");
+        }
     }
 
     #[test]

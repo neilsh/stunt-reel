@@ -749,6 +749,7 @@ fn a_world_props_run_reaches_the_shape_plane() {
                 first: 0,
                 end: 3,
                 shape: 40,
+                authored: false,
             }];
             let scene = FilmScene::new(timeline(Vec::new()), HashMap::new(), Some(world));
             let mut test = common::gpu_or_skip(&scene)?;
@@ -1658,6 +1659,7 @@ fn streamed_world() -> World {
         first: 6,
         end: 9,
         shape: 40,
+        authored: false,
     }];
     world
 }
@@ -1878,6 +1880,7 @@ fn unbaked_props_world() -> World {
     };
     let quad = SharedMesh {
         shape: 0x31,
+        authored: false,
         vertices: vec![
             vertex([-1.0, -1.0, 0.0], 60, 1),
             vertex([1.0, -1.0, 0.0], 61, 2),
@@ -2141,6 +2144,7 @@ fn casting_world(far: bool) -> World {
     let props = UnbakedProps {
         meshes: vec![SharedMesh {
             shape: 0x31,
+            authored: false,
             vertices,
             indices: vec![0, 1, 2, 0, 2, 3],
             rank_sphere: None,
@@ -2297,7 +2301,10 @@ fn instanced_props_draw_as_streamed_ones() {
             let offscreen = Offscreen::default();
             let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
             let _ = test.draw(&level(&scene));
-            let planned = stunt_render::PlannedWorld::take_from(&mut next.clone());
+            let planned = stunt_render::PlannedWorld::take_from(
+                &mut next.clone(),
+                stunt_render::Look::Mode13h,
+            );
             scene.swap_world(next).expect("the first world");
             test.renderer.swap_world(&scene, planned).expect("its plan");
             Some(test.draw(&level(&scene)))

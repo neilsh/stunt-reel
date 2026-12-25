@@ -69,6 +69,7 @@ use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
 use crate::mesh::{GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices, frustum_keeps};
 use crate::outline::Outlined;
+use crate::outline::outlines_all;
 use crate::paint::PaintRun;
 use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
@@ -165,11 +166,11 @@ pub struct PlannedWorld {
 }
 
 impl PlannedWorld {
-    /// Plans `world`, moving its mesh out ([`World::take_mesh`]).
+    /// Plans `world` for a renderer drawing `look`, moving its mesh out ([`World::take_mesh`]).
     #[must_use]
-    pub fn take_from(world: &mut World) -> Self {
+    pub fn take_from(world: &mut World, look: Look) -> Self {
         let mesh = world.take_mesh();
-        let (model, source, placements) = plan_stream(world, Some(mesh));
+        let (model, source, placements) = plan_stream(world, Some(mesh), look);
         Self {
             model,
             source,
@@ -787,6 +788,8 @@ impl LabelSource {
 /// GPU renderer for the scene frames of one [`FilmScene`].
 #[derive(Debug)]
 pub(crate) struct SceneRenderer {
+    /// The look the renderer draws, which decides what is outlined ([`outlines_all`]).
+    look: Look,
     shapes: HashMap<u16, GpuModel>,
     /// Every sprite image of the scene as a unit square: its runs ([`sprite_ir`]), or in the
     /// modern look one quad ([`quad_ir`]) that samples [`Self::atlas`].
@@ -851,14 +854,15 @@ pub(crate) struct SceneRenderer {
     stand_in_at: usize,
 }
 
-/// `ir` outlined and uploaded, with its Gouraud corners bound through `corner_layout`.
+/// `ir` outlined for `look` and uploaded, with its Gouraud corners bound through `corner_layout`.
 fn upload_shape(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     corner_layout: &wgpu::BindGroupLayout,
     ir: &SodModelIr,
+    look: Look,
 ) -> GpuModel {
-    let (shape, corners) = outlined_shape(ir);
+    let (shape, corners) = outlined_shape(ir, look);
     GpuModel::from_outlined(device, queue, &shape).with_corners(device, corner_layout, &corners)
 }
 
@@ -871,13 +875,14 @@ fn upload_scene_shape(
     corner_layout: &wgpu::BindGroupLayout,
     (id, ir): (u16, &SodModelIr),
     overridden: Option<ActiveOverride>,
+    look: Look,
 ) -> GpuModel {
     let placement =
         overridden.filter(|o| o.drawn == id && matches!(o.target, OverrideTarget::Placement(_)));
     let Some(placement) = placement else {
-        return upload_shape(device, queue, corner_layout, ir);
+        return upload_shape(device, queue, corner_layout, ir, look);
     };
-    let (mut shape, corners) = outlined_shape(ir);
+    let (mut shape, corners) = outlined_shape(ir, look);
     shape
         .word
         .fill(u32::from(placement.shape).saturating_add(1));
@@ -903,6 +908,7 @@ impl SceneRenderer {
         pipelines: &RenderPipelines,
         scene: &FilmScene,
         taken: Option<WorldMesh>,
+        look: Look,
         effects: &ModernEffects,
     ) -> Self {
         let layout = &pipelines.model_bind_group_layout;
@@ -916,7 +922,7 @@ impl SceneRenderer {
             .map(|(id, ir)| {
                 let layout = &pipelines.gouraud_bind_group_layout;
                 let overridden = scene.active_override();
-                let model = upload_scene_shape(device, queue, layout, (id, ir), overridden);
+                let model = upload_scene_shape(device, queue, layout, (id, ir), overridden, look);
                 (id, model)
             })
             .collect();
@@ -960,7 +966,7 @@ impl SceneRenderer {
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
-            let (model, source, placements) = plan_stream(w, taken);
+            let (model, source, placements) = plan_stream(w, taken, look);
             let mut world = StreamedWorld::new(model, source);
             world.instanced = prop_layout
                 .as_ref()
@@ -973,6 +979,7 @@ impl SceneRenderer {
             Duration::ZERO
         };
         Self {
+            look,
             shapes,
             images,
             atlas,
@@ -1026,7 +1033,7 @@ impl SceneRenderer {
         for (id, ir) in scene.shapes() {
             self.shapes
                 .entry(id)
-                .or_insert_with(|| upload_shape(device, queue, &self.corner_layout, ir));
+                .or_insert_with(|| upload_shape(device, queue, &self.corner_layout, ir, self.look));
         }
         let PlannedWorld {
             model,
@@ -1080,7 +1087,14 @@ impl SceneRenderer {
             && let Some(ir) = scene.shape(new.drawn)
         {
             let shape = (new.drawn, ir);
-            let model = upload_scene_shape(device, queue, &self.corner_layout, shape, Some(new));
+            let model = upload_scene_shape(
+                device,
+                queue,
+                &self.corner_layout,
+                shape,
+                Some(new),
+                self.look,
+            );
             self.shapes.insert(new.drawn, model);
         }
         self.relit = scene.relit_shapes().clone();
@@ -1983,13 +1997,13 @@ impl SceneRenderer {
             .as_mut()
             .filter(|_| pose.2)
             .map(|rotors| rotors.posed(&self.relit, shape_id, pose.0, pose.1));
-        let relit = &self.relit;
+        let (relit, look) = (&self.relit, self.look);
         self.decodes
             .entry((shape_id, pose))
             .or_insert_with(|| {
                 relit.decode(shape_id, pose.0, pose.1).map(|ir| {
                     let Some(spinners) = &spinners else {
-                        return Rc::new(outlined_shape(&ir));
+                        return Rc::new(outlined_shape(&ir, look));
                     };
                     // The Gouraud walk lays each polygon's fan down again in place, so the
                     // spinners leave its fans afterwards.
@@ -1998,7 +2012,7 @@ impl SceneRenderer {
                         leave_out(&mut w.ir.indices, &spinner.triangles);
                     }
                     Rc::new((
-                        crate::outline::outlined_with_words(&w.ir, &w.word),
+                        crate::outline::outlined_with_words(&w.ir, &w.word, look),
                         w.corners,
                     ))
                 })
@@ -2927,11 +2941,17 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
 fn plan_stream(
     world: &World,
     taken: Option<WorldMesh>,
+    look: Look,
 ) -> (GpuModel, StreamSource, WorldPlacements) {
     let (ir, unbaked) = taken.as_ref().map_or((&world.ir, &world.unbaked), |mesh| {
         (&mesh.ir, &mesh.unbaked)
     });
-    let (model, edges, unbaked_slices) = GpuModel::plan_outlined(ir, unbaked, outlines_in_world);
+    let prop_runs = taken
+        .as_ref()
+        .map_or(&world.prop_runs, |mesh| &mesh.prop_runs);
+    let plain = (!outlines_all(look, true)).then_some(prop_runs.as_slice());
+    let (model, edges, unbaked_slices) =
+        GpuModel::plan_outlined(ir, unbaked, outlines_in_world, plain);
     let placements = WorldPlacements::new(&ir.nodes, &world.placements);
     // Only the parts the stream reads are copied, never the whole mesh.
     let (vertices, indices, rank_spheres, prop_runs, unbaked) = match taken {
@@ -3449,7 +3469,7 @@ mod tests {
         let streamed = |world: &World, take: bool| {
             let mut world = world.clone();
             let taken = take.then(|| world.take_mesh());
-            let (model, source, placements) = plan_stream(&world, taken);
+            let (model, source, placements) = plan_stream(&world, taken, Look::Mode13h);
             let mut list: Vec<GpuMeshSlice> = model.nodes.iter().filter_map(|n| n.mesh).collect();
             let mut stream = WorldStream::default();
             stream
@@ -3644,7 +3664,7 @@ mod tests {
             "props share a slice in order"
         );
 
-        let (model, source, placements) = plan_stream(&world, None);
+        let (model, source, placements) = plan_stream(&world, None, Look::Mode13h);
         let cut_source = source.source();
         let (base_node, whole) = model
             .nodes

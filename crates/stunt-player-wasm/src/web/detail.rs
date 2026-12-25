@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use stunt_core::scene::{DetailSource, DetailWindow, DetailWorld, FilmScene, detail_windows};
 use stunt_core::world::World;
 use stunt_player::detail::{DetailStream, Fit, Swap, fit_window};
-use stunt_render::{PlannedWorld, WindowBytes, WindowDecode};
+use stunt_render::{Look, PlannedWorld, WindowBytes, WindowDecode};
 use stunt_scene::handoff::decode_open_models;
 use wasm_bindgen::prelude::*;
 
@@ -237,7 +237,7 @@ impl Player {
             .ok_or_else(|| js_error(format!("window {index} builds no world")))?;
         let build = now() - started;
         let started = now();
-        let planned = PlannedWorld::take_from(&mut built.world);
+        let planned = PlannedWorld::take_from(&mut built.world, self.look.render_look());
         let plan = now() - started;
         self.install_window(
             index,
@@ -546,7 +546,7 @@ impl DetailBuilder {
                 .ok_or_else(|| js_error(format!("window {index} builds no world")))?;
             build_ms += now() - started;
             let started = now();
-            let planned = PlannedWorld::take_from(&mut built.world);
+            let planned = PlannedWorld::take_from(&mut built.world, Look::Modern);
             plan_ms += now() - started;
             let bytes = planned.source_bytes();
             let fit = if max == 0 {

@@ -780,7 +780,7 @@ mod tests {
     /// The planned world of `ir`: its outline list, and each node's slice, as a buffer holding
     /// the whole world would draw them.
     fn planned(ir: &SodModelIr) -> (Vec<u32>, Vec<GpuMeshSlice>) {
-        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true);
+        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true, None);
         let slices = model.nodes.iter().filter_map(|node| node.mesh).collect();
         (edges, slices)
     }
@@ -965,16 +965,19 @@ mod tests {
                 first: 8,
                 end: 12,
                 shape: 5,
+                authored: false,
             },
             PropRun {
                 first: 12,
                 end: 14,
                 shape: 6,
+                authored: false,
             },
             PropRun {
                 first: 14,
                 end: 20,
                 shape: 4,
+                authored: false,
             },
         ];
         let source = WorldSource {
@@ -1204,6 +1207,7 @@ mod tests {
             first: 12,
             end: 20,
             shape: 3,
+            authored: false,
         }];
         let owned = StreamSource::new(
             ir.vertices.clone(),
@@ -1294,10 +1298,12 @@ mod tests {
             first: 4,
             end: 8,
             shape: 0x21,
+            authored: false,
         }];
 
         let ranked = SharedMesh {
             shape: 0x21,
+            authored: false,
             vertices: vec![
                 prop_vertex([-1.0, 0.5, 0.0], 0, 1),
                 prop_vertex([1.0, 0.5, 0.0], 0, 2),
@@ -1312,6 +1318,7 @@ mod tests {
         };
         let disc = SharedMesh {
             shape: 0x22,
+            authored: false,
             vertices: vec![
                 prop_vertex([-1.0, 0.0, 0.0], 0, 0),
                 prop_vertex([1.0, 0.0, 0.0], 0, 0),
@@ -1385,8 +1392,9 @@ mod tests {
         let (baked, baked_runs) = props.expand(&ir, &runs);
         assert!(baked.vertices.len() > ir.vertices.len());
 
-        let (model, edges, unbaked_slices) = GpuModel::plan_outlined(&ir, &props, keep);
-        let (baked_model, baked_edges, none) = GpuModel::plan_outlined(&baked, &NO_PROPS, keep);
+        let (model, edges, unbaked_slices) = GpuModel::plan_outlined(&ir, &props, keep, None);
+        let (baked_model, baked_edges, none) =
+            GpuModel::plan_outlined(&baked, &NO_PROPS, keep, None);
         assert!(none.slices.is_empty());
         assert_eq!(unbaked_slices.slices.len(), 3);
         assert_eq!(model.bounds, baked_model.bounds);
@@ -1435,7 +1443,7 @@ mod tests {
     fn a_part_of_an_unbaked_slice_is_outside_the_source() {
         let (ir, runs, props) = unbaked_world();
         let (_, edges, unbaked_slices) =
-            GpuModel::plan_outlined(&ir, &props, crate::outline::outlines);
+            GpuModel::plan_outlined(&ir, &props, crate::outline::outlines, None);
         let (whole, _) = unbaked_slices.slices[1];
         let (first, _) = unbaked_slices.slices[0];
         // The first virtual slice emptied starts where both baked arenas end, so their
@@ -1509,7 +1517,7 @@ mod tests {
             vertex.scenery_class = SCENERY_PROP;
         }
         let ir = &fixture.ir;
-        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true);
+        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true, None);
         let node = model.nodes.first().expect("a node");
         let whole = node.mesh.expect("a mesh");
         assert_eq!((whole.index_offset, whole.index_count), (0, 18));

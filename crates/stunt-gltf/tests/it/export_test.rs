@@ -933,6 +933,7 @@ fn unbaked_prop_world() -> World {
     let props = UnbakedProps {
         meshes: vec![SharedMesh {
             shape: 7,
+            authored: false,
             vertices: vec![
                 vertex([-1.0, 0.0, 0.0], 1),
                 vertex([1.0, 0.0, 0.0], 2),

@@ -807,6 +807,16 @@ impl PlayerLook {
         matches!(self, Self::Modern | Self::Smooth)
     }
 
+    /// The renderer's look.
+    #[must_use]
+    pub const fn render_look(self) -> Look {
+        match self {
+            Self::Classic => Look::Mode13h,
+            Self::Modern | Self::Smooth => Look::Modern,
+            Self::Diagnostic => Look::Diagnostic,
+        }
+    }
+
     /// How many times `PLAYONE`'s scenery detail this look draws.
     #[must_use]
     pub fn scenery_detail(self) -> u8 {
@@ -825,11 +835,7 @@ impl PlayerLook {
         let modern = self.is_modern();
         let cel = self == Self::Modern;
         let mut options = RenderOptions {
-            look: match self {
-                Self::Classic => Look::Mode13h,
-                Self::Modern | Self::Smooth => Look::Modern,
-                Self::Diagnostic => Look::Diagnostic,
-            },
+            look: self.render_look(),
             effects: ModernEffects {
                 grade: modern,
                 vignette: modern && !cel,
