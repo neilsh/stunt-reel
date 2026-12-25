@@ -277,8 +277,18 @@ pub(super) fn tail_models(placed: &Placed, b: Box3) -> Vec<Model> {
     };
     let mut models = Vec::new();
     for quad in fin_quads(&f, &tail, &placed.wings) {
+        // The slab is centred on its quad, so neither face lies in the quad's plane:
+        // a fin at a tailplane's tip would otherwise share that plane with the
+        // tailplane's tip edge face, and a centreline fin with a pylon plate there.
+        let thick = 0.02 * b.width();
         models.push(flat_model(
-            slab(quad.map(|u| b.point_at(u)), [0.02 * b.width(), 0.0, 0.0]),
+            slab(
+                quad.map(|u| {
+                    let p = b.point_at(u);
+                    [p[0] - 0.5 * thick, p[1], p[2]]
+                }),
+                [thick, 0.0, 0.0],
+            ),
             paint(tail.paint),
         ));
     }
@@ -439,6 +449,33 @@ pub(super) fn spike_model(e: &PlacedEngine, b: Box3, aspect: f32) -> Model {
     model
 }
 
+/// Whether every corner of `corners` (unit shares) lies inside one fin quad sharing
+/// their `x` band, so a stub plate through them is buried in that fin's slab.
+fn stub_inside_fin(placed: &Placed, f: &Fuselage, corners: &[[f32; 3]; 4]) -> bool {
+    let Some(tail) = placed.tail.filter(|t| t.kind != TailKind::None) else {
+        return false;
+    };
+    let ex = corners[0][0];
+    fin_quads(f, &tail, &placed.wings).iter().any(|quad| {
+        if (ex - quad[0][0]).abs() > 0.02 {
+            return false;
+        }
+        let poly: [[f32; 2]; 4] = quad.map(|p| [p[2], p[1]]);
+        corners.iter().all(|c| {
+            let p = [c[2], c[1]];
+            let (mut pos, mut neg) = (false, false);
+            for i in 0..4 {
+                let a = poly[i];
+                let b = poly[(i + 1) % 4];
+                let cr = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+                pos |= cr > 1e-9;
+                neg |= cr < -1e-9;
+            }
+            !(pos && neg)
+        })
+    })
+}
+
 /// A jet nacelle's pylon: up to a wing above it, as today's under-wing case, else a stub to
 /// the fuselage centreline.
 #[must_use]
@@ -517,6 +554,11 @@ pub(super) fn pylon_model(e: &PlacedEngine, placed: &Placed, b: Box3) -> Option<
     }
     let f = placed.fuselage?;
     let corners = [[ex, ey, z0], [ex, ey, z1], [0.5, f.y, z1], [0.5, f.y, z0]];
+    // A centreline stub lying inside a fin is buried in the fin's slab: drawing it
+    // would only put its faces in the fin's planes.
+    if stub_inside_fin(placed, &f, &corners) {
+        return None;
+    }
     let dx = (0.5 - ex) * b.width();
     let dy = (f.y - ey) * b.height();
     let span = dx.hypot(dy);

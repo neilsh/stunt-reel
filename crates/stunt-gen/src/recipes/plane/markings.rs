@@ -1258,8 +1258,14 @@ pub(super) fn fin_marks(placed: &Placed, b: Box3, out: &mut Vec<Mark>) {
     }
     let reach = 0.001 * b.height();
     for quad_u in super::surfaces::fin_quads(&f, &tail, &placed.wings) {
-        let inner: Panel = quad_u.map(|u| b.point_at(u));
-        let outer: Panel = inner.map(|c| [c[0] + 0.02 * b.width(), c[1], c[2]]);
+        // The fin slab is centred on its quad (see `tail_models`), so its faces sit
+        // half a thickness either side.
+        let half = 0.01 * b.width();
+        let inner: Panel = quad_u.map(|u| {
+            let p = b.point_at(u);
+            [p[0] - half, p[1], p[2]]
+        });
+        let outer: Panel = inner.map(|c| [c[0] + 2.0 * half, c[1], c[2]]);
         for (quad, flip) in [(inner, false), (outer, true)] {
             let at = |s: f32, h: f32| lerp(lerp(quad[0], quad[1], s), lerp(quad[3], quad[2], s), h);
             let mut u = unit(sub(quad[1], quad[0]));
