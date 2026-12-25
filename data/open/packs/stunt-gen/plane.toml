@@ -470,7 +470,6 @@ kind = "twin"
 fin_height = 0.78
 fin_chord = 0.24
 fin_spread = 0.2
-fin_lean = 0.04
 tailplane_span = 0.55
 tailplane_chord = 0.17
 paint = "olive"
@@ -1171,7 +1170,6 @@ kind = "twin"
 fin_height = 0.72
 fin_chord = 0.22
 fin_spread = 0.2
-fin_lean = 0.08
 tailplane_span = 0.5
 tailplane_chord = 0.17
 paint = "yellow"
@@ -1634,6 +1632,14 @@ fin_height = 0.6
 fin_chord = 0.12
 tailplane_span = 0.3
 tailplane_chord = 0.1
+paint = "black"
+[[recipe.params.engines]]
+kind = "jet"
+on = 0
+at = [-0.34, 0.0, 0.08]
+mirror = true
+length = 0.22
+radius = 0.12
 paint = "black"
 
 [[recipe]]
