@@ -1,15 +1,15 @@
-//! Wings, tailplane and fin as closed slabs, jet nacelles and their pylons, and the nose
-//! propeller: the surfaces of today's builder, with every face on its own vertices so a
-//! Gouraud look shades each face by its facing, as the classic look does.
+//! Wings, tailplane and fin as closed slabs, jet nacelles and their pylons, and the
+//! propellers: the surfaces of today's builder, wings, fins and tailplanes flat-shaded
+//! face by face so their edges read, the rest smooth.
 
 use stunt_core::world::{
-    PROPELLER_OPERAND, Panel, Placed, PlacedEngine, PlacedTail, PlacedWing, Ramp, Ring, TailKind,
-    wing_panels,
+    Fuselage, Hull, PROPELLER_OPERAND, Panel, Placed, PlacedEngine, PlacedTail, PlacedWing, Ramp,
+    Ring, TailKind, wing_panels,
 };
 
 use crate::model::{Look, Model};
 use crate::prelude::*;
-use crate::solid::{Caps, Face, SideShading, dot, facet};
+use crate::solid::{Caps, Face, SideShading, dot, facet, unit};
 
 use super::fuselage::ring_points;
 use super::paint;
@@ -49,6 +49,55 @@ pub(super) fn slab(corners: [[f32; 3]; 4], offset: [f32; 3]) -> Solid {
         }
     }
     solid
+}
+
+/// Fixed light direction today's plane builder shades by: high, ahead and to the right.
+const LIGHT: [f32; 3] = [0.37, 0.84, 0.40];
+
+/// `colour` shaded for a face with unit `normal`, in one of eight steps from its dimmest
+/// (edge-on to [`LIGHT`]) to itself (facing it or directly away, either side counting as
+/// the front of a two-sided face), with a small lift so even black facets differ.
+#[must_use]
+pub(super) fn shaded(colour: Colour, normal: [f32; 3]) -> Colour {
+    let n = unit(normal);
+    let lit = (n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2])
+        .abs()
+        .clamp(0.0, 1.0);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "lit times 8 rounds to 0..=8"
+    )]
+    let step = (lit * 8.0).round() as u8;
+    shade_step(colour, step.min(8))
+}
+
+/// `colour` at shade `step` of 0..=8, as [`shaded`] quantises it.
+#[must_use]
+pub(super) fn shade_step(colour: Colour, step: u8) -> Colour {
+    let q = f32::from(step.min(8)) / 8.0;
+    let scaled = colour.scale(0.35 + 0.65 * q);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "q times 24 is at most 24"
+    )]
+    let lift = (q * 24.0).round() as u8;
+    Colour(scaled.0.map(|c| c.max(lift)))
+}
+
+/// A flat-look model of `solid` with each face shaded by its facing, so a flat part's
+/// edges read as today's builder shades them.
+#[must_use]
+pub(super) fn flat_model(solid: Solid, colour: Colour) -> Model {
+    let colours = solid
+        .faces
+        .iter()
+        .map(|&face| shaded(colour, facet(solid.corners(face))).0)
+        .collect();
+    let mut model = Model::new();
+    model.add_painted(solid, colours, Look::Flat);
+    model
 }
 
 /// A closed flat-shaded box between unit shares `lo` and `hi` of `b`, as a child model.
@@ -127,25 +176,94 @@ pub(super) fn wings_lowest_first(wings: &[PlacedWing]) -> Vec<&PlacedWing> {
     sorted
 }
 
-/// One child model per panel of `wing`: a closed slab `0.02` of the box height thick.
+/// One child model per panel of `wing`: a closed slab `0.02` of the box height thick,
+/// flat-shaded face by face so its edges read.
 #[must_use]
 pub(super) fn wing_models(wing: &PlacedWing, b: Box3) -> Vec<Model> {
     let rise = 0.02 * b.height();
     wing_panels(wing)
         .into_iter()
         .map(|(_, _, corners)| {
-            let mut model = Model::new();
-            model.add(
+            flat_model(
                 slab(corners.map(|u| b.point_at(u)), [0.0, rise, 0.0]),
                 paint(wing.paint),
-                Look::Gouraud,
-            );
-            model
+            )
         })
         .collect()
 }
 
-/// The fin and tailplane models: a conventional fin slab and the tailplane wing, as today.
+/// Whether `tail` draws a tailplane.
+#[must_use]
+pub(super) fn has_tailplane(tail: &PlacedTail) -> bool {
+    tail.tailplane_span > 0.0 && tail.tailplane_chord > f32::EPSILON
+}
+
+/// The upper-face `y` of the highest wing under `(x, zs)` below `below`, in unit shares.
+fn wing_upper_under(wings: &[PlacedWing], x: f32, zs: [f32; 2], below: f32) -> Option<f32> {
+    let mut best: Option<f32> = None;
+    for wing in wings {
+        for (_, _, panel) in wing_panels(wing) {
+            let Some((u, leading, trailing)) = panel_chord_at(&panel, x) else {
+                continue;
+            };
+            let (lo, hi) = (trailing.min(leading), trailing.max(leading));
+            let overlap = [zs[0].max(lo), zs[1].min(hi)];
+            if overlap[1] < overlap[0] {
+                continue;
+            }
+            // A wing slab rises 0.02 of the box height above its lower face.
+            let upper = panel_y_at(
+                &panel,
+                u,
+                leading,
+                trailing,
+                overlap[0].midpoint(overlap[1]),
+            ) + 0.02;
+            if upper < below && best.is_none_or(|b| upper > b) {
+                best = Some(upper);
+            }
+        }
+    }
+    best
+}
+
+/// The fins' inner faces in unit shares (root trailing, root leading, tip leading, tip
+/// trailing corners): twin fins spread and leaning, a lone fin on the centreline, an
+/// outboard twin fin with no tailplane dropping to the wing under it.
+#[must_use]
+pub(super) fn fin_quads(f: &Fuselage, tail: &PlacedTail, wings: &[PlacedWing]) -> Vec<Panel> {
+    let z0 = tail.z;
+    let half_span = tail.fin_spread * 0.5;
+    let xs: &[f32] = match tail.kind {
+        TailKind::None => &[],
+        TailKind::Twin => &[0.5 - half_span, 0.5 + half_span],
+        _ => &[0.5],
+    };
+    let no_tailplane = !has_tailplane(tail);
+    xs.iter()
+        .map(|&x| {
+            let top = match tail.kind {
+                TailKind::Twin if x < 0.5 => x - tail.fin_lean,
+                TailKind::Twin => x + tail.fin_lean,
+                _ => x,
+            };
+            let root_y = if no_tailplane && (x - 0.5).abs() > f.half_width {
+                wing_upper_under(wings, x, [z0, z0 + tail.fin_chord], f.y).unwrap_or(f.y)
+            } else {
+                f.y
+            };
+            [
+                [x, root_y, z0],
+                [x, root_y, z0 + tail.fin_chord],
+                [top, f.y + tail.fin_height, z0 + 0.35 * tail.fin_chord],
+                [top, f.y + tail.fin_height, z0 + 0.05 * tail.fin_chord],
+            ]
+        })
+        .collect()
+}
+
+/// The fin or fins and the tailplane models, as today: fin slabs off the centreline or
+/// spread and leaning, and the tailplane at the fin's foot, on its top for a T-tail.
 #[must_use]
 pub(super) fn tail_models(placed: &Placed, b: Box3) -> Vec<Model> {
     let Some(tail) = placed.tail else {
@@ -157,28 +275,20 @@ pub(super) fn tail_models(placed: &Placed, b: Box3) -> Vec<Model> {
     let Some(f) = placed.fuselage else {
         return Vec::new();
     };
-    let PlacedTail {
-        fin_height,
-        fin_chord,
-        z: z0,
-        ..
-    } = tail;
-    let quad = [
-        [0.5, f.y, z0],
-        [0.5, f.y, z0 + fin_chord],
-        [0.5, f.y + fin_height, z0 + 0.35 * fin_chord],
-        [0.5, f.y + fin_height, z0 + 0.05 * fin_chord],
-    ];
-    let mut fin = Model::new();
-    fin.add(
-        slab(quad.map(|u| b.point_at(u)), [0.02 * b.width(), 0.0, 0.0]),
-        paint(tail.paint),
-        Look::Gouraud,
-    );
-    let mut models = vec![fin];
-    if tail.tailplane_span > 0.0 && tail.tailplane_chord > f32::EPSILON {
+    let mut models = Vec::new();
+    for quad in fin_quads(&f, &tail, &placed.wings) {
+        models.push(flat_model(
+            slab(quad.map(|u| b.point_at(u)), [0.02 * b.width(), 0.0, 0.0]),
+            paint(tail.paint),
+        ));
+    }
+    if has_tailplane(&tail) {
+        let y = match tail.kind {
+            TailKind::T => f.y + tail.fin_height,
+            _ => f.y,
+        };
         let wing = PlacedWing {
-            y: f.y,
+            y,
             z: tail.z + tail.tailplane_chord,
             span: tail.tailplane_span,
             chord: [tail.tailplane_chord, 0.6 * tail.tailplane_chord],
@@ -191,6 +301,96 @@ pub(super) fn tail_models(placed: &Placed, b: Box3) -> Vec<Model> {
         models.extend(wing_models(&wing, b));
     }
     models
+}
+
+/// A pair of struts between each adjacent pair of stacked wings, as today.
+#[must_use]
+pub(super) fn struts_model(placed: &Placed, b: Box3) -> Model {
+    let mut m = Model::new();
+    for pair in placed.wings.windows(2) {
+        let [first, second] = pair else { continue };
+        let (lower, upper) = if first.y <= second.y {
+            (first, second)
+        } else {
+            (second, first)
+        };
+        let x_reach = 0.35 * lower.span.min(upper.span);
+        let z = upper.z - 0.5 * upper.chord[0];
+        for side in [-1.0f32, 1.0] {
+            let x = 0.5 + side * x_reach;
+            m.push(box_model(
+                b,
+                [x - 0.005, lower.y, z - 0.005],
+                [x + 0.005, upper.y, z + 0.005],
+                paint(Ramp::Black),
+                Look::Flat,
+            ));
+        }
+    }
+    m
+}
+
+/// The cabin joining a lone high wing to a fuselage whose top it clears, as today;
+/// `None` where the rule does not match.
+#[must_use]
+pub(super) fn cabin_model(placed: &Placed, f: &Fuselage, b: Box3) -> Option<Model> {
+    if placed.wings.len() != 1 || placed.struts {
+        return None;
+    }
+    let wing = placed.wings.first()?;
+    if wing.y <= f.y + f.half_height {
+        return None;
+    }
+    let lo_z = (wing.z - wing.chord[0]).max(f.z[0]);
+    let hi_z = wing.z.min(f.z[1]);
+    if hi_z <= lo_z {
+        return None;
+    }
+    let half = 0.8 * f.half_width;
+    Some(box_model(
+        b,
+        [0.5 - half, f.y, lo_z],
+        [0.5 + half, wing.y + 0.005, hi_z],
+        paint(f.paint),
+        Look::Flat,
+    ))
+}
+
+/// Whether `(x, zs)` at `axis_y` lies inside a hull section: its axis set into the hull.
+#[must_use]
+pub(super) fn hull_covers(hulls: &[Hull], x: f32, zs: [f32; 2], axis_y: f32) -> bool {
+    let u = (x - 0.5).abs();
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    hulls.iter().any(|hull| {
+        hull.stations.windows(2).any(|pair| {
+            let [a, b] = pair else { return false };
+            if u < a[0] || u > b[0] || b[0] <= a[0] {
+                return false;
+            }
+            let t = (u - a[0]) / (b[0] - a[0]);
+            let [_, le, te, crest, top, bottom] = core::array::from_fn(|i| {
+                a.iter().zip(b).nth(i).map_or(0.0, |(&a, &b)| lerp(a, b, t))
+            });
+            if zs[1] < te.min(le) || zs[0] > te.max(le) {
+                return false;
+            }
+            let z = zs[0].midpoint(zs[1]).clamp(te.min(le), te.max(le));
+            let on = |ridge: f32| {
+                if z >= crest {
+                    if le > crest {
+                        lerp(hull.edge, ridge, (le - z) / (le - crest))
+                    } else {
+                        ridge
+                    }
+                } else if crest > te {
+                    lerp(ridge, hull.edge, (crest - z) / (crest - te))
+                } else {
+                    ridge
+                }
+            };
+            on(bottom) <= axis_y && axis_y <= on(top)
+        })
+    })
 }
 
 /// Stations along a four-ring nacelle, back to front.
@@ -256,6 +456,21 @@ pub(super) fn pylon_model(e: &PlacedEngine, placed: &Placed, b: Box3) -> Option<
     let (z0, z1) = (back + 0.25 * length, back + 0.75 * length);
     let thickness = 0.006 * b.width();
     let grey = paint(Ramp::Grey);
+    // A nacelle already set into a wing, or into a hull, needs no pylon.
+    let in_a_wing = placed.wings.iter().any(|wing| {
+        wing_panels(wing).iter().any(|(_, _, panel)| {
+            panel_chord_at(panel, ex).is_some_and(|(u, leading, trailing)| {
+                let (lo, hi) = (trailing.min(leading), trailing.max(leading));
+                back < hi
+                    && ez > lo
+                    && (panel_y_at(panel, u, leading, trailing, z0.midpoint(z1)) - ey).abs()
+                        <= 0.8 * e.nacelle
+            })
+        })
+    });
+    if in_a_wing || hull_covers(&placed.hulls, ex, [back, ez], ey) {
+        return None;
+    }
     for wing in wings_lowest_first(&placed.wings) {
         for (_, _, panel) in wing_panels(wing) {
             let Some((u, leading, trailing)) = panel_chord_at(&panel, ex) else {
@@ -318,14 +533,21 @@ pub(super) fn pylon_model(e: &PlacedEngine, placed: &Placed, b: Box3) -> Option<
     Some(model)
 }
 
-/// The nose propeller as a jointed child: a spinner cone and two thin blades, turning on
-/// `+z` on the propeller word.
+/// A propeller as a jointed child at `prop_z`, its spinner pointing `direction` along
+/// `z` (`+1` forward at the nose, `-1` back for a pusher): a spinner cone and two thin
+/// blades, turning on `+z` on the propeller word.
 #[must_use]
-pub(super) fn propeller_child(e: &PlacedEngine, b: Box3, aspect: f32) -> (Joint, Model) {
-    let [ex, ey, prop_z] = e.at;
+pub(super) fn propeller_child(
+    e: &PlacedEngine,
+    b: Box3,
+    aspect: f32,
+    prop_z: f32,
+    direction: f32,
+) -> (Joint, Model) {
+    let [ex, ey, _] = e.at;
     let rings: Vec<Vec<[f32; 3]>> = [
         Ring::from([prop_z, ey, e.radius * 0.3 * aspect, e.radius * 0.3]),
-        Ring::from([prop_z + 0.04, ey, 0.0, 0.0]),
+        Ring::from([prop_z + direction * 0.04, ey, 0.0, 0.0]),
     ]
     .into_iter()
     .map(|ring| ring_points(ring, b, ex))

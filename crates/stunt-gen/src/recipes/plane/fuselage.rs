@@ -1,13 +1,16 @@
 //! The fuselage loft and the bubble canopy: the six stations of today's builder
 //! (`open_model_plane::build`), drawn with stunt-gen shapes from the same rings.
 
-use stunt_core::world::{Fuselage, PlacedCanopy, RING_SIDES, Ramp, Ring, fuselage_rings};
+use stunt_core::world::{
+    Fuselage, PlacedCanopy, PlacedDome, RING_SIDES, Ramp, Ring, fuselage_rings,
+};
 
 use crate::model::{Look, Model};
 use crate::prelude::*;
 use crate::solid::{Caps, SideShading};
 
 use super::paint;
+use super::surfaces::box_model;
 
 /// Stations along a four-ring nacelle or canopy, back to front.
 const FOUR_STATIONS: [f32; 4] = [0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0];
@@ -112,5 +115,40 @@ pub(super) fn canopy_model(f: &Fuselage, c: &PlacedCanopy, b: Box3) -> Model {
     model.add(solid, swatch::GLASS, Look::Gouraud);
     // Only the canopy is in this child, so the sheen lands on nothing else.
     model.sheen(Sheen::Glass, |rgb| rgb == swatch::GLASS.0);
+    model
+}
+
+/// The radar dome: a lens-shaped disc revolved about `y`, and a pylon from the fuselage's
+/// top up to it, as today. `radius` is a share of the box's depth.
+#[must_use]
+pub(super) fn dome_model(f: &Fuselage, d: &PlacedDome, b: Box3) -> Model {
+    let [cx, cy, cz] = b.point_at([0.5, d.y, d.z]);
+    let r = d.radius * b.length();
+    let t = d.thickness * b.height();
+    let round = Round {
+        axis: Axis::Y,
+        centre: [cx, cy, cz],
+        radii: [r, r],
+        sides: 12,
+        turn: 0.0,
+    };
+    let stations = [[-t, 0.0], [0.0, 1.0], [t, 0.0]];
+    let mut model = Model::new();
+    if let Ok(solid) = Solid::revolve(round, &stations, Caps::Both, SideShading::Faceted) {
+        model.add(solid, paint(d.paint), Look::Gouraud);
+    }
+    let lo = [
+        0.5 - 0.15 * f.half_width,
+        f.y + 0.8 * f.half_height,
+        d.z - 0.3 * d.radius,
+    ];
+    let hi = [
+        0.5 + 0.15 * f.half_width,
+        d.y - d.thickness * 0.5,
+        d.z + 0.3 * d.radius,
+    ];
+    if hi[1] > lo[1] {
+        model.push(box_model(b, lo, hi, paint(d.paint), Look::Flat));
+    }
     model
 }

@@ -9,118 +9,118 @@ use super::{
 /// A wing placed in the unit box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlacedWing {
-    /// Its `y`, as the placed part reads it.
+    /// Its root's height, as a share of the box's height.
     pub y: f32,
-    /// Its `z`, as the placed part reads it.
+    /// Its root leading edge's `z`, as a share of the box's depth.
     pub z: f32,
-    /// Its `span`, as the placed part reads it.
+    /// Its span tip to tip, as a share of the box's width.
     pub span: f32,
-    /// Its `chord`, as the placed part reads it.
+    /// Its chord at the root and at the tip, as shares of the box's depth.
     pub chord: [f32; 2],
-    /// Its `sweep`, as the placed part reads it.
+    /// How far back the tip's leading edge sits behind the root's, as a share of the box's depth.
     pub sweep: f32,
-    /// Its `dihedral`, as the placed part reads it.
+    /// How far up the tip sits above the root, as a share of the box's height.
     pub dihedral: f32,
-    /// Its `gull`, as the placed part reads it.
+    /// A gull bend: the share of the half-span where it turns, and how far down it sits as a share of the box's height.
     pub gull: Option<[f32; 2]>,
-    /// Its `paint`, as the placed part reads it.
+    /// Its paint.
     pub paint: Ramp,
-    /// Its `pattern`, as the placed part reads it.
+    /// A pattern painted over its upper faces.
     pub pattern: Option<WingPattern>,
 }
 
 /// The canopy placed in the unit box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlacedCanopy {
-    /// Its `kind`, as the placed part reads it.
+    /// What it is.
     pub kind: CanopyKind,
-    /// Its `z`, as the placed part reads it.
+    /// Its back and front, as shares of the box's depth.
     pub z: [f32; 2],
 }
 
 /// The radar dome placed in the unit box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlacedDome {
-    /// Its `z`, as the placed part reads it.
+    /// Its centre's `z`, as a share of the box's depth.
     pub z: f32,
-    /// Its `y`, as the placed part reads it.
+    /// Its centre's height, as a share of the box's height.
     pub y: f32,
-    /// Its `radius`, as the placed part reads it.
+    /// Its radius, as a share of the box's depth.
     pub radius: f32,
-    /// Its `thickness`, as the placed part reads it.
+    /// Its half-thickness, as a share of the box's height.
     pub thickness: f32,
-    /// Its `paint`, as the placed part reads it.
+    /// Its paint.
     pub paint: Ramp,
 }
 
 /// The tail with its chords in the unit box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlacedTail {
-    /// Its `kind`, as the placed part reads it.
+    /// Its arrangement.
     pub kind: TailKind,
-    /// Its `fin_height`, as the placed part reads it.
+    /// The fin's height above the fuselage centreline, as a share of the box's height.
     pub fin_height: f32,
-    /// Its `fin_chord`, as the placed part reads it.
+    /// The fin's root chord, as a share of the box's depth.
     pub fin_chord: f32,
-    /// Its `tailplane_span`, as the placed part reads it.
+    /// The tailplane's span, as a share of the box's width.
     pub tailplane_span: f32,
-    /// Its `tailplane_chord`, as the placed part reads it.
+    /// The tailplane's root chord, as a share of the box's depth.
     pub tailplane_chord: f32,
-    /// Its trailing end's `z`.
+    /// Its trailing end's `z`, as a share of the box's depth.
     pub z: f32,
-    /// Its `fin_spread`, as the placed part reads it.
+    /// The distance between twin fins, as a share of the box's width.
     pub fin_spread: f32,
-    /// Its `fin_lean`, as the placed part reads it.
+    /// How far outward each twin fin's top leans from its foot, as a share of the box's width.
     pub fin_lean: f32,
-    /// Its `paint`, as the placed part reads it.
+    /// The fin's paint.
     pub paint: Ramp,
 }
 
 /// An engine placed in the unit box: its axis's `x` and `y`, and the `z` of its front.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlacedEngine {
-    /// Its `kind`, as the placed part reads it.
+    /// What it is.
     pub kind: EngineKind,
-    /// Its `at`, as the placed part reads it.
+    /// Its axis's `x` and `y` and its front's `z`, as shares of the box's width, height and depth.
     pub at: [f32; 3],
-    /// Its `length`, as the placed part reads it.
+    /// Its nacelle's length, as a share of the box's depth.
     pub length: f32,
-    /// Its `radius`, as the placed part reads it.
+    /// Its nacelle's radius and, for a propeller, its blade length, as shares of the box's height.
     pub radius: f32,
-    /// Its `nacelle`, as the placed part reads it.
+    /// Its nacelle's radius, as a share of the box's height.
     pub nacelle: f32,
-    /// Its `paint`, as the placed part reads it.
+    /// Its nacelle's paint.
     pub paint: Option<Ramp>,
-    /// Its `spike`, as the placed part reads it.
+    /// Its intake spike's length, as a share of the box's depth.
     pub spike: f32,
 }
 
 /// A whole plane placed in the unit box.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Placed {
-    /// Its `fuselage`, as the placed part reads it.
+    /// The fuselage, in shares of the box as [`Fuselage`] declares them.
     pub fuselage: Option<Fuselage>,
-    /// Its `canopy`, as the placed part reads it.
+    /// The canopy, placed in the unit box.
     pub canopy: Option<PlacedCanopy>,
-    /// Its `dome`, as the placed part reads it.
+    /// The radar dome, placed in the unit box.
     pub dome: Option<PlacedDome>,
-    /// Its `wings`, as the placed part reads it.
+    /// Every wing, placed in the unit box.
     pub wings: Vec<PlacedWing>,
-    /// Its `hulls`, as the placed part reads it.
+    /// Flat-faceted hulls, in unit-box shares as [`Hull`] declares them.
     pub hulls: Vec<Hull>,
-    /// Its `struts`, as the placed part reads it.
+    /// Whether struts join each pair of stacked wings.
     pub struts: bool,
-    /// Its `tail`, as the placed part reads it.
+    /// The tail, placed in the unit box.
     pub tail: Option<PlacedTail>,
-    /// Its `engines`, as the placed part reads it.
+    /// Every engine, placed in the unit box.
     pub engines: Vec<PlacedEngine>,
-    /// Its `gear`, as the placed part reads it.
+    /// The landing gear.
     pub gear: Gear,
-    /// Its `markings`, as the placed part reads it.
+    /// Painted markings, as the spec writes them.
     pub markings: Markings,
-    /// Its `rider`, as the placed part reads it.
+    /// A second plane riding over the fuselage, placed in the unit box.
     pub rider: Option<PlacedRider>,
-    /// Its `pilot`, as the placed part reads it.
+    /// A pilot figure, in unit-box shares as [`Pilot`] declares them.
     pub pilot: Option<Pilot>,
 }
 
@@ -129,17 +129,17 @@ pub struct Placed {
 /// and the rider's own parts in its box.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlacedRider {
-    /// Its `lo`, as the placed part reads it.
+    /// Its box's low corner, as shares of the host box's width, height and depth.
     pub lo: [f32; 3],
-    /// Its `hi`, as the placed part reads it.
+    /// Its box's high corner, in the same shares.
     pub hi: [f32; 3],
-    /// Its `host_mid`, as the placed part reads it.
+    /// The host fuselage's centreline height, as a share of the host box's height.
     pub host_mid: f32,
-    /// Its `host_top`, as the placed part reads it.
+    /// The host fuselage's top, as a share of the host box's height.
     pub host_top: f32,
-    /// Its `struts`, as the placed part reads it.
+    /// How many struts join the two centrelines.
     pub struts: u8,
-    /// Its `plane`, as the placed part reads it.
+    /// The rider plane, placed in its own unit box.
     pub plane: Box<Placed>,
 }
 

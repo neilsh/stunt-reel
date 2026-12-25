@@ -12,7 +12,7 @@
 
 use stunt_core::world::{
     CanopyKind, Fuselage, Insignia, InsigniaKind, InsigniaOn, Panel, Placed, RING_SIDES, Ramp,
-    Ring, stroke_quads, text_width, wing_panels,
+    Ring, TailKind, stroke_quads, text_width, wing_panels,
 };
 
 use crate::model::Model;
@@ -626,13 +626,14 @@ fn insignia_pieces(
 }
 
 /// The reach a side-frame mark needs: the deepest sampled ring point off the surface,
-/// plus a margin.
+/// plus a small margin, kept tight so a neighbouring part's face (a cabin side within
+/// centimetres of a code's frame plane) stays out of the mark.
 fn side_reach(ctx: &Ctx, sign: f32, frame: &FaceFrame, ring: &[[f32; 2]], margin: f32) -> f32 {
     let mut deepest = 0.0f32;
     for &[s, t] in ring {
         deepest = deepest.max(ctx.side_depth(sign, frame.point_at(s, t)));
     }
-    deepest * 1.08 + margin
+    deepest * 1.04 + margin
 }
 
 /// All of `placed`'s marks in `b`, in draw order; `fuselage` and `wings` say which parts were
@@ -647,9 +648,10 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
         .map(|c| c.z);
     if fuselage && let Some(f) = placed.fuselage {
         let ctx = Ctx::new(f, b);
-        // These frames lie in their face's plane, so a hair of reach is enough (and
-        // keeps the fin's buried faces out of the panel lines).
-        let reach = 0.001 * b.height();
+        // These frames lie in their face's plane (a fuselage quad is planar), so a
+        // tenth of a millimetre of reach is enough and keeps a fin face that the
+        // fuselage's tail cone is narrower than out of the panel lines.
+        let reach = 0.0001 * b.height();
         let insignia = m.insignia.as_ref().filter(|i| !i.colours.is_empty());
         let fus_insignia = insignia.filter(|i| i.on != InsigniaOn::Wings);
         let ins_right = fus_insignia.and_then(|ins| fuselage_inside(&ctx, ins, 0));
@@ -935,7 +937,7 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
                     .flat_map(|(ring, _)| ring.iter().copied())
                     .chain(core::iter::once([0.0, 0.0]))
                     .collect();
-                let mark_reach = side_reach(&ctx, sign, &frame, &all, 0.005 * b.height() + 0.001);
+                let mark_reach = side_reach(&ctx, sign, &frame, &all, 0.0015 * b.height() + 0.0005);
                 for (local, colour) in pieces {
                     let ring: Vec<[f32; 2]> = local
                         .iter()
@@ -1025,7 +1027,7 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
                 };
                 let strokes = stroke_quads(code.as_str(), height, CODE_STROKE * height);
                 let all: Vec<[f32; 2]> = strokes.iter().flat_map(|s| s.iter().copied()).collect();
-                let mark_reach = side_reach(&ctx, sign, &frame, &all, 0.005 * b.height() + 0.001);
+                let mark_reach = side_reach(&ctx, sign, &frame, &all, 0.0015 * b.height() + 0.0005);
                 for stroke in strokes {
                     let ring = stroke.to_vec();
                     let quads = ctx.side_quads(&frame, sign, &ring);
@@ -1041,20 +1043,54 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
             }
         }
     }
-    if wings
-        && let Some(ins) = m
+    if wings {
+        let rise = 0.02 * b.height();
+        let wing_ins = m
             .insignia
             .as_ref()
-            .filter(|i| !i.colours.is_empty() && i.on != InsigniaOn::Fuselage)
-    {
-        let rise = 0.02 * b.height();
+            .filter(|i| !i.colours.is_empty() && i.on != InsigniaOn::Fuselage);
         for wing in &placed.wings {
             for (_, outer, panel) in wing_panels(wing) {
+                let lower: Panel = panel.map(|u| b.point_at(u));
+                let upper: Panel = lower.map(|c| [c[0], c[1] + rise, c[2]]);
+                // A patterned wing paints its pattern over every panel, and has no
+                // wingtips or wing insignia over it.
+                if let Some(pat) = wing.pattern {
+                    let n = pat.cells[0].max(1);
+                    let k = pat.cells[1].max(1);
+                    for i in 0..n {
+                        for j in 0..k {
+                            let colour = paint(if (u16::from(i) + u16::from(j)) % 2 == 0 {
+                                pat.colours[0]
+                            } else {
+                                pat.colours[1]
+                            });
+                            panel_marks(
+                                &upper,
+                                [f32::from(i) / f32::from(n), f32::from(i + 1) / f32::from(n)],
+                                [f32::from(j) / f32::from(k), f32::from(j + 1) / f32::from(k)],
+                                b,
+                                colour,
+                                &mut out,
+                            );
+                        }
+                    }
+                    continue;
+                }
                 if !outer {
                     continue;
                 }
-                let lower: Panel = panel.map(|u| b.point_at(u));
-                let upper: Panel = lower.map(|c| [c[0], c[1] + rise, c[2]]);
+                if let Some(colour) = m.wingtips {
+                    panel_marks(
+                        &upper,
+                        [WINGTIP_FROM, 1.0],
+                        [0.0, 1.0],
+                        b,
+                        paint(colour),
+                        &mut out,
+                    );
+                }
+                let Some(ins) = wing_ins else { continue };
                 let s_share = ins.span;
                 let centre = wing_at(&upper, s_share, 0.5);
                 let forward = unit(sub(
@@ -1117,7 +1153,7 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
                         deepest = deepest.max((p[1] - y_surf).abs());
                     }
                 }
-                let mark_reach = deepest * 1.08 + 0.005 * b.height() + 0.001;
+                let mark_reach = deepest * 1.08 + 0.0015 * b.height() + 0.0005;
                 let quad_frame = upper.map(|p| frame_point(&frame, p));
                 for (local, colour) in &pieces {
                     for piece in split_by_diagonals(to_ring(local), &[quad_frame]) {
@@ -1133,6 +1169,130 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
         }
     }
     out
+}
+
+/// The frame of a wing panel's upper face: `o` its root leading corner, `u` unit root to
+/// tip along the leading edge, `v` unit across the chord, `u x v` up.
+fn panel_frame(upper: &Panel) -> FaceFrame {
+    let u = unit(sub(upper[1], upper[0]));
+    let across = sub(upper[3], upper[0]);
+    let mut v = unit([
+        across[0] - u[0] * dot(across, u),
+        across[1] - u[1] * dot(across, u),
+        across[2] - u[2] * dot(across, u),
+    ]);
+    if cross(u, v)[1] < 0.0 {
+        v = v.map(|c| -c);
+    }
+    FaceFrame { o: upper[0], u, v }
+}
+
+/// Marks over one wing panel's upper face: the rectangle of span shares `s` by chord
+/// shares `c`, split by the panel's diagonal so each piece lies in a single triangle of
+/// the face, with reach covering how far its corners sit off the frame's plane.
+fn panel_marks(
+    upper: &Panel,
+    s: [f32; 2],
+    c: [f32; 2],
+    b: Box3,
+    colour: Colour,
+    out: &mut Vec<Mark>,
+) {
+    let frame = panel_frame(upper);
+    let n = unit(cross(frame.u, frame.v));
+    let corners = [
+        wing_at(upper, s[0], c[0]),
+        wing_at(upper, s[1], c[0]),
+        wing_at(upper, s[1], c[1]),
+        wing_at(upper, s[0], c[1]),
+    ];
+    let mut deepest = 0.0f32;
+    for p in corners {
+        deepest = deepest.max(dot(sub(p, frame.o), n).abs());
+    }
+    let reach = deepest + 0.0015 * b.height() + 0.0005;
+    let ring: Vec<[f32; 2]> = corners.map(|p| frame_point(&frame, p)).to_vec();
+    let quad_frame = upper.map(|p| frame_point(&frame, p));
+    for piece in split_by_diagonals(ring, &[quad_frame]) {
+        if poly_area(&piece) > 1e-5 {
+            out.push(Mark {
+                frame,
+                reach,
+                ring: piece,
+                colour,
+            });
+        }
+    }
+}
+
+/// The fin flash bands and fin band over every fin face, inner and outer, each in its own
+/// face's frame: `s` runs trailing (0) to leading (1), `h` root (0) to tip (1). Laid with
+/// the other marks, and only where a fin was built.
+pub(super) fn fin_marks(placed: &Placed, b: Box3, out: &mut Vec<Mark>) {
+    let (Some(tail), Some(f)) = (
+        placed.tail.filter(|t| t.kind != TailKind::None),
+        placed.fuselage,
+    ) else {
+        return;
+    };
+    let m = &placed.markings;
+    let mut rects: Vec<([f32; 2], [f32; 2], Colour)> = Vec::new();
+    if let Some(colour) = m.fin_band {
+        rects.push(([0.0, 1.0], [0.75, 0.92], paint(colour)));
+    }
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a fin flash has a handful of bands"
+    )]
+    let width = 0.6 / m.fin_flash.len().max(1) as f32;
+    for (j, &colour) in m.fin_flash.iter().enumerate() {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a fin flash has a handful of bands"
+        )]
+        let lead = 0.75 - width * j as f32;
+        rects.push(([lead - width, lead], [0.3, 0.7], paint(colour)));
+    }
+    if rects.is_empty() {
+        return;
+    }
+    let reach = 0.001 * b.height();
+    for quad_u in super::surfaces::fin_quads(&f, &tail, &placed.wings) {
+        let inner: Panel = quad_u.map(|u| b.point_at(u));
+        let outer: Panel = inner.map(|c| [c[0] + 0.02 * b.width(), c[1], c[2]]);
+        for (quad, flip) in [(inner, false), (outer, true)] {
+            let at = |s: f32, h: f32| lerp(lerp(quad[0], quad[1], s), lerp(quad[3], quad[2], s), h);
+            let mut u = unit(sub(quad[1], quad[0]));
+            // `v` square to `u`, so frame coordinates round-trip through `point_at`
+            // on a fin whose trailing edge slants (a leaning or swept fin).
+            let across = sub(quad[3], quad[0]);
+            let v = unit([
+                across[0] - u[0] * dot(across, u),
+                across[1] - u[1] * dot(across, u),
+                across[2] - u[2] * dot(across, u),
+            ]);
+            if flip {
+                u = u.map(|c| -c);
+            }
+            let frame = FaceFrame { o: quad[0], u, v };
+            for &(s, h, colour) in &rects {
+                let ring: Vec<[f32; 2]> = [
+                    at(s[0], h[0]),
+                    at(s[1], h[0]),
+                    at(s[1], h[1]),
+                    at(s[0], h[1]),
+                ]
+                .map(|p| frame_point(&frame, p))
+                .to_vec();
+                out.push(Mark {
+                    frame,
+                    reach,
+                    ring,
+                    colour,
+                });
+            }
+        }
+    }
 }
 
 /// Lays every mark on `m` in order, so a later mark draws over an earlier one.

@@ -183,6 +183,27 @@ impl Model {
                         [0, 1, 2].map(|a| q[a] + d * normal[a])
                     })
                     .collect();
+                // Corners closer than rounding can move are one corner: a clip that
+                // lands a hair beside a face vertex otherwise fans a sliver with no
+                // area a later pass can read.
+                let size = verts.iter().flatten().fold(1.0f32, |m, v| m.max(v.abs()));
+                let near2 = (8.0 * ROUNDING * size).powi(2);
+                let close = |a: [f32; 3], b: [f32; 3]| {
+                    (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2) <= near2
+                };
+                let mut clean: Vec<[f32; 3]> = Vec::with_capacity(verts.len());
+                for p in verts {
+                    if !clean.last().is_some_and(|&q| close(p, q)) {
+                        clean.push(p);
+                    }
+                }
+                if clean.len() > 2
+                    && let (Some(&first), Some(&last)) = (clean.first(), clean.last())
+                    && close(first, last)
+                {
+                    clean.pop();
+                }
+                let verts = clean;
                 // A corner on its neighbours' edge leaves a fan triangle with no area, whose
                 // normal is rounding noise.
                 let faces: Vec<Face> = (1..verts.len().saturating_sub(1))
