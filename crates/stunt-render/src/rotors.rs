@@ -48,7 +48,8 @@ pub(crate) fn rotor_spin(step: i16) -> f32 {
 /// A scene's spinners, found once per shape and pose, and a frame's blended rotor triangles.
 #[derive(Debug, Default)]
 pub(crate) struct Rotors {
-    /// Each shape's spinners by its bank with word `0x14` cleared ([`find_spinners`]).
+    /// Each shape's spinners by its bank with word `0x14` and the wheel word cleared
+    /// ([`find_spinners`]).
     found: HashMap<(u16, AngleBank), Rc<Vec<Spinner>>>,
     /// Each shape's spinners with their triangles in a pose, by the light and bank it is
     /// decoded in ([`pose_spinners`]).

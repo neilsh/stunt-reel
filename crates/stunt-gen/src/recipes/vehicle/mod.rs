@@ -1087,22 +1087,27 @@ mod tests {
             let Some(wheels) = turning_wheels(&case.params) else {
                 continue;
             };
-            // The budget a placed row gets, not the game shape's own count.
-            for &(size, _) in row_site(case.label) {
-                let mesh = mesh_for(&case.params, size, 2000);
+            // The budget a row placed once gets, not the game shape's own count.
+            for &(size, (tris, _)) in row_site(case.label) {
+                let mesh = mesh_for(&case.params, size, budget(tris, 0));
                 let mut marks = std::collections::BTreeMap::new();
                 for joint in &mesh.joints {
                     assert_eq!(joint.operand, ROLL_OPERAND, "{}", case.label);
                     assert_eq!(joint.axis, [1.0, 0.0, 0.0], "{}", case.label);
                     *marks.entry(joint.pivot.map(f32::to_bits)).or_insert(0) +=
                         joint.triangles.len();
+                    // A wagon turns its spokes; any other wheel only the flat holes on its
+                    // hub, so neither the tyre nor the hub turns.
                     for i in joint.triangles.clone() {
-                        let (corners, _) = mesh.triangles[i];
-                        // Only the flat holes are tyre-coloured: the tyre itself stays still.
+                        let ((corners, _), colour) = (mesh.triangles[i], mesh.corner_colours[i][0]);
+                        let flat = corners.iter().all(|p| (p[0] - corners[0][0]).abs() < 1e-4);
                         assert!(
-                            mesh.corner_colours[i][0] != swatch::TYRE.0
-                                || corners.iter().all(|p| (p[0] - corners[0][0]).abs() < 1e-4),
-                            "{}: the tyre turns",
+                            if case.params.kind == Kind::HorseWagon {
+                                colour == swatch::WOOD.0
+                            } else {
+                                colour == swatch::TYRE.0 && flat
+                            },
+                            "{}: a tyre or hub turns",
                             case.label
                         );
                     }
@@ -1115,6 +1120,39 @@ mod tests {
                     case.label
                 );
             }
+        }
+    }
+
+    #[test]
+    fn hub_holes_never_cost_a_row_a_piece_or_a_mark() {
+        let mut checked = Vec::new();
+        for case in row_cases() {
+            for &(size, _) in row_site(case.label) {
+                // One budget in each detail tier.
+                for budget in [299, 999, 2000] {
+                    let mesh = mesh_for(&case.params, size, budget);
+                    let holes: usize = mesh
+                        .joints
+                        .iter()
+                        .flat_map(|joint| joint.triangles.clone())
+                        .filter(|&i| mesh.corner_colours[i][0] == swatch::TYRE.0)
+                        .count();
+                    let rest = u32::try_from(mesh.triangles.len() - holes).expect("a small model");
+                    // With room for everything but the holes, at the same detail.
+                    if holes > 0 && Detail::from_budget(rest) == Detail::from_budget(budget) {
+                        let tight = mesh_for(&case.params, size, rest);
+                        // Holes are all that turn on a road wheel, so none means no joint.
+                        if case.params.kind != Kind::HorseWagon {
+                            assert!(tight.joints.is_empty(), "{}: a hole first", case.label);
+                        }
+                        assert_eq!(tight.triangles.len(), rest as usize, "{}", case.label);
+                        checked.push(case.params.kind);
+                    }
+                }
+            }
+        }
+        for kind in [Kind::Sedan, Kind::Truck, Kind::Motorcycle] {
+            assert!(checked.contains(&kind), "no {kind:?} row checked");
         }
     }
 

@@ -372,6 +372,40 @@ mod tests {
     }
 
     #[test]
+    fn hub_holes_stay_on_the_hub_at_every_angle() {
+        for (sides, outer) in [(6, Side::W), (8, Side::E), (12, Side::W)] {
+            let w = Wheel {
+                sides,
+                hub: ROAD_HUB,
+                ..test_wheel()
+            };
+            let centre = [0.0, 1.0, 0.0];
+            let mut model = wheel(centre, w, outer, TYRE, HUB);
+            hub_holes(&mut model, &mut Budget(1000), centre, w, outer, TYRE);
+            let mesh = model.finish_with([1.0; 3], FitMode::Exact);
+            // Turning keeps each corner's distance from the axle, and this circle lies inside
+            // the hub's flats.
+            let flats = w.radius * w.hub * (PI / sides as f32).cos();
+            let holes: Vec<usize> = mesh
+                .joints
+                .iter()
+                .flat_map(|joint| joint.triangles.clone())
+                .collect();
+            assert!(
+                holes.len() >= 2 * usize::from(HOLES),
+                "{sides} sides: {}",
+                holes.len()
+            );
+            for i in holes {
+                for p in mesh.triangles[i].0 {
+                    let from_axle = (p[1] - centre[1]).hypot(p[2] - centre[2]);
+                    assert!(from_axle <= flats + 1e-5, "{sides} sides: {from_axle} m");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn track_run_is_closed_inside_the_box_and_road_wheels_add_faces() {
         let b = test_box();
         let bare = track_run(b, 0, Side::E, TYRE, HUB);
