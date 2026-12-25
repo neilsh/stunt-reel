@@ -350,7 +350,7 @@ fn afford(b: Budget, cost: u32, want: u8) -> usize {
     usize::try_from((b.left() / cost.max(1)).clamp(1, u32::from(want))).unwrap_or(1)
 }
 
-/// Spreads `cells` over the crown's box: its sides, its top, and its foot when `foot`.
+/// Spreads `cells` over the crown's box: its sides, its top and, under a `bare` trunk, its foot.
 fn fill(cells: &mut [([f32; 3], [f32; 3])], bounds: Box3, bare: f32) {
     let (lo, hi) = (at(bounds, [0.0, bare, 0.0]), at(bounds, [1.0; 3]));
     for a in 0..3 {
