@@ -1860,9 +1860,9 @@ mod tests {
     const YIELD_ROW: &str = r#"{ kind = "yield_sign" }"#;
     const ROAD_ROW: &str = r#"{ kind = "road_sign", plate = "octagon", symbol = "words" }"#;
     const ROAD_E_ROW: &str =
-        r#"{ kind = "road_sign", plate = "shield", symbol = "number", front = "e" }"#;
+        r#"{ kind = "road_sign", plate = "dome", symbol = "number", front = "e" }"#;
     const ROAD_W_ROW: &str =
-        r#"{ kind = "road_sign", plate = "shield", symbol = "number", front = "w" }"#;
+        r#"{ kind = "road_sign", plate = "dome", symbol = "number", front = "w" }"#;
     const STREET_ROW: &str = r#"{ kind = "street_name" }"#;
     const HIGHWAY_E_ROW: &str = r#"{ kind = "highway_board", front = "e" }"#;
     const HIGHWAY_W_ROW: &str = r#"{ kind = "highway_board", front = "w" }"#;
@@ -1880,7 +1880,7 @@ mod tests {
         let size = [0.07, 0.92, 0.28];
         for (row, side) in [(ROAD_E_ROW, 1.0), (ROAD_W_ROW, -1.0)] {
             let mesh = row_mesh::<Signboard>(row, size, 0, 340);
-            let face = corners_in(&mesh, swatch::DARK_BLUE);
+            let face = corners_in(&mesh, swatch::GREEN);
             assert!(!face.is_empty(), "{row}");
             // The far side of the box from its post.
             assert!(face.iter().all(|p| side * p[0] > 0.0), "{row}: {face:?}");
@@ -2314,6 +2314,18 @@ mod tests {
                 HIGHWAY_E_ROW,
                 [0.1f32, 3.0, 4.0],
                 budget(12, 8),
+            ),
+            (
+                "road_sign_east",
+                ROAD_E_ROW,
+                [0.07f32, 0.92, 0.28],
+                budget(34, 12),
+            ),
+            (
+                "road_sign_west",
+                ROAD_W_ROW,
+                [0.07f32, 0.92, 0.28],
+                budget(34, 12),
             ),
             ("road_sign", ROAD_ROW, [1.2, 1.0, 0.25], budget(38, 0)),
             ("street_name", STREET_ROW, [3.0, 3.0, 3.0], budget(30, 0)),

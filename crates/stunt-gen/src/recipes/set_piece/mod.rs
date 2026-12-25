@@ -1,5 +1,5 @@
-//! Film-set and yard pieces (#2869, #3460): movie cameras, a gallows, a concrete block, a prickly
-//! pear, a boombox and a mailbox.
+//! Film-set and yard pieces (#2869, #3460), from movie cameras and a gallows to a mailbox, a gun
+//! on a bipod and a satellite; [`Kind`] lists them.
 //!
 //! Each kind builds in the final box orientation and is stretched to its box.
 
@@ -182,7 +182,7 @@ mod tests {
                 (80, 0),
                 (66, 0),
                 (86, 0),
-                (4, 0),
+                (4, 1),
                 (77, 1),
                 (48, 0),
                 (24, 0),

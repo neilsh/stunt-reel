@@ -8,7 +8,7 @@ const STRAW: Colour = swatch::OCHRE;
 /// Sides round the stack; cardinal points included so the base reaches the box.
 const SIDES: usize = 8;
 
-/// The point at share `r` round the centre at height `y`, on the ellipse `rx` by `rz`.
+/// `sides` points round the centre at height share `y`, on the ellipse of half shares `rx` by `rz`.
 fn ring(b: Box3, y: f32, rx: f32, rz: f32, sides: usize) -> Vec<[f32; 3]> {
     (0..sides)
         .map(|k| {

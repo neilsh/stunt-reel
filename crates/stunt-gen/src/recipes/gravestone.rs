@@ -1,5 +1,6 @@
 //! Gravestones (#2870): a flared-arm cross on a tapered pillar, a shield-shaped slab, a slant
-//! marker with a plaque, and a graveyard plot of small headstones, all of our own design.
+//! marker with a plaque, a graveyard plot of small headstones and an open grave, all of our own
+//! design.
 
 use serde::Deserialize;
 

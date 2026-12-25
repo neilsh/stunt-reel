@@ -1,4 +1,4 @@
-//! The bin recipe (#2576): a tan trash can, a red drum and a grey street bin.
+//! The bin recipe (#2576): a tan trash can, a red drum, a grey street bin and a green wheeled skip.
 //!
 //! The can has a domed lid, a swing flap and a crate sign; the drum a dark foot, two ribs and a gear
 //! plate on both `z` sides; the street bin a sloped hood (#2362, #3062).

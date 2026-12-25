@@ -1,6 +1,7 @@
-//! The windmill recipe (#2362): a tower windmill whose sails and door face `+z`, long along `x`.
+//! The windmill recipe (#2362): a tower windmill whose sails and door face `+z`, long along `x`,
+//! and a two-bladed wind turbine (#3460).
 //!
-//! The pieces are shares of the box chosen by eye: an eight-sided brick base, a timber gallery, a
+//! The tower mill's pieces are shares of the box chosen by eye: an eight-sided brick base, a timber gallery, a
 //! white tower, a dark gabled cap, four red lattice sails and a fantail.
 
 use serde::Deserialize;
@@ -585,7 +586,7 @@ mod tests {
                 recipe_case("tower", ROW),
                 recipe_case("turbine", TURBINE_ROW),
             ],
-            &[(88, 0), (78, 4)],
+            &[(88, 0), (78, 0)],
             CheckOpts {
                 fit: Windmill::FIT,
                 closed_solids: false,
