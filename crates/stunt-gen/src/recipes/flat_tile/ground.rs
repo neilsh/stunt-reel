@@ -21,53 +21,44 @@ impl Outline {
     fn corners(self) -> &'static [[f32; 2]] {
         match self {
             Self::Thicket => &[
-                [0.00, 0.60],
-                [0.05, 0.42],
-                [0.14, 0.30],
-                [0.27, 0.28],
-                [0.31, 0.39],
-                [0.45, 0.53],
-                [0.53, 0.33],
-                [0.56, 0.15],
-                [0.60, 0.00],
-                [0.72, 0.00],
-                [0.78, 0.05],
-                [0.86, 0.18],
-                [0.81, 0.30],
-                [0.88, 0.42],
-                [1.00, 0.52],
-                [0.90, 0.63],
-                [0.78, 0.61],
-                [0.62, 0.78],
-                [0.48, 0.92],
-                [0.36, 1.00],
-                [0.22, 0.89],
-                [0.09, 0.77],
+                [0.00, 0.58],
+                [0.07, 0.38],
+                [0.20, 0.27],
+                [0.33, 0.33],
+                [0.46, 0.42],
+                [0.54, 0.28],
+                [0.58, 0.10],
+                [0.66, 0.00],
+                [0.79, 0.06],
+                [0.88, 0.20],
+                [0.84, 0.33],
+                [1.00, 0.50],
+                [0.93, 0.66],
+                [0.76, 0.67],
+                [0.68, 0.83],
+                [0.52, 0.89],
+                [0.40, 1.00],
+                [0.20, 0.95],
+                [0.07, 0.80],
             ],
             Self::Reach => &[
-                [0.00, 0.46],
-                [0.03, 0.20],
-                [0.11, 0.05],
-                [0.20, 0.00],
-                [0.30, 0.07],
-                [0.41, 0.13],
-                [0.52, 0.20],
-                [0.60, 0.26],
-                [0.67, 0.35],
-                [0.78, 0.31],
-                [0.89, 0.35],
-                [0.97, 0.43],
-                [1.00, 0.53],
-                [0.95, 0.64],
-                [0.86, 0.68],
-                [0.76, 0.64],
-                [0.67, 0.65],
-                [0.56, 0.76],
-                [0.44, 0.85],
-                [0.33, 0.93],
-                [0.22, 1.00],
-                [0.12, 0.93],
-                [0.04, 0.76],
+                [0.00, 0.30],
+                [0.10, 0.08],
+                [0.22, 0.14],
+                [0.34, 0.00],
+                [0.48, 0.10],
+                [0.61, 0.18],
+                [0.76, 0.05],
+                [0.92, 0.12],
+                [1.00, 0.38],
+                [0.96, 0.72],
+                [0.83, 0.86],
+                [0.70, 0.77],
+                [0.57, 0.84],
+                [0.43, 1.00],
+                [0.29, 0.88],
+                [0.15, 0.92],
+                [0.02, 0.70],
             ],
         }
     }
@@ -80,6 +71,13 @@ impl Outline {
         }
     }
 }
+
+/// Angular clumps of darker growth inside [`Outline::Thicket`].
+const CLUMPS: [&[[f32; 2]]; 3] = [
+    &[[0.13, 0.55], [0.25, 0.45], [0.34, 0.60], [0.22, 0.68]],
+    &[[0.60, 0.20], [0.72, 0.12], [0.76, 0.30]],
+    &[[0.44, 0.66], [0.58, 0.55], [0.66, 0.68], [0.50, 0.78]],
+];
 
 /// `outline` moved `by` metres inwards, each corner along the bisector of its two sides.
 fn inset(outline: &[[f32; 2]], by: f32) -> Vec<[f32; 2]> {
@@ -138,7 +136,19 @@ pub(super) fn outlined(
         m.push(c.into_model());
     };
     let Some(trim) = trim else {
-        piece(&outer, ground);
+        if outline == Outline::Thicket {
+            let mut c = Canvas::blank(bounds);
+            if let Ok(profile) = Profile::poly(&outer) {
+                c.paint_profile(&profile, ground);
+            }
+            for clump in CLUMPS {
+                let points: Vec<[f32; 2]> = clump.iter().map(|&[u, v]| at(bounds, u, v)).collect();
+                c.paint_convex(&points, swatch::FOLIAGE_DARK.darker(0.2));
+            }
+            m.push(c.into_model());
+        } else {
+            piece(&outer, ground);
+        }
         return m;
     };
     let inner = inset(&outer, outline.rim() * sx.min(sz));
@@ -155,25 +165,64 @@ pub(super) fn outlined(
 /// How many tassels each end of a mat has.
 const TASSELS: u8 = 8;
 
-/// Paints a beach mat: its `ground`, a cream hem stripe, a centred panel in `trim` and a fringe
-/// of cream tassels at both short ends.
+/// Paints a beach mat: its `ground`, a cream hem stripe, a diamond and two bars in `trim` and a
+/// fringe of cream tassels at both short ends.
+///
+/// Every piece is laid beside its neighbours, so that nothing lies on anything else.
 pub(super) fn mat(bounds: Box3, ground: Colour, trim: Option<Colour>) -> Model {
-    let mut c = Canvas::blank(bounds);
-    let mut rect = |u0: f32, v0: f32, u1: f32, v1: f32, colour| {
-        c.paint_rect(at(bounds, u0, v0), at(bounds, u1, v1), colour);
+    let trim = trim.unwrap_or(ground);
+    let mut m = Model::new();
+    let mut piece = |points: &[[f32; 2]], colour| {
+        let points: Vec<[f32; 2]> = points.iter().map(|&[u, v]| at(bounds, u, v)).collect();
+        let mut c = Canvas::blank(bounds);
+        if let Ok(profile) = Profile::poly(&points) {
+            c.paint_profile(&profile, colour);
+        }
+        m.push(c.into_model());
     };
-    rect(0.0, 0.05, 1.0, 0.95, ground);
-    rect(0.07, 0.09, 0.93, 0.91, swatch::WALL);
-    rect(0.115, 0.126, 0.885, 0.874, ground);
-    if let Some(trim) = trim {
-        rect(0.25, 0.28, 0.75, 0.72, trim);
+    let rect = |u0, v0, u1, v1| [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    // The border and the hem inside it, each as four strips.
+    for ([u0, v0, u1, v1], [du, dv], colour) in [
+        ([0.0, 0.05, 1.0, 0.95], [0.07, 0.04], ground),
+        ([0.07, 0.09, 0.93, 0.91], [0.045, 0.036], swatch::WALL),
+    ] {
+        piece(&rect(u0, v0, u1, v0 + dv), colour);
+        piece(&rect(u0, v1 - dv, u1, v1), colour);
+        piece(&rect(u0, v0 + dv, u0 + du, v1 - dv), colour);
+        piece(&rect(u1 - du, v0 + dv, u1, v1 - dv), colour);
+    }
+    // The field: a strip, a bar, the middle round the diamond, a bar and a strip.
+    let (left, right) = (0.115, 0.885);
+    for (v0, v1, colour) in [
+        (0.126, 0.20, ground),
+        (0.20, 0.24, trim),
+        (0.76, 0.80, trim),
+        (0.80, 0.874, ground),
+    ] {
+        piece(&rect(left, v0, right, v1), colour);
+    }
+    let [top, east, bottom, west] = [[0.50, 0.30], [0.80, 0.50], [0.50, 0.70], [0.20, 0.50]];
+    piece(&[top, east, bottom, west], trim);
+    for (side, tip) in [(left, west), (right, east)] {
+        piece(
+            &[
+                [side, 0.24],
+                [0.50, 0.24],
+                top,
+                tip,
+                bottom,
+                [0.50, 0.76],
+                [side, 0.76],
+            ],
+            ground,
+        );
     }
     for k in 0..TASSELS {
         let pitch = 1.0 / f32::from(TASSELS);
         let u = f32::from(k) * pitch + 0.2 * pitch;
         for (v0, v1) in [(0.0, 0.05), (0.95, 1.0)] {
-            rect(u, v0, u + 0.6 * pitch, v1, swatch::WALL);
+            piece(&rect(u, v0, u + 0.6 * pitch, v1), swatch::WALL);
         }
     }
-    c.into_model()
+    m
 }

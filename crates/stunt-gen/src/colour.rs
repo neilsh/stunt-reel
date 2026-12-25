@@ -192,7 +192,7 @@ pub mod swatch {
     pub const FOLIAGE_OLIVE: Colour = Colour::rgb(84, 115, 50);
 
     /// Brownish olive scrub, a little darker than the land round it.
-    pub const SCRUB: Colour = Colour::rgb(86, 88, 36);
+    pub const SCRUB: Colour = Colour::rgb(78, 92, 34);
 
     /// Every named swatch, for gates that measure them against the island palette.
     pub const ALL: &[(&str, Colour)] = &[
