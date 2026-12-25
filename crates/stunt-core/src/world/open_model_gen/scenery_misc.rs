@@ -3,7 +3,7 @@
 //! its side view shows them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
 use super::scenery_ship::{orient, prism, suffixes};
-use super::{HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, WALL_WHITE};
+use super::{HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK};
 
 /// The pennants' orange: the effect ramp's orange end, which the island recolour leaves alone.
 pub(super) const ORANGE: Paint = Paint {
@@ -23,70 +23,6 @@ pub(super) struct Part(
 
 /// Generator names and their slabs.
 const TABLE: &[(&str, &[Part])] = &[
-    (
-        "scenery:mailbox:dark",
-        &[
-            Part(
-                &[[0.4, 0.35], [0.6, 0.35], [0.6, 0.65], [0.4, 0.65]],
-                0.0,
-                0.75,
-                1.0,
-                HANGAR_OLIVE,
-            ),
-            Part(
-                &[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
-                0.75,
-                1.0,
-                0.8,
-                ROOF_DARK,
-            ),
-        ],
-    ),
-    (
-        "scenery:mailbox:light",
-        &[
-            Part(
-                &[[0.4, 0.35], [0.6, 0.35], [0.6, 0.65], [0.4, 0.65]],
-                0.0,
-                0.75,
-                1.0,
-                HANGAR_OLIVE,
-            ),
-            Part(
-                &[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
-                0.75,
-                1.0,
-                0.8,
-                WALL_WHITE,
-            ),
-        ],
-    ),
-    (
-        "scenery:ramp:legs",
-        &[
-            Part(
-                &[[0.1, 0.0], [0.9, 0.0], [0.9, 1.0], [0.1, 1.0]],
-                0.8,
-                0.9,
-                1.0,
-                HANGAR_OLIVE,
-            ),
-            Part(
-                &[[0.1, 0.0], [0.9, 0.0], [0.9, 0.06], [0.1, 0.06]],
-                0.0,
-                0.8,
-                1.0,
-                HANGAR_OLIVE,
-            ),
-            Part(
-                &[[0.1, 0.94], [0.9, 0.94], [0.9, 1.0], [0.1, 1.0]],
-                0.0,
-                0.6,
-                1.0,
-                HANGAR_OLIVE,
-            ),
-        ],
-    ),
     (
         "scenery:blocks:scatter",
         &[
@@ -257,8 +193,8 @@ mod tests {
 
     #[test]
     fn the_turn_suffixes_move_an_uneven_piece() {
-        let plain = mesh("scenery:ramp:legs").expect("known");
-        for name in ["scenery:ramp:legs:z", "scenery:ramp:legs:t"] {
+        let plain = mesh("scenery:blocks:scatter").expect("known");
+        for name in ["scenery:blocks:scatter:z", "scenery:blocks:scatter:t"] {
             let turned = mesh(name).expect("known");
             assert_ne!(plain.triangles, turned.triangles, "{name}");
         }

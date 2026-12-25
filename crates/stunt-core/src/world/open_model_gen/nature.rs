@@ -2,7 +2,7 @@
 //! and tunnel portals, each in a unit box.
 
 use super::geometry::{SlopeAxis, hexahedron, sloped_slab};
-use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, prism, quad, tri};
+use super::{OpenModelMesh, Paint, cuboid, mark_paving, prism, quad, tri};
 
 #[cfg(test)]
 /// The flat ground pieces' generator names: each is one-sided quads on `y = 0`, wound upward,
@@ -58,7 +58,6 @@ pub(super) const SOLID: &[&str] = &[
     "hedge:maze",
     "rock:grey",
     "cactus:green",
-    "tent:camo",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -169,7 +168,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "hedge:maze" => hedge_maze(),
         "rock:grey" => rock(),
         "cactus:green" => cactus(),
-        "tent:camo" => tent(),
         _ => return None,
     })
 }
@@ -343,27 +341,6 @@ pub(super) fn cactus() -> OpenModelMesh {
     cuboid(&mut mesh, [0.18, 0.42, 0.42], [0.30, 0.70, 0.58], LEAF);
     cuboid(&mut mesh, [0.62, 0.58, 0.42], [0.82, 0.70, 0.58], LEAF);
     cuboid(&mut mesh, [0.70, 0.58, 0.42], [0.82, 0.86, 0.58], LEAF);
-    mesh
-}
-
-/// The tent's wall height as a share of its total height.
-const TENT_WALL: f32 = 0.62;
-
-/// A low tan tent: a wide box body under a shallow pitched roof, in the unit box.
-pub(super) fn tent() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(
-        &mut mesh,
-        [0.0, 0.0, 0.0],
-        [1.0, TENT_WALL, 1.0],
-        super::WALL_TAN,
-    );
-    gable_roof(
-        &mut mesh,
-        [0.0, TENT_WALL, 0.0],
-        [1.0, 1.0, 1.0],
-        super::WALL_TAN,
-    );
     mesh
 }
 

@@ -377,26 +377,6 @@ const TABLE: &[(&str, &[Part])] = &[
         ],
     ),
     (
-        // 0x3F52: an upright satellite: three octagonal olive pods in a row across a thin dark
-        // mast, a dark solar panel above and below them, and a dark dish out of the middle pod.
-        "prop:satellite:upright",
-        &[
-            slab!(0.0, 0.0, 1.0, 1.0, 0.0, 0.002, ROOF_DARK),
-            slab!(0.49, 0.49, 0.51, 0.51, 0.002, 1.0, ROOF_DARK),
-            slab!(0.0, 0.4, 0.26, 0.6, 0.45, 0.55, HANGAR_OLIVE),
-            slab!(0.06, 0.4, 0.2, 0.6, 0.39, 0.61, HANGAR_OLIVE),
-            slab!(0.37, 0.4, 0.63, 0.6, 0.45, 0.55, HANGAR_OLIVE),
-            slab!(0.43, 0.4, 0.57, 0.6, 0.39, 0.61, HANGAR_OLIVE),
-            slab!(0.74, 0.4, 1.0, 0.6, 0.45, 0.55, HANGAR_OLIVE),
-            slab!(0.8, 0.4, 0.94, 0.6, 0.39, 0.61, HANGAR_OLIVE),
-            slab!(0.3, 0.47, 0.7, 0.53, 0.05, 0.25, ROOF_DARK),
-            slab!(0.3, 0.47, 0.7, 0.53, 0.75, 0.95, ROOF_DARK),
-            slab!(0.4, 0.6, 0.6, 0.7, 0.4, 0.6, ROOF_DARK),
-            slab!(0.44, 0.7, 0.56, 0.8, 0.44, 0.56, ROOF_DARK),
-            slab!(0.47, 0.8, 0.53, 0.88, 0.47, 0.53, ROOF_DARK),
-        ],
-    ),
-    (
         // 0x402A: a drive-in cinema: a dark lot with rows of speaker posts, a projection booth,
         // a sand entry strip, and a tall blue screen with two dark heads on a dark base.
         "prop:drive-in",
