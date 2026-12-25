@@ -231,7 +231,7 @@ export function painted(
 }
 
 /** The pickers whose switch blocks the page. */
-export type SwitchKind = "look" | "quality" | "shapes";
+export type SwitchKind = "look" | "quality" | "shapes" | "lamps";
 
 /** Runs a picker's switch under the panel: shown, painted, then switched. A newer switch of the
  *  same kind replaces an older one still waiting for its paint. */

@@ -33,13 +33,6 @@ const KHAKI: Paint = Paint {
     bright: 24,
 };
 
-/// Bright olive scrub: the leaf ramp.
-const LEAF: Paint = Paint {
-    base: 168,
-    dim: 6,
-    bright: 14,
-};
-
 /// Light olive earth: the olive ramp's bright levels.
 const OLIVE: Paint = Paint {
     base: 96,
@@ -62,22 +55,6 @@ use Piece::{Line, Slab};
 macro_rules! rect {
     ($x0:expr, $z0:expr, $x1:expr, $z1:expr) => {
         &[[$x0, $z0], [$x1, $z0], [$x1, $z1], [$x0, $z1]]
-    };
-}
-
-/// An octagon about `(x, z)` with radii `rx` and `rz`.
-macro_rules! octagon {
-    ($x:expr, $z:expr, $rx:expr, $rz:expr) => {
-        &[
-            [$x + $rx, $z + 0.41 * $rz],
-            [$x + 0.41 * $rx, $z + $rz],
-            [$x - 0.41 * $rx, $z + $rz],
-            [$x - $rx, $z + 0.41 * $rz],
-            [$x - $rx, $z - 0.41 * $rz],
-            [$x - 0.41 * $rx, $z - $rz],
-            [$x + 0.41 * $rx, $z - $rz],
-            [$x + $rx, $z - 0.41 * $rz],
-        ]
     };
 }
 
@@ -436,63 +413,6 @@ const TABLE: &[(&str, &[Piece])] = &[
                 CAMO_GREEN,
             ),
         ],
-    ),
-    (
-        "scenery:hedge:tree:0",
-        &[
-            Slab(
-                &[
-                    [0.0, 0.0],
-                    [0.012, 0.0],
-                    [1.0, 0.988],
-                    [1.0, 1.0],
-                    [0.988, 1.0],
-                    [0.0, 0.012],
-                ],
-                0.0,
-                1.0,
-                1.0,
-                LEAF,
-            ),
-            Slab(octagon!(0.13, 0.62, 0.08, 0.13), 0.0, 1.0, 0.6, LEAF),
-        ],
-    ),
-    (
-        "scenery:hedge:tree:1",
-        &[
-            Slab(
-                &[
-                    [0.0, 0.0],
-                    [0.012, 0.0],
-                    [1.0, 0.988],
-                    [1.0, 1.0],
-                    [0.988, 1.0],
-                    [0.0, 0.012],
-                ],
-                0.0,
-                1.0,
-                1.0,
-                LEAF,
-            ),
-            Slab(octagon!(0.88, 0.37, 0.08, 0.13), 0.0, 1.0, 0.6, LEAF),
-        ],
-    ),
-    (
-        "scenery:hedge:line",
-        &[Slab(
-            &[
-                [0.0, 0.0],
-                [0.008, 0.0],
-                [1.0, 0.992],
-                [1.0, 1.0],
-                [0.992, 1.0],
-                [0.0, 0.008],
-            ],
-            0.0,
-            1.0,
-            1.0,
-            LEAF,
-        )],
     ),
 ];
 

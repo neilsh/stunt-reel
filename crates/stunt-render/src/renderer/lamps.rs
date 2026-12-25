@@ -13,17 +13,19 @@
 //! ground shadow's composite, so a shadow does not darken a glow, and before the post chain,
 //! whose bloom takes it.
 //!
-//! At night the same pass first lays each world lamp's pool on the surface below it (#2503,
-//! `vs_modern_lamp_pool` and `fs_modern_lamp_pool`), found from the same depth, screened over
-//! the scene so it reads without the bloom; by day it is not encoded at all. An actor's lamps, a
-//! plane's or a car's running lights, lay none: they would flood the actor and the ground below.
+//! At night the world's lamps also light their surroundings, in one of two ways; by day neither
+//! is encoded. An actor's lamps, a plane's or a car's running lights, do neither: they would
+//! flood the actor and the ground below.
 //!
-//! Under `--lamp-lights` the summed light pool takes the pools' place (#2489): the same lamps
-//! add their light to an off-screen image in a pass of its own, on the surfaces facing them
-//! (`fs_modern_lamp_light`), and the image then lays that light over the scene before the glows
-//! (`lamp_light.wgsl`), with a shoulder that keeps pale surfaces from burning out, which is why
-//! it reads a copy of the scene.
-//! Nothing blocks a lamp's light, so it passes through walls.
+//! By default the summed light pool (#2489): each lamp adds its light to an off-screen image in a
+//! pass of its own, on the surfaces facing it (`fs_modern_lamp_light`), and the image then lays
+//! that light over the scene before the glows (`lamp_light.wgsl`), with a shoulder that keeps
+//! pale surfaces from burning out, which is why it reads a copy of the scene. Nothing blocks a
+//! lamp's light, so it passes through walls.
+//!
+//! With lamp light off, the glow pass first lays each lamp's pool on the surface below it (#2503,
+//! `vs_modern_lamp_pool` and `fs_modern_lamp_pool`), found from the same depth, screened over
+//! the scene so it reads without the bloom.
 //!
 //! Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).
 
