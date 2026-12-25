@@ -94,10 +94,6 @@ const FLAT_TILE: &str = "flat_tile";
 
 impl RecipeRow {
     /// What this row's model is held to in `p`'s box.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the size report (#3538) will read it")
-    )]
     pub(crate) fn size_rule(&self, p: &PropOpenModel) -> SizeRule {
         SizeRule {
             off: self.off,

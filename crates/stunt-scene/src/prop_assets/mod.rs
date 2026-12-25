@@ -9,6 +9,7 @@ mod budgets;
 mod compose;
 mod glb;
 mod rows;
+mod sizes;
 mod snap;
 
 use self::compose::{MAX_LOTS, compose_masses, compose_placements, pave_kerbs};
@@ -33,6 +34,7 @@ pub(crate) use budgets::shape_budgets;
 #[cfg(test)]
 pub(crate) use glb::load_glb;
 pub(crate) use rows::{AssetRow, PackFile, RecipeRow, parse_pack, parse_pack_dir};
+pub use sizes::{RowSize, draft_off_sizes, row_sizes};
 pub use snap::{SNAP_ENTRIES, nearest_index, nearest_index_from};
 #[cfg(test)]
 pub(crate) use snap::{snap_distance, snap_index};
@@ -447,6 +449,21 @@ pub(crate) fn build_recipe(
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
 ) -> Result<OpenModelMesh, LoadError> {
+    let site = recipe_site(row, p, budget)?;
+    let mesh = stunt_gen::build_row(&row.recipe, toml::Value::Table(row.params.clone()), &site)
+        .map_err(|e| LoadError::at(format!("recipe row {:#06X}", row.id), e))?;
+    Ok(snap_recipe_mesh(mesh, row.yaw, snap, island))
+}
+
+/// Where `row`'s model is built: `p`'s box, the row's seed and `budget`.
+///
+/// # Errors
+/// A box with a side that is not finite or not above zero, but for a flat prop's height.
+fn recipe_site(
+    row: &RecipeRow,
+    p: &PropOpenModel,
+    budget: u32,
+) -> Result<stunt_gen::Site, LoadError> {
     let ([x0, y0, z0], [x1, y1, z1]) = (p.min, p.max);
     let [width, height, depth] = [x1 - x0, y1 - y0, z1 - z0];
     let valid_size = width.is_finite()
@@ -468,14 +485,11 @@ pub(crate) fn build_recipe(
     } else {
         [width, height, depth]
     };
-    let site = stunt_gen::Site {
+    Ok(stunt_gen::Site {
         size,
         seed: row.seed.unwrap_or_else(|| u32::from(p.id)),
         budget,
-    };
-    let mesh = stunt_gen::build_row(&row.recipe, toml::Value::Table(row.params.clone()), &site)
-        .map_err(|e| LoadError::at(format!("recipe row {:#06X}", row.id), e))?;
-    Ok(snap_recipe_mesh(mesh, row.yaw, snap, island))
+    })
 }
 
 #[cfg(test)]
