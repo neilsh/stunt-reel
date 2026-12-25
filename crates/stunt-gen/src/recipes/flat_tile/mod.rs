@@ -12,6 +12,7 @@ use crate::prelude::*;
 
 mod bands;
 mod curve;
+mod inside;
 mod link;
 mod patches;
 mod plan;
@@ -20,6 +21,7 @@ mod road;
 
 pub use bands::{Band, BandColour};
 pub use curve::Curve;
+pub use inside::Inside;
 pub use link::Mouth;
 pub use patches::Layout;
 pub use plan::Style;
@@ -113,6 +115,9 @@ pub struct Params {
     /// The seed a `bands` tile zigzags its edges with; straight without one.
     #[serde(default)]
     pub jag: Option<u32>,
+    /// A `bands` tile's outlines inside the tile, in place of the edges of the gaps they name.
+    #[serde(default)]
+    pub inside: Option<Inside>,
     /// How many centre dashes a `dashes` road draws, four without it.
     #[serde(default)]
     pub dash_count: Option<u8>,
@@ -222,7 +227,7 @@ impl Recipe for FlatTile {
                 m.push(road::paint(bounds, &p.road, plain, run, flare, dashes));
             }
             Kind::Bands => {
-                m.push(bands::paint(bounds, p.base, &p.bands, p.jag));
+                m.push(bands::paint(bounds, p.base, &p.bands, p.jag, p.inside));
             }
             Kind::Roundabout => {
                 m.push(roundabout_lines(bounds));
@@ -268,8 +273,21 @@ impl Recipe for FlatTile {
     fn check(p: &Params) -> Result<(), RecipeError> {
         let refuse = |why: &str| Err(RecipeError::invalid(why.to_owned()));
         let has = |feature| p.features.contains(&feature);
-        if p.kind != Kind::Bands && (!p.bands.is_empty() || p.base.is_some() || p.jag.is_some()) {
-            return refuse("bands, base and jag belong to the bands kind");
+        if p.kind != Kind::Bands
+            && (!p.bands.is_empty() || p.base.is_some() || p.jag.is_some() || p.inside.is_some())
+        {
+            return refuse("bands, base, jag and inside belong to the bands kind");
+        }
+        if let Some(inside) = p.inside {
+            if p.jag.is_some() {
+                return refuse("inside takes no jag");
+            }
+            let fits = |&(band, gap, _): &inside::Run| {
+                p.bands.get(band).is_some_and(|b| gap < b.span_count())
+            };
+            if !inside.runs().iter().all(fits) {
+                return refuse("inside names a gap the bands lack");
+            }
         }
         if p.kind != Kind::Link && (!p.link.is_empty() || p.style.is_some()) {
             return refuse("link and style belong to the link kind");
@@ -672,6 +690,7 @@ mod tests {
             bands: Vec::new(),
             base: None,
             jag: None,
+            inside: None,
             dash_count: None,
             link: Vec::new(),
             style: None,
@@ -895,6 +914,16 @@ mod tests {
                     ..of(Kind::Bands)
                 },
                 toml: r#"{ kind = "bands", bands = ["road@52-70+172-181", "road@74-92+155-164", "median@70-74^28", "verge@48-52+181-181", "verge@92-96+155-155"] }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "inside-bands",
+                params: Params {
+                    bands: vec![Band::try_from("khaki@36-192".to_owned()).expect("a valid band")],
+                    inside: Some(Inside::BottomNotch),
+                    ..of(Kind::Bands)
+                },
+                toml: r#"{ kind = "bands", bands = ["khaki@36-192"], inside = "bottom_notch" }"#,
                 flat: true,
             },
             RecipeCase {

@@ -6,7 +6,8 @@ use crate::anchor::AnchorPoint;
 use crate::contracts::shape::GouraudPolygon;
 use crate::contracts::{
     EmissiveMaterial, JointTurn, MaterialTable, NodeKind, SCENERY_OCEAN, SCENERY_PROP,
-    SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex, VisibilityCondition, arena_index,
+    SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex, VERTEX_FLAG_NO_OUTLINE,
+    VisibilityCondition, arena_index,
 };
 use crate::sod::snorm8;
 
@@ -2034,8 +2035,13 @@ fn push_framed_mesh(
         let [a, c, b] = tri.map(place);
         let normal = triangle_normal(a, c, b);
         let start = arena_index(ir.vertices.len());
+        let slot = usize::from(mesh.material_slot(index));
+        let flags = match mesh.materials.slots().nth(slot) {
+            Some(material) if material.crisp => VERTEX_FLAG_NO_OUTLINE,
+            _ => 0,
+        };
         for position in [a, b, c] {
-            push_vertex(ir, position, normal, *colour, 0, scenery_class);
+            push_vertex(ir, position, normal, *colour, flags, scenery_class);
         }
         // The corners went in reversed, as `[0, 2, 1]`.
         let pushed = ir.vertices.len().saturating_sub(3)..;
@@ -2739,6 +2745,45 @@ mod tests {
             world.bounds.min[0] <= 0.0 && world.bounds.max[0] >= 100.0,
             "the world's bounds span the lot's x extent"
         );
+    }
+
+    #[test]
+    fn a_crisp_material_marks_its_face_for_no_outline() {
+        let mut mesh = OpenModelMesh {
+            triangles: vec![
+                ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 15),
+                ([[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]], 15),
+            ],
+            ..OpenModelMesh::default()
+        };
+        let crisp = EmissiveMaterial {
+            crisp: true,
+            ..EmissiveMaterial::default()
+        };
+        assert!(mesh.set_material(1, crisp));
+        let p = PropOpenModel {
+            id: 7,
+            min: [0.0; 3],
+            max: [1.0; 3],
+            class: PropClass::Building,
+            solid: false,
+            pass_through: false,
+            hide_inside: None,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh: Some(mesh),
+            colour: None,
+            dressing: None,
+            scatter: None,
+        };
+        let flags: Vec<u8> = open_model_shape(&p)
+            .vertices
+            .iter()
+            .map(|v| v.flags & VERTEX_FLAG_NO_OUTLINE)
+            .collect();
+        let n = VERTEX_FLAG_NO_OUTLINE;
+        assert_eq!(flags, [0, 0, 0, n, n, n]);
     }
 
     /// A prop plane's spinner and blades turn on the propeller word about the box's nose axis,
