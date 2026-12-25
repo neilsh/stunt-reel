@@ -91,10 +91,16 @@ pub const DEFAULT_CLEAR_PALETTE_INDEX: u8 = 180;
 /// Colour format of the offscreen readback target.
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-/// Depth format of the offscreen and surface passes. Depth is reversed (nearer is larger) in a
-/// 24-bit fixed-point buffer: with `Depth32Float` the GPU and lavapipe disagreed on more pixels
-/// (`docs/adr/0054-depth-is-reversed-and-infinite.md`).
-pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
+/// The depth format of `look`'s offscreen and surface passes. Depth is reversed (nearer is
+/// larger). The modern look takes 32-bit float, which tells close surfaces apart far away; the
+/// other looks keep 24 bits, where the GPU and lavapipe agree on more pixels
+/// (`docs/adr/0082-the-modern-look-takes-32-bit-depth.md`).
+pub(crate) const fn depth_format(look: Look) -> wgpu::TextureFormat {
+    match look {
+        Look::Modern => wgpu::TextureFormat::Depth32Float,
+        Look::Mode13h | Look::Diagnostic => wgpu::TextureFormat::Depth24Plus,
+    }
+}
 
 /// The depth a pass clears to: 0, the far plane under reversed depth.
 const DEPTH_CLEAR: f32 = 0.0;
@@ -851,7 +857,7 @@ impl GpuContext {
         let pipelines = Arc::new(RenderPipelines::new_with_plane(
             &self.device,
             COLOR_FORMAT,
-            DEPTH_FORMAT,
+            depth_format(look),
             camera_layout,
             palette_layout,
             key,
@@ -962,8 +968,13 @@ impl Renderer {
             scene_pass.enable_labels(scene, labels.columns, labels.rows);
         }
         let post = PostChain::open(&device, COLOR_FORMAT, options);
-        let destination =
-            Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink, post)));
+        let destination = Destination::Offscreen(Box::new(OffscreenTarget::new(
+            &device,
+            target,
+            sink,
+            post,
+            options.look,
+        )));
         let occlusion =
             (options.look == Look::Modern && options.effects.ambient_occlusion).then(|| {
                 occlusion_pipelines(
@@ -1063,17 +1074,11 @@ impl Renderer {
         );
         let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
         let post = PostChain::open(&device, SurfaceTarget::format(&surface, adapter)?, options);
-        let surface_target = SurfaceTarget::new(
-            surface,
-            adapter,
-            &device,
-            post,
-            options.look != Look::Mode13h,
-        )?;
+        let surface_target = SurfaceTarget::new(surface, adapter, &device, post, options.look)?;
         let pipelines = Arc::new(RenderPipelines::new(
             &device,
             surface_target.config.format,
-            DEPTH_FORMAT,
+            depth_format(options.look),
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
             PipelineKey::new(options.look, options.effects),
@@ -1155,7 +1160,7 @@ impl Renderer {
             &self.device,
             format,
             post,
-            self.options.look != Look::Mode13h,
+            self.options.look,
             width,
             height,
         )?;
@@ -1174,7 +1179,7 @@ impl Renderer {
         };
         let page_height = target.size.height;
         let post = PostChain::open(&self.device, self.color_format, self.options);
-        let target = OffscreenTarget::new(&self.device, target, sink, post);
+        let target = OffscreenTarget::new(&self.device, target, sink, post, self.options.look);
         self.push_inset(InsetTarget::Offscreen(Box::new(target)), page_height)
     }
 
@@ -2121,7 +2126,12 @@ enum Destination {
 }
 
 /// The depth attachment of one page or surface configuration.
-fn create_depth_view(device: &wgpu::Device, width: u32, height: u32) -> wgpu::TextureView {
+fn create_depth_view(
+    device: &wgpu::Device,
+    look: Look,
+    width: u32,
+    height: u32,
+) -> wgpu::TextureView {
     device
         .create_texture(&wgpu::TextureDescriptor {
             label: Some("stunt_renderer_depth_texture"),
@@ -2133,7 +2143,7 @@ fn create_depth_view(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Te
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: DEPTH_FORMAT,
+            format: depth_format(look),
             // The modern look's lamp glow reads it (`lamps`).
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
