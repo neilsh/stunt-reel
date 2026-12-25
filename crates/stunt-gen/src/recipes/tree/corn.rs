@@ -11,9 +11,8 @@ const STALK_TOP: f32 = 0.82;
 /// The stalk foot's radius, of the box's narrower side.
 const FOOT_RADIUS: f32 = 0.07;
 
-/// A maize plant filling its box: stalk, `lobes` broad leaves (about eight or nine, however
-/// many are asked for, so each can be big), a tassel, two ears and node rings, in that order
-/// of importance.
+/// A maize plant filling its box: stalk, `lobes` broad leaves (held to 4 to 9, so each can be
+/// big), a tassel, two ears and node rings, in that order of importance.
 pub(super) fn build(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, lobes: u8) {
     let [width, height, length] = bounds.size();
     let narrow = width.min(length);

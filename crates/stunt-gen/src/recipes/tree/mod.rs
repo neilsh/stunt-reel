@@ -74,8 +74,9 @@ pub enum Run {
 pub struct TreeParams {
     /// The kind.
     pub species: Species,
-    /// Crown balls, pine tiers, palm fronds, a row's main crowns, a corn plant's leaves (at least
-    /// four) or a palm path's palms; 0 takes the species' own. The budget may draw fewer.
+    /// Crown balls, pine tiers, palm fronds, a row's main crowns, a corn plant's leaves (4 to 9),
+    /// an agave's leaves or a palm path's palms; 0 takes the species' own. The budget may draw
+    /// fewer.
     #[serde(default)]
     pub lobes: u8,
     /// The bare trunk's share of the height, under the crown; the species' own when absent.
@@ -138,7 +139,7 @@ impl Species {
             Self::Palm => (0.78, 8),
             Self::Scatter => (0.0, 8),
             Self::Row => (0.25, 7),
-            Self::Corn => (0.0, 12),
+            Self::Corn => (0.0, 9),
             Self::PalmPath => (0.78, 6),
             Self::Agave => (0.0, 14),
         }

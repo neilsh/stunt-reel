@@ -71,7 +71,7 @@ pub enum Kind {
     Satellite,
     /// A road checkpoint with a sign gantry, two booths and barrier arms.
     Checkpoint,
-    /// A tall ribbed saguaro cactus with two upturned arms.
+    /// A tall ribbed saguaro cactus with three upturned arms.
     Saguaro,
 }
 

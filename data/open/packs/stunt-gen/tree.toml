@@ -2,7 +2,7 @@
 # rows #2507 deleted: species and lobes are a kind and a count; leaf, bark, pot and trunk came from
 # the game trees' faces, which NOTICE.md § Game-derived data lists with the owner's approval.
 # The `scatter` rows give no colours.
-# The `row`, `corn` and `palm_path` rows (#3463) have colours chosen by eye.
+# The `row`, `corn`, `palm_path` and `agave` rows (#3463) have colours chosen by eye.
 
 [[recipe]]
 id = 0x021E
