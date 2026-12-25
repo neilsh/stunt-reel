@@ -43,6 +43,16 @@ pub(super) fn instanced_pipelines(
                 },
                 count: None,
             },
+            wgpu::BindGroupLayoutEntry {
+                binding: 6,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
         ],
     });
     let [camera, palette, model] = groups;
@@ -72,11 +82,18 @@ pub(super) fn instanced_pipelines(
             fill_fragment,
             fill_primitive,
         ),
-        edge: make(
+        edge: create_pipeline(
+            device,
             "stunt_instanced_edge_pipeline",
-            "vs_modern_edge_instanced",
-            edge_fragment,
-            edge_primitive,
+            Some(&pipeline_layout),
+            vertex_state(shader, "vs_modern_edge_instanced", &[]),
+            fragment_state(shader, edge_fragment, targets),
+            wgpu::PrimitiveState {
+                cull_mode: None,
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                ..edge_primitive
+            },
+            depth.clone(),
         ),
         layout,
     }
