@@ -691,7 +691,7 @@ mod tests {
     fn flat_paving_is_marked_and_nothing_else_is() {
         use crate::contracts::shape::GroundKind;
 
-        // Each name with the palette indices of its faces that stay unmarked.
+        // Names whose faces all stay unmarked.
         let plain = [
             "flat:footprint:l:t",
             "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
