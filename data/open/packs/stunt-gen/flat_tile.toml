@@ -284,7 +284,7 @@ params = { kind = "field", ground = "sand", furrows = true }
 id = 0x0392
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "field", ground = "lawn", furrows = true }
+params = { kind = "scene", scene = "path_lawn" }
 
 [[recipe]]
 id = 0x0393
@@ -728,7 +728,7 @@ params = { kind = "link", link = ["84-120", "168-204"], style = "taxiway" }
 id = 0x04F6
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "field", ground = "field", furrows = true }
+params = { kind = "field", ground = "verge", furrows = true }
 
 [[recipe]]
 id = 0x0516
@@ -1256,7 +1256,7 @@ params = { kind = "scene", scene = "pond" }
 id = 0x0581
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "scene", scene = "pond" }
+params = { kind = "scene", scene = "pond_wood" }
 
 [[recipe]]
 id = 0x0582
@@ -1274,13 +1274,13 @@ params = { kind = "scene", scene = "shrubs" }
 id = 0x0584
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "field", ground = "lawn", shape = "south_west" }
+params = { kind = "scene", scene = "path_triangle" }
 
 [[recipe]]
 id = 0x0585
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "field", ground = "lawn", shape = "south_west" }
+params = { kind = "scene", scene = "path_triangle" }
 
 [[recipe]]
 id = 0x0586
@@ -1298,7 +1298,7 @@ params = { kind = "field", ground = "lawn", shape = "south_west" }
 id = 0x0588
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "field", ground = "field", furrows = true }
+params = { kind = "scene", scene = "slant_field" }
 
 [[recipe]]
 id = 0x0589
@@ -1448,13 +1448,13 @@ params = { kind = "slab", ground = "road" }
 id = 0x06CE
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "field", ground = "earth" }
+params = { kind = "scene", scene = "rail_bed" }
 
 [[recipe]]
 id = 0x06CF
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "field", ground = "earth" }
+params = { kind = "scene", scene = "rail_bed" }
 
 [[recipe]]
 id = 0x06D3
@@ -1550,7 +1550,7 @@ params = { kind = "bands", bands = ["khaki@36-192"], jag = 1 }
 id = 0x0796
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "patch", ground = "khaki", trim = "dark", outline = "burr" }
+params = { kind = "patch", ground = "khaki", trim = "dark", outline = "plot" }
 
 [[recipe]]
 id = 0x07B0

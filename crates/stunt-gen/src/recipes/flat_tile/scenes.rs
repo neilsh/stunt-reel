@@ -52,6 +52,8 @@ pub enum Scene {
     Lake,
     /// A pond at the top with a path running off it.
     Pond,
+    /// [`Self::Pond`] with trees beside the path.
+    PondWood,
     /// A lake of three arms in a lawn.
     ArmLake,
     /// Ploughed plots, a lane and pasture round a farm.
@@ -70,6 +72,14 @@ pub enum Scene {
     PlotsHalves,
     /// A lawn corner with its lane and a paved square, with shrubs.
     LaneLawn,
+    /// A lawn with a paved walk inside its west and north sides.
+    PathLawn,
+    /// A field with a slanting south side and a strip of road.
+    SlantField,
+    /// A triangle of turf crossed by a path.
+    PathTriangle,
+    /// A bed of bare earth with two rails.
+    RailBed,
     /// A lawn scattered with shrubs.
     Shrubs,
     /// Field squares in two greens and khaki.
@@ -114,7 +124,7 @@ pub enum Scene {
     TowelBlocks,
     /// A towel in slanting bands.
     TowelDiagonal,
-    /// A towel in four triangles.
+    /// A towel in a pinwheel of four panels.
     TowelQuarters,
 }
 
@@ -158,6 +168,43 @@ impl Scene {
                 "stone 0.40,0.46 0.45,0.48 0.03,1 0,0.97",
                 "stone 0.88,0 1,0 1,0.14",
             ]),
+            Self::PondWood => Layers {
+                paint: Self::Pond.layers().paint,
+                top: 0.0,
+                wall: None,
+                blocks: &[
+                    (
+                        "dark 0.60,0.62 0.66,0.62 0.66,0.68 0.60,0.68",
+                        0.0,
+                        1.0,
+                        "dark",
+                    ),
+                    (
+                        "dark 0.72,0.66 0.77,0.66 0.77,0.71 0.72,0.71",
+                        0.0,
+                        0.8,
+                        "dark",
+                    ),
+                    (
+                        "dark 0.52,0.76 0.57,0.76 0.57,0.81 0.52,0.81",
+                        0.0,
+                        0.7,
+                        "dark",
+                    ),
+                    (
+                        "dark 0.78,0.80 0.85,0.80 0.85,0.87 0.78,0.87",
+                        0.0,
+                        1.0,
+                        "dark",
+                    ),
+                    (
+                        "dark 0.66,0.86 0.71,0.86 0.71,0.91 0.66,0.91",
+                        0.0,
+                        0.8,
+                        "dark",
+                    ),
+                ],
+            },
             Self::ArmLake => flat(&[
                 "lawn 0,0 1,0 1,1 0,1",
                 "water 0.14,0.12 0.30,0.02 0.52,0.08 0.70,0 0.96,0.22 0.80,0.42 0.98,0.60 0.86,0.68 1,0.80 0.74,0.94 0.62,0.82 0.66,0.62 0.48,0.44 0.50,0.22 0.30,0.28",
@@ -245,6 +292,24 @@ impl Scene {
                     ),
                 ],
             },
+            Self::PathLawn => flat(&[
+                "lawn 0,0 1,0 1,1 0,1",
+                "stone 0.04,0.03 0.13,0.03 0.13,1 0.04,1",
+                "stone 0.13,0.03 1,0.03 1,0.09 0.13,0.09",
+            ]),
+            Self::SlantField => flat(&[
+                "field 0,0 1,0 1,1 0.88,1 0,0.56",
+                "stone 0,0 0.05,0 0.05,0.50 0,0.56",
+            ]),
+            Self::PathTriangle => flat(&[
+                "lawn 0,0 1,1 0,1",
+                "stone 0,0.93 0.45,0.48 0.51,0.51 0.03,1 0,1",
+            ]),
+            Self::RailBed => flat(&[
+                "earth 0,0 1,0 1,1 0,1",
+                "dash 0,0.18 1,0.18 1,0.32 0,0.32",
+                "dash 0,0.68 1,0.68 1,0.82 0,0.82",
+            ]),
             Self::Shrubs => Layers {
                 paint: &["lawn 0,0 1,0 1,1 0,1"],
                 top: 0.0,
@@ -393,16 +458,15 @@ impl Scene {
             },
             Self::Tee => Layers {
                 paint: &[
-                    "dark 0,0 1,0 1,1 0,1",
-                    "field 0.12,0.12 0.88,0.12 0.88,0.88 0.12,0.88",
-                    "lawn 0.36,0.22 0.64,0.22 0.80,0.40 0.80,0.62 0.62,0.78 0.38,0.78 0.20,0.60 0.20,0.40",
+                    "field 0.16,0.16 0.84,0.16 0.84,0.84 0.16,0.84",
+                    "lawn 0.38,0.24 0.62,0.24 0.78,0.40 0.78,0.62 0.62,0.76 0.38,0.76 0.22,0.60 0.22,0.40",
                 ],
-                top: 0.5,
-                wall: Some("dark"),
+                top: TEE_TOP,
+                wall: None,
                 blocks: &[
                     (
                         "dash 0.49,0.48 0.52,0.48 0.52,0.51 0.49,0.51",
-                        0.5,
+                        TEE_TOP,
                         1.0,
                         "dash",
                     ),
@@ -419,7 +483,13 @@ impl Scene {
                 blocks: &[],
             },
             Self::MarkedFloor => Layers {
-                paint: &["stone 0,0 1,0 1,1 0,1"],
+                paint: &[
+                    "stone 0,0 1,0 1,1 0,1",
+                    "white 0.01,0.34 0.03,0.34 0.16,0.44 0.14,0.44",
+                    "white 0.01,0.54 0.03,0.54 0.16,0.64 0.14,0.64",
+                    "white 0.99,0.34 0.97,0.34 0.84,0.44 0.86,0.44",
+                    "white 0.99,0.54 0.97,0.54 0.84,0.64 0.86,0.64",
+                ],
                 top: 0.0,
                 wall: None,
                 blocks: &[
@@ -582,11 +652,11 @@ impl Scene {
                 "towel 1,0.30 1,0.66 0.76,1 0.52,1",
             ]),
             Self::TowelQuarters => flat(&[
-                "field 0,0 1,0 0.50,0.42",
-                "maroon 1,0 1,1 0.50,0.42",
-                "yellow 1,1 0,1 0.50,0.42",
-                "navy 0,1 0,0 0.50,0.42",
-                "cream 0.50,0.34 0.58,0.42 0.50,0.50 0.42,0.42",
+                "field 0,0 0.64,0 0.64,0.38 0,0.38",
+                "maroon 0.64,0 1,0 1,0.62 0.64,0.62",
+                "yellow 0.36,0.62 1,0.62 1,1 0.36,1",
+                "navy 0,0.38 0.36,0.38 0.36,1 0,1",
+                "cream 0.36,0.38 0.64,0.38 0.64,0.62 0.36,0.62",
             ]),
         }
     }
@@ -613,6 +683,9 @@ fn outline(bounds: Box3, patch: &Patch, [from, to]: [f32; 2]) -> Option<Profile>
         .collect();
     Profile::poly(&points).ok()
 }
+
+/// The share of its box's height a tee's turf lies at.
+const TEE_TOP: f32 = 0.6;
 
 /// Paints `scene` into `bounds`.
 pub(super) fn paint(bounds: Box3, scene: Scene) -> Model {
@@ -661,6 +734,9 @@ pub(super) fn paint(bounds: Box3, scene: Scene) -> Model {
             m.add(solid, colour, Look::Flat);
         }
     }
+    if scene == Scene::Tee {
+        m.add(mound(bounds), swatch::FOLIAGE_DARK.darker(0.2), Look::Flat);
+    }
     if scene == Scene::Rise {
         m.add(wedge(bounds), swatch::SCRUB, Look::Flat);
     }
@@ -669,6 +745,39 @@ pub(super) fn paint(bounds: Box3, scene: Scene) -> Model {
     }
     mark(&mut m);
     m
+}
+
+/// The sloping sides of a tee, up to the edge of its turf.
+fn mound(bounds: Box3) -> Solid {
+    let top = TEE_TOP * bounds.size()[1];
+    let [base, rim] = [0.0, 0.16].map(|inset| {
+        [
+            [inset, inset],
+            [1.0 - inset, inset],
+            [1.0 - inset, 1.0 - inset],
+            [inset, 1.0 - inset],
+        ]
+        .map(|[x, y]| sheet(bounds, x, y))
+    });
+    let Ok(profile) = Profile::poly(&base) else {
+        return Solid::default();
+    };
+    let Ok(solid) = Solid::extrude(&profile, Axis::Y, 0.0..top, Caps::Neither) else {
+        return Solid::default();
+    };
+    // Draw the top edge in to the turf's.
+    let inward = |v: f32, a: f32, b: f32| v.clamp(a.min(b), a.max(b));
+    solid.map(|[x, y, z]| {
+        if y > 0.0 {
+            [
+                inward(x, rim[0][0], rim[1][0]),
+                y,
+                inward(z, rim[0][1], rim[2][1]),
+            ]
+        } else {
+            [x, y, z]
+        }
+    })
 }
 
 /// A triangle of turf standing on the ground, its top tilted.
