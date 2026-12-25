@@ -633,11 +633,12 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
         }
         for x in [0.06, 0.94] {
             for z in [0.18, 0.78] {
+                // Wide and high enough to show round the round wheel under it.
                 for (y0, z0, y1, z1) in [
-                    (0.18, z - 0.07, 0.32, z - 0.05),
-                    (0.32, z - 0.05, 0.42, z),
-                    (0.42, z, 0.32, z + 0.05),
-                    (0.32, z + 0.05, 0.18, z + 0.07),
+                    (0.18, z - 0.085, 0.34, z - 0.062),
+                    (0.34, z - 0.062, 0.46, z),
+                    (0.46, z, 0.34, z + 0.062),
+                    (0.34, z + 0.062, 0.18, z + 0.085),
                 ] {
                     pieces.push(rod_piece(
                         cx,
