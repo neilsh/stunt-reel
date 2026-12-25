@@ -28,12 +28,19 @@ pub(crate) struct PropInstance {
     base_y: f32,
     /// The copy's shape word, shape id + 1.
     prop_shape: u32,
-    pad: [u32; 3],
+    /// The share of its own distance each vertex is pushed back by ([`PLANE_PUSH`] a rank).
+    push: f32,
+    pad: [u32; 2],
 }
 
 const _: () = assert!(size_of::<PropInstance>() == 32, "PropInstance is 32 bytes");
 
 const STRIDE: u64 = size_of::<PropInstance>() as u64;
+
+/// The push of one rank ([`crate::coplanar::push_ranks`]), a share of a vertex's distance:
+/// 4 mm at 1 km, 8 times the least that steadied LAND's hangar wall on the frames tried
+/// (`docs/adr/0082-the-modern-look-takes-32-bit-depth.md`).
+const PLANE_PUSH: f32 = 1.0 / 262_144.0;
 
 /// Where one eligible mesh lies in the arena.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -265,7 +272,8 @@ fn taken_node(
     if slice.is_decal {
         return None;
     }
-    let node = source.unbaked_node(slice)?;
+    let place = source.unbaked_place(slice)?;
+    let node = source.unbaked.nodes.get(place)?;
     if eligible.get(node.mesh as usize) != Some(&true) {
         return None;
     }
@@ -274,7 +282,12 @@ fn taken_node(
         pos: node.pos,
         base_y: node.base_y,
         prop_shape: u32::from(mesh.shape).saturating_add(1),
-        pad: [0; 3],
+        push: source
+            .unbaked_slices
+            .push_ranks
+            .get(place)
+            .map_or(0.0, |&rank| f32::from(rank) * PLANE_PUSH),
+        pad: [0; 2],
     };
     Some(((node.mesh,), instance))
 }
@@ -598,6 +611,7 @@ mod tests {
         };
         SharedMesh {
             shape,
+            authored: false,
             vertices: vec![vertex; 3],
             indices: vec![0, 1, 2],
             rank_sphere: rank_sphere.then_some(([0.0; 3], 1.0)),
@@ -646,7 +660,11 @@ mod tests {
         let outlines = vec![vec![0, 1, 1, 2, 2, 0]; meshes.len()];
         (
             UnbakedProps { meshes, nodes },
-            UnbakedSlices { outlines, slices },
+            UnbakedSlices {
+                outlines,
+                slices,
+                push_ranks: Vec::new(),
+            },
         )
     }
 
@@ -726,6 +744,25 @@ mod tests {
             assert_eq!(drawn, [(0.0, 12), (4.0, 12), (2.0, 11), (7.0, 11)]);
             assert_eq!(base.len() + batches.instances.len(), walk.len());
         }
+    }
+
+    #[test]
+    fn a_copy_is_pushed_back_by_its_nodes_rank() {
+        let (props, mut slices) = world(&[0, 0], None);
+        let pushes = |slices: &UnbakedSlices| {
+            let source = source(&props, slices);
+            let mut base: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
+            let mut batches = PropBatches::default();
+            batches.partition(&source, &eligibility(&props.meshes), usize::MAX, &mut base);
+            batches
+                .instances
+                .iter()
+                .map(|i| i.push)
+                .collect::<Vec<f32>>()
+        };
+        assert_eq!(pushes(&slices), [0.0, 0.0]);
+        slices.push_ranks = vec![0, 3];
+        assert_eq!(pushes(&slices), [0.0, 3.0 * PLANE_PUSH]);
     }
 
     #[test]

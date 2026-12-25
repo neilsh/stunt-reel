@@ -211,6 +211,19 @@ impl Model {
         Box3::try_new(lo, hi).ok()
     }
 
+    /// [`Self::bounds`] with the decals left out, as a fit measures the model.
+    #[must_use]
+    pub fn face_bounds(&self) -> Option<Box3> {
+        let faces = || {
+            self.solids
+                .iter()
+                .filter(|p| p.decal.is_none() && !p.solid.verts.is_empty())
+        };
+        faces().next()?;
+        let (lo, hi) = bounds(faces().flat_map(|p| p.solid.verts.iter().copied()));
+        Box3::try_new(lo, hi).ok()
+    }
+
     /// Adds `solid` in `colour` with `look`.
     pub fn add(&mut self, solid: Solid, colour: impl Into<[u8; 3]>, look: Look) -> &mut Self {
         self.solids.push(ShadedSolid {
