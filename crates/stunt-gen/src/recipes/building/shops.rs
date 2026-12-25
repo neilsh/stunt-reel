@@ -233,9 +233,9 @@ const GROUND_BACK: f32 = 0.36;
 const BAY: [[f32; 2]; 3] = [[0.34, 1.0], [BAY_BACK, 1.0], [0.52, 0.74]];
 /// The tall bay's ground-floor `[u, v, t]` box, set back behind the open porch.
 const GROUND_BAY: [[f32; 2]; 3] = [[0.34, 1.0], [GROUND_BACK, 1.0], [0.0, 0.52]];
-/// The lower wing's `[u, v, t]` box: its front set back with the bay's, and it stops short of
-/// the back.
-const WING: [[f32; 2]; 3] = [[0.0, 0.36], [GROUND_BACK, 0.86], [0.0, 0.48]];
+/// The lower wing's `[u, v, t]` box: its front set back a hair behind the bay's, which it
+/// overlaps, and it stops short of the back.
+const WING: [[f32; 2]; 3] = [[0.0, 0.36], [GROUND_BACK + 0.001, 0.86], [0.0, 0.48]];
 /// The porch roof over the bay's front, which is also the balcony's floor, and the bay's eave.
 const DECK: f32 = 0.52;
 const EAVE: f32 = 0.74;
@@ -480,7 +480,8 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
     solid_block(
         out,
         p,
-        BAY[0],
+        // A hair inside the bay's end walls, which cover part of it.
+        [BAY[0][0] + 0.001, BAY[0][1] - 0.001],
         [0.0, GROUND_BACK + 0.01],
         [DECK, DECK + 0.05],
         brown,
@@ -1716,7 +1717,8 @@ fn twin_block_hall(out: &mut Model, p: &Placed, fine: bool) {
     wing_walls(
         out,
         p,
-        arm_front[0],
+        // A hair inside the other arm's outer wall, which covers part of it.
+        [arm_front[0][0] + 0.001, arm_front[0][1]],
         arm_front[1],
         0.32,
         wing_wall,

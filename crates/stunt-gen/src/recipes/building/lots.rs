@@ -655,9 +655,10 @@ const EAST: Shed = Shed {
 /// The top of a shed's big doors, a share of its walls.
 const DOOR_TOP: f32 = 0.56;
 
-/// The walls of a shed over its box: window bands round it and big doors on `doors`.
-fn shed_walls(out: &mut Model, p: &Placed, fine: bool, s: &Shed, doors: &[Face]) {
-    let shell = [[0.0, 1.0], [0.0, 1.0], [0.0, s.eave]];
+/// The walls of a shed over its box up to `end` in `u`: window bands round it and big doors on
+/// `doors`.
+fn shed_walls(out: &mut Model, p: &Placed, fine: bool, s: &Shed, doors: &[Face], end: f32) {
+    let shell = [[0.0, end], [0.0, 1.0], [0.0, s.eave]];
     let bands: &[[f32; 2]] = if s.levels > 1 {
         &[[0.2, 0.38], [0.68, 0.86]]
     } else {
@@ -708,7 +709,7 @@ fn shed(out: &mut Model, p: &Placed, fine: bool, s: &Shed) {
     } else {
         &[Face::High]
     };
-    shed_walls(out, p, fine, s, doors);
+    shed_walls(out, p, fine, s, doors, 1.0);
     gable(
         out,
         p,
@@ -730,7 +731,15 @@ fn main_shed(out: &mut Model, p: &Placed, fine: bool) {
         levels: 2,
         along_u: true,
     };
-    shed_walls(out, p, fine, &s, &[Face::Low, Face::High, Face::Front]);
+    // The gear's wall stands a hair back, so the sign keeps the plane of the box's end.
+    shed_walls(
+        out,
+        p,
+        fine,
+        &s,
+        &[Face::Low, Face::High, Face::Front],
+        0.999,
+    );
     for v in [[0.0, 0.5], [0.5, 1.0]] {
         // Short of the box's end, so the gear stands proud of the gable.
         gable(
