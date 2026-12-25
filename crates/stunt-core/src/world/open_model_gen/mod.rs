@@ -17,7 +17,6 @@ mod dock;
 mod flat_plan;
 mod geometry;
 mod letters;
-mod marker;
 mod props;
 mod scenery;
 mod scenery_ground;
@@ -89,16 +88,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:park:pond",
     "scenery:block:brick",
     "scenery:block:olive",
-    "billboard:brown:grey:2:lines-gold",
-    "blade:green:blue",
-    "blade:dark:orange",
-    "blade:red:tan",
-    "blade:red:tan:wedge",
-    "prop:bar-sign",
-    "prop:hung-sign:board",
-    "prop:hung-sign:banner",
-    "prop:rx",
-    "prop:board:toxic",
     "prop:drive-in",
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
@@ -120,20 +109,15 @@ pub const GENERATORS: &[&str] = &[
     "flat:plan:paint@t8/3/0-48,0-48",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3:rail@0-48,12-13:rail@0-48,35-36",
-    "marker:bullseye",
-    "marker:target",
-    "marker:hand:point",
-    "marker:hand:point-left",
-    "marker:hand:thumb",
-    "marker:totem",
-    "marker:totem:sage",
-    "marker:totem:dark-sage",
-    "marker:totem:red",
-    "marker:panel",
-    "marker:billboard:logo",
     "dock:basin:flat",
 ];
 
+/// The navy at index 208, unshaded: its ramp's brighter steps leave the island palette.
+const NAVY: Paint = Paint {
+    base: 208,
+    dim: 0,
+    bright: 0,
+};
 /// The light stripe: the grey ramp's bright end.
 const CREAM: Paint = Paint {
     base: 32,
@@ -238,7 +222,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
             .or_else(|| billboards::mesh(name))
-            .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),

@@ -1,8 +1,9 @@
 //! Signboard props.
 //!
 //! A scoreboard, a framed notice board (#2341), a gantry (#2353), a ferry sign (#2869), an
-//! airport sign and an emergency call box (#3086), a give-way sign (#2949), and a road sign, a
-//! street-name sign, a highway board and a road barricade (#3448).
+//! airport sign and an emergency call box (#3086), a give-way sign (#2949), a road sign, a
+//! street-name sign, a highway board and a road barricade (#3448), and the marker signs
+//! (#3449): roadside boards, blade signs, targets, logo and braced boards, hands and totem poles.
 //!
 //! Each kind builds from closed flat-shaded solids in the final box orientation;
 //! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
@@ -13,7 +14,19 @@ use stunt_core::contracts::{Activation, EmissiveMaterial};
 
 use crate::parts::post::post;
 use crate::prelude::*;
+use crate::profile::Profile;
 use crate::solid::{rod, taper_box};
+use crate::space::FaceFrame;
+
+mod arrow_blade;
+mod braced_board;
+mod hand;
+mod logo_board;
+#[cfg(test)]
+mod marker_tests;
+mod roadside;
+mod target;
+mod totem;
 
 /// The signboard recipe.
 #[derive(Clone, Copy, Debug)]
@@ -48,6 +61,91 @@ pub enum Kind {
     HighwayBoard,
     /// A small A-frame road barrier with a stop octagon on top of `+z`.
     Barricade,
+    /// A board for a roadside business or warning, its `style` saying which.
+    RoadsideBoard,
+    /// A tall blade sign with pictograms, its `style` saying which.
+    ArrowBlade,
+    /// A ringed target braced from behind, its face looking `+z`.
+    Target,
+    /// A thin board or cut-out that carries a mark.
+    LogoBoard,
+    /// A wide framed board on the ground with a leaning brace behind each end and two lamps.
+    BracedBoard,
+    /// A giant cuffed hand, its `style` saying the pose, its fingers toward `front`.
+    Hand,
+    /// A carved totem pole with two pairs of wings, its features toward `+z`.
+    Totem,
+}
+
+/// Which variant of its kind a hand, totem, board, blade or target is.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// A hand with its forefinger stretched out.
+    Point,
+    /// A fist with its thumb standing up.
+    Thumb,
+    /// A totem with a long upper pair of wings and a short lower pair.
+    Paired,
+    /// A totem with a long pair of wings and a small pale pair near the top.
+    Crowned,
+    /// A roadside board with a cup and word bars, on two posts.
+    Cafe,
+    /// A bar's blade with a cocktail glass on top, on one post.
+    Bar,
+    /// A toxic warning board with a skull, braced from behind.
+    Hazard,
+    /// A motel's blade with a boomerang, a starburst, a bed and a key.
+    Bed,
+    /// A diner's round plate sign with a chef's hat, cutlery and chevrons.
+    Fork,
+    /// A filling station's roundel over a price board.
+    Pump,
+    /// A hotel's domed board on two posts, crossed by a banner.
+    Inn,
+    /// A flat bull's-eye board with a wedge behind it.
+    Bullseye,
+    /// A round archery target on two legs, with arrows in it.
+    Archery,
+    /// A tall board with a company mark.
+    Mark,
+    /// A pharmacy's cut-out mortar and pestle.
+    Pharmacy,
+    /// A plain grey panel.
+    Panel,
+    /// A braced board with a panel of pale bars.
+    Notice,
+    /// A braced empty frame with torn scraps.
+    Torn,
+}
+
+impl Style {
+    /// The kind of prop that draws this style.
+    const fn kind(self) -> Kind {
+        match self {
+            Self::Point | Self::Thumb => Kind::Hand,
+            Self::Paired | Self::Crowned => Kind::Totem,
+            Self::Cafe | Self::Bar | Self::Hazard => Kind::RoadsideBoard,
+            Self::Bed | Self::Fork | Self::Pump | Self::Inn => Kind::ArrowBlade,
+            Self::Bullseye | Self::Archery => Kind::Target,
+            Self::Mark | Self::Pharmacy | Self::Panel => Kind::LogoBoard,
+            Self::Notice | Self::Torn => Kind::BracedBoard,
+        }
+    }
+}
+
+/// The colour scheme of a totem.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Scheme {
+    /// Warm cedar with blue paint.
+    Tan,
+    /// Pale sage wood.
+    Sage,
+    /// Dark moss-green wood.
+    Moss,
+    /// Red-painted wood.
+    Crimson,
 }
 
 /// The shape of a road sign's plate.
@@ -113,8 +211,8 @@ pub struct Params {
     #[serde(default)]
     pub features: Vec<Feature>,
     /// The side a call box's telephone housing faces; absent means `w`. A highway board's
-    /// lettered face looks this way, and it is required there. A road sign looks this way, `w`
-    /// or `e`, or `+z` when absent.
+    /// lettered face looks this way and a hand's fingers point this way, and both require it. A
+    /// road sign looks this way, `w` or `e`, or `+z` when absent.
     #[serde(default)]
     pub front: Option<Side>,
     /// A road sign's plate shape; required for a road sign and rejected elsewhere.
@@ -123,6 +221,13 @@ pub struct Params {
     /// A road sign's pictogram; required for a road sign and rejected elsewhere.
     #[serde(default)]
     pub symbol: Option<Pictogram>,
+    /// The variant of a hand, totem, roadside board, blade, target, logo board or braced board;
+    /// required for those and rejected elsewhere.
+    #[serde(default)]
+    pub style: Option<Style>,
+    /// A totem's colour scheme; required for a totem and rejected elsewhere.
+    #[serde(default)]
+    pub colours: Option<Scheme>,
 }
 
 /// The scoreboard's green legs.
@@ -233,6 +338,35 @@ impl Recipe for Signboard {
                 highway_board(bounds, &mut budget, m, p.front.unwrap_or(Side::W));
             }
             Kind::Barricade => barricade(bounds, &mut budget, m),
+            Kind::RoadsideBoard => {
+                roadside::build(bounds, &mut budget, m, p.style.unwrap_or(Style::Cafe));
+            }
+            Kind::ArrowBlade => {
+                arrow_blade::build(bounds, &mut budget, m, p.style.unwrap_or(Style::Bed));
+            }
+            Kind::Target => {
+                target::build(bounds, &mut budget, m, p.style.unwrap_or(Style::Bullseye));
+            }
+            Kind::LogoBoard => {
+                logo_board::build(bounds, &mut budget, m, p.style.unwrap_or(Style::Panel));
+            }
+            Kind::BracedBoard => {
+                braced_board::build(bounds, &mut budget, m, p.style.unwrap_or(Style::Notice));
+            }
+            Kind::Hand => hand::build(
+                bounds,
+                &mut budget,
+                m,
+                p.front.unwrap_or(Side::E),
+                p.style.unwrap_or(Style::Point),
+            ),
+            Kind::Totem => totem::build(
+                bounds,
+                &mut budget,
+                m,
+                p.colours.unwrap_or(Scheme::Tan),
+                p.style.unwrap_or(Style::Paired),
+            ),
         }
     }
 
@@ -283,21 +417,44 @@ impl Recipe for Signboard {
                 ));
             }
         }
+        let styled = matches!(
+            p.kind,
+            Kind::Hand
+                | Kind::Totem
+                | Kind::RoadsideBoard
+                | Kind::ArrowBlade
+                | Kind::Target
+                | Kind::LogoBoard
+                | Kind::BracedBoard
+        );
+        if styled && p.style.is_none() {
+            return Err(RecipeError::invalid("that kind needs a style"));
+        }
+        if p.style.is_some_and(|style| style.kind() != p.kind) {
+            return Err(RecipeError::invalid("that style is not for that kind"));
+        }
+        if p.colours.is_some() != (p.kind == Kind::Totem) {
+            return Err(RecipeError::invalid(
+                "colours are for a totem, which needs them",
+            ));
+        }
         match p.kind {
             Kind::CallBox => {
                 if matches!(p.front, Some(Side::N | Side::S)) {
                     return Err(RecipeError::invalid("front must be w or e for a call box"));
                 }
             }
-            Kind::HighwayBoard => match p.front {
+            Kind::HighwayBoard | Kind::Hand => match p.front {
                 Some(Side::E | Side::W) => {}
                 Some(Side::N | Side::S) => {
                     return Err(RecipeError::invalid(
-                        "front must be w or e for a highway board",
+                        "front must be w or e for a highway board or a hand",
                     ));
                 }
                 None => {
-                    return Err(RecipeError::invalid("a highway board needs a front"));
+                    return Err(RecipeError::invalid(
+                        "a highway board or hand needs a front",
+                    ));
                 }
             },
             Kind::RoadSign => {
@@ -308,12 +465,44 @@ impl Recipe for Signboard {
             _ => {
                 if p.front.is_some() {
                     return Err(RecipeError::invalid(
-                        "front is only for a call box, a highway board or a road sign",
+                        "front is only for a call box, a highway board, a road sign or a hand",
                     ));
                 }
             }
         }
         Ok(())
+    }
+}
+
+/// A budget no row comes near to using up.
+const SPARE: u32 = 2000;
+
+/// Paints `outline`, in `(x, y)` box shares, on the faces at the `z` share `z` that look towards
+/// `+z` when `north`, else `-z`, as decals.
+fn paint_z(
+    bounds: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    outline: &[[f32; 2]],
+    z: f32,
+    north: bool,
+    colour: Colour,
+) {
+    let [w, h, _] = bounds.size();
+    let s = |x: f32| if north { x } else { 1.0 - x };
+    let frame = FaceFrame {
+        o: bounds.point_at([s(0.0), 0.0, z]),
+        u: [if north { w } else { -w }, 0.0, 0.0],
+        v: [0.0, h, 0.0],
+    };
+    let ring: Vec<[f32; 2]> = outline.iter().map(|&[x, y]| [s(x), y]).collect();
+    // A decal's ring must be convex, so a mark goes down one triangle at a time.
+    let pieces = Profile::poly(&ring).and_then(|p| p.triangle_points());
+    debug_assert!(pieces.is_ok(), "a mark's outline: {outline:?}");
+    for piece in pieces.into_iter().flatten() {
+        // Its face may be dropped for budget; with plenty to spare the mark is misplaced.
+        let required = budget.left() >= SPARE;
+        m.try_decal_on_any(budget, &frame, 0.002, &piece, colour, required);
     }
 }
 
