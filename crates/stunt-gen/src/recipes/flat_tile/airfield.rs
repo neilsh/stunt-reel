@@ -7,8 +7,8 @@
 //! longer in `z` exactly as the legacy fit did. The stands layout is the legacy apron's
 //! own metre grid on its 48 by 80 box, laid out as side-by-side rectangles: a filled
 //! canvas cut by every joint and marking drew over the 200-triangle floor, so the slab
-//! joints are fewer and longer (every 16 m, the verticals only across the stand zones)
-//! while the lead-in lines, stop bars, stand dividers and service road stay put.
+//! joints are fewer than the legacy draw's (three along `z`, the verticals only across the stand zones)
+//! and the lead-in lines, stop bars, stand dividers and service road keep their places.
 
 use serde::Deserialize;
 use stunt_core::world::GLYPHS;
@@ -77,9 +77,9 @@ const JOINT: Colour = Colour::rgb(136, 128, 128);
 
 /// Breaks of the stands partition across `x`, in metres from the box's low corner: the
 /// stand dividers, the lead-in lines, the stop bars' ends and the slab joints.
-const STAND_X: [f32; 18] = [
-    0.0, 0.3, 9.5, 11.7, 12.3, 14.5, 15.9, 16.1, 23.7, 24.3, 31.9, 32.1, 33.5, 35.7, 36.3, 38.5,
-    47.7, 48.0,
+const STAND_X: [f32; 22] = [
+    0.0, 0.3, 7.9, 8.1, 9.5, 11.7, 12.3, 14.5, 15.9, 16.1, 23.7, 24.3, 31.9, 32.1, 33.5, 35.7,
+    36.3, 38.5, 39.9, 40.1, 47.7, 48.0,
 ];
 /// Breaks of the stands partition along `z`, in the same metres: where the lead-ins and
 /// dividers start and stop, the stop bars, the service road's lines and the slab joints.
@@ -285,49 +285,59 @@ fn stands_colour([x, z]: [f32; 2]) -> Colour {
     if (35.7..=36.3).contains(&z) || (43.7..=44.3).contains(&z) {
         return MARKING;
     }
-    if [16.0, 40.0, 64.0].iter().any(|&j| (z - j).abs() <= 0.1) {
-        return JOINT;
-    }
     let divider = x <= 0.3 || (23.7..=24.3).contains(&x) || x >= 47.7;
     if divider && ((1.0..=32.0).contains(&z) || (48.0..=79.0).contains(&z)) {
         return MARKING;
     }
-    let in_stand = (1.0..=32.0).contains(&z) || (48.0..=79.0).contains(&z);
-    if in_stand && [16.0, 32.0].iter().any(|&j| (x - j).abs() <= 0.1) {
+    if [16.0, 40.0, 64.0].iter().any(|&j| (z - j).abs() <= 0.1) {
         return JOINT;
     }
-    if [32.0, 48.0].iter().any(|&j| (z - j).abs() <= 0.1) {
+    let in_stand = (1.0..=32.0).contains(&z) || (48.0..=79.0).contains(&z);
+    if in_stand
+        && [8.0, 16.0, 24.0, 32.0, 40.0]
+            .iter()
+            .any(|&j| (x - j).abs() <= 0.1)
+    {
         return JOINT;
     }
     SLAB
 }
 
 /// Paints [`Plan::Stands`] as side-by-side rectangles: the partition of [`STAND_X`] by
-/// [`STAND_Z`], each row's rectangles of one colour merged, so no rectangle lies on
-/// another and no filled canvas is cut.
+/// [`STAND_Z`], runs of one colour joined along `x` and then down `z`, so no rectangle lies
+/// on another and no filled canvas is cut.
 fn stands(bounds: Box3) -> Model {
     let mut paving = Paving::new(bounds);
     let at = |x: f32, z: f32| super::at(bounds, x / STAND_W, z / STAND_L);
+    let mut quad = |x0: f32, x1: f32, z0: f32, z1: f32, c: Colour| {
+        paving.quad([at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)], c);
+    };
+    // The runs still growing down `z`: `x0`, `x1`, where each began and its colour.
+    let mut open: Vec<(f32, f32, f32, Colour)> = Vec::new();
     for rows in STAND_Z.windows(2) {
         let &[z0, z1] = rows else { continue };
         let zc = f32::midpoint(z0, z1);
-        let mut start: Option<(f32, Colour)> = None;
+        let mut runs: Vec<(f32, f32, f32, Colour)> = Vec::new();
         for cols in STAND_X.windows(2) {
             let &[x0, x1] = cols else { continue };
             let colour = stands_colour([f32::midpoint(x0, x1), zc]);
-            match start {
-                Some((_, c)) if c == colour => {}
-                Some((from, c)) => {
-                    paving.quad([at(from, z0), at(x0, z0), at(x0, z1), at(from, z1)], c);
-                    start = Some((x0, colour));
-                }
-                None => start = Some((x0, colour)),
+            match runs.last_mut() {
+                Some(run) if run.3 == colour => run.1 = x1,
+                _ => runs.push((x0, x1, z0, colour)),
             }
         }
-        if let Some((from, c)) = start {
-            let end = *STAND_X.last().unwrap_or(&STAND_W);
-            paving.quad([at(from, z0), at(end, z0), at(end, z1), at(from, z1)], c);
+        for &(x0, x1, from, c) in &open {
+            match runs.iter_mut().find(|r| {
+                r.0.to_bits() == x0.to_bits() && r.1.to_bits() == x1.to_bits() && r.3 == c
+            }) {
+                Some(run) => run.2 = from,
+                None => quad(x0, x1, from, z0, c),
+            }
         }
+        open = runs;
+    }
+    for (x0, x1, from, c) in open {
+        quad(x0, x1, from, STAND_L, c);
     }
     let mut model = paving.into_model();
     model.ground(GroundKind::Tarmac, |c| c == SLAB.0 || c == JOINT.0);
@@ -462,7 +472,7 @@ mod tests {
                 (ours_area - theirs_area).abs() <= 1e-3 * theirs_area.max(1.0),
                 "{plan:?} covers {ours_area}, the legacy draw {theirs_area}"
             );
-            // Every tenth legacy triangle's middle carries our colour for its palette:
+            // Every third legacy triangle's middle carries our colour for its palette:
             // the legacy grey as our grey, its white marking as our white.
             for (tri, palette) in theirs.triangles.iter().skip(1).step_by(3) {
                 let mid = [
@@ -514,7 +524,10 @@ mod tests {
         for (x, z, want, what) in [
             (4.0, 10.0, SLAB.0, "slab"),
             (4.0, 34.0, SLAB.0, "middle slab"),
+            (4.0, 31.7, SLAB.0, "slab beside a stop bar"),
+            (24.0, 16.0, MARKING.0, "a divider across a joint"),
             (16.0, 10.0, JOINT.0, "a vertical joint"),
+            (8.0, 70.0, JOINT.0, "an 8 m joint"),
             (4.0, 16.0, JOINT.0, "a horizontal joint"),
             (4.0, 40.0, JOINT.0, "the middle joint"),
             (12.0, 10.0, YELLOW.0, "a lead-in line"),
