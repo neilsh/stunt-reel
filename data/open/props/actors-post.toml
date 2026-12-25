@@ -9,12 +9,10 @@ solid = true
 [[prop]]
 id = 0x3F21
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F2F
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F38
@@ -61,7 +59,6 @@ id = 0x4090
 min = [-0.2, 0.0, -0.7]
 max = [0.2, 7.3, 1.1]
 solid = true
-generator = "post"
 
 [[prop]]
 id = 0x4091

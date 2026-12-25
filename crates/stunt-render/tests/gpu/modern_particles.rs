@@ -1,8 +1,9 @@
 //! Pins the modern look's particle explosions (`particles/mod.rs`, `vs_modern_particle` in
 //! `mode13h.wgsl`): a nearer wall hides the fire, a wall beside it keeps it on the far side, no
 //! particle sinks under the ground, the fire lights a wall with no cel drawn, a nearer sprite
-//! draws over it, `Explosions::Cels` and Mode 13h are untouched, a tick draws the same twice, the
-//! spark blends stand out over bright ground, and sparks under sprites are covered by one.
+//! draws over it, `Explosions::Cels` and Mode 13h are untouched, a tick draws the same twice, a
+//! film's fades darken the fire and soot in the island's palette, the spark blends stand out over
+//! bright ground, and sparks under sprites are covered by one.
 //!
 //! Each scene has one explosion: an actor whose shape draws a selector-`0x16` sprite of two
 //! frames, its animate word at half way (age 0.5), and no cel images, so only particles draw it.
@@ -13,13 +14,14 @@
 use std::collections::HashMap;
 
 use crate::common;
-use crate::draw_order::{film_looking_at, film_with_sky};
+use crate::draw_order::{film_in_palette, film_with_sky};
 use crate::modern::{FACET_INDEX, UNSHADED, facet, pixel};
 use crate::modern_sprite::{block, orange};
 
 use stunt_core::contracts::{
     ActorTransform, PaletteControls, ShapeSprite, SodModelIr, VisibilityCondition,
 };
+use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::FilmScene;
 use stunt_core::sprite::SpriteImage;
 use stunt_render::{
@@ -88,6 +90,18 @@ fn scene_aged(
     others: Vec<(u16, SodModelIr, [f32; 3])>,
     images: HashMap<u16, SpriteImage>,
 ) -> FilmScene {
+    scene_in(PaletteControls::default(), eye, target, at, others, images)
+}
+
+/// [`scene_aged`] with the film's palette variables at `palette`.
+fn scene_in(
+    palette: PaletteControls,
+    eye: [f32; 3],
+    target: [f32; 3],
+    at: Option<([f32; 3], u16)>,
+    others: Vec<(u16, SodModelIr, [f32; 3])>,
+    images: HashMap<u16, SpriteImage>,
+) -> FilmScene {
     let mut actors = Vec::new();
     let mut shapes = HashMap::new();
     if let Some((at, word)) = at {
@@ -98,7 +112,7 @@ fn scene_aged(
         actors.push(actor(id, shape_id, position, 0));
         shapes.insert(shape_id, ir);
     }
-    let film = film_looking_at(eye, target, actors, PaletteControls::default().sky);
+    let film = film_in_palette(eye, target, actors, palette);
     FilmScene::new(film, shapes, None)
         .with_images(images)
         .with_blasts()
@@ -359,6 +373,67 @@ fn a_tick_draws_the_same_twice() {
         };
         let second = shoot(&with, Look::Modern, Explosions::TexturedFacets).unwrap();
         assert_eq!(first.rgba(), second.rgba());
+    });
+}
+
+/// The fire's pixels of an explosion of animate word `word` in the open-model island's palette,
+/// with the film's palette variables at `palette`; `None` without a GPU.
+fn island_fire(palette: PaletteControls, word: u16) -> Option<Vec<[u8; 3]>> {
+    let island = IslandPalette::new(&[(81, 85, 102)]).expect("one anchor");
+    let scene = scene_in(
+        palette,
+        [0.0, 2.0, 30.0],
+        [0.0; 3],
+        Some(([0.0; 3], word)),
+        Vec::new(),
+        HashMap::new(),
+    )
+    .with_island_palette(island);
+    let page = shoot(&scene, Look::Modern, Explosions::TexturedFacets)?;
+    let pixels: Vec<_> = (layer_pixels(&page, actor_layer(0)).into_iter())
+        .map(|(x, y)| pixel(&page, x, y))
+        .collect();
+    assert!(pixels.len() > 500, "the fire covers {}", pixels.len());
+    Some(pixels)
+}
+
+/// The mean of `pixels`' three channels.
+fn mean_level(pixels: &[[u8; 3]]) -> f64 {
+    let sum: u32 = pixels.iter().flatten().map(|&c| u32::from(c)).sum();
+    f64::from(sum) / (3 * pixels.len()) as f64
+}
+
+#[test]
+fn a_night_fade_darkens_the_fire_in_the_island_palette() {
+    common::gpu_test(|| {
+        let Some(day) = island_fire(PaletteControls::default(), HALF) else {
+            return;
+        };
+        // Full night at half brightness: the scene entries at an eighth of their day levels.
+        let night = PaletteControls {
+            sky: 0x6000,
+            brightness: 0x4000,
+            ..PaletteControls::default()
+        };
+        let night = island_fire(night, HALF).unwrap();
+        let (day, night) = (mean_level(&day), mean_level(&night));
+        assert!(night < day / 3.0, "night {night}, day {day}");
+    });
+}
+
+#[test]
+fn a_faded_out_film_leaves_a_late_explosion_s_soot_black() {
+    common::gpu_test(|| {
+        let black = PaletteControls {
+            brightness: 0,
+            ..PaletteControls::default()
+        };
+        // An age of 0.9: the fire has turned to soot.
+        let Some(soot) = island_fire(black, 0xE666) else {
+            return;
+        };
+        let level = mean_level(&soot);
+        assert!(level < 1.0, "mean level {level}");
     });
 }
 

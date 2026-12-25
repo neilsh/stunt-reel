@@ -1,15 +1,35 @@
-//! Playground structures: a slide with a ladder, a railed platform and a red chute (#2359), a
-//! sandbox with a bucket and a shovel (#2362), and a picnic table on two trestles.
+//! Playground, park and fairground pieces.
 //!
-//! All build from the box's fractions in the final box orientation, `x` across and `y` up. The
-//! slide's long axis is `z`, from the ladder at fraction 0 to the run-out at fraction 1, and the
-//! picnic table's long axis is also `z`. Kind is the only row parameter.
+//! A slide (#2359), a sandbox (#2362), a picnic table, goalposts, a swing set, three benches,
+//! fountains, a spring rider, a seesaw, a ferris wheel, a water slide and a beach court (#3459).
+//! All build from the box's fractions in the final box orientation, `x` across and `y` up.
+//! `kind` names the piece, and `style` picks a bench.
 
 use serde::Deserialize;
 
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
+
+mod beach_court;
+mod bench;
+mod ferris_wheel;
+mod fountain;
+mod goalposts;
+mod seesaw;
+mod spring_rider;
+mod swing;
+mod water_slide;
+
+use beach_court::beach_court;
+use bench::bench;
+use ferris_wheel::ferris_wheel;
+use fountain::fountain;
+use goalposts::goalposts;
+use seesaw::seesaw;
+use spring_rider::spring_rider;
+use swing::swing;
+use water_slide::water_slide;
 
 /// The playground recipe.
 #[derive(Clone, Copy, Debug)]
@@ -25,6 +45,37 @@ pub enum Kind {
     Sandbox,
     /// A plank-topped picnic table on two splayed trestles, benches either side.
     PicnicTable,
+    /// American-football goalposts: forked stem, padded base and ribbons.
+    Goalposts,
+    /// A swing set: A-frames, two plank seats and a tyre swing.
+    Swing,
+    /// A sand volleyball court with a net on two posts and four corner flags.
+    BeachCourt,
+    /// A bench; `style` says which.
+    Bench,
+    /// A ferris wheel on A-frames with hanging gondolas.
+    FerrisWheel,
+    /// A tiered fountain in a many-sided pool.
+    Fountain,
+    /// A seesaw on a plinth.
+    Seesaw,
+    /// A spring rider: an animal seat on a coil spring.
+    SpringRider,
+    /// A water slide with a stair up to it.
+    WaterSlide,
+}
+
+/// Which bench a `bench` row is.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// A seat whose tall back is an advert board.
+    #[default]
+    Advert,
+    /// One thick beam on two posts over a grass strip.
+    Beam,
+    /// A slatted park bench.
+    Slatted,
 }
 
 /// What a playground row says.
@@ -33,6 +84,9 @@ pub enum Kind {
 pub struct Params {
     /// Which playground structure it is.
     pub kind: Kind,
+    /// Which bench it is; only `bench` reads it.
+    #[serde(default)]
+    pub style: Style,
 }
 
 /// The green steel ladder, legs and hand rails.
@@ -60,6 +114,15 @@ impl Recipe for Playground {
             Kind::Slide => slide(bounds, &mut budget, m),
             Kind::Sandbox => sandbox(bounds, &mut budget, m),
             Kind::PicnicTable => picnic_table(bounds, &mut budget, m),
+            Kind::Goalposts => goalposts(bounds, &mut budget, m),
+            Kind::Swing => swing(bounds, &mut budget, m),
+            Kind::BeachCourt => beach_court(bounds, &mut budget, m),
+            Kind::Bench => bench(bounds, p.style, &mut budget, m),
+            Kind::FerrisWheel => ferris_wheel(bounds, &mut budget, m),
+            Kind::Fountain => fountain(bounds, &mut budget, m),
+            Kind::Seesaw => seesaw(bounds, &mut budget, m),
+            Kind::SpringRider => spring_rider(bounds, &mut budget, m),
+            Kind::WaterSlide => water_slide(bounds, &mut budget, m),
         }
     }
 }
@@ -468,12 +531,24 @@ fn add_taper(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_overlap::coplanar_colour_overlaps;
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
     use stunt_core::world::OpenModelMesh;
 
     const SLIDE_ROW: &str = r#"{ kind = "slide" }"#;
     const SANDBOX_ROW: &str = r#"{ kind = "sandbox" }"#;
     const PICNIC_ROW: &str = r#"{ kind = "picnic_table" }"#;
+    const GOALPOSTS_ROW: &str = r#"{ kind = "goalposts" }"#;
+    const SWING_ROW: &str = r#"{ kind = "swing" }"#;
+    const BEACH_COURT_ROW: &str = r#"{ kind = "beach_court" }"#;
+    const ADVERT_BENCH_ROW: &str = r#"{ kind = "bench", style = "advert" }"#;
+    const BEAM_BENCH_ROW: &str = r#"{ kind = "bench", style = "beam" }"#;
+    const SLATTED_BENCH_ROW: &str = r#"{ kind = "bench", style = "slatted" }"#;
+    const FERRIS_WHEEL_ROW: &str = r#"{ kind = "ferris_wheel" }"#;
+    const FOUNTAIN_ROW: &str = r#"{ kind = "fountain" }"#;
+    const SEESAW_ROW: &str = r#"{ kind = "seesaw" }"#;
+    const SPRING_RIDER_ROW: &str = r#"{ kind = "spring_rider" }"#;
+    const WATER_SLIDE_ROW: &str = r#"{ kind = "water_slide" }"#;
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -503,10 +578,36 @@ mod tests {
             recipe_case("slide", SLIDE_ROW),
             recipe_case("sandbox", SANDBOX_ROW),
             recipe_case("picnic-table", PICNIC_ROW),
+            recipe_case("goalposts", GOALPOSTS_ROW),
+            recipe_case("swing", SWING_ROW),
+            recipe_case("beach_court", BEACH_COURT_ROW),
+            recipe_case("advert_bench", ADVERT_BENCH_ROW),
+            recipe_case("beam_bench", BEAM_BENCH_ROW),
+            recipe_case("slatted_bench", SLATTED_BENCH_ROW),
+            recipe_case("ferris_wheel", FERRIS_WHEEL_ROW),
+            recipe_case("fountain", FOUNTAIN_ROW),
+            recipe_case("seesaw", SEESAW_ROW),
+            recipe_case("spring_rider", SPRING_RIDER_ROW),
+            recipe_case("water_slide", WATER_SLIDE_ROW),
         ];
         check_recipe::<Playground>(
             &cases,
-            &[(36, 0), (85, 0), (64, 0)],
+            &[
+                (36, 0),
+                (85, 0),
+                (64, 0),
+                (20, 2),
+                (40, 0),
+                (42, 0),
+                (10, 0),
+                (46, 0),
+                (24, 0),
+                (144, 0),
+                (390, 0),
+                (60, 0),
+                (127, 0),
+                (111, 0),
+            ],
             CheckOpts {
                 fit: Playground::FIT,
                 closed_solids: false,
@@ -627,6 +728,94 @@ mod tests {
                 .iter()
                 .any(|p| (p[0] - lo[0]) < 0.1 * size[0] && (p[2] - lo[2]).abs() < 1e-4),
             "a trestle foot beam at the back end"
+        );
+    }
+
+    #[test]
+    fn goalposts_and_swing_have_no_flickering_faces() {
+        for (row, size, triangles) in [
+            (GOALPOSTS_ROW, [4.0, 5.0, 0.12], budget(20, 2)),
+            (SWING_ROW, [1.46, 0.98, 0.74], budget(40, 0)),
+        ] {
+            let mesh = build_row(Playground::NAME, toml_row(row), &site(size, triangles))
+                .expect("row builds");
+            assert_eq!(
+                coplanar_colour_overlaps(&mesh, 1e-4),
+                Vec::<String>::new(),
+                "{row}"
+            );
+        }
+    }
+
+    #[test]
+    fn goalposts_leave_the_mouth_open_and_draw_every_piece_at_the_row_budget() {
+        let size = [4.0, 5.0, 0.12];
+        let mesh = build_row(
+            Playground::NAME,
+            toml_row(GOALPOSTS_ROW),
+            &site(size, budget(20, 2)),
+        )
+        .expect("goalposts build");
+        assert!(!mesh.triangles.is_empty(), "the goalposts");
+        // Each triangle's bounds, not only its corners: a panel across the mouth has every
+        // corner outside it.
+        for (corners, _) in &mesh.triangles {
+            let lo = |axis: usize| corners.iter().fold(f32::INFINITY, |v, p| v.min(p[axis]));
+            let hi = |axis: usize| {
+                corners
+                    .iter()
+                    .fold(f32::NEG_INFINITY, |v, p| v.max(p[axis]))
+            };
+            assert!(
+                !(lo(0) < 1.6 && hi(0) > -1.6 && hi(1) > 1.8),
+                "triangle in the goal mouth: {corners:?}",
+            );
+        }
+        let generous = build_row(Playground::NAME, toml_row(GOALPOSTS_ROW), &site(size, 2000))
+            .expect("goalposts build");
+        assert_eq!(
+            mesh.triangles.len(),
+            generous.triangles.len(),
+            "every piece is drawn at the row budget"
+        );
+    }
+
+    #[test]
+    fn swing_hangs_each_seat_under_the_beam_on_ropes() {
+        let size = [1.46, 0.98, 0.74];
+        let mesh = build_row(
+            Playground::NAME,
+            toml_row(SWING_ROW),
+            &site(size, budget(40, 0)),
+        )
+        .expect("swing builds");
+        assert!(!mesh.triangles.is_empty(), "the swing set");
+        for (name, colour) in [("tyre seat", swatch::TYRE), ("plank seats", swatch::RED)] {
+            let points = corners_in(&mesh, colour);
+            assert!(!points.is_empty(), "the {name}");
+            for p in &points {
+                assert!(
+                    p[1] > 0.15 * size[1] && p[1] < 0.5 * size[1],
+                    "{name} vertex out of its hanging band: {p:?}",
+                );
+            }
+        }
+        let ropes = corners_in(&mesh, swatch::CHROME);
+        assert!(!ropes.is_empty(), "the ropes");
+        assert!(
+            ropes.iter().any(|p| p[1] < 0.35 * size[1]),
+            "the ropes reach down to the seats"
+        );
+        assert!(
+            ropes.iter().any(|p| p[1] > 0.9 * size[1]),
+            "the ropes reach up to the beam"
+        );
+        let generous = build_row(Playground::NAME, toml_row(SWING_ROW), &site(size, 2000))
+            .expect("swing builds");
+        assert_eq!(
+            mesh.triangles.len(),
+            generous.triangles.len(),
+            "every piece is drawn at the row budget"
         );
     }
 }

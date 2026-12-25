@@ -2429,8 +2429,8 @@ mod tests {
         assert_eq!(scene.frame(0.0), before);
     }
 
-    /// A rotated actor is lit by its rotation times the world light, an unrotated one by the
-    /// world light, and its kept stream decodes under the world light to the scene's shape.
+    /// Each actor is lit by its rotation times the world light, at rest too, and its kept
+    /// stream decodes under the world light to the scene's shape.
     #[test]
     fn a_rotated_actor_is_lit_by_its_own_rotation() {
         use crate::contracts::{ActorTransform, TrajectoryRecord};
@@ -2482,7 +2482,7 @@ mod tests {
         };
         assert_eq!(turned.light, ShadeLight::WORLD_0X2D.for_actor(pitched));
         assert_ne!(turned.light, ShadeLight::WORLD_0X2D);
-        assert_eq!(level.light, ShadeLight::WORLD_0X2D);
+        assert_eq!(level.light, ShadeLight([98, 32764, -18]));
         let relit = scene.relit_shapes();
         assert_eq!(
             relit.decode(9, ShadeLight::WORLD_0X2D, AngleBank::REST),

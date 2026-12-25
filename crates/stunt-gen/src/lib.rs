@@ -9,6 +9,7 @@
 
 pub mod canvas;
 pub mod colour;
+pub mod curve;
 pub mod model;
 pub mod parts;
 pub mod prelude;
@@ -26,6 +27,7 @@ pub(crate) mod testing;
 
 pub use canvas::{Canvas, LAMP_HEIGHT_M};
 pub use colour::{Colour, swatch};
+pub use curve::{CurvePoint, cubic, quadratic};
 pub use model::{Canopy, FitMode, Joint, JointError, Look, Model};
 pub use profile::{Profile, ProfileError};
 pub use recipe::{Budget, RECIPES, Recipe, RecipeError, Site, budget, build_row, check_row};

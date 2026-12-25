@@ -1,4 +1,70 @@
 [[recipe]]
+id = 0x0282                    # far stand-in for the round castle tower 0x031B
+recipe = "wall"
+seed = 795
+params = { kind = "castle_tower" }
+
+[[recipe]]
+id = 0x0291                    # far stand-in for the round castle tower 0x03CE
+recipe = "wall"
+seed = 974
+params = { kind = "castle_tower" }
+
+[[recipe]]
+id = 0x02A9                    # far stand-in for the curtain wall 0x0329
+recipe = "wall"
+seed = 809
+params = { kind = "stone" }
+
+[[recipe]]
+id = 0x031B                    # small round castle tower with an open top
+recipe = "wall"
+seed = 795
+params = { kind = "castle_tower" }
+
+[[recipe]]
+id = 0x0326                    # far stand-in for the castle 0x0327
+recipe = "wall"
+seed = 807
+params = { kind = "castle_ring" }
+
+[[recipe]]
+id = 0x0327                    # a whole castle from far off: crenellated ring wall in a moat
+recipe = "wall"
+params = { kind = "castle_ring" }
+
+[[recipe]]
+id = 0x0329                    # castle curtain wall with crenellated parapets
+recipe = "wall"
+params = { kind = "stone" }
+
+[[recipe]]
+id = 0x032A                    # castle curtain wall with crenellated parapets
+recipe = "wall"
+params = { kind = "stone" }
+
+[[recipe]]
+id = 0x032B                    # castle curtain wall with crenellated parapets
+recipe = "wall"
+params = { kind = "stone" }
+
+[[recipe]]
+id = 0x032C                    # castle curtain wall with crenellated parapets
+recipe = "wall"
+params = { kind = "stone" }
+
+[[recipe]]
+id = 0x03CE                    # round castle tower with an open top
+recipe = "wall"
+seed = 974
+params = { kind = "castle_tower" }
+
+[[recipe]]
+id = 0x03EF                    # thin green panel
+recipe = "wall"
+params = { kind = "flat", style = "olive" }
+
+[[recipe]]
 id = 0x0641                    # stone portal house with a deep dark mouth (#3086)
 recipe = "wall"
 params = { kind = "portal_house" }
@@ -22,6 +88,11 @@ params = { kind = "backdrop" }
 id = 0x401B                    # small stage with a painted mountain back wall and footlights
 recipe = "wall"
 params = { kind = "mural_stage" }
+
+[[recipe]]
+id = 0x4033
+recipe = "wall"
+params = { kind = "jersey_barrier" }
 
 [[recipe]]
 id = 0x403B                    # olive flat wall canvas on a back frame, pale front trim

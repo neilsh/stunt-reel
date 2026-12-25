@@ -55,7 +55,6 @@ solid = true
 [[prop]]
 id = 0x3D0B
 solid = true
-generator = "barricade:stop"
 
 [[prop]]
 id = 0x3D0C
@@ -71,7 +70,6 @@ generator = "marker:bullseye"
 [[prop]]
 id = 0x3D0E
 solid = true
-generator = "sign:diamond:navy-white:block-white"
 
 [[prop]]
 id = 0x3D0F
@@ -82,7 +80,6 @@ generator = "flag:bands-v:red-white"
 [[prop]]
 id = 0x3D10
 solid = true
-generator = "sign:diamond:gold-black:wiggle-black"
 
 [[prop]]
 id = 0x3D11
@@ -114,7 +111,6 @@ generator = "marker:billboard:logo"
 [[prop]]
 id = 0x3D16
 solid = true
-generator = "sign:bare-diamond:gold-black:wiggle-black"
 
 [[prop]]
 id = 0x3D17
@@ -131,7 +127,6 @@ generator = "flag:cross:red-white"
 [[prop]]
 id = 0x3D19
 solid = true
-generator = "sign:square:white-red-red:bar-white"
 
 [[prop]]
 id = 0x3D1A
@@ -183,32 +178,26 @@ generator = "flag:bands-v:blue-white-red"
 [[prop]]
 id = 0x3D22
 solid = true
-generator = "sign:shield:navy-red:block-white"
 
 [[prop]]
 id = 0x3D23
 solid = true
-generator = "sign:shield:navy-red:block-white"
 
 [[prop]]
 id = 0x3D24
 solid = true
-generator = "sign:shield:navy-red:block-white"
 
 [[prop]]
 id = 0x3D25
 solid = true
-generator = "sign:shield:navy-red:block-white"
 
 [[prop]]
 id = 0x3D26
 solid = true
-generator = "sign:shield:navy-red:block-white"
 
 [[prop]]
 id = 0x3D27
 solid = true
-generator = "sign:round:green-white:block-white"
 
 [[prop]]
 id = 0x3D28
@@ -237,18 +226,15 @@ generator = "flag:bands-h:red-white-green"
 [[prop]]
 id = 0x3D2C
 solid = true
-generator = "sign:round:white-green:block-black"
 
 [[prop]]
 id = 0x3D2D
 min = [-0.2, 0.0, -0.1]
 max = [0.2, 1.2, 0.1]
-generator = "sign:round:green"
 
 [[prop]]
 id = 0x3D2E
 solid = true
-generator = "sign:round:green"
 
 [[prop]]
 id = 0x3D2F
@@ -318,7 +304,6 @@ generator = "flag:bands-v:green-yellow-red"
 [[prop]]
 id = 0x3D3A
 solid = true
-generator = "sign:diamond:gold-black:merge-black"
 
 [[prop]]
 id = 0x3D3B
@@ -373,7 +358,6 @@ generator = "flag:bands-v:green-white-green"
 [[prop]]
 id = 0x3D44
 solid = true
-generator = "sign:square:white-black-red:uturn-black"
 
 [[prop]]
 id = 0x3D45
@@ -414,12 +398,10 @@ generator = "marker:hand:point"
 [[prop]]
 id = 0x3D4C
 solid = true
-generator = "sign:square:white-black:turn-black"
 
 [[prop]]
 id = 0x3D4D
 solid = true
-generator = "sign:round:white-green:block-black"
 
 [[prop]]
 id = 0x3D4E
@@ -436,12 +418,10 @@ generator = "flag:bands-h:red-yellow-red"
 [[prop]]
 id = 0x3D50
 solid = true
-generator = "sign:octagon:red-white:bar-white"
 
 [[prop]]
 id = 0x3D51
 solid = true
-generator = "sign:street"
 
 [[prop]]
 id = 0x3D52
@@ -493,7 +473,6 @@ generator = "prop:board:toxic"
 [[prop]]
 id = 0x3D5B
 solid = true
-generator = "sign:bare-diamond:gold-black:wiggle-black"
 
 [[prop]]
 id = 0x3D5C

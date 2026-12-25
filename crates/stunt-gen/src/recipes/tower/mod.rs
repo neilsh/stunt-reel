@@ -1,6 +1,8 @@
-//! Structures on legs (#2338): a water tower and an offshore oil rig.
+//! Towers and masts (#2338, #3464): a water tower, an offshore oil rig, a radio mast, a lookout
+//! tower, control towers, a watch tower, a tower crane and a round storage tank.
 //!
-//! Each kind builds in the box's own orientation. Kind is the only row parameter.
+//! Each kind builds in the box's own orientation. A row names its kind, and a control tower what it
+//! stands among.
 
 #![expect(
     clippy::indexing_slicing,
@@ -18,6 +20,13 @@ use crate::prelude::*;
 use crate::solid::{cross, facing, strip, unit};
 use crate::space::DetailTier;
 
+mod control;
+mod lookout;
+mod radio_mast;
+mod storage_tank;
+mod tower_crane;
+mod watch;
+
 /// The structural tower recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Tower;
@@ -33,14 +42,41 @@ pub enum Kind {
     /// a helipad and a flag. A far version's low budget draws the same masses without the finer
     /// pieces.
     OilRig,
+    /// A tapering red-and-white lattice mast with two dishes and a beacon on its tip.
+    RadioMast,
+    /// An open lookout tower: braced legs, a railed deck with a ladder and a pyramid roof.
+    Lookout,
+    /// An airfield control tower with a night-lit cab and a beacon.
+    Control,
+    /// A slim watch tower: a shaft under a night-lit lookout cab with a pointed roof and a beacon.
+    Watch,
+    /// A tower crane: a lattice mast, a jib along `z`, a counterweight and a pennant.
+    TowerCrane,
+    /// A low round storage tank.
+    StorageTank,
+}
+
+/// The buildings a control tower stands among.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// Low wings spread round the tower.
+    Wings,
+    /// A tower at the `-x` end of a long low block along `x`.
+    Annex,
+    /// A tower at the `+x` end of a hangar hall with an office wing.
+    Terminal,
 }
 
 /// What a tower row says.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
     /// Which tower it is.
     pub kind: Kind,
+    /// What a control tower stands among.
+    #[serde(default)]
+    pub features: Vec<Feature>,
 }
 
 // Per-prop likeness colours, by eye; no role names them.
@@ -86,7 +122,27 @@ impl Recipe for Tower {
         match p.kind {
             Kind::WaterTank => water_tank(bounds, &mut budget, m),
             Kind::OilRig => oil_rig(bounds, far, &mut budget, m),
+            Kind::RadioMast => radio_mast::build(bounds, &mut budget, m),
+            Kind::Lookout => lookout::build(bounds, &mut budget, m),
+            Kind::Control => control::build(bounds, &p.features, &mut budget, m),
+            Kind::Watch => watch::build(bounds, &mut budget, m),
+            Kind::TowerCrane => tower_crane::build(bounds, &mut budget, m),
+            Kind::StorageTank => storage_tank::build(bounds, &mut budget, m),
         }
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        if !p.features.is_empty() && p.kind != Kind::Control {
+            return Err(RecipeError::invalid(
+                "only a control tower stands among buildings",
+            ));
+        }
+        if p.features.len() > 1 {
+            return Err(RecipeError::invalid(
+                "a control tower stands among one kind of building",
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -805,6 +861,7 @@ fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_overlap::coplanar_colour_overlaps;
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
@@ -818,7 +875,14 @@ mod tests {
 
     fn corners(kind: Kind, size: [f32; 3], colour: Colour) -> Vec<[f32; 3]> {
         let mut m = Model::new();
-        Tower::build(&Params { kind }, &site(size), &mut m);
+        Tower::build(
+            &Params {
+                kind,
+                features: Vec::new(),
+            },
+            &site(size),
+            &mut m,
+        );
         corners_in(&m.finish_with(size, Tower::FIT), colour)
     }
 
@@ -827,16 +891,81 @@ mod tests {
         let cases = [
             recipe_case("water-tank", r#"{ kind = "water_tank" }"#),
             recipe_case("oil-rig", r#"{ kind = "oil_rig" }"#),
+            recipe_case("radio-mast", r#"{ kind = "radio_mast" }"#),
+            recipe_case("lookout", r#"{ kind = "lookout" }"#),
+            recipe_case("control", r#"{ kind = "control", features = ["wings"] }"#),
+            recipe_case("annex", r#"{ kind = "control", features = ["annex"] }"#),
+            recipe_case(
+                "terminal",
+                r#"{ kind = "control", features = ["terminal"] }"#,
+            ),
+            recipe_case("watch", r#"{ kind = "watch" }"#),
+            recipe_case("tower-crane", r#"{ kind = "tower_crane" }"#),
+            recipe_case("storage-tank", r#"{ kind = "storage_tank" }"#),
         ];
         check_recipe::<Tower>(
             &cases,
-            &[(10, 0), (58, 0), (79, 0), (79, 4)],
+            // Each row's `(tris, near)`.
+            &[
+                (2, 0),
+                (6, 0),
+                (10, 0),
+                (14, 0),
+                (20, 0),
+                (34, 0),
+                (38, 1),
+                (46, 1),
+                (50, 1),
+                (58, 0),
+                (76, 0),
+                (78, 1),
+                (79, 0),
+                (79, 4),
+                (96, 1),
+            ],
             CheckOpts {
                 fit: Tower::FIT,
                 closed_solids: false,
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn the_newer_kinds_paint_no_two_colours_on_one_face() {
+        for (params, size, row) in [
+            (
+                r#"{ kind = "control", features = ["annex"] }"#,
+                [12.0, 12.0, 4.0],
+                500,
+            ),
+            (
+                r#"{ kind = "control", features = ["terminal"] }"#,
+                [13.0, 8.2, 5.7],
+                960,
+            ),
+            (r#"{ kind = "watch" }"#, [1.22, 5.49, 1.22], 340),
+            (r#"{ kind = "tower_crane" }"#, [1.5, 5.0, 4.75], 200),
+            (r#"{ kind = "storage_tank" }"#, [4.0, 1.5, 4.0], 460),
+        ] {
+            let mesh = build_row(
+                Tower::NAME,
+                toml::from_str(&format!("p = {params}"))
+                    .map(|t: toml::Table| t["p"].clone())
+                    .expect("params parse"),
+                &Site {
+                    size,
+                    seed: 0,
+                    budget: row,
+                },
+            )
+            .expect("builds");
+            assert_eq!(
+                coplanar_colour_overlaps(&mesh, 1e-4),
+                Vec::<String>::new(),
+                "{params}"
+            );
+        }
     }
 
     #[test]
@@ -850,7 +979,10 @@ mod tests {
             let count = |budget| {
                 let mut m = Model::new();
                 Tower::build(
-                    &Params { kind },
+                    &Params {
+                        kind,
+                        features: Vec::new(),
+                    },
                     &Site {
                         size,
                         seed: 0,
@@ -902,7 +1034,14 @@ mod tests {
                 seed: 0,
                 budget: budget(tris, near),
             };
-            Tower::build(&Params { kind: Kind::OilRig }, &site, &mut m);
+            Tower::build(
+                &Params {
+                    kind: Kind::OilRig,
+                    features: Vec::new(),
+                },
+                &site,
+                &mut m,
+            );
             // Unstretched, so a mass that falls short of the near rig's reach shows.
             m.finish_with(RIG, FitMode::Exact)
         };

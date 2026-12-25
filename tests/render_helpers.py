@@ -28,8 +28,12 @@ from stunt_reel.parity_artifacts import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Sequence
     from pathlib import Path
+    from types import ModuleType
+
+    import pytest
+    from PIL import Image
 
 #: The geometry of a store written without one: 4x3 with a 2-row viewport.
 TINY = Geometry(width=4, height=3, viewport_rows=2)
@@ -183,3 +187,16 @@ def work_folder(root: Path, outcome: str = "") -> Path:
     readme = work_items.readme_text("Sweep figures", date(2026, 11, 17), outcome, issue=696)
     (folder / "README.md").write_text(readme, encoding="utf-8")
     return folder
+
+
+def record_bands(monkeypatch: pytest.MonkeyPatch, module: ModuleType) -> list[list[str]]:
+    """The labels, left to right, of every name band *module* draws from here on."""
+    drawn: list[list[str]] = []
+    draw: Callable[[Sequence[int], Sequence[str], int], Image.Image] = module.label_band
+
+    def record(widths: Sequence[int], labels: Sequence[str], gap: int) -> Image.Image:
+        drawn.append(list(labels))
+        return draw(widths, labels, gap)
+
+    monkeypatch.setattr(module, "label_band", record)
+    return drawn

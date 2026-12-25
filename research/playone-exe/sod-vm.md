@@ -156,7 +156,7 @@ Both films set film variable 13 to `0x2D` at tick 0 (`mise run flm-events`), so 
 Measured with `DBG_SHADE_LIGHT`, every shape under one light: the world light scored 0.8641 / 0.8128 (`CTRY` / `INTRO`) against the stand-in's 0.8646 / 0.7986, and its negation `(-99, -32766, 17)` and the 180-degree-about-Z form `(-99, -32766, -17)` both scored as the stand-in, so the 99 and 17 move no shade across a ramp step and only the sign of y matters.
 The world light for scenery with the stand-in for actors scored as the stand-in exactly, so no scenery shade that reaches the screen moves and the whole gain is on the aircraft.
 _Source: [the SHADE light swept with DBG_SHADE_LIGHT](../../work/2026-11/distill-sod-vm/journal.md#2026-11-05-the-shade-light-swept-with-dbg_shade_light)._
-Scenery is decoded under the world light; an actor's shape is decoded again under its own light, `R · L` ([`light.md` § 1.3](light.md#13-a-rotated-actor-is-lit-by-r--l)), whenever its pose changes ([#474](https://github.com/neilsh/stunt-reel/issues/474)).
+Scenery is decoded under the world light; an actor's shape is decoded again under its own light, `R · L` ([`light.md` § 1.3](light.md#13-a-rotated-actor-is-lit-by-r--l)), whenever that light differs from the world light, which it does even at rest ([§ 1.3](light.md#13-a-rotated-actor-is-lit-by-r--l)), or its bank changes ([#474](https://github.com/neilsh/stunt-reel/issues/474)).
 
 **Interpolation.**
 The `GVPOLY` handlers write `(index << 8) | fraction` per vertex and the filler `0x75DB` steps it down the polygon's edges and across each span ([`terrain-shade.md`](terrain-shade.md) sections 5-6).

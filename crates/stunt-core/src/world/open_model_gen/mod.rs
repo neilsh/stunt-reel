@@ -11,17 +11,13 @@
 //! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
 //! Checklist across default, `stunt-gen`, `generated`, and affected alternate pack orders.
 
-mod animal;
 mod billboards;
 mod buildings;
-mod control_towers;
 mod dock;
 mod flags;
 mod flat_plan;
 mod geometry;
 mod hills;
-mod infrastructure;
-mod landmark;
 mod letters;
 mod lowpoly_tree;
 mod marker;
@@ -34,34 +30,21 @@ mod scenery_misc;
 mod scenery_ship;
 mod signs;
 mod stadium;
-mod towers;
-mod tunnels;
 
 use super::open_model::{OpenModelMesh, crease_normals};
-use super::open_model_plane::{GLASS, Paint, TAIL, shade};
+use super::open_model_plane::{Paint, shade};
 use crate::contracts::shape::{EmissiveMaterial, GroundKind};
-pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
-/// Generator names [`generator_mesh`] knows, besides the `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `person:<pose>:<colour>` family and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
-    "fried_egg",
-    "plate:outline",
-    "sphere",
-    "post",
     "wireframe",
     "building:flat:grey",
     "building:flat:tan",
     "building:flat:brick",
     "building:gable:grey",
     "building:gable:tan",
-    "tower:control",
-    "tower:control:annex",
-    "tower:control:terminal",
-    "tower:control:complex",
-    "tower:watch",
-    "tower:chimney",
     "lot:church",
     "lot:fire_hall",
     "town_block:0",
@@ -86,77 +69,21 @@ pub const GENERATORS: &[&str] = &[
     "town_block:sparse:5",
     "town_block:sparse:6",
     "building:compound:three",
-    "pylon:lattice",
-    "crane:tower",
-    "mast:radio",
-    "swing:set",
-    "seesaw",
-    "transformer",
-    "wires",
-    "tower:castle",
-    "tower:water",
-    "lighthouse",
-    "landmark:pyramid",
-    "landmark:tower:dome",
-    "landmark:observatory",
-    "landmark:pagoda",
-    "stadium:seats",
     "stadium:field",
-    "scenery:canopy:octagon",
     "scenery:plant:flat:1",
     "scenery:plant:basin",
     "scenery:blocks:scattered",
-    "scenery:fountain:tiers",
     "scenery:complex:2",
     "scenery:yard:lines",
     "scenery:pad:cables",
-    "prop:boombox",
-    "prop:callbox",
-    "prop:bin:lid",
-    "prop:bench:plank",
-    "prop:bench:plank:z",
-    "prop:bench:slats",
     "prop:booth",
     "prop:toilet",
-    "prop:post:basin",
     "prop:bar:bull",
     "prop:gate",
-    "prop:post:basin:z:t",
-    "prop:coffin:z:t",
-    "prop:grave:z:t",
-    "prop:haystack",
-    "prop:beams:1:z",
-    "prop:beams:2:z",
-    "prop:gun:bipod:z",
-    "prop:pool",
-    "prop:lean-to:z:t",
-    "scenery:bridge:ramps",
-    "scenery:legs:four",
-    "scenery:board:tan",
-    "scenery:mailbox:dark",
-    "scenery:mailbox:light",
-    "scenery:truss:twin",
-    "scenery:ramp:legs",
     "scenery:blocks:scatter",
-    "scenery:rubble:olive",
     "scenery:blocks:pair",
-    "scenery:sign:board:sage",
-    "scenery:sign:board:green",
-    "scenery:post:crossbar",
-    "scenery:lamp:street",
-    "scenery:posts:wire",
-    "scenery:tank:round",
     "scenery:wire:diag",
     "scenery:blocks:scatter:z",
-    "scenery:lamp:street:z",
-    "scenery:lamp:street:z:t",
-    "scenery:mailbox:dark:z",
-    "scenery:mailbox:light:z",
-    "scenery:ramp:legs:z",
-    "scenery:rubble:olive:t",
-    "scenery:sign:board:green:z",
-    "scenery:sign:board:sage:z",
-    "scenery:truss:twin:z",
     "ship:stern:0",
     "ship:deck:narrow",
     "ship:deck:taper",
@@ -186,11 +113,7 @@ pub const GENERATORS: &[&str] = &[
     "scenery:hedge:tree:0",
     "scenery:hedge:tree:1",
     "scenery:hedge:line",
-    "scenery:spikes:0",
-    "scenery:spikes:1",
-    "scenery:spikes:2",
     "scenery:park:pond",
-    "scenery:lot:lights",
     "scenery:slab:slant",
     "scenery:slab:rhomb",
     "scenery:patches:scrub",
@@ -226,70 +149,30 @@ pub const GENERATORS: &[&str] = &[
     "plant:agave:flower",
     "plant:sapling",
     "rock:grey",
-    "rock:stone",
     "cactus:green",
-    "tent:camo",
-    "fence:rail",
-    "wall:stone",
     "hedge",
-    "arch",
-    "arch:tan",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:hill",
-    "tunnel:portal:arched",
     "billboard:brown:grey:2:lines-gold",
     "blade:green:blue",
     "blade:dark:orange",
     "blade:red:tan",
     "blade:red:tan:wedge",
-    "prop:pavilion",
-    "prop:satellite:upright",
     "prop:bar-sign",
     "prop:hung-sign:board",
     "prop:hung-sign:banner",
     "prop:rx",
     "prop:board:toxic",
     "prop:drive-in",
-    "bridge:deck",
-    "bridge:cable",
-    "bridge:cable:fall",
-    "bridge:truss",
-    "bridge:overpass",
     "hill:peak:sand",
     "hill:peak:olive",
     "hill:corner:sand",
     "hill:corner:olive",
-    "hill:crag:stone:0",
-    "hill:tunnel:stone:0",
-    "hill:tunnel:stone:2",
-    "hill:crag:stone:slope",
-    "hill:crag:stone:wedge",
-    "hill:crag:stone:water",
-    "hill:crag:stone:vee",
-    "hill:crag:stone:shards",
-    "hill:crag:stone:spikes",
-    "hill:crag:stone:spikes:z",
-    "hill:crag:stone:jagged",
-    "hill:crag:stone:cluster",
-    "hill:crag:brown:capped",
-    "hill:crag:brown:capped:z",
-    "hill:crag:brown:tall",
     "hill:crag:brown:flat",
     "hill:crag:brown:flat:z",
     "hill:wedge:olive:road",
     "hill:wedge:olive:road:2",
-    "hill:wedge:stone:corner",
-    "hill:wedge:stone:strip",
-    "hill:wedge:stone:strip:z",
-    "hill:wedge:stone:turf",
-    "hill:wedge:stone:turf:z",
-    "hill:wedge:stone:turf:2",
-    "hill:wedge:stone:ridge",
-    "hill:wedge:stone:spur",
-    "hill:wedge:stone:spur:z",
-    "hill:wedge:stone:pair",
-    "hill:ridge:brown",
     "hill:patch:olive:0",
     "hill:patch:olive:0:z",
     "hill:patch:olive:1",
@@ -299,8 +182,6 @@ pub const GENERATORS: &[&str] = &[
     "hill:patch:olive:3",
     "hill:patch:olive:4",
     "hill:canyon:water",
-    "prop:slide:water",
-    "prop:slide:water:z",
     "crater",
     "crater:edge",
     "crater:pool",
@@ -444,7 +325,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
     "flat:plan:field@0-48,0-48:none@p0,0/3,0/0,3:clay@2-26,2-26:field@6-20,6-20:clay@v13,13,2,2:white@4-6,4-6:white@19-21,3-5:white@19-21,19-21:white@3-5,19-21",
-    "flat:plan:field@0-48,0-48:pale@0-48,0-22:grey@21-27,0-4:red@2-6,4-15:red@10-38,17-25:red@17-31,15-17:clay@o4-44,26-44:field@o8-40,30-40",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:earth@12-36,12-36:khaki@p12,16/16,12/36,32/32,36:water@p22,13/28,14/30,22/30,30/26,33/22,28/21,20",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36:water@12-16,22-25",
@@ -467,7 +347,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:plan:grey@p29,24/48,0/48,30:none@p48,18/48,30/40,26:grey@p0,48/48,48/48,30/40,24/19,24/10,30/5,36:grey@10-19,0-30:field@p10,48/38,48/39,40/36,32/30,26/24,23/18,26/12,32/9,40:edge@11,0-11,24:edge@18,0-18,24:dash@14,0-14,24:dash@48,9-34,27:edge@48,2-30,25:edge@48,17-38,29",
     "flat:plan:paint@t8/3/0-48,0-48",
     "flat:plan:pale@0-48,0-48:field@p8,8/48,8/48,48/1,48/8,40:dark@p38,8/48,0/48,48:grass@p24,24/36,40/12,40:dirt@8-16,8-16:paint@9-10,9-10:paint@14-15,9-10:paint@9-10,14-15:paint@14-15,14-15",
-    "flat:plan:sand@0-48,0-48:dune@p24,0/48,0/36,48/24,48:sand@p36,48/48,48/42,36",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3:rail@0-48,12-13:rail@0-48,35-36",
     "tile:towel:stripes",
@@ -480,24 +359,6 @@ pub const GENERATORS: &[&str] = &[
     "tile:path:diag",
     "mound:fairway",
     "hedge:maze",
-    "cloud:bank",
-    "fence:edge",
-    "bridge:arch:half",
-    "ferris_wheel",
-    "sign:diamond:navy-white:block-white",
-    "sign:diamond:gold-black:wiggle-black",
-    "sign:bare-diamond:gold-black:wiggle-black",
-    "sign:diamond:gold-black:merge-black",
-    "sign:octagon:red-white:bar-white",
-    "sign:round:green",
-    "sign:round:green-white:block-white",
-    "sign:shield:navy-red:block-white",
-    "sign:round:white-green:block-black",
-    "sign:square:white-red-red:bar-white",
-    "sign:square:white-black-red:uturn-black",
-    "sign:square:white-black:turn-black",
-    "sign:street",
-    "barricade:stop",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",
@@ -542,7 +403,6 @@ pub const GENERATORS: &[&str] = &[
     "flag:triangle:green-red-white-black",
     "flag:triangle:white-navy-red",
     "flag:union:navy-white-red",
-    "dock:basin",
     "dock:basin:flat",
 ];
 
@@ -551,20 +411,6 @@ const CREAM: Paint = Paint {
     base: 32,
     dim: 20,
     bright: 31,
-};
-
-/// A post's pole: the upper shadow ramp.
-const HULL: Paint = Paint {
-    base: 0,
-    dim: 7,
-    bright: 12,
-};
-
-/// The fried egg's yolk: the light end of the 32-level sand ramp.
-const YOLK: Paint = Paint {
-    base: 64,
-    dim: 20,
-    bright: 30,
 };
 
 /// A plain building's walls: the grey ramp.
@@ -595,13 +441,6 @@ const WALL_BRICK: Paint = Paint {
     bright: 6,
 };
 
-/// A chimney's white tiers: the grey ramp's near-whites (59-63).
-const CHIMNEY_CONCRETE: Paint = Paint {
-    base: 59,
-    dim: 0,
-    bright: 4,
-};
-
 /// A red roof: the red ramp's dark levels.
 const ROOF_RED: Paint = Paint {
     base: 16,
@@ -630,13 +469,6 @@ const HANGAR_OLIVE: Paint = Paint {
     bright: 16,
 };
 
-/// An island's bare rock: the olive ramp's darker levels.
-const ISLAND_ROCK: Paint = Paint {
-    base: 96,
-    dim: 2,
-    bright: 10,
-};
-
 /// A house lot's lawn: the green ramp.
 const GRASS: Paint = Paint {
     base: 192,
@@ -644,30 +476,11 @@ const GRASS: Paint = Paint {
     bright: 7,
 };
 
-/// A pylon leg's square cross-section side.
-const PYLON_LEG: f32 = 0.04;
-
-/// Bands of latitude from the sphere's top pole to its bottom pole.
-const SPHERE_BANDS: usize = 6;
-
-/// Segments around the sphere's vertical axis.
-const SPHERE_SEGMENTS: usize = 8;
-
-/// Sides of the fried egg's white.
-const WHITE_SIDES: usize = 16;
-
-/// Sides of the fried egg's yolk.
-const YOLK_SIDES: usize = 12;
-
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
-    if name.starts_with("tree:lowpoly:")
-        || name.starts_with("animal:")
-        || name.starts_with("person:")
-        || name == "tower:chimney"
-    {
+    if name.starts_with("tree:lowpoly:") || name.starts_with("person:") {
         mesh.corner_normals = crease_normals(&mesh, MODEL_CREASE_DEG);
     }
     Some(mesh)
@@ -681,18 +494,12 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         return letters::mesh(name);
     }
     match name {
-        "plate:outline" => Some(plate_outline()),
-        "sphere" => Some(lat_long_sphere(WALL_GREY)),
-        "fried_egg" => Some(fried_egg()),
-        "post" => Some(post()),
         "wireframe" => Some(wireframe()),
-        "bench:wood" => Some(bench_wood()),
         "building:flat:grey" => Some(flat_building(WALL_GREY)),
         "building:flat:tan" => Some(flat_building(WALL_TAN)),
         "building:flat:brick" => Some(flat_building(WALL_BRICK)),
         "building:gable:grey" => Some(gable_building(WALL_GREY, ROOF_DARK)),
         "building:gable:tan" => Some(gable_building(WALL_TAN, ROOF_RED)),
-        "tower:chimney" => Some(tower_chimney()),
         "lot:church" => Some(lot_church()),
         "lot:fire_hall" => Some(lot_fire_hall()),
         "town_block:0" => Some(town_block(0)),
@@ -702,20 +509,11 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "town_block:4" => Some(town_block(4)),
         "town_block:5" => Some(town_block(5)),
         "town_block:6" => Some(town_block(6)),
-        "pylon:lattice" => Some(pylon_lattice()),
-        "transformer" => Some(transformer()),
-        "wires" => Some(wires()),
-        "tower:castle" => Some(tower_castle()),
-        "tower:water" => Some(tower_water()),
-        "lighthouse" => Some(lighthouse()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
-        "tent:camo" => Some(nature::tent()),
         _ => nature::mesh(name)
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| plants::mesh(name))
-            .or_else(|| infrastructure::mesh(name))
-            .or_else(|| landmark::mesh(name))
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| flat_plan::mesh(name))
@@ -724,102 +522,13 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| hills::mesh(name))
             .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
-            .or_else(|| animal::mesh(name))
             .or_else(|| billboards::mesh(name))
             .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))
-            .or_else(|| towers::mesh(name))
-            .or_else(|| control_towers::mesh(name))
-            .or_else(|| tunnels::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
-}
-
-/// Thickness of a [`plate_outline`] edge bar, as a fraction of the unit box.
-const OUTLINE_BAR: f32 = 0.02;
-
-/// A collision window drawn as a white wire rectangle: the 12 edges of the unit box as thin bars.
-fn plate_outline() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let w = OUTLINE_BAR;
-    let far = 1.0 - w;
-    // Bars along x, then y, then z: one at each of the four corners of the other two axes.
-    for (min, max) in [
-        ([0.0, 0.0, 0.0], [1.0, w, w]),
-        ([0.0, far, 0.0], [1.0, 1.0, w]),
-        ([0.0, 0.0, far], [1.0, w, 1.0]),
-        ([0.0, far, far], [1.0, 1.0, 1.0]),
-        ([0.0, 0.0, 0.0], [w, 1.0, w]),
-        ([far, 0.0, 0.0], [1.0, 1.0, w]),
-        ([0.0, 0.0, far], [w, 1.0, 1.0]),
-        ([far, 0.0, far], [1.0, 1.0, 1.0]),
-        ([0.0, 0.0, 0.0], [w, w, 1.0]),
-        ([far, 0.0, 0.0], [1.0, w, 1.0]),
-        ([0.0, far, 0.0], [w, 1.0, 1.0]),
-        ([far, far, 0.0], [1.0, 1.0, 1.0]),
-    ] {
-        cuboid(&mut mesh, min, max, WALL_WHITE);
-    }
-    mesh
-}
-
-/// A closed latitude-longitude sphere filling the unit box in one paint.
-fn lat_long_sphere(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let ring = |band: usize, segment: usize| -> [f32; 3] {
-        let latitude = core::f32::consts::FRAC_PI_2
-            - core::f32::consts::PI * band as f32 / SPHERE_BANDS as f32;
-        let (sin_latitude, cos_latitude) = latitude.sin_cos();
-        let angle = core::f32::consts::TAU * segment as f32 / SPHERE_SEGMENTS as f32;
-        let (sin, cos) = angle.sin_cos();
-        let radius = if band == 0 || band == SPHERE_BANDS {
-            0.0
-        } else {
-            0.5 * cos_latitude
-        };
-        [
-            0.5 + radius * cos,
-            0.5 + 0.5 * sin_latitude,
-            0.5 + radius * sin,
-        ]
-    };
-    let around = || (0..SPHERE_SEGMENTS).zip((1..SPHERE_SEGMENTS).chain(core::iter::once(0)));
-    for band in 0..SPHERE_BANDS {
-        let below = band.saturating_add(1);
-        for (segment, next) in around() {
-            let b0 = ring(band, segment);
-            let b1 = ring(band, next);
-            let f0 = ring(below, segment);
-            let f1 = ring(below, next);
-            if band == 0 {
-                tri(&mut mesh, b0, f1, f0, paint);
-            } else if below == SPHERE_BANDS {
-                tri(&mut mesh, b0, b1, f0, paint);
-            } else {
-                tri(&mut mesh, b0, b1, f1, paint);
-                tri(&mut mesh, b0, f1, f0, paint);
-            }
-        }
-    }
-    mesh
-}
-
-/// The fried egg as a cream white under a yolk, in a unit box.
-fn fried_egg() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.3, WHITE_SIDES, CREAM);
-    prism(&mut mesh, (0.62, 0.42), 0.18, 0.3, 1.0, YOLK_SIDES, YOLK);
-    mesh
-}
-
-/// The post as a pole flying a flag, in a unit box.
-fn post() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.45, 0.0, 0.45], [0.55, 0.85, 0.55], HULL);
-    cuboid(&mut mesh, [0.55, 0.65, 0.48], [1.0, 1.0, 0.52], TAIL);
-    mesh
 }
 
 /// Half the thickness of a [`wireframe`] edge, as a share of the unit box.
@@ -873,157 +582,6 @@ pub(super) fn gable_roof(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3],
     quad(mesh, [a0, a1, b1, b0], paint);
     tri(mesh, a0, b0, c0, paint);
     tri(mesh, a1, c1, b1, paint);
-}
-
-/// A power-station chimney: a red base band, two white tiers and a red crown, in a unit box (#2216).
-fn tower_chimney() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for (low, high, radius, paint) in [
-        (0.0, 0.18, 0.5, STEEL_RED),
-        (0.18, 0.5, 0.44, CHIMNEY_CONCRETE),
-        (0.5, 0.82, 0.4, CHIMNEY_CONCRETE),
-        (0.82, 1.0, 0.36, STEEL_RED),
-    ] {
-        prism(
-            &mut mesh,
-            (0.5, 0.5),
-            radius,
-            low,
-            high,
-            CHIMNEY_SIDES,
-            paint,
-        );
-    }
-    mesh
-}
-
-/// Sides of a chimney's bands.
-const CHIMNEY_SIDES: usize = 12;
-
-/// A lattice tower leg: its foot and its head as `(x, z)`; the head sits at `LATTICE_HEAD_Y`.
-type LatticeLeg = ((f32, f32), (f32, f32));
-
-const LEG_A: LatticeLeg = ((0.3, 0.2), (0.46, 0.46));
-const LEG_B: LatticeLeg = ((0.7, 0.2), (0.54, 0.46));
-const LEG_C: LatticeLeg = ((0.3, 0.8), (0.46, 0.54));
-const LEG_D: LatticeLeg = ((0.7, 0.8), (0.54, 0.54));
-
-/// The four faces of a lattice tower, each a pair of neighbouring legs.
-const LATTICE_FACES: [(LatticeLeg, LatticeLeg); 4] = [
-    (LEG_A, LEG_B),
-    (LEG_C, LEG_D),
-    (LEG_A, LEG_C),
-    (LEG_B, LEG_D),
-];
-
-/// The height of a lattice tower's leg heads.
-const LATTICE_HEAD_Y: f32 = 0.92;
-
-/// The point of `leg` at height `y`.
-fn lattice_leg_at(&((fx, fz), (hx, hz)): &LatticeLeg, y: f32) -> [f32; 3] {
-    let t = y / LATTICE_HEAD_Y;
-    [fx + (hx - fx) * t, y, fz + (hz - fz) * t]
-}
-
-/// The light-grey lattice transmission tower: four tapering legs, X-bracing and two cross-arms
-/// along x, in a unit box (#2216).
-fn pylon_lattice() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for leg in [LEG_A, LEG_B, LEG_C, LEG_D] {
-        let (foot, head) = (
-            lattice_leg_at(&leg, 0.0),
-            lattice_leg_at(&leg, LATTICE_HEAD_Y),
-        );
-        bar(&mut mesh, foot, head, PYLON_LEG, WALL_WHITE);
-    }
-    cuboid(
-        &mut mesh,
-        [0.46, LATTICE_HEAD_Y, 0.46],
-        [0.54, 1.0, 0.54],
-        WALL_WHITE,
-    );
-    for (a, b) in &LATTICE_FACES {
-        for (low, high) in [(0.0, 0.3), (0.3, 0.55), (0.55, 0.75)] {
-            let (a_low, a_high) = (lattice_leg_at(a, low), lattice_leg_at(a, high));
-            let (b_low, b_high) = (lattice_leg_at(b, low), lattice_leg_at(b, high));
-            bar(&mut mesh, a_low, b_high, PYLON_LEG / 2.0, WALL_WHITE);
-            bar(&mut mesh, b_low, a_high, PYLON_LEG / 2.0, WALL_WHITE);
-        }
-    }
-    cuboid(&mut mesh, [0.0, 0.62, 0.47], [1.0, 0.66, 0.53], WALL_WHITE);
-    cuboid(&mut mesh, [0.1, 0.78, 0.47], [0.9, 0.82, 0.53], WALL_WHITE);
-    // Cross-ties along z at each side's legs, so each arm is joined to the legs it passes.
-    for x in [0.391, 0.589] {
-        cuboid(
-            &mut mesh,
-            [x, 0.62, 0.36],
-            [x + 0.04, 0.66, 0.64],
-            WALL_WHITE,
-        );
-    }
-    for x in [0.419, 0.541] {
-        cuboid(
-            &mut mesh,
-            [x, 0.78, 0.40],
-            [x + 0.04, 0.82, 0.60],
-            WALL_WHITE,
-        );
-    }
-    mesh
-}
-
-/// A substation transformer on its pad, in a unit box: a grey tank with radiator fins and three
-/// porcelain bushings, with four conductors rising to the box top (#2229).
-///
-/// The game's shape is a low pad with two small frames and stays rising to the box top.
-fn transformer() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.25, 0.0, 0.0], [0.75, 0.07, 0.26], WALL_WHITE);
-    cuboid(&mut mesh, [0.75, 0.0, 0.0], [1.0, 0.04, 0.26], HANGAR_OLIVE);
-    cuboid(&mut mesh, [0.3, 0.07, 0.04], [0.7, 0.32, 0.2], WALL_GREY);
-    for x in [0.325, 0.4, 0.475, 0.525, 0.6, 0.675] {
-        cuboid(
-            &mut mesh,
-            [x - 0.01, 0.09, 0.2],
-            [x + 0.01, 0.3, 0.235],
-            WALL_GREY,
-        );
-    }
-    for x in [0.35, 0.5, 0.65] {
-        cuboid(
-            &mut mesh,
-            [x - 0.02, 0.32, 0.09],
-            [x + 0.02, 0.4, 0.15],
-            WALL_TAN,
-        );
-    }
-    for (x, to_x) in [(0.35, 0.01), (0.65, 0.99)] {
-        for to_z in [0.55, 0.99] {
-            bar(
-                &mut mesh,
-                [x, 0.4, 0.12],
-                [to_x, 0.99, to_z],
-                0.012,
-                WALL_GREY,
-            );
-        }
-    }
-    mesh
-}
-
-/// Appends a closed square tube of `side` between `a` and `b`, which differ in height.
-pub(super) fn bar(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], side: f32, paint: Paint) {
-    let (low, high) = if a[1] <= b[1] { (a, b) } else { (b, a) };
-    let half = side / 2.0;
-    let ring = |[x, y, z]: [f32; 3]| -> [[f32; 3]; 4] {
-        [
-            [x - half, y, z + half],
-            [x + half, y, z + half],
-            [x + half, y, z - half],
-            [x - half, y, z - half],
-        ]
-    };
-    loft(mesh, &[ring(low), ring(high)], paint, paint, paint);
 }
 
 /// A church on its lawn lot, as the game's 0x0670 lays it out, in a unit box.
@@ -1272,81 +830,6 @@ fn wall_paint(roll: f32) -> Paint {
     }
 }
 
-/// The overhead cables as two dark bars along x, in a unit box.
-fn wires() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.97, 0.0], [1.0, 1.0, 0.03], ROOF_DARK);
-    cuboid(&mut mesh, [0.0, 0.0, 0.97], [1.0, 0.03, 1.0], ROOF_DARK);
-    mesh
-}
-
-/// The castle tower as an eight-sided drum under eight merlons, in a unit box.
-fn tower_castle() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.5, 0.0, 0.88, 8, WALL_GREY);
-    for k in 0..8 {
-        let angle = core::f32::consts::TAU * k as f32 / 8.0;
-        let (sin, cos) = angle.sin_cos();
-        let x = 0.5 + 0.42 * cos;
-        let z = 0.5 + 0.42 * sin;
-        cuboid(
-            &mut mesh,
-            [x - 0.06, 0.88, z - 0.06],
-            [x + 0.06, 1.0, z + 0.06],
-            WALL_GREY,
-        );
-    }
-    mesh
-}
-
-/// The water tower as a tank on four legs under an eight-sided roof, in a unit box.
-fn tower_water() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.5, 0.6, 0.9, 8, WALL_GREY);
-    cone(
-        &mut mesh,
-        (0.5, 0.5),
-        0.5,
-        0.9,
-        [0.5, 1.0, 0.5],
-        8,
-        HANGAR_OLIVE,
-    );
-    for x in [0.2, 0.8] {
-        for z in [0.2, 0.8] {
-            cuboid(
-                &mut mesh,
-                [x - 0.025, 0.0, z - 0.025],
-                [x + 0.025, 0.6, z + 0.025],
-                ROOF_DARK,
-            );
-        }
-    }
-    mesh
-}
-
-/// The lighthouse as a low keeper's house under a shallow roof with a slim grey tower
-/// at one end, a dark gallery and a white lamp cap, in a unit box.
-fn lighthouse() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.045, 1.0], WALL_GREY);
-    gable_roof(&mut mesh, [0.0, 0.045, 0.0], [1.0, 0.07, 1.0], WALL_BRICK);
-    let tower = |low: f32, high: f32, half_low: f32, half_high: f32| {
-        move |x: bool, y: bool, z: bool| {
-            let half = if y { half_high } else { half_low };
-            [
-                0.86 + if x { half } else { -half } * 0.75,
-                if y { high } else { low },
-                0.88 + if z { half } else { -half } * 0.85,
-            ]
-        }
-    };
-    hexahedron(&mut mesh, tower(0.0, 0.86, 0.1, 0.09), WALL_GREY);
-    hexahedron(&mut mesh, tower(0.86, 0.92, 0.1, 0.1), ROOF_DARK);
-    hexahedron(&mut mesh, tower(0.92, 1.0, 0.07, 0.005), WALL_WHITE);
-    mesh
-}
-
 /// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
 pub(super) fn prism(
     mesh: &mut OpenModelMesh,
@@ -1398,35 +881,6 @@ fn cone(
         let b1 = ring(next);
         tri(mesh, b0, apex, b1, paint);
         tri(mesh, centre, b0, b1, paint);
-    }
-}
-
-/// Appends a closed loft through `rings`, each four corners counter-clockwise about `+z`: sides
-/// on `side`, top on `top`, and both ends on `end`.
-pub(super) fn loft(
-    mesh: &mut OpenModelMesh,
-    rings: &[[[f32; 3]; 4]],
-    side: Paint,
-    top: Paint,
-    end: Paint,
-) {
-    for (back, front) in rings.iter().zip(rings.iter().skip(1)) {
-        for (i, (((&b, &b_next), &f), &f_next)) in back
-            .iter()
-            .zip(back.iter().cycle().skip(1))
-            .zip(front)
-            .zip(front.iter().cycle().skip(1))
-            .enumerate()
-        {
-            let paint = if i == 2 { top } else { side };
-            quad(mesh, [b, b_next, f_next, f], paint);
-        }
-    }
-    if let (Some(&[fbl, fbr, ftr, ftl]), Some(&[lbl, lbr, ltr, ltl])) =
-        (rings.first(), rings.last())
-    {
-        quad(mesh, [fbl, ftl, ftr, fbr], end);
-        quad(mesh, [lbl, lbr, ltr, ltl], end);
     }
 }
 
@@ -1492,87 +946,9 @@ pub(super) fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], pai
     }
 }
 
-/// A park bench: a seat, a backrest and two end frames, all in one wood tone (#2090).
-fn bench_wood() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.42, 0.0], [1.0, 0.52, 0.45], WALL_TAN);
-    cuboid(&mut mesh, [0.0, 0.52, 0.0], [1.0, 0.95, 0.1], WALL_TAN);
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.08, 0.42, 0.45], ROOF_DARK);
-    cuboid(&mut mesh, [0.92, 0.0, 0.0], [1.0, 0.42, 0.45], ROOF_DARK);
-    mesh
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_plate_outline_is_an_open_frame() {
-        let mesh = generator_mesh("plate:outline").expect("a known generator");
-        let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
-        for axis in 0..3 {
-            let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
-            let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
-            assert!(low.abs() < 1e-5 && (high - 1.0).abs() < 1e-5, "axis {axis}");
-        }
-        for face in [
-            [0.5, 0.5, 0.0],
-            [0.5, 0.5, 1.0],
-            [0.5, 0.0, 0.5],
-            [0.5, 1.0, 0.5],
-            [0.0, 0.5, 0.5],
-            [1.0, 0.5, 0.5],
-        ] {
-            for (vertices, _) in &mesh.triangles {
-                let n = vertices.len() as f32;
-                let centroid: [f32; 3] =
-                    core::array::from_fn(|a| vertices.iter().map(|v| v[a]).sum::<f32>() / n);
-                let distance = (0..3)
-                    .map(|a| (centroid[a] - face[a]).powi(2))
-                    .sum::<f32>()
-                    .sqrt();
-                assert!(distance > 0.1, "a triangle covers the face centre {face:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_sphere_fills_the_unit_box() {
-        let mesh = generator_mesh("sphere").expect("a known generator");
-        let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
-        for axis in 0..3 {
-            let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
-            let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
-            assert!(low.abs() < 1e-5 && (high - 1.0).abs() < 1e-5, "axis {axis}");
-        }
-        let sphere = generator_mesh("sphere").expect("sphere");
-        let (corners, _) = &sphere.triangles[1];
-        let distance = corners[0]
-            .iter()
-            .map(|v| (v - 0.5) * (v - 0.5))
-            .sum::<f32>()
-            .sqrt();
-        assert!((distance - 0.5).abs() < 1e-5);
-    }
-
-    #[test]
-    fn the_lat_long_sphere_is_unchanged() {
-        // Pinned before the function was factored out of a generator since deleted.
-        let egg = lat_long_sphere(CREAM);
-        assert_eq!(egg.triangles.len(), 80);
-        let (corners, paint) = &egg.triangles[0];
-        assert_eq!(*paint, 62, "the cream palette index");
-        let expected = [
-            [0.5, 1.0, 0.5],
-            [0.676_776_65, 0.933_012_7, 0.676_776_65],
-            [0.75, 0.933_012_7, 0.5],
-        ];
-        for (corner, want) in corners.iter().zip(expected) {
-            for (value, want) in corner.iter().zip(want) {
-                assert!((value - want).abs() < 1e-6);
-            }
-        }
-    }
 
     #[test]
     fn every_generator_gives_a_mesh_in_the_unit_box() {
@@ -1613,7 +989,6 @@ mod tests {
             "building:flat:brick",
             "building:gable:grey",
             "building:gable:tan",
-            "tower:control",
             "lot:church",
             "lot:fire_hall",
             "town_block:0",
@@ -1623,10 +998,6 @@ mod tests {
             "town_block:4",
             "town_block:5",
             "town_block:6",
-            "wires",
-            "tower:castle",
-            "tower:water",
-            "lighthouse",
         ];
         for name in names {
             let mesh = generator_mesh(name).expect("a known building has a mesh");
@@ -1643,107 +1014,6 @@ mod tests {
             for (&lo, &hi) in min.iter().zip(&max) {
                 assert!(lo.abs() <= 1e-5, "{name}: min {lo} is zero");
                 assert!((hi - 1.0).abs() <= 1e-5, "{name}: max {hi} is one");
-            }
-        }
-    }
-
-    /// Whether `index` lies on `paint`'s ramp.
-    fn on_ramp(index: u8, paint: Paint) -> bool {
-        (paint.base.saturating_add(paint.dim)..=paint.base.saturating_add(paint.bright))
-            .contains(&index)
-    }
-
-    #[test]
-    fn the_chimney_is_red_at_both_ends_and_white_between() {
-        let mesh = generator_mesh("tower:chimney").expect("chimney");
-        let paints_between = |low: f32, high: f32| -> Vec<u8> {
-            mesh.triangles
-                .iter()
-                .filter(|(corners, _)| {
-                    corners
-                        .iter()
-                        .all(|c| c[1] >= low - 1e-5 && c[1] <= high + 1e-5)
-                })
-                .map(|(_, paint)| *paint)
-                .collect()
-        };
-        assert!(
-            paints_between(0.0, 0.2)
-                .iter()
-                .any(|&p| on_ramp(p, STEEL_RED))
-        );
-        assert!(
-            paints_between(0.8, 1.0)
-                .iter()
-                .any(|&p| on_ramp(p, STEEL_RED))
-        );
-        assert!(
-            paints_between(0.2, 0.8)
-                .iter()
-                .all(|&p| on_ramp(p, CHIMNEY_CONCRETE))
-        );
-        assert!(!paints_between(0.2, 0.8).is_empty());
-    }
-
-    #[test]
-    fn the_transformer_has_four_conductors_and_nothing_dark() {
-        let mesh = generator_mesh("transformer").expect("transformer");
-        assert!(
-            mesh.triangles
-                .iter()
-                .all(|(_, paint)| !on_ramp(*paint, ROOF_DARK))
-        );
-        let high = mesh
-            .triangles
-            .iter()
-            .filter(|(corners, _)| corners.iter().any(|c| c[1] > 0.95))
-            .count();
-        assert!(
-            high >= 4 * 4,
-            "four conductors reach the top: {high} triangles"
-        );
-    }
-
-    #[test]
-    fn the_lattice_pylon_is_long_in_x_and_never_dark() {
-        let mesh = generator_mesh("pylon:lattice").expect("lattice pylon");
-        let (mut x, mut z) = (
-            (f32::INFINITY, f32::NEG_INFINITY),
-            (f32::INFINITY, f32::NEG_INFINITY),
-        );
-        for (corners, paint) in &mesh.triangles {
-            assert!(!on_ramp(*paint, ROOF_DARK), "no dark triangle");
-            for c in corners {
-                x = (x.0.min(c[0]), x.1.max(c[0]));
-                z = (z.0.min(c[2]), z.1.max(c[2]));
-            }
-        }
-        assert!(
-            x.1 - x.0 > z.1 - z.0,
-            "x extent {x:?} exceeds z extent {z:?}"
-        );
-    }
-
-    #[test]
-    fn the_lattice_pylon_cross_arms_are_tied_to_the_legs() {
-        let mesh = generator_mesh("pylon:lattice").expect("lattice pylon");
-        // A tie runs in z across an arm's height band, at a leg's x, from the front
-        // legs to the back legs; look for a triangle spanning that z on each side.
-        for (y0, y1, z_back) in [(0.62, 0.66, 0.60), (0.78, 0.82, 0.56)] {
-            for side in [0.42, 0.58] {
-                let tied = mesh.triangles.iter().any(|(corners, _)| {
-                    corners
-                        .iter()
-                        .all(|c| c[1] >= y0 - 1e-6 && c[1] <= y1 + 1e-6)
-                        && corners.iter().all(|c| (c[0] - side).abs() <= 0.03)
-                        && corners.iter().map(|c| c[2]).fold(f32::INFINITY, f32::min) < 0.45
-                        && corners
-                            .iter()
-                            .map(|c| c[2])
-                            .fold(f32::NEG_INFINITY, f32::max)
-                            > z_back
-                });
-                assert!(tied, "no tie at y {y0}..{y1} near x {side}");
             }
         }
     }

@@ -20,6 +20,7 @@ pub mod planks;
 pub mod post;
 pub mod railing;
 pub mod ramp;
+pub mod rock;
 pub mod roof;
 pub mod sawtooth;
 pub mod stilts;

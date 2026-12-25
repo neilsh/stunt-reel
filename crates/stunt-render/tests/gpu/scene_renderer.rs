@@ -1490,8 +1490,8 @@ fn shaded_triangle_stream() -> Vec<u8> {
     words.iter().flat_map(|w| w.to_le_bytes()).collect()
 }
 
-/// A rotated actor draws its shape decoded under its own light, `R · L`, frame by frame: the
-/// unrotated first frame keeps the world light, and each turn after it recolours the shape.
+/// An actor draws its shape decoded under its own light, `R · L`, frame by frame: at rest
+/// in the first frame, then turned, and each turn recolours the shape.
 #[test]
 fn a_rotated_actor_draws_in_the_colours_of_its_own_light() {
     use stunt_core::scene::RelitShapes;

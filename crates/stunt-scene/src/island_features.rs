@@ -1485,8 +1485,9 @@ mod tests {
             })
     }
 
-    /// Hills with a closed part wound both ways, a few turned faces each.
-    const MIXED_WINDING: [u16; 2] = [0x030E, 0x030F];
+    /// Hills with a closed part wound both ways: none, since the crag turf wedges were
+    /// redrawn with every closed part facing outward.
+    const MIXED_WINDING: [u16; 0] = [];
 
     #[test]
     fn every_closed_part_of_an_open_model_faces_outward() {
@@ -1596,10 +1597,11 @@ mod tests {
                 "[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"other\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\ngenerator = \"{generator}\"\n"
             )
         };
-        let props = parse_props(&row("tower:water"), &[]).expect("tower:water parses");
+        let props =
+            parse_props(&row("person:standing:brown"), &[]).expect("person:standing:brown parses");
         assert!(
             props.first().is_some_and(|p| p.mesh.is_some()),
-            "tower:water has a mesh"
+            "person:standing:brown has a mesh"
         );
         let err = parse_props(&row("nope"), &[]).unwrap_err();
         assert!(err.to_string().contains("unknown generator"), "{err}");

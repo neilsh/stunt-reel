@@ -1,6 +1,11 @@
-# A hen's egg lying on its side, designed from its description by eye.
+# Eggs designed from their descriptions by eye: a hen's egg lying on its side, and a fried egg.
 
 [[recipe]]
 id = 0x010E
 recipe = "egg"
 params = { kind = "hen" }
+
+[[recipe]]
+id = 0x010F                    # fried egg (#3467)
+recipe = "egg"
+params = { kind = "fried" }
