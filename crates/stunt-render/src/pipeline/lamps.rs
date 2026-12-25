@@ -20,7 +20,7 @@ pub(crate) struct LampGlowPipeline {
     /// The zeroed corner at binding 0.
     pub(crate) no_corner: wgpu::Buffer,
     /// The summed light pool, which takes [`Self::pool`]'s place; `None` without
-    /// [`ModernEffects::lamp_lights`].
+    /// [`ModernEffects::lamp_lights`](crate::renderer::ModernEffects::lamp_lights).
     pub(crate) light: Option<LampLightPipelines>,
 }
 

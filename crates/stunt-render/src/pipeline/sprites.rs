@@ -15,12 +15,12 @@ pub(crate) struct SpritePipelines {
     /// `R8Uint` atlas of palette indices, 3 each cel's rectangle in it.
     pub(crate) layout: wgpu::BindGroupLayout,
     /// A sprite the scenery walk places: no depth test, as
-    /// [`RenderPipelines::sprite_pipeline`].
+    /// [`RenderPipelines::sprite_pipeline`](super::RenderPipelines::sprite_pipeline).
     pub(crate) placed: wgpu::RenderPipeline,
     /// An unplaced sprite: depth-tested, no depth write, drawn after every other draw.
     pub(crate) unplaced: wgpu::RenderPipeline,
     /// Zero into the shadow mask's red where a placed sprite covers it
-    /// ([`ShadowPipelines::sprite_clear`] for the textured quad).
+    /// ([`ShadowPipelines::sprite_clear`](super::ShadowPipelines::sprite_clear) for the textured quad).
     pub(crate) clear_placed: wgpu::RenderPipeline,
     /// Zero into the shadow mask's red where an unplaced sprite covers it, depth-tested as
     /// [`Self::unplaced`].

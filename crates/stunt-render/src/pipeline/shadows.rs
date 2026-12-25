@@ -13,7 +13,7 @@ pub(crate) const SHADOW_BOX_SIZE: Option<wgpu::BufferSize> = wgpu::BufferSize::n
 /// composite that darkens the colour under the softened mask.
 #[derive(Debug)]
 pub(crate) struct ShadowPipelines {
-    /// The shadow polygons into the mask's red, with [`RenderPipelines::shadow_pipeline`]'s
+    /// The shadow polygons into the mask's red, with [`RenderPipelines::shadow_pipeline`](super::RenderPipelines::shadow_pipeline)'s
     /// vertex stage, depth state and culling, so they cover what they covered in the main pass.
     pub(crate) mask: wgpu::RenderPipeline,
     /// The shadow polygons into the mask's blue with no depth test: the whole footprint, which
@@ -23,10 +23,10 @@ pub(crate) struct ShadowPipelines {
     /// The pixels of an actor that casts a shadow into the mask's green, through the decal depth
     /// state (biased toward the eye, no write), so it passes where the main pass drew the body.
     pub(crate) body: wgpu::RenderPipeline,
-    /// Zero into the mask's red through [`RenderPipelines::sprite_pipeline`]'s depth state: a
+    /// Zero into the mask's red through [`RenderPipelines::sprite_pipeline`](super::RenderPipelines::sprite_pipeline)'s depth state: a
     /// placed sprite the main pass drew over the shadows.
     pub(crate) sprite_clear: wgpu::RenderPipeline,
-    /// Zero into the mask's red through [`RenderPipelines::decal_pipeline`]'s depth state: a walk
+    /// Zero into the mask's red through [`RenderPipelines::decal_pipeline`](super::RenderPipelines::decal_pipeline)'s depth state: a walk
     /// step's prop decal the main pass drew over a shadow.
     pub(crate) decal_clear: wgpu::RenderPipeline,
     /// The mask filtered along x over the shadows' box, into a second mask (`shadow.wgsl`).
