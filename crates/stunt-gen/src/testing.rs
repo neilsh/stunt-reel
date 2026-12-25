@@ -10,6 +10,7 @@ use stunt_core::contracts::EmissiveMaterial;
 use stunt_core::world::{OpenModelMesh, is_night_face};
 
 use crate::colour::Colour;
+use crate::fit::{FREE, SizeRule, size_faults};
 use crate::model::{FitMode, Model};
 use crate::recipe::{Recipe, RecipeError, Site};
 use crate::solid::{dot, facet};
@@ -367,27 +368,17 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
             }
         }
         FitMode::Exact => {
-            let tol = 1e-3 * site.size.iter().copied().fold(1.0f32, f32::max);
-            let turns = mesh.yaw_quarters % 4;
-            let (local_width, local_length) = if turns % 2 == 1 {
-                (site.size[2], site.size[0])
-            } else {
-                (site.size[0], site.size[2])
+            // The made-up boxes check overhang alone: a short model is its row's business.
+            let rule = SizeRule {
+                off: [Some([0.0, 1.0 + FREE]); 3],
+                flat: false,
             };
-            let box_lo = [-local_width / 2.0, 0.0, -local_length / 2.0];
-            let box_hi = [local_width / 2.0, site.size[1], local_length / 2.0];
-            for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
-                for corner in corners {
-                    for axis in 0..3 {
-                        assert!(
-                            corner[axis] >= box_lo[axis] - tol
-                                && corner[axis] <= box_hi[axis] + tol,
-                            "{what}: triangle {index} vertex {corner:?} outside Exact box \
-                             {box_lo:?}..{box_hi:?} at yaw {turns}"
-                        );
-                    }
-                }
-            }
+            let faults = size_faults(mesh, site.size, &rule);
+            assert!(
+                faults.is_empty(),
+                "{what}: outside Exact box {:?}: {faults:?}",
+                site.size
+            );
         }
     }
     if opts.closed_solids {

@@ -1,14 +1,24 @@
 # Helicopters drawn by recipes/helicopter (#2869), nose toward +z.
 
+[off_size.tandem]
+reason = "The rotors set the width, narrower than the box."
+x = [0.85, 1.0]
+
+[off_size.scout]
+reason = "The mast stops below the box's top."
+y = [0.85, 1.0]
+
 [[recipe]]
 id = 0x3E12                    # tandem-rotor transport (#2869)
 recipe = "helicopter"
+off_size = "tandem"
 yaw = 0
 params = { kind = "tandem" }
 
 [[recipe]]
 id = 0x3E3E                    # light scout on skids (#2869)
 recipe = "helicopter"
+off_size = "scout"
 yaw = 0
 params = { kind = "scout" }
 

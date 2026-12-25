@@ -2,9 +2,11 @@ use crate::LoadError;
 use crate::assets::OpenAssets;
 use crate::provenance::row_lines;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::collections::HashMap;
 use stunt_core::contracts::Activation;
 use stunt_core::world::PropOpenModel;
+use stunt_gen::fit::{FREE, Share};
 
 /// `prop_assets.toml`: island features and the `dress` rows beside a prop's own model.
 #[derive(Deserialize)]
@@ -54,6 +56,8 @@ impl PackFile {
 #[serde(deny_unknown_fields)]
 struct ShardFile {
     #[serde(default)]
+    off_size: BTreeMap<String, OffSize>,
+    #[serde(default)]
     recipe: Vec<RecipeRow>,
 }
 
@@ -77,6 +81,58 @@ pub(crate) struct RecipeRow {
     pub(crate) yaw: u8,
     /// What the model is, as the recipe reads it.
     pub(crate) params: toml::Table,
+    /// The `[off_size.<name>]` table of its file that excuses its size.
+    #[serde(default)]
+    pub(crate) off_size: Option<String>,
+    /// The shares that table allows, once its file is parsed.
+    #[serde(skip)]
+    pub(crate) off: [Option<Share>; 3],
+}
+
+/// Why some rows of a file are far bigger or smaller than their boxes, and by how much: the least
+/// and greatest share of the box's side along each axis they miss.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OffSize {
+    reason: String,
+    x: Option<Share>,
+    y: Option<Share>,
+    z: Option<Share>,
+}
+
+/// Gives each of `rows` the shares of the table it names in `tables`.
+///
+/// # Errors
+/// A row naming no table, a table no row names, or one with no reason, no axis or a share that
+/// is not a range past what every row is free to have.
+fn excuse_sizes(
+    rows: &mut [RecipeRow],
+    tables: &BTreeMap<String, OffSize>,
+) -> Result<(), LoadError> {
+    for (name, table) in tables {
+        let shares = [table.x, table.y, table.z];
+        let sound = |[lo, hi]: Share| {
+            lo > 0.0 && lo <= hi && hi.is_finite() && (lo < 1.0 - FREE || hi > 1.0 + FREE)
+        };
+        if table.reason.trim().is_empty()
+            || shares.iter().all(Option::is_none)
+            || !shares.iter().flatten().all(|&s| sound(s))
+            || !rows.iter().any(|r| r.off_size.as_ref() == Some(name))
+        {
+            return Err(LoadError::message(format!(
+                "off_size.{name} needs a reason, a share range outside the free 5% and a row"
+            )));
+        }
+    }
+    for row in rows {
+        if let Some(name) = &row.off_size {
+            let table = tables.get(name).ok_or_else(|| {
+                LoadError::message(format!("recipe row {:#06X}: no off_size.{name}", row.id))
+            })?;
+            row.off = [table.x, table.y, table.z];
+        }
+    }
+    Ok(())
 }
 
 /// A table pack's `[pack]` header.
@@ -104,6 +160,7 @@ pub(crate) fn parse_pack(text: &str) -> Result<PackFile, LoadError> {
         row.line = line;
     }
     number_recipes(text, &mut file.recipe);
+    excuse_sizes(&mut file.recipe, &BTreeMap::new())?;
     Ok(file)
 }
 
@@ -144,6 +201,7 @@ pub(crate) fn parse_pack_dir(
             .unwrap_or(key);
         let mut shard: ShardFile = toml::from_str(text).map_err(|e| at(LoadError::from(e)))?;
         number_recipes(text, &mut shard.recipe);
+        excuse_sizes(&mut shard.recipe, &shard.off_size).map_err(at)?;
         for row in &shard.recipe {
             if row.recipe != stem {
                 return Err(at(LoadError::message(format!(

@@ -6,10 +6,12 @@
 //! which can only shrink.
 
 use super::pack_names;
+use super::stunt_gen_gates::{size_rule, stunt_gen_pack};
 use crate::island_features::load_open_models;
 use crate::test_support::{repo_assets, repo_source, workspace_root};
 use std::collections::{BTreeMap, BTreeSet};
 use stunt_core::world::{OpenModelMesh, PropClass, PropOpenModel};
+use stunt_gen::fit::{SizeRule, size_faults};
 
 /// Two sides within this share of the longer are tied.
 const TIE: f32 = 0.0005;
@@ -95,7 +97,11 @@ fn props_by_pack() -> Vec<(String, Vec<PropOpenModel>)> {
 
 /// Why `p`'s exact-bounds `mesh` is oriented wrongly, or `None` when it turns only by its own
 /// yaw and lands inside `p`'s box.
-pub(crate) fn exact_placement_error(p: &PropOpenModel, mesh: &OpenModelMesh) -> Option<String> {
+pub(crate) fn exact_placement_error(
+    p: &PropOpenModel,
+    mesh: &OpenModelMesh,
+    rule: &SizeRule,
+) -> Option<String> {
     if !mesh.exact_bounds {
         return None;
     }
@@ -107,22 +113,10 @@ pub(crate) fn exact_placement_error(p: &PropOpenModel, mesh: &OpenModelMesh) -> 
             p.id
         ));
     }
-    let slop = 1e-3;
-    for (tri, _) in &mesh.fitted(p.min, p.max).triangles {
-        for v in tri {
-            if !v.iter().all(|c| c.is_finite()) {
-                return Some(format!(
-                    "{:#06x}: exact vertex {v:?} has non-finite coordinates after yaw {yaw}",
-                    p.id
-                ));
-            }
-            if (0..3).any(|axis| v[axis] < p.min[axis] - slop || v[axis] > p.max[axis] + slop) {
-                return Some(format!(
-                    "{:#06x}: exact vertex {v:?} outside box {:?}..{:?} after yaw {yaw}",
-                    p.id, p.min, p.max
-                ));
-            }
-        }
+    let size = [0, 1, 2].map(|axis| p.max[axis] - p.min[axis]);
+    let faults = size_faults(mesh, size, rule);
+    if !faults.is_empty() {
+        return Some(format!("{:#06x} at yaw {yaw}: {faults:?}", p.id));
     }
     None
 }
@@ -130,11 +124,20 @@ pub(crate) fn exact_placement_error(p: &PropOpenModel, mesh: &OpenModelMesh) -> 
 #[test]
 fn every_model_lies_along_its_box() {
     let mut failures = Vec::new();
+    let rows: BTreeMap<u16, _> = stunt_gen_pack()
+        .recipe
+        .into_iter()
+        .map(|r| (r.id, r))
+        .collect();
     for (pack, props) in props_by_pack() {
         for p in &props {
             let Some(mesh) = &p.mesh else { continue };
             if mesh.exact_bounds {
-                if let Some(failure) = exact_placement_error(p, mesh) {
+                let rule = rows
+                    .get(&p.id)
+                    .filter(|_| pack == "stunt-gen")
+                    .map_or_else(SizeRule::default, |r| size_rule(r, p.flat));
+                if let Some(failure) = exact_placement_error(p, mesh, &rule) {
                     failures.push(format!("{failure} ({pack})"));
                 }
                 continue;
@@ -232,6 +235,10 @@ fn exact_bounds_meshes_place_by_yaw_alone() {
         scatter: None,
     };
     let p = prop(1);
+    let partial = SizeRule {
+        off: [Some([0.0, 1.05]); 3],
+        flat: false,
+    };
     let mesh = |yaw_quarters| OpenModelMesh {
         triangles: vec![([[0.4, 0.0, 1.9], [-0.4, 0.0, 1.9], [0.4, 0.0, 0.6]], 7)],
         yaw_quarters,
@@ -239,12 +246,12 @@ fn exact_bounds_meshes_place_by_yaw_alone() {
         ..OpenModelMesh::default()
     };
     assert!(
-        exact_placement_error(&p, &mesh(1)).is_none(),
+        exact_placement_error(&p, &mesh(1), &partial).is_none(),
         "{:?}",
-        exact_placement_error(&p, &mesh(1))
+        exact_placement_error(&p, &mesh(1), &partial)
     );
     assert!(
-        exact_placement_error(&p, &mesh(0)).is_some(),
+        exact_placement_error(&p, &mesh(0), &partial).is_some(),
         "the wrong yaw must leave the box"
     );
     // A z-long mesh in an x-long box would be auto-turned without `exact_bounds`.
@@ -286,7 +293,8 @@ fn exact_bounds_non_finite_vertices_fail_containment() {
         [0.0, f32::INFINITY, 0.0],
         [0.0, 0.0, f32::NEG_INFINITY],
     ] {
-        let failure = exact_placement_error(&p, &mesh(bad)).expect("non-finite vertex fails");
-        assert!(failure.contains("non-finite"), "{failure}");
+        let failure = exact_placement_error(&p, &mesh(bad), &SizeRule::default())
+            .expect("non-finite vertex fails");
+        assert!(failure.contains("NonFinite"), "{failure}");
     }
 }

@@ -3,34 +3,45 @@
 # so are a deck's grass wedge (`wedge`) and how far a road runs under the box's top (`rise`, cm).
 # An overpass's corridor is wider than the original's where needed to clear the 4 m road beneath (#2886).
 
+[off_size.merge]
+reason = "The bank keeps its slope inside a longer box, and `rise` lowers the road."
+y = [0.85, 1.0]
+z = [0.85, 1.0]
+
 [[recipe]]
 id = 0x025A                    # two roads up a grass bank merging into one, in from the west, far
 recipe = "ramp"
+off_size = "merge"
 params = { kind = "merge", road = ["w14-21", "w27-34", "e17-31"] }
 
 [[recipe]]
 id = 0x025B                    # two roads up a grass bank merging into one, in from the west, far
 recipe = "ramp"
+off_size = "merge"
 params = { kind = "merge", road = ["w14-21", "w27-34", "e17-31"] }
 
 [[recipe]]
 id = 0x025C                    # two roads up a grass bank merging into one, in from the west
 recipe = "ramp"
+off_size = "merge"
 params = { kind = "merge", road = ["w14-21", "w27-34", "e17-31"], rise = 50 }
 
 [[recipe]]
 id = 0x025D                    # two roads up a grass bank merging into one, in from the east, far
 recipe = "ramp"
+off_size = "merge"
 params = { kind = "merge", road = ["e14-21", "e27-34", "w17-31"] }
 
 [[recipe]]
 id = 0x025E                    # two roads up a grass bank merging into one, in from the east, far
 recipe = "ramp"
+off_size = "merge"
 params = { kind = "merge", road = ["e14-21", "e27-34", "w17-31"] }
 
 [[recipe]]
 id = 0x025F                    # two roads up a grass bank merging into one, in from the east
 recipe = "ramp"
+off_size = "merge"
 params = { kind = "merge", road = ["e14-21", "e27-34", "w17-31"], rise = 50 }
 
 [[recipe]]
