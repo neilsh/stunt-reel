@@ -160,10 +160,12 @@ fn tower(out: &mut Model, p: &Placed, fine: bool) {
     if fine {
         // A stair zigzagging up the front, deck to deck.
         let mut stair = Solid::default();
-        let mut low = 0.0;
+        // Its foot clears the ground, and it stands a hair off the posts' faces.
+        let mut low = ROD / p.bounds.size()[1].max(1e-6);
+        let at = dv + inset(p, 0.002)[1];
         for (k, &t) in decks.iter().enumerate() {
             let (a, b) = if k % 2 == 0 { (0.1, 0.9) } else { (0.9, 0.1) };
-            stair.append(bar(p, [a, dv, low], [b, dv, t], ROD));
+            stair.append(bar(p, [a, at, low], [b, at, t], ROD));
             low = t;
         }
         out.add(stair, swatch::GOLD, Look::Flat);

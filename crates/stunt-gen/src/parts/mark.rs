@@ -1,6 +1,6 @@
 //! Flat marks laid on a model by the shares of a box: stripes, windows, badges.
 //!
-//! [`mark`] places a ring on one side of a [`Box3`], and [`Mark::lay`] makes it a decal of the
+//! [`mark`] places a ring on one side of a [`Box3`], [`quad`] on any flat quad, and [`Mark::lay`] makes it a decal of the
 //! faces already in the model ([`Model::try_decal`]).
 //!
 //! Lay a mark inside the piece it lies on, with a `Budget(u32::MAX)`, and let [`Model::try_add`]
@@ -10,7 +10,7 @@
 //! The race sedan's marks predate this and are laid after all its pieces.
 
 use crate::prelude::*;
-use crate::solid::{cross, dot, unit};
+use crate::solid::{cross, dot, facet, unit};
 
 /// `p - q`.
 fn sub(p: [f32; 3], q: [f32; 3]) -> [f32; 3] {
@@ -192,13 +192,69 @@ pub fn roundel([s, t]: [f32; 2], [hs, ht]: [f32; 2]) -> [[f32; 2]; 8] {
     .map(|[u, v]| [s + u * hs, t + v * ht])
 }
 
+/// Lays every mark `lay` lays, or none of them when `budget` cannot pay for them all.
+///
+/// One decal is all or nothing by itself; this is for a set that reads wrong half laid, such as a
+/// stand's aisles.
+pub fn together(model: &mut Model, budget: &mut Budget, lay: impl FnOnce(&mut Model, &mut Budget)) {
+    let mut painted = model.clone();
+    lay(&mut painted, &mut Budget(u32::MAX));
+    if budget.spend(painted.tris().saturating_sub(model.tris())) {
+        *model = painted;
+    }
+}
+
+/// Straight up, the way a level face looks.
+pub const UP: [f32; 3] = [0.0, 1.0, 0.0];
+
+/// Lays the flat convex quad `corners` on the faces that look `out`'s way.
+///
+/// The corners go in order round the quad, and faces within `reach` metres of its plane take the
+/// mark, as in [`Model::try_decal`]. It is for a face that is not a side of a box, such as a slope
+/// or a ring's facet.
+pub fn quad(
+    corners: [[f32; 3]; 4],
+    out: [f32; 3],
+    reach: f32,
+    colour: Colour,
+    budget: &mut Budget,
+    model: &mut Model,
+) -> bool {
+    let [o, b, c, d] = corners;
+    // Wound so that the frame's `u` cross `v` points `out`.
+    let (b, d) = if dot(facet([o, b, d]), out) < 0.0 {
+        (d, b)
+    } else {
+        (b, d)
+    };
+    let from_o = |p: [f32; 3]| [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
+    let frame = FaceFrame {
+        o,
+        u: from_o(b),
+        v: from_o(d),
+    };
+    let (uu, uv, vv) = (
+        dot(frame.u, frame.u),
+        dot(frame.u, frame.v),
+        dot(frame.v, frame.v),
+    );
+    let det = uu * vv - uv * uv;
+    if det <= 0.0 {
+        return false;
+    }
+    let ring = [o, b, c, d].map(|p| {
+        let q = from_o(p);
+        let (qu, qv) = (dot(q, frame.u), dot(q, frame.v));
+        [(qu * vv - qv * uv) / det, (qv * uu - qu * uv) / det]
+    });
+    model.try_decal(budget, &frame, reach, &ring, colour)
+}
+
 #[cfg(test)]
 mod tests {
     use stunt_core::world::OpenModelMesh;
 
     use super::*;
-    use crate::solid::{dot, facet};
-
     /// A 2 m cube on the floor, and its box.
     fn cube() -> (Model, Box3) {
         let mut model = Model::new();
@@ -234,12 +290,31 @@ mod tests {
                 let low = values.clone().fold(f32::MAX, f32::min);
                 let high = values.fold(f32::MIN, f32::max);
                 let got = f32::midpoint(low, high);
-                assert!((got - want).abs() < 1e-3, "{on:?} axis {axis}: {got}");
+                let allowed = crate::decal::LIFT + 1e-3;
+                assert!((got - want).abs() < allowed, "{on:?} axis {axis}: {got}");
             }
             for &(corner, _) in decals {
                 let facing = dot(facet(corner), out);
                 assert!(facing > 0.0, "{on:?} faces in");
             }
+        }
+    }
+
+    #[test]
+    fn marks_laid_together_are_all_paid_for_or_none_is_laid() {
+        let (model, b) = cube();
+        let ring = rect([0.25, 0.75], [0.25, 0.75]);
+        let lay = |m: &mut Model, budget: &mut Budget| {
+            for on in [On::Front(1.0), On::Back(0.0)] {
+                assert!(mark(b, on, 0.005, &ring, swatch::RED).lay(m, budget));
+            }
+        };
+        for (left, laid) in [(3, 0), (4, 4)] {
+            let mut painted = model.clone();
+            let mut budget = Budget(left);
+            together(&mut painted, &mut budget, lay);
+            assert_eq!(painted.tris() - model.tris(), laid, "budget {left}");
+            assert_eq!(budget.left(), left - laid);
         }
     }
 
@@ -261,7 +336,9 @@ mod tests {
             let decals = &mesh.triangles[mesh.triangles.len() - mesh.decals..];
             let corners: Vec<[f32; 3]> = decals.iter().flat_map(|(c, _)| *c).collect();
             assert!(
-                corners.iter().all(|p| (p[2] - 1.0).abs() < 1e-3),
+                corners
+                    .iter()
+                    .all(|p| (p[2] - 1.0).abs() < crate::decal::LIFT + 1e-3),
                 "{corners:?}"
             );
             assert!(corners.iter().all(|p| p[0].abs() < 0.501), "{corners:?}");

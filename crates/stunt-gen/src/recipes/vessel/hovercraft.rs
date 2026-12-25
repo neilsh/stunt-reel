@@ -7,6 +7,7 @@ use super::common::{
     at, box_piece, rods_piece, round_piece, share_box, single, taper_piece, trim_colour,
 };
 use crate::parts::body;
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::{Round, SideShading, facing};
 
@@ -160,8 +161,19 @@ fn thruster(b: Box3, x: f32, z: f32, colour: Colour) -> Model {
     }
     let mut model = round_piece(&rings, Caps::Both, colour);
     let mouth = [fx, fy + bend, fz + bend + 0.02];
-    let disc = level(mouth, FRAC_PI_2, 0.78 * radius);
-    model.add(facing(&disc, [0.0, 0.0, 1.0]), swatch::BLACK, Look::Flat);
+    // The dark mouth, painted on the tube's end.
+    let frame = FaceFrame {
+        o: [mouth[0], mouth[1], mouth[2] - 0.02],
+        u: [1.0, 0.0, 0.0],
+        v: [0.0, 1.0, 0.0],
+    };
+    let disc: Vec<[f32; 2]> = (0..SIDES)
+        .map(|k| {
+            let (s, c) = (TAU * f32::from(k) / f32::from(SIDES)).sin_cos();
+            [0.78 * radius * c, 0.78 * radius * s]
+        })
+        .collect();
+    model.try_decal(&mut Budget(u32::MAX), &frame, 0.005, &disc, swatch::BLACK);
     model
 }
 
@@ -213,71 +225,41 @@ pub(super) fn hovercraft(p: &Params, b: Box3, budget: &mut Budget, built: &mut M
         built.try_add(budget, single(solid, paint.darker(0.1)));
     }
     // The floor stands clear of the hull's top so the two never fight for depth.
-    // Each layer starts inside the one below, so no two faces fight for depth.
     let mut floor = box_piece(b, 0.27, 0.73, 0.365, 0.39, 0.06, 0.90, deck);
-    floor.push(box_piece(
-        b,
-        0.492,
-        0.508,
-        0.38,
-        0.41,
-        0.08,
-        0.88,
-        swatch::YELLOW,
-    ));
-    floor.push(box_piece(
-        b,
-        0.29,
-        0.71,
-        0.38,
-        0.408,
-        0.66,
-        0.668,
-        swatch::YELLOW,
-    ));
+    for (x, z) in [
+        ([0.492, 0.508], [0.08, 0.88]),
+        ([0.29, 0.71], [0.66, 0.668]),
+    ] {
+        mark(b, On::Top(0.39), 0.002, &rect(x, z), swatch::YELLOW)
+            .lay(&mut floor, &mut Budget(u32::MAX));
+    }
     built.try_add(budget, floor);
-    for (x0, x1, outer) in [(0.045, 0.27, 0.045), (0.73, 0.955, 0.955)] {
-        built.try_add(
-            budget,
-            taper_piece(
-                b,
-                x0,
-                x1,
-                0.37,
-                0.615,
-                0.22,
-                0.80,
-                [0.04, 0.04, 0.02, 0.02],
-                paint,
-            ),
+    for (x0, x1, outer) in [
+        (0.045, 0.27, On::Left(0.05)),
+        (0.73, 0.955, On::Right(0.95)),
+    ] {
+        let mut house = taper_piece(
+            b,
+            x0,
+            x1,
+            0.37,
+            0.615,
+            0.22,
+            0.80,
+            [0.04, 0.04, 0.02, 0.02],
+            paint,
         );
-        // Louvred air inlets and a hatch row on the outboard face.
-        let mut panels = Model::new();
+        // Louvred air inlets and a hatch row painted on the outboard face.
+        let mut lay = |z: [f32; 2], y: [f32; 2], colour: Colour| {
+            mark(b, outer, 0.008, &rect(z, y), colour).lay(&mut house, &mut Budget(u32::MAX));
+        };
         for z in [0.30, 0.37, 0.44] {
-            panels.push(box_piece(
-                b,
-                outer - 0.006,
-                outer + 0.006,
-                0.42,
-                0.57,
-                z,
-                z + 0.05,
-                dark,
-            ));
+            lay([z, z + 0.05], [0.42, 0.57], dark);
         }
         for z in [0.55, 0.62, 0.69] {
-            panels.push(box_piece(
-                b,
-                outer - 0.004,
-                outer + 0.004,
-                0.45,
-                0.55,
-                z,
-                z + 0.035,
-                paint.darker(0.3),
-            ));
+            lay([z, z + 0.035], [0.45, 0.55], paint.darker(0.3));
         }
-        built.try_add(budget, panels);
+        built.try_add(budget, house);
     }
     let radius = 0.155 * b.width();
     for x in [0.20, 0.80] {
@@ -339,26 +321,18 @@ pub(super) fn hovercraft(p: &Params, b: Box3, budget: &mut Budget, built: &mut M
             ),
         );
     }
-    // Bow ramp with its ribs, and the raised stern gate.
-    let mut ramps = taper_piece(b, 0.285, 0.73, 0.37, 0.52, 0.915, 0.945, [0.0; 4], pale);
+    // Bow ramp with its painted ribs, and the raised stern gate with its stripe.
+    let mut bow = taper_piece(b, 0.285, 0.73, 0.37, 0.52, 0.915, 0.945, [0.0; 4], pale);
     for k in 0u8..7 {
         let x = 0.31 + 0.065 * f32::from(k);
-        ramps.push(box_piece(b, x, x + 0.012, 0.38, 0.51, 0.945, 0.948, dark));
+        let rib = rect([x, x + 0.012], [0.38, 0.51]);
+        mark(b, On::Front(0.945), 0.001, &rib, dark).lay(&mut bow, &mut Budget(u32::MAX));
     }
-    ramps.push(taper_piece(
-        b, 0.36, 0.64, 0.37, 0.58, 0.02, 0.045, [0.0; 4], paint,
-    ));
-    ramps.push(box_piece(
-        b,
-        0.492,
-        0.508,
-        0.38,
-        0.57,
-        0.045,
-        0.047,
-        swatch::YELLOW,
-    ));
-    built.try_add(budget, ramps);
+    built.try_add(budget, bow);
+    let mut gate = taper_piece(b, 0.36, 0.64, 0.37, 0.58, 0.02, 0.045, [0.0; 4], paint);
+    let stripe = rect([0.492, 0.508], [0.38, 0.57]);
+    mark(b, On::Front(0.045), 0.001, &stripe, swatch::YELLOW).lay(&mut gate, &mut Budget(u32::MAX));
+    built.try_add(budget, gate);
     // Mast and radar bar over the cab, and a life raft canister on each house.
     let mut fittings = rods_piece(
         &[(at(b, 0.10, 0.70, 0.815), at(b, 0.10, 0.92, 0.815))],
