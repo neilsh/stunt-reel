@@ -368,12 +368,58 @@ pub(crate) fn stamp_widths(
     }
 }
 
+/// For each corner of the whole triangles of `triangles` (indices into `vertices`), the index
+/// its edges are counted under. A triangle of ours owns its three corners, where the game's
+/// decoder shares a polygon's: so in a triangle `shared` takes, corners alike in place,
+/// normal and look count as the first of them. Any other corner counts as itself.
+///
+/// A triangle with two corners in one place, which is a line, keeps its own.
+///
+/// Places are matched bit for bit: corners cut from one source corner stay so, and a
+/// tolerance would reach whole f32 steps of a world's coordinates. Normals, which each
+/// triangle works out for itself, are matched to a thousandth, as the decoder's weld does.
+pub(crate) fn shared_corners(
+    vertices: &[SodVertex],
+    triangles: &[u32],
+    shared: impl Fn(&[u32; 3]) -> bool,
+) -> Vec<u32> {
+    // Not sized up front: a world slice may hold few triangles of ours.
+    // Every key part is hashed as a whole word: [`EdgeHasher`] is quick only so.
+    let mut first = HashMap::<_, u32, BuildHasherDefault<EdgeHasher>>::default();
+    let mut counted = Vec::with_capacity(triangles.len());
+    for t in triangles.as_chunks::<3>().0 {
+        // Adding 0.0 makes -0.0 the same place as 0.0.
+        let bits = |p: [f32; 3]| p.map(|c| (c + 0.0).to_bits());
+        // A triangle with two corners in one place is a line, which shares nothing: matched,
+        // its two long edges would cancel each other, or a face's edge.
+        let ours = shared(t) && {
+            let [a, b, c] = t.map(|i| vertices.get(i as usize).map(|v| bits(v.position)));
+            a != b && b != c && c != a
+        };
+        counted.extend(t.map(|i| {
+            let Some(v) = vertices.get(i as usize).filter(|_| ours) else {
+                return i;
+            };
+            let [x, y, z] = bits(v.position);
+            #[expect(clippy::cast_possible_truncation, reason = "a unit vector times 1000")]
+            let [nx, ny, nz] = v.normal.map(|c| (c * 1e3).round() as i32);
+            let look = u32::from_le_bytes([v.palette_index, v.flags, v.decal_tie, 0]);
+            let colour = u32::from_le_bytes(v.true_colour);
+            let smooth = u32::from_le_bytes(v.smooth_normal.map(i8::cast_unsigned));
+            let key = (x, y, z, nx, ny, nz, look, colour, smooth);
+            *first.entry(key).or_insert(i)
+        }));
+    }
+    counted
+}
+
 /// `ir` with each mesh node's outline drawn after its triangles, in the same node, and
 /// each vertex's apex and shape word ([`Outlined`]): `word`'s entry for each vertex of `ir`
 /// (0 past its end), and a line corner its edge end's.
 ///
-/// The outline is every edge exactly one of the node's filled triangles uses ([`outlines`]), as a
-/// one-pixel screen line whose ends take the colours of the edge's vertices. A polygon's
+/// The outline is every edge exactly one of the node's filled triangles uses ([`outlines`]), where
+/// a look that [`outlines_all`] of an authored shape takes the [`shared_corners`] of its
+/// triangles with no shape word as one, as a one-pixel screen line whose ends take the colours of the edge's vertices. A polygon's
 /// own fan diagonals are used twice, and so is an edge between two coplanar polygons of
 /// one colour when the decoder has welded their vertices (`tessellate.rs` welds by position,
 /// normal, colour and flags), so neither is outlined. Triangles of line
@@ -393,7 +439,8 @@ pub(crate) fn stamp_widths(
 /// outline is culled with it as `PLAYONE` culls it.
 #[must_use]
 pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32], look: Look) -> Outlined {
-    let all = outlines_all(look, ir.decode().is_none());
+    let authored = ir.decode().is_none();
+    let all = outlines_all(look, authored);
     let triangles: HashMap<_, &[u32]> = ir.meshes().map(|m| (m.node.id, m.indices)).collect();
     let mut out = ir.clone();
     let mut apex = own_apexes(&out);
@@ -433,16 +480,25 @@ pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32], look: Look) -> 
             apex: &mut apex,
             word: &mut words,
             places: places.as_mut(),
+            aligned: look == Look::Modern,
+        };
+        // The modern look's outlines of ours stay as they are, sized per triangle.
+        let counted = if authored && all {
+            // Gouraud corners, which carry a shape word, are lit one by one.
+            let flat = |i: &u32| word.get(*i as usize).is_none_or(|&w| w == 0);
+            shared_corners(&ir.vertices, source, |t| t.iter().all(flat))
+        } else {
+            source.to_vec()
         };
         if *is_decal && all {
-            append_decal_fans(&mut sink, &ir.vertices, source, place);
+            append_decal_fans(&mut sink, &ir.vertices, source, &counted, place);
         } else {
             sink.indices.extend_from_slice(source);
             if let Some(p) = sink.places.as_deref_mut() {
                 p.extend((0..source.len() / 3).map(place));
             }
             if !*is_decal {
-                append_outline(&mut sink, &ir.vertices, source, !all, place);
+                append_outline(&mut sink, &ir.vertices, source, &counted, !all, place);
             }
         }
         *index_offset = start;
@@ -467,6 +523,8 @@ struct Sink<'a> {
     word: &'a mut Vec<u32>,
     /// A painted shape's place per triangle of `indices`; `None` for any other shape.
     places: Option<&'a mut Vec<u32>>,
+    /// Whether an edge's quad is laid out the same way from either face ([`push_segment`]).
+    aligned: bool,
 }
 
 impl Sink<'_> {
@@ -481,28 +539,38 @@ impl Sink<'_> {
 /// Appends a decal node's `triangles` (indices into `source`) fan by fan, each fan (a run of
 /// triangles sharing their first corner, one decoded polygon) followed by its share of the
 /// node's outline, so a later decal covers an earlier one's outline as it covers its fill:
-/// the decal pass writes no depth to hide it (`[I5]`).
+/// the decal pass writes no depth to hide it (`[I5]`). Edges and fans are matched by `counted`,
+/// each corner's [`shared_corners`] entry.
 fn append_decal_fans(
     sink: &mut Sink<'_>,
     source: &[SodVertex],
     triangles: &[u32],
+    counted: &[u32],
     place: impl Fn(usize) -> u32,
 ) {
     let filled = |i: u32| source.get(i as usize).is_some_and(outlines);
-    let outline = boundary_edges_with_apex(triangles, filled);
-    let mut pending: HashMap<(u32, u32), [u32; 3]> = outline
-        .iter()
-        .map(|&[p, q, r]| ((p.min(q), p.max(q)), [p, q, r]))
-        .collect();
+    let ends = |p: u32, q: u32| (p.min(q), p.max(q));
+    let keys = counted.as_chunks::<3>().0;
+    let mut pending: HashMap<(u32, u32), [u32; 3]> =
+        numbered_boundary_edges_with_apex(triangles, counted, filled)
+            .into_iter()
+            .filter_map(|(edge, number)| {
+                let t = triangles.as_chunks::<3>().0.get(number)?;
+                let k = keys.get(number)?;
+                let key = |i: u32| t.iter().zip(k).find(|c| *c.0 == i).map_or(i, |c| *c.1);
+                Some((ends(key(edge[0]), key(edge[1])), edge))
+            })
+            .collect();
     let mut number: usize = 0;
-    for fan in triangles.as_chunks::<3>().0.chunk_by(|a, b| a[0] == b[0]) {
-        for (k, &[a, b, c]) in fan.iter().enumerate() {
-            sink.indices.extend([a, b, c]);
+    for fan in keys.chunk_by(|a, b| a[0] == b[0]) {
+        let drawn = triangles.as_chunks::<3>().0.iter().skip(number);
+        for (k, &t) in drawn.take(fan.len()).enumerate() {
+            sink.indices.extend(t);
             sink.placed(place(number.saturating_add(k)), 1);
         }
         for (k, &[a, b, c]) in fan.iter().enumerate() {
             for (p, q) in [(a, b), (b, c), (c, a)] {
-                let Some(edge) = pending.remove(&(p.min(q), p.max(q))) else {
+                let Some(edge) = pending.remove(&ends(p, q)) else {
                     continue;
                 };
                 push_edge(sink, source, edge, place(number.saturating_add(k)));
@@ -518,6 +586,7 @@ fn append_outline(
     sink: &mut Sink<'_>,
     source: &[SodVertex],
     triangles: &[u32],
+    counted: &[u32],
     sized: bool,
     place: impl Fn(usize) -> u32,
 ) {
@@ -527,7 +596,7 @@ fn append_outline(
     } else {
         Vec::new()
     };
-    for (edge, number) in numbered_boundary_edges_with_apex(triangles, filled) {
+    for (edge, number) in numbered_boundary_edges_with_apex(triangles, counted, filled) {
         let code = triangles
             .as_chunks::<3>()
             .0
@@ -553,7 +622,7 @@ fn append_outline(
 fn push_edge(sink: &mut Sink<'_>, source: &[SodVertex], [p, q, r]: [u32; 3], place: u32) {
     let at = |i: u32| source.get(i as usize);
     if let (Some(a), Some(b), Some(c)) = (at(p), at(q), at(r)) {
-        push_segment(sink.vertices, sink.indices, a, b);
+        push_segment(sink.vertices, sink.indices, a, b, sink.aligned);
         sink.placed(place, 4);
         let [x, y, z] = c.position;
         sink.apex.resize(sink.vertices.len(), [x, y, z, 0.0]);
@@ -565,65 +634,79 @@ fn push_edge(sink: &mut Sink<'_>, source: &[SodVertex], [p, q, r]: [u32; 3], pla
 }
 
 /// The outline of the triangles `triangles` as edges between their indices: every edge
-/// exactly one of them uses, in first-use order, each from its first corner to its second,
+/// exactly one of them uses, its ends matched by `counted` ([`shared_corners`], or `triangles`
+/// to match indices), in first-use order, each from its first corner to its second,
 /// with the number of the triangle that uses it, counted from 0 in `triangles`, so the
 /// numbers never decrease.
 ///
 /// A triangle with a corner `outlined` rejects is skipped, neither counted nor outlined.
 pub(crate) fn numbered_boundary_edges(
     triangles: &[u32],
+    counted: &[u32],
     outlined: impl Fn(u32) -> bool,
 ) -> Vec<([u32; 2], usize)> {
-    numbered_boundary_edges_with_apex(triangles, outlined)
+    numbered_boundary_edges_with_apex(triangles, counted, outlined)
         .into_iter()
         .map(|([p, q, _], number)| ([p, q], number))
         .collect()
 }
 
-/// [`numbered_boundary_edges`]' edges, each followed by the third corner of the one triangle using it.
-fn boundary_edges_with_apex(triangles: &[u32], outlined: impl Fn(u32) -> bool) -> Vec<[u32; 3]> {
-    numbered_boundary_edges_with_apex(triangles, outlined)
-        .into_iter()
-        .map(|(edge, _)| edge)
-        .collect()
-}
-
-/// [`boundary_edges_with_apex`], each edge with [`numbered_boundary_edges`]' triangle number.
+/// [`numbered_boundary_edges`]' edges and triangle numbers, each edge followed by the third
+/// corner of the one triangle using it.
 fn numbered_boundary_edges_with_apex(
     triangles: &[u32],
+    counted: &[u32],
     outlined: impl Fn(u32) -> bool,
 ) -> Vec<([u32; 3], usize)> {
     // Each undirected edge's use count, keyed by its sorted ends, in first-use order.
     let corners = triangles.len();
     let mut uses: HashMap<(u32, u32), u32, FxBuild> =
         HashMap::with_capacity_and_hasher(corners / 2, FxBuild::default());
-    let mut order: Vec<([u32; 3], usize)> = Vec::with_capacity(corners / 2);
-    for (number, tri) in triangles.as_chunks::<3>().0.iter().enumerate() {
+    let mut order: Vec<([u32; 3], usize, (u32, u32))> = Vec::with_capacity(corners / 2);
+    let pairs = triangles
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .zip(counted.as_chunks::<3>().0);
+    for (number, (tri, key)) in pairs.enumerate() {
         if !tri.iter().all(|&i| outlined(i)) {
             continue;
         }
         let [a, b, c] = *tri;
-        for (p, q, r) in [(a, b, c), (b, c, a), (c, a, b)] {
-            let count = uses.entry((p.min(q), p.max(q))).or_insert(0);
+        let [x, y, z] = *key;
+        for (edge, (j, k)) in [
+            ([a, b, c], (x, y)),
+            ([b, c, a], (y, z)),
+            ([c, a, b], (z, x)),
+        ] {
+            let ends = (j.min(k), j.max(k));
+            let count = uses.entry(ends).or_insert(0);
             if *count == 0 {
-                order.push(([p, q, r], number));
+                order.push((edge, number, ends));
             }
             *count = count.saturating_add(1);
         }
     }
-    order.retain(|&([p, q, _], _)| uses.get(&(p.min(q), p.max(q))) == Some(&1));
     order
+        .into_iter()
+        .filter(|(.., ends)| uses.get(ends) == Some(&1))
+        .map(|(edge, number, _)| (edge, number))
+        .collect()
 }
 
 /// Appends the segment from `a` to `b` as a line quad, laid out as the decoder lays out a
 /// `ZLINETO` (`stunt_core::sod` `push_line`): two corners at each end, one per side, each
 /// carrying the vector to the other end in `normal`, wound both ways so back-face culling
 /// keeps one.
+///
+/// When `aligned`, the indices start from the end whose position sorts first, so the two faces
+/// of a shared edge lay the same triangles and their depths tie to the bit (#3573).
 fn push_segment(
     vertices: &mut Vec<SodVertex>,
     indices: &mut Vec<u32>,
     a: &SodVertex,
     b: &SodVertex,
+    aligned: bool,
 ) {
     let ab = [
         b.position[0] - a.position[0],
@@ -644,6 +727,11 @@ fn push_segment(
         corner(b, ba, VERTEX_FLAG_LINE_END),
     ]);
     let [q, r, s] = [1, 2, 3].map(|k| p.saturating_add(k));
+    let [p, q, r, s] = if aligned && b.position < a.position {
+        [s, r, q, p]
+    } else {
+        [p, q, r, s]
+    };
     indices.extend([p, q, r, p, r, s, p, r, q, p, s, r]);
 }
 
@@ -769,22 +857,98 @@ mod tests {
         ));
     }
 
+    /// [`quad`] in one colour with each triangle owning its three corners, as an open model's do.
+    fn unshared_quad() -> SodModelIr {
+        let mut ir = quad();
+        ir.vertices = [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [-0.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+        ]
+        .map(|p| vertex(p, 7))
+        .to_vec();
+        ir.indices = (0..6).collect();
+        let NodeKind::Mesh { vertex_count, .. } = &mut ir.nodes[0].kind else {
+            unreachable!("the quad's node is a mesh")
+        };
+        *vertex_count = 6;
+        ir
+    }
+
+    fn lines(out: &Outlined) -> usize {
+        out.ir
+            .vertices
+            .iter()
+            .filter(|v| v.flags & VERTEX_FLAG_LINE != 0)
+            .count()
+            / 4
+    }
+
+    #[test]
+    fn corners_of_ours_in_one_place_and_look_share_their_edges() {
+        assert_eq!(lines(&outlined(&unshared_quad())), 4);
+
+        let mut two_colours = unshared_quad();
+        for v in &mut two_colours.vertices[3..] {
+            v.palette_index = 9;
+        }
+        assert_eq!(lines(&outlined(&two_colours)), 6);
+
+        // A triangle with two corners in one place is a line, outlined as it is.
+        let mut segment = unshared_quad();
+        segment.vertices[2] = segment.vertices[1];
+        segment.indices.truncate(3);
+        let NodeKind::Mesh { index_count, .. } = &mut segment.nodes[0].kind else {
+            unreachable!("the quad's node is a mesh")
+        };
+        *index_count = 3;
+        assert_eq!(lines(&outlined(&segment)), 3);
+
+        // The two halves of a slanted face can have normals a rounding step apart.
+        let mut slanted = unshared_quad();
+        for (k, v) in slanted.vertices.iter_mut().enumerate() {
+            v.normal = [0.6, 0.0, if k < 3 { 0.8 } else { f32::next_up(0.8) }];
+        }
+        assert_eq!(lines(&outlined(&slanted)), 4);
+
+        // Gouraud corners are lit one by one, so they are not shared.
+        let gouraud = outlined_with_words(&unshared_quad(), &[1; 6], Look::Mode13h);
+        assert_eq!(lines(&gouraud), 6);
+    }
+
+    #[test]
+    fn a_decal_fan_of_ours_shares_its_corners_too() {
+        let mut ir = unshared_quad();
+        let NodeKind::Mesh { is_decal, .. } = &mut ir.nodes[0].kind else {
+            unreachable!("the quad's node is a mesh")
+        };
+        *is_decal = true;
+        assert_eq!(lines(&outlined(&ir)), 4);
+    }
+
     #[test]
     fn boundary_edges_skip_the_diagonal_and_rejected_triangles() {
         let ir = quad();
-        let edges = numbered_boundary_edges(&ir.indices, |_| true);
+        let edges = numbered_boundary_edges(&ir.indices, &ir.indices, |_| true);
         assert_eq!(
             edges,
             vec![([0, 1], 0), ([1, 2], 0), ([2, 3], 1), ([3, 0], 1)]
         );
         // Rejecting vertex 1 drops the first triangle, so the diagonal is the second's edge.
-        let edges = numbered_boundary_edges(&ir.indices, |i| i != 1);
+        let edges = numbered_boundary_edges(&ir.indices, &ir.indices, |i| i != 1);
         assert_eq!(edges, vec![([0, 2], 1), ([2, 3], 1), ([3, 0], 1)]);
     }
 
     #[test]
     fn an_edge_three_triangles_use_is_not_outlined() {
-        let edges = numbered_boundary_edges(&[0, 1, 2, 1, 0, 3, 0, 1, 4], |_| true);
+        let edges = numbered_boundary_edges(
+            &[0, 1, 2, 1, 0, 3, 0, 1, 4],
+            &[0, 1, 2, 1, 0, 3, 0, 1, 4],
+            |_| true,
+        );
         assert_eq!(
             edges,
             vec![
@@ -955,6 +1119,63 @@ mod tests {
         assert_eq!(ir.vertices[0].decal_tie, 1);
         assert!(ir.vertices[1..].iter().all(|v| v.decal_tie == 0));
         assert!(ir.vertices.iter().all(|v| v.smooth_normal == [0; 4]));
+    }
+
+    /// Two faces' outlines on the edge they share are laid corner for corner alike in the
+    /// modern look, so that their depths tie exactly; other looks keep the order each face
+    /// crosses it in (#3573).
+    #[test]
+    fn the_modern_look_lays_a_shared_edges_two_outlines_alike() {
+        let mut ir = SodModelIr::new("TWO");
+        ir.vertices = vec![
+            vertex([0.0, 0.0, 0.0], 7),
+            vertex([0.0, 1.0, 0.0], 7),
+            vertex([-1.0, 0.0, 0.0], 7),
+            vertex([0.0, 1.0, 0.0], 9),
+            vertex([0.0, 0.0, 0.0], 9),
+            vertex([1.0, 0.0, 0.0], 9),
+        ];
+        ir.indices = vec![0, 2, 1, 3, 5, 4];
+        ir.allocate_node(
+            "BASE",
+            None,
+            [0.0; 16],
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: 0,
+                vertex_count: 6,
+                index_offset: 0,
+                index_count: 6,
+                is_decal: false,
+            },
+        );
+        // The corners each outline's twelve indices name, for the two on the shared edge.
+        let shared = |look| {
+            let out = outlined_with_words(&ir, &[], look).ir;
+            out.indices[6..]
+                .as_chunks::<12>()
+                .0
+                .iter()
+                .map(|strip| {
+                    strip
+                        .iter()
+                        .map(|&i| {
+                            let v = out.vertices[i as usize];
+                            (v.position, v.flags & VERTEX_FLAG_LINE_SIDE)
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .filter(|corners| corners.iter().all(|(p, _)| p[0] == 0.0))
+                .collect::<Vec<_>>()
+        };
+        let modern = shared(Look::Modern);
+        assert_eq!(modern.len(), 2);
+        assert_eq!(modern[0], modern[1]);
+        let parity = shared(Look::Mode13h);
+        assert_ne!(parity[0], parity[1]);
+        let out = outlined_with_words(&ir, &[], Look::Mode13h).ir;
+        let [p, q, r, s] = [0, 1, 2, 3].map(|k| 6 + k);
+        assert_eq!(out.indices[6..18], [p, q, r, p, r, s, p, r, q, p, s, r]);
     }
 
     #[test]

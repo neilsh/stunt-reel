@@ -5,13 +5,15 @@
 //! small pieces.
 
 use super::lots::{Face, face_depth, gable, level, painted, solid_block, wall_face, window};
+use super::marks::front_decal;
 use super::trim::{Placed, Trim};
 use super::{BuildingParams, Frame, Mass};
 use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, paint};
 use crate::parts::front::awning;
-use crate::solid::{Face as Tri, Solid, facing};
+use crate::prelude::Budget;
+use crate::solid::{Face as Tri, Solid};
 use crate::space::FaceFrame;
 
 /// One small authored building.
@@ -99,7 +101,7 @@ fn hut(out: &mut Model, p: &Placed, fine: bool) {
     }
     painted(out, p, [jamb, v, t], Face::Front, door, &leaf);
     if fine {
-        moon_and_star(out, p, jamb, v[0] - 0.008, 0.7 * t[1]);
+        moon_and_star(out, p, jamb, v[0], 0.7 * t[1]);
     }
 
     // The sides: battens and a small vent slot high up. The back keeps its battens.
@@ -190,18 +192,17 @@ fn moon_and_star(out: &mut Model, p: &Placed, jamb: [f32; 2], v: f32, t: f32) {
     ];
     let (a, b) = (p.at(jamb[0], v, t), p.at(jamb[1], v, t));
     let width = (b[0] - a[0]).hypot(b[2] - a[2]);
-    let radius = 0.36 * width;
     let mid = f32::midpoint(jamb[0], jamb[1]);
     // Shares of the box for a metre along the wall and a metre up.
     let along = (jamb[1] - jamb[0]) / width;
     let up = 1.0 / (p.at(mid, v, 1.0)[1] - p.at(mid, v, 0.0)[1]);
-    let at = |[x, y]: [f32; 2]| p.at(mid + (x - 0.25) * radius * along, v, t + y * radius * up);
-    let front = p.toward([0.5, 0.5, 0.0], [0.5, 0.0, 0.0]);
+    // On the door, also where the box is wide and low.
+    let radius = (0.36 * width).min(0.3 * t / up);
+    let at = |[x, y]: [f32; 2]| [mid + (x - 0.25) * radius * along, t + y * radius * up];
     let ink = swatch::BLACK;
     for (o, i) in OUTER.windows(2).zip(INNER.windows(2)) {
         let (&[a, b], &[c, d]) = (o, i) else { continue };
-        let ring = [at(a), at(b), at(d), at(c)];
-        out.add(facing(&ring, front), ink, Look::Flat);
+        front_decal(out, p, v, &[at(a), at(b), at(d), at(c)], ink);
     }
     let centre = [0.62, 0.25];
     let point = |k: u8| {
@@ -210,8 +211,13 @@ fn moon_and_star(out: &mut Model, p: &Placed, jamb: [f32; 2], v: f32, t: f32) {
         [centre[0] + r * turn.cos(), centre[1] + r * turn.sin()]
     };
     for k in 0..10u8 {
-        let ring = [at(centre), at(point(k)), at(point(k + 1))];
-        out.add(facing(&ring, front), ink, Look::Flat);
+        front_decal(
+            out,
+            p,
+            v,
+            &[at(centre), at(point(k)), at(point(k + 1))],
+            ink,
+        );
     }
 }
 
@@ -310,21 +316,10 @@ fn scissors(out: &mut Model, face: &FaceFrame, fine: bool) {
     }
     // Half the scissors' height; every point below is in this unit from the face's middle.
     let half = 0.42 * h;
-    let normal = face.normal();
-    let length = normal.iter().map(|c| c * c).sum::<f32>().sqrt();
-    let lift = normal.map(|c| c / length);
-    let at = |[x, y]: [f32; 2], proud: f32| {
-        let point = face.point_at(0.5 + x * half / w, 0.5 + y * half / h);
-        [
-            point[0] + lift[0] * proud,
-            point[1] + lift[1] * proud,
-            point[2] + lift[2] * proud,
-        ]
-    };
+    let at = |[x, y]: [f32; 2]| [0.5 + x * half / w, 0.5 + y * half / h];
     let ink = swatch::WHITE;
-    let mut quad = |ring: [[f32; 2]; 4], proud: f32, colour: Colour| {
-        let ring = ring.map(|c| at(c, proud));
-        out.add(facing(&ring, normal), colour, Look::Flat);
+    let mut quad = |ring: [[f32; 2]; 4], colour: Colour| {
+        out.try_decal(&mut Budget(u32::MAX), face, 0.01, &ring.map(at), colour);
     };
     for m in [-1.0, 1.0] {
         // A blade from over one handle to the far tip.
@@ -335,7 +330,6 @@ fn scissors(out: &mut Model, face: &FaceFrame, fine: bool) {
                 [-m * 0.62, 1.0],
                 [-m * 0.42, 0.82],
             ],
-            0.012,
             ink,
         );
         let sides: u8 = if fine { 6 } else { 4 };
@@ -351,17 +345,12 @@ fn scissors(out: &mut Model, face: &FaceFrame, fine: bool) {
                     spoke(k + 1, 0.22),
                     spoke(k, 0.22),
                 ],
-                0.012,
                 ink,
             );
         }
     }
     // The pivot where the blades cross.
-    quad(
-        [[0.0, 0.3], [0.09, 0.21], [0.0, 0.12], [-0.09, 0.21]],
-        0.018,
-        TEAL,
-    );
+    quad([[0.0, 0.3], [0.09, 0.21], [0.0, 0.12], [-0.09, 0.21]], TEAL);
 }
 
 /// The salon's walls' top, a share of its box; the board above it reaches the box's top.

@@ -100,12 +100,13 @@ const SLIP_HALF: f32 = 0.020;
 const DECK: [f32; 2] = [0.43, 0.57];
 const PIERS: [f32; 2] = [0.470, 0.530];
 /// One slip road's stations in the `-x`, `-z` quarter, `(u, w, bank top)`, from the road
-/// down to the box edge beside the gap. The other three mirror it.
+/// down to the box edge beside the gap. The other three mirror it. The last segment runs
+/// square to that edge, so both corners of the road's end and its bank's lie on it.
 const SLIP: [[f32; 3]; 5] = [
     [0.50, 0.33, SHOULDER - SEAT],
     [0.31, 0.405, SHOULDER - SEAT],
     [0.17, 0.435, 0.24],
-    [0.07, 0.443, 0.09],
+    [0.07, 0.446, 0.09],
     [0.0, 0.446, 0.02],
 ];
 
@@ -177,12 +178,28 @@ fn hill(model: &mut Model, frame: &Frame, foot: &[[f32; 2]; 6], shoulder: &[[f32
     }
 }
 
-/// Both hills and their `knolls`.
-fn hills(frame: &Frame, knolls: [([[f32; 2]; 4], [f32; 2], f32); 2]) -> Model {
+/// Both hills and their `knolls`. With `high`, every foot's `u` is remapped from
+/// `0.02..0.98` onto `0..1`, so the high road's hills reach the box's `x` sides; the
+/// shoulders and summits keep their places.
+fn hills(frame: &Frame, knolls: [([[f32; 2]; 4], [f32; 2], f32); 2], high: bool) -> Model {
+    let wide6 = |foot: &[[f32; 2]; 6]| -> [[f32; 2]; 6] {
+        if high {
+            foot.map(|[u, w]| [(u - 0.02) / 0.96, w])
+        } else {
+            *foot
+        }
+    };
+    let wide4 = |foot: &[[f32; 2]; 4]| -> [[f32; 2]; 4] {
+        if high {
+            foot.map(|[u, w]| [(u - 0.02) / 0.96, w])
+        } else {
+            *foot
+        }
+    };
     let mut model = Model::new();
-    hill(&mut model, frame, &NEAR_FOOT, &NEAR_SHOULDER);
-    hill(&mut model, frame, &FAR_FOOT, &FAR_SHOULDER);
-    for (foot, [u, w], top) in knolls {
+    hill(&mut model, frame, &wide6(&NEAR_FOOT), &NEAR_SHOULDER);
+    hill(&mut model, frame, &wide6(&FAR_FOOT), &FAR_SHOULDER);
+    for (foot, [u, w], top) in knolls.map(|(f, s, t)| (wide4(&f), s, t)) {
         let rings = [
             foot.iter()
                 .map(|&[u, w]| at(frame, u, w, SHOULDER - SEAT))
@@ -208,13 +225,17 @@ fn hills(frame: &Frame, knolls: [([[f32; 2]; 4], [f32; 2], f32); 2]) -> Model {
 }
 
 /// The road from end to end and the girder under its span over the gap.
+///
+/// The road stops 0.2 mm inside each box end, so its end face does not lie in the
+/// plane of the hill's end face beneath it (and the two solids share no edge).
 fn highway(frame: &Frame) -> Model {
     let h = frame.height;
     let under = SHOULDER - SEAT;
+    let end = 0.0002 / frame.depth;
     let mut model = road(
         &[
-            station(frame, 0.5, 0.0, under),
-            station(frame, 0.5, 1.0, under),
+            station(frame, 0.5, end, under),
+            station(frame, 0.5, 1.0 - end, under),
         ],
         ROAD_HALF * frame.width,
         (SURFACE - under) * h,
@@ -292,16 +313,25 @@ fn high_road(frame: &Frame, budget: &mut Budget, m: &mut Model) {
 }
 
 /// A splayed pair of legs under each end of the span, up to `under` the road there.
+///
+/// A leaning square strut's lowest foot corner sits `half * run / length` below its
+/// foot centre, where `run` is the foot-to-top plan distance and `length` the strut's
+/// length; the foot centre is raised by exactly that, solved afresh as raising it
+/// shortens the strut, so the lowest corner rests at `y = 0`.
 fn piers(frame: &Frame, under: impl Fn(f32) -> f32) -> Model {
     let mut model = Model::new();
+    let half = 0.006 * frame.width;
     for w in PIERS {
         for side in [-1.0, 1.0] {
-            model.push(strut(
-                at(frame, 0.5 + side * 0.040, w, 0.0),
-                at(frame, 0.5 + side * 0.018, w, under(w)),
-                0.006 * frame.width,
-                swatch::CONCRETE,
-            ));
+            let top = at(frame, 0.5 + side * 0.018, w, under(w));
+            let foot = at(frame, 0.5 + side * 0.040, w, 0.0);
+            let run = (top[0] - foot[0]).hypot(top[2] - foot[2]);
+            let mut lift = 0.0f32;
+            for _ in 0..4 {
+                let len = run.hypot(top[1] - lift);
+                lift = half * run / len.max(f32::EPSILON);
+            }
+            model.push(strut([foot[0], lift, foot[2]], top, half, swatch::CONCRETE));
         }
     }
     model
@@ -337,8 +367,25 @@ fn slips(frame: &Frame) -> Model {
     let mut model = Model::new();
     for path in slip_paths(frame) {
         model.push(bank(&path, spec, BANK));
+        // The road stops 0.2 mm short of its bank's end, so the road's end face does
+        // not lie in the bank end's plane (and they share no edge); the bank still
+        // reaches the box side.
+        let mut road_path = path;
+        if let (Some(prev), Some(last)) =
+            (road_path.iter().rev().nth(1).copied(), road_path.last_mut())
+        {
+            let d = [last.at[0] - prev.at[0], last.at[1] - prev.at[1]];
+            let len = d[0].hypot(d[1]);
+            if len > 0.0 {
+                last.at = [
+                    last.at[0] - d[0] / len * 0.0002,
+                    last.at[1] - d[1] / len * 0.0002,
+                ];
+                last.top -= (last.top - prev.top) / len * 0.0002;
+            }
+        }
         model.push(mitred_road(
-            &path,
+            &road_path,
             SLIP_HALF * frame.width,
             (SURFACE - SHOULDER) * h,
             swatch::ROAD,
@@ -400,7 +447,10 @@ fn marks(frame: &Frame, max_tris: u32) -> Model {
 /// Draws the crossing into `m`, spending from `budget`: hills, road, piers, the slip roads,
 /// kerbs, then the road's marks. The high road takes the place of all but the hills.
 pub(super) fn draw(frame: &Frame, high: bool, budget: &mut Budget, m: &mut Model) {
-    m.try_add(budget, hills(frame, if high { PEAKS } else { KNOLLS }));
+    m.try_add(
+        budget,
+        hills(frame, if high { PEAKS } else { KNOLLS }, high),
+    );
     if high {
         high_road(frame, budget, m);
         return;
@@ -538,6 +588,26 @@ mod tests {
                 .flat_map(|(corners, _)| corners.iter())
                 .fold(0.0, |top: f32, p| top.max(p[1]));
             assert!((top - size[1]).abs() < 0.01, "top {top}");
+        }
+    }
+    #[test]
+    fn both_corners_of_every_slip_road_end_lie_on_the_box_side() {
+        for budget in [900, 590] {
+            let mesh = mesh(BOX, budget);
+            let half = BOX[0] / 2.0;
+            for side in [-1.0f32, 1.0] {
+                // Road corners within a road's width of this side are the two slip ends.
+                let ends: Vec<f32> = corners(&mesh, swatch::ROAD)
+                    .iter()
+                    .filter(|p| p[0] * side > half - 1.0)
+                    .map(|p| p[0] * side)
+                    .collect();
+                assert!(!ends.is_empty(), "no slip end at side {side}");
+                assert!(
+                    ends.iter().all(|x| (x - half).abs() <= 1e-3),
+                    "slip end corners {ends:?} miss {half} at {budget}"
+                );
+            }
         }
     }
 }

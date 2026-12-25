@@ -11,7 +11,7 @@ use crate::parts::bands;
 use crate::parts::roof::{Roof, roof};
 use crate::parts::wall::{Plan, walls};
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, Solid, prism, unit};
+use crate::solid::{BottomCap, PrismSpec, SideShading, Solid, prism};
 
 /// The town-block recipe.
 #[derive(Clone, Copy, Debug)]
@@ -158,12 +158,21 @@ fn quad(a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], out: [f32; 3]) -> So
 /// Walls round the `(x, z)` polygon `poly` from `y0` to `y1`, facing out of it when
 /// `outward`, or into it when not.
 fn poly_walls(poly: &[[f32; 2]], y0: f32, y1: f32, outward: bool) -> Solid {
+    poly_walls_except(poly, y0, y1, outward, &[])
+}
+
+/// As [`poly_walls`], leaving out the edges `skip` marks (edge `k` runs from vertex `k`
+/// to the next).
+fn poly_walls_except(poly: &[[f32; 2]], y0: f32, y1: f32, outward: bool, skip: &[bool]) -> Solid {
     let n = poly.len().max(1) as f32;
     let centre = poly
         .iter()
         .fold([0.0f32; 2], |m, p| [m[0] + p[0] / n, m[1] + p[1] / n]);
     let mut solid = Solid::default();
     for (k, &a) in poly.iter().enumerate() {
+        if skip.get(k).copied().unwrap_or(false) {
+            continue;
+        }
         let Some(&b) = poly.get((k + 1) % poly.len()) else {
             continue;
         };
@@ -352,10 +361,11 @@ fn plain_level(solid: Solid, colour: Colour) -> Model {
 }
 
 /// A plain block: walls and a flat darker roof, ten triangles (thirteen chamfered).
-fn plain_block(block: &Block) -> Model {
+/// Edges in `skip` get no wall here: [`window_bands`] paints them, or a plain fallback does.
+fn plain_block(block: &Block, skip: &[bool]) -> Model {
     let mut model = Model::new();
     model.add(
-        poly_walls(&block.polygon, 0.0, block.top, true),
+        poly_walls_except(&block.polygon, 0.0, block.top, true, skip),
         block.colour,
         Look::Flat,
     );
@@ -372,12 +382,14 @@ fn plain_block(block: &Block) -> Model {
 }
 
 /// A parapet block: outer walls, inner parapet walls, a light coping ring and a sunk tar roof.
-fn parapet_block(block: &Block) -> Model {
+/// Edges in `skip` get no outer wall here (see [`plain_block`]); the parapet ring still runs
+/// round them, on its own inner polygon.
+fn parapet_block(block: &Block, skip: &[bool]) -> Model {
     let inner = inset_poly(&block.polygon, block.parapet_width());
     let roof_y = block.roof_y(true);
     let mut model = Model::new();
     model.add(
-        poly_walls(&block.polygon, 0.0, block.top, true),
+        poly_walls_except(&block.polygon, 0.0, block.top, true, skip),
         block.colour,
         Look::Flat,
     );
@@ -555,15 +567,12 @@ fn roof_garden(block: &Block, roof_y: f32, height: f32) -> Model {
     model
 }
 
-/// The painted window strips of one block: bands on walls facing the tile edge or a court.
-fn window_bands(block: &Block, courts_m: &[[f32; 4]], bounds: Box3) -> Vec<Model> {
+/// Which of `block`'s polygon edges carry window strips: walls facing the tile edge, a
+/// court, or the chamfer diagonal. Edge `k` runs from vertex `k` to the next, as in
+/// [`walls`].
+fn decorated_edges(block: &Block, courts_m: &[[f32; 4]], bounds: Box3) -> Vec<bool> {
     let [bx0, _, bz0] = bounds.min();
     let [bx1, _, bz1] = bounds.max();
-    let mut storeys = 1usize;
-    while storeys < 6 && f32::from(u8::try_from(storeys + 1).unwrap_or(255)) * 3.5 <= block.top {
-        storeys += 1;
-    }
-    let ink = swatch::GLASS.darker(0.15);
     let on_court = |a: [f32; 2], b: [f32; 2]| {
         // The edge lies on a court boundary: collinear and overlapping.
         courts_m.iter().any(|&[cx0, cz0, cx1, cz1]| {
@@ -580,28 +589,53 @@ fn window_bands(block: &Block, courts_m: &[[f32; 4]], bounds: Box3) -> Vec<Model
                     && overlap(a[0].min(b[0]), a[0].max(b[0]), cx0, cx1))
         })
     };
+    block
+        .polygon
+        .iter()
+        .enumerate()
+        .map(|(k, &a)| {
+            let b = block
+                .polygon
+                .get((k + 1) % block.polygon.len().max(1))
+                .copied()
+                .unwrap_or(a);
+            let diagonal = (a[0] - b[0]).abs() > 1e-4 && (a[1] - b[1]).abs() > 1e-4;
+            let outer = ((a[0] - bx0).abs() < 1e-4 && (b[0] - bx0).abs() < 1e-4)
+                || ((a[0] - bx1).abs() < 1e-4 && (b[0] - bx1).abs() < 1e-4)
+                || ((a[1] - bz0).abs() < 1e-4 && (b[1] - bz0).abs() < 1e-4)
+                || ((a[1] - bz1).abs() < 1e-4 && (b[1] - bz1).abs() < 1e-4);
+            outer || diagonal || on_court(a, b)
+        })
+        .collect()
+}
+
+/// Plain walls for `block`'s decorated edges only: what stands there when the budget
+/// cannot pay for the painted walls.
+fn plain_walls(block: &Block, decorated: &[bool]) -> Model {
+    let skip: Vec<bool> = decorated.iter().map(|&d| !d).collect();
+    let mut model = Model::new();
+    model.add(
+        poly_walls_except(&block.polygon, 0.0, block.top, true, &skip),
+        block.colour,
+        Look::Flat,
+    );
+    model
+}
+
+/// The painted window strips of one block: the wall itself painted on its true line,
+/// one [`bands::paint`] per decorated edge in `decorated`. The block's own walls leave
+/// those edges out, so no two faces coincide.
+fn window_bands(block: &Block, decorated: &[bool]) -> Vec<Model> {
+    let mut storeys = 1usize;
+    while storeys < 6 && f32::from(u8::try_from(storeys + 1).unwrap_or(255)) * 3.5 <= block.top {
+        storeys += 1;
+    }
+    let ink = swatch::GLASS.darker(0.15);
     let mut out = Vec::new();
-    for face in walls(&block.polygon, 0.0, block.top) {
-        let a = [face.o[0], face.o[2]];
-        let b = [a[0] + face.u[0], a[1] + face.u[2]];
-        let diagonal = (a[0] - b[0]).abs() > 1e-4 && (a[1] - b[1]).abs() > 1e-4;
-        let outer = ((a[0] - bx0).abs() < 1e-4 && (b[0] - bx0).abs() < 1e-4)
-            || ((a[0] - bx1).abs() < 1e-4 && (b[0] - bx1).abs() < 1e-4)
-            || ((a[1] - bz0).abs() < 1e-4 && (b[1] - bz0).abs() < 1e-4)
-            || ((a[1] - bz1).abs() < 1e-4 && (b[1] - bz1).abs() < 1e-4);
-        if !(outer || diagonal || on_court(a, b)) {
+    for (face, &strip) in walls(&block.polygon, 0.0, block.top).iter().zip(decorated) {
+        if !strip {
             continue;
         }
-        let normal = unit(crate::solid::cross(face.u, face.v));
-        let shifted = FaceFrame {
-            o: [
-                face.o[0] + normal[0] * 0.02,
-                face.o[1] + normal[1] * 0.02,
-                face.o[2] + normal[2] * 0.02,
-            ],
-            u: face.u,
-            v: face.v,
-        };
         let mut patches = Vec::new();
         for k in 0..storeys {
             let t0 = f32::from(u8::try_from(k).unwrap_or(0))
@@ -612,7 +646,7 @@ fn window_bands(block: &Block, courts_m: &[[f32; 4]], bounds: Box3) -> Vec<Model
                 ink,
             ));
         }
-        out.push(bands::paint(&shifted, block.colour, &patches));
+        out.push(bands::paint(face, block.colour, &patches));
     }
     out
 }
@@ -735,20 +769,42 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
         });
     }
 
+    // The decorated edges of every block, decided before any budget is spent: each
+    // block leaves those sides out of its own walls, and the painted wall (or, when the
+    // budget cannot pay for paint, a plain wall) stands in their place in steps 4 and 6.
+    let decorated: Vec<Vec<bool>> = blocks
+        .iter()
+        .map(|b| decorated_edges(b, &courts_m, bounds))
+        .collect();
+    // Two triangles a decorated edge: the plain fallback wall it can always fall back to.
+    let fallback_cost: u32 = decorated
+        .iter()
+        .map(|d| 2 * u32::try_from(d.iter().filter(|&&x| x).count()).unwrap_or(0))
+        .sum();
     let mut budget = site.budget();
     // 1. Every block first: parapets when the whole set fits, plain boxes otherwise.
-    let parapet_models: Vec<Model> = blocks.iter().map(parapet_block).collect();
-    let parapet_cost: u32 = parapet_models.iter().map(Model::tris).sum();
+    // The skipped parapet models plus the fallback reserve are what whole parapet
+    // blocks cost with every wall standing, so the choice is the one it was when the
+    // painted walls were separate overlays.
+    let parapet_models: Vec<Model> = blocks
+        .iter()
+        .zip(&decorated)
+        .map(|(b, d)| parapet_block(b, d))
+        .collect();
+    let parapet_cost: u32 = parapet_models.iter().map(Model::tris).sum::<u32>() + fallback_cost;
     let parapet = parapet_cost <= site.budget;
     if parapet {
         for model in parapet_models {
             m.try_add(&mut budget, model);
         }
     } else {
-        for block in &blocks {
-            m.try_add(&mut budget, plain_block(block));
+        for (block, d) in blocks.iter().zip(&decorated) {
+            m.try_add(&mut budget, plain_block(block, d));
         }
     }
+    // Those sides are charged here, as the plain walls they replaced were, so every later
+    // piece has the budget it had when the paint lay over a standing wall.
+    let reserved = budget.spend(fallback_cost);
 
     // 2. Pave the notch the cut corner leaves, so no hole shows through.
     if let Some((i, corner)) = chamfer
@@ -809,16 +865,20 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
     }
 
     // 4. Low rows (< 8 m) have no stair hut, skylight or water tank (no roof details at
-    // all), and their windows are all or nothing: every outer and court wall's strips go
-    // in as one child, so either every such wall has them or none does.
+    // all), and their windows are all or nothing: every outer and court wall is painted
+    // in one child, so either every such wall has its strips or every one stands plain.
     if height < 8.0 {
         let mut windows = Model::new();
-        for block in &blocks {
-            for child in window_bands(block, &courts_m, bounds) {
+        for (block, d) in blocks.iter().zip(&decorated) {
+            for child in window_bands(block, d) {
                 windows.push(child);
             }
         }
-        m.try_add(&mut budget, windows);
+        if !m.try_add(&mut budget, windows) && reserved {
+            for (block, d) in blocks.iter().zip(&decorated) {
+                m.push(plain_walls(block, d));
+            }
+        }
     }
 
     // 5. Roof details (tall rows only), each on a different low-ish block, never on the
@@ -863,8 +923,8 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
         }
     }
 
-    // 6. Tall rows buy their window strips one whole block at a time (all of that block's
-    // walls in one child), tallest block first.
+    // 6. Tall rows buy their painted walls one whole block at a time (all of that
+    // block's decorated walls in one child), tallest block first.
     if height >= 8.0 {
         let mut by_tall: Vec<usize> = (0..n).collect();
         by_tall.sort_by(|&a, &b| {
@@ -873,16 +933,21 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
                 .unwrap_or(0.0)
                 .total_cmp(&tops.get(a).copied().unwrap_or(0.0))
         });
+        // A lower block never gets strips while a taller one stays blank.
+        let mut painting = true;
         for &i in &by_tall {
-            if let Some(block) = blocks.get(i) {
+            let Some((block, d)) = blocks.get(i).zip(decorated.get(i)) else {
+                continue;
+            };
+            if painting {
                 let mut child = Model::new();
-                for band in window_bands(block, &courts_m, bounds) {
+                for band in window_bands(block, d) {
                     child.push(band);
                 }
-                // A lower block never gets strips while a taller one stays blank.
-                if !m.try_add(&mut budget, child) {
-                    break;
-                }
+                painting = m.try_add(&mut budget, child);
+            }
+            if !painting && reserved {
+                m.push(plain_walls(block, d));
             }
         }
     }
@@ -1317,6 +1382,7 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
 impl Recipe for TownBlock {
     const NAME: &'static str = "town_block";
     const FLOOR: u32 = 110;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -1338,7 +1404,6 @@ impl Recipe for TownBlock {
 mod tests {
     use super::*;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
-    use std::collections::HashSet;
     use stunt_core::world::OpenModelMesh;
 
     fn mesh(params: &Params, size: [f32; 3], seed: u32, budget: u32) -> OpenModelMesh {
@@ -1485,32 +1550,53 @@ mod tests {
     }
 
     /// The `(x, z)` corners of tall walls standing on the floor: a block footprint's points.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "coordinates are metres inside a prop box"
-    )]
-    fn footprint_points(built: &OpenModelMesh) -> HashSet<(i32, i32)> {
-        let mut out = HashSet::new();
+    fn footprint_points(built: &OpenModelMesh) -> Vec<[f32; 2]> {
+        let mut out: Vec<[f32; 2]> = Vec::new();
         for ((tri, _), colours) in built.triangles.iter().zip(&built.corner_colours) {
             // A court tree's trunk stands on the floor too, and only a fuller budget draws it.
             if colours[0] == swatch::TRUNK.0 {
                 continue;
             }
-            let ys: Vec<f32> = tri.iter().map(|p| p[1]).collect();
-            let on_floor = ys.iter().any(|&y| y.abs() < 1e-4);
-            let tall = ys.iter().any(|&y| y > 1.0);
-            // A wall triangle: its `x`/`z` span lies along one axis or the chamfer diagonal,
-            // and it reaches from the floor to above a metre.
-            let vertical = tri[0][1].abs() < 1e-4 && tri.iter().any(|p| p[1] > 1.0);
-            if on_floor && tall && vertical {
+            let on_floor = tri.iter().any(|p| p[1].abs() < 1e-4);
+            // A wall triangle stands upright and touches the floor. A painted wall is
+            // split into horizontal bands, so no one triangle of a short block's wall
+            // need reach a metre up; its bottom band still stands on the floor at the
+            // wall's own corners. Level faces on the floor (a slab's underside) are out.
+            let n = crate::solid::facet(*tri);
+            let len = n[0].hypot(n[1]).hypot(n[2]);
+            let vertical = len > 0.0 && n[1].abs() <= 0.1 * len;
+            if on_floor && vertical {
                 for p in tri {
-                    // Rounded to 0.1 m, so a window band 0.02 m proud of its wall
-                    // counts as the wall's own footprint point.
-                    out.insert(((p[0] * 10.0).round() as i32, (p[2] * 10.0).round() as i32));
+                    let point = [p[0], p[2]];
+                    if !out
+                        .iter()
+                        .any(|q| (q[0] - point[0]).abs() < 1e-4 && (q[1] - point[1]).abs() < 1e-4)
+                    {
+                        out.push(point);
+                    }
                 }
             }
         }
         out
+    }
+
+    /// Both footprint point sets lie within `tol` metres of each other, point for point.
+    /// A tolerance, not rounding to 0.1 m: 18.05 sits on a rounding boundary and rounds
+    /// either way, so the same corner can land in different buckets.
+    fn assert_same_footprint(a: &OpenModelMesh, b: &OpenModelMesh, what: &str) {
+        const TOL: f32 = 0.05;
+        let (pa, pb) = (footprint_points(a), footprint_points(b));
+        let near = |p: &[f32; 2], set: &[[f32; 2]]| {
+            set.iter()
+                .any(|q| (p[0] - q[0]).abs() <= TOL && (p[1] - q[1]).abs() <= TOL)
+        };
+        assert!(
+            pa.iter().all(|p| near(p, &pb)) && pb.iter().all(|p| near(p, &pa)),
+            "{what}: footprints differ by more than {TOL} m\nonly in first: {:?}\n\
+             only in second: {:?}",
+            pa.iter().filter(|p| !near(p, &pb)).collect::<Vec<_>>(),
+            pb.iter().filter(|p| !near(p, &pa)).collect::<Vec<_>>(),
+        );
     }
 
     #[test]
@@ -1518,11 +1604,7 @@ mod tests {
         let params = quilt(Density::Close);
         let small = mesh(&params, [24.0, 6.0, 24.0], 5, 200);
         let large = mesh(&params, [24.0, 6.0, 24.0], 5, 2500);
-        assert_eq!(
-            footprint_points(&small),
-            footprint_points(&large),
-            "near and far twins share their plan"
-        );
+        assert_same_footprint(&small, &large, "near and far twins share their plan");
     }
 
     #[test]
@@ -1531,11 +1613,7 @@ mod tests {
         let close = quilt(Density::Close);
         let own = mesh(&close, size, 5, budget(44, 29));
         let huge = mesh(&close, size, 5, 2500);
-        assert_eq!(
-            footprint_points(&own),
-            footprint_points(&huge),
-            "quilt close"
-        );
+        assert_same_footprint(&own, &huge, "quilt close");
         let sparse_close = Params {
             kind: Kind::Sparse,
             density: Density::Close,
@@ -1543,11 +1621,7 @@ mod tests {
         };
         let own = mesh(&sparse_close, size, 4, budget(176, 1));
         let huge = mesh(&sparse_close, size, 4, 2500);
-        assert_eq!(
-            footprint_points(&own),
-            footprint_points(&huge),
-            "sparse close"
-        );
+        assert_same_footprint(&own, &huge, "sparse close");
     }
 
     fn sparse(density: Density, features: &[Feature]) -> Params {
@@ -1601,7 +1675,27 @@ mod tests {
         for (id, params, seed, size, tris, placed) in rows {
             let own = mesh(&params, size, seed, budget(tris, placed));
             let huge = mesh(&params, size, seed, 2500);
-            assert_eq!(footprint_points(&own), footprint_points(&huge), "{id:#06X}");
+            assert_same_footprint(&own, &huge, &format!("{id:#06X}"));
+            // A quilt tile continues into its neighbours, so at its own budget it must
+            // reach all four sides of its box within 1 mm (and not past them).
+            if params.kind == Kind::Quilt {
+                for axis in [0usize, 2] {
+                    let half = size[axis] / 2.0;
+                    let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
+                    for tri in own.triangles.iter().map(|(t, _)| t) {
+                        for p in tri {
+                            lo = lo.min(p[axis]);
+                            hi = hi.max(p[axis]);
+                        }
+                    }
+                    assert!(
+                        (lo + half).abs() <= 1e-3 && (hi - half).abs() <= 1e-3,
+                        "{id:#06X}: axis {axis} reaches {lo}..{hi}, box is \
+                         {}..{half} (within 1 mm)",
+                        -half
+                    );
+                }
+            }
         }
     }
 
@@ -1653,11 +1747,7 @@ mod tests {
                 own.triangles.len() <= usize::try_from(budget).unwrap_or(usize::MAX),
                 "{what}: over budget"
             );
-            assert_eq!(
-                footprint_points(&own),
-                footprint_points(&huge),
-                "{what}: blocks"
-            );
+            assert_same_footprint(&own, &huge, &format!("{what}: blocks"));
             let parapets = parapet_wall_count(&own);
             assert!(parapets > 0, "{what}: no parapets drawn");
             assert_eq!(

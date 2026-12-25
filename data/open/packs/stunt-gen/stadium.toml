@@ -2,6 +2,11 @@
 # stadium's side and end stands with their far versions, 0x0378-0x0385 (#2689), a domed round
 # hall with its far versions, 0x0219-0x021C (#2949), and a seat block, 0x0267-0x0268 (#3462).
 
+[off_size.far_arena]
+reason = "Drawn from afar, the arena leaves out the door canopies that reach its box."
+x = [0.92, 0.93]
+z = [0.92, 0.93]
+
 # round hall under a ribbed dome (#2949): 0x0219 and its far versions share the kind and seed
 [[recipe]]
 id = 0x0219
@@ -29,6 +34,7 @@ recipe = "stadium"
 seed = 537
 yaw = 0
 params = { kind = "arena" }
+off_size = "far_arena"
 
 # bare blue flat plan
 [[recipe]]

@@ -2,7 +2,7 @@
 //! jib reaching `+z`, a counter-jib and counterweight behind the mast head, a kingpost peak
 //! with ties, and a hook hanging well above the floor.
 
-use super::{add, add_box, bar, ribbon};
+use super::{add, add_box, bar, paint, ribbon};
 use crate::prelude::*;
 use crate::solid::{facing, rod};
 
@@ -60,7 +60,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::YELLOW.darker(0.12),
     );
     let mut braces = Solid::default();
-    for (low_y, high_y) in [(0.0, HEAD / 2.0), (HEAD / 2.0, HEAD)] {
+    // The lower braces start a brace's half-width up, so their corners stay above the floor.
+    for (low_y, high_y) in [(0.0025, HEAD / 2.0), (HEAD / 2.0, HEAD)] {
         let (low, high) = (legs(low_y), legs(high_y));
         for (k, [nx, nz]) in NORMALS.into_iter().enumerate() {
             let next = (k + 1) % 4;
@@ -139,7 +140,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.68, 0.79, 0.06],
         swatch::CONCRETE.darker(0.18),
     );
-    add_box(
+    let has_cab = add_box(
         m,
         budget,
         b,
@@ -160,12 +161,16 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
     let window_ring = [[0.36, 0.58], [0.64, 0.58], [0.64, 0.65], [0.36, 0.65]]
         .map(|[x, y]| b.point_at([x, y, 0.384]));
-    add(
-        m,
-        budget,
-        facing(&window_ring, [0.0, 0.0, 1.0]),
-        swatch::GLASS,
-    );
+    if has_cab {
+        paint(
+            m,
+            budget,
+            &window_ring,
+            [0.0, 0.0, 1.0],
+            0.03,
+            swatch::GLASS,
+        );
+    }
 
     // 4. The peak: two flat bars flanking the kingpost to near the top, with a tie line
     // from the kingpost head to the jib tip and one to the counter-jib end.

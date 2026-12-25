@@ -3,6 +3,7 @@
 
 use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::parts::bands::{paint, windows};
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::{strip, taper_box};
 
@@ -48,7 +49,7 @@ pub(super) fn union_station(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.0, 0.0, 0.0],
-        [1.0, 0.03, 0.66],
+        [1.0, 0.031, 0.66],
         swatch::CONCRETE.lighter(0.1),
     );
     // A walk out to the front of the box, low enough for the train to pass over.
@@ -65,57 +66,75 @@ pub(super) fn union_station(b: Box3, budget: &mut Budget, m: &mut Model) {
     let Ok(b) = Box3::try_new(back(b.min()), back(b.max())) else {
         return;
     };
-    add_box(m, budget, b, [0.0, 0.03, 0.30], [0.74, 0.30, 0.80], CREAM);
+    add_box(m, budget, b, [0.0, 0.031, 0.30], [0.74, 0.306, 0.80], CREAM);
     add_taper(
         m,
         budget,
         b,
         [0.0, 0.0, 0.5, 0.5],
-        [0.0, 0.30, 0.30],
-        [0.74, 0.42, 0.80],
+        [0.0, 0.306, 0.30],
+        [0.74, 0.429, 0.80],
         TILE,
     );
-    add_box(m, budget, b, [0.22, 0.30, 0.38], [0.56, 0.46, 0.72], CREAM);
-    add_taper(
-        m,
-        budget,
-        b,
-        [0.0, 0.0, 0.5, 0.5],
-        [0.22, 0.46, 0.38],
-        [0.56, 0.58, 0.72],
-        TILE,
-    );
-    // The clock tower at the `+x` end, in three stages under a pyramid roof.
-    add_box(m, budget, b, [0.78, 0.03, 0.36], [0.92, 0.50, 0.72], CREAM);
     add_box(
         m,
         budget,
         b,
-        [0.795, 0.50, 0.375],
-        [0.905, 0.72, 0.705],
+        [0.22, 0.306, 0.38],
+        [0.56, 0.469, 0.72],
+        CREAM,
+    );
+    add_taper(
+        m,
+        budget,
+        b,
+        [0.0, 0.0, 0.5, 0.5],
+        [0.22, 0.469, 0.38],
+        [0.56, 0.592, 0.72],
+        TILE,
+    );
+    // The clock tower at the `+x` end, in three stages under a pyramid roof.
+    add_box(m, budget, b, [0.78, 0.031, 0.36], [0.92, 0.51, 0.72], CREAM);
+    add_box(
+        m,
+        budget,
+        b,
+        [0.795, 0.51, 0.375],
+        [0.905, 0.735, 0.705],
         CREAM.lighter(0.04),
     );
-    add_box(m, budget, b, [0.78, 0.72, 0.36], [0.92, 0.82, 0.72], CREAM);
+    let belfry = add_box(
+        m,
+        budget,
+        b,
+        [0.78, 0.735, 0.36],
+        [0.92, 0.837, 0.72],
+        CREAM,
+    );
     add_taper(
         m,
         budget,
         b,
         [0.5, 0.5, 0.5, 0.5],
-        [0.775, 0.82, 0.355],
-        [0.925, 0.98, 0.725],
+        [0.775, 0.837, 0.355],
+        [0.925, 1.0, 0.725],
         TILE,
     );
-    // The clock faces, white panels proud of the belfry stage.
-    for (lo, hi) in [
-        ([0.82, 0.735, 0.352], [0.88, 0.805, 0.36]),
-        ([0.82, 0.735, 0.72], [0.88, 0.805, 0.728]),
-        ([0.772, 0.735, 0.47], [0.78, 0.805, 0.61]),
-        ([0.92, 0.735, 0.47], [0.928, 0.805, 0.61]),
-    ] {
-        add_box(m, budget, b, lo, hi, swatch::WHITE);
+    if belfry {
+        // The clock faces, white panels painted on the belfry stage.
+        let across = rect([0.82, 0.88], [0.75, 0.821]);
+        let along = rect([0.47, 0.61], [0.75, 0.821]);
+        for (side, face) in [
+            (On::Back(0.36), across),
+            (On::Front(0.72), across),
+            (On::Left(0.78), along),
+            (On::Right(0.92), along),
+        ] {
+            mark(b, side, 0.004, &face, swatch::WHITE).lay(m, budget);
+        }
     }
     // The arcaded loggia along the patio front, under its shed roof.
-    if let Some(piece) = part(b, [0.0, 0.03, 0.80], [0.62, 0.26, 0.88]) {
+    if let Some(piece) = part(b, [0.0, 0.031, 0.80], [0.62, 0.265, 0.88]) {
         let detail = Detail::from_budget(budget.0);
         m.try_add(
             budget,
@@ -139,8 +158,8 @@ pub(super) fn union_station(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.0, 0.0, 0.0, 1.0],
-        [0.0, 0.26, 0.80],
-        [0.62, 0.31, 0.90],
+        [0.0, 0.265, 0.80],
+        [0.62, 0.316, 0.90],
         TILE,
     );
 }
@@ -157,11 +176,11 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.0, 0.0, 0.0],
-        [1.0, 0.05, 1.0],
+        [1.0, 0.051, 1.0],
         swatch::GRASS,
     );
     m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
-    if let Some(piece) = part(b, [0.20, 0.05, 0.30], [0.80, 0.58, 0.70]) {
+    if let Some(piece) = part(b, [0.20, 0.051, 0.30], [0.80, 0.592, 0.70]) {
         let panes = windows(swatch::GLASS.lighter(0.15), 3, 9, 0.06);
         for face in [BoxFace::N, BoxFace::S] {
             m.try_add(budget, paint(&piece.face_frame(face), white, &panes));
@@ -181,24 +200,24 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.0, 0.05, 0.38],
-        [0.20, 0.30, 0.62],
+        [0.0, 0.051, 0.38],
+        [0.20, 0.306, 0.62],
         white.darker(0.03),
     );
     add_box(
         m,
         budget,
         b,
-        [0.80, 0.05, 0.38],
-        [1.0, 0.30, 0.62],
+        [0.80, 0.051, 0.38],
+        [1.0, 0.306, 0.62],
         white.darker(0.03),
     );
     add_box(
         m,
         budget,
         b,
-        [0.20, 0.58, 0.30],
-        [0.80, 0.61, 0.70],
+        [0.20, 0.592, 0.30],
+        [0.80, 0.622, 0.70],
         white.darker(0.12),
     );
     // The north portico: four columns across under an entablature and a triangular pediment.
@@ -206,18 +225,25 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         add(
             m,
             budget,
-            upright(b, [x, 0.80], [0.05, 0.52], 0.026, 0.85, 8),
+            upright(b, [x, 0.80], [0.051, 0.531], 0.026, 0.85, 8),
             white.lighter(0.03),
         );
     }
-    add_box(m, budget, b, [0.33, 0.52, 0.74], [0.67, 0.56, 0.86], white);
+    add_box(
+        m,
+        budget,
+        b,
+        [0.33, 0.531, 0.74],
+        [0.67, 0.571, 0.86],
+        white,
+    );
     add_taper(
         m,
         budget,
         b,
         [0.5, 0.5, 0.0, 0.0],
-        [0.33, 0.56, 0.74],
-        [0.67, 0.66, 0.86],
+        [0.33, 0.571, 0.74],
+        [0.67, 0.673, 0.86],
         white.lighter(0.03),
     );
     // The curved south portico, with its flared roof slab.
@@ -227,7 +253,7 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         &bow,
-        [0.05, 0.40],
+        [0.051, 0.408],
         [1.0, 1.0],
         white.darker(0.04),
     );
@@ -236,7 +262,7 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         &bow,
-        [0.40, 0.43],
+        [0.408, 0.439],
         [1.04, 1.04],
         white.darker(0.12),
     );
@@ -245,16 +271,16 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.495, 0.61, 0.49],
-        [0.505, 0.98, 0.50],
+        [0.495, 0.622, 0.49],
+        [0.505, 1.0, 0.50],
         swatch::GREY,
     );
     add_box(
         m,
         budget,
         b,
-        [0.505, 0.88, 0.488],
-        [0.56, 0.96, 0.495],
+        [0.505, 0.898, 0.488],
+        [0.56, 0.98, 0.495],
         swatch::RED,
     );
 }
@@ -329,7 +355,7 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
         WALL.lighter(0.1),
     );
     // The peristyle at the `-z` end: an arcaded wall carrying the torch tower.
-    if let Some(piece) = part(b, [0.26, 0.0, 0.0], [0.74, 0.90, 0.05]) {
+    if let Some(piece) = part(b, [0.26, 0.0, 0.002], [0.74, 0.90, 0.05]) {
         let detail = Detail::from_budget(budget.0);
         m.try_add(
             budget,
@@ -363,7 +389,7 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.46, 0.90, 0.0],
+        [0.46, 0.90, 0.002],
         [0.54, 0.96, 0.05],
         WALL.lighter(0.08),
     );
@@ -386,32 +412,39 @@ pub(super) fn parthenon(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.0, 0.0, 0.0],
-        [1.0, 0.05, 1.0],
+        [1.0, 0.053, 1.0],
         STONE.darker(0.04),
     );
-    add_box(m, budget, b, [0.03, 0.05, 0.03], [0.97, 0.09, 0.97], STONE);
     add_box(
         m,
         budget,
         b,
-        [0.06, 0.09, 0.06],
-        [0.94, 0.13, 0.94],
+        [0.03, 0.053, 0.03],
+        [0.97, 0.096, 0.97],
+        STONE,
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.06, 0.096, 0.06],
+        [0.94, 0.138, 0.94],
         STONE.lighter(0.02),
     );
     add_box(
         m,
         budget,
         b,
-        [0.22, 0.13, 0.18],
-        [0.78, 0.62, 0.82],
+        [0.22, 0.138, 0.18],
+        [0.78, 0.66, 0.82],
         STONE.darker(0.08),
     );
     add_box(
         m,
         budget,
         b,
-        [0.07, 0.62, 0.07],
-        [0.93, 0.70, 0.93],
+        [0.07, 0.66, 0.07],
+        [0.93, 0.745, 0.93],
         STONE.lighter(0.04),
     );
     // The peristyle: 8 columns across each end and 17 along each side, corners shared.
@@ -421,7 +454,7 @@ pub(super) fn parthenon(b: Box3, budget: &mut Budget, m: &mut Model) {
             add(
                 m,
                 budget,
-                upright(b, [x, z], [0.13, 0.62], 0.107, 0.80, 6),
+                upright(b, [x, z], [0.138, 0.66], 0.107, 0.80, 6),
                 STONE.lighter(0.05),
             );
         }
@@ -432,7 +465,7 @@ pub(super) fn parthenon(b: Box3, budget: &mut Budget, m: &mut Model) {
             add(
                 m,
                 budget,
-                upright(b, [x, z], [0.13, 0.62], 0.107, 0.80, 6),
+                upright(b, [x, z], [0.138, 0.66], 0.107, 0.80, 6),
                 STONE.lighter(0.05),
             );
         }
@@ -442,8 +475,8 @@ pub(super) fn parthenon(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.5, 0.5, 0.0, 0.0],
-        [0.07, 0.70, 0.07],
-        [0.93, 0.94, 0.93],
+        [0.07, 0.745, 0.07],
+        [0.93, 1.0, 0.93],
         STONE.darker(0.12),
     );
 }
