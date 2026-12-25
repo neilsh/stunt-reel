@@ -283,7 +283,8 @@ mod tests {
             doors(b, &mut Budget(u32::MAX), &mut m, scale(b, DRAWN), true);
             let mesh = m.finish_with(size, FitMode::Exact);
             let decals = &mesh.triangles[mesh.triangles.len() - mesh.decals..];
-            let mut sides = [0.0f32; 2];
+            // Corners of each window, by side and door.
+            let mut windows = [[0u32; 2]; 2];
             for (corners, _) in decals {
                 for p in corners {
                     let z = p[2] / size[2] + 0.5;
@@ -295,10 +296,11 @@ mod tests {
                     let half = aft[3] + t * (fore[3] - aft[3]);
                     let off = p[0].abs() - half * size[0];
                     assert!(off.abs() < 0.01, "{off} m off the skin at {p:?}");
-                    sides[usize::from(p[0] > 0.0)] += 1.0;
+                    let door = usize::from(z > f32::midpoint(DOORS[0][1], DOORS[1][0]));
+                    windows[usize::from(p[0] > 0.0)][door] += 1;
                 }
             }
-            assert!(sides.iter().all(|&n| n > 0.0), "{sides:?}");
+            assert!(windows.iter().flatten().all(|&n| n > 0), "{windows:?}");
         }
     }
 }

@@ -94,9 +94,8 @@ fn turbine(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         Caps::Both,
         SideShading::Smooth,
     );
-    if let Ok(solid) = tower {
-        m.try_add_solid(budget, solid, swatch::WHITE, Look::Gouraud);
-    }
+    let standing =
+        tower.is_ok_and(|solid| m.try_add_solid(budget, solid, swatch::WHITE, Look::Gouraud));
 
     // Blades in share outlines, pitched a little about their own centreline.
     let pitch = |solid: Solid| {
@@ -114,7 +113,7 @@ fn turbine(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let blade = |outline: &[[f32; 2]], span: [f32; 2]| {
         Solid::plate(bounds, Axis::Z, outline, span).map(pitch)
     };
-    // Blade and red tip meet end to end at share 0.895, so the tip is paint.
+    // Blade and red tip meet end to end at share 0.895, so neither lies over the other.
     let upper_main: [[f32; 2]; 6] = [
         [0.400, 0.600],
         [0.365, 0.720],
@@ -231,24 +230,26 @@ fn turbine(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         m.try_add_solid(budget, solid, swatch::WHITE.darker(0.15), Look::Gouraud);
     }
 
-    // The tower door on the +z face and a small window above it.
+    // The tower door on the +z face and a small window above it, painted on the tower.
     let door: [[f32; 2]; 4] = [
         [0.435, 0.002],
         [0.565, 0.002],
         [0.550, 0.155],
         [0.450, 0.155],
     ];
-    if let Some(solid) = Solid::plate(bounds, Axis::Z, &door, [0.432, 0.495]) {
-        m.try_add_solid(budget, solid, swatch::GLASS, Look::Flat);
-    }
-    let win: [[f32; 2]; 4] = [
+    let window: [[f32; 2]; 4] = [
         [0.470, 0.300],
         [0.530, 0.300],
         [0.525, 0.360],
         [0.475, 0.360],
     ];
-    if let Some(solid) = Solid::plate(bounds, Axis::Z, &win, [0.430, 0.478]) {
-        m.try_add_solid(budget, solid, swatch::GLASS, Look::Flat);
+    for outline in [door, window].into_iter().filter(|_| standing) {
+        // The tower's front at the mark's mid height, on the middle of its ten-sided face.
+        let y = f32::midpoint(outline[0][1], outline[2][1]);
+        let taper = 0.78 - 0.36 * ((y - 0.042) / (0.64 - 0.042)).clamp(0.0, 1.0);
+        let out = flange_rz * taper * (std::f32::consts::PI / 10.0).cos();
+        let on = On::Front(TZ + out / l);
+        mark(bounds, on, 0.2 * flange_rz / l, &outline, swatch::GLASS).lay(m, budget);
     }
 
     // The fin's rear end painted red, on both sides and the edge.
@@ -725,6 +726,10 @@ mod tests {
             "no lower red tip"
         );
         assert!(red.iter().any(|p| p[2] > 0.89), "no spinner tip at +z");
+        assert!(
+            red.iter().any(|p| p[2] < -0.89),
+            "no red rear end on the fin"
+        );
         assert!(
             !smooth_corners_in(&mesh, swatch::WHITE).is_empty(),
             "tower not smooth"

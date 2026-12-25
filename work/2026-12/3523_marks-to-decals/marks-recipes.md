@@ -7,12 +7,16 @@ The tool is `print_raised_faces`; each recipe below was also read.
 |---|---|---|
 | helicopter black_hawk | canopy on the nose | painted: the fuselage's own faces and a mark on its front cap, in place of a second shell |
 | helicopter black_hawk | cabin windows | painted |
-| helicopter black_hawk | red tail-rotor tips, red main-rotor tips | painted: each blade is cut where its tip starts |
-| helicopter black_hawk, scout, tandem | wheel hubs, windscreen post, exhausts | raised: fittings |
+| helicopter black_hawk | red main-rotor tips | painted: the tip is a band of the blade's own faces |
+| helicopter black_hawk | red tail-rotor tips | cut: each blade is three lengths end to end |
+| helicopter black_hawk, tandem | wheel hubs, exhausts | raised: fittings |
+| helicopter black_hawk, scout | windscreen post | raised: a frame |
+| helicopter scout | exhaust | raised: a fitting |
 | helicopter scout | nose glass | painted: the pod's own faces, with a corner added on each flank at the sill, and a mark on its front cap |
 | helicopter scout | door windows | painted |
 | helicopter tandem | nose glass, portholes | painted |
-| windmill turbine | red blade tips | painted: blade and tip meet end to end |
+| windmill turbine | red blade tips | cut: blade and tip meet end to end |
+| windmill turbine | tower door and window | painted |
 | windmill turbine | red rear end of the tail fin, cooling vents | painted |
 | windmill turbine | collar, flange bolts, anemometer, spinner | raised: fittings |
 | windmill tower | door, windows | painted |
@@ -28,7 +32,7 @@ The tool is `print_raised_faces`; each recipe below was also read.
 | ramp dirt_bank | grass tufts on the slope | painted |
 | ramp dirt_bank | grass clumps | raised: they stand up from the foot |
 | ramp | road on its bank | raised: the road really stands on the grass; its lines were already flush |
-| flat_tile pond_field (`0x02AA`) | two slivers of rounding where `Canvas` cuts colours | left on the overlap list, 40 cm² on a 1 km tile |
+| flat_tile pond_field (`0x02AA`) | two slivers of rounding where `Canvas` cuts colours | left on the overlap list, 46 cm² on a 1 km tile |
 | flat_tile | every other row | painted already: `Canvas` paints in one plane |
 | prod_tool | frame bars, ball | raised: they are the whole prop |
 | suspension_bridge | tower housing caps, bracing | raised: structure |
