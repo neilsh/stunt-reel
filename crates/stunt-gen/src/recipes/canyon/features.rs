@@ -11,16 +11,19 @@ use crate::solid::{facet, facing};
 const ROAD_LEDGE: &[[f32; 2]] = &[
     [0.04, 0.00],
     [0.81, 0.00],
-    [0.66, 0.10],
-    [0.53, 0.17],
-    [0.25, 0.25],
-    [0.06, 0.36],
+    [0.66, 0.12],
+    [0.53, 0.24],
+    [0.38, 0.28],
+    [0.25, 0.28],
+    [0.06, 0.38],
 ];
+/// Each centre-line dash's `[p, q]`.
+const DASHES: [[f32; 2]; 4] = [[0.14, 0.15], [0.29, 0.14], [0.45, 0.12], [0.61, 0.06]];
 /// The ledge's height, as a share of the box height.
 const LEDGE_TOP: f32 = 0.5;
 
 /// The inlet's water corners, each `[p, q]`.
-const INLET: &[[f32; 2]] = &[[1.00, 0.66], [0.85, 0.64], [0.81, 0.51], [1.00, 0.46]];
+const INLET: &[[f32; 2]] = &[[1.00, 0.66], [0.72, 0.68], [0.72, 0.45], [1.00, 0.46]];
 /// The water's height, as a share of the box height.
 const WATER_TOP: f32 = 0.74;
 
@@ -41,8 +44,7 @@ fn stone(
         [cp - hp, cq - hq],
         [cp + hp, cq - hq * 0.7],
         [cp + hp * 0.85, cq + hq * 0.65],
-        [cp - hp * 0.25, cq + hq],
-        [cp - hp, cq + hq * 0.4],
+        [cp - hp * 0.6, cq + hq],
     ];
     let spec = Rock {
         outline: &outline,
@@ -59,8 +61,8 @@ fn stone(
     }
 }
 
-/// The road-ridge's ledge and stones: a level tarmac bench on rock walls, marker stones
-/// along its outer edge and boulders at the far foot.
+/// The road-ridge's ledge and stones: a level, dashed tarmac bench on rock walls and
+/// boulders at the far foot.
 pub(super) fn road_extras(b: Box3, rng: &mut Rng) -> Model {
     let mut model = Model::new();
     let top: Vec<[f32; 3]> = ROAD_LEDGE
@@ -94,16 +96,17 @@ pub(super) fn road_extras(b: Box3, rng: &mut Rng) -> Model {
         model.add(facing(&tri, [0.0, 1.0, 0.0]), swatch::ASPHALT, Look::Flat);
     }
     model.ground(GroundKind::Tarmac, |colour| colour == swatch::ASPHALT.0);
-    for p in [0.18, 0.34, 0.50, 0.66] {
-        stone(
-            b,
-            [p, 0.0175],
-            [0.01, 0.0125],
-            [LEDGE_TOP, 0.57],
-            0.0,
-            rng,
-            &mut model,
-        );
+    for [p, q] in DASHES {
+        let [a, c, d, e] = [
+            [-0.03, -0.007],
+            [0.03, -0.007],
+            [0.03, 0.007],
+            [-0.03, 0.007],
+        ]
+        .map(|[dp, dq]| point(b, p + dp, q + dq, LEDGE_TOP + 0.004));
+        for tri in [[a, c, d], [a, d, e]] {
+            model.add(facing(&tri, [0.0, 1.0, 0.0]), swatch::ROAD_DASH, Look::Flat);
+        }
     }
     stone(
         b,
@@ -126,8 +129,8 @@ pub(super) fn road_extras(b: Box3, rng: &mut Rng) -> Model {
     model
 }
 
-/// The pool-point's inlet and stones: level water over a closing rock wall, a flat islet
-/// in it and boulders outside the slope's foot.
+/// The pool-point's inlet and stones: level water over a closing rock wall, pinnacles on
+/// the terrace.
 pub(super) fn pool_extras(b: Box3, rng: &mut Rng) -> Model {
     let mut model = Model::new();
     let water: Vec<[f32; 3]> = INLET
@@ -155,39 +158,22 @@ pub(super) fn pool_extras(b: Box3, rng: &mut Rng) -> Model {
         rng,
         &mut model,
     );
+    // Two pinnacles on the terrace.
     stone(
         b,
-        [0.93, 0.565],
-        [0.02, 0.025],
-        [0.70, 0.80],
+        [0.28, 0.42],
+        [0.035, 0.035],
+        [0.45, 0.88],
         0.35,
         rng,
         &mut model,
     );
     stone(
         b,
-        [0.06, 0.08],
-        [0.025, 0.025],
-        [0.0, 0.22],
-        0.0,
-        rng,
-        &mut model,
-    );
-    stone(
-        b,
-        [0.14, 0.09],
-        [0.025, 0.025],
-        [0.0, 0.14],
-        0.0,
-        rng,
-        &mut model,
-    );
-    stone(
-        b,
-        [0.30, 0.05],
-        [0.025, 0.025],
-        [0.0, 0.18],
-        0.0,
+        [0.41, 0.31],
+        [0.028, 0.028],
+        [0.45, 0.68],
+        0.35,
         rng,
         &mut model,
     );

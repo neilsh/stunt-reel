@@ -50,9 +50,9 @@ pub enum Kind {
     Shards,
     /// A hill spur: two tops on its near edge, falling to the ground behind.
     Spur,
-    /// A dark-capped cliff ridge above a road ledge.
+    /// A ridge of two dark-capped mesas and a saddle, above a road ledge.
     RoadRidge,
-    /// A dark-capped point of rock with a lake inlet cut into one side.
+    /// Two dark-capped buttes round a lake inlet, with a low terrace and its pinnacles.
     PoolPoint,
 }
 
@@ -264,8 +264,19 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             Piece::Mass(tiles::SHARDS_BLOCK),
         ],
         Kind::Spur => &[Piece::Spur],
-        Kind::RoadRidge => &[Piece::Mass(tiles::ROAD_RIDGE), Piece::RoadExtras],
-        Kind::PoolPoint => &[Piece::Mass(tiles::POOL_POINT), Piece::PoolExtras],
+        Kind::RoadRidge => &[
+            Piece::Mass(tiles::RIDGE_SADDLE),
+            Piece::Mass(tiles::RIDGE_WEST),
+            Piece::Mass(tiles::RIDGE_EAST),
+            Piece::RoadExtras,
+        ],
+        Kind::PoolPoint => &[
+            Piece::Mass(tiles::POOL_BENCH),
+            Piece::Mass(tiles::POOL_SADDLE),
+            Piece::Mass(tiles::POOL_NORTH),
+            Piece::Mass(tiles::POOL_SOUTH),
+            Piece::PoolExtras,
+        ],
     }
 }
 

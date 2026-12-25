@@ -433,6 +433,7 @@ fn canyon_rock_takes_a_rock_hue_by_day() {
         if row.recipe == "canyon" {
             for corner in mesh.corner_colours.iter().flatten() {
                 if *corner == stunt_gen::colour::swatch::ASPHALT.0
+                    || *corner == stunt_gen::colour::swatch::ROAD_DASH.0
                     || *corner == stunt_gen::colour::swatch::WATER.0
                 {
                     continue;
