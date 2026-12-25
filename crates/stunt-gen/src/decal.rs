@@ -187,11 +187,8 @@ impl Model {
                 // normal is rounding noise.
                 let faces: Vec<Face> = (1..verts.len().saturating_sub(1))
                     .map(|k| (k, [verts[0], verts[k], verts[k + 1]]))
-                    // Nor may one be too small for the mesh checks to tell from no area.
-                    .filter(|&(_, t)| {
-                        let n = facet(t);
-                        has_area(t) && dot(n, n) > 1e-12
-                    })
+                    // Nor may a sliver be one the mesh checks cannot tell from no area.
+                    .filter(|&(_, t)| has_area(t) && !is_sliver(t))
                     .map(|(k, _)| Face {
                         v: [0, k, k + 1].map(|i| u32::try_from(i).unwrap_or(u32::MAX)),
                         smooth: false,
@@ -354,6 +351,18 @@ fn signed_area(p: &[[f32; 2]]) -> f32 {
         .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
         .sum::<f32>()
         / 2.0
+}
+
+/// Whether the triangle is both too small for the mesh checks to tell from no area and
+/// under a tenth of a millimetre tall.
+fn is_sliver(t: [[f32; 3]; 3]) -> bool {
+    let n = facet(t);
+    let [a, b, c] = t;
+    let longest = [(a, b), (b, c), (c, a)]
+        .map(|(p, q)| (p[0] - q[0]).hypot(p[1] - q[1]).hypot(p[2] - q[2]))
+        .into_iter()
+        .fold(0.0, f32::max);
+    dot(n, n) <= 1e-12 && triangle_area(t) * 2.0 <= 1e-4 * longest
 }
 
 /// Whether the triangle stands taller over its longest edge than rounding can move a corner.
