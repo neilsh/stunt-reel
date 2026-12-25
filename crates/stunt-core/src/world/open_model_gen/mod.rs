@@ -47,13 +47,6 @@ pub const GENERATORS: &[&str] = &[
     "building:gable:tan",
     "lot:church",
     "lot:fire_hall",
-    "town_block:0",
-    "town_block:1",
-    "town_block:2",
-    "town_block:3",
-    "town_block:4",
-    "town_block:5",
-    "town_block:6",
     "flat:footprint:l",
     "flat:footprint:l:wide",
     "flat:footprint:step",
@@ -61,13 +54,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:footprint:notch",
     "flat:footprint:step:pool",
     "flat:footprint:step:down",
-    "town_block:sparse:0",
-    "town_block:sparse:1",
-    "town_block:sparse:2",
-    "town_block:sparse:3",
-    "town_block:sparse:4",
-    "town_block:sparse:5",
-    "town_block:sparse:6",
     "building:compound:three",
     "stadium:field",
     "scenery:plant:flat:1",
@@ -402,13 +388,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "building:gable:tan" => Some(gable_building(WALL_TAN, ROOF_RED)),
         "lot:church" => Some(lot_church()),
         "lot:fire_hall" => Some(lot_fire_hall()),
-        "town_block:0" => Some(town_block(0)),
-        "town_block:1" => Some(town_block(1)),
-        "town_block:2" => Some(town_block(2)),
-        "town_block:3" => Some(town_block(3)),
-        "town_block:4" => Some(town_block(4)),
-        "town_block:5" => Some(town_block(5)),
-        "town_block:6" => Some(town_block(6)),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
         _ => nature::mesh(name)
@@ -654,82 +633,6 @@ fn lot_fire_hall() -> OpenModelMesh {
     mesh
 }
 
-/// The block of nine town buildings seeded by `seed`, in a unit box.
-fn town_block(seed: u32) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let mut state: u32 = seed.wrapping_mul(2_654_435_761).wrapping_add(1);
-    let mut next = || {
-        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        (state >> 8) as f32 / 16_777_216.0
-    };
-    let tall = seed.wrapping_rem(9);
-    for i in 0..3u32 {
-        for j in 0..3u32 {
-            let index = i.wrapping_mul(3).wrapping_add(j);
-            let mut x0 = i as f32 / 3.0;
-            let mut x1 = (i as f32 + 1.0) / 3.0;
-            let mut z0 = j as f32 / 3.0;
-            let mut z1 = (j as f32 + 1.0) / 3.0;
-            if i > 0 {
-                x0 += 0.03;
-            }
-            if i < 2 {
-                x1 -= 0.03;
-            }
-            if j > 0 {
-                z0 += 0.03;
-            }
-            if j < 2 {
-                z1 -= 0.03;
-            }
-            if index == tall {
-                let wall = wall_paint(next());
-                cuboid(&mut mesh, [x0, 0.0, z0], [x1, 1.0, z1], wall);
-                continue;
-            }
-            let roll = next();
-            if i == 1 && j == 1 && roll < 0.25 {
-                continue;
-            }
-            let height = 0.12 + 0.33 * next();
-            if next() < 0.4 {
-                let mid = x0.midpoint(x1);
-                let left_height = 0.12 + 0.33 * next();
-                let left_wall = wall_paint(next());
-                cuboid(
-                    &mut mesh,
-                    [x0, 0.0, z0],
-                    [mid - 0.01, left_height, z1],
-                    left_wall,
-                );
-                let right_height = 0.12 + 0.33 * next();
-                let right_wall = wall_paint(next());
-                cuboid(
-                    &mut mesh,
-                    [mid + 0.01, 0.0, z0],
-                    [x1, right_height, z1],
-                    right_wall,
-                );
-            } else {
-                let wall = wall_paint(next());
-                cuboid(&mut mesh, [x0, 0.0, z0], [x1, height, z1], wall);
-            }
-        }
-    }
-    mesh
-}
-
-/// The wall paint for a paint roll `roll` in `0..1`.
-fn wall_paint(roll: f32) -> Paint {
-    if roll < 0.5 {
-        WALL_GREY
-    } else if roll < 0.8 {
-        WALL_TAN
-    } else {
-        WALL_BRICK
-    }
-}
-
 /// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
 pub(super) fn prism(
     mesh: &mut OpenModelMesh,
@@ -756,31 +659,6 @@ pub(super) fn prism(
         quad(mesh, [b0, t0, t1, b1], paint);
         tri(mesh, low_centre, b0, b1, paint);
         tri(mesh, high_centre, t1, t0, paint);
-    }
-}
-
-/// Appends a closed `sides`-sided cone from a ring of `radius` at `low` about `(x, z)` to
-/// `apex`, its base capped, on `paint`.
-fn cone(
-    mesh: &mut OpenModelMesh,
-    (x, z): (f32, f32),
-    radius: f32,
-    low: f32,
-    apex: [f32; 3],
-    sides: usize,
-    paint: Paint,
-) {
-    let ring = |segment: usize| -> [f32; 3] {
-        let angle = core::f32::consts::TAU * segment as f32 / sides as f32;
-        let (sin, cos) = angle.sin_cos();
-        [x + radius * cos, low, z + radius * sin]
-    };
-    let centre = [x, low, z];
-    for (segment, next) in (0..sides).zip((1..sides).chain(core::iter::once(0))) {
-        let b0 = ring(segment);
-        let b1 = ring(next);
-        tri(mesh, b0, apex, b1, paint);
-        tri(mesh, centre, b0, b1, paint);
     }
 }
 
@@ -891,13 +769,6 @@ mod tests {
             "building:gable:tan",
             "lot:church",
             "lot:fire_hall",
-            "town_block:0",
-            "town_block:1",
-            "town_block:2",
-            "town_block:3",
-            "town_block:4",
-            "town_block:5",
-            "town_block:6",
         ];
         for name in names {
             let mesh = generator_mesh(name).expect("a known building has a mesh");
@@ -916,17 +787,6 @@ mod tests {
                 assert!((hi - 1.0).abs() <= 1e-5, "{name}: max {hi} is one");
             }
         }
-    }
-
-    #[test]
-    fn town_blocks_differ_by_seed() {
-        let zero = generator_mesh("town_block:0").expect("block 0 has a mesh");
-        let one = generator_mesh("town_block:1").expect("block 1 has a mesh");
-        assert_ne!(zero.triangles, one.triangles, "the blocks differ");
-        assert!(
-            generator_mesh("town_block:8").is_none(),
-            "seed 8 has no block"
-        );
     }
 
     #[test]
@@ -1047,7 +907,6 @@ mod tests {
             "flat:fill:sand",
             "flat:footprint:l:t",
             "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
-            "town_block:0",
         ];
         let faces = |name: &str| {
             let mesh = generator_mesh(name).expect(name);
