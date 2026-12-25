@@ -426,6 +426,18 @@ fn a_stripe_over_a_finely_divided_wall_is_listed() {
     assert_eq!(triangles, [2]);
 }
 
+/// The gap is measured over the overlap, so a corner far out does not hide a tilted face.
+#[test]
+fn a_tilted_face_with_one_corner_far_out_is_listed() {
+    let mut mesh = tiles(0.0, 0.0, 20.0, 1, [255, 0, 0]);
+    let over = [[0.0, 0.24, 0.0], [0.0, 0.002, 20.0], [20.0, 0.002, 20.0]];
+    mesh.triangles.push((over, 0));
+    mesh.corner_colours.push([[0, 0, 255]; 3]);
+    let found = raised_faces(&mesh, &ray_directions());
+    let triangles: Vec<usize> = found.values().map(|r| r.triangles).collect();
+    assert_eq!(triangles, [1]);
+}
+
 /// The farthest a face may stand in front of another and still be listed, in metres.
 const MAX_RAISE: f64 = 0.1;
 
@@ -465,9 +477,12 @@ fn raised_faces(
             if a.face.colour == b.face.colour || dot(a.face.normal, b.face.normal) < 0.999 {
                 continue;
             }
-            // Cheap first: most pairs lie far apart along the normal.
-            let near = dot(b.face.normal, sub(a.face.corners[0], b.face.corners[0]));
-            if near.abs() > 2.0 * MAX_RAISE {
+            // Cheap first: the gap at the overlap lies between those at `a`'s corners.
+            let at = a
+                .face
+                .corners
+                .map(|c| dot(b.face.normal, sub(c, b.face.corners[0])));
+            if at.iter().all(|&g| g > MAX_RAISE) || at.iter().all(|&g| g <= PLANE_TOLERANCE) {
                 continue;
             }
             let Some((size, middle)) = overlap(&a.face, &b.face) else {
