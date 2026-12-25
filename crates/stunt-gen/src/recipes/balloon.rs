@@ -304,6 +304,7 @@ impl Params {
 
 impl Recipe for Balloon {
     const NAME: &'static str = "balloon";
+    const FIT: FitMode = FitMode::Exact;
     /// The coarse envelope and the basket.
     const FLOOR: u32 = 168;
     type Params = Params;

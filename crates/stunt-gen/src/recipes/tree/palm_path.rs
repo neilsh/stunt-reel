@@ -8,8 +8,8 @@ use crate::solid::{ball, taper_sides};
 const PROUD: f32 = 0.08;
 
 /// The tile, its path along the diagonal from the `-x +z` corner to the `+x -z` corner, and at
-/// most `count` palms of `bare` bare trunk on both sides.
-pub(super) fn build(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, count: u8) {
+/// most `count` palms on both sides.
+pub(super) fn build(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, count: u8) {
     let [w, h, l] = bounds.size();
     if w <= 0.0 || h <= 0.0 || l <= 0.0 {
         return;
@@ -86,14 +86,6 @@ pub(super) fn build(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare
             plan.push((pos, spread, frac, k));
         }
     }
-    // A palm's crown stands above its trunk by the same amount at any height, so size the
-    // palms' boxes for the tallest to top out at the tile's.
-    let tall = plan.first().map_or(h, |&(_, spread, _, seed_k)| {
-        let top = one_palm(t, seed_k, spread, h, bare)
-            .and_then(|palm| palm.bounds())
-            .map_or(h, |found| found.max()[1] - found.min()[1]);
-        h + (h - top) / bare.max(0.1)
-    });
     let mut side = Some(side);
     for (pos, spread, frac, seed_k) in &plan {
         if *seed_k == 2
@@ -101,7 +93,7 @@ pub(super) fn build(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare
         {
             m.try_add_solid(b, side, swatch::GRASS.darker(0.3), Look::Flat);
         }
-        let Some(tmp) = one_palm(t, *seed_k, *spread, frac * tall, bare) else {
+        let Some(tmp) = one_palm(t, *seed_k, *spread, frac * h) else {
             continue;
         };
         m.try_add(b, tmp.apply(Frame::translate([pos[0], y0, pos[1]])));
@@ -119,21 +111,14 @@ pub(super) fn build(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare
 }
 
 /// Palm number `k` of the tile, `spread` wide in a box `height` tall.
-fn one_palm(t: &Tones, k: u32, spread: f32, height: f32, bare: f32) -> Option<Model> {
+fn one_palm(t: &Tones, k: u32, spread: f32, height: f32) -> Option<Model> {
     let tones = Tones {
         seed: t.seed.wrapping_add(k),
         ..*t
     };
     let sub = Box3::from_size([spread, height, spread]).ok()?;
     let mut palm = Model::new();
-    super::palm(
-        &mut palm,
-        &mut Budget(PALM_BUDGET),
-        sub,
-        &tones,
-        bare,
-        FRONDS,
-    );
+    super::palm(&mut palm, &mut Budget(PALM_BUDGET), sub, &tones, FRONDS);
     Some(palm)
 }
 
