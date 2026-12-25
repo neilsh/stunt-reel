@@ -20,7 +20,7 @@ use crate::credits::CreditLines;
 use crate::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline, FlmError};
 use crate::font::PFont;
 use crate::link::LinkError;
-use crate::sod::{AngleBank, ShadeLight, faces_view};
+use crate::sod::{AngleBank, ROLL_OPERAND, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
@@ -51,6 +51,7 @@ use super::shapes::{
 use super::smoke::{SmokeColumn, SmokeDraw, SmokePuff, is_smoke, smoke_column};
 use super::spinner::SpinClock;
 use super::sprite::{cel_blend, sprite_gate_open};
+use super::wheel_roll::WheelRolls;
 
 /// Film ticks between the frame drawn and the drawn frame whose slot position the shadow
 /// probe sweeps from (slot `+0x24..+0x2F`, `research/playone-exe/film-load.md` section 5).
@@ -477,6 +478,8 @@ pub struct FilmScene {
     impact_cache: OnceLock<Impacts>,
     /// What the impacts are worked out from but the ground, kept across a world swap.
     impact_motions: OnceLock<ImpactMotions>,
+    /// How far each wheeled slot has rolled, built on the first frame that draws one.
+    wheel_rolls: OnceLock<WheelRolls>,
 }
 
 /// Ticks over which [`SpinClock::step`] averages var 10's change: a film's slices hold var 10
@@ -548,6 +551,7 @@ impl FilmScene {
             impacts: false,
             impact_cache: OnceLock::new(),
             impact_motions: OnceLock::new(),
+            wheel_rolls: OnceLock::new(),
         };
         scene.index_facing();
         scene
@@ -631,6 +635,13 @@ impl FilmScene {
                 Some((lowest, extent.radius))
             })
         })
+    }
+
+    /// The timeline's wheel rolls, built once. Like [`Self::impact_motions`] they stay true
+    /// across a world swap, which replaces no actor shape.
+    fn wheel_rolls(&self) -> &WheelRolls {
+        self.wheel_rolls
+            .get_or_init(|| WheelRolls::new(&self.timeline, |id| self.shapes.get(&id)))
     }
 
     /// Makes each frame carry its smoke columns ([`SceneFrame::smoke`]), which only the modern
@@ -1369,7 +1380,16 @@ impl FilmScene {
                     bank: match shape.decode() {
                         Some(decode) => banks.at(tick, a.animate()).only(&decode.bank_operands),
                         None if shape.joint_turns().next().is_some() => {
-                            banks.at(tick, a.animate()).only(&shape.bank_operands())
+                            let operands = shape.bank_operands();
+                            let mut bank = banks.at(tick, a.animate());
+                            // A flown slot's path is not the film's, so its wheels stay still.
+                            if operands.contains(&ROLL_OPERAND)
+                                && flown.is_none_or(|f| f.now.actor_id != a.actor_id)
+                            {
+                                bank = bank
+                                    .with(ROLL_OPERAND, self.wheel_rolls().word(a.actor_id, tick));
+                            }
+                            bank.only(&operands)
                         }
                         None => AngleBank::REST,
                     },
@@ -2549,6 +2569,104 @@ mod tests {
         };
         assert_eq!(still.bank, AngleBank::REST);
         assert_eq!(turned.bank, AngleBank::new([0, 0, 0xCC00, 0, 0, 0]));
+    }
+
+    /// An authored wheel's draw carries how far it has rolled, unless a viewer flies the slot;
+    /// a game shape that names the same word reads 0.
+    #[test]
+    fn a_driving_actor_turns_an_authored_wheel_but_no_game_shape() {
+        use crate::contracts::{
+            ActorTransform, JointTurn, NodeKind, TrajectoryRecord, VisibilityCondition,
+        };
+        use crate::flm::SliceKeyframe;
+        use crate::sod::{OP_ID, OP_IPG, OP_POLYZ, OP_RETURN, OP_ROTX, ROLL_OPERAND, decode_sod};
+
+        let words = [
+            OP_ID,
+            100,
+            0,
+            0,
+            0,
+            OP_ROTX,
+            ROLL_OPERAND,
+            OP_IPG,
+            8,
+            100,
+            50,
+            0,
+            OP_POLYZ,
+            3,
+            0,
+            12,
+            24,
+            OP_RETURN,
+        ];
+        let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let game = decode_sod(&bytes, "PART", None, DecodeMode::Strict).expect("decode");
+        let mut car = SodModelIr::new("CAR");
+        car.vertices = game.vertices.clone();
+        let height = car.extent().expect("vertices").min[1] + 1.0;
+        car.allocate_node(
+            "WHEEL",
+            None,
+            [0.0; 16],
+            VisibilityCondition::Always,
+            NodeKind::ArticulatedJoint {
+                joint_tag: String::new(),
+                rest_matrix: [0.0; 16],
+                turn: Some(JointTurn {
+                    operand: ROLL_OPERAND,
+                    pivot: [0.0, height, 0.0],
+                    axis: [1.0, 0.0, 0.0],
+                    vertex_offset: 0,
+                    vertex_count: 1,
+                }),
+            },
+        );
+        let actor = |actor_id, shape_id, z| ActorTransform {
+            actor_id,
+            model_name: String::new(),
+            shape_id,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [0.0, 0.0, z],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        let slice = |tick: u32, z: f32| SliceKeyframe {
+            record: TrajectoryRecord {
+                tick,
+                camera: CameraTransform::default(),
+                actors: vec![actor(0, 1, z), actor(1, 2, z)],
+                audio_cues: Vec::new(),
+                palette: PaletteControls::default(),
+                bank: BankVariables::default(),
+            },
+            tick,
+            tick_duration: 50,
+        };
+        // A quarter of the unit wheel's circumference in a second.
+        let timeline = FilmTimeline::new(
+            vec![slice(0, 0.0), slice(50, std::f32::consts::FRAC_PI_2)],
+            Vec::new(),
+        );
+        let scene = FilmScene::new(timeline, HashMap::from([(1, car), (2, game)]), None);
+        let frame = scene.frame(50.0);
+        let [car, game] = frame.actors.as_slice() else {
+            panic!("two actor draws, got {}", frame.actors.len());
+        };
+        assert_eq!(car.bank, AngleBank::REST.with(ROLL_OPERAND, 0x4000));
+        assert_eq!(game.bank, AngleBank::REST);
+
+        let flown = scene.timeline().sample(50.0).expect("a record").actors[0].clone();
+        let flown = FlownActor {
+            before: flown.clone(),
+            now: flown,
+            blast: None,
+        };
+        let frame = scene.frame_flown(50.0, &CameraTransform::default(), &flown);
+        assert_eq!(frame.actors[0].bank, AngleBank::REST);
     }
 
     /// A frame drawn at bank span 1 takes word `0x12` from the change of film variable 10 over

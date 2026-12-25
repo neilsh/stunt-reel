@@ -15,11 +15,14 @@ mod airfield;
 mod bands;
 mod curve;
 mod fields;
+mod footprints;
 mod ground;
 mod inside;
 mod link;
 mod patches;
+mod pieces;
 mod plan;
+mod plans;
 mod road;
 mod scenes;
 
@@ -32,6 +35,7 @@ pub use inside::Inside;
 pub use link::Mouth;
 pub use patches::Layout;
 pub use plan::Style;
+pub use plans::{Drawing, Footprint};
 pub use road::End;
 pub use scenes::Scene;
 
@@ -72,6 +76,10 @@ pub enum Kind {
     Patches,
     /// A far view in thin lines: a broken diamond with thin arms.
     Roundabout,
+    /// A named drawn plan.
+    Drawn,
+    /// A named drawn footprint.
+    Footprint,
     /// A patch of growth inside a rim of its trim colour.
     Patch,
     /// Water in an irregular outline.
@@ -156,6 +164,12 @@ pub struct Params {
     /// Which layout a `patches` tile draws.
     #[serde(default)]
     pub layout: Option<Layout>,
+    /// Which drawing a `drawn` tile draws.
+    #[serde(default)]
+    pub drawing: Option<Drawing>,
+    /// Which footprint a `footprint` tile draws.
+    #[serde(default)]
+    pub footprint: Option<Footprint>,
     /// Which outline a `patch` or a `pool` draws.
     #[serde(default)]
     pub outline: Option<Outline>,
@@ -286,6 +300,9 @@ impl Recipe for FlatTile {
                     m.push(patches::paint(bounds, layout));
                 }
             }
+            Kind::Drawn | Kind::Footprint => {
+                m.push(plans::paint(bounds, p.drawing, p.footprint));
+            }
             Kind::Patch | Kind::Pool => {
                 if let (Some(outline), Some(main)) =
                     (p.outline, p.ground.and_then(BandColour::colour))
@@ -343,6 +360,12 @@ impl Recipe for FlatTile {
             // The legacy road grey.
             .ground(GroundKind::Tarmac, |c| c == LEGACY_ROAD.0)
             .ground(GroundKind::Tarmac, |c| c == swatch::ROAD_DASH.0)
+            // The plans' and footprints' concrete and paving.
+            .ground(GroundKind::Tarmac, |c| {
+                [plans::CONCRETE, plans::PAVING_WARM, plans::PAVING_JOINT]
+                    .iter()
+                    .any(|p| c == p.0)
+            })
             // The farmland's pasture and yard; its crops keep their colour's look.
             .ground(GroundKind::Grass, |c| {
                 c == swatch::FOLIAGE_DARK.0 || c == swatch::FOLIAGE_DARK.darker(0.25).0
@@ -376,6 +399,12 @@ impl Recipe for FlatTile {
         }
         if p.kind != Kind::Patches && p.layout.is_some() {
             return refuse("layout belongs to the patches kind");
+        }
+        if p.kind != Kind::Drawn && p.drawing.is_some() {
+            return refuse("drawing belongs to the drawn kind");
+        }
+        if p.kind != Kind::Footprint && p.footprint.is_some() {
+            return refuse("footprint belongs to the footprint kind");
         }
         let painted = matches!(p.kind, Kind::Patch | Kind::Pool | Kind::Mat);
         let ground_kind = painted || matches!(p.kind, Kind::Field | Kind::Slab);
@@ -428,6 +457,10 @@ impl Recipe for FlatTile {
                 refuse("a curve takes lines and mirror only")
             }
             Kind::Patches if p.layout.is_none() => refuse("a patches tile names its layout"),
+            Kind::Drawn if p.drawing.is_none() => refuse("a drawn tile names its drawing"),
+            Kind::Footprint if p.footprint.is_none() => {
+                refuse("a footprint tile names its footprint")
+            }
             Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
                 if p.plan.is_none() =>
             {
@@ -826,6 +859,8 @@ mod tests {
             shape: None,
             furrows: false,
             plan: None,
+            footprint: None,
+            drawing: None,
         }
     }
 
@@ -1179,10 +1214,316 @@ mod tests {
                 toml: r#"{ kind = "patches", layout = "earth_right" }"#,
                 flat: true,
             },
+            RecipeCase {
+                label: "concrete-bays",
+                params: Params {
+                    drawing: Some(Drawing::ConcreteBays),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "concrete_bays" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "cut-junction",
+                params: Params {
+                    drawing: Some(Drawing::CutJunction),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "cut_junction" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "cut-hexagon",
+                params: Params {
+                    drawing: Some(Drawing::CutHexagon),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "cut_hexagon" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "grey-field-loop",
+                params: Params {
+                    drawing: Some(Drawing::GreyFieldLoop),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "grey_field_loop" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "grey-field-mirror",
+                params: Params {
+                    drawing: Some(Drawing::GreyFieldMirror),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "grey_field_mirror" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "paired-bands",
+                params: Params {
+                    drawing: Some(Drawing::PairedBands),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "paired_bands" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "paired-bands-turned",
+                params: Params {
+                    drawing: Some(Drawing::PairedBandsTurned),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "paired_bands_turned" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "concrete-yard",
+                params: Params {
+                    drawing: Some(Drawing::ConcreteYard),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "concrete_yard" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "park-paths",
+                params: Params {
+                    drawing: Some(Drawing::ParkPaths),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "park_paths" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "diamond-yard",
+                params: Params {
+                    drawing: Some(Drawing::DiamondYard),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "diamond_yard" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "pool-yard",
+                params: Params {
+                    drawing: Some(Drawing::PoolYard),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "pool_yard" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "pond-yard",
+                params: Params {
+                    drawing: Some(Drawing::PondYard),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "pond_yard" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "pool-pond-yard",
+                params: Params {
+                    drawing: Some(Drawing::PoolPondYard),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "pool_pond_yard" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "loop-tail",
+                params: Params {
+                    drawing: Some(Drawing::LoopTail),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "loop_tail" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "marked-concrete",
+                params: Params {
+                    drawing: Some(Drawing::MarkedConcrete),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "marked_concrete" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "grey-slant",
+                params: Params {
+                    drawing: Some(Drawing::GreySlant),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "grey_slant" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "apron-octagons",
+                params: Params {
+                    drawing: Some(Drawing::ApronOctagons),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "apron_octagons" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "far-town-grid",
+                params: Params {
+                    drawing: Some(Drawing::FarTownGrid),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "far_town_grid" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "l-shaped-roofs",
+                params: Params {
+                    footprint: Some(Footprint::LShapedRoofs),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "l_shaped_roofs" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "l-wide-roofs",
+                params: Params {
+                    footprint: Some(Footprint::LWideRoofs),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "l_wide_roofs" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "stepped-roofs",
+                params: Params {
+                    footprint: Some(Footprint::SteppedRoofs),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "stepped_roofs" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "slant-roof-lawn",
+                params: Params {
+                    footprint: Some(Footprint::SlantRoofLawn),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "slant_roof_lawn" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "notch-pool-lawn",
+                params: Params {
+                    footprint: Some(Footprint::NotchPoolLawn),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "notch_pool_lawn" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "step-down-roofs",
+                params: Params {
+                    footprint: Some(Footprint::StepDownRoofs),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "step_down_roofs" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "park-pond",
+                params: Params {
+                    footprint: Some(Footprint::ParkPond),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "park_pond" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "plant-yards",
+                params: Params {
+                    footprint: Some(Footprint::PlantYards),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "plant_yards" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "dock-basin",
+                params: Params {
+                    footprint: Some(Footprint::DockBasin),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "dock_basin" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "stadium-field",
+                params: Params {
+                    footprint: Some(Footprint::StadiumField),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "stadium_field" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "rail-bed",
+                params: Params {
+                    drawing: Some(Drawing::RailBed),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "rail_bed" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "town-grid",
+                params: Params {
+                    drawing: Some(Drawing::TownGrid),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "town_grid" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "pool-steps",
+                params: Params {
+                    footprint: Some(Footprint::PoolSteps),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", footprint = "pool_steps" }"#,
+                flat: true,
+            },
         ];
         check_recipe::<FlatTile>(
             &cases,
             &[(57, 0), (25, 1), (8, 1), (4, 7)],
+            CheckOpts {
+                fit: FitMode::Exact,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+        // The rail beds and the diagonal highway are placed thousands of times and are lean.
+        let lean = [
+            RecipeCase {
+                label: "lean-rail-bed",
+                params: Params {
+                    drawing: Some(Drawing::RailBed),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "rail_bed" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "lean-highway-diagonal",
+                params: of(Kind::HighwayDiagonal),
+                toml: r#"{ kind = "highway_diagonal" }"#,
+                flat: true,
+            },
+        ];
+        check_recipe::<FlatTile>(
+            &lean,
+            &[(38, 3312), (14, 2989)],
             CheckOpts {
                 fit: FitMode::Exact,
                 closed_solids: false,
@@ -1205,6 +1546,37 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn plan_concrete_and_paving_are_marked_as_tarmac() {
+        for params in [
+            Params {
+                drawing: Some(Drawing::ConcreteBays),
+                ..of(Kind::Drawn)
+            },
+            Params {
+                footprint: Some(Footprint::LShapedRoofs),
+                ..of(Kind::Footprint)
+            },
+        ] {
+            let mesh = mesh_with(&params, [32.0, 0.0, 32.0], 0, 200);
+            let marked = (0..mesh.triangles.len()).any(|i| {
+                let slot = usize::from(mesh.material_slot(i));
+                mesh.materials.slots().nth(slot).map(|m| m.ground) == Some(GroundKind::Tarmac)
+            });
+            assert!(marked, "{:?} {:?}", params.drawing, params.footprint);
+            if params.footprint.is_some() {
+                // A rooftop unit is roof, so it is not paving.
+                let unit = mesh.corner_colours.iter().enumerate().any(|(i, corners)| {
+                    let slot = usize::from(mesh.material_slot(i));
+                    let ground = mesh.materials.slots().nth(slot).map(|m| m.ground);
+                    corners.iter().all(|c| *c == footprints::ROOF_UNIT.0)
+                        && ground != Some(GroundKind::Tarmac)
+                });
+                assert!(unit, "no unpaved rooftop unit");
+            }
+        }
     }
 
     #[test]

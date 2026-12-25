@@ -4,7 +4,7 @@
 //! between pylons (either way round, or one a side), a lattice pylon, a portal pylon and the
 //! transformer.
 //!
-//! Each kind builds in the box's own orientation with [`FitMode::Stretch`] from straight members
+//! Each kind builds in the box's own orientation with [`FitMode::Exact`] from straight members
 //! ([`cable`], [`strut`]) and closed boxes. A power span runs along the box's longer horizontal side
 //! from its pole at that side's low end; an end pole stands across the longer side at the low end of
 //! the shorter one, its guy running to the high end; a pole row puts a pole at each end of, and about
@@ -55,6 +55,15 @@ pub struct Params {
     pub kind: Kind,
 }
 
+/// The height, as a share of the box, at which a leaning pole leg stands, so that the lowest
+/// corner of its slanted end is on the floor.
+/// The thinner guy ends 14 mm above it, inside its anchor.
+const FOOT: f32 = 0.00288;
+/// [`FOOT`] for a power span's legs, which lean a little less.
+const SPAN_FOOT: f32 = 0.00273;
+/// How much thinner than the crossarm is deep a pole's legs are, in metres, so that their
+/// faces do not share the crossarm's planes.
+const LEG_INSET: f32 = 0.001;
 /// The poles' timber.
 const TIMBER: Colour = swatch::WOOD;
 /// The crossarm's darker timber.
@@ -92,7 +101,7 @@ const BUSHING_TAN: Colour = Colour::rgb(190, 160, 110);
 impl Recipe for Line {
     const NAME: &'static str = "line";
     const FLOOR: u32 = 60;
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -148,7 +157,12 @@ fn power_span(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
     for (foot, head) in [(0.1, 0.46), (0.9, 0.54)] {
         m.try_add(
             budget,
-            strut(at(leg, 0.0, foot), at(leg, 0.87, head), leg, TIMBER),
+            strut(
+                at(leg, SPAN_FOOT, foot),
+                at(leg, 0.87, head),
+                leg - LEG_INSET,
+                TIMBER,
+            ),
         );
     }
     add_box(
@@ -203,7 +217,12 @@ fn end_pole(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     for (foot, head) in [(0.08, 0.46), (0.92, 0.54)] {
         m.try_add(
             budget,
-            strut(at(foot, 0.0, inset), at(head, 0.87, inset), leg, TIMBER),
+            strut(
+                at(foot, FOOT, inset),
+                at(head, 0.87, inset),
+                leg - LEG_INSET,
+                TIMBER,
+            ),
         );
     }
     let arm = 2.0 * leg / short;
@@ -218,7 +237,7 @@ fn end_pole(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         strut(
             at(0.5, 0.87, inset),
-            at(0.5, 0.0, 1.0 - 2.0 * inset),
+            at(0.5, FOOT, 1.0 - 2.0 * inset),
             0.008 * height,
             WIRE,
         ),
@@ -271,7 +290,12 @@ fn pole_row(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         for (foot, head) in [(0.08, 0.46), (0.92, 0.54)] {
             m.try_add(
                 budget,
-                strut(at(u, 0.0, foot), at(u, 0.87, head), leg, TIMBER),
+                strut(
+                    at(u, FOOT, foot),
+                    at(u, 0.87, head),
+                    leg - LEG_INSET,
+                    TIMBER,
+                ),
             );
         }
         add_box(
@@ -504,8 +528,9 @@ fn transformer(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(
         m,
         budget,
-        frac([0.25, 0.0, 0.0]),
-        frac([0.75, 0.04, 0.26]),
+        // Set in from the cabinet's ends, so that the two share no plane.
+        frac([0.25, 0.0, 0.0001]),
+        frac([0.75, 0.04, 0.2599]),
         ANCHOR,
     );
     // The cabinet overlaps the pad by a hair, so their shared face is not two coincident faces.
@@ -641,8 +666,8 @@ fn pylon(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let upper_end = k * UPPER_WIRE - WIRE_R;
     let lower_peak = lower_end + HANG;
     let upper_peak = upper_end + HANG;
-    // The waist is at the lower crossarm's top.
-    let waist_y = lower_peak + 0.6 * k + 0.1 * k;
+    // The waist is a hair under the lower crossarm's top, so their tops share no plane.
+    let waist_y = lower_peak + 0.6 * k + 0.1 * k - 0.002;
     // The legs, as `[foot, waist]` in `u, v` metres: splayed at the ground, drawn in to the waist
     // just either side of the mast, so all four run into it with no gap.
     // In (-,-), (-,+), (+,-), (+,+) order in (u, v) signs.
@@ -945,7 +970,9 @@ fn portal_pylon(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
+    use crate::testing::{
+        CheckOpts, RowSite, check_recipe, check_rows, corners_in, recipe_case, row_mesh,
+    };
     use stunt_core::world::OpenModelMesh;
 
     const SPAN_ROW: &str = r#"{ kind = "power_span" }"#;
@@ -965,9 +992,6 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         let cases = [
-            recipe_case("power-span", SPAN_ROW),
-            recipe_case("end-pole", END_POLE_ROW),
-            recipe_case("pole-row", POLE_ROW),
             recipe_case("wires", WIRES_ROW),
             recipe_case("pylon", PYLON_ROW),
             recipe_case("portal-pylon", PORTAL_PYLON_ROW),
@@ -978,6 +1002,37 @@ mod tests {
         check_recipe::<Line>(
             &cases,
             &[(0, 0), (2, 0)],
+            CheckOpts {
+                fit: Line::FIT,
+                closed_solids: true,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// The poles' feet stand on the floor only at their rows' proportions.
+    #[test]
+    fn pole_rows_fill_their_own_boxes_with_closed_outward_solids() {
+        let cases: [(_, &[RowSite]); 3] = [
+            (
+                recipe_case("power-span", SPAN_ROW),
+                &[([4.0, 12.0, 96.0], (0, 42)), ([96.0, 12.0, 4.0], (0, 112))],
+            ),
+            (
+                recipe_case("end-pole", END_POLE_ROW),
+                &[([4.0, 12.0, 3.0], (0, 42)), ([3.0, 12.0, 4.0], (0, 112))],
+            ),
+            (
+                recipe_case("pole-row", POLE_ROW),
+                &[
+                    ([4.0, 12.0, 288.0], (0, 9)),
+                    ([288.0, 12.0, 4.0], (0, 28)),
+                    ([4.0, 12.0, 192.0], (0, 2)),
+                ],
+            ),
+        ];
+        check_rows::<Line>(
+            &cases,
             CheckOpts {
                 fit: Line::FIT,
                 closed_solids: true,
@@ -1004,6 +1059,30 @@ mod tests {
         assert!(timber.iter().all(|c| c[2] < -47.0), "pole at low z");
         let wire = corners_in(&mesh, WIRE);
         assert!(wire.iter().any(|c| c[2] > 47.0), "cables reach the far end");
+    }
+
+    /// A span's crossarm and its wires reach the two ends of its box, where the next pole and
+    /// the span before it stand.
+    #[test]
+    fn a_power_span_reaches_both_ends_of_its_box() {
+        for (size, long) in [([96.0, 12.0, 4.0], 0), ([4.0, 12.0, 96.0], 2)] {
+            let mesh = build(SPAN_ROW, size);
+            let half = 0.5 * size[long];
+            let low = corners_in(&mesh, CROSSARM)
+                .iter()
+                .map(|c| c[long])
+                .fold(f32::INFINITY, f32::min);
+            let high = corners_in(&mesh, WIRE)
+                .iter()
+                .map(|c| c[long])
+                .fold(f32::NEG_INFINITY, f32::max);
+            assert!((low + half).abs() <= 0.001, "{size:?}: crossarm at {low}");
+            // The cable's end is square to its sag, so a corner of it passes by millimetres.
+            assert!(
+                (-0.001..=0.005).contains(&(high - half)),
+                "{size:?}: wires end at {high}"
+            );
+        }
     }
 
     /// Poles stand at both ends and evenly between, along the longer side.

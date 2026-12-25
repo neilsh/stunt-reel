@@ -1,4 +1,4 @@
-"""Bake Open Runway Numbers glyphs into the convex pieces `flat:plan` text paints.
+"""Bake Open Runway Numbers glyphs into the convex pieces the `flat_tile` airfield designators paint.
 
 Downloads OpenRunwayNumbers.ttf (CC0 1.0) at a pinned commit to `build/fonts/`, checks its SHA-256,
 splits each glyph's outline (straight lines only) into a few convex pieces and writes

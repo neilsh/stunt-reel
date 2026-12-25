@@ -1,7 +1,7 @@
 # Recipes no sizing batch covers (#3578)
 
 The tool is `print_raised_faces`; each recipe below was also read.
-`flag` is not here yet: it waits for #3571.
+#3571 laid the flag marks on; its rows were read on `main` at 0815e68c.
 
 | Kind | Piece | Verdict |
 |---|---|---|
@@ -37,3 +37,6 @@ The tool is `print_raised_faces`; each recipe below was also read.
 | prod_tool | frame bars, ball | raised: they are the whole prop |
 | suspension_bridge | tower housing caps, bracing | raised: structure |
 | paraglider | canopy chevron and edges | painted already: face colours |
+| flag | stripes, bands, crosses, cantons, discs, the single star of `star_canton` and `stripes` | painted already: cut into the cloth's own faces |
+| flag | US stars, ensign fly stars, emblems | painted: decals on the cloth, by #3571 |
+| flag | pole, foot, finial | raised: the prop's own solids; the tool lists only the foot |

@@ -5,12 +5,13 @@
     reason = "loop indices into the dome grids and fixed small arrays"
 )]
 
+use crate::parts::mark::{On, mark, rect};
 use core::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use crate::prelude::*;
 use crate::solid::{BottomCap, Face, PrismSpec, SideShading, prism, rod, unit};
 
-use super::{add, add_box};
+use super::add;
 
 /// The dome's silver-grey, well under [`swatch::WHITE`], which glares in a night frame.
 pub(super) const DOME: Colour = Colour::rgb(164, 172, 188);
@@ -267,14 +268,15 @@ pub(super) fn observatory(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::GREY,
     );
     // 2. Drum.
-    add(
+    let drum = add(
         m,
         budget,
         prism12(b, 0.05, 0.40, 0.43, BottomCap::Open),
         swatch::WALL,
     );
     // 3. Dome with its recessed slit.
-    slit_dome(b, 0.44, 1.0, 0.43, budget, m);
+    // Its sill clears the deck's top.
+    slit_dome(b, 0.441, 1.0, 0.43, budget, m);
     // 4. Walkway deck.
     add(
         m,
@@ -320,15 +322,11 @@ pub(super) fn observatory(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::GOLD,
     );
 
-    // 6. Door on the front of the drum, with a sloped awning.
-    add_box(
-        m,
-        budget,
-        b,
-        [0.45, 0.05, 0.88],
-        [0.55, 0.24, 0.95],
-        swatch::BLACK,
-    );
+    if drum {
+        // 6. Door painted on the front of the drum, with a sloped awning.
+        let door = rect([0.45, 0.55], [0.05, 0.24]);
+        mark(b, On::Front(0.93), 0.025, &door, swatch::BLACK).lay(m, budget);
+    }
     let z_a = b.point_at([0.0, 0.0, 0.89])[2];
     let z_b = b.point_at([0.0, 0.0, 0.995])[2];
     let x_a = b.point_at([0.42, 0.0, 0.0])[0];
@@ -373,31 +371,13 @@ pub(super) fn observatory(b: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
 
-    // 8. Windows on the +x, -x and -z sides of the drum.
-    add_box(
-        m,
-        budget,
-        b,
-        [0.905, 0.18, 0.46],
-        [0.945, 0.30, 0.54],
-        swatch::GLASS,
-    );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.055, 0.18, 0.46],
-        [0.095, 0.30, 0.54],
-        swatch::GLASS,
-    );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.46, 0.18, 0.055],
-        [0.54, 0.30, 0.095],
-        swatch::GLASS,
-    );
+    if drum {
+        // 8. Windows painted on the +x, -x and -z sides of the drum.
+        let pane = rect([0.46, 0.54], [0.18, 0.30]);
+        for side in [On::Right(0.93), On::Left(0.07), On::Back(0.07)] {
+            mark(b, side, 0.025, &pane, swatch::GLASS).lay(m, budget);
+        }
+    }
 
     // 9. Railing round the walkway.
     let post_r = 0.007 * b.width();
@@ -429,14 +409,15 @@ pub(super) fn dome_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::GREY,
     );
     // 2. Shaft.
-    add(
+    let shaft = add(
         m,
         budget,
         prism12(b, 0.035, 0.60, 0.42, BottomCap::Open),
         STONE,
     );
     // 3. Dome with its recessed slit.
-    slit_dome(b, 0.63, 1.0, 0.43, budget, m);
+    // Its sill clears the deck's top.
+    slit_dome(b, 0.631, 1.0, 0.43, budget, m);
     // 4. Gallery deck.
     add(
         m,
@@ -445,15 +426,11 @@ pub(super) fn dome_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::ROAD,
     );
 
-    // 5. Door on the front of the shaft, with a sloped awning.
-    add_box(
-        m,
-        budget,
-        b,
-        [0.455, 0.035, 0.86],
-        [0.545, 0.17, 0.935],
-        swatch::BLACK,
-    );
+    if shaft {
+        // 5. Door painted on the front of the shaft, with a sloped awning.
+        let door = rect([0.455, 0.545], [0.035, 0.17]);
+        mark(b, On::Front(0.92), 0.02, &door, swatch::BLACK).lay(m, budget);
+    }
     let z_a = b.point_at([0.0, 0.0, 0.87])[2];
     let z_b = b.point_at([0.0, 0.0, 0.97])[2];
     let x_a = b.point_at([0.42, 0.0, 0.0])[0];
@@ -473,22 +450,30 @@ pub(super) fn dome_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::GREY,
     );
 
-    // 6. Six windows climbing in a spiral round the shaft, centred on its faces.
-    for (deg, yc) in [
-        (45.0f32, 0.20f32),
-        (105.0, 0.264),
-        (165.0, 0.328),
-        (225.0, 0.392),
-        (285.0, 0.456),
-        (345.0, 0.52),
-    ] {
-        let a = deg.to_radians();
-        let (s, c) = a.sin_cos();
-        let foot = b.point_at([0.5 + 0.41 * s, yc - 0.0275, 0.5 + 0.41 * c]);
-        let win = Solid::cuboid(0.075 * b.width(), 0.055 * b.height(), 0.03 * b.length())
-            .yaw(a)
-            .translate(foot);
-        add(m, budget, win, swatch::GLASS);
+    if shaft {
+        // 6. Six windows climbing in a spiral round the shaft, centred on its faces.
+        for (deg, yc) in [
+            (45.0f32, 0.20f32),
+            (105.0, 0.264),
+            (165.0, 0.328),
+            (225.0, 0.392),
+            (285.0, 0.456),
+            (345.0, 0.52),
+        ] {
+            let a = deg.to_radians();
+            let (s, c) = a.sin_cos();
+            // The plane of the shaft's face, which is its twelve sides' apothem out.
+            let out = 0.42 * (PI / 12.0).cos();
+            let [x, y, z] = b.point_at([0.5 + out * s, yc - 0.0275, 0.5 + out * c]);
+            let across = [0.075 * b.width() * c, 0.0, -0.075 * b.width() * s];
+            let frame = FaceFrame {
+                o: [x - 0.5 * across[0], y, z - 0.5 * across[2]],
+                u: across,
+                v: [0.0, 0.055 * b.height(), 0.0],
+            };
+            let pane = rect([0.0, 1.0], [0.0, 1.0]);
+            m.try_decal(budget, &frame, 0.02, &pane, swatch::GLASS);
+        }
     }
 
     // 7. String course band round the shaft.
