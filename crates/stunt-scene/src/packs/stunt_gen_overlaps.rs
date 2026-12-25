@@ -1,0 +1,322 @@
+//! Gate on overlapping faces in the committed stunt-gen pack (#3522): two faces of different
+//! colours in the same place, which flicker because neither is in front.
+//!
+//! A pair counts when its faces look the same way, lie within [`PLANE_TOLERANCE`] of one plane,
+//! differ in colour, overlap by more than [`MIN_AREA`], and can be seen: of [`RAYS`] rays from
+//! the middle of the overlap, at least one that is level or rising leaves the model.
+//! Faces looking down are skipped.
+//!
+//! What it cannot find:
+//! - overlaps in one colour, which can still shade differently;
+//! - faces nearly but not quite in one plane, which flicker at a distance;
+//! - faces that cross at a shallow angle;
+//! - faces seen only from below;
+//! - an overlap whose middle is hidden while its edge shows;
+//! - a face whose colour differs only at its second or third corner.
+//!
+//! `data/open/rules/coplanar-overlaps.toml` lists the rows that had a visible overlap when the
+//! gate was added, each with its area in square metres. The list only shrinks: fix the recipe
+//! instead of adding a row or raising an area.
+
+use std::collections::BTreeMap;
+
+use crate::test_support::workspace_root;
+use stunt_core::world::OpenModelMesh;
+
+use super::stunt_gen_gates::stunt_gen_models;
+
+/// How far apart, in metres, two faces may lie and still be in one plane.
+const PLANE_TOLERANCE: f64 = 1e-4;
+/// The least overlap of one pair of faces that counts, in square metres (10 cm²).
+const MIN_AREA: f64 = 1e-3;
+/// How many directions are tried from an overlap to see whether it shows.
+const RAYS: u32 = 96;
+/// How far over its listed area a row may measure, in square metres, so that rounding and the
+/// platform's arithmetic cannot fail an unchanged row.
+const AREA_SLACK: f64 = 1e-3;
+
+type Point = [f64; 3];
+
+fn sub(a: Point, b: Point) -> Point {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn cross(u: Point, v: Point) -> Point {
+    [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ]
+}
+
+fn dot(a: Point, b: Point) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// The signed area of polygon `p`, positive when it turns anticlockwise.
+fn area(p: &[[f64; 2]]) -> f64 {
+    (0..p.len())
+        .map(|i| {
+            let (a, b) = (p[i], p[(i + 1) % p.len()]);
+            a[0] * b[1] - a[1] * b[0]
+        })
+        .sum::<f64>()
+        / 2.0
+}
+
+/// The part of convex polygon `polygon` left of the line from `a` to `b`.
+fn clip(polygon: &[[f64; 2]], a: [f64; 2], b: [f64; 2]) -> Vec<[f64; 2]> {
+    let side = |p: [f64; 2]| (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    let mut out = Vec::new();
+    for i in 0..polygon.len() {
+        let (p, q) = (polygon[i], polygon[(i + 1) % polygon.len()]);
+        let (from, to) = (side(p), side(q));
+        if from >= 0.0 {
+            out.push(p);
+        }
+        if (from >= 0.0) != (to >= 0.0) {
+            let t = from / (from - to);
+            out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+        }
+    }
+    out
+}
+
+/// Whether the ray from `origin` along `direction` meets `triangle`, from either side.
+fn hits(origin: Point, direction: Point, triangle: &[Point; 3]) -> bool {
+    let (e1, e2) = (sub(triangle[1], triangle[0]), sub(triangle[2], triangle[0]));
+    let p = cross(direction, e2);
+    let det = dot(e1, p);
+    if det.abs() < 1e-12 {
+        return false;
+    }
+    let from = sub(origin, triangle[0]);
+    let u = dot(from, p) / det;
+    let q = cross(from, e1);
+    let v = dot(direction, q) / det;
+    u >= 0.0 && v >= 0.0 && u + v <= 1.0 && dot(e2, q) / det > 1e-6
+}
+
+/// [`RAYS`] directions spread evenly over the sphere.
+fn ray_directions() -> Vec<Point> {
+    (0..RAYS)
+        .map(|i| {
+            let y = 1.0 - 2.0 * (f64::from(i) + 0.5) / f64::from(RAYS);
+            let flat = (1.0 - y * y).sqrt();
+            let turn = f64::from(i) * 2.399_963;
+            [flat * turn.cos(), y, flat * turn.sin()]
+        })
+        .collect()
+}
+
+struct Face {
+    corners: [Point; 3],
+    normal: Point,
+    offset: f64,
+    colour: [u8; 3],
+}
+
+/// The overlap of `a` and `b`, two faces of one plane: its area and the middle of it.
+fn overlap(a: &Face, b: &Face) -> Option<(f64, Point)> {
+    let n = a.normal;
+    // Project along the normal's longest axis.
+    let k = (0..3)
+        .max_by(|&x, &y| n[x].abs().total_cmp(&n[y].abs()))
+        .unwrap_or(1);
+    let (u, v) = ((k + 1) % 3, (k + 2) % 3);
+    let flat = |f: &Face| {
+        let mut p: Vec<[f64; 2]> = f.corners.iter().map(|c| [c[u], c[v]]).collect();
+        if area(&p) < 0.0 {
+            p.reverse();
+        }
+        p
+    };
+    let (mut shared, cutter) = (flat(a), flat(b));
+    for edge in 0..3 {
+        shared = clip(&shared, cutter[edge], cutter[(edge + 1) % 3]);
+        if shared.len() < 3 {
+            return None;
+        }
+    }
+    let size = area(&shared) / n[k].abs();
+    let corners = f64::from(u32::try_from(shared.len()).ok()?);
+    let mut middle = [0.0; 3];
+    middle[u] = shared.iter().map(|p| p[0]).sum::<f64>() / corners;
+    middle[v] = shared.iter().map(|p| p[1]).sum::<f64>() / corners;
+    middle[k] = (a.offset - n[u] * middle[u] - n[v] * middle[v]) / n[k];
+    Some((size, middle))
+}
+
+/// The total area of `mesh`'s visible overlapping pairs, in square metres.
+fn visible_overlap(mesh: &OpenModelMesh, directions: &[Point]) -> f64 {
+    let mut all = Vec::new();
+    let mut faces = Vec::new();
+    for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+        let corners = corners.map(|p| p.map(f64::from));
+        all.push(corners);
+        let normal = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
+        let length = dot(normal, normal).sqrt();
+        if length < 1e-9 {
+            continue;
+        }
+        let normal = normal.map(|x| x / length);
+        if normal[1] < -0.9 {
+            continue;
+        }
+        faces.push(Face {
+            corners,
+            normal,
+            offset: dot(normal, corners[0]),
+            colour: mesh.corner_colours[index][0],
+        });
+    }
+    faces.sort_by(|a, b| a.offset.total_cmp(&b.offset));
+    let mut total = 0.0;
+    for (i, a) in faces.iter().enumerate() {
+        // The margin covers two nearly equal normals measured far from the origin; the plane
+        // test below is the exact one.
+        for b in faces[i + 1..]
+            .iter()
+            .take_while(|b| b.offset - a.offset <= 10.0 * PLANE_TOLERANCE)
+        {
+            if a.colour == b.colour
+                || dot(a.normal, b.normal) < 0.999_999
+                || dot(a.normal, sub(b.corners[0], a.corners[0])).abs() > PLANE_TOLERANCE
+            {
+                continue;
+            }
+            let Some((size, middle)) = overlap(a, b) else {
+                continue;
+            };
+            if size <= MIN_AREA {
+                continue;
+            }
+            let origin = [0, 1, 2].map(|x| middle[x] + a.normal[x] * 5e-4);
+            let shows = directions.iter().any(|&d| {
+                d[1] >= -0.05 && dot(d, a.normal) > 0.15 && !all.iter().any(|t| hits(origin, d, t))
+            });
+            if shows {
+                total += size;
+            }
+        }
+    }
+    total
+}
+
+/// Why the `found` overlap areas by row id break the `listed` ones.
+fn list_failures(listed: &BTreeMap<u16, f64>, found: &BTreeMap<u16, f64>) -> Vec<String> {
+    let mut failures = Vec::new();
+    for (&id, &area) in found {
+        match listed.get(&id) {
+            None => failures.push(format!(
+                "prop {id:#06X}: {area:.3} m^2 of faces of two colours in one place; move or \
+                 cut one of them"
+            )),
+            Some(&most) if area > most + AREA_SLACK => failures.push(format!(
+                "prop {id:#06X}: {area:.3} m^2 of overlapping faces, over the {most:.3} listed"
+            )),
+            Some(_) => {}
+        }
+    }
+    for &id in listed.keys() {
+        if !found.contains_key(&id) {
+            failures.push(format!(
+                "prop {id:#06X} has no visible overlap now: take its line off the list"
+            ));
+        }
+    }
+    failures
+}
+
+fn listed_rows() -> BTreeMap<u16, f64> {
+    let path = workspace_root().join("data/open/rules/coplanar-overlaps.toml");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let table: toml::Table = text
+        .parse()
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    table
+        .iter()
+        .map(|(key, value)| {
+            let id = key
+                .strip_prefix("0x")
+                .and_then(|hex| u16::from_str_radix(hex, 16).ok())
+                .unwrap_or_else(|| panic!("{key} is not a prop id"));
+            let area = value
+                .as_float()
+                .unwrap_or_else(|| panic!("{key} has no area"));
+            (id, area)
+        })
+        .collect()
+}
+
+#[test]
+fn no_new_or_larger_overlapping_faces() {
+    let directions = ray_directions();
+    let found: BTreeMap<u16, f64> = stunt_gen_models()
+        .into_iter()
+        .filter_map(|(prop, _, mesh)| {
+            let area = visible_overlap(&mesh.fitted(prop.min, prop.max), &directions);
+            (area > 0.0).then_some((prop.id, area))
+        })
+        .collect();
+    let failures = list_failures(&listed_rows(), &found);
+    assert!(
+        failures.is_empty(),
+        "{}\n\nThe rows as measured:\n{}",
+        failures.join("\n"),
+        found
+            .iter()
+            .map(|(id, area)| format!("0x{id:04X} = {area:.3}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}
+
+/// A level 1 m square at height `y` facing up, of one colour.
+fn square(y: f32, colour: [u8; 3]) -> OpenModelMesh {
+    let [a, b, c, d] = [[0.0, y, 0.0], [0.0, y, 1.0], [1.0, y, 1.0], [1.0, y, 0.0]];
+    OpenModelMesh {
+        triangles: vec![([a, b, c], 0), ([a, c, d], 0)],
+        corner_colours: vec![[colour; 3]; 2],
+        ..OpenModelMesh::default()
+    }
+}
+
+#[test]
+fn only_a_visible_overlap_of_two_colours_in_one_plane_counts() {
+    let directions = ray_directions();
+    let (red, blue) = ([255, 0, 0], [0, 0, 255]);
+    let both = |y: f32, colour: [u8; 3]| {
+        let mut mesh = square(0.0, red);
+        let over = square(y, colour);
+        mesh.triangles.extend(over.triangles);
+        mesh.corner_colours.extend(over.corner_colours);
+        mesh
+    };
+    let area = visible_overlap(&both(0.0, blue), &directions);
+    assert!((area - 1.0).abs() < 1e-6, "{area}");
+    assert!(visible_overlap(&both(0.0, red), &directions) < 1e-9);
+    assert!(visible_overlap(&both(0.001, blue), &directions) < 1e-9);
+    // A wide lid just above hides the pair from every ray.
+    let mut covered = both(0.0, blue);
+    let [a, b, c, d] = [
+        [-50.0, 0.1, -50.0],
+        [-50.0, 0.1, 50.0],
+        [50.0, 0.1, 50.0],
+        [50.0, 0.1, -50.0],
+    ];
+    covered.triangles.extend([([a, b, c], 0), ([a, c, d], 0)]);
+    covered.corner_colours.extend([[red; 3]; 2]);
+    assert!(visible_overlap(&covered, &directions) < 1e-9);
+}
+
+#[test]
+fn the_overlap_list_rejects_new_worse_and_clean_rows() {
+    let rows = |all: &[(u16, f64)]| all.iter().copied().collect::<BTreeMap<_, _>>();
+    let listed = rows(&[(1, 0.5)]);
+    assert!(list_failures(&listed, &rows(&[(1, 0.5)])).is_empty());
+    assert!(list_failures(&listed, &rows(&[(1, 0.2)])).is_empty());
+    for found in [rows(&[(1, 0.6)]), rows(&[(1, 0.5), (2, 0.1)]), rows(&[])] {
+        assert_eq!(list_failures(&listed, &found).len(), 1, "{found:?}");
+    }
+}
