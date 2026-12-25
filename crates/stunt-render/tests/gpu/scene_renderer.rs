@@ -933,7 +933,11 @@ fn low_eye_scene(ground: SodModelIr) -> FilmScene {
         }],
         Vec::new(),
     );
-    FilmScene::new(timeline, HashMap::from([(SHAPE_ID, ground)]), None)
+    FilmScene::new(
+        timeline,
+        HashMap::from([(SHAPE_ID, common::as_decoded(ground))]),
+        None,
+    )
 }
 
 /// A page's width and height in pixels.

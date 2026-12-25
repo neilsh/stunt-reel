@@ -131,8 +131,9 @@ fn snap_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
 // segment then covers one pixel per row and a shallow one one pixel per column, end pixels
 // included, as PLAYONE's inclusive spans draw a two-vertex polygon
 // (research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices). Depth stays the endpoint's,
-// except in the modern look (`modern.raster.z`), where it follows the line out to the moved end
-// and a hair toward the eye, so that an outline is in front of the fill it borders (#3573).
+// except in the modern look (`modern.raster.z`) and for an actor of our own shape
+// (`model.layer.w`), where it follows the line out to the moved end and a hair toward the eye,
+// so that an outline is in front of the fill it borders (#3573).
 fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     // The screen direction toward `other`, times clip.w squared (positive), so it holds while
     // `other` is behind the eye; in half-pixel units on each axis.
@@ -161,7 +162,8 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     }
     var z = clip.z;
     // An end in front of the near plane keeps its depth, so that it is clipped there.
-    if (modern.raster.z != 0.0 && clip.w > 0.0 && other.w > 0.0
+    if ((modern.raster.z != 0.0 || (model.layer.w != 0u && model.layer.y == 0u))
+        && clip.w > 0.0 && other.w > 0.0
         && clip.z <= clip.w && other.z <= other.w) {
         if (!one_pixel) {
             // Depth over w is linear on the screen, and the end moves one half pixel.
@@ -176,7 +178,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
-    layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image, in the modern look 1 + its cel's slot in `sprite_cels`
+    layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image or, in the parity look, an actor of our own shape; in the modern look 1 + its cel's slot in `sprite_cels`
     cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits; z: nonzero for a shape drawn without fog or haze (backdrop.rs)
 };
 
@@ -256,7 +258,9 @@ struct VertexOutput {
     // section 6). A flat polygon has one index at every vertex, so it is unchanged.
     @location(3) @interpolate(linear) shade: f32,
     // `shade * w` and `w` at the vertex, both interpolated perspective-correct: their ratio is
-    // the screen-space linear interpolation of `shade` (`fragment_index`).
+    // the screen-space linear interpolation of `shade` (`fragment_index`). For a Gouraud face
+    // of our own shape drawn as an actor they are `shade` and 1, so the ratio is `shade`
+    // interpolated in perspective (`drawn_index`).
     @location(4) @interpolate(perspective) shade_w: f32,
     @location(5) @interpolate(perspective) w: f32,
     // The shape word of the pixel: a world prop vertex's own (`VertexInput::prop_shape`),
@@ -320,6 +324,16 @@ fn fragment_index(in: VertexOutput) -> u32 {
 // interpolate the fan.
 fn drawn_index(in: VertexOutput) -> u32 {
     if (in.gouraud != 0u) {
+        // An actor of our own shape (`ModelUniform` `layer.w`) is not walked: its 8.8 shade is
+        // interpolated in perspective (`vertex_output`) and floored. The added half of a
+        // shade's last bit keeps a whole shade from flooring to the index below.
+        if (model.layer.w != 0u) {
+            let shade = in.shade_w / in.w;
+            if (is_non_finite(shade)) {
+                return in.palette_index;
+            }
+            return u32(clamp(floor(shade + 1.0 / 512.0), 0.0, 255.0));
+        }
         let walked = gouraud_index(in.gouraud, in.pix);
         if (walked == OFF_SPAN) {
             discard;
@@ -660,8 +674,10 @@ fn playone_pixel(clip: vec4<f32>) -> vec2<f32> {
 // (`gouraud_index`). Any other such vertex, and a vertex behind the eye, keeps its own
 // projection, as does every vertex of an orthographic
 // view (shape views), whose clip w does not come from depth, every vertex of the viewer looks
-// (`unsnapped`), and every vertex of a blitted image (`model.layer.w`, an OP_ANIMATE sprite, which
-// PLAYONE blits from its corner with no projected vertex: research/playone-exe/sod-animate.md).
+// (`unsnapped`), and every vertex of a draw with `model.layer.w` set: a blitted image (an
+// OP_ANIMATE sprite, which PLAYONE blits from its corner with no projected vertex:
+// research/playone-exe/sod-animate.md) or an actor of our own shape, whose strokes are about a
+// 320x200 pixel wide and would collapse or double.
 fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f32> {
     if (clip.w <= 0.0 || camera.rotation_proj[3][3] != 0.0 || unsnapped() || model.layer.w != 0u) {
         return clip;
@@ -1125,6 +1141,12 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     let w = out.clip_position.w;
     out.shade_w = out.shade * w;
     out.w = w;
+    // An actor of our own shape shades a Gouraud face in perspective, as a face reaching
+    // behind the eye needs: there `shade_w / w` is `shade` itself, interpolated by depth.
+    if (out.gouraud != 0u && model.layer.w != 0u) {
+        out.shade_w = out.shade;
+        out.w = 1.0;
+    }
     out.layer = model.layer.x + in.attr.z;
     out.shape = select(model.layer.z, in.prop_shape, in.attr.z == SCENERY_PROP);
 

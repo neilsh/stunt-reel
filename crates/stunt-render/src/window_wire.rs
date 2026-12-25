@@ -165,6 +165,7 @@ impl WindowDecode {
         } = tables.model;
         let planned = PlannedWorld {
             model: GpuModel {
+                authored: false,
                 buffers: None,
                 vertex_count,
                 index_count,
