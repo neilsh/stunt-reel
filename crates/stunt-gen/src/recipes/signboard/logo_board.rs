@@ -240,18 +240,18 @@ fn pharmacy(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 }
 
 /// The wooden pestle: a tapered rod rising diagonally out of the bowl
-/// to a rounded knob at the top left.
+/// to a rounded knob at the top right.
 fn pestle(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let size = bounds.size();
     let wood = swatch::DARK_WOOD;
     let knob = ball(BallTier::Ring).fit(
-        at(bounds, [0.02, 0.88, 0.26]),
-        at(bounds, [0.14, 1.0, 0.74]),
+        at(bounds, [0.86, 0.88, 0.26]),
+        at(bounds, [0.98, 1.0, 0.74]),
     );
     m.try_add_solid(budget, knob, wood, Look::Flat);
-    let a = at(bounds, [0.41, 0.62, 0.5]);
-    let mid = at(bounds, [0.25, 0.775, 0.5]);
-    let b = at(bounds, [0.10, 0.92, 0.5]);
+    let a = at(bounds, [0.59, 0.62, 0.5]);
+    let mid = at(bounds, [0.75, 0.775, 0.5]);
+    let b = at(bounds, [0.90, 0.92, 0.5]);
     let [ax, ay, _] = a;
     let [bx, by, _] = b;
     let (dx, dy) = (bx - ax, by - ay);

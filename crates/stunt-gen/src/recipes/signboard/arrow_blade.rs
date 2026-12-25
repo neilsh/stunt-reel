@@ -1,5 +1,5 @@
 //! Tall American roadside blade signs (#3449): a motel bed, a diner plate, a filling
-//! station's tiles and a hotel board, each read from both faces.
+//! station's price sign and a hotel board, each read from both faces.
 
 use crate::prelude::*;
 use crate::solid::taper_box;
@@ -8,8 +8,6 @@ use super::{Style, add_box, at, paint_z};
 
 /// The motel board's purple.
 const MOTEL_PURPLE: Colour = Colour::rgb(120, 90, 160);
-/// The filling-station tiles' teal-green.
-const TEAL: Colour = Colour::rgb(72, 150, 70);
 
 /// Builds the `style` of this kind into `m`.
 pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model, style: Style) {
@@ -272,113 +270,74 @@ fn fork(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     mark_pair(bounds, budget, m, &knife, [0.70, 0.30], 0.40, swatch::BLACK);
 }
 
-/// The filling station's blade: the footing, the slanted dark-red blade and the first
-/// gold-bordered tile span the box, then the other tiles with their pictograms and the
-/// stripe down the blade's left, on both reading faces.
+/// The filling station's sign: the footing and pole, an orange roundel on top, a black price
+/// board under it and an orange strip below, with a fuel pump and three prices on both faces.
 fn pump(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    footing(bounds, budget, m, 0.62, 0.09);
+    footing(bounds, budget, m, 0.50, 0.10);
     plate(
         bounds,
         budget,
         m,
-        &[
-            [0.0, 0.40],
-            [0.64, 0.40],
-            [0.72, 0.48],
-            [0.72, 0.88],
-            [0.0, 1.0],
-        ],
-        [0.38, 0.62],
-        swatch::DARK_RED,
+        &disc(0.50, 0.875, 0.50, 0.125),
+        [0.30, 0.70],
+        swatch::SIGNAL_ORANGE,
+    );
+    plate(
+        bounds,
+        budget,
+        m,
+        &rect([0.06, 0.94], [0.50, 0.70]),
+        [0.32, 0.68],
+        swatch::BLACK,
     );
     add_box(
         m,
         budget,
-        at(bounds, [0.57, 0.02, 0.42]),
-        at(bounds, [0.67, 0.42, 0.58]),
+        at(bounds, [0.43, 0.02, 0.42]),
+        at(bounds, [0.57, 0.78, 0.58]),
         swatch::CHROME,
     );
-    for y in [[0.78f32, 0.96], [0.60, 0.77], [0.42, 0.59]] {
-        let [y0, y1] = y;
-        add_box(
-            m,
-            budget,
-            at(bounds, [0.55, y0, 0.32]),
-            at(bounds, [1.0, y1, 0.68]),
-            swatch::GOLD,
-        );
-        let inner = [0.575, 0.975];
-        let frame = [y0 + 0.025, y1 - 0.025];
-        mark_pair(
-            bounds,
-            budget,
-            m,
-            &rect(inner, frame),
-            [0.68, 0.32],
-            0.775,
-            TEAL,
-        );
-    }
-    // The white stripe down the blade's left, inside the tiles' reach.
-    mark_pair(
+    plate(
         bounds,
         budget,
         m,
-        &rect([0.04, 0.08], [0.46, 0.92]),
-        [0.62, 0.38],
-        0.06,
-        swatch::WHITE,
+        &rect([0.14, 0.86], [0.41, 0.465]),
+        [0.34, 0.66],
+        swatch::SIGNAL_ORANGE,
     );
-    // The top tile's fuel pump: body, top, hose down its right side and a base, with a
-    // teal screen painted over the white.
+    let roundel = [0.70, 0.30];
+    let face = disc(0.50, 0.875, 0.40, 0.10);
+    mark_pair(bounds, budget, m, &face, roundel, 0.5, swatch::WHITE);
+    // The fuel pump: body, top, base, and the hose down its right side.
     for (x, y) in [
-        ([0.667, 0.811], [0.815, 0.905]),
-        ([0.649, 0.829], [0.895, 0.915]),
-        ([0.847, 0.883], [0.83, 0.90]),
-        ([0.811, 0.883], [0.815, 0.835]),
-        ([0.640, 0.892], [0.805, 0.82]),
+        ([0.30, 0.58], [0.822, 0.915]),
+        ([0.27, 0.61], [0.915, 0.928]),
+        ([0.27, 0.61], [0.810, 0.822]),
+        ([0.58, 0.72], [0.840, 0.852]),
+        ([0.67, 0.72], [0.852, 0.910]),
     ] {
-        mark_pair(
-            bounds,
-            budget,
-            m,
-            &rect(x, y),
-            [0.68, 0.32],
-            0.775,
-            swatch::WHITE,
-        );
+        mark_pair(bounds, budget, m, &rect(x, y), roundel, 0.5, swatch::BLACK);
     }
-    mark_pair(
-        bounds,
-        budget,
-        m,
-        &rect([0.629, 0.791], [0.87, 0.895]),
-        [0.68, 0.32],
-        0.775,
-        TEAL,
-    );
-    // The middle tile's drop.
-    let drop = [
-        [0.775, 0.75],
-        [0.820, 0.71],
-        [0.847, 0.675],
-        [0.820, 0.645],
-        [0.775, 0.635],
-        [0.730, 0.645],
-        [0.703, 0.675],
-        [0.730, 0.71],
-    ];
-    mark_pair(bounds, budget, m, &drop, [0.68, 0.32], 0.775, swatch::WHITE);
-    // The bottom tile's five-pointed star.
-    mark_pair(
-        bounds,
-        budget,
-        m,
-        &star(0.775, 0.505, 0.11, 0.06),
-        [0.68, 0.32],
-        0.775,
-        swatch::WHITE,
-    );
+    let screen = rect([0.35, 0.53], [0.875, 0.902]);
+    mark_pair(bounds, budget, m, &screen, roundel, 0.5, swatch::WHITE);
+    // A grade square and a price bar a row.
+    for (y, grade) in [
+        (0.635, swatch::GREEN),
+        (0.575, swatch::YELLOW),
+        (0.515, swatch::RED),
+    ] {
+        for (x, colour) in [([0.14, 0.30], grade), ([0.38, 0.86], swatch::WHITE)] {
+            mark_pair(
+                bounds,
+                budget,
+                m,
+                &rect(x, [y, y + 0.045]),
+                [0.68, 0.32],
+                0.5,
+                colour,
+            );
+        }
+    }
 }
 
 /// The hotel sign: the grass pad, two posts and a tall dark-red board with a domed top under a

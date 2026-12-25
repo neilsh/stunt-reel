@@ -99,7 +99,7 @@ pub enum Style {
     Bed,
     /// A diner's round plate sign with a chef's hat, cutlery and chevrons.
     Fork,
-    /// A filling station's blade with square tiles.
+    /// A filling station's roundel over a price board.
     Pump,
     /// A hotel's domed board on two posts, crossed by a banner.
     Inn,
