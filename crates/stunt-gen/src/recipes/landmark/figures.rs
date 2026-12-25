@@ -1,6 +1,7 @@
 //! The models of the landmark kinds.
 
 use crate::parts::cable::strut;
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::{Caps, taper_box};
 
@@ -23,10 +24,9 @@ pub(super) fn add_taper(
     hi: [f32; 3],
     insets: [f32; 4],
     colour: Colour,
-) {
-    if let Some(piece) = part(b, lo, hi) {
-        add(m, budget, taper_box(insets, true).fit_box(piece), colour);
-    }
+) -> bool {
+    part(b, lo, hi)
+        .is_some_and(|piece| add(m, budget, taper_box(insets, true).fit_box(piece), colour))
 }
 
 /// Adds the silhouette `outline` (`[y, z]` shares of `b`, in order) extruded across the shares
@@ -38,10 +38,8 @@ pub(super) fn add_side(
     outline: &[[f32; 2]],
     x: [f32; 2],
     colour: Colour,
-) {
-    if let Some(solid) = Solid::plate(b, Axis::X, outline, x) {
-        add(m, budget, solid, colour);
-    }
+) -> bool {
+    Solid::plate(b, Axis::X, outline, x).is_some_and(|solid| add(m, budget, solid, colour))
 }
 
 /// Adds the front-facing polygon `outline` (`[x, y]` shares of `b`, in order) as a slab from
@@ -53,31 +51,22 @@ pub(super) fn add_front(
     outline: &[[f32; 2]],
     z: [f32; 2],
     colour: Colour,
-) {
-    if let Some(solid) = Solid::plate(b, Axis::Z, outline, z) {
-        add(m, budget, solid, colour);
-    }
+) -> bool {
+    Solid::plate(b, Axis::Z, outline, z)
+        .is_some_and(|solid| m.try_add_solid(budget, solid, colour, Look::Flat))
 }
 
-/// Adds an arched slab `w` by `h` shares of the box width and height, standing at the share
-/// `at` (`x`, `y`) of `b`, from the `z` share `z[0]` to `z[1]`, when `budget` can pay.
-pub(super) fn add_arch(
-    m: &mut Model,
-    budget: &mut Budget,
-    b: Box3,
-    at: [f32; 2],
-    size: [f32; 2],
-    z: [f32; 2],
-    colour: Colour,
-) {
-    let (w, h) = (size[0] * b.width(), size[1] * b.height());
-    let foot = b.point_at([at[0], at[1], 0.0]);
-    let span = b.point_at([0.0, 0.0, z[0]])[2]..b.point_at([0.0, 0.0, z[1]])[2];
-    if let Ok(profile) = Profile::arch(w, h, 0.55 * h, 2)
-        && let Ok(solid) = Solid::extrude(&profile, Axis::Z, span, Caps::Both)
-    {
-        add(m, budget, solid.translate([foot[0], foot[1], 0.0]), colour);
-    }
+/// The ring of an arched doorway `w` wide and `h` high, its foot's middle at `(x, y)`: a
+/// rectangle under an arch that rises over the upper 0.45 of its height.
+fn arch_ring(x: f32, y: f32, w: f32, h: f32) -> [[f32; 2]; 5] {
+    let (half, spring) = (0.5 * w, 0.55 * h);
+    [
+        [x - half, y],
+        [x + half, y],
+        [x + half, y + spring],
+        [x, y + h],
+        [x - half, y + spring],
+    ]
 }
 
 /// The Bulldog Cafe in `b`, facing `+z`, after the replica at the Idle Hour café: a white bulldog
@@ -93,30 +82,30 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         &[
-            [0.03, 0.0],
-            [0.03, 0.84],
-            [0.68, 0.84],
-            [0.66, 0.60],
-            [0.50, 0.34],
-            [0.40, 0.16],
-            [0.22, 0.0],
+            [0.00, 0.0],
+            [0.00, 0.84],
+            [0.67, 0.84],
+            [0.649, 0.60],
+            [0.485, 0.34],
+            [0.381, 0.16],
+            [0.196, 0.0],
         ],
-        [0.20, 0.80],
+        [0.176, 0.882],
         coat,
     );
-    add_front(
+    let chest = add_front(
         m,
         budget,
         b,
         &[
-            [0.10, 0.03],
-            [0.10, 0.30],
-            [0.16, 0.50],
-            [0.28, 0.62],
-            [0.72, 0.62],
-            [0.84, 0.50],
-            [0.90, 0.30],
-            [0.90, 0.03],
+            [0.059, 0.00],
+            [0.059, 0.278],
+            [0.129, 0.485],
+            [0.271, 0.608],
+            [0.788, 0.608],
+            [0.929, 0.485],
+            [1.00, 0.278],
+            [1.00, 0.00],
         ],
         [0.52, 0.84],
         coat,
@@ -126,142 +115,128 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         &[
-            [0.32, 0.84],
-            [0.68, 0.84],
-            [0.80, 0.77],
-            [0.80, 0.59],
-            [0.68, 0.34],
-            [0.60, 0.26],
-            [0.40, 0.26],
-            [0.32, 0.34],
-            [0.20, 0.59],
-            [0.20, 0.77],
+            [0.319, 0.835],
+            [0.741, 0.835],
+            [0.882, 0.763],
+            [0.882, 0.577],
+            [0.741, 0.32],
+            [0.647, 0.237],
+            [0.412, 0.237],
+            [0.319, 0.32],
+            [0.176, 0.577],
+            [0.176, 0.763],
         ],
         [0.54, 0.84],
         coat,
     );
     // The face: a wedge whose brow slopes forward into the snout.
-    add_side(
+    let face = add_side(
         m,
         budget,
         b,
         &[
-            [0.84, 0.70],
-            [0.84, 0.78],
-            [0.78, 0.88],
-            [0.74, 0.93],
-            [0.40, 0.93],
-            [0.28, 0.88],
-            [0.26, 0.80],
-            [0.30, 0.70],
+            [0.835, 0.70],
+            [0.835, 0.78],
+            [0.773, 0.88],
+            [0.732, 0.93],
+            [0.381, 0.93],
+            [0.258, 0.88],
+            [0.237, 0.80],
+            [0.278, 0.70],
         ],
-        [0.26, 0.74],
+        [0.247, 0.812],
         coat,
     );
-    add_box(
+    let muzzle = add_box(
         m,
         budget,
         b,
-        [0.36, 0.32, 0.92],
-        [0.64, 0.50, 0.975],
+        [0.365, 0.299, 0.92],
+        [0.694, 0.485, 0.975],
         coat.lighter(0.15),
     );
-    add_front(
-        m,
-        budget,
-        b,
-        &[
-            [0.30, 0.38],
-            [0.36, 0.43],
-            [0.47, 0.45],
-            [0.53, 0.45],
-            [0.64, 0.43],
-            [0.70, 0.38],
-            [0.70, 0.28],
-            [0.66, 0.28],
-            [0.65, 0.36],
-            [0.60, 0.405],
-            [0.53, 0.42],
-            [0.47, 0.42],
-            [0.40, 0.405],
-            [0.35, 0.36],
-            [0.34, 0.28],
-            [0.30, 0.28],
-        ],
-        [0.975, 0.985],
-        swatch::GLASS,
-    );
-    add_front(
-        m,
-        budget,
-        b,
-        &[[0.41, 0.53], [0.59, 0.53], [0.55, 0.45], [0.45, 0.45]],
-        [0.985, 0.997],
-        swatch::BLACK,
-    );
-    for cx in [0.36f32, 0.64] {
-        let nudge = 0.015 * (0.5 - cx).signum();
-        for (half, z, colour) in [
-            ([0.095, 0.085], [0.94, 0.952], MASK),
-            ([0.062, 0.055], [0.952, 0.964], swatch::WHITE),
-            ([0.034, 0.03], [0.964, 0.976], swatch::BLACK),
-        ] {
-            let dx = if colour == swatch::BLACK { nudge } else { 0.0 };
-            add_box(
-                m,
-                budget,
-                b,
-                [cx + dx - half[0], 0.63 - half[1], z[0]],
-                [cx + dx + half[0], 0.63 + half[1], z[1]],
-                colour,
-            );
+    // The thin mouth line with its drooping corners, and the nose: raised, since the line
+    // runs across the muzzle and the face behind it, and the nose stands over the muzzle's top.
+    if muzzle {
+        let mouth = [
+            [0.294, 0.361],
+            [0.365, 0.412],
+            [0.494, 0.433],
+            [0.565, 0.433],
+            [0.694, 0.412],
+            [0.765, 0.361],
+            [0.765, 0.258],
+            [0.718, 0.258],
+            [0.706, 0.34],
+            [0.647, 0.387],
+            [0.565, 0.402],
+            [0.494, 0.402],
+            [0.412, 0.387],
+            [0.353, 0.34],
+            [0.341, 0.258],
+            [0.294, 0.258],
+        ];
+        add_front(m, budget, b, &mouth, [0.975, 0.985], swatch::GLASS);
+        let nose = [
+            [0.424, 0.515],
+            [0.635, 0.515],
+            [0.588, 0.433],
+            [0.471, 0.433],
+        ];
+        add_front(m, budget, b, &nose, [0.985, 0.997], swatch::BLACK);
+    }
+    if face {
+        // The ringed square eyes and their glints.
+        for (cx, glint) in [(0.365f32, 0.341), (0.694, 0.671)] {
+            let nudge = 0.018 * (0.529 - cx).signum();
+            for (half, colour) in [
+                ([0.112, 0.088], MASK),
+                ([0.073, 0.057], swatch::WHITE),
+                ([0.04, 0.031], swatch::BLACK),
+            ] {
+                let dx = if colour == swatch::BLACK { nudge } else { 0.0 };
+                let eye = rect(
+                    [cx + dx - half[0], cx + dx + half[0]],
+                    [0.619 - half[1], 0.619 + half[1]],
+                );
+                mark(b, On::Front(0.93), 0.004, &eye, colour).lay(m, budget);
+            }
+            let glint = rect([glint, glint + 0.053], [0.67, 0.706]);
+            mark(b, On::Front(0.93), 0.004, &glint, swatch::WHITE).lay(m, budget);
         }
     }
     for flip in [-1.0f32, 1.0] {
-        let x = |dx: f32| 0.5 + flip * dx;
-        add_front(
-            m,
-            budget,
-            b,
-            &[[x(0.31), 0.76], [x(0.22), 1.0], [x(0.09), 0.76]],
-            [0.64, 0.76],
-            coat.darker(0.12),
-        );
-        add_front(
-            m,
-            budget,
-            b,
-            &[[x(0.27), 0.78], [x(0.22), 0.96], [x(0.14), 0.78]],
-            [0.76, 0.78],
-            swatch::BLACK,
-        );
+        let x = |dx: f32| 0.529 + flip * dx;
+        let ear = [[x(0.365), 0.753], [x(0.259), 1.00], [x(0.106), 0.753]];
+        if add_front(m, budget, b, &ear, [0.64, 0.76], coat.darker(0.12)) {
+            let inner = [[x(0.319), 0.773], [x(0.259), 0.959], [x(0.165), 0.773]];
+            mark(b, On::Front(0.76), 0.004, &inner, swatch::BLACK).lay(m, budget);
+        }
     }
-    add_arch(
-        m,
-        budget,
-        b,
-        [0.5, 0.03],
-        [0.32, 0.31],
-        [0.84, 0.855],
-        swatch::GREEN,
-    );
-    add_arch(
-        m,
-        budget,
-        b,
-        [0.5, 0.05],
-        [0.22, 0.24],
-        [0.855, 0.866],
-        swatch::GLASS,
-    );
-    for (lo, hi) in [(0.14, 0.30), (0.70, 0.86)] {
-        add_box(m, budget, b, [lo, 0.03, 0.76], [hi, 0.34, 0.86], coat);
+    if chest {
+        // The arched green door and its glazing, painted on the chest.
+        for (foot, [w, h], colour) in [
+            (0.0, [0.376, 0.32], swatch::GREEN),
+            (0.021, [0.259, 0.247], swatch::GLASS),
+        ] {
+            mark(
+                b,
+                On::Front(0.84),
+                0.004,
+                &arch_ring(0.529, foot, w, h),
+                colour,
+            )
+            .lay(m, budget);
+        }
+    }
+    for (lo, hi) in [(0.106, 0.294), (0.765, 0.953)] {
+        add_box(m, budget, b, [lo, 0.00, 0.76], [hi, 0.32, 0.86], coat);
         add_taper(
             m,
             budget,
             b,
-            [lo - 0.02, 0.03, 0.86],
-            [hi + 0.02, 0.13, 1.0],
+            [lo - 0.024, 0.00, 0.86],
+            [hi + 0.024, 0.103, 1.0],
             [0.12, 0.12, 0.0, 0.40],
             coat,
         );
@@ -270,34 +245,24 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.05, 0.62, 0.88],
-        [0.19, 0.86, 1.0],
+        [0.00, 0.608, 0.88],
+        [0.165, 0.856, 1.0],
         [0.10, 0.10, 0.0, 0.0],
         swatch::WOOD,
     );
     let (from, to) = (
-        b.point_at([0.12, 0.64, 0.95]),
-        b.point_at([0.30, 0.50, 0.95]),
+        b.point_at([0.082, 0.629, 0.95]),
+        b.point_at([0.294, 0.485, 0.95]),
     );
-    m.try_add(budget, strut(from, to, 0.04 * b.width(), swatch::WOOD));
-    for x in [0.21f32, 0.30, 0.67, 0.76] {
+    m.try_add(budget, strut(from, to, 0.047 * b.width(), swatch::WOOD));
+    for x in [0.188f32, 0.294, 0.729, 0.835] {
         add_box(
             m,
             budget,
             b,
-            [x, 0.125, 0.90],
-            [x + 0.012, 0.135, 1.0],
+            [x, 0.098, 0.90],
+            [x + 0.014, 0.108, 1.0],
             coat.darker(0.25),
-        );
-    }
-    for cx in [0.34f32, 0.62] {
-        add_box(
-            m,
-            budget,
-            b,
-            [cx, 0.68, 0.965],
-            [cx + 0.045, 0.715, 0.98],
-            swatch::WHITE,
         );
     }
 }
@@ -399,62 +364,59 @@ pub(super) fn devils_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn moai(b: Box3, budget: &mut Budget, m: &mut Model) {
     let tuff = swatch::ROCK;
-    add_side(
+    let head = add_side(
         m,
         budget,
         b,
         &[
-            [0.40, 0.28],
-            [0.92, 0.34],
-            [0.92, 0.64],
-            [0.86, 0.78],
-            [0.78, 0.74],
-            [0.60, 0.94],
-            [0.55, 0.80],
-            [0.50, 0.84],
-            [0.47, 0.78],
-            [0.42, 0.88],
-            [0.40, 0.62],
+            [0.40, 0.195],
+            [0.92, 0.268],
+            [0.92, 0.634],
+            [0.86, 0.805],
+            [0.78, 0.756],
+            [0.60, 1.00],
+            [0.55, 0.829],
+            [0.50, 0.878],
+            [0.47, 0.805],
+            [0.42, 0.927],
+            [0.40, 0.61],
         ],
-        [0.14, 0.86],
+        [0.109, 0.891],
         tuff,
     );
     add_taper(
         m,
         budget,
         b,
-        [0.04, 0.0, 0.12],
-        [0.96, 0.44, 0.88],
+        [0.0, 0.0, 0.0],
+        [1.0, 0.44, 0.927],
         [0.06, 0.06, 0.06, 0.06],
         tuff.darker(0.1),
     );
-    for cx in [0.30f32, 0.70] {
-        add_box(
-            m,
-            budget,
-            b,
-            [cx - 0.09, 0.745, 0.70],
-            [cx + 0.09, 0.80, 0.78],
-            tuff.darker(0.45),
-        );
+    if head {
+        // The deep eye sockets under the brow, painted on the face.
+        for cx in [0.283f32, 0.717] {
+            let socket = rect([cx - 0.098, cx + 0.098], [0.745, 0.80]);
+            mark(b, On::Front(0.805), 0.12, &socket, tuff.darker(0.45)).lay(m, budget);
+        }
     }
-    for (lo, hi) in [(0.07, 0.15), (0.85, 0.93)] {
+    for (lo, hi) in [(0.033, 0.12), (0.88, 0.967)] {
         add_box(
             m,
             budget,
             b,
-            [lo, 0.50, 0.40],
-            [hi, 0.80, 0.52],
+            [lo, 0.50, 0.341],
+            [hi, 0.80, 0.488],
             tuff.darker(0.1),
         );
     }
-    for (lo, hi) in [(0.10, 0.22), (0.78, 0.90)] {
+    for (lo, hi) in [(0.065, 0.196), (0.804, 0.935)] {
         add_box(
             m,
             budget,
             b,
-            [lo, 0.08, 0.83],
-            [hi, 0.34, 0.90],
+            [lo, 0.08, 0.866],
+            [hi, 0.34, 0.951],
             tuff.lighter(0.1),
         );
     }
@@ -462,8 +424,8 @@ pub(super) fn moai(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.30, 0.18, 0.86],
-        [0.70, 0.25, 0.93],
+        [0.283, 0.18, 0.902],
+        [0.717, 0.25, 0.988],
         tuff.lighter(0.1),
     );
     // The red scoria topknot.
@@ -471,8 +433,8 @@ pub(super) fn moai(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.20, 0.92, 0.30],
-        [0.80, 1.0, 0.66],
+        [0.174, 0.92, 0.22],
+        [0.826, 1.0, 0.659],
         swatch::DARK_RED,
     );
 }

@@ -707,13 +707,13 @@ mod tests {
         let want_hi = [0.2, TURBINE_SIZE[1], 0.9];
         for a in 0..3 {
             assert!(
-                (lo[a] - want_lo[a]).abs() < 1e-3,
+                (lo[a] - want_lo[a]).abs() < crate::decal::LIFT + 1e-3,
                 "axis {a} low {} want {}",
                 lo[a],
                 want_lo[a]
             );
             assert!(
-                (hi[a] - want_hi[a]).abs() < 1e-3,
+                (hi[a] - want_hi[a]).abs() < crate::decal::LIFT + 1e-3,
                 "axis {a} high {} want {}",
                 hi[a],
                 want_hi[a]

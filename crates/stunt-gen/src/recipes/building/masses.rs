@@ -4,9 +4,11 @@
 //! Each mass is a rectangle, octagon, fan or half-ellipse on the floor plan with its own roof (flat, gable, hip, shed, cone or barrel), walls painted with window
 //! strips or stripes, and on the front a door, a sign with lettering, an emblem or an awning.
 //!
-//! A design gives each mass's plan rectangle and height as box fractions on the 0.05 grid, read by
-//! eye; together they span the box, so the model fills it without stretching. Windows are paint
-//! on the wall faces, never geometry, and the budget decides between panes, strips and none.
+//! A design gives each mass's plan rectangle and height as box fractions read by eye, on the 0.05
+//! grid unless `fine_plan` says thousandths; together they span the box, so the model fills it
+//! without stretching.
+//! Windows are paint on the wall faces, never geometry, and the budget decides between panes,
+//! strips and none.
 //! It is not itself a [`Recipe`](crate::recipe::Recipe).
 
 #![expect(
@@ -205,6 +207,10 @@ pub struct BuildingParams {
     /// since the island draws the water beneath (#2565).
     #[serde(default)]
     pub open_under: bool,
+    /// The plan is given in thousandths of the box, not on the 0.05 grid: a design whose
+    /// proportions were written to fill its box exactly (#3587).
+    #[serde(default)]
+    pub fine_plan: bool,
 }
 
 impl BuildingParams {
@@ -218,6 +224,7 @@ impl BuildingParams {
             front,
             masses,
             open_under: false,
+            fine_plan: false,
         }
     }
 
@@ -402,7 +409,7 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                     wall,
                     roof: roof_colour,
                 };
-                out.push(trim::draw(trim, &placed, d.text));
+                trim::lay(&mut out, trim, &placed, d.text);
             }
             continue;
         }
@@ -629,9 +636,12 @@ fn roof_bands(b: &Bands) -> Vec<Patch> {
     }
 }
 
-/// Whether `v` sits on the 0.05 grid.
-fn on_grid(v: f32) -> bool {
-    ((v / GRID).round() * GRID - v).abs() < 1e-4
+/// The grid of a design with a [`BuildingParams::fine_plan`].
+const FINE_GRID: f32 = 0.001;
+
+/// Whether `v` sits on the grid of `step`.
+fn on_grid(v: f32, step: f32) -> bool {
+    ((v / step).round() * step - v).abs() < 1e-4
 }
 
 /// Why a masses design cannot be built.
@@ -710,7 +720,7 @@ impl std::fmt::Display for MassesError {
         match self {
             Self::MassCount { count, most } => write!(f, "{count} masses; give 1 to {most}"),
             Self::OffGrid { mass, value } => {
-                write!(f, "mass {mass}: {value} is off the {GRID} grid")
+                write!(f, "mass {mass}: {value} is off the plan grid")
             }
             Self::BoxOutside { mass, rect } => write!(
                 f,
@@ -757,7 +767,8 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), MassesE
     for (k, m) in p.masses.iter().enumerate() {
         let [x0, z0, x1, z1] = m.rect;
         let all = [x0, z0, x1, z1, m.h, m.y0];
-        if let Some(v) = all.iter().find(|v| !on_grid(**v)) {
+        let step = if p.fine_plan { FINE_GRID } else { GRID };
+        if let Some(v) = all.iter().find(|v| !on_grid(**v, step)) {
             return Err(MassesError::OffGrid { mass: k, value: *v });
         }
         if !(0.0..=1.0).contains(&x0)
