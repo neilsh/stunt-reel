@@ -70,7 +70,7 @@ seed = 0x0467
 params = { kind = "mound", cover = "brown" }
 
 [[recipe]]
-id = 0x3F1A                    # a ridged golf strip with a bunker wedge and a pond
+id = 0x3F1A                    # a ridged golf strip with a two-lobed bunker and a pond
 recipe = "hill"
 params = { kind = "golf_mound", layout = "ridge", cover = "fairway", features = ["bunker", "water"] }
 
@@ -90,6 +90,6 @@ recipe = "hill"
 params = { kind = "golf_mound", layout = "berm", cover = "fairway", features = ["bunker", "flag"] }
 
 [[recipe]]
-id = 0x4005                    # a park square: grass banks, trees, a marked square and a paved rim
+id = 0x4005                    # a park square: grass banks, trees, a round play circle and a paved rim
 recipe = "hill"
 params = { kind = "park_knoll", cover = "fairway", features = ["trees"] }

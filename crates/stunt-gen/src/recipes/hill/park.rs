@@ -1,27 +1,27 @@
-//! A square of park: grass banks with trees, a marked sports square and a paved rim.
+//! A square of park: grass banks with trees, a round play circle and a paved rim.
 
 use crate::parts::rock::{prism, surface};
 use crate::prelude::*;
 
 /// The box height the brief's metre heights are shares of.
 const DESIGN_H: f32 = 7.94;
-/// Flat lawn grass (#3f6d27); local, picked by eye like the two bank greens.
+/// Flat lawn grass; this and the greens and markings below are local, picked by eye for the park.
 const LAWN: Colour = Colour::hex(0x3f_6d_27);
 /// Grass of the west bank, lighter so its facets read apart.
 const WEST_BANK: Colour = Colour::hex(0x52_78_2a);
 /// Grass of the south bank, darker than the lawn.
 const SOUTH_BANK: Colour = Colour::hex(0x30_56_1c);
-/// Grey paving (#a89890) for the rim; local, the island palette draws it the blue-grey of our roads.
+/// Grey paving for the rim; the island palette draws it the blue-grey of our roads.
 const PAVE: Colour = Colour::hex(0xa8_98_90);
-/// Pale-yellow parking stripes (#d8c070) on the paving.
+/// Pale-yellow parking stripes on the paving.
 const STRIPE: Colour = Colour::hex(0xd8_c0_70);
-/// Brown dirt (#8a6a48) of the sports square.
-const DIRT_SQUARE: Colour = Colour::hex(0x8a_6a_48);
-/// Pale tan (#b89a6a) of the footpath.
+/// Brown dirt of the play circle.
+const PLAY_DIRT: Colour = Colour::hex(0x8a_6a_48);
+/// Pale tan of the footpath.
 const PATH: Colour = Colour::hex(0xb8_9a_6a);
-/// Red-brown (#9a4030) blooms at the middle of the flower bed.
+/// Red-brown blooms at the middle of the flower bed.
 const BLOOM: Colour = Colour::hex(0x9a_40_30);
-/// Dark blue (#1f3f7a) of the goal frame, not pure black.
+/// Dark blue of the goal frame, not pure black.
 const GOAL_BLUE: Colour = Colour::hex(0x1f_3f_7a);
 /// The flat lawn height in metres, lifted clear of the terrain under it.
 const FLAT_M: f32 = 0.08;
@@ -249,14 +249,14 @@ pub(super) fn draw(site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
         super::mark(b, &bed, colour, budget, m);
     }
     for (radius, colour) in [
-        (0.095, DIRT_SQUARE),
+        (0.095, PLAY_DIRT),
         (0.05, swatch::WHITE),
-        (0.035, DIRT_SQUARE),
+        (0.035, PLAY_DIRT),
     ] {
         let circle = super::octagon([0.73, 0.735], [radius, radius], 0.0);
         super::mark(b, &circle, colour, budget, m);
     }
-    m.ground(GroundKind::Sand, |c| c == DIRT_SQUARE.0 || c == PATH.0);
+    m.ground(GroundKind::Sand, |c| c == PLAY_DIRT.0 || c == PATH.0);
     let goal_top = (ground_share(0.75, 0.83) + share(0.9)).min(1.0);
     for p in [0.71, 0.79] {
         let solid = prism(

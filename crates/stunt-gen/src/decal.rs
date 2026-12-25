@@ -15,10 +15,8 @@ use crate::space::FaceFrame;
 
 /// The least cosine between a face's normal and the frame's for a decal to lie on it (60°).
 const FACING: f32 = 0.5;
-/// The least area of a decal fragment or triangle, in square metres.
+/// The least area of a decal fragment, in square metres.
 const MIN_AREA: f32 = 1e-4;
-/// The least height of a decal triangle over its longest edge, in metres.
-const MIN_WIDTH: f32 = 1e-3;
 /// How far each decal stands off its face, in metres: enough that rounding cannot sink it under
 /// a face cut into other triangles (`research/parity/drawing/truncated-vertices.md` § 3), too
 /// little to see.
@@ -118,24 +116,17 @@ impl Model {
                 pieces.push((verts, look.unwrap_or(under.look), under.marks));
             }
         }
-        let pieces: Vec<_> = pieces
-            .into_iter()
-            .filter_map(|(verts, look, marks)| {
-                let faces: Vec<Face> = (1..verts.len().saturating_sub(1))
-                    .map(|k| Face {
-                        v: [0, k, k + 1].map(|i| u32::try_from(i).unwrap_or(u32::MAX)),
-                        smooth: false,
-                    })
-                    .filter(|face| visible(face.v.map(|i| verts[i as usize])))
-                    .collect();
-                (!faces.is_empty()).then_some((verts, faces, look, marks))
-            })
-            .collect();
-        let tris: usize = pieces.iter().map(|p| p.1.len()).sum();
+        let tris: usize = pieces.iter().map(|p| p.0.len().saturating_sub(2)).sum();
         if tris == 0 || !budget.spend(u32::try_from(tris).unwrap_or(u32::MAX)) {
             return false;
         }
-        for (verts, faces, look, marks) in pieces {
+        for (verts, look, marks) in pieces {
+            let faces = (1..verts.len().saturating_sub(1))
+                .map(|k| Face {
+                    v: [0, k, k + 1].map(|i| u32::try_from(i).unwrap_or(u32::MAX)),
+                    smooth: false,
+                })
+                .collect();
             self.solids.push(ShadedSolid {
                 solid: Solid { verts, faces },
                 rgb,
@@ -203,19 +194,6 @@ impl Model {
         }
         hits
     }
-}
-
-/// Whether triangle `c` is wide enough to show: a hairline's normal is mostly rounding, so no
-/// face would be found under it.
-fn visible(c: [[f32; 3]; 3]) -> bool {
-    let n = facet(c);
-    let longest = [(0, 1), (1, 2), (2, 0)]
-        .map(|(a, b)| [0, 1, 2].map(|k| c[b][k] - c[a][k]))
-        .map(|e| dot(e, e).sqrt())
-        .into_iter()
-        .fold(0.0, f32::max);
-    let twice_area = dot(n, n).sqrt();
-    twice_area > 2.0 * MIN_AREA && twice_area > MIN_WIDTH * longest
 }
 
 /// The hits grouped by the plane and look they share.

@@ -152,7 +152,7 @@ fn at(b: Box3, p: f32, q: f32, h: f32) -> [f32; 3] {
     b.point_at([1.0 - p, h, q])
 }
 
-/// `0.08` metres as a share of the box height, so decals laid on a surface sit proud of it.
+/// `0.08` metres as a share of the box height, so the road sits proud of the hill under it.
 fn lift_share(b: Box3) -> f32 {
     let height = b.height();
     if height > 0.0 { 0.08 / height } else { 0.01 }
@@ -349,16 +349,14 @@ mod tests {
     }
 
     #[test]
-    fn road_and_dashes_face_upward() {
+    fn road_faces_upward() {
         for (name, plan, height) in PLANS {
             let b = Box3::from_size([60.0, height, 60.0]).expect("a box");
-            let solids = [road_solid(b, plan)];
-            for solid in &solids {
-                assert!(!solid.faces.is_empty(), "{name}: a road or dash solid");
-                for face in &solid.faces {
-                    let n = facet(solid.corners(*face));
-                    assert!(n[1] > 0.0, "{name}: decal faces up: {n:?}");
-                }
+            let solid = road_solid(b, plan);
+            assert!(!solid.faces.is_empty(), "{name}: a road solid");
+            for face in &solid.faces {
+                let n = facet(solid.corners(*face));
+                assert!(n[1] > 0.0, "{name}: road faces up: {n:?}");
             }
         }
     }

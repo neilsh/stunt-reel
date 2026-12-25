@@ -1,5 +1,5 @@
-//! The hill recipe (#3456): half hills beside a climbing road and golf mounds, built in the box's
-//! own orientation.
+//! The hill recipe (#3456): hills with climbing roads, small slopes, dark mounds, golf holes and a
+//! park square, built in the box's own orientation.
 //!
 //! Plan points are `[p, q]` shares of a box: `p` runs left to right on a sheet's top view and `q`
 //! bottom to top, so `x = 1 - p` and `z = q`.
@@ -40,11 +40,11 @@ pub enum Kind {
     Corner,
     /// A flat green top with a broken rock face along its diagonal.
     Bluff,
-    /// An upright triangle of green with no depth.
+    /// An upright triangle of green, a thin closed wall.
     Face,
     /// A low eight-sided dome of dark rock, about 16 × 2 × 16 m.
     Mound,
-    /// A square of park: grass banks with trees, a marked square and a paved rim.
+    /// A square of park: grass banks with trees, a round play circle and a paved rim.
     ParkKnoll,
     /// A golf hole laid over a low mound.
     GolfMound,
@@ -87,7 +87,7 @@ pub enum Layout {
     /// A long strip with its green on a mound at one end.
     #[default]
     Tee,
-    /// A ridged strip with a bunker wedge and a pond.
+    /// A ridged strip with a two-lobed bunker and a pond.
     Ridge,
     /// A berm with a sand strip behind it.
     Berm,
@@ -114,7 +114,7 @@ pub struct Params {
 
 impl Recipe for Hill {
     const NAME: &'static str = "hill";
-    const FLOOR: u32 = 250;
+    const FLOOR: u32 = 280;
     const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
@@ -257,7 +257,7 @@ mod tests {
     }
 
     #[test]
-    fn other_golf_holes_and_the_park_fill_their_boxes_within_their_budgets() {
+    fn other_golf_holes_fill_their_boxes_within_their_budgets() {
         let cases = [
             recipe_case(
                 "ridge",
@@ -269,6 +269,16 @@ mod tests {
             ),
         ];
         check_recipe::<Hill>(&cases, &[(12, 0), (31, 0), (34, 0)], opts());
+    }
+
+    #[test]
+    fn the_park_fills_its_box_from_the_floor_up() {
+        let cases = [recipe_case(
+            "park",
+            r#"{ kind = "park_knoll", cover = "fairway", features = ["trees"] }"#,
+        )];
+        // Its grass grid does not fit under the floor, so its own row budget is the least tried.
+        check_recipe::<Hill>(&cases, &[(224, 0)], opts());
     }
 
     #[test]

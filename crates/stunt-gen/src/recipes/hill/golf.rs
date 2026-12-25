@@ -20,13 +20,13 @@ const PROFILE: &[[f32; 2]] = &[
     [1.00, 0.016],
 ];
 
-/// Dark mown fairway green (#27501a); local, darker than the grass swatches so the markings show.
+/// Dark mown fairway green; local, darker than the grass swatches so the markings show.
 const FAIRWAY_A: Colour = Colour::hex(0x27_50_1a);
-/// Slightly lighter mown fairway green (#2c581d), so alternate bands read as mowing stripes.
+/// Slightly lighter mown fairway green; local, so alternate bands read as mowing stripes.
 const FAIRWAY_B: Colour = Colour::hex(0x2c_58_1d);
-/// Light putting-surface green (#4a8a30), picked by eye to stand out from the fairway.
+/// Light putting-surface green; local, picked by eye to stand out from the fairway.
 const PUTTING_GREEN: Colour = Colour::hex(0x4a_8a_30);
-/// Dark cup interior (#20261c), not pure black, so it reads as a hole in grass.
+/// Dark cup interior; local, not pure black, so it reads as a hole in grass.
 const CUP_DARK: Colour = Colour::hex(0x20_26_1c);
 
 /// The point at plan shares `[p, q]` and height share `h` in box `b`.
@@ -141,9 +141,7 @@ fn fairway(b: Box3) -> Model {
     m
 }
 
-/// A golf hole on the long strip: a full-width mound at the low-`q` end with the putting
-/// surface on its crest, flat mown fairway beyond, a sand bunker touching the `p = 0` side,
-/// and a cup, pin and yellow flag on the flat part; tee markers and rough tufts if paid for.
+/// Draws the golf hole `layout` names in `b`.
 pub(super) fn draw(b: Box3, layout: Layout, budget: &mut Budget, m: &mut Model) {
     match layout {
         Layout::Tee => tee(b, budget, m),
@@ -179,7 +177,7 @@ const RIDGE_BUNKER: [([f32; 2], [f32; 2]); 2] =
     [([0.76, 0.13], [0.17, 0.085]), ([0.69, 0.27], [0.12, 0.075])];
 
 /// The ridged strip: a grid over the full box falling from the ridge at `q = 0.5` to `h = 0`
-/// at every side, in mown bands by `q`, with a sand bunker wedge, a pond with reeds, and tufts.
+/// at every side, in mown bands by `q`, with a two-lobed sand bunker, a pond with reeds, and tufts.
 fn ridge(b: Box3, budget: &mut Budget, m: &mut Model) {
     const ROWS: &[f32] = &[0.0, 1.0 / 6.0, 1.0 / 3.0, 0.5, 2.0 / 3.0, 5.0 / 6.0, 1.0];
     const COLS: &[f32] = &[0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0];
@@ -401,7 +399,9 @@ fn berm(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// The [`Layout::Tee`] hole.
+/// A golf hole on the long strip: a full-width mound at the low-`q` end with the putting
+/// surface on its crest, flat mown fairway beyond, a sand bunker touching the `p = 0` side,
+/// and a cup, pin and yellow flag on the flat part; tee markers and rough tufts if paid for.
 fn tee(b: Box3, budget: &mut Budget, m: &mut Model) {
     let grassed = m.try_add(budget, fairway(b));
     if !grassed {
