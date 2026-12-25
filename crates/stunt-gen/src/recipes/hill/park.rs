@@ -9,10 +9,10 @@ const DESIGN_H: f32 = 7.94;
 /// Flat lawn grass (#3f6d27); local, picked by eye like the two bank greens.
 const LAWN: Colour = Colour::hex(0x3f_6d_27);
 /// Grass of the west bank, lighter so its facets read apart.
-const WEST_BANK: Colour = Colour::hex(0x4c_82_30);
+const WEST_BANK: Colour = Colour::hex(0x52_78_2a);
 /// Grass of the south bank, darker than the lawn.
 const SOUTH_BANK: Colour = Colour::hex(0x30_56_1c);
-/// Warm grey paving (#a89890) for the rim; local, warm so the island palette does not draw it blue.
+/// Grey paving (#a89890) for the rim; local, the island palette draws it the blue-grey of our roads.
 const PAVE: Colour = Colour::hex(0xa8_98_90);
 /// Pale-yellow parking stripes (#d8c070) on the paving.
 const STRIPE: Colour = Colour::hex(0xd8_c0_70);
@@ -143,10 +143,12 @@ fn spot(b: Box3, p: f32, q: f32, r: f32) -> Solid {
 /// The grass ground: a fixed grid over the banks and lawn, reaching every box side and the
 /// h = 0 foot at the low corner, each bank face in its own green.
 fn grass(b: Box3, site: &Site) -> Model {
+    // Symmetric and the same both ways, so both plan diagonals run through nodes and the
+    // bank colours meet on straight edges.
     const P: &[f32] = &[
-        0.0, 0.08, 0.17, 0.28, 0.36, 0.48, 0.6, 0.72, 0.83, 0.92, 1.0,
+        0.0, 0.08, 0.17, 0.28, 0.36, 0.5, 0.64, 0.72, 0.83, 0.92, 1.0,
     ];
-    const Q: &[f32] = &[0.0, 0.08, 0.17, 0.34, 0.48, 0.6, 0.72, 0.83, 0.92, 1.0];
+    const Q: &[f32] = P;
     let mut points: Vec<[f32; 3]> = Vec::new();
     for &q in Q {
         for &p in P {
@@ -164,8 +166,14 @@ fn grass(b: Box3, site: &Site) -> Model {
                 (r + 1) * cols + c + 1,
                 (r + 1) * cols + c,
             );
-            tris.push([a, bq, cq]);
-            tris.push([a, cq, d]);
+            if r + c == cols - 2 {
+                // Split along q = 1 - p.
+                tris.push([a, bq, d]);
+                tris.push([bq, cq, d]);
+            } else {
+                tris.push([a, bq, cq]);
+                tris.push([a, cq, d]);
+            }
         }
     }
     let mut rng = site.rng("park-grass");
@@ -348,6 +356,8 @@ pub(super) fn draw(site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
         mid[2],
     ]);
     m.try_add_solid(budget, bar, GOAL_BLUE, Look::Flat);
+    // Paint, so the blue frame is not taken for water.
+    m.ground(GroundKind::Plain, |c| c == GOAL_BLUE.0);
 
     // D. Benches.
     bench(b, [0.48, 0.805, 0.66, 0.835], 0.45, budget, m);

@@ -688,7 +688,8 @@ fn berm_putting_green(b: Box3) -> Solid {
             [centre[0] + 0.18 * cos, centre[1] + 0.035 * sin]
         })
         .collect();
-    patch_on(b, centre, &polygon, &[0.53], berm_decal_h)
+    // Sunk a little, so the cup disc lies clear over it.
+    patch_on(b, centre, &polygon, &[0.53], berm_decal_h).translate([0.0, -0.02, 0.0])
 }
 
 /// The dark cup disc at `[p, q]` on the berm: an 8-sided fan of `radius_m`, 0.08 m above it.
