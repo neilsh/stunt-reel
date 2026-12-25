@@ -2277,19 +2277,74 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
 // `vs_modern_edge` for a shared mesh's vertex. Brush stamp `k` of copy `n` is instance
 // `k * len + n`, `len` the instances the buffer holds, so the shader takes the CPU's stamp
 // count without recomputing it.
+// The outline segments of the instanced props' shared meshes: two vertices a segment, each a
+// `SodVertex` as eleven words.
+@group(3) @binding(6) var<storage, read> prop_segments: array<u32>;
+
+const SOD_WORDS: u32 = 11u;
+
+fn segment_vertex(at: u32) -> SharedVertexInput {
+    let o = at * SOD_WORDS;
+    var v: SharedVertexInput;
+    v.position = vec3<f32>(bitcast<f32>(prop_segments[o]), bitcast<f32>(prop_segments[o + 1u]), bitcast<f32>(prop_segments[o + 2u]));
+    v.normal = vec3<f32>(bitcast<f32>(prop_segments[o + 3u]), bitcast<f32>(prop_segments[o + 4u]), bitcast<f32>(prop_segments[o + 5u]));
+    let attr = prop_segments[o + 6u];
+    v.attr = vec4<u32>(attr & 255u, (attr >> 8u) & 255u, (attr >> 16u) & 255u, attr >> 24u);
+    v.list_rank = prop_segments[o + 7u];
+    v.floor_bias = bitcast<f32>(prop_segments[o + 8u]);
+    v.true_colour = unpack4x8unorm(prop_segments[o + 9u]);
+    v.smooth_normal = unpack4x8snorm(prop_segments[o + 10u]);
+    return v;
+}
+
+// Each outline segment as one quad, `edge_brush`'s footprint: `s` pixels thick across the
+// segment's minor screen axis, and reaching `(s - 1) / 2` pixels past each end along the major
+// one. Corners 0 and 1 are the first end's, 2 and 3 the second's.
 @vertex
-fn vs_modern_edge_instanced(v: SharedVertexInput, @builtin(instance_index) index: u32) -> ModernEdgeVertexOutput {
-    let len = arrayLength(&prop_instances);
-    var out = modern_edge_vertex(placed_input(v, prop_instances[index % len]), index / len);
-    out.clip_position.z *= 1.0 - prop_instances[index % len].push;
+fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> ModernEdgeVertexOutput {
+    let segment = index / 4u;
+    let corner = index % 4u;
+    let at_second = corner >= 2u;
+    let side = select(-1.0, 1.0, (corner & 1u) != 0u);
+    let p = prop_instances[copy];
+    let first = placed_input(segment_vertex(segment * 2u), p);
+    let second = placed_input(segment_vertex(segment * 2u + 1u), p);
+    let a = modern_vertex(first);
+    let b = modern_vertex(second);
+    var in = first;
+    var v = a;
+    if (at_second) {
+        in = second;
+        v = b;
+        // The flat values stay the first end's, the provoking vertex of every triangle.
+    }
+    let ca = a.clip_position;
+    let cb = b.clip_position;
+    // The screen direction from the first end to the second, valid with an end behind the eye.
+    let along = (cb.xy * ca.w - ca.xy * cb.w) * modern.view.zw;
+    let s = max(floor(modern.view.z / raster_columns() + 0.5), 1.0);
+    let shallow = abs(along.x) >= abs(along.y);
+    let major = select(vec2<f32>(0.0, sign(along.y)), vec2<f32>(sign(along.x), 0.0), shallow);
+    let minor = select(vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0), shallow);
+    let end = select(-1.0, 1.0, at_second);
+    let offset_px = minor * (side * 0.5 * s) + major * (end * 0.5 * s);
+    let c = v.clip_position;
+    let clip = vec4<f32>(c.xy + offset_px * 2.0 / modern.view.zw * c.w, c.zw);
+    var out = modern_edge_output(in, v, clip);
+    out.clip_position.z *= 1.0 - p.push;
     return out;
 }
 
 // `vs_modern_edge`'s work.
 fn modern_edge_vertex(in: VertexInput, instance: u32) -> ModernEdgeVertexOutput {
     let v = modern_vertex(in);
+    return modern_edge_output(in, v, edge_brush(v.clip_position, instance));
+}
+
+// The outline corner of `in`, whose modern vertex is `v`, placed at `clip`.
+fn modern_edge_output(in: VertexInput, v: ModernVertexOutput, clip: vec4<f32>) -> ModernEdgeVertexOutput {
     var out: ModernEdgeVertexOutput;
-    out.clip_position = edge_brush(v.clip_position, instance);
+    out.clip_position = clip;
     out.palette_index = v.palette_index;
     out.light_level = v.light_level;
     out.layer = v.layer;
