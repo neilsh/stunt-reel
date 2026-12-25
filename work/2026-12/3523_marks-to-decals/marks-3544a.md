@@ -15,13 +15,17 @@ Sized and marked together in #3587, following the plan on #3544.
 | `front_hotel` | red bands and cornice | raised: cornices |
 | `laundromat` | glass and hubs of the round doors | painted on the rim discs |
 | `laundromat` | rim discs | raised: machine rims |
+| `laundromat` | roof parapet | raised: structure |
 | `fast_food` | drive lanes, lane dashes, cup marks and red spot | painted |
 | `supermarket` | lot lines, sign face, spot and symbol | painted |
+| `supermarket` | door step | raised: a step |
 | `car_wash` | bay lines, side stripes, drop cells and triangle bars | painted |
+| `car_wash` | brush collars, wet strip and the grey tunnel pieces | raised: machine parts and a floor slab |
 | `hospital` | blue H, ambulance bay bar and helipad mark | painted |
 | `hospital` | helipad pad, canopy and posts | raised: structure |
 | `inn` | front door | painted |
-| `inn` | arched porch front, chimney and porch posts | raised: structure |
+| `inn` | porch window's glass and bars | painted on its surround |
+| `inn` | porch window's surround, chimney and porch posts | raised: structure |
 | `jail` | watchtower slits | cut: both lay inside the cell block's roof and walls, unseen |
 | `jail` | gate, bars, plinth and yard walls | raised: a gate and walls |
 | `watermill` | hoist door and crate sign | painted |
@@ -36,8 +40,8 @@ Sized and marked together in #3587, following the plan on #3544.
 | `saloon` | door jambs, batwing doors and rails | raised: frames and rails |
 | `gas_station` | pump screens | painted |
 | `gas_station` | pumps, hoses, island and pole sign | raised: fittings |
-| `newsstand` | head board marks | painted |
-| `newsstand` | goods, papers, shelves and awning | raised: goods and fittings |
+| `shopfront` (`open_front`) | head board marks | painted |
+| `shopfront` (`open_front`) | goods, papers, shelves and awning | raised: goods and fittings |
 | `works_yard` | path dashes | painted |
 | `works_yard` | gear sign board | raised: a board spanning the valley between two gables |
 | `tower_yard` | taxi lines | painted |

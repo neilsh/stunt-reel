@@ -684,18 +684,24 @@ fn arch_window(
 ) {
     let seg = if fine { 6 } else { 4 };
     let ring = |hw: f32, tb: f32, vv: f32| arch_ring(p, cu, vv, tb, t_spring, hw, seg);
-    // A ring painted on the wall, or standing `lift` in front of `v`.
-    let pane = |out: &mut Model, corners: &[[f32; 3]], lift: f32, colour: Colour| {
-        if let Some(wall) = wall {
-            let flat: Vec<[f32; 2]> = corners.iter().map(|c| [c[0], c[2]]).collect();
-            front_decal(out, p, wall, &flat, colour);
-        } else {
-            let raised: Vec<[f32; 3]> = corners.iter().map(|c| [c[0], v + lift, c[2]]).collect();
-            poly(out, p, &raised, colour);
-        }
+    let surround = ring(half_w + 0.010, t_bottom - 0.012, v);
+    // With no wall the surround is a plate of its own, and the rest is painted on it.
+    let plate_only = wall.is_none();
+    let wall = wall.unwrap_or_else(|| {
+        let plate = v + 0.004;
+        let raised: Vec<[f32; 3]> = surround.iter().map(|c| p.at(c[0], plate, c[2])).collect();
+        let front = p.toward([0.5, 1.0, 0.0], [0.5, 0.0, 0.0]);
+        out.add(facing(&raised, front), trim, Look::Flat);
+        plate
+    });
+    let pane = |out: &mut Model, corners: &[[f32; 3]], colour: Colour| {
+        let flat: Vec<[f32; 2]> = corners.iter().map(|c| [c[0], c[2]]).collect();
+        front_decal(out, p, wall, &flat, colour);
     };
-    pane(out, &ring(half_w + 0.010, t_bottom - 0.012, v), 0.004, trim);
-    pane(out, &ring(half_w, t_bottom, v), 0.0, swatch::GLASS);
+    if !plate_only {
+        pane(out, &surround, trim);
+    }
+    pane(out, &ring(half_w, t_bottom, v), swatch::GLASS);
     if fine {
         let [u_len, t_len] = spans(p);
         let top = t_spring + half_w * u_len / t_len;
@@ -706,7 +712,7 @@ fn arch_window(
             [cu + w, v, top - 0.015],
             [cu - w, v, top - 0.015],
         ];
-        pane(out, &mullion, -0.005, trim);
+        pane(out, &mullion, trim);
         let mid_t = f32::midpoint(t_bottom, t_spring);
         let (left, right) = (cu - half_w + 0.004, cu + half_w - 0.004);
         let transom = [
@@ -715,7 +721,7 @@ fn arch_window(
             [right, v, mid_t + 0.012],
             [left, v, mid_t + 0.012],
         ];
-        pane(out, &transom, -0.005, trim);
+        pane(out, &transom, trim);
     }
     if with_pediment {
         let [u_len, t_len] = spans(p);
