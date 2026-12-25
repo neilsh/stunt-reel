@@ -365,8 +365,10 @@ pub(super) fn mark_ground(model: &mut Model) {
             c == swatch::VERGE.0
                 || c == swatch::FOLIAGE_OLIVE.0
                 || c == swatch::FOLIAGE_DARK.darker(0.2).0
+                || c == swatch::SCRUB.0
+                || c == swatch::FOLIAGE.0
         })
         .ground(GroundKind::Sand, |c| {
-            c == swatch::BEACH.0 || c == swatch::TRUNK.0
+            c == swatch::BEACH.0 || c == swatch::TRUNK.0 || c == swatch::OCHRE.0
         });
 }
