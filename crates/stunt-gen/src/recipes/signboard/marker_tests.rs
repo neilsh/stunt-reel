@@ -293,3 +293,38 @@ fn a_style_of_another_kind_or_none_is_rejected() {
         assert!(err.to_string().contains(Signboard::NAME), "{bad}: {err}");
     }
 }
+
+/// The stretch must have nothing to do: each row is authored to its box, so a later switch to
+/// [`FitMode::Exact`] moves no corner.
+#[test]
+fn every_marker_row_is_authored_at_its_true_size() {
+    for &(id, row, size, tris, near) in ROWS {
+        let params: <Signboard as Recipe>::Params = serde::Deserialize::deserialize(toml_row(row))
+            .unwrap_or_else(|err| panic!("{id}: {err}"));
+        let site = Site {
+            size,
+            seed: 0,
+            budget: budget(tris, near),
+        };
+        let mut model = Model::new();
+        Signboard::build(&params, &site, &mut model);
+        // Unstretched: the corners as the recipe wrote them.
+        let mesh = model.finish_with(size, FitMode::Exact);
+        let want = [
+            [-size[0] / 2.0, size[0] / 2.0],
+            [0.0, size[1]],
+            [-size[2] / 2.0, size[2] / 2.0],
+        ];
+        for (axis, [lo, hi]) in want.into_iter().enumerate() {
+            let (got_lo, got_hi) = mesh
+                .triangles
+                .iter()
+                .flat_map(|(corners, _)| corners.iter().map(|p| p[axis]))
+                .fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v), b.max(v)));
+            assert!(
+                (got_lo - lo).abs() < 0.005 && (got_hi - hi).abs() < 0.005,
+                "{id}: axis {axis} spans {got_lo}..{got_hi}, its box {lo}..{hi}"
+            );
+        }
+    }
+}
