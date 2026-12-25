@@ -87,7 +87,7 @@ impl Model {
             .hits(frame, reach, ring)
             .iter()
             .all(|h| h.joint.is_none());
-        if !still || !self.lay(budget, frame, reach, ring, colour.into(), None) {
+        if !still || !self.lay(budget, frame, reach, ring, colour.into(), None, true) {
             return Ok(false);
         }
         // A span holding no solid: the joint exists only for the marks that name it.
