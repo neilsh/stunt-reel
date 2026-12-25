@@ -57,13 +57,17 @@ _Source: [a mesh decal exactly on a floor cut into other triangles](../../../wor
 An open model's triangles each own their three corners, where the game's decoder shares a polygon's, so an outline found by vertex number runs along each diagonal of a flat wall, and in a look that outlines every polygon that line can show through a mark over it.
 Those looks therefore match an authored triangle's corners by exact place and look, and normal to a thousandth, before finding boundary edges (`shared_corners` in `outline.rs`); an actor's smooth-shaded triangles, whose corners are lit one by one, are left out and keep their diagonals.
 
+_Source: [outlines on inside edges, and the lift](../../../work/2026-12/3593_open-model-broken-marks/journal.md#2026-12-25-outlines-on-inside-edges-and-the-lift)._
+
 In the Mode 13h look an actor of our own shape (`SodModelIr::decode` is `None`) leaves `PLAYONE`'s pixels: its polygon and line corners are drawn where they project, its Gouraud faces are not walked but shade in perspective (`ModelUniform::unplaced`), and its outlines take the modern look's depth rule, without which the strips of two faces that meet speckle.
-`PLAYONE` draws none of these shapes, and on a page larger than 320x200 their marks, about a Mode 13h pixel wide, broke up (#3619).
+`PLAYONE` draws none of these shapes.
+`[Bounded Observation]`, lavapipe at 640x480: with the walk and the corner placement their marks, about a Mode 13h pixel wide, broke up (#3619), and without the depth rule the two strips on a shared edge speckled.
 Shading in perspective keeps a face that reaches behind the eye within its corners' shades.
-Discs, spheres, blocks and outline widths on such an actor keep the Mode 13h pixel; the game's own shapes, world props, view-facing props of ours (which keep their walk and corners) and every shadow are drawn as before.
+Discs, spheres, blocks and outline widths on such an actor keep the Mode 13h pixel; the game's own shapes, world props and every shadow are drawn as before.
+View-facing props of ours keep their walk and corners, but their outline quads are indexed in the new order, which can change a depth tie (no frame compared).
 World props of ours were not looked at.
 
-_Source: [outlines on inside edges, and the lift](../../../work/2026-12/3593_open-model-broken-marks/journal.md#2026-12-25-outlines-on-inside-edges-and-the-lift)._
+_Source: [our actors leave the 320x200 grid](../../../work/2026-12/3619_actor-marks-classic/journal.md#2026-12-25-our-actors-leave-the-320x200-grid-in-the-classic-look)._
 
 ## 4. Terrain
 

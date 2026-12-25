@@ -6,7 +6,7 @@ The sky, clouds, time of day and lamps are in [The modern look: sky, time of day
 
 ## Geometry
 
-The modern and diagnostic looks draw every vertex where it projects, so on a large page an edge moves a page pixel at a time, where the Mode 13h look moves each vertex to the 320x200 pixel `PLAYONE` puts it on (`ModernUniform::raster` in `camera.rs`, `unsnapped` in `mode13h.wgsl`).
+The modern and diagnostic looks draw every vertex where it projects, so on a large page an edge moves a page pixel at a time, where the Mode 13h look moves each vertex to the 320x200 pixel `PLAYONE` puts it on, except on an actor of our own shape (`ModernUniform::raster` in `camera.rs`, `unsnapped` in `mode13h.wgsl`).
 Lines, outlines, a block's size and the back-face test's one-pixel threshold keep their Mode 13h sizes as a style.
 So a line is one Mode 13h pixel wide scaled to the page, never a hair on a large one, and FXAA smooths its edges ([`lines.rs`](../crates/stunt-render/tests/gpu/lines.rs)).
 Its depth buffer is 32-bit float, which tells surfaces centimetres apart on a distant model apart; the other looks take 24 bits ([ADR 0082](adr/0082-the-modern-look-takes-32-bit-depth.md)).

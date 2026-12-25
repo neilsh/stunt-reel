@@ -15,7 +15,8 @@
   With the game's shapes (`--game patch3`, 40 samples each of the seven reference films and `PLANES.FLM`) 320 of 320 frames are byte-identical, and `mise run parity -- --software-only` moves no score.
   Five modern-look `PLANES.FLM` ticks are byte-identical.
   With our models (`--force-open-models`), 281 of 360 samples of the nine other `VAULT` films and 285 of 320 samples of eight community films change.
-  The most changed frame of each of the eight films with the largest changes in either set was looked at: better or equal, except that the `TRAINTNL` triplane loses crosses that showed through its wings.
+  The most changed frame of each of the eight films with the largest changes in either set was looked at: better or equal, with two losses.
+  The `TRAINTNL` triplane loses crosses that showed through its wings.
   `COLCRED` sample 9 loses dark cockpit-like panes on a nose; the modern and diagnostic looks of the same tick draw none there.
   Shape views, the web player and a view-facing prop of ours were not compared.
 - **Verdict**: adopted.
