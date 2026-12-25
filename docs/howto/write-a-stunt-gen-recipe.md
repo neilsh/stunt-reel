@@ -93,10 +93,15 @@ params = { kind = "footbridge" }
 
 ## 5. Write the recipe
 
-1. Add `crates/stunt-gen/src/recipes/<family>.rs` implementing `Recipe { NAME, FLOOR, FIT, Params, build, check }`, and add the module to [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs).
+1. Add `crates/stunt-gen/src/recipes/<family>.rs` implementing `Recipe { NAME, FLOOR, FIT, Params, build, fit, check }`, and add the module to [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs).
 2. Add the type to the `register_recipes!` list in [`recipe.rs`](../../crates/stunt-gen/src/recipe.rs); it generates `RECIPES`, `build_row` and `check_row`.
 3. Write the recipe's tests with `testing::check_recipe`, one `RecipeCase { label, params, toml, flat }` per row ([`testing.rs`](../../crates/stunt-gen/src/testing.rs)), plus focused tests for what is unique to the family.
    A new recipe sets `const FIT: FitMode = FitMode::Exact`, building its model in the box's own metres ([size rule](#size-rule)).
+   A recipe that moves to `Exact` in parts overrides `fit(params)` with a `match` on its `kind`; `check_recipe` then takes one call per fit.
+   A kind whose pieces do not centre themselves or stand on the floor calls `Model::seat` once everything, lamps and decals included, is in the model.
+   Seating never scales: it is for a model built off-centre, not a cure for a wrong size.
+   A kind that cannot pass `check_recipe`'s made-up boxes (4 × 6 × 4 m and two long ones) is tested with `testing::check_rows` instead, giving each case its committed rows' boxes and `(tris, placed)`.
+   An `Exact` mesh there is checked as `check_recipe` checks it, for a model too big or off the floor; one too short or off-centre is left to the pack gates, which know the row's `off_size`.
 4. Spend the triangle budget with `Model::try_add`; a recipe reads its budget from `site.budget()`, which the loader computes with `stunt_gen::budget(tris, placed)`, where `tris` is the row's in `shapes.csv` and `placed` its `near` there plus its `placed` in `far-shapes.csv`.
    `check_recipe`'s `row_budgets` pairs are those `(tris, placed)` values.
 
