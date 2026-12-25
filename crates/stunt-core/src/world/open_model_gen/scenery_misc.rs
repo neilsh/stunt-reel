@@ -3,7 +3,7 @@
 //! its side view shows them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
 use super::scenery_ship::{orient, prism, suffixes};
-use super::{HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK};
+use super::{OpenModelMesh, Paint, ROOF_DARK};
 
 /// The mauve grey of the game's rubble, rails and tanks: the roof ramp's light end.
 const MAUVE: Paint = Paint {
@@ -116,21 +116,6 @@ const TABLE: &[(&str, &[Part])] = &[
                 MAUVE,
             ),
         ],
-    ),
-    (
-        "scenery:wire:diag",
-        &[Part(
-            &[
-                [0.004, 1.004],
-                [1.004, 0.004],
-                [0.996, -0.004],
-                [-0.004, 0.996],
-            ],
-            0.0,
-            1.0,
-            1.0,
-            HANGAR_OLIVE,
-        )],
     ),
 ];
 

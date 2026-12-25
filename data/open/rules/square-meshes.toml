@@ -75,7 +75,6 @@ names = [
     "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
     "flat:tile:none:navy@48-72+112-144",
     "flat:triangle:grey",
-    "hedge",
     "hill:corner:olive",
     "hill:corner:sand",
     "hill:mesa:step",

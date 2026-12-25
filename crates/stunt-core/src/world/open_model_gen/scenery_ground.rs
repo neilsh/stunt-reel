@@ -40,13 +40,6 @@ const KHAKI: Paint = Paint {
     bright: 24,
 };
 
-/// Bright olive scrub: the leaf ramp.
-const LEAF: Paint = Paint {
-    base: 168,
-    dim: 6,
-    bright: 14,
-};
-
 /// Dark green island: the leaf ramp's dark levels.
 const DARK_LEAF: Paint = Paint {
     base: 168,
@@ -539,63 +532,6 @@ const TABLE: &[(&str, &[Piece])] = &[
                 CAMO_GREEN,
             ),
         ],
-    ),
-    (
-        "scenery:hedge:tree:0",
-        &[
-            Slab(
-                &[
-                    [0.0, 0.0],
-                    [0.012, 0.0],
-                    [1.0, 0.988],
-                    [1.0, 1.0],
-                    [0.988, 1.0],
-                    [0.0, 0.012],
-                ],
-                0.0,
-                1.0,
-                1.0,
-                LEAF,
-            ),
-            Slab(octagon!(0.13, 0.62, 0.08, 0.13), 0.0, 1.0, 0.6, LEAF),
-        ],
-    ),
-    (
-        "scenery:hedge:tree:1",
-        &[
-            Slab(
-                &[
-                    [0.0, 0.0],
-                    [0.012, 0.0],
-                    [1.0, 0.988],
-                    [1.0, 1.0],
-                    [0.988, 1.0],
-                    [0.0, 0.012],
-                ],
-                0.0,
-                1.0,
-                1.0,
-                LEAF,
-            ),
-            Slab(octagon!(0.88, 0.37, 0.08, 0.13), 0.0, 1.0, 0.6, LEAF),
-        ],
-    ),
-    (
-        "scenery:hedge:line",
-        &[Slab(
-            &[
-                [0.0, 0.0],
-                [0.008, 0.0],
-                [1.0, 0.992],
-                [1.0, 1.0],
-                [0.992, 1.0],
-                [0.0, 0.008],
-            ],
-            0.0,
-            1.0,
-            1.0,
-            LEAF,
-        )],
     ),
 ];
 

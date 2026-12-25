@@ -148,7 +148,7 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [(&str, &str); 18] = [
+    const ROWS: [(&str, &str); 19] = [
         ("movie_camera", r#"{ kind = "movie_camera" }"#),
         ("movie_camera_twin", r#"{ kind = "movie_camera_twin" }"#),
         ("gallows", r#"{ kind = "gallows" }"#),
@@ -167,6 +167,7 @@ mod tests {
         ("lean_to", r#"{ kind = "lean_to" }"#),
         ("satellite", r#"{ kind = "satellite" }"#),
         ("checkpoint", r#"{ kind = "checkpoint" }"#),
+        ("saguaro", r#"{ kind = "saguaro" }"#),
     ];
     const SIZE: [f32; 3] = [1.0, 2.0, 3.0];
 
@@ -200,6 +201,7 @@ mod tests {
                 (113, 0),
                 (564, 0),
                 (40, 0),
+                (70, 4),
             ],
             CheckOpts {
                 fit: SetPiece::FIT,

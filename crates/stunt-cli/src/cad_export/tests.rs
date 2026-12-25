@@ -203,7 +203,7 @@ fn only_the_gun_and_ship_families_are_weapon_generators() {
     assert!(is_weapon_generator("prop:gun"));
     assert!(is_weapon_generator("ship:bow"));
     assert!(!is_weapon_generator("prop:gumball"));
-    assert!(!is_weapon_generator("scenery:wire:diag"));
+    assert!(!is_weapon_generator("scenery:road:diagonal"));
 }
 
 /// The armoured vehicles, ordnance and warships `stunt-gen` draws, which no generator names.

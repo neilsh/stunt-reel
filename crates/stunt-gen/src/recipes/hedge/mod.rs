@@ -134,6 +134,18 @@ impl Recipe for Hedge {
 /// One length of hedge from corner `a` to corner `b`: its outline nudged in and out from ring to
 /// ring, mostly one green with a few darker facets.
 fn arm(a: [f32; 3], b: [f32; 3], along_z: bool, segments: u32, rng: &mut Rng) -> Model {
+    let (verts, faces) = arm_parts(a, b, along_z, segments, rng);
+    parts_model(&verts, faces, rng)
+}
+
+/// The vertices and outward faces of [`arm`], before its two tones are split.
+fn arm_parts(
+    a: [f32; 3],
+    b: [f32; 3],
+    along_z: bool,
+    segments: u32,
+    rng: &mut Rng,
+) -> (Vec<[f32; 3]>, Vec<[u32; 3]>) {
     let mix = |from: f32, to: f32, share: f32| from + (to - from) * share;
     let mut verts = Vec::new();
     for ring in 0..=segments {
@@ -173,6 +185,11 @@ fn arm(a: [f32; 3], b: [f32; 3], along_z: bool, segments: u32, rng: &mut Rng) ->
             f.swap(1, 2);
         }
     }
+    (verts, faces)
+}
+
+/// `verts` and `faces` as a hedge model: mostly one green with a few darker facets.
+fn parts_model(verts: &[[f32; 3]], faces: Vec<[u32; 3]>, rng: &mut Rng) -> Model {
     let (dark, mid): (Vec<Face>, Vec<Face>) = faces
         .into_iter()
         .map(|v| Face { v, smooth: false })
@@ -180,7 +197,7 @@ fn arm(a: [f32; 3], b: [f32; 3], along_z: bool, segments: u32, rng: &mut Rng) ->
     let mut model = Model::new();
     for (faces, tone) in [(mid, swatch::FOLIAGE), (dark, swatch::FOLIAGE_DARK)] {
         let solid = Solid {
-            verts: verts.clone(),
+            verts: verts.to_vec(),
             faces,
         };
         model.add(solid, tone, Look::Flat);
@@ -196,6 +213,9 @@ mod tests {
 
     const CORNER: &str = r#"{ kind = "corner" }"#;
     const LINE: &str = r#"{ kind = "line" }"#;
+    const DIAGONAL: &str = r#"{ kind = "diagonal", bush = "w" }"#;
+    const ANTIDIAGONAL: &str = r#"{ kind = "diagonal", run = "antidiagonal", bush = "n" }"#;
+    const MAZE: &str = r#"{ kind = "maze" }"#;
 
     fn mesh(row: &str, size: [f32; 3], budget: u32) -> OpenModelMesh {
         row_mesh::<Hedge>(row, size, 0, budget)
@@ -204,8 +224,14 @@ mod tests {
     #[test]
     fn rows_keep_their_boxes_and_budgets() {
         check_recipe::<Hedge>(
-            &[recipe_case("corner", CORNER), recipe_case("line", LINE)],
-            &[(18, 0), (10, 4), (10, 28)],
+            &[
+                recipe_case("corner", CORNER),
+                recipe_case("line", LINE),
+                recipe_case("diagonal", DIAGONAL),
+                recipe_case("antidiagonal", ANTIDIAGONAL),
+                recipe_case("maze", MAZE),
+            ],
+            &[(18, 0), (10, 4), (10, 28), (12, 40), (71, 1)],
             CheckOpts {
                 fit: Hedge::FIT,
                 closed_solids: false,
@@ -241,6 +267,78 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_new_kinds_faces_look_out() {
+        // Group triangles into the solids they came from by shared corners, then ask each
+        // face to look away from its own solid's centroid.
+        fn assert_outward(mesh: &OpenModelMesh, what: &str) {
+            use std::collections::HashMap;
+            fn root(parent: &mut [usize], mut i: usize) -> usize {
+                while parent[i] != i {
+                    let next = parent[i];
+                    parent[i] = parent[next];
+                    i = next;
+                }
+                i
+            }
+            let key = |p: [f32; 3]| {
+                p.map(|v| {
+                    if v == 0.0 {
+                        0.0f32.to_bits()
+                    } else {
+                        v.to_bits()
+                    }
+                })
+            };
+            let mut first: HashMap<[u32; 3], usize> = HashMap::new();
+            let mut parent: Vec<usize> = (0..mesh.triangles.len()).collect();
+            for (index, (tri, _)) in mesh.triangles.iter().enumerate() {
+                for corner in tri {
+                    if let Some(&other) = first.get(&key(*corner)) {
+                        let (a, b) = (root(&mut parent, index), root(&mut parent, other));
+                        if a != b {
+                            parent[a] = b;
+                        }
+                    } else {
+                        first.insert(key(*corner), index);
+                    }
+                }
+            }
+            let mut sums: HashMap<usize, ([f32; 3], usize)> = HashMap::new();
+            for (index, (tri, _)) in mesh.triangles.iter().enumerate() {
+                let r = root(&mut parent, index);
+                let centroid = [0, 1, 2].map(|a| (tri[0][a] + tri[1][a] + tri[2][a]) / 3.0);
+                let entry = sums.entry(r).or_default();
+                for a in 0..3 {
+                    entry.0[a] += centroid[a];
+                }
+                entry.1 += 1;
+            }
+            for (index, (tri, _)) in mesh.triangles.iter().enumerate() {
+                let r = root(&mut parent, index);
+                let (sum, count) = sums[&r];
+                let n = count as f32;
+                let centre = [sum[0] / n, sum[1] / n, sum[2] / n];
+                let centroid = [0, 1, 2].map(|a| (tri[0][a] + tri[1][a] + tri[2][a]) / 3.0);
+                let out = [0, 1, 2].map(|a| centroid[a] - centre[a]);
+                let normal = crate::solid::facet(*tri);
+                assert!(
+                    crate::solid::dot(normal, out) > 0.0,
+                    "{what}: a face at {centroid:?} looks in"
+                );
+            }
+        }
+        assert_outward(
+            &mesh(DIAGONAL, [32.0, 4.0, 32.0], budget(12, 40)),
+            "diagonal",
+        );
+        assert_outward(
+            &mesh(ANTIDIAGONAL, [32.0, 4.0, 32.0], budget(12, 40)),
+            "antidiagonal",
+        );
+        assert_outward(&mesh(MAZE, [7.0, 1.0, 7.0], budget(71, 1)), "maze");
     }
 
     #[test]

@@ -764,6 +764,11 @@ mod tests {
                 r#"{ species = "scatter", lobes = 27, hedge = "e" }"#,
             ),
             recipe_case("hedge w", r#"{ species = "scatter", hedge = "w" }"#),
+            recipe_case("agave", r##"{ species = "agave", leaf = "#5f7d5a" }"##),
+            recipe_case(
+                "agave bloom",
+                r##"{ species = "agave", leaf = "#5f7d5a", bloom = "#c98a3a" }"##,
+            ),
         ];
         check_recipe::<Tree>(
             &cases,
@@ -872,9 +877,36 @@ mod tests {
             r##"{ species = "round", leaf = "#647718", leaves = 3 }"##,
             r##"{ species = "corn", leaf = "#647718", trunk = 0.2 }"##,
             r##"{ species = "round", leaf = "#647718", run = "diagonal" }"##,
+            r##"{ species = "round", leaf = "#647718", bloom = "#c98a3a" }"##,
+            r##"{ species = "corn", leaf = "#647718", bloom = "#c98a3a" }"##,
+            r##"{ species = "pine", leaf = "#647718", bloom = "#c98a3a" }"##,
         ] {
             assert!(check_row("tree", toml_row(bad)).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_bloom_is_only_for_an_agave() {
+        for species in [
+            "round",
+            "pine",
+            "poplar",
+            "clump",
+            "palm",
+            "scatter",
+            "row",
+            "corn",
+            "palm_path",
+        ] {
+            let bad =
+                format!(r##"{{ species = "{species}", leaf = "#647718", bloom = "#c98a3a" }}"##);
+            assert!(check_row("tree", toml_row(&bad)).is_err(), "{bad}");
+        }
+        check_row(
+            "tree",
+            toml_row(r##"{ species = "agave", leaf = "#647718", bloom = "#c98a3a" }"##),
+        )
+        .unwrap();
     }
 
     /// The corners' least and greatest of each connected piece of the built, finished mesh,
