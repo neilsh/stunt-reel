@@ -69,13 +69,6 @@ ROAD_GROUND = (
     "flat:plan:apron",
     "flat:plan:tar",
     "flat:plan:concrete",
-    "flat:fill:grey",
-    "flat:triangle:grey",
-)
-WATER_GROUND = (
-    "flat:coast",
-    "flat:lake",
-    "flat:fill:water",
 )
 AIR_KINDS = frozenset({"helicopter", "balloon", "paraglider"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
@@ -120,8 +113,6 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
     if "plane" in row:
         return "planes"
     if category == "flat piece":
-        if generator.startswith(WATER_GROUND):
-            return "ground-water"
         return "ground-roads" if generator.startswith(ROAD_GROUND) else "ground-fill"
     if category == "hill":
         return "structures" if generator.startswith("tunnel") else "hills"

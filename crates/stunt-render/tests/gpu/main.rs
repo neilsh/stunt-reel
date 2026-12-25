@@ -28,6 +28,7 @@ mod modern_dust;
 mod modern_lamp_lights;
 mod modern_lamp_pools;
 mod modern_lamps;
+mod modern_outlines;
 mod modern_particles;
 mod modern_ramp;
 mod modern_rotor;
