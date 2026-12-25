@@ -474,7 +474,7 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                 glazing = WindowMode::Grid;
             } else if let (Some(ink), true) = (win, d.windows && !mass.blank) {
                 let panes = if d.panes {
-                    // From the width before any stand-back, so one cannot drop a pane.
+                    // Nudged up past a tie in the rounding, so a stand-back cannot drop a pane.
                     ((fw + 2.0 * hair.iter().sum::<f32>()) / PANE_PITCH)
                         .round()
                         .clamp(1.0, 10.0)

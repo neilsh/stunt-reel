@@ -211,13 +211,12 @@ mod tests {
                 assert_eq!(slab.rect, [0.0, 0.0, 1.0, 1.0], "{kind:?} seed {seed}");
                 assert_eq!((slab.y0, slab.h), (0.0, 0.05));
                 for m in &d.masses[1..] {
-                    let proud = m.h <= 0.1 + 1e-4 && m.y0 == 0.0;
                     assert!(
-                        proud || m.y0 >= 0.05 - 1e-4,
+                        m.on_slab || m.y0 >= 0.05 - 1e-4,
                         "{kind:?} seed {seed}: a body below the lawn {m:?}"
                     );
                 }
-                let bodies: Vec<_> = d.masses[1..].iter().filter(|m| m.y0 > 0.0).collect();
+                let bodies: Vec<_> = d.masses[1..].iter().filter(|m| !m.on_slab).collect();
                 let area: f32 = bodies
                     .iter()
                     .map(|m| (m.rect[2] - m.rect[0]) * (m.rect[3] - m.rect[1]))

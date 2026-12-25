@@ -268,7 +268,9 @@ fn edge(frame: &Frame, side: f32, v: f32) -> [[f32; 3]; 2] {
     SPAN.map(|t| hill.at(t + off, t - off, v))
 }
 
-/// Low kerbs along both edges of the span.
+/// Low kerbs along both edges of the span. Each kerb is 0.2 mm narrower than the
+/// road edge it stood flush with, so its outer face does not lie in the road
+/// side's slanted plane.
 fn kerbs(frame: &Frame) -> Model {
     let mut model = Model::new();
     for side in [-1.0, 1.0] {
@@ -278,7 +280,7 @@ fn kerbs(frame: &Frame) -> Model {
         });
         model.push(road(
             &[a, b],
-            0.005 * frame.short,
+            0.005 * frame.short - 0.0002,
             0.04 * frame.height,
             swatch::CONCRETE,
         ));
