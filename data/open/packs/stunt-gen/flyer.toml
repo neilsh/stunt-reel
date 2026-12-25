@@ -1,8 +1,13 @@
 # Flying creatures drawn by recipes/flyer (#2869), head toward +z.
 
+[off_size.raptor]
+reason = "A soaring eagle is flatter than its box."
+y = [0.75, 1.0]
+
 [[recipe]]
 id = 0x7F0E                    # soaring eagle (#2869)
 recipe = "flyer"
+off_size = "raptor"
 yaw = 0
 params = { kind = "raptor" }
 
