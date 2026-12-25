@@ -37,6 +37,12 @@ pub enum BandColour {
     Dash,
     /// Dark brown earth.
     Earth,
+    /// The brownish olive of scrub patches.
+    Scrub,
+    /// Beach-towel blue.
+    Towel,
+    /// Rust brown.
+    Rust,
     /// Bare ground: the band cuts what lies under it.
     None,
 }
@@ -57,6 +63,9 @@ impl BandColour {
             Self::Beige => swatch::DIRT,
             Self::Dash => swatch::ROAD_DASH,
             Self::Earth => swatch::TRUNK,
+            Self::Scrub => swatch::SCRUB,
+            Self::Towel => swatch::DARK_BLUE,
+            Self::Rust => swatch::ROOF_BROWN,
             Self::None => return None,
         })
     }

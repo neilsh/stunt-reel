@@ -5,6 +5,7 @@
 //! of the diagonal highway (#2888).
 //! Roads and the bending roads of the interchanges (#2886), and the flat highways, coasts,
 //! links, curves and roundabouts (#3450).
+//! Fields, pools and beach mats (#3451).
 
 use serde::Deserialize;
 
@@ -12,6 +13,7 @@ use crate::prelude::*;
 
 mod bands;
 mod curve;
+mod ground;
 mod link;
 mod patches;
 mod plan;
@@ -19,6 +21,7 @@ mod road;
 
 pub use bands::{Band, BandColour};
 pub use curve::Curve;
+pub use ground::Outline;
 pub use link::Mouth;
 pub use patches::Layout;
 pub use plan::Style;
@@ -61,6 +64,12 @@ pub enum Kind {
     Patches,
     /// A far view in thin lines: a broken diamond with thin arms.
     Roundabout,
+    /// A patch of growth inside a rim of its trim colour.
+    Patch,
+    /// Water inside a bank of its trim colour.
+    Pool,
+    /// A fringed beach mat with a trim panel.
+    Mat,
 }
 
 /// Extras of a flat tile.
@@ -122,6 +131,15 @@ pub struct Params {
     /// Which layout a `patches` tile draws.
     #[serde(default)]
     pub layout: Option<Layout>,
+    /// Which outline a `patch` or a `pool` draws.
+    #[serde(default)]
+    pub outline: Option<Outline>,
+    /// The main colour of a `patch`, a `pool` or a `mat`.
+    #[serde(default)]
+    pub ground: Option<BandColour>,
+    /// Their second colour: a rim, or a mat's panel.
+    #[serde(default)]
+    pub trim: Option<BandColour>,
 }
 
 impl Recipe for FlatTile {
@@ -231,6 +249,28 @@ impl Recipe for FlatTile {
                     m.push(patches::paint(bounds, layout));
                 }
             }
+            Kind::Patch | Kind::Pool => {
+                if let (Some(outline), Some(main)) =
+                    (p.outline, p.ground.and_then(BandColour::colour))
+                {
+                    let trim = p.trim.and_then(BandColour::colour);
+                    let mut tile = ground::outlined(bounds, outline, main, trim);
+                    // A patch is growth; a pool's water is marked below.
+                    if p.kind == Kind::Patch {
+                        tile.ground(GroundKind::Grass, |_| true);
+                    }
+                    m.push(tile);
+                }
+            }
+            Kind::Mat => {
+                if let Some(main) = p.ground.and_then(BandColour::colour) {
+                    let trim = p.trim.and_then(BandColour::colour);
+                    let mut tile = ground::mat(bounds, main, trim);
+                    // A mat's blue would otherwise ripple as water.
+                    tile.ground(GroundKind::Plain, |_| true);
+                    m.push(tile);
+                }
+            }
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
@@ -264,6 +304,16 @@ impl Recipe for FlatTile {
         }
         if p.kind != Kind::Patches && p.layout.is_some() {
             return refuse("layout belongs to the patches kind");
+        }
+        let ground_kind = matches!(p.kind, Kind::Patch | Kind::Pool | Kind::Mat);
+        if !ground_kind && (p.outline.is_some() || p.ground.is_some() || p.trim.is_some()) {
+            return refuse("outline, ground and trim belong to the patch, pool and mat kinds");
+        }
+        if ground_kind && p.ground.is_none() {
+            return refuse("a patch, a pool and a mat name their ground");
+        }
+        if matches!(p.kind, Kind::Patch | Kind::Pool) != p.outline.is_some() {
+            return refuse("a patch and a pool, and only they, name their outline");
         }
         if p.dash_count.is_some() && !(p.kind == Kind::Road && has(Feature::Dashes)) {
             return refuse("dash_count belongs to a dashes road");
@@ -625,7 +675,7 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     /// One prop row's test data: kind, id, real `shapes.csv` box and `budget(tris, placed)`.
-    const ROWS: [(Kind, u16, [f32; 3], u32); 13] = [
+    const ROWS: [(Kind, u16, [f32; 3], u32); 16] = [
         (Kind::Threshold, 0x0227, [20.0, 0.0, 10.5], 200),
         (Kind::PondField, 0x02AA, [1056.0, 0.0, 1472.0], 250),
         (Kind::Farmland, 0x0371, [1536.0, 0.0, 1536.0], 570),
@@ -639,6 +689,9 @@ mod tests {
         (Kind::Bands, 0x0526, [64.0, 0.0, 22.0], 200),
         (Kind::Roundabout, 0x0543, [32.0, 0.0, 18.0], 200),
         (Kind::Road, 0x0572, [4.0, 0.0, 4.0], 60),
+        (Kind::Patch, 0x03BE, [256.0, 0.0, 256.0], 200),
+        (Kind::Pool, 0x0537, [44.0, 0.0, 13.44], 200),
+        (Kind::Mat, 0x3F05, [0.82, 0.02, 1.02], 200),
     ];
 
     fn of(kind: Kind) -> Params {
@@ -654,6 +707,9 @@ mod tests {
             style: None,
             curve: None,
             layout: None,
+            outline: None,
+            ground: None,
+            trim: None,
         }
     }
 
@@ -716,6 +772,22 @@ mod tests {
                 ..of(kind)
             },
             Kind::Road => road_with(&["w0-48", "e0-48"], &[Feature::Straight, Feature::Dashes]),
+            Kind::Patch => Params {
+                ground: Some(BandColour::Scrub),
+                outline: Some(Outline::Thicket),
+                ..of(kind)
+            },
+            Kind::Pool => Params {
+                ground: Some(BandColour::Sea),
+                trim: Some(BandColour::Verge),
+                outline: Some(Outline::Reach),
+                ..of(kind)
+            },
+            Kind::Mat => Params {
+                ground: Some(BandColour::Towel),
+                trim: Some(BandColour::Rust),
+                ..of(kind)
+            },
             _ => of(kind),
         }
     }
@@ -1866,6 +1938,15 @@ mod tests {
         ] {
             assert!(FlatTile::check(&params).is_err(), "lines refuse {params:?}");
         }
+    }
+
+    #[test]
+    fn a_pool_is_water_inside_its_bank() {
+        let size = [44.0, 0.0, 13.44];
+        let bounds = Box3::from_size(size).expect("box");
+        let pool = mesh(Kind::Pool, size, 0x0537, 200);
+        assert_eq!(colour_at(&pool, at(bounds, 0.8, 0.5)), swatch::SEA.0);
+        assert_eq!(colour_at(&pool, at(bounds, 0.41, 0.16)), swatch::VERGE.0);
     }
 
     #[test]

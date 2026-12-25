@@ -167,6 +167,12 @@ yaw = 0
 params = { kind = "bands", base = "khaki", bands = ["sand@84-120", "beige@72-84"], jag = 52 }
 
 [[recipe]]
+id = 0x03BE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patch", ground = "scrub", outline = "thicket" }
+
+[[recipe]]
 id = 0x03C1
 recipe = "flat_tile"
 yaw = 0
@@ -579,6 +585,12 @@ id = 0x0535
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "bands", bands = ["water@48-72+112-144"] }
+
+[[recipe]]
+id = 0x0537
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "pool", ground = "sea", trim = "verge", outline = "reach" }
 
 [[recipe]]
 id = 0x053E
@@ -1071,3 +1083,9 @@ id = 0x07C4
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "bands", bands = ["road@56-72+168-184/dashed", "median@72-76+164-168", "road@76-92+148-164/dashed", "verge@92-148", "verge@184-248"] }
+
+[[recipe]]
+id = 0x3F05
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "mat", ground = "towel", trim = "rust" }

@@ -191,6 +191,9 @@ pub mod swatch {
     /// Olive leaf green.
     pub const FOLIAGE_OLIVE: Colour = Colour::rgb(84, 115, 50);
 
+    /// Brownish olive scrub, a little darker than the land round it.
+    pub const SCRUB: Colour = Colour::rgb(86, 88, 36);
+
     /// Every named swatch, for gates that measure them against the island palette.
     pub const ALL: &[(&str, Colour)] = &[
         ("grass", GRASS),
@@ -233,6 +236,7 @@ pub mod swatch {
         ("foliage", FOLIAGE),
         ("foliage_dark", FOLIAGE_DARK),
         ("foliage_olive", FOLIAGE_OLIVE),
+        ("scrub", SCRUB),
     ];
 }
 
@@ -302,7 +306,7 @@ mod tests {
             );
             assert!(seen.insert(name), "{name:?} is listed twice");
         }
-        assert_eq!(swatch::ALL.len(), 40);
+        assert_eq!(swatch::ALL.len(), 41);
         assert_eq!(swatch::CONCRETE, swatch::GREY);
     }
 }
