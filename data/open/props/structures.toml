@@ -442,7 +442,6 @@ yaw = 2
 
 [[prop]]
 id = 0x03E5
-generator = "flat:tile:water:field@24-48+126-132:j27"
 
 [[prop]]
 id = 0x03E6
@@ -557,7 +556,6 @@ generator = "flat:fill:water"
 
 [[prop]]
 id = 0x0535
-generator = "flat:tile:none:navy@48-72+112-144"
 
 [[prop]]
 id = 0x0536
@@ -677,32 +675,26 @@ generator = "flat:fill:water"
 [[prop]]
 id = 0x05CF
 solid = true
-generator = "scenery:strip:water:0"
 
 [[prop]]
 id = 0x05D1
 solid = true
-generator = "scenery:strip:water:1"
 
 [[prop]]
 id = 0x05D3
 solid = true
-generator = "scenery:strip:water:2"
 
 [[prop]]
 id = 0x05D5
 solid = true
-generator = "scenery:strip:water:3"
 
 [[prop]]
 id = 0x05D6
 solid = true
-generator = "scenery:strip:water:4"
 
 [[prop]]
 id = 0x05D7
 solid = true
-generator = "scenery:strip:water:5"
 
 [[prop]]
 id = 0x05D8
