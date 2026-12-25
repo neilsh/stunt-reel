@@ -42,6 +42,7 @@ VARIANTS: tuple[Variant, ...] = (
     Variant("no-bloom", ("--no-bloom",)),
     Variant("no-antialias", ("--no-antialias",)),
     Variant("no-cel", ("--no-cel",)),
+    Variant("no-lamp-lights", ("--no-lamp-lights",)),
 )
 
 

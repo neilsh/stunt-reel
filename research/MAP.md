@@ -152,6 +152,7 @@
 ## render-perf
 
 - [`render-perf/instanced-props.md`](render-perf/instanced-props.md): Instanced props in the modern look (#3139, #3150): dense SZ3 frames far faster in Chrome on an RTX 4070, with and without sun shadows; maps, memory and pages on lavapipe.
+- [`render-perf/lamp-light-frame-time.md`](render-perf/lamp-light-frame-time.md): Lamp light against the soft pools on a laptop (#2489): about 1 ms or less a frame in Chrome on an RTX 4070, up to 17 ms on a Radeon 610M, at night.
 - [`render-perf/lavapipe-ab-pair-count.md`](render-perf/lavapipe-ab-pair-count.md): Pairs mise run ab needs on Span B lavapipe under #1018's A/A rule: ±2% about 20, ±1% 42 to 192 at 90%; at 4 pairs a perfect runner passes ±1% 21% to 43% of the time.
 - [`render-perf/lavapipe-instruction-counts.md`](render-perf/lavapipe-instruction-counts.md): Valgrind counts of a lavapipe render moved up to 0.07% between repeats, almost all in glibc's malloc and memmove; outside them 0.01%, and #951's 0.13% to 0.23% cuts were 10x to 40x that range.
 - [`render-perf/lavapipe-render-time.md`](render-perf/lavapipe-render-time.md): Which renderer changes cut headless render time on lavapipe and the GPU, from #596 to #1791 with what each one measured, where the loop's time goes, and what was deferred or ruled out.
