@@ -149,14 +149,14 @@ There are two ways to make a mark flat:
   [`parts::mark`](../../crates/stunt-gen/src/parts/mark.rs) places a ring by the shares of a box, and says how a mark and its piece are paid for together.
   Keep `reach` just over the real gap, or the mark also lands on a solid inside the wall.
 - **Painting the wall itself** with [`parts::bands::paint`](../../crates/stunt-gen/src/parts/bands.rs), for rectangles on a wall the recipe builds as a rectangle.
-  Use it for rows the island repeats many times, `town_block` above all: repeated models are drawn instanced, but their decals are not.
+  Use it for rows the island repeats many times, `town_block` above all: the modern look draws repeated models instanced, but not their decals.
 
 [`recipes/vehicle/car.rs`](../../crates/stunt-gen/src/recipes/vehicle/car.rs) (the race sedan's stripes) is the worked example.
 
 A redraw runs the tool that lists raised faces on its rows and reads each recipe it touches:
 
 ```bash
-RAISED_RECIPES=car,windmill cargo test -p stunt-scene --lib print_raised_faces -- --ignored --nocapture
+RAISED_RECIPES=vehicle,windmill cargo test -p stunt-scene --lib print_raised_faces -- --ignored --nocapture
 ```
 
 Without `RAISED_RECIPES` it prints every row.
@@ -164,7 +164,7 @@ It only says where to start: a sill and a stripe look the same to it, and it [mi
 
 Lay decals after the faces they mark are in the model, and after any `warp`; a later decal draws over an earlier one.
 A decal takes the look, corner normals and material of the face under it, or `try_decal_as` names another look.
-It takes that face's sheen too, so lay glass before the recipe gives its paint a sheen, or name the glass's own.
+It takes that face's sheen too, so lay glass before the recipe's `Model::sheen` calls, which then mark it by its own colour, or call one for the glass after laying it.
 It joins the turning part it lies on, and a ring across two parts is refused.
 All of it is added or, when the budget cannot pay, none; a ring that touches no face fails the recipe's test.
 

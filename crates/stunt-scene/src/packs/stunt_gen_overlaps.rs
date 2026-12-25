@@ -443,9 +443,9 @@ struct Raised {
 /// The faces of `mesh` that may be marks standing off their surface, by colour and by the side
 /// they look to.
 ///
-/// A face counts when faces of other colours that look the same way, from [`PLANE_TOLERANCE`]
-/// to [`MAX_RAISE`] behind it, together cover half of it and more than [`MIN_AREA`], and it can
-/// be seen from its middle.
+/// A face counts when its overlaps with the faces of other colours that look the same way, from
+/// [`PLANE_TOLERANCE`] to [`MAX_RAISE`] behind it, add up to half of it and to more than
+/// [`MIN_AREA`], and it can be seen from its middle.
 /// Decals and faces looking down are skipped.
 fn raised_faces(
     mesh: &OpenModelMesh,
@@ -516,9 +516,12 @@ const RECIPES_VARIABLE: &str = "RAISED_RECIPES";
 /// Prints each row's [`raised_faces`], one line per colour and side.
 ///
 /// Not a gate: a window sill and a painted stripe look the same to it.
-/// It misses marks on a face that bends away from the one below by more than about 2.5
-/// degrees, marks in their base's own colour, faces seen only from below and overlaps under
-/// [`MIN_AREA`].
+/// It misses:
+/// - marks on a face that bends away from the one below by more than about 2.5 degrees;
+/// - marks in their base's own colour, or more than [`MAX_RAISE`] out;
+/// - triangles less than half over a face behind, or with no more than [`MIN_AREA`] covered;
+/// - faces seen only from below, or whose middle is hidden while an edge shows;
+/// - a colour that differs only at a triangle's second or third corner.
 #[test]
 #[ignore = "a list to read, not a check"]
 fn print_raised_faces() {
