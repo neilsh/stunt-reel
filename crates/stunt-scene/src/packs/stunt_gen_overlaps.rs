@@ -1,5 +1,6 @@
 //! Gate on overlapping faces in the committed stunt-gen pack (#3522): two faces of different
 //! colours in the same place, which flicker because neither is in front.
+//! The ignored test `print_raised_faces` lists faces that stand a little off another (#3523).
 //!
 //! A pair counts when its faces look the same way, lie within [`PLANE_TOLERANCE`] of one plane,
 //! differ in colour, overlap by more than [`MIN_AREA`], and can be seen: of [`RAYS`] rays from
@@ -148,36 +149,57 @@ fn overlap(a: &Face, b: &Face) -> Option<(f64, Point)> {
     Some((size, middle))
 }
 
-/// The total area of `mesh`'s visible overlapping pairs, in square metres.
-fn visible_overlap(mesh: &OpenModelMesh, directions: &[Point]) -> f64 {
-    let mut all = Vec::new();
-    let mut faces = Vec::new();
+/// A face that is no decal and does not look down, with the cross product of two of its edges.
+struct SolidFace {
+    face: Face,
+    cross: Point,
+}
+
+/// The faces of `mesh` that can be measured: no decals, none looking down, none without area.
+fn solid_faces(mesh: &OpenModelMesh) -> Vec<SolidFace> {
     let first_decal = mesh.triangles.len() - mesh.decals;
-    for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+    let mut faces = Vec::new();
+    for (index, (corners, _)) in mesh.triangles.iter().enumerate().take(first_decal) {
         let corners = corners.map(|p| p.map(f64::from));
-        all.push(corners);
-        if index >= first_decal {
-            continue;
-        }
-        let normal = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
-        let length = dot(normal, normal).sqrt();
+        let cross = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
+        let length = dot(cross, cross).sqrt();
         if length < 1e-9 {
             continue;
         }
-        let normal = normal.map(|x| x / length);
+        let normal = cross.map(|x| x / length);
         if normal[1] < -0.9 {
             continue;
         }
-        faces.push(Face {
+        let face = Face {
             corners,
             normal,
             offset: dot(normal, corners[0]),
             colour: mesh.corner_colours[index][0],
-        });
+        };
+        faces.push(SolidFace { face, cross });
     }
+    faces
+}
+
+/// Whether a level or rising ray from `origin`, on a face looking along `normal`, leaves the
+/// model made of `all`.
+fn shows(origin: Point, normal: Point, all: &[[Point; 3]], directions: &[Point]) -> bool {
+    directions
+        .iter()
+        .any(|&d| d[1] >= -0.05 && dot(d, normal) > 0.15 && !all.iter().any(|t| hits(origin, d, t)))
+}
+
+/// The total area of `mesh`'s visible overlapping pairs, in square metres.
+fn visible_overlap(mesh: &OpenModelMesh, directions: &[Point]) -> f64 {
+    let all: Vec<[Point; 3]> = mesh
+        .triangles
+        .iter()
+        .map(|(corners, _)| corners.map(|p| p.map(f64::from)))
+        .collect();
+    let faces = solid_faces(mesh);
     let mut total = 0.0;
-    for (i, a) in faces.iter().enumerate() {
-        for b in &faces[i + 1..] {
+    for (i, a) in faces.iter().map(|f| &f.face).enumerate() {
+        for b in faces[i + 1..].iter().map(|f| &f.face) {
             if a.colour == b.colour || dot(a.normal, b.normal) < 0.999_999 {
                 continue;
             }
@@ -190,10 +212,7 @@ fn visible_overlap(mesh: &OpenModelMesh, directions: &[Point]) -> f64 {
                 continue;
             }
             let origin = [0, 1, 2].map(|x| middle[x] + a.normal[x] * 5e-4);
-            let shows = directions.iter().any(|&d| {
-                d[1] >= -0.05 && dot(d, a.normal) > 0.15 && !all.iter().any(|t| hits(origin, d, t))
-            });
-            if shows {
+            if shows(origin, a.normal, &all, directions) {
                 total += size;
             }
         }
@@ -342,5 +361,215 @@ fn the_overlap_list_rejects_new_worse_and_clean_rows() {
     assert!(list_failures(&listed, &rows(&[(1, 0.2)])).is_empty());
     for found in [rows(&[(1, 0.6)]), rows(&[(1, 0.5), (2, 0.1)]), rows(&[])] {
         assert_eq!(list_failures(&listed, &found).len(), 1, "{found:?}");
+    }
+}
+
+/// A level square of one colour facing up at height `y`, from `from` to `to` in x and z, cut
+/// into `cells` by `cells` squares.
+fn tiles(y: f32, from: f32, to: f32, cells: u8, colour: [u8; 3]) -> OpenModelMesh {
+    let at = |i: u8| from + (to - from) * f32::from(i) / f32::from(cells);
+    let mut mesh = OpenModelMesh::default();
+    for (i, k) in (0..cells).flat_map(|i| (0..cells).map(move |k| (i, k))) {
+        let [a, b, c, d] =
+            [(i, k), (i, k + 1), (i + 1, k + 1), (i + 1, k)].map(|(x, z)| [at(x), y, at(z)]);
+        mesh.triangles.extend([([a, b, c], 0), ([a, c, d], 0)]);
+        mesh.corner_colours.extend([[colour; 3]; 2]);
+    }
+    mesh
+}
+
+/// `meshes` as one mesh, in order.
+fn joined(meshes: impl IntoIterator<Item = OpenModelMesh>) -> OpenModelMesh {
+    let mut all = OpenModelMesh::default();
+    for mesh in meshes {
+        all.triangles.extend(mesh.triangles);
+        all.corner_colours.extend(mesh.corner_colours);
+    }
+    all
+}
+
+#[test]
+fn a_raised_face_of_another_colour_is_listed() {
+    let directions = ray_directions();
+    let (red, blue) = ([255, 0, 0], [0, 0, 255]);
+    let wall = || tiles(0.0, 0.0, 1.0, 1, red);
+    let slab = |colour| tiles(0.005, 0.25, 0.75, 1, colour);
+    let found = raised_faces(&joined([wall(), slab(blue)]), &directions);
+    let [((colour, side), raised)] = found.into_iter().collect::<Vec<_>>()[..] else {
+        panic!("one colour and side");
+    };
+    assert_eq!((colour, side, raised.triangles), (blue, "top", 2));
+    assert!((raised.least - 0.005).abs() < 1e-6, "{raised:?}");
+    assert!((raised.most - 0.005).abs() < 1e-6, "{raised:?}");
+    assert!((raised.area - 0.25).abs() < 1e-6, "{raised:?}");
+
+    let none = |mesh: OpenModelMesh| assert!(raised_faces(&mesh, &directions).is_empty());
+    let mut decal = joined([wall(), slab(blue)]);
+    decal.decals = 2;
+    none(decal);
+    none(joined([wall(), slab(red)]));
+    // A wide lid just above hides the slab from every ray.
+    none(joined([
+        wall(),
+        slab(blue),
+        tiles(0.1005, -50.0, 50.0, 1, red),
+    ]));
+}
+
+/// No one face of the wall covers half of the stripe, or even [`MIN_AREA`] of it.
+#[test]
+fn a_stripe_over_a_finely_divided_wall_is_listed() {
+    let wall = tiles(0.0, 0.0, 1.0, 40, [255, 0, 0]);
+    let stripe = tiles(0.005, 0.25, 0.75, 1, [0, 0, 255]);
+    let found = raised_faces(&joined([wall, stripe]), &ray_directions());
+    let triangles: Vec<usize> = found.values().map(|r| r.triangles).collect();
+    assert_eq!(triangles, [2]);
+}
+
+/// The gap is measured over the overlap, so a corner far out does not hide a tilted face.
+#[test]
+fn a_tilted_face_with_one_corner_far_out_is_listed() {
+    let mut mesh = tiles(0.0, 0.0, 20.0, 1, [255, 0, 0]);
+    let over = [[0.0, 0.24, 0.0], [0.0, 0.002, 20.0], [20.0, 0.002, 20.0]];
+    mesh.triangles.push((over, 0));
+    mesh.corner_colours.push([[0, 0, 255]; 3]);
+    let found = raised_faces(&mesh, &ray_directions());
+    let triangles: Vec<usize> = found.values().map(|r| r.triangles).collect();
+    assert_eq!(triangles, [1]);
+}
+
+/// The farthest a face may stand in front of another and still be listed, in metres.
+const MAX_RAISE: f64 = 0.1;
+
+/// The raised faces of one colour that look one way.
+#[derive(Clone, Copy, Debug)]
+struct Raised {
+    triangles: usize,
+    /// The least and greatest distance to a face below, in metres.
+    least: f64,
+    most: f64,
+    /// The faces' own area, in square metres.
+    area: f64,
+}
+
+/// The faces of `mesh` that may be marks standing off their surface, by colour and by the side
+/// they look to.
+///
+/// A face counts when its overlaps with the faces of other colours that look the same way, from
+/// [`PLANE_TOLERANCE`] to [`MAX_RAISE`] behind it, add up to half of it and to more than
+/// [`MIN_AREA`], and it can be seen from its middle.
+/// Decals and faces looking down are skipped.
+fn raised_faces(
+    mesh: &OpenModelMesh,
+    directions: &[Point],
+) -> BTreeMap<([u8; 3], &'static str), Raised> {
+    let all: Vec<[Point; 3]> = mesh
+        .triangles
+        .iter()
+        .map(|(corners, _)| corners.map(|p| p.map(f64::from)))
+        .collect();
+    let faces = solid_faces(mesh);
+    let mut found: BTreeMap<([u8; 3], &'static str), Raised> = BTreeMap::new();
+    for a in &faces {
+        let own = dot(a.cross, a.cross).sqrt() / 2.0;
+        let (mut covered, mut least, mut most) = (0.0, f64::MAX, 0.0f64);
+        for b in &faces {
+            if a.face.colour == b.face.colour || dot(a.face.normal, b.face.normal) < 0.999 {
+                continue;
+            }
+            // Cheap first: the gap at the overlap lies between those at `a`'s corners.
+            let at = a
+                .face
+                .corners
+                .map(|c| dot(b.face.normal, sub(c, b.face.corners[0])));
+            if at.iter().all(|&g| g > MAX_RAISE) || at.iter().all(|&g| g <= PLANE_TOLERANCE) {
+                continue;
+            }
+            let Some((size, middle)) = overlap(&a.face, &b.face) else {
+                continue;
+            };
+            let gap = dot(b.face.normal, sub(middle, b.face.corners[0]));
+            if gap > PLANE_TOLERANCE && gap <= MAX_RAISE {
+                covered += size;
+                least = least.min(gap);
+                most = most.max(gap);
+            }
+        }
+        if covered <= MIN_AREA || covered < 0.5 * own {
+            continue;
+        }
+        let [p, q, r] = a.face.corners;
+        let middle = [0, 1, 2].map(|k| (p[k] + q[k] + r[k]) / 3.0 + a.face.normal[k] * 5e-4);
+        if !shows(middle, a.face.normal, &all, directions) {
+            continue;
+        }
+        let n = a.face.normal;
+        let side = match () {
+            () if n[1] > 0.7 => "top",
+            () if n[0].abs() > n[2].abs() && n[0] > 0.0 => "+x",
+            () if n[0].abs() > n[2].abs() => "-x",
+            () if n[2] > 0.0 => "+z",
+            () => "-z",
+        };
+        let raised = found.entry((a.face.colour, side)).or_insert(Raised {
+            triangles: 0,
+            least,
+            most,
+            area: 0.0,
+        });
+        raised.triangles += 1;
+        raised.least = raised.least.min(least);
+        raised.most = raised.most.max(most);
+        raised.area += own;
+    }
+    found
+}
+
+/// The recipes named in this variable, separated by commas, are the only ones printed.
+const RECIPES_VARIABLE: &str = "RAISED_RECIPES";
+
+/// Prints each row's [`raised_faces`], one line per colour and side.
+///
+/// Not a gate: a window sill and a painted stripe look the same to it.
+/// It misses:
+/// - marks on a face that bends away from the one below by more than about 2.5 degrees;
+/// - marks in their base's own colour, or more than [`MAX_RAISE`] out;
+/// - triangles less than half over a face behind, or with no more than [`MIN_AREA`] covered;
+/// - faces seen only from below, or whose middle is hidden while an edge shows;
+/// - a colour that differs only at a triangle's second or third corner.
+#[test]
+#[ignore = "a list to read, not a check"]
+fn print_raised_faces() {
+    let directions = ray_directions();
+    let recipes: BTreeMap<u16, String> = super::stunt_gen_gates::stunt_gen_pack()
+        .recipe
+        .into_iter()
+        .map(|row| (row.id, row.recipe))
+        .collect();
+    let wanted = std::env::var(RECIPES_VARIABLE).unwrap_or_default();
+    let wanted: Vec<&str> = wanted.split(',').filter(|name| !name.is_empty()).collect();
+    for name in &wanted {
+        assert!(
+            recipes.values().any(|recipe| recipe == name),
+            "{RECIPES_VARIABLE}: no row uses the recipe {name}"
+        );
+    }
+    for (prop, _, mesh) in stunt_gen_models() {
+        let recipe = &recipes[&prop.id];
+        if !wanted.is_empty() && !wanted.contains(&recipe.as_str()) {
+            continue;
+        }
+        let mesh = mesh.fitted(prop.min, prop.max);
+        for (([r, g, b], side), raised) in raised_faces(&mesh, &directions) {
+            println!(
+                "{:#06X} {recipe} #{r:02x}{g:02x}{b:02x} {side}: {} triangles, \
+                 {:.1}-{:.1} mm, {:.3} m^2",
+                prop.id,
+                raised.triangles,
+                raised.least * 1e3,
+                raised.most * 1e3,
+                raised.area
+            );
+        }
     }
 }
