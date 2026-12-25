@@ -716,6 +716,7 @@ mod tests {
         outlines: Vec::new(),
         slices: Vec::new(),
         push_ranks: Vec::new(),
+        overtakes: Vec::new(),
     };
 
     /// A model of quads, one mesh node each: every vertex has a position of its own, each

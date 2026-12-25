@@ -72,10 +72,12 @@ Each place we imitate `PLAYONE`'s order is a rule that says which surface is "la
   Collision buckets and the place of shadows inside each list are not modelled.
   On the seven community films #3350 names, every film's mean SSIM rises, and no reference frame falls by more than 0.005 (`[Bounded Observation]`, lavapipe).
   _Source: [actors painted in the walk's order](../../../work/2026-12/3411_actor-paint-order/journal.md#2026-12-24-actors-painted-in-the-walks-order)._
-* **Between two placements in one plane** (modern look only, [ADR 0082](../../../docs/adr/0082-the-modern-look-takes-32-bit-depth.md)): two back-to-back hangars, shape `0x0745`, put an inside and an outside wall in one plane, and the capture shows the inside wall, the one of the hangar on the visible side (LAND ticks 288, 298, 309, 397 and 408).
-  The modern look pushes the other placement back; the parity look draws the other wall at LAND 408 ([#3574](https://github.com/neilsh/stunt-reel/issues/3574)).
+* **Between two placements in one plane** ([ADR 0082](../../../docs/adr/0082-the-modern-look-takes-32-bit-depth.md)): two back-to-back hangars, shape `0x0745`, put an inside and an outside wall in one plane, and the capture shows the inside wall, the one of the hangar on the visible side (LAND ticks 288, 298, 309, 397 and 408).
+  `PLAYONE` parts the two at the `SP_ZPLANE` node `0x75C6` of its scenery tree, whose plane `z = 6846` is the shared wall, and walks the eye's side last, so the eye's hangar paints over the other ([`scene-walk-actors.md`](../../playone-exe/scene-walk-actors.md), handler `0x1EF6`; node found by replaying the tree).
+  We take the face whose own placement lies on the side it looks towards: the modern look pushes the losing placement back, and the parity and diagnostic looks draw the winner first within one draw list, so a pair split by a placed sprite stays tied.
+  The plan found that this agrees with the tree's split for the clear pairs of the seven films; on other worlds it is an inference.
   `[Bounded Observation]`.
-  _Source: [the plan's capture and tie survey](https://github.com/neilsh/stunt-reel/issues/3532#issuecomment-8059301223)._
+  _Source: [the classic look settles the pair](../../../work/2026-12/3574_land-hangar-wall/journal.md#2026-12-25-the-classic-look-settles-the-pair) and [the plan's pair table](https://github.com/neilsh/stunt-reel/issues/3574)._
 
 The first two draw the decal after its base with `GreaterEqual` (depth is reversed), a bias toward the viewer and no depth write.
 A decal therefore wins any near-tie, not only the one against its own base, while still losing to anything clearly in front, as in the painter.
