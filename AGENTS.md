@@ -19,7 +19,7 @@
 
 ## 2. Sources of Truth
 
-Cite these; never restate them:
+Cite, never restate:
 
 | Domain | Source of Truth | Summary |
 |---|---|---|
@@ -59,17 +59,15 @@ New procedural open models go in [`crates/stunt-gen/`](crates/stunt-gen/README.m
 5. Before a push that changes `research/`, `NOTICE.md`, `docs/howto/`, `docs/*.md`, `site/guides/` or `site/reading.md`, or before committing a work spec or plan, a fresh reviewer (a subagent or person) reads the diff and its cited notes, reports any claim broader than its evidence (`only`, `all`, `noise`, `within`, `equivalent`), checks each behavioural claim against the code, recomputes each quoted figure or verdict (a sweep's with `mise run judge -- --recheck`), rereads each `site/guides/` guide linking to a changed file (`rg -l '<file base name>' site/guides/`), and reports any guide claim it makes false or stale.
    A run's deadline or disk-stop `chore: wip` push is exempt.
    A commit changing a work `spec.md`, `plan.md`, `spec-<topic>.md` or `plan-<topic>.md` records the pass in a `Fresh-review: <what it read>` trailer, checked by the commit-msg hook.
+6. A PR touching `crates/` or `tests/`: never arm auto-merge; merge at once on green CI when `mise run merge-bar -- <n>`'s `main` line passes.
 
 ### Working economically
 
 1. **Scoped checks while iterating.**
    `mise run fix`, then `mise run test-py -- <file>`, `mise run check-py` or `mise run check-rust`; the full `mise run check` once, before committing.
-2. **Run tasks through `mise run`.**
-   `mise run help` lists them.
-   A one-off runs as `mise exec -- uv run …`; a twice-needed command earns a task.
-3. **Fresh session per phase when it pays.**
-   Start the next phase in a new session, naming the file/PR and branch it starts from, when this session is long (compacted or dozens of turns), the next phase will run more than ten turns, and it can start from a committed file or PR.
-   Stay when it needs what is only in this conversation.
+2. **Run tasks through `mise run`** (list: `mise run help`).
+   One-offs: `mise exec -- uv run …`; a twice-needed command earns a task.
+3. **Fresh session per phase when it pays**: this one is long (compacted or dozens of turns), the next phase takes over ten turns, and it can start from a committed file or PR, naming it and its branch.
 
 ### Docstrings
 
@@ -79,7 +77,7 @@ Markdown starts each sentence on its own line: [Markdown line breaks](docs/devel
 
 ### Skills
 
-Before work one covers, read its skill:
+Read the skill before work it covers:
 
 - **Seam contracts**: a type, field or parser under `crates/stunt-core/src/contracts/` or its fixtures: [`changing-seam-contracts`](.agents/skills/changing-seam-contracts/SKILL.md).
 - **Worktrees and the data root**: making, removing or reaping a worktree, finding the corpus or a capture: [`managing-worktrees`](.agents/skills/managing-worktrees/SKILL.md).
@@ -90,6 +88,6 @@ Before work one covers, read its skill:
 ### Worktrees
 
 1. One writer per checkout path, one branch per worktree, made inside the primary checkout under `.claude/worktrees/` or `.agents/worktrees/` (Orca/T3 excepted).
-   A read-only scout may share a path.
+   Read-only scouts may share.
 2. Remove a worktree an older `mise run init` linked only with `mise run reap -- --yes` from the primary checkout, never `git worktree remove`: git deleted shared data through its junctions ([ADR 0018](docs/adr/0018-reaping-unlinks-the-data-root-links-first.md)).
 3. Stashes are shared across worktrees; leave intact by default — see `managing-worktrees` step 7.

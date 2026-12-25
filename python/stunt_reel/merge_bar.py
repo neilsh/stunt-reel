@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from stunt_reel import pr_threads
+from stunt_reel.git_env import isolated_env
 from stunt_reel.pr_body import issue_links, rewritten_links
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from pathlib import Path
 
 #: The only base a pull request may be armed on: a stacked PR's base has no ruleset.
 BASE = "main"
@@ -28,6 +31,8 @@ _REVIEW_LINE = re.compile(r"^[^:]+ review at ([0-9a-f]{7,64}): (.*)$")
 #: A path under one of these prefixes, or equal to one of these files, is human-gated.
 GATED_PREFIXES = ("docs/adr/",)
 GATED_FILES = frozenset({"crates/stunt-core/Cargo.toml", "research/parity/references.toml"})
+#: A pull request touching one of these is checked against current ``main`` before it merges.
+CODE_PATHS = ("crates/", "tests/")
 #: Items per page of a REST list; a shorter page is the last.
 REST_PAGE = 100
 
@@ -189,6 +194,102 @@ def human_gated(paths: Sequence[str]) -> list[str]:
     )
 
 
+def touches_code(paths: Sequence[str]) -> bool:
+    """True when a path is under :data:`CODE_PATHS`."""
+    return any(p.startswith(CODE_PATHS) for p in paths)
+
+
+class GitError(Exception):
+    """git could not read ``main``; the message names the command and git's answer."""
+
+
+@dataclass
+class MainState:
+    """What landed on ``origin/main`` under :data:`CODE_PATHS` that a pull request lacks."""
+
+    #: ``origin/main``'s SHA after the fetch.
+    tip: str
+    #: ``<sha> <subject>`` of each unchecked commit, newest first.
+    since: list[str]
+    #: The caller's checked SHA when it names no commit on ``origin/main``.
+    unknown: str | None = None
+
+
+def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - fixed git verbs, the caller's SHA after --end-of-options
+        ["git", *args],  # noqa: S607 - git from PATH
+        cwd=repo,
+        env=isolated_env(keep_index=False),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+
+def _git_out(repo: Path, *args: str) -> str:
+    done = _git(repo, *args)
+    if done.returncode != 0:
+        raise GitError(f"git {' '.join(args)}: {done.stderr.strip() or done.returncode}")
+    return done.stdout.strip()
+
+
+def read_main(repo: Path, number: int, head: str, checked: str | None = None) -> MainState:
+    """Fetch ``main`` and pull request *number* into *repo*, and list what *head* lacks.
+
+    Commits since the merge base count, less those reachable from *checked*, the ``origin/main``
+    SHA the caller test-merged. A shallow clone is deepened first: its merge base can be wrong.
+    Raises :class:`GitError`.
+    """
+    shallow = _git_out(repo, "rev-parse", "--is-shallow-repository") == "true"
+    _git_out(
+        repo,
+        "fetch",
+        "--quiet",
+        *(["--unshallow"] if shallow else []),
+        "origin",
+        "+refs/heads/main:refs/remotes/origin/main",
+        f"refs/pull/{number}/head",
+    )
+    tip = _git_out(repo, "rev-parse", "origin/main")
+    exclude = [f"^{_git_out(repo, 'merge-base', tip, head)}"]
+    unknown = None
+    if checked is not None:
+        found = _git(
+            repo, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{checked}^{{commit}}"
+        )
+        sha = found.stdout.strip()
+        if (
+            found.returncode == 0
+            and _git(repo, "merge-base", "--is-ancestor", sha, tip).returncode == 0
+        ):
+            exclude.append(f"^{sha}")
+        else:
+            unknown = checked
+    log = _git_out(repo, "log", "--format=%h %s", tip, *exclude, "--", *CODE_PATHS)
+    return MainState(tip=tip, since=log.splitlines(), unknown=unknown)
+
+
+def _main_lines(main: MainState, number: str) -> list[str]:
+    """The commands that check a pull request against ``main``, indented under the report line."""
+    return [
+        f"       {line}"
+        for line in (
+            *main.since,
+            'check them (pr-and-filing.md step 5, "Current main"):',
+            f"  mise run review-worktree -- {number}",
+            "  then, in that worktree:",
+            "  git fetch origin main && git merge --no-commit --no-ff origin/main",
+            "  mise exec -- cargo check --locked --workspace --all-targets --all-features",
+            "  mise exec -- cargo check --locked -p stunt-render --test gpu",
+            "  run any repo-wide test by name, then git merge --abort",
+            "rerun with --main-checked <the origin/main SHA you merged>",
+        )
+    ]
+
+
 def review_verdict(pull: Pull) -> tuple[str, str] | None:
     """The review comment's ``(sha, verdict)``, or ``None`` when no trusted comment is one.
 
@@ -221,6 +322,8 @@ def evaluate(
     findings: Sequence[str],
     issue: int | None = None,
     attribution: Sequence[str] = (),
+    main: MainState | None = None,
+    number: int | None = None,
 ) -> tuple[list[str], list[str]]:
     """The report lines and the failure reasons for *pull*.
 
@@ -256,6 +359,28 @@ def evaluate(
     detail += f", {len(pending)} pending" + (f" ({_list(pending)})" if pending else "")
     detail += f", {len(pull.checks)} checks at {head}"
     record(not failed, "ci", detail, f"CI failed: {_list(failed)}")
+
+    paths = " or ".join(CODE_PATHS)
+    if main is None:
+        lines.append("ok   main: no check against current main needed")
+    elif main.unknown is not None and main.since:
+        record(
+            False,
+            "main",
+            f"--main-checked {main.unknown} is not a commit on origin/main",
+            "--main-checked does not name a commit on origin/main",
+        )
+        lines += _main_lines(main, str(number or "<n>"))
+    elif main.since:
+        record(
+            False,
+            "main",
+            f"{len(main.since)} unchecked commit(s) on origin/main touch {paths}",
+            f"origin/main has commits under {paths} that were not checked",
+        )
+        lines += _main_lines(main, str(number or "<n>"))
+    else:
+        lines.append(f"ok   main: no unchecked commit up to {main.tip[:7]} touches {paths}")
 
     verdict = review_verdict(pull)
     at_head = verdict is not None and pull.head.startswith(verdict[0])

@@ -4,7 +4,6 @@ group = "ground-roads"
 
 [[prop]]
 id = 0x020D
-generator = "flat:road"
 
 [[prop]]
 id = 0x031C
@@ -65,7 +64,6 @@ generator = "flat:plan:grey@p0,0/48,0/48,48/30,30/36,24/42,6/24,12/18,18:none@p2
 id = 0x0461
 min = [-4.0, 7.95, -16.0]
 max = [4.0, 8.05, 16.0]
-generator = "flat:road"
 
 [[prop]]
 id = 0x04C2
@@ -121,19 +119,15 @@ generator = "flat:air:apron@41-48,0-48:apron@39-41,0-8:grey@33-39,0-48:grey@0-6,
 
 [[prop]]
 id = 0x04E7
-generator = "flat:link:taxiway:132-168:24-60"
 
 [[prop]]
 id = 0x04EB
-generator = "flat:link:taxiway:180-216:72-108"
 
 [[prop]]
 id = 0x04EF
-generator = "flat:link:taxiway:120-156:36-72"
 
 [[prop]]
 id = 0x04F3
-generator = "flat:link:taxiway:84-120:168-204"
 
 [[prop]]
 id = 0x04F4
@@ -145,35 +139,27 @@ generator = "flat:spur:24x128:20+:none:grey@118-272"
 
 [[prop]]
 id = 0x051B
-generator = "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/dashed:olive@22-26+118-122:grey@26-44+102-118/dashed:moss@44-50+100-102"
 
 [[prop]]
 id = 0x051D
-generator = "flat:tile:none:grey@3-21+123-139/dashed:olive@21-27+117-123:grey@27-45+101-117/dashed:moss@192-195:moss@45-48"
 
 [[prop]]
 id = 0x0520
-generator = "flat:tile:none:grey@53-70+171-192/dashed:olive@70-74+165-171:grey@74-91+144-165/dashed"
 
 [[prop]]
 id = 0x0522
-generator = "flat:tile:none:grey@54-90+144-192/dashed:olive@166-170~24"
 
 [[prop]]
 id = 0x0528
-generator = "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/dashed:olive@22-26+118-122:grey@26-42+100-118/dashed:moss@42-44+94-100"
 
 [[prop]]
 id = 0x052A
-generator = "flat:tile:none:grey@5-21+123-141/dashed:olive@21-27+117-123:grey@27-43+99-117/dashed:moss@96-99:moss@141-144"
 
 [[prop]]
 id = 0x052D
-generator = "flat:tile:none:grey@75-163:grey@75-101+146-163/dashed:grey@43-69+173-190/dashed"
 
 [[prop]]
 id = 0x052F
-generator = "flat:tile:none:grey@43-66+176-190/dashed:grey@76-99+148-162/dashed"
 
 [[prop]]
 id = 0x0544
@@ -185,27 +171,21 @@ generator = "flat:plan:grey@p29,24/48,0/48,30:none@p48,18/48,30/40,26:grey@p0,48
 
 [[prop]]
 id = 0x0546
-generator = "flat:curve:side-to-bottom:lines"
 
 [[prop]]
 id = 0x054B
-generator = "flat:curve:top-to-corner:lines"
 
 [[prop]]
 id = 0x0550
-generator = "flat:curve:top-to-bottom:lines"
 
 [[prop]]
 id = 0x0555
-generator = "flat:curve:top-to-corner:mirror:lines"
 
 [[prop]]
 id = 0x055A
 
 [[prop]]
 id = 0x0566
-generator = "flat:road:4m"
-yaw = 1
 
 [[prop]]
 id = 0x056C
@@ -213,7 +193,6 @@ generator = "flat:plan:grey@p0,0/29,0/48,48/19,48:edge@3,0-22,48:edge@25,0-44,48
 
 [[prop]]
 id = 0x0572
-generator = "flat:road:4m"
 
 [[prop]]
 id = 0x0589
@@ -225,11 +204,9 @@ generator = "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-2
 
 [[prop]]
 id = 0x064B
-generator = "flat:road"
 
 [[prop]]
 id = 0x064C
-generator = "flat:road"
 
 [[prop]]
 id = 0x064F
@@ -245,19 +222,15 @@ generator = "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3:rail@0-48,12-13:rail@0-4
 
 [[prop]]
 id = 0x06D3
-generator = "flat:road"
 
 [[prop]]
 id = 0x06D5
-generator = "flat:road"
 
 [[prop]]
 id = 0x06D7
-generator = "flat:road"
 
 [[prop]]
 id = 0x06DC
-generator = "flat:road:4m"
 
 [[prop]]
 id = 0x0742
@@ -309,4 +282,3 @@ generator = "flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@25-39,0-48:keys@25-39,1
 
 [[prop]]
 id = 0x07C1
-generator = "flat:tile:grey:olive@69-75+165-171"
