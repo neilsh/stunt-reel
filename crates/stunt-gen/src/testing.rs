@@ -391,7 +391,9 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
         }
     }
     if opts.closed_solids {
-        assert!(is_closed(mesh), "{what}: mesh is not closed");
+        let mut base = mesh.clone();
+        base.triangles.truncate(n.saturating_sub(mesh.decals));
+        assert!(is_closed(&base), "{what}: mesh is not closed");
     }
 }
 

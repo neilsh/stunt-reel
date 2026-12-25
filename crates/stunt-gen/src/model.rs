@@ -12,6 +12,7 @@ use stunt_core::contracts::{EmissiveMaterial, GroundKind, Sheen, WindowMode};
 use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh, SmoothTriangle};
 
 use crate::colour::swatch;
+use crate::decal::{Decal, emit_decals};
 use crate::recipe::Budget;
 use crate::solid::{Face, Solid, bounds, dot, facet, unit};
 use crate::space::{Axis, Box3, Frame};
@@ -152,36 +153,38 @@ pub enum FitMode {
 
 /// What the modern look is told a solid or a face is made of.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Marks {
+pub(crate) struct Marks {
     ground: GroundKind,
     sheen: Sheen,
 }
 
 /// A shaded solid: a placed solid, its colour and look.
 #[derive(Clone, Debug, PartialEq)]
-struct ShadedSolid {
-    solid: Solid,
-    rgb: [u8; 3],
+pub(crate) struct ShadedSolid {
+    pub(crate) solid: Solid,
+    pub(crate) rgb: [u8; 3],
     /// One colour and marks per face, in the faces' order, or empty when every face takes
     /// `rgb` and `marks`.
-    face_paint: Vec<([u8; 3], Marks)>,
-    look: Look,
-    marks: Marks,
+    pub(crate) face_paint: Vec<([u8; 3], Marks)>,
+    pub(crate) look: Look,
+    pub(crate) marks: Marks,
+    /// Set on a decal, which is emitted after every other solid.
+    pub(crate) decal: Option<Decal>,
 }
 
 /// A joint and the disjoint range of [`Model::solids`] that turns with it.
 #[derive(Clone, Debug, PartialEq)]
-struct JointSpan {
+pub(crate) struct JointSpan {
     joint: Joint,
-    solid_range: Range<usize>,
+    pub(crate) solid_range: Range<usize>,
 }
 
 /// A model under construction, in metres, `y` up.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Model {
-    solids: Vec<ShadedSolid>,
+    pub(crate) solids: Vec<ShadedSolid>,
     lamps: Vec<([f32; 3], u8)>,
-    joints: Vec<JointSpan>,
+    pub(crate) joints: Vec<JointSpan>,
 }
 
 impl Model {
@@ -213,6 +216,7 @@ impl Model {
             face_paint: Vec::new(),
             look,
             marks: Marks::default(),
+            decal: None,
         });
         self
     }
@@ -229,6 +233,7 @@ impl Model {
                 .collect(),
             look,
             marks: Marks::default(),
+            decal: None,
         });
         self
     }
@@ -300,7 +305,13 @@ impl Model {
             joints,
         } = other;
         let base = self.solids.len();
-        self.solids.extend(solids);
+        let joint_base = self.joints.len();
+        self.solids.extend(solids.into_iter().map(|mut shaded| {
+            if let Some(joint) = shaded.decal.as_mut().and_then(|d| d.joint.as_mut()) {
+                *joint += joint_base;
+            }
+            shaded
+        }));
         self.lamps.extend(lamps);
         self.joints.extend(joints.into_iter().map(|mut span| {
             span.solid_range = base + span.solid_range.start..base + span.solid_range.end;
@@ -393,7 +404,13 @@ impl Model {
         } = child;
         let base = self.solids.len();
         let end = base + solids.len();
-        self.solids.extend(solids);
+        let joint_at = self.joints.len();
+        self.solids.extend(solids.into_iter().map(|mut shaded| {
+            if let Some(decal) = shaded.decal.as_mut() {
+                decal.joint = Some(joint_at);
+            }
+            shaded
+        }));
         self.lamps.extend(lamps);
         self.joints.push(JointSpan {
             joint: Joint { axis, ..joint },
@@ -577,7 +594,11 @@ impl Model {
                 continue;
             }
             let ShadedSolid {
-                solid, look, marks, ..
+                solid,
+                look,
+                marks,
+                decal,
+                ..
             } = shaded;
             if !rest.is_empty() {
                 self.solids.push(ShadedSolid {
@@ -589,6 +610,7 @@ impl Model {
                     face_paint: Vec::new(),
                     look,
                     marks,
+                    decal,
                 });
             }
             self.solids.push(ShadedSolid {
@@ -600,6 +622,7 @@ impl Model {
                 face_paint: Vec::new(),
                 look,
                 marks,
+                decal,
             });
         }
         starts.push(self.solids.len());
@@ -785,9 +808,19 @@ impl Model {
         let mut starts = Vec::with_capacity(solids.len() + 1);
         starts.push(0usize);
         let mut emitted = 0usize;
-        for shaded in solids {
-            let solid = shaded.solid.map(settle);
+        let mut decals = Vec::new();
+        for mut shaded in solids {
+            let solid = core::mem::take(&mut shaded.solid).map(settle);
             let look = shaded.look.map_canopy(|c| settled(c, settle, scale));
+            if shaded.decal.is_some() {
+                decals.push(ShadedSolid {
+                    solid,
+                    look,
+                    ..shaded
+                });
+                starts.push(emitted);
+                continue;
+            }
             emitted += solid.faces.len();
             emit(
                 &solid,
@@ -800,6 +833,7 @@ impl Model {
             starts.push(emitted);
         }
         append_mesh_joints(&mut mesh, &starts, &joints, settle);
+        emit_decals(&mut mesh, &decals);
         mesh.lamps = lamps
             .into_iter()
             .map(|(at, index)| (settle(at), index))
@@ -822,7 +856,13 @@ impl Model {
         let mut starts = Vec::with_capacity(solids.len() + 1);
         starts.push(0usize);
         let mut emitted = 0usize;
+        let mut decals = Vec::new();
         for shaded in solids {
+            if shaded.decal.is_some() {
+                decals.push(shaded);
+                starts.push(emitted);
+                continue;
+            }
             emitted += shaded.solid.faces.len();
             emit(
                 &shaded.solid,
@@ -835,6 +875,7 @@ impl Model {
             starts.push(emitted);
         }
         append_mesh_joints(&mut mesh, &starts, &joints, |p| p);
+        emit_decals(&mut mesh, &decals);
         mesh.lamps = lamps;
         mesh
     }
@@ -995,7 +1036,7 @@ fn is_uniform_fit(factors: [f32; 3], source_lo: [f32; 3], source_hi: [f32; 3]) -
 
 /// Appends `solid`'s triangles to `mesh` in `rgb` with `look` and `marks`, or in each face's
 /// own `face_paint`.
-fn emit(
+pub(crate) fn emit(
     solid: &Solid,
     rgb: [u8; 3],
     face_paint: &[([u8; 3], Marks)],
