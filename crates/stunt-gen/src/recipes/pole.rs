@@ -13,6 +13,7 @@
 use serde::Deserialize;
 
 use crate::parts::cable::strut;
+use crate::parts::mark::{On, mark, rect};
 use crate::parts::paint::Paint;
 use crate::parts::post::{lerp, post};
 use crate::prelude::*;
@@ -140,7 +141,7 @@ const LAMP_INDEX: u8 = 218;
 impl Recipe for Pole {
     const NAME: &'static str = "pole";
     const FLOOR: u32 = 120;
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -452,9 +453,9 @@ fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model, flared: bool)
     let [cx, y0, cz] = at(bounds, [0.5, 0.0, 0.5]);
     if flared {
         for (half_share, y_lo, y_hi) in [
-            (0.45f32, 0.0f32, 0.045f32),
-            (0.30, 0.04, 0.085),
-            (0.18, 0.08, 0.125),
+            (0.50f32, 0.0f32, 0.045f32),
+            (0.33, 0.04, 0.085),
+            (0.20, 0.08, 0.125),
         ] {
             let half = half_share * min_half;
             add_box(
@@ -480,37 +481,37 @@ fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model, flared: bool)
         budget,
         post([cx, y0, cz], 0.74 * height, 0.10 * min_half, POLE_GREEN),
     );
-    let head_y0 = 0.74;
-    let head_y1 = 1.0;
+    // The share of the box the head's core reaches from the middle.
+    let core = 0.3125;
+    let head = (0.74, 1.0);
     add_box(
         m,
         budget,
-        at(bounds, [0.3, head_y0, 0.3]),
-        at(bounds, [0.7, head_y1, 0.7]),
+        at(bounds, [0.5 - core, head.0, 0.5 - core]),
+        at(bounds, [0.5 + core, head.1, 0.5 + core]),
         HEAD_DARK,
     );
-    for sign in [-1.0f32, 1.0] {
-        traffic_light_face(bounds, budget, m, true, sign, (head_y0, head_y1), 0.20);
-    }
-    for sign in [-1.0f32, 1.0] {
-        traffic_light_face(bounds, budget, m, false, sign, (head_y0, head_y1), 0.20);
+    for along_x in [true, false] {
+        for sign in [-1.0f32, 1.0] {
+            traffic_light_face(bounds, budget, m, along_x, sign, head, (core, 0.3));
+        }
     }
 }
 
 /// Builds the single signal head into `m`, filling its box with four lamp faces.
 fn signal_head(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let (core, half) = (0.338, 0.27);
     add_box(
         m,
         budget,
-        at(bounds, [0.25, 0.0, 0.25]),
-        at(bounds, [0.75, 1.0, 0.75]),
+        at(bounds, [0.5 - core, 0.0, 0.5 - core]),
+        at(bounds, [0.5 + core, 1.0, 0.5 + core]),
         HEAD_DARK,
     );
-    for sign in [-1.0f32, 1.0] {
-        traffic_light_face(bounds, budget, m, true, sign, (0.0, 1.0), 0.25);
-    }
-    for sign in [-1.0f32, 1.0] {
-        traffic_light_face(bounds, budget, m, false, sign, (0.0, 1.0), 0.25);
+    for along_x in [true, false] {
+        for sign in [-1.0f32, 1.0] {
+            traffic_light_face(bounds, budget, m, along_x, sign, (0.0, 1.0), (core, half));
+        }
     }
 }
 
@@ -519,7 +520,7 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, length] = bounds.size();
     let min_side = width.min(length);
     let [cx, y0, cz] = at(bounds, [0.5, 0.0, 0.5]);
-    let base_half = 0.30 * min_side;
+    let base_half = 0.50 * min_side;
     let base_top = at(bounds, [0.5, 0.04, 0.5])[1];
     add_box(
         m,
@@ -528,7 +529,7 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [cx + base_half, base_top, cz + base_half],
         LANTERN_DARK,
     );
-    let step_half = 0.20 * min_side;
+    let step_half = 0.333 * min_side;
     let step_top = at(bounds, [0.5, 0.08, 0.5])[1];
     add_box(
         m,
@@ -542,8 +543,8 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         post([cx, y0, cz], 0.80 * height, 0.06 * min_side, LANTERN_DARK),
     );
     let bar_half = 0.03 * min_side;
-    let bar_lo = at(bounds, [0.25, 0.78, 0.5]);
-    let bar_hi = at(bounds, [0.75, 0.80, 0.5]);
+    let bar_lo = at(bounds, [0.083, 0.78, 0.5]);
+    let bar_hi = at(bounds, [0.917, 0.80, 0.5]);
     add_box(
         m,
         budget,
@@ -553,9 +554,9 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
     let mut lantern = Model::new();
     for (half_share, y_lo, y_hi) in [
-        (0.10f32, 0.82f32, 0.875f32),
-        (0.14, 0.87, 0.925),
-        (0.18, 0.92, 0.935),
+        (0.167f32, 0.82f32, 0.875f32),
+        (0.233, 0.87, 0.925),
+        (0.30, 0.92, 0.935),
     ] {
         let half = half_share * min_side;
         let lo = [cx - half, at(bounds, [0.5, y_lo, 0.5])[1], cz - half];
@@ -567,7 +568,7 @@ fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let centre = at(bounds, [0.5, f32::midpoint(0.82, 0.93), 0.5]);
     lantern.lamp(centre, LAMP_INDEX);
     m.try_add(budget, lantern);
-    let cap_half = 0.18 * min_side;
+    let cap_half = 0.30 * min_side;
     let cap_top = at(bounds, [0.5, 1.0, 0.5])[1];
     if let Ok(cap_box) = Box3::try_new(
         [
@@ -667,10 +668,11 @@ fn spire(bounds: Box3, budget: &mut Budget, m: &mut Model, guys: bool) {
     );
 }
 
-/// Builds one housing, backing plate and three lamps on a traffic light's face.
+/// Builds one housing on a traffic light's face, out to the box's side, and paints its backing
+/// plate and three lamps on it.
 ///
-/// `core` is the face's half extent from the box middle; the housing stands `0.12` proud of it
-/// unless capped by the box edge.
+/// `core` is how far the head's middle block reaches from the box's middle and `half` the
+/// housing's half width, both in box shares.
 fn traffic_light_face(
     bounds: Box3,
     budget: &mut Budget,
@@ -678,49 +680,40 @@ fn traffic_light_face(
     along_x: bool,
     sign: f32,
     (y0, y1): (f32, f32),
-    core: f32,
+    (core, half): (f32, f32),
 ) {
-    let face = 0.5 + sign * core;
-    let depth = 0.12f32.min(0.5 - core);
-    let outer = face + sign * depth;
-    let plate_outer = outer + sign * 0.02;
-    let lamp_outer = plate_outer + sign * 0.02;
-    let interval = |a: f32, b: f32| (a.min(b), a.max(b));
-    let (h0, h1) = interval(outer, face);
-    let (p0, p1) = interval(plate_outer, outer);
-    let (l0, l1) = interval(lamp_outer, plate_outer);
-    let corner = |axis0: f32, axis1: f32, across0: f32, across1: f32, ylo: f32, yhi: f32| {
-        if along_x {
-            (
-                at(bounds, [axis0, ylo, across0]),
-                at(bounds, [axis1, yhi, across1]),
-            )
-        } else {
-            (
-                at(bounds, [across0, ylo, axis0]),
-                at(bounds, [across1, yhi, axis1]),
-            )
-        }
+    let (inner, outer) = (0.5 + sign * core, 0.5 + sign * 0.5);
+    let (near, far) = (inner.min(outer), inner.max(outer));
+    let (lo, hi) = (0.5 - half, 0.5 + half);
+    let (min, max) = if along_x {
+        ([near, y0, lo], [far, y1, hi])
+    } else {
+        ([lo, y0, near], [hi, y1, far])
     };
-    let (lo, hi) = corner(h0, h1, 0.32, 0.68, y0, y1);
-    add_box(m, budget, lo, hi, HEAD_DARK);
-    let plate_y0 = y0 + 0.02;
-    let plate_y1 = y1 - 0.02;
-    let (lo, hi) = corner(p0, p1, 0.30, 0.70, plate_y0, plate_y1);
-    add_box(m, budget, lo, hi, POLE_GREEN);
+    let Ok(housing) = Box3::try_new(at(bounds, min), at(bounds, max)) else {
+        return;
+    };
+    if !m.try_add_solid(budget, Solid::box_(housing), HEAD_DARK, Look::Flat) {
+        return;
+    }
+    let on = match (along_x, sign > 0.0) {
+        (true, true) => On::Right(outer),
+        (true, false) => On::Left(outer),
+        (false, true) => On::Front(outer),
+        (false, false) => On::Back(outer),
+    };
+    let [w, _, l] = bounds.size();
+    let reach = 0.002 / if along_x { w } else { l };
+    let plate = rect([lo, hi], [y0 + 0.02, y1 - 0.02]);
+    mark(bounds, on, reach, &plate, POLE_GREEN).lay(m, budget);
     let span = y1 - y0;
     let lamp_h = 0.22 * span;
+    // The lamps are as wide as 0.35 of the housing.
+    let across = [0.5 - 0.35 * half, 0.5 + 0.35 * half];
     for (height, colour) in [(0.80f32, LAMP_RED), (0.55, LAMP_AMBER), (0.30, LAMP_GREEN)] {
         let centre = y0 + height * span;
-        let (lo, hi) = corner(
-            l0,
-            l1,
-            0.43,
-            0.57,
-            centre - lamp_h / 2.0,
-            centre + lamp_h / 2.0,
-        );
-        add_box(m, budget, lo, hi, colour);
+        let lamp = rect(across, [centre - lamp_h / 2.0, centre + lamp_h / 2.0]);
+        mark(bounds, on, reach, &lamp, colour).lay(m, budget);
     }
 }
 
@@ -1175,7 +1168,7 @@ fn utility_pole(bounds: Box3, budget: &mut Budget, m: &mut Model, transformer: b
     let pole_half = 0.18 * min_half;
     m.try_add(budget, post([cx, y0, cz], height, pole_half, UTILITY_WOOD));
     for arm_y in [0.88f32, 0.80] {
-        crossarm(bounds, budget, m, arm_y, 0.8);
+        crossarm(bounds, budget, m, arm_y, 1.0);
     }
     let bolt_w = 0.04 * width;
     let bolt_d = 0.03 * width;
@@ -1214,6 +1207,8 @@ fn utility_pole(bounds: Box3, budget: &mut Budget, m: &mut Model, transformer: b
             [cx + box_w / 2.0, y_hi, z_centre + z_half],
             UTILITY_TRANSFORMER,
         );
+        // The transformer hangs off one face, so the whole pole is centred in its box.
+        m.seat();
     }
 }
 
@@ -1235,7 +1230,7 @@ fn crossarm(bounds: Box3, budget: &mut Budget, m: &mut Model, y: f32, length_sha
     );
     let side = 0.03 * height;
     let arm_top = y_lo + arm_h;
-    for x_fraction in [0.12f32, 0.5, 0.88] {
+    for x_fraction in [0.08f32, 0.5, 0.92] {
         let x = at(bounds, [x_fraction, 0.0, 0.5])[0];
         add_centred_box(
             m,
@@ -1251,7 +1246,9 @@ fn crossarm(bounds: Box3, budget: &mut Budget, m: &mut Model, y: f32, length_sha
 mod tests {
     use super::*;
     use crate::solid::facet;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
+    use crate::testing::{
+        CheckOpts, RowSite, check_recipe, check_rows, corners_in, recipe_case, toml_row,
+    };
     use stunt_core::world::{OpenModelMesh, is_night_face};
 
     const TRAFFIC_LIGHT_ROW: &str = r#"{ kind = "traffic_light" }"#;
@@ -1296,7 +1293,6 @@ mod tests {
         let cases = [
             recipe_case("traffic-light", TRAFFIC_LIGHT_ROW),
             recipe_case("street-lamp", STREET_LAMP_ROW),
-            recipe_case("globe-lamp", GLOBE_LAMP_ROW),
             recipe_case("utility-pole", UTILITY_POLE_ROW),
             recipe_case("utility-pole-transformer", UTILITY_POLE_TRANSFORMER_ROW),
             recipe_case("windmill", WINDMILL_ROW),
@@ -1305,7 +1301,6 @@ mod tests {
             recipe_case("lantern-lamp", LANTERN_LAMP_ROW),
             recipe_case("spire", SPIRE_ROW),
             recipe_case("race-pylon", r#"{ kind = "race_pylon" }"#),
-            recipe_case("crossbar", CROSSBAR_ROW),
             recipe_case("arm-lamp", ARM_LAMP_ROW),
         ];
         check_recipe::<Pole>(
@@ -1322,6 +1317,32 @@ mod tests {
                 (140, 0),
                 (14, 0),
             ],
+            CheckOpts {
+                fit: Pole::FIT,
+                closed_solids: true,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// The kinds that draw at true size, each in its own rows' boxes at their budgets.
+    #[test]
+    fn true_size_rows_fill_their_boxes_with_closed_outward_solids() {
+        let cases: [(_, &[RowSite]); 2] = [
+            (
+                recipe_case("globe-lamp", GLOBE_LAMP_ROW),
+                &[([0.36, 1.50, 0.36], (80, 0))],
+            ),
+            (
+                recipe_case("crossbar", CROSSBAR_ROW),
+                &[
+                    ([2.62, 4.50, 0.32], (56, 48)),
+                    ([2.25, 4.50, 0.04], (0, 48)),
+                ],
+            ),
+        ];
+        check_rows::<Pole>(
+            &cases,
             CheckOpts {
                 fit: Pole::FIT,
                 closed_solids: true,

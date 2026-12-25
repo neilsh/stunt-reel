@@ -1,3 +1,7 @@
+[off_size.thin_board]
+reason = "A board on posts is thinner than its box."
+z = [0.15, 0.7]
+
 [[recipe]]
 id = 0x02B9                    # emergency call box, housing on the west side (#3086)
 recipe = "signboard"
@@ -63,12 +67,14 @@ id = 0x05F7                    # dark scoreboard on two legs with pennant masts,
 recipe = "signboard"
 yaw = 0
 params = { kind = "scoreboard", features = ["pennants", "lit"] }
+off_size = "thin_board"
 
 [[recipe]]
 id = 0x05F8                    # far twin of 0x05F7 (#2345)
 recipe = "signboard"
 yaw = 0
 params = { kind = "scoreboard", features = ["pennants", "lit"] }
+off_size = "thin_board"
 
 [[recipe]]
 id = 0x3D06                    # bar blade with a cocktail glass (#3449)
@@ -323,12 +329,14 @@ id = 0x3F38                    # green scoreboard on two tall legs with pennants
 recipe = "signboard"
 yaw = 0
 params = { kind = "scoreboard", features = ["pennants"] }
+off_size = "thin_board"
 
 [[recipe]]
 id = 0x3F3E                    # framed notice board on three tall legs (#2341)
 recipe = "signboard"
 yaw = 0
 params = { kind = "notice" }
+off_size = "thin_board"
 
 [[recipe]]
 id = 0x4034                    # road-sign gantry over the road (#2353)

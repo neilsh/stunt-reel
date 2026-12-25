@@ -1,3 +1,7 @@
+[off_size.thin_arms]
+reason = "A crossarm is thinner than the box it sweeps."
+z = [0.44, 0.69]
+
 [[recipe]]
 id = 0x0316                    # far version of 0x0318
 recipe = "pole"
@@ -114,12 +118,14 @@ id = 0x3F43                    # utility pole with two crossarms (#2341)
 recipe = "pole"
 yaw = 0
 params = { kind = "utility_pole" }
+off_size = "thin_arms"
 
 [[recipe]]
 id = 0x3F44                    # utility pole with a transformer (#2341)
 recipe = "pole"
 yaw = 0
 params = { kind = "utility_pole", features = ["transformer"] }
+off_size = "thin_arms"
 
 [[recipe]]
 id = 0x4091                    # windmill with two yellow-tipped blades, nose to +z (#2341, #3062)
