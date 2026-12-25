@@ -10,10 +10,10 @@
 //! reaches the top of the box, and two onramps fork from the road's end, each on its own
 //! bank: one running down beside the box's `z` edge and a shorter one beside its `x` edge.
 
-use super::{Frame, Kind, lay_strip, mitred_road};
+use super::{Frame, Kind, mitred_road};
 use crate::parts::cable::{cable, strut};
 use crate::parts::post::post;
-use crate::parts::ramp::{Bank, Flanks, Station, bank, road};
+use crate::parts::ramp::{Bank, Flanks, Marks, Station, bank, road, road_marks};
 use crate::parts::truss::{Pattern, truss};
 use crate::prelude::*;
 use crate::solid::SideShading;
@@ -197,17 +197,12 @@ fn deck(frame: &Frame) -> Model {
         (SURFACE - under) * h,
         swatch::ROAD,
     ));
-    // The centre strip is painted on the carriageway, laid inside this piece with an
-    // unlimited budget so `try_add` pays for the deck and its strip together.
-    let [a, b] = span_stations(frame, SURFACE);
-    lay_strip(
-        &mut model,
-        &mut Budget(u32::MAX),
-        [a.at[0], a.top, a.at[1]],
-        [b.at[0], b.top, b.at[1]],
+    model.push(road(
+        &span_stations(frame, SURFACE),
         0.003 * s,
+        0.004 * h,
         swatch::WHITE,
-    );
+    ));
     model
 }
 
@@ -344,29 +339,24 @@ fn slung(frame: &Frame, budget: u32) -> Model {
     model
 }
 
-/// The raised road's two edge lines, painted on its surface as decals: `0.006` of
-/// the short side in from each edge, `0.003` wide.
-fn edge_lines(frame: &Frame, budget: &mut Budget, m: &mut Model) {
+/// The raised road's two edge lines, or nothing when `max_tris` cannot pay for both.
+fn marks(frame: &Frame, max_tris: u32) -> Model {
     let s = frame.short;
-    let [a, b] = span_stations(frame, SURFACE);
-    let (a, b) = ([a.at[0], a.top, a.at[1]], [b.at[0], b.top, b.at[1]]);
-    let d = [b[0] - a[0], b[2] - a[2]];
-    let len = d[0].hypot(d[1]);
-    if len <= 0.0 {
-        return;
-    }
-    let left = [d[1] / len, 0.0, -d[0] / len];
-    let off = (ROAD_HALF - 0.0075) * s;
-    for side in [-1.0, 1.0] {
-        let shift = |p: [f32; 3]| {
-            [
-                p[0] + side * left[0] * off,
-                p[1],
-                p[2] + side * left[2] * off,
-            ]
-        };
-        lay_strip(m, budget, shift(a), shift(b), 0.0015 * s, swatch::WHITE);
-    }
+    let marks = Marks {
+        edge: swatch::WHITE,
+        centre: swatch::ROAD_DASH,
+        inset: 0.006 * s,
+        width: 0.003 * s,
+        dash: 0.0,
+        gap: 0.05 * s,
+        proud: 0.01,
+    };
+    road_marks(
+        &span_stations(frame, SURFACE),
+        ROAD_HALF * s,
+        marks,
+        max_tris,
+    )
 }
 
 /// Draws `kind` into `m`, spending from `budget`: the hills first, then what joins them.
@@ -378,18 +368,14 @@ pub(super) fn draw(kind: Kind, frame: &Frame, budget: &mut Budget, m: &mut Model
             m.try_add(budget, slung(frame, detail));
         }
         Kind::Road | Kind::TrussRoad => {
-            let paved = m.try_add(budget, deck(frame));
+            m.try_add(budget, deck(frame));
             m.try_add(budget, onramps(frame));
             m.try_add(budget, trestles(frame));
             if kind == Kind::Road {
                 m.try_add(budget, kerbs(frame));
             } else {
                 m.try_add(budget, lattice(frame));
-                // With no deck in the model (a budget below the floor) there is
-                // nothing for the edge lines to paint on.
-                if paved {
-                    edge_lines(frame, budget, m);
-                }
+                m.try_add(budget, marks(frame, budget.left()));
             }
         }
         // The slip quadrant is the parent module's, the crossing `crossing`'s.
@@ -462,10 +448,10 @@ mod tests {
         // 044D (312 game tris, near 1), 044E (42, far only), 044F (8, far only) and 044C
         // (292, far only).
         for (kind, size, tris, near, full) in [
-            (Kind::TrussRoad, TRUSS_BOX, 312, 1, 1014),
-            (Kind::Road, BOX, 42, 0, 386),
+            (Kind::TrussRoad, TRUSS_BOX, 312, 1, 1044),
+            (Kind::Road, BOX, 42, 0, 396),
             (Kind::Cable, BOX, 8, 0, 120),
-            (Kind::Road, BOX, 292, 0, 386),
+            (Kind::Road, BOX, 292, 0, 396),
         ] {
             let built = mesh(kind, size, budget(tris, near));
             assert_eq!(built.triangles.len(), full, "{kind:?}");
@@ -584,26 +570,5 @@ mod tests {
             assert!(near(&cable, half * 1.5), "the cable misses {end:?}");
         }
         assert!(!mesh.triangles.is_empty());
-    }
-    #[test]
-    fn a_truss_road_paints_its_lines_at_its_own_budget() {
-        for (kind, size, tris, near) in [
-            (Kind::TrussRoad, TRUSS_BOX, 312, 1),
-            (Kind::Road, BOX, 42, 0),
-            (Kind::Road, BOX, 292, 0),
-        ] {
-            let mesh = mesh(kind, size, budget(tris, near));
-            let body = mesh.triangles.len() - mesh.decals;
-            let white = mesh
-                .corner_colours
-                .iter()
-                .skip(body)
-                .filter(|c| c.contains(&swatch::WHITE.0))
-                .count();
-            assert!(
-                white > 0,
-                "{kind:?}: no painted line at {tris} game triangles"
-            );
-        }
     }
 }

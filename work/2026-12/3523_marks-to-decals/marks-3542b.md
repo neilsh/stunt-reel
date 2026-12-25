@@ -8,7 +8,7 @@
 | `deck_hangar` | door frame | raised: a frame |
 | `quilt` | window bands | the wall itself is painted, with no decal |
 | `sparse` | no mark | |
-| `crossing`, `road`, `truss_road` | white lines | painted on the road |
+| `crossing`, `road`, `truss_road` | white lines | left raised: painted flat they thinned or vanished in the modern look |
 | `road`, `truss_road` | road slab | raised: the road itself |
 | `cable` | no mark | |
 | `slip_quadrant` | slip road lines | left raised: no row has the budget to draw them |

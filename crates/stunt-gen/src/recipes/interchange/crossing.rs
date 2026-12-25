@@ -13,9 +13,9 @@
 //! shares `v` of the box height.
 
 use super::diagonal::{BANK, CROWN, FLANK, INNER, KNOLL, OUTER};
-use super::{Frame, lay_strip, mitred_road};
+use super::{Frame, mitred_road};
 use crate::parts::cable::strut;
-use crate::parts::ramp::{Bank, Flanks, Station, bank, road};
+use crate::parts::ramp::{Bank, Flanks, Marks, Station, bank, road, road_marks};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
@@ -289,7 +289,7 @@ fn high_slabs(frame: &Frame, lift: f32, half: f32, thick: f32, colour: Colour) -
 /// The high road, its piers and its centre line.
 fn high_road(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     let thick = SURFACE - SHOULDER;
-    let paved = m.try_add(
+    m.try_add(
         budget,
         high_slabs(
             frame,
@@ -300,27 +300,16 @@ fn high_road(frame: &Frame, budget: &mut Budget, m: &mut Model) {
         ),
     );
     m.try_add(budget, piers(frame, high_under));
-    // The centre line is painted on the road surface, one decal strip per segment,
-    // running a little past each bend as the slabs do; with no road in the model
-    // (a budget below the floor) there is nothing to paint on.
-    if !paved {
-        return;
-    }
-    for pair in HIGH.windows(2) {
-        let &[[a, low], [b, high]] = pair else {
-            continue;
-        };
-        let past = if b < 1.0 { SEAT } else { 0.0 };
-        let fall = (high - low).min(0.0) * past / (b - a);
-        lay_strip(
-            m,
-            budget,
-            at(frame, 0.5, a, low + thick),
-            at(frame, 0.5, b + past, high + fall + thick),
+    m.try_add(
+        budget,
+        high_slabs(
+            frame,
+            thick,
             0.002 * frame.width,
+            0.01 * frame.height,
             swatch::WHITE,
-        );
-    }
+        ),
+    );
 }
 
 /// A splayed pair of legs under each end of the span, up to `under` the road there.
@@ -419,29 +408,40 @@ fn kerbs(frame: &Frame) -> Model {
     model
 }
 
-/// The road's centre line and two edge lines, painted on its surface as decals.
-fn centre_and_edge_lines(frame: &Frame, budget: &mut Budget, m: &mut Model) {
-    let width = frame.width;
-    lay_strip(
-        m,
-        budget,
-        at(frame, 0.5, 0.0, SURFACE),
-        at(frame, 0.5, 1.0, SURFACE),
-        0.002 * width,
+/// The road's centre line.
+fn centre_line(frame: &Frame) -> Model {
+    road(
+        &[
+            station(frame, 0.5, 0.0, SURFACE),
+            station(frame, 0.5, 1.0, SURFACE),
+        ],
+        0.002 * frame.width,
+        0.01 * frame.height,
         swatch::WHITE,
-    );
-    // Edge lines `0.004` of the width in from each edge, `0.002` wide.
-    let off = ROAD_HALF - 0.005;
-    for side in [-1.0, 1.0] {
-        lay_strip(
-            m,
-            budget,
-            at(frame, 0.5 + side * off, 0.0, SURFACE),
-            at(frame, 0.5 + side * off, 1.0, SURFACE),
-            0.001 * width,
-            swatch::WHITE,
-        );
-    }
+    )
+}
+
+/// The road's two edge lines, or nothing when `max_tris` cannot pay for both.
+fn marks(frame: &Frame, max_tris: u32) -> Model {
+    let width = frame.width;
+    let marks = Marks {
+        edge: swatch::WHITE,
+        centre: swatch::ROAD_DASH,
+        inset: 0.004 * width,
+        width: 0.002 * width,
+        dash: 0.0,
+        gap: 0.05 * width,
+        proud: 0.01,
+    };
+    road_marks(
+        &[
+            station(frame, 0.5, 0.0, SURFACE),
+            station(frame, 0.5, 1.0, SURFACE),
+        ],
+        ROAD_HALF * width,
+        marks,
+        max_tris,
+    )
 }
 
 /// Draws the crossing into `m`, spending from `budget`: hills, road, piers, the slip roads,
@@ -455,13 +455,12 @@ pub(super) fn draw(frame: &Frame, high: bool, budget: &mut Budget, m: &mut Model
         high_road(frame, budget, m);
         return;
     }
-    let paved = m.try_add(budget, highway(frame));
+    m.try_add(budget, highway(frame));
     m.try_add(budget, piers(frame, |_| SHOULDER - 0.06));
     m.try_add(budget, slips(frame));
     m.try_add(budget, kerbs(frame));
-    if paved {
-        centre_and_edge_lines(frame, budget, m);
-    }
+    m.try_add(budget, centre_line(frame));
+    m.try_add(budget, marks(frame, budget.left()));
 }
 
 #[cfg(test)]
@@ -588,13 +587,7 @@ mod tests {
                 .iter()
                 .flat_map(|(corners, _)| corners.iter())
                 .fold(0.0, |top: f32, p| top.max(p[1]));
-            // The low crossing tops out on its knoll; the high road's surface (its
-            // painted centre line now lies on it) stops a slab thickness short.
-            assert!(
-                top >= 0.99 * size[1] - 0.01 && top <= size[1] + 0.01,
-                "top {top} against {}",
-                size[1]
-            );
+            assert!((top - size[1]).abs() < 0.01, "top {top}");
         }
     }
     #[test]
@@ -615,21 +608,6 @@ mod tests {
                     "slip end corners {ends:?} miss {half} at {budget}"
                 );
             }
-        }
-    }
-
-    #[test]
-    fn every_row_paints_its_lines_at_its_own_budget() {
-        for (size, tris, painted) in [(BOX, 90, 6), (BOX, 59, 6), (LOW_BOX, 10, 14)] {
-            let mesh = mesh(size, budget(tris, 0));
-            let body = mesh.triangles.len() - mesh.decals;
-            let white = mesh
-                .corner_colours
-                .iter()
-                .skip(body)
-                .filter(|c| c.contains(&swatch::WHITE.0))
-                .count();
-            assert_eq!(white, painted, "painted lines at {tris} game triangles");
         }
     }
 }

@@ -179,33 +179,6 @@ impl Frame {
     }
 }
 
-/// Lays a flat lane strip as a decal on the road surface along centreline `a` to `b`
-/// (points on that surface, slope included), `half` either side of it.
-pub(super) fn lay_strip(
-    m: &mut Model,
-    budget: &mut Budget,
-    a: [f32; 3],
-    b: [f32; 3],
-    half: f32,
-    colour: Colour,
-) {
-    let d = [b[0] - a[0], b[2] - a[2]];
-    let len = d[0].hypot(d[1]);
-    if len <= 0.0 || half <= 0.0 {
-        return;
-    }
-    let left = [d[1] / len, 0.0, -d[0] / len];
-    let off = |p: [f32; 3], s: f32| [p[0] + left[0] * s, p[1], p[2] + left[2] * s];
-    let (a0, b0) = (off(a, -half), off(b, -half));
-    let frame = FaceFrame {
-        o: a0,
-        u: [b0[0] - a0[0], b0[1] - a0[1], b0[2] - a0[2]],
-        v: [left[0] * 2.0 * half, 0.0, left[2] * 2.0 * half],
-    };
-    let ring = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-    m.try_decal(budget, &frame, 0.01, &ring, colour);
-}
-
 impl Recipe for Interchange {
     const NAME: &'static str = "interchange";
     const FLOOR: u32 = 200;
