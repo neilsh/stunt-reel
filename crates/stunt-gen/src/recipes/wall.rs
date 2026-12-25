@@ -669,7 +669,8 @@ fn mouth_outline(half: f32, spring: f32, rise: f32, grow: f32) -> Vec<[f32; 2]> 
 }
 
 /// Builds a stone portal house: a tapered foot and, on its rear half, a block with a deep dark
-/// round-headed mouth.
+/// round-headed mouth, its back wall up to `back_top` of the box's height. Whether `budget` paid
+/// for the cap.
 fn portal_house(b: Box3, back_top: f32, budget: &mut Budget, m: &mut Model) -> bool {
     let [w, h, _] = b.size();
     let z_at = |f: f32| b.point_at([0.0, 0.0, f])[2];
@@ -1762,6 +1763,37 @@ mod tests {
         for z in frame {
             let f = z_fraction(z, depth);
             assert!(f <= 0.4 + 1e-4, "frame z fraction {f} past 0.4");
+        }
+    }
+
+    #[test]
+    fn portal_houses_and_ruin_shells_reach_the_top_of_their_boxes() {
+        let portal = [16.0, 32.5, 16.0];
+        let lawn = r#"{ kind = "ruin_shell", features = ["lawn"] }"#;
+        let bare = r#"{ kind = "ruin_shell", style = "brown" }"#;
+        for (row, size, budget) in [
+            (r#"{ kind = "portal_house" }"#, portal, 650),
+            (r#"{ kind = "portal_house" }"#, portal, 320),
+            (r#"{ kind = "portal_house" }"#, portal, 200),
+            (lawn, [4.4, 2.44, 5.86], 1370),
+            (bare, [3.9, 2.44, 2.92], 1250),
+        ] {
+            let site = Site {
+                size,
+                seed: 0,
+                budget,
+            };
+            let mesh = build_row(Wall::NAME, toml_row(row), &site).expect("the row builds");
+            let top = mesh
+                .triangles
+                .iter()
+                .flat_map(|(t, _)| t.iter())
+                .fold(0.0f32, |top, p| top.max(p[1]));
+            assert!(
+                (top - size[1]).abs() < 1e-3,
+                "{row} at {budget}: top {top} of {}",
+                size[1]
+            );
         }
     }
 
