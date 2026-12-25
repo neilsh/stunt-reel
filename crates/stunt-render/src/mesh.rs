@@ -917,7 +917,12 @@ fn plan_unbaked(
             index_count: arena_index(mesh.indices.len()),
             is_decal: slot.is_decal,
             edge_offset: edge_at,
-            edge_count: arena_index(outline.len()),
+            // A decal of ours has no outline; its mesh's is for the nodes that are not one.
+            edge_count: if plain && mesh.authored && slot.is_decal {
+                0
+            } else {
+                arena_index(outline.len())
+            },
         };
         index_at += slot.index_count;
         edge_at += slot.edge_count;
@@ -1772,7 +1777,7 @@ mod tests {
     /// Of our props, those in an authored run or in none, only the thin triangles are
     /// outlined; a game prop's and the terrain's all are.
     #[test]
-    fn our_props_get_no_world_outline() {
+    fn only_thin_triangles_of_our_props_get_a_world_outline() {
         use stunt_core::contracts::SCENERY_TERRAIN;
         let mut ir = SodModelIr::new("WORLD");
         // Five triangles: a game prop, our prop, a prop in no run, terrain, and a thin prop
@@ -1888,8 +1893,8 @@ mod tests {
             nodes: vec![placed(first), placed(second)],
         };
 
-        // Ours, a shared mesh gets no outline when the props are left plain, streamed or
-        // instanced, which both read these.
+        // Ours, a shared mesh of wide triangles gets no outline when the props are left
+        // plain, streamed or instanced, which both read these.
         let mut ours = props.clone();
         ours.meshes[0].authored = true;
         // Scaled wide, so no triangle is thin.
@@ -1904,6 +1909,17 @@ mod tests {
             let (.., unbaked) = GpuModel::plan_outlined(&ir, props, |_| true, plain);
             assert_eq!(unbaked.outlines[0].len(), edges);
         }
+        // Nor does a decal node of ours, however thin its mesh.
+        let mut decal = ir.clone();
+        for node in &mut decal.nodes {
+            if let NodeKind::Mesh { is_decal, .. } = &mut node.kind {
+                *is_decal = true;
+            }
+        }
+        let mut thin = props.clone();
+        thin.meshes[0].authored = true;
+        let (.., planned) = GpuModel::plan_outlined(&decal, &thin, |_| true, Some(&[]));
+        assert!(planned.slices.iter().all(|(s, _)| s.edge_count == 0));
 
         let (_, outline, unbaked) = GpuModel::plan_outlined(&ir, &props, |_| true, None);
         // Two triangles' outlines, three edges of two indices each.

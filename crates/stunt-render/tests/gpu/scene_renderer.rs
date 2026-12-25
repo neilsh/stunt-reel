@@ -2303,7 +2303,7 @@ fn instanced_props_draw_as_streamed_ones() {
             let _ = test.draw(&level(&scene));
             let planned = stunt_render::PlannedWorld::take_from(
                 &mut next.clone(),
-                stunt_render::Look::Mode13h,
+                stunt_render::Look::Modern,
             );
             scene.swap_world(next).expect("the first world");
             test.renderer.swap_world(&scene, planned).expect("its plan");
