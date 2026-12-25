@@ -35,3 +35,27 @@ The modern look is never scored.
 * The classic look's renders do not change: the planes of all seven reference films are byte-identical.
 * `Depth24Plus` promises at least 24 bits, and a backend may already give it 32-bit float; the gain is where it does not.
 * Speed and a real graphics card are not measured ([#3524](https://github.com/neilsh/stunt-reel/issues/3524)).
+
+## Amendment 2026-12-25: ties between placements are settled by a push
+
+The stripes on LAND's hangar come from two placements, not two faces of one shape: two back-to-back hangars, shape `0x0745`, put one's green inside wall and the other's brown outside wall at `z = 6846`, facing the same way ([plan](https://github.com/neilsh/stunt-reel/issues/3532#issuecomment-8059301223)).
+No decal rule reaches such a pair, since `identify_coplanar_decals` works inside one shape.
+The LAND capture shows the green wall at ticks 288, 298, 309, 397 and 408.
+
+* **Which face wins:** the one whose own placement lies on the side the face looks towards, as far-to-near painting draws it.
+* **How it wins:** when a world is planned, the losing un-baked prop takes a rank (`coplanar.rs`), and the two instanced vertex shaders push each of its vertices back by `rank * 2^-18` of its own distance, about 4 mm a rank at 1 km.
+  A tie is two faces of different placements and colours, facing the same way, at most 0.25 mm apart, overlapping by at least 10 cm², and not behind opposite branches of one level-of-detail switch.
+* **Level pairs**, whose placements lie within 5 cm of each other along the normal, have no face on the visible side: their ranks only make the choice steady, and it can differ between two web detail windows that hold different neighbours.
+
+Considered: going back to 24-bit depth (undoes #3519, and draws the wrong wall), rounding depth in the fragment shader (faces still split at each step), marking the winner a decal (changes the classic look) and depth-bias pipeline variants (more pipelines for the same result).
+
+Limits:
+
+* Only instanced props are pushed: a loser drawn through the stream, one after a placed sprite among them, still ties.
+* A mutual pair, two nodes each winning on a different plane, cannot be ordered by one rank a node; the smaller pair is dropped.
+* Ties between actors, community films and `--open-models` worlds are not surveyed.
+* A toothed edge on a fighter's underside is a different fault, an outline tying with the next face's fill ([#3573](https://github.com/neilsh/stunt-reel/issues/3573)).
+* The classic look draws the brown wall at LAND 408, where the game shows green ([#3574](https://github.com/neilsh/stunt-reel/issues/3574)).
+
+The classic and diagnostic looks draw nothing instanced, so no push reaches them.
+The search runs whenever a world is planned in the modern look or for a detail window or web flight, whatever that flight's look: in a cloud container it added roughly 0.1 to 0.3 s to the renderer's open on LOCATION and INTRO, and to LOCATION's largest detail window's plan about 0.3 s.
