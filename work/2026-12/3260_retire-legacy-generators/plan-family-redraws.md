@@ -645,19 +645,19 @@ Blocked by: nothing.
 **Rows (21):** 0x03C8-0x03C9 0x03DF-0x03E0 0x3F07 0x3F0D-0x3F0E 0x3F14 0x3F19 0x3F21-0x3F22 0x3F25 0x3F27 0x3F2A-0x3F2C 0x3F2E-0x3F2F 0x3F32 0x3F52 0x4090.
 
 **Today:** Wrong: 0x3F21 (a red spotlight on a four-footed stand), 0x3F2F (a mailbox on a post) and 0x4090 (a wind turbine 7 m tall) all draw as the same flag post; 0x3F2C is a chamfered chest with a lid seam, not a building.
-Boxy or missing parts: 0x3F07 has no round speakers, 0x3F22, 0x03DF and 0x03E0 are blocks for one gun on a bipod, 0x3F2E has a stepped roof, 0x3F0E is plain where the game's camo tent has facets and a dark opening.
+Boxy or missing parts: 0x3F07 has no round speakers, 0x3F22, 0x03DF and 0x03E0 are blocks, 0x3F2E has a stepped roof, 0x3F0E is plain where the game's camo tent has facets and a dark opening.
 
 - Round parts (speakers, spotlight, basin, satellite) use `Solid::revolve` with Gouraud shading.
 - One mailbox kind serves 0x03C8, 0x03C9 and 0x3F2F by `style`.
 - Each row is a separate object: give Ember one object at a time and show Neil one per picture.
 
-0x03DF, 0x03E0 and 0x3F22 all take `bipod_gun`: add the three ids to `WEAPON_IDS` in `crates/stunt-cli/src/cad_export/mod.rs` in the same PR, or the CAD export stops refusing 0x3F22.
+0x03DF, 0x03E0 and 0x3F22 are a sluice box, not a gun (the owner, 2026-12-24, PR 3535): they take `sluice_box` and stay out of `WEAPON_IDS` in `crates/stunt-cli/src/cad_export/mod.rs`.
 PR 3435 adds the `ship:` ids to the same list.
 Keep 0x3F27's `hide_inside`.
 
 ### Consolidation
 
-- **Recipe:** existing `set_piece` (new kinds `boombox`, `call_box`, `beams`, `haystack`, `coffin`, `basin`, `satellite`, `bipod_gun`, `lean_to`, `spotlight`, `mailbox`, `chest`); `windmill` (new kind `turbine` for 0x4090); `tent` (`ridge` with a new `camo` feature), `bin` and `gravestone` where they fit.
+- **Recipe:** existing `set_piece` (new kinds `boombox`, `call_box`, `beams`, `haystack`, `coffin`, `basin`, `satellite`, `sluice_box`, `lean_to`, `spotlight`, `mailbox`, `chest`); `windmill` (new kind `turbine` for 0x4090); `tent` (`ridge` with a new `camo` feature), `bin` and `gravestone` where they fit.
 - **Boundary:** stunt-gen recipe.
 - **Row contract:** `kind`, `style`; no sizes or places; every value chosen by eye.
 - **Far versions:** 0x03DF; bound to the near row's kind, params and `seed` (written out, since it defaults to the row's own id), except where the waiver names a real difference; no waiver today, so a near and far pair must match or gain one.
@@ -950,7 +950,7 @@ Blocked by: every slice above, and #3387.
 
 No prop draws differently, so the PR says `Blind grades: none — no prop draws differently` and needs no sample.
 
-1. Check that `WEAPON_IDS` (`crates/stunt-cli/src/cad_export/mod.rs`) holds 0x03DF, 0x03E0, 0x3F22 and the 28 `ship:` ids (0x032F-0x033B, 0x033D-0x034B).
+1. Check that `WEAPON_IDS` (`crates/stunt-cli/src/cad_export/mod.rs`) holds the 28 `ship:` ids (0x032F-0x033B, 0x033D-0x034B).
    Then delete `WEAPON_GENERATORS`, `is_weapon_generator`, the half of `refuse_weapons` that reads the props rows and the test `only_the_gun_and_ship_families_are_weapon_generators`, and list those ids in a refusal test.
 2. Delete `scenery_ship.rs` and every other generator file and helper left without a user.
    What stays: `wireframe`, `letters.rs` (names only), the `person:` arm with its crease normals, the plane shapes, and what `open_model_person.rs` imports (`cuboid`, `hexahedron` and the helpers under them).
