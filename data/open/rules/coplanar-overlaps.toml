@@ -6,8 +6,6 @@
 # Slivers of rounding where `Canvas` cuts one colour into another, 46 cm^2 on a 1 km tile (#3578).
 0x02AA = 0.005
 0x03F0 = 2.826
-0x05A4 = 0.006
-0x05A5 = 0.006
 0x0676 = 11.553
 0x0677 = 8.665
 0x067B = 0.266

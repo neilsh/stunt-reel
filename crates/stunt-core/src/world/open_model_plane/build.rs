@@ -383,7 +383,8 @@ fn push_rider(ir: &mut SodModelIr, p: &PropOpenModel, rider: &PlacedRider) {
 }
 
 /// The fuselage loft's rings, tail to nose, with its nose overridden by [`Nose`].
-pub(super) fn fuselage_rings(f: &Fuselage) -> Vec<Ring> {
+#[must_use]
+pub fn fuselage_rings(f: &Fuselage) -> Vec<Ring> {
     let profile = match f.profile {
         Profile::Fighter => FIGHTER_PROFILE,
         Profile::Tube => TUBE_PROFILE,
@@ -486,11 +487,12 @@ fn push_dome(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, d: &PlacedDom
 
 /// A wing panel's lower face in the unit box: root leading, tip leading, tip trailing and root
 /// trailing corners.
-pub(super) type Panel = [[f32; 3]; 4];
+pub type Panel = [[f32; 3]; 4];
 
 /// `wing`'s panels, each with the side it is on (`-1` or `1`) and whether it is the outer panel:
 /// one per half, or two split at a gull bend.
-pub(super) fn wing_panels(wing: &PlacedWing) -> Vec<(f32, bool, Panel)> {
+#[must_use]
+pub fn wing_panels(wing: &PlacedWing) -> Vec<(f32, bool, Panel)> {
     let mut panels = Vec::new();
     for side in [-1.0f32, 1.0] {
         let tip_x = 0.5 + side * wing.span * 0.5;
