@@ -1975,6 +1975,26 @@ impl OpenModelMesh {
             under_decals: self.under_decals.clone(),
         }
     }
+
+    /// This mesh, lying in world metres in the box from `min` to `max` as [`Self::fitted`] leaves
+    /// it, as that box's prop mesh: moved to the box's floor centre with `exact_bounds` set, so the
+    /// prop draws it where it lies even when it does not fill the box.
+    #[must_use]
+    pub fn settled(mut self, min: [f32; 3], max: [f32; 3]) -> Self {
+        let centre = [min[0].midpoint(max[0]), min[1], min[2].midpoint(max[2])];
+        let back = |p: &mut [f32; 3]| {
+            for (v, c) in p.iter_mut().zip(centre) {
+                *v -= c;
+            }
+        };
+        self.triangles
+            .iter_mut()
+            .flat_map(|(t, _)| t)
+            .for_each(back);
+        self.lamps.iter_mut().for_each(|(at, _)| back(at));
+        self.exact_bounds = true;
+        self
+    }
 }
 
 /// [`push_fitted_mesh`] for `mesh` placed as `frame` is: `frame`'s bounds and yaw fit it into

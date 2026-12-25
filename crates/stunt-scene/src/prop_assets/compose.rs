@@ -16,6 +16,14 @@ pub(super) fn compose_placements(
     for placement in &composite.placements {
         let mesh = load(placement)?;
         reject_unmergeable(&mesh)?;
+        if mesh.exact_bounds {
+            // The merged composite is stretched to its prop by its bounds, which a mesh short of
+            // its placement box would shift.
+            return Err(LoadError::message(format!(
+                "composite {:?}: {} keeps its own size, so it cannot fill its placement",
+                composite.name, placement.model
+            )));
+        }
         let mesh = mesh.fitted(placement.min, placement.max);
         let all = (0..mesh.triangles.len()).collect();
         placed.push((mesh, all));
@@ -136,7 +144,7 @@ pub(super) fn compose_masses(
             }
         }
     }
-    merge(&parts, snap)
+    Ok(merge(&parts, snap)?.settled(p.min, p.max))
 }
 
 /// Most lots a mass is cut into along `x` and along `z`, unless its row sets `lots`.
@@ -387,9 +395,10 @@ mod tests {
                         &MODE_13H_PALETTE,
                     )
                     .expect("compose masses");
+                    let placed = mesh.fitted(prop.min, prop.max);
                     let mut lo = [f32::INFINITY; 3];
                     let mut hi = [f32::NEG_INFINITY; 3];
-                    for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
+                    for corner in placed.triangles.iter().flat_map(|(t, _)| t.iter()) {
                         for i in 0..3 {
                             lo[i] = lo[i].min(corner[i]);
                             hi[i] = hi[i].max(corner[i]);
@@ -440,6 +449,24 @@ mod tests {
         for (got, want) in size.iter().zip([2.0, 2.0, 1.0]) {
             assert!((got - want).abs() < 1e-4, "{size:?}");
         }
+    }
+
+    /// A generator that keeps its own size inside its box still does once composed.
+    #[test]
+    fn a_partial_exact_generator_is_not_stretched_to_its_box() {
+        let prop = recipe_prop([10.0, 2.0, -4.0], [18.0, 6.0, 4.0], false);
+        let generator = OpenModelMesh {
+            triangles: vec![([[-1.0, 0.0, -2.0], [3.0, 0.0, -2.0], [-1.0, 0.5, 2.0]], 7)],
+            lamps: vec![([1.0, 0.5, 0.0], 219)],
+            exact_bounds: true,
+            ..OpenModelMesh::default()
+        };
+        let mesh = compose_masses(&prop, &generator, &[], 1, &MODE_13H_PALETTE).expect("composes");
+        let drawn = mesh.fitted(prop.min, prop.max);
+        assert_eq!(
+            drawn.triangles,
+            generator.fitted(prop.min, prop.max).triangles
+        );
     }
 
     /// A placement is fitted to its own box, so it must not be distorted past the guard inside it.
