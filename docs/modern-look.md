@@ -6,7 +6,7 @@ The sky, clouds, time of day and lamps are in [The modern look: sky, time of day
 
 ## Geometry
 
-The modern and diagnostic looks draw every vertex where it projects, so on a large page an edge moves a page pixel at a time, where the Mode 13h look moves each vertex to the 320x200 pixel `PLAYONE` puts it on, except on an actor of our own shape (`ModernUniform::raster` in `camera.rs`, `unsnapped` in `mode13h.wgsl`).
+The modern and diagnostic looks draw every vertex where it projects, so on a large page an edge moves a page pixel at a time, where the Mode 13h look moves each vertex to the 320x200 pixel `PLAYONE` puts it on, except on an actor of our own shape (`ModernUniform::raster` in `camera/modern.rs`, `unsnapped` in `mode13h.wgsl`).
 Lines, outlines, a block's size and the back-face test's one-pixel threshold keep their Mode 13h sizes as a style.
 So a line is one Mode 13h pixel wide scaled to the page, never a hair on a large one, and FXAA smooths its edges ([`lines.rs`](../crates/stunt-render/tests/gpu/lines.rs)).
 Its depth buffer is 32-bit float, which tells surfaces centimetres apart on a distant model apart; the other looks take 24 bits ([ADR 0082](adr/0082-the-modern-look-takes-32-bit-depth.md)).
@@ -56,7 +56,7 @@ The default [cel shading](modern-look-finishes.md#cel-shading) leans this light 
 
 A facet takes its palette colour at full brightness times its light, the sun by the facet's lambert plus a sky fill, capped at 1 per channel.
 The fill is a hemisphere term, brighter facing up than facing down and tinted toward the sky.
-The light is measured channel by channel against what level ground takes, so level ground takes its palette colour under a high sun, without the sky's tint, and walls and slopes turned from the sun take distinct shades below it; a slope facing the sun can still clip ([#3148](https://github.com/neilsh/stunt-reel/issues/3148); `modern_sun_fill` in `mode13h.wgsl`; `ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN`, `FILL_TINT`, `LEVEL_LOW_SUN` and `LEVEL_SUN_GAIN` in `camera.rs`).
+The light is measured channel by channel against what level ground takes, so level ground takes its palette colour under a high sun, without the sky's tint, and walls and slopes turned from the sun take distinct shades below it; a slope facing the sun can still clip ([#3148](https://github.com/neilsh/stunt-reel/issues/3148); `modern_sun_fill` in `mode13h.wgsl`; `ModernUniform::SUN`, `FILL_UP`, `FILL_DOWN`, `FILL_TINT`, `LEVEL_LOW_SUN` and `LEVEL_SUN_GAIN` in `camera/modern.rs`).
 Level ground takes `0.92 + 0.4 * sin(elevation)` of its colour, at most all of it, so a film's low or set sun still dims the scene.
 Under a sun nearly overhead a wall takes about three fifths of its colour.
 A dawn or dusk [time of day](modern-look-sky.md#time-of-day) is not measured against level ground: it keeps its sun and fill as they stand.

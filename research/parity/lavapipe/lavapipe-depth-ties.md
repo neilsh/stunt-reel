@@ -41,7 +41,7 @@ _Source: [Depth32Float again](../../../work/2026-11/637_reversed-z/journal.md#20
 
 **Eye-relative transforms (#636).**
 `[Bounded Observation]`, 2026-11-16, mesa-dist-win 25.2.8 against the RTX 4070, on `origin/main` `3a7afb76` before and that tree plus the change after.
-Each draw's matrix is now `translate(-eye) * model`, rounded to f32 once on the CPU, and the camera uniform carries the view's rotation and projection only (`camera.rs` `eye_relative_matrix`), so the only world-scale arithmetic left in the vertex stage is a world vertex's `position - eye`, which its identity rotation rounds once in any evaluation order.
+Each draw's matrix is now `translate(-eye) * model`, rounded to f32 once on the CPU, and the camera uniform carries the view's rotation and projection only (`camera/controller.rs` `eye_relative_matrix`), so the only world-scale arithmetic left in the vertex stage is a world vertex's `position - eye`, which its identity rotation rounds once in any evaluation order.
 Mean index-plane pixels differing per tick, GPU against lavapipe, over every tick of each film:
 
 | Film | Ticks | Before | After |
