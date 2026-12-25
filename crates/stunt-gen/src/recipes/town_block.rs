@@ -1,9 +1,12 @@
 //! Town blocks: quilt tiles of touching flat-roofed blocks round open courts, and sparse
 //! scattered houses and trees.
 //!
+//! A quilt row's `open` rects are left unbuilt, where the game leaves open ground that films
+//! stage in.
+//!
 //! At a small (far-twin) budget the droppable pieces go first: parapets fall back to plain
 //! blocks, and roof details and window strips are left out; sparse rows also lose their
-//! chimneys. Blocks, court paving and court trees stay.
+//! chimneys. Blocks stay; a court's paving and tree go when the blocks leave no room.
 
 use serde::Deserialize;
 
@@ -58,6 +61,10 @@ pub struct Params {
     /// Sparse-only layout features.
     #[serde(default)]
     pub features: Vec<Feature>,
+    /// Quilt-only open rects `[u0, v0, u1, v1]` on the 12x12 lattice, in final mirrored
+    /// coordinates, left unbuilt.
+    #[serde(default)]
+    pub open: Vec<[u32; 4]>,
 }
 
 const PLAN_A_BLOCKS: [[u32; 4]; 8] = [
@@ -126,6 +133,29 @@ fn plan_for(density: Density, seed: u32) -> (Vec<[u32; 4]>, Vec<[u32; 4]>) {
         blocks.iter().map(|&r| mirror(r)).collect(),
         courts.iter().map(|&r| mirror(r)).collect(),
     )
+}
+
+/// `rects` with every `open` rect subtracted: each overlap splits into up to four
+/// non-overlapping pieces, and pieces under 2 lattice units wide or deep are dropped.
+fn without_open(rects: Vec<[u32; 4]>, open: &[[u32; 4]]) -> Vec<[u32; 4]> {
+    open.iter().fold(rects, |rects, &[ou0, ov0, ou1, ov1]| {
+        rects
+            .iter()
+            .flat_map(|&[u0, v0, u1, v1]| {
+                if u1 <= ou0 || ou1 <= u0 || v1 <= ov0 || ov1 <= v0 {
+                    vec![[u0, v0, u1, v1]]
+                } else {
+                    vec![
+                        [u0, v0, ou0.clamp(u0, u1), v1],
+                        [ou1.clamp(u0, u1), v0, u1, v1],
+                        [ou0.clamp(u0, u1), v0, ou1.clamp(u0, u1), ov0.clamp(v0, v1)],
+                        [ou0.clamp(u0, u1), ov1.clamp(v0, v1), ou1.clamp(u0, u1), v1],
+                    ]
+                }
+            })
+            .filter(|&[u0, v0, u1, v1]| u1 - u0 >= 2 && v1 - v0 >= 2)
+            .collect()
+    })
 }
 
 /// A lattice rect `[u0, v0, u1, v1]` in metres as `[x0, z0, x1, z1]`.
@@ -568,14 +598,19 @@ fn roof_garden(block: &Block, roof_y: f32, height: f32) -> Model {
 }
 
 /// Which of `block`'s polygon edges carry window strips: walls facing the tile edge, a
-/// court, or the chamfer diagonal. Edge `k` runs from vertex `k` to the next, as in
+/// court, open ground or the chamfer diagonal. Edge `k` runs from vertex `k` to the next, as in
 /// [`walls`].
-fn decorated_edges(block: &Block, courts_m: &[[f32; 4]], bounds: Box3) -> Vec<bool> {
+fn decorated_edges(
+    block: &Block,
+    courts_m: &[[f32; 4]],
+    open_m: &[[f32; 4]],
+    bounds: Box3,
+) -> Vec<bool> {
     let [bx0, _, bz0] = bounds.min();
     let [bx1, _, bz1] = bounds.max();
-    let on_court = |a: [f32; 2], b: [f32; 2]| {
-        // The edge lies on a court boundary: collinear and overlapping.
-        courts_m.iter().any(|&[cx0, cz0, cx1, cz1]| {
+    let on_rect = |a: [f32; 2], b: [f32; 2]| {
+        // The edge lies on a court or open-ground boundary: collinear and overlapping.
+        courts_m.iter().chain(open_m).any(|&[cx0, cz0, cx1, cz1]| {
             let vertical = (a[0] - b[0]).abs() < 1e-4;
             let horizontal = (a[1] - b[1]).abs() < 1e-4;
             let overlap = |lo: f32, hi: f32, other_lo: f32, other_hi: f32| {
@@ -604,7 +639,7 @@ fn decorated_edges(block: &Block, courts_m: &[[f32; 4]], bounds: Box3) -> Vec<bo
                 || ((a[0] - bx1).abs() < 1e-4 && (b[0] - bx1).abs() < 1e-4)
                 || ((a[1] - bz0).abs() < 1e-4 && (b[1] - bz0).abs() < 1e-4)
                 || ((a[1] - bz1).abs() < 1e-4 && (b[1] - bz1).abs() < 1e-4);
-            outer || diagonal || on_court(a, b)
+            outer || diagonal || on_rect(a, b)
         })
         .collect()
 }
@@ -657,8 +692,13 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
     let size = bounds.size();
     let height = size[1];
     let (blocks_lat, courts_lat) = plan_for(p.density, site.seed);
+    let (blocks_lat, courts_lat) = (
+        without_open(blocks_lat, &p.open),
+        without_open(courts_lat, &p.open),
+    );
     let n = blocks_lat.len();
     let courts_m: Vec<[f32; 4]> = courts_lat.iter().map(|&r| metres(r, size)).collect();
+    let open_m: Vec<[f32; 4]> = p.open.iter().map(|&r| metres(r, size)).collect();
 
     // Heights, all drawn before any budget decision. The blocks alone fill the box: the
     // tallest block's top is exactly `height` (nothing on it but its parapet), so dropping
@@ -774,7 +814,7 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
     // budget cannot pay for paint, a plain wall) stands in their place in steps 4 and 6.
     let decorated: Vec<Vec<bool>> = blocks
         .iter()
-        .map(|b| decorated_edges(b, &courts_m, bounds))
+        .map(|b| decorated_edges(b, &courts_m, &open_m, bounds))
         .collect();
     // Two triangles a decorated edge: the plain fallback wall it can always fall back to.
     let fallback_cost: u32 = decorated
@@ -1396,6 +1436,9 @@ impl Recipe for TownBlock {
         if p.kind == Kind::Quilt && !p.features.is_empty() {
             return Err(RecipeError::invalid("features are for sparse rows only"));
         }
+        if p.kind == Kind::Sparse && !p.open.is_empty() {
+            return Err(RecipeError::invalid("open rects are for quilt rows only"));
+        }
         Ok(())
     }
 }
@@ -1418,6 +1461,7 @@ mod tests {
             kind: Kind::Quilt,
             density,
             features: Vec::new(),
+            open: Vec::new(),
         }
     }
 
@@ -1456,6 +1500,7 @@ mod tests {
             kind: Kind::Sparse,
             density: Density::Open,
             features: Vec::new(),
+            open: Vec::new(),
         };
         let c = mesh(&sparse, [24.0, 6.0, 24.0], 1, 2500);
         let d = mesh(&sparse, [24.0, 6.0, 24.0], 2, 2500);
@@ -1525,6 +1570,44 @@ mod tests {
     }
 
     #[test]
+    fn every_committed_row_leaves_its_open_ground_clear_at_full_height() {
+        let mut checked = 0;
+        for (id, params, seed, size, tris, placed) in committed_rows() {
+            if params.open.is_empty() {
+                continue;
+            }
+            checked += 1;
+            let built = mesh(&params, size, seed, budget(tris, placed));
+            for &rect in &params.open {
+                // Walls on the rect's own edge are not inside it.
+                let [x0, z0, x1, z1] = metres(rect, size);
+                let [x0, z0, x1, z1] = [x0 + 0.05, z0 + 0.05, x1 - 0.05, z1 - 0.05];
+                for (tri, _) in &built.triangles {
+                    let c = tri.iter().fold([0.0f32; 3], |m, p| {
+                        [m[0] + p[0] / 3.0, m[1] + p[1] / 3.0, m[2] + p[2] / 3.0]
+                    });
+                    assert!(
+                        !(c[0] > x0 && c[0] < x1 && c[2] > z0 && c[2] < z1),
+                        "{id:#06X}: centroid {c:?} inside open {rect:?}"
+                    );
+                }
+            }
+            let top = built
+                .triangles
+                .iter()
+                .flat_map(|(t, _)| t.iter().copied())
+                .map(|p| p[1])
+                .fold(f32::MIN, f32::max);
+            assert!(
+                (top - size[1]).abs() < 1e-3,
+                "{id:#06X}: top {top} != {}",
+                size[1]
+            );
+        }
+        assert_eq!(checked, 26, "every quilt row names open ground");
+    }
+
+    #[test]
     fn quilt_blocks_meet_all_four_sides() {
         let size = [24.0, 6.0, 24.0];
         for (density, seed) in [
@@ -1553,8 +1636,9 @@ mod tests {
     fn footprint_points(built: &OpenModelMesh) -> Vec<[f32; 2]> {
         let mut out: Vec<[f32; 2]> = Vec::new();
         for ((tri, _), colours) in built.triangles.iter().zip(&built.corner_colours) {
-            // A court tree's trunk stands on the floor too, and only a fuller budget draws it.
-            if colours[0] == swatch::TRUNK.0 {
+            // A court tree's trunk and its paving slab's rim stand on the floor too, and only
+            // a fuller budget may draw them.
+            if colours[0] == swatch::TRUNK.0 || colours[0] == swatch::GREY.lighter(0.2).0 {
                 continue;
             }
             let on_floor = tri.iter().any(|p| p[1].abs() < 1e-4);
@@ -1618,6 +1702,7 @@ mod tests {
             kind: Kind::Sparse,
             density: Density::Close,
             features: Vec::new(),
+            open: Vec::new(),
         };
         let own = mesh(&sparse_close, size, 4, budget(176, 1));
         let huge = mesh(&sparse_close, size, 4, 2500);
@@ -1629,15 +1714,35 @@ mod tests {
             kind: Kind::Sparse,
             density,
             features: features.to_vec(),
+            open: Vec::new(),
         }
     }
 
-    /// Every committed row at its own box and budget keeps what a huge budget draws of its
-    /// walls: only parapets, roof details, window strips and chimneys may go.
-    #[test]
-    fn every_row_at_its_own_budget_keeps_its_footprint() {
+    type CommittedRow = (u16, Params, u32, [f32; 3], u32, u32);
+
+    /// The open rects each committed quilt row names, by id.
+    fn committed_open(id: u16) -> Vec<[u32; 4]> {
+        #[derive(Deserialize)]
+        struct Row {
+            id: u16,
+            params: Params,
+        }
+        #[derive(Deserialize)]
+        struct Table {
+            recipe: Vec<Row>,
+        }
+        let table: Table = toml::from_str(include_str!(
+            "../../../../data/open/packs/stunt-gen/town_block.toml"
+        ))
+        .expect("town_block.toml parses");
+        let row = table.recipe.into_iter().find(|r| r.id == id);
+        row.expect("the row is committed").params.open
+    }
+
+    /// Every committed row's id, params, seed, box, game triangles and near placements.
+    fn committed_rows() -> Vec<CommittedRow> {
         #[rustfmt::skip]
-        let rows: [(u16, Params, u32, [f32; 3], u32, u32); 33] = [
+        let rows: [CommittedRow; 33] = [
         (0x02C8, quilt(Density::Close), 0, [36.09, 12.00, 36.09], 52, 0),
         (0x02C9, quilt(Density::Close), 0, [36.09, 12.00, 36.09], 88, 29),
         (0x02CA, quilt(Density::Open), 1, [36.09, 16.00, 36.09], 44, 0),
@@ -1672,7 +1777,19 @@ mod tests {
         (0x066E, sparse(Density::Open, &[]), 5, [64.00, 4.00, 65.62], 102, 0),
         (0x066F, sparse(Density::Open, &[Feature::Diagonal]), 6, [49.03, 4.30, 57.37], 54, 0),
         ];
-        for (id, params, seed, size, tris, placed) in rows {
+        rows.into_iter()
+            .map(|(id, mut params, seed, size, tris, placed)| {
+                params.open = committed_open(id);
+                (id, params, seed, size, tris, placed)
+            })
+            .collect()
+    }
+
+    /// Every committed row at its own box and budget keeps what a huge budget draws of its
+    /// walls: only parapets, roof details, window strips and chimneys may go.
+    #[test]
+    fn every_row_at_its_own_budget_keeps_its_footprint() {
+        for (id, params, seed, size, tris, placed) in committed_rows() {
             let own = mesh(&params, size, seed, budget(tris, placed));
             let huge = mesh(&params, size, seed, 2500);
             assert_same_footprint(&own, &huge, &format!("{id:#06X}"));
@@ -1810,6 +1927,7 @@ mod tests {
                         kind: Kind::Sparse,
                         density,
                         features: features.clone(),
+                        open: Vec::new(),
                     };
                     let site = Site {
                         size,
