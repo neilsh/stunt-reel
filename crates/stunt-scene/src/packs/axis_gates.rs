@@ -137,6 +137,16 @@ fn every_model_lies_along_its_box() {
                     .get(&p.id)
                     .filter(|_| pack == "stunt-gen")
                     .map_or_else(SizeRule::default, |r| r.size_rule(p));
+                // Trial branch only (#3505): today's builder draws the P-51 at nine tenths of
+                // its box's height, and the trial keeps that so the two compare like for like.
+                let rule = if pack == "plane-trial" && p.id == 0x7F06 {
+                    SizeRule {
+                        off: [None, Some([0.85, 1.0]), None],
+                        ..rule
+                    }
+                } else {
+                    rule
+                };
                 if let Some(failure) = exact_placement_error(p, mesh, &rule) {
                     failures.push(format!("{failure} ({pack})"));
                 }
