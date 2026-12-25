@@ -1367,6 +1367,16 @@ impl Recipe for TownBlock {
         }
     }
 
+    /// A row with open ground is built to its own metres: a stretch would slide its blocks over
+    /// that ground wherever the cuts leave a side of the box empty.
+    fn fit(p: &Params) -> FitMode {
+        if p.open.is_empty() {
+            Self::FIT
+        } else {
+            FitMode::Exact
+        }
+    }
+
     fn check(p: &Params) -> Result<(), RecipeError> {
         if p.kind == Kind::Quilt && !p.features.is_empty() {
             return Err(RecipeError::invalid("features are for sparse rows only"));
@@ -1389,7 +1399,7 @@ mod tests {
         let site = Site { size, seed, budget };
         let mut model = Model::new();
         TownBlock::build(params, &site, &mut model);
-        model.finish_with(size, TownBlock::FIT)
+        model.finish_with(size, TownBlock::fit(params))
     }
 
     fn quilt(density: Density) -> Params {
@@ -1506,26 +1516,15 @@ mod tests {
     }
 
     #[test]
-    fn quilt_open_rects_stay_clear_at_full_height() {
-        let open = [[3, 8, 8, 12], [0, 4, 5, 8], [8, 8, 10, 10]];
-        for (density, height) in [
-            (Density::Close, 16.0f32),
-            (Density::Close, 4.0),
-            (Density::Open, 16.0),
-        ] {
-            let size = [36.0, height, 36.0];
-            let mut params = quilt(density);
-            params.open = open.to_vec();
-            // Exact finish keeps the local metres the open rects are defined in.
-            let site = Site {
-                size,
-                seed: 5,
-                budget: 2500,
-            };
-            let mut model = Model::new();
-            TownBlock::build(&params, &site, &mut model);
-            let built = model.finish_with(size, FitMode::Exact);
-            for rect in open {
+    fn every_committed_row_leaves_its_open_ground_clear_at_full_height() {
+        let mut checked = 0;
+        for (id, params, seed, size, tris, placed) in committed_rows() {
+            if params.open.is_empty() {
+                continue;
+            }
+            checked += 1;
+            let built = mesh(&params, size, seed, budget(tris, placed));
+            for &rect in &params.open {
                 // Window strips stand 2 cm proud of a wall on the rect's edge.
                 let [x0, z0, x1, z1] = metres(rect, size);
                 let [x0, z0, x1, z1] = [x0 + 0.05, z0 + 0.05, x1 - 0.05, z1 - 0.05];
@@ -1535,7 +1534,7 @@ mod tests {
                     });
                     assert!(
                         !(c[0] > x0 && c[0] < x1 && c[2] > z0 && c[2] < z1),
-                        "{density:?} height {height}: centroid {c:?} of {tri:?} inside open {rect:?}"
+                        "{id:#06X}: centroid {c:?} inside open {rect:?}"
                     );
                 }
             }
@@ -1546,10 +1545,12 @@ mod tests {
                 .map(|p| p[1])
                 .fold(f32::MIN, f32::max);
             assert!(
-                (top - height).abs() < 1e-3,
-                "{density:?} height {height}: top {top} != {height}"
+                (top - size[1]).abs() < 1e-3,
+                "{id:#06X}: top {top} != {}",
+                size[1]
             );
         }
+        assert_eq!(checked, 26, "every quilt row names open ground");
     }
 
     #[test]
@@ -1653,12 +1654,31 @@ mod tests {
         }
     }
 
-    /// Every committed row at its own box and budget keeps what a huge budget draws of its
-    /// walls: only parapets, roof details, window strips and chimneys may go.
-    #[test]
-    fn every_row_at_its_own_budget_keeps_its_footprint() {
+    type CommittedRow = (u16, Params, u32, [f32; 3], u32, u32);
+
+    /// The open rects each committed quilt row names, by id.
+    fn committed_open(id: u16) -> Vec<[u32; 4]> {
+        #[derive(Deserialize)]
+        struct Row {
+            id: u16,
+            params: Params,
+        }
+        #[derive(Deserialize)]
+        struct Table {
+            recipe: Vec<Row>,
+        }
+        let table: Table = toml::from_str(include_str!(
+            "../../../../data/open/packs/stunt-gen/town_block.toml"
+        ))
+        .expect("town_block.toml parses");
+        let row = table.recipe.into_iter().find(|r| r.id == id);
+        row.expect("the row is committed").params.open
+    }
+
+    /// Every committed row's id, params, seed, box, game triangles and near placements.
+    fn committed_rows() -> Vec<CommittedRow> {
         #[rustfmt::skip]
-        let rows: [(u16, Params, u32, [f32; 3], u32, u32); 33] = [
+        let rows: [CommittedRow; 33] = [
         (0x02C8, quilt(Density::Close), 0, [36.09, 12.00, 36.09], 52, 0),
         (0x02C9, quilt(Density::Close), 0, [36.09, 12.00, 36.09], 88, 29),
         (0x02CA, quilt(Density::Open), 1, [36.09, 16.00, 36.09], 44, 0),
@@ -1693,10 +1713,32 @@ mod tests {
         (0x066E, sparse(Density::Open, &[]), 5, [64.00, 4.00, 65.62], 102, 0),
         (0x066F, sparse(Density::Open, &[Feature::Diagonal]), 6, [49.03, 4.30, 57.37], 54, 0),
         ];
-        for (id, params, seed, size, tris, placed) in rows {
+        rows.into_iter()
+            .map(|(id, mut params, seed, size, tris, placed)| {
+                params.open = committed_open(id);
+                (id, params, seed, size, tris, placed)
+            })
+            .collect()
+    }
+
+    /// Every committed row at its own box and budget keeps what a huge budget draws of its
+    /// walls: only parapets, roof details, window strips and chimneys may go.
+    #[test]
+    fn every_row_at_its_own_budget_keeps_its_footprint() {
+        for (id, params, seed, size, tris, placed) in committed_rows() {
             let own = mesh(&params, size, seed, budget(tris, placed));
             let huge = mesh(&params, size, seed, 2500);
-            assert_eq!(footprint_points(&own), footprint_points(&huge), "{id:#06X}");
+            // Window strips stand 2 cm proud of their wall, past the box on a row built to
+            // its own metres: clamp them back onto it.
+            #[expect(clippy::cast_possible_truncation, reason = "a box side in decimetres")]
+            let half = [size[0], size[2]].map(|v| (v * 5.0).round() as i32);
+            let clamped = |built| -> HashSet<(i32, i32)> {
+                footprint_points(built)
+                    .into_iter()
+                    .map(|(x, z)| (x.clamp(-half[0], half[0]), z.clamp(-half[1], half[1])))
+                    .collect()
+            };
+            assert_eq!(clamped(&own), clamped(&huge), "{id:#06X}");
         }
     }
 

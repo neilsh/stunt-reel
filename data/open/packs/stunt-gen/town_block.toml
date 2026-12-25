@@ -101,13 +101,13 @@ params = { kind = "quilt", density = "open", open = [[3, 4, 9, 8]] }
 id = 0x02DD
 recipe = "town_block"
 seed = 4
-params = { kind = "quilt", density = "close", open = [[6, 4, 8, 8], [1, 6, 3, 8], [4, 0, 6, 2], [0, 0, 2, 2]] }
+params = { kind = "quilt", density = "close", open = [[6, 4, 8, 8], [2, 6, 3, 8], [4, 0, 6, 2], [0, 0, 2, 2]] }
 
 [[recipe]]
 id = 0x02DE
 recipe = "town_block"
 seed = 4
-params = { kind = "quilt", density = "close", open = [[6, 4, 8, 8], [1, 6, 3, 8], [4, 0, 6, 2], [0, 0, 2, 2]] }
+params = { kind = "quilt", density = "close", open = [[6, 4, 8, 8], [2, 6, 3, 8], [4, 0, 6, 2], [0, 0, 2, 2]] }
 
 [[recipe]]
 id = 0x02DF
