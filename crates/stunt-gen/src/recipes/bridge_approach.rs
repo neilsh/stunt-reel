@@ -2,6 +2,7 @@
 
 use crate::parts::cable::strut;
 use crate::prelude::*;
+use crate::recipes::bridge::SEAT;
 use crate::solid::{BottomCap, PrismSpec, SideShading, dot, facet, prism, taper_box};
 
 /// How far one climb rises, at most: 2 m per piece.
@@ -409,12 +410,15 @@ pub(super) fn approach(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         let za = pier_z - HEAD_LEN / 2.0;
         let zb = pier_z + HEAD_LEN / 2.0;
         let chamfer = HEAD_CHAMFER.min(HEAD_LEN * 0.4);
+        // Where the girders reach the box's sides, the head's darker ends stand behind them.
+        let inset = if road_w < width { 0.0 } else { SEAT };
         if let Ok(profile) = Profile::poly(&[
             [head_top, zb],
             [head_top, za],
             [head_bot, za + chamfer],
             [head_bot, zb - chamfer],
-        ]) && let Ok(solid) = Solid::extrude(&profile, Axis::X, xmin..xmax, Caps::Both)
+        ]) && let Ok(solid) =
+            Solid::extrude(&profile, Axis::X, xmin + inset..xmax - inset, Caps::Both)
         {
             head = Some(solid);
         }
