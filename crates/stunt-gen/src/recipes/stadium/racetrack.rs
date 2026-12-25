@@ -2,12 +2,13 @@
 //! carrying a pond, hedges and a tote board, three roofed grandstand pavilions facing it, a
 //! judges' tower, a round parade paddock with a striped tent beside it, and a row of stables.
 
+use crate::parts::mark::{self, UP};
 use crate::prelude::*;
 use crate::solid::{BallTier, SideShading, ball};
 
 /// A closed flat-shaded box from metre corners `lo` to `hi` when the budget can pay for it.
-fn bx(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
-    m.try_add_box(budget, lo, hi, colour);
+fn bx(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) -> bool {
+    m.try_add_box(budget, lo, hi, colour)
 }
 
 /// A thin triangular pennant: the vertical segment `base_lo`..`base_hi` at the pole, its tip at
@@ -87,7 +88,7 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let p = |fx: f32, my: f32, fz: f32| [x(fx), ym(my), z(fz)];
 
     // The ground first: the two slabs meet at `z` 0.46 with no overlap, each about 0.1 m high.
-    bx(
+    let grassed = bx(
         m,
         budget,
         p(0.0, 0.0, 0.46),
@@ -185,27 +186,20 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         pts.truncate(pts.len().saturating_sub(1));
         pts
     };
-    let track_path: Vec<([f32; 3], f32)> = oval(centre_r)
-        .into_iter()
-        .map(|mut q| {
-            q[1] = ym(0.105);
-            (q, 1.0)
-        })
-        .collect();
-    let section = [
-        [-track_half, -0.045],
-        [track_half, -0.045],
-        [track_half, 0.045],
-        [-track_half, 0.045],
-    ];
-    if let Ok(track) = Solid::sweep(
-        &section,
-        &track_path,
-        [0.0, 1.0, 0.0],
-        Ends::Closed,
-        SideShading::Faceted,
-    ) {
-        m.try_add_solid(budget, track, swatch::DIRT, Look::Flat);
+    // The track is painted on the grass, one quad to each step round the oval.
+    let (outer, inner) = (oval(centre_r + track_half), oval(centre_r - track_half));
+    let next = |pts: &[[f32; 3]], k: usize| pts.get((k + 1) % pts.len()).copied();
+    for (k, (&a, &b)) in outer.iter().zip(&inner).enumerate().filter(|_| grassed) {
+        if let (Some(c), Some(d)) = (next(&outer, k), next(&inner, k)) {
+            mark::quad(
+                [a, c, d, b].map(|[px, _, pz]| [px, ym(0.1), pz]),
+                UP,
+                0.01,
+                swatch::DIRT,
+                budget,
+                m,
+            );
+        }
     }
 
     // The low white inner rail: a square tube swept round the oval just inside the track's inner
@@ -385,20 +379,29 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::DARK_WOOD,
         );
     }
-    bx(
+    let boarded = bx(
         m,
         budget,
         [tote_x - 2.2, ym(1.6), tote_z - 0.12],
         [tote_x + 2.2, ym(4.4), tote_z + 0.12],
         swatch::DARK_WOOD,
     );
-    bx(
-        m,
-        budget,
-        [tote_x - 1.9, ym(1.9), tote_z - 0.18],
-        [tote_x + 1.9, ym(4.1), tote_z - 0.12],
-        swatch::WALL,
-    );
+    let face = tote_z - 0.12;
+    if boarded {
+        mark::quad(
+            [
+                [tote_x - 1.9, ym(1.9), face],
+                [tote_x + 1.9, ym(1.9), face],
+                [tote_x + 1.9, ym(4.1), face],
+                [tote_x - 1.9, ym(4.1), face],
+            ],
+            [0.0, 0.0, -1.0],
+            0.01,
+            swatch::WALL,
+            budget,
+            m,
+        );
+    }
     bx(
         m,
         budget,
@@ -663,13 +666,13 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
 
     // A row of three small stables along the southern edge of the paved half, each with its own
-    // wall and gabled roof colour and a dark door proud of its front face.
+    // wall and gabled roof colour and a dark door painted on its front face.
     for (fx0, fx1, wall, roof_colour) in [
         (0.62f32, 0.695f32, swatch::WHITE, swatch::DARK_RED),
         (0.71, 0.785, swatch::WOOD, swatch::GREEN),
         (0.80, 0.875, swatch::BRICK, swatch::GOLD),
     ] {
-        bx(m, budget, p(fx0, 0.04, 0.045), p(fx1, 2.6, 0.115), wall);
+        let stable = bx(m, budget, p(fx0, 0.04, 0.045), p(fx1, 2.6, 0.115), wall);
         panel_roof(
             m,
             budget,
@@ -682,12 +685,22 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             &[roof_colour],
         );
         let cx = x(f32::midpoint(fx0, fx1));
-        bx(
-            m,
-            budget,
-            [cx - 1.1, ym(0.04), z(0.115)],
-            [cx + 1.1, ym(1.9), z(0.115) + 0.08],
+        let front = z(0.115);
+        if !stable {
+            continue;
+        }
+        mark::quad(
+            [
+                [cx - 1.1, ym(0.04), front],
+                [cx + 1.1, ym(0.04), front],
+                [cx + 1.1, ym(1.9), front],
+                [cx - 1.1, ym(1.9), front],
+            ],
+            [0.0, 0.0, 1.0],
+            0.01,
             swatch::DARK_WOOD,
+            budget,
+            m,
         );
     }
 }

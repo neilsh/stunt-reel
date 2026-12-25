@@ -7,8 +7,8 @@
 //! Each kind builds at yaw 0 in the box as given; `front` turns the kind's own plan
 //! (`n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`), a seat block fronting north when no side is
 //! named. Shares are of the box: `x` across,
-//! `z` along, `y` up. Paint is drawn as thin closed slabs just above its ground so
-//! every solid stays closed and wound outward; the footprint is a flat [`Canvas`].
+//! `z` along, `y` up. Paint is a decal on the face under it; the footprint is a flat
+//! [`Canvas`].
 
 use core::f32::consts::{FRAC_1_SQRT_2, PI, TAU};
 
@@ -16,12 +16,11 @@ use serde::Deserialize;
 use stunt_core::contracts::EmissiveMaterial;
 
 use crate::parts::cable::strut;
+use crate::parts::mark::{self, UP};
 use crate::parts::post::{post, post_row};
 use crate::parts::tiers::tiers;
 use crate::prelude::*;
-use crate::solid::{
-    BottomCap, Caps, Face, PrismSpec, Round, SideShading, dot, facet, facing, prism,
-};
+use crate::solid::{BottomCap, Caps, Face, PrismSpec, Round, SideShading, dot, facet, prism};
 
 mod racetrack;
 
@@ -197,7 +196,7 @@ fn roles(style: Style) -> Roles {
 impl Recipe for Stadium {
     const NAME: &'static str = "stadium";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -567,27 +566,6 @@ fn paint_slab(
     }
 }
 
-/// A closed paint strip of share `width` along the segment `a` to `b` in share space.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the strip's endpoints, width and height band are all caller-chosen"
-)]
-fn paint_strip(
-    plan: Plan,
-    a: [f32; 2],
-    b: [f32; 2],
-    width: f32,
-    h0: f32,
-    h1: f32,
-    height: f32,
-    colour: Colour,
-) -> Model {
-    match strip_corners(a, b, width) {
-        Some(corners) => paint_slab(plan, &corners, h0, h1, height, colour),
-        None => Model::new(),
-    }
-}
-
 /// The corners of the strip of share `width` along `a` to `b`; `None` when they are one point.
 fn strip_corners(a: [f32; 2], b: [f32; 2], width: f32) -> Option<[[f32; 2]; 4]> {
     let d = [b[0] - a[0], b[1] - a[1]];
@@ -680,9 +658,14 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
             }
         }
     }
+    let n = facets_for(budget.left());
+    // A ring whose corners miss the `z` ends (ten sides) is widened until they reach them.
+    let reach = (0..n)
+        .map(|k| (TAU * k as f32 / n as f32).sin().abs())
+        .fold(0.0, f32::max);
+    radii[1] /= reach;
     let ellipse = Ellipse { centre, radii };
     let plan = Plan::of_ellipse(ellipse, front);
-    let n = facets_for(budget.left());
 
     // 1. Seat bank; 2. outer wall or rim, the piece reaching h 1.0.
     let seat_section = if rim {
@@ -700,7 +683,7 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
     } else {
         ((0.56, 0.06 * hs), (0.899, 0.90 * hs))
     };
-    m.try_add(
+    let seats = m.try_add(
         budget,
         solid_model(ring(ellipse, height, &seat_section, n), painted.seat),
     );
@@ -765,10 +748,9 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
     }
 
     // 8. Aisles up the seat slope, one per two facets.
-    m.try_add(
-        budget,
-        bowl_aisles(ellipse, slope, n, height, painted.concrete),
-    );
+    if seats {
+        bowl_aisles(ellipse, slope, n, height, painted.concrete, budget, m);
+    }
 
     // 9. Four floodlight masts on the diagonals.
     if has(&p.features, Feature::Floodlights) {
@@ -797,7 +779,7 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
     }
 }
 
-/// Paints the bowl's field (piece 4): a pitch in decals, or a diamond in thin closed slabs.
+/// Paints the bowl's field (piece 4) in decals: a pitch or a diamond.
 fn bowl_paint(
     p: &Params,
     plan: Plan,
@@ -806,8 +788,9 @@ fn bowl_paint(
     budget: &mut Budget,
     m: &mut Model,
 ) {
-    let base = 0.0205;
-    let top = 0.0235;
+    let mut lay = |points: &[[f32; 2]], colour: Colour, m: &mut Model| {
+        field_decal(plan, points, BOWL_FIELD, height, colour, budget, m);
+    };
     if has(&p.features, Feature::Pitch) {
         let (surround, inner): ([f32; 4], [f32; 4]) = if p.style == Style::Rust {
             ([0.30, 0.24, 0.70, 0.76], [0.36, 0.30, 0.64, 0.70])
@@ -816,15 +799,12 @@ fn bowl_paint(
         };
         let corners =
             |[ac0, af0, ac1, af1]: [f32; 4]| [[ac0, af0], [ac1, af0], [ac1, af1], [ac0, af1]];
-        let mut lay = |points: [[f32; 2]; 4], colour: Colour, m: &mut Model| {
-            field_decal(plan, points, height, colour, budget, m);
-        };
-        lay(corners(surround), painted.dirt, m);
-        lay(corners(inner), painted.field, m);
+        lay(&corners(surround), painted.dirt, m);
+        lay(&corners(inner), painted.field, m);
         let [r0, r1, r2, r3] = corners(inner);
         for (a, b) in [(r0, r1), (r1, r2), (r2, r3), (r3, r0)] {
             if let Some(strip) = strip_corners(a, b, 0.008) {
-                lay(strip, painted.line, m);
+                lay(&strip, painted.line, m);
             }
         }
     } else if has(&p.features, Feature::Diamond) {
@@ -833,47 +813,35 @@ fn bowl_paint(
         let home = [0.5, 0.22];
         let centre = [0.5, 0.22 + half];
         let outer = diamond_corners(home, centre, half);
-        m.try_add(
-            budget,
-            paint_slab(plan, &outer, base, top, height, painted.dirt),
-        );
+        lay(&outer, painted.dirt, m);
         let inner = diamond_corners([0.5, centre[1] - half * 0.68], centre, half * 0.68);
-        m.try_add(
-            budget,
-            paint_slab(plan, &inner, top, top + 0.003, height, painted.field),
-        );
+        lay(&inner, painted.field, m);
         for side in [outer[1], outer[3]] {
             let end = [
                 home[0] + (side[0] - home[0]) * 2.0,
                 home[1] + (side[1] - home[1]) * 2.0,
             ];
-            m.try_add(
-                budget,
-                paint_strip(
-                    plan,
-                    home,
-                    end,
-                    0.008,
-                    top + 0.003,
-                    top + 0.006,
-                    height,
-                    painted.line,
-                ),
-            );
+            if let Some(strip) = strip_corners(home, end, 0.008) {
+                lay(&strip, painted.line, m);
+            }
         }
     }
 }
 
-/// Lays the share-space polygon `points` `(across, along)` on the field's top as a decal.
+/// The height share of a bowl's field.
+const BOWL_FIELD: f32 = 0.02;
+
+/// Lays the share-space polygon `points` `(across, along)` as a decal on the level face at
+/// height share `h`.
 fn field_decal(
     plan: Plan,
-    points: [[f32; 2]; 4],
+    points: &[[f32; 2]],
+    h: f32,
     height: f32,
     colour: Colour,
     budget: &mut Budget,
     m: &mut Model,
 ) {
-    let h = 0.02;
     let o = plan.point(0.0, 0.0, h, height);
     let toward = |p: [f32; 3]| [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
     // `u` along and `v` across, so that `u` cross `v` points up.
@@ -882,7 +850,10 @@ fn field_decal(
         u: toward(plan.point(0.0, 1.0, h, height)),
         v: toward(plan.point(1.0, 0.0, h, height)),
     };
-    let ring = points.map(|[across, along]| [along, across]);
+    let ring: Vec<[f32; 2]> = points
+        .iter()
+        .map(|&[across, along]| [along, across])
+        .collect();
     m.try_decal(budget, &frame, 0.001 * height, &ring, colour);
 }
 
@@ -927,15 +898,17 @@ fn goalposts(
     }
 }
 
-/// Thin aisle strips up the seat slope, one per two facets, standing proud of the
-/// slope between `(r_in, h_in)` and `(r_out, h_out)`.
+/// Aisle stripes painted up the seat slope between `(r_in, h_in)` and `(r_out, h_out)`, one
+/// per two facets, each over the ridge between two.
 fn bowl_aisles(
     ellipse: Ellipse,
     slope: ((f32, f32), (f32, f32)),
     n: usize,
     height: f32,
     colour: Colour,
-) -> Model {
+    budget: &mut Budget,
+    m: &mut Model,
+) {
     let ((r_in, h_in), (r_out, h_out)) = slope;
     let slope_h = |r: f32| {
         let t = if (r_out - r_in).abs() > f32::EPSILON {
@@ -945,31 +918,36 @@ fn bowl_aisles(
         };
         h_in + (h_out - h_in) * t
     };
-    let point = |r: f32, angle: f32, h: f32| {
+    let point = |r: f32, angle: f32| {
         let (sin, cos) = angle.sin_cos();
         [
             ellipse.centre[0] + r * ellipse.radii[0] * cos,
-            h * height,
+            slope_h(r) * height,
             ellipse.centre[1] + r * ellipse.radii[1] * sin,
         ]
     };
     let r_mid = f32::midpoint(r_in, r_out);
     let delta = 0.006 / r_mid.max(0.01);
-    let mut child = Model::new();
+    // The two facets fall away from the ridge the stripe is centred on.
+    let reach = 0.4 * delta * r_out * ellipse.radii[0].max(ellipse.radii[1]) + 0.05;
     let mut k = 0;
     while k < n {
         let angle = TAU * k as f32 / n as f32;
-        let top = [
-            point(r_in + 0.01, angle - delta, slope_h(r_in + 0.01) + 0.005),
-            point(r_out - 0.01, angle - delta, slope_h(r_out - 0.01) + 0.005),
-            point(r_out - 0.01, angle + delta, slope_h(r_out - 0.01) + 0.005),
-            point(r_in + 0.01, angle + delta, slope_h(r_in + 0.01) + 0.005),
-        ];
-        let bottom = top.map(|p| [p[0], (p[1] / height - 0.013) * height, p[2]]);
-        child.add(hexa(top, bottom), colour, Look::Flat);
+        mark::quad(
+            [
+                point(r_in + 0.01, angle - delta),
+                point(r_out - 0.01, angle - delta),
+                point(r_out - 0.01, angle + delta),
+                point(r_in + 0.01, angle + delta),
+            ],
+            UP,
+            reach,
+            colour,
+            budget,
+            m,
+        );
         k += 2;
     }
-    child
 }
 
 /// Builds the floodlight tower into `m`: a tapered pole on a footing, two supports when
@@ -1054,6 +1032,55 @@ fn light_tower(p: &Params, bounds: Box3, front: Side, budget: &mut Budget, m: &m
     }
 }
 
+/// The ballfield's paint: track ring, infield, mound and foul lines.
+fn ballfield_paint(plan: Plan, painted: Roles, height: f32, budget: &mut Budget, m: &mut Model) {
+    // 2. The field paint: track ring, infield, mound and foul lines.
+    let mut lay = |points: &[[f32; 2]], colour: Colour, m: &mut Model| {
+        field_decal(plan, points, BALL_FIELD, height, colour, budget, m);
+    };
+    // The track ring, in twelve quads, in shares of the box.
+    let round = |r: f32, k: u8| {
+        let (sin, cos) = (TAU * f32::from(k) / 12.0).sin_cos();
+        [0.5 + 0.5 * r * cos, 0.5 + 0.5 * r * sin]
+    };
+    for k in 0..12u8 {
+        lay(
+            &[
+                round(0.84, k),
+                round(0.94, k),
+                round(0.94, k + 1),
+                round(0.84, k + 1),
+            ],
+            painted.dirt,
+            m,
+        );
+    }
+    let half = 0.26 * FRAC_1_SQRT_2;
+    let home = [0.5, 0.90];
+    let centre = [0.5, 0.90 - half];
+    let outer = diamond_corners(home, centre, half);
+    lay(&outer, painted.dirt, m);
+    let inner = diamond_corners([0.5, centre[1] + half * 0.68], centre, half * 0.68);
+    lay(&inner, painted.field, m);
+    let mound: [[f32; 2]; 10] = core::array::from_fn(|k| {
+        let (sin, cos) = (TAU * k as f32 / 10.0).sin_cos();
+        [centre[0] + 0.015 * cos, centre[1] + 0.015 * sin]
+    });
+    lay(&mound, painted.dirt, m);
+    for side in [outer[1], outer[3]] {
+        let end = [
+            home[0] + (side[0] - home[0]) * 2.2,
+            home[1] + (side[1] - home[1]) * 2.2,
+        ];
+        if let Some(strip) = strip_corners(home, end, 0.01) {
+            lay(&strip, painted.line, m);
+        }
+    }
+}
+
+/// The height share of the ballfield's ground.
+const BALL_FIELD: f32 = 0.01;
+
 /// Builds the ballfield into `m`, spending from `budget` in piece order.
 fn ballfield(
     p: &Params,
@@ -1071,7 +1098,7 @@ fn ballfield(
     };
 
     // 1. The field slab.
-    m.try_add(
+    let ground = m.try_add(
         budget,
         plan_box(
             plan,
@@ -1083,60 +1110,14 @@ fn ballfield(
         ),
     );
 
-    // 2. The field paint: track ring, infield, mound and foul lines.
-    let track = [(0.84, 0.0105), (0.94, 0.0105), (0.94, 0.014), (0.84, 0.014)];
-    m.try_add(
-        budget,
-        solid_model(ring(ellipse, height, &track, 12), painted.dirt),
-    );
-    let half = 0.26 * FRAC_1_SQRT_2;
-    let home = [0.5, 0.90];
-    let centre = [0.5, 0.90 - half];
-    let outer = diamond_corners(home, centre, half);
-    m.try_add(
-        budget,
-        paint_slab(plan, &outer, 0.0105, 0.014, height, painted.dirt),
-    );
-    let inner = diamond_corners([0.5, centre[1] + half * 0.68], centre, half * 0.68);
-    m.try_add(
-        budget,
-        paint_slab(plan, &inner, 0.0145, 0.0175, height, painted.field),
-    );
-    let mound_centre = plan.xz(centre[0], centre[1]);
-    let mound = prism(PrismSpec {
-        sides: 10,
-        top_radius: 1.0,
-        phase_radians: 0.0,
-        side_shading: SideShading::Faceted,
-        bottom_cap: BottomCap::Capped,
-    })
-    .fit(
-        [
-            mound_centre[0] - 0.03 * ellipse.radii[0],
-            0.0175 * height,
-            mound_centre[1] - 0.03 * ellipse.radii[1],
-        ],
-        [
-            mound_centre[0] + 0.03 * ellipse.radii[0],
-            0.0205 * height,
-            mound_centre[1] + 0.03 * ellipse.radii[1],
-        ],
-    );
-    m.try_add(budget, solid_model(mound, painted.dirt));
-    for side in [outer[1], outer[3]] {
-        let end = [
-            home[0] + (side[0] - home[0]) * 2.2,
-            home[1] + (side[1] - home[1]) * 2.2,
-        ];
-        m.try_add(
-            budget,
-            paint_strip(plan, home, end, 0.01, 0.0145, 0.0175, height, painted.line),
-        );
+    if ground {
+        ballfield_paint(plan, painted, height, budget, m);
     }
 
     // 3. Corner seats: closed triangular wedges at the four corners.
     let corners: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]];
-    for corner in corners {
+    let mut seated = [false; 4];
+    for (corner, seat) in corners.into_iter().zip(&mut seated) {
         let e1 = [if corner[0] < 0.5 { 0.25 } else { 0.75 }, corner[1]];
         let e2 = [corner[0], if corner[1] < 0.5 { 0.25 } else { 0.75 }];
         // The wedge foot is inset a hair from the slab's corners and edges, and
@@ -1157,12 +1138,11 @@ fn ballfield(
             plan.point(e1[0], e1[1], 0.06, height),
             plan.point(e2[0], e2[1], 0.06, height),
         ];
-        m.try_add(budget, solid_model(wedge(bottom, top), painted.seat));
+        *seat = m.try_add(budget, solid_model(wedge(bottom, top), painted.seat));
     }
 
-    // 4. One thin aisle strip down each corner seat face.
-    let mut aisles = Model::new();
-    for corner in corners {
+    // 4. An aisle stripe down each corner seat face.
+    for (corner, _) in corners.into_iter().zip(seated).filter(|&(_, seat)| seat) {
         let e1 = [if corner[0] < 0.5 { 0.25 } else { 0.75 }, corner[1]];
         let e2 = [corner[0], if corner[1] < 0.5 { 0.25 } else { 0.75 }];
         let mid = [f32::midpoint(e1[0], e2[0]), f32::midpoint(e1[1], e2[1])];
@@ -1175,20 +1155,15 @@ fn ballfield(
         };
         let strip =
             |q: [f32; 2], sign: f32| [q[0] + sign * perp[0] * 0.006, q[1] + sign * perp[1] * 0.006];
-        let a = strip(start, -1.0);
-        let b = strip(start, 1.0);
-        let c = strip(mid, 1.0);
-        let d = strip(mid, -1.0);
-        let top = [
-            plan.point(a[0], a[1], seat_h(a) + 0.004, height),
-            plan.point(b[0], b[1], seat_h(b) + 0.004, height),
-            plan.point(c[0], c[1], seat_h(c) + 0.004, height),
-            plan.point(d[0], d[1], seat_h(d) + 0.004, height),
-        ];
-        let bottom = top.map(|pt| [pt[0], pt[1] - 0.008 * height, pt[2]]);
-        aisles.add(hexa(top, bottom), painted.concrete, Look::Flat);
+        let quad = [
+            strip(start, -1.0),
+            strip(start, 1.0),
+            strip(mid, 1.0),
+            strip(mid, -1.0),
+        ]
+        .map(|q| plan.point(q[0], q[1], seat_h(q), height));
+        mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
     }
-    m.try_add(budget, aisles);
 
     // 5. The outfield fence ring, passing under the corner seats.
     let fence = [(0.94, 0.0), (0.95, 0.0), (0.95, 0.10), (0.94, 0.10)];
@@ -1213,8 +1188,13 @@ fn ballfield(
         );
     }
 
-    // 7. Corner masts, always drawn: the piece reaching h 1.0.
-    let inset = 0.015;
+    // 7. Corner masts, always drawn: the piece reaching h 1.0. A floodlit field's masts stand
+    // further in, so their heads stay over it.
+    let inset = if has(&p.features, Feature::Floodlights) {
+        0.02
+    } else {
+        0.015
+    };
     let mast_points: Vec<[f32; 2]> = corners
         .iter()
         .map(|&[ac, af]| {
@@ -1329,7 +1309,7 @@ fn footprint(p: &Params, bounds: Box3, painted: Roles, budget: &mut Budget, m: &
 
 /// The stand deck's top height share at depth share `c`.
 fn deck_h(c: f32) -> f32 {
-    0.06 + ((c - 0.02) / 0.88).clamp(0.0, 1.0) * 0.66
+    0.06 + (c / 0.898).clamp(0.0, 1.0) * 0.66
 }
 
 /// Builds the stand into `m`, spending from `budget` in piece order. `a` runs along
@@ -1381,19 +1361,19 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
 
     // 1. The seat deck: full width at the front, inset by `e` at the back.
     let deck_top = [
-        point(0.0, 0.02, 0.06),
-        point(1.0, 0.02, 0.06),
-        point(1.0 - e, 0.90, 0.72),
-        point(e, 0.90, 0.72),
+        point(0.0, 0.0, 0.06),
+        point(1.0, 0.0, 0.06),
+        point(1.0 - e, 0.898, 0.72),
+        point(e, 0.898, 0.72),
     ];
     let deck_bottom = deck_top.map(|p| [p[0], 0.001 * height, p[2]]);
-    m.try_add(
+    let decked = m.try_add(
         budget,
         solid_model(hexa(deck_top, deck_bottom), painted.seat),
     );
 
     // 2. The back wall, up to the canopy: the short, inset back edge.
-    let bw_a = point(e, 0.90, 0.0);
+    let bw_a = point(e, 0.898, 0.0);
     let bw_b = point(1.0 - e, 1.0, 0.92);
     m.try_add(
         budget,
@@ -1418,21 +1398,21 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
         // 0.015 toward the stand's middle; mirrored at the right end.
         // The outer face sits 0.008 of the long span inside the deck's diagonal
         // edge, so it never lies in the deck face's plane. The front ends sit
-        // at c = 0.035, behind the deck's front face (c = 0.02), so their front
+        // at c = 0.015, behind the deck's front face (c = 0), so their front
         // faces never lie in that plane either, while still meeting the deck.
         let corners: [[f32; 2]; 4] = if left {
             [
-                [0.008, 0.035],
-                [e + 0.008, 0.90],
-                [e + 0.015, 0.90],
-                [0.015, 0.035],
+                [0.008, 0.015],
+                [e + 0.008, 0.898],
+                [e + 0.015, 0.898],
+                [0.015, 0.015],
             ]
         } else {
             [
-                [0.992, 0.035],
-                [1.0 - e - 0.008, 0.90],
-                [1.0 - e - 0.015, 0.90],
-                [0.985, 0.035],
+                [0.992, 0.015],
+                [1.0 - e - 0.008, 0.898],
+                [1.0 - e - 0.015, 0.898],
+                [0.985, 0.015],
             ]
         };
         let top: [[f32; 3]; 4] = corners.map(|[a, c]| point(a, c, deck_h(c) + 0.04));
@@ -1445,14 +1425,14 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
     // The back edge sits 0.008 inside the back wall's ends, so its corners do not
     // coincide with the wall's top corners while still resting on the wall.
     let canopy_top = [
-        point(0.04, 0.50, 1.0),
-        point(0.96, 0.50, 1.0),
+        point(0.04, 0.49, 1.0),
+        point(0.96, 0.49, 1.0),
         point(1.0 - e - 0.008, 1.0, 0.96),
         point(e + 0.008, 1.0, 0.96),
     ];
     let canopy_under = [
-        point(0.04, 0.50, 0.96),
-        point(0.96, 0.50, 0.96),
+        point(0.04, 0.49, 0.96),
+        point(0.96, 0.49, 0.96),
         point(1.0 - e - 0.008, 1.0, 0.92),
         point(e + 0.008, 1.0, 0.92),
     ];
@@ -1464,13 +1444,13 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
     // 5. Canopy posts from the deck to the canopy underside, spaced across the
     // deck's width at their depth so each stands on the deck under the canopy.
     let mut posts = Model::new();
-    let post_left = e * (0.52 - 0.02) / 0.88;
+    let post_left = e * 0.51 / 0.898;
     for frac in [0.25, 0.5, 0.75] {
         let a = post_left + frac * (1.0 - 2.0 * post_left);
-        let deck = deck_h(0.52);
-        let under = 0.96 - ((0.52 - 0.50) / 0.50) * 0.04;
+        let deck = deck_h(0.51);
+        let under = 0.96 - ((0.51 - 0.49) / 0.51) * 0.04;
         posts.push(post(
-            point(a, 0.52, deck),
+            point(a, 0.51, deck),
             (under - deck) * height,
             0.004 * a_span,
             painted.concrete,
@@ -1478,31 +1458,24 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
     }
     m.try_add(budget, posts);
 
-    // 6. Three aisle strips down the deck, drawn toward the middle as the deck
-    // narrows toward its inset back edge. Their front ends sit at c = 0.035,
-    // behind the deck's front face (c = 0.02), so their front faces never lie
-    // in that plane, while their undersides still meet the deck.
-    let mut aisles = Model::new();
-    for a in [0.35, 0.5, 0.65] {
+    // 6. Three aisle stripes down the deck, drawn toward the middle as the deck
+    // narrows toward its inset back edge.
+    for a in [0.35, 0.5, 0.65].into_iter().filter(|_| decked) {
         let back_a = 0.5 + (a - 0.5) * (1.0 - 2.0 * e);
         let hw = 0.0075;
         let back_hw = hw * (1.0 - 2.0 * e);
-        let top = [
-            point(a - hw, 0.035, deck_h(0.035) + 0.005),
-            point(a + hw, 0.035, deck_h(0.035) + 0.005),
-            point(back_a + back_hw, 0.90, deck_h(0.90) + 0.005),
-            point(back_a - back_hw, 0.90, deck_h(0.90) + 0.005),
+        let quad = [
+            point(a - hw, 0.015, deck_h(0.015)),
+            point(a + hw, 0.015, deck_h(0.015)),
+            point(back_a + back_hw, 0.898, deck_h(0.898)),
+            point(back_a - back_hw, 0.898, deck_h(0.898)),
         ];
-        let bottom = [
-            point(a - hw, 0.035, deck_h(0.035) - 0.01),
-            point(a + hw, 0.035, deck_h(0.035) - 0.01),
-            point(back_a + back_hw, 0.90, deck_h(0.90) - 0.01),
-            point(back_a - back_hw, 0.90, deck_h(0.90) - 0.01),
-        ];
-        aisles.add(hexa(top, bottom), painted.concrete, Look::Flat);
+        mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
     }
-    m.try_add(budget, aisles);
 }
+
+/// The height share one [`Hairs`] step draws a piece in by.
+const HAIR: f32 = 2e-5;
 
 /// Gives each of a stand's pieces its own hair off the top and bottom, so that no two share
 /// an edge and every piece stays a closed solid of its own.
@@ -1512,8 +1485,8 @@ struct Hairs(u16);
 impl Hairs {
     /// The height shares `h` drawn in by the next hair.
     fn trim(&mut self, h: (f32, f32)) -> (f32, f32) {
+        let hair = f32::from(self.0) * HAIR;
         self.0 += 1;
-        let hair = f32::from(self.0) * 2e-5;
         (h.0 + hair, h.1 - hair)
     }
 }
@@ -1566,7 +1539,7 @@ fn side_stand(
             tiers.push(block(across, depth, (0.0, top), shade));
         }
     }
-    m.try_add(budget, tiers);
+    let tiered = m.try_add(budget, tiers);
 
     // 2. The back wall, and the dark doorway proud of its outer face.
     let doorway = has(&p.features, Feature::Doorway);
@@ -1587,7 +1560,8 @@ fn side_stand(
         press_booth(plan, painted, height, budget, m);
     }
 
-    // 4. A pale walkway along the front of each tier behind the first.
+    // 4. A pale walkway along the front of each tier behind the first, a hair inside the tier's
+    // front and ends.
     for (k, top) in treads.skip(1) {
         let from = f32::from(k) * SIDE_TREAD;
         let spans: &[(f32, f32)] = if gallery && k == top_tier {
@@ -1598,8 +1572,8 @@ fn side_stand(
         let mut walkway = Model::new();
         for &across in spans {
             walkway.push(block(
-                across,
-                (from, from + 0.045),
+                (across.0 + WALKWAY_HAIR, across.1 - WALKWAY_HAIR),
+                (from + WALKWAY_HAIR, from + 0.045),
                 (top - 0.015, top + 0.008),
                 painted.wall,
             ));
@@ -1607,21 +1581,29 @@ fn side_stand(
         m.try_add(budget, walkway);
     }
 
-    // 5. Two aisles from the field side up to the top tier's walkway.
-    let mut aisles = Model::new();
-    for across in [0.15, 0.85] {
+    // 5. Two aisle stripes from the field side up to the top tier's walkway.
+    for across in [0.15, 0.85].into_iter().filter(|_| tiered) {
         for (k, top) in (0..top_tier).zip(SIDE_TIERS) {
             let from = f32::from(k) * SIDE_TREAD;
-            aisles.push(block(
-                (across - 0.009, across + 0.009),
-                (from, from + SIDE_TREAD),
-                (top - 0.015, top + 0.004),
-                painted.concrete,
-            ));
+            // Behind the first, a tier's stripe starts behind its walkway.
+            let start = from + if k == 0 { 0.0 } else { 0.045 };
+            // The top the tier was drawn at, drawn in by its hair.
+            let top = top - f32::from(k) * HAIR;
+            let quad = [
+                (across - 0.009, start),
+                (across + 0.009, start),
+                (across + 0.009, from + SIDE_TREAD),
+                (across - 0.009, from + SIDE_TREAD),
+            ]
+            .map(|(a, depth)| plan.point(a, 1.0 - depth, top, height));
+            mark::quad(quad, UP, 0.0002 * height, painted.concrete, budget, m);
         }
     }
-    m.try_add(budget, aisles);
 }
+
+/// The share of a stand's depth and width its walkways are drawn inside their tiers, so no two
+/// faces of two colours lie in one plane.
+const WALKWAY_HAIR: f32 = 3e-4;
 
 /// Builds a seat block into `m`, spending from `budget` in piece order.
 fn seat_block(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut Model) {
@@ -1663,7 +1645,9 @@ fn seat_block(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m:
         };
 
     // 1. The back wall and the coping on top of it, reaching the top of the box at the back.
-    let mut back = raked_slab((0.0, 1.0), (0.0, 0.10), 0.94, 0.94, swatch::DARK_WOOD);
+    // The back wall and the kerb stop a hair inside the coping's and flanks' outer faces.
+    let ends = (3e-4, 1.0 - 3e-4);
+    let mut back = raked_slab(ends, (0.0, 0.10), 0.94, 0.94, swatch::DARK_WOOD);
     let coping_top = [
         plan.point(0.0, 0.02, 1.0, height),
         plan.point(1.0, 0.02, 1.0, height),
@@ -1705,16 +1689,16 @@ fn seat_block(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m:
 
     // 3. The low olive kerb along the front edge, its front face raked back as it rises.
     let kerb_top = [
-        plan.point(0.0, 0.95, 0.14, height),
-        plan.point(1.0, 0.95, 0.14, height),
-        plan.point(1.0, 0.99, 0.14, height),
-        plan.point(0.0, 0.99, 0.14, height),
+        plan.point(ends.0, 0.95, 0.14, height),
+        plan.point(ends.1, 0.95, 0.14, height),
+        plan.point(ends.1, 0.99, 0.14, height),
+        plan.point(ends.0, 0.99, 0.14, height),
     ];
     let kerb_under = [
-        plan.point(0.0, 0.94, 0.0, height),
-        plan.point(1.0, 0.94, 0.0, height),
-        plan.point(1.0, 1.0, 0.0, height),
-        plan.point(0.0, 1.0, 0.0, height),
+        plan.point(ends.0, 0.94, 0.0, height),
+        plan.point(ends.1, 0.94, 0.0, height),
+        plan.point(ends.1, 1.0, 0.0, height),
+        plan.point(ends.0, 1.0, 0.0, height),
     ];
     m.try_add(
         budget,
@@ -1728,27 +1712,27 @@ fn seat_block(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m:
         Side::E => Side::W,
         Side::W => Side::E,
     };
-    if let Some(seats) = sub_box((0.055, 0.945), (0.10, 0.94), (0.0, TIER_TOP)) {
-        m.try_add(budget, tiers(seats, rise_toward, 5, None, painted.seat));
+    if let Some(seats) = sub_box((0.055, 0.945), (0.10, 0.94), (0.0, TIER_TOP))
+        && !m.try_add(budget, tiers(seats, rise_toward, 5, None, painted.seat))
+    {
+        return;
     }
 
-    // 5. Three lighter concrete aisle strips painted up the treads, one quad per tread.
-    let mut aisles = Model::new();
+    // 5. Three lighter concrete aisle stripes painted up the treads, one quad per tread.
     for centre in [0.28, 0.5, 0.72] {
         for k in 0..5u8 {
             let along_hi = 0.94 - f32::from(k) * TREAD;
             let along_lo = along_hi - TREAD;
-            let top = TIER_TOP * f32::from(k + 1) / 5.0 + 0.006;
-            let ring = [
+            let top = TIER_TOP * f32::from(k + 1) / 5.0;
+            let quad = [
                 plan.point(centre - 0.032, along_lo + 0.012, top, height),
                 plan.point(centre + 0.032, along_lo + 0.012, top, height),
                 plan.point(centre + 0.032, along_hi - 0.012, top, height),
                 plan.point(centre - 0.032, along_hi - 0.012, top, height),
             ];
-            aisles.add(facing(&ring, [0.0, 1.0, 0.0]), painted.concrete, Look::Flat);
+            mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
         }
     }
-    m.try_add(budget, aisles);
 }
 
 /// The press boxes' glass: a blue-grey outside the water ramp.
@@ -1987,6 +1971,7 @@ fn end_stand(
     );
 
     // 2. The rows of seats, then the wall.
+    let mut seated = [false; 3];
     for row in 0..rows {
         let shade = if row % 2 == 0 {
             painted.seat
@@ -2000,7 +1985,9 @@ fn end_stand(
             let h = hairs.trim((0.0, top(row + 1) * bank.rise));
             seats.push(end_block(plan, quad, h, height, shade));
         }
-        m.try_add(budget, seats);
+        if let Some(added) = seated.get_mut(usize::from(row)) {
+            *added = m.try_add(budget, seats);
+        }
     }
     let mut wall = Model::new();
     for &bank in &banks {
@@ -2013,22 +2000,22 @@ fn end_stand(
             painted.wall,
         ));
     }
-    m.try_add(budget, wall);
-    if has(&p.features, Feature::Doorway)
+    let walled = m.try_add(budget, wall);
+    if walled
+        && has(&p.features, Feature::Doorway)
         && let Some(&back) = banks.get(banks.len() / 2)
     {
         let mouth = top(1) * back.rise;
-        m.try_add(
+        end_doors(
+            plan,
+            back,
+            low_back,
+            mouth,
+            painted.wall,
+            height,
+            &mut hairs,
             budget,
-            end_doors(
-                plan,
-                back,
-                low_back,
-                mouth,
-                painted.wall,
-                height,
-                &mut hairs,
-            ),
+            m,
         );
     }
 
@@ -2046,7 +2033,10 @@ fn end_stand(
         let from = f32::from(row) * tread;
         let mut walkway = Model::new();
         for &bank in &banks {
-            let quad = bank_quad(bank, (from, from + 0.05));
+            let mut inside = bank;
+            inside.from = bank.from.toward(bank.to, WALKWAY_HAIR);
+            inside.to = bank.to.toward(bank.from, WALKWAY_HAIR);
+            let quad = bank_quad(inside, (from + WALKWAY_HAIR, from + 0.05));
             let h = top(row + 1) * bank.rise;
             walkway.push(end_block(
                 plan,
@@ -2059,31 +2049,36 @@ fn end_stand(
         m.try_add(budget, walkway);
     }
 
-    // 5. Aisles across the rows.
-    let mut aisles = Model::new();
+    // 5. Aisle stripes across the rows, behind each row's walkway.
     for &bank in &banks {
         for &share in bank.aisles {
             let ends = [share - 0.018, share + 0.018].map(|t| bank.from.toward(bank.to, t));
-            for row in 0..rows {
+            for row in (0..rows).filter(|&row| seated.get(usize::from(row)) == Some(&true)) {
                 let from = f32::from(row) * tread;
-                let quad = [
-                    ends[0].at(from),
-                    ends[1].at(from),
-                    ends[1].at(from + tread),
-                    ends[0].at(from + tread),
-                ];
                 let h = top(row + 1) * bank.rise;
-                let h = hairs.trim((h - 0.015, h + 0.004));
-                aisles.push(end_block(plan, quad, h, height, painted.concrete));
+                let quad = [
+                    (ends[0], from + 0.05),
+                    (ends[1], from + 0.05),
+                    (ends[1], from + tread),
+                    (ends[0], from + tread),
+                ]
+                .map(|(joint, f)| {
+                    let [across, depth] = joint.at(f);
+                    plan.point(across, 1.0 - depth, h, height)
+                });
+                mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
             }
         }
     }
-    m.try_add(budget, aisles);
 }
 
-/// The dark openings of an end stand's `back` bank, `mouth` the height share of its first
-/// row: a tunnel through a `wall`-coloured facing on the field side where the back is low,
-/// else three gates in the outer wall.
+/// The dark openings of an end stand's `back` bank, painted on: `mouth` is the height share of
+/// its first row. Where the back is low, a tunnel on a `wall`-coloured facing on the field side,
+/// else three gates on the outer wall.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the bank, its heights, the paint and the model are all caller-chosen"
+)]
 fn end_doors(
     plan: Plan,
     back: Bank,
@@ -2092,33 +2087,49 @@ fn end_doors(
     wall: Colour,
     height: f32,
     hairs: &mut Hairs,
-) -> Model {
-    let mut doors = Model::new();
-    let mut panel = |across: (f32, f32), f: (f32, f32), h: (f32, f32), colour: Colour| {
-        let ends = [across.0, across.1].map(|t| back.from.toward(back.to, t));
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    // A bank's `(across share, depth share f)` at height share `h`.
+    let at = |t: f32, f: f32, h: f32| {
+        let [across, depth] = back.from.toward(back.to, t).at(f);
+        plan.point(across, 1.0 - depth, h, height)
+    };
+    // `toward` is the depth share the doorway faces.
+    let door = |across: (f32, f32),
+                (f, toward): (f32, f32),
+                h: f32,
+                budget: &mut Budget,
+                m: &mut Model| {
         let quad = [
-            ends[0].at(f.0),
-            ends[1].at(f.0),
-            ends[1].at(f.1),
-            ends[0].at(f.1),
+            at(across.0, f, 0.0),
+            at(across.1, f, 0.0),
+            at(across.1, f, h),
+            at(across.0, f, h),
         ];
-        doors.push(end_block(plan, quad, hairs.trim(h), height, colour));
+        let (from, to) = (at(across.0, f, 0.0), at(across.0, toward, 0.0));
+        let out = [to[0] - from[0], 0.0, to[2] - from[2]];
+        mark::quad(quad, out, 0.0002 * height, swatch::BLACK, budget, m);
     };
     if low_back {
-        panel((0.0, 1.0), (-0.006, 0.0), (0.0, mouth), wall);
-        panel(
-            (0.38, 0.62),
-            (-0.012, -0.006),
-            (0.0, 0.85 * mouth),
-            swatch::BLACK,
-        );
+        let quad = [
+            back.from.at(-0.006),
+            back.to.at(-0.006),
+            back.to.at(0.0),
+            back.from.at(0.0),
+        ];
+        if !m.try_add(
+            budget,
+            end_block(plan, quad, hairs.trim((0.0, mouth)), height, wall),
+        ) {
+            return;
+        }
+        door((0.38, 0.62), (-0.006, -1.0), 0.85 * mouth, budget, m);
     } else {
         for share in [0.36, 0.5, 0.64] {
-            let across = (share - 0.045, share + 0.045);
-            panel(across, (1.0, 1.008), (0.0, 0.28), swatch::BLACK);
+            door((share - 0.045, share + 0.045), (1.0, 2.0), 0.28, budget, m);
         }
     }
-    doors
 }
 
 /// The end stand's press box standing at height share `on` at the back: pale body, glass
@@ -2238,11 +2249,11 @@ fn band(bounds: Box3, r: f32, h: [f32; 2], colour: Colour, look: Look) -> Model 
 /// ribs, so a short budget keeps the outline.
 fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     /// The `(radius, height)` rings of the dome, from the eave up.
-    const DOME: [[f32; 2]; 3] = [[0.455, 0.62], [0.36, 0.81], [0.21, 0.93]];
-    const APEX: f32 = 0.98;
+    const DOME: [[f32; 2]; 3] = [[0.455, 0.611], [0.36, 0.798], [0.21, 0.917]];
+    const APEX: f32 = 0.966;
     m.try_add(
         budget,
-        band(bounds, ARENA_DRUM, [0.0, 0.56], CONCRETE_COOL, Look::Flat),
+        band(bounds, ARENA_DRUM, [0.0, 0.552], CONCRETE_COOL, Look::Flat),
     );
     let mut dome: Vec<_> = DOME
         .iter()
@@ -2255,7 +2266,7 @@ fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, faceted(&dome));
     m.try_add(
         budget,
-        band(bounds, 0.47, [0.56, 0.62], WALL_STONE, Look::Flat),
+        band(bounds, 0.47, [0.552, 0.611], WALL_STONE, Look::Flat),
     );
     // The drum's apothem, where the doors stand.
     let wall = ARENA_DRUM * (PI / f32::from(ARENA_SIDES)).cos();
@@ -2278,8 +2289,8 @@ fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 colour,
             )
         };
-        let mut door = slab(0.06, 0.5 + wall + 0.008, [0.0, 0.24], swatch::ROOF_BROWN);
-        door.push(slab(0.085, 1.0, [0.26, 0.31], ARENA_ROOF));
+        let mut door = slab(0.06, 0.5 + wall + 0.008, [0.0, 0.237], swatch::ROOF_BROWN);
+        door.push(slab(0.085, 1.0, [0.256, 0.306], ARENA_ROOF));
         m.try_add(budget, door);
     }
     m.try_add(
@@ -2287,7 +2298,7 @@ fn arena(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         band(
             bounds,
             ARENA_DRUM + 0.004,
-            [0.34, 0.48],
+            [0.335, 0.473],
             swatch::GLASS,
             Look::Flat,
         ),
@@ -2316,7 +2327,8 @@ mod tests {
     use super::*;
     use crate::test_overlap::tri_overlap_2d;
     use crate::testing::{
-        CheckOpts, RecipeCase, check_recipe, materials_in, recipe_case, row_mesh,
+        CheckOpts, RecipeCase, RowSite, check_recipe, check_rows, materials_in, recipe_case,
+        row_mesh,
     };
     use std::collections::HashSet;
     use stunt_core::contracts::Activation;
@@ -2489,7 +2501,7 @@ mod tests {
             // the same side's line (the back wall's front face touches both
             // lines at its corners without lying in either plane).
             let on_side = |s: [f32; 3], left: bool, tol: f32| {
-                let a_diag = 0.45 * (s[1] - 0.02) / 0.88;
+                let a_diag = 0.45 * s[1] / 0.898;
                 let line = if left { a_diag } else { 1.0 - a_diag };
                 (s[0] - line).abs() < tol
             };
@@ -2522,13 +2534,13 @@ mod tests {
                 Side::N | Side::S => 0,
                 Side::E | Side::W => 2,
             };
-            // Triangles lying in the deck's front plane (c = 0.02, i.e. 0.98 of
-            // the way to the front edge), as (across, height) shares.
+            // Triangles lying in the deck's front plane, the box's front edge, as
+            // (across, height) shares.
             let mut plane: Vec<FrontPlaneTri> = Vec::new();
             for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
                 if corners
                     .iter()
-                    .all(|&p| (front_fraction(p, size, front) - 0.98).abs() < 1e-3)
+                    .all(|&p| (front_fraction(p, size, front) - 1.0).abs() < 1e-3)
                 {
                     let colour = mesh
                         .corner_colours
@@ -2662,8 +2674,9 @@ mod tests {
         // Forward of the top tier's front, which stands at depth share 0.675.
         let depth = |p: &[f32; 3]| 1.0 - front_fraction(*p, size, Side::E);
         assert!(roof.iter().any(|p| depth(p) < 0.6), "{roof:?}");
-        // The whole stand fits the smaller of the two rows' budgets, aisles and all.
-        assert_eq!(mesh.triangles.len(), 300);
+        // The whole stand fits the smaller of the two rows' budgets, aisle stripes and all.
+        assert_eq!(mesh.triangles.len(), 240);
+        assert_eq!(mesh.decals, 12);
     }
 
     #[test]
@@ -2766,18 +2779,6 @@ mod tests {
             recipe_case("stand-0270", STAND_NORTH_ROW),
             recipe_case("stand-0271", STAND_NORTH_ROW),
             recipe_case("bowl-0376", BOWL_RUST_PITCH_ROW),
-            recipe_case("light-tower-0650", LIGHT_TOWER_ROW),
-            recipe_case("light-tower-064E", LIGHT_TOWER_SUPPORTS_ROW),
-            recipe_case("side-stand-0378", SIDE_PRESS_DOORWAY_ROW),
-            recipe_case("side-stand-0379", SIDE_PRESS_ROW),
-            recipe_case("side-stand-0380", SIDE_DOORWAY_ROW),
-            recipe_case("side-stand-0381", SIDE_ROW),
-            recipe_case("end-stand-037A", END_LOW_PRESS_ROW),
-            recipe_case("end-stand-037B", END_GATES_ROW),
-            recipe_case("end-stand-0382", END_LOW_PRESS_FAR_ROW),
-            recipe_case("end-stand-0383", END_LOW_ROW),
-            recipe_case("end-stand-0384", END_GATES_ROW),
-            recipe_case("end-stand-0385", END_ROW),
             recipe_case("arena-0219", ARENA_ROW),
         ];
         check_recipe::<Stadium>(
@@ -2795,19 +2796,52 @@ mod tests {
                 (42, 1),
                 (16, 0),
                 (26, 0),
-                (56, 1),
-                (56, 2),
-                (36, 1),
-                (30, 1),
-                (16, 0),
-                (14, 0),
-                (95, 1),
-                (70, 1),
-                (71, 0),
-                (18, 0),
-                (58, 0),
-                (10, 0),
                 (226, 1),
+            ],
+            CheckOpts {
+                fit: Stadium::FIT,
+                closed_solids: true,
+                allow_empty: false,
+            },
+        );
+        // Their rows' boxes: a made-up box of another shape is not one a light tower, side stand
+        // or end stand stands in.
+        let tower: &[RowSite] = &[([7.8, 19.5, 1.8], (56, 2)), ([7.8, 19.5, 1.8], (24, 0))];
+        let side: &[RowSite] = &[
+            ([48.0, 15.0, 81.24], (36, 1)),
+            ([48.0, 15.0, 80.0], (16, 0)),
+        ];
+        let end_near: &[RowSite] = &[([128.0, 15.94, 26.85], (95, 1))];
+        let end_back: &[RowSite] = &[
+            ([128.0, 15.0, 39.06], (70, 1)),
+            ([128.0, 15.0, 39.06], (58, 0)),
+        ];
+        check_rows::<Stadium>(
+            &[
+                (recipe_case("light-tower-0650", LIGHT_TOWER_ROW), tower),
+                (
+                    recipe_case("light-tower-064E", LIGHT_TOWER_SUPPORTS_ROW),
+                    tower,
+                ),
+                (recipe_case("side-stand-0378", SIDE_PRESS_DOORWAY_ROW), side),
+                (recipe_case("side-stand-0379", SIDE_PRESS_ROW), side),
+                (recipe_case("side-stand-0380", SIDE_DOORWAY_ROW), side),
+                (recipe_case("side-stand-0381", SIDE_ROW), side),
+                (recipe_case("end-stand-037A", END_LOW_PRESS_ROW), end_near),
+                (recipe_case("end-stand-037B", END_GATES_ROW), end_back),
+                (
+                    recipe_case("end-stand-0382", END_LOW_PRESS_FAR_ROW),
+                    &[([128.0, 15.0, 26.85], (71, 0))],
+                ),
+                (
+                    recipe_case("end-stand-0383", END_LOW_ROW),
+                    &[([128.0, 15.0, 26.85], (18, 0))],
+                ),
+                (recipe_case("end-stand-0384", END_GATES_ROW), end_back),
+                (
+                    recipe_case("end-stand-0385", END_ROW),
+                    &[([128.0, 15.0, 39.06], (10, 0))],
+                ),
             ],
             CheckOpts {
                 fit: Stadium::FIT,
