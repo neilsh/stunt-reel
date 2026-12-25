@@ -337,7 +337,8 @@ pub enum NodeKind {
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct JointTurn {
-    /// The bank operand whose word is the angle, `0x10` to `0x1A` (`0x14` spins propellers).
+    /// The bank operand whose word is the angle: `0x10` to `0x1A` (`0x14` spins propellers), or
+    /// [`crate::sod::ROLL_OPERAND`], which rolls wheels.
     pub operand: u16,
     /// The point the part turns about, in model metres (`[I1]`).
     pub pivot: [f32; 3],
