@@ -1,7 +1,8 @@
 //! The cow: a deep-barrel body and four legs, a short thick neck dropping to a long lowered
 //! face, then horns, ears, udder, tail, hooves and hide patches as the budget allows.
 
-use crate::parts::limb::{Section, limb, s};
+use crate::parts::limb::{Section, frame, limb, s};
+use crate::parts::mark::{On, mark};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
@@ -36,6 +37,13 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             limb(b, x, sides, sections)
         }
     };
+    // A pale coat's grey takes a metal-like highlight on Gouraud polygons in the modern look, so
+    // it shades smooth without them.
+    let skin = if coat.is_light() {
+        Look::Smooth
+    } else {
+        Look::Gouraud
+    };
     // A deep barrel: level back near the top of the box, a slight hip ridge at the rear,
     // and a belly hanging well down between the legs. The first section sits at the tail end.
     let body = part(
@@ -50,7 +58,11 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             s(0.74, 0.68, 0.31, 0.125),
         ],
     );
-    m.try_add_solid(budget, body, coat, Look::Gouraud);
+    let mut barrel = Model::new();
+    barrel.add(body, coat, skin);
+    patches(b, coat, &mut barrel);
+    barrel.join_decal_folds();
+    m.try_add(budget, barrel);
     for (x, fore) in LEGS {
         let sections = if fore {
             [
@@ -81,7 +93,7 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             s(0.870, 0.510, 0.190, 0.090),
         ],
     );
-    m.try_add_solid(budget, neck, coat, Look::Gouraud);
+    m.try_add_solid(budget, neck, coat, skin);
     // Face running down-forward from a broad forehead, tapering to the muzzle at z = 1,
     // held well below the back line but no longer near the ground.
     let head = part(
@@ -95,11 +107,10 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             s(1.000, 0.350, 0.190, 0.068),
         ],
     );
-    m.try_add_solid(budget, head, coat, Look::Gouraud);
+    m.try_add_solid(budget, head, coat, skin);
     headgear(b, coat, budget, m);
     udder(b, budget, m);
-    tail(b, coat, budget, m);
-    patches(b, coat, budget, m);
+    tail(b, coat, skin, budget, m);
     hooves(b, budget, m);
     face(b, budget, m);
 }
@@ -247,7 +258,7 @@ fn udder(b: Box3, budget: &mut Budget, m: &mut Model) {
 }
 
 /// Adds the thin tail hanging at the rear, ending in a dark tuft that reaches z = 0.
-fn tail(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
+fn tail(b: Box3, coat: Colour, skin: Look, budget: &mut Budget, m: &mut Model) {
     let rope = limb(
         b,
         0.5,
@@ -258,7 +269,7 @@ fn tail(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             s(0.018, 0.320, 0.028, 0.010),
         ],
     );
-    m.try_add_solid(budget, rope, coat, Look::Gouraud);
+    m.try_add_solid(budget, rope, coat, skin);
     let tuft = limb(
         b,
         0.5,
@@ -272,9 +283,8 @@ fn tail(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
     m.try_add_solid(budget, tuft, DARK, Look::Gouraud);
 }
 
-/// Adds one large rounded hide patch on each flank: a thin lens sunk into the barrel so
-/// it meets the hide along a smooth outline, a little proud of it.
-fn patches(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
+/// Paints one large rounded hide patch on each flank of the barrel in `m`.
+fn patches(b: Box3, coat: Colour, m: &mut Model) {
     // A dark coat takes pale patches: its own darker shade would draw blue-black.
     let patch = if coat.is_light() {
         coat.darker(0.5)
@@ -282,7 +292,7 @@ fn patches(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
         // Sand, not white: white glares in a dim or colourless film.
         Colour::rgb(196, 170, 130)
     };
-    // (centre across, sections along the flank)
+    // (centre across, sections along the flank); the first lies on the right flank.
     let spots: [(f32, [Section; 5]); 2] = [
         (
             0.945,
@@ -305,8 +315,33 @@ fn patches(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
             ],
         ),
     ];
+    let [_, y0, z0] = b.min();
+    let [_, h, l] = b.size();
     for (x, sections) in spots {
-        m.try_add_solid(budget, limb(b, x, 5, &sections), patch, Look::Flat);
+        // The lens outline: each section's top point, then its bottom point back.
+        let mut ring: Vec<[f32; 2]> = Vec::new();
+        for k in 0..sections.len() {
+            let Some((c, normal)) = frame(b, x, &sections, k) else {
+                continue;
+            };
+            let half = sections.get(k).map_or(0.0, |s| s.half);
+            ring.push([
+                (c[2] + half * normal[2] - z0) / l,
+                (c[1] + half * normal[1] - y0) / h,
+            ]);
+        }
+        for k in (0..sections.len()).rev() {
+            let Some((c, normal)) = frame(b, x, &sections, k) else {
+                continue;
+            };
+            let half = sections.get(k).map_or(0.0, |s| s.half);
+            ring.push([
+                (c[2] - half * normal[2] - z0) / l,
+                (c[1] - half * normal[1] - y0) / h,
+            ]);
+        }
+        let on = if x > 0.5 { On::Right(x) } else { On::Left(x) };
+        mark(b, on, 0.07, &ring, patch).lay(m, &mut Budget(u32::MAX));
     }
 }
 

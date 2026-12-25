@@ -90,6 +90,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     for &(i, lo_bound, z_hi) in &courses {
         let lift = i as f32 * 0.016;
         let z_lo = (lo_bound - 0.07).max(if i == 0 { 0.0 } else { 0.015 });
+        // Lapped courses share side planes: every other one is a hair narrower.
+        let hair = if i % 2 == 1 { 0.0002 } else { 0.0 };
         for seg in 0..4usize {
             let x0 = seg as f32 * 0.25;
             let base = match seg {
@@ -104,8 +106,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
                 slope_slab(
                     b,
                     // A seam's gap: planks that touch would not be closed.
-                    x0 + if seg > 0 { 0.003 } else { 0.0 },
-                    x0 + 0.25,
+                    x0 + if seg > 0 { 0.003 } else { hair },
+                    x0 + 0.25 - hair,
                     z_lo,
                     z_hi,
                     roof_top(z_lo, lift),
@@ -145,7 +147,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     m.try_add_solid(
         budget,
-        slab(b, [0.03, 0.0, 0.0], [0.97, 0.05, 0.045]),
+        slab(b, [0.03, 0.0, 0.0002], [0.97, 0.05, 0.045]),
         dark,
         Look::Flat,
     );
@@ -160,7 +162,12 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         let y0 = 0.02 + k as f32 * 0.12;
         m.try_add_solid(
             budget,
-            slab(b, [0.945, y0, 0.03], [0.975, y0 + 0.135, 0.66]),
+            // The boards overlap: the middle one stands a hair inside the others.
+            slab(
+                b,
+                [0.945 + if k == 1 { 0.0002 } else { 0.0 }, y0, 0.03],
+                [0.975 - if k == 1 { 0.0002 } else { 0.0 }, y0 + 0.135, 0.66],
+            ),
             colour,
             Look::Flat,
         );
@@ -168,7 +175,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     for zc in [0.17f32, 0.43, 0.62] {
         m.try_add_solid(
             budget,
-            slab(b, [0.96, 0.02, zc - 0.028], [1.0, 0.42, zc + 0.028]),
+            slab(b, [0.96, 0.02, zc - 0.028], [0.9996, 0.42, zc + 0.028]),
             dark,
             Look::Flat,
         );
@@ -203,7 +210,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    for (x0, x1) in [(0.05f32, 0.105f32), (0.275, 0.33)] {
+    for (x0, x1) in [(0.0498f32, 0.105f32), (0.275, 0.3302)] {
         m.try_add_solid(
             budget,
             slab(b, [x0, 0.0, 0.837], [x1, 0.382, 0.87]),

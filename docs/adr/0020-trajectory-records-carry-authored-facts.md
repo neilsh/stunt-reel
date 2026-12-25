@@ -13,7 +13,7 @@ determines it. Each producer — [`flm/mod.rs`](../../crates/stunt-core/src/flm/
 [`flm/interpolate/mod.rs`](../../crates/stunt-core/src/flm/interpolate/mod.rs) and the Python
 reference in `python/stunt_reel/tac/streamer.py` —
 constructs the record with zeros and then assigns `compute_world_matrix()`; tests fill
-the field by hand. [`FilmScene::frame`](../../crates/stunt-core/src/scene/film.rs) copies it
+the field by hand. [`FilmScene::frame`](../../crates/stunt-core/src/scene/frame.rs) copies it
 unchecked into `ActorDraw`. One missed assignment draws every actor at the origin, and
 nothing downstream can notice: the field is a cache every caller must remember to fill.
 

@@ -121,6 +121,8 @@ pub(super) fn draw(piece: Piece, p: &Placed, fine: bool) -> Model {
     out
 }
 
+/// The share of the box by which one of two parts that would share a plane stands back.
+const HAIR: f32 = 0.001;
 /// Where a wing ends and the portico begins, along `u`.
 const PORTICO: [f32; 2] = [0.285, 0.715];
 /// The front wall's recess behind the columns, as far back as `v`.
@@ -156,7 +158,7 @@ fn bank_front(out: &mut Model, p: &Placed, fine: bool) {
 fn bank_basement(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
     let base = trim;
     for (u, side) in wing_spans() {
-        let cellar = [u, [0.12, 1.0], [0.0, FLOOR_T + 0.005]];
+        let cellar = [u, [0.12, 1.0 - HAIR], [0.0, FLOOR_T + 0.005]];
         let mut front = Vec::new();
         for cu in mirrored(WING_WINDOWS, u) {
             let s = (cu - u[0]) / (u[1] - u[0]);
@@ -180,7 +182,7 @@ fn bank_basement(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
         solid_block(out, p, u, [0.94, 1.0], [0.135, 0.16], trim);
     }
     // The centre's cellar, seen from behind under the recessed wall.
-    let cellar = [PORTICO, [RECESS, 1.0], [0.0, FLOOR_T + 0.005]];
+    let cellar = [PORTICO, [RECESS, 1.0], [0.0, FLOOR_T]];
     painted(out, p, cellar, Face::Back, base, &[]);
     painted(out, p, cellar, Face::Front, base, &[]);
 }
@@ -229,7 +231,12 @@ fn square_patches(centres: &[f32], t: [f32; 2], half: f32, trim: Colour, fine: b
 fn bank_wings(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
     let wall = p.wall;
     for (u, side) in wing_spans() {
-        let body = [u, [WING_FRONT, 1.0], [FLOOR_T, EAVE_T]];
+        // A hair inside the basement's ledges, which keep the planes they share.
+        let body = [
+            [u[0] + HAIR, u[1] - HAIR],
+            [WING_FRONT, 1.0 - 2.0 * HAIR],
+            [FLOOR_T, EAVE_T],
+        ];
         let centres = mirrored(WING_WINDOWS, u);
         let frac = |c: f32| (c - u[0]) / (u[1] - u[0]);
         let face_centres: Vec<f32> = centres.iter().map(|&c| frac(c)).collect();
@@ -464,7 +471,7 @@ fn bank_portico_top(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
     solid_block(
         out,
         p,
-        [0.275, 0.725],
+        [0.275 - HAIR, 0.725 + HAIR],
         [0.012, 0.05],
         [EAVE_T - 0.02, EAVE_T + 0.005],
         trim.lighter(0.1),
@@ -1689,7 +1696,8 @@ fn spired_hall_hall(out: &mut Model, p: &Placed, fine: bool) {
     solid_block(
         out,
         p,
-        [0.02, 0.98],
+        // Proud of the hall's ends.
+        [0.02 - HAIR, 0.98 + HAIR],
         [0.22, 0.32],
         [0.34, 0.44],
         swatch::WALL,
@@ -1727,7 +1735,7 @@ fn spired_hall_hall(out: &mut Model, p: &Placed, fine: bool) {
     );
     painted(out, p, bay, Face::Back, wall.darker(0.10), &[]);
     for t in [[0.18, 0.22], [0.38, 0.42], [0.58, 0.62]] {
-        solid_block(out, p, [0.53, 0.87], [0.06, 0.34], t, swatch::WALL);
+        solid_block(out, p, [0.53, 0.87], [0.06, 0.34 + HAIR], t, swatch::WALL);
     }
     // Three gold spires on the bay, the middle tallest, unevenly spaced.
     let gold = swatch::GOLD;
@@ -1830,10 +1838,17 @@ fn tower_hotel_block(out: &mut Model, p: &Placed, fine: bool) {
         p,
         [0.19, 0.37],
         [0.03, 0.14],
-        [0.20, 0.26],
+        [0.20, 0.26 + HAIR],
         pale.darker(0.08),
     );
-    solid_block(out, p, [0.19, 0.37], [0.0, 0.03], [0.20, 0.26], green);
+    solid_block(
+        out,
+        p,
+        [0.19, 0.37],
+        [0.0, 0.03],
+        [0.20, 0.26 + HAIR],
+        green,
+    );
     if fine {
         for u in [[0.20, 0.225], [0.335, 0.36]] {
             solid_block(out, p, u, [0.01, 0.04], [0.008, 0.20], swatch::CHROME);

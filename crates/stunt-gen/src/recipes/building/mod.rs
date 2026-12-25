@@ -143,6 +143,8 @@ pub enum Kind {
     House,
     /// A row of small gabled cottages.
     Cottages,
+    /// Two gabled houses apart on their own lawn, their ridges at right angles.
+    HousePair,
     /// A shopfront: a facade with awnings, a false front or a stripe.
     Shopfront,
     /// A cafe: a low building with a patio, umbrellas or an open canopy.
@@ -516,6 +518,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
             gabled::house(f, deep_eaves, site, &mut r)
         }
         Kind::Cottages => gabled::cottages(f, site, &mut r),
+        Kind::HousePair => gabled::house_pair(f),
         Kind::Hut => gabled::hut(f, site, &mut r),
         Kind::Outhouse => smalls::outhouse(f),
         Kind::Salon => smalls::salon(f),
@@ -1827,6 +1830,7 @@ mod tests {
         Kind::StorefrontRow,
         Kind::House,
         Kind::Cottages,
+        Kind::HousePair,
         Kind::Shopfront,
         Kind::Cafe,
         Kind::Hut,
@@ -1869,6 +1873,7 @@ mod tests {
 
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
     const FIXED_KINDS: &[Kind] = &[
+        Kind::HousePair,
         Kind::Kiosk,
         Kind::CarWash,
         Kind::Laundromat,

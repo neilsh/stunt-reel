@@ -809,13 +809,13 @@ params = { kind = "house", features = ["lawn"] }
 [[recipe]]
 id = 0x0685                    # houses on a lawn
 recipe = "building"
-params = { kind = "cottages", features = ["lawn"] }
+params = { kind = "house_pair" }
 
 [[recipe]]
 id = 0x0686                    # far version of 0x0685
 recipe = "building"
 seed = 1669
-params = { kind = "cottages", features = ["lawn"] }
+params = { kind = "house_pair" }
 
 [[recipe]]
 id = 0x0687                    # house on a lawn (C2)

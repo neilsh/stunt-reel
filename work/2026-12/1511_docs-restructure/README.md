@@ -2,7 +2,7 @@
 title: "Restructure docs and research by subject, with headroom"
 started: 2026-12-01
 issue: 1511
-outcome: ""
+outcome: "docs and research restructured by subject, with research/parity/ subfolders, research/render-perf/ and the SOD VM notes re-cut (#1526, #1527)"
 ---
 
 # Restructure docs and research by subject, with headroom
