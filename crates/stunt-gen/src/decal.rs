@@ -23,6 +23,8 @@ const MIN_AREA: f32 = 1e-6;
 const LIFT: f32 = 5e-4;
 /// How far rounding moves a decal's corner, as a share of its coordinates or of one metre.
 const ROUNDING: f32 = 4e-6;
+/// How far past `reach` a face may lie before it is left without clipping, in metres.
+const EXIT_SLACK: f32 = 1e-4;
 
 /// What a solid that is a decal remembers of the face under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -195,7 +197,10 @@ impl Model {
                 let corners = shaded.solid.corners(*face);
                 // Most faces lie wholly beyond `reach`: leave them before any more work.
                 let off = corners.map(|p| dot([0, 1, 2].map(|a| p[a] - frame.o[a]), normal));
-                if off.iter().all(|&d| d > reach) || off.iter().all(|&d| d < -reach) {
+                // The slack keeps a face lying at `reach`, which rounds to either side of it,
+                // for the clip below to judge.
+                let far = reach + EXIT_SLACK;
+                if off.iter().all(|&d| d > far) || off.iter().all(|&d| d < -far) {
                     continue;
                 }
                 let n = unit(facet(corners));
@@ -642,6 +647,21 @@ mod tests {
         let mut budget = Budget(1);
         assert!(!m.try_decal(&mut budget, &front(), 0.01, &square(0.25, 0.75), RED));
         assert_eq!((m.tris(), budget.left()), (12, 1));
+    }
+
+    #[test]
+    fn a_face_at_the_reach_takes_the_mark_whichever_way_it_rounds() {
+        // The cube's front lies at z = 1; 1 - 0.997 rounds above 0.003, and 1 - 1.001 below
+        // -0.001.
+        for (z, reach) in [(0.997, 0.003), (1.001, 0.001)] {
+            let mut m = cube();
+            let frame = FaceFrame {
+                o: [-1.0, 0.0, z],
+                ..front()
+            };
+            assert!(m.try_decal(&mut Budget(100), &frame, reach, &square(0.25, 0.75), RED));
+            assert_eq!(finish(m).decals, 2);
+        }
     }
 
     #[test]
