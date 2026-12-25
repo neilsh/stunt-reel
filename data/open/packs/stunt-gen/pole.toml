@@ -51,6 +51,12 @@ yaw = 2
 params = { kind = "arm_lamp" }
 
 [[recipe]]
+id = 0x3D47                    # chequered pylon, white and black
+recipe = "pole"
+yaw = 2
+params = { kind = "chequered_pylon", colours = ["white", "black"] }
+
+[[recipe]]
 id = 0x3D48                    # chequered pylon on a plinth with a pyramid cap and a red pennant
 recipe = "pole"
 yaw = 2

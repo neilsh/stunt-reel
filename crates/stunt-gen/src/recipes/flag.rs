@@ -355,14 +355,17 @@ fn pattern_parts(pattern: Pattern, colours: &[Paint], aspect: f32) -> (Poly, Pai
             ],
         ),
         Pattern::Ensign => {
-            let mut layers = vec![
-                layer(rect(0.0, 0.5, 0.5, 1.0), b, false),
-                layer(rect(0.25 - 0.042, 0.5, 0.25 + 0.042, 1.0), c, false),
-                layer(rect(0.0, 0.75 - 0.066, 0.5, 0.75 + 0.066), c, false),
-            ];
-            for (cu, cv) in [(0.75, 0.72), (0.66, 0.3), (0.86, 0.4)] {
-                layers.push(layer(diamond(cu, cv, 0.035, 0.055), c, true));
-            }
+            // A small union in the upper hoist quarter; the field already shows behind it.
+            let layers: Vec<Layer> = union_layers(c, b)
+                .into_iter()
+                .map(|(poly, colour, detail)| {
+                    let poly = poly
+                        .into_iter()
+                        .map(|[u, v]| [0.5 * u, 0.5 + 0.5 * v])
+                        .collect();
+                    (poly, colour, detail)
+                })
+                .collect();
             (full, a, layers)
         }
         Pattern::Triangle => {
@@ -386,25 +389,25 @@ fn pattern_parts(pattern: Pattern, colours: &[Paint], aspect: f32) -> (Poly, Pai
                 layer(star_triangle(false, 0.18, aspect), b, false),
             ],
         ),
-        Pattern::Union => {
-            let saltire = |w: f32| {
-                vec![
-                    vec![[0.0, 0.0], [1.0, 1.0 - w], [1.0, 1.0], [0.0, w]],
-                    vec![[0.0, 1.0 - w], [1.0, 0.0], [1.0, w], [0.0, 1.0]],
-                ]
-            };
-            let mut layers: Vec<Layer> = saltire(0.12)
-                .into_iter()
-                .map(|p| layer(p, b, false))
-                .collect();
-            layers.extend(saltire(0.06).into_iter().map(|p| layer(p, c, true)));
-            layers.push(layer(rect(0.5 - 0.053, 0.0, 0.5 + 0.053, 1.0), b, false));
-            layers.push(layer(rect(0.0, 0.5 - 0.11, 1.0, 0.5 + 0.11), b, false));
-            layers.push(layer(rect(0.5 - 0.032, 0.0, 0.5 + 0.032, 1.0), c, false));
-            layers.push(layer(rect(0.0, 0.5 - 0.066, 1.0, 0.5 + 0.066), c, false));
-            (full, a, layers)
-        }
+        Pattern::Union => (full, a, union_layers(b, c)),
     }
+}
+
+/// The union's two saltires and two crosses over the unit cloth, `rim` edging each `core` bar.
+fn union_layers(rim: Paint, core: Paint) -> Vec<Layer> {
+    let saltire = |w: f32| {
+        [
+            vec![[0.0, 0.0], [1.0, 1.0 - w], [1.0, 1.0], [0.0, w]],
+            vec![[0.0, 1.0 - w], [1.0, 0.0], [1.0, w], [0.0, 1.0]],
+        ]
+    };
+    let mut layers: Vec<Layer> = saltire(0.12).map(|p| (p, rim, false)).into();
+    layers.extend(saltire(0.06).map(|p| (p, core, true)));
+    layers.push((rect(0.5 - 0.053, 0.0, 0.5 + 0.053, 1.0), rim, false));
+    layers.push((rect(0.0, 0.5 - 0.11, 1.0, 0.5 + 0.11), rim, false));
+    layers.push((rect(0.5 - 0.032, 0.0, 0.5 + 0.032, 1.0), core, false));
+    layers.push((rect(0.0, 0.5 - 0.066, 1.0, 0.5 + 0.066), core, false));
+    layers
 }
 
 /// The partition of `pattern` in `colours`: disjoint convex pieces covering the outline.
@@ -453,14 +456,25 @@ fn partition(pattern: Pattern, colours: &[Paint], aspect: f32, include_detail: b
         }
         pieces = next;
     }
-    if pattern == Pattern::StarsStripes
-        && include_detail
-        && let Some(&star) = colours.get(2)
-    {
-        pieces.extend(
-            stars(star, aspect).filter_map(|p| clean(&p.poly).map(|poly| Piece { poly, ..p })),
-        );
-    }
+    let marks: Vec<Piece> = match (pattern, colours.get(2)) {
+        (Pattern::StarsStripes, Some(&star)) if include_detail => stars(star, aspect).collect(),
+        (Pattern::Ensign, Some(&star)) if include_detail => {
+            [(0.75, 0.72), (0.66, 0.3), (0.86, 0.4)]
+                .map(|(cu, cv)| Piece {
+                    poly: diamond(cu, cv, 0.035, 0.055),
+                    colour: star,
+                    detail: true,
+                    overlay: true,
+                })
+                .into()
+        }
+        _ => Vec::new(),
+    };
+    pieces.extend(
+        marks
+            .into_iter()
+            .filter_map(|p| clean(&p.poly).map(|poly| Piece { poly, ..p })),
+    );
     pieces
 }
 
