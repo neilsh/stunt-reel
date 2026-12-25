@@ -178,16 +178,15 @@ fn visible_overlap(mesh: &OpenModelMesh, directions: &[Point]) -> f64 {
     let mut total = 0.0;
     for (i, a) in faces.iter().enumerate() {
         for b in &faces[i + 1..] {
-            if a.colour == b.colour
-                || dot(a.normal, b.normal) < 0.999_999
-                || dot(a.normal, sub(b.corners[0], a.corners[0])).abs() > PLANE_TOLERANCE
-            {
+            if a.colour == b.colour || dot(a.normal, b.normal) < 0.999_999 {
                 continue;
             }
             let Some((size, middle)) = overlap(a, b) else {
                 continue;
             };
-            if size <= MIN_AREA {
+            // Measured at the overlap: at a far corner, a rounded normal reads as a gap.
+            if size <= MIN_AREA || dot(b.normal, sub(b.corners[0], middle)).abs() > PLANE_TOLERANCE
+            {
                 continue;
             }
             let origin = [0, 1, 2].map(|x| middle[x] + a.normal[x] * 5e-4);
@@ -312,22 +311,26 @@ fn only_a_visible_overlap_of_two_colours_in_one_plane_counts() {
     assert!(visible_overlap(&covered, &directions) < 1e-9);
 }
 
-/// A 0.2 m mark flush on a 4 m slope, far from the origin, where rounding gives their normals
+/// A 0.2 m mark flush on a 20 m slope, in either order, far from the origin, where rounding gives their normals
 /// and so their planes' distances from the origin slightly different values.
 #[test]
 fn a_flush_mark_far_from_the_origin_is_found() {
     let directions = ray_directions();
     let at = |x: f32, z: f32| [176.0 + x, 0.3 * x + 0.1 * z, 200.0 + z];
-    for step in 0u8..20 {
-        let lo = f32::from(step) * 0.17 + 0.013;
+    for (step, mark_first) in (0u8..20).flat_map(|step| [(step, false), (step, true)]) {
+        let lo = f32::from(step) * 0.97 + 0.013;
         let mut mesh = OpenModelMesh::default();
-        for (from, to, colour) in [(0.0, 4.0, [255, 0, 0]), (lo, lo + 0.2, [0, 0, 255])] {
+        let mut squares = [(0.0, 20.0, [255, 0, 0]), (lo, lo + 0.2, [0, 0, 255])];
+        if mark_first {
+            squares.reverse();
+        }
+        for (from, to, colour) in squares {
             let [a, b, c, d] = [at(from, from), at(from, to), at(to, to), at(to, from)];
             mesh.triangles.extend([([a, b, c], 0), ([a, c, d], 0)]);
             mesh.corner_colours.extend([[colour; 3]; 2]);
         }
         let area = visible_overlap(&mesh, &directions);
-        assert!(area > 0.04, "mark at {lo}: {area}");
+        assert!(area > 0.04, "mark at {lo}, first {mark_first}: {area}");
     }
 }
 
