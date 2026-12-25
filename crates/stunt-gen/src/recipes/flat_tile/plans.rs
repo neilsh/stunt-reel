@@ -11,6 +11,7 @@
 
 use serde::Deserialize;
 
+use super::pieces;
 use super::road::Paving;
 use crate::prelude::*;
 
@@ -140,35 +141,32 @@ pub(super) fn paint(bounds: Box3, plan: Option<Plan>, outline: Option<Outline>) 
         (Some(Plan::RailBed), _) => rail_bed(bounds),
         (Some(Plan::TownGrid), _) => town_grid(bounds),
         (Some(Plan::FarTownGrid), _) => far_town_grid(bounds),
-        (Some(plan), _) => super::pieces::paint(bounds, plan),
+        (Some(plan), _) => pieces::paint(bounds, plan),
         (_, Some(Outline::PoolSteps)) => pool_steps(bounds),
         (_, Some(outline)) => super::footprints::paint(bounds, outline),
         _ => Model::new(),
     }
 }
 
-/// The rail bed: ballast over the whole box, rails at `b` 0.26 and 0.74, and between the
-/// rails twelve sleepers each half a pitch wide, kept between the rails to fit the row's 60 triangles, with ballast in the gaps. The strips and
-/// gaps tile the box side by side: 29 quads, 58 triangles.
+/// The rail bed: ballast over the whole box, with rails at `b` 0.26 and 0.74 and twelve
+/// sleepers, each half a pitch wide, kept between them, all laid as decals.
 fn rail_bed(bounds: Box3) -> Model {
     let mut c = Paving::new(bounds);
-    let ballast = BALLAST;
-    // Rails 0.05 wide in `b`, centred at 0.26 and 0.74.
-    rect(&mut c, bounds, 0.0, 0.0, 1.0, 0.235, ballast);
-    rect(&mut c, bounds, 0.0, 0.235, 1.0, 0.285, swatch::CHROME);
-    // Between the rails: a sleeper and a ballast gap alternate, the ends capped by gaps.
-    let mut edge = 0.0;
+    rect(&mut c, bounds, 0.0, 0.0, 1.0, 1.0, BALLAST);
+    let mut m = c.into_model();
+    let mut mark = |a0: f32, b0: f32, a1: f32, b1: f32, colour| {
+        let ring = [(a0, b0), (a1, b0), (a1, b1), (a0, b1)].map(|(a, b)| pt(bounds, a, b));
+        pieces::decal(&mut m, &ring, colour);
+    };
+    // Rails 0.05 wide in `b`.
+    mark(0.0, 0.235, 1.0, 0.285, swatch::CHROME);
+    mark(0.0, 0.715, 1.0, 0.765, swatch::CHROME);
     for k in 0..12u8 {
         let centre = (f32::from(k) + 0.5) / 12.0;
         let (a0, a1) = (centre - 1.0 / 48.0, centre + 1.0 / 48.0);
-        rect(&mut c, bounds, edge, 0.285, a0, 0.715, ballast);
-        rect(&mut c, bounds, a0, 0.285, a1, 0.715, swatch::DARK_WOOD);
-        edge = a1;
+        mark(a0, 0.285, a1, 0.715, swatch::DARK_WOOD);
     }
-    rect(&mut c, bounds, edge, 0.285, 1.0, 0.715, ballast);
-    rect(&mut c, bounds, 0.0, 0.715, 1.0, 0.765, swatch::CHROME);
-    rect(&mut c, bounds, 0.0, 0.765, 1.0, 1.0, ballast);
-    c.into_model()
+    m
 }
 
 /// Horizontal streets as `(b, a from, a to)`.

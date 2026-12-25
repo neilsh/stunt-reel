@@ -63,21 +63,6 @@ const H: f32 = SLAB;
 /// Generator names and their pieces.
 const TABLE: &[(&str, &[Piece])] = &[
     (
-        "scenery:park:pond",
-        &[
-            Slab(&[[0.0, 0.0], [0.7, 0.68], [0.0, 0.68]], 0.0, H, 1.0, LAWN),
-            Slab(
-                &[[0.12, 0.3], [0.25, 0.22], [0.35, 0.32], [0.2, 0.42]],
-                0.0,
-                H * 1.5,
-                1.0,
-                BLUE,
-            ),
-            Slab(rect!(0.0, 0.68, 0.7, 1.0), 0.0, H, 1.0, ROAD),
-            Slab(rect!(0.8, 0.85, 0.98, 1.0), 0.0, H, 1.0, ROAD),
-        ],
-    ),
-    (
         "scenery:slab:slant",
         &[Slab(
             &[[0.14, 0.0], [0.4, 0.0], [0.88, 1.0], [0.6, 1.0]],
@@ -420,7 +405,7 @@ const TABLE: &[(&str, &[Piece])] = &[
 ///
 /// The fitting gives such a box's mesh a quarter turn, so these are built with `x` and `z`
 /// swapped, which lands the sheet's layout back where the original has it.
-const LONG_Z: &[&str] = &["scenery:slab:slant", "scenery:park:pond"];
+const LONG_Z: &[&str] = &["scenery:slab:slant"];
 
 /// The mesh for the ground one-off `name`, or `None` for another name.
 ///

@@ -4,8 +4,8 @@
 
 use super::geometry::hexahedron;
 use super::{
-    CREAM, GRASS, HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, STEEL_RED, WALL_GREY,
-    WALL_TAN, WALL_WHITE,
+    CREAM, HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, STEEL_RED, WALL_GREY, WALL_TAN,
+    WALL_WHITE,
 };
 
 /// Deep water and a dark roof: the sky ramp's deep end.
@@ -85,7 +85,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = OpenModelMesh::default();
     let m = &mut mesh;
     match name {
-        "scenery:plant:flat:1" => flat_plant(m, true),
         "scenery:plant:basin" => basin_plant(m),
         "scenery:blocks:scattered" => scattered_blocks(m),
         "scenery:complex:2" => complex_2(m),
@@ -142,33 +141,6 @@ pub(super) fn line(
     let pull = |v: f32| v.clamp(2.0 * half, 1.0 - 2.0 * half);
     let [ax, az, bx, bz] = [ax, az, bx, bz].map(pull);
     beam(mesh, [ax, y, az], [bx, y, bz], [0.0, 1.0, 0.0], half, paint);
-}
-
-/// A plant drawn flat on the ground: grey yards, a blue roof and antenna masts; `masts` swaps
-/// the thin antennas for thicker masts and adds an annex.
-fn flat_plant(mesh: &mut OpenModelMesh, masts: bool) {
-    let h = SLAB;
-    ramp(mesh, [0.0, 0.6], [0.25, 1.0], (h, h), WALL_GREY);
-    block(mesh, [0.25, 0.6], [0.6, 1.0], h, BLUE);
-    block(mesh, [0.6, 0.5], [1.0, 1.0], h, WALL_GREY);
-    block(mesh, [0.75, 0.75], [1.0, 1.0], h * 1.5, WALL_WHITE);
-    let (half, paint) = if masts {
-        (0.01, WALL_WHITE)
-    } else {
-        (0.003, ROOF_DARK)
-    };
-    line(mesh, [0.55, 0.0], [0.8, 0.55], half, paint);
-    line(mesh, [0.07, 0.35], [0.2, 0.75], half, paint);
-    line(
-        mesh,
-        [0.83, 0.05],
-        [0.98, 0.42],
-        half,
-        if masts { GRASS } else { paint },
-    );
-    if masts {
-        block(mesh, [0.05, 0.85], [0.15, 0.95], h * 1.5, WALL_WHITE);
-    }
 }
 
 /// The basin plant: a grey hall with a sloped end beside a blue settling basin crossed by

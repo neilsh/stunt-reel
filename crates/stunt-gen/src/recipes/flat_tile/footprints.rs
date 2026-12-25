@@ -93,15 +93,15 @@ impl Painter<'_> {
 
     /// An inset ridged roof: two tones split along the rectangle's long direction.
     fn roof(&mut self, r: Rect) {
-        let (u0, v0, u1, v1) = inset(self.bounds, r, 1.5);
+        let (u0, v0, u1, v1) = inset(self.bounds, r, 4.0);
         if u1 - u0 >= v1 - v0 {
             let mid = f32::midpoint(v0, v1);
-            self.rect(rect(u0, v0, u1, mid), swatch::BRICK);
-            self.rect(rect(u0, mid, u1, v1), swatch::ROOF_BROWN);
+            self.rect(rect(u0, v0, u1, mid), swatch::ROOF_WOOD);
+            self.rect(rect(u0, mid, u1, v1), swatch::DARK_WOOD);
         } else {
             let mid = f32::midpoint(u0, u1);
-            self.rect(rect(u0, v0, mid, v1), swatch::BRICK);
-            self.rect(rect(mid, v0, u1, v1), swatch::ROOF_BROWN);
+            self.rect(rect(u0, v0, mid, v1), swatch::ROOF_WOOD);
+            self.rect(rect(mid, v0, u1, v1), swatch::DARK_WOOD);
         }
     }
 
@@ -185,8 +185,8 @@ fn slant(p: &mut Painter<'_>) {
     // The ridged roof, inset, split two-tone at its middle in `v`.
     let upper: [[f32; 2]; 4] = [[0.02, 0.98], [0.1025, 0.5], [0.78, 0.5], [0.78, 0.98]];
     let lower: [[f32; 2]; 4] = [[0.1025, 0.5], [0.185, 0.02], [0.78, 0.02], [0.78, 0.5]];
-    p.poly(&upper, swatch::BRICK);
-    p.poly(&lower, swatch::ROOF_BROWN);
+    p.poly(&upper, swatch::ROOF_WOOD);
+    p.poly(&lower, swatch::DARK_WOOD);
     // The lawn triangle to the right, with two tree squares on it.
     let lawn: [[f32; 2]; 3] = [[0.8, 1.0], [1.0, 0.0], [1.0, 1.0]];
     p.poly(&lawn, swatch::GRASS);
@@ -218,19 +218,15 @@ fn park(p: &mut Painter<'_>) {
     p.poly(&lawn, swatch::GRASS);
     p.rect(rect(0.68, 0.3, 1.0, 1.0), swatch::ROAD);
     p.rect(rect(0.85, 0.02, 1.0, 0.2), swatch::ROAD);
-    // The pond: a pale rim quad scaled about its centre, then the dark water inside.
-    let pond: [[f32; 2]; 4] = [[0.3, 0.88], [0.22, 0.75], [0.32, 0.65], [0.42, 0.8]];
-    let centre = [0.315, 0.77];
-    let rim: Vec<[f32; 2]> = pond
-        .iter()
-        .map(|&[u, v]| {
-            [
-                centre[0] + (u - centre[0]) * 1.3,
-                centre[1] + (v - centre[1]) * 1.3,
-            ]
-        })
-        .collect();
-    p.poly(&rim, swatch::SAND);
+    // The pond: an irregular patch of dark water.
+    let pond: [[f32; 2]; 6] = [
+        [0.3, 0.9],
+        [0.22, 0.8],
+        [0.26, 0.7],
+        [0.37, 0.66],
+        [0.4, 0.76],
+        [0.45, 0.83],
+    ];
     p.poly(&pond, swatch::SEA);
     for (u, v) in [(0.15, 0.9), (0.5, 0.85)] {
         p.square(u, v, 7.0, swatch::FOLIAGE_DARK);
@@ -283,16 +279,14 @@ fn dock(p: &mut Painter<'_>) {
     }
 }
 
-/// The stadium field: an olive surround, a striped pitch, white boundary and centre
-/// lines, and a goal box at each end.
+/// The stadium field: a grey surround, a mown pitch striped across its length, and white
+/// touch, halfway and goal-box lines.
 fn stadium(p: &mut Painter<'_>) {
-    let pitch = rect(0.12, 0.2, 0.88, 0.8);
-    p.rect(rect(0.0, 0.0, 1.0, 1.0), swatch::OLIVE_DRAB);
-    // Six mowing stripes along `u`.
-    let (u0, v0, u1, v1) = pitch;
-    for k in 0..6u8 {
-        let a = u0 + (u1 - u0) * f32::from(k) / 6.0;
-        let b = u0 + (u1 - u0) * f32::from(k + 1) / 6.0;
+    p.rect(rect(0.0, 0.0, 1.0, 1.0), Colour::rgb(120, 132, 112));
+    let (u0, v0, u1, v1) = (0.12, 0.2, 0.88, 0.8);
+    for k in 0..8u8 {
+        let a = u0 + (u1 - u0) * f32::from(k) / 8.0;
+        let b = u0 + (u1 - u0) * f32::from(k + 1) / 8.0;
         let colour = if k % 2 == 0 {
             swatch::GRASS
         } else {
@@ -300,38 +294,22 @@ fn stadium(p: &mut Painter<'_>) {
         };
         p.rect(rect(a, v0, b, v1), colour);
     }
-    // White lines: the boundary frame, the halfway line and the centre spot.
-    let line_u = 0.4 / p.bounds.size()[0];
-    let line_v = 0.4 / p.bounds.size()[2];
-    let white = swatch::WHITE;
-    p.rect(rect(u0, v0, u1, v0 + line_v), white);
-    p.rect(rect(u0, v1 - line_v, u1, v1), white);
-    p.rect(rect(u0, v0, u0 + line_u, v1), white);
-    p.rect(rect(u1 - line_u, v0, u1, v1), white);
-    let mid_u = f32::midpoint(u0, u1);
-    p.rect(rect(mid_u - line_u, v0, mid_u + line_u, v1), white);
-    p.square(0.5, 0.5, 0.8, white);
-    // A goal box framed at each end: two side ticks and a bar inside the pitch.
-    for (from, to) in [
-        (u0 + 0.08, u0 + 0.08 + line_u),
-        (u1 - 0.08 - line_u, u1 - 0.08),
+    let [sx, _, sz] = p.bounds.size();
+    // Lines 1 m wide, on whichever side of the box each share runs along.
+    let (wu, wv) = (1.0 / sx, 1.0 / sz);
+    for r in [
+        rect(u0, v0, u1, v0 + wv),
+        rect(u0, v1 - wv, u1, v1),
+        rect(u0, v0, u0 + wu, v1),
+        rect(u1 - wu, v0, u1, v1),
+        rect(0.5 - wu * 0.5, v0, 0.5 + wu * 0.5, v1),
+        rect(u0, 0.38, u0 + 0.1, 0.38 + wv),
+        rect(u0, 0.62 - wv, u0 + 0.1, 0.62),
+        rect(u0 + 0.1, 0.38, u0 + 0.1 + wu, 0.62),
+        rect(u1 - 0.1, 0.38, u1, 0.38 + wv),
+        rect(u1 - 0.1, 0.62 - wv, u1, 0.62),
+        rect(u1 - 0.1 - wu, 0.38, u1 - 0.1, 0.62),
     ] {
-        p.rect(rect(from, 0.38, to, 0.62), white);
+        p.rect(r, swatch::WHITE);
     }
-    p.rect(
-        rect(u0 + 0.08, 0.38, u0 + 0.08 + line_u, 0.38 + line_v),
-        white,
-    );
-    p.rect(
-        rect(u1 - 0.08 - line_u, 0.38, u1 - 0.08, 0.38 + line_v),
-        white,
-    );
-    p.rect(
-        rect(u0 + 0.08, 0.62 - line_v, u0 + 0.08 + line_u, 0.62),
-        white,
-    );
-    p.rect(
-        rect(u1 - 0.08 - line_u, 0.62 - line_v, u1 - 0.08, 0.62),
-        white,
-    );
 }

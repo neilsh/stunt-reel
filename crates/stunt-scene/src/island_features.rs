@@ -2017,7 +2017,7 @@ mod tests {
             let (Some(name), Some(mesh)) = (generator, &prop.mesh) else {
                 continue;
             };
-            let flat = name.starts_with("flat:") && !name.starts_with("flat:footprint:");
+            let flat = name.starts_with("flat:");
             let mut marked = false;
             for (i, &(_, colour)) in mesh.triangles.iter().enumerate() {
                 let slot = usize::from(mesh.material_slot(i));

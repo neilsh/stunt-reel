@@ -13,7 +13,6 @@
 
 mod billboards;
 mod buildings;
-mod dock;
 mod flat_plan;
 mod geometry;
 mod hills;
@@ -25,7 +24,6 @@ mod scenery;
 mod scenery_ground;
 mod scenery_misc;
 mod scenery_ship;
-mod stadium;
 
 use super::open_model::{OpenModelMesh, crease_normals};
 use super::open_model_plane::{Paint, shade};
@@ -43,13 +41,6 @@ pub const GENERATORS: &[&str] = &[
     "building:gable:tan",
     "lot:church",
     "lot:fire_hall",
-    "flat:footprint:l",
-    "flat:footprint:l:wide",
-    "flat:footprint:step",
-    "flat:footprint:slant",
-    "flat:footprint:notch",
-    "flat:footprint:step:pool",
-    "flat:footprint:step:down",
     "building:compound:three",
     "scenery:plant:basin",
     "scenery:blocks:scattered",
@@ -198,8 +189,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:air:paint@t8.L/3/0-48,0-48",
     "flat:air:paint@t8.R/3/0-48,0-48",
     "flat:plan:pale@0-48,0-48:field@p8,8/48,8/48,48/1,48/8,40:dark@p38,8/48,0/48,48:grass@p24,24/36,40/12,40:dirt@8-16,8-16:paint@9-10,9-10:paint@14-15,9-10:paint@9-10,14-15:paint@14-15,14-15",
-    "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
-    "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3:rail@0-48,12-13:rail@0-48,35-36",
     "tile:towel:stripes",
     "tile:towel:blocks",
     "tile:towel:diag",
@@ -329,8 +318,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| buildings::mesh(name))
             .or_else(|| billboards::mesh(name))
             .or_else(|| marker::mesh(name))
-            .or_else(|| dock::mesh(name))
-            .or_else(|| stadium::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
 }
@@ -628,9 +615,7 @@ mod tests {
     fn every_generator_gives_a_mesh_in_the_unit_box() {
         for &name in GENERATORS.iter().chain(LETTER_NAMES) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
-            let flat = nature::FLAT.contains(&name)
-                || dock::FLAT.contains(&name)
-                || flat_plan::FLAT.contains(&name);
+            let flat = nature::FLAT.contains(&name) || flat_plan::FLAT.contains(&name);
             let least = if flat { 1 } else { 12 };
             assert!(
                 mesh.triangles.len() >= least,
@@ -741,11 +726,11 @@ mod tests {
         use std::collections::BTreeMap;
 
         // Ground pieces are one-sided quads on the ground, not closed.
-        for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
-            !nature::FLAT.contains(name)
-                && !dock::FLAT.contains(name)
-                && !flat_plan::FLAT.contains(name)
-        }) {
+        for &name in GENERATORS
+            .iter()
+            .chain(LETTER_NAMES)
+            .filter(|name| !nature::FLAT.contains(name) && !flat_plan::FLAT.contains(name))
+        {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();
             for (corners, _) in &mesh.triangles {
@@ -794,12 +779,7 @@ mod tests {
                 &[22, 45, 63],
             ),
         ];
-        let plain = [
-            "flat:lake",
-            "flat:fill:lawn",
-            "flat:fill:sand",
-            "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
-        ];
+        let plain = ["flat:lake", "flat:fill:lawn", "flat:fill:sand"];
         let faces = |name: &str| {
             let mesh = generator_mesh(name).expect(name);
             (0..mesh.triangles.len())

@@ -7,6 +7,7 @@
 
 use super::plans::Plan;
 use crate::prelude::*;
+use crate::recipe::Budget;
 
 /// A line's half width, in shares of a side: the legacy marking's.
 const LINE: f32 = 0.008;
@@ -108,62 +109,41 @@ fn colour(name: &str) -> Option<Colour> {
         // The dark tarmac of the apron plan: the rail bed's ballast colour, not a road swatch.
         "tar" => super::plans::BALLAST,
         "path" => Colour::rgb(172, 180, 164),
-        "clay" => Colour::rgb(140, 72, 32),
+        "clay" => swatch::ROOF_WOOD,
         "white" => swatch::WHITE,
         "paint" => Colour::rgb(184, 180, 180),
         _ => return None,
     })
 }
 
-/// Paints `plan`'s pieces in order.
+/// Paints `plan`'s pieces in order. Painted lines lie as decals on the ground under them; a
+/// plan with cuts paints them into its canvas, since a line over a cut has no ground.
 pub(super) fn paint(bounds: Box3, plan: Plan) -> Model {
-    if plan == Plan::MarkedConcrete {
-        return marked_concrete(bounds);
-    }
     let mut c = Canvas::blank(bounds);
     c.min_width(0.002);
+    let mut lines = Vec::new();
+    let cuts = text(plan).contains("none@");
     for piece in text(plan).split(':') {
-        paint_piece(&mut c, bounds, piece);
-    }
-    c.into_model()
-}
-
-/// The marked concrete drawn without dropping a mark: painting its 38 white lines onto
-/// one canvas cuts the concrete along every line (270 triangles, over the row's 200), so
-/// the same drawing is tiled instead — plain concrete bands, the two hatched bands split
-/// into cells between their vertical marks, and the horizontal marks between them, every
-/// mark at its piece-string place and no piece over another.
-fn marked_concrete(bounds: Box3) -> Model {
-    use super::road::Paving;
-    let mut c = Paving::new(bounds);
-    let concrete = colour("concrete").unwrap_or(swatch::GREY);
-    let white = swatch::WHITE;
-    // A rectangle in box shares.
-    let mut rect = |u0: f32, v0: f32, u1: f32, v1: f32, colour: Colour| {
-        c.quad(
-            [(u0, v0), (u1, v0), (u1, v1), (u0, v1)].map(|(u, v)| super::at(bounds, u, v)),
-            colour,
-        );
-    };
-    let s = |n: f32| n / 48.0;
-    // The plain bands and the two horizontal marks.
-    rect(0.0, 0.0, 1.0, s(8.0), concrete);
-    rect(s(4.0), s(16.0) - LINE, s(44.0), s(16.0) + LINE, white);
-    rect(0.0, s(16.0) + LINE, 1.0, s(32.0) - LINE, concrete);
-    rect(s(4.0), s(32.0) - LINE, s(44.0), s(32.0) + LINE, white);
-    rect(0.0, s(40.0), 1.0, 1.0, concrete);
-    // Each hatched band: concrete cells between the vertical marks, then the marks.
-    for (v0, v1) in [(s(8.0), s(16.0) - LINE), (s(32.0) + LINE, s(40.0))] {
-        let mut edge = 0.0;
-        for k in (4..=44u8).step_by(4) {
-            let x = s(f32::from(k));
-            rect(edge, v0, x - LINE, v1, concrete);
-            rect(x - LINE, v0, x + LINE, v1, white);
-            edge = x + LINE;
+        match piece.split_once('@') {
+            Some((name @ ("mark" | "dash" | "edge"), shape)) => {
+                if cuts {
+                    for (ring, colour) in line_rings(bounds, name, shape) {
+                        paint_metres(&mut c, &ring, Some(colour));
+                    }
+                } else {
+                    lines.push((name, shape));
+                }
+            }
+            _ => paint_piece(&mut c, bounds, piece),
         }
-        rect(edge, v0, 1.0, v1, concrete);
     }
-    c.into_model()
+    let mut m = c.into_model();
+    for (name, shape) in lines {
+        for (ring, colour) in line_rings(bounds, name, shape) {
+            decal(&mut m, &ring, colour);
+        }
+    }
+    m
 }
 
 /// Paints one `<name>@<shape>` piece.
@@ -171,42 +151,25 @@ fn paint_piece(c: &mut Canvas, bounds: Box3, piece: &str) {
     let Some((name, shape)) = piece.split_once('@') else {
         return;
     };
-    match name {
-        "mark" | "dash" | "edge" => paint_line(c, bounds, name, shape),
-        "none" => {
-            for outline in parts(shape).unwrap_or_default() {
-                paint_outline(c, bounds, &outline, None);
-            }
+    if name == "none" {
+        for outline in parts(shape).unwrap_or_default() {
+            paint_outline(c, bounds, &outline, None);
         }
-        _ => {
-            let Some(colour) = colour(name) else { return };
-            if let Some(args) = shape.strip_prefix('t') {
-                paint_eight(c, bounds, args, colour);
-                return;
-            }
-            for outline in parts(shape).unwrap_or_default() {
-                paint_outline(c, bounds, &outline, Some(colour));
-            }
-        }
+        return;
+    }
+    let Some(colour) = colour(name) else { return };
+    if let Some(args) = shape.strip_prefix('t') {
+        paint_eight(c, bounds, args, colour);
+        return;
+    }
+    for outline in parts(shape).unwrap_or_default() {
+        paint_outline(c, bounds, &outline, Some(colour));
     }
 }
 
-/// Paints `outline` (unit shares) in `colour`, or cuts it out when `None`.
-///
-/// A piece canvas fills its square, so where the box is longer in `z` than in `x` the
-/// legacy fitting quarter-turned it: share `(u, v)` lands at `(v, 1 - u)` in the box.
-/// That turn is applied here, so every side crossing stays where the legacy drawing
-/// put it in its box.
-fn paint_outline(c: &mut Canvas, bounds: Box3, outline: &[[f32; 2]], colour: Option<Colour>) {
-    let turn = bounds.size()[2] > bounds.size()[0];
-    let metres: Vec<[f32; 2]> = outline
-        .iter()
-        .map(|&[u, v]| {
-            let (u, v) = if turn { (v, 1.0 - u) } else { (u, v) };
-            super::at(bounds, u, v)
-        })
-        .collect();
-    let Ok(profile) = Profile::poly(&metres) else {
+/// Paints the outline of metre points `[x, z]` in `colour`, or cuts it out when `None`.
+fn paint_metres(c: &mut Canvas, metres: &[[f32; 2]], colour: Option<Colour>) {
+    let Ok(profile) = Profile::poly(metres) else {
         return;
     };
     match colour {
@@ -219,16 +182,29 @@ fn paint_outline(c: &mut Canvas, bounds: Box3, outline: &[[f32; 2]], colour: Opt
     }
 }
 
-/// Paints a `mark` (solid white), `dash` (dashed grey) or `edge` (solid yellow) line.
-fn paint_line(c: &mut Canvas, bounds: Box3, name: &str, shape: &str) {
+/// Paints `outline` (unit shares) in `colour`, or cuts it out when `None`.
+///
+/// A piece canvas fills its square, so where the box is longer in `z` than in `x` the
+/// legacy fitting quarter-turned it: share `(u, v)` lands at `(v, 1 - u)` in the box.
+/// That turn is applied here, so every side crossing stays where the legacy drawing
+/// put it in its box.
+fn paint_outline(c: &mut Canvas, bounds: Box3, outline: &[[f32; 2]], colour: Option<Colour>) {
+    let metres: Vec<[f32; 2]> = outline.iter().map(|&share| metres(bounds, share)).collect();
+    paint_metres(c, &metres, colour);
+}
+
+/// The quads of a `mark` (solid white), `dash` (dashed grey) or `edge` (solid yellow) line, in
+/// metres.
+fn line_rings(bounds: Box3, name: &str, shape: &str) -> Vec<([[f32; 2]; 4], Colour)> {
     let (colour, dashed) = match name {
         "edge" => (swatch::YELLOW, false),
         "dash" => (swatch::ROAD_DASH, true),
         _ => (swatch::WHITE, false),
     };
     let Some(line) = points(shape, '-') else {
-        return;
+        return Vec::new();
     };
+    let mut rings = Vec::new();
     for (a, b) in line.iter().zip(line.iter().skip(1)) {
         let length = segment(*a, *b);
         if length <= 0.0 {
@@ -250,23 +226,40 @@ fn paint_line(c: &mut Canvas, bounds: Box3, name: &str, shape: &str) {
                 continue;
             }
             let (p, q) = (along(*a, *b, s0 / length), along(*a, *b, s1 / length));
-            line_quad(c, bounds, p, q, LINE, colour);
+            let d = [q[0] - p[0], q[1] - p[1]];
+            let len = d[0].hypot(d[1]).max(1e-9);
+            let n = [-d[1] / len * LINE, d[0] / len * LINE];
+            let ring = [
+                [p[0] - n[0], p[1] - n[1]],
+                [q[0] - n[0], q[1] - n[1]],
+                [q[0] + n[0], q[1] + n[1]],
+                [p[0] + n[0], p[1] + n[1]],
+            ]
+            .map(|share| metres(bounds, share));
+            rings.push((ring, colour));
         }
     }
+    rings
 }
 
-/// Paints the quad `half` each side of the unit segment `p..q`, ends square.
-fn line_quad(c: &mut Canvas, bounds: Box3, p: [f32; 2], q: [f32; 2], half: f32, colour: Colour) {
-    let d = [q[0] - p[0], q[1] - p[1]];
-    let len = d[0].hypot(d[1]).max(1e-9);
-    let n = [-d[1] / len * half, d[0] / len * half];
-    let corners = [
-        [p[0] - n[0], p[1] - n[1]],
-        [q[0] - n[0], q[1] - n[1]],
-        [q[0] + n[0], q[1] + n[1]],
-        [p[0] + n[0], p[1] + n[1]],
-    ];
-    paint_outline(c, bounds, &corners, Some(colour));
+/// Lays the convex ring of metre points `[x, z]` on the ground.
+pub(super) fn decal(m: &mut Model, ring: &[[f32; 2]], colour: Colour) {
+    // `s` runs along `+z` and `t` along `+x`, so the frame faces up.
+    let frame = FaceFrame {
+        o: [0.0, 0.0, 0.0],
+        u: [0.0, 0.0, 1.0],
+        v: [1.0, 0.0, 0.0],
+    };
+    let ring: Vec<[f32; 2]> = ring.iter().map(|&[x, z]| [z, x]).collect();
+    // The pack gates hold each row to its budget, so none is left out here.
+    m.try_decal(&mut Budget(u32::MAX), &frame, 0.1, &ring, colour);
+}
+
+/// The metre point of unit share `(u, v)`, quarter-turned where the box is longer in `z`.
+fn metres(bounds: Box3, [u, v]: [f32; 2]) -> [f32; 2] {
+    let turn = bounds.size()[2] > bounds.size()[0];
+    let (u, v) = if turn { (v, 1.0 - u) } else { (u, v) };
+    super::at(bounds, u, v)
 }
 
 /// The point a share `t` from `a` to `b`, in unit shares.
