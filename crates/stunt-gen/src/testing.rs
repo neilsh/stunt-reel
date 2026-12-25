@@ -754,7 +754,7 @@ mod tests {
         check_rows::<crate::recipes::bin::Bin>(
             &[(recipe_case("bin", r#"{ kind = "drum" }"#), &[])],
             CheckOpts {
-                fit: FitMode::Stretch,
+                fit: FitMode::Exact,
                 closed_solids: false,
                 allow_empty: false,
             },
@@ -768,7 +768,7 @@ mod tests {
             &[recipe_case("bin", r#"{ kind = "drum" }"#)],
             &[],
             CheckOpts {
-                fit: FitMode::Exact,
+                fit: FitMode::Stretch,
                 closed_solids: false,
                 allow_empty: false,
             },
