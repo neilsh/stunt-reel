@@ -12,6 +12,7 @@
 use serde::Deserialize;
 use stunt_core::contracts::{Activation, EmissiveMaterial};
 
+use crate::parts::mark::{On, mark, rect};
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::profile::Profile;
@@ -158,6 +159,8 @@ pub enum Plate {
     Diamond,
     /// A square regulatory plate with cut corners.
     Square,
+    /// A round regulatory plate.
+    Circle,
     /// A shield-shaped route plate.
     Shield,
     /// A dome-topped route plate.
@@ -307,7 +310,7 @@ const STREET_WHITE: Colour = swatch::WHITE;
 impl Recipe for Signboard {
     const NAME: &'static str = "signboard";
     const FLOOR: u32 = 60;
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -402,9 +405,10 @@ impl Recipe for Signboard {
                                 | Pictogram::Bus
                         )
                     )
+                    | (Some(Plate::Square), Some(Pictogram::TurnRight))
                     | (
-                        Some(Plate::Square),
-                        Some(Pictogram::TurnRight | Pictogram::NoEntry | Pictogram::NoUturn)
+                        Some(Plate::Circle),
+                        Some(Pictogram::NoEntry | Pictogram::NoUturn)
                     )
                     | (
                         Some(Plate::Shield | Plate::Dome | Plate::RouteMarker),
@@ -506,6 +510,39 @@ fn paint_z(
     }
 }
 
+/// Paints `outline` as decals on the face of `bounds` that `on` names, its points in the box
+/// shares [`mark`] takes for that side, in `look` or the face's own. The face must be in `m`.
+fn paint_face(
+    bounds: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    on: On,
+    outline: &[[f32; 2]],
+    colour: Colour,
+    look: Option<Look>,
+) {
+    let [w, h, l] = bounds.size();
+    let across = match on {
+        On::Top(_) => h,
+        On::Left(_) | On::Right(_) => w,
+        On::Front(_) | On::Back(_) => l,
+    };
+    // A decal's ring must be convex, so a mark goes down one triangle at a time.
+    let pieces = Profile::poly(outline).and_then(|p| p.triangle_points());
+    debug_assert!(pieces.is_ok(), "a mark's outline: {outline:?}");
+    for piece in pieces.into_iter().flatten() {
+        let flat = mark(bounds, on, 0.002 / across, &piece, colour);
+        if let Some(look) = look {
+            flat.with_look(look).lay(m, budget);
+        } else {
+            // Its face may be dropped for budget; with plenty to spare the mark is misplaced.
+            let required = budget.left() >= SPARE;
+            let (frame, ring) = (&flat.frame, &flat.ring);
+            m.try_decal_on_any(budget, frame, flat.reach, ring, colour, required);
+        }
+    }
+}
+
 /// The point at the fractional position `f` of `b`.
 fn at(b: Box3, f: [f32; 3]) -> [f32; 3] {
     b.point_at(f)
@@ -533,29 +570,10 @@ fn add_box_as(
     m.try_add_solid(budget, Solid::box_(bounds), colour, look);
 }
 
-/// Adds a flat-shaded rectangular face slab on the `+z` face of a board from `z0` to `z1`.
-fn add_slab(
-    bounds: Box3,
-    budget: &mut Budget,
-    m: &mut Model,
-    x: [f32; 2],
-    y: [f32; 2],
-    z: [f32; 2],
-    colour: Colour,
-) {
-    add_box(
-        m,
-        budget,
-        at(bounds, [x[0], y[0], z[0]]),
-        at(bounds, [x[1], y[1], z[1]]),
-        colour,
-    );
-}
-
 /// Builds the scoreboard into `m` with its `features`.
 fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, features: &[Feature]) {
     let [width, height, _] = bounds.size();
-    for x in [0.3f32, 0.7] {
+    for x in [0.237f32, 0.763] {
         m.try_add(
             budget,
             post(
@@ -573,38 +591,33 @@ fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, features: &[Feat
             Look::Flat
         }
     };
-    add_box_as(
-        m,
-        budget,
-        [
-            at(bounds, [0.12, 0.62, 0.35]),
-            at(bounds, [0.88, 0.86, 0.65]),
-        ],
-        SCORE_BOARD,
-        look(SCORE_GLOW),
-    );
-    let mut figure = |x: [f32; 2], y: [f32; 2]| {
-        add_box_as(
-            m,
-            budget,
-            [
-                at(bounds, [x[0], y[0], 0.64]),
-                at(bounds, [x[1], y[1], 0.665]),
-            ],
-            SCORE_WHITE,
-            look(FIGURE_GLOW),
-        );
-    };
-    for y in [0.80f32, 0.74, 0.68] {
-        figure([0.20, 0.60], [y, y + 0.03]);
+    let mut board = Model::new();
+    if let Ok(face) = Box3::try_new(at(bounds, [0.0, 0.62, 0.35]), at(bounds, [1.0, 0.86, 0.65])) {
+        board.add(Solid::box_(face), SCORE_BOARD, look(SCORE_GLOW));
     }
-    for x in [0.66f32, 0.76] {
+    if m.try_add(budget, board) {
+        let mut figure = |x: [f32; 2], y: [f32; 2]| {
+            paint_face(
+                bounds,
+                budget,
+                m,
+                On::Front(0.65),
+                &rect(x, y),
+                SCORE_WHITE,
+                Some(look(FIGURE_GLOW)),
+            );
+        };
         for y in [0.80f32, 0.74, 0.68] {
-            figure([x, x + 0.04], [y, y + 0.02]);
+            figure([0.105, 0.632], [y, y + 0.03]);
+        }
+        for x in [0.711f32, 0.842] {
+            for y in [0.80f32, 0.74, 0.68] {
+                figure([x, x + 0.053], [y, y + 0.02]);
+            }
         }
     }
     if features.contains(&Feature::Pennants) {
-        for x in [0.25f32, 0.5, 0.75] {
+        for x in [0.171f32, 0.5, 0.829] {
             let base = at(bounds, [x, 0.86, 0.5]);
             let top = at(bounds, [x, 0.98, 0.5]);
             m.try_add(
@@ -613,13 +626,13 @@ fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, features: &[Feat
             );
         }
         for (x, colour) in [
-            (0.25f32, PENNANT_RED),
+            (0.171f32, PENNANT_RED),
             (0.5, PENNANT_GREEN),
-            (0.75, PENNANT_GOLD),
+            (0.829, PENNANT_GOLD),
         ] {
             let Ok(pennant_box) = Box3::try_new(
                 at(bounds, [x, 0.93, 0.49]),
-                at(bounds, [x + 0.12, 0.98, 0.51]),
+                at(bounds, [x + 0.158, 0.98, 0.51]),
             ) else {
                 continue;
             };
@@ -647,10 +660,11 @@ fn gantry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
     part([0.0, 0.88, 0.18], [1.0, 1.0, 0.82], GANTRY_BEAM);
     part([0.23, 0.66, 0.42], [0.77, 0.89, 0.58], GANTRY_BORDER);
-    for z in [[0.575f32, 0.62], [0.38, 0.425]] {
-        part([0.245, 0.685, z[0]], [0.755, 0.855, z[1]], GANTRY_GREEN);
-    }
     part([0.095, 0.62, 0.3], [0.905, 0.645, 0.7], GANTRY_BEAM);
+    for on in [On::Front(0.58), On::Back(0.42)] {
+        let face = rect([0.245, 0.755], [0.685, 0.855]);
+        paint_face(bounds, budget, m, on, &face, GANTRY_GREEN, None);
+    }
 }
 
 /// An aeroplane seen from above, nose up, within one unit of its middle; typed by hand.
@@ -693,11 +707,13 @@ fn airport_sign(b: Box3, budget: &mut Budget, m: &mut Model) {
     let mut part = |lo: [f32; 3], hi: [f32; 3], colour| {
         add_box(m, budget, at(b, lo), at(b, hi), colour);
     };
-    part([0.0, 0.36, 0.46], [1.0, 1.0, 0.62], GANTRY_BORDER);
-    part([0.02, 0.39, 0.60], [0.98, 0.97, 0.70], AIRPORT_GREEN);
-    part([0.02, 0.39, 0.36], [0.98, 0.97, 0.48], AIRPORT_GREEN);
+    part([0.0, 0.36, 0.36], [1.0, 1.0, 1.0], GANTRY_BORDER);
     for [x0, x1] in [[0.13f32, 0.17], [0.83, 0.87]] {
         part([x0, 0.0, 0.10], [x1, 0.93, 0.38], GANTRY_POST);
+    }
+    for on in [On::Front(1.0), On::Back(0.36)] {
+        let face = rect([0.02, 0.98], [0.39, 0.97]);
+        paint_face(b, budget, m, on, &face, AIRPORT_GREEN, None);
     }
     let reach = 0.23 * h;
     for (x, outline) in [(0.30f32, &AEROPLANE[..]), (0.72, &UP_ARROW[..])] {
@@ -705,7 +721,7 @@ fn airport_sign(b: Box3, budget: &mut Budget, m: &mut Model) {
             .iter()
             .map(|&[dx, dy]| [x + dx * reach / w, 0.68 + dy * reach / h])
             .collect();
-        m.try_add(budget, slab(b, &shares, [0.68, 1.0], GANTRY_BORDER));
+        paint_face(b, budget, m, On::Front(1.0), &shares, GANTRY_BORDER, None);
     }
     for y in [0.50f32, 0.82] {
         add_box(
@@ -762,28 +778,15 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(
         m,
         budget,
-        at(bounds, [0.0, 0.66, 0.15]),
-        at(bounds, [1.0, 0.90, 0.32]),
+        at(bounds, [0.0, 0.66, 0.0]),
+        at(bounds, [1.0, 0.90, 0.40]),
         FERRY_FACE,
     );
-    add_box(
-        m,
-        budget,
-        at(bounds, [0.10, 0.695, 0.30]),
-        at(bounds, [0.90, 0.865, 0.45]),
-        FERRY_BACK,
-    );
+    let panel = rect([0.10, 0.90], [0.695, 0.865]);
+    paint_face(bounds, budget, m, On::Front(0.40), &panel, FERRY_BACK, None);
     let hull = [[0.23, 0.715], [0.77, 0.715], [0.86, 0.768], [0.14, 0.768]];
-    m.try_add(budget, slab(bounds, &hull, [0.0, 0.17], FERRY_BACK));
-    add_box(
-        m,
-        budget,
-        at(bounds, [0.58, 0.76, 0.02]),
-        at(bounds, [0.80, 0.825, 0.17]),
-        FERRY_CABIN,
-    );
+    let cabin = rect([0.58, 0.80], [0.76, 0.825]);
     let funnel = [[0.64, 0.815], [0.725, 0.815], [0.75, 0.868], [0.665, 0.868]];
-    m.try_add(budget, slab(bounds, &funnel, [0.03, 0.17], FERRY_FUNNEL));
     // A car on the open deck, its wheels the two notches below the body.
     let car = [
         [0.20, 0.782],
@@ -799,7 +802,6 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.30, 0.838],
         [0.20, 0.806],
     ];
-    m.try_add(budget, slab(bounds, &car, [0.02, 0.17], FERRY_CAR));
     let wave = [
         [0.16, 0.694],
         [0.33, 0.712],
@@ -812,15 +814,20 @@ fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.33, 0.696],
         [0.16, 0.678],
     ];
-    m.try_add(budget, slab(bounds, &wave, [0.04, 0.17], FERRY_WAVE));
-    for x in [[0.61f32, 0.68], [0.70, 0.77]] {
-        add_box(
-            m,
-            budget,
-            at(bounds, [x[0], 0.780, 0.0]),
-            at(bounds, [x[1], 0.808, 0.03]),
-            FERRY_BACK,
-        );
+    let windows = [
+        rect([0.61, 0.68], [0.780, 0.808]),
+        rect([0.70, 0.77], [0.780, 0.808]),
+    ];
+    for (outline, colour) in [
+        (&hull[..], FERRY_BACK),
+        (&cabin[..], FERRY_CABIN),
+        (&funnel[..], FERRY_FUNNEL),
+        (&car[..], FERRY_CAR),
+        (&wave[..], FERRY_WAVE),
+        (&windows[0][..], FERRY_BACK),
+        (&windows[1][..], FERRY_BACK),
+    ] {
+        paint_face(bounds, budget, m, On::Back(0.0), outline, colour, None);
     }
     add_box(
         m,
@@ -852,37 +859,20 @@ const HANDSET: [[f32; 2]; 12] = [
 ];
 
 /// A [`HANDSET`] outline centred at the `y`/`z` fractions, its length turned `angle_deg` from
-/// `+z` toward `+y`, extruded along `x` over `x` fractions.
-fn handset(
-    bounds: Box3,
-    centre: [f32; 2],
-    half_length: f32,
-    angle_deg: f32,
-    x: [f32; 2],
-    colour: Colour,
-) -> Model {
+/// `+z` toward `+y`, in the `(z, y)` box shares of a mark on an `x` face.
+fn handset(bounds: Box3, centre: [f32; 2], half_length: f32, angle_deg: f32) -> Vec<[f32; 2]> {
     let c = at(bounds, [0.5, centre[0], centre[1]]);
+    let [_, y0, z0] = bounds.min();
+    let [_, height, length] = bounds.size();
     let (sin, cos) = angle_deg.to_radians().sin_cos();
-    let points: Vec<[f32; 2]> = HANDSET
+    HANDSET
         .iter()
         .map(|&[across, along]| {
             let dz = (along * cos - across * sin) * half_length;
             let dy = (along * sin + across * cos) * half_length;
-            [c[1] + dy, c[2] + dz]
+            [(c[2] + dz - z0) / length, (c[1] + dy - y0) / height]
         })
-        .collect();
-    let (x0, x1) = (
-        at(bounds, [x[0], 0.0, 0.0])[0],
-        at(bounds, [x[1], 0.0, 0.0])[0],
-    );
-    let mut child = Model::new();
-    let Ok(profile) = Profile::poly(&points) else {
-        return child;
-    };
-    if let Ok(solid) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both) {
-        child.add(solid, colour, Look::Flat);
-    }
-    child
+        .collect()
 }
 
 /// Builds the emergency call box into `m`: the round post on its foot, the blue board under its
@@ -911,19 +901,10 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     add_box(
         m,
         budget,
-        at(bounds, [0.18, 0.68, 0.08]),
-        at(bounds, [0.82, 0.95, 0.92]),
+        at(bounds, [0.12, 0.68, 0.08]),
+        at(bounds, [0.88, 0.95, 0.92]),
         CALL_PALE,
     );
-    for x in [[0.12f32, 0.24], [0.76, 0.88]] {
-        add_box(
-            m,
-            budget,
-            at(bounds, [x[0], 0.70, 0.16]),
-            at(bounds, [x[1], 0.93, 0.84]),
-            swatch::DARK_BLUE,
-        );
-    }
     if let Ok(cap) = Box3::try_new(at(bounds, [0.04, 0.94, 0.0]), at(bounds, [0.96, 1.0, 1.0])) {
         m.try_add_solid(
             budget,
@@ -932,18 +913,17 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
             Look::Flat,
         );
     }
-    let half_length = 0.36 * size[2];
-    for x in [[0.10f32, 0.20], [0.80, 0.90]] {
-        m.try_add(
-            budget,
-            handset(bounds, [0.815, 0.5], half_length, 45.0, x, CALL_PALE),
-        );
+    let board = handset(bounds, [0.815, 0.5], 0.36 * size[2], 45.0);
+    for on in [On::Left(0.12), On::Right(0.88)] {
+        let panel = rect([0.16, 0.84], [0.70, 0.93]);
+        paint_face(bounds, budget, m, on, &panel, swatch::DARK_BLUE, None);
+        paint_face(bounds, budget, m, on, &board, CALL_PALE, None);
     }
-    // The housing, its rounded hood, dark recess and handset, on the front side only.
-    let (hx, rx, kx) = if east {
-        ([0.48f32, 0.94], [0.90, 0.98], [0.95f32, 1.0])
+    // The housing and its rounded hood, on the front side only.
+    let (hx, face) = if east {
+        ([0.48f32, 0.98], On::Right(0.98))
     } else {
-        ([0.06, 0.52], [0.02, 0.10], [0.0, 0.05])
+        ([0.02, 0.52], On::Left(0.02))
     };
     add_box(
         m,
@@ -965,17 +945,11 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     if let Some(solid) = Solid::plate(bounds, Axis::X, &arch, hood) {
         m.try_add_solid(budget, solid, GANTRY_POST, Look::Flat);
     }
-    add_box(
-        m,
-        budget,
-        at(bounds, [rx[0], 0.33, 0.27]),
-        at(bounds, [rx[1], 0.50, 0.73]),
-        CALL_RECESS,
-    );
-    m.try_add(
-        budget,
-        handset(bounds, [0.415, 0.46], 0.36 * size[2], 90.0, kx, CALL_PALE),
-    );
+    // The dark recess and its handset, painted on the housing.
+    let recess = rect([0.27, 0.73], [0.33, 0.50]);
+    paint_face(bounds, budget, m, face, &recess, CALL_RECESS, None);
+    let inside = handset(bounds, [0.415, 0.46], 0.36 * size[2], 90.0);
+    paint_face(bounds, budget, m, face, &inside, CALL_PALE, None);
     // Its level blue and pale faces are paint, not water.
     m.ground(GroundKind::Plain, |c| {
         [swatch::DARK_BLUE.0, CALL_PALE.0, GANTRY_POST.0].contains(&c)
@@ -985,7 +959,7 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
 /// Builds the notice board into `m`.
 fn notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, _] = bounds.size();
-    for x in [0.2f32, 0.5, 0.8] {
+    for x in [0.125f32, 0.5, 0.875] {
         m.try_add(
             budget,
             post(
@@ -999,29 +973,16 @@ fn notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(
         m,
         budget,
-        at(bounds, [0.1, 0.78, 0.42]),
-        at(bounds, [0.9, 1.0, 0.58]),
+        at(bounds, [0.0, 0.78, 0.42]),
+        at(bounds, [1.0, 1.0, 0.58]),
         NOTICE_FRAME,
     );
-    add_slab(
-        bounds,
-        budget,
-        m,
-        [0.13, 0.87],
-        [0.81, 0.97],
-        [0.57, 0.595],
-        NOTICE_PANEL,
-    );
+    let face = On::Front(0.58);
+    let panel = rect([0.0375, 0.9625], [0.81, 0.97]);
+    paint_face(bounds, budget, m, face, &panel, NOTICE_PANEL, None);
     for y in [[0.86f32, 0.88], [0.91, 0.93]] {
-        add_slab(
-            bounds,
-            budget,
-            m,
-            [0.20, 0.80],
-            y,
-            [0.590, 0.605],
-            NOTICE_BAR,
-        );
+        let bar = rect([0.125, 0.875], y);
+        paint_face(bounds, budget, m, face, &bar, NOTICE_BAR, None);
     }
 }
 
@@ -1035,8 +996,8 @@ fn yield_sign(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(
         m,
         budget,
-        at(bounds, [0.0, 0.0, 0.47]),
-        at(bounds, [1.0, 0.75, 0.53]),
+        at(bounds, [0.1, 0.0, 0.47]),
+        at(bounds, [0.9, 0.75, 0.53]),
         YIELD_POST,
     );
     // The `(y, z)` corners of the triangle, its point down on the post.
@@ -1135,14 +1096,9 @@ fn road_sign(bounds: Box3, budget: &mut Budget, m: &mut Model, plate: Plate, sym
             [cx - hw, cy - hh + cuty],
         ]
     };
-    m.try_add(
-        budget,
-        slab(bounds, &octagon(1.0), [0.55, 0.82], SIGN_WHITE),
-    );
-    m.try_add(
-        budget,
-        slab(bounds, &octagon(0.86), [0.75, 0.92], STOP_FACE),
-    );
+    m.try_add(budget, slab(bounds, &octagon(1.0), [0.55, 1.0], SIGN_WHITE));
+    let face = On::Front(1.0);
+    paint_face(bounds, budget, m, face, &octagon(0.86), STOP_FACE, None);
     m.try_add(
         budget,
         slab(bounds, &octagon(0.9), [0.47, 0.60], SIGN_METAL),
@@ -1156,13 +1112,8 @@ fn road_sign(bounds: Box3, budget: &mut Budget, m: &mut Model, plate: Plate, sym
     );
     // Four blocks of uneven width, so they read as a word.
     for [x0, x1] in [[0.21f32, 0.34], [0.38, 0.46], [0.50, 0.65], [0.69, 0.79]] {
-        add_box(
-            m,
-            budget,
-            at(bounds, [x0, 0.795, 0.90]),
-            at(bounds, [x1, 0.875, 1.0]),
-            SIGN_WHITE,
-        );
+        let bar = rect([x0, x1], [0.795, 0.875]);
+        paint_face(bounds, budget, m, face, &bar, SIGN_WHITE, None);
     }
     add_footing(
         bounds,
@@ -1186,6 +1137,37 @@ const SQUARE_OUTLINE: [[f32; 2]; 8] = [
     [-0.85, 1.0],
     [-1.0, 0.85],
     [-1.0, -0.85],
+];
+/// A round plate outline in plate coordinates, a 16-gon reaching all four sides.
+const CIRCLE_OUTLINE: [[f32; 2]; 16] = [
+    [1.0, 0.0],
+    [0.9239, 0.3827],
+    [
+        std::f32::consts::FRAC_1_SQRT_2,
+        std::f32::consts::FRAC_1_SQRT_2,
+    ],
+    [0.3827, 0.9239],
+    [0.0, 1.0],
+    [-0.3827, 0.9239],
+    [
+        -std::f32::consts::FRAC_1_SQRT_2,
+        std::f32::consts::FRAC_1_SQRT_2,
+    ],
+    [-0.9239, 0.3827],
+    [-1.0, 0.0],
+    [-0.9239, -0.3827],
+    [
+        -std::f32::consts::FRAC_1_SQRT_2,
+        -std::f32::consts::FRAC_1_SQRT_2,
+    ],
+    [-0.3827, -0.9239],
+    [0.0, -1.0],
+    [0.3827, -0.9239],
+    [
+        std::f32::consts::FRAC_1_SQRT_2,
+        -std::f32::consts::FRAC_1_SQRT_2,
+    ],
+    [0.9239, -0.3827],
 ];
 /// A shield plate outline in plate coordinates.
 const SHIELD_OUTLINE: [[f32; 2]; 9] = [
@@ -1246,7 +1228,7 @@ impl PlateMap {
 /// The plate's height as a share of the box width, capped at half the box height.
 fn plate_height(plate: Plate, size: [f32; 3]) -> f32 {
     let aspect = match plate {
-        Plate::Octagon | Plate::Diamond | Plate::Square => 1.0,
+        Plate::Octagon | Plate::Diamond | Plate::Square | Plate::Circle => 1.0,
         Plate::Shield => 0.9,
         Plate::Dome => 0.85,
         Plate::RouteMarker => 0.65,
@@ -1262,6 +1244,7 @@ fn plate_outline(plate: Plate) -> &'static [[f32; 2]] {
     match plate {
         Plate::Octagon | Plate::Diamond => &DIAMOND_OUTLINE,
         Plate::Square => &SQUARE_OUTLINE,
+        Plate::Circle => &CIRCLE_OUTLINE,
         Plate::Shield => &SHIELD_OUTLINE,
         Plate::Dome => &DOME_OUTLINE,
         Plate::RouteMarker => &ROUTE_OUTLINE,
@@ -1272,39 +1255,36 @@ fn rim_face(plate: Plate, symbol: Pictogram) -> (Colour, Colour) {
     match (plate, symbol) {
         (Plate::Diamond, Pictogram::Bus) | (Plate::Shield, _) => (SIGN_WHITE, swatch::DARK_BLUE),
         (Plate::Diamond, _) => (swatch::BLACK, swatch::YELLOW),
-        (Plate::Square, Pictogram::NoEntry) => (swatch::RED, SIGN_WHITE),
+        (Plate::Circle, Pictogram::NoEntry) => (swatch::RED, swatch::RED),
+        (Plate::Circle, Pictogram::NoUturn) => (SIGN_WHITE, SIGN_WHITE),
         (Plate::Dome, _) => (SIGN_WHITE, swatch::GREEN),
         _ => (swatch::BLACK, SIGN_WHITE),
     }
 }
 
-/// Adds one flat pictogram mark in plate coordinates at `z` shares.
+/// Paints one pictogram mark, in plate coordinates, on the plate's front.
 fn add_mark(
     bounds: Box3,
     budget: &mut Budget,
     m: &mut Model,
     outline: &[[f32; 2]],
     map: PlateMap,
-    z: [f32; 2],
     colour: Colour,
 ) {
     let placed: Vec<[f32; 2]> = outline.iter().map(|&uv| map.pt(uv)).collect();
-    m.try_add(budget, slab(bounds, &placed, z, colour));
+    paint_face(bounds, budget, m, On::Front(1.0), &placed, colour, None);
 }
 
-/// Adds one rectangular pictogram mark in plate coordinates at `z` shares.
+/// Paints one rectangular pictogram mark, in plate coordinates.
 fn add_mark_quad(
     bounds: Box3,
     budget: &mut Budget,
     m: &mut Model,
-    uv: ([f32; 2], [f32; 2]),
+    (u, v): ([f32; 2], [f32; 2]),
     map: PlateMap,
-    z: [f32; 2],
     colour: Colour,
 ) {
-    let (u, v) = uv;
-    let quad = [[u[0], v[0]], [u[1], v[0]], [u[1], v[1]], [u[0], v[1]]];
-    add_mark(bounds, budget, m, &quad, map, z, colour);
+    add_mark(bounds, budget, m, &rect(u, v), map, colour);
 }
 
 /// A regular 12-gon in plate coordinates, a vertex at the top.
@@ -1317,13 +1297,6 @@ fn disc(centre: [f32; 2], radius: f32) -> Vec<[f32; 2]> {
         })
         .collect()
 }
-
-/// The first pictogram layer.
-const MARK1: [f32; 2] = [0.90, 0.96];
-/// A mark lying on another mark.
-const MARK2: [f32; 2] = [0.93, 0.98];
-/// A third layer of marks.
-const MARK3: [f32; 2] = [0.95, 0.985];
 
 fn add_wiggle(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
     // The stem, slant, top bar and head as one outline, so no two pieces share an edge.
@@ -1340,27 +1313,18 @@ fn add_wiggle(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
         [0.03, 0.15],
         [-0.25, -0.2],
     ];
-    add_mark(bounds, budget, m, &outline, map, MARK1, swatch::BLACK);
+    add_mark(bounds, budget, m, &outline, map, swatch::BLACK);
 }
 
 fn add_merge(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
     let ink = swatch::BLACK;
-    add_mark_quad(
-        bounds,
-        budget,
-        m,
-        ([-0.1, 0.1], [-0.6, 0.25]),
-        map,
-        MARK1,
-        ink,
-    );
+    add_mark_quad(bounds, budget, m, ([-0.1, 0.1], [-0.6, 0.25]), map, ink);
     add_mark(
         bounds,
         budget,
         m,
         &[[-0.3, 0.25], [0.3, 0.25], [0.0, 0.65]],
         map,
-        MARK1,
         ink,
     );
     add_mark(
@@ -1369,7 +1333,6 @@ fn add_merge(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
         m,
         &[[0.26, -0.55], [0.44, -0.55], [0.1, 0.0], [0.1, -0.27]],
         map,
-        MARK2,
         ink,
     );
 }
@@ -1387,7 +1350,7 @@ fn add_bend_left(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap
         [-0.2, 0.15],
         [0.1, 0.15],
     ];
-    add_mark(bounds, budget, m, &outline, map, MARK1, swatch::BLACK);
+    add_mark(bounds, budget, m, &outline, map, swatch::BLACK);
 }
 
 fn add_turn_right(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
@@ -1403,69 +1366,26 @@ fn add_turn_right(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMa
         [0.15, 0.43],
         [-0.45, 0.43],
     ];
-    add_mark(bounds, budget, m, &outline, map, MARK1, swatch::BLACK);
+    add_mark(bounds, budget, m, &outline, map, swatch::BLACK);
     add_mark_quad(
         bounds,
         budget,
         m,
         ([-0.55, 0.55], [-0.72, -0.56]),
         map,
-        MARK1,
         swatch::BLACK,
     );
 }
 
+/// The single white bar across a red plate.
 fn add_no_entry(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
-    add_mark(
-        bounds,
-        budget,
-        m,
-        &disc([0.0, -0.18], 0.55),
-        map,
-        MARK1,
-        swatch::RED,
-    );
-    add_mark_quad(
-        bounds,
-        budget,
-        m,
-        ([-0.38, 0.38], [-0.29, -0.07]),
-        map,
-        MARK2,
-        SIGN_WHITE,
-    );
-    for u in [[-0.6f32, -0.08], [0.04, 0.6]] {
-        add_mark_quad(
-            bounds,
-            budget,
-            m,
-            (u, [0.52, 0.68]),
-            map,
-            MARK1,
-            swatch::BLACK,
-        );
-    }
+    let bar = ([-0.8, 0.8], [-0.17, 0.17]);
+    add_mark_quad(bounds, budget, m, bar, map, SIGN_WHITE);
 }
 
 fn add_no_uturn(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap) {
-    add_mark(
-        bounds,
-        budget,
-        m,
-        &disc([0.0, 0.0], 0.72),
-        map,
-        MARK1,
-        swatch::RED,
-    );
-    add_mark(
-        bounds,
-        budget,
-        m,
-        &disc([0.0, 0.0], 0.56),
-        map,
-        MARK2,
-        SIGN_WHITE,
-    );
+    add_mark(bounds, budget, m, &disc([0.0, 0.0], 0.72), map, swatch::RED);
+    add_mark(bounds, budget, m, &disc([0.0, 0.0], 0.56), map, SIGN_WHITE);
     // The U-turn arrow (both legs, the top bar and the head) as one outline, so no
     // two pieces share a corner edge.
     let arrow = [
@@ -1481,14 +1401,13 @@ fn add_no_uturn(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap)
         [0.28, 0.32],
         [-0.28, 0.32],
     ];
-    add_mark(bounds, budget, m, &arrow, map, MARK3, swatch::BLACK);
+    add_mark(bounds, budget, m, &arrow, map, swatch::BLACK);
     add_mark(
         bounds,
         budget,
         m,
         &[[-0.52, 0.40], [-0.40, 0.52], [0.52, -0.40], [0.40, -0.52]],
         map,
-        [0.97, 1.0],
         swatch::RED,
     );
 }
@@ -1508,7 +1427,6 @@ fn add_number(bounds: Box3, budget: &mut Budget, m: &mut Model, plate: Plate, ma
                 [-0.83, 0.66],
             ],
             map,
-            MARK1,
             swatch::RED,
         );
     }
@@ -1518,18 +1436,10 @@ fn add_number(bounds: Box3, budget: &mut Budget, m: &mut Model, plate: Plate, ma
         SIGN_WHITE
     };
     for u in [[-0.55f32, -0.3], [-0.16, 0.04], [0.18, 0.55]] {
-        add_mark_quad(bounds, budget, m, (u, [-0.4, 0.25]), map, MARK1, ink);
+        add_mark_quad(bounds, budget, m, (u, [-0.4, 0.25]), map, ink);
     }
     if plate == Plate::RouteMarker {
-        add_mark_quad(
-            bounds,
-            budget,
-            m,
-            ([-0.55, 0.55], [0.42, 0.56]),
-            map,
-            MARK1,
-            ink,
-        );
+        add_mark_quad(bounds, budget, m, ([-0.55, 0.55], [0.42, 0.56]), map, ink);
     }
 }
 
@@ -1546,47 +1456,25 @@ fn add_bus(bounds: Box3, budget: &mut Budget, m: &mut Model, map: PlateMap, h: f
             [-0.45, 0.32],
         ],
         map,
-        MARK1,
         SIGN_WHITE,
     );
     for u in [[-0.35f32, -0.05], [0.05, 0.35]] {
-        add_mark_quad(
-            bounds,
-            budget,
-            m,
-            (u, [0.04, 0.2]),
-            map,
-            MARK2,
-            swatch::DARK_BLUE,
-        );
+        add_mark_quad(bounds, budget, m, (u, [0.04, 0.2]), map, swatch::DARK_BLUE);
     }
     for u in [[-0.32f32, -0.14], [0.14, 0.32]] {
-        add_mark_quad(
-            bounds,
-            budget,
-            m,
-            (u, [-0.34, -0.22]),
-            map,
-            MARK1,
-            swatch::BLACK,
-        );
+        add_mark_quad(bounds, budget, m, (u, [-0.34, -0.22]), map, swatch::BLACK);
     }
     let header_lo = 1.0 - 0.3 * h;
     add_box(
         m,
         budget,
         at(bounds, [0.1, header_lo, 0.55]),
-        at(bounds, [0.9, 1.0, 0.82]),
+        at(bounds, [0.9, 1.0, 1.0]),
         swatch::DARK_BLUE,
     );
     for x in [[0.2f32, 0.55], [0.62, 0.8]] {
-        add_box(
-            m,
-            budget,
-            at(bounds, [x[0], header_lo + 0.09 * h, 0.80]),
-            at(bounds, [x[1], 1.0 - 0.09 * h, 0.90]),
-            SIGN_WHITE,
-        );
+        let bar = rect(x, [header_lo + 0.09 * h, 1.0 - 0.09 * h]);
+        paint_face(bounds, budget, m, On::Front(1.0), &bar, SIGN_WHITE, None);
     }
 }
 
@@ -1651,12 +1539,10 @@ fn new_road_sign(
     let (rim, face) = rim_face(plate, symbol);
     m.try_add(
         budget,
-        slab(bounds, &map.outline(outline, 1.0), [0.55, 0.82], rim),
+        slab(bounds, &map.outline(outline, 1.0), [0.55, 1.0], rim),
     );
-    m.try_add(
-        budget,
-        slab(bounds, &map.outline(outline, 0.84), [0.75, 0.92], face),
-    );
+    let inner = map.outline(outline, 0.84);
+    paint_face(bounds, budget, m, On::Front(1.0), &inner, face, None);
     m.try_add(
         budget,
         slab(bounds, &map.outline(outline, 0.9), [0.47, 0.60], SIGN_METAL),
@@ -1709,11 +1595,16 @@ fn add_rail(bounds: Box3, budget: &mut Budget, m: &mut Model, y: [f32; 2], z: [f
 fn barricade(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let size = bounds.size();
     let leg_radius = 0.03 * size[2];
+    // A slanted leg's end cap dips below its axis, so the ends stand that far up.
+    let foot = |run: f32, rise: f32| {
+        let (run, rise) = (run * size[2], rise * size[1]);
+        leg_radius * run / run.hypot(rise) / size[1]
+    };
     for x in [0.05f32, 0.95] {
         m.try_add_solid(
             budget,
             rod(
-                at(bounds, [x, 0.0, 0.05]),
+                at(bounds, [x, foot(0.45, 0.92), 0.05]),
                 at(bounds, [x, 0.92, 0.50]),
                 leg_radius,
                 4,
@@ -1724,7 +1615,7 @@ fn barricade(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         m.try_add_solid(
             budget,
             rod(
-                at(bounds, [x, 0.0, 0.95]),
+                at(bounds, [x, foot(0.45, 0.88), 0.95]),
                 at(bounds, [x, 0.88, 0.50]),
                 leg_radius,
                 4,
@@ -1753,13 +1644,8 @@ fn barricade(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         slab(bounds, &octagon, [0.70, 0.76], swatch::DARK_RED),
     );
-    add_box(
-        m,
-        budget,
-        at(bounds, [0.36, 0.485, 0.75]),
-        at(bounds, [0.64, 0.555, 0.80]),
-        SIGN_WHITE,
-    );
+    let bar = rect([0.36, 0.64], [0.485, 0.555]);
+    paint_face(bounds, budget, m, On::Front(0.76), &bar, SIGN_WHITE, None);
     let strut_radius = 0.015 * size[0];
     for (from, to) in [
         ([0.5f32, 0.30, 0.84], [0.5, cy - 0.05, 0.73]),
@@ -1799,8 +1685,8 @@ fn street_name(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add_solid(
         budget,
         rod(
-            at(bounds, [0.27, 0.0, 0.23]),
-            at(bounds, [0.27, 0.97, 0.23]),
+            at(bounds, [0.14, 0.0, 0.14]),
+            at(bounds, [0.14, 0.97, 0.14]),
             0.07 * size[0],
             8,
         ),
@@ -1810,46 +1696,36 @@ fn street_name(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // Blade A along +x from the post, blade B toward +z from it, one below the other, each with
     // its far corners cut. Blade A's outline is `(x, y)`, blade B's `(y, z)`.
     let blade_a = [
-        [0.27, 0.895],
+        [0.14, 0.895],
         [0.96, 0.895],
         [1.0, 0.915],
         [1.0, 0.965],
         [0.96, 0.985],
-        [0.27, 0.985],
+        [0.14, 0.985],
     ];
     let blade_b = [
-        [0.795, 0.23],
-        [0.885, 0.23],
+        [0.795, 0.14],
+        [0.885, 0.14],
         [0.885, 0.96],
         [0.865, 1.0],
         [0.815, 1.0],
         [0.795, 0.96],
     ];
-    m.try_add(budget, slab(bounds, &blade_a, [0.205, 0.255], STREET_BLADE));
-    if let Some(solid) = Solid::plate(bounds, Axis::X, &blade_b, [0.245, 0.295]) {
+    m.try_add(budget, slab(bounds, &blade_a, [0.115, 0.165], STREET_BLADE));
+    if let Some(solid) = Solid::plate(bounds, Axis::X, &blade_b, [0.115, 0.165]) {
         m.try_add_solid(budget, solid, STREET_BLADE, Look::Flat);
     }
     // Two word bars of different lengths on both faces of each blade.
-    for z in [[0.25f32, 0.265], [0.195, 0.21]] {
-        for x in [[0.40f32, 0.66], [0.72, 0.90]] {
-            add_box(
-                m,
-                budget,
-                at(bounds, [x[0], 0.928, z[0]]),
-                at(bounds, [x[1], 0.952, z[1]]),
-                STREET_WHITE,
-            );
+    for on in [On::Front(0.165), On::Back(0.115)] {
+        for x in [[0.30f32, 0.60], [0.67, 0.89]] {
+            let bar = rect(x, [0.928, 0.952]);
+            paint_face(bounds, budget, m, on, &bar, STREET_WHITE, None);
         }
     }
-    for x in [[0.29f32, 0.305], [0.235, 0.25]] {
-        for z in [[0.40f32, 0.56], [0.62, 0.90]] {
-            add_box(
-                m,
-                budget,
-                at(bounds, [x[0], 0.828, z[0]]),
-                at(bounds, [x[1], 0.852, z[1]]),
-                STREET_WHITE,
-            );
+    for on in [On::Right(0.165), On::Left(0.115)] {
+        for z in [[0.33f32, 0.51], [0.575, 0.89]] {
+            let bar = rect(z, [0.828, 0.852]);
+            paint_face(bounds, budget, m, on, &bar, STREET_WHITE, None);
         }
     }
     // A collar at each blade where it meets the post.
@@ -1857,14 +1733,14 @@ fn street_name(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         add_box(
             m,
             budget,
-            at(bounds, [0.18, y[0], 0.14]),
-            at(bounds, [0.36, y[1], 0.32]),
+            at(bounds, [0.05, y[0], 0.05]),
+            at(bounds, [0.23, y[1], 0.23]),
             SIGN_BRACKET,
         );
     }
     if let Ok(cap) = Box3::try_new(
-        at(bounds, [0.19, 0.97, 0.15]),
-        at(bounds, [0.35, 1.0, 0.31]),
+        at(bounds, [0.06, 0.97, 0.06]),
+        at(bounds, [0.22, 1.0, 0.22]),
     ) {
         m.try_add_solid(
             budget,
@@ -1877,8 +1753,8 @@ fn street_name(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         bounds,
         budget,
         m,
-        [0.13, 0.0, 0.09],
-        [0.41, 0.04, 0.37],
+        [0.0, 0.0, 0.0],
+        [0.28, 0.04, 0.28],
         SIGN_FOOTING,
     );
     m.ground(GroundKind::Plain, |c| c == STREET_BLADE.0);
@@ -1899,27 +1775,10 @@ fn board_outline(y0: f32, y1: f32, z0: f32, z1: f32, cham_y: f32, cham_z: f32) -
     ]
 }
 
-/// Adds the plate cut to `outline` over the east `x` span, mirrored in `x` when not east.
-fn add_plate_x(
-    bounds: Box3,
-    budget: &mut Budget,
-    m: &mut Model,
-    outline: &[[f32; 2]],
-    x: [f32; 2],
-    colour: Colour,
-    east: bool,
-) {
-    let fx = |s: f32| if east { s } else { 1.0 - s };
-    let (x0, x1) = (fx(x[0]), fx(x[1]));
-    if let Some(solid) = Solid::plate(bounds, Axis::X, outline, [x0.min(x1), x0.max(x1)]) {
-        m.try_add_solid(budget, solid, colour, Look::Flat);
-    }
-}
-
 /// Adds the board's pale rim, its back face in bare metal.
 fn add_backed_rim(bounds: Box3, budget: &mut Budget, m: &mut Model, east: bool) {
     let outline = board_outline(0.45, 1.0, 0.0, 1.0, 0.055, 0.04);
-    let x = if east { [0.45, 0.72] } else { [0.28, 0.55] };
+    let x = if east { [0.429, 1.0] } else { [0.0, 0.571] };
     let Some(solid) = Solid::plate(bounds, Axis::X, &outline, x) else {
         return;
     };
@@ -1941,7 +1800,7 @@ fn add_backed_rim(bounds: Box3, budget: &mut Budget, m: &mut Model, east: bool) 
 }
 
 /// Builds the highway board into `m` for `front` east: two legs, the chamfer-cornered rim and
-/// metal back and green face, pale word bars and an up arrow on the face, cross bracing
+/// metal back, then a green face, pale word bars and an up arrow painted on it, cross bracing
 /// between the legs and a footing under each. For west every `x` share is mirrored, and the
 /// bars and arrow are mirrored in `z` too, so the bars still start on the viewer's left.
 fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
@@ -1960,29 +1819,21 @@ fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) 
         );
     };
     for z in [[0.14f32, 0.18], [0.82, 0.86]] {
-        part([0.2, 0.0, z[0]], [0.6, 0.62, z[1]], SIGN_METAL);
+        part([0.071, 0.0, z[0]], [0.643, 0.62, z[1]], SIGN_METAL);
     }
     add_backed_rim(bounds, budget, m, east);
-    add_plate_x(
-        bounds,
-        budget,
-        m,
-        &board_outline(0.48, 0.97, 0.012, 0.988, 0.049, 0.039),
-        [0.65, 0.85],
-        AIRPORT_GREEN,
-        east,
-    );
+    let on = if east { On::Right(1.0) } else { On::Left(0.0) };
+    // Marks take `(z, y)` shares.
+    let face: Vec<[f32; 2]> = board_outline(0.48, 0.97, 0.012, 0.988, 0.049, 0.039)
+        .iter()
+        .map(|&[y, z]| [z, y])
+        .collect();
+    paint_face(bounds, budget, m, on, &face, AIRPORT_GREEN, None);
     // Word bars start at the viewer's left, which is `+z` for east; `fz` mirrors them for west.
     for (y, z) in [(0.80f32, [0.38f32, 0.90]), (0.68, [0.52, 0.90])] {
         let (z0, z1) = (fz(z[0]), fz(z[1]));
-        let (x0, x1) = (fx(0.82), fx(0.95));
-        add_box(
-            m,
-            budget,
-            at(bounds, [x0.min(x1), y, z0.min(z1)]),
-            at(bounds, [x0.max(x1), y + 0.06, z0.max(z1)]),
-            GANTRY_BORDER,
-        );
+        let bar = rect([z0.min(z1), z0.max(z1)], [y, y + 0.06]);
+        paint_face(bounds, budget, m, on, &bar, GANTRY_BORDER, None);
     }
     // The up arrow on the viewer's right, undistorted: its `z` half-width comes from metres.
     if size[2] > 0.0 {
@@ -1990,17 +1841,9 @@ fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) 
         let reach = 0.15 * size[1];
         let outline: Vec<[f32; 2]> = UP_ARROW
             .iter()
-            .map(|&[dx, dy]| [0.73 + dy * reach / size[1], centre_z + dx * reach / size[2]])
+            .map(|&[dx, dy]| [centre_z + dx * reach / size[2], 0.73 + dy * reach / size[1]])
             .collect();
-        add_plate_x(
-            bounds,
-            budget,
-            m,
-            &outline,
-            [0.82, 0.95],
-            GANTRY_BORDER,
-            east,
-        );
+        paint_face(bounds, budget, m, on, &outline, GANTRY_BORDER, None);
     }
     for (a, b) in [
         ([0.16f32, 0.08], [0.84, 0.42]),
@@ -2009,8 +1852,8 @@ fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) 
         m.try_add_solid(
             budget,
             rod(
-                at(bounds, [fx(0.4), a[1], a[0]]),
-                at(bounds, [fx(0.4), b[1], b[0]]),
+                at(bounds, [fx(0.357), a[1], a[0]]),
+                at(bounds, [fx(0.357), b[1], b[0]]),
                 (0.008 * size[2]).min(0.15 * size[0]),
                 4,
             ),
@@ -2019,7 +1862,7 @@ fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) 
         );
     }
     for zc in [0.16f32, 0.84] {
-        let (x0, x1) = (fx(0.15), fx(0.65));
+        let (x0, x1) = (fx(0.0), fx(0.714));
         if let Ok(foot) = Box3::try_new(
             at(bounds, [x0.min(x1), 0.0, zc - 0.07]),
             at(bounds, [x0.max(x1), 0.05, zc + 0.07]),
@@ -2038,7 +1881,9 @@ fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh, toml_row};
+    use crate::testing::{
+        CheckOpts, RowSite, check_recipe, check_rows, corners_in, recipe_case, row_mesh, toml_row,
+    };
     use stunt_core::world::OpenModelMesh;
 
     const SCOREBOARD_ROW: &str = r#"{ kind = "scoreboard", features = ["pennants"] }"#;
@@ -2084,11 +1929,7 @@ mod tests {
             recipe_case("gantry", GANTRY_ROW),
             recipe_case("airport-sign", r#"{ kind = "airport_sign" }"#),
             recipe_case("ferry", FERRY_ROW),
-            recipe_case("call-box", r#"{ kind = "call_box", front = "w" }"#),
-            recipe_case("call-box", r#"{ kind = "call_box", front = "e" }"#),
             recipe_case("yield-sign", YIELD_ROW),
-            recipe_case("road-sign-west", ROAD_W_ROW),
-            recipe_case("road-sign-east", ROAD_E_ROW),
             recipe_case(
                 "highway-board",
                 r#"{ kind = "highway_board", front = "e" }"#,
@@ -2097,60 +1938,6 @@ mod tests {
                 "highway-board",
                 r#"{ kind = "highway_board", front = "w" }"#,
             ),
-            recipe_case(
-                "road-sign",
-                r#"{ kind = "road_sign", plate = "octagon", symbol = "words" }"#,
-            ),
-            recipe_case("street-name", r#"{ kind = "street_name" }"#),
-            recipe_case(
-                "road-sign-3d0e",
-                r#"{ kind = "road_sign", plate = "diamond", symbol = "bus" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d10",
-                r#"{ kind = "road_sign", plate = "diamond", symbol = "wiggle" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d16",
-                r#"{ kind = "road_sign", plate = "diamond", symbol = "wiggle" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d19",
-                r#"{ kind = "road_sign", plate = "square", symbol = "no_entry" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d22",
-                r#"{ kind = "road_sign", plate = "shield", symbol = "number" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d27",
-                r#"{ kind = "road_sign", plate = "dome", symbol = "number" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d2c",
-                r#"{ kind = "road_sign", plate = "route_marker", symbol = "number" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d2e",
-                r#"{ kind = "road_sign", plate = "dome", symbol = "number" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d3a",
-                r#"{ kind = "road_sign", plate = "diamond", symbol = "merge" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d44",
-                r#"{ kind = "road_sign", plate = "square", symbol = "no_uturn" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d4c",
-                r#"{ kind = "road_sign", plate = "square", symbol = "turn_right" }"#,
-            ),
-            recipe_case(
-                "road-sign-3d5b",
-                r#"{ kind = "road_sign", plate = "diamond", symbol = "bend_left" }"#,
-            ),
-            recipe_case("barricade-3d0b", r#"{ kind = "barricade" }"#),
         ];
         check_recipe::<Signboard>(
             &cases,
@@ -2181,6 +1968,126 @@ mod tests {
                 (11, 0),
                 (38, 0),
             ],
+            CheckOpts {
+                fit: Signboard::FIT,
+                closed_solids: true,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// The kinds that draw at true size, each in its own rows' boxes at their budgets.
+    #[test]
+    fn true_size_rows_fill_their_boxes_with_closed_outward_solids() {
+        let cases: [(_, &[RowSite]); 18] = [
+            (
+                recipe_case("street-name", STREET_ROW),
+                &[([0.52, 1.30, 0.52], (30, 0))],
+            ),
+            (
+                recipe_case("call-box", r#"{ kind = "call_box", front = "w" }"#),
+                &[([0.06, 0.98, 0.20], (28, 12))],
+            ),
+            (
+                recipe_case("call-box-east", r#"{ kind = "call_box", front = "e" }"#),
+                &[([0.06, 0.98, 0.20], (28, 12))],
+            ),
+            (
+                recipe_case("barricade", r#"{ kind = "barricade" }"#),
+                &[([0.36, 0.32, 0.36], (38, 0))],
+            ),
+            (
+                recipe_case("octagon", ROAD_ROW),
+                &[([0.40, 1.22, 0.08], (38, 0))],
+            ),
+            (
+                recipe_case("route-east", ROAD_E_ROW),
+                &[([0.07, 0.92, 0.28], (34, 12))],
+            ),
+            (
+                recipe_case("route-west", ROAD_W_ROW),
+                &[([0.07, 0.92, 0.28], (34, 12))],
+            ),
+            (
+                recipe_case(
+                    "bus",
+                    r#"{ kind = "road_sign", plate = "diamond", symbol = "bus" }"#,
+                ),
+                &[([0.46, 1.57, 0.10], (22, 0))],
+            ),
+            (
+                recipe_case(
+                    "wiggle-small",
+                    r#"{ kind = "road_sign", plate = "diamond", symbol = "wiggle" }"#,
+                ),
+                &[([0.22, 0.58, 0.03], (29, 0))],
+            ),
+            (
+                recipe_case(
+                    "wiggle",
+                    r#"{ kind = "road_sign", plate = "diamond", symbol = "wiggle" }"#,
+                ),
+                &[([0.36, 1.10, 0.10], (33, 0))],
+            ),
+            (
+                recipe_case(
+                    "no-entry",
+                    r#"{ kind = "road_sign", plate = "circle", symbol = "no_entry" }"#,
+                ),
+                &[([0.30, 0.80, 0.04], (150, 0))],
+            ),
+            (
+                recipe_case(
+                    "shield",
+                    r#"{ kind = "road_sign", plate = "shield", symbol = "number" }"#,
+                ),
+                &[([0.54, 1.22, 0.09], (73, 0))],
+            ),
+            (
+                recipe_case(
+                    "dome",
+                    r#"{ kind = "road_sign", plate = "dome", symbol = "number" }"#,
+                ),
+                &[([0.36, 1.22, 0.09], (47, 0))],
+            ),
+            (
+                recipe_case(
+                    "route-marker",
+                    r#"{ kind = "road_sign", plate = "route_marker", symbol = "number" }"#,
+                ),
+                &[([0.48, 1.22, 0.09], (130, 0))],
+            ),
+            (
+                recipe_case(
+                    "merge",
+                    r#"{ kind = "road_sign", plate = "diamond", symbol = "merge" }"#,
+                ),
+                &[([0.42, 1.14, 0.06], (29, 0))],
+            ),
+            (
+                recipe_case(
+                    "no-uturn",
+                    r#"{ kind = "road_sign", plate = "circle", symbol = "no_uturn" }"#,
+                ),
+                &[([0.46, 1.24, 0.08], (56, 0))],
+            ),
+            (
+                recipe_case(
+                    "turn-right",
+                    r#"{ kind = "road_sign", plate = "square", symbol = "turn_right" }"#,
+                ),
+                &[([0.22, 0.58, 0.03], (32, 0))],
+            ),
+            (
+                recipe_case(
+                    "bend-left",
+                    r#"{ kind = "road_sign", plate = "diamond", symbol = "bend_left" }"#,
+                ),
+                &[([0.36, 1.10, 0.10], (11, 0))],
+            ),
+        ];
+        check_rows::<Signboard>(
+            &cases,
             CheckOpts {
                 fit: Signboard::FIT,
                 closed_solids: true,
@@ -2460,8 +2367,8 @@ mod tests {
         }
         assert_eq!(
             glowing,
-            [12, 9 * 12],
-            "a board and nine figures, six sides each"
+            [12, 9 * 2],
+            "a board's six sides and nine painted figures"
         );
     }
 
@@ -2550,13 +2457,13 @@ mod tests {
             ),
             (
                 "road_sign_no_entry",
-                r#"{ kind = "road_sign", plate = "square", symbol = "no_entry" }"#,
+                r#"{ kind = "road_sign", plate = "circle", symbol = "no_entry" }"#,
                 [0.30f32, 0.80, 0.1],
                 budget(150, 0),
             ),
             (
                 "road_sign_no_uturn",
-                r#"{ kind = "road_sign", plate = "square", symbol = "no_uturn" }"#,
+                r#"{ kind = "road_sign", plate = "circle", symbol = "no_uturn" }"#,
                 [0.30f32, 0.80, 0.1],
                 budget(56, 0),
             ),
@@ -2623,22 +2530,38 @@ mod tests {
         );
     }
 
-    /// The slash lies proud of the arrow it crosses, so the two cannot z-fight.
+    /// The slash is painted after the arrow it crosses, so it lies over it.
     #[test]
     fn the_no_uturn_slash_lies_over_the_arrow() {
         let mesh = build_row(
             Signboard::NAME,
-            toml_row(r#"{ kind = "road_sign", plate = "square", symbol = "no_uturn" }"#),
+            toml_row(r#"{ kind = "road_sign", plate = "circle", symbol = "no_uturn" }"#),
             &site([0.30f32, 0.80, 0.1], budget(56, 0)),
         )
         .expect("no U-turn sign builds");
-        let front = |colour| {
-            corners_in(&mesh, colour)
+        let last = |colour: Colour| {
+            mesh.corner_colours
                 .iter()
-                .map(|p| p[2])
-                .fold(f32::MIN, f32::max)
+                .rposition(|c| c[0] == colour.0)
+                .expect("that colour is drawn")
         };
-        assert!(front(swatch::RED) > front(swatch::BLACK));
+        assert!(last(swatch::RED) > last(swatch::BLACK));
+    }
+
+    /// A pictogram is paint: the sign draws it as decals, not as solids.
+    #[test]
+    fn a_road_signs_pictogram_is_decals_on_the_plate() {
+        let size = [0.54f32, 1.22, 0.09];
+        let row = r#"{ kind = "road_sign", plate = "shield", symbol = "number" }"#;
+        let mesh = row_mesh::<Signboard>(row, size, 0, budget(73, 0));
+        let faces = mesh.triangles.len() - mesh.decals;
+        assert!(mesh.decals > 0);
+        for colour in [swatch::RED, swatch::DARK_BLUE] {
+            let all = mesh.corner_colours.iter().enumerate();
+            for (index, _) in all.filter(|(_, c)| c[0] == colour.0) {
+                assert!(index >= faces, "{colour:?} is a raised face");
+            }
+        }
     }
 
     #[test]

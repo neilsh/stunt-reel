@@ -1,6 +1,7 @@
 //! The mark boards (#3449).
 
-use super::Style;
+use super::{Style, paint_face};
+use crate::parts::mark::{On, rect};
 use crate::prelude::*;
 use crate::solid::{SideShading, ball};
 
@@ -86,27 +87,20 @@ const CHEVRON: [[f32; 2]; 6] = [
 /// Builds the tall navy board: the board first, then the orange mark on
 /// each face, front and back alternating so a small budget still spans the box.
 fn mark(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    add_plate(m, budget, bounds, &BOARD, [0.2, 0.8], NAVY);
+    add_plate(m, budget, bounds, &BOARD, [0.0, 1.0], NAVY);
     let orange = swatch::SIGNAL_ORANGE;
-    let faces: [[f32; 2]; 2] = [[0.76, 1.0], [0.0, 0.24]];
-    let placed = |outline: &[[f32; 2]], back: bool| -> Vec<[f32; 2]> {
-        if back {
-            mirrored(outline)
-        } else {
-            outline.to_vec()
-        }
-    };
-    for (i, z) in faces.iter().enumerate() {
-        let outline = placed(&TRIANGLE, i == 1);
-        add_plate(m, budget, bounds, &outline, *z, orange);
-    }
-    for (i, z) in faces.iter().enumerate() {
-        let outline = placed(&CHEVRON, i == 1);
-        add_plate(m, budget, bounds, &outline, *z, orange);
-    }
-    for (x, y) in [([0.22, 0.58], [0.12, 0.20]), ([0.22, 0.78], [0.24, 0.32])] {
-        for z in faces {
-            add_rect(m, budget, bounds, x, y, z, orange);
+    let bars = [
+        rect([0.22, 0.58], [0.12, 0.20]),
+        rect([0.22, 0.78], [0.24, 0.32]),
+    ];
+    for (on, back) in [(On::Front(1.0), false), (On::Back(0.0), true)] {
+        for outline in [&TRIANGLE[..], &CHEVRON[..], &bars[0][..], &bars[1][..]] {
+            let outline = if back {
+                mirrored(outline)
+            } else {
+                outline.to_vec()
+            };
+            paint_face(bounds, budget, m, on, &outline, orange, None);
         }
     }
     m.ground(GroundKind::Plain, |c| c == NAVY.0);
@@ -203,37 +197,23 @@ fn disc(centre: [f32; 2], radii: [f32; 2]) -> Vec<[f32; 2]> {
 /// Builds the mortar cut-out: bowl first, then the pestle reaching the
 /// top and a disc on each face reaching each `z` side, then bands and crosses.
 fn pharmacy(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    add_plate(m, budget, bounds, &BOWL, [0.3, 0.7], swatch::WHITE);
-    let faces: [[f32; 2]; 2] = [[0.66, 0.97], [0.03, 0.34]];
-    let disc_outline = disc([0.5, 0.32], [0.16, 0.15]);
-    for (i, z) in faces.iter().enumerate() {
-        let outline = if i == 1 {
-            mirrored(&disc_outline)
-        } else {
-            disc_outline.clone()
-        };
-        add_plate(m, budget, bounds, &outline, *z, swatch::GREEN);
-    }
+    add_plate(m, budget, bounds, &BOWL, [0.0, 1.0], swatch::WHITE);
     pestle(bounds, budget, m);
-    let band_z: [[f32; 2]; 2] = [[0.66, 0.80], [0.20, 0.34]];
-    for band in [&RIM_BAND, &FOOT_BAND] {
-        for (i, z) in band_z.iter().enumerate() {
-            let outline: Vec<[f32; 2]> = if i == 1 {
-                mirrored(band)
+    let disc_outline = disc([0.5, 0.32], [0.16, 0.15]);
+    for (on, back) in [(On::Front(1.0), false), (On::Back(0.0), true)] {
+        for (outline, colour) in [
+            (disc_outline.as_slice(), swatch::GREEN),
+            (&RIM_BAND[..], swatch::GREEN),
+            (&FOOT_BAND[..], swatch::GREEN),
+            (&CROSS[..], swatch::WHITE),
+        ] {
+            let outline = if back {
+                mirrored(outline)
             } else {
-                band.to_vec()
+                outline.to_vec()
             };
-            add_plate(m, budget, bounds, &outline, *z, swatch::GREEN);
+            paint_face(bounds, budget, m, on, &outline, colour, None);
         }
-    }
-    let cross_z: [[f32; 2]; 2] = [[0.93, 1.0], [0.0, 0.07]];
-    for (i, z) in cross_z.iter().enumerate() {
-        let outline: Vec<[f32; 2]> = if i == 1 {
-            mirrored(&CROSS)
-        } else {
-            CROSS.to_vec()
-        };
-        add_plate(m, budget, bounds, &outline, *z, swatch::WHITE);
     }
     // The green's level faces are paint, not grass.
     m.ground(GroundKind::Plain, |c| c == swatch::GREEN.0);
