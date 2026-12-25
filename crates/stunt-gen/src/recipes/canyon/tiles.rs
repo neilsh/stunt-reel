@@ -21,7 +21,7 @@ pub(super) struct Mass {
     pub(super) fold: f32,
     /// Whether its top stays [`TOP`] where it slopes, rather than wall rock.
     pub(super) capped: bool,
-    /// Whether its box-side coordinates stay on the side, and its side walls stay plain.
+    /// Whether its corners on a box side stay where written, and its side walls stay plain.
     pub(super) flush: bool,
 }
 
@@ -62,14 +62,13 @@ fn vertical(col: &Col) -> bool {
 
 /// A mass as the seed draws it: its walls, and the ring of its rim.
 pub(super) fn walls(b: Box3, mass: &Mass, rng: &mut Rng, model: &mut Model) -> Vec<[f32; 3]> {
-    let mut nudge = |[p, q]: [f32; 2]| {
-        [p, q].map(|v| {
+    // A corner on a side stays put both ways, so a lip can meet its wall without overlapping it.
+    let on_side = |v: f32| v.to_bits() == 0.0f32.to_bits() || v.to_bits() == 1.0f32.to_bits();
+    let mut nudge = |at: [f32; 2]| {
+        let held = mass.flush && at.into_iter().any(on_side);
+        at.map(|v| {
             let nudged = (v + rng.range(-JITTER, JITTER)).clamp(0.0, 1.0);
-            if mass.flush && (v.to_bits() == 0.0f32.to_bits() || v.to_bits() == 1.0f32.to_bits()) {
-                v
-            } else {
-                nudged
-            }
+            if held { v } else { nudged }
         })
     };
     let cols: Vec<Col> = mass

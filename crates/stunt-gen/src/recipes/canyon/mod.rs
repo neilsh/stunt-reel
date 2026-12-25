@@ -139,7 +139,6 @@ struct Rib([f32; 2], [f32; 2], [f32; 2], [f32; 2]);
 
 /// One piece of a tile, in shares of its box.
 #[derive(Clone, Copy, Debug)]
-#[expect(variant_size_differences, reason = "a few dozen static tables")]
 enum Piece {
     /// A flat-topped rock mass through its cuts, from the lowest `q` to the highest.
     Mesa(&'static [Cut]),
@@ -155,7 +154,7 @@ enum Piece {
     /// Level water inside these corners, each `[p, q]`, at the water's height.
     Water(&'static [[f32; 2]]),
     /// A vertical rock wall along the segment, facing the third value's plan direction.
-    Lip([f32; 2], [f32; 2], [f32; 2]),
+    Lip([[f32; 2]; 2], [[f32; 2]; 2], [f32; 2]),
     /// Fallen stones, one per entry.
     Stones(&'static [Stone]),
     /// A hexahedron from points `[p, q, h]`: bottom four, then top four.
@@ -348,7 +347,11 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             Piece::Mass(tiles::POOL_NORTH),
             Piece::Mass(tiles::POOL_SOUTH),
             Piece::Water(&[[1.00, 0.65], [0.70, 0.70], [0.70, 0.45], [1.00, 0.45]]),
-            Piece::Lip([1.00, 0.50], [1.00, 0.65], [1.0, 0.0]),
+            Piece::Lip(
+                [[1.00, 0.50], [1.00, 0.65]],
+                [[1.00, 0.50], [1.00, 0.65]],
+                [1.0, 0.0],
+            ),
             Piece::Stones(&[
                 Stone {
                     at: [0.28, 0.42],
@@ -440,9 +443,21 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             Piece::Mass(tiles::GORGE_SW),
             Piece::Mass(tiles::GORGE_SE),
             Piece::Water(&tiles::GORGE_WATER),
-            Piece::Lip([0.22, 1.00], [0.78, 1.00], [0.0, 1.0]),
-            Piece::Lip([0.00, 0.35], [0.00, 0.70], [-1.0, 0.0]),
-            Piece::Lip([1.00, 0.35], [1.00, 0.70], [1.0, 0.0]),
+            Piece::Lip(
+                [[0.22, 1.00], [0.76, 1.00]],
+                [[0.1904, 1.00], [0.7896, 1.00]],
+                [0.0, 1.0],
+            ),
+            Piece::Lip(
+                [[0.00, 0.35], [0.00, 0.65]],
+                [[0.00, 0.313], [0.00, 0.687]],
+                [-1.0, 0.0],
+            ),
+            Piece::Lip(
+                [[1.00, 0.38], [1.00, 0.65]],
+                [[1.00, 0.343], [1.00, 0.687]],
+                [1.0, 0.0],
+            ),
             Piece::Dam,
         ],
         Kind::GorgePool => &[
@@ -451,17 +466,37 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             Piece::Mass(tiles::GORGE_SW),
             Piece::Mass(tiles::GORGE_SE),
             Piece::Water(&tiles::GORGE_WATER),
-            Piece::Lip([0.22, 1.00], [0.78, 1.00], [0.0, 1.0]),
-            Piece::Lip([0.00, 0.35], [0.00, 0.70], [-1.0, 0.0]),
-            Piece::Lip([1.00, 0.35], [1.00, 0.70], [1.0, 0.0]),
-            Piece::Lip([0.28, 0.27], [0.72, 0.27], [0.0, -1.0]),
+            Piece::Lip(
+                [[0.22, 1.00], [0.76, 1.00]],
+                [[0.1904, 1.00], [0.7896, 1.00]],
+                [0.0, 1.0],
+            ),
+            Piece::Lip(
+                [[0.00, 0.35], [0.00, 0.65]],
+                [[0.00, 0.313], [0.00, 0.687]],
+                [-1.0, 0.0],
+            ),
+            Piece::Lip(
+                [[1.00, 0.38], [1.00, 0.65]],
+                [[1.00, 0.343], [1.00, 0.687]],
+                [1.0, 0.0],
+            ),
+            Piece::Lip(
+                [[0.28, 0.27], [0.72, 0.27]],
+                [[0.28, 0.27], [0.72, 0.27]],
+                [0.0, -1.0],
+            ),
         ],
         Kind::EdgePool => &[
             Piece::Mass(tiles::EDGE_NORTH),
             Piece::Mass(tiles::EDGE_SOUTH),
             Piece::Mass(tiles::EDGE_SADDLE),
             Piece::Water(&[[0.00, 0.40], [0.50, 0.40], [0.50, 0.62], [0.00, 0.62]]),
-            Piece::Lip([0.00, 0.40], [0.00, 0.62], [-1.0, 0.0]),
+            Piece::Lip(
+                [[0.00, 0.40], [0.00, 0.60]],
+                [[0.00, 0.4148], [0.00, 0.60]],
+                [-1.0, 0.0],
+            ),
         ],
         Kind::Inlet => &[
             Piece::Mass(tiles::INLET_WEST),
@@ -473,7 +508,11 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
                 [0.50, 0.58],
                 [0.35, 0.30],
             ]),
-            Piece::Lip([0.25, 0.00], [0.75, 0.00], [0.0, -1.0]),
+            Piece::Lip(
+                [[0.25, 0.00], [0.75, 0.00]],
+                [[0.213, 0.00], [0.787, 0.00]],
+                [0.0, -1.0],
+            ),
         ],
         Kind::PoolBasin => &[
             Piece::Mass(tiles::BASIN_WEST),
@@ -566,7 +605,7 @@ impl Piece {
             Self::Pan(ring) => tiles::pan(b, ring),
             Self::Spur => hills::spur(b, rng),
             Self::Water(ring) => features::water(b, ring),
-            Self::Lip(a, c, dir) => features::lip(b, a, c, dir, rng),
+            Self::Lip(foot, top, dir) => features::lip(b, foot, top, dir, rng),
             Self::Stones(stones) => features::stones(b, stones, rng),
             Self::Block(pts) => roads::block_piece(b, &pts, rng),
             Self::Road(pr, qr, h) => roads::road(b, pr, qr, h),

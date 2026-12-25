@@ -68,16 +68,22 @@ pub(super) fn water(b: Box3, ring: &[[f32; 2]]) -> Model {
     model
 }
 
-/// A vertical rock wall from the ground to [`WATER_TOP`] along `a` to `b`, each `[p, q]`,
-/// facing the plan direction `dir`.
-pub(super) fn lip(b: Box3, a: [f32; 2], c: [f32; 2], dir: [f32; 2], rng: &mut Rng) -> Model {
+/// A vertical rock wall from the ground to [`WATER_TOP`], its foot along `foot` and its top
+/// along `top`, each two `[p, q]`, facing the plan direction `dir`.
+pub(super) fn lip(
+    b: Box3,
+    foot: [[f32; 2]; 2],
+    top: [[f32; 2]; 2],
+    dir: [f32; 2],
+    rng: &mut Rng,
+) -> Model {
     let mut model = Model::new();
-    let low = |[p, q]: [f32; 2]| point(b, p, q, 0.0);
-    let high = |[p, q]: [f32; 2]| point(b, p, q, WATER_TOP);
+    let [a, c] = foot.map(|[p, q]| point(b, p, q, 0.0));
+    let [top_a, top_c] = top.map(|[p, q]| point(b, p, q, WATER_TOP));
     // `+p` is `-x` and `+q` is `+z`.
     let out = [-dir[0], 0.0, dir[1]];
-    rock([low(a), low(c), high(c)], out, 0.0, rng, &mut model);
-    rock([low(a), high(c), high(a)], out, 0.0, rng, &mut model);
+    rock([a, c, top_c], out, 0.0, rng, &mut model);
+    rock([a, top_c, top_a], out, 0.0, rng, &mut model);
     model
 }
 
