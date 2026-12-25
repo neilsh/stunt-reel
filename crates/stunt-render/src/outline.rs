@@ -418,8 +418,8 @@ pub(crate) fn shared_corners(
 /// (0 past its end), and a line corner its edge end's.
 ///
 /// The outline is every edge exactly one of the node's filled triangles uses ([`outlines`]), where
-/// a look that [`outlines_all`] of an authored shape takes its [`shared_corners`] as one, as a
-/// one-pixel screen line whose ends take the colours of the edge's vertices. A polygon's
+/// a look that [`outlines_all`] of an authored shape takes the [`shared_corners`] of its
+/// triangles with no shape word as one, as a one-pixel screen line whose ends take the colours of the edge's vertices. A polygon's
 /// own fan diagonals are used twice, and so is an edge between two coplanar polygons of
 /// one colour when the decoder has welded their vertices (`tessellate.rs` welds by position,
 /// normal, colour and flags), so neither is outlined. Triangles of line

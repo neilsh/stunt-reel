@@ -54,7 +54,7 @@ A decal of an authored mesh (`OpenModelMesh::decals`) stands `LIFT`, 2 mm, off i
 _Source: [a mesh decal exactly on a floor cut into other triangles](../../../work/2026-12/3521_mesh-decals/journal.md#2026-12-25-a-mesh-decal-exactly-on-a-floor-cut-into-other-triangles), [outlines on inside edges, and the lift](../../../work/2026-12/3593_open-model-broken-marks/journal.md#2026-12-25-outlines-on-inside-edges-and-the-lift)._
 
 An open model's triangles each own their three corners, where the game's decoder shares a polygon's, so an outline found by vertex number runs along each diagonal of a flat wall, and in a look that outlines every polygon that line can show through a mark over it.
-Those looks therefore match an authored triangle's corners by exact place and look, and normal to a thousandth, before finding boundary edges (`shared_corners` in `outline.rs`).
+Those looks therefore match an authored triangle's corners by exact place and look, and normal to a thousandth, before finding boundary edges (`shared_corners` in `outline.rs`); an actor's smooth-shaded triangles, whose corners are lit one by one, are left out and keep their diagonals.
 
 _Source: [outlines on inside edges, and the lift](../../../work/2026-12/3593_open-model-broken-marks/journal.md#2026-12-25-outlines-on-inside-edges-and-the-lift)._
 
