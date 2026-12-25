@@ -1,5 +1,6 @@
 //! The complex landmarks: the Pentagon, the Taj Mahal and Tower Bridge.
 
+use crate::parts::mark::{On, mark};
 use core::f32::consts::TAU;
 
 use crate::parts::bands::paint;
@@ -57,7 +58,7 @@ fn closed_loop(b: Box3, points: &[[f32; 2]], y: f32) -> Vec<[f32; 3]> {
 /// courts between them, joined by radial corridors, round a pentagonal courtyard with a
 /// small central plaza; Indiana limestone walls under flat slate-grey roofs.
 pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
-    add_outline_tier(
+    let base = add_outline_tier(
         m,
         budget,
         b,
@@ -87,18 +88,14 @@ pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
         add(m, budget, strip(&top_outer, &top_inner), SLATE);
     }
-    add_outline_tier(
-        m,
-        budget,
-        b,
-        &pent(0.49),
-        [0.08, 0.10],
-        [1.0, 1.0],
-        swatch::GRASS.lighter(0.1),
-    );
-    add_outline_tier(m, budget, b, &pent(0.12), [0.10, 0.13], [1.0, 1.0], PLAZA);
+    // The courtyard's lawn and the plaza at its middle, painted on the base.
+    let lawn = swatch::GRASS.lighter(0.1);
+    if base {
+        mark(b, On::Top(0.08), 0.004, &pent(0.49), lawn).lay(m, budget);
+        mark(b, On::Top(0.08), 0.004, &pent(0.12), PLAZA).lay(m, budget);
+    }
     m.ground(GroundKind::Grass, |c| {
-        c == swatch::GRASS.darker(0.1).0 || c == swatch::GRASS.lighter(0.1).0
+        c == swatch::GRASS.darker(0.1).0 || c == lawn.0
     })
     .ground(GroundKind::Tarmac, |c| c == PLAZA.0);
     // Five radial corridors on the vertex directions, widened by ±0.02 shares across.
@@ -131,22 +128,6 @@ pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Adds a dark pointed-arch panel: the `[x, y]` share profile `profile` extruded along `z`
-/// over the share range `z`, just proud of an iwan's `±z` face, when `budget` can pay.
-fn add_arch_z(m: &mut Model, budget: &mut Budget, b: Box3, profile: &[[f32; 2]], z: [f32; 2]) {
-    if let Some(solid) = Solid::plate(b, Axis::Z, profile, z) {
-        add(m, budget, solid, ARCH_DARK);
-    }
-}
-
-/// Adds a dark pointed-arch panel: the `[y, z]` share profile `profile` extruded along `x`
-/// over the share range `x`, just proud of an iwan's `±x` face, when `budget` can pay.
-fn add_arch_x(m: &mut Model, budget: &mut Budget, b: Box3, profile: &[[f32; 2]], x: [f32; 2]) {
-    if let Some(solid) = Solid::plate(b, Axis::X, profile, x) {
-        add(m, budget, solid, ARCH_DARK);
-    }
-}
-
 /// The Taj Mahal in `b`: a white marble mausoleum on a square plinth, its square body with
 /// chamfered corners carrying a bulbous central dome on a drum between four small domed
 /// chhatris, a tall pointed arch (iwan) in the middle of each face, and a slender minaret at
@@ -156,19 +137,19 @@ pub(super) fn taj_mahal(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.20, 0.0, 0.0],
-        [0.80, 0.06, 1.0],
+        [0.20, 0.0, 0.011],
+        [0.80, 0.06, 0.989],
         MARBLE.darker(0.06),
     );
     let body: [[f32; 2]; 8] = [
-        [0.39, 0.14],
-        [0.61, 0.14],
-        [0.68, 0.24],
-        [0.68, 0.76],
-        [0.61, 0.86],
-        [0.39, 0.86],
-        [0.32, 0.76],
-        [0.32, 0.24],
+        [0.39, 0.148],
+        [0.61, 0.148],
+        [0.68, 0.246],
+        [0.68, 0.754],
+        [0.61, 0.852],
+        [0.39, 0.852],
+        [0.32, 0.754],
+        [0.32, 0.246],
     ];
     add_outline_tier(m, budget, b, &body, [0.06, 0.50], [1.0, 1.0], MARBLE);
     add_outline_tier(
@@ -202,7 +183,7 @@ pub(super) fn taj_mahal(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::GOLD,
     );
     // A slender minaret at each plinth corner.
-    for at in [[0.22, 0.04], [0.78, 0.04], [0.22, 0.96], [0.78, 0.96]] {
+    for at in [[0.22, 0.05], [0.78, 0.05], [0.22, 0.95], [0.78, 0.95]] {
         add(
             m,
             budget,
@@ -223,41 +204,47 @@ pub(super) fn taj_mahal(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
     // The protruding iwan slabs in the middle of each face.
+    let mut iwans = true;
     for (lo, hi) in [
-        ([0.40, 0.06, 0.10], [0.60, 0.52, 0.14]),
-        ([0.40, 0.06, 0.86], [0.60, 0.52, 0.90]),
-        ([0.29, 0.06, 0.40], [0.32, 0.52, 0.60]),
-        ([0.68, 0.06, 0.40], [0.71, 0.52, 0.60]),
+        ([0.40, 0.06, 0.109], [0.60, 0.52, 0.148]),
+        ([0.40, 0.06, 0.852], [0.60, 0.52, 0.891]),
+        ([0.29, 0.06, 0.402], [0.32, 0.52, 0.598]),
+        ([0.68, 0.06, 0.402], [0.71, 0.52, 0.598]),
     ] {
-        add_box(m, budget, b, lo, hi, MARBLE.darker(0.02));
+        iwans &= add_box(m, budget, b, lo, hi, MARBLE.darker(0.02));
     }
-    // The dark pointed arches on the iwan faces.
-    let arch_z: [[f32; 2]; 5] = [
-        [0.43, 0.06],
-        [0.57, 0.06],
-        [0.57, 0.30],
-        [0.50, 0.46],
-        [0.43, 0.30],
-    ];
-    add_arch_z(m, budget, b, &arch_z, [0.90, 0.904]);
-    add_arch_z(m, budget, b, &arch_z, [0.096, 0.10]);
-    let arch_x: [[f32; 2]; 5] = [
-        [0.06, 0.45],
-        [0.06, 0.55],
-        [0.30, 0.55],
-        [0.46, 0.50],
-        [0.30, 0.45],
-    ];
-    add_arch_x(m, budget, b, &arch_x, [0.286, 0.29]);
-    add_arch_x(m, budget, b, &arch_x, [0.71, 0.714]);
+    if iwans {
+        // The dark pointed arches, painted on the iwan faces.
+        let arch = [
+            [0.43, 0.06],
+            [0.57, 0.06],
+            [0.57, 0.30],
+            [0.50, 0.46],
+            [0.43, 0.30],
+        ];
+        for side in [On::Front(0.891), On::Back(0.109)] {
+            mark(b, side, 0.004, &arch, ARCH_DARK).lay(m, budget);
+        }
+        // The narrower arches of the two side iwans, as `[z, y]` shares.
+        let arch = [
+            [0.451, 0.06],
+            [0.549, 0.06],
+            [0.549, 0.30],
+            [0.50, 0.46],
+            [0.451, 0.30],
+        ];
+        for side in [On::Left(0.29), On::Right(0.71)] {
+            mark(b, side, 0.004, &arch, ARCH_DARK).lay(m, budget);
+        }
+    }
     // The four small domed chhatris round the drum.
-    for [x, z] in [[0.38, 0.24], [0.62, 0.24], [0.38, 0.76], [0.62, 0.76]] {
+    for [x, z] in [[0.38, 0.246], [0.62, 0.246], [0.38, 0.754], [0.62, 0.754]] {
         add_box(
             m,
             budget,
             b,
-            [x - 0.03, 0.53, z - 0.045],
-            [x + 0.03, 0.60, z + 0.045],
+            [x - 0.03, 0.53, z - 0.044],
+            [x + 0.03, 0.60, z + 0.044],
             MARBLE,
         );
         add(
@@ -269,14 +256,14 @@ pub(super) fn taj_mahal(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     // The flanking sandstone halls with their marble domes.
     for (x_centre, lo, hi) in [
-        (0.09, [0.0, 0.0, 0.20], [0.18, 0.22, 0.80]),
-        (0.91, [0.82, 0.0, 0.20], [1.0, 0.22, 0.80]),
+        (0.09, [0.0, 0.0, 0.206], [0.18, 0.22, 0.794]),
+        (0.91, [0.82, 0.0, 0.206], [1.0, 0.22, 0.794]),
     ] {
         add_box(m, budget, b, lo, hi, SANDSTONE);
         for (z, y, r) in [
-            (0.35, [0.22, 0.30], 0.55),
+            (0.353, [0.22, 0.30], 0.55),
             (0.50, [0.22, 0.32], 0.65),
-            (0.65, [0.22, 0.30], 0.55),
+            (0.647, [0.22, 0.30], 0.55),
         ] {
             add(m, budget, upright(b, [x_centre, z], y, r, 0.70, 6), MARBLE);
         }

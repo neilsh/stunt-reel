@@ -1,5 +1,6 @@
 //! The models of the structure landmark kinds (#2804): arch, gate, pyramids and a donut shop.
 
+use crate::parts::mark::{On, mark, rect};
 use std::f32::consts::{PI, TAU};
 
 use crate::prelude::*;
@@ -66,7 +67,15 @@ pub(super) fn arc_de_triomphe(b: Box3, budget: &mut Budget, m: &mut Model) {
     let depth = 0.97 * b.length();
     let height = b.height();
     // Paving, then the piers with a lower arch through each.
-    add_box(m, budget, b, [0.0; 3], [1.0, 0.012, 1.0], swatch::GREY);
+    // The paving stops just inside the piers' outer walls, so no two share a plane.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.001, 0.0, 0.0],
+        [0.999, 0.012, 1.0],
+        swatch::GREY,
+    );
     m.ground(GroundKind::Tarmac, |c| c == swatch::GREY.0);
     for centre in [PIER / 2.0, 1.0 - PIER / 2.0] {
         if let Ok(pier) = Solid::arch_opening(
@@ -204,20 +213,20 @@ pub(super) fn giza_pyramid(b: Box3, cap: bool, granite: bool, budget: &mut Budge
 pub(super) fn randys_donuts(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(m, budget, b, [0.0; 3], [1.0, 0.02, 1.0], swatch::ASPHALT);
     m.ground(GroundKind::Tarmac, |c| c == swatch::ASPHALT.0);
-    add_box(
+    let walls = add_box(
         m,
         budget,
         b,
         [0.06, 0.02, 0.14],
-        [0.94, 0.40, 0.86],
+        [0.94, 0.408, 0.86],
         swatch::WALL,
     );
     add_box(
         m,
         budget,
         b,
-        [0.05, 0.40, 0.13],
-        [0.95, 0.43, 0.87],
+        [0.05, 0.408, 0.13],
+        [0.95, 0.439, 0.87],
         swatch::ROOF_WOOD,
     );
     // The donut, a torus in the x-y plane on a stub of a post.
@@ -225,11 +234,11 @@ pub(super) fn randys_donuts(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.47, 0.43, 0.46],
-        [0.53, 0.50, 0.54],
+        [0.47, 0.439, 0.46],
+        [0.53, 0.51, 0.54],
         swatch::ROOF_WOOD,
     );
-    if let Some(piece) = part(b, [0.28, 0.46, 0.427], [0.72, 0.98, 0.573]) {
+    if let Some(piece) = part(b, [0.28, 0.469, 0.427], [0.72, 1.0, 0.573]) {
         let path: Vec<_> = (0..16u8)
             .map(|u| {
                 let (s, c) = (TAU * f32::from(u) / 16.0).sin_cos();
@@ -247,42 +256,28 @@ pub(super) fn randys_donuts(b: Box3, budget: &mut Budget, m: &mut Model) {
         .unwrap_or_default();
         add(m, budget, donut.fit_box(piece), swatch::WOOD);
     }
-    // The glazed front under its awning, mullions and a door.
-    add_box(
-        m,
-        budget,
-        b,
-        [0.10, 0.06, 0.86],
-        [0.90, 0.30, 0.875],
-        swatch::GLASS,
-    );
-    for k in 0..5u8 {
-        let x = 0.10 + 0.2 * f32::from(k);
-        add_box(
-            m,
-            budget,
-            b,
-            [x - 0.008, 0.06, 0.875],
-            [x + 0.008, 0.30, 0.885],
-            swatch::WALL,
-        );
+    if walls {
+        // The glazed front under its awning, its mullions painted over the glass.
+        let front = rect([0.10, 0.90], [0.061, 0.306]);
+        mark(b, On::Front(0.86), 0.004, &front, swatch::GLASS).lay(m, budget);
+        for k in 0..5u8 {
+            let x = 0.10 + 0.2 * f32::from(k);
+            let mullion = rect([x - 0.008, x + 0.008], [0.061, 0.306]);
+            mark(b, On::Front(0.86), 0.004, &mullion, swatch::WALL).lay(m, budget);
+        }
     }
     add_taper(
         m,
         budget,
         b,
-        [0.04, 0.30, 0.86],
-        [0.96, 0.37, 0.99],
+        [0.04, 0.306, 0.86],
+        [0.96, 0.378, 0.99],
         [0.0, 0.0, 0.0, 0.92],
         swatch::ROOF_WOOD,
     );
-    // The takeaway window on the left side.
-    add_box(
-        m,
-        budget,
-        b,
-        [0.94, 0.12, 0.38],
-        [0.955, 0.28, 0.62],
-        swatch::GLASS,
-    );
+    if walls {
+        // The takeaway window on the right side.
+        let window = rect([0.38, 0.62], [0.122, 0.286]);
+        mark(b, On::Right(0.94), 0.004, &window, swatch::GLASS).lay(m, budget);
+    }
 }
