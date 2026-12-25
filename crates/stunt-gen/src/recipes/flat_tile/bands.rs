@@ -443,6 +443,32 @@ mod tests {
         assert!(checked > 0, "no inside row checked");
     }
 
+    /// The modern look draws grass and earth as ground.
+    #[test]
+    fn shore_land_and_pale_earth_are_marked_as_ground() {
+        for (id, colour, ground) in [
+            (0x0288, swatch::FOLIAGE, GroundKind::Grass),
+            (0x039D, swatch::OCHRE, GroundKind::Sand),
+        ] {
+            let (_, bounds, params) = rows()
+                .into_iter()
+                .find(|&(row, _, _)| row == id)
+                .expect("the row");
+            let mesh = draw(id, bounds, &params, FlatTile::FLOOR);
+            let table: Vec<_> = mesh.materials.slots().copied().collect();
+            let mut painted = 0;
+            for (i, corners) in mesh.corner_colours.iter().enumerate() {
+                if corners[0] != colour.0 {
+                    continue;
+                }
+                painted += 1;
+                let material = table.get(usize::from(mesh.material_slot(i)));
+                assert_eq!(material.map(|m| m.ground), Some(ground), "0x{id:04X}");
+            }
+            assert!(painted > 0, "0x{id:04X} paints none");
+        }
+    }
+
     #[test]
     fn inside_is_refused_where_it_cannot_be_drawn() {
         let base = rows()
