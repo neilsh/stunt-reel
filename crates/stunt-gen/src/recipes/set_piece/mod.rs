@@ -1,5 +1,5 @@
-//! Film-set and yard pieces (#2869, #3460), from movie cameras and a gallows to a mailbox, a gun
-//! on a bipod and a satellite; [`Kind`] lists them.
+//! Film-set and yard pieces (#2869, #3460), from movie cameras and a gallows to a mailbox, a
+//! sluice box and a satellite; [`Kind`] lists them.
 //!
 //! Each kind builds in the final box orientation and is stretched to its box.
 
@@ -10,7 +10,6 @@ use crate::solid::SideShading;
 
 mod basin;
 mod beams;
-mod bipod_gun;
 mod block;
 mod boombox;
 mod call_box;
@@ -24,6 +23,7 @@ mod lean_to;
 mod mailbox;
 mod pear;
 mod satellite;
+mod sluice_box;
 mod spotlight;
 
 /// The set-piece recipe.
@@ -54,8 +54,8 @@ pub enum Kind {
     Coffin,
     /// A film spotlight on a footed stand.
     Spotlight,
-    /// A long gun resting on a bipod.
-    BipodGun,
+    /// An old-west gold-mining sluice box on trestles.
+    SluiceBox,
     /// A hand pump over a stone basin.
     Basin,
     /// A domed stack of hay.
@@ -114,7 +114,7 @@ impl Recipe for SetPiece {
             Kind::CallBox => call_box::build(bounds, &mut budget, m),
             Kind::Coffin => coffin::build(bounds, &mut budget, m),
             Kind::Spotlight => spotlight::build(bounds, &mut budget, m),
-            Kind::BipodGun => bipod_gun::build(bounds, &mut budget, m),
+            Kind::SluiceBox => sluice_box::build(bounds, &mut budget, m),
             Kind::Basin => basin::build(bounds, &mut budget, m),
             Kind::Haystack => haystack::build(bounds, &mut budget, m),
             Kind::Beams => beams::build(bounds, &mut budget, m),
@@ -155,7 +155,7 @@ mod tests {
         ("call_box", r#"{ kind = "call_box" }"#),
         ("coffin", r#"{ kind = "coffin" }"#),
         ("spotlight", r#"{ kind = "spotlight" }"#),
-        ("bipod_gun", r#"{ kind = "bipod_gun" }"#),
+        ("sluice_box", r#"{ kind = "sluice_box" }"#),
         ("basin", r#"{ kind = "basin" }"#),
         ("haystack", r#"{ kind = "haystack" }"#),
         ("beams", r#"{ kind = "beams" }"#),
@@ -187,7 +187,7 @@ mod tests {
                 (48, 0),
                 (24, 0),
                 (324, 0),
-                (82, 0),
+                (77, 0),
                 (146, 0),
                 (38, 0),
                 (88, 0),
