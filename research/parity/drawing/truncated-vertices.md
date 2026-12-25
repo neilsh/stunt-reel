@@ -51,6 +51,11 @@ The limit: a tied polygon's corners slide to other depths than the untied facets
 
 _Source: [the hangar is a world prop and the band a decal on its wall](../../../work/2026-11/1100_land-617-hangar-decal/journal.md#2026-11-26-the-hangar-is-a-world-prop-and-the-band-a-decal-on-its-wall), [#1100's variant `3` as the renderer's own rule](../../../work/2026-11/1127_land-617-decal-fix/journal.md#2026-11-26-1100s-variant-3-as-the-renderers-own-rule)._
 
+A decal of an authored mesh (`OpenModelMesh::decals`) stands `LIFT`, 0.5 mm, off its face.
+`[Bounded Observation]`, one row's top view on lavapipe: exactly in the plane of a floor cut into other triangles, a stadium pitch lost the depth tie over part of itself in both looks.
+
+_Source: [a mesh decal exactly on a floor cut into other triangles](../../../work/2026-12/3521_mesh-decals/journal.md#2026-12-25-a-mesh-decal-exactly-on-a-floor-cut-into-other-triangles)._
+
 ## 4. Terrain
 
 Terrain in the world's base slice (every `MAP.BIN` patch drawn there; flat ground is drawn in its own slices) is the exception: `vs_terrain` moves its vertices only in x and y, to the same pixel, and `fs_terrain` (the modern and diagnostic looks' `fs_modern_terrain*` and `fs_diagnostic_terrain*` too, #1247) writes each fragment's depth from the patch's own plane, no farther than the ground plane's along the pixel's ray ([ADR 0059](../../../docs/adr/0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md); the limit below is why).

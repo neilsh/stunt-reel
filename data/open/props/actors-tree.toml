@@ -305,7 +305,6 @@ solid = true
 [[prop]]
 id = 0x0773
 solid = true
-generator = "tree:lowpoly:edge:light:thin:1.00:0.31:0.18"
 
 [[prop]]
 id = 0x0774
@@ -314,12 +313,10 @@ solid = true
 [[prop]]
 id = 0x0777
 solid = true
-generator = "tree:lowpoly:edge:light:thin:0.18:0.31:1.00"
 
 [[prop]]
 id = 0x077B
 solid = true
-generator = "tree:lowpoly:edge:light:thin:1.00:0.31:0.18"
 
 [[prop]]
 id = 0x077C
@@ -328,27 +325,22 @@ solid = true
 [[prop]]
 id = 0x077F
 solid = true
-generator = "tree:lowpoly:edge:light:thin:0.18:0.31:1.00"
 
 [[prop]]
 id = 0x0783
 solid = true
-generator = "tree:lowpoly:edge:light:diag:thin:1.00:0.31:1.00"
 
 [[prop]]
 id = 0x0787
 solid = true
-generator = "tree:lowpoly:edge:light:diag:thin:1.00:0.31:1.00"
 
 [[prop]]
 id = 0x078B
 solid = true
-generator = "tree:lowpoly:edge:light:anti:thin:1.00:0.31:1.00"
 
 [[prop]]
 id = 0x078F
 solid = true
-generator = "tree:lowpoly:edge:light:anti:thin:1.00:0.31:1.00"
 
 [[prop]]
 id = 0x07A1

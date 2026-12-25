@@ -1,11 +1,10 @@
 //! The drive-in cinema's generator: colours and layout are read by eye from pictures of the game
 //! shape; no geometry is taken from it.
 
-use super::marker::NAVY;
 use super::scenery_misc::{Part, table_mesh};
 use super::scenery_ship::orient;
 use super::{
-    OpenModelMesh, Paint, ROOF_RED, STEEL_RED, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE,
+    NAVY, OpenModelMesh, Paint, ROOF_RED, STEEL_RED, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE,
 };
 
 /// The drive-in's dark brown lot: the brick ramp's darkest levels.

@@ -3,7 +3,7 @@
 //! its side view shows them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
 use super::scenery_ship::{orient, prism, suffixes};
-use super::{HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK};
+use super::{OpenModelMesh, Paint, ROOF_DARK};
 
 /// One slab: its plan `[u, v]`, from `low` to `high`, its top scaled about the plan's centre.
 pub(super) struct Part(
@@ -15,91 +15,74 @@ pub(super) struct Part(
 );
 
 /// Generator names and their slabs.
-const TABLE: &[(&str, &[Part])] = &[
-    (
-        "scenery:blocks:scatter",
-        &[
-            Part(
-                &[[0.16, 0.05], [0.23, 0.05], [0.23, 0.1], [0.16, 0.1]],
-                0.0,
-                0.6,
-                1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[[0.33, 0.05], [0.4, 0.05], [0.4, 0.1], [0.33, 0.1]],
-                0.0,
-                0.6,
-                1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[[0.07, 0.33], [0.14, 0.33], [0.14, 0.38], [0.07, 0.38]],
-                0.0,
-                0.6,
-                1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[[0.24, 0.33], [0.31, 0.33], [0.31, 0.38], [0.24, 0.38]],
-                0.0,
-                0.6,
-                1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[[0.35, 0.33], [0.42, 0.33], [0.42, 0.38], [0.35, 0.38]],
-                0.0,
-                0.6,
-                1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[[0.35, 0.6], [0.42, 0.6], [0.42, 0.65], [0.35, 0.65]],
-                0.0,
-                0.6,
-                1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[[0.07, 0.9], [0.14, 0.9], [0.14, 0.95], [0.07, 0.95]],
-                0.0,
-                0.6,
-                1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[[0.24, 0.9], [0.31, 0.9], [0.31, 0.95], [0.24, 0.95]],
-                0.0,
-                0.6,
-                1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[[0.35, 0.9], [0.42, 0.9], [0.42, 0.95], [0.35, 0.95]],
-                0.0,
-                0.6,
-                1.0,
-                ROOF_DARK,
-            ),
-        ],
-    ),
-    (
-        "scenery:wire:diag",
-        &[Part(
-            &[
-                [0.004, 1.004],
-                [1.004, 0.004],
-                [0.996, -0.004],
-                [-0.004, 0.996],
-            ],
+const TABLE: &[(&str, &[Part])] = &[(
+    "scenery:blocks:scatter",
+    &[
+        Part(
+            &[[0.16, 0.05], [0.23, 0.05], [0.23, 0.1], [0.16, 0.1]],
             0.0,
+            0.6,
             1.0,
+            ROOF_DARK,
+        ),
+        Part(
+            &[[0.33, 0.05], [0.4, 0.05], [0.4, 0.1], [0.33, 0.1]],
+            0.0,
+            0.6,
             1.0,
-            HANGAR_OLIVE,
-        )],
-    ),
-];
+            ROOF_DARK,
+        ),
+        Part(
+            &[[0.07, 0.33], [0.14, 0.33], [0.14, 0.38], [0.07, 0.38]],
+            0.0,
+            0.6,
+            1.0,
+            ROOF_DARK,
+        ),
+        Part(
+            &[[0.24, 0.33], [0.31, 0.33], [0.31, 0.38], [0.24, 0.38]],
+            0.0,
+            0.6,
+            1.0,
+            ROOF_DARK,
+        ),
+        Part(
+            &[[0.35, 0.33], [0.42, 0.33], [0.42, 0.38], [0.35, 0.38]],
+            0.0,
+            0.6,
+            1.0,
+            ROOF_DARK,
+        ),
+        Part(
+            &[[0.35, 0.6], [0.42, 0.6], [0.42, 0.65], [0.35, 0.65]],
+            0.0,
+            0.6,
+            1.0,
+            ROOF_DARK,
+        ),
+        Part(
+            &[[0.07, 0.9], [0.14, 0.9], [0.14, 0.95], [0.07, 0.95]],
+            0.0,
+            0.6,
+            1.0,
+            ROOF_DARK,
+        ),
+        Part(
+            &[[0.24, 0.9], [0.31, 0.9], [0.31, 0.95], [0.24, 0.95]],
+            0.0,
+            0.6,
+            1.0,
+            ROOF_DARK,
+        ),
+        Part(
+            &[[0.35, 0.9], [0.42, 0.9], [0.42, 0.95], [0.35, 0.95]],
+            0.0,
+            0.6,
+            1.0,
+            ROOF_DARK,
+        ),
+    ],
+)];
 
 /// The mesh for the one-off `name`, or `None` for another name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {

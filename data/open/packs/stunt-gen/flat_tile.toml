@@ -1010,7 +1010,7 @@ params = { kind = "bands", bands = ["khaki@36-108+132-180"], jag = 0 }
 id = 0x0795
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", bands = ["khaki@36-192"], jag = 1 }
+params = { kind = "bands", bands = ["khaki@36-192"], inside = "bottom_notch" }
 
 [[recipe]]
 id = 0x07B1
