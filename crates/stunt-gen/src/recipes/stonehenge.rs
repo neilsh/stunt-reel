@@ -221,12 +221,14 @@ fn fill(draw: impl Fn(Plan) -> Model, w: f32, l: f32) -> Model {
     // Two passes bring every row within the size rule.
     for _ in 0..2 {
         let Some(b) = stones.bounds() else { break };
-        for (i, (axis, side)) in [(0, w), (2, l)].into_iter().enumerate() {
-            let span = b.max()[axis] - b.min()[axis];
-            let laid = side * plan.grow[i];
-            let k = ((laid + side - span) / laid).max(0.5);
-            plan.grow[i] *= k;
-            plan.shift[i] = (plan.shift[i] - f32::midpoint(b.min()[axis], b.max()[axis])) * k;
+        let [x0, _, z0] = b.min();
+        let [x1, _, z1] = b.max();
+        let axes = plan.grow.iter_mut().zip(plan.shift.iter_mut());
+        for ((grow, shift), (lo, hi, side)) in axes.zip([(x0, x1, w), (z0, z1, l)]) {
+            let laid = side * *grow;
+            let k = ((laid + side - (hi - lo)) / laid).max(0.5);
+            *grow *= k;
+            *shift = (*shift - f32::midpoint(lo, hi)) * k;
         }
         stones = draw(plan);
     }
