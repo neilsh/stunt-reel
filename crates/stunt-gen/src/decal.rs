@@ -18,7 +18,8 @@ const FACING: f32 = 0.5;
 /// The least area of a decal fragment, in square metres.
 const MIN_AREA: f32 = 1e-6;
 /// How far each decal stands off its face, in metres: enough that rounding cannot sink it under
-/// a face cut into other triangles, too little to see.
+/// a face cut into other triangles (`research/parity/drawing/truncated-vertices.md` § 3), too
+/// little to see.
 const LIFT: f32 = 5e-4;
 
 /// What a solid that is a decal remembers of the face under it.
