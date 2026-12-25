@@ -4,6 +4,7 @@
 //! round bass port and a folded antenna along its top edge.
 
 use super::lofted;
+use crate::parts::mark::{On, mark, rect, roundel};
 use crate::prelude::*;
 use crate::solid::{Ends, Round, SideShading, circle, rod};
 
@@ -103,7 +104,22 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.02, 0.14],
     ];
     if let Some(plate) = Solid::plate(b, Axis::Z, &face, [0.90, 0.96]) {
-        m.try_add_solid(budget, plate, swatch::GREY.darker(0.08), Look::Flat);
+        // The face plate with the cassette window, its reels, the tuner strip and needle
+        // painted on its front face.
+        let mut front = Model::new();
+        front.add(plate, swatch::GREY.darker(0.08), Look::Flat);
+        let mut lay = |ring: &[[f32; 2]], colour: Colour| {
+            mark(b, On::Front(0.96), 0.01, ring, colour).lay(&mut front, &mut Budget(u32::MAX));
+        };
+        lay(&rect([0.38, 0.62], [0.21, 0.55]), CONE);
+        let reel_r = (0.08 * b.height()).min(0.045 * b.width());
+        for cx in [0.44f32, 0.56] {
+            let reel = roundel([cx, 0.38], [reel_r / b.width(), reel_r / b.height()]);
+            lay(&reel, swatch::GREY.lighter(0.25));
+        }
+        lay(&rect([0.375, 0.625], [0.60, 0.705]), CONE);
+        lay(&rect([0.505, 0.525], [0.615, 0.69]), swatch::SIGNAL_ORANGE);
+        m.try_add(budget, front);
     }
     handle(b, budget, m);
     // A chrome trim strip along the foot of the face and the back panel: these carry the
@@ -114,16 +130,26 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         CHROME,
         Look::Flat,
     );
-    m.try_add_solid(
-        budget,
+    // The grey back panel with the battery hatch, vent slots and bass port painted on it.
+    let mut back_panel = Model::new();
+    back_panel.add(
         slab(b, [0.05, 0.05, 0.008], [0.95, 0.75, 0.05]),
         swatch::GREY,
         Look::Flat,
     );
+    let mut lay_back = |ring: &[[f32; 2]]| {
+        mark(b, On::Back(0.008), 0.01, ring, CONE).lay(&mut back_panel, &mut Budget(u32::MAX));
+    };
+    lay_back(&rect([0.36, 0.64], [0.16, 0.46]));
+    for (y0, y1) in [(0.59f32, 0.63f32), (0.68, 0.72)] {
+        lay_back(&rect([0.13, 0.87], [y0, y1]));
+    }
+    let port_r = (0.13 * b.height()).min(0.07 * b.width());
+    let port = roundel([0.80, 0.32], [port_r / b.width(), port_r / b.height()]);
+    lay_back(&port);
+    m.try_add(budget, back_panel);
     end_grilles(b, budget, m);
     speakers(b, budget, m);
-    cassette(b, budget, m);
-    tuner(b, budget, m);
     top_controls(b, budget, m);
     back(b, budget, m);
 }
@@ -213,42 +239,6 @@ fn speakers(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Adds the dark cassette window between the speakers, with two pale reels.
-fn cassette(b: Box3, budget: &mut Budget, m: &mut Model) {
-    m.try_add_solid(
-        budget,
-        slab(b, [0.38, 0.21, 0.93], [0.62, 0.55, 0.97]),
-        CONE,
-        Look::Flat,
-    );
-    let r = (0.08 * b.height()).min(0.045 * b.width());
-    for cx in [0.44f32, 0.56] {
-        let reel = rod(
-            b.point_at([cx, 0.38, 0.955]),
-            b.point_at([cx, 0.38, 0.985]),
-            r,
-            6,
-        );
-        m.try_add_solid(budget, reel, swatch::GREY.lighter(0.25), Look::Flat);
-    }
-}
-
-/// Adds the tuner strip above the cassette window and its coloured needle.
-fn tuner(b: Box3, budget: &mut Budget, m: &mut Model) {
-    m.try_add_solid(
-        budget,
-        slab(b, [0.375, 0.60, 0.935], [0.625, 0.705, 0.965]),
-        CONE,
-        Look::Flat,
-    );
-    m.try_add_solid(
-        budget,
-        slab(b, [0.505, 0.615, 0.96], [0.525, 0.69, 0.978]),
-        swatch::SIGNAL_ORANGE,
-        Look::Flat,
-    );
-}
-
 /// Adds four piano keys along the body's top front and a round knob at each end of the top.
 fn top_controls(b: Box3, budget: &mut Budget, m: &mut Model) {
     for k in 0..4u8 {
@@ -276,31 +266,8 @@ fn top_controls(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Adds the black battery hatch, vent slots and round bass port on the grey back panel, then
-/// the telescopic antenna folded along its top edge.
+/// Adds the folded antenna along the back panel's top edge.
 fn back(b: Box3, budget: &mut Budget, m: &mut Model) {
-    m.try_add_solid(
-        budget,
-        slab(b, [0.36, 0.16, 0.000], [0.64, 0.46, 0.018]),
-        CONE,
-        Look::Flat,
-    );
-    for (y0, y1) in [(0.59f32, 0.63f32), (0.68, 0.72)] {
-        m.try_add_solid(
-            budget,
-            slab(b, [0.13, y0, 0.000], [0.87, y1, 0.014]),
-            CONE,
-            Look::Flat,
-        );
-    }
-    let port_r = (0.13 * b.height()).min(0.07 * b.width());
-    let port = rod(
-        b.point_at([0.80, 0.32, 0.002]),
-        b.point_at([0.80, 0.32, 0.022]),
-        port_r,
-        6,
-    );
-    m.try_add_solid(budget, port, CONE, Look::Flat);
     m.try_add_solid(
         budget,
         slab(b, [0.06, 0.71, 0.005], [0.14, 0.79, 0.05]),

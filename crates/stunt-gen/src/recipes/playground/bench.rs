@@ -3,6 +3,7 @@
 //! slatted benches; the beam runs along `z`.
 
 use super::Style;
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::taper_box;
 
@@ -48,32 +49,6 @@ fn add_beam(
     colour: Colour,
 ) {
     m.try_add_solid(budget, Solid::beam(a, b, across, half), colour, Look::Flat);
-}
-
-/// Extrudes a fractional `[x, y]` outline along `z` between fractional depths as a proud plate.
-fn add_plate_z(
-    m: &mut Model,
-    budget: &mut Budget,
-    bounds: Box3,
-    outline: &[[f32; 2]],
-    z0: f32,
-    z1: f32,
-    colour: Colour,
-) {
-    let [width, height, depth] = bounds.size();
-    let min = bounds.min();
-    let points: Vec<[f32; 2]> = outline
-        .iter()
-        .map(|&[fx, fy]| [fx.mul_add(width, min[0]), fy.mul_add(height, min[1])])
-        .collect();
-    let Ok(profile) = Profile::poly(&points) else {
-        return;
-    };
-    let lo = z0.mul_add(depth, min[2]);
-    let hi = z1.mul_add(depth, min[2]);
-    if let Ok(solid) = Solid::extrude(&profile, Axis::Z, lo..hi, Caps::Both) {
-        m.try_add_solid(budget, solid, colour, Look::Flat);
-    }
 }
 
 /// Adds an eight-sided prism along `z`, centred on `x` at half-width `rx` (a share of the
@@ -134,15 +109,19 @@ fn advert(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let frame = swatch::OCHRE;
 
     // The advert board first: a green back reaching the top and both sides, then a pale face
-    // plate embedded in it and standing proud of its front.
+    // plate embedded in it and standing proud of its front, carrying the cup pictogram painted
+    // on its front face.
     add_box(m, budget, at(0.0, 0.40, 0.0), at(1.0, 1.0, 0.12), frame);
+    let mut board = Model::new();
     add_box(
-        m,
-        budget,
+        &mut board,
+        &mut Budget(u32::MAX),
         at(0.07, 0.47, 0.09),
         at(0.93, 0.95, 0.17),
         swatch::WALL,
     );
+    pictogram(bounds, &mut board);
+    m.try_add(budget, board);
 
     // Two wide seat planks between the end frames: the rear one's back third is buried in the
     // board, the front one reaches the box front, and each end is buried in a frame leg.
@@ -186,71 +165,57 @@ fn advert(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
 
-    // The pictogram: proud plates on the board's front face, each buried a little in the face
-    // plate behind it. A tapered cup with a rim band and saucer, a C handle, two steam strokes.
+    // Paint all over, so no level face draws as water or lawn in the modern look.
+    m.ground(GroundKind::Plain, |_| true);
+}
+
+/// Paints the cup pictogram on the face plate's front face in `board`: a tapered cup with a rim
+/// band and saucer, a C handle and two steam strokes, none overlapping another mark.
+fn pictogram(bounds: Box3, board: &mut Model) {
+    let [width, height, depth] = bounds.size();
+    let mut lay = |ring: &[[f32; 2]], colour: Colour| {
+        mark(bounds, On::Front(0.17), 0.002, ring, colour).lay(board, &mut Budget(u32::MAX));
+    };
     // Cup: narrow at the foot, flaring to the rim.
-    add_plate_z(
-        m,
-        budget,
-        bounds,
+    lay(
         &[[0.41, 0.52], [0.59, 0.52], [0.63, 0.72], [0.37, 0.72]],
-        0.14,
-        0.22,
         swatch::RED,
     );
-    add_plate_z(
-        m,
-        budget,
-        bounds,
-        &[[0.35, 0.72], [0.65, 0.72], [0.65, 0.78], [0.35, 0.78]],
-        0.15,
-        0.23,
-        swatch::DARK_RED,
-    );
-    add_plate_z(
-        m,
-        budget,
-        bounds,
-        &[[0.33, 0.49], [0.67, 0.49], [0.67, 0.53], [0.33, 0.53]],
-        0.13,
-        0.21,
-        swatch::DARK_RED,
-    );
-    // Handle: a C of plate whose open side is buried in the cup's flank.
-    add_plate_z(
-        m,
-        budget,
-        bounds,
-        &[
-            [0.58, 0.70],
-            [0.71, 0.70],
-            [0.71, 0.56],
-            [0.58, 0.56],
-            [0.58, 0.61],
-            [0.66, 0.61],
-            [0.66, 0.65],
-            [0.58, 0.65],
-        ],
-        0.145,
-        0.22,
+    lay(&rect([0.35, 0.65], [0.72, 0.78]), swatch::DARK_RED);
+    // Saucer: the strip beside the cup's foot stays level with the cup, the rest sits below it.
+    lay(&rect([0.33, 0.67], [0.49, 0.52]), swatch::DARK_RED);
+    lay(&rect([0.33, 0.408], [0.52, 0.53]), swatch::DARK_RED);
+    lay(&rect([0.592, 0.67], [0.52, 0.53]), swatch::DARK_RED);
+    // Handle: three convex pieces of the C, their inner edges on the cup's flank (the cup's
+    // right edge runs from (0.59, 0.52) to (0.63, 0.72)), so none overlaps the cup.
+    lay(
+        &[[0.616, 0.65], [0.71, 0.65], [0.71, 0.70], [0.626, 0.70]],
         swatch::RED,
     );
-    // Two steam strokes, each one leaning square bar rising from inside the rim.
+    lay(&rect([0.66, 0.71], [0.61, 0.65]), swatch::RED);
+    lay(
+        &[[0.598, 0.56], [0.71, 0.56], [0.71, 0.61], [0.608, 0.61]],
+        swatch::RED,
+    );
+    // Two steam strokes rising from the rim band's top edge, each a leaning parallelogram.
     let steam_half = 0.008f32.min(width / 40.0).min(depth / 20.0);
-    for (x_bottom, x_top) in [(0.44f32, 0.41f32), (0.55, 0.58)] {
-        add_beam(
-            m,
-            budget,
-            at(x_bottom, 0.75, 0.185),
-            at(x_top, 0.93, 0.185),
-            [0.0, 0.0, 1.0],
-            steam_half,
+    for (x_bottom, x_top) in [(0.435f32, 0.41f32), (0.555, 0.58)] {
+        let (dx, dy) = ((x_top - x_bottom) * width, 0.15 * height);
+        let len = dx.hypot(dy).max(f32::EPSILON);
+        let (px, py) = (
+            -dy / len * steam_half / width,
+            dx / len * steam_half / height,
+        );
+        lay(
+            &[
+                [x_bottom + px, 0.78 + py],
+                [x_top + px, 0.93 + py],
+                [x_top - px, 0.93 - py],
+                [x_bottom - px, 0.78 - py],
+            ],
             swatch::GREY,
         );
     }
-
-    // Paint all over, so no level face draws as water or lawn in the modern look.
-    m.ground(GroundKind::Plain, |_| true);
 }
 
 /// The rustic bench: one raised eight-sided beam, its top the box top, on two braced posts over
@@ -520,21 +485,29 @@ mod tests {
     }
 
     #[test]
-    fn the_advert_cup_stands_on_the_boards_front_face() {
+    fn the_advert_cup_is_painted_on_the_boards_front_face() {
         let (style, size, budget) = STYLES[0];
         let mesh = build(style, size, budget);
         let cup = corners_in(&mesh, swatch::RED);
         assert!(!cup.is_empty(), "the cup pictogram");
         let depth = size[2];
+        // The face plate's front sits at 0.17 of the depth; the pictogram lies on it (plus a
+        // decal's lift), not proud of it.
+        let face_z = -depth / 2.0 + 0.17 * depth;
         for p in &cup {
             assert!(
-                p[2] > -depth / 2.0 + 0.12 * depth,
-                "cup corner behind the board face: {p:?}"
+                (p[2] - face_z).abs() < 0.0035,
+                "cup corner off the board face: {p:?}"
             );
         }
+        let steam = corners_in(&mesh, swatch::GREY);
         assert!(
-            cup.iter().any(|p| p[2] > -depth / 2.0 + 0.20 * depth),
-            "the cup stands proud of the board face"
+            steam.iter().any(|p| p[1] > 0.78 * size[1]),
+            "the steam strokes above the rim"
+        );
+        assert!(
+            steam.iter().all(|p| (p[2] - face_z).abs() < 0.0035),
+            "the steam lies on the board face"
         );
         let board = corners_in(&mesh, swatch::WALL);
         assert!(!board.is_empty(), "the pale face plate");

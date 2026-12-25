@@ -159,10 +159,7 @@ fn trotters(b: Box3, budget: &mut Budget, m: &mut Model) {
             b,
             x,
             6,
-            &[
-                s(z, 0.055, 0.102, hh * 0.066),
-                s(z, 0.001, 0.108, hh * 0.070),
-            ],
+            &[s(z, 0.055, 0.102, hh * 0.066), s(z, 0.0, 0.108, hh * 0.070)],
         );
         model.add(hoof, DARK, Look::Flat);
     }

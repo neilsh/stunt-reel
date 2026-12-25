@@ -319,7 +319,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     for x in [0.38f32, 0.62] {
         handle.add(
             rod(
-                b.point_at([x, CY, 0.015]),
+                b.point_at([x, CY, 0.026]),
                 b.point_at([x, CY, 0.10]),
                 0.028 * b.width(),
                 6,
@@ -330,8 +330,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     handle.add(
         rod(
-            b.point_at([0.38, CY, 0.015]),
-            b.point_at([0.62, CY, 0.015]),
+            b.point_at([0.38, CY, 0.026]),
+            b.point_at([0.62, CY, 0.026]),
             0.028 * b.width(),
             6,
         ),

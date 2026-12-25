@@ -1,6 +1,7 @@
 //! The mailbox on a post (#3460).
 
 use super::Style;
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
@@ -101,7 +102,8 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
             floor,
             spring,
             rise,
-            [0.0, 0.94],
+            // Its back end stands a hair inside the rear rim plate's, which is in another shade.
+            [0.001, 0.94],
             SideShading::Smooth,
         ),
         colour,
@@ -152,8 +154,9 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
         swatch::CHROME.darker(0.25),
         Look::Flat,
     );
-    m.try_add_solid(
-        budget,
+    // The silver door with the mail slot and hasp plate painted on its front.
+    let mut door = Model::new();
+    door.add(
         tunnel(
             b,
             half - 0.03,
@@ -166,6 +169,12 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
         swatch::CHROME,
         Look::Gouraud,
     );
+    let slot = rect([0.36, 0.64], [0.815, 0.84]);
+    mark(b, On::Front(0.985), 0.01, &slot, swatch::BLACK).lay(&mut door, &mut Budget(u32::MAX));
+    let hasp = rect([0.44, 0.56], [0.775, 0.825]);
+    mark(b, On::Front(0.985), 0.01, &hasp, swatch::CHROME.darker(0.2))
+        .lay(&mut door, &mut Budget(u32::MAX));
+    m.try_add(budget, door);
     // The pennant plate and its pivot boss on the box's `+x` side.
     m.try_add_solid(budget, pennant(b), swatch::RED, Look::Flat);
     m.try_add_solid(
@@ -237,7 +246,7 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
             crate::solid::ball(BallTier::Ring).fit_box(b.part(lo, hi).unwrap_or_else(Box3::unit));
         m.try_add_solid(budget, stone, swatch::GREY.darker(shade), Look::Flat);
     }
-    // Runners under the box, door hinges, mail slot and hasp plate.
+    // Runners under the box and door hinges.
     for x in [0.20f32, 0.73] {
         m.try_add_solid(
             budget,
@@ -254,18 +263,6 @@ pub(super) fn build(b: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    m.try_add_solid(
-        budget,
-        block(b, [0.36, 0.815, 0.975], [0.64, 0.84, 0.99]),
-        swatch::BLACK,
-        Look::Flat,
-    );
-    m.try_add_solid(
-        budget,
-        block(b, [0.44, 0.775, 0.978], [0.56, 0.825, 0.996]),
-        swatch::CHROME.darker(0.2),
-        Look::Flat,
-    );
     // The blue roof is paint, not water.
     m.ground(GroundKind::Plain, |_| true);
 }
