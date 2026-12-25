@@ -15,6 +15,7 @@ mod curve;
 mod link;
 mod patches;
 mod plan;
+mod plans;
 mod road;
 
 pub use bands::{Band, BandColour};
@@ -22,6 +23,7 @@ pub use curve::Curve;
 pub use link::Mouth;
 pub use patches::Layout;
 pub use plan::Style;
+pub use plans::{Outline, Plan};
 pub use road::End;
 
 /// The flat tile recipe.
@@ -61,6 +63,10 @@ pub enum Kind {
     Patches,
     /// A far view in thin lines: a broken diamond with thin arms.
     Roundabout,
+    /// A drawn plan: the town grid or the rail bed.
+    Plan,
+    /// A drawn outline: the pier-side plaza.
+    Footprint,
 }
 
 /// Extras of a flat tile.
@@ -122,6 +128,12 @@ pub struct Params {
     /// Which layout a `patches` tile draws.
     #[serde(default)]
     pub layout: Option<Layout>,
+    /// Which plan a `plan` tile draws.
+    #[serde(default)]
+    pub plan: Option<Plan>,
+    /// Which outline a `footprint` tile draws.
+    #[serde(default)]
+    pub outline: Option<Outline>,
 }
 
 impl Recipe for FlatTile {
@@ -231,6 +243,9 @@ impl Recipe for FlatTile {
                     m.push(patches::paint(bounds, layout));
                 }
             }
+            Kind::Plan | Kind::Footprint => {
+                m.push(plans::paint(bounds, p.plan, p.outline));
+            }
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
@@ -265,6 +280,12 @@ impl Recipe for FlatTile {
         if p.kind != Kind::Patches && p.layout.is_some() {
             return refuse("layout belongs to the patches kind");
         }
+        if p.kind != Kind::Plan && p.plan.is_some() {
+            return refuse("plan belongs to the plan kind");
+        }
+        if p.kind != Kind::Footprint && p.outline.is_some() {
+            return refuse("outline belongs to the footprint kind");
+        }
         if p.dash_count.is_some() && !(p.kind == Kind::Road && has(Feature::Dashes)) {
             return refuse("dash_count belongs to a dashes road");
         }
@@ -289,6 +310,8 @@ impl Recipe for FlatTile {
                 refuse("a curve takes lines and mirror only")
             }
             Kind::Patches if p.layout.is_none() => refuse("a patches tile names its layout"),
+            Kind::Plan if p.plan.is_none() => refuse("a plan tile names its plan"),
+            Kind::Footprint if p.outline.is_none() => refuse("a footprint tile names its outline"),
             Kind::Roundabout if p.features != [Feature::Lines] => {
                 refuse("a roundabout names lines for now")
             }
@@ -654,6 +677,8 @@ mod tests {
             style: None,
             curve: None,
             layout: None,
+            plan: None,
+            outline: None,
         }
     }
 
@@ -930,6 +955,33 @@ mod tests {
                     ..of(Kind::Patches)
                 },
                 toml: r#"{ kind = "patches", layout = "diagonal" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "rail-bed",
+                params: Params {
+                    plan: Some(Plan::RailBed),
+                    ..of(Kind::Plan)
+                },
+                toml: r#"{ kind = "plan", plan = "rail_bed" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "town-grid",
+                params: Params {
+                    plan: Some(Plan::TownGrid),
+                    ..of(Kind::Plan)
+                },
+                toml: r#"{ kind = "plan", plan = "town_grid" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "pool-steps",
+                params: Params {
+                    outline: Some(Outline::PoolSteps),
+                    ..of(Kind::Footprint)
+                },
+                toml: r#"{ kind = "footprint", outline = "pool_steps" }"#,
                 flat: true,
             },
         ];

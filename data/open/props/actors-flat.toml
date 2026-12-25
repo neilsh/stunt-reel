@@ -57,7 +57,6 @@ generator = "flat:footprint:notch:z"
 
 [[prop]]
 id = 0x02FD
-generator = "flat:footprint:step:pool:z"
 
 [[prop]]
 id = 0x02FE
@@ -447,7 +446,6 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06C7
-generator = "flat:plan:grey@18-27,0-1:grey@0-27,9-10:grey@33-42,9-10:grey@4-42,18-19:grey@4-48,27-28:grey@11-41,37-38:grey@3-19,40-41:grey@11-19,47-48:grey@0-1,9-28:grey@4-5,9-28:grey@11-12,9-38:grey@18-19,0-48:grey@26-27,0-38:grey@33-34,9-38:grey@41-42,9-28:grey@40-41,28-38:red@6-7,12-13*3+7:red@35-36,12-13:pale@9-10,13-14*3+7:pale@38-39,13-14:dark@7-8,15-16*3+7:dark@36-37,15-16:clay@9-10,16-17*3+7:clay@38-39,16-17:pale@6-7,20-21*3+7:pale@35-36,20-21:red@9-10,22-23*3+7:red@38-39,22-23:dark@6-7,24-25*3+7:dark@35-36,24-25:clay@8-9,25-26*3+7:clay@37-38,25-26:red@13-14,30-31*2+7:red@28-29,30-31*2+7:pale@16-17,31-32*2+7:pale@31-32,31-32*2+7:dark@14-15,33-34*2+7:dark@29-30,33-34*2+7:clay@16-17,35-36*2+7:clay@31-32,35-36*2+7:red@20-21,3-4:dark@23-24,2-3:pale@23-24,5-6:clay@20-21,7-8"
 
 [[prop]]
 id = 0x06C8
@@ -459,7 +457,6 @@ generator = "flat:plan:grass@0-48,0-48:path@24-25,0-24:path@0-48,23-26:path@p24,
 
 [[prop]]
 id = 0x06CD
-generator = "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3"
 
 [[prop]]
 id = 0x06CE

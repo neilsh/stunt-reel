@@ -143,6 +143,12 @@ yaw = 0
 params = { kind = "bands", base = "sea", bands = ["field@24-72"], jag = 11 }
 
 [[recipe]]
+id = 0x02FD                    # far pier-side plaza (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "footprint", outline = "pool_steps" }
+
+[[recipe]]
 id = 0x0324
 recipe = "flat_tile"
 yaw = 0
@@ -945,6 +951,24 @@ id = 0x064C
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x06C7                    # far town grid (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "plan", plan = "town_grid" }
+
+[[recipe]]
+id = 0x06CD                    # far rail bed, as 0x06D1 (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "plan", plan = "rail_bed" }
+
+[[recipe]]
+id = 0x06D1                    # rail bed (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "plan", plan = "rail_bed" }
 
 [[recipe]]
 id = 0x06D3

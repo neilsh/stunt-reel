@@ -218,7 +218,6 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06D1
-generator = "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3:rail@0-48,12-13:rail@0-48,35-36"
 
 [[prop]]
 id = 0x06D3
