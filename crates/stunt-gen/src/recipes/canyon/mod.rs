@@ -48,7 +48,7 @@ pub enum Kind {
     Hook,
     /// Two long shards side by side and a broad block across their end.
     Shards,
-    /// A hill spur: two tops on its near edge, falling to the ground behind.
+    /// A hill spur: two tops on its near edge, falling past a level bench to the ground.
     Spur,
     /// A ridge of two dark-capped mesas and a saddle, beside a dry floor.
     CleftRidge,
@@ -710,7 +710,7 @@ mod tests {
 
     #[test]
     fn pans_lie_flat() {
-        for kind in [Kind::Horseshoe, Kind::PlayaRing] {
+        for kind in [Kind::Horseshoe, Kind::PlayaRing, Kind::CleftRidge] {
             let site = Site {
                 size: TILE,
                 seed: 7,
@@ -731,6 +731,59 @@ mod tests {
                 heights.iter().all(|&y| y < 0.03 * TILE[1]),
                 "{kind:?}'s pan stands up: {heights:?}"
             );
+        }
+    }
+
+    #[test]
+    fn inlet_water_lies_level() {
+        let site = Site {
+            size: TILE,
+            seed: 7,
+            budget: 2000,
+        };
+        let mut m = Model::new();
+        Canyon::build(
+            &Params {
+                kind: Kind::PoolPoint,
+            },
+            &site,
+            &mut m,
+        );
+        let mesh = m.finish_with(TILE, FitMode::Exact);
+        let heights: Vec<f32> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, corners)| corners[0] == swatch::WATER.0)
+            .flat_map(|((tri, _), _)| tri.map(|c| c[1]))
+            .collect();
+        let first = heights.first().copied().expect("the inlet has water");
+        assert!(
+            heights.iter().all(|&y| (y - first).abs() < 1e-3),
+            "{heights:?}"
+        );
+    }
+
+    #[test]
+    fn flush_side_walls_stay_on_their_sides_and_straight() {
+        const SQUARE: Mass = Mass {
+            fold: 1.0,
+            capped: true,
+            flush: true,
+            cols: &[
+                tiles::Col([0.0, 0.0], [0.0, 0.0], 1.0),
+                tiles::Col([0.0, 1.0], [0.0, 1.0], 1.0),
+                tiles::Col([1.0, 1.0], [1.0, 1.0], 1.0),
+                tiles::Col([1.0, 0.0], [1.0, 0.0], 1.0),
+            ],
+        };
+        let b = Box3::from_size(TILE).expect("a valid box");
+        for seed in 0..20 {
+            let mut rng = Rng::new(seed, "rock");
+            let ring = tiles::walls(b, &SQUARE, &mut rng, &mut Model::new());
+            let want =
+                [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]].map(|[p, q]| point(b, p, q, 1.0));
+            assert_eq!(ring, want, "seed {seed}");
         }
     }
 
