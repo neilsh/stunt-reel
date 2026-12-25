@@ -69,6 +69,12 @@ pub use open_model_plane::{
     Nose, PROPELLER_OPERAND, PanelLines, Pilot, PlaneKind, PlaneSpec, Pose, Profile, Ramp, Rider,
     Tail, TailKind, Wing, WingPattern,
 };
+// The `plane` recipe trial (#3505) builds from the same placed parts.
+pub use open_model_plane::{
+    PROP_LEGS, PROP_WHEELS, Panel, Placed, PlacedCanopy, PlacedDome, PlacedEngine, PlacedRider,
+    PlacedTail, PlacedWing, RING_SIDES, Ring, WHEEL_RADIUS, fuselage_rings, place, stroke_quads,
+    text_width, wing_panels,
+};
 pub use open_model_sprites::{
     EXPLOSION_CELS, EXPLOSION_SHAPES, SMOKE_SHAPES, open_model_sprite_extent,
     open_model_sprite_shape, open_model_sprites,
