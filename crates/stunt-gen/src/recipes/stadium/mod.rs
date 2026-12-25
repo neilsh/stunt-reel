@@ -3065,10 +3065,9 @@ mod tests {
             let case = recipe_case("join", row);
             let mesh = exact_mesh(&case.params, &site(size, 2000));
             for axis in [0, 2] {
-                let along = mesh
-                    .triangles
-                    .iter()
-                    .flat_map(|(c, _)| c.iter().map(|p| p[axis]));
+                // Paint stands a hair off its face, and is not what the next piece meets.
+                let solids = &mesh.triangles[..mesh.triangles.len() - mesh.decals];
+                let along = solids.iter().flat_map(|(c, _)| c.iter().map(|p| p[axis]));
                 let (lo, hi) =
                     along.fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
                 assert!(
