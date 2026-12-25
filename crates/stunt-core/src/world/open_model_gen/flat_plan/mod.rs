@@ -506,7 +506,7 @@ fn quantise(v: f32) -> u32 {
     key
 }
 
-/// A seeded generator of fractions in `0..1`, hashed as `town_block` hashes its seed.
+/// A seeded generator of fractions in `0..1`.
 struct Seeded(u32);
 
 impl Seeded {

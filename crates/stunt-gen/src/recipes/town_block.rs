@@ -1550,6 +1550,61 @@ mod tests {
         );
     }
 
+    fn sparse(density: Density, features: &[Feature]) -> Params {
+        Params {
+            kind: Kind::Sparse,
+            density,
+            features: features.to_vec(),
+        }
+    }
+
+    /// Every committed row at its own box and budget keeps what a huge budget draws of its
+    /// walls: only parapets, roof details, window strips and chimneys may go.
+    #[test]
+    fn every_row_at_its_own_budget_keeps_its_footprint() {
+        #[rustfmt::skip]
+        let rows: [(u16, Params, u32, [f32; 3], u32, u32); 33] = [
+        (0x02C8, quilt(Density::Close), 0, [36.09, 12.00, 36.09], 52, 0),
+        (0x02C9, quilt(Density::Close), 0, [36.09, 12.00, 36.09], 88, 29),
+        (0x02CA, quilt(Density::Open), 1, [36.09, 16.00, 36.09], 44, 0),
+        (0x02CB, quilt(Density::Open), 1, [36.09, 16.00, 36.09], 69, 28),
+        (0x02CC, quilt(Density::Close), 5, [36.09, 16.00, 36.09], 44, 0),
+        (0x02CD, quilt(Density::Close), 5, [36.09, 16.00, 36.09], 74, 29),
+        (0x02D0, quilt(Density::Open), 3, [36.09, 24.00, 36.09], 42, 0),
+        (0x02D1, quilt(Density::Open), 3, [36.09, 24.00, 36.09], 73, 10),
+        (0x02D2, quilt(Density::Close), 6, [36.09, 28.00, 36.09], 46, 0),
+        (0x02D3, quilt(Density::Close), 6, [36.09, 28.00, 36.09], 68, 9),
+        (0x02D7, quilt(Density::Close), 3, [36.09, 3.00, 36.09], 40, 0),
+        (0x02D8, quilt(Density::Close), 3, [36.09, 4.00, 36.09], 121, 31),
+        (0x02D9, quilt(Density::Open), 2, [36.09, 3.00, 36.09], 20, 0),
+        (0x02DA, quilt(Density::Open), 2, [36.09, 4.00, 36.09], 42, 166),
+        (0x02DB, quilt(Density::Open), 4, [36.09, 3.00, 36.09], 20, 0),
+        (0x02DC, quilt(Density::Open), 4, [36.09, 4.00, 36.09], 47, 138),
+        (0x02DD, quilt(Density::Close), 4, [36.09, 3.00, 36.09], 38, 0),
+        (0x02DE, quilt(Density::Close), 4, [36.09, 4.00, 36.09], 123, 40),
+        (0x02DF, quilt(Density::Open), 7, [36.09, 3.00, 36.09], 28, 0),
+        (0x02E0, quilt(Density::Open), 7, [36.09, 4.00, 36.09], 66, 68),
+        (0x02E1, quilt(Density::Open), 0, [36.09, 3.00, 36.09], 20, 0),
+        (0x02E2, quilt(Density::Open), 0, [36.09, 4.00, 36.09], 80, 66),
+        (0x02E3, quilt(Density::Close), 1, [36.09, 3.00, 36.09], 32, 0),
+        (0x02E4, quilt(Density::Close), 1, [36.09, 4.00, 36.09], 94, 40),
+        (0x02E5, quilt(Density::Open), 5, [36.09, 12.00, 36.09], 44, 0),
+        (0x02E6, quilt(Density::Open), 5, [36.09, 12.00, 36.09], 87, 28),
+        (0x0669, sparse(Density::Open, &[]), 0, [64.00, 4.00, 64.00], 108, 0),
+        (0x066A, sparse(Density::Open, &[Feature::Road]), 1, [64.00, 8.54, 64.00], 88, 0),
+        (0x066B, sparse(Density::Open, &[]), 2, [64.00, 4.00, 65.75], 106, 0),
+        (0x066C, sparse(Density::Close, &[]), 3, [64.00, 5.46, 64.00], 188, 0),
+        (0x066D, sparse(Density::Close, &[]), 4, [64.15, 5.46, 64.34], 176, 0),
+        (0x066E, sparse(Density::Open, &[]), 5, [64.00, 4.00, 65.62], 102, 0),
+        (0x066F, sparse(Density::Open, &[Feature::Diagonal]), 6, [49.03, 4.30, 57.37], 54, 0),
+        ];
+        for (id, params, seed, size, tris, placed) in rows {
+            let own = mesh(&params, size, seed, budget(tris, placed));
+            let huge = mesh(&params, size, seed, 2500);
+            assert_eq!(footprint_points(&own), footprint_points(&huge), "{id:#06X}");
+        }
+    }
+
     /// Triangles wholly painted `colour`.
     fn colour_count(built: &OpenModelMesh, colour: Colour) -> usize {
         built
