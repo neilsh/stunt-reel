@@ -1,6 +1,8 @@
-//! The stadium recipe (#2346): a bowl, a ballfield, a stand, a flat footprint, a
-//! floodlight tower (#2948), the football stadium's side and end stands (#2689) and a domed
-//! round hall (#2949).
+//! The stadium recipe (#2346).
+//!
+//! The kinds are a bowl, a ballfield, a stand, a flat footprint, a floodlight tower (#2948),
+//! the football stadium's side and end stands (#2689), a domed round hall (#2949) and a
+//! free-standing seat block (#3462).
 //!
 //! Each kind builds at yaw 0 in the box as given; `front` turns the kind's own plan
 //! (`n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`), a seat block fronting north when no side is

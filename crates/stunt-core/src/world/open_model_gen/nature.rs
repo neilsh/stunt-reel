@@ -1,5 +1,5 @@
 //! Generators for the scenery families of issue #1928 step 7 beyond buildings: flat ground pieces,
-//! fences and walls, tunnel portals and bridges, each in a unit box.
+//! tunnel portals and bridges, each in a unit box.
 
 use super::geometry::{SlopeAxis, hexahedron, sloped_slab};
 use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, prism, quad, tri};
@@ -36,7 +36,7 @@ pub(super) const FLAT: &[&str] = &[
 ];
 
 #[cfg(test)]
-/// The solid generators: fences, walls, tunnels and bridges.
+/// The solid generators: tunnels, bridges and other standing scenery.
 pub(super) const SOLID: &[&str] = &[
     "hedge",
     "arch",

@@ -897,27 +897,17 @@ fn castle_tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         .iter()
         .map(|&[y, r]| drum_ring(bounds, r, y))
         .collect();
-    if let Ok(drum) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
-        // Six side bands, then the foot and sunken-floor caps (10 triangles each).
-        let bands: [(Colour, usize); 7] = [
-            (CASTLE_BASE, 24),
-            (CASTLE_STONE, 24),
-            (CASTLE_TRIM, 24),
-            (CASTLE_TRIM, 24),
-            (CASTLE_TRIM, 24),
-            (CASTLE_STONE, 24),
-            (CASTLE_BASE, 20),
-        ];
-        let mut colours: Vec<[u8; 3]> = Vec::new();
-        for (colour, count) in bands {
-            colours.extend(std::iter::repeat_n(colour.0, count));
-        }
-        colours.resize(drum.faces.len(), CASTLE_BASE.0);
-        colours.truncate(drum.faces.len());
-        let mut child = Model::new();
-        child.add_painted(drum, colours, Look::Flat);
-        m.try_add(budget, child);
-    }
+    // Six side bands, then the foot and sunken-floor caps (10 triangles each).
+    let bands = [
+        (CASTLE_BASE, 24),
+        (CASTLE_STONE, 24),
+        (CASTLE_TRIM, 24),
+        (CASTLE_TRIM, 24),
+        (CASTLE_TRIM, 24),
+        (CASTLE_STONE, 24),
+        (CASTLE_BASE, 20),
+    ];
+    castle_loft(m, budget, &rings, &bands);
     // Six merlons on every other parapet face, their tops sloping down outward.
     let apothem = 0.97 * DRUM_APOTHEM;
     for k in 0..6 {
@@ -1013,23 +1003,14 @@ fn stone_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         level_ring(bounds, [0.0, 1.0], [0.12, 0.88], 0.20),
         level_ring(bounds, [0.0, 1.0], [0.12, 0.88], 0.82),
     ];
-    if let Ok(body) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
-        // Eight foot triangles, eight shaft triangles, then the foot and walkway caps.
-        let mut colours: Vec<[u8; 3]> = Vec::new();
-        for (colour, count) in [
-            (CASTLE_BASE, 8),
-            (CASTLE_STONE, 8),
-            (CASTLE_BASE, 2),
-            (CASTLE_STONE, 2),
-        ] {
-            colours.extend(std::iter::repeat_n(colour.0, count));
-        }
-        colours.resize(body.faces.len(), CASTLE_STONE.0);
-        colours.truncate(body.faces.len());
-        let mut child = Model::new();
-        child.add_painted(body, colours, Look::Flat);
-        m.try_add(budget, child);
-    }
+    // Eight foot triangles, eight shaft triangles, then the foot and walkway caps.
+    let bands = [
+        (CASTLE_BASE, 8),
+        (CASTLE_STONE, 8),
+        (CASTLE_BASE, 2),
+        (CASTLE_STONE, 2),
+    ];
+    castle_loft(m, budget, &rings, &bands);
     // One parapet strip flush along each long edge, extruded the full length so segments join
     // end to end.
     let yz = |fy: f32, fz: f32| {

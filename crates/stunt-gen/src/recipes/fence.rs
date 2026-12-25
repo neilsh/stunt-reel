@@ -267,10 +267,19 @@ fn rail_post(b: Box3, index: usize) -> Solid {
             b.point_at([x0, y, 1.0]),
         ]
     };
-    let bottom = ring(0.0);
-    let shoulder = ring(0.78);
     let apex = b.point_at([f32::midpoint(x0, x1), 1.0, 0.5]);
     let centre = b.point_at([f32::midpoint(x0, x1), 0.0, 0.5]);
+    shaft_and_point(ring(0.0), ring(0.78), apex, centre)
+}
+
+/// An open-bottomed four-sided shaft from the `bottom` ring to the `shoulder` ring, under a
+/// pyramid to `apex`; `centre` is the shaft's axis.
+fn shaft_and_point(
+    bottom: [[f32; 3]; 4],
+    shoulder: [[f32; 3]; 4],
+    apex: [f32; 3],
+    centre: [f32; 3],
+) -> Solid {
     let mid = |p: [f32; 3], q: [f32; 3]| {
         [
             f32::midpoint(p[0], q[0]),
@@ -353,33 +362,8 @@ fn pointed_post(b: Box3, centre: [f32; 2], half: f32) -> Solid {
         ]
     };
     let bottom = ring(y0);
-    let shoulder = ring(y0 + 0.78 * height);
     let apex = [c[0], y0 + height, c[2]];
-    let mid = |p: [f32; 3], q: [f32; 3]| {
-        [
-            f32::midpoint(p[0], q[0]),
-            f32::midpoint(p[1], q[1]),
-            f32::midpoint(p[2], q[2]),
-        ]
-    };
-    let mut post = Solid::default();
-    for (((&p, &s), &q), &t) in bottom
-        .iter()
-        .zip(shoulder.iter())
-        .zip(bottom.iter().cycle().skip(1))
-        .zip(shoulder.iter().cycle().skip(1))
-    {
-        let shaft_mid = mid(p, q);
-        post.append(facing(
-            &[p, q, t, s],
-            [shaft_mid[0] - c[0], 0.0, shaft_mid[2] - c[2]],
-        ));
-        let face_mid = mid(s, t);
-        post.append(facing(
-            &[s, t, apex],
-            [face_mid[0] - apex[0], 0.5, face_mid[2] - apex[2]],
-        ));
-    }
+    let mut post = shaft_and_point(bottom, ring(y0 + 0.78 * height), apex, c);
     post.append(facing(&bottom, [0.0, -1.0, 0.0]));
     post
 }
