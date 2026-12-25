@@ -611,6 +611,7 @@ mod tests {
         };
         SharedMesh {
             shape,
+            authored: false,
             vertices: vec![vertex; 3],
             indices: vec![0, 1, 2],
             rank_sphere: rank_sphere.then_some(([0.0; 3], 1.0)),

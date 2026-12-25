@@ -12,6 +12,7 @@
 use stunt_core::contracts::{SodModelIr, arena_index};
 
 use crate::outline::{Outlined, outlined_with_words};
+use crate::renderer::Look;
 
 /// One corner of a Gouraud polygon in a shape's corner buffer, as `mode13h.wgsl`'s
 /// `GouraudCorner` reads it.
@@ -129,12 +130,12 @@ fn pack_snorm8(n: [f32; 3]) -> u32 {
     x | (y << 8) | (z << 16)
 }
 
-/// `ir`, a shape the renderer places per frame, [`walked`] and outlined, with its corner
-/// buffer.
+/// `ir`, a shape the renderer places per frame, [`walked`] and outlined for `look`, with its
+/// corner buffer.
 #[must_use]
-pub(crate) fn outlined_shape(ir: &SodModelIr) -> (Outlined, Vec<GpuCorner>) {
+pub(crate) fn outlined_shape(ir: &SodModelIr, look: Look) -> (Outlined, Vec<GpuCorner>) {
     let w = walked(ir);
-    (outlined_with_words(&w.ir, &w.word), w.corners)
+    (outlined_with_words(&w.ir, &w.word, look), w.corners)
 }
 
 /// A storage buffer holding `corners` (one zeroed corner when empty, since a binding cannot
