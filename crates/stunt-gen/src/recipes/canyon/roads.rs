@@ -339,7 +339,7 @@ pub(super) const MESA_RAMP: &[Piece] = &[
     Piece::Block(MR_STEP),
     Piece::Block(MR_CAP),
     Piece::Block(MR_APRON),
-    Piece::Road([0.37, 0.63], [0.0, 0.2], 0.65),
+    Piece::Road([0.37, 0.63], [0.0, 0.2], 0.635),
 ];
 /// `mesa_ramp` turned.
 pub(super) const MESA_RAMP_TURNED: &[Piece] = &[
@@ -347,7 +347,7 @@ pub(super) const MESA_RAMP_TURNED: &[Piece] = &[
     Piece::Block(turn_block(MR_STEP)),
     Piece::Block(turn_block(MR_CAP)),
     Piece::Block(turn_block(MR_APRON)),
-    Piece::Road([0.37, 0.63], [0.8, 1.0], 0.65),
+    Piece::Road([0.37, 0.63], [0.8, 1.0], 0.635),
 ];
 
 /// `mesa_step` pieces.
@@ -372,7 +372,7 @@ pub(super) const MESA_STEP: &[Piece] = &[
         [0.66, 1.0, 0.48],
         [0.66, 0.0, 0.48],
     ]),
-    Piece::Road([0.18, 0.50], [0.0, 1.0], 0.50),
+    Piece::Road([0.18, 0.50], [0.0, 1.0], 0.485),
 ];
 
 /// `shelf` pieces.
@@ -388,16 +388,16 @@ pub(super) const SHELF: &[Piece] = &[
         [0.73, 0.5, 1.0],
     ]),
     Piece::Block([
-        [0.0, 0.3, 0.0],
-        [0.0, 0.7, 0.0],
-        [0.31, 0.7, 0.36],
-        [0.31, 0.3, 0.36],
-        [0.0, 0.3, 0.12],
-        [0.0, 0.7, 0.12],
-        [0.31, 0.7, 0.48],
-        [0.31, 0.3, 0.48],
+        [0.0, 0.2, 0.0],
+        [0.0, 0.8, 0.0],
+        [0.31, 0.95, 0.36],
+        [0.31, 0.05, 0.36],
+        [0.0, 0.2, 0.12],
+        [0.0, 0.8, 0.12],
+        [0.31, 0.95, 0.48],
+        [0.31, 0.05, 0.48],
     ]),
-    Piece::Road([0.30, 0.47], [0.0, 1.0], 0.49),
+    Piece::Road([0.30, 0.47], [0.0, 1.0], 0.485),
 ];
 
 /// `pass` pieces.
@@ -432,7 +432,7 @@ pub(super) const PASS: &[Piece] = &[
         [1.0, 0.55, 0.0],
         [1.0, 0.45, 0.0],
     ]),
-    Piece::Road([0.40, 0.66], [0.0, 1.0], 0.75),
+    Piece::Road([0.40, 0.66], [0.0, 1.0], 0.735),
 ];
 
 /// The bored mountain's blocks along `p`.
@@ -505,7 +505,7 @@ pub(super) const BORED_WEST: &[Piece] = &[
     Piece::Block(BW_OVER),
     Piece::Block(BW_SHOULDER),
     Piece::Block(BW_LONG),
-    Piece::Road([0.28, 0.45], [0.5, 1.0], 0.68),
+    Piece::Road([0.28, 0.45], [0.5, 1.0], 0.665),
 ];
 /// `bored_west` turned.
 pub(super) const BORED_EAST: &[Piece] = &[
@@ -515,7 +515,7 @@ pub(super) const BORED_EAST: &[Piece] = &[
     Piece::Block(turn_block(BW_OVER)),
     Piece::Block(turn_block(BW_SHOULDER)),
     Piece::Block(turn_block(BW_LONG)),
-    Piece::Road([0.55, 0.72], [0.0, 0.5], 0.68),
+    Piece::Road([0.55, 0.72], [0.0, 0.5], 0.665),
 ];
 
 /// `bored_hill` pieces.
