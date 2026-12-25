@@ -3,6 +3,7 @@
 //! Every share is of the local box `b` (x across, y up, z tail to nose), built into the local
 //! model the caller places by the row's heading frame.
 
+use crate::parts::mark;
 use crate::prelude::*;
 use crate::solid::{self, Caps, SideShading, Solid};
 use crate::space::FaceFrame;
@@ -108,11 +109,11 @@ pub(super) fn radar_dish(p: &Params, site: &Site, b: Box3, budget: &mut Budget, 
         let mut piece = Model::new();
         let free = &mut Budget(u32::MAX);
         add(&mut piece, free, Solid::box_(cabinet), paint.darker(0.15));
-        crate::parts::mark::mark(
+        mark::mark(
             b,
-            crate::parts::mark::On::Front(0.230),
+            mark::On::Front(0.230),
             0.002,
-            &crate::parts::mark::rect([0.676, 0.717], [0.042, 0.104]),
+            &mark::rect([0.676, 0.717], [0.042, 0.104]),
             swatch::BLACK.lighter(0.1),
         )
         .lay(&mut piece, free);
@@ -209,39 +210,39 @@ pub(super) fn radar_station(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mo
         let hh = |v: f32| v / 3.90;
         // The doorway frame first, then its dark leaf over it.
         for mark in [
-            crate::parts::mark::mark(
+            mark::mark(
                 b,
-                crate::parts::mark::On::Front(q(1.67)),
+                mark::On::Front(q(1.67)),
                 0.002,
-                &crate::parts::mark::rect([q(-0.34), q(0.34)], [0.0, hh(0.50)]),
+                &mark::rect([q(-0.34), q(0.34)], [0.0, hh(0.50)]),
                 swatch::WALL,
             ),
-            crate::parts::mark::mark(
+            mark::mark(
                 b,
-                crate::parts::mark::On::Front(q(1.67)),
+                mark::On::Front(q(1.67)),
                 0.002,
-                &crate::parts::mark::rect([q(-0.27), q(0.27)], [hh(0.02), hh(0.44)]),
+                &mark::rect([q(-0.27), q(0.27)], [hh(0.02), hh(0.44)]),
                 swatch::BLACK.lighter(0.1),
             ),
-            crate::parts::mark::mark(
+            mark::mark(
                 b,
-                crate::parts::mark::On::Back(q(-1.67)),
+                mark::On::Back(q(-1.67)),
                 0.002,
-                &crate::parts::mark::rect([q(-0.45), q(0.45)], [hh(0.22), hh(0.48)]),
+                &mark::rect([q(-0.45), q(0.45)], [hh(0.22), hh(0.48)]),
                 swatch::GLASS,
             ),
-            crate::parts::mark::mark(
+            mark::mark(
                 b,
-                crate::parts::mark::On::Right(q(1.67)),
+                mark::On::Right(q(1.67)),
                 0.002,
-                &crate::parts::mark::rect([q(-0.45), q(0.45)], [hh(0.22), hh(0.48)]),
+                &mark::rect([q(-0.45), q(0.45)], [hh(0.22), hh(0.48)]),
                 swatch::RED,
             ),
-            crate::parts::mark::mark(
+            mark::mark(
                 b,
-                crate::parts::mark::On::Left(q(-1.67)),
+                mark::On::Left(q(-1.67)),
                 0.002,
-                &crate::parts::mark::rect([q(-0.45), q(0.45)], [hh(0.22), hh(0.48)]),
+                &mark::rect([q(-0.45), q(0.45)], [hh(0.22), hh(0.48)]),
                 swatch::GOLD,
             ),
         ] {
@@ -433,25 +434,25 @@ pub(super) fn bunker(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         let free = &mut Budget(u32::MAX);
         add(&mut piece, free, tapered(hull, 0.20), paint);
         for mark in [
-            crate::parts::mark::mark(
+            mark::mark(
                 b,
-                crate::parts::mark::On::Left(0.118),
+                mark::On::Left(0.118),
                 0.03,
-                &crate::parts::mark::rect([0.30, 0.52], [0.29, 0.37]),
+                &mark::rect([0.30, 0.52], [0.29, 0.37]),
                 slit,
             ),
-            crate::parts::mark::mark(
+            mark::mark(
                 b,
-                crate::parts::mark::On::Right(0.882),
+                mark::On::Right(0.882),
                 0.03,
-                &crate::parts::mark::rect([0.30, 0.52], [0.29, 0.37]),
+                &mark::rect([0.30, 0.52], [0.29, 0.37]),
                 slit,
             ),
-            crate::parts::mark::mark(
+            mark::mark(
                 b,
-                crate::parts::mark::On::Back(0.097),
+                mark::On::Back(0.097),
                 0.03,
-                &crate::parts::mark::rect([0.40, 0.60], [0.29, 0.37]),
+                &mark::rect([0.40, 0.60], [0.29, 0.37]),
                 slit,
             ),
         ] {
@@ -467,11 +468,11 @@ pub(super) fn bunker(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         let mut piece = Model::new();
         let free = &mut Budget(u32::MAX);
         add(&mut piece, free, tapered(porch, 0.06), paint.darker(0.1));
-        crate::parts::mark::mark(
+        mark::mark(
             b,
-            crate::parts::mark::On::Front(0.99),
+            mark::On::Front(0.99),
             0.02,
-            &crate::parts::mark::rect([0.40, 0.60], [0.0, 0.30]),
+            &mark::rect([0.40, 0.60], [0.0, 0.30]),
             swatch::ROOF_WOOD.darker(0.3),
         )
         .lay(&mut piece, free);
@@ -529,27 +530,18 @@ pub(super) fn tent(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
             tent_taper(walls, [0.03, 0.03, 0.0, 0.0]),
             canvas.darker(0.2),
         );
-        crate::parts::mark::mark(
+        mark::mark(
             b,
-            crate::parts::mark::On::Front(0.77),
+            mark::On::Front(0.77),
             0.002,
-            &crate::parts::mark::rect([0.43, 0.57], [0.0, 0.40]),
+            &mark::rect([0.43, 0.57], [0.0, 0.40]),
             swatch::BLACK,
         )
         .lay(&mut piece, free);
-        for on in [
-            crate::parts::mark::On::Left(0.255),
-            crate::parts::mark::On::Right(0.745),
-        ] {
+        for on in [mark::On::Left(0.255), mark::On::Right(0.745)] {
             for z in [[0.27, 0.37], [0.55, 0.65]] {
-                crate::parts::mark::mark(
-                    b,
-                    on,
-                    0.02,
-                    &crate::parts::mark::rect(z, [0.20, 0.32]),
-                    swatch::GLASS,
-                )
-                .lay(&mut piece, free);
+                mark::mark(b, on, 0.02, &mark::rect(z, [0.20, 0.32]), swatch::GLASS)
+                    .lay(&mut piece, free);
             }
         }
         m.try_add(budget, piece);

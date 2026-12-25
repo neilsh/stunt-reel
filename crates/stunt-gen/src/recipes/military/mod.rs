@@ -1154,71 +1154,80 @@ mod tests {
         );
     }
 
-    /// Whether `mesh` has a triangle of one colour `colour`, among its decals or its faces.
-    fn has_colour(mesh: &OpenModelMesh, decals_only: bool, colour: Colour) -> bool {
-        let mut range = if decals_only {
-            mesh.triangles.len() - mesh.decals..mesh.triangles.len()
+    /// How many triangles of `mesh` are all of `colour`, among its decals or its other faces.
+    fn colour_count(mesh: &OpenModelMesh, decals_only: bool, colour: Colour) -> usize {
+        let painted = mesh.triangles.len() - mesh.decals;
+        let range = if decals_only {
+            painted..mesh.triangles.len()
         } else {
-            0..mesh.triangles.len() - mesh.decals
+            0..painted
         };
-        range.any(|i| mesh.corner_colours[i].iter().all(|c| *c == colour.0))
+        range
+            .filter(|&i| mesh.corner_colours[i].iter().all(|c| *c == colour.0))
+            .count()
     }
 
     #[test]
     fn every_ordnance_row_keeps_its_bands_and_marks_at_its_own_budget() {
         let dark = swatch::BLACK.lighter(0.12);
+        let black = swatch::BLACK.lighter(0.1);
         for &(id, row, size, (tris, placed)) in ORDNANCE_ROWS {
             let params: Params = recipe_case::<Params>(id, row).params;
             let (_, trim) = colours(&params);
-            let (face, decals): (&[Colour], &[Colour]) = match id {
-                "3E02" | "3E24" | "3E2F" | "3E30" => (&[swatch::OCHRE, dark], &[]),
-                "3E07" | "3E09" | "3E21" => (&[swatch::OCHRE], &[]),
-                "3E08" => (&[dark, trim], &[]),
-                "3E0F" | "3E11" | "3E18" => (&[dark], &[]),
+            // Triangles per colour, counted so that a lost band or slit shows even where another
+            // part shares its colour: faces first, then decals.
+            let (face, decals): (&[(Colour, usize)], &[(Colour, usize)]) = match id {
+                "3E02" | "3E24" => (&[(swatch::OCHRE, 16), (dark, 64)], &[]),
+                "3E07" | "3E09" | "3E21" => (&[(swatch::OCHRE, 24)], &[]),
+                "3E08" => (&[(dark, 72), (trim, 72)], &[]),
+                "3E0A" => (&[(trim, 48)], &[]),
+                "3E0F" => (&[(dark, 24)], &[]),
+                "3E11" | "3E18" => (&[(dark, 32)], &[]),
                 "3E16" => (
                     &[],
                     &[
-                        swatch::WHITE.darker(0.15),
-                        swatch::RED,
-                        swatch::BLACK,
-                        swatch::GLASS,
+                        (swatch::WHITE.darker(0.15), 4),
+                        (swatch::RED, 8),
+                        (swatch::BLACK, 2),
+                        (swatch::GLASS, 8),
                     ],
                 ),
-                "3E0A" | "3E22" | "3E23" | "3E31" => (&[trim], &[]),
-                "3E2C" | "3E2D" | "3E55" => (&[dark], &[swatch::OCHRE]),
-                "3E2E" => (&[swatch::OCHRE, dark], &[swatch::ROOF_BROWN.darker(0.45)]),
-                "3E3D" => (&[swatch::OCHRE, dark], &[swatch::OCHRE]),
-                "3E41" => (
-                    &[],
-                    &[swatch::BLACK.lighter(0.1), swatch::ROOF_WOOD.darker(0.3)],
+                "3E22" => (&[(trim, 188)], &[]),
+                "3E23" | "3E31" => (&[(trim, 44)], &[]),
+                "3E2C" | "3E2D" | "3E55" => (&[(dark, 36)], &[(swatch::OCHRE, 10)]),
+                "3E2E" => (
+                    &[(swatch::OCHRE, 24), (dark, 24)],
+                    &[(swatch::ROOF_BROWN.darker(0.45), 7)],
                 ),
-                "3E46" => (&[], &[swatch::BLACK.lighter(0.1)]),
+                "3E2F" | "3E30" => (&[(swatch::OCHRE, 24), (dark, 24)], &[]),
+                "3E3D" => (&[(swatch::OCHRE, 24), (dark, 24)], &[(swatch::OCHRE, 7)]),
+                "3E41" => (&[], &[(black, 6), (swatch::ROOF_WOOD.darker(0.3), 2)]),
+                "3E46" => (&[], &[(black, 2)]),
                 "3F36" => (
                     &[],
                     &[
-                        swatch::WALL,
-                        swatch::BLACK.lighter(0.1),
-                        swatch::GLASS,
-                        swatch::RED,
-                        swatch::GOLD,
+                        (swatch::WALL, 2),
+                        (black, 2),
+                        (swatch::GLASS, 2),
+                        (swatch::RED, 2),
+                        (swatch::GOLD, 2),
                     ],
                 ),
-                _ => (&[], &[]),
+                _ => continue,
             };
-            if face.is_empty() && decals.is_empty() {
-                continue;
-            }
             let mesh = mesh_of(&params, size, budget(tris, placed), FitMode::Exact);
-            for colour in face {
-                assert!(
-                    has_colour(&mesh, false, *colour),
-                    "{id} lacks a band of {colour:?}"
+            for &(colour, count) in face {
+                assert_eq!(
+                    colour_count(&mesh, false, colour),
+                    count,
+                    "{id}: faces of {colour:?}"
                 );
             }
-            for colour in decals {
-                assert!(
-                    has_colour(&mesh, true, *colour),
-                    "{id} lacks a mark of {colour:?}"
+            for &(colour, count) in decals {
+                assert_eq!(
+                    colour_count(&mesh, true, colour),
+                    count,
+                    "{id}: decals of {colour:?}"
                 );
             }
         }
