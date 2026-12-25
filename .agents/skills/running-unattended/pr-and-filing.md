@@ -7,7 +7,7 @@ Part of the [`running-unattended`](SKILL.md) skill.
 1. **Merge** `origin/main` (or the stack parent) into the branch before its first review, and after a review only as below, resolving any conflicts.
    Merge rather than rebase, since a force-push may be refused in auto mode and the squash merge keeps `main` linear anyway; a worker does it, since the coordinator reads no diff.
    The worker makes a design choice only when it is cheap or one option is clearly better, and records it in the PR body; otherwise it reports, and the coordinator hands the PR to a human (`status:ready-for-human`).
-   An open-model PR's worker runs the blind grade ([how-to](../../../docs/howto/blind-grade-open-models.md)) and writes its `## Blind grades` section before step 2's review (a new family's three-row sample takes one cheaper grade before Neil sees it, § Three sample rows first); the coordinator does not.
+   An open-model PR's worker runs the blind grade ([how-to](../../../docs/howto/blind-grade-open-models.md)) and writes its `## Blind grades` section before step 2's review (a new family's three-row sample takes one cheaper grade and then a fresh Opus critique before Neil sees it, [§ Three sample rows first](../../../docs/open-models/README.md#three-sample-rows-first)); the coordinator does not.
    Then push, with one exception.
    A *rule 5 PR* is one whose diff touches a path [`AGENTS.md` § Committing](../../../AGENTS.md#committing) rule 5 names.
    Its first commit and every later fix or merge is committed locally and not pushed until step 2 has reviewed it at its local SHA; you then push it unchanged and, for the first push, open the PR.
