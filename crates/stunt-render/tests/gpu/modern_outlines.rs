@@ -17,7 +17,7 @@ use stunt_core::contracts::{
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps, World};
-use stunt_render::{Look, Offscreen, PlannedWorld, RenderOptions, RenderedPage};
+use stunt_render::{LAYER_NONE, Look, Offscreen, PlannedWorld, RenderOptions, RenderedPage};
 
 /// How a test world holds its two props.
 #[derive(Clone, Copy, PartialEq)]
@@ -192,5 +192,155 @@ fn the_other_looks_draw_our_props_as_the_games() {
                 assert!(ours.rgba() == game.rgba(), "{look:?}");
             }
         }
+    });
+}
+
+/// A flat quad from `x0` to `x1` and `far` to `near` along `z` at `y = 0`, facing up.
+fn slab(x0: f32, x1: f32, far: f32, near: f32) -> Vec<[f32; 3]> {
+    vec![
+        [x0, 0.0, near],
+        [x0, 0.0, far],
+        [x1, 0.0, far],
+        [x1, 0.0, near],
+    ]
+}
+
+/// A film looking level down `-z` from 2 m up.
+fn level_film() -> stunt_core::flm::FilmTimeline {
+    film_looking_at(
+        [0.0, 2.0, 0.0],
+        [0.0, 2.0, -10.0],
+        Vec::new(),
+        PaletteControls::default().sky,
+    )
+}
+
+fn flat_vertex(position: [f32; 3], scenery_class: u8) -> SodVertex {
+    SodVertex {
+        position,
+        normal: [0.0, 1.0, 0.0],
+        palette_index: 40,
+        flags: 4,
+        scenery_class,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    }
+}
+
+/// A strip 0.6 m wide running away from the eye is foreshortened along its length, not across
+/// it: where it is 10 page pixels wide it has no outline of ours, as a placed prop.
+#[test]
+fn a_receding_part_of_ours_loses_its_outline_while_still_wide() {
+    common::gpu_test(|| {
+        let shot = |ours| {
+            let mesh = SharedMesh {
+                shape: 0x31,
+                authored: ours,
+                vertices: slab(-0.3, 0.3, -200.0, -4.0)
+                    .into_iter()
+                    .map(|p| flat_vertex(p, SCENERY_PROP))
+                    .collect(),
+                indices: vec![0, 1, 2, 0, 2, 3],
+                rank_sphere: None,
+            };
+            let mut ir = SodModelIr::new("WORLD");
+            let identity = glam::Mat4::IDENTITY.to_cols_array();
+            let node = ir.allocate_node(
+                "WORLD_PROP",
+                None,
+                identity,
+                VisibilityCondition::Always,
+                NodeKind::Mesh {
+                    vertex_offset: 0,
+                    vertex_count: 0,
+                    index_offset: 0,
+                    index_count: 0,
+                    is_decal: false,
+                },
+            );
+            ir.root_nodes.push(node);
+            let mut world = world_of(ir);
+            world.unbaked = UnbakedProps {
+                meshes: vec![mesh],
+                nodes: vec![UnbakedNode {
+                    node,
+                    mesh: 0,
+                    pos: [0.0; 3],
+                    base_y: 0.0,
+                    rank_sphere_at: 0,
+                }],
+            };
+            world.bounds = world.unbaked.baked_extent(&world.ir).expect("a prop");
+            let scene = FilmScene::new(level_film(), HashMap::new(), Some(world));
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(1280, 960),
+                options(Look::Modern),
+            )?;
+            Some(test.draw(&scene.frame(0.0)))
+        };
+        let Some(ours) = shot(true) else {
+            return;
+        };
+        let game = shot(false).expect("adapter");
+        // 33 rows below the horizon the strip is about 70 m off.
+        let width = |page: &RenderedPage| {
+            let w = page.width() as usize;
+            page.shapes()[513 * w..514 * w]
+                .iter()
+                .filter(|&&word| word != 0)
+                .count()
+        };
+        let (ours, game) = (width(&ours), width(&game));
+        assert!(ours > 4 && game >= ours + 2, "ours {ours}, game {game}");
+    });
+}
+
+/// A wide actor part of ours that reaches behind the eye has no outline along its far edge: it
+/// draws from the same row as the part that stops short of the eye.
+#[test]
+fn a_wide_actor_part_reaching_behind_the_eye_loses_its_outline() {
+    common::gpu_test(|| {
+        let top_row = |near: f32| {
+            let mut ir = SodModelIr::new("DECK");
+            ir.vertices = slab(-3.0, 3.0, -20.0, near)
+                .into_iter()
+                .map(|p| flat_vertex(p, 0))
+                .collect();
+            // Both windings, so it shows however the pipeline takes it.
+            ir.indices = vec![0, 1, 2, 0, 2, 3];
+            let node = ir.allocate_node(
+                "DECK",
+                None,
+                glam::Mat4::IDENTITY.to_cols_array(),
+                VisibilityCondition::Always,
+                NodeKind::Mesh {
+                    vertex_offset: 0,
+                    vertex_count: 4,
+                    index_offset: 0,
+                    index_count: 6,
+                    is_decal: false,
+                },
+            );
+            ir.root_nodes.push(node);
+            let scene = FilmScene::with_single_model(level_film(), ir);
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(1280, 960),
+                options(Look::Modern),
+            )?;
+            let page = test.draw(&scene.frame(0.0));
+            let w = page.width() as usize;
+            let first = page.layers().iter().position(|&l| l != LAYER_NONE)?;
+            Some(first / w)
+        };
+        let Some(front) = top_row(-4.0) else {
+            return;
+        };
+        let behind = top_row(10.0).expect("adapter");
+        assert_eq!(behind, front, "the far edge");
     });
 }

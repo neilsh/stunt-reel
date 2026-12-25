@@ -194,6 +194,17 @@ impl PlannedWorld {
         .into_iter()
         .fold(0, usize::saturating_add)
     }
+
+    /// Frees the arrays of `world`'s mesh that a plan made from a copy of them holds too,
+    /// leaving its nodes; [`crate::Renderer::restore_mesh_copy`] copies them back once that
+    /// plan is installed.
+    pub fn free_mesh_copy(&self, world: &mut World) {
+        world.ir.vertices = Vec::new();
+        world.ir.indices = Vec::new();
+        world.ir.rank_spheres = Vec::new();
+        world.prop_runs = Vec::new();
+        world.unbaked = UnbakedProps::default();
+    }
 }
 
 /// Which uploaded model a prepared draw uses.
@@ -1019,6 +1030,13 @@ impl SceneRenderer {
                 shapes: shapes_time,
                 world: world_time,
             },
+        }
+    }
+
+    /// [`crate::Renderer::restore_mesh_copy`].
+    pub(crate) fn restore_mesh_copy(&self, world: &mut World) {
+        if let Some(streamed) = &self.world {
+            streamed.source.copy_mesh_to(world);
         }
     }
 

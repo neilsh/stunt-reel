@@ -1039,6 +1039,7 @@ fn push_prop_mesh(
 #[cfg(test)]
 mod tests {
     use super::super::test_support::{level_terrain, sloped_terrain, square_prop};
+    use super::super::{MeshJoint, OpenModelMesh, PropClass, PropOpenModel, open_model_shape};
     use super::*;
     use crate::contracts::{VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE};
     use crate::sod::{DECAL_FLAG_BIT, EPSILON_DISPLACEMENT};
@@ -1366,6 +1367,75 @@ mod tests {
         let ir = world_with(square_prop(Some(5.0)), [60.0, 10.604, 20.0]);
         assert_eq!(prop_vertices(&ir, "WORLD_BASE").len(), 5);
         assert!(prop_vertices(&ir, "WORLD_DECAL").is_empty());
+    }
+
+    /// A placed prop's mesh decals go in the decal batch, still in their tie, and its base,
+    /// turning part and lamp stay in the base batch.
+    #[test]
+    fn a_placed_props_mesh_decals_go_in_the_decal_batch() {
+        let square = |x: f32, colour: u8| {
+            let [a, b, c, d] =
+                [[x, 0.0], [x, 1.0], [x + 1.0, 1.0], [x + 1.0, 0.0]].map(|[x, z]| [x, 0.5 * z, z]);
+            [([a, b, c], colour), ([a, c, d], colour)]
+        };
+        let prop = PropOpenModel {
+            id: 0x0391,
+            min: [0.0, 0.0, 0.0],
+            max: [2.0, 1.0, 1.0],
+            class: PropClass::Building,
+            solid: false,
+            pass_through: false,
+            hide_inside: None,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh: Some(OpenModelMesh {
+                triangles: [
+                    square(0.0, 10),
+                    square(1.0, 11),
+                    square(0.0, 20),
+                    square(1.0, 21),
+                ]
+                .concat(),
+                decals: 4,
+                under_decals: vec![0, 1, 2, 3],
+                joints: [2..4, 6..8]
+                    .map(|triangles| MeshJoint {
+                        triangles,
+                        pivot: [1.0, 0.0, 0.0],
+                        axis: [0.0, 0.0, 1.0],
+                        operand: 0x14,
+                    })
+                    .to_vec(),
+                lamps: vec![([1.0, 1.0, 0.5], 219)],
+                keep_orientation: true,
+                ..OpenModelMesh::default()
+            }),
+            colour: None,
+            dressing: None,
+            scatter: None,
+        };
+        let ir = world_with(open_model_shape(&prop), [60.0, 20.0, 20.0]);
+        let drawn = |node: &str| {
+            let Some(&NodeKind::Mesh {
+                index_offset,
+                index_count,
+                ..
+            }) = ir.nodes.iter().find(|n| n.name == node).map(|n| &n.kind)
+            else {
+                return std::collections::BTreeSet::new();
+            };
+            ir.indices
+                .iter()
+                .skip(index_offset as usize)
+                .take(index_count as usize)
+                .map(|&i| &ir.vertices[i as usize])
+                .filter(|v| v.scenery_class == SCENERY_PROP)
+                .map(|v| (v.palette_index, v.decal_tie))
+                .collect()
+        };
+        assert_eq!(drawn("WORLD_DECAL"), [(20, 1), (21, 1)].into());
+        assert_eq!(drawn("WORLD_BASE"), [(10, 1), (11, 1), (219, 0)].into());
     }
 
     /// A list-ranked prop keeps its vertices' ranks, and its rank sphere moves with it.

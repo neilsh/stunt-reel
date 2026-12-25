@@ -33,7 +33,10 @@ use stunt_core::sod::{
     DECAL_FLAG_BIT, DecodeMode, EPSILON_DISPLACEMENT, OP_COLOR, OP_DOT, OP_ID, OP_LINECOL,
     OP_MOVETO, OP_PERFDISK, OP_POLYZ, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
 };
-use stunt_core::world::{FacingProp, GateNode, PlacementRecords, TerrainSurface, World};
+use stunt_core::world::{
+    FacingProp, GateNode, OpenModelMesh, PlacementRecords, PropClass, PropOpenModel,
+    TerrainSurface, World, open_model_shape,
+};
 use stunt_gltf::{GltfError, camera_rotation, export_scene_frame, export_shape, summarize};
 use stunt_render::CameraController;
 
@@ -1642,5 +1645,61 @@ fn a_block_exports_as_an_axis_aligned_cube() {
                 "vertex {i}"
             );
         }
+    }
+}
+
+/// An open model's mesh decal exports lifted off the face it lies on (`[I5]`).
+#[test]
+fn an_open_models_mesh_decal_is_lifted_off_its_face() {
+    let shape = open_model_shape(&decalled_prop());
+    let glb = parse_glb(&export_shape(&shape).expect("export"));
+    let primitives = glb.json["meshes"]
+        .as_array()
+        .expect("meshes")
+        .iter()
+        .map(|m| m["primitives"].as_array().expect("primitives").len())
+        .sum::<usize>();
+    let mut heights: Vec<f32> = (0..primitives)
+        .flat_map(|p| {
+            glb.floats(glb.primitive_accessor(p, "POSITION"))
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|v| v[1])
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    heights.sort_by(f32::total_cmp);
+    heights.dedup();
+    assert_eq!(heights, [0.0, EPSILON_DISPLACEMENT]);
+}
+
+/// A floor square with a smaller square decal on it, two metres a side.
+fn decalled_prop() -> PropOpenModel {
+    let square = |half: f32, colour: u8| {
+        let [a, b, c, d] =
+            [[-half, -half], [-half, half], [half, half], [half, -half]].map(|[x, z]| [x, 0.0, z]);
+        [([a, b, c], colour), ([a, c, d], colour)]
+    };
+    PropOpenModel {
+        id: 1,
+        min: [-1.0, 0.0, -1.0],
+        max: [1.0, 0.0, 1.0],
+        class: PropClass::Other,
+        solid: false,
+        pass_through: false,
+        hide_inside: None,
+        flat: false,
+        sprite: false,
+        plane: None,
+        mesh: Some(OpenModelMesh {
+            triangles: [square(1.0, 10), square(0.5, 20)].concat(),
+            decals: 2,
+            under_decals: vec![0, 1],
+            ..OpenModelMesh::default()
+        }),
+        colour: None,
+        dressing: None,
+        scatter: None,
     }
 }

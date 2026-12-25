@@ -127,15 +127,19 @@ pub(crate) fn outlines_all(look: Look, authored: bool) -> bool {
     !(authored && look == Look::Modern)
 }
 
-/// The width in metres of width code 1, and the codes to a doubling; `part_width` in
+/// The width in metres of width code 1, and the codes to a doubling; `outline_width` in
 /// `mode13h.wgsl` decodes them.
 const CODE_FLOOR_M: f32 = 0.01;
-const CODES_PER_OCTAVE: f32 = 8.0;
+const CODES_PER_OCTAVE: f32 = 4.0;
+/// The bit of [`SodVertex::decal_tie`] saying `smooth_normal` holds the part's long axis, above
+/// the width code's six bits.
+const HAS_AXIS: u8 = 0x80;
+const CODE_MAX: f32 = 63.0;
 
-/// The width code, `1..=127`, of the triangle `corners` (indices into `vertices`): its width
-/// across its longest edge, on a log scale from 1 cm. `None` for a line corner's or a
-/// degenerate triangle.
-fn width_code(vertices: &[SodVertex], corners: &[u32]) -> Option<u8> {
+/// The width code, `1..=63`, of the triangle `corners` (indices into `vertices`): its width
+/// across its longest edge, on a log scale from 1 cm, and that edge's direction, the part's long
+/// axis. `None` for a line corner's or a degenerate triangle.
+fn width_code(vertices: &[SodVertex], corners: &[u32]) -> Option<(u8, Vec3)> {
     let at = |i: u32| {
         vertices
             .get(i as usize)
@@ -144,8 +148,10 @@ fn width_code(vertices: &[SodVertex], corners: &[u32]) -> Option<u8> {
     };
     let &[a, b, c] = corners else { return None };
     let (a, b, c) = (at(a)?, at(b)?, at(c)?);
-    let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
-    let width = (b - a).cross(c - a).length() / longest;
+    let longest = [b - a, c - b, a - c]
+        .into_iter()
+        .max_by(|p, q| p.length_squared().total_cmp(&q.length_squared()))?;
+    let width = (b - a).cross(c - a).length() / longest.length();
     if !(width.is_finite() && width > 1e-4) {
         return None;
     }
@@ -153,22 +159,52 @@ fn width_code(vertices: &[SodVertex], corners: &[u32]) -> Option<u8> {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
-        reason = "clamped to 1..=127"
+        reason = "clamped to 1..=63"
     )]
-    Some(code.round().clamp(1.0, 127.0) as u8)
+    Some((
+        code.round().clamp(1.0, CODE_MAX) as u8,
+        longest.normalize_or_zero(),
+    ))
 }
 
-/// Puts width code `code` in bits 1..=7 of `v`'s [`SodVertex::decal_tie`], unless it already
-/// holds a narrower one.
-fn narrow(v: &mut SodVertex, code: u8) {
-    let held = v.decal_tie >> 1;
-    if held == 0 || code < held {
-        v.decal_tie = (v.decal_tie & 1) | (code << 1);
+/// Puts width code `code` in bits 1..=6 of `v`'s [`SodVertex::decal_tie`], unless it already
+/// holds a narrower one, and returns whether it did.
+fn narrow(v: &mut SodVertex, code: u8) -> bool {
+    let held = (v.decal_tie >> 1) & 0x3F;
+    let narrower = held == 0 || code < held;
+    if narrower {
+        v.decal_tie = (v.decal_tie & (1 | HAS_AXIS)) | (code << 1);
+    }
+    narrower
+}
+
+/// Puts `axis` in `v`'s `smooth_normal` and marks it, unless `v` has a corner normal there to
+/// keep.
+fn set_axis(v: &mut SodVertex, axis: Vec3) {
+    let [x, y, z, slot] = v.smooth_normal;
+    if [x, y, z] != [0; 3] && v.decal_tie & HAS_AXIS == 0 {
+        return;
+    }
+    #[expect(clippy::cast_possible_truncation, reason = "a unit vector times 127")]
+    let [x, y, z] = axis.to_array().map(|c| (c * 127.0).round() as i8);
+    v.smooth_normal = [x, y, z, slot];
+    v.decal_tie |= HAS_AXIS;
+}
+
+/// Takes [`stamp_widths`]' marks off `vertices`, leaving them as they were.
+pub(crate) fn unstamp_widths(vertices: &mut [SodVertex]) {
+    for v in vertices {
+        if v.decal_tie & HAS_AXIS != 0 {
+            let [_, _, _, slot] = v.smooth_normal;
+            v.smooth_normal = [0, 0, 0, slot];
+        }
+        v.decal_tie &= 1;
     }
 }
 
-/// Gives each corner of the triangles of `indices` that `ours` takes the width code of the
-/// narrowest of them it is in, which the modern look's outline lists read as the part's width.
+/// Gives each corner of the triangles of `indices` that `ours` takes the width code and long
+/// axis of the narrowest of them it is in, which the modern look's outline lists read as the
+/// part's width and the way it runs.
 pub(crate) fn stamp_widths(
     vertices: &mut [SodVertex],
     indices: &[u32],
@@ -178,12 +214,14 @@ pub(crate) fn stamp_widths(
         if !ours(t[0]) {
             continue;
         }
-        let Some(code) = width_code(vertices, t) else {
+        let Some((code, axis)) = width_code(vertices, t) else {
             continue;
         };
         for &i in t {
-            if let Some(v) = vertices.get_mut(i as usize) {
-                narrow(v, code);
+            if let Some(v) = vertices.get_mut(i as usize)
+                && narrow(v, code)
+            {
+                set_axis(v, axis);
             }
         }
     }
@@ -351,7 +389,8 @@ fn append_outline(
             .0
             .get(number)
             .filter(|_| sized)
-            .and_then(|t| width_code(source, t));
+            .and_then(|t| width_code(source, t))
+            .map(|(code, _)| code);
         if let (Some(code), Some(corners)) = (code, sink.vertices.get_mut(first..)) {
             for v in corners {
                 narrow(v, code);
@@ -718,8 +757,8 @@ mod tests {
             assert!(game.vertices.len() > decoded.vertices.len(), "{look:?}");
             assert!(codes(&game, 0).iter().all(|&c| c == 0), "decoded, {look:?}");
             let ours = outlined(&pole);
-            // Four edges of four corners, each with the pole's 0.2 m: code 36.
-            let code = if modern { 36 } else { 0 };
+            // Four edges of four corners, each with the pole's 0.2 m: code 18.
+            let code = if modern { 18 } else { 0 };
             assert_eq!(codes(&ours, 4), [code; 16], "{look:?}");
             assert_eq!(codes(&ours, 0)[..4], [0; 4], "{look:?}");
             let marked = outlined(&mark).vertices.len() == mark.vertices.len();
@@ -743,12 +782,22 @@ mod tests {
         // A 1 m quad, 0.7 m across its diagonal, a 2 cm one sharing its first corner, and nothing on a skipped one.
         let indices = [0, 1, 2, 0, 2, 3, 0, 5, 6, 0, 6, 7];
         stamp_widths(&mut ir.vertices, &indices, |i| i == 0);
-        let codes: Vec<u8> = ir.vertices.iter().map(|v| v.decal_tie >> 1).collect();
-        assert_eq!(codes[0], 9);
-        assert_eq!(codes[1..4], [50; 3]);
+        let codes: Vec<u8> = ir
+            .vertices
+            .iter()
+            .map(|v| (v.decal_tie >> 1) & 0x3F)
+            .collect();
+        assert_eq!(codes[0], 5);
+        assert_eq!(codes[1..4], [26; 3]);
         assert_eq!(codes[4], 0);
-        assert_eq!(codes[5..], [9; 3]);
+        assert_eq!(codes[5..], [5; 3]);
         assert_eq!(ir.vertices[0].decal_tie & 1, 1);
+        // The narrow quad's long axis is its diagonal, near `y`, and unstamping leaves all as it was.
+        assert_eq!(ir.vertices[5].smooth_normal[1].unsigned_abs(), 127);
+        unstamp_widths(&mut ir.vertices);
+        assert_eq!(ir.vertices[0].decal_tie, 1);
+        assert!(ir.vertices[1..].iter().all(|v| v.decal_tie == 0));
+        assert!(ir.vertices.iter().all(|v| v.smooth_normal == [0; 4]));
     }
 
     #[test]

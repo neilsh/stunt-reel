@@ -294,6 +294,45 @@ fn a_body_standing_on_its_shadow_keeps_its_colour() {
     });
 }
 
+/// An outline of ours that the page drops, its part too wide (#3518), is no part of the body:
+/// the shadow darkens every one of its own pixels beside it, on a 1280 wide page.
+#[test]
+fn a_dropped_outline_leaves_no_lit_fringe_in_the_shadow() {
+    common::gpu_test(|| {
+        let build = |casts_shadow| {
+            let actors = vec![
+                actor(0, CASTER, [0.0, 0.5, 0.0], casts_shadow),
+                actor(1, GROUND, [0.0, 0.0, 0.0], false),
+            ];
+            let film = film_looking_at(EYE, [0.0, 0.0, 0.0], actors, 0x002D);
+            FilmScene::new(
+                film,
+                HashMap::from([(CASTER, wheeled_caster()), (GROUND, ground())]),
+                None,
+            )
+        };
+        let (Some(lit), Some(unlit)) = (
+            shoot(&build(true), Look::Modern, 1280, 960),
+            shoot(&build(false), Look::Modern, 1280, 960),
+        ) else {
+            return;
+        };
+        let shadow: Vec<usize> = (0..lit.indices().len())
+            .filter(|&n| is_shadow(&lit, n, 1))
+            .collect();
+        let undarkened = shadow
+            .iter()
+            .filter(|&&n| rgb(&lit, n) == rgb(&unlit, n))
+            .count();
+        assert!(shadow.len() > 1000, "only {} shadow pixels", shadow.len());
+        assert!(
+            undarkened < 10,
+            "{undarkened} of {} shadow pixels are undarkened",
+            shadow.len()
+        );
+    });
+}
+
 /// The shadow's soft edge: down the centre column, across the shadow's lower edge, the colour
 /// rises steadily from the shadow's to the ground's, and the rows from 10% to 90% of the change
 /// span 1 to 2 Mode 13h rows, at the base page and at four times it.

@@ -1,17 +1,13 @@
-//! Generators for the flagged buildings of issue #2162: flat footprints, sparse town blocks and
+//! Generators for the flagged buildings of issue #2162: flat footprints and
 //! building masses, each drawn from the prop sheet's top view (`u` across, `v` down) rather
 //! than copied from the original's vertices.
 //!
 //! The `:z` and `:t` suffixes of [`super::scenery_ship`] quarter- and half-turn a mesh to its box.
 
-use super::prism as round_prism;
 use super::scenery::{BLUE, LAWN};
 use super::scenery_misc::fill_plan;
 use super::scenery_ship::{orient, prism, suffixes};
-use super::{
-    OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, cone,
-    cuboid, gable_roof,
-};
+use super::{OpenModelMesh, Paint, ROOF_DARK, WALL_GREY, cuboid};
 
 /// The mauve grey of a flat-roofed block seen from above.
 const MAUVE: Paint = Paint {
@@ -19,24 +15,6 @@ const MAUVE: Paint = Paint {
     dim: 12,
     bright: 16,
 };
-/// Tree leaves and trunks, as the other generated trees draw them.
-const LEAF: Paint = Paint {
-    base: 168,
-    dim: 2,
-    bright: 14,
-};
-const TRUNK: Paint = Paint {
-    base: 128,
-    dim: 2,
-    bright: 9,
-};
-/// A road's asphalt.
-const ASPHALT: Paint = Paint {
-    base: 38,
-    dim: 0,
-    bright: 0,
-};
-
 /// Every generator name this module draws, with its `:z` form where a box is long in `z`.
 #[cfg(test)]
 pub(super) const NAMES: &[&str] = &[
@@ -47,13 +25,6 @@ pub(super) const NAMES: &[&str] = &[
     "flat:footprint:notch",
     "flat:footprint:step:pool",
     "flat:footprint:step:down",
-    "town_block:sparse:0",
-    "town_block:sparse:1",
-    "town_block:sparse:2",
-    "town_block:sparse:3",
-    "town_block:sparse:4",
-    "town_block:sparse:5",
-    "town_block:sparse:6",
     "building:compound:three",
 ];
 
@@ -95,74 +66,6 @@ fn footprint(
     }
     for &(lo, hi) in pools {
         block(&mut mesh, lo, hi, 0.9, 1.0, BLUE);
-    }
-    mesh
-}
-
-/// One `(houses, trees, road, diagonal)` layout per sparse block.
-const SPARSE: [(u32, u32, bool, bool); 7] = [
-    (9, 12, false, false),
-    (7, 10, true, false),
-    (11, 9, false, false),
-    (16, 3, false, false),
-    (15, 4, false, false),
-    (10, 11, false, false),
-    (9, 7, false, true),
-];
-
-/// The block of scattered houses and trees laid out by layout `index`, in a unit box.
-fn sparse_block(index: usize) -> OpenModelMesh {
-    let (houses, trees, road, diagonal) = SPARSE.get(index).copied().unwrap_or_default();
-    let mut mesh = OpenModelMesh::default();
-    let mut state = u32::try_from(index)
-        .unwrap_or_default()
-        .wrapping_mul(2_654_435_761)
-        .wrapping_add(7);
-    // The next 16-bit draw; `unit` turns one into a fraction in `0..1` and `take` into a cell.
-    let mut next = || {
-        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        state >> 16
-    };
-    let unit = |draw: u32| f32::from(u8::try_from(draw & 0xFF).unwrap_or_default()) / 256.0;
-    // A 6 x 6 grid of cells; each thing takes a free cell, near the diagonal when asked to.
-    let mut free: Vec<(u8, u8)> = (0..6u8)
-        .flat_map(|i| (0..6u8).map(move |j| (i, j)))
-        .filter(|&(i, j)| !(road && (i == 2 || i == 3)) && (!diagonal || i.abs_diff(j) <= 1))
-        .collect();
-    let mut take = |draw: u32| {
-        let at = usize::try_from(draw).ok()?.checked_rem(free.len())?;
-        Some(free.swap_remove(at))
-    };
-    if road {
-        block(&mut mesh, [0.35, 0.0], [0.65, 1.0], 0.0, 0.03, ASPHALT);
-    }
-    for _ in 0..houses {
-        let Some((i, j)) = take(next()) else { break };
-        let (u, v) = (f32::from(i) / 6.0 + 0.02, f32::from(j) / 6.0 + 0.02);
-        let (w, d) = (0.07 + 0.06 * unit(next()), 0.07 + 0.06 * unit(next()));
-        let height = 0.4 + 0.3 * unit(next());
-        let wall = match next() % 4 {
-            0 => WALL_GREY,
-            1 => WALL_TAN,
-            2 => WALL_BRICK,
-            _ => WALL_WHITE,
-        };
-        block(&mut mesh, [u, v], [u + w, v + d], 0.0, height, wall);
-        if next() % 2 == 0 {
-            gable_roof(
-                &mut mesh,
-                [u, height, v],
-                [u + w, height + 0.1, v + d],
-                ROOF_RED,
-            );
-        }
-    }
-    for _ in 0..trees {
-        let Some((i, j)) = take(next()) else { break };
-        let (x, z) = (f32::from(i) / 6.0 + 0.08, f32::from(j) / 6.0 + 0.08);
-        let top = 0.7 + 0.3 * unit(next());
-        round_prism(&mut mesh, (x, z), 0.008, 0.0, top * 0.4, 4, TRUNK);
-        cone(&mut mesh, (x, z), 0.04, top * 0.3, [x, top, z], 8, LEAF);
     }
     mesh
 }
@@ -221,10 +124,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             &[],
         ),
         _ if base.starts_with("building:") => mass(base)?,
-        _ => {
-            let index = base.strip_prefix("town_block:sparse:")?;
-            sparse_block(index.parse::<usize>().ok().filter(|&i| i < SPARSE.len())?)
-        }
+        _ => return None,
     };
     fill_plan(&mut mesh);
     orient(&mut mesh, long_z, half);
@@ -273,14 +173,6 @@ mod tests {
             }
             assert!(hi[1] <= 1.0 + 1e-5 && lo[1] >= -1e-5, "{name} height");
         }
-    }
-
-    #[test]
-    fn sparse_blocks_differ() {
-        let a = mesh("town_block:sparse:0").expect("known");
-        let b = mesh("town_block:sparse:1").expect("known");
-        assert_ne!(a.triangles, b.triangles);
-        assert!(mesh("town_block:sparse:7").is_none());
     }
 
     #[test]
