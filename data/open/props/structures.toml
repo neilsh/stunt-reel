@@ -291,7 +291,6 @@ generator = "dock:basin:flat"
 [[prop]]
 id = 0x0356
 solid = true
-generator = "scenery:slab:rhomb"
 
 [[prop]]
 id = 0x0357
@@ -333,7 +332,6 @@ generator = "stadium:field"
 
 [[prop]]
 id = 0x037E
-generator = "flat:fill:sage"
 
 [[prop]]
 id = 0x037F
@@ -437,16 +435,12 @@ generator = "scenery:blocks:scatter:z"
 
 [[prop]]
 id = 0x03E4
-generator = "flat:coast"
-yaw = 2
 
 [[prop]]
 id = 0x03E5
 
 [[prop]]
 id = 0x03E6
-generator = "flat:coast"
-yaw = 2
 
 [[prop]]
 id = 0x03EA
@@ -552,42 +546,33 @@ solid = true
 
 [[prop]]
 id = 0x0534
-generator = "flat:fill:water"
 
 [[prop]]
 id = 0x0535
 
 [[prop]]
 id = 0x0536
-generator = "flat:fill:water"
 
 [[prop]]
 id = 0x0537
-generator = "flat:fill:water"
 
 [[prop]]
 id = 0x0538
-generator = "flat:fill:water"
 
 [[prop]]
 id = 0x0539
-generator = "flat:fill:water"
 
 [[prop]]
 id = 0x053A
-generator = "flat:fill:water"
 
 [[prop]]
 id = 0x053B
-generator = "flat:fill:water"
 
 [[prop]]
 id = 0x053C
-generator = "flat:fill:water"
 
 [[prop]]
 id = 0x053D
-generator = "flat:fill:water"
 
 [[prop]]
 id = 0x0573
@@ -670,7 +655,6 @@ solid = true
 
 [[prop]]
 id = 0x05CB
-generator = "flat:fill:water"
 
 [[prop]]
 id = 0x05CF

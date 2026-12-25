@@ -714,10 +714,25 @@ impl Paving {
         }
     }
 
+    /// [`Self::dashed`], its underside no lower than the lip the bank keeps, so that where a road
+    /// reaches the ground its end stands on the bank's end and not in the same plane.
+    fn dash(
+        self,
+        route: &Route,
+        from: f32,
+        to: f32,
+        section: Section,
+        t: Heights,
+        budget: &mut Budget,
+    ) -> Model {
+        self.dashed(route, from, to, section, t, budget)
+            .warp(|p| [p[0], p[1].max(t.lip), p[2]])
+    }
+
     /// The paving with its middle laid as two lanes and a centre strip of seven grey dashes
     /// and road-coloured gaps, fewer and longer when `budget`, with the plain middle's
     /// triangles given back, cannot pay for seven; the plain middle when it cannot pay for one.
-    fn dash(
+    fn dashed(
         self,
         route: &Route,
         from: f32,
@@ -824,6 +839,9 @@ fn parapets(points: &[[f32; 3]], height: f32) -> Model {
 const LOW_RAIL: f32 = 1.2;
 /// A low guard rail's and its posts' half-width, in metres.
 const LOW_RAIL_HALF: f32 = 0.15;
+/// How far a low guard rail's outer face stands in from the road's edge, in metres, so the two
+/// never share a plane.
+const LOW_RAIL_IN: f32 = 0.05;
 
 /// Low guard rails along both edges of a road `half` wide either side on `route`, which climbs
 /// evenly from `ends[0]` to `ends[1]`: the bars first, then their posts, as `budget` pays. A bar
@@ -839,14 +857,14 @@ fn low_rails(route: &Route, half: f32, ends: [f32; 2], top: f32, budget: &mut Bu
     let bar = |f: f32| (surface(f) + height).min(cap);
     let mut out = Model::new();
     let mut bars = Model::new();
-    for x in [r - half, half - r] {
+    for x in [r + LOW_RAIL_IN - half, half - r - LOW_RAIL_IN] {
         let point = |f: f32| [x, bar(f), (f * end).clamp(r, end - r)];
         bars.push(strut(point(0.0), point(knee), r, RAIL));
         bars.push(strut(point(knee), point(1.0), r, RAIL));
     }
     out.try_add(budget, bars);
     let mut posts = Model::new();
-    for x in [r - half, half - r] {
+    for x in [r + LOW_RAIL_IN - half, half - r - LOW_RAIL_IN] {
         for f in [0.02, 0.18, 0.34, 0.50, 0.66] {
             let z = f * end;
             if let Ok(post) = Box3::try_new([x - r, surface(f), z - r], [x + r, bar(f), z + r]) {
@@ -1523,33 +1541,23 @@ fn dirt(p: &Params, site: &Site, m: &mut Model) {
     } else {
         if let Some(solid) = wedge(&[[0.0, back], [0.0, ahead], [h, ahead]], wide, front) {
             out.add(solid, EARTH, Look::Flat);
-        }
-        // Four grass tufts of two lengths, each a thin triangle lying on the slope with its base
-        // along the foot, and grass clumps of two sizes standing among them.
-        let slope = h / run;
-        let sink = (0.01 * h).max(0.02);
-        for (k, reach) in [
-            (-0.375f32, 0.45f32),
-            (-0.125, 0.3),
-            (0.125, 0.45),
-            (0.375, 0.3),
-        ] {
-            let x = k * wide;
-            let plan = [
-                [x - wide / 8.0, back],
-                [x + wide / 8.0, back],
-                [x, reach.mul_add(run, back)],
-            ];
-            let Some(flat) = Profile::poly(&plan)
-                .ok()
-                .and_then(|t| Solid::extrude(&t, Axis::Y, -sink..sink, Caps::Both).ok())
-            else {
-                continue;
+            // Four grass tufts of two lengths painted on the slope, their bases along the foot.
+            // The frame covers the slope from its foot, `s` from `+x` to `-x`, and faces up.
+            let slope = FaceFrame {
+                o: turn(front, [0.5 * wide, 0.0, back]),
+                u: turn(front, [-wide, 0.0, 0.0]),
+                v: turn(front, [0.0, h, run]),
             };
-            // Sunk into the slope, but not under the ground.
-            let tuft =
-                flat.map(|[x, y, z]| turn(front, [x, slope.mul_add(z - back, y).max(0.0), z]));
-            out.add(tuft, BANK, Look::Flat);
+            for (k, reach) in [
+                (-0.375f32, 0.45f32),
+                (-0.125, 0.3),
+                (0.125, 0.45),
+                (0.375, 0.3),
+            ] {
+                let s = 0.5 - k;
+                let ring = [[s - 0.125, 0.0], [s + 0.125, 0.0], [s, reach]];
+                out.try_decal(&mut Budget(u32::MAX), &slope, 0.02 * h, &ring, BANK);
+            }
         }
         for (k, size) in [
             (-0.4f32, 1.0f32),

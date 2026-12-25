@@ -1998,6 +1998,12 @@ mod tests {
             layout: None,
             inside: None,
             plan: Some(plan),
+            outline: None,
+            ground: None,
+            trim: None,
+            scene: None,
+            shape: None,
+            furrows: false,
         }
     }
 
@@ -2504,6 +2510,12 @@ mod tests {
             curve: None,
             layout: None,
             plan: Some(plan),
+            outline: None,
+            ground: None,
+            trim: None,
+            scene: None,
+            shape: None,
+            furrows: false,
         }
     }
 
