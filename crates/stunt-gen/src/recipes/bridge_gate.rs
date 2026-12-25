@@ -1,5 +1,6 @@
 //! The `bridge` recipe's `gate_arch`: a stone gatehouse with a pointed passage along `z` and battlements.
 
+use crate::parts::mark::{On, mark};
 use crate::prelude::*;
 use crate::recipes::bridge::SEAT;
 
@@ -105,7 +106,7 @@ pub(super) fn gate_arch(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     outline.extend([[xr, y0], [x1, y0], [x1, wall_top], [x0, wall_top]]);
     let mut wall = Model::new();
     add(&mut wall, extruded(&outline, z0 + inset, z1 - inset), STONE);
-    m.try_add(budget, wall);
+    let walled = m.try_add(budget, wall);
     let mut merlons = Model::new();
     for centre_share in [0.14f32, 0.5, 0.86] {
         let ccx = x0 + centre_share * w;
@@ -235,34 +236,9 @@ pub(super) fn gate_arch(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
     m.try_add(budget, rings);
 
-    // Dark arrow slits: two on each face's pillars and one over the arch.
-    let mut slits = Model::new();
-    let slit_centres = [f32::midpoint(x0, xl), cx, f32::midpoint(xr, x1)];
-    for &(z_face, z_inner) in &faces {
-        let (z_lo, z_hi) = if z_face < z_inner {
-            (z0 + 0.03 * d, z0 + inset + embed)
-        } else {
-            (z1 - inset - embed, z1 - 0.03 * d)
-        };
-        for (k, &scx) in slit_centres.iter().enumerate() {
-            let (y_bot, y_top) = if k == 1 {
-                (y0 + 0.69 * h, y0 + 0.79 * h)
-            } else {
-                (y0 + 0.71 * h, y0 + 0.81 * h)
-            };
-            let half = 0.018 * w;
-            let shoulder = y_top - 0.025 * h;
-            let slit = [
-                [scx - half, y_bot],
-                [scx + half, y_bot],
-                [scx + half, shoulder],
-                [scx, y_top],
-                [scx - half, shoulder],
-            ];
-            add(&mut slits, extruded(&slit, z_lo, z_hi), SLIT);
-        }
+    if walled {
+        paint_slits(bounds, budget, m);
     }
-    m.try_add(budget, slits);
 
     // Parapet rails joining the merlons along each face, just behind their front plane.
     let mut rails = Model::new();
@@ -292,6 +268,29 @@ pub(super) fn gate_arch(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         STONE_LIGHT,
     );
     m.try_add(budget, rails);
+}
+
+/// Paints the dark arrow slits on both faces of the wall: two on the pillars, one over the arch.
+fn paint_slits(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let hw = PASSAGE_HW_SHARE;
+    let centres = [(0.5 - hw) / 2.0, 0.5, (1.5 + hw) / 2.0];
+    for on in [
+        On::Back(FACE_INSET_SHARE),
+        On::Front(1.0 - FACE_INSET_SHARE),
+    ] {
+        for (k, &x) in centres.iter().enumerate() {
+            let [bottom, top] = if k == 1 { [0.69, 0.79] } else { [0.71, 0.81] };
+            let shoulder = top - 0.025;
+            let slit = [
+                [x - 0.018, bottom],
+                [x + 0.018, bottom],
+                [x + 0.018, shoulder],
+                [x, top],
+                [x - 0.018, shoulder],
+            ];
+            mark(bounds, on, 1e-4, &slit, SLIT).lay(m, budget);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -409,7 +408,7 @@ mod tests {
     fn row_budgets_draw_whole_groups() {
         let bounds = test_box();
         let full = built(bounds, 100_000).tris();
-        assert_eq!(full, 632, "the whole gatehouse");
+        assert_eq!(full, 554, "the whole gatehouse");
         assert_eq!(
             built(bounds, 1890).tris(),
             full,
@@ -417,7 +416,7 @@ mod tests {
         );
         let far = built(bounds, 390).tris();
         assert_eq!(
-            far, 368,
+            far, 314,
             "the far row keeps the essentials and drops whole trim groups"
         );
         // Essentials alone fit the floor budget with the merlons.
@@ -431,7 +430,8 @@ mod tests {
     fn the_solids_are_closed() {
         let bounds = test_box();
         for tris in [120u32, 390, 100_000] {
-            let mesh = finished(bounds, tris);
+            let mut mesh = finished(bounds, tris);
+            mesh.triangles.truncate(mesh.triangles.len() - mesh.decals);
             assert!(crate::testing::is_closed(&mesh), "closed at budget {tris}");
         }
     }

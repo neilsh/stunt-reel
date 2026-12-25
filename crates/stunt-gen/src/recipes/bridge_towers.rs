@@ -295,8 +295,8 @@ pub(super) fn viaduct(b: Box3, budget: &mut Budget, m: &mut Model) {
     let (lo, hi) = ([0.0, DECK_Y, 0.0], [1.0, DECK_TOP, 1.0]);
     let deck = add_box(m, budget, b, lo, hi, DECK_GREY);
     // Pieces of another colour than the deck stand a hair inside its sides, and the grey stone
-    // a hair outside the dark grey, so no two colours show in one plane.
-    let [stone, iron] = [SEAT / 2.0, SEAT].map(|d| d / b.width());
+    // a hair behind the dark grey, so no two colours show in one plane.
+    let [iron, stone] = [SEAT / 2.0, SEAT].map(|d| d / b.width());
     for [z, foot] in POSTS {
         for z in [z, 1.0 - z] {
             for x in [HALF[1] + iron, 1.0 - HALF[1] - iron] {

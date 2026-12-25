@@ -1,8 +1,8 @@
 //! The `bridge` recipe's `overpass`: a road deck on dark red girders between two end piers.
 //!
 //! The `-z` pier stops at deck level with short horns; the `+z` pier's horns reach the box
-//! top. Under-deck girders, parapet rails, pier coping and buttresses, and lane markings are
-//! decorative groups, each drawn whole or not at all.
+//! top. Under-deck girders, parapet rails, and pier coping and buttresses are decorative groups,
+//! each drawn whole or not at all; each lane marking is painted on the slab on its own.
 
 use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
@@ -135,7 +135,7 @@ pub(super) fn overpass(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         m.try_add_solid(budget, solid, PIER, Look::Flat);
     }
 
-    // Essential road slab: a chamfered-underside deck spanning into both piers.
+    // Essential road slab: a chamfered-underside deck running over both piers to the box's ends.
     let (slab_x0, slab_x1) = (xf(0.04), xf(0.96));
     let chamfer_x = 0.03 * w;
     let chamfer_y = 0.45 * SLAB_SHARE * h;
@@ -149,7 +149,7 @@ pub(super) fn overpass(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             [slab_x0, deck_top],
         ],
         Axis::Z,
-        zf(0.08)..zf(0.92),
+        z0..z1,
     );
     if let Some(solid) = slab
         && m.try_add_solid(budget, solid, TARMAC, Look::Flat)

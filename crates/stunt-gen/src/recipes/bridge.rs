@@ -249,6 +249,8 @@ const TRESTLE_CAP_Z1: f32 = 0.938;
 const TRESTLE_LEG_Z0: f32 = 0.125;
 const TRESTLE_LEG_Z1: f32 = 0.875;
 const TRESTLE_LEG_HALF: f32 = 0.14;
+/// How much longer than wide a trestle leg's section is.
+const TRESTLE_LEG_DEEPEN: f32 = 1.25;
 const TRESTLE_FOOT_HALF_W: f32 = 0.42;
 const TRESTLE_FOOT_TOP: f32 = 0.08;
 const TRESTLE_FOOT_HALF_D: f32 = 0.125;
@@ -822,14 +824,17 @@ fn trestle_bent(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         return;
     }
     let z_at = |share: f32| min[2] + length * share;
-    let legs = post_row(
-        [cx, min[1], z_at(TRESTLE_LEG_Z0)],
-        [cx, min[1], z_at(TRESTLE_LEG_Z1)],
-        2,
-        height * TRESTLE_CAP_BOTTOM,
-        width.min(length) * TRESTLE_LEG_HALF,
-        PINK_BROWN,
-    );
+    let half = width.min(length) * TRESTLE_LEG_HALF;
+    let deep = (half * TRESTLE_LEG_DEEPEN).min(length * TRESTLE_FOOT_HALF_D * 0.99);
+    let mut legs = Model::new();
+    for share in [TRESTLE_LEG_Z0, TRESTLE_LEG_Z1] {
+        let z = z_at(share);
+        let lo = [cx - half, min[1], z - deep];
+        let hi = [cx + half, min[1] + height * TRESTLE_CAP_BOTTOM, z + deep];
+        if let Ok(leg) = Box3::try_new(lo, hi) {
+            legs.add(Solid::box_(leg), PINK_BROWN, Look::Flat);
+        }
+    }
     m.try_add(budget, legs);
     for share in [TRESTLE_LEG_Z0, TRESTLE_LEG_Z1] {
         let z = z_at(share);
@@ -854,7 +859,9 @@ fn trestle_bent(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 /// posts, the balustrades, then the braces.
 fn pier_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let mirrored = |[a, b]: [f32; 2]| [[a, b], [1.0 - b, 1.0 - a]];
-    let z = [0.0, 1.0];
+    // The road reaches the box's ends; the slab under it stops a hair short of them.
+    let slab_inset = SEAT / 2.0 / bounds.length();
+    let z = [slab_inset, 1.0 - slab_inset];
     if !add_e(m, budget, bounds, DECK_SLAB_P, z, DECK_SLAB_T, swatch::WALL) {
         return;
     }
@@ -864,7 +871,7 @@ fn pier_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         bounds,
         DECK_ROAD_P,
-        [0.002, 0.998],
+        [0.0, 1.0],
         road_t,
         ROAD_GREY,
     );
@@ -1048,16 +1055,12 @@ fn abutment(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     for p in [[0.0, 0.12], [0.88, 1.0]] {
         add_e(m, budget, bounds, p, [0.0, 1.0], [0.0, 0.2], PINK_BROWN_CAP);
     }
-    for p in [[0.3, 0.36], [0.64, 0.7]] {
-        add_e(
-            m,
-            budget,
-            bounds,
-            p,
-            [0.02, 0.98],
-            [0.34, 0.5],
-            swatch::GLASS,
-        );
+    // Slit windows painted on both leaning end faces of the pier.
+    for on in [On::Back(0.04), On::Front(0.96)] {
+        for [a, b] in [[0.3, 0.36], [0.64, 0.7]] {
+            let slit = rect([a, b], [0.34, 0.5]);
+            mark(bounds, on, 0.03, &slit, swatch::GLASS).lay(m, budget);
+        }
     }
 }
 
@@ -1762,13 +1765,20 @@ mod tests {
         const X: usize = 0;
         const Z: usize = 2;
         let viaduct_deck = Colour::hex(0x56_50_50);
-        let cases: [Case; 21] = [
+        let cases: [Case; 22] = [
             (TRUSS_DECK_ROW, [8.0, 1.0, 8.0], (10, 40), Z, DECK),
             (RAMP_DECK_ROW, [8.0, 8.0, 32.0], (4, 4), Z, ROAD_GREY),
             (APPROACH_ROW, [8.0, 2.0, 30.0], (30, 2), Z, ROAD_GREY),
             (APPROACH_ROW, [9.0, 8.0, 30.0], (34, 2), Z, ROAD_GREY),
             (BRACED_SPAN_ROW, [8.0, 8.0, 64.0], (4, 1), Z, ROAD_GREY),
-            (PIER_WALL_ROW, [16.0, 22.5, 48.0], (36, 1), Z, swatch::WALL),
+            (PIER_WALL_ROW, [16.0, 22.5, 48.0], (36, 1), Z, ROAD_GREY),
+            (
+                OVERPASS_ROW,
+                [16.0, 32.5, 64.0],
+                (650, 1),
+                Z,
+                Colour::rgb(124, 124, 124),
+            ),
             (POST_RAMP_ROW, [8.0, 8.0, 120.0], (36, 2), Z, DECK),
             (PIER_RAMP_ROW, [8.0, 16.0, 132.0], (12, 1), Z, DECK),
             (TRESTLE_RAMP_ROW, [16.0, 16.0, 144.0], (12, 1), Z, DECK),
