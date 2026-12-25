@@ -220,7 +220,7 @@ params = { kind = "arrow_blade", style = "pump" }
 id = 0x3D40                    # tapered hotel blade (#3449)
 recipe = "signboard"
 yaw = 0
-params = { kind = "arrow_blade", style = "wedge" }
+params = { kind = "arrow_blade", style = "inn" }
 
 [[recipe]]
 id = 0x3D44                    # square no U-turn road sign

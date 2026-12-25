@@ -101,8 +101,8 @@ pub enum Style {
     Fork,
     /// A filling station's blade with square tiles.
     Pump,
-    /// A hotel's tapered blade with side fins.
-    Wedge,
+    /// A hotel's gabled shaft over a porch.
+    Inn,
     /// A flat bull's-eye board with a wedge behind it.
     Bullseye,
     /// A round archery target on two legs, with arrows in it.
@@ -126,7 +126,7 @@ impl Style {
             Self::Point | Self::Thumb => Kind::Hand,
             Self::Paired | Self::Crowned => Kind::Totem,
             Self::Cafe | Self::Bar | Self::Hazard => Kind::RoadsideBoard,
-            Self::Bed | Self::Fork | Self::Pump | Self::Wedge => Kind::ArrowBlade,
+            Self::Bed | Self::Fork | Self::Pump | Self::Inn => Kind::ArrowBlade,
             Self::Bullseye | Self::Archery => Kind::Target,
             Self::Mark | Self::Pharmacy | Self::Panel => Kind::LogoBoard,
             Self::Notice | Self::Torn => Kind::BracedBoard,

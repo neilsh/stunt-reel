@@ -1,5 +1,5 @@
 //! Tall American roadside blade signs (#3449): a motel bed, a diner plate, a filling
-//! station's tiles and a hotel wedge, each read from both faces.
+//! station's tiles and a hotel tower, each read from both faces.
 
 use crate::prelude::*;
 use crate::solid::{SideShading, taper_box};
@@ -10,8 +10,6 @@ use super::{Style, add_box, at, paint_z};
 const MOTEL_PURPLE: Colour = Colour::rgb(120, 90, 160);
 /// The filling-station tiles' teal-green.
 const TEAL: Colour = Colour::rgb(72, 150, 70);
-/// The hotel blade's warm grey.
-const BLADE_GREY: Colour = Colour::rgb(119, 100, 92);
 
 /// Builds the `style` of this kind into `m`.
 pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model, style: Style) {
@@ -19,7 +17,7 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model, style: Sty
         Style::Bed => bed(bounds, budget, m),
         Style::Fork => fork(bounds, budget, m),
         Style::Pump => pump(bounds, budget, m),
-        Style::Wedge => wedge(bounds, budget, m),
+        Style::Inn => inn(bounds, budget, m),
         _ => {}
     }
 }
@@ -383,9 +381,9 @@ fn pump(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
 }
 
-/// The hotel blade: the grass pad and the tapering blade come first, then the footing,
-/// the gold side fins, the dark-red ribs and the moon, bed and stars on both faces.
-fn wedge(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+/// The hotel blade: the grass pad, a cream shaft under a dark-red gable and the footing, then
+/// an awning on posts over the door, and a moon, bed and stars on both faces.
+fn inn(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(
         m,
         budget,
@@ -404,82 +402,79 @@ fn wedge(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         .to_vec()
     };
     if let Ok(solid) = Solid::loft(
-        &[ring([0.38, 0.62], 0.02), ring([0.24, 0.76], 1.0)],
+        &[ring([0.34, 0.66], 0.02), ring([0.24, 0.76], 0.90)],
         Caps::Both,
         SideShading::Faceted,
     ) {
-        m.try_add_solid(budget, solid, BLADE_GREY, Look::Flat);
+        m.try_add_solid(budget, solid, swatch::WALL, Look::Flat);
     }
+    plate(
+        bounds,
+        budget,
+        m,
+        &[[0.08, 0.88], [0.92, 0.88], [0.50, 1.0]],
+        [0.18, 0.82],
+        swatch::DARK_RED,
+    );
     footing(bounds, budget, m, 0.50, 0.17);
-    let fins = [0.42, 0.58];
     plate(
         bounds,
         budget,
         m,
-        &[[0.40, 0.16], [0.42, 0.28], [0.0, 0.86]],
-        fins,
-        swatch::GOLD,
+        &[[0.0, 0.20], [1.0, 0.20], [0.82, 0.27], [0.18, 0.27]],
+        [0.12, 0.88],
+        swatch::DARK_RED,
     );
-    plate(
-        bounds,
-        budget,
-        m,
-        &[[0.60, 0.16], [0.58, 0.28], [1.0, 0.86]],
-        fins,
-        swatch::GOLD,
-    );
-    for rib in [
-        [[0.375, 0.05], [0.245, 0.96], [0.275, 0.96], [0.405, 0.05]],
-        [[0.595, 0.05], [0.725, 0.96], [0.755, 0.96], [0.625, 0.05]],
-    ] {
-        mark_pair(bounds, budget, m, &rib, [0.75, 0.25], 0.5, swatch::DARK_RED);
+    for x in [[0.04f32, 0.09], [0.91, 0.96]] {
+        add_box(
+            m,
+            budget,
+            at(bounds, [x[0], 0.02, 0.46]),
+            at(bounds, [x[1], 0.21, 0.54]),
+            swatch::CHROME,
+        );
     }
+    let faces = [0.75, 0.25];
+    let door = rect([0.42, 0.58], [0.04, 0.18]);
+    mark_pair(bounds, budget, m, &door, faces, 0.5, swatch::DARK_WOOD);
     let crescent = [
-        [0.53, 0.95],
-        [0.47, 0.93],
-        [0.44, 0.89],
-        [0.44, 0.85],
-        [0.47, 0.81],
-        [0.53, 0.79],
-        [0.51, 0.83],
-        [0.50, 0.87],
-        [0.51, 0.91],
+        [0.53, 0.86],
+        [0.47, 0.84],
+        [0.44, 0.80],
+        [0.44, 0.76],
+        [0.47, 0.72],
+        [0.53, 0.70],
+        [0.51, 0.74],
+        [0.50, 0.78],
+        [0.51, 0.82],
     ];
-    mark_pair(
-        bounds,
-        budget,
-        m,
-        &crescent,
-        [0.75, 0.25],
-        0.5,
-        swatch::WHITE,
-    );
+    mark_pair(bounds, budget, m, &crescent, faces, 0.5, swatch::DARK_BLUE);
     for (x, y) in [
-        ([0.335, 0.370], [0.655, 0.790]),
-        ([0.370, 0.640], [0.690, 0.722]),
-        ([0.385, 0.455], [0.728, 0.760]),
-        ([0.480, 0.630], [0.722, 0.752]),
-        ([0.630, 0.665], [0.655, 0.755]),
+        ([0.335, 0.370], [0.535, 0.670]),
+        ([0.370, 0.640], [0.570, 0.602]),
+        ([0.385, 0.455], [0.608, 0.640]),
+        ([0.480, 0.630], [0.602, 0.632]),
+        ([0.630, 0.665], [0.535, 0.635]),
     ] {
         mark_pair(
             bounds,
             budget,
             m,
             &rect(x, y),
-            [0.75, 0.25],
+            faces,
             0.5,
-            swatch::WHITE,
+            swatch::DARK_BLUE,
         );
     }
-    for cy in [0.48f32, 0.34, 0.20] {
+    for cx in [0.38f32, 0.50, 0.62] {
         mark_pair(
             bounds,
             budget,
             m,
-            &star(0.50, cy, 0.05, 0.035),
-            [0.75, 0.25],
+            &star(cx, 0.40, 0.05, 0.035),
+            faces,
             0.5,
-            swatch::GOLD,
+            swatch::DARK_RED,
         );
     }
     m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);

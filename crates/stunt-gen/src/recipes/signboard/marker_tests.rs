@@ -85,7 +85,7 @@ const ROWS: &[(&str, &str, [f32; 3], u32, u32)] = &[
     ),
     (
         "0x3D40",
-        r#"{ kind = "arrow_blade", style = "wedge" }"#,
+        r#"{ kind = "arrow_blade", style = "inn" }"#,
         [1.40, 2.74, 0.74],
         140,
         0,
