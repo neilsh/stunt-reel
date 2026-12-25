@@ -11,7 +11,9 @@ use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, paint};
 use crate::parts::symbol::{Symbol, symbols};
-use crate::solid::{Solid, facing, rod};
+use crate::recipe::Budget;
+use crate::solid::{Solid, dot, facing, rod};
+use crate::space::FaceFrame;
 
 use super::lots::{Face, gable, level, painted, solid_block, wall_face, window};
 use super::trim::{Placed, Trim};
@@ -279,6 +281,7 @@ fn bank_wings(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
                 trim,
                 fine,
                 true,
+                Some(WING_FRONT),
             );
         }
         // The heavy cream cornice, and the flat roof set back behind it.
@@ -332,68 +335,19 @@ fn bank_centre(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
             trim,
             fine,
             false,
+            Some(RECESS),
         );
     }
-    // The wooden double door in its cream frame, under its own pediment.
-    let v = RECESS - 0.01;
-    quad(
-        out,
-        p,
-        [
-            [0.445, v, FLOOR_T],
-            [0.555, v, FLOOR_T],
-            [0.555, v, 0.42],
-            [0.445, v, 0.42],
-        ],
-        trim,
-    );
-    let door_v = v - 0.006;
-    quad(
-        out,
-        p,
-        [
-            [0.455, door_v, FLOOR_T + 0.005],
-            [0.497, door_v, FLOOR_T + 0.005],
-            [0.497, door_v, 0.395],
-            [0.455, door_v, 0.395],
-        ],
-        swatch::WOOD,
-    );
-    quad(
-        out,
-        p,
-        [
-            [0.503, door_v, FLOOR_T + 0.005],
-            [0.545, door_v, FLOOR_T + 0.005],
-            [0.545, door_v, 0.395],
-            [0.503, door_v, 0.395],
-        ],
-        swatch::WOOD,
-    );
-    quad(
-        out,
-        p,
-        [
-            [0.497, door_v - 0.004, FLOOR_T + 0.005],
-            [0.503, door_v - 0.004, FLOOR_T + 0.005],
-            [0.503, door_v - 0.004, 0.395],
-            [0.497, door_v - 0.004, 0.395],
-        ],
-        swatch::BLACK,
-    );
+    // The wooden double door in its cream frame, painted on the wall under its own pediment.
+    front_rect(out, p, RECESS, [0.445, 0.555], [FLOOR_T, 0.42], trim);
+    let leaf = [FLOOR_T + 0.005, 0.395];
+    front_rect(out, p, RECESS, [0.455, 0.497], leaf, swatch::WOOD);
+    front_rect(out, p, RECESS, [0.503, 0.545], leaf, swatch::WOOD);
+    front_rect(out, p, RECESS, [0.497, 0.503], leaf, swatch::BLACK);
     if fine {
         for cu in [0.476, 0.524] {
-            quad(
-                out,
-                p,
-                [
-                    [cu - 0.011, door_v - 0.004, 0.31],
-                    [cu + 0.011, door_v - 0.004, 0.31],
-                    [cu + 0.011, door_v - 0.004, 0.365],
-                    [cu - 0.011, door_v - 0.004, 0.365],
-                ],
-                swatch::GLASS,
-            );
+            let light = [cu - 0.011, cu + 0.011];
+            front_rect(out, p, RECESS, light, [0.31, 0.365], swatch::GLASS);
         }
     }
     pediment(
@@ -521,7 +475,7 @@ fn bank_portico_top(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
         out,
         p,
         [0.28, 0.72],
-        [0.05, 0.40],
+        [PEDIMENT_FRONT, 0.40],
         0.78,
         1.0,
         0.5,
@@ -531,16 +485,19 @@ fn bank_portico_top(out: &mut Model, p: &Placed, fine: bool, trim: Colour) {
     clock(out, p, fine);
     // A small window each side of the clock.
     for cu in [0.41, 0.59] {
-        square_window(out, p, cu, 0.038, [0.815, 0.86], 0.020, trim, false);
+        square_window(out, p, cu, PEDIMENT_FRONT, [0.815, 0.86], 0.020, trim);
     }
 }
+
+/// The front of the great pediment, along `v`.
+const PEDIMENT_FRONT: f32 = 0.05;
 
 /// The clock: a round white face in a dark rim, its hands at 10:04.
 fn clock(out: &mut Model, p: &Placed, fine: bool) {
     let (cu, ct) = (0.5, 0.875);
     let seg = if fine { 20 } else { 12 };
-    disc(out, p, cu, ct, 0.48, 0.048, seg, swatch::BLACK);
-    disc(out, p, cu, ct, 0.44, 0.040, seg, swatch::WHITE);
+    disc(out, p, cu, ct, 0.48, seg, swatch::BLACK);
+    disc(out, p, cu, ct, 0.44, seg, swatch::WHITE);
     // Clockwise from twelve: the hour hand at 302 degrees, the minute hand at 24.
     hand(out, p, cu, ct, (-0.848, 0.530), -0.03, 0.27, 0.042, 0.030);
     hand(out, p, cu, ct, (0.407, 0.914), -0.03, 0.355, 0.032, 0.024);
@@ -550,7 +507,6 @@ fn clock(out: &mut Model, p: &Placed, fine: bool) {
         cu,
         ct,
         0.045,
-        0.030,
         if fine { 10 } else { 8 },
         swatch::BLACK,
     );
@@ -578,14 +534,14 @@ fn hand(
     let at = |along: f32, side: f32| {
         [
             cu + (dx * along + px * side) / u_len,
-            0.026,
             ct + (dy * along + py * side) / t_len,
         ]
     };
-    quad(
+    front_decal(
         out,
         p,
-        [
+        PEDIMENT_FRONT,
+        &[
             at(from, -half_w),
             at(to, -tip_w),
             at(to, tip_w),
@@ -595,33 +551,16 @@ fn hand(
     );
 }
 
-/// A flat disc in the `u`-`t` plane at `v`, `radius` metres across, `seg` sides.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "centre, radius and depth all name the disc"
-)]
-fn disc(
-    out: &mut Model,
-    p: &Placed,
-    cu: f32,
-    ct: f32,
-    radius: f32,
-    v: f32,
-    seg: u8,
-    colour: Colour,
-) {
+/// A disc painted on the pediment, `radius` metres across, `seg` sides.
+fn disc(out: &mut Model, p: &Placed, cu: f32, ct: f32, radius: f32, seg: u8, colour: Colour) {
     let [u_len, t_len] = spans(p);
-    let ring: Vec<[f32; 3]> = (0..seg)
+    let ring: Vec<[f32; 2]> = (0..seg)
         .map(|k| {
             let a = f32::from(k) * std::f32::consts::TAU / f32::from(seg);
-            [
-                cu + radius * a.cos() / u_len,
-                v,
-                ct + radius * a.sin() / t_len,
-            ]
+            [cu + radius * a.cos() / u_len, ct + radius * a.sin() / t_len]
         })
         .collect();
-    poly(out, p, &ring, colour);
+    front_decal(out, p, PEDIMENT_FRONT, &ring, colour);
 }
 
 /// The metres one share of `u` and of `t` spans in this box.
@@ -741,43 +680,42 @@ fn arch_window(
     trim: Colour,
     fine: bool,
     with_pediment: bool,
+    wall: Option<f32>,
 ) {
     let seg = if fine { 6 } else { 4 };
     let ring = |hw: f32, tb: f32, vv: f32| arch_ring(p, cu, vv, tb, t_spring, hw, seg);
-    poly(
-        out,
-        p,
-        &ring(half_w + 0.010, t_bottom - 0.012, v + 0.004),
-        trim,
-    );
-    poly(out, p, &ring(half_w, t_bottom, v), swatch::GLASS);
+    // A ring painted on the wall, or standing `lift` in front of `v`.
+    let pane = |out: &mut Model, corners: &[[f32; 3]], lift: f32, colour: Colour| {
+        if let Some(wall) = wall {
+            let flat: Vec<[f32; 2]> = corners.iter().map(|c| [c[0], c[2]]).collect();
+            front_decal(out, p, wall, &flat, colour);
+        } else {
+            let raised: Vec<[f32; 3]> = corners.iter().map(|c| [c[0], v + lift, c[2]]).collect();
+            poly(out, p, &raised, colour);
+        }
+    };
+    pane(out, &ring(half_w + 0.010, t_bottom - 0.012, v), 0.004, trim);
+    pane(out, &ring(half_w, t_bottom, v), 0.0, swatch::GLASS);
     if fine {
         let [u_len, t_len] = spans(p);
         let top = t_spring + half_w * u_len / t_len;
         let w = 0.004;
-        quad(
-            out,
-            p,
-            [
-                [cu - w, v - 0.005, t_bottom + 0.01],
-                [cu + w, v - 0.005, t_bottom + 0.01],
-                [cu + w, v - 0.005, top - 0.015],
-                [cu - w, v - 0.005, top - 0.015],
-            ],
-            trim,
-        );
+        let mullion = [
+            [cu - w, v, t_bottom + 0.01],
+            [cu + w, v, t_bottom + 0.01],
+            [cu + w, v, top - 0.015],
+            [cu - w, v, top - 0.015],
+        ];
+        pane(out, &mullion, -0.005, trim);
         let mid_t = f32::midpoint(t_bottom, t_spring);
-        quad(
-            out,
-            p,
-            [
-                [cu - half_w + 0.004, v - 0.005, mid_t],
-                [cu + half_w - 0.004, v - 0.005, mid_t],
-                [cu + half_w - 0.004, v - 0.005, mid_t + 0.012],
-                [cu - half_w + 0.004, v - 0.005, mid_t + 0.012],
-            ],
-            trim,
-        );
+        let (left, right) = (cu - half_w + 0.004, cu + half_w - 0.004);
+        let transom = [
+            [left, v, mid_t],
+            [right, v, mid_t],
+            [right, v, mid_t + 0.012],
+            [left, v, mid_t + 0.012],
+        ];
+        pane(out, &transom, -0.005, trim);
     }
     if with_pediment {
         let [u_len, t_len] = spans(p);
@@ -824,79 +762,74 @@ fn arch_ring(
     ring
 }
 
-/// A square window on a front wall at `v`: a cream frame, dark glass, a sill, and (fine) a cross.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one share per edge of the window"
-)]
+/// Paints `ring`, corners in `(u, t)`, as a decal on the front face at `wall`, a share of `v`.
+/// The face must be in `out` already.
+fn front_decal(out: &mut Model, p: &Placed, wall: f32, ring: &[[f32; 2]], colour: Colour) {
+    let (o, right, up) = (
+        p.at(0.0, wall, 0.0),
+        p.at(1.0, wall, 0.0),
+        p.at(0.0, wall, 1.0),
+    );
+    let mut frame = FaceFrame {
+        o,
+        u: sub(right, o),
+        v: sub(up, o),
+    };
+    let mut ring = ring.to_vec();
+    // Seen from some sides `u` runs the other way round: the frame's normal has to point out.
+    let out_of_front = sub(p.at(0.0, 0.0, 0.0), p.at(0.0, 1.0, 0.0));
+    let normal = frame.normal();
+    if dot(normal, out_of_front) < 0.0 {
+        frame.o = right;
+        frame.u = sub(o, right);
+        for corner in &mut ring {
+            corner[0] = 1.0 - corner[0];
+        }
+    }
+    // The building's own budget counts these when the piece is added.
+    out.try_decal(&mut Budget(u32::MAX), &frame, 0.01, &ring, colour);
+}
+
+/// [`front_decal`] of the rectangle over `u` and `t`.
+fn front_rect(
+    out: &mut Model,
+    p: &Placed,
+    wall: f32,
+    [u0, u1]: [f32; 2],
+    [t0, t1]: [f32; 2],
+    colour: Colour,
+) {
+    front_decal(
+        out,
+        p,
+        wall,
+        &[[u0, t0], [u1, t0], [u1, t1], [u0, t1]],
+        colour,
+    );
+}
+
+/// A square window painted on the front face at `wall`: a cream frame, dark glass, a sill.
 fn square_window(
     out: &mut Model,
     p: &Placed,
     cu: f32,
-    v: f32,
-    t: [f32; 2],
+    wall: f32,
+    [t0, t1]: [f32; 2],
     half_w: f32,
     trim: Colour,
-    fine: bool,
 ) {
-    quad(
+    let frame = [cu - half_w - 0.008, cu + half_w + 0.008];
+    front_rect(out, p, wall, frame, [t0 - 0.008, t1 + 0.008], trim);
+    front_rect(
         out,
         p,
-        [
-            [cu - half_w - 0.008, v + 0.006, t[0] - 0.008],
-            [cu + half_w + 0.008, v + 0.006, t[0] - 0.008],
-            [cu + half_w + 0.008, v + 0.006, t[1] + 0.008],
-            [cu - half_w - 0.008, v + 0.006, t[1] + 0.008],
-        ],
-        trim,
-    );
-    quad(
-        out,
-        p,
-        [
-            [cu - half_w, v, t[0]],
-            [cu + half_w, v, t[0]],
-            [cu + half_w, v, t[1]],
-            [cu - half_w, v, t[1]],
-        ],
+        wall,
+        [cu - half_w, cu + half_w],
+        [t0, t1],
         swatch::GLASS,
     );
-    quad(
-        out,
-        p,
-        [
-            [cu - half_w - 0.014, v - 0.004, t[0] - 0.018],
-            [cu + half_w + 0.014, v - 0.004, t[0] - 0.018],
-            [cu + half_w + 0.014, v - 0.004, t[0] - 0.006],
-            [cu - half_w - 0.014, v - 0.004, t[0] - 0.006],
-        ],
-        trim,
-    );
-    if fine {
-        quad(
-            out,
-            p,
-            [
-                [cu - 0.003, v - 0.004, t[0]],
-                [cu + 0.003, v - 0.004, t[0]],
-                [cu + 0.003, v - 0.004, t[1]],
-                [cu - 0.003, v - 0.004, t[1]],
-            ],
-            trim,
-        );
-        let mid_t = f32::midpoint(t[0], t[1]);
-        quad(
-            out,
-            p,
-            [
-                [cu - half_w, v - 0.004, mid_t - 0.004],
-                [cu + half_w, v - 0.004, mid_t - 0.004],
-                [cu + half_w, v - 0.004, mid_t + 0.004],
-                [cu - half_w, v - 0.004, mid_t + 0.004],
-            ],
-            trim,
-        );
-    }
+    let sill = [cu - half_w - 0.014, cu + half_w + 0.014];
+    front_rect(out, p, wall, sill, [t0 - 0.018, t0 - 0.006], trim);
 }
 
 /// The share of the box along `u` that the mill's body takes; the wheel stands beyond it.
@@ -1700,7 +1633,9 @@ fn inn_house(out: &mut Model, p: &Placed, fine: bool) {
         brown,
         wall,
     );
-    arch_window(out, p, 0.50, 0.0, 0.02, 0.24, 0.075, wall, fine, false);
+    arch_window(
+        out, p, 0.50, 0.0, 0.02, 0.24, 0.075, wall, fine, false, None,
+    );
     solid_block(
         out,
         p,

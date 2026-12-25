@@ -116,6 +116,7 @@ Paint what is painted on, and build what stands out.
 A stripe, window, badge, door, clock face or pitch line is a decal: `Model::try_decal(budget, frame, reach, ring, colour)` lays a convex `ring`, in `frame`'s `(s, t)` coordinates, on the faces that face the frame's way (within 60°) and lie within `reach` metres of its plane.
 A sill, pediment, light bar or anything whose sides you should see is a raised part, a solid of its own.
 Never stand a thin slab or a floating quad off a face to fake paint: it looks raised close up and flickers far away.
+[`recipes/vehicle/car.rs`](../../crates/stunt-gen/src/recipes/vehicle/car.rs) (the race sedan's stripes) is the worked example.
 
 Lay decals after the faces they mark are in the model, and after any `warp`; a later decal draws over an earlier one.
 A decal takes the look, corner normals and material of the face under it, or `try_decal_as` names another look.
