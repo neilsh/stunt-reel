@@ -274,6 +274,11 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         0.02 * b.width(),
         swatch::CHROME,
     );
+    for [x0, x1] in [[0.24, 0.28], [0.72, 0.76]] {
+        if let Some(mount) = b.part([x0, 0.20, 0.95], [x1, 0.30, 0.985]) {
+            add_box(m, budget, mount, swatch::BLACK);
+        }
+    }
     // Its back end a hair behind the tail, so the two share no plane.
     share_rod(
         m,
@@ -1045,8 +1050,8 @@ pub(super) fn armoured_car(p: &Params, site: &Site, b: Box3, budget: &mut Budget
     let heights = if cabbed {
         [
             [0.271, 0.507, 0.654],
-            [0.203, 0.564, 0.722],
-            [0.203, 0.564, 0.722],
+            [0.19, 0.564, 0.722],
+            [0.19, 0.564, 0.722],
             [0.338, 0.541, 0.631],
         ]
     } else {
@@ -2368,9 +2373,9 @@ pub(super) fn tracked_launcher(
         v: [0.0, 1.0, 0.0],
     };
     let sides = site.detail().facets;
-    let radius = 0.035 * b.width();
+    let radius = 0.028 * b.width();
     for x_share in [0.31, 0.50, 0.69] {
-        for y_share in [0.20, 0.80] {
+        for y_share in [0.27, 0.73] {
             let (x, y) = (at(b, 0, x_share), y_share * thick);
             let ring: Vec<[f32; 2]> = (0..sides)
                 .map(|k| {
