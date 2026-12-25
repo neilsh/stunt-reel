@@ -37,7 +37,7 @@ const _: () = assert!(size_of::<PropInstance>() == 32, "PropInstance is 32 bytes
 
 const STRIDE: u64 = size_of::<PropInstance>() as u64;
 
-/// The push of one rank ([`crate::coplanar::push_ranks`]), a share of a vertex's distance:
+/// The push of one rank ([`crate::coplanar::ties`]), a share of a vertex's distance:
 /// 4 mm at 1 km, 8 times the least that steadied LAND's hangar wall on the frames tried
 /// (`docs/adr/0082-the-modern-look-takes-32-bit-depth.md`).
 const PLANE_PUSH: f32 = 1.0 / 262_144.0;
@@ -663,6 +663,7 @@ mod tests {
                 outlines,
                 slices,
                 push_ranks: Vec::new(),
+                overtakes: Vec::new(),
             },
         )
     }

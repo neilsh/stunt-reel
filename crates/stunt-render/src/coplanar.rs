@@ -59,14 +59,24 @@ impl Triangle {
     }
 }
 
-/// One rank per [`UnbakedProps::nodes`] entry, or nothing when no faces tie: the node of rank 0
-/// is drawn where it stands, and a higher rank is drawn farther from the eye.
+/// How to settle the ties between the un-baked props.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Ties {
+    /// One rank per [`UnbakedProps::nodes`] entry, or nothing when no faces tie: the node of
+    /// rank 0 is drawn where it stands, and a higher rank is drawn farther from the eye.
+    pub(crate) push_ranks: Vec<u8>,
+    /// Each clear pair as `(winner, loser)` places in [`UnbakedProps::nodes`], in the order a
+    /// single pass moving each winner-before-loser settles every chain.
+    pub(crate) overtakes: Vec<(u32, u32)>,
+}
+
+/// The ties between the un-baked props.
 ///
 /// Two faces tie when they belong to different placements, differ in colour, face the same way
 /// and overlap in one plane, and are not behind opposite branches of one level-of-detail
 /// switch. The face whose placement lies on the side it looks towards wins, as far-to-near
 /// painting draws it.
-pub(crate) fn push_ranks(ir: &SodModelIr, unbaked: &UnbakedProps) -> Vec<u8> {
+pub(crate) fn ties(ir: &SodModelIr, unbaked: &UnbakedProps) -> Ties {
     let (nodes, triangles, centres) = collect(ir, unbaked);
     let mut clear = BTreeMap::new();
     let mut level = BTreeSet::new();
@@ -137,7 +147,7 @@ pub(crate) fn push_ranks(ir: &SodModelIr, unbaked: &UnbakedProps) -> Vec<u8> {
         }
     }
     if clear.is_empty() && level.is_empty() {
-        return Vec::new();
+        return Ties::default();
     }
     let placement_of: Vec<usize> = nodes.iter().map(|node| node.placement).collect();
     rank(&placement_of, &clear, &level)
@@ -311,7 +321,7 @@ fn overlap(a: &Triangle, b: &Triangle) -> f64 {
     doubled.abs() * 0.5
 }
 
-/// The rank of each node, given each node's placement (numbered from 0), the clear pairs as
+/// The rank of each node and the clear pairs that hold, given each node's placement (numbered from 0), the clear pairs as
 /// `(winner, loser)` nodes with their summed overlap area, and the level pairs as placements,
 /// each in both directions.
 ///
@@ -322,7 +332,7 @@ fn rank(
     placement_of: &[usize],
     clear: &BTreeMap<(usize, usize), f64>,
     level: &BTreeSet<(usize, usize)>,
-) -> Vec<u8> {
+) -> Ties {
     let mut pairs: Vec<((usize, usize), f64)> = clear.iter().map(|(&p, &a)| (p, a)).collect();
     pairs.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let mut beaten: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -350,6 +360,15 @@ fn rank(
             break;
         }
     }
+    let mut overtakes: Vec<(usize, usize)> = beaten
+        .iter()
+        .flat_map(|(&winner, losers)| losers.iter().map(move |&loser| (winner, loser)))
+        .collect();
+    overtakes.sort_by_key(|&(winner, loser)| (order.get(loser).copied(), winner, loser));
+    let overtakes = overtakes
+        .into_iter()
+        .filter_map(|(winner, loser)| Some((winner.try_into().ok()?, loser.try_into().ok()?)))
+        .collect();
     // Level placements take the lowest colour no neighbour has, in placement order.
     let mut colours: BTreeMap<usize, usize> = BTreeMap::new();
     for &(placement, _) in level {
@@ -366,14 +385,18 @@ fn rank(
         colours.insert(placement, free);
     }
     let count = colours.values().max().map_or(1, |&colour| colour + 1);
-    order
+    let push_ranks = order
         .iter()
         .zip(placement_of)
         .map(|(&order, placement)| {
             let rank = order * count + colours.get(placement).copied().unwrap_or(0);
             u8::try_from(rank).unwrap_or(u8::MAX)
         })
-        .collect()
+        .collect();
+    Ties {
+        push_ranks,
+        overtakes,
+    }
 }
 
 /// Whether a chain of `beaten` leads from `from` to `to`.
@@ -497,7 +520,7 @@ mod tests {
 
     fn ranks(faces: &[Face]) -> Vec<u8> {
         let (ir, props) = scene(faces);
-        push_ranks(&ir, &props)
+        ties(&ir, &props).push_ranks
     }
 
     /// Two 16 m deep boxes back to back at `z = 0`: A behind it, with its outside face on it,
@@ -585,6 +608,37 @@ mod tests {
             &clear.iter().copied().collect(),
             &level.iter().copied().collect(),
         )
+        .push_ranks
+    }
+
+    #[test]
+    fn a_clear_pair_is_listed_whatever_the_node_order() {
+        let overtakes = |faces: &[Face]| {
+            let (ir, props) = scene(faces);
+            ties(&ir, &props).overtakes
+        };
+        let faces = back_to_back();
+        assert_eq!(overtakes(&faces), [(2, 0)]);
+        let [a, far_a, b, far_b] = faces;
+        assert_eq!(overtakes(&[b, far_b, a, far_a]), [(0, 2)]);
+    }
+
+    #[test]
+    fn a_level_pair_is_not_listed() {
+        let got = rank(
+            &[0, 1],
+            &BTreeMap::new(),
+            &[(0, 1), (1, 0)].into_iter().collect(),
+        );
+        assert_eq!(got.overtakes, []);
+    }
+
+    #[test]
+    fn a_chain_is_listed_from_its_front() {
+        // 2 beats 1 beats 0.
+        let clear = [((1, 0), 1.0), ((2, 1), 1.0)].into_iter().collect();
+        let got = rank(&[0, 1, 2], &clear, &BTreeSet::new());
+        assert_eq!(got.overtakes, [(2, 1), (1, 0)]);
     }
 
     #[test]
