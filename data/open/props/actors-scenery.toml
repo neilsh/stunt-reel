@@ -297,7 +297,6 @@ solid = true
 [[prop]]
 id = 0x0668
 solid = true
-generator = "scenery:tank:round"
 
 [[prop]]
 id = 0x06B8

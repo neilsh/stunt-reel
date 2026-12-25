@@ -109,7 +109,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/bridge_mound_span.rs`](src/recipes/bridge_mound_span.rs) | A road bridge between two grassed mounds, under a bow arch. |
 | [`recipes/bridge_long_truss.rs`](src/recipes/bridge_long_truss.rs) | A long truss bridge with two humps, seen from far off. |
 | [`recipes/tent.rs`](src/recipes/tent.rs) | Tents: a ridge tent, a striped pavilion, a sixteen-sided big top and a tipi, facing `+z`. |
-| [`recipes/tower.rs`](src/recipes/tower.rs) | Structures on legs, such as a water tower and an oil rig, built in the box's own orientation (#2338). |
+| [`recipes/tower/`](src/recipes/tower/mod.rs) | Towers and masts: a water tower, an oil rig, a radio mast, a lookout tower, control towers, a watch tower, a tower crane and a round storage tank, built in the box's own orientation (#2338, #3464). |
 | [`recipes/gravestone.rs`](src/recipes/gravestone.rs) | Grave markers, such as crosses and headstones, facing `+z`. |
 | [`recipes/barrier.rs`](src/recipes/barrier.rs) | Barrier arms, such as a lowered crossing arm. |
 | [`recipes/fence.rs`](src/recipes/fence.rs) | Fence structures. |

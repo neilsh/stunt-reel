@@ -148,32 +148,6 @@ pub(super) fn frustum(
     }
 }
 
-/// Appends a closed square frustum on `min.y..max.y`, its base `min..max` in plan and its top
-/// inset by `inset` of the base on each side (0.5 for a pyramid).
-pub(super) fn pyramid_frustum(
-    mesh: &mut OpenModelMesh,
-    min: [f32; 3],
-    max: [f32; 3],
-    inset: f32,
-    paint: Paint,
-) {
-    let [x0, y0, z0] = min;
-    let [x1, y1, z1] = max;
-    let (dx, dz) = ((x1 - x0) * inset, (z1 - z0) * inset);
-    hexahedron(
-        mesh,
-        |i, j, k| {
-            let (grow_x, grow_z) = if j { (dx, dz) } else { (0.0, 0.0) };
-            [
-                if i { x1 - grow_x } else { x0 + grow_x },
-                if j { y1 } else { y0 },
-                if k { z1 - grow_z } else { z0 + grow_z },
-            ]
-        },
-        paint,
-    );
-}
-
 /// Append a square beam of half-width `half` from `a` to `b`, its sides square to `across`.
 pub(super) fn beam(
     mesh: &mut OpenModelMesh,
