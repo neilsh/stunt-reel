@@ -539,7 +539,11 @@ mod tests {
             let size = [0, 1, 2].map(|a| max[a] - min[a]);
             let mesh = row_mesh::<Plane>(row, size, 0, budget);
             assert!(!mesh.triangles.is_empty(), "{label}: nothing drawn");
-            for (corners, _) in &mesh.triangles {
+            for (corners, _) in mesh
+                .triangles
+                .iter()
+                .take(mesh.triangles.len() - mesh.decals)
+            {
                 for p in corners {
                     assert!(
                         p[0].abs() <= size[0] / 2.0 + 1e-3
@@ -676,7 +680,7 @@ mod tests {
                     })
                     .fold(f32::INFINITY, f32::min);
                 assert!(
-                    nearest <= 0.02,
+                    nearest <= 0.03,
                     "{label} mark {mi}: nearest body point {nearest} m away"
                 );
                 let n = unit3(mark.frame.normal());

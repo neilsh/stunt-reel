@@ -20,7 +20,9 @@ const MIN_AREA: f32 = 1e-6;
 /// How far each decal stands off its face, in metres: enough that rounding cannot sink it under
 /// a face cut into other triangles (`research/parity/drawing/truncated-vertices.md` § 3), too
 /// little to see.
-const LIFT: f32 = 5e-4;
+// Trial branch only (#3505): 0.5 mm, main's value, tears on a plane placed kilometres from the
+// island's origin.
+const LIFT: f32 = 2e-2;
 /// How far rounding moves a decal's corner, as a share of its coordinates or of one metre.
 const ROUNDING: f32 = 4e-6;
 
