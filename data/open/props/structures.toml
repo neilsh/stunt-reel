@@ -713,32 +713,26 @@ id = 0x05E2
 min = [-12.0, 0.0, -4.0]
 max = [6.8, 15.0, 4.0]
 solid = true
-generator = "tunnel:mountain"
 
 [[prop]]
 id = 0x05E3
 solid = true
-generator = "tunnel:mountain"
 
 [[prop]]
 id = 0x05E4
 min = [-6.8, 0.0, -4.0]
 max = [12.0, 15.0, 4.0]
 solid = true
-generator = "tunnel:mountain2"
 
 [[prop]]
 id = 0x05E5
 solid = true
-generator = "tunnel:mountain2"
 
 [[prop]]
 id = 0x05E6
 min = [-4.0, 0.0, -6.0]
 max = [4.0, 18.0, 6.0]
 solid = true
-generator = "tunnel:hill"
-yaw = 1
 
 [[prop]]
 id = 0x05F1
@@ -833,72 +827,58 @@ solid = true
 [[prop]]
 id = 0x0705
 solid = true
-generator = "flag:ensign:navy-red-white"
 
 [[prop]]
 id = 0x0708
 solid = true
-generator = "flag:bands-h:red-white"
 
 [[prop]]
 id = 0x0709
 solid = true
-generator = "flag:chevron:black-blue-yellow"
 
 [[prop]]
 id = 0x070A
 solid = true
-generator = "flag:hoist:white-red"
 
 [[prop]]
 id = 0x070D
 solid = true
-generator = "flag:bands-v:blue-yellow"
 
 [[prop]]
 id = 0x0710
 solid = true
-generator = "flag:bands-v:black-yellow-red"
 
 [[prop]]
 id = 0x0715
 solid = true
-generator = "flag:diamond:green-yellow-navy"
 
 [[prop]]
 id = 0x0718
 solid = true
-generator = "flag:bands-v:red-white"
 
 [[prop]]
 id = 0x071D
 solid = true
-generator = "flag:cross:red-white"
 
 [[prop]]
 id = 0x0721
 solid = true
-generator = "flag:bands-h:green-yellow-red"
 
 [[prop]]
 id = 0x0726
 solid = true
-generator = "flag:bands-v:green-white-red"
 
 [[prop]]
 id = 0x072D
 solid = true
-generator = "flag:union:navy-white-red"
 
 [[prop]]
 id = 0x0730
 solid = true
-generator = "flag:canton:blue-red-white"
 
 [[prop]]
 id = 0x0733
 solid = true
-generator = "flag:bands-h:red-white-black"
 
 [[prop]]
 id = 0x0744

@@ -44,6 +44,7 @@ const qualitySelect = $<HTMLSelectElement>("quality");
 const shapesSelect = $<HTMLSelectElement>("shapes");
 const cameraSelect = $<HTMLSelectElement>("camera");
 const sunSelect = $<HTMLSelectElement>("sun");
+const lampsBox = $<HTMLInputElement>("lamps");
 const frameBox = $<HTMLDivElement>("frame");
 const cameraNote = $<HTMLDivElement>("camera-note");
 const speedSelect = $<HTMLSelectElement>("speed");
@@ -1206,9 +1207,52 @@ function changeQuality() {
   });
 }
 
-/** Shows the Sun menu only in the Modern looks, the ones it changes. */
-function showSunMenu() {
-  $<HTMLLabelElement>("sun-label").hidden = !["modern", "smooth"].includes(lookSelect.value);
+/** Shows the Sun menu and the Lamp light box only in the Modern looks, the ones they change. */
+function showModernControls() {
+  const modern = ["modern", "smooth"].includes(lookSelect.value);
+  $<HTMLLabelElement>("sun-label").hidden = !modern;
+  $<HTMLLabelElement>("lamps-label").hidden = !modern;
+}
+
+/** Where the Lamp light choice is remembered; only "off" is stored, so the default can apply. */
+const LAMPS_KEY = "stunt-reel-player-lamps";
+
+/** The Lamp light box: starts as remembered, and takes effect at once. */
+function setUpLamps() {
+  let remembered = null;
+  try {
+    remembered = localStorage.getItem(LAMPS_KEY);
+  } catch {
+    // Storage refused (a private window): the default applies.
+  }
+  lampsBox.checked = remembered !== "off";
+  if (!lampsBox.checked) player.set_lamp_lights(false);
+  lampsBox.disabled = false;
+  lampsBox.addEventListener("change", changeLamps);
+}
+
+/** Redraws with or without lamp light, and remembers the choice. */
+function changeLamps() {
+  void switches.run("lamps", "Lamp light", () => {
+    const on = lampsBox.checked;
+    try {
+      player.set_lamp_lights(on);
+    } catch (error) {
+      syncFlight(true);
+      lampsBox.checked = !on;
+      say(`Could not switch the lamp light: ${error}`, true);
+      return;
+    }
+    syncFlight(true);
+    closeInspector(); // the new scene's objects are not the old one's
+    try {
+      if (on) localStorage.removeItem(LAMPS_KEY);
+      else localStorage.setItem(LAMPS_KEY, "off");
+    } catch {
+      // Storage refused (a private window): the choice lasts this visit only.
+    }
+    say(`Lamp light ${on ? "on" : "off"}.`);
+  });
 }
 
 /** Fills the Sun menu from the player's presets and wires it. */
@@ -1218,8 +1262,8 @@ function setUpSun() {
   sunSelect.value = "film";
   sunSelect.disabled = false;
   sunSelect.addEventListener("change", () => player.set_sun(sunSelect.value));
-  lookSelect.addEventListener("change", showSunMenu);
-  showSunMenu();
+  lookSelect.addEventListener("change", showModernControls);
+  showModernControls();
 }
 
 /** Lets go of a menu once a pointer has chosen from it, so the movement keys reach the page; a
@@ -1973,6 +2017,7 @@ async function main() {
   if (offers(shapesSelect, linked.shapes)) shapesChoice = linked.shapes;
   // Before the first load, which writes the view back to the address.
   setUpSun();
+  setUpLamps();
   if (offers(sunSelect, linked.sun)) {
     sunSelect.value = linked.sun;
     player.set_sun(linked.sun);

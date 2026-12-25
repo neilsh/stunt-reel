@@ -7,17 +7,17 @@ yaw = 0
 params = { kind = "block" }
 
 [[recipe]]
-id = 0x03DF                    # far bipod gun, as 0x03E0 (#3460)
+id = 0x03DF                    # far sluice box, as 0x03E0 (#3460)
 recipe = "set_piece"
 seed = 992
 yaw = 0
-params = { kind = "bipod_gun" }
+params = { kind = "sluice_box" }
 
 [[recipe]]
-id = 0x03E0                    # bipod gun (#3460)
+id = 0x03E0                    # sluice box (#3460)
 recipe = "set_piece"
 yaw = 0
-params = { kind = "bipod_gun" }
+params = { kind = "sluice_box" }
 
 [[recipe]]
 id = 0x3A26                    # movie camera with a hooded lens (#2869)
@@ -30,6 +30,11 @@ id = 0x3A27                    # movie camera with twin lenses (#2869)
 recipe = "set_piece"
 yaw = 0
 params = { kind = "movie_camera_twin" }
+
+[[recipe]]
+id = 0x3B04                    # saguaro cactus
+recipe = "set_piece"
+params = { kind = "saguaro" }
 
 [[recipe]]
 id = 0x3B05                    # prickly pear (#2869)
@@ -68,10 +73,10 @@ yaw = 0
 params = { kind = "spotlight" }
 
 [[recipe]]
-id = 0x3F22                    # small bipod gun (#3460)
+id = 0x3F22                    # small sluice box (#3460)
 recipe = "set_piece"
 yaw = 0
-params = { kind = "bipod_gun" }
+params = { kind = "sluice_box" }
 
 [[recipe]]
 id = 0x3F25                    # hand pump and basin (#3460)

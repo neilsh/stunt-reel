@@ -20,7 +20,7 @@ use glam::Vec3;
 
 use stunt_core::contracts::{
     NodeKind, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END,
-    VERTEX_FLAG_LINE_SIDE, arena_index,
+    VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_NO_OUTLINE, arena_index,
 };
 use stunt_core::hash::FxBuild;
 
@@ -29,12 +29,12 @@ use crate::renderer::Look;
 /// Every line-corner bit of `SodVertex::flags`.
 const LINE_FLAGS: u8 = VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_SIDE | VERTEX_FLAG_LINE_END;
 
-/// Whether a triangle with the corner `vertex` is outlined: a filled polygon's, not a line's
-/// and not an `OP_PERFDISK` disc's, whose rows and spans `0xD11D` sets exactly and the vertex
+/// Whether a triangle with the corner `vertex` is outlined: a filled polygon's, not a line's,
+/// not one marked [`VERTEX_FLAG_NO_OUTLINE`] and not an `OP_PERFDISK` disc's, whose rows and spans `0xD11D` sets exactly and the vertex
 /// shader reproduces (`snap_disc`;
 /// `research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
 pub(crate) fn outlines(vertex: &SodVertex) -> bool {
-    vertex.flags & (VERTEX_FLAG_LINE | VERTEX_FLAG_DISC) == 0
+    vertex.flags & (VERTEX_FLAG_LINE | VERTEX_FLAG_DISC | VERTEX_FLAG_NO_OUTLINE) == 0
 }
 
 /// One vertex's entry in the second vertex stream: a point and a radius.
@@ -853,6 +853,14 @@ mod tests {
 
     /// `SodVertex::flags` bit 1, a two-sided polygon (`SodVertex::flags`).
     const TWO_SIDED: u8 = 0x02;
+
+    #[test]
+    fn a_polygon_marked_crisp_is_not_outlined() {
+        let mut vertex: SodVertex = bytemuck::Zeroable::zeroed();
+        assert!(outlines(&vertex));
+        vertex.flags = VERTEX_FLAG_NO_OUTLINE;
+        assert!(!outlines(&vertex));
+    }
 
     /// `0xD11D` fills a disc's rows and spans exactly, so a disc, decal or not, gets no
     /// outline; a filled polygon beside it still does.

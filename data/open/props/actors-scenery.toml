@@ -132,7 +132,6 @@ generator = "scenery:patches:scrub"
 [[prop]]
 id = 0x04B9
 solid = true
-generator = "scenery:yard:lines"
 
 [[prop]]
 id = 0x0516
@@ -283,50 +282,38 @@ solid = true
 [[prop]]
 id = 0x0780
 solid = true
-generator = "scenery:hedge:tree:0"
-yaw = 3
 
 [[prop]]
 id = 0x0784
 solid = true
-generator = "scenery:hedge:line"
-yaw = 1
 
 [[prop]]
 id = 0x0788
 solid = true
-generator = "scenery:hedge:tree:0"
 
 [[prop]]
 id = 0x078C
 solid = true
-generator = "scenery:hedge:tree:1"
 
 [[prop]]
 id = 0x079C
 solid = true
-generator = "scenery:wire:diag"
 
 [[prop]]
 id = 0x079D
 solid = true
-generator = "scenery:hedge:line"
-yaw = 1
 
 [[prop]]
 id = 0x079E
 solid = true
-generator = "scenery:hedge:line"
 
 [[prop]]
 id = 0x079F
 solid = true
-generator = "scenery:hedge:line"
 
 [[prop]]
 id = 0x07A0
 solid = true
-generator = "scenery:hedge:line"
 
 [[prop]]
 id = 0x07D0

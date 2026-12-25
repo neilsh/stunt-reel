@@ -74,6 +74,9 @@ _Avoid_: universal archive, full archive, SUPERSET (the file, for the concept)
 One shape may be bound to several slots.
 _Avoid_: sprite, object
 
+**Decal**: A flat marking laid on a face of a model, such as a stripe or a painted window, drawn in the ordered decal pass (`[I5]`) rather than built as a raised part.
+_Avoid_: mark, which in `stunt-gen` means a face's material
+
 **Mesh slice**: A contiguous run of one shape's or the world's polygons that the renderer draws and orders as one unit.
 _Avoid_: slice (alone; a **Slice** is a timeline record), draw range
 

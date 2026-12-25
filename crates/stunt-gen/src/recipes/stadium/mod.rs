@@ -582,19 +582,26 @@ fn paint_strip(
     height: f32,
     colour: Colour,
 ) -> Model {
+    match strip_corners(a, b, width) {
+        Some(corners) => paint_slab(plan, &corners, h0, h1, height, colour),
+        None => Model::new(),
+    }
+}
+
+/// The corners of the strip of share `width` along `a` to `b`; `None` when they are one point.
+fn strip_corners(a: [f32; 2], b: [f32; 2], width: f32) -> Option<[[f32; 2]; 4]> {
     let d = [b[0] - a[0], b[1] - a[1]];
     let len = (d[0] * d[0] + d[1] * d[1]).sqrt();
     if len.partial_cmp(&0.0) != Some(core::cmp::Ordering::Greater) {
-        return Model::new();
+        return None;
     }
     let perp = [-d[1] / len * width / 2.0, d[0] / len * width / 2.0];
-    let corners = [
+    Some([
         [a[0] - perp[0], a[1] - perp[1]],
         [a[0] + perp[0], a[1] + perp[1]],
         [b[0] + perp[0], b[1] + perp[1]],
         [b[0] - perp[0], b[1] - perp[1]],
-    ];
-    paint_slab(plan, &corners, h0, h1, height, colour)
+    ])
 }
 
 /// The four corners of the diamond with home corner at `home` (share space), centre
@@ -731,10 +738,10 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
             centre[1] + 0.558 * radii[1],
         ],
     );
-    m.try_add(budget, solid_model(field, painted.field));
-
-    // 4. The field paint, as thin closed slabs on the field top.
-    bowl_paint(p, plan, painted, height, budget, m);
+    // 4. The field paint: a pitch as decals on the field, a diamond as thin closed slabs.
+    if m.try_add(budget, solid_model(field, painted.field)) {
+        bowl_paint(p, plan, painted, height, budget, m);
+    }
 
     // 5. The gate block on the front side, in the full box.
     if gate {
@@ -790,7 +797,7 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
     }
 }
 
-/// Paints the bowl's field (piece 4): a pitch or a diamond, in thin closed slabs.
+/// Paints the bowl's field (piece 4): a pitch in decals, or a diamond in thin closed slabs.
 fn bowl_paint(
     p: &Params,
     plan: Plan,
@@ -802,63 +809,24 @@ fn bowl_paint(
     let base = 0.0205;
     let top = 0.0235;
     if has(&p.features, Feature::Pitch) {
-        let (floor, pitch) = if p.style == Style::Rust {
-            (
-                paint_slab(
-                    plan,
-                    &[[0.30, 0.24], [0.70, 0.24], [0.70, 0.76], [0.30, 0.76]],
-                    base,
-                    top,
-                    height,
-                    painted.dirt,
-                ),
-                paint_slab(
-                    plan,
-                    &[[0.36, 0.30], [0.64, 0.30], [0.64, 0.70], [0.36, 0.70]],
-                    top,
-                    top + 0.003,
-                    height,
-                    painted.field,
-                ),
-            )
+        let (surround, inner): ([f32; 4], [f32; 4]) = if p.style == Style::Rust {
+            ([0.30, 0.24, 0.70, 0.76], [0.36, 0.30, 0.64, 0.70])
         } else {
-            (
-                paint_slab(
-                    plan,
-                    &[[0.36, 0.30], [0.64, 0.30], [0.64, 0.70], [0.36, 0.70]],
-                    base,
-                    top,
-                    height,
-                    painted.dirt,
-                ),
-                paint_slab(
-                    plan,
-                    &[
-                        [0.385, 0.325],
-                        [0.615, 0.325],
-                        [0.615, 0.675],
-                        [0.385, 0.675],
-                    ],
-                    top,
-                    top + 0.003,
-                    height,
-                    painted.field,
-                ),
-            )
+            ([0.36, 0.30, 0.64, 0.70], [0.385, 0.325, 0.615, 0.675])
         };
-        m.try_add(budget, floor);
-        m.try_add(budget, pitch);
-        let rect: [[f32; 2]; 4] = if p.style == Style::Rust {
-            [[0.36, 0.30], [0.64, 0.30], [0.64, 0.70], [0.36, 0.70]]
-        } else {
-            [
-                [0.385, 0.325],
-                [0.615, 0.325],
-                [0.615, 0.675],
-                [0.385, 0.675],
-            ]
+        let corners =
+            |[ac0, af0, ac1, af1]: [f32; 4]| [[ac0, af0], [ac1, af0], [ac1, af1], [ac0, af1]];
+        let mut lay = |points: [[f32; 2]; 4], colour: Colour, m: &mut Model| {
+            field_decal(plan, points, height, colour, budget, m);
         };
-        outline(plan, rect, top + 0.003, height, painted.line, budget, m);
+        lay(corners(surround), painted.dirt, m);
+        lay(corners(inner), painted.field, m);
+        let [r0, r1, r2, r3] = corners(inner);
+        for (a, b) in [(r0, r1), (r1, r2), (r2, r3), (r3, r0)] {
+            if let Some(strip) = strip_corners(a, b, 0.008) {
+                lay(strip, painted.line, m);
+            }
+        }
     } else if has(&p.features, Feature::Diamond) {
         let half = 0.22 * FRAC_1_SQRT_2;
         // Home plate sits at the back, away from the gate on the `front` side.
@@ -896,23 +864,26 @@ fn bowl_paint(
     }
 }
 
-/// Paints white strips along the four edges of the share-space rectangle `rect`.
-fn outline(
+/// Lays the share-space polygon `points` `(across, along)` on the field's top as a decal.
+fn field_decal(
     plan: Plan,
-    rect: [[f32; 2]; 4],
-    h: f32,
+    points: [[f32; 2]; 4],
     height: f32,
     colour: Colour,
     budget: &mut Budget,
     m: &mut Model,
 ) {
-    let [r0, r1, r2, r3] = rect;
-    for (a, b) in [(r0, r1), (r1, r2), (r2, r3), (r3, r0)] {
-        m.try_add(
-            budget,
-            paint_strip(plan, a, b, 0.008, h, h + 0.003, height, colour),
-        );
-    }
+    let h = 0.02;
+    let o = plan.point(0.0, 0.0, h, height);
+    let toward = |p: [f32; 3]| [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
+    // `u` along and `v` across, so that `u` cross `v` points up.
+    let frame = FaceFrame {
+        o,
+        u: toward(plan.point(0.0, 1.0, h, height)),
+        v: toward(plan.point(1.0, 0.0, h, height)),
+    };
+    let ring = points.map(|[across, along]| [along, across]);
+    m.try_decal(budget, &frame, 0.001 * height, &ring, colour);
 }
 
 /// Goalposts at each field end (the `front` axis, `r` 0.50), in dark red, rising to the

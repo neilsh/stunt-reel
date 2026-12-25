@@ -10,15 +10,19 @@ use serde::Deserialize;
 
 use crate::prelude::*;
 
+mod airfield;
 mod bands;
 mod curve;
+mod inside;
 mod link;
 mod patches;
 mod plan;
 mod road;
 
+pub use airfield::Plan;
 pub use bands::{Band, BandColour};
 pub use curve::Curve;
+pub use inside::Inside;
 pub use link::Mouth;
 pub use patches::Layout;
 pub use plan::Style;
@@ -61,6 +65,14 @@ pub enum Kind {
     Patches,
     /// A far view in thin lines: a broken diamond with thin arms.
     Roundabout,
+    /// An airfield compound, runway, designator or rail yard.
+    Airfield,
+    /// An apron: aircraft stands or tie-downs.
+    Apron,
+    /// A taxiway spur past a runway's end, with a holding position.
+    Spur,
+    /// Grass with a windsock's segmented circle.
+    WindsockCircle,
 }
 
 /// Extras of a flat tile.
@@ -107,6 +119,9 @@ pub struct Params {
     /// The seed a `bands` tile zigzags its edges with; straight without one.
     #[serde(default)]
     pub jag: Option<u32>,
+    /// A `bands` tile's outlines inside the tile, in place of the edges of the gaps they name.
+    #[serde(default)]
+    pub inside: Option<Inside>,
     /// How many centre dashes a `dashes` road draws, four without it.
     #[serde(default)]
     pub dash_count: Option<u8>,
@@ -122,6 +137,9 @@ pub struct Params {
     /// Which layout a `patches` tile draws.
     #[serde(default)]
     pub layout: Option<Layout>,
+    /// Which layout an `airfield` or `apron` tile draws.
+    #[serde(default)]
+    pub plan: Option<Plan>,
 }
 
 impl Recipe for FlatTile {
@@ -210,7 +228,7 @@ impl Recipe for FlatTile {
                 m.push(road::paint(bounds, &p.road, plain, run, flare, dashes));
             }
             Kind::Bands => {
-                m.push(bands::paint(bounds, p.base, &p.bands, p.jag));
+                m.push(bands::paint(bounds, p.base, &p.bands, p.jag, p.inside));
             }
             Kind::Roundabout => {
                 m.push(roundabout_lines(bounds));
@@ -235,6 +253,12 @@ impl Recipe for FlatTile {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
             }
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle => {
+                if let Some(plan) = p.plan {
+                    let mut budget = site.budget();
+                    m.push(airfield::paint(bounds, plan, &mut budget));
+                }
+            }
         }
         m.push(c.into_model());
         m.ground_swatches()
@@ -253,8 +277,21 @@ impl Recipe for FlatTile {
     fn check(p: &Params) -> Result<(), RecipeError> {
         let refuse = |why: &str| Err(RecipeError::invalid(why.to_owned()));
         let has = |feature| p.features.contains(&feature);
-        if p.kind != Kind::Bands && (!p.bands.is_empty() || p.base.is_some() || p.jag.is_some()) {
-            return refuse("bands, base and jag belong to the bands kind");
+        if p.kind != Kind::Bands
+            && (!p.bands.is_empty() || p.base.is_some() || p.jag.is_some() || p.inside.is_some())
+        {
+            return refuse("bands, base, jag and inside belong to the bands kind");
+        }
+        if let Some(inside) = p.inside {
+            if p.jag.is_some() {
+                return refuse("inside takes no jag");
+            }
+            let fits = |&(band, gap, _): &inside::Run| {
+                p.bands.get(band).is_some_and(|b| gap < b.span_count())
+            };
+            if !inside.runs().iter().all(fits) {
+                return refuse("inside names a gap the bands lack");
+            }
         }
         if p.kind != Kind::Link && (!p.link.is_empty() || p.style.is_some()) {
             return refuse("link and style belong to the link kind");
@@ -264,6 +301,13 @@ impl Recipe for FlatTile {
         }
         if p.kind != Kind::Patches && p.layout.is_some() {
             return refuse("layout belongs to the patches kind");
+        }
+        if !matches!(
+            p.kind,
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+        ) && p.plan.is_some()
+        {
+            return refuse("plan belongs to the airfield, apron, spur and windsock kinds");
         }
         if p.dash_count.is_some() && !(p.kind == Kind::Road && has(Feature::Dashes)) {
             return refuse("dash_count belongs to a dashes road");
@@ -289,6 +333,16 @@ impl Recipe for FlatTile {
                 refuse("a curve takes lines and mirror only")
             }
             Kind::Patches if p.layout.is_none() => refuse("a patches tile names its layout"),
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+                if p.plan.is_none() =>
+            {
+                refuse("an airfield, apron, spur or windsock tile names its plan")
+            }
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+                if p.plan.is_some_and(|plan| plan.kind() != p.kind) =>
+            {
+                refuse("the plan belongs to another kind")
+            }
             Kind::Roundabout if p.features != [Feature::Lines] => {
                 refuse("a roundabout names lines for now")
             }
@@ -649,11 +703,13 @@ mod tests {
             bands: Vec::new(),
             base: None,
             jag: None,
+            inside: None,
             dash_count: None,
             link: Vec::new(),
             style: None,
             curve: None,
             layout: None,
+            plan: None,
         }
     }
 
@@ -791,11 +847,8 @@ mod tests {
                 colours.iter().all(|colour| *colour == colours[0]),
                 "triangle {index} has one flat colour"
             );
-            if let Some(existing) = found {
-                assert_eq!(existing, colours[0], "triangles disagree at {p:?}");
-            } else {
-                found = Some(colours[0]);
-            }
+            // The last covering triangle wins, as a later decal draws over its ground.
+            found = Some(colours[0]);
         }
         found.unwrap_or_else(|| panic!("no triangle covers {p:?}"))
     }
@@ -873,6 +926,16 @@ mod tests {
                 flat: true,
             },
             RecipeCase {
+                label: "inside-bands",
+                params: Params {
+                    bands: vec![Band::try_from("khaki@36-192".to_owned()).expect("a valid band")],
+                    inside: Some(Inside::BottomNotch),
+                    ..of(Kind::Bands)
+                },
+                toml: r#"{ kind = "bands", bands = ["khaki@36-192"], inside = "bottom_notch" }"#,
+                flat: true,
+            },
+            RecipeCase {
                 label: "highway-bands",
                 params: Params {
                     bands: highway_band_rows(),
@@ -926,10 +989,10 @@ mod tests {
             RecipeCase {
                 label: "patches",
                 params: Params {
-                    layout: Some(Layout::Diagonal),
+                    layout: Some(Layout::EarthRight),
                     ..of(Kind::Patches)
                 },
-                toml: r#"{ kind = "patches", layout = "diagonal" }"#,
+                toml: r#"{ kind = "patches", layout = "earth_right" }"#,
                 flat: true,
             },
         ];
@@ -1742,7 +1805,7 @@ mod tests {
             ..of(Kind::Curve)
         };
         let patches = Params {
-            layout: Some(Layout::Diagonal),
+            layout: Some(Layout::EarthRight),
             ..of(Kind::Patches)
         };
         for params in [link(2), curve(vec![Feature::Lines]), patches] {
@@ -1766,7 +1829,7 @@ mod tests {
             },
             of(Kind::Patches),
             Params {
-                layout: Some(Layout::Diagonal),
+                layout: Some(Layout::EarthRight),
                 ..of(Kind::Farmland)
             },
             Params {

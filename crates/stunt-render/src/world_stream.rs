@@ -147,14 +147,17 @@ impl StreamSource {
 impl WorldSource<'_> {
     /// The un-baked node `slice` is the whole slice of, if it is one.
     pub(crate) fn unbaked_node(&self, slice: GpuMeshSlice) -> Option<&UnbakedNode> {
+        self.unbaked.nodes.get(self.unbaked_place(slice)?)
+    }
+
+    /// That node's place in [`UnbakedProps::nodes`].
+    pub(crate) fn unbaked_place(&self, slice: GpuMeshSlice) -> Option<usize> {
         let slices = &self.unbaked_slices.slices;
         let at = slices
             .binary_search_by_key(&slice.index_offset, |(planned, _)| planned.index_offset)
             .ok()?;
         let &(planned, node) = slices.get(at)?;
-        (planned == slice)
-            .then(|| self.unbaked.nodes.get(node as usize))
-            .flatten()
+        (planned == slice).then_some(node as usize)
     }
 
     /// The part `start..end` of `whole`'s index run, with its share of `whole`'s outline;
@@ -712,6 +715,7 @@ mod tests {
     static NO_SLICES: UnbakedSlices = UnbakedSlices {
         outlines: Vec::new(),
         slices: Vec::new(),
+        push_ranks: Vec::new(),
     };
 
     /// A model of quads, one mesh node each: every vertex has a position of its own, each

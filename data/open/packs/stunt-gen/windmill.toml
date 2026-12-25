@@ -1,6 +1,11 @@
+[off_size.tower]
+reason = "The sails are sized by the box's height, not its width."
+x = [0.65, 0.75]
+
 [[recipe]]
 id = 0x408F                    # tower windmill, sails and door on +z (#2362)
 recipe = "windmill"
+off_size = "tower"
 params = { kind = "tower" }
 
 [[recipe]]

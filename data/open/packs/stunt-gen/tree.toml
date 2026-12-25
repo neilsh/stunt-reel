@@ -2,6 +2,7 @@
 # rows #2507 deleted: species and lobes are a kind and a count; leaf, bark, pot and trunk came from
 # the game trees' faces, which NOTICE.md § Game-derived data lists with the owner's approval.
 # The `scatter` rows give no colours.
+# The `row`, `corn`, `palm_path` and `agave` rows (#3463) have colours chosen by eye.
 
 [[recipe]]
 id = 0x021E
@@ -384,6 +385,11 @@ seed = 1206
 params = { species = "round", leaf = "#4b6014", bark = "#776840", trunk = 0.42, lobes = 1 }
 
 [[recipe]]
+id = 0x04F7                    # path between palms
+recipe = "tree"
+params = { species = "palm_path", leaf = "#4c6a1e", bark = "#8c7854" }
+
+[[recipe]]
 id = 0x0501
 recipe = "tree"
 seed = 1281
@@ -495,7 +501,7 @@ params = { species = "round", leaf = "#384b0c", bark = "#776840", trunk = 0.34, 
 id = 0x0595
 recipe = "tree"
 seed = 1429
-params = { species = "palm", leaf = "#647718", bark = "#3c3420", trunk = 0.85, lobes = 10 }
+params = { species = "palm", leaf = "#647718", bark = "#3c3420", lobes = 10 }
 
 [[recipe]]
 id = 0x0596
@@ -731,14 +737,134 @@ recipe = "tree"
 params = { species = "scatter", lobes = 3, hedge = "s" }
 
 [[recipe]]
+id = 0x0771                    # row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
+id = 0x0772                    # row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
+id = 0x0773                    # far stand-in for a row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
 id = 0x0774
 recipe = "tree"
 params = { species = "scatter", lobes = 3, hedge = "e" }
 
 [[recipe]]
+id = 0x0775                    # row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
+id = 0x0776                    # row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
+id = 0x0777                    # far stand-in for a row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
+id = 0x0779                    # row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
+id = 0x077A                    # row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
+id = 0x077B                    # far stand-in for a row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
 id = 0x077C
 recipe = "tree"
 params = { species = "scatter", lobes = 3, hedge = "w" }
+
+[[recipe]]
+id = 0x077D                    # row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
+id = 0x077E                    # row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
+id = 0x077F                    # far stand-in for a row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854" }
+
+[[recipe]]
+id = 0x0781                    # diagonal row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "antidiagonal" }
+
+[[recipe]]
+id = 0x0782                    # diagonal row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "antidiagonal" }
+
+[[recipe]]
+id = 0x0783                    # far stand-in for a row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "antidiagonal" }
+
+[[recipe]]
+id = 0x0785                    # diagonal row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "antidiagonal" }
+
+[[recipe]]
+id = 0x0786                    # diagonal row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "antidiagonal" }
+
+[[recipe]]
+id = 0x0787                    # far stand-in for a row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "antidiagonal" }
+
+[[recipe]]
+id = 0x0789                    # diagonal row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "diagonal" }
+
+[[recipe]]
+id = 0x078A                    # diagonal row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "diagonal" }
+
+[[recipe]]
+id = 0x078B                    # far stand-in for a row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "diagonal" }
+
+[[recipe]]
+id = 0x078D                    # diagonal row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "diagonal" }
+
+[[recipe]]
+id = 0x078E
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "diagonal" }
+
+[[recipe]]
+id = 0x078F                    # far stand-in for a row of trees
+recipe = "tree"
+params = { species = "row", leaf = "#5a7622", bark = "#8c7854", run = "diagonal" }
 
 [[recipe]]
 id = 0x07A1
@@ -818,10 +944,25 @@ recipe = "tree"
 params = { species = "scatter", lobes = 5 }
 
 [[recipe]]
+id = 0x3B08
+recipe = "tree"
+params = { species = "corn", leaf = "#5c8a2c" }
+
+[[recipe]]
+id = 0x3B0A                    # agave in flower
+recipe = "tree"
+params = { species = "agave", leaf = "#55762c", bloom = "#fed963" }
+
+[[recipe]]
+id = 0x3B0B                    # agave
+recipe = "tree"
+params = { species = "agave", leaf = "#4f7a34" }
+
+[[recipe]]
 id = 0x3B13
 recipe = "tree"
 seed = 15123
-params = { species = "palm", leaf = "#3c6824", bark = "#837048", trunk = 0.85, lobes = 10 }
+params = { species = "palm", leaf = "#3c6824", bark = "#837048", lobes = 10 }
 
 [[recipe]]
 id = 0x3B17
@@ -1002,3 +1143,8 @@ id = 0x3B44
 recipe = "tree"
 seed = 15172
 params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.23, lobes = 12 }
+
+[[recipe]]
+id = 0x3F2D
+recipe = "tree"
+params = { species = "palm_path", leaf = "#4c6a1e", bark = "#8c7854" }

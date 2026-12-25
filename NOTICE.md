@@ -81,7 +81,10 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
   The owner approved reading the road ends on box faces (2026-12-21) and estimating the inner corners (2026-12-22).
   `data/open/packs/stunt-gen/flat_tile.toml` repeats the side spans of 0x055A to 0x055D (from our own earlier props rows) for their road rows (#3093).
   The level first quarter those roads draw (`flat_tile/road.rs`) also comes from the `80-108` span of the earlier row.
-  It repeats the side spans of the flat road, highway, river and coast tiles of #3450 (from our own earlier props rows, #2306) in their `road`, `bands` and `link` rows, `flat_tile/patches.rs` repeats them in its layouts, `flat_tile/curve.rs` repeats the curve plans of the retired curve names, and the tests in `flat_tile/mod.rs` repeat some of these spans.
+  It repeats the side spans of the flat road, highway, river and coast tiles of #3450 (from our own earlier props rows, #2306) in their `road`, `bands` and `link` rows, `flat_tile/patches.rs` repeats them in its layouts, `crag/banks.rs` draws the foot of its `plateau` layout as a notched variant of the outline the flat `0x04AD` row drew before, keeping three of its corners (#3510), `flat_tile/curve.rs` repeats the curve plans of the retired curve names, and the tests in `flat_tile/mod.rs` repeat some of these spans.
+  The two thin lines of `0x0532` (#3510) are side spans no earlier row held: they stand at the middles of the spans 152-163 and 173-184 of our own `0x0531` row, not read from the game.
+  The owner approved them (2026-12-24).
+  `flat_tile/airfield.rs` repeats, in its typed layouts, the side spans of the airfield tiles of #3452 (0x04B7-0x04B9, 0x04BB-0x04BC, 0x04BF-0x04C0, 0x04C6-0x04CE, 0x04D1, 0x04D3, 0x04DA-0x04E3, 0x04F4-0x04F5, 0x0738-0x0741, 0x0746-0x074F, and the runway number 0x0742), from our own earlier props rows (#2298, #2302, #2303, #2306 and #2464; 0x04B9 from our legacy `scenery:yard:lines` generator).
   `ROUNDABOUT_LINES` in `flat_tile/mod.rs` takes where the five arms of 0x0543 meet the box sides from the game shape's lines (`stuntreel export-gltf`), rounded to 48ths; where the arms end inside the box is our own.
   The owner approved reading them (2026-12-24).
 
@@ -146,7 +149,7 @@ Key credits:
 - **Fabrice Bellard** — LZEXE; `python/stunt_reel/unlzexe.py` is a minimal Python unpacker written for analysis, not a copy of LZEXE, and `python/scripts/unlzexe.py` is its CLI.
 - **Adrian Stephens** — original Assembly Line engine developer.
 - **Neil Halelamien** — original `.SET` format notes (2004).
-- **Rand Monster contributors** — [lowpoly-tree-generator](https://github.com/pajama-studio/lowpoly-tree-generator) (MIT, © 2026); `crates/stunt-core/src/world/open_model_gen/lowpoly_tree.rs` ports its swept tube (for the palm strip and the plants) and its hash and jittered icosahedron crowns (for the forest edges) to Rust, without its CSG step, and carries its MIT licence text.
+- **Rand Monster contributors** — [lowpoly-tree-generator](https://github.com/pajama-studio/lowpoly-tree-generator) (MIT, © 2026); `crates/stunt-core/src/world/open_model_gen/lowpoly_tree.rs` ported its swept tube (for the palm strip and the plants) and its hash and jittered icosahedron crowns (for the forest edges) to Rust, without its CSG step, and carried its MIT licence text, until #3463 redrew those models without the ported code and removed the file.
 
 ## Open model packs
 

@@ -2,9 +2,11 @@ use crate::LoadError;
 use crate::assets::OpenAssets;
 use crate::provenance::row_lines;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::collections::HashMap;
 use stunt_core::contracts::Activation;
 use stunt_core::world::PropOpenModel;
+use stunt_gen::fit::{FREE, Share, SizeRule};
 
 /// `prop_assets.toml`: island features and the `dress` rows beside a prop's own model.
 #[derive(Deserialize)]
@@ -54,6 +56,8 @@ impl PackFile {
 #[serde(deny_unknown_fields)]
 struct ShardFile {
     #[serde(default)]
+    off_size: BTreeMap<String, OffSize>,
+    #[serde(default)]
     recipe: Vec<RecipeRow>,
 }
 
@@ -77,6 +81,80 @@ pub(crate) struct RecipeRow {
     pub(crate) yaw: u8,
     /// What the model is, as the recipe reads it.
     pub(crate) params: toml::Table,
+    /// The `[off_size.<name>]` table of its file that excuses its size.
+    #[serde(default)]
+    pub(crate) off_size: Option<String>,
+    /// The shares that table allows, once its file is parsed.
+    #[serde(skip)]
+    pub(crate) off: [Option<Share>; 3],
+}
+
+/// The recipe of the flat ground tiles, which meet their boxes' sides exactly.
+const FLAT_TILE: &str = "flat_tile";
+
+impl RecipeRow {
+    /// What this row's model is held to in `p`'s box.
+    pub(crate) fn size_rule(&self, p: &PropOpenModel) -> SizeRule {
+        SizeRule {
+            off: self.off,
+            flat: p.flat || self.recipe == FLAT_TILE,
+        }
+    }
+}
+
+/// Why some rows of a file are far bigger or smaller than their boxes, and by how much: the least
+/// and greatest share of the box's side along each axis they miss.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OffSize {
+    reason: String,
+    x: Option<Share>,
+    y: Option<Share>,
+    z: Option<Share>,
+}
+
+/// Gives each of `rows` the shares of the table it names in `tables`.
+///
+/// # Errors
+/// A row naming no table, a table no row names, or one with no reason, no axis or a share that
+/// is not a range past what every row is free to have.
+fn excuse_sizes(
+    rows: &mut [RecipeRow],
+    tables: &BTreeMap<String, OffSize>,
+) -> Result<(), LoadError> {
+    for (name, table) in tables {
+        let shares = [table.x, table.y, table.z];
+        let sound = |[lo, hi]: Share| {
+            lo > 0.0 && lo <= hi && hi.is_finite() && (lo < 1.0 - FREE || hi > 1.0 + FREE)
+        };
+        let wrong = if table.reason.trim().is_empty() {
+            "has no reason"
+        } else if shares.iter().all(Option::is_none) {
+            "names no axis"
+        } else if !shares.iter().flatten().all(|&s| sound(s)) {
+            "has a share that is not a range reaching past the free 5%"
+        } else if !rows.iter().any(|r| r.off_size.as_ref() == Some(name)) {
+            "excuses no row"
+        } else {
+            continue;
+        };
+        return Err(LoadError::message(format!("off_size.{name} {wrong}")));
+    }
+    for row in rows {
+        if let Some(name) = &row.off_size {
+            if row.recipe == FLAT_TILE {
+                return Err(LoadError::message(format!(
+                    "recipe row {:#06X}: a flat tile's size takes no excuse",
+                    row.id
+                )));
+            }
+            let table = tables.get(name).ok_or_else(|| {
+                LoadError::message(format!("recipe row {:#06X}: no off_size.{name}", row.id))
+            })?;
+            row.off = [table.x, table.y, table.z];
+        }
+    }
+    Ok(())
 }
 
 /// A table pack's `[pack]` header.
@@ -104,6 +182,7 @@ pub(crate) fn parse_pack(text: &str) -> Result<PackFile, LoadError> {
         row.line = line;
     }
     number_recipes(text, &mut file.recipe);
+    excuse_sizes(&mut file.recipe, &BTreeMap::new())?;
     Ok(file)
 }
 
@@ -144,6 +223,7 @@ pub(crate) fn parse_pack_dir(
             .unwrap_or(key);
         let mut shard: ShardFile = toml::from_str(text).map_err(|e| at(LoadError::from(e)))?;
         number_recipes(text, &mut shard.recipe);
+        excuse_sizes(&mut shard.recipe, &shard.off_size).map_err(at)?;
         for row in &shard.recipe {
             if row.recipe != stem {
                 return Err(at(LoadError::message(format!(
@@ -804,6 +884,69 @@ mod tests {
             ),
         ] {
             assert!(check(&bad).is_err(), "{bad}");
+        }
+    }
+
+    /// `TREE_ROW`'s row run under `tables`, naming `off_size`.
+    fn excused(tables: &str, off_size: Option<&str>, recipe: &str) -> Result<RecipeRow, LoadError> {
+        let mut rows = parse_pack(TREE_ROW)?.recipe;
+        for row in &mut rows {
+            row.off_size = off_size.map(str::to_owned);
+            recipe.clone_into(&mut row.recipe);
+        }
+        let tables: BTreeMap<String, OffSize> = toml::from_str(tables)?;
+        excuse_sizes(&mut rows, &tables)?;
+        Ok(rows.remove(0))
+    }
+
+    #[test]
+    fn a_row_gets_its_off_size_tables_shares() {
+        let table = "[thin]\nreason = \"Thin.\"\nx = [0.25, 0.4]\nz = [1.0, 1.2]\n";
+        let row = excused(table, Some("thin"), "tree").expect("a sound table");
+        assert_eq!(row.off, [Some([0.25, 0.4]), None, Some([1.0, 1.2])]);
+    }
+
+    #[test]
+    fn an_unsound_off_size_is_refused() {
+        let thin = |body: &str| format!("[thin]\n{body}\n");
+        let sound = thin("reason = \"Thin.\"\nx = [0.25, 0.4]");
+        for (table, name, recipe, want) in [
+            (sound.clone(), Some("wide"), "tree", "excuses no row"),
+            (String::new(), Some("thin"), "tree", "no off_size.thin"),
+            (sound.clone(), None, "tree", "excuses no row"),
+            (
+                thin("reason = \" \"\nx = [0.25, 0.4]"),
+                Some("thin"),
+                "tree",
+                "has no reason",
+            ),
+            (
+                thin("reason = \"Thin.\""),
+                Some("thin"),
+                "tree",
+                "names no axis",
+            ),
+            (
+                thin("reason = \"Thin.\"\nx = [0.96, 1.04]"),
+                Some("thin"),
+                "tree",
+                "past the free 5%",
+            ),
+            (
+                thin("reason = \"Thin.\"\nx = [0.4, 0.25]"),
+                Some("thin"),
+                "tree",
+                "not a range",
+            ),
+            (sound, Some("thin"), FLAT_TILE, "takes no excuse"),
+        ] {
+            let refused = excused(&table, name, recipe).map(|row| row.id);
+            assert!(
+                refused
+                    .as_ref()
+                    .is_err_and(|e| e.to_string().contains(want)),
+                "{table:?} {name:?} {recipe}: {refused:?}"
+            );
         }
     }
 

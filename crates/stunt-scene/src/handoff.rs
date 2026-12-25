@@ -143,8 +143,9 @@ mod tests {
             .props
             .iter()
             .filter_map(|p| p.mesh.as_ref())
-            .find(|m| m.exact_bounds)
-            .expect("exact_bounds survives");
+            .find(|m| m.joints.iter().any(|j| j.operand == 0x14))
+            .expect("the jointed mesh survives");
+        assert!(carried.exact_bounds, "exact_bounds survives");
         assert_eq!(carried.joints.len(), 1);
         assert_eq!(
             (carried.decals, carried.under_decals.as_slice()),

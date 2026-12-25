@@ -34,6 +34,10 @@ pub const VERTEX_FLAG_LINE: u8 = 0x08;
 pub const VERTEX_FLAG_LINE_SIDE: u8 = 0x10;
 /// `SodVertex::flags` bit of a line vertex at the segment's second endpoint.
 pub const VERTEX_FLAG_LINE_END: u8 = 0x20;
+/// `SodVertex::flags` bit of a filled polygon's corner that takes no outline
+/// ([`EmissiveMaterial::crisp`]): [`VERTEX_FLAG_LINE_END`]'s bit, with neither
+/// [`VERTEX_FLAG_LINE`] nor [`VERTEX_FLAG_DISC`].
+pub const VERTEX_FLAG_NO_OUTLINE: u8 = VERTEX_FLAG_LINE_END;
 /// `SodVertex::flags` bit of an `OP_PERFDISK` disc's rim vertex, whose `normal` is the vector
 /// from the vertex to the disc's centre.
 ///
@@ -116,7 +120,8 @@ pub struct SodVertex {
     ///   [`VERTEX_FLAG_LINE_END`])
     /// - Bit 6: `OP_PERFDISK` rim vertex ([`VERTEX_FLAG_DISC`]); with bit 4, an `OP_SPHERE`
     ///   corner ([`VERTEX_FLAG_SPHERE`]); with bits 4 and 5, an `OP_BLOCK` corner
-    ///   ([`VERTEX_FLAG_BLOCK`]), whose bit 5 is a line end only under bit 3
+    ///   ([`VERTEX_FLAG_BLOCK`]), whose bit 5 is a line end only under bit 3; bit 5 with
+    ///   neither bit 3 nor bit 6 is a polygon corner with no outline ([`VERTEX_FLAG_NO_OUTLINE`])
     /// - Bit 7: Palette index already lit on the CPU ([`VERTEX_FLAG_PRESHADED`])
     pub flags: u8,
     /// Scenery class of a world vertex (`SCENERY_OCEAN`, `SCENERY_TERRAIN`, `SCENERY_PROP`),

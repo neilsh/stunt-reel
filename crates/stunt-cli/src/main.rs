@@ -39,6 +39,7 @@ mod island_features;
 mod link;
 mod map_contacts;
 mod memory_report;
+mod model_sizes;
 mod music_wav;
 mod page_slot;
 mod palette_nearest;
@@ -120,6 +121,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("shape-catalog") => report(shape_catalog::run(args)),
         Some("export-gltf") => report(export::run(args)),
         Some("cad-export") => report(cad_export::run(args)),
+        Some("model-sizes") => report(model_sizes::run(args)),
         _ => return None,
     };
     Some(code)

@@ -525,7 +525,7 @@ fn a_dress_row_applies_only_over_a_generated_mesh() {
             "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
         ],
     );
-    let hill = || vec![car(0x05E6, generator_mesh("tunnel:hill"))];
+    let hill = || vec![car(0x05E6, generator_mesh("wireframe"))];
     let generated = applied(&source, "generated,other", hill()).expect("applies");
     assert!(
         generated[0].dressing.is_some(),
@@ -541,27 +541,30 @@ fn a_dress_row_applies_only_over_a_generated_mesh() {
 pub(super) const TREE_ROW: &str = "[[recipe]]\nid = 1\nrecipe = \"tree\"\n\
     params = { species = \"round\", leaf = \"#647718\" }\n";
 
-/// A recipe row's model fills its prop's box within the `shapes.csv` budget, keeps its
+/// A recipe row's model suits its prop's box within the `shapes.csv` budget, keeps its
 /// orientation, turns by its yaw and takes palette indices from the snap.
 #[test]
 fn a_recipe_row_builds_its_model_within_its_budget() {
-    let table = format!("[pack]\nkeep_orientation = true\n\n{TREE_ROW}yaw = 2\n");
+    // Row 0x03A5's pine.
+    let table = "[pack]\nkeep_orientation = true\n\n[[recipe]]\nid = 1\nseed = 933\n\
+        recipe = \"tree\"\nyaw = 2\nparams = { species = \"pine\", leaf = \"#546814\", \
+        bark = \"#837048\", trunk = 0.25, lobes = 4 }\n";
     let shapes = "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n\
-        0x0001,0,0,0,4,9,3,,,6,2000\n";
+        0x0001,0,0,0,4,8.7,4,,,32,1814\n";
     let source = mem_source(
         &[
-            ("open/packs/stunt-gen.toml", &table),
+            ("open/packs/stunt-gen.toml", table),
             ("open/shapes.csv", shapes),
         ],
         &[],
     );
     let mut tree = car(1, None);
-    tree.max = [4.0, 9.0, 3.0];
+    tree.max = [4.0, 8.7, 4.0];
     let after = applied(&source, "stunt-gen", vec![tree]).expect("applies");
     let mesh = after[0].mesh.as_ref().expect("a recipe mesh");
     assert!(mesh.keep_orientation, "kept orientation");
     assert_eq!(mesh.yaw_quarters, 2, "the row's yaw");
-    // budget(6, 2000): 60 tris, the share floor.
+    // budget(32, 1814): 60 tris, the share floor.
     assert!(
         mesh.triangles.len() <= 60,
         "{} triangles",
@@ -573,16 +576,32 @@ fn a_recipe_row_builds_its_model_within_its_budget() {
             .all(|(_, i)| usize::from(*i) < SNAP_ENTRIES),
         "snapped"
     );
-    let (lo, hi) = (0..3).fold(([f32::MAX; 3], [f32::MIN; 3]), |(mut lo, mut hi), a| {
-        for c in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
-            lo[a] = lo[a].min(c[a]);
-            hi[a] = hi[a].max(c[a]);
-        }
-        (lo, hi)
-    });
-    for (a, want) in [4.0, 9.0, 3.0].into_iter().enumerate() {
-        assert!((hi[a] - lo[a] - want).abs() < 1e-3, "axis {a}");
+    let faults =
+        stunt_gen::fit::size_faults(mesh, [4.0, 8.7, 4.0], &stunt_gen::fit::SizeRule::default());
+    assert!(faults.is_empty(), "{faults:?}");
+}
+
+/// Asserts that `row`'s mesh passes the row's size rule, and lands on `p`'s box once fitted: its
+/// middle within 5% of the box's side in `x` and `z`, its floor within 1 mm.
+fn assert_row_suits_its_box(row: &RecipeRow, p: &PropOpenModel, mesh: &OpenModelMesh, label: &str) {
+    let id = p.id;
+    let size = [0, 1, 2].map(|a| p.max[a] - p.min[a]);
+    let faults = stunt_gen::fit::size_faults(mesh, size, &row.size_rule(p));
+    assert!(faults.is_empty(), "{id:#06X} {label}: {faults:?}");
+    let (lo, hi) = pilot_bounds(&mesh.fitted(p.min, p.max));
+    for axis in [0, 2] {
+        let off = f32::midpoint(lo[axis], hi[axis]) - f32::midpoint(p.min[axis], p.max[axis]);
+        assert!(
+            off.abs() <= 0.05 * size[axis],
+            "{id:#06X} {label}: fitted middle {off} m off on axis {axis}"
+        );
     }
+    assert!(
+        (lo[1] - p.min[1]).abs() < 1e-3,
+        "{id:#06X} {label}: fitted floor {} vs {}",
+        lo[1],
+        p.min[1]
+    );
 }
 
 /// The ids of a pack table's rows.
@@ -852,17 +871,7 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_have_no_generated_fallback() {
                         "{id:#06X} {label}: triangles {} over {budget}",
                         mesh.triangles.len()
                     );
-                    let (lo, hi) = pilot_bounds(&mesh.fitted(prop.min, prop.max));
-                    for axis in 0..3 {
-                        assert!(
-                            (lo[axis] - prop.min[axis]).abs() < 1e-3
-                                && (hi[axis] - prop.max[axis]).abs() < 1e-3,
-                            "{id:#06X} {label}: fitted box axis {axis} {lo:?}..{hi:?} vs \
-                             {:?}..{:?}",
-                            prop.min,
-                            prop.max
-                        );
-                    }
+                    assert_row_suits_its_box(row, prop, &mesh, label);
                     if let Some(first) = &recipe_mesh {
                         assert_eq!(first, &mesh, "{id:#06X} {label}: deterministic recipe");
                     } else {
@@ -1089,17 +1098,7 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_have_no_generated_fallback() {
                         "{id:#06X} {label}: triangles {} over {budget}",
                         mesh.triangles.len()
                     );
-                    let (lo, hi) = pilot_bounds(&mesh.fitted(prop.min, prop.max));
-                    for axis in 0..3 {
-                        assert!(
-                            (lo[axis] - prop.min[axis]).abs() < 1e-3
-                                && (hi[axis] - prop.max[axis]).abs() < 1e-3,
-                            "{id:#06X} {label}: fitted box axis {axis} {lo:?}..{hi:?} vs \
-                             {:?}..{:?}",
-                            prop.min,
-                            prop.max
-                        );
-                    }
+                    assert_row_suits_its_box(row, prop, &mesh, label);
                     if let Some(first) = &recipe_mesh {
                         assert_eq!(first, &mesh, "{id:#06X} {label}: deterministic recipe");
                     } else {
@@ -1220,6 +1219,8 @@ pub(super) fn mesh_extent(mesh: &OpenModelMesh) -> [f32; 3] {
 
 fn tree_recipe_row() -> RecipeRow {
     RecipeRow {
+        off_size: None,
+        off: [None; 3],
         line: None,
         id: 1,
         recipe: "tree".to_owned(),
@@ -1295,6 +1296,8 @@ fn build_recipe_checks_finite_and_flat_zero_boxes() {
 #[test]
 fn night_lit_recipe_faces_skip_snapping_and_recolouring() {
     let row = RecipeRow {
+        off_size: None,
+        off: [None; 3],
         line: None,
         id: 1,
         recipe: "test_mixed_night".to_owned(),
@@ -1405,6 +1408,8 @@ fn flat_canvas_recipe_places_flat_sod_geometry_and_lamps() {
         assert_ne!(width, depth, "the yawed box is genuinely non-square");
         let floor = min[1];
         let row = RecipeRow {
+            off_size: None,
+            off: [None; 3],
             line: None,
             id: 1,
             recipe: "test_flat_canvas".to_owned(),
@@ -1493,9 +1498,13 @@ fn flat_canvas_recipe_places_flat_sod_geometry_and_lamps() {
             "yaw {yaw}: base and overpaint colours both survive: {colours:?}"
         );
 
-        let placement = axis_gates::exact_placement_error(&prop, &mesh);
+        let rule = stunt_gen::fit::SizeRule {
+            flat: true,
+            ..Default::default()
+        };
+        let placement = axis_gates::exact_placement_error(&prop, &mesh, &rule);
         assert!(placement.is_none(), "yaw {yaw}: {placement:?}");
-        let failures = stunt_gen_gates::stunt_gen_gate_failures(&prop, budget, &mesh);
+        let failures = stunt_gen_gates::stunt_gen_gate_failures(&prop, budget, &mesh, &rule);
         assert!(
             failures.is_empty(),
             "yaw {yaw}: stunt-gen gate failures:\n{}",
@@ -1680,7 +1689,7 @@ fn an_origin_names_the_winning_row_and_its_line() {
         format!("[[prop]]\nid = {id}\nmin = [-1.0, 0.0, -1.0]\nmax = [1.0, 2.0, 1.0]\n{extra}\n")
     };
     let props = [
-        prop(0x0201, "generator = \"hedge\""),
+        prop(0x0201, "generator = \"person:standing:brown\""),
         prop(0x0202, ""),
         prop(0x0203, ""),
         prop(0x0204, ""),
@@ -1751,7 +1760,12 @@ fn an_origin_names_the_winning_row_and_its_line() {
     for (id, want) in [
         (
             0x0201,
-            origin("generated", at("props.toml", 1), None, "hedge"),
+            origin(
+                "generated",
+                at("props.toml", 1),
+                None,
+                "person:standing:brown",
+            ),
         ),
         (0x0202, origin("a", at("packs/a.toml", 1), None, car)),
         (0x0203, origin("a", at("packs/a.toml", 1), None, car)),

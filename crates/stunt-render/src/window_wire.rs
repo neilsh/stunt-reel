@@ -314,6 +314,7 @@ mod tests {
             "a prop is un-baked"
         );
         assert!(!planned.source.vertices.is_empty(), "a prop is in the mesh");
+        planned.source.unbaked_slices.push_ranks.push(2);
         // The mesh's name stays behind with it.
         world.ir = SodModelIr::new("");
         let expected = format!("{world:?}{planned:?}");

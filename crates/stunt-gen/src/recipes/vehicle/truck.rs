@@ -838,7 +838,7 @@ fn side_prism(cx: &Cx, x: [f32; 2], outline: &[(f32, f32)], colour: Colour) -> M
 }
 
 /// A flat polygon through share points, facing `out`.
-fn decal(cx: &Cx, points: &[[f32; 3]], out: [f32; 3], colour: Colour) -> Model {
+fn polygon(cx: &Cx, points: &[[f32; 3]], out: [f32; 3], colour: Colour) -> Model {
     let ring: Vec<[f32; 3]> = points.iter().map(|&[x, y, z]| cx.pt(x, y, z)).collect();
     let mut model = Model::new();
     model.add(facing(&ring, out), colour, Look::Flat);
@@ -1092,7 +1092,7 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
     let mut stripes = Model::new();
     for stripe in 0..6u8 {
         let x = 0.09 + 0.142 * f32::from(stripe);
-        stripes.push(decal(
+        stripes.push(polygon(
             cx,
             &[
                 [x, 0.285, 0.009],

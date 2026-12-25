@@ -14,26 +14,23 @@
 mod billboards;
 mod buildings;
 mod dock;
-mod flags;
 mod flat_plan;
 mod geometry;
 mod hills;
 mod letters;
-mod lowpoly_tree;
 mod marker;
 mod nature;
-mod plants;
 mod props;
 mod scenery;
 mod scenery_ground;
 mod scenery_misc;
 mod scenery_ship;
-mod signs;
 mod stadium;
 
 use super::open_model::{OpenModelMesh, crease_normals};
 use super::open_model_plane::{Paint, shade};
 use crate::contracts::shape::{EmissiveMaterial, GroundKind};
+pub use flat_plan::{GLYPHS, Glyph};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
@@ -60,14 +57,11 @@ pub const GENERATORS: &[&str] = &[
     "scenery:plant:basin",
     "scenery:blocks:scattered",
     "scenery:complex:2",
-    "scenery:yard:lines",
-    "scenery:pad:cables",
     "prop:booth",
     "prop:toilet",
     "prop:bar:bull",
     "prop:gate",
     "scenery:blocks:scatter",
-    "scenery:wire:diag",
     "scenery:blocks:scatter:z",
     "ship:stern:0",
     "ship:deck:narrow",
@@ -95,9 +89,6 @@ pub const GENERATORS: &[&str] = &[
     "ship:island:0:z",
     "ship:stern:0:z",
     "scenery:camo:khaki",
-    "scenery:hedge:tree:0",
-    "scenery:hedge:tree:1",
-    "scenery:hedge:line",
     "scenery:park:pond",
     "scenery:slab:slant",
     "scenery:slab:rhomb",
@@ -114,16 +105,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:triangle:grey",
     "flat:triangle:olive",
     "flat:triangle:grass",
-    "strip:palms",
-    "plant:agave",
-    "plant:agave:flower",
-    "plant:sapling",
-    "rock:grey",
-    "cactus:green",
-    "hedge",
-    "tunnel:mountain",
-    "tunnel:mountain2",
-    "tunnel:hill",
     "billboard:brown:grey:2:lines-gold",
     "blade:green:blue",
     "blade:dark:orange",
@@ -135,12 +116,8 @@ pub const GENERATORS: &[&str] = &[
     "prop:rx",
     "prop:board:toxic",
     "prop:drive-in",
-    "hill:peak:sand",
     "hill:peak:olive",
-    "hill:corner:sand",
     "hill:corner:olive",
-    "hill:crag:brown:flat",
-    "hill:crag:brown:flat:z",
     "hill:wedge:olive:road",
     "hill:wedge:olive:road:2",
     "hill:patch:olive:0",
@@ -151,11 +128,6 @@ pub const GENERATORS: &[&str] = &[
     "hill:patch:olive:2:z",
     "hill:patch:olive:3",
     "hill:patch:olive:4",
-    "hill:canyon:water",
-    "crater",
-    "crater:edge",
-    "crater:pool",
-    "crater:dam",
     "flat:fill:grey",
     "flat:fill:sand",
     "flat:fill:lawn",
@@ -166,54 +138,7 @@ pub const GENERATORS: &[&str] = &[
     "flat:fill:sage",
     "flat:fill:dirt",
     "flat:fill:moss",
-    "flat:apron:stands:48x80:2",
-    "flat:apron:tiedown:64x44:5",
-    "flat:spur:24x128:35-:none:grey@160-320",
-    "flat:spur:24x128:20+:none:grey@118-272",
-    "flat:windsock:12x16",
     "flat:disc:moss",
-    "flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:red@16-20,45-48:runway@0-48,19-26",
-    "flat:air:apron@0-24,0-15:roof@3-8,2-11:roof@13-18,2-11:grey@0-48,15-19:grey@0-48,38-42:grey@0-48,46-48:runway@0-48,22-31",
-    "flat:air:apron@0-48,0-15:roof@3-15,0-11:roof@40-45,3-12:grey@0-48,15-19:grey@19-48,38-42:grey@23-25,42-46:grey@0-48,46-48:runway@0-48,22-31",
-    "flat:air:apron@0-48,0-15:roof@6-18,0-11:roof@21-33,0-11:roof@36-48,0-11:grey@0-48,15-19:grey@0-48,46-48:runway@0-48,22-31",
-    "flat:air:apron@0-48,0-22:grey@0-48,22-48:none@0-48,26-32:none@0-48,38-44:grey@6,32-12,26~2:grey@36,26-42,32~2:grey@14,38-20,44~2:grey@28,44-34,38~2:runway@0-48,32-38:none@5-43,19-21:pale@o7-17,0-10:pale@o31-41,0-10",
-    "flat:air:apron@0-48,0-48:none@0-31,4-44:pale@34-45,6-22:pale@34-45,26-42",
-    "flat:air:apron@0-48,32-48:grey@0-48,0-4:grey@0-48,28-32:grey@13,10-33,22~6:runway@0-48,5-13:runway@0-48,19-26:pale@o7-17,38-48:pale@o31-41,38-48",
-    "flat:air:apron@41-48,0-48:apron@39-41,0-8:grey@33-39,0-48:grey@0-6,0-48:grey@3,46-17,28~5:grey@22,20-36,4~6:runway@15-24,0-48",
-    "flat:air:apron@41-48,0-48:apron@39-48,40-48:grey@33-39,0-48:grey@0-6,0-48:grey@3,2-17,20~5:grey@23,25-35,46~6:runway@15-24,0-48",
-    "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@0-8,46-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48",
-    "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@18-30,0-48:none@19-29,0-25",
-    "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@18-37,0-48:none@19-28,18-44:none@18-20,44-48:none@28-30,40-48:roof@22-28,30-42:pale@v34,13,3,5:pale@v34,35,3,5",
-    "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@8-37,0-48:pale@20-28,0-12:pale@20-28,36-48:pale@v14,13,3,5:pale@v14,35,3,5:pale@v34,13,3,5:pale@v34,35,3,5:field@16-19,19-30:field@29-32,19-30:slate@v24,24,3,6",
-    "flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@25-39,0-48:keys@25-39,18-22",
-    "flat:air:grey@0-3,0-48:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48",
-    "flat:air:grey@0-3,0-48:runway@8-15,0-18:grey@8-15,18-42:keys@8-15,25-30:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48:keys@25-39,25-30",
-    "flat:air:grey@0-3,0-48:runway@8-15,0-18:grey@8-15,18-48:grey@43-48,0-48:runway@25-39,0-16:grey@25-39,16-48",
-    "flat:air:grey@0-3,0-48:runway@8-15,0-48:grey@43-48,0-48:grey@0-48,34-39:runway@25-39,0-48",
-    "flat:air:grey@0-48,0-11:grey@0-7,0-48:grey@18-30,0-48:grey@41-48,0-48:keys@18-30,18-22",
-    "flat:air:grey@0-48,0-3:grey@0-48,5-8:apron@0-10,9-31:pale@v3,13,2,2:pale@v7,13,2,2:roof@10-15,9-19:pale@11-14,18-26:grey@0-24,46-48",
-    "flat:air:grey@0-48,0-6:grey@0-48,42-48:grey@0-3,19-29:grey@9,20-17,28~2:grey@17,20-9,28~2:runway@0-48,8-19:runway@0-48,29-40",
-    "flat:air:grey@0-48,0-6:grey@0-48,42-48:grey@46-48,0-48:runway@0-48,8-19:runway@0-48,29-40",
-    "flat:air:grey@0-48,0-6:grey@0-48,42-48:runway@0-48,8-19:runway@0-48,29-40",
-    "flat:air:grey@0-48,0-7:grey@0-48,41-48:grey@0-4,0-48:runway@0-48,18-30",
-    "flat:air:grey@0-48,0-7:grey@0-48,41-48:grey@45-48,0-48:runway@0-48,18-30",
-    "flat:air:grey@0-48,0-7:grey@0-48,41-48:runway@0-48,18-30",
-    "flat:air:grey@0-48,2-7:grey@0-33,0-2:grey@18-27,0-48",
-    "flat:air:grey@0-48,44-48:grey@0-7,0-48:grey@41-48,0-48:runway@18-30,0-16:grey@18-30,16-48:keys@18-30,25-30",
-    "flat:air:grey@0-48,45-48:grey@0-6,0-48:grey@42-48,0-48:runway@8-19,0-16:grey@8-19,16-48:keys@8-19,25-30:runway@29-40,0-16:grey@29-40,16-48:keys@29-40,25-30",
-    "flat:air:grey@0-6,0-48:grey@42-48,0-48:apron@6-8,0-5:runway@8-19,0-48:runway@29-40,0-48",
-    "flat:air:grey@0-6,0-48:grey@42-48,0-48:apron@6-8,44-48:grey@14,38-34,20~7:runway@8-19,0-48:runway@29-40,0-48",
-    "flat:air:grey@0-6,0-48:grey@42-48,0-48:grey@8-40,0-4:grey@19,10-29,30~4:grey@29,10-19,30~4:grey@8-19,0-48:keys@8-19,18-22:grey@29-40,0-48:keys@29-40,18-22",
-    "flat:air:grey@0-6,0-48:grey@42-48,0-48:runway@8-19,0-48:runway@29-40,0-48",
-    "flat:air:grey@0-7,0-48:grey@41-48,0-48:runway@18-30,0-48",
-    "flat:air:grey@2-4,0-5:grey@2-48,1-4:grey@2-48,6-8:grey@2-4,41-48:grey@2-48,43-46:apron@34-48,10-41:roof@45-48,20-29:roof@28-36,19-30:pale@v37,16,2,2:pale@v44,16,2,2:pale@v37,35,2,2:pale@v44,35,2,2:field@40-43,20-22:field@40-43,28-30:slate@v41,25,2,2:olive@v2,24,2,8",
-    "flat:air:grey@20-23,1-8:grey@20-48,8-12:grey@25-28,8-46:grey@28-48,38-40:roof@15-20,0-7:roof@20-25,41-48:roof@28-33,41-48:runway@0-48,14-23",
-    "flat:air:grey@23-26,4-48:grey@0-22,15-19:grey@0-19,38-42:grey@0-25,46-48:grey@17-19,38-48:roof@25-31,0-14:runway@0-48,22-31",
-    "flat:air:grey@25-34,0-48:grey@0-41,44-48:grey@37-48,35-39:grey@37-41,39-48",
-    "flat:air:khaki@v42,10,6,12:khaki@v42,38,6,12:grey@39-45,0-48:apron@0-48,22-23:apron@0-48,25-26",
-    "flat:air:paint@t26/2/0-48,0-48",
-    "flat:air:paint@t8.L/3/0-48,0-48",
-    "flat:air:paint@t8.R/3/0-48,0-48",
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
@@ -242,9 +167,7 @@ pub const GENERATORS: &[&str] = &[
     "tile:towel:quarters",
     "tile:green",
     "tile:fairway",
-    "tile:path:diag",
     "mound:fairway",
-    "hedge:maze",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",
@@ -255,40 +178,7 @@ pub const GENERATORS: &[&str] = &[
     "marker:totem:dark-sage",
     "marker:totem:red",
     "marker:panel",
-    "marker:race-flag:white-black",
-    "marker:race-flag:red-black",
     "marker:billboard:logo",
-    "flag:bands-h:black-red-yellow",
-    "flag:bands-h:green-yellow-red",
-    "flag:bands-h:red-white",
-    "flag:bands-h:red-white-black",
-    "flag:bands-h:yellow-blue-red",
-    "flag:bands-v:black-yellow-red",
-    "flag:bands-v:blue-white-red",
-    "flag:bands-v:blue-yellow",
-    "flag:bands-v:green-white-red",
-    "flag:bands-v:red-white",
-    "flag:bands-v:yellow-white-green",
-    "flag:canton:blue-blue-white",
-    "flag:canton:blue-red-white",
-    "flag:chevron:black-blue-yellow",
-    "flag:cross:blue-yellow",
-    "flag:cross:red-white",
-    "flag:cross:red-white-navy",
-    "flag:diamond:green-yellow-navy",
-    "flag:disc:white-red",
-    "flag:ensign:navy-red-white",
-    "flag:hoist:blue-white-red",
-    "flag:hoist:red-green-black",
-    "flag:hoist:white-red",
-    "flag:plain:red",
-    "flag:pennant:olive",
-    "flag:pennant:red",
-    "flag:pennant:gold",
-    "flag:stripes:white-navy",
-    "flag:triangle:green-red-white-black",
-    "flag:triangle:white-navy-red",
-    "flag:union:navy-white-red",
     "dock:basin:flat",
 ];
 
@@ -366,7 +256,7 @@ const GRASS: Paint = Paint {
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
-    if name.starts_with("tree:lowpoly:") || name.starts_with("person:") {
+    if name.starts_with("person:") {
         mesh.corner_normals = crease_normals(&mesh, MODEL_CREASE_DEG);
     }
     Some(mesh)
@@ -388,11 +278,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "building:gable:tan" => Some(gable_building(WALL_TAN, ROOF_RED)),
         "lot:church" => Some(lot_church()),
         "lot:fire_hall" => Some(lot_fire_hall()),
-        "rock:grey" => Some(nature::rock()),
-        "cactus:green" => Some(nature::cactus()),
         _ => nature::mesh(name)
-            .or_else(|| lowpoly_tree::mesh(name))
-            .or_else(|| plants::mesh(name))
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| flat_plan::mesh(name))
@@ -402,7 +288,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
             .or_else(|| billboards::mesh(name))
-            .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))
@@ -633,35 +518,6 @@ fn lot_fire_hall() -> OpenModelMesh {
     mesh
 }
 
-/// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
-pub(super) fn prism(
-    mesh: &mut OpenModelMesh,
-    (x, z): (f32, f32),
-    radius: f32,
-    low: f32,
-    high: f32,
-    sides: usize,
-    paint: Paint,
-) {
-    let ring = |segment: usize, y: f32| -> [f32; 3] {
-        let angle = core::f32::consts::TAU * segment as f32 / sides as f32;
-        let (sin, cos) = angle.sin_cos();
-        [x + radius * cos, y, z + radius * sin]
-    };
-    let around = || (0..sides).zip((1..sides).chain(core::iter::once(0)));
-    let low_centre = [x, low, z];
-    let high_centre = [x, high, z];
-    for (segment, next) in around() {
-        let b0 = ring(segment, low);
-        let b1 = ring(next, low);
-        let t0 = ring(segment, high);
-        let t1 = ring(next, high);
-        quad(mesh, [b0, t0, t1, b1], paint);
-        tri(mesh, low_centre, b0, b1, paint);
-        tri(mesh, high_centre, t1, t0, paint);
-    }
-}
-
 /// The squared area of `a`-`b`-`c`: zero when the corners are collinear.
 pub(super) fn area_squared([a, b, c]: [[f32; 3]; 3]) -> f32 {
     let [ax, ay, az] = a;
@@ -844,14 +700,11 @@ mod tests {
     fn every_generator_is_closed() {
         use std::collections::BTreeMap;
 
-        // Ground pieces are one-sided quads on the ground, not closed; so is the palm strip's.
-        // A forest edge's crowns lose the faces hidden inside their neighbours.
+        // Ground pieces are one-sided quads on the ground, not closed.
         for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
             !nature::FLAT.contains(name)
                 && !dock::FLAT.contains(name)
                 && !flat_plan::FLAT.contains(name)
-                && **name != "strip:palms"
-                && !name.starts_with("tree:lowpoly:edge")
         }) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();
@@ -891,16 +744,7 @@ mod tests {
         use crate::contracts::shape::GroundKind;
 
         // Each name with the palette indices of its faces that stay unmarked.
-        let paved: &[(&str, &[u8])] = &[
-            ("flat:fill:grey", &[]),
-            ("flat:apron:stands:48x80:2", &[63, 84]),
-            (
-                "flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:\
-                 grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:\
-                 red@16-20,45-48:runway@0-48,19-26",
-                &[22, 45, 63],
-            ),
-        ];
+        let paved: &[(&str, &[u8])] = &[("flat:fill:grey", &[])];
         let plain = [
             "flat:lake",
             "flat:fill:lawn",
