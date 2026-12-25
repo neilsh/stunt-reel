@@ -234,7 +234,8 @@ fn dash_frame(b: Box3, plan: &Plan, centre_p: f32) -> FaceFrame {
         at(b, p, q.clamp(0.0, 1.0), lifted(f32::midpoint(uh, lh), lift))
     };
     let o = corner(centre_p - 0.018, -0.003);
-    let edge = |to: [f32; 3]| [0, 1, 2].map(|a| to[a] - o[a]);
+    let [ox, oy, oz] = o;
+    let edge = |[x, y, z]: [f32; 3]| [x - ox, y - oy, z - oz];
     FaceFrame {
         o,
         u: edge(corner(centre_p + 0.018, -0.003)),

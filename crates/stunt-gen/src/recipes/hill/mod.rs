@@ -180,7 +180,8 @@ impl Recipe for Hill {
 fn plan_frame(b: Box3) -> FaceFrame {
     let at = |p: f32, q: f32| b.point_at([1.0 - p, 0.5, q]);
     let o = at(0.0, 0.0);
-    let edge = |to: [f32; 3]| [0, 1, 2].map(|a| to[a] - o[a]);
+    let [ox, oy, oz] = o;
+    let edge = |[x, y, z]: [f32; 3]| [x - ox, y - oy, z - oz];
     FaceFrame {
         o,
         u: edge(at(1.0, 0.0)),
