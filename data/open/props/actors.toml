@@ -1103,23 +1103,18 @@ generator = "person:standing:brown"
 
 [[prop]]
 id = 0x3F02
-generator = "tile:towel:stripes"
 
 [[prop]]
 id = 0x3F03
-generator = "tile:towel:blocks"
 
 [[prop]]
 id = 0x3F04
-generator = "tile:towel:diag"
 
 [[prop]]
 id = 0x3F05
-generator = "tile:towel:panel"
 
 [[prop]]
 id = 0x3F06
-generator = "tile:towel:quarters"
 
 [[prop]]
 id = 0x3F0C
@@ -1175,22 +1170,18 @@ generator = "mound:fairway"
 
 [[prop]]
 id = 0x3F1E
-generator = "tile:fairway"
 
 [[prop]]
 id = 0x3F1F
-generator = "tile:fairway"
 
 [[prop]]
 id = 0x3F20
-generator = "tile:fairway"
 
 [[prop]]
 id = 0x3F23
 
 [[prop]]
 id = 0x3F24
-generator = "tile:green"
 
 [[prop]]
 id = 0x3F28

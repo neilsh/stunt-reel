@@ -68,7 +68,6 @@ solid = true
 [[prop]]
 id = 0x0355
 solid = true
-generator = "scenery:slab:slant"
 
 [[prop]]
 id = 0x035D
@@ -90,7 +89,6 @@ solid = true
 [[prop]]
 id = 0x0374
 solid = true
-generator = "scenery:camo:khaki"
 
 [[prop]]
 id = 0x03D0
@@ -127,7 +125,6 @@ solid = true
 [[prop]]
 id = 0x0478
 solid = true
-generator = "scenery:patches:scrub"
 
 [[prop]]
 id = 0x04B9
@@ -189,12 +186,10 @@ solid = true
 [[prop]]
 id = 0x057C
 solid = true
-generator = "scenery:lawn:road"
 
 [[prop]]
 id = 0x0586
 solid = true
-generator = "scenery:lawn:lake"
 
 [[prop]]
 id = 0x05A3

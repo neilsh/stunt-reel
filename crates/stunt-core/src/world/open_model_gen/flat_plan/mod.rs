@@ -15,15 +15,11 @@ mod runway_glyphs;
 #[cfg(test)]
 /// Every name of this module's families that a prop row draws, or a test pins.
 pub(super) const FLAT: &[&str] = &[
-    "flat:fill:sage",
-    "flat:fill:dirt",
-    "flat:fill:moss",
     "flat:apron:stands:48x80:2",
     "flat:apron:tiedown:64x44:5",
     "flat:spur:24x128:35-:none:grey@160-320",
     "flat:spur:24x128:20+:none:grey@118-272",
     "flat:windsock:12x16",
-    "flat:disc:moss",
     "flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:red@16-20,45-48:runway@0-48,19-26",
     "flat:air:apron@0-24,0-15:roof@3-8,2-11:roof@13-18,2-11:grey@0-48,15-19:grey@0-48,38-42:grey@0-48,46-48:runway@0-48,22-31",
     "flat:air:apron@0-48,0-15:roof@3-15,0-11:roof@40-45,3-12:grey@0-48,15-19:grey@19-48,38-42:grey@23-25,42-46:grey@0-48,46-48:runway@0-48,22-31",
@@ -169,8 +165,6 @@ fn colour(name: &str) -> Option<Paint> {
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let parts: Vec<&str> = name.strip_prefix("flat:")?.split(':').collect();
     let canvas = match parts.as_slice() {
-        ["fill", c] => Canvas::filled(colour(c)?),
-        ["disc", c] => disc(colour(c)?),
         ["apron", kind, size, count] => airfield::apron(kind, size, count)?,
         ["spur", size, hold, base, layers @ ..] => airfield::spur(size, hold, tile(base, layers)?)?,
         ["windsock", size] => airfield::windsock(size)?,
@@ -178,20 +172,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         _ => return None,
     };
     Some(canvas.into_mesh())
-}
-
-/// A round patch filling the square.
-fn disc(paint: Paint) -> Canvas {
-    let ring: Vec<[f32; 2]> = (0..32u8)
-        .map(|i| {
-            let angle = core::f32::consts::TAU * f32::from(i) / 32.0;
-            let (sin, cos) = angle.sin_cos();
-            [0.5 + 0.5 * cos, 0.5 + 0.5 * sin]
-        })
-        .collect();
-    let mut canvas = Canvas::blank();
-    canvas.polygon(&ring, paint);
-    canvas
 }
 
 /// A tile drawn from where its colours meet its edge: `base` (a colour, or `none` for bare
@@ -947,34 +927,6 @@ mod tests {
 
     /// A fingerprint of `mesh`: its triangle count and a position-weighted sum of its corners and
     /// paints.
-    fn fingerprint(mesh: &OpenModelMesh) -> (usize, f64) {
-        let mut sum = 0.0f64;
-        for (i, (corners, paint)) in mesh.triangles.iter().enumerate() {
-            let weight = f64::from(u32::try_from(i).unwrap_or(0)) + 1.0;
-            for (k, corner) in corners.iter().enumerate() {
-                for (axis, value) in corner.iter().enumerate() {
-                    let place = f64::from(u8::try_from(k).unwrap_or(0)) * 3.0
-                        + f64::from(u8::try_from(axis).unwrap_or(0))
-                        + 1.0;
-                    sum += weight * place * f64::from(*value);
-                }
-            }
-            sum += weight * f64::from(*paint);
-        }
-        (mesh.triangles.len(), sum)
-    }
-
-    #[test]
-    fn the_older_ground_pieces_are_unchanged() {
-        // Pinned before this module landed (#2306): its families leave the older pieces alone.
-        let (name, want) = ("flat:coast", PINNED_COAST);
-        let got = fingerprint(&super::super::generator_mesh(name).expect(name));
-        assert_eq!(got.0, want.0, "{name} triangle count");
-        assert!((got.1 - want.1).abs() < 1e-3, "{name}: {got:?} is {want:?}");
-    }
-
-    const PINNED_COAST: (usize, f64) = (6, 3_821.400_002);
-
     #[test]
     fn a_tile_meets_each_edge_only_in_its_spans() {
         // Khaki on z = 0 from x = 0.25 to 0.75 and on x = 1 from z = 0.25 to 0.75, nowhere else.
@@ -1027,7 +979,6 @@ mod tests {
     #[test]
     fn unknown_parameters_have_no_mesh() {
         for name in [
-            "flat:fill:mauve",
             "flat:tile:mauve",
             "flat:tile:none:khaki",
             "flat:tile:none:khaki@24",

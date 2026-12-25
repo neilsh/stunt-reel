@@ -167,23 +167,18 @@ generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0473
-generator = "hill:patch:olive:0:z"
 
 [[prop]]
 id = 0x0474
-generator = "hill:patch:olive:1:z"
 
 [[prop]]
 id = 0x0475
-generator = "hill:patch:olive:2:z"
 
 [[prop]]
 id = 0x0476
-generator = "hill:patch:olive:3"
 
 [[prop]]
 id = 0x0477
-generator = "hill:patch:olive:4"
 
 [[prop]]
 id = 0x0479
