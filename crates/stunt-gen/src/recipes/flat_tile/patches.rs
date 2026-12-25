@@ -106,13 +106,13 @@ impl Layout {
 }
 
 /// One area of a layout: its colour and corners.
-struct Patch {
-    colour: BandColour,
-    points: Vec<[f32; 2]>,
+pub(super) struct Patch {
+    pub(super) colour: BandColour,
+    pub(super) points: Vec<[f32; 2]>,
 }
 
 impl Patch {
-    fn parse(text: &str) -> Option<Self> {
+    pub(super) fn parse(text: &str) -> Option<Self> {
         let mut words = text.split_whitespace();
         let colour = BandColour::deserialize(serde::de::value::StrDeserializer::<
             serde::de::value::Error,

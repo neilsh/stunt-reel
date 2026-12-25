@@ -43,6 +43,26 @@ pub enum BandColour {
     Towel,
     /// Rust brown.
     Rust,
+    /// Ripe wheat.
+    Wheat,
+    /// Ochre stubble.
+    Ochre,
+    /// Dark red.
+    Maroon,
+    /// Deep blue.
+    Navy,
+    /// Off-white.
+    Cream,
+    /// Pale neutral grey.
+    Stone,
+    /// Bright yellow.
+    Yellow,
+    /// White.
+    White,
+    /// The brighter lawn of a fairway's green.
+    Green,
+    /// Grey green.
+    Sage,
     /// Bare ground: the band cuts what lies under it.
     None,
 }
@@ -66,6 +86,16 @@ impl BandColour {
             Self::Scrub => swatch::SCRUB,
             Self::Towel => swatch::DARK_BLUE,
             Self::Rust => swatch::ROOF_BROWN,
+            Self::Wheat => swatch::GOLD,
+            Self::Ochre => swatch::OCHRE,
+            Self::Maroon => swatch::DARK_RED,
+            Self::Navy => swatch::DARK_BLUE.darker(0.3),
+            Self::Cream => swatch::WALL,
+            Self::Stone => swatch::GREY,
+            Self::Yellow => swatch::YELLOW,
+            Self::White => swatch::WHITE,
+            Self::Green => swatch::GREEN,
+            Self::Sage => swatch::FOLIAGE_OLIVE.lighter(0.08),
             Self::None => return None,
         })
     }

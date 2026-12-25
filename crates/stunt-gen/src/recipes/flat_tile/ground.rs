@@ -14,51 +14,369 @@ pub enum Outline {
     Thicket,
     /// A long reach of water, wide at one end and pinched near the other.
     Reach,
+    /// A patch with a squared notch in its west side.
+    Scallop,
+    /// A patch of two lobes with a waist between them.
+    Claw,
+    /// A patch drawn out to a point in the south east.
+    Kite,
+    /// A broad patch whose edges wander.
+    Field,
+    /// A long patch, thick at its east end.
+    Lens,
+    /// A long ragged strip.
+    Strip,
+    /// Upland growth with two tongues running south.
+    Ridge1,
+    /// Upland growth with a deep bay in its south.
+    Ridge2,
+    /// Upland growth with three short spurs.
+    Ridge3,
+    /// Upland growth, broad in the north with a long eastern spur.
+    Ridge4,
+    /// Upland growth split by a long cleft from the east.
+    Ridge5,
+    /// Water running east to west, wider at its ends.
+    Creek,
+    /// Water running east to west in two slow bends.
+    Brook,
+    /// A stream running north to south in three bends.
+    Stream,
+    /// A stream running north to south with one long bend.
+    Rill,
+    /// A tarn, square shouldered in the north.
+    Tarn,
+    /// A mere with a bay in its east side.
+    Mere,
+    /// A rounded pan of water.
+    Pan,
+    /// A lopsided pool.
+    Pool,
 }
 
 impl Outline {
-    /// The corners in shares `(u, v)` of the box, touching all four of its sides.
+    /// The corners in shares of the box as the prop sheet shows it, touching all four sides.
     fn corners(self) -> &'static [[f32; 2]] {
         match self {
             Self::Thicket => &[
-                [0.00, 0.58],
-                [0.07, 0.38],
-                [0.20, 0.27],
-                [0.33, 0.33],
-                [0.46, 0.42],
-                [0.54, 0.28],
-                [0.58, 0.10],
-                [0.66, 0.00],
-                [0.79, 0.06],
-                [0.88, 0.20],
-                [0.84, 0.33],
-                [1.00, 0.50],
-                [0.93, 0.66],
-                [0.76, 0.67],
-                [0.68, 0.83],
-                [0.52, 0.89],
-                [0.40, 1.00],
-                [0.20, 0.95],
-                [0.07, 0.80],
+                [1.00, 0.42],
+                [0.93, 0.62],
+                [0.80, 0.73],
+                [0.67, 0.67],
+                [0.54, 0.58],
+                [0.46, 0.72],
+                [0.42, 0.90],
+                [0.34, 1.00],
+                [0.21, 0.94],
+                [0.12, 0.80],
+                [0.16, 0.67],
+                [0.00, 0.50],
+                [0.07, 0.34],
+                [0.24, 0.33],
+                [0.32, 0.17],
+                [0.48, 0.11],
+                [0.60, 0.00],
+                [0.80, 0.05],
+                [0.93, 0.20],
             ],
             Self::Reach => &[
-                [0.00, 0.30],
-                [0.10, 0.08],
-                [0.22, 0.14],
+                [1.00, 0.70],
+                [0.90, 0.92],
+                [0.78, 0.86],
+                [0.66, 1.00],
+                [0.52, 0.90],
+                [0.39, 0.82],
+                [0.24, 0.95],
+                [0.08, 0.88],
+                [0.00, 0.62],
+                [0.04, 0.28],
+                [0.17, 0.14],
+                [0.30, 0.23],
+                [0.43, 0.16],
+                [0.57, 0.00],
+                [0.71, 0.12],
+                [0.85, 0.08],
+                [0.98, 0.30],
+            ],
+            Self::Scallop => &[
+                [0.30, 0.00],
+                [0.72, 0.06],
+                [1.00, 0.30],
+                [0.90, 0.52],
+                [1.00, 0.74],
+                [0.76, 1.00],
+                [0.40, 0.92],
+                [0.14, 1.00],
+                [0.00, 0.72],
+                [0.20, 0.60],
+                [0.20, 0.44],
+                [0.02, 0.32],
+            ],
+            Self::Claw => &[
+                [0.18, 0.00],
+                [0.52, 0.08],
+                [0.56, 0.32],
+                [0.80, 0.26],
+                [1.00, 0.50],
+                [0.92, 0.86],
+                [0.66, 1.00],
+                [0.46, 0.82],
+                [0.22, 0.90],
+                [0.00, 0.66],
+                [0.10, 0.46],
+                [0.00, 0.18],
+            ],
+            Self::Kite => &[
+                [0.00, 0.12],
                 [0.34, 0.00],
-                [0.48, 0.10],
-                [0.61, 0.18],
-                [0.76, 0.05],
-                [0.92, 0.12],
-                [1.00, 0.38],
-                [0.96, 0.72],
-                [0.83, 0.86],
-                [0.70, 0.77],
-                [0.57, 0.84],
-                [0.43, 1.00],
-                [0.29, 0.88],
-                [0.15, 0.92],
-                [0.02, 0.70],
+                [0.62, 0.18],
+                [0.78, 0.44],
+                [1.00, 0.60],
+                [0.86, 0.76],
+                [0.94, 1.00],
+                [0.62, 0.86],
+                [0.40, 0.92],
+                [0.28, 0.68],
+                [0.04, 0.54],
+                [0.14, 0.34],
+            ],
+            Self::Field => &[
+                [0.00, 0.06],
+                [0.36, 0.00],
+                [0.66, 0.07],
+                [1.00, 0.02],
+                [0.94, 0.40],
+                [1.00, 0.66],
+                [0.93, 1.00],
+                [0.58, 0.93],
+                [0.30, 1.00],
+                [0.04, 0.94],
+                [0.08, 0.56],
+            ],
+            Self::Lens => &[
+                [0.00, 0.46],
+                [0.18, 0.20],
+                [0.44, 0.28],
+                [0.66, 0.00],
+                [0.90, 0.14],
+                [1.00, 0.54],
+                [0.84, 0.90],
+                [0.60, 0.80],
+                [0.36, 1.00],
+                [0.12, 0.82],
+            ],
+            Self::Strip => &[
+                [0.00, 0.12],
+                [0.16, 0.00],
+                [0.38, 0.20],
+                [0.62, 0.04],
+                [0.84, 0.22],
+                [1.00, 0.08],
+                [0.97, 0.84],
+                [0.80, 1.00],
+                [0.56, 0.80],
+                [0.34, 0.96],
+                [0.14, 0.78],
+                [0.02, 0.90],
+            ],
+            Self::Ridge1 => &[
+                [0.20, 0.00],
+                [0.52, 0.07],
+                [0.80, 0.02],
+                [0.74, 0.26],
+                [1.00, 0.42],
+                [0.82, 0.60],
+                [0.88, 0.92],
+                [0.70, 1.00],
+                [0.60, 0.70],
+                [0.46, 0.66],
+                [0.40, 0.88],
+                [0.20, 0.96],
+                [0.22, 0.68],
+                [0.00, 0.50],
+                [0.16, 0.34],
+                [0.04, 0.16],
+            ],
+            Self::Ridge2 => &[
+                [0.06, 0.04],
+                [0.34, 0.14],
+                [0.62, 0.00],
+                [0.94, 0.12],
+                [0.84, 0.34],
+                [1.00, 0.58],
+                [0.90, 0.90],
+                [0.66, 1.00],
+                [0.58, 0.72],
+                [0.42, 0.52],
+                [0.30, 0.74],
+                [0.34, 0.98],
+                [0.10, 0.86],
+                [0.00, 0.56],
+                [0.12, 0.32],
+            ],
+            Self::Ridge3 => &[
+                [0.14, 0.00],
+                [0.40, 0.16],
+                [0.66, 0.04],
+                [0.88, 0.18],
+                [0.80, 0.40],
+                [1.00, 0.62],
+                [0.80, 0.76],
+                [0.86, 1.00],
+                [0.58, 0.86],
+                [0.44, 1.00],
+                [0.34, 0.74],
+                [0.08, 0.84],
+                [0.00, 0.56],
+                [0.20, 0.40],
+                [0.02, 0.24],
+            ],
+            Self::Ridge4 => &[
+                [0.00, 0.14],
+                [0.24, 0.00],
+                [0.52, 0.10],
+                [0.78, 0.00],
+                [1.00, 0.20],
+                [0.78, 0.38],
+                [0.92, 0.66],
+                [1.00, 0.94],
+                [0.78, 1.00],
+                [0.62, 0.72],
+                [0.46, 0.58],
+                [0.34, 0.86],
+                [0.14, 0.96],
+                [0.18, 0.60],
+                [0.02, 0.42],
+            ],
+            Self::Ridge5 => &[
+                [0.08, 0.00],
+                [0.46, 0.06],
+                [0.84, 0.00],
+                [1.00, 0.24],
+                [0.66, 0.34],
+                [0.44, 0.46],
+                [0.70, 0.56],
+                [1.00, 0.68],
+                [0.90, 0.92],
+                [0.56, 1.00],
+                [0.30, 0.90],
+                [0.12, 1.00],
+                [0.00, 0.70],
+                [0.14, 0.50],
+                [0.00, 0.28],
+            ],
+            Self::Creek => &[
+                [0.00, 0.14],
+                [0.18, 0.00],
+                [0.36, 0.22],
+                [0.56, 0.12],
+                [0.76, 0.00],
+                [1.00, 0.20],
+                [0.96, 0.84],
+                [0.74, 0.74],
+                [0.52, 1.00],
+                [0.34, 0.88],
+                [0.18, 0.74],
+                [0.02, 0.92],
+            ],
+            Self::Brook => &[
+                [0.00, 0.30],
+                [0.14, 0.04],
+                [0.30, 0.00],
+                [0.46, 0.24],
+                [0.66, 0.30],
+                [0.82, 0.06],
+                [1.00, 0.16],
+                [0.98, 0.70],
+                [0.84, 0.76],
+                [0.68, 1.00],
+                [0.44, 0.96],
+                [0.28, 0.70],
+                [0.14, 0.78],
+                [0.02, 0.90],
+            ],
+            Self::Stream => &[
+                [0.18, 0.00],
+                [0.82, 0.02],
+                [0.72, 0.18],
+                [1.00, 0.34],
+                [0.92, 0.46],
+                [0.62, 0.60],
+                [0.74, 0.78],
+                [0.94, 1.00],
+                [0.22, 0.98],
+                [0.14, 0.80],
+                [0.00, 0.60],
+                [0.28, 0.46],
+                [0.36, 0.32],
+                [0.08, 0.18],
+            ],
+            Self::Rill => &[
+                [0.30, 0.00],
+                [0.90, 0.00],
+                [0.76, 0.22],
+                [0.64, 0.42],
+                [0.80, 0.58],
+                [1.00, 0.72],
+                [0.80, 0.86],
+                [0.70, 1.00],
+                [0.08, 1.00],
+                [0.24, 0.82],
+                [0.18, 0.66],
+                [0.00, 0.50],
+                [0.06, 0.32],
+                [0.22, 0.16],
+            ],
+            Self::Tarn => &[
+                [0.08, 0.10],
+                [0.46, 0.00],
+                [0.90, 0.06],
+                [1.00, 0.44],
+                [0.86, 0.68],
+                [0.90, 0.94],
+                [0.56, 0.88],
+                [0.28, 1.00],
+                [0.00, 0.74],
+                [0.10, 0.46],
+            ],
+            Self::Mere => &[
+                [0.24, 0.02],
+                [0.58, 0.12],
+                [0.86, 0.00],
+                [1.00, 0.28],
+                [0.72, 0.46],
+                [0.94, 0.70],
+                [0.76, 1.00],
+                [0.38, 0.90],
+                [0.10, 0.96],
+                [0.00, 0.60],
+                [0.14, 0.36],
+                [0.04, 0.14],
+            ],
+            Self::Pan => &[
+                [0.30, 0.00],
+                [0.64, 0.08],
+                [0.92, 0.20],
+                [1.00, 0.56],
+                [0.82, 0.84],
+                [0.52, 1.00],
+                [0.20, 0.90],
+                [0.06, 0.68],
+                [0.00, 0.36],
+                [0.14, 0.12],
+            ],
+            Self::Pool => &[
+                [0.00, 0.22],
+                [0.28, 0.06],
+                [0.54, 0.16],
+                [0.80, 0.00],
+                [1.00, 0.34],
+                [0.88, 0.56],
+                [0.96, 0.86],
+                [0.62, 1.00],
+                [0.34, 0.84],
+                [0.08, 0.92],
+                [0.12, 0.58],
             ],
         }
     }
@@ -66,18 +384,24 @@ impl Outline {
     /// The rim's width as a share of the box's shorter side.
     fn rim(self) -> f32 {
         match self {
-            Self::Thicket => 0.045,
             Self::Reach => 0.07,
+            _ => 0.045,
         }
     }
 }
 
 /// Angular clumps of darker growth inside [`Outline::Thicket`].
 const CLUMPS: [&[[f32; 2]]; 3] = [
-    &[[0.13, 0.55], [0.25, 0.45], [0.34, 0.60], [0.22, 0.68]],
-    &[[0.60, 0.20], [0.72, 0.12], [0.76, 0.30]],
-    &[[0.44, 0.66], [0.58, 0.55], [0.66, 0.68], [0.50, 0.78]],
+    &[[0.87, 0.45], [0.75, 0.55], [0.66, 0.40], [0.78, 0.32]],
+    &[[0.40, 0.80], [0.28, 0.88], [0.24, 0.70]],
+    &[[0.56, 0.34], [0.42, 0.45], [0.34, 0.32], [0.50, 0.22]],
 ];
+
+/// The box point at shares `(x, y)` of the prop sheet's top view, which shows a canvas turned
+/// half round.
+pub(super) fn sheet(bounds: Box3, x: f32, y: f32) -> [f32; 2] {
+    at(bounds, 1.0 - x, 1.0 - y)
+}
 
 /// `outline` moved `by` metres inwards, each corner along the bisector of its two sides.
 fn inset(outline: &[[f32; 2]], by: f32) -> Vec<[f32; 2]> {
@@ -125,7 +449,7 @@ pub(super) fn outlined(
     let outer: Vec<[f32; 2]> = outline
         .corners()
         .iter()
-        .map(|&[u, v]| at(bounds, u, v))
+        .map(|&[x, y]| sheet(bounds, x, y))
         .collect();
     let mut m = Model::new();
     let mut piece = |points: &[[f32; 2]], colour| {
@@ -142,7 +466,8 @@ pub(super) fn outlined(
                 c.paint_profile(&profile, ground);
             }
             for clump in CLUMPS {
-                let points: Vec<[f32; 2]> = clump.iter().map(|&[u, v]| at(bounds, u, v)).collect();
+                let points: Vec<[f32; 2]> =
+                    clump.iter().map(|&[x, y]| sheet(bounds, x, y)).collect();
                 c.paint_convex(&points, swatch::FOLIAGE_DARK.darker(0.2));
             }
             m.push(c.into_model());
@@ -164,6 +489,25 @@ pub(super) fn outlined(
 
 /// How many tassels each end of a mat has.
 const TASSELS: u8 = 8;
+
+/// The fringe of cream tassels along both short ends of a mat.
+pub(super) fn tassels(bounds: Box3) -> Model {
+    let mut m = Model::new();
+    for k in 0..TASSELS {
+        let pitch = 1.0 / f32::from(TASSELS);
+        let u = f32::from(k) * pitch + 0.2 * pitch;
+        for (v0, v1) in [(0.0, 0.05), (0.95, 1.0)] {
+            let mut c = Canvas::blank(bounds);
+            c.paint_rect(
+                at(bounds, u, v0),
+                at(bounds, u + 0.6 * pitch, v1),
+                swatch::WALL,
+            );
+            m.push(c.into_model());
+        }
+    }
+    m
+}
 
 /// Paints a beach mat: its `ground`, a cream hem stripe, a diamond and two bars in `trim` and a
 /// fringe of cream tassels at both short ends.
@@ -217,12 +561,6 @@ pub(super) fn mat(bounds: Box3, ground: Colour, trim: Option<Colour>) -> Model {
             ground,
         );
     }
-    for k in 0..TASSELS {
-        let pitch = 1.0 / f32::from(TASSELS);
-        let u = f32::from(k) * pitch + 0.2 * pitch;
-        for (v0, v1) in [(0.0, 0.05), (0.95, 1.0)] {
-            piece(&rect(u, v0, u + 0.6 * pitch, v1), swatch::WALL);
-        }
-    }
+    m.push(tassels(bounds));
     m
 }

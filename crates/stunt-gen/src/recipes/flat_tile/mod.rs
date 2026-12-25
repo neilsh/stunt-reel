@@ -13,19 +13,23 @@ use crate::prelude::*;
 
 mod bands;
 mod curve;
+mod fields;
 mod ground;
 mod link;
 mod patches;
 mod plan;
 mod road;
+mod scenes;
 
 pub use bands::{Band, BandColour};
 pub use curve::Curve;
+pub use fields::Shape;
 pub use ground::Outline;
 pub use link::Mouth;
 pub use patches::Layout;
 pub use plan::Style;
 pub use road::End;
+pub use scenes::Scene;
 
 /// The flat tile recipe.
 #[derive(Clone, Copy, Debug)]
@@ -70,6 +74,12 @@ pub enum Kind {
     Pool,
     /// A fringed beach mat with a trim diamond.
     Mat,
+    /// Ground of one colour, whole or in a shape.
+    Field,
+    /// A checker of paving panels.
+    Slab,
+    /// A named layout, some of it standing off the ground.
+    Scene,
 }
 
 /// Extras of a flat tile.
@@ -134,7 +144,16 @@ pub struct Params {
     /// Which outline a `patch` or a `pool` draws.
     #[serde(default)]
     pub outline: Option<Outline>,
-    /// The main colour of a `patch`, a `pool` or a `mat`.
+    /// Which scene a `scene` tile draws.
+    #[serde(default)]
+    pub scene: Option<Scene>,
+    /// The part of its box a `field` covers; all of it without one.
+    #[serde(default)]
+    pub shape: Option<Shape>,
+    /// Whether a `field` is laid in strips of two shades.
+    #[serde(default)]
+    pub furrows: bool,
+    /// The main colour of a `patch`, a `pool`, a `mat`, a `field` or a `slab`.
     #[serde(default)]
     pub ground: Option<BandColour>,
     /// Their second colour: a rim, or a mat's panel.
@@ -262,6 +281,22 @@ impl Recipe for FlatTile {
                     m.push(tile);
                 }
             }
+            Kind::Field | Kind::Slab => {
+                if let Some(main) = p.ground.and_then(BandColour::colour) {
+                    let mut tile = if p.kind == Kind::Slab {
+                        fields::slab(bounds, main)
+                    } else {
+                        fields::field(bounds, main, p.shape, p.furrows)
+                    };
+                    mark_as(&mut tile, p.ground, main);
+                    m.push(tile);
+                }
+            }
+            Kind::Scene => {
+                if let Some(scene) = p.scene {
+                    m.push(scenes::paint(bounds, scene));
+                }
+            }
             Kind::Mat => {
                 if let Some(main) = p.ground.and_then(BandColour::colour) {
                     let trim = p.trim.and_then(BandColour::colour);
@@ -305,12 +340,19 @@ impl Recipe for FlatTile {
         if p.kind != Kind::Patches && p.layout.is_some() {
             return refuse("layout belongs to the patches kind");
         }
-        let ground_kind = matches!(p.kind, Kind::Patch | Kind::Pool | Kind::Mat);
-        if !ground_kind && (p.outline.is_some() || p.ground.is_some() || p.trim.is_some()) {
-            return refuse("outline, ground and trim belong to the patch, pool and mat kinds");
+        let painted = matches!(p.kind, Kind::Patch | Kind::Pool | Kind::Mat);
+        let ground_kind = painted || matches!(p.kind, Kind::Field | Kind::Slab);
+        if !painted && (p.outline.is_some() || p.trim.is_some()) {
+            return refuse("outline and trim belong to the patch, pool and mat kinds");
         }
-        if ground_kind && p.ground.is_none() {
-            return refuse("a patch, a pool and a mat name their ground");
+        if ground_kind != p.ground.is_some() {
+            return refuse("a patch, pool, mat, field or slab, and only they, name their ground");
+        }
+        if p.kind != Kind::Field && (p.shape.is_some() || p.furrows) {
+            return refuse("shape and furrows belong to the field kind");
+        }
+        if (p.kind == Kind::Scene) != p.scene.is_some() {
+            return refuse("a scene, and only it, names its scene");
         }
         if matches!(p.kind, Kind::Patch | Kind::Pool) != p.outline.is_some() {
             return refuse("a patch and a pool, and only they, name their outline");
@@ -346,6 +388,20 @@ impl Recipe for FlatTile {
             _ => Ok(()),
         }
     }
+}
+
+/// Gives a field or slab of `main` and its darker shade the ground pattern `name` stands for.
+fn mark_as(model: &mut Model, name: Option<BandColour>, main: Colour) {
+    let kind = match name {
+        Some(BandColour::Water | BandColour::Sea) => GroundKind::Water,
+        Some(BandColour::Sand | BandColour::Beige | BandColour::Wheat | BandColour::Ochre) => {
+            GroundKind::Sand
+        }
+        Some(BandColour::Road | BandColour::Stone | BandColour::Dash) => GroundKind::Tarmac,
+        Some(BandColour::Earth) => GroundKind::Plain,
+        _ => GroundKind::Grass,
+    };
+    model.ground(kind, |c| c == main.0 || c == main.darker(0.1).0);
 }
 
 /// The checks of a `road` row's ends and features.
@@ -710,6 +766,9 @@ mod tests {
             outline: None,
             ground: None,
             trim: None,
+            scene: None,
+            shape: None,
+            furrows: false,
         }
     }
 
