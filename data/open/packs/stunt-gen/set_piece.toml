@@ -32,6 +32,11 @@ yaw = 0
 params = { kind = "movie_camera_twin" }
 
 [[recipe]]
+id = 0x3B04                    # saguaro cactus
+recipe = "set_piece"
+params = { kind = "saguaro" }
+
+[[recipe]]
 id = 0x3B05                    # prickly pear (#2869)
 recipe = "set_piece"
 yaw = 0

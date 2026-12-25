@@ -66,7 +66,9 @@ pub(crate) fn coplanar_colour_overlaps(mesh: &OpenModelMesh, min_area: f32) -> V
         normal: [f32; 3],
     }
     let mut tris = Vec::new();
-    for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+    // Decals are drawn in their own pass, so they never flicker against the face under them.
+    let base = mesh.triangles.len().saturating_sub(mesh.decals);
+    for (index, (corners, _)) in mesh.triangles.iter().take(base).enumerate() {
         let colour = mesh
             .corner_colours
             .get(index)

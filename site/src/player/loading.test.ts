@@ -127,7 +127,7 @@ test("painted does not wait in a tab that is hidden, or becomes so", async () =>
 /** The pickers as the page has them: each switch puts its picker's present choice in force. */
 function pickers() {
   const { panels } = screen();
-  const picker: Record<SwitchKind, string> = { look: "classic", quality: "standard", shapes: "own" };
+  const picker: Record<SwitchKind, string> = { look: "classic", quality: "standard", shapes: "own", lamps: "on" };
   const inForce = { ...picker };
   const paints: (() => void)[] = [];
   const applied: string[] = [];
