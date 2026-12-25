@@ -1,5 +1,6 @@
 use super::*;
 use stunt_core::contracts::SodVertex;
+use stunt_core::world::{OpenModelMesh, PropClass, PropOpenModel};
 
 const RED: [u8; 3] = [200, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 200];
@@ -89,6 +90,53 @@ fn a_marking_lifts_clear_of_its_face() {
     let heights = meshes[&BLUE].iter().flatten().map(|v| v[2]);
     assert!((heights.clone().fold(f32::INFINITY, f32::min) - 1000.0).abs() < 0.01);
     assert!((heights.fold(0.0, f32::max) - 1002.0).abs() < 0.01);
+}
+
+/// An open model's mesh decal comes through as a marking, its face as a part.
+#[test]
+fn an_open_models_mesh_decal_exports_as_a_marking() {
+    let square = |half: f32, colour: u8| {
+        let [a, b, c, d] =
+            [[-half, -half], [-half, half], [half, half], [half, -half]].map(|[x, z]| [x, 0.0, z]);
+        [([a, b, c], colour), ([a, c, d], colour)]
+    };
+    let prop = PropOpenModel {
+        id: 1,
+        min: [-1.0, 0.0, -1.0],
+        max: [1.0, 0.0, 1.0],
+        class: PropClass::Other,
+        solid: false,
+        pass_through: false,
+        hide_inside: None,
+        flat: false,
+        sprite: false,
+        plane: None,
+        mesh: Some(OpenModelMesh {
+            triangles: [square(1.0, 1), square(0.5, 2)].concat(),
+            decals: 2,
+            under_decals: vec![0, 1],
+            ..OpenModelMesh::default()
+        }),
+        colour: None,
+        dressing: None,
+        scatter: None,
+    };
+    let mut palette = [(0, 0, 0); 256];
+    palette[1] = (255, 0, 0);
+    palette[2] = (0, 0, 255);
+    let marked: Vec<([u8; 3], bool)> = solid_triangles(&open_model_shape(&prop), &palette)
+        .iter()
+        .map(|t| (t.colour, t.decal))
+        .collect();
+    assert_eq!(
+        marked,
+        [
+            ([255, 0, 0], false),
+            ([255, 0, 0], false),
+            ([0, 0, 255], true),
+            ([0, 0, 255], true)
+        ]
+    );
 }
 
 #[test]

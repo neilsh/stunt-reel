@@ -13,7 +13,7 @@ use crate::sod::snorm8;
 use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
 use super::open_hill::OpenHill;
 use super::open_model_gen::generator_mesh;
-use super::open_model_plane::{Paint, PlaneSpec, shade_8_8};
+use super::open_model_plane::{Built, Paint, PlaneSpec, shade_8_8};
 use super::open_model_sprites::open_model_sprite_extent;
 use super::stand_in::{HillModel, ShapeStandIns};
 use super::{GROUND_NODE, GroundOrder, PlacementRecords, TerrainSurface, UnbakedProps, World};
@@ -1043,6 +1043,15 @@ pub struct OpenModelMesh {
     /// its end has none.
     #[cfg_attr(feature = "serde", serde(default))]
     pub material_of: Vec<u8>,
+    /// How many triangles at the end of [`Self::triangles`] are decals: flat markings, each lying
+    /// on a triangle before them, drawn in the ordered decal pass (`[I5]`). A joint may not hold
+    /// both decals and the triangles before them.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub decals: usize,
+    /// The triangles before the decals that a decal lies on, as indices into
+    /// [`Self::triangles`], in ascending order; the classic look keeps a decal on these alone.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub under_decals: Vec<usize>,
 }
 
 /// A [`OpenModelMesh`] triangle drawn as a Gouraud polygon too, its corners lit by their own
@@ -1087,7 +1096,9 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
     let mut turns = Vec::new();
     let mut decals = None;
     if let Some(mesh) = &p.mesh {
-        turns = push_fitted_mesh(&mut ir, p, mesh, 0);
+        let built = push_fitted_mesh(&mut ir, p, mesh, 0);
+        turns = built.turns;
+        decals = Some(built.decals);
     } else if p.sprite {
         let centre = [
             p.min[0].midpoint(p.max[0]),
@@ -1141,7 +1152,8 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
         },
     );
     if decal_index < index_count {
-        // A plane's markings (#1962), drawn after its parts in the ordered decal pass (`[I5]`).
+        // A plane's markings (#1962) or a mesh's decals, drawn after the rest in the ordered
+        // decal pass (`[I5]`).
         ir.allocate_node(
             "OPEN_MODEL_DECAL",
             None,
@@ -1463,6 +1475,7 @@ fn push_dressing(
         material_of: dress.material_of.clone(),
         ..OpenModelMesh::default()
     };
+    debug_assert_eq!(dress.decals, 0, "the loader refuses dressing with decals");
     let vertex_offset = arena_index(ir.vertices.len());
     let index_offset = arena_index(ir.indices.len());
     push_framed_mesh(ir, p, &placed, frame, 0);
@@ -1789,7 +1802,7 @@ fn push_fitted_mesh(
     p: &PropOpenModel,
     mesh: &OpenModelMesh,
     scenery_class: u8,
-) -> Vec<JointTurn> {
+) -> Built {
     push_framed_mesh(ir, p, mesh, mesh, scenery_class)
 }
 
@@ -1958,6 +1971,8 @@ impl OpenModelMesh {
             exact_bounds: false,
             materials: self.materials.clone(),
             material_of: self.material_of.clone(),
+            decals: self.decals,
+            under_decals: self.under_decals.clone(),
         }
     }
 }
@@ -1974,7 +1989,7 @@ fn push_framed_mesh(
     mesh: &OpenModelMesh,
     frame: &OpenModelMesh,
     scenery_class: u8,
-) -> Vec<JointTurn> {
+) -> Built {
     let base = arena_index(ir.vertices.len());
     let (turns, lo, [sx, sy, sz]) = box_fit(frame, p.min, p.max);
     let flat = flat_in_y(frame);
@@ -1994,7 +2009,28 @@ fn push_framed_mesh(
     };
     let slots = ir.materials.absorb(&mesh.materials);
     let mut smooth = mesh.smooth.iter().peekable();
+    let first_decal = mesh.triangles.len().saturating_sub(mesh.decals);
+    let push_lamps = |ir: &mut SodModelIr| {
+        for &(at, index) in &mesh.lamps {
+            let [x, y, z] = place(at);
+            let y = if flat { at[1] - lo[1] + p.min[1] } else { y };
+            push_lamp(ir, [x, y, z], index, scenery_class);
+        }
+    };
+    // Lamps go before the decals, so that they stay in the body's pass.
+    let mut decals = None;
+    let mut lamp_vertices = 0;
     for (index, (tri, colour)) in mesh.triangles.iter().enumerate() {
+        if index == first_decal {
+            let before = arena_index(ir.vertices.len());
+            push_lamps(ir);
+            lamp_vertices = arena_index(ir.vertices.len()) - before;
+            decals = Some((
+                arena_index(ir.vertices.len()),
+                arena_index(ir.indices.len()),
+            ));
+        }
+        let tie = u8::from(index >= first_decal || mesh.under_decals.binary_search(&index).is_ok());
         let [a, c, b] = tri.map(place);
         let normal = triangle_normal(a, c, b);
         let start = arena_index(ir.vertices.len());
@@ -2018,6 +2054,7 @@ fn push_framed_mesh(
                 }
             }
             for v in pushed {
+                v.decal_tie = tie;
                 v.set_surface(slots.slot(mesh.material_slot(index)));
             }
         }
@@ -2041,22 +2078,34 @@ fn push_framed_mesh(
             indices: fan..fan + 3,
         });
     }
-    for &(at, index) in &mesh.lamps {
-        let [x, y, z] = place(at);
-        let y = if flat { at[1] - lo[1] + p.min[1] } else { y };
-        push_lamp(ir, [x, y, z], index, scenery_class);
-    }
+    let decals = decals.unwrap_or_else(|| {
+        push_lamps(ir);
+        (
+            arena_index(ir.vertices.len()),
+            arena_index(ir.indices.len()),
+        )
+    });
     // The stretch is positive on each axis, so an axis-aligned turn axis keeps its direction.
-    mesh.joints
+    let turns = mesh
+        .joints
         .iter()
-        .map(|joint| JointTurn {
-            operand: joint.operand,
-            pivot: place(joint.pivot),
-            axis: turn(joint.axis),
-            vertex_offset: base + 3 * arena_index(joint.triangles.start),
-            vertex_count: 3 * arena_index(joint.triangles.len()),
+        .map(|joint| {
+            // The lamps' vertices lie between the base triangles' and the decals'.
+            let past_lamps = if joint.triangles.start >= first_decal {
+                lamp_vertices
+            } else {
+                0
+            };
+            JointTurn {
+                operand: joint.operand,
+                pivot: place(joint.pivot),
+                axis: turn(joint.axis),
+                vertex_offset: base + 3 * arena_index(joint.triangles.start) + past_lamps,
+                vertex_count: 3 * arena_index(joint.triangles.len()),
+            }
         })
-        .collect()
+        .collect();
+    Built { turns, decals }
 }
 
 /// The quad on `p`'s bottom face, wound upward.
@@ -4104,5 +4153,98 @@ mod tests {
             .map(|pose| lowest_point(&shape, std::slice::from_ref(pose)))
             .fold(f32::INFINITY, f32::min);
         assert_eq!(lowest_point(&shape, &poses).to_bits(), each.to_bits());
+    }
+
+    /// A floor square under a decal strip, a floor square turning about `+z` with a decal of
+    /// its own, a floor square with none, and a lamp.
+    fn decalled_mesh() -> OpenModelMesh {
+        let square = |x: f32, y: f32, colour: u8| {
+            let [a, b, c, d] = [
+                [x, y, 0.0],
+                [x, y, 1.0],
+                [x + 1.0, y, 1.0],
+                [x + 1.0, y, 0.0],
+            ];
+            [([a, b, c], colour), ([a, c, d], colour)]
+        };
+        OpenModelMesh {
+            // Base: the floor under a decal, the turning floor, a bare floor; then the decals.
+            triangles: [
+                square(0.0, 0.0, 10),
+                square(1.0, 0.0, 11),
+                square(2.0, 1.0, 12),
+                square(0.0, 0.0, 20),
+                square(1.0, 0.0, 21),
+            ]
+            .concat(),
+            decals: 4,
+            under_decals: vec![0, 1, 2, 3],
+            joints: [2..4, 8..10]
+                .map(|triangles| MeshJoint {
+                    triangles,
+                    pivot: [1.0, 0.0, 0.0],
+                    axis: [0.0, 0.0, 1.0],
+                    operand: 0x14,
+                })
+                .to_vec(),
+            lamps: vec![([2.5, 1.0, 0.5], 219)],
+            keep_orientation: true,
+            ..OpenModelMesh::default()
+        }
+    }
+
+    /// The palette indices `ir`'s nodes draw, those in decal nodes or those not.
+    fn drawn(ir: &SodModelIr, decals: bool) -> std::collections::BTreeSet<u8> {
+        ir.meshes()
+            .filter(|m| m.is_decal() == decals)
+            .flat_map(|m| m.indices.iter())
+            .filter_map(|&i| ir.vertex(i).map(|v| v.palette_index))
+            .collect()
+    }
+
+    /// A mesh's decals draw in the decal pass, after its lamps, which stay with the body; a
+    /// decal in a joint turns with the part it marks, and only a decal and what lies under one
+    /// are in a decal tie.
+    #[test]
+    fn a_meshs_decals_draw_in_the_decal_pass() {
+        let ir = open_model_shape(&prop_with(
+            decalled_mesh(),
+            [0.0, 0.0, 0.0],
+            [3.0, 1.0, 1.0],
+            false,
+        ));
+        assert_eq!(drawn(&ir, true), [20, 21].into());
+        assert_eq!(drawn(&ir, false), [10, 11, 12, 219].into());
+        let ties: std::collections::BTreeSet<(u8, u8)> = ir
+            .vertices
+            .iter()
+            .map(|v| (v.palette_index, v.decal_tie))
+            .collect();
+        assert_eq!(
+            ties,
+            [(10, 1), (11, 1), (12, 0), (20, 1), (21, 1), (219, 0)].into()
+        );
+
+        for word in [0x2000, 0x4000] {
+            let posed = crate::sod::pose_joints(&ir, crate::sod::AngleBank::REST.with(0x14, word))
+                .expect("posed");
+            let moved: std::collections::BTreeSet<u8> = ir
+                .vertices
+                .iter()
+                .zip(&posed.vertices)
+                .filter(|(a, b)| !close3(a.position, b.position))
+                .map(|(a, _)| a.palette_index)
+                .collect();
+            assert_eq!(moved, [11, 21].into(), "{word:#x}");
+        }
+    }
+
+    /// Fitting a mesh into a box keeps which of its triangles are decals and what lies under
+    /// them.
+    #[test]
+    fn fitted_keeps_a_meshs_decals() {
+        let fitted = decalled_mesh().fitted([0.0; 3], [6.0, 2.0, 2.0]);
+        assert_eq!(fitted.decals, 4);
+        assert_eq!(fitted.under_decals, [0, 1, 2, 3]);
     }
 }

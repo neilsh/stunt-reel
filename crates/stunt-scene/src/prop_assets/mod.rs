@@ -373,6 +373,12 @@ pub fn apply_prop_assets(
                 .get(usize::from(p.id) % row.models.len().max(1))
                 .map(|model| loader.row_model(model, row, &[], ""))
                 .transpose()?;
+            if p.dressing.as_ref().is_some_and(|m| m.decals > 0) {
+                return Err(LoadError::message(format!(
+                    "{}: prop {:#06X} has a dress model with decals, which dressing would drop",
+                    mapping, p.id
+                )));
+            }
         }
         if let Some(row) = pick_scatter_row(file, p) {
             if p.mesh.is_none() {

@@ -83,8 +83,8 @@ pub(super) fn ramp(r: Ramp) -> Paint {
     }
 }
 
-/// What [`push_spec`] appended: one [`JointTurn`] per moving part (each propeller and each gear
-/// leg), and where its markings, which follow every part, start.
+/// What appending a plane ([`push_spec`]) or a mesh added: one [`JointTurn`] per moving part
+/// (such as each propeller and gear leg), and where its decals, which follow the rest, start.
 pub(crate) struct Built {
     pub(crate) turns: Vec<JointTurn>,
     /// The first vertex and the first index of the markings: the ends of `ir`'s lists when it
