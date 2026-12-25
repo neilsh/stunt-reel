@@ -1,6 +1,5 @@
-//! Generators for the marker family of issue #2091's follow-up: targets, hands, a totem, a plain
-//! panel and checkered air-race flags, each a clean-room mesh named by its
-//! form in a unit box on `y = 0`.
+//! Generators for the marker family of issue #2091's follow-up: targets, hands, a totem and a plain
+//! panel, each a clean-room mesh named by its form in a unit box on `y = 0`.
 
 #![expect(
     clippy::arithmetic_side_effects,
@@ -9,7 +8,7 @@
 
 use super::geometry::hexahedron;
 use super::{
-    CREAM, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE,
+    CREAM, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK, WALL_GREY, WALL_TAN,
     area_squared, cuboid, tri,
 };
 
@@ -51,8 +50,6 @@ const NAMES: &[&str] = &[
     "marker:totem:dark-sage",
     "marker:totem:red",
     "marker:panel",
-    "marker:race-flag:white-black",
-    "marker:race-flag:red-black",
     "marker:billboard:logo",
 ];
 
@@ -74,8 +71,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "marker:totem:dark-sage" => totem(m, DARK_SAGE, WALL_TAN),
         "marker:totem:red" => totem(m, STEEL_RED, ROOF_DARK),
         "marker:panel" => cuboid(m, [0.0, 0.0, 0.45], [1.0, 1.0, 0.55], WALL_GREY),
-        "marker:race-flag:white-black" => checker_pylon(m, WALL_WHITE),
-        "marker:race-flag:red-black" => checker_pylon(m, STEEL_RED),
         "marker:billboard:logo" => logo_billboard(m),
         _ => return None,
     }
@@ -270,59 +265,6 @@ fn totem(mesh: &mut OpenModelMesh, body: Paint, wings: Paint) {
     }
     cuboid(mesh, [0.44, 0.86, 0.44], [0.56, 1.0, 0.56], body);
     cuboid(mesh, [0.47, 0.9, 0.56], [0.53, 0.94, 0.64], ROOF_DARK);
-}
-
-/// The air-race turn flag planes fly by: a checkered square cone on `light` and dark cells, a pennant over it.
-fn checker_pylon(mesh: &mut OpenModelMesh, light: Paint) {
-    let (base, top, height) = (0.48, 0.22, 0.72);
-    let half = |y: f32| base + (top - base) * y / height;
-    let rows = 4;
-    for row in 0..rows {
-        #[expect(clippy::cast_precision_loss, reason = "four rows")]
-        let (y0, y1) = (
-            height * row as f32 / rows as f32,
-            height * (row + 1) as f32 / rows as f32,
-        );
-        for col in 0..2 {
-            for side in 0..4 {
-                let paint = if (row + col + side) % 2 == 0 {
-                    light
-                } else {
-                    ROOF_DARK
-                };
-                // A cell of one face of the frustum, `t` along the face, `u` outward.
-                let at = |t: f32, y: f32, out: bool| -> [f32; 3] {
-                    let h = half(y) + if out { 0.015 } else { 0.0 };
-                    let s = -h + 2.0 * h * t;
-                    let [x, z] = match side {
-                        0 => [s, h],
-                        1 => [h, -s],
-                        2 => [-s, -h],
-                        _ => [-h, s],
-                    };
-                    [0.5 + x, y, 0.5 + z]
-                };
-                #[expect(clippy::cast_precision_loss, reason = "two columns")]
-                let (t0, t1) = (col as f32 / 2.0, (col + 1) as f32 / 2.0);
-                hexahedron(
-                    mesh,
-                    |i, j, k| at(if i { t1 } else { t0 }, if j { y1 } else { y0 }, k),
-                    paint,
-                );
-            }
-        }
-    }
-    pennant(mesh, 0.5, STEEL_RED);
-}
-
-/// A pennant over the box centre at `x`, pointing toward `-x`.
-fn pennant(mesh: &mut OpenModelMesh, x: f32, paint: Paint) {
-    slab(
-        mesh,
-        &[[x, 0.82], [x, 0.98], [x - 0.22, 0.9]],
-        (0.49, 0.51),
-        paint,
-    );
 }
 
 /// The logo billboard: a tall navy board carrying an orange mark of steps.
