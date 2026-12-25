@@ -145,19 +145,20 @@ fn digest(mesh: &OpenModelMesh) -> String {
     )
 }
 
-/// The pinned digests, captured on Windows and Linux at `a961d833` before the migration.
+/// The pinned digests: the building's captured at `a961d833` before the migration, the trees'
+/// re-pinned when they moved to exact sizing (#3548).
 const PINNED: [(&str, &str); 9] = [
-    ("round:faceted-trunk", "b38a7f394d7e7a71480bd1eac15c1414"),
+    ("round:faceted-trunk", "415db2ec203de28b5986031cdf5c94a4"),
     (
         "round:faceted-trunk:542",
-        "8daa5b4adf0d18d2323b2f03c9dab69b",
+        "c0d264c8d8b1653727c1a829f3b339c8",
     ),
-    ("round:smooth-trunk", "8178e109e23c9394e775b7503c7c22c5"),
-    ("round:smooth-trunk:542", "bdacbe5f89036345d30f2b3b35a4e4e8"),
-    ("pine:capped-apex", "345f540fa48b963a7599042377eced67"),
-    ("pine:capped-apex:542", "8be9d18e010a83f2ab07271b65868b73"),
-    ("palm:pot-and-trunk", "fdda70993cecd026b16c54b84224ed67"),
-    ("palm:pot-and-trunk:542", "84fe33afb02dbcfdf563244383f56d2c"),
+    ("round:smooth-trunk", "34ba0191ae268de2cfc2928997dcadf5"),
+    ("round:smooth-trunk:542", "4582c13fa5aa045aa9ec486b23d8a355"),
+    ("pine:capped-apex", "8992119499304641bfef6e44c7976452"),
+    ("pine:capped-apex:542", "c8d3074bc4de35e923b2e58d839ef2b6"),
+    ("palm:pot-and-trunk", "b037e9d94d8748b89fdf7d11cff868db"),
+    ("palm:pot-and-trunk:542", "106f013f6a2c110bd4c41f2a74af325c"),
     ("building:saloon", "7241ade8d955d5b0e962453d37045f29"),
 ];
 
@@ -224,10 +225,9 @@ fn generated_meshes_are_pinned() {
 #[test]
 fn digest_covers_exact_bounds() {
     let (_, mut mesh) = cases().into_iter().next().expect("a case");
-    assert!(!mesh.exact_bounds, "pinned meshes are stretched");
-    let stretched = digest(&mesh);
-    mesh.exact_bounds = true;
-    assert_ne!(digest(&mesh), stretched);
+    let pinned = digest(&mesh);
+    mesh.exact_bounds = !mesh.exact_bounds;
+    assert_ne!(digest(&mesh), pinned);
 }
 
 /// The saloon masses design built through the public masses entry point: the same mesh the

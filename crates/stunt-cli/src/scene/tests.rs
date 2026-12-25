@@ -518,6 +518,7 @@ fn the_world_lines_count_the_mesh_as_baked_and_the_props_kept_out() {
     let unbaked = UnbakedProps {
         meshes: vec![SharedMesh {
             shape: 0x21,
+            authored: false,
             vertices: vec![vertex; 3],
             indices: vec![0, 1, 2],
             rank_sphere: None,

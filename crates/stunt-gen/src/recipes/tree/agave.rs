@@ -46,7 +46,8 @@ pub(super) fn build(
     //    keeps the flower; the leaves then stay below about three fifths of the height.
     if let Some(colour) = bloom {
         let stalk_r = 0.028 * narrow;
-        let base = [0.0, floor + 0.08 * height, 0.0];
+        // From the floor, so a budget too short for the heart still stands the plant on it.
+        let base = [0.0, floor, 0.0];
         let top = [0.0, floor + height, 0.0];
         m.try_add_solid(
             b,

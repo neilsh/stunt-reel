@@ -22,7 +22,7 @@ const ROWS: [Row; 17] = [
     ("set_piece", "mailbox", [0.08, 0.40, 0.18], 860, 44),
     ("gravestone", "open_grave", [0.61, 0.36, 1.01], 620, 64),
     ("set_piece", "satellite", [3.0, 2.0, 0.62], 2000, 584),
-    ("windmill", "turbine", [0.4, 7.3, 1.8], 780, 304),
+    ("windmill", "turbine", [0.4, 7.3, 1.8], 780, 318),
     ("set_piece", "sluice_box", [0.24, 0.30, 1.12], 820, 200),
 ];
 

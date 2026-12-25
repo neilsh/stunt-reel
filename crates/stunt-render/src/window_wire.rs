@@ -282,7 +282,7 @@ mod tests {
             centre: [1.0, 2.0, 3.0],
             radius: 4.0,
         });
-        let planned = PlannedWorld::take_from(&mut world.clone());
+        let planned = PlannedWorld::take_from(&mut world.clone(), crate::renderer::Look::Modern);
         assert!(!world.unbaked.nodes.is_empty(), "a prop is un-baked");
         assert!(!world.ir.vertices.is_empty(), "a prop is in the mesh");
         let mut freed = world.clone();
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn a_window_reads_back_as_the_world_and_plan_written() {
         let mut world = world();
-        let mut planned = PlannedWorld::take_from(&mut world);
+        let mut planned = PlannedWorld::take_from(&mut world, crate::renderer::Look::Mode13h);
         // The build has neither; a dropped field must still show.
         planned.source.terrain.push(TerrainRun {
             first_vertex: 1,
@@ -314,6 +314,7 @@ mod tests {
             "a prop is un-baked"
         );
         assert!(!planned.source.vertices.is_empty(), "a prop is in the mesh");
+        planned.source.unbaked_slices.push_ranks.push(2);
         // The mesh's name stays behind with it.
         world.ir = SodModelIr::new("");
         let expected = format!("{world:?}{planned:?}");

@@ -5,7 +5,6 @@ group = "actors-flat"
 [[prop]]
 id = 0x0201
 solid = true
-generator = "flat:fill:olive"
 
 [[prop]]
 id = 0x020B
@@ -13,7 +12,6 @@ id = 0x020B
 [[prop]]
 id = 0x0217
 solid = true
-generator = "flat:fill:olive"
 
 [[prop]]
 id = 0x023B
@@ -41,11 +39,9 @@ id = 0x02B0
 
 [[prop]]
 id = 0x02F8
-generator = "flat:triangle:grey"
 
 [[prop]]
 id = 0x02F9
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x02FB
@@ -94,11 +90,9 @@ generator = "flat:footprint:l:wide:t"
 
 [[prop]]
 id = 0x0323
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0375
-generator = "flat:fields"
 
 [[prop]]
 id = 0x03E9
@@ -232,7 +226,6 @@ id = 0x04F2
 
 [[prop]]
 id = 0x04F6
-generator = "flat:fill:field"
 
 [[prop]]
 id = 0x0519
@@ -403,17 +396,13 @@ id = 0x0581
 
 [[prop]]
 id = 0x0583
-generator = "flat:fill:lawn"
 
 [[prop]]
 id = 0x0585
 solid = true
-generator = "flat:triangle:grass"
-yaw = 3
 
 [[prop]]
 id = 0x0587
-generator = "flat:triangle:olive"
 
 [[prop]]
 id = 0x05A1
@@ -426,7 +415,6 @@ max = [1.5, 10.0, 6.0]
 
 [[prop]]
 id = 0x0663
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06C7
@@ -446,11 +434,9 @@ generator = "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3"
 
 [[prop]]
 id = 0x06CE
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06CF
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x06D9
@@ -502,12 +488,9 @@ flat = true
 
 [[prop]]
 id = 0x07B5
-generator = "flat:triangle:olive"
-yaw = 3
 
 [[prop]]
 id = 0x07BC
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x07BD
@@ -532,31 +515,25 @@ id = 0x07C4
 
 [[prop]]
 id = 0x07C5
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x3F16
-generator = "flat:fill:sand"
 
 [[prop]]
 id = 0x3F17
-generator = "flat:fill:olive"
 
 [[prop]]
 id = 0x3F18
-generator = "flat:fill:olive"
 
 [[prop]]
 id = 0x3F4E
 
 [[prop]]
 id = 0x3F51
-generator = "flat:fill:sand"
 
 [[prop]]
 id = 0x4005
 solid = true
-generator = "flat:plan:pale@0-48,0-48:field@p8,8/48,8/48,48/1,48/8,40:dark@p38,8/48,0/48,48:grass@p24,24/36,40/12,40:dirt@8-16,8-16:paint@9-10,9-10:paint@14-15,9-10:paint@9-10,14-15:paint@14-15,14-15"
 
 [[prop]]
 id = 0x4006
@@ -570,12 +547,10 @@ solid = true
 [[prop]]
 id = 0x4056
 solid = true
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x4059
 solid = true
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x405E

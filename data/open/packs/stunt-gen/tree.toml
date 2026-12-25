@@ -501,7 +501,7 @@ params = { species = "round", leaf = "#384b0c", bark = "#776840", trunk = 0.34, 
 id = 0x0595
 recipe = "tree"
 seed = 1429
-params = { species = "palm", leaf = "#647718", bark = "#3c3420", trunk = 0.85, lobes = 10 }
+params = { species = "palm", leaf = "#647718", bark = "#3c3420", lobes = 10 }
 
 [[recipe]]
 id = 0x0596
@@ -962,7 +962,7 @@ params = { species = "agave", leaf = "#4f7a34" }
 id = 0x3B13
 recipe = "tree"
 seed = 15123
-params = { species = "palm", leaf = "#3c6824", bark = "#837048", trunk = 0.85, lobes = 10 }
+params = { species = "palm", leaf = "#3c6824", bark = "#837048", lobes = 10 }
 
 [[recipe]]
 id = 0x3B17
