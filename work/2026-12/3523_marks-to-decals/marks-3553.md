@@ -1,6 +1,7 @@
 # Marks of the vessel recipe (#3553)
 
 Every kind of `vessel`, after the sizing change.
+The hull's top stands where the old plate's top stood, because films place props on the decks.
 A deck decal ends where the hull's sloping stern or bow rose through the old plate, so it covers what the plate showed.
 
 | Kind | Piece | Verdict |
@@ -23,10 +24,11 @@ A deck decal ends where the hull's sloping stern or bow rose through the old pla
 | riverboat | deck plates | painted |
 | riverboat | roof plate, funnels, paddle wheel | raised: a roof and real parts |
 | liner | deck plates | raised: steps of the ship; the recipe has no marks of its own |
-| tanker | deck plate | painted; the pipes are lowered onto the hull |
+| tanker | deck plate | painted; the pipes lie on it |
 | warship | tan deck of a row with a `trim` | painted |
 | warship | grey deck plate under the hull's top | cut: it stuck out of the hull's sides as ledges |
-| warship | foredeck, bridge band, helideck | painted |
+| warship | bridge band, helideck | painted |
+| warship | foredeck | raised: a low forecastle, at the height the old floating sheet had |
 | warship | fore gun | raised: its roof lies under the hull's top, as before |
 | patrol boat | deck plate | painted |
 | patrol boat | cabin, guns, buoys, barrels | raised: real parts, run down into the hull |

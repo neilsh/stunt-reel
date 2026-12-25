@@ -1086,3 +1086,76 @@ fn print_stunt_gen_pack_digests() {
         println!("{:#06X} {hash:016x}", prop.id);
     }
 }
+
+/// `(id, x share, z share, height)` of a bare point on each ship's main deck, in metres above the
+/// lowest point of its box.
+const MAIN_DECKS: [(u16, f32, f32, f32); 34] = [
+    (0x3E03, 0.613, 0.465, 15.57),
+    (0x3E04, 0.463, 0.485, 12.02),
+    (0x3E06, 0.513, 0.195, 4.56),
+    (0x3E0E, 0.488, 0.245, 2.26),
+    (0x3E19, 0.488, 0.415, 1.07),
+    (0x3E25, 0.488, 0.425, 1.38),
+    (0x3E26, 0.488, 0.435, 1.05),
+    (0x3E3C, 0.488, 0.495, 0.92),
+    (0x3E42, 0.513, 0.245, 3.64),
+    (0x3E43, 0.513, 0.245, 3.64),
+    (0x3E44, 0.513, 0.095, 3.75),
+    (0x3E45, 0.588, 0.315, 0.24),
+    (0x3E48, 0.738, 0.165, 2.07),
+    (0x3E4A, 0.488, 0.405, 1.15),
+    (0x3E4C, 0.488, 0.245, 1.79),
+    (0x3E50, 0.538, 0.485, 10.27),
+    (0x3E53, 0.488, 0.245, 3.32),
+    (0x3E54, 0.488, 0.245, 3.32),
+    (0x4114, 0.488, 0.485, 5.01),
+    (0x4115, 0.488, 0.485, 5.01),
+    (0x4116, 0.488, 0.415, 5.01),
+    (0x4117, 0.488, 0.485, 5.01),
+    (0x4132, 0.488, 0.535, 0.51),
+    (0x413B, 0.488, 0.855, 11.41),
+    (0x413C, 0.563, 0.465, 6.76),
+    (0x413E, 0.138, 0.505, 0.65),
+    (0x4141, 0.513, 0.495, 5.57),
+    (0x414C, 0.488, 0.455, 0.29),
+    (0x414D, 0.513, 0.525, 0.32),
+    (0x414E, 0.488, 0.485, 0.39),
+    (0x4153, 0.488, 0.525, 0.70),
+    (0x4154, 0.488, 0.595, 0.39),
+    (0x415F, 0.488, 0.445, 0.61),
+    (0x4162, 0.488, 0.405, 0.55),
+];
+
+/// Films stand aircraft, people and cargo on ships, so a deck that moves leaves them floating or
+/// sunk.
+#[test]
+fn ship_decks_keep_the_heights_films_stand_props_on() {
+    let models = stunt_gen_models();
+    let mut moved = Vec::new();
+    for (id, x, z, want) in MAIN_DECKS {
+        let (prop, _, mesh) = models.iter().find(|m| m.0.id == id).expect("the ship");
+        let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
+        let point = [(x - 0.5) * size[0], (z - 0.5) * size[2]];
+        let deck = mesh
+            .triangles
+            .iter()
+            .filter_map(|&(corners, _)| height_at(corners, point))
+            .fold(f32::NEG_INFINITY, f32::max);
+        if (deck - want).abs() > 0.015 {
+            moved.push(format!("{id:#06X}: deck at {deck:.3} m, not {want:.2} m"));
+        }
+    }
+    assert!(moved.is_empty(), "{}", moved.join("\n"));
+}
+
+/// The height of the triangle over the ground point `[x, z]`, if it covers it.
+fn height_at([a, b, c]: [[f32; 3]; 3], [x, z]: [f32; 2]) -> Option<f32> {
+    let area = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    if area.abs() < 1e-9 {
+        return None;
+    }
+    let u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / area;
+    let v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / area;
+    let w = 1.0 - u - v;
+    (u >= 0.0 && v >= 0.0 && w >= 0.0).then_some(u * a[1] + v * b[1] + w * c[1])
+}

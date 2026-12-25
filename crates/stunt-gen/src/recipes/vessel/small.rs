@@ -1,7 +1,8 @@
 //! Small power and rowing boats.
 
 use super::common::{
-    at, box_piece, has, rods_piece, sec, share_box, single, taper_piece, together, trim_colour,
+    at, box_piece, decked, has, rods_piece, sec, share_box, single, taper_piece, together,
+    trim_colour,
 };
 use super::{Feature, Params};
 use crate::parts::body;
@@ -20,11 +21,12 @@ pub(super) fn speedboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
         sec(0.96, 0.171, 0.429, 0.714, 0.091, 0.341, 0.455),
         sec(1.0, 0.286, 0.457, 0.657, 0.0, 0.0, 0.0),
     ];
-    let mut marked = body::body(b, &hull, lower_colour);
+    let deck = 0.657;
+    let mut marked = body::body(b, &decked(&hull, deck), lower_colour);
     mark(
         b,
-        On::Top(0.62),
-        0.1,
+        On::Top(deck),
+        0.004,
         &rect([0.216, 0.784], [0.08, 0.89]),
         paint.darker(0.08),
     )
