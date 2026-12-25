@@ -122,7 +122,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
         m.try_add_solid(
             budget,
-            sloped(b, x, [0.03, 0.91], 0.065, 0.20),
+            sloped(b, [x[0] + 0.004, x[1] - 0.004], [0.03, 0.91], 0.065, 0.20),
             side_up,
             Look::Flat,
         );
@@ -178,7 +178,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     // Water running on the floor.
     m.try_add_solid(
         budget,
-        sloped(b, [0.18, 0.82], [0.03, 0.91], 0.0, 0.02),
+        sloped(b, [0.19, 0.81], [0.03, 0.91], -0.005, 0.02),
         water_c,
         Look::Flat,
     );
@@ -191,7 +191,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.17, 0.83],
             [0.91, 1.0],
             [f(0.91) - 0.05, f(0.91)],
-            [0.0, 0.05],
+            [0.004, 0.05],
         ),
         floor_c,
         Look::Flat,
@@ -201,7 +201,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     for zc in [0, 3, 6, 1, 4, 2, 5].map(riffle_at) {
         m.try_add_solid(
             budget,
-            sloped(b, [0.18, 0.82], [zc - 0.012, zc + 0.012], 0.0, 0.09),
+            sloped(b, [0.17, 0.83], [zc - 0.012, zc + 0.012], -0.012, 0.09),
             riffle_c,
             Look::Flat,
         );
@@ -278,7 +278,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             b,
             [0.20, 0.80],
             [0.91, 1.0],
-            [f(0.91), 0.05],
+            [f(0.91) - 0.006, 0.044],
             [f(0.91) + 0.02, 0.07],
         ),
         water_c,
