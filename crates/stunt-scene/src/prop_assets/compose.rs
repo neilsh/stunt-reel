@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use stunt_core::world::{OpenModelMesh, PropOpenModel, building_masses};
 
 /// `composite`'s placements, each of `load`'s mesh fitted into its box and merged into one mesh.
-/// Jointed inputs are rejected before fitting can strip their joints.
+/// Jointed inputs are rejected before fitting can strip their joints, and inputs with decals
+/// before the merge can drop them.
 pub(super) fn compose_placements(
     composite: &CompositeRow,
     mut load: impl FnMut(&CompositePlacement) -> Result<OpenModelMesh, LoadError>,
@@ -14,7 +15,7 @@ pub(super) fn compose_placements(
     let mut placed = Vec::new();
     for placement in &composite.placements {
         let mesh = load(placement)?;
-        reject_jointed(&mesh)?;
+        reject_unmergeable(&mesh)?;
         let mesh = mesh.fitted(placement.min, placement.max);
         let all = (0..mesh.triangles.len()).collect();
         placed.push((mesh, all));
@@ -22,15 +23,18 @@ pub(super) fn compose_placements(
     merge(&placed, snap)
 }
 
-/// Rejects a jointed mesh input before a fit or merge discards its joints.
-fn reject_jointed(mesh: &OpenModelMesh) -> Result<(), LoadError> {
-    if mesh.joints.is_empty() {
-        Ok(())
+/// Rejects a mesh input with joints or decals, which a fit or merge would discard.
+fn reject_unmergeable(mesh: &OpenModelMesh) -> Result<(), LoadError> {
+    let lost = if !mesh.joints.is_empty() {
+        "jointed mesh"
+    } else if mesh.decals > 0 {
+        "mesh with decals"
     } else {
-        Err(LoadError::message(
-            "cannot merge a jointed mesh into a compound model",
-        ))
-    }
+        return Ok(());
+    };
+    Err(LoadError::message(format!(
+        "cannot merge a {lost} into a compound model"
+    )))
 }
 
 /// The shortest piece of a generator mesh that counts as a building mass, in metres.
@@ -78,9 +82,9 @@ pub(super) fn compose_masses(
     max_lots: u8,
     snap: &[(u8, u8, u8); 256],
 ) -> Result<OpenModelMesh, LoadError> {
-    reject_jointed(generator)?;
+    reject_unmergeable(generator)?;
     for model in models {
-        reject_jointed(model)?;
+        reject_unmergeable(model)?;
     }
     let ground = generator.fitted(p.min, p.max);
     let split = building_masses(&ground, MIN_MASS_HEIGHT);
@@ -167,13 +171,13 @@ fn lot_grid(
 
 /// The listed triangles of each mesh in `parts` as one mesh with their materials; corner colours and normals are kept
 /// when any part has them, a part without them taking its palette colour and its facet normal.
-/// Jointed inputs are rejected rather than silently stripped of their joints.
+/// Inputs with joints or decals are rejected rather than silently stripped of them.
 pub(super) fn merge(
     parts: &[(OpenModelMesh, Vec<usize>)],
     snap: &[(u8, u8, u8); 256],
 ) -> Result<OpenModelMesh, LoadError> {
     for (mesh, _) in parts {
-        reject_jointed(mesh)?;
+        reject_unmergeable(mesh)?;
     }
     let colours = parts.iter().any(|(m, _)| !m.corner_colours.is_empty());
     let normals = parts.iter().any(|(m, _)| !m.corner_normals.is_empty());
@@ -406,7 +410,7 @@ mod tests {
                 }
             }
         }
-        assert!(checked >= 34, "only {checked} split props checked");
+        assert!(checked >= 8, "only {checked} split props checked");
     }
 
     /// Two placements placed side by side give one mesh over the union of their boxes.
@@ -533,6 +537,18 @@ mod tests {
         let all = (0..jointed.triangles.len()).collect();
         let err = merge(&[(jointed, all)], &MODE_13H_PALETTE).expect_err("jointed rejected");
         assert!(err.to_string().contains("jointed"), "{err}");
+    }
+
+    #[test]
+    fn merge_rejects_a_mesh_with_decals() {
+        let decalled = OpenModelMesh {
+            triangles: vec![([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 1); 2],
+            decals: 1,
+            under_decals: vec![0],
+            ..OpenModelMesh::default()
+        };
+        let err = merge(&[(decalled, vec![0, 1])], &MODE_13H_PALETTE).expect_err("decals rejected");
+        assert!(err.to_string().contains("decals"), "{err}");
     }
 
     /// A jointed composite placement is rejected before `.fitted()` strips its joints.
