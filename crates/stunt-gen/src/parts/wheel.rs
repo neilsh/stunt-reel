@@ -1,12 +1,15 @@
 //! Vehicle wheels, axles, rail bogies and tank track runs.
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
+
+use stunt_core::sod::ROLL_OPERAND;
 
 use crate::colour::Colour;
-use crate::model::{Look, Model};
+use crate::model::{Joint, Look, Model};
 use crate::profile::Profile;
+use crate::recipe::Budget;
 use crate::solid::{self, Caps, Solid};
-use crate::space::{Axis, Box3, Detail, Side};
+use crate::space::{Axis, Box3, Detail, FaceFrame, Side};
 
 /// A faceted vehicle wheel.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,7 +41,7 @@ impl Wheel {
     #[must_use]
     pub fn drop(&self) -> f32 {
         let reach = (0..self.sides)
-            .map(|k| (std::f32::consts::TAU * k as f32 / self.sides as f32).sin())
+            .map(|k| (TAU * k as f32 / self.sides as f32).sin())
             .fold(0.0, f32::max);
         self.radius * reach
     }
@@ -87,18 +90,85 @@ pub fn wheel(centre: [f32; 3], w: Wheel, outer: Side, tyre: Colour, hub: Colour)
     model
 }
 
+/// The hub of a road wheel as a share of the tyre radius, wide enough for [`hub_holes`] to show.
+pub const ROAD_HUB: f32 = 0.66;
+
+/// How many holes [`hub_holes`] lays.
+const HOLES: u8 = 5;
+
+/// Five dark holes on the hub of the [`wheel`] drawn with the same `centre`, `w` and `outer`,
+/// which turn with the distance the vehicle drives along `z`; the tyre and hub stay still.
+///
+/// The holes go on whole or not at all as `budget` allows, hole by hole; a `model` without that
+/// hub is left alone.
+pub fn hub_holes(
+    model: &mut Model,
+    budget: &mut Budget,
+    centre: [f32; 3],
+    w: Wheel,
+    outer: Side,
+    colour: Colour,
+) {
+    let west = matches!(outer, Side::W);
+    let out = if west { -1.0 } else { 1.0 };
+    let [x, y, z] = centre;
+    let face = x + out * (w.width / 2.0 + HUB_LENGTH * w.radius);
+    // `u` across `v` points out of the wheel.
+    let (u, v) = if west {
+        ([0.0, 0.0, 1.0], [0.0, 1.0, 0.0])
+    } else {
+        ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0])
+    };
+    let frame = FaceFrame {
+        o: [face, y, z],
+        u,
+        v,
+    };
+    let hub = w.radius * w.hub;
+    // Short of the tyre's face, which lies the hub's thickness behind.
+    let reach = 0.5 * HUB_LENGTH * w.radius;
+    let joint = Joint {
+        pivot: centre,
+        axis: [1.0, 0.0, 0.0],
+        operand: ROLL_OPERAND,
+    };
+    for k in 0..HOLES {
+        let at = TAU * f32::from(k) / f32::from(HOLES);
+        let ring = [(0.28, -0.42), (0.80, -0.36), (0.80, 0.36), (0.28, 0.42)].map(
+            |(share, half): (f32, f32)| {
+                let (s, c) = (at + half).sin_cos();
+                [share * hub * c, share * hub * s]
+            },
+        );
+        if model.takes_decal(&frame, reach, &ring) {
+            let laid = model.try_decal_turning(budget, &frame, reach, &ring, colour.0, joint);
+            debug_assert!(laid.is_ok(), "a hub hole's joint: {laid:?}");
+        }
+    }
+}
+
+/// The centres and outer sides of the two wheels of [`axle`] in `b` at length share `z`.
+#[must_use]
+pub fn axle_ends(b: Box3, z: f32, w: Wheel) -> [([f32; 3], Side); 2] {
+    let y = b.min()[1] + w.drop();
+    let z = b.min()[2] + z * b.length();
+    let inset = w.width / 2.0 + HUB_LENGTH * w.radius;
+    [
+        ([b.min()[0] + inset, y, z], Side::W),
+        ([b.max()[0] - inset, y, z], Side::E),
+    ]
+}
+
 /// Two wheels across `b` at length share `z`, with their hubs on the outer faces and a thin
 /// axle between their centres.
 #[must_use]
 pub fn axle(b: Box3, z: f32, w: Wheel, tyre: Colour, hub: Colour) -> Model {
     let mut model = Model::new();
-    let y = b.min()[1] + w.drop();
-    let z = b.min()[2] + z * b.length();
-    let inset = w.width / 2.0 + HUB_LENGTH * w.radius;
-    let left = [b.min()[0] + inset, y, z];
-    let right = [b.max()[0] - inset, y, z];
-    model.push(wheel(left, w, Side::W, tyre, hub));
-    model.push(wheel(right, w, Side::E, tyre, hub));
+    let ends = axle_ends(b, z, w);
+    for (centre, side) in ends {
+        model.push(wheel(centre, w, side, tyre, hub));
+    }
+    let [(left, _), (right, _)] = ends;
     model.add(solid::rod(left, right, 0.15 * w.radius, 4), hub, Look::Flat);
     model
 }

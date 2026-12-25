@@ -13,10 +13,13 @@ mod wagon;
 
 use serde::Deserialize;
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use crate::parts::body;
 use crate::parts::mark::{On, mark, rect};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::Wheel;
+use crate::parts::wheel::{ROAD_HUB, Wheel, axle, axle_ends, hub_holes};
 use crate::prelude::*;
 use crate::solid::{Caps, Round, SideShading, Solid, rod, taper_box};
 
@@ -282,6 +285,8 @@ pub(super) struct Cx {
     pub(super) rng: Rng,
     /// The row seed, used to distinguish seeded designs.
     pub(super) seed: u32,
+    /// The road wheels drawn so far, whose hubs take turning holes once every piece is in.
+    pub(super) road_wheels: Rc<RefCell<Vec<([f32; 3], Wheel, Side)>>>,
 }
 
 impl Cx {
@@ -335,6 +340,7 @@ impl Cx {
             b: self.at(x, [0.0, 1.0], [0.0, 1.0]),
             features: self.features.clone(),
             rng: self.rng.clone(),
+            road_wheels: Rc::clone(&self.road_wheels),
             ..*self
         }
     }
@@ -343,6 +349,16 @@ impl Cx {
     #[must_use]
     pub(super) fn pt(&self, x: f32, y: f32, z: f32) -> [f32; 3] {
         self.b.point_at([x, y, z])
+    }
+
+    /// [`axle`] in `b` with wide hubs, whose holes turn as the vehicle drives.
+    #[must_use]
+    pub(super) fn road_axle(&self, b: Box3, z: f32, w: Wheel, hub: Colour) -> Model {
+        let w = Wheel { hub: ROAD_HUB, ..w };
+        self.road_wheels
+            .borrow_mut()
+            .extend(axle_ends(b, z, w).map(|(centre, side)| (centre, w, side)));
+        axle(b, z, w, swatch::TYRE, hub)
     }
 
     /// A wheel of `radius_share_of_height` of the height and `width_share_of_width` of the width.
@@ -652,6 +668,7 @@ impl Recipe for Vehicle {
             features: p.features.clone(),
             rng: site.rng("vehicle"),
             seed: site.seed,
+            road_wheels: Rc::default(),
         };
         let draw = |cx: &Cx| match p.kind {
             Kind::Sedan => car::sedan(cx),
@@ -707,6 +724,7 @@ impl Recipe for Vehicle {
                 }
             }
         }
+        cx.road_wheels.borrow_mut().clear();
         let pieces = draw(&cx);
         let mut budget = site.budget();
         let mut local = Model::new();
@@ -719,6 +737,10 @@ impl Recipe for Vehicle {
             for mark in car::sedan_marks(&cx) {
                 mark.lay(&mut local, &mut budget);
             }
+        }
+        // Last, so that the holes never cost the row a piece or a mark.
+        for &(centre, wheel, side) in cx.road_wheels.borrow().iter() {
+            hub_holes(&mut local, &mut budget, centre, wheel, side, swatch::TYRE);
         }
         // The postal emblem is navy whatever the row's paints are.
         let emblem = p
@@ -864,6 +886,8 @@ impl Recipe for Vehicle {
 
 #[cfg(test)]
 mod tests {
+    use stunt_core::sod::ROLL_OPERAND;
+
     use super::*;
     use crate::solid::{facet, unit};
     use crate::testing::{
@@ -961,7 +985,12 @@ mod tests {
             }
             groups.push((keys, b));
         }
-        groups.into_iter().map(|(_, b)| b).collect()
+        // The holes on a hub are tyre-coloured but flat, and no tyre is.
+        groups
+            .into_iter()
+            .map(|(_, b)| b)
+            .filter(|b| b[1] - b[0] > 1e-4)
+            .collect()
     }
 
     #[test]
@@ -983,6 +1012,34 @@ mod tests {
                         // A wheel drawn in two groups has one centre.
                         let same = (ay - by).hypot(az - bz) < 0.5 * radius(a);
                         assert!(same || gap >= least, "{}: tyres {gap} m apart", case.label);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn road_wheels_turn_about_one_axis_inside_still_tyres() {
+        for case in row_cases()
+            .iter()
+            .filter(|c| ["sports-coupe", "row-0x4119", "row-0x411a"].contains(&c.label))
+        {
+            // The budget a placed row gets, not the game shape's own count.
+            for &(size, _) in row_site(case.label) {
+                let mesh = mesh_for(&case.params, size, 2000);
+                assert!(!mesh.joints.is_empty(), "{}: nothing turns", case.label);
+                for joint in &mesh.joints {
+                    assert_eq!(joint.operand, ROLL_OPERAND, "{}", case.label);
+                    assert_eq!(joint.axis, [1.0, 0.0, 0.0], "{}", case.label);
+                    for i in joint.triangles.clone() {
+                        let (corners, _) = mesh.triangles[i];
+                        // Only the flat holes are tyre-coloured: the tyre itself stays still.
+                        assert!(
+                            mesh.corner_colours[i][0] != swatch::TYRE.0
+                                || corners.iter().all(|p| (p[0] - corners[0][0]).abs() < 1e-4),
+                            "{}: the tyre turns",
+                            case.label
+                        );
                     }
                 }
             }

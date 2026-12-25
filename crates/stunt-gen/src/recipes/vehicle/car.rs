@@ -796,20 +796,14 @@ pub(super) fn sports(cx: &Cx) -> Vec<Model> {
         painted_sides(shell, cx, [0.10, 0.90], [0.10, 0.90], [0.30, 0.37], trim);
     }
     // Wheel outer faces clear the body sides (widest x 0.10 and 0.90).
-    pieces.push(axle(
-        cx.at([0.09, 0.91], [0.0, 1.0], [0.0, 1.0]),
-        0.20,
-        cx.wheel(0.16, 0.15, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.at([0.09, 0.91], [0.0, 1.0], [0.0, 1.0]),
-        0.80,
-        cx.wheel(0.16, 0.15, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    for z in [0.20, 0.80] {
+        pieces.push(cx.road_axle(
+            cx.at([0.09, 0.91], [0.0, 1.0], [0.0, 1.0]),
+            z,
+            cx.wheel(0.16, 0.15, 0.40),
+            swatch::CHROME,
+        ));
+    }
     if cx.has_trim {
         for x in [0.27, 0.73] {
             pieces.push(rod_piece(

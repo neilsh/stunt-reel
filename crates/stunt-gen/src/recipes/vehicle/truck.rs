@@ -752,13 +752,7 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
     }
 
     for z in axles {
-        pieces.push(axle(
-            cx.b,
-            z,
-            cx.wheel(0.18, 0.16, 0.42),
-            swatch::TYRE,
-            swatch::CHROME,
-        ));
+        pieces.push(cx.road_axle(cx.b, z, cx.wheel(0.18, 0.16, 0.42), swatch::CHROME));
     }
 
     // The trim is the load: canvas or a mixer drum.
