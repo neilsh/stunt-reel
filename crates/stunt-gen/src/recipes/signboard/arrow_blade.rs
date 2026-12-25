@@ -1,4 +1,4 @@
-//! Tall American roadside blade signs (#3449): a motel bed, a diner fork, a filling
+//! Tall American roadside blade signs (#3449): a motel bed, a diner plate, a filling
 //! station's tiles and a hotel wedge, each read from both faces.
 
 use crate::prelude::*;
@@ -6,6 +6,8 @@ use crate::solid::{SideShading, taper_box};
 
 use super::{Style, add_box, at};
 
+/// The motel board's purple.
+const MOTEL_PURPLE: Colour = Colour::rgb(120, 90, 160);
 /// The filling-station tiles' teal-green.
 const TEAL: Colour = Colour::rgb(72, 150, 70);
 /// The hotel blade's warm grey.
@@ -103,59 +105,51 @@ fn disc(cx: f32, cy: f32, rx: f32, ry: f32) -> Vec<[f32; 2]> {
         .collect()
 }
 
-/// The motel blade: the footing, swept blue fins and the green board come first, so they
-/// span the box even on a small budget, then the pole and the bed, chevrons and star on
-/// both faces.
+/// The motel blade: the footing, a boomerang behind a shield-shaped board and a starburst
+/// on top, then the pole, and a bed over a room key on both faces.
 fn bed(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     footing(bounds, budget, m, 0.50, 0.10);
-    let fins = [0.42, 0.58];
+    let behind = [0.42, 0.58];
+    let boomerang = [
+        [0.0, 0.34],
+        [0.24, 0.47],
+        [0.50, 0.52],
+        [0.77, 0.47],
+        [1.0, 0.36],
+        [0.82, 0.58],
+        [0.52, 0.66],
+        [0.19, 0.60],
+    ];
+    plate(bounds, budget, m, &boomerang, behind, swatch::SIGNAL_ORANGE);
     plate(
         bounds,
         budget,
         m,
-        &[[0.30, 0.80], [0.36, 0.70], [0.0, 1.0]],
-        fins,
-        swatch::BLUE,
-    );
-    plate(
-        bounds,
-        budget,
-        m,
-        &[[0.70, 0.62], [0.66, 0.44], [1.0, 0.52]],
-        fins,
-        swatch::BLUE,
-    );
-    plate(
-        bounds,
-        budget,
-        m,
-        &[[0.32, 0.32], [0.38, 0.40], [0.08, 0.22]],
-        fins,
-        swatch::BLUE,
+        &star(0.50, 0.915, 0.22, 0.085),
+        behind,
+        swatch::YELLOW,
     );
     plate(
         bounds,
         budget,
         m,
         &[
-            [0.37, 0.22],
-            [0.63, 0.22],
-            [0.70, 0.29],
-            [0.70, 0.79],
-            [0.63, 0.86],
-            [0.37, 0.86],
-            [0.30, 0.79],
-            [0.30, 0.29],
+            [0.50, 0.19],
+            [0.68, 0.29],
+            [0.72, 0.83],
+            [0.50, 0.87],
+            [0.28, 0.83],
+            [0.32, 0.29],
         ],
         [0.30, 0.70],
-        swatch::GREEN,
+        MOTEL_PURPLE,
     );
     add_box(
         m,
         budget,
         at(bounds, [0.46, 0.02, 0.44]),
-        at(bounds, [0.54, 0.35, 0.56]),
-        swatch::DARK_BLUE,
+        at(bounds, [0.54, 0.25, 0.56]),
+        swatch::CHROME,
     );
     let front = [0.69, 0.73];
     let back = [0.27, 0.31];
@@ -177,105 +171,13 @@ fn bed(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::WHITE,
         );
     }
-    for (i, y0) in [0.32f32, 0.40, 0.48].into_iter().enumerate() {
-        let chevron = [
-            [0.36, y0],
-            [0.50, y0 + 0.055],
-            [0.64, y0],
-            [0.64, y0 + 0.04],
-            [0.50, y0 + 0.095],
-            [0.36, y0 + 0.04],
-        ];
-        let colour = if i % 2 == 0 {
-            swatch::WHITE
-        } else {
-            swatch::GOLD
-        };
-        mark_pair(bounds, budget, m, &chevron, front, back, 0.5, colour);
-    }
-    mark_pair(
-        bounds,
-        budget,
-        m,
-        &star(0.50, 0.825, 0.05, 0.025),
-        front,
-        back,
-        0.5,
-        swatch::GOLD,
-    );
-    m.ground(GroundKind::Plain, |c| {
-        c == swatch::BLUE.0 || c == swatch::DARK_BLUE.0
-    });
-}
-
-/// The diner blade: the footing and the orange swooping arrow come first, then the pole
-/// and the black board, with a fork, a knife and a gold ring on both faces.
-fn fork(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    footing(bounds, budget, m, 0.375, 0.09);
-    let arrow = [0.42, 0.58];
-    plate(
-        bounds,
-        budget,
-        m,
-        &[[1.0, 1.0], [0.55, 0.82], [0.0, 0.52], [0.55, 0.66]],
-        arrow,
-        swatch::SIGNAL_ORANGE,
-    );
-    plate(
-        bounds,
-        budget,
-        m,
-        &[[0.02, 0.50], [0.40, 0.40], [0.74, 0.24], [0.40, 0.30]],
-        arrow,
-        swatch::SIGNAL_ORANGE,
-    );
-    plate(
-        bounds,
-        budget,
-        m,
-        &[
-            [0.66, 0.32],
-            [0.82, 0.44],
-            [1.0, 0.12],
-            [0.86, 0.06],
-            [0.74, 0.18],
-        ],
-        arrow,
-        swatch::SIGNAL_ORANGE,
-    );
-    add_box(
-        m,
-        budget,
-        at(bounds, [0.335, 0.02, 0.44]),
-        at(bounds, [0.415, 0.40, 0.56]),
-        swatch::BLACK,
-    );
-    plate(
-        bounds,
-        budget,
-        m,
-        &[
-            [0.22, 0.30],
-            [0.52, 0.30],
-            [0.58, 0.36],
-            [0.58, 0.70],
-            [0.52, 0.76],
-            [0.22, 0.76],
-            [0.16, 0.70],
-            [0.16, 0.36],
-        ],
-        [0.30, 0.70],
-        swatch::BLACK,
-    );
-    let front = [0.69, 0.73];
-    let back = [0.27, 0.31];
+    // The room key: its bow, the shaft and two teeth.
+    let bow = disc(0.50, 0.545, 0.10, 0.042);
+    mark_pair(bounds, budget, m, &bow, front, back, 0.5, swatch::GOLD);
     for (x, y) in [
-        ([0.250, 0.288], [0.34, 0.54]),
-        ([0.200, 0.338], [0.54, 0.58]),
-        ([0.200, 0.226], [0.58, 0.68]),
-        ([0.256, 0.282], [0.58, 0.68]),
-        ([0.312, 0.338], [0.58, 0.68]),
-        ([0.440, 0.480], [0.34, 0.48]),
+        ([0.478, 0.522], [0.315, 0.510]),
+        ([0.522, 0.600], [0.380, 0.405]),
+        ([0.522, 0.575], [0.325, 0.350]),
     ] {
         mark_pair(
             bounds,
@@ -284,39 +186,113 @@ fn fork(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             &rect(x, y),
             front,
             back,
-            0.37,
-            swatch::WHITE,
+            0.5,
+            swatch::GOLD,
+        );
+    }
+    let eye = disc(0.50, 0.545, 0.045, 0.019);
+    mark_pair(
+        bounds,
+        budget,
+        m,
+        &eye,
+        [0.72, 0.75],
+        [0.25, 0.28],
+        0.5,
+        MOTEL_PURPLE,
+    );
+    m.ground(GroundKind::Plain, |c| c == MOTEL_PURPLE.0);
+}
+
+/// The diner blade: the footing, a round plate-shaped board with a chef's hat on top, the
+/// pole, a fork and knife on both faces and three chevrons hung from an arm.
+fn fork(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    footing(bounds, budget, m, 0.40, 0.09);
+    plate(
+        bounds,
+        budget,
+        m,
+        &disc(0.40, 0.67, 0.40, 0.18),
+        [0.30, 0.70],
+        swatch::DARK_RED,
+    );
+    let hat = [
+        [0.28, 0.835],
+        [0.52, 0.835],
+        [0.52, 0.91],
+        [0.61, 0.945],
+        [0.56, 0.99],
+        [0.47, 0.975],
+        [0.40, 1.0],
+        [0.33, 0.975],
+        [0.24, 0.99],
+        [0.19, 0.945],
+        [0.28, 0.91],
+    ];
+    plate(bounds, budget, m, &hat, [0.36, 0.64], swatch::WHITE);
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.36, 0.02, 0.44]),
+        at(bounds, [0.44, 0.50, 0.56]),
+        swatch::CHROME,
+    );
+    // The arm and the hanger the chevrons sit on.
+    for (x, y) in [([0.44, 0.87], [0.43, 0.455]), ([0.83, 0.87], [0.17, 0.43])] {
+        plate(bounds, budget, m, &rect(x, y), [0.46, 0.54], swatch::CHROME);
+    }
+    for y in [0.34f32, 0.25, 0.16] {
+        let chevron = [
+            [0.70, y + 0.055],
+            [0.85, y],
+            [1.0, y + 0.055],
+            [1.0, y + 0.085],
+            [0.85, y + 0.03],
+            [0.70, y + 0.085],
+        ];
+        plate(bounds, budget, m, &chevron, [0.40, 0.60], swatch::YELLOW);
+    }
+    let face = disc(0.40, 0.67, 0.33, 0.148);
+    mark_pair(
+        bounds,
+        budget,
+        m,
+        &face,
+        [0.69, 0.74],
+        [0.26, 0.31],
+        0.40,
+        swatch::WHITE,
+    );
+    let front = [0.73, 0.77];
+    let back = [0.23, 0.27];
+    for (x, y) in [
+        ([0.265, 0.305], [0.555, 0.680]),
+        ([0.230, 0.340], [0.680, 0.700]),
+        ([0.230, 0.252], [0.700, 0.775]),
+        ([0.274, 0.296], [0.700, 0.775]),
+        ([0.319, 0.340], [0.700, 0.775]),
+    ] {
+        mark_pair(
+            bounds,
+            budget,
+            m,
+            &rect(x, y),
+            front,
+            back,
+            0.40,
+            swatch::BLACK,
         );
     }
     let knife = [
-        [0.44, 0.48],
-        [0.44, 0.68],
-        [0.50, 0.68],
-        [0.545, 0.61],
-        [0.53, 0.52],
-        [0.49, 0.48],
+        [0.47, 0.555],
+        [0.51, 0.555],
+        [0.51, 0.665],
+        [0.565, 0.705],
+        [0.555, 0.755],
+        [0.505, 0.785],
+        [0.47, 0.765],
     ];
-    mark_pair(bounds, budget, m, &knife, front, back, 0.37, swatch::WHITE);
-    mark_pair(
-        bounds,
-        budget,
-        m,
-        &disc(0.37, 0.715, 0.045, 0.028),
-        front,
-        back,
-        0.37,
-        swatch::GOLD,
-    );
-    mark_pair(
-        bounds,
-        budget,
-        m,
-        &disc(0.37, 0.715, 0.024, 0.015),
-        [0.72, 0.75],
-        [0.25, 0.28],
-        0.37,
-        swatch::BLACK,
-    );
+    mark_pair(bounds, budget, m, &knife, front, back, 0.40, swatch::BLACK);
 }
 
 /// The filling station's blade: the footing, the slanted dark-red blade and the first
