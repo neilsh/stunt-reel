@@ -533,7 +533,6 @@ generator = "flat:fill:sand"
 [[prop]]
 id = 0x4005
 solid = true
-generator = "flat:plan:pale@0-48,0-48:field@p8,8/48,8/48,48/1,48/8,40:dark@p38,8/48,0/48,48:grass@p24,24/36,40/12,40:dirt@8-16,8-16:paint@9-10,9-10:paint@14-15,9-10:paint@9-10,14-15:paint@14-15,14-15"
 
 [[prop]]
 id = 0x4006
