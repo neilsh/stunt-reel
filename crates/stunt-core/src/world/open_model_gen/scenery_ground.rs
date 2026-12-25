@@ -1,16 +1,8 @@
-//! Generators for the ground one-offs of issues #2149 and #2167 that are still here: park ponds,
-//! hedge walls and blocks, each a table of
-//! pieces laid out as the top-view sheet shows the original (see [`super::scenery::turn`]).
+//! Generators for the ground one-offs of issues #2149 and #2167 that are still here: blocks,
+//! each a table of pieces laid out as the top-view sheet shows the original (see [`super::scenery::turn`]).
 
-use super::scenery::{BLUE, LAWN, SLAB, turn};
+use super::scenery::turn;
 use super::{OpenModelMesh, Paint, WALL_BRICK, tri};
-
-/// A road's grey.
-const ROAD: Paint = Paint {
-    base: 32,
-    dim: 4,
-    bright: 10,
-};
 
 /// Light olive earth: the olive ramp's bright levels.
 const OLIVE: Paint = Paint {
@@ -35,25 +27,8 @@ macro_rules! rect {
     };
 }
 
-const H: f32 = SLAB;
-
 /// Generator names and their pieces.
 const TABLE: &[(&str, &[Piece])] = &[
-    (
-        "scenery:park:pond",
-        &[
-            Slab(&[[0.0, 0.0], [0.7, 0.68], [0.0, 0.68]], 0.0, H, 1.0, LAWN),
-            Slab(
-                &[[0.12, 0.3], [0.25, 0.22], [0.35, 0.32], [0.2, 0.42]],
-                0.0,
-                H * 1.5,
-                1.0,
-                BLUE,
-            ),
-            Slab(rect!(0.0, 0.68, 0.7, 1.0), 0.0, H, 1.0, ROAD),
-            Slab(rect!(0.8, 0.85, 0.98, 1.0), 0.0, H, 1.0, ROAD),
-        ],
-    ),
     (
         "scenery:block:brick",
         &[Slab(rect!(0.0, 0.0, 1.0, 1.0), 0.0, 1.0, 1.0, WALL_BRICK)],
@@ -64,26 +39,17 @@ const TABLE: &[(&str, &[Piece])] = &[
     ),
 ];
 
-/// Names drawn for boxes longer in `z` than in `x`.
-///
-/// The fitting gives such a box's mesh a quarter turn, so these are built with `x` and `z`
-/// swapped, which lands the sheet's layout back where the original has it.
-const LONG_Z: &[&str] = &["scenery:park:pond"];
-
 /// The mesh for the ground one-off `name`, or `None` for another name.
 ///
 /// The mesh is stretched to fill the unit square in plan, so the fitting's long-axis test
 /// sees a tie whatever the pieces span.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let (_, pieces) = TABLE.iter().find(|(n, _)| *n == name)?;
-    let swap = LONG_Z.contains(&name);
-    let at = |[x, z]: [f32; 2]| if swap { [1.0 - z, x] } else { [x, z] };
     let mut mesh = OpenModelMesh::default();
     for piece in *pieces {
         match *piece {
             Slab(points, low, high, top, paint) => {
-                let points: Vec<[f32; 2]> = points.iter().copied().map(at).collect();
-                slab(&mut mesh, &points, (low, high), top, paint);
+                slab(&mut mesh, points, (low, high), top, paint);
             }
         }
     }
@@ -149,15 +115,5 @@ fn slab(
         outward(mesh, [[cx, high, cz], roof(p), roof(q)], inside, paint);
         outward(mesh, [base(p), base(q), roof(q)], inside, paint);
         outward(mesh, [base(p), roof(q), roof(p)], inside, paint);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn every_long_z_name_is_in_the_table() {
-        for name in super::LONG_Z {
-            assert!(super::TABLE.iter().any(|(n, _)| n == name), "{name}");
-        }
     }
 }
