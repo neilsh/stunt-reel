@@ -2,6 +2,10 @@
 # wires between pylons, the pylons and a substation transformer. Colours, pieces and places were
 # picked by eye from prop-sheet pictures of the shapes; no geometry taken from them.
 
+[off_size.pole_row]
+reason = "A far pole leaves out the insulators, so it ends at its crossarm."
+y = [0.89, 0.9]
+
 [[recipe]]
 id = 0x0411                    # four wires at two heights
 recipe = "line"
@@ -91,16 +95,19 @@ params = { kind = "end_pole" }
 [[recipe]]
 id = 0x05B0                    # far row of power-line poles
 recipe = "line"
+off_size = "pole_row"
 params = { kind = "pole_row" }
 
 [[recipe]]
 id = 0x05B1                    # far row of power-line poles
 recipe = "line"
+off_size = "pole_row"
 params = { kind = "pole_row" }
 
 [[recipe]]
 id = 0x05B2                    # far row of power-line poles
 recipe = "line"
+off_size = "pole_row"
 params = { kind = "pole_row" }
 
 [[recipe]]

@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 use crate::colour::LIGHTHOUSE_SHAFT_GLOW;
 use crate::parts::cable::strut;
+use crate::parts::mark::{On, mark, rect};
 use crate::parts::post::post;
 use crate::parts::truss::{self, Pattern};
 use crate::prelude::*;
@@ -66,9 +67,13 @@ const ROCK_DARK: Colour = Colour::hex(0x76_7e_95);
 /// The lighter rock facets.
 const ROCK_LIGHT: Colour = Colour::hex(0xa6_b0_c5);
 
+/// A share of a box that parts faces of two colours off one plane.
+const HAIR: f32 = 0.000_05;
+
 impl Recipe for Harbour {
     const NAME: &'static str = "harbour";
     const FLOOR: u32 = 108;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -111,6 +116,7 @@ fn pt(b: Box3, u: f32, v: f32) -> [f32; 2] {
 /// The box grows by a hair (`OVERLAP`) on every side share so neighbours overlap instead of
 /// sharing an edge: two boxes face to face along one plane would repeat the same directed
 /// edge, and the combined mesh would not read as closed solids.
+/// The hair never passes a side of `b` or its floor.
 fn add_box(
     m: &mut Model,
     budget: &mut Budget,
@@ -120,8 +126,8 @@ fn add_box(
     colour: Colour,
 ) {
     const OVERLAP: f32 = 0.001;
-    let lo = lo.map(|s| s - OVERLAP);
-    let hi = hi.map(|s| s + OVERLAP);
+    let lo = lo.map(|s| (s - OVERLAP).max(0.0));
+    let hi = hi.map(|s| (s + OVERLAP).min(1.0));
     let [x0, z0] = pt(b, lo[0], lo[2]);
     let [x1, z1] = pt(b, hi[0], hi[2]);
     let y_lo = b.min()[1] + lo[1] * b.height();
@@ -199,18 +205,18 @@ fn add_mound(
 /// share of the box's shorter side, height as a share of the box's height, and how far the crest
 /// sits off the centre line as a share of the half width.
 const ARM: [([f32; 2], f32, f32, f32); 5] = [
-    ([0.39, 0.50], 0.125, 0.19, 0.20),
-    ([0.37, 0.64], 0.085, 0.28, -0.30),
-    ([0.41, 0.76], 0.095, 0.17, 0.25),
-    ([0.37, 0.88], 0.055, 0.24, -0.15),
-    ([0.385, 0.99], 0.030, 0.10, 0.0),
+    ([0.397, 0.504], 0.125, 0.307, 0.20),
+    ([0.377, 0.644], 0.085, 0.452, -0.30),
+    ([0.418, 0.765], 0.095, 0.275, 0.25),
+    ([0.377, 0.886], 0.055, 0.388, -0.15),
+    ([0.392, 0.996], 0.030, 0.162, 0.0),
 ];
 
 /// The rubble heap across the basin's mouth, in [`ARM`]'s terms.
 const HEAP: [([f32; 2], f32, f32, f32); 3] = [
-    ([0.68, 0.31], 0.045, 0.11, 0.0),
-    ([0.82, 0.19], 0.135, 0.24, -0.25),
-    ([0.95, 0.06], 0.045, 0.13, 0.2),
+    ([0.692, 0.313], 0.045, 0.179, 0.0),
+    ([0.835, 0.192], 0.135, 0.387, -0.25),
+    ([0.967, 0.061], 0.045, 0.211, 0.2),
 ];
 
 /// One faceted rubble ridge lofted through `stations`, each facet its own shade of rock and a
@@ -281,8 +287,8 @@ fn breakwater(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.28, 0.0, 0.0],
-        [0.78, 0.04, 0.52],
+        [0.286, 0.0, HAIR + 0.001],
+        [0.794, 0.066, 0.524 - HAIR],
         swatch::WATER,
     );
     add_box(
@@ -290,37 +296,45 @@ fn breakwater(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.0, 0.0, 0.0],
-        [0.28, 0.26, 0.52],
+        [0.286, 0.42, 0.524],
         QUAY_STONE,
     );
     add_ridge(m, budget, b, &ARM);
     add_ridge(m, budget, b, &HEAP);
-    // The light's top (0.62) is the tallest point; the rubble stays under half of it.
+    // The light's top is the box's top; the rubble stays under half of it.
     add_box(
         m,
         budget,
         b,
-        [0.385, 0.0, 0.945],
-        [0.415, 0.62, 0.975],
+        [0.392, 0.0, 0.951],
+        [0.423, 0.999, 0.981],
         swatch::RED,
     );
     let details: [([f32; 3], [f32; 3], Colour); 7] = [
-        ([0.28, 0.20, 0.14], [0.44, 0.23, 0.19], swatch::WOOD),
-        ([0.415, 0.04, 0.15], [0.435, 0.20, 0.18], swatch::DARK_WOOD),
-        ([0.28, 0.20, 0.33], [0.44, 0.23, 0.38], swatch::WOOD),
-        ([0.415, 0.04, 0.34], [0.435, 0.20, 0.37], swatch::DARK_WOOD),
-        ([0.24, 0.26, 0.045], [0.27, 0.32, 0.075], BOLLARD),
-        ([0.24, 0.26, 0.245], [0.27, 0.32, 0.275], BOLLARD),
-        ([0.24, 0.26, 0.445], [0.27, 0.32, 0.475], BOLLARD),
+        ([0.286, 0.323, 0.142], [0.448, 0.371, 0.192], swatch::WOOD),
+        (
+            [0.423, 0.066, 0.152],
+            [0.443, 0.323, 0.182],
+            swatch::DARK_WOOD,
+        ),
+        ([0.286, 0.323, 0.333], [0.448, 0.371, 0.383], swatch::WOOD),
+        (
+            [0.423, 0.066, 0.343],
+            [0.443, 0.323, 0.373],
+            swatch::DARK_WOOD,
+        ),
+        ([0.245, 0.42, 0.046], [0.275, 0.516, 0.076], BOLLARD),
+        ([0.245, 0.42, 0.247], [0.275, 0.516, 0.277], BOLLARD),
+        ([0.245, 0.42, 0.448], [0.275, 0.516, 0.479], BOLLARD),
     ];
     for (lo, hi, colour) in details {
         add_box(m, budget, b, lo, hi, colour);
     }
     let boulders: [([f32; 2], [f32; 2], f32, f32); 4] = [
-        ([0.29, 0.60], [0.32, 0.64], 0.035, 0.12),
-        ([0.28, 0.77], [0.32, 0.81], 0.04, 0.14),
-        ([0.46, 0.83], [0.48, 0.88], 0.03, 0.11),
-        ([0.66, 0.24], [0.70, 0.20], 0.035, 0.11),
+        ([0.296, 0.604], [0.326, 0.644], 0.035, 0.195),
+        ([0.286, 0.775], [0.326, 0.815], 0.04, 0.227),
+        ([0.468, 0.835], [0.489, 0.886], 0.03, 0.178),
+        ([0.672, 0.242], [0.712, 0.202], 0.035, 0.178),
     ];
     for (a, end, half_width, height) in boulders {
         add_mound(m, budget, b, a, end, half_width, height);
@@ -369,10 +383,18 @@ fn machinery_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::GREY.darker(0.3),
     );
     m.try_add(budget, gallery);
-    let walls = slab([0.1, 0.9], [0.394, 0.55], [0.07, 0.34], swatch::BRICK);
+    let mut walls = slab([0.1, 0.9], [0.394, 0.55], [0.07, 0.34], swatch::BRICK);
+    // A pale stripe painted round the house.
+    for (on, along) in [
+        (On::Left(0.1), [0.07, 0.34]),
+        (On::Right(0.9), [0.07, 0.34]),
+        (On::Back(0.07), [0.1, 0.9]),
+        (On::Front(0.34), [0.1, 0.9]),
+    ] {
+        let stripe = rect(along, [0.485, 0.515]);
+        mark(b, on, 0.001, &stripe, swatch::WALL).lay(&mut walls, &mut Budget(u32::MAX));
+    }
     m.try_add(budget, walls);
-    let band = slab([0.096, 0.904], [0.485, 0.515], [0.066, 0.344], swatch::WALL);
-    m.try_add(budget, band);
     m.try_add(
         budget,
         block(
@@ -409,7 +431,7 @@ fn portal_crane(b: Box3, budget: &mut Budget, m: &mut Model) {
     for [x0, x1] in [[0.02, 0.24], [0.76, 0.98]] {
         let inner = if x0 < 0.5 { 0.05 } else { -0.05 };
         let (lo, hi) = (x0 + 0.06, x1 - 0.06);
-        for ([z0, z1], head) in [([0.0, 0.05], 0.10), ([0.32, 0.37], 0.27)] {
+        for ([z0, z1], head) in [([HAIR, 0.05], 0.10), ([0.32, 0.37], 0.27)] {
             legs.push(block(
                 b,
                 &[[lo, hi, 0.0, z0, z1], [lo, hi, 0.17, z0, z1]],
@@ -649,9 +671,14 @@ fn pier(b: Box3, bollards: bool, budget: &mut Budget, m: &mut Model) {
     for k in 0..bays {
         run.piles(b, (f32::from(k) + 0.5) / f32::from(bays), budget, m);
     }
+    // The fender stops a hair short of the deck's ends, which lengths share with the next.
+    let fender = Run {
+        z: [HAIR, 1.0 - HAIR],
+        ..run
+    };
     m.try_add(
         budget,
-        run.slab(
+        fender.slab(
             b,
             [0.0, 0.05],
             [[DECK[1] + 0.03, DECK[0] + 0.05]; 2],
@@ -696,9 +723,9 @@ fn pier_landing(b: Box3, budget: &mut Budget, m: &mut Model) {
 /// standing on the rock to the top of the box.
 fn pier_light(b: Box3, budget: &mut Budget, m: &mut Model) {
     let run = Run {
-        z: [0.0, 0.88],
-        open: [0.083, 0.86],
-        railed: [0.0, 0.777],
+        z: [0.0, 0.885],
+        open: [0.083, 0.864],
+        railed: [0.0, 0.78],
     };
     let deck = run.slab(
         b,
@@ -707,7 +734,7 @@ fn pier_light(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::CONCRETE,
     );
     m.try_add(budget, deck);
-    let (cx, cz) = (0.88, 0.925);
+    let (cx, cz) = (0.884, 0.931);
     // A ring of `sides` corners about the head, `rx` and `rz` shares of the box wide.
     let ring = |sides: u8, rx: f32, rz: f32, y: f32| {
         Round {
@@ -731,7 +758,7 @@ fn pier_light(b: Box3, budget: &mut Budget, m: &mut Model) {
     for child in [
         round(
             7,
-            [0.12, 0.075],
+            [0.121, 0.075],
             [0.06, 0.035],
             [0.0, 0.42],
             swatch::ROCK,
@@ -761,7 +788,7 @@ fn pier_light(b: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe, materials_in};
+    use crate::testing::{CheckOpts, RecipeCase, RowSite, check_recipe, check_rows, materials_in};
     use stunt_core::world::OpenModelMesh;
 
     /// The model of `kind` in `size` before it is settled into its box.
@@ -804,39 +831,12 @@ mod tests {
     fn harbour_closed_kinds_fill_their_boxes_within_their_budgets() {
         let cases = [
             RecipeCase {
-                label: "breakwater",
-                params: Params {
-                    kind: Kind::Breakwater,
-                    bollards: false,
-                },
-                toml: r#"{ kind = "breakwater" }"#,
-                flat: false,
-            },
-            RecipeCase {
-                label: "portal crane",
-                params: Params {
-                    kind: Kind::PortalCrane,
-                    bollards: false,
-                },
-                toml: r#"{ kind = "portal_crane" }"#,
-                flat: false,
-            },
-            RecipeCase {
                 label: "pier",
                 params: Params {
                     kind: Kind::Pier,
                     bollards: false,
                 },
                 toml: r#"{ kind = "pier" }"#,
-                flat: false,
-            },
-            RecipeCase {
-                label: "pier with bollards",
-                params: Params {
-                    kind: Kind::Pier,
-                    bollards: true,
-                },
-                toml: r#"{ kind = "pier", bollards = true }"#,
                 flat: false,
             },
             RecipeCase {
@@ -860,7 +860,62 @@ mod tests {
         ];
         check_recipe::<Harbour>(
             &cases,
-            &[(59, 0), (36, 0), (15, 0), (232, 0)],
+            &[(59, 0), (36, 0), (15, 0)],
+            CheckOpts {
+                fit: Harbour::FIT,
+                closed_solids: true,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// These kinds fill their boxes only at their rows' proportions.
+    #[test]
+    fn harbour_true_size_kinds_fill_their_own_boxes() {
+        let cases: [(_, &[RowSite]); 3] = [
+            (
+                RecipeCase {
+                    label: "breakwater",
+                    params: Params {
+                        kind: Kind::Breakwater,
+                        bollards: false,
+                    },
+                    toml: r#"{ kind = "breakwater" }"#,
+                    flat: false,
+                },
+                &[
+                    ([75.0, 20.0, 80.0], (59, 1)),
+                    ([75.0, 20.0, 80.0], (36, 1)),
+                    ([75.0, 20.0, 80.0], (15, 1)),
+                ],
+            ),
+            (
+                RecipeCase {
+                    label: "portal crane",
+                    params: Params {
+                        kind: Kind::PortalCrane,
+                        bollards: false,
+                    },
+                    toml: r#"{ kind = "portal_crane" }"#,
+                    flat: false,
+                },
+                &[([2.0, 5.44, 6.94], (232, 0))],
+            ),
+            (
+                RecipeCase {
+                    label: "pier with bollards",
+                    params: Params {
+                        kind: Kind::Pier,
+                        bollards: true,
+                    },
+                    toml: r#"{ kind = "pier", bollards = true }"#,
+                    flat: false,
+                },
+                &[([12.0, 1.5, 16.0], (38, 6)), ([6.0, 1.5, 4.0], (26, 24))],
+            ),
+        ];
+        check_rows::<Harbour>(
+            &cases,
             CheckOpts {
                 fit: Harbour::FIT,
                 closed_solids: true,
@@ -973,7 +1028,7 @@ mod tests {
                 }
             }
         }
-        // The tallest design height, `ARM`'s 0.28, stays under half the light's 0.62 share.
+        // The tallest design height, `ARM`'s 0.452, stays under half the light's full height.
     }
 
     #[test]
