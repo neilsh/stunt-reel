@@ -102,7 +102,7 @@ impl Recipe for Playground {
     const NAME: &'static str = "playground";
     /// The ladder, platform and legs alone.
     const FLOOR: u32 = 120;
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -136,24 +136,24 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let z = |f: f32| f.mul_add(length, bounds.min()[2]);
 
     let mut rails = Model::new();
-    for fx in [0.15f32, 0.85] {
+    for fx in [0.083f32, 0.917] {
         rails.push(post(
-            [x(fx), y0, z(0.06)],
-            0.95 * height,
-            0.06 * width,
+            [x(fx), y0, z(0.021)],
+            1.0 * height,
+            0.071 * width,
             FRAME,
         ));
     }
     m.try_add(budget, rails);
 
     let mut rungs = Model::new();
-    for yf in [0.2f32, 0.4, 0.6, 0.8] {
+    for yf in [0.211f32, 0.421, 0.632, 0.842] {
         rungs.add(
             Solid::beam(
-                [x(0.15), y(yf), z(0.06)],
-                [x(0.85), y(yf), z(0.06)],
+                [x(0.083), y(yf), z(0.021)],
+                [x(0.917), y(yf), z(0.021)],
                 [0.0, 0.0, 1.0],
-                0.03 * width,
+                0.036 * width,
             ),
             FRAME,
             Look::Flat,
@@ -163,17 +163,17 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 
     m.try_add_box(
         budget,
-        [x(0.08), y(0.70), z(0.04)],
-        [x(0.92), y(0.74), z(0.22)],
+        [x(0.000), y(0.737), z(0.000)],
+        [x(1.000), y(0.779), z(0.188)],
         WOOD,
     );
 
     let mut legs = Model::new();
-    for fx in [0.15f32, 0.85] {
+    for fx in [0.083f32, 0.917] {
         legs.push(post(
-            [x(fx), y0, z(0.20)],
-            0.70 * height,
-            0.06 * width,
+            [x(fx), y0, z(0.167)],
+            0.737 * height,
+            0.071 * width,
             FRAME,
         ));
     }
@@ -182,27 +182,27 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let mut rails = Model::new();
     push_box(
         &mut rails,
-        [x(0.08), y(0.88), z(0.04)],
-        [x(0.12), y(0.92), z(0.22)],
+        [x(0.000), y(0.926), z(0.000)],
+        [x(0.048), y(0.968), z(0.188)],
         FRAME,
     );
     push_box(
         &mut rails,
-        [x(0.88), y(0.88), z(0.04)],
-        [x(0.92), y(0.92), z(0.22)],
+        [x(0.952), y(0.926), z(0.000)],
+        [x(1.000), y(0.968), z(0.188)],
         FRAME,
     );
     m.try_add(budget, rails);
 
-    let span = [z(0.22), z(0.88)];
-    let thickness = 0.03 * height;
+    let span = [z(0.188), z(0.875)];
+    let thickness = 0.032 * height;
     m.try_add_solid(
         budget,
         Solid::sloped_slab(
             SlopeAxis::Z,
             span,
-            [x(0.2), x(0.8)],
-            [y(0.74), y(0.10)],
+            [x(0.143), x(0.857)],
+            [y(0.779), y(0.105)],
             thickness,
         ),
         RED,
@@ -210,9 +210,9 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
 
     let mut lips = Model::new();
-    for across in [[x(0.2), x(0.24)], [x(0.76), x(0.8)]] {
+    for across in [[x(0.143), x(0.190)], [x(0.810), x(0.857)]] {
         lips.add(
-            Solid::sloped_slab(SlopeAxis::Z, span, across, [y(0.79), y(0.15)], thickness),
+            Solid::sloped_slab(SlopeAxis::Z, span, across, [y(0.832), y(0.158)], thickness),
             RED,
             Look::Flat,
         );
@@ -222,15 +222,15 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let mut run_out = Model::new();
     push_box(
         &mut run_out,
-        [x(0.2), y(0.07), z(0.88)],
-        [x(0.8), y(0.10), z(1.0)],
+        [x(0.143), y(0.074), z(0.875)],
+        [x(0.857), y(0.105), z(1.000)],
         RED,
     );
-    for fx in [0.3f32, 0.7] {
+    for fx in [0.262f32, 0.738] {
         run_out.push(post(
-            [x(fx), y0, z(0.96)],
-            0.07 * height,
-            0.04 * width,
+            [x(fx), y0, z(0.958)],
+            0.074 * height,
+            0.048 * width,
             FRAME,
         ));
     }
@@ -277,7 +277,7 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         push_box(
             &mut frame,
             at(lo[0], 0.0, lo[1]),
-            at(hi[0], 0.5, hi[1]),
+            at(hi[0], 0.489, hi[1]),
             swatch::GREEN,
         );
     }
@@ -285,18 +285,18 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add_box(
         budget,
         at(0.08, 0.0, 0.08),
-        at(0.92, 0.34, 0.92),
+        at(0.92, 0.332, 0.92),
         swatch::SAND,
     );
 
     let bucket = [0.30, 0.66];
     let mut pail = Model::new();
-    if let Ok(solid) = round(bucket, 0.09, [0.34, 0.78], 10, 1.35) {
+    if let Ok(solid) = round(bucket, 0.09, [0.332, 0.762], 10, 1.35) {
         pail.add(solid, swatch::BLUE, Look::Flat);
     }
     m.try_add(budget, pail);
     let mut filling = Model::new();
-    if let Ok(solid) = round(bucket, 0.10, [0.79, 0.90], 10, 0.0) {
+    if let Ok(solid) = round(bucket, 0.10, [0.772, 0.880], 10, 0.0) {
         filling.add(solid, swatch::SAND.darker(0.08), Look::Flat);
     }
     m.try_add(budget, filling);
@@ -313,8 +313,8 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let mut shovel = Model::new();
     if let Ok(blade) = Solid::loft(
         &[
-            ring(0.30, 0.66, 0.34, [0.045, 0.012]),
-            ring(0.54, 0.70, 0.32, [0.07, 0.015]),
+            ring(0.293, 0.66, 0.34, [0.045, 0.012]),
+            ring(0.528, 0.70, 0.32, [0.07, 0.015]),
         ],
         Caps::Both,
         SideShading::Faceted,
@@ -323,8 +323,8 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
     let across = [0.0, 0.0, 1.0];
     for (from, to) in [
-        (at(0.70, 0.52, 0.32), at(0.79, 0.92, 0.28)),
-        (at(0.74, 0.92, 0.28), at(0.84, 0.92, 0.28)),
+        (at(0.70, 0.508, 0.32), at(0.79, 0.899, 0.28)),
+        (at(0.74, 0.899, 0.28), at(0.84, 0.899, 0.28)),
     ] {
         shovel.add(
             Solid::beam(from, to, across, 0.014 * width),
@@ -337,10 +337,10 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let mut handle = Model::new();
     let [fx, fz] = bucket;
     let bail = [
-        at(fx - 0.12, 0.76, fz),
-        at(fx - 0.07, 0.99, fz),
-        at(fx + 0.07, 0.99, fz),
-        at(fx + 0.12, 0.76, fz),
+        at(fx - 0.12, 0.743, fz),
+        at(fx - 0.07, 0.968, fz),
+        at(fx + 0.07, 0.968, fz),
+        at(fx + 0.12, 0.743, fz),
     ];
     for (from, to) in bail.iter().zip(bail.iter().skip(1)) {
         handle.add(
@@ -357,8 +357,8 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [[0.0, 0.0], [0.24, 0.0], [0.0, 0.24]],
         [[1.0, 1.0], [0.76, 1.0], [1.0, 0.76]],
     ] {
-        let points = [corner, along_x, along_z].map(|[fx, fz]| at(fx, 0.5, fz));
-        let lifted = points.map(|[px, _, pz]| [px, at(0.0, 0.58, 0.0)[1], pz]);
+        let points = [corner, along_x, along_z].map(|[fx, fz]| at(fx, 0.489, fz));
+        let lifted = points.map(|[px, _, pz]| [px, at(0.0, 0.567, 0.0)[1], pz]);
         if let Ok(seat) = Solid::loft(
             &[points.to_vec(), lifted.to_vec()],
             Caps::Both,
@@ -369,8 +369,8 @@ fn sandbox(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
     m.try_add(budget, seats);
     let mut heaps = Model::new();
-    for (centre, radius, high) in [([0.62, 0.68], 0.17, 0.47), ([0.32, 0.30], 0.14, 0.43)] {
-        if let Ok(solid) = round(centre, radius, [0.34, high], 7, 0.0) {
+    for (centre, radius, high) in [([0.62, 0.68], 0.17, 0.459), ([0.32, 0.30], 0.14, 0.420)] {
+        if let Ok(solid) = round(centre, radius, [0.332, high], 7, 0.0) {
             heaps.add(solid, swatch::SAND.darker(0.08), Look::Flat);
         }
     }
@@ -532,7 +532,7 @@ fn add_taper(
 mod tests {
     use super::*;
     use crate::test_overlap::coplanar_colour_overlaps;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
+    use crate::testing::{CheckOpts, check_recipe, check_rows, corners_in, recipe_case, toml_row};
     use stunt_core::world::OpenModelMesh;
 
     const SLIDE_ROW: &str = r#"{ kind = "slide" }"#;
@@ -575,11 +575,9 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_outward_solids() {
         let cases = [
-            recipe_case("slide", SLIDE_ROW),
             recipe_case("sandbox", SANDBOX_ROW),
             recipe_case("picnic-table", PICNIC_ROW),
             recipe_case("goalposts", GOALPOSTS_ROW),
-            recipe_case("swing", SWING_ROW),
             recipe_case("beach_court", BEACH_COURT_ROW),
             recipe_case("advert_bench", ADVERT_BENCH_ROW),
             recipe_case("beam_bench", BEAM_BENCH_ROW),
@@ -607,6 +605,27 @@ mod tests {
                 (60, 0),
                 (127, 0),
                 (111, 0),
+            ],
+            CheckOpts {
+                fit: Playground::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn the_slide_and_swing_fill_their_rows_boxes() {
+        check_rows::<Playground>(
+            &[
+                (
+                    recipe_case("slide", SLIDE_ROW),
+                    &[([0.24, 1.03, 1.34], (36, 0))],
+                ),
+                (
+                    recipe_case("swing", SWING_ROW),
+                    &[([1.46, 0.98, 0.74], (40, 0))],
+                ),
             ],
             CheckOpts {
                 fit: Playground::FIT,
