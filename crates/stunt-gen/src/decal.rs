@@ -21,8 +21,8 @@ const MIN_AREA: f32 = 1e-6;
 /// a face cut into other triangles (`research/parity/drawing/truncated-vertices.md` § 3), too
 /// little to see.
 const LIFT: f32 = 5e-4;
-/// How near the line between its neighbours a corner counts as on it, in the frame's `(s, t)`.
-const STRAIGHT: f32 = 1e-5;
+/// How far rounding moves a decal's corner, as a share of its coordinates or of one metre.
+const ROUNDING: f32 = 4e-6;
 
 /// What a solid that is a decal remembers of the face under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,7 +124,7 @@ impl Model {
             };
             let under = &hits[first];
             let polys: Vec<&[[f32; 2]]> = group.iter().map(|&i| hits[i].poly.as_slice()).collect();
-            for poly in merged(&polys).into_iter().map(without_straight) {
+            for poly in merged(&polys) {
                 // Lift each corner along the frame's normal onto the face's plane.
                 let verts: Vec<[f32; 3]> = poly
                     .iter()
@@ -134,22 +134,29 @@ impl Model {
                         [0, 1, 2].map(|a| q[a] + d * normal[a])
                     })
                     .collect();
-                pieces.push((verts, look.unwrap_or(under.look), under.marks));
+                // A corner on its neighbours' edge leaves a fan triangle with no area, whose
+                // normal is rounding noise.
+                let faces: Vec<Face> = (1..verts.len().saturating_sub(1))
+                    .filter(|&k| has_area([verts[0], verts[k], verts[k + 1]]))
+                    .map(|k| Face {
+                        v: [0, k, k + 1].map(|i| u32::try_from(i).unwrap_or(u32::MAX)),
+                        smooth: false,
+                    })
+                    .collect();
+                pieces.push((
+                    Solid { verts, faces },
+                    look.unwrap_or(under.look),
+                    under.marks,
+                ));
             }
         }
-        let tris: usize = pieces.iter().map(|p| p.0.len().saturating_sub(2)).sum();
+        let tris: usize = pieces.iter().map(|p| p.0.faces.len()).sum();
         if tris == 0 || !budget.spend(u32::try_from(tris).unwrap_or(u32::MAX)) {
             return false;
         }
-        for (verts, look, marks) in pieces {
-            let faces = (1..verts.len().saturating_sub(1))
-                .map(|k| Face {
-                    v: [0, k, k + 1].map(|i| u32::try_from(i).unwrap_or(u32::MAX)),
-                    smooth: false,
-                })
-                .collect();
+        for (solid, look, marks) in pieces {
             self.solids.push(ShadedSolid {
-                solid: Solid { verts, faces },
+                solid,
                 rgb,
                 face_paint: Vec::new(),
                 look,
@@ -250,25 +257,6 @@ fn coplanar_groups(hits: &[Hit]) -> Vec<Vec<usize>> {
     groups
 }
 
-/// `poly` without the corners that lie on the line between their neighbours, so that no fan
-/// triangle is a sliver without a direction.
-fn without_straight(mut poly: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
-    let mut at = 0;
-    while poly.len() > 2 && at < poly.len() {
-        let n = poly.len();
-        let (a, p, b) = (poly[(at + n - 1) % n], poly[at], poly[(at + 1) % n]);
-        let (ab, ap) = ([b[0] - a[0], b[1] - a[1]], [p[0] - a[0], p[1] - a[1]]);
-        let off = (ab[0] * ap[1] - ab[1] * ap[0]).abs();
-        if off <= STRAIGHT * (ab[0] * ab[0] + ab[1] * ab[1]).sqrt() {
-            poly.remove(at);
-            at = 0;
-        } else {
-            at += 1;
-        }
-    }
-    if poly.len() > 2 { poly } else { Vec::new() }
-}
-
 /// The fragments of one plane as one convex polygon when they make one, else as they are.
 fn merged(polys: &[&[[f32; 2]]]) -> Vec<Vec<[f32; 2]>> {
     let points: Vec<[f32; 2]> = polys.iter().flat_map(|p| p.iter().copied()).collect();
@@ -288,6 +276,29 @@ fn signed_area(p: &[[f32; 2]]) -> f32 {
         .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
         .sum::<f32>()
         / 2.0
+}
+
+/// Whether the triangle stands taller over its longest edge than rounding can move a corner.
+fn has_area(t: [[f32; 3]; 3]) -> bool {
+    let size = t.iter().flatten().fold(1.0f32, |m, v| m.max(v.abs()));
+    let [a, b, c] = t;
+    let longest = [(a, b), (b, c), (c, a)]
+        .map(|(p, q)| [0, 1, 2].map(|i| q[i] - p[i]))
+        .map(|e| dot(e, e).sqrt())
+        .into_iter()
+        .fold(0.0, f32::max);
+    triangle_area(t) * 2.0 > ROUNDING * size * longest
+}
+
+/// The area of the triangle with these corners.
+fn triangle_area([a, b, c]: [[f32; 3]; 3]) -> f32 {
+    let [u, v] = [b, c].map(|p| [0, 1, 2].map(|i| p[i] - a[i]));
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    dot(n, n).sqrt() / 2.0
 }
 
 fn area(p: &[[f32; 2]]) -> f32 {
@@ -515,7 +526,9 @@ mod tests {
 
     use super::*;
     use crate::model::{FitMode, Joint, Look, Model};
+    use crate::parts::wheel::{Wheel, wheel};
     use crate::solid::{BallTier, ball};
+    use crate::space::Side;
 
     const RED: [u8; 3] = [200, 0, 0];
     const GREY: [u8; 3] = [90, 90, 90];
@@ -572,16 +585,6 @@ mod tests {
         }
         assert_eq!(mesh.corner_normals[12], [[0.0, 0.0, 1.0]; 3]);
         assert_eq!(mesh.corner_colours[12], [RED; 3]);
-    }
-
-    #[test]
-    fn a_ring_across_the_walls_diagonal_leaves_no_sliver() {
-        let mut m = cube();
-        let ring = [[0.725, 0.579], [0.051, 0.835], [0.462, 0.294]];
-        assert!(m.try_decal(&mut Budget(100), &front(), 0.01, &ring, RED));
-        let mesh = finish(m);
-        assert_eq!(mesh.decals, 1, "a triangle stays one triangle");
-        assert!((decal_area(&mesh) - 0.519).abs() < 1e-3);
     }
 
     #[test]
@@ -705,6 +708,69 @@ mod tests {
         let mesh = finish(outer);
         let ranges: Vec<_> = mesh.joints.iter().map(|j| j.triangles.clone()).collect();
         assert_eq!(ranges, vec![0..12, 12..14]);
+    }
+
+    /// Five marks starting at `phase` on a twelve-sided hubcap `scale` times a car's, whose
+    /// triangle fan the marks' edges cross: the decals' area over the marks' own.
+    fn hubcap_marks(scale: f32, phase: f32) -> f32 {
+        let w = Wheel {
+            radius: 0.1007 * scale,
+            width: 0.093 * scale,
+            sides: 12,
+            hub: 0.4,
+        };
+        let centre = [0.0, 0.1007, -0.426].map(|v| v * scale);
+        let mut m = wheel(centre, w, Side::W, Colour(GREY), Colour(GREY));
+        let hub = w.radius * w.hub;
+        // The hubcap's outer face, facing `-x`.
+        let frame = FaceFrame {
+            o: [-w.width / 2.0 - 0.03 * w.radius, centre[1], centre[2]],
+            u: [0.0, 0.0, hub],
+            v: [0.0, hub, 0.0],
+        };
+        let body = m.tris() as usize;
+        let mut budget = Budget(100);
+        let mut marked = 0.0;
+        for k in 0..5 {
+            let mid = phase + std::f32::consts::TAU * k as f32 / 5.0;
+            let at = |r: f32, a: f32| [r * (mid + a).cos(), r * (mid + a).sin()];
+            let ring = [
+                at(0.28, -0.42),
+                at(0.80, -0.36),
+                at(0.80, 0.36),
+                at(0.28, 0.42),
+            ];
+            marked += area(&ring) * hub * hub;
+            assert!(m.try_decal(&mut budget, &frame, 0.001 * scale, &ring, RED));
+        }
+        let mesh = finish(m);
+        let decals = &mesh.triangles[body..];
+        assert_eq!(decals.len(), 100 - budget.0 as usize, "paid for each one");
+        decals.iter().map(|t| triangle_area(t.0)).sum::<f32>() / marked
+    }
+
+    #[test]
+    fn marks_across_a_many_sided_cap_are_whole_at_every_size() {
+        for scale in [1.0, 100.0, 300.0] {
+            for turn in 0..24 {
+                let share = hubcap_marks(scale, turn as f32 * 0.05);
+                assert!((share - 1.0).abs() < 1e-3, "x{scale} turn {turn}: {share}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_mark_a_few_millimetres_across_keeps_every_triangle() {
+        let mut m = cube();
+        let ring: Vec<[f32; 2]> = (0..8)
+            .map(|k| {
+                let a = std::f32::consts::TAU * k as f32 / 8.0;
+                // The wall's frame spans 2 m, so this is a 1.4 mm radius on its diagonal.
+                [0.5 + 0.0007 * a.cos(), 0.5 + 0.0007 * a.sin()]
+            })
+            .collect();
+        assert!(m.try_decal(&mut Budget(100), &front(), 0.01, &ring, RED));
+        assert_eq!(finish(m).decals, 6);
     }
 
     #[test]

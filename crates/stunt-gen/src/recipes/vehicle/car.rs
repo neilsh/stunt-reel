@@ -259,63 +259,6 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
         pieces.push(roof_light_bar(cx, 0.84, 0.44));
     }
 
-    let stripes = pieces.len();
-    if cx.has(Feature::Stripes) {
-        for x in [[0.0, 0.03], [0.97, 1.0]] {
-            for y in [[0.365, 0.415], [0.445, 0.465]] {
-                pieces.push(box_piece(cx, x, y, [0.28, 0.72], cx.trim));
-            }
-        }
-        // A silver-grey fascia frames the grille without adding the game's race number.
-        pieces.push(box_piece(
-            cx,
-            [0.08, 0.92],
-            [0.14, 0.25],
-            [0.985, 1.0],
-            Paint::Silver.colour(),
-        ));
-        pieces.push(box_piece(
-            cx,
-            [0.32, 0.68],
-            [0.36, 0.49],
-            [0.985, 1.0],
-            swatch::BLACK,
-        ));
-        for y in [0.375, 0.41, 0.445, 0.48] {
-            pieces.push(rod_piece(
-                cx,
-                [0.32, y, 1.004],
-                [0.68, y, 1.004],
-                0.005,
-                6,
-                swatch::GREY,
-            ));
-        }
-        // Unequal offset stripes lie on the rear deck, the flat roof and the hood; they stop at
-        // the windows, so none floats above the body (the deck top is y 0.50-0.56).
-        for x in [[0.34, 0.42], [0.50, 0.55]] {
-            for (y, z) in [
-                // Rear end proud of the tail cap face (z 0.015) under it.
-                ([0.47, 0.545], [0.003, 0.13]),
-                // Rear end proud of the roof panel rear face (z 0.80) under it.
-                ([0.835, 0.87], [0.26, 0.812]),
-                // Front end proud of the nose cap face (z 0.985) under it.
-                ([0.50, 0.565], [0.91, 0.997]),
-            ] {
-                pieces.push(box_piece(cx, x, y, z, cx.trim));
-            }
-        }
-        // Blank side roundels keep this a race sedan without adding the game's number.
-        // The white centre stands proud of the red ring under it.
-        for (ring, centre) in [([0.014, 0.03], [0.0, 0.03]), ([0.97, 0.986], [0.97, 1.0])] {
-            pieces.push(box_piece(cx, ring, [0.49, 0.64], [0.40, 0.57], cx.trim));
-            pieces.push(box_piece(cx, centre, [0.51, 0.62], [0.42, 0.55], cx.paint));
-        }
-        if let Some(added) = pieces.get_mut(stripes..) {
-            cx.shine(added, &[cx.paint, cx.trim], glass_colour);
-        }
-    }
-
     if cx.has(Feature::Checker) {
         let mut checks = Model::new();
         for row in 0..2 {
@@ -354,6 +297,152 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
 
     pieces.push(lamps(cx, [0.33, 0.39]));
     pieces
+}
+
+/// A flat mark on a car: a convex ring on a frame, laid on the faces within `reach` of it.
+pub(super) struct Mark {
+    pub(super) frame: FaceFrame,
+    pub(super) reach: f32,
+    pub(super) ring: Vec<[f32; 2]>,
+    pub(super) colour: Colour,
+}
+
+/// The sides of the body a mark can lie on.
+#[derive(Clone, Copy)]
+enum On {
+    /// Level, at a height share; the ring is in `(x, z)` shares.
+    Top(f32),
+    /// Facing `-x` or `+x`, at a width share; the ring is in `(z, y)` shares.
+    Left(f32),
+    Right(f32),
+    /// Facing `+z`, at a length share; the ring is in `(x, y)` shares.
+    Front(f32),
+}
+
+/// `ring`, in the box's shares, on `on`, reaching `reach` of the box's size across the face.
+fn mark(cx: &Cx, on: On, reach: f32, ring: &[[f32; 2]], colour: Colour) -> Mark {
+    let [x0, y0, z0] = cx.b.min();
+    let [w, h, l] = cx.b.size();
+    // Each frame's `u` cross `v` points out of the face.
+    let (frame, across, flip) = match on {
+        On::Top(y) => (
+            FaceFrame {
+                o: [x0, y0 + y * h, z0 + l],
+                u: [w, 0.0, 0.0],
+                v: [0.0, 0.0, -l],
+            },
+            h,
+            [false, true],
+        ),
+        On::Left(x) => (
+            FaceFrame {
+                o: [x0 + x * w, y0, z0],
+                u: [0.0, 0.0, l],
+                v: [0.0, h, 0.0],
+            },
+            w,
+            [false, false],
+        ),
+        On::Right(x) => (
+            FaceFrame {
+                o: [x0 + x * w, y0, z0 + l],
+                u: [0.0, 0.0, -l],
+                v: [0.0, h, 0.0],
+            },
+            w,
+            [true, false],
+        ),
+        On::Front(z) => (
+            FaceFrame {
+                o: [x0, y0, z0 + z * l],
+                u: [w, 0.0, 0.0],
+                v: [0.0, h, 0.0],
+            },
+            l,
+            [false, false],
+        ),
+    };
+    let ring = ring
+        .iter()
+        .map(|&[s, t]| {
+            [
+                if flip[0] { 1.0 - s } else { s },
+                if flip[1] { 1.0 - t } else { t },
+            ]
+        })
+        .collect();
+    Mark {
+        frame,
+        reach: reach * across,
+        ring,
+        colour,
+    }
+}
+
+/// The rectangle from `s` to `s` and `t` to `t`.
+fn rect([s0, s1]: [f32; 2], [t0, t1]: [f32; 2]) -> [[f32; 2]; 4] {
+    [[s0, t0], [s1, t0], [s1, t1], [s0, t1]]
+}
+
+/// An octagon with half sizes `half` about `centre`.
+fn roundel([s, t]: [f32; 2], [hs, ht]: [f32; 2]) -> [[f32; 2]; 8] {
+    let (a, b) = (0.414, 1.0);
+    [
+        [a, b],
+        [b, a],
+        [b, -a],
+        [a, -b],
+        [-a, -b],
+        [-b, -a],
+        [-b, a],
+        [-a, b],
+    ]
+    .map(|[u, v]| [s + u * hs, t + v * ht])
+}
+
+/// The race sedan's painted marks, laid after its pieces: none for a sedan without stripes.
+pub(super) fn sedan_marks(cx: &Cx) -> Vec<Mark> {
+    if !cx.has(Feature::Stripes) {
+        return Vec::new();
+    }
+    let mut marks = Vec::new();
+    // A silver-grey fascia frames the grille without adding the game's race number.
+    let fascia = rect([0.08, 0.92], [0.14, 0.25]);
+    marks.push(mark(
+        cx,
+        On::Front(0.985),
+        0.003,
+        &fascia,
+        Paint::Silver.colour(),
+    ));
+    let grille = rect([0.32, 0.68], [0.36, 0.49]);
+    marks.push(mark(cx, On::Front(0.985), 0.003, &grille, swatch::BLACK));
+    for y in [0.375, 0.41, 0.445, 0.48] {
+        let bar = rect([0.32, 0.68], [y - 0.007, (y + 0.007f32).min(0.49)]);
+        marks.push(mark(cx, On::Front(0.985), 0.003, &bar, swatch::GREY));
+    }
+    // Unequal offset stripes lie on the rear deck, the flat roof and the hood.
+    for x in [[0.31, 0.39], [0.52, 0.58]] {
+        for (y, reach, z) in [
+            (0.52, 0.03, [0.015, 0.13]),
+            (0.86, 0.005, [0.26, 0.80]),
+            (0.55, 0.02, [0.91, 0.985]),
+        ] {
+            marks.push(mark(cx, On::Top(y), reach, &rect(x, z), cx.trim));
+        }
+    }
+    for side in [On::Left(0.012), On::Right(0.988)] {
+        for y in [[0.365, 0.415], [0.445, 0.465]] {
+            let stripe = rect([0.28, 0.72], y);
+            marks.push(mark(cx, side, 0.015, &stripe, cx.trim));
+        }
+        // Blank side roundels keep this a race sedan without adding the game's number.
+        let ring = roundel([0.485, 0.44], [0.085, 0.09]);
+        marks.push(mark(cx, side, 0.015, &ring, cx.trim));
+        let centre = roundel([0.485, 0.44], [0.052, 0.054]);
+        marks.push(mark(cx, side, 0.015, &centre, cx.paint));
+    }
+    marks
 }
 
 /// Length shares where a patrol car's painted doors begin and end.
