@@ -344,3 +344,59 @@ fn the_overlap_list_rejects_new_worse_and_clean_rows() {
         assert_eq!(list_failures(&listed, &found).len(), 1, "{found:?}");
     }
 }
+#[test]
+#[ignore]
+#[allow(warnings, clippy::all, clippy::pedantic)]
+fn zz_census() {
+    let directions = ray_directions();
+    let names: BTreeMap<u16, (String, String)> = super::stunt_gen_gates::stunt_gen_pack().recipe.iter()
+        .map(|r| (r.id, (r.recipe.clone(), format!("{:?}", r.params).replace('\n', " ")))).collect();
+    for (prop, budget, mesh) in stunt_gen_models() {
+        let mesh = mesh.fitted(prop.min, prop.max);
+        let flush = visible_overlap(&mesh, &directions);
+        let nd = mesh.triangles.len() - mesh.decals;
+        let mut all = Vec::new();
+        let mut faces = Vec::new();
+        for (i, (c, _)) in mesh.triangles.iter().enumerate().take(nd) {
+            let c = c.map(|p| p.map(f64::from));
+            all.push(c);
+            let n = cross(sub(c[1], c[0]), sub(c[2], c[0]));
+            let l = dot(n, n).sqrt();
+            if l < 1e-9 { continue; }
+            let n = n.map(|x| x / l);
+            if n[1] < -0.9 { continue; }
+            faces.push((Face { corners: c, normal: n, offset: dot(n, c[0]), colour: mesh.corner_colours[i][0] }, l / 2.0));
+        }
+        // raised triangle index -> (least gap, area over base)
+        let mut raised: BTreeMap<usize, (f64, f64)> = BTreeMap::new();
+        for (i, (a, asize)) in faces.iter().enumerate() {
+            for (j, (b, _)) in faces.iter().enumerate() {
+                if i == j || a.colour == b.colour || dot(a.normal, b.normal) < 0.999 { continue; }
+                let gap = a.offset - b.offset;
+                if gap < -1.0 || gap > 1.0 { continue; }
+                let Some((size, middle)) = overlap(a, b) else { continue };
+                let gap = dot(b.normal, sub(middle, b.corners[0]));
+                if size <= MIN_AREA || size < 0.5 * asize || gap <= PLANE_TOLERANCE || gap > 0.60 { continue; }
+                let e = raised.entry(i).or_insert((9.0, 0.0));
+                e.0 = e.0.min(gap);
+                e.1 += size;
+            }
+        }
+        let mut clus: BTreeMap<([u8; 3], &str), (usize, f64, f64, f64)> = BTreeMap::new();
+        let mut bins = [0usize; 6];
+        let mut area = [0.0f64; 6];
+        for (&i, &(gap, _)) in &raised {
+            let (a, size) = &faces[i];
+            let m = [0, 1, 2].map(|k| (a.corners[0][k] + a.corners[1][k] + a.corners[2][k]) / 3.0 + a.normal[k] * 5e-4);
+            if !directions.iter().any(|&d| d[1] >= -0.05 && dot(d, a.normal) > 0.15 && !all.iter().any(|t| hits(m, d, t))) { continue; }
+            let k = if gap < 0.005 { 0 } else if gap < 0.02 { 1 } else if gap < 0.05 { 2 } else if gap < 0.10 { 3 } else if gap < 0.25 { 4 } else { 5 };
+            bins[k] += 1;
+            let n = a.normal; let side = if n[1] > 0.7 { "top" } else if n[0].abs() > n[2].abs() { if n[0] > 0.0 { "+x" } else { "-x" } } else if n[2] > 0.0 { "+z" } else { "-z" };
+            let e = clus.entry((a.colour, side)).or_insert((0, 9.0, 0.0, 0.0)); e.0 += 1; e.1 = e.1.min(gap); e.2 = e.2.max(gap); e.3 += size;
+            area[k] += size;
+        }
+        let (name, params) = &names[&prop.id];
+        for ((c, side), (n, lo, hi, ar)) in &clus { println!("CLU\t{:#06X}\t{name}\t{:02x}{:02x}{:02x}\t{side}\t{n}\t{:.0}-{:.0}mm\t{:.2}m2", prop.id, c[0], c[1], c[2], lo * 1e3, hi * 1e3, ar); }
+        println!("CEN\t{:#06X}\t{name}\t{}\t{}\t{}\t{:.3}\t{:?}\t{:.1?}\t{}", prop.id, mesh.triangles.len(), budget, mesh.decals, flush, bins, area, params.chars().take(300).collect::<String>());
+    }
+}
