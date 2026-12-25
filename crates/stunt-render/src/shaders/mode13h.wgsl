@@ -3731,7 +3731,8 @@ const LIGHT_FACING: f32 = 0.4;
 const LIGHT_FACING_NEAR: f32 = 150.0;
 const LIGHT_FACING_FAR: f32 = 400.0;
 // A neighbouring texel lies on the same flat facet when the depth extrapolated through it misses
-// by no more than this share of the depth, or than this many steps of a 24-bit depth buffer; and
+// by no more than this share of the depth, or than this many steps of a 24-bit depth buffer (kept
+// as the floor in the modern look's 32-bit float, ADR 0082); and
 // past this share of the depth a pixel, a difference is a step between surfaces, not a slope.
 const LIGHT_FLAT: f32 = 1e-4;
 const LIGHT_FLAT_STEPS: f32 = 4.0 / 16777216.0;

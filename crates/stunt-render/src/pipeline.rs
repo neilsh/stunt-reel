@@ -147,6 +147,10 @@ impl PipelineKey {
 /// `Depth24Plus` buffer (ADR 0046's magnitude, its sign flipped by reversed depth;
 /// `docs/adr/0054-depth-is-reversed-and-infinite.md`).
 const DECAL_DEPTH_BIAS_CONSTANT: i32 = 2;
+/// [`DECAL_DEPTH_BIAS_CONSTANT`] in the modern look's `Depth32Float`, where a step is a fraction
+/// of the depth itself and two of them are a tenth of a millimetre at 1 km
+/// (`docs/adr/0082-the-modern-look-takes-32-bit-depth.md`).
+const MODERN_DECAL_DEPTH_BIAS_CONSTANT: i32 = 32;
 /// The `[I5]` decal pass's slope-scaled depth bias, toward the viewer: two pixels of the decal
 /// triangle's own depth gradient.
 const DECAL_DEPTH_BIAS_SLOPE_SCALE: f32 = 2.0;
@@ -616,6 +620,11 @@ impl RenderPipelines {
         ];
         let targets = color_targets(color_format, plane_format);
 
+        let decal_bias = if look == Look::Modern {
+            MODERN_DECAL_DEPTH_BIAS_CONSTANT
+        } else {
+            DECAL_DEPTH_BIAS_CONSTANT
+        };
         let base_depth_stencil = depth_stencil(
             depth_format,
             true,
@@ -636,7 +645,7 @@ impl RenderPipelines {
             false,
             wgpu::CompareFunction::GreaterEqual,
             wgpu::DepthBiasState {
-                constant: DECAL_DEPTH_BIAS_CONSTANT,
+                constant: decal_bias,
                 slope_scale: DECAL_DEPTH_BIAS_SLOPE_SCALE,
                 clamp: 0.0,
             },
@@ -762,7 +771,7 @@ impl RenderPipelines {
                     wgpu::DepthStencilState {
                         depth_write_enabled: Some(true),
                         bias: wgpu::DepthBiasState {
-                            constant: -DECAL_DEPTH_BIAS_CONSTANT,
+                            constant: -decal_bias,
                             slope_scale: -DECAL_DEPTH_BIAS_SLOPE_SCALE,
                             clamp: 0.0,
                         },

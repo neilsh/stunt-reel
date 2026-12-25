@@ -11,7 +11,7 @@ use stunt_core::contracts::{
 };
 use stunt_core::scene::{FilmScene, ViewCamera};
 use stunt_render::{
-    CameraController, DEFAULT_CLEAR_PALETTE_INDEX, LAYER_FIRST_ACTOR, LAYER_NONE, Offscreen,
+    CameraController, DEFAULT_CLEAR_PALETTE_INDEX, LAYER_FIRST_ACTOR, LAYER_NONE, Look, Offscreen,
     PageSink, PageSize, RenderError, RenderOptions, RenderedPage, SinkError,
 };
 
@@ -683,14 +683,22 @@ fn a_ground_decal_shows_over_the_terrain_it_lies_on() {
 #[test]
 fn a_ground_decal_a_kilometre_and_a_half_away_still_shows() {
     common::gpu_test(|| {
-        // Depth24Plus resolves about 27 cm at this range. The tile ties the terrain exactly, at a
+        // Depth24Plus resolves about 27 cm at this range; the modern look's float is far finer. The tile ties the terrain exactly, at a
         // grazing 2 degrees, so the bias must cover the quantisation: the tile shows as many
         // pixels over the terrain as it does alone.
-        for distance in [1000.0, 1500.0, 2000.0, 4000.0, 8000.0] {
+        for (look, distance) in [Look::Mode13h, Look::Modern]
+            .into_iter()
+            .flat_map(|look| [1000.0, 1500.0, 2000.0, 4000.0, 8000.0].map(|d| (look, d)))
+        {
             let counts = [0.0, -10_000.0].map(|terrain_y| {
                 let scene =
                     ground_scene(distance, distance / 10.0, distance / 2.0, None, terrain_y);
-                let mut test = common::gpu_or_skip(&scene)?;
+                let options = RenderOptions {
+                    look,
+                    ..RenderOptions::default()
+                };
+                let mut test =
+                    common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)?;
                 Some(pixels_of(&test.draw(&scene.frame(0.0)), TILE))
             });
             let [Some(over), Some(alone)] = counts else {
@@ -698,11 +706,11 @@ fn a_ground_decal_a_kilometre_and_a_half_away_still_shows() {
             };
             assert!(
                 alone > 100,
-                "tile alone too small to test at {distance} m: {alone}"
+                "{look:?}: tile alone too small to test at {distance} m: {alone}"
             );
             assert!(
                 over * 10 >= alone * 9,
-                "tile over the terrain at {distance} m: {over} of {alone} pixels"
+                "{look:?}: tile over the terrain at {distance} m: {over} of {alone} pixels"
             );
         }
     });

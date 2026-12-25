@@ -21,7 +21,7 @@ sidebar_label: "Render model: painter vs depth"
 
 Our renderer replaces the painting with a GPU depth buffer, by design: [`docs/SPEC.md`](../../../docs/SPEC.md) section 2.1 makes "CPU-side Painter's Algorithm / BSP polygon sorting" a non-goal.
 - It builds the world once per film (`crates/stunt-core/src/world/mod.rs`) and draws a sky pass, a world ground pass (`Always`, depth write) that paints the flat ground in walk order ([ADR 0045](../../../docs/adr/0045-flat-ground-is-painted-in-walk-order.md)), a base pass (`Greater`), a depth-only draw of the decals pushed away from the eye ([ADR 0080](../../../docs/adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)) and an `[I5]` decal pass (`GreaterEqual`, bias `2, 2.0`, no depth write; `crates/stunt-render/src/pipeline.rs`, [ADR 0046](../../../docs/adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md)).
-- Depth is reversed and infinite in `Depth24Plus`: `0.1 m / w` (the near plane is a sweep pick, not read from `PLAYONE`, whose polygon clipper has none; [`attribution.md` § 2](../surveys/attribution.md#2-current-breakdown)), 1 at the near plane and 0 at infinity, with no far plane ([ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md); `renderer/mod.rs`, `camera.rs`).
+- Depth is reversed and infinite in `Depth24Plus` (`Depth32Float` in the modern look, which is never scored; [ADR 0082](../../../docs/adr/0082-the-modern-look-takes-32-bit-depth.md)): `0.1 m / w` (the near plane is a sweep pick, not read from `PLAYONE`, whose polygon clipper has none; [`attribution.md` § 2](../surveys/attribution.md#2-current-breakdown)), 1 at the near plane and 0 at infinity, with no far plane ([ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md); `renderer/mod.rs`, `camera.rs`).
 - Polygons are flat at their palette index through the `[I3]` 256 × 32 lookup, with no lighting (`shaders/mode13h.wgsl`).
 - The exception is inside an actor's shape in the parity look: its triangles are painted in list order, each `OP_SORT` in facing order, against the depth drawn so far and writing none, then its depth is written ([ADR 0066](../../../docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md); `crates/stunt-render/src/paint.rs`).
 - Under the film's camera the parity look also paints actors over one another in the scenery walk's order, after the world, and the ground plane never hides one ([ADR 0081](../../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md); `crates/stunt-core/src/world/actor_walk.rs`).
@@ -114,7 +114,7 @@ Rejected ways to win the tie:
 Both are in [`world-scene-residuals.md`](../../playone-exe/world-scene-residuals.md) section 6.3.
 
 **Precision.**
-Depth `0.1 m / w` in `Depth24Plus` resolves about z² / (0.1 × 2²⁴): 5 cm at 300 m, 60 cm at 1 km, five times coarser than the 0.5 m near plane before it ([ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md)).
+In the scored look, depth `0.1 m / w` in `Depth24Plus` resolves about z² / (0.1 × 2²⁴): 5 cm at 300 m, 60 cm at 1 km, five times coarser than the 0.5 m near plane before it ([ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md)).
 The decal rules do not depend on it, because they make the surfaces coplanar and let the bias decide; a fixed geometric offset would (ruled out below).
 Renderer tests hold a snapped tile at 8 km.
 
