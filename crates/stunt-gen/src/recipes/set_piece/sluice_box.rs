@@ -130,13 +130,13 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     // The head and tail trestles: splayed square legs from under the floor to the ground.
     let trestles = [(0.08f32, f(0.08)), (0.74, f(0.74))];
     for &(z, top) in &trestles {
-        for (foot, hip) in [(0.03f32, 0.32f32), (0.97, 0.68)] {
+        for (foot, hip) in [(0.057f32, 0.32f32), (0.943, 0.68)] {
             m.try_add_solid(
                 budget,
                 beam(
                     b,
                     [hip, top - 0.02, z],
-                    [foot, 0.0, z],
+                    [foot, 0.026, z],
                     [0.0, 0.0, 1.0],
                     0.060,
                 ),
@@ -182,6 +182,20 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         water_c,
         Look::Flat,
     );
+    // The tail apron: a ramp board from the floor's tail end down to the ground, ahead of the
+    // fittings so a far row keeps its full length.
+    m.try_add_solid(
+        budget,
+        board(
+            b,
+            [0.17, 0.83],
+            [0.91, 1.0],
+            [f(0.91) - 0.05, f(0.91)],
+            [0.0, 0.05],
+        ),
+        floor_c,
+        Look::Flat,
+    );
     // Riffles: cross slats catching gold on the floor.
     let riffle_at = |i: u8| 0.28 + 0.58 * f32::from(i) / 6.0;
     for zc in [0, 3, 6, 1, 4, 2, 5].map(riffle_at) {
@@ -197,7 +211,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         m.try_add_solid(
             budget,
             crate::solid::rod(
-                b.point_at([x, 0.998, 0.002]),
+                b.point_at([x, 0.989, 0.004]),
                 b.point_at([x, 0.885, 0.218]),
                 0.016 * b.width(),
                 6,
@@ -247,20 +261,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    // The tail apron: a ramp board from the floor's tail end down to the ground, and the
-    // tailings mound under it.
-    m.try_add_solid(
-        budget,
-        board(
-            b,
-            [0.17, 0.83],
-            [0.91, 1.0],
-            [f(0.91) - 0.05, f(0.91)],
-            [0.0, 0.05],
-        ),
-        floor_c,
-        Look::Flat,
-    );
+    // The tailings mound under the apron.
     m.try_add_solid(
         budget,
         lofted(&[
