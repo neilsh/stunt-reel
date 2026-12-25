@@ -6,6 +6,7 @@
 )]
 
 use super::Cx;
+use crate::parts::mark::on_points;
 use crate::prelude::*;
 use crate::solid::{facet, facing};
 
@@ -42,14 +43,6 @@ fn profile(i: usize, ry: f32) -> [f32; 2] {
     }
 }
 
-/// Whether the share point `p` lies in the door triangle, grown a little.
-fn in_door(p: [f32; 2]) -> bool {
-    let [x, y] = p;
-    (0.0..=0.80).contains(&y)
-        && x > 0.5 - 0.19 * (1.0 - y / 0.80)
-        && x < 0.5 + 0.19 * (1.0 - y / 0.80)
-}
-
 /// A closed triangular prism between the share triangles at `za` and `zb`.
 fn door_prism(cx: Cx, mut tri: [[f32; 3]; 3], za: f32, zb: f32) -> Solid {
     let turn = (tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1])
@@ -69,8 +62,8 @@ fn door_prism(cx: Cx, mut tri: [[f32; 3]; 3], za: f32, zb: f32) -> Solid {
     solid
 }
 
-/// Adds one painted chunk of cloth triangles when the budget pays for it.
-fn add_chunk(m: &mut Model, budget: &mut Budget, cx: Cx, tris: &[Tri]) {
+/// Adds one painted chunk of cloth triangles when the budget pays for it, and says whether it did.
+fn add_chunk(m: &mut Model, budget: &mut Budget, cx: Cx, tris: &[Tri]) -> bool {
     let (mut solid, mut colours) = (Solid::default(), Vec::new());
     for tri in tris {
         let ring: Vec<[f32; 3]> = tri.pts.iter().map(|&s| cx.p(s[0], s[1], s[2])).collect();
@@ -87,11 +80,11 @@ fn add_chunk(m: &mut Model, budget: &mut Budget, cx: Cx, tris: &[Tri]) {
         }
     }
     if colours.is_empty() {
-        return;
+        return false;
     }
     let mut child = Model::new();
     child.add_painted(solid, colours, Look::Flat);
-    m.try_add(budget, child);
+    m.try_add(budget, child)
 }
 
 /// Adds `solid` in `colour` when the budget pays for it.
@@ -219,11 +212,13 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
                 let p = if edge {
                     [x, y, zend]
                 } else {
-                    let mut disp = rng.range(-0.030, 0.028);
-                    if front && in_door([x, y]) {
-                        disp = -0.035;
-                    }
-                    let z = (zend + disp).clamp(0.001, 0.999);
+                    let disp = rng.range(-0.030, 0.028);
+                    // The front gable stays flat, to take the painted doorway.
+                    let z = if front {
+                        zend
+                    } else {
+                        (zend + disp).clamp(0.001, 0.999)
+                    };
                     [
                         (x + rng.range(-0.035, 0.035)).clamp(0.004, 0.996),
                         (y + rng.range(-0.035, 0.035)).clamp(0.004, 0.996),
@@ -283,34 +278,24 @@ pub(super) fn build(cx: Cx, guys: bool, site: &Site, budget: &mut Budget, m: &mu
     // End panels first, so a small budget already spans the whole box.
     let chunks: Vec<&[Tri]> = tris.chunks(28).collect();
     let split = chunks.len().min(2);
+    let mut has_ends = true;
     for chunk in &chunks[..split] {
-        add_chunk(m, budget, cx, chunk);
+        has_ends &= add_chunk(m, budget, cx, chunk);
     }
-    // Dark doorway proud of the front gable, with two folded-back flaps.
-    let door_z = if guys { z1 + 0.035 } else { 0.999 };
-    let door_tri = [
-        [0.33, 0.0, door_z],
-        [0.67, 0.0, door_z],
-        [0.5, 0.74, door_z],
-    ];
-    add(
-        m,
-        budget,
-        door_prism(cx, door_tri, door_z, door_z - 0.022),
-        swatch::BLACK,
-    );
+    // Black doorway painted on the front gable, with two folded-back flaps.
+    let door_tri = [[0.33, 0.0, z1], [0.67, 0.0, z1], [0.5, 0.74, z1]];
+    if has_ends {
+        let ring = door_tri.map(|[x, y, z]| cx.p(x, y, z));
+        let reach = 0.003 * cx.b.size()[2];
+        on_points(&ring, [0.0, 0.0, 1.0], reach, swatch::BLACK).lay(m, budget);
+    }
     let mut flaps = Solid::default();
-    let flap_front = (door_z + 0.006).min(0.998);
+    let flap_front = (z1 + 0.006).min(0.998);
     for (base_x, outer_x) in [(0.33f32, 0.18f32), (0.67, 0.82)] {
-        let apex = [0.5, 0.74, door_z];
-        let base = [base_x, 0.0, door_z];
-        let outer = [outer_x, 0.04, (door_z + 0.045).min(0.999)];
-        flaps.append(door_prism(
-            cx,
-            [apex, base, outer],
-            flap_front,
-            door_z - 0.008,
-        ));
+        let apex = [0.5, 0.74, z1];
+        let base = [base_x, 0.0, z1];
+        let outer = [outer_x, 0.04, (z1 + 0.045).min(0.999)];
+        flaps.append(door_prism(cx, [apex, base, outer], flap_front, z1 - 0.008));
     }
     add(m, budget, flaps, swatch::SAND.darker(0.15));
     if guys {

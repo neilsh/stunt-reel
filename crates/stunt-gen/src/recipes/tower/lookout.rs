@@ -50,7 +50,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
 
     // 1. Four slightly splayed legs.
     let mut legs_solid = Solid::default();
-    for (foot, head) in legs(0.0).into_iter().zip(legs(LEG_TOP)) {
+    // A leaning leg's end is square to it, so it starts a little up to stay above the floor.
+    for (foot, head) in legs(0.001).into_iter().zip(legs(LEG_TOP)) {
         legs_solid.append(bar(foot, head, width * 0.028));
     }
     add(m, budget, legs_solid, swatch::DARK_WOOD);
