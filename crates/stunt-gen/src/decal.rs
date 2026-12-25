@@ -335,15 +335,11 @@ fn merged(polys: &[&[[f32; 2]]]) -> Vec<Vec<[f32; 2]>> {
     }
 }
 
-/// The signed area of the polygon `p`, positive when counter-clockwise.
+/// Twice the signed area over two of the polygon `p`.
 fn signed_area(p: &[[f32; 2]]) -> f32 {
-    // Measured from the first corner: from the origin, rounding swamps a small mark far out.
-    let Some(&o) = p.first() else {
-        return 0.0;
-    };
     p.iter()
         .zip(p.iter().cycle().skip(1))
-        .map(|(a, b)| (a[0] - o[0]) * (b[1] - o[1]) - (b[0] - o[0]) * (a[1] - o[1]))
+        .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
         .sum::<f32>()
         / 2.0
 }
@@ -517,7 +513,10 @@ fn shade_as_under(
     // Every base triangle in this plane that shares some area with the decal.
     let drop = dominant(normal);
     let flat = |t: [[f32; 3]; 3]| t.map(|p| [p[(drop + 1) % 3], p[(drop + 2) % 3]]);
-    let own = counter_clockwise(&flat(corners));
+    // For areas, measured from the mark's first corner: from the origin, rounding swamps a
+    // small mark's area far out.
+    let about = |t: [[f32; 3]; 3]| flat(t.map(|p| [0, 1, 2].map(|a| p[a] - corners[0][a])));
+    let own = counter_clockwise(&about(corners));
     let beneath: Vec<usize> = (0..facing.len())
         .filter(|&i| {
             let (Some(&(t, _)), Some(&n)) = (mesh.triangles.get(i), facing.get(i)) else {
@@ -527,7 +526,8 @@ fn shade_as_under(
                 && corners
                     .iter()
                     .all(|c| dot(n, [0, 1, 2].map(|a| c[a] - t[0][a])).abs() <= 1e-4 * size)
-                && area(&clip_convex(own.clone(), &counter_clockwise(&flat(t)))) > 1e-3 * area(&own)
+                && area(&clip_convex(own.clone(), &counter_clockwise(&about(t))))
+                    > 1e-3 * area(&own)
         })
         .collect();
     debug_assert!(!beneath.is_empty(), "no face under a decal at {middle:?}");

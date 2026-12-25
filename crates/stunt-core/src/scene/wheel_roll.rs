@@ -256,6 +256,15 @@ mod tests {
         assert_eq!(r.word(3, 50.0), 0);
     }
 
+    /// A tick read directly is the tick read after every tick before it.
+    #[test]
+    fn sampling_a_tick_directly_equals_sampling_up_to_it() {
+        let path = [(0, [0.0; 3]), (50, [0.0, 0.0, 1.0]), (90, [0.0, 0.0, -2.0])];
+        let played = rolls(X, &path);
+        let words: Vec<u16> = (0..=70u8).map(|t| played.word(3, f32::from(t))).collect();
+        assert_eq!(words.last(), Some(&rolls(X, &path).word(3, 70.0)));
+    }
+
     /// Posed by the word, the point of the wheel on the ground stays where it was.
     #[test]
     fn the_contact_point_stands_still() {
