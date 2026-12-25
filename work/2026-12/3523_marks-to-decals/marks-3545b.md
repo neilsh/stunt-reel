@@ -21,8 +21,9 @@
 | `coit_tower` | no mark changed | |
 | `la_coliseum` | arcade piers and arches | raised: relief |
 | `devils_tower` | no mark | |
-| `bulldog_cafe` | mouth, nose, eyes, glints, ear insides and door arches | painted |
+| `bulldog_cafe` | eyes, glints, ear insides and door arches | painted |
 | `bulldog_cafe` | muzzle, ears and pipe | raised: parts that stand off the body |
+| `bulldog_cafe` | mouth and nose | raised: each runs across parts at different depths |
 | `randys_donuts` | glazed front, mullions and takeaway window | painted |
 | `randys_donuts` | brown roof slab | raised: a slab edge |
 | `moai` | eye sockets | painted |

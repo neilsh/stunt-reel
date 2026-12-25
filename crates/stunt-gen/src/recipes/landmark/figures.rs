@@ -58,16 +58,13 @@ pub(super) fn add_front(
 
 /// The ring of an arched doorway `w` wide and `h` high, its foot's middle at `(x, y)`: a
 /// rectangle under an arch that rises over the upper 0.45 of its height.
-fn arch_ring(x: f32, y: f32, w: f32, h: f32) -> [[f32; 2]; 7] {
+fn arch_ring(x: f32, y: f32, w: f32, h: f32) -> [[f32; 2]; 5] {
     let (half, spring) = (0.5 * w, 0.55 * h);
-    let (c, s) = (std::f32::consts::FRAC_1_SQRT_2, h - spring);
     [
         [x - half, y],
         [x + half, y],
         [x + half, y + spring],
-        [x + half * c, y + spring + s * c],
         [x, y + h],
-        [x - half * c, y + spring + s * c],
         [x - half, y + spring],
     ]
 }
@@ -158,10 +155,10 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.694, 0.485, 0.975],
         coat.lighter(0.15),
     );
+    // The thin mouth line with its drooping corners, and the nose: raised, since the line
+    // runs across the muzzle and the face behind it, and the nose stands over the muzzle's top.
     if muzzle {
-        // The thin mouth line with its drooping corners, painted across the muzzle and the face
-        // behind it, one convex piece at a time.
-        let mouth: [[f32; 2]; 16] = [
+        let mouth = [
             [0.294, 0.361],
             [0.365, 0.412],
             [0.494, 0.433],
@@ -179,26 +176,14 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.341, 0.258],
             [0.294, 0.258],
         ];
-        // Each piece joins an edge of the upper line to the edge of the lower line facing it.
-        for [p, q, r, s] in [
-            [0, 1, 12, 13],
-            [1, 2, 11, 12],
-            [2, 3, 10, 11],
-            [3, 4, 9, 10],
-            [4, 5, 8, 9],
-            [5, 6, 7, 8],
-            [15, 0, 13, 14],
-        ] {
-            let ring = [p, q, r, s].map(|i| mouth.get(i).copied().unwrap_or_default());
-            mark(b, On::Front(0.975), 0.14, &ring, swatch::GLASS).lay(m, budget);
-        }
+        add_front(m, budget, b, &mouth, [0.975, 0.985], swatch::GLASS);
         let nose = [
             [0.424, 0.515],
             [0.635, 0.515],
             [0.588, 0.433],
             [0.471, 0.433],
         ];
-        mark(b, On::Front(0.975), 0.05, &nose, swatch::BLACK).lay(m, budget);
+        add_front(m, budget, b, &nose, [0.985, 0.997], swatch::BLACK);
     }
     if face {
         // The ringed square eyes and their glints.
