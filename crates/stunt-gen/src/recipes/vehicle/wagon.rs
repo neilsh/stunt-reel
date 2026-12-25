@@ -5,8 +5,11 @@ use super::{
     tapered_piece,
 };
 use crate::parts::body::cab;
+use stunt_core::sod::ROLL_OPERAND;
+
+use crate::model::Joint;
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{Wheel, axle};
+use crate::parts::wheel::Wheel;
 use crate::prelude::*;
 use crate::solid::{Caps, Solid, facing, rod};
 
@@ -158,8 +161,22 @@ fn spoked_wheel(cx: &Cx, x: f32, z: f32, radius: f32) -> Model {
     }
     let mut model = Model::new();
     model.add(rim, swatch::TYRE, Look::Flat);
-    model.add(spokes, swatch::DARK_WOOD, Look::Flat);
+    turn_spokes(&mut model, c, spokes);
     model
+}
+
+/// Adds `spokes` to `wheel`, turning about its centre `c` inside the still rim, whose flat sides
+/// would make it bob. They are paler than the rim and body so that the turning shows.
+fn turn_spokes(wheel: &mut Model, c: [f32; 3], spokes: Solid) {
+    let mut turning = Model::new();
+    turning.add(spokes, swatch::WOOD, Look::Flat);
+    let joint = Joint {
+        pivot: c,
+        axis: [1.0, 0.0, 0.0],
+        operand: ROLL_OPERAND,
+    };
+    let added = wheel.add_joint(joint, turning).map(|_| ());
+    debug_assert!(added.is_ok(), "a wagon wheel's joint: {added:?}");
 }
 
 /// A thin board through `ring`, seen from both sides: `out` is the way its near face looks.
@@ -275,7 +292,7 @@ fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
     let mut model = Model::new();
     model.add(tread, swatch::TYRE, Look::Flat);
     model.add(sides, dark, Look::Flat);
-    model.add(spokes, dark, Look::Flat);
+    turn_spokes(&mut model, ctr, spokes);
     model
 }
 
@@ -663,7 +680,7 @@ pub(super) fn street_sweeper(cx: &Cx) -> Vec<Model> {
     let narrow = cx.at([0.10, 0.90], [0.0, 1.0], [0.0, 1.0]);
     let wheel = Wheel::for_detail(0.14 * cx.b.height(), 0.12 * narrow.width(), 0.5, cx.detail);
     for z in [0.20, 0.70] {
-        pieces.push(axle(narrow, z, wheel, swatch::TYRE, trim));
+        pieces.push(cx.road_axle(narrow, z, wheel, trim));
     }
     // The broom roller between the axles.
     let [_, height, length] = cx.b.size();

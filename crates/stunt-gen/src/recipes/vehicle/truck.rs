@@ -7,7 +7,7 @@ use super::{
 use crate::parts::body::{Section, body, cab};
 use crate::parts::mark::{On, rect};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{Wheel, axle, wheel};
+use crate::parts::wheel::Wheel;
 use crate::prelude::*;
 use crate::solid::{SideShading, Solid, dot, facet, facing, unit};
 use crate::space::FaceFrame;
@@ -64,7 +64,7 @@ pub(super) fn tow_truck(cx: &Cx) -> Vec<Model> {
 
     let wheel = cx.wheel(0.17, 0.14, 0.4);
     for z in [0.20, 0.80] {
-        pieces.push(axle(cx.b, z, wheel, swatch::TYRE, swatch::CHROME));
+        pieces.push(cx.road_axle(cx.b, z, wheel, swatch::CHROME));
     }
 
     pieces.push(tapered_piece(
@@ -155,7 +155,7 @@ fn tanker(cx: &Cx) -> Vec<Model> {
     ];
     let wheel = cx.wheel(0.18, 0.16, 0.42);
     for z in [0.115, 0.255, 0.85] {
-        pieces.push(axle(cx.b, z, wheel, swatch::TYRE, swatch::GREY));
+        pieces.push(cx.road_axle(cx.b, z, wheel, swatch::GREY));
     }
     for z in [0.19, 0.40] {
         pieces.push(tank(&[[z, 1.0], [z + 0.015, 1.0]], 1.02, swatch::GREY));
@@ -295,13 +295,7 @@ fn tipper(cx: &Cx) -> Vec<Model> {
         ),
     ];
     for z in [0.16, 0.84] {
-        pieces.push(axle(
-            cx.b,
-            z,
-            cx.wheel(0.30, 0.30, 0.5),
-            swatch::TYRE,
-            swatch::OCHRE,
-        ));
+        pieces.push(cx.road_axle(cx.b, z, cx.wheel(0.30, 0.30, 0.5), swatch::OCHRE));
     }
     let heap = |at: f32, y1: f32, top: f32| Section {
         at,
@@ -752,13 +746,7 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
     }
 
     for z in axles {
-        pieces.push(axle(
-            cx.b,
-            z,
-            cx.wheel(0.18, 0.16, 0.42),
-            swatch::TYRE,
-            swatch::CHROME,
-        ));
+        pieces.push(cx.road_axle(cx.b, z, cx.wheel(0.18, 0.16, 0.42), swatch::CHROME));
     }
 
     // The trim is the load: canvas or a mixer drum.
@@ -1094,13 +1082,7 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
     let axle_height = tyre.drop() / cx.b.height();
     for z in [0.305, 0.525, 0.83] {
         for (x, outer) in [(0.09, Side::W), (0.91, Side::E)] {
-            pieces.push(wheel(
-                cx.pt(x, axle_height, z),
-                tyre,
-                outer,
-                swatch::TYRE,
-                swatch::CHROME,
-            ));
+            pieces.push(cx.road_wheel(cx.pt(x, axle_height, z), tyre, outer, swatch::CHROME));
         }
     }
     for z in [0.225, 0.33, 0.435, 0.54] {
@@ -1222,13 +1204,7 @@ pub(super) fn semi(cx: &Cx) -> Vec<Model> {
         box_piece(cx, [0.20, 0.80], [0.24, 0.30], [0.70, 0.77], swatch::GREY),
     ];
     for z in [0.16, 0.28, 0.69, 0.83] {
-        pieces.push(axle(
-            cx.b,
-            z,
-            cx.wheel(0.17, 0.15, 0.42),
-            swatch::TYRE,
-            swatch::CHROME,
-        ));
+        pieces.push(cx.road_axle(cx.b, z, cx.wheel(0.17, 0.15, 0.42), swatch::CHROME));
     }
     cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     pieces.push(lamps_at(cx, [0.24, 0.35], 0.05));
@@ -1247,7 +1223,7 @@ pub(super) fn monster_truck(cx: &Cx) -> Vec<Model> {
         wheel.sides = 10;
     }
     for z in [0.22, 0.78] {
-        pieces.push(axle(cx.b, z, wheel, swatch::TYRE, swatch::CHROME));
+        pieces.push(cx.road_axle(cx.b, z, wheel, swatch::CHROME));
     }
 
     pieces.push(box_piece(

@@ -1,8 +1,8 @@
 //! Military vessels and carriers.
 
 use super::common::{
-    at, cut_ring, face_frame, has, knob, lofted, painted_box, rods_piece, sec, share_box, single,
-    taper_piece, together, trim_colour,
+    at, box_piece, cut_ring, decked, face_frame, has, knob, lofted, painted_box, rods_piece, sec,
+    share_box, single, taper_piece, together, trim_colour,
 };
 use super::{Feature, Params};
 use crate::parts::bands::Patch;
@@ -24,11 +24,12 @@ pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
         sec(0.92, 0.028, 0.167, 0.25, 0.18, 0.64, 0.70),
         sec(1.0, 0.236, 0.236, 0.236, 0.0, 0.0, 0.0),
     ];
-    let mut marked = body::body(b, &hull, paint);
+    let deck = 0.2361;
+    let mut marked = body::body(b, &decked(&hull, deck), paint);
     mark(
         b,
-        On::Top(0.229),
-        0.015,
+        On::Top(deck),
+        0.004,
         &rect([0.06, 0.94], [0.03, 0.78]),
         trim_colour(p, paint).darker(0.2),
     )
@@ -94,8 +95,8 @@ pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     ));
     built.try_add(budget, turrets);
     if has(p, Feature::Rails) {
-        let left = [at(b, 0.06, 0.222, 0.05), at(b, 0.06, 0.222, 0.85)];
-        let right = [at(b, 0.94, 0.222, 0.05), at(b, 0.94, 0.222, 0.85)];
+        let left = [at(b, 0.06, deck, 0.05), at(b, 0.06, deck, 0.85)];
+        let right = [at(b, 0.94, deck, 0.05), at(b, 0.94, deck, 0.85)];
         let spec = Railing::new(0.167 * b.height());
         let mut rails = railing::railing(Path::new(&left), spec, swatch::GREY);
         rails.push(railing::railing(Path::new(&right), spec, swatch::GREY));
@@ -106,8 +107,8 @@ pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     built.try_add(budget, lamp);
 }
 
-/// The warship's height shares. A ship with a main mast ends at the mast's top, a low one at
-/// its funnel or pole.
+/// The warship's height shares, one set for each thing a ship can end at: its mast, funnel or pole.
+/// Films stand props on the decks, so they keep these heights.
 struct Heights {
     /// Bottom edge, belt and top edge of each hull section, stern first.
     hull: [[f32; 3]; 4],
@@ -117,10 +118,14 @@ struct Heights {
     house: [f32; 3],
     /// The fore gun's foot, roof and barrel.
     gun: [f32; 3],
+    /// The top of the raised foredeck.
+    foredeck: f32,
+    /// The top of the helicopter pad.
+    pad: f32,
 }
 
-/// [`Heights`] with a `tall_mast`, `lattice_mast` or `tower_mast`.
-const MASTED: Heights = Heights {
+/// [`Heights`] with a `tall_mast` or `tower_mast`.
+const TALL: Heights = Heights {
     hull: [
         [0.052, 0.134, 0.258],
         [0.0, 0.103, 0.247],
@@ -130,10 +135,27 @@ const MASTED: Heights = Heights {
     deck: [0.263, 0.031],
     house: [0.247, 0.402, 0.464],
     gun: [0.175, 0.258, 0.227],
+    foredeck: 0.2928,
+    pad: 0.2887,
 };
 
-/// [`Heights`] of a stepped or plain ship.
-const LOW: Heights = Heights {
+/// [`Heights`] with a `lattice_mast`.
+const LATTICE: Heights = Heights {
+    hull: [
+        [0.054, 0.1403, 0.2698],
+        [0.0, 0.1079, 0.259],
+        [0.0108, 0.1295, 0.2806],
+        [0.0971, 0.1835, 0.2914],
+    ],
+    deck: [0.2752, 0.033],
+    house: [0.259, 0.4209, 0.4856],
+    gun: [0.1835, 0.2698, 0.2374],
+    foredeck: 0.3065,
+    pad: 0.3022,
+};
+
+/// [`Heights`] of a `stepped` ship.
+const STEPPED: Heights = Heights {
     hull: [
         [0.068, 0.178, 0.342],
         [0.0, 0.137, 0.329],
@@ -143,18 +165,48 @@ const LOW: Heights = Heights {
     deck: [0.349, 0.041],
     house: [0.329, 0.534, 0.616],
     gun: [0.233, 0.342, 0.301],
+    foredeck: 0.389,
+    pad: 0.3836,
+};
+
+/// [`Heights`] of a ship with one plain pole.
+const PLAIN: Heights = Heights {
+    hull: [
+        [0.0704, 0.1831, 0.3521],
+        [0.0, 0.1408, 0.338],
+        [0.0141, 0.169, 0.3662],
+        [0.1268, 0.2394, 0.3803],
+    ],
+    deck: [0.3592, 0.042],
+    house: [0.338, 0.5493, 0.6338],
+    gun: [0.2394, 0.3521, 0.3099],
+    foredeck: 0.4,
+    pad: 0.3944,
 };
 
 /// A frigate with a stepped bridge, mast, fore gun and aft helideck marking.
 pub(super) fn warship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
     let paint = p.paint.colour();
-    let masted = [Feature::TallMast, Feature::LatticeMast, Feature::TowerMast]
-        .iter()
-        .any(|&f| has(p, f));
-    let heights = if masted { MASTED } else { LOW };
+    let lattice = has(p, Feature::LatticeMast);
+    let masted = lattice || has(p, Feature::TallMast) || has(p, Feature::TowerMast);
+    let heights = if lattice {
+        LATTICE
+    } else if masted {
+        TALL
+    } else if has(p, Feature::Stepped) {
+        STEPPED
+    } else {
+        PLAIN
+    };
+    // A named deck colour is a deck laid on the hull.
+    let planks = match (p.trim, masted) {
+        (None, _) => 0.0,
+        (Some(_), true) => 0.0041,
+        (Some(_), false) => 0.0055,
+    };
     let [s0, s1, s2, s3] = heights.hull;
     let section = |at: f32, [y0, belt, y1]: [f32; 3], [bottom, shoulder, top]: [f32; 3]| {
-        sec(at, y0, belt, y1, bottom, shoulder, top)
+        sec(at, y0, belt, y1 + planks, bottom, shoulder, top)
     };
     let hull = [
         section(0.0, s0, [0.18, 0.66, 0.82]),
@@ -202,9 +254,20 @@ pub(super) fn warship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     masts(p, b, budget, built);
     if masted {
         let slope = [0.14, 0.14, 0.10, 0.10];
+        let shelter = if lattice { 0.3777 } else { 0.361 };
         built.try_add(
             budget,
-            taper_piece(b, 0.28, 0.72, 0.247, 0.361, 0.27, 0.43, slope, swatch::GREY),
+            taper_piece(
+                b,
+                0.28,
+                0.72,
+                foot,
+                shelter,
+                0.27,
+                0.43,
+                slope,
+                swatch::GREY,
+            ),
         );
     }
     let [low, high, bore] = heights.gun;
@@ -225,9 +288,32 @@ pub(super) fn warship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
         paint,
     ));
     built.try_add(budget, guns);
+    if has(p, Feature::Helideck) {
+        let (rim, centre) = (swatch::BLACK, swatch::RED.lighter(0.5));
+        let mut pad = box_piece(b, 0.22, 0.78, low, heights.pad, 0.12, 0.30, rim);
+        for (x, z, colour) in [
+            ([0.25, 0.75], [0.15, 0.27], centre),
+            ([0.30, 0.70], [0.18, 0.24], rim),
+        ] {
+            mark(b, On::Top(heights.pad), 0.004, &rect(x, z), colour)
+                .lay(&mut pad, &mut Budget(u32::MAX));
+        }
+        built.try_add(budget, pad);
+    }
+    if has(p, Feature::Foredeck) {
+        let plan = [
+            [0.14, 0.66],
+            [0.86, 0.66],
+            [0.78, 0.84],
+            [0.5, 0.93],
+            [0.22, 0.84],
+        ];
+        let colour = swatch::NAVY_GREY.darker(0.2);
+        built.try_add(budget, slab(b, &plan, low, heights.foredeck, colour));
+    }
 }
 
-/// The warship's flat marks on its hull's top: a named deck colour, the helideck and the foredeck.
+/// A named deck colour, flat on the warship's hull's top.
 fn mark_decks(p: &Params, b: Box3, [level, reach]: [f32; 2], hull: &mut Model) {
     let mut lay = |ring: &[[f32; 2]], colour: Colour| {
         mark(b, On::Top(level), reach, ring, colour).lay(hull, &mut Budget(u32::MAX));
@@ -247,22 +333,6 @@ fn mark_decks(p: &Params, b: Box3, [level, reach]: [f32; 2], hull: &mut Model) {
             ];
             lay(&ring, trim_colour(p, swatch::GREY));
         }
-    }
-    if has(p, Feature::Helideck) {
-        let (rim, centre) = (swatch::BLACK, swatch::RED.lighter(0.5));
-        lay(&rect([0.22, 0.78], [0.12, 0.30]), rim);
-        lay(&rect([0.25, 0.75], [0.15, 0.27]), centre);
-        lay(&rect([0.30, 0.70], [0.18, 0.24]), rim);
-    }
-    if has(p, Feature::Foredeck) {
-        let ring = [
-            [0.14, 0.66],
-            [0.86, 0.66],
-            [0.78, 0.84],
-            [0.5, 0.93],
-            [0.22, 0.84],
-        ];
-        lay(&ring, swatch::NAVY_GREY.darker(0.2));
     }
 }
 
@@ -373,12 +443,12 @@ fn masts(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
     } else if has(p, Feature::LatticeMast) {
         built.try_add(
             budget,
-            lattice_mast(b, [0.28, 0.72, 0.52, 0.62], 0.443, 0.927),
+            lattice_mast(b, [0.28, 0.72, 0.52, 0.62], 0.464, 0.928),
         );
         if has(p, Feature::SecondMast) {
             built.try_add(
                 budget,
-                lattice_mast(b, [0.35, 0.65, 0.32, 0.40], 0.175, 0.608),
+                lattice_mast(b, [0.35, 0.65, 0.32, 0.40], 0.1835, 0.6367),
             );
         }
     } else if has(p, Feature::TowerMast) {
@@ -415,8 +485,8 @@ fn masts(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
 struct PatrolHeights {
     /// Bottom edge, belt and top edge of each hull section, stern first.
     hull: [[f32; 3]; 4],
-    /// The level the deck's colour is laid from, and how far it reaches to the sloping hull top.
-    deck: [f32; 2],
+    /// The main deck.
+    deck: f32,
     /// The cabin's foot, in the hull, and its roof.
     cabin: [f32; 2],
     /// The cabin window's foot and head, as shares of the cabin's height.
@@ -431,7 +501,7 @@ const ARMED: PatrolHeights = PatrolHeights {
         [0.05, 0.35, 0.55],
         [0.3, 0.45, 0.6],
     ],
-    deck: [0.525, 0.06],
+    deck: 0.55,
     cabin: [0.5, 1.0],
     window: [0.46, 0.75],
 };
@@ -444,7 +514,7 @@ const BUOYED: PatrolHeights = PatrolHeights {
         [0.043, 0.299, 0.469],
         [0.256, 0.384, 0.512],
     ],
-    deck: [0.448, 0.05],
+    deck: 0.46,
     cabin: [0.426, 0.853],
     window: [0.46, 0.75],
 };
@@ -467,12 +537,11 @@ pub(super) fn patrol_boat(p: &Params, b: Box3, budget: &mut Budget, built: &mut 
         section(0.90, s2, [0.20, 0.70, 0.74]),
         section(1.0, s3, [0.0, 0.0, 0.0]),
     ];
-    let mut marked = body::body(b, &hull, paint);
-    let [level, reach] = heights.deck;
+    let mut marked = body::body(b, &decked(&hull, heights.deck), paint);
     mark(
         b,
-        On::Top(level),
-        reach,
+        On::Top(heights.deck),
+        0.004,
         &rect([0.10, 0.90], [0.05, 0.92]),
         trim_colour(p, swatch::GREEN),
     )

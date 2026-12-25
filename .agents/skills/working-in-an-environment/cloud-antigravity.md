@@ -21,7 +21,7 @@ Image uploads with `gh --attach` through `agy-plugin-proxy` are untested here; c
 
 Renders run on the canonical Ubuntu 24.04 lavapipe (`mesa-vulkan-drivers` `25.2.8-0ubuntu0.24.04.5` with `libllvm20` `1:20.1.2-0ubuntu1~24.04.3`), reporting `"llvmpipe (LLVM 20.1.2, 256 bits)"` — the same adapter string and package CI and Claude cloud pin (`#806`, observed 2026-12-01).
 `mise run parity`, sweeps and `expected/lavapipe.toml` repins cannot run here until the current `captures` archive pinned in `manifests/cloud-assets.toml` is synced to Google Drive (the adapter string and exact package versions are verified); until then they go to a Claude cloud session or `local-windows` WSL, following [`cloud.md` § Rendering](cloud.md#rendering).
-On 2 vCPUs, `modern::a_wide_page_widens_the_viewer_looks_view_and_keeps_its_middle` in `mise run test-gpu` takes about 80 s in an unoptimized debug build, past the 60 s default watchdog; `--antigravity` sets `STUNT_GPU_TEST_DEADLINE_S=180` in `~/.bashrc` so `mise run test-gpu` and `mise run check` pass without overriding it.
+On 2 vCPUs, `modern_page::a_wide_page_widens_the_viewer_looks_view_and_keeps_its_middle` in `mise run test-gpu` takes about 80 s in an unoptimized debug build, past the 60 s default watchdog; `--antigravity` sets `STUNT_GPU_TEST_DEADLINE_S=180` in `~/.bashrc` so `mise run test-gpu` and `mise run check` pass without overriding it.
 
 ## Handing work to local-windows
 

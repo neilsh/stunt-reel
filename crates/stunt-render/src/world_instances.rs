@@ -156,7 +156,7 @@ impl PropBatches {
     /// Lists each sun map's casters, `matrices` taking the instances' space to each map's clip
     /// space, near to far, and `bounds` holding each mesh's box.
     ///
-    /// Each map lies inside the next one (`camera.rs`), so a copy a map rejects is in no
+    /// Each map lies inside the next one (`camera/modern.rs`), so a copy a map rejects is in no
     /// nearer map either.
     fn cull_casters(&mut self, bounds: &[Option<NodeBounds>], matrices: &[Mat4; SUN_CASCADES]) {
         self.casters.iter_mut().for_each(Vec::clear);
