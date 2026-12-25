@@ -573,8 +573,6 @@ mod tests {
     /// `SodVertex::flags` bit 1, a two-sided polygon (`SodVertex::flags`).
     const TWO_SIDED: u8 = 0x02;
 
-    /// `0xD11D` fills a disc's rows and spans exactly, so a disc, decal or not, gets no
-    /// outline; a filled polygon beside it still does.
     #[test]
     fn a_polygon_marked_crisp_is_not_outlined() {
         let mut vertex: SodVertex = bytemuck::Zeroable::zeroed();
@@ -583,6 +581,8 @@ mod tests {
         assert!(!outlines(&vertex));
     }
 
+    /// `0xD11D` fills a disc's rows and spans exactly, so a disc, decal or not, gets no
+    /// outline; a filled polygon beside it still does.
     #[test]
     fn a_disc_is_not_outlined() {
         for decal in [false, true] {

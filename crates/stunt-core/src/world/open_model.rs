@@ -2698,6 +2698,45 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_crisp_material_marks_its_face_for_no_outline() {
+        let mut mesh = OpenModelMesh {
+            triangles: vec![
+                ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 15),
+                ([[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]], 15),
+            ],
+            ..OpenModelMesh::default()
+        };
+        let crisp = EmissiveMaterial {
+            crisp: true,
+            ..EmissiveMaterial::default()
+        };
+        assert!(mesh.set_material(1, crisp));
+        let p = PropOpenModel {
+            id: 7,
+            min: [0.0; 3],
+            max: [1.0; 3],
+            class: PropClass::Building,
+            solid: false,
+            pass_through: false,
+            hide_inside: None,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh: Some(mesh),
+            colour: None,
+            dressing: None,
+            scatter: None,
+        };
+        let flags: Vec<u8> = open_model_shape(&p)
+            .vertices
+            .iter()
+            .map(|v| v.flags & VERTEX_FLAG_NO_OUTLINE)
+            .collect();
+        let n = VERTEX_FLAG_NO_OUTLINE;
+        assert_eq!(flags, [0, 0, 0, n, n, n]);
+    }
+
     /// A prop plane's spinner and blades turn on the propeller word about the box's nose axis,
     /// and a mesh's main and tail rotor joints keep their axes and pivots inside the box.
     #[test]

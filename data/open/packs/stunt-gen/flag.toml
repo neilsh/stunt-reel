@@ -1,5 +1,8 @@
 # Cloth flags on poles (#3447): a folded two-faced cloth, patterns and colours chosen by eye from the
 # prop sheet; a far row repeats its near row and seed.
+# A far row's small budget leaves pieces out: 0x0707 and 0x072F draw a plain cloth, 0x0732 no stars
+# or folds, 0x0706 and 0x072E no folds, 0x070C and 0x0717 no stepped foot; 0x0706 and 0x070C no finial.
+# Every near row draws whole (`only_the_listed_flag_rows_lose_pieces_to_their_budget`).
 
 [[recipe]]
 id = 0x0701                    # far version of 0x0708

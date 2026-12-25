@@ -65,7 +65,7 @@ pub enum Sheen {
     Paint,
 }
 
-/// What the modern look adds to or draws on a face; no other look reads it (`[I3]`).
+/// What the modern look adds to or draws on a face; no other look reads it (`[I3]`), except `crisp`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct EmissiveMaterial {

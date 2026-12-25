@@ -46,7 +46,7 @@ pub enum Pattern {
     Chevron,
     /// A rhombus with a disc inside.
     Diamond,
-    /// A plain field with a canton cross and fly diamonds.
+    /// A plain field with a small union canton, two fly stars and a large one below.
     Ensign,
     /// A triangular pennant.
     Pennant,
@@ -631,11 +631,11 @@ fn partition(pattern: Pattern, colours: &[Paint], aspect: f32, include_detail: b
     let marks: Vec<Piece> = match (pattern, colours.get(2)) {
         (Pattern::StarsStripes, Some(&star)) if include_detail => stars(star, aspect).collect(),
         (Pattern::Ensign, Some(&paint)) if include_detail => {
-            // Three small fly stars and a large one under the canton.
-            [(0.75, 0.72), (0.66, 0.3), (0.86, 0.4)]
+            // Two small fly stars and a large one under the canton, left of the first fold.
+            [(0.75, 0.75), (0.75, 0.3)]
                 .map(|(cu, cv)| diamond(cu, cv, 0.035, 0.055))
                 .into_iter()
-                .chain(star(0.25, 0.25, 0.14, aspect))
+                .chain(star(0.2, 0.25, 0.14, aspect))
                 .map(|poly| Piece {
                     poly,
                     colour: paint,
@@ -1166,6 +1166,28 @@ mod tests {
         out.sort_by_key(|c| c.0);
         out.dedup();
         out
+    }
+
+    #[test]
+    fn every_committed_flag_fills_its_box() {
+        // One case per distinct `params` in the committed rows; far rows repeat them.
+        let pack = include_str!("../../../../data/open/packs/stunt-gen/flag.toml");
+        let mut rows: Vec<&'static str> = pack
+            .lines()
+            .filter_map(|line| line.strip_prefix("params = "))
+            .collect();
+        rows.sort_unstable();
+        rows.dedup();
+        let cases: Vec<_> = rows.iter().map(|&row| recipe_case(row, row)).collect();
+        check_recipe::<Flag>(
+            &cases,
+            &[(16, 2), (88, 0)],
+            CheckOpts {
+                fit: Flag::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
     }
 
     #[test]

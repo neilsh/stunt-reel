@@ -1761,10 +1761,16 @@ mod tests {
     #[test]
     fn the_chequered_pylon_row_fills_its_box() {
         check_recipe::<Pole>(
-            &[recipe_case(
-                "chequered-pylon",
-                r#"{ kind = "chequered_pylon", colours = ["dark_red", "black"] }"#,
-            )],
+            &[
+                recipe_case(
+                    "chequered-pylon",
+                    r#"{ kind = "chequered_pylon", colours = ["dark_red", "black"] }"#,
+                ),
+                recipe_case(
+                    "chequered-pylon-white",
+                    r#"{ kind = "chequered_pylon", colours = ["white", "black"] }"#,
+                ),
+            ],
             &[(48, 0)],
             CheckOpts {
                 fit: Pole::FIT,
