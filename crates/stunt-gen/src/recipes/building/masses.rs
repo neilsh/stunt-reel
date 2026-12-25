@@ -99,6 +99,7 @@ const fn awning_hang() -> f32 {
 /// One box mass.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
+#[expect(clippy::struct_excessive_bools, reason = "one switch per thing drawn")]
 pub struct Mass {
     /// Its plan rectangle, `[x0, z0, x1, z1]` fractions of the box.
     #[serde(rename = "box")]
@@ -181,6 +182,9 @@ pub struct Mass {
     /// colours are marked as grass and sand, and any other colour as paving; set by designs, never by a row.
     #[serde(skip)]
     pub open_ground: bool,
+    /// Lies on a ground slab, so draws no underside; set by designs, never by a row.
+    #[serde(skip)]
+    pub on_slab: bool,
 }
 
 /// What a building row says.
@@ -362,7 +366,7 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
     };
     let [w, h, l] = bounds.size();
     let mut out = Model::new();
-    for mass in &p.masses {
+    for (mass, hair) in p.masses.iter().zip(hairs(&p.masses, [w, h, l])) {
         if mass.open_ground {
             let alone = BuildingParams {
                 masses: vec![Mass {
@@ -389,6 +393,13 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
             .slice_fraction(Axis::X, fx0..fx1)
             .slice_fraction(Axis::Z, fz0..fz1)
             .rect_xz();
+        let [west, south, east, north] = hair;
+        rect = [
+            rect[0] + west,
+            rect[1] + south,
+            rect[2] - east,
+            rect[3] - north,
+        ];
         // The mass validator allows a small tolerance above normalized height 1.0.
         let (mut y0, mut top) = (mass.y0 * h, (mass.y0 + mass.h) * h);
         // Battlements stand inside the mass's height, on a flat roof; a mass standing on one
@@ -463,7 +474,10 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                 glazing = WindowMode::Grid;
             } else if let (Some(ink), true) = (win, d.windows && !mass.blank) {
                 let panes = if d.panes {
-                    (fw / PANE_PITCH).round().clamp(1.0, 10.0)
+                    // Nudged up past a tie in the rounding, so a stand-back cannot drop a pane.
+                    ((fw + 2.0 * hair.iter().sum::<f32>()) / PANE_PITCH)
+                        .round()
+                        .clamp(1.0, 10.0)
                 } else {
                     0.0
                 };
@@ -534,7 +548,7 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                 a.stripes,
             ));
         }
-        if y0 > 0.0 {
+        if y0 > 0.0 && !mass.on_slab {
             let ring3: Vec<[f32; 3]> = ring.iter().map(|q| [q[0], y0, q[1]]).collect();
             out.add(fan(&ring3, [0.0, -1.0, 0.0]), wall.darker(0.2), Look::Flat);
         }
@@ -565,6 +579,55 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
             for s in merlons(rect, top, merlon_top) {
                 out.add(s, wall.darker(0.1), Look::Flat);
             }
+        }
+    }
+    out
+}
+
+/// How far one wall stands back from another it would share a plane with, in metres.
+const HAIR: f32 = 1e-3;
+
+/// How far to draw each mass's `[x0, z0, x1, z1]` sides inside its rectangle, in a box of
+/// `size`, so no two masses have walls in one place: of two that would, the one with a door,
+/// sign, emblem or awning keeps the plane, else the later one.
+/// A mass on battlements also stands in on every side.
+fn hairs(masses: &[Mass], [w, h, l]: [f32; 3]) -> Vec<[f32; 4]> {
+    let scale = [w, l, w, l];
+    let meet =
+        |a0: f32, a1: f32, b0: f32, b1: f32, size: f32| (a1.min(b1) - a0.max(b0)) * size > HAIR;
+    let fronted =
+        |m: &Mass| m.door.is_some() || m.sign.is_some() || m.emblem.is_some() || m.awning.is_some();
+    // Those that keep their planes first.
+    let mut order: Vec<(usize, &Mass)> = masses.iter().enumerate().rev().collect();
+    order.sort_by_key(|(_, m)| !fronted(m));
+    let mut out = vec![[0.0; 4]; masses.len()];
+    let mut placed: Vec<(&Mass, [f32; 4])> = Vec::new();
+    for (i, a) in order.into_iter().filter(|(_, m)| !m.open_ground) {
+        // A mass on battlements stands inside them all round: a merlon may end where it does.
+        let merloned = masses
+            .iter()
+            .any(|b| b.crenel && ((b.y0 + b.h - a.y0) * h).abs() < HAIR);
+        let mut hair = [if merloned { HAIR } else { 0.0 }; 4];
+        for (side, inset) in hair.iter_mut().enumerate() {
+            let across = 1 - side % 2;
+            for (b, held) in &placed {
+                if ((a.rect[side] - b.rect[side]) * scale[side]).abs() < HAIR
+                    && meet(
+                        a.rect[across],
+                        a.rect[across + 2],
+                        b.rect[across],
+                        b.rect[across + 2],
+                        scale[across],
+                    )
+                    && meet(a.y0, a.y0 + a.h, b.y0, b.y0 + b.h, h)
+                {
+                    *inset = f32::max(*inset, held[side] + HAIR);
+                }
+            }
+        }
+        placed.push((a, hair));
+        if let Some(slot) = out.get_mut(i) {
+            *slot = hair;
         }
     }
     out
@@ -1087,6 +1150,28 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn walls_in_one_place_are_drawn_a_hair_apart() {
+        let at = |rect: [f32; 4]| Mass {
+            rect,
+            h: 1.0,
+            ..Mass::default()
+        };
+        // Two houses that overlap by a tenth, sharing their front and back, and one apart.
+        let masses = [
+            at([0.0, 0.0, 0.4, 1.0]),
+            at([0.3, 0.0, 0.7, 1.0]),
+            at([0.8, 0.0, 1.0, 1.0]),
+        ];
+        let held = hairs(&masses, [10.0, 3.0, 8.0]);
+        assert_eq!(held, [[0.0, HAIR, 0.0, HAIR], [0.0; 4], [0.0; 4]]);
+        // A door keeps its wall.
+        let mut masses = masses;
+        masses[0].door = Some(swatch::GLASS);
+        let held = hairs(&masses, [10.0, 3.0, 8.0]);
+        assert_eq!(held, [[0.0; 4], [0.0, HAIR, 0.0, HAIR], [0.0; 4]]);
     }
 
     #[test]
