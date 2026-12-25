@@ -293,6 +293,12 @@ yaw = 0
 params = { kind = "patches", layout = "dark_shoulder" }
 
 [[recipe]]
+id = 0x04C3
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "apron", plan = "stands" }
+
+[[recipe]]
 id = 0x04CF                    # the airport's road loop between two airfield ends (#2950)
 recipe = "flat_tile"
 yaw = 0
@@ -303,6 +309,12 @@ id = 0x04D2                    # the airport's road loop (#2950)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "road_loop" }
+
+[[recipe]]
+id = 0x04DC
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "parallel_runways" }
 
 [[recipe]]
 id = 0x04E4
@@ -987,6 +999,12 @@ id = 0x06DC
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"] }
+
+[[recipe]]
+id = 0x0742
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "designator_26" }
 
 [[recipe]]
 id = 0x0792

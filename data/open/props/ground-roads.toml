@@ -71,7 +71,6 @@ generator = "flat:apron:tiedown:64x44:5"
 
 [[prop]]
 id = 0x04C3
-generator = "flat:apron:stands:48x80:2"
 
 [[prop]]
 id = 0x04D5
@@ -87,7 +86,6 @@ generator = "flat:air:grey@0-48,0-11:grey@0-7,0-48:grey@18-30,0-48:grey@41-48,0-
 
 [[prop]]
 id = 0x04DC
-generator = "flat:air:grey@0-6,0-48:grey@42-48,0-48:runway@8-19,0-48:runway@29-40,0-48"
 
 [[prop]]
 id = 0x04DD
@@ -234,7 +232,6 @@ id = 0x06DC
 
 [[prop]]
 id = 0x0742
-generator = "flat:air:paint@t26/2/0-48,0-48"
 
 [[prop]]
 id = 0x0743

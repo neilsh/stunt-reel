@@ -13,5 +13,7 @@
 [todo]
 0x02FC = "#3453 redraws the near rows it replaces"
 0x02FD = "#3453 redraws the near rows it replaces"
+0x04BF = "#3452 redraws it with flat_tile"
+0x04D1 = "#3452 redraws it with flat_tile"
 0x06C7 = "#3453 redraws it and its near rows"
 0x07C5 = "#3451 redraws it with flat_tile"

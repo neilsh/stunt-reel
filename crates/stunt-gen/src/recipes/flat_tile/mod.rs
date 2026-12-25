@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use crate::prelude::*;
 
+mod airfield;
 mod bands;
 mod curve;
 mod link;
@@ -17,6 +18,7 @@ mod patches;
 mod plan;
 mod road;
 
+pub use airfield::Plan;
 pub use bands::{Band, BandColour};
 pub use curve::Curve;
 pub use link::Mouth;
@@ -61,6 +63,10 @@ pub enum Kind {
     Patches,
     /// A far view in thin lines: a broken diamond with thin arms.
     Roundabout,
+    /// An airfield tile: parallel runways or a runway designator.
+    Airfield,
+    /// An apron tile: the stands apron.
+    Apron,
 }
 
 /// Extras of a flat tile.
@@ -122,6 +128,9 @@ pub struct Params {
     /// Which layout a `patches` tile draws.
     #[serde(default)]
     pub layout: Option<Layout>,
+    /// Which layout an `airfield` or `apron` tile draws.
+    #[serde(default)]
+    pub plan: Option<Plan>,
 }
 
 impl Recipe for FlatTile {
@@ -235,6 +244,11 @@ impl Recipe for FlatTile {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
             }
+            Kind::Airfield | Kind::Apron => {
+                if let Some(plan) = p.plan {
+                    m.push(airfield::paint(bounds, plan));
+                }
+            }
         }
         m.push(c.into_model());
         m.ground_swatches()
@@ -265,6 +279,9 @@ impl Recipe for FlatTile {
         if p.kind != Kind::Patches && p.layout.is_some() {
             return refuse("layout belongs to the patches kind");
         }
+        if !matches!(p.kind, Kind::Airfield | Kind::Apron) && p.plan.is_some() {
+            return refuse("plan belongs to the airfield and apron kinds");
+        }
         if p.dash_count.is_some() && !(p.kind == Kind::Road && has(Feature::Dashes)) {
             return refuse("dash_count belongs to a dashes road");
         }
@@ -289,6 +306,9 @@ impl Recipe for FlatTile {
                 refuse("a curve takes lines and mirror only")
             }
             Kind::Patches if p.layout.is_none() => refuse("a patches tile names its layout"),
+            Kind::Airfield | Kind::Apron if p.plan.is_none() => {
+                refuse("an airfield or apron tile names its plan")
+            }
             Kind::Roundabout if p.features != [Feature::Lines] => {
                 refuse("a roundabout names lines for now")
             }
@@ -654,6 +674,7 @@ mod tests {
             style: None,
             curve: None,
             layout: None,
+            plan: None,
         }
     }
 

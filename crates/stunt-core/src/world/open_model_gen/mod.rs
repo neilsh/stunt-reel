@@ -34,6 +34,7 @@ mod stadium;
 use super::open_model::{OpenModelMesh, crease_normals};
 use super::open_model_plane::{Paint, shade};
 use crate::contracts::shape::{EmissiveMaterial, GroundKind};
+pub use flat_plan::{GLYPHS, Glyph};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
@@ -166,7 +167,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:fill:sage",
     "flat:fill:dirt",
     "flat:fill:moss",
-    "flat:apron:stands:48x80:2",
     "flat:apron:tiedown:64x44:5",
     "flat:spur:24x128:35-:none:grey@160-320",
     "flat:spur:24x128:20+:none:grey@118-272",
@@ -204,14 +204,12 @@ pub const GENERATORS: &[&str] = &[
     "flat:air:grey@0-6,0-48:grey@42-48,0-48:apron@6-8,0-5:runway@8-19,0-48:runway@29-40,0-48",
     "flat:air:grey@0-6,0-48:grey@42-48,0-48:apron@6-8,44-48:grey@14,38-34,20~7:runway@8-19,0-48:runway@29-40,0-48",
     "flat:air:grey@0-6,0-48:grey@42-48,0-48:grey@8-40,0-4:grey@19,10-29,30~4:grey@29,10-19,30~4:grey@8-19,0-48:keys@8-19,18-22:grey@29-40,0-48:keys@29-40,18-22",
-    "flat:air:grey@0-6,0-48:grey@42-48,0-48:runway@8-19,0-48:runway@29-40,0-48",
     "flat:air:grey@0-7,0-48:grey@41-48,0-48:runway@18-30,0-48",
     "flat:air:grey@2-4,0-5:grey@2-48,1-4:grey@2-48,6-8:grey@2-4,41-48:grey@2-48,43-46:apron@34-48,10-41:roof@45-48,20-29:roof@28-36,19-30:pale@v37,16,2,2:pale@v44,16,2,2:pale@v37,35,2,2:pale@v44,35,2,2:field@40-43,20-22:field@40-43,28-30:slate@v41,25,2,2:olive@v2,24,2,8",
     "flat:air:grey@20-23,1-8:grey@20-48,8-12:grey@25-28,8-46:grey@28-48,38-40:roof@15-20,0-7:roof@20-25,41-48:roof@28-33,41-48:runway@0-48,14-23",
     "flat:air:grey@23-26,4-48:grey@0-22,15-19:grey@0-19,38-42:grey@0-25,46-48:grey@17-19,38-48:roof@25-31,0-14:runway@0-48,22-31",
     "flat:air:grey@25-34,0-48:grey@0-41,44-48:grey@37-48,35-39:grey@37-41,39-48",
     "flat:air:khaki@v42,10,6,12:khaki@v42,38,6,12:grey@39-45,0-48:apron@0-48,22-23:apron@0-48,25-26",
-    "flat:air:paint@t26/2/0-48,0-48",
     "flat:air:paint@t8.L/3/0-48,0-48",
     "flat:air:paint@t8.R/3/0-48,0-48",
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
@@ -893,7 +891,6 @@ mod tests {
         // Each name with the palette indices of its faces that stay unmarked.
         let paved: &[(&str, &[u8])] = &[
             ("flat:fill:grey", &[]),
-            ("flat:apron:stands:48x80:2", &[63, 84]),
             (
                 "flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:\
                  grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:\

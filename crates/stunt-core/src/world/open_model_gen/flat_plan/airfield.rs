@@ -5,19 +5,13 @@
 //! Markings are sized in metres, so each name carries its box's `<width>x<length>` in metres,
 //! `x` across and `z` along, and lines keep their width whatever the tile's proportions.
 
-use super::{ASPHALT, CONCRETE, Canvas, MARKING, Paint, SLAB_CONCRETE, YELLOW, colour, flat_paint};
+use super::{ASPHALT, Canvas, MARKING, Paint, YELLOW, colour, flat_paint};
 
-/// The joints between concrete slabs, a little darker.
-const JOINT: Paint = CONCRETE;
 /// The windsock's base, the palette's nearest to orange (as the markers' flags).
 const ORANGE: Paint = flat_paint(80);
 
 /// Width of a painted line, in metres.
 const LINE: f32 = 0.6;
-/// Width of a slab joint, in metres.
-const JOINT_WIDTH: f32 = 0.2;
-/// Side of a concrete slab, in metres.
-const SLAB: f32 = 8.0;
 /// A dash and its gap in a holding position's dashed lines, in metres.
 const DASH_PERIOD: f32 = 2.5;
 
@@ -93,74 +87,15 @@ impl Size {
 
 /// An apron of `kind` on a `size` tile, `count` places a row:
 ///
-/// - `stands`: concrete slabs, with `count` aircraft stands off each `z` end, where the tile
-///   meets a taxiway: a yellow lead-in line ending in a stop bar, white lines between stands,
-///   and a white-lined service road along the middle.
 /// - `tiedown`: asphalt parking, white edge lines along both long sides, a yellow taxilane down
 ///   the middle and two rows of `count` yellow tie-down tees facing it.
 pub(super) fn apron(kind: &str, size: &str, count: &str) -> Option<Canvas> {
     let size = Size::parse(size)?;
     let count: u8 = count.parse().ok().filter(|&n| n > 0)?;
     match kind {
-        "stands" => Some(stands(size, count)),
         "tiedown" => Some(tiedown(size, count)),
         _ => None,
     }
-}
-
-/// The `stands` apron of [`apron`].
-fn stands(size: Size, count: u8) -> Canvas {
-    let Size { w, l } = size;
-    let mut canvas = Canvas::filled(SLAB_CONCRETE);
-    for k in 1..slabs(w) {
-        size.along_z(
-            &mut canvas,
-            f32::from(k) * SLAB,
-            (0.0, l),
-            JOINT_WIDTH,
-            JOINT,
-        );
-    }
-    for k in 1..slabs(l) {
-        size.along_x(
-            &mut canvas,
-            f32::from(k) * SLAB,
-            (0.0, w),
-            JOINT_WIDTH,
-            JOINT,
-        );
-    }
-    let pitch = w / f32::from(count);
-    // A stand runs this far in from the taxiway, its stop bar at the end.
-    let depth = (l * 0.5 - 8.0).max(l * 0.25);
-    for (edge, inward) in [(0.0, 1.0), (l, -1.0)] {
-        let (from, to) = (edge + inward, edge + inward * depth);
-        let span = (from.min(to), from.max(to));
-        for i in 0..count {
-            let centre = pitch * (f32::from(i) + 0.5);
-            size.along_z(&mut canvas, centre, span, LINE, YELLOW);
-            size.along_x(&mut canvas, to, (centre - 2.5, centre + 2.5), 1.0, YELLOW);
-            // Half of the white line between stands lies on each side of the seam, so tiles
-            // laid side by side join it.
-            let boundary = pitch * f32::from(i);
-            size.rect(
-                &mut canvas,
-                [boundary, span.0],
-                [boundary + LINE / 2.0, span.1],
-                MARKING,
-            );
-            size.rect(
-                &mut canvas,
-                [boundary + pitch - LINE / 2.0, span.0],
-                [boundary + pitch, span.1],
-                MARKING,
-            );
-        }
-    }
-    for side in [-1.0, 1.0] {
-        size.along_x(&mut canvas, l * 0.5 + side * 4.0, (0.0, w), LINE, MARKING);
-    }
-    canvas
 }
 
 /// The `tiedown` apron of [`apron`].
@@ -181,13 +116,6 @@ fn tiedown(size: Size, count: u8) -> Canvas {
         }
     }
     canvas
-}
-
-/// Whole slabs of [`SLAB`] metres in `metres`, at least one.
-fn slabs(metres: f32) -> u8 {
-    (1..u8::MAX)
-        .find(|&count| f32::from(count) * SLAB + SLAB * 0.5 >= metres)
-        .unwrap_or(u8::MAX)
 }
 
 /// Dashes of a holding position's dashed line, one each [`DASH_PERIOD`] metres, across `metres`.
