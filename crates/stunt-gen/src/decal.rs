@@ -148,6 +148,11 @@ impl Model {
         true
     }
 
+    /// Whether a face lies under `ring` within `reach` of `frame`, so a decal there would lay.
+    pub(crate) fn takes_decal(&self, frame: &FaceFrame, reach: f32, ring: &[[f32; 2]]) -> bool {
+        !self.hits(frame, reach, ring).is_empty()
+    }
+
     /// The base faces `ring` overlaps within `reach` of `frame`.
     fn hits(&self, frame: &FaceFrame, reach: f32, ring: &[[f32; 2]]) -> Vec<Hit> {
         let normal = unit(frame.normal());
