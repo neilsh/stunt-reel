@@ -21,7 +21,6 @@ solid = true
 [[prop]]
 id = 0x3D06
 solid = true
-generator = "prop:bar-sign"
 
 [[prop]]
 id = 0x3D07
@@ -34,7 +33,6 @@ solid = true
 [[prop]]
 id = 0x3D09
 solid = true
-generator = "billboard:brown:grey:2:lines-gold"
 
 [[prop]]
 id = 0x3D0A
@@ -51,7 +49,6 @@ solid = true
 [[prop]]
 id = 0x3D0D
 solid = true
-generator = "marker:bullseye"
 
 [[prop]]
 id = 0x3D0E
@@ -72,7 +69,6 @@ solid = true
 [[prop]]
 id = 0x3D12
 solid = true
-generator = "prop:hung-sign:board"
 
 [[prop]]
 id = 0x3D13
@@ -81,12 +77,10 @@ solid = true
 [[prop]]
 id = 0x3D14
 solid = true
-generator = "prop:hung-sign:banner"
 
 [[prop]]
 id = 0x3D15
 solid = true
-generator = "marker:billboard:logo"
 
 [[prop]]
 id = 0x3D16
@@ -107,7 +101,6 @@ solid = true
 [[prop]]
 id = 0x3D1A
 solid = true
-generator = "prop:rx"
 
 [[prop]]
 id = 0x3D1B
@@ -209,7 +202,6 @@ solid = true
 [[prop]]
 id = 0x3D33
 solid = true
-generator = "marker:panel"
 
 [[prop]]
 id = 0x3D34
@@ -250,22 +242,18 @@ solid = true
 [[prop]]
 id = 0x3D3D
 solid = true
-generator = "blade:green:blue"
 
 [[prop]]
 id = 0x3D3E
 solid = true
-generator = "blade:dark:orange"
 
 [[prop]]
 id = 0x3D3F
 solid = true
-generator = "blade:red:tan"
 
 [[prop]]
 id = 0x3D40
 solid = true
-generator = "blade:red:tan:wedge"
 
 [[prop]]
 id = 0x3D41
@@ -310,7 +298,6 @@ solid = true
 [[prop]]
 id = 0x3D4B
 solid = true
-generator = "marker:hand:point"
 
 [[prop]]
 id = 0x3D4C
@@ -347,37 +334,30 @@ solid = true
 [[prop]]
 id = 0x3D54
 solid = true
-generator = "marker:target"
 
 [[prop]]
 id = 0x3D55
 solid = true
-generator = "marker:hand:thumb"
 
 [[prop]]
 id = 0x3D56
 solid = true
-generator = "marker:totem"
 
 [[prop]]
 id = 0x3D57
 solid = true
-generator = "marker:totem:sage"
 
 [[prop]]
 id = 0x3D58
 solid = true
-generator = "marker:totem:dark-sage"
 
 [[prop]]
 id = 0x3D59
 solid = true
-generator = "marker:totem:red"
 
 [[prop]]
 id = 0x3D5A
 solid = true
-generator = "prop:board:toxic"
 
 [[prop]]
 id = 0x3D5B
@@ -402,14 +382,11 @@ solid = true
 [[prop]]
 id = 0x3D60
 solid = true
-generator = "marker:hand:point"
 
 [[prop]]
 id = 0x3D61
 solid = true
-generator = "marker:hand:point-left"
 
 [[prop]]
 id = 0x3D62
 solid = true
-generator = "marker:hand:point-left"
