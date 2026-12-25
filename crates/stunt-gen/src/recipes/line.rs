@@ -57,6 +57,7 @@ pub struct Params {
 
 /// The height, as a share of the box, at which a leaning pole leg or guy stands, so that the
 /// lowest corner of its slanted end is on the floor.
+/// The thinner guy stands a few millimetres above it, inside its anchor.
 const FOOT: f32 = 0.00288;
 /// [`FOOT`] for a power span's legs, which lean a little less.
 const SPAN_FOOT: f32 = 0.00273;
@@ -1058,6 +1059,29 @@ mod tests {
         assert!(timber.iter().all(|c| c[2] < -47.0), "pole at low z");
         let wire = corners_in(&mesh, WIRE);
         assert!(wire.iter().any(|c| c[2] > 47.0), "cables reach the far end");
+    }
+
+    /// A span's crossarm and its wires reach the two ends of its box, where the next pole and
+    /// the span before it stand.
+    #[test]
+    fn a_power_span_reaches_both_ends_of_its_box() {
+        for (size, long) in [([96.0, 12.0, 4.0], 0), ([4.0, 12.0, 96.0], 2)] {
+            let mesh = build(SPAN_ROW, size);
+            let half = 0.5 * size[long];
+            let low = corners_in(&mesh, CROSSARM)
+                .iter()
+                .map(|c| c[long])
+                .fold(f32::INFINITY, f32::min);
+            let high = corners_in(&mesh, WIRE)
+                .iter()
+                .map(|c| c[long])
+                .fold(f32::NEG_INFINITY, f32::max);
+            assert!((low + half).abs() <= 0.001, "{size:?}: crossarm at {low}");
+            assert!(
+                (high - half).abs() <= 0.001,
+                "{size:?}: wires end at {high}"
+            );
+        }
     }
 
     /// Poles stand at both ends and evenly between, along the longer side.

@@ -219,6 +219,9 @@ const HEAP: [([f32; 2], f32, f32, f32); 3] = [
     ([0.967, 0.061], 0.045, 0.211, 0.2),
 ];
 
+/// The share of its height at which a rubble ridge's facets are judged flat enough for moss.
+const MOSS_SLOPE: f32 = 0.622;
+
 /// One faceted rubble ridge lofted through `stations`, each facet its own shade of rock and a
 /// few upper ones mossed.
 fn add_ridge<const N: usize>(
@@ -259,7 +262,10 @@ fn add_ridge<const N: usize>(
     let shades = [swatch::ROCK, ROCK_SHADE, ROCK_LIGHT, ROCK_DARK];
     let mut child = Model::new();
     for (index, &face) in ridge.faces.iter().enumerate() {
-        let normal = facet(ridge.corners(face));
+        // Moss goes by the slope of a ridge `MOSS_SLOPE` as tall, so that a facet's colour
+        // does not turn on how high the box makes the rubble.
+        let [x, y, z] = facet(ridge.corners(face));
+        let normal = [x, y / MOSS_SLOPE, z];
         let up = normal[1] / dot(normal, normal).sqrt().max(f32::EPSILON);
         let colour = if up > 0.5 && (index * 7) % 11 < 2 {
             swatch::OLIVE_DRAB
@@ -788,7 +794,9 @@ fn pier_light(b: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, RecipeCase, RowSite, check_recipe, check_rows, materials_in};
+    use crate::testing::{
+        CheckOpts, RecipeCase, RowSite, check_recipe, check_rows, corners_in, materials_in,
+    };
     use stunt_core::world::OpenModelMesh;
 
     /// The model of `kind` in `size` before it is settled into its box.
@@ -911,7 +919,7 @@ mod tests {
                     toml: r#"{ kind = "pier", bollards = true }"#,
                     flat: false,
                 },
-                &[([12.0, 1.5, 16.0], (38, 6)), ([6.0, 1.5, 4.0], (26, 24))],
+                &[([12.0, 1.5, 16.0], (8, 24)), ([6.0, 1.5, 4.0], (26, 24))],
             ),
         ];
         check_rows::<Harbour>(
@@ -950,9 +958,18 @@ mod tests {
                 (2, 2),
                 "{size:?}: {low:?} {high:?}"
             );
+            let built = mesh(Kind::Pier, size);
+            for end in [-0.5, 0.5].map(|s| s * size[2]) {
+                assert!(
+                    corners_in(&built, swatch::CONCRETE)
+                        .iter()
+                        .any(|c| (c[2] - end).abs() <= 0.001),
+                    "{size:?}: the deck misses its box's end at {end}"
+                );
+            }
             for (from, to) in low.iter().zip(&high) {
                 assert!(
-                    (from + step - to).abs() < 0.05,
+                    (from + step - to).abs() <= 0.001,
                     "{size:?}: {low:?} {high:?}"
                 );
             }
