@@ -83,9 +83,8 @@ pub(super) fn apply(b: &mut BuildingParams, ground: Ground, f: Frame, r: &mut Rn
                     0.0,
                     1.0 - dw,
                 );
-                b.masses.push(ground_mass(
+                b.masses.push(raised_mass(
                     f.rect([du, 0.0, du + dw, v0]),
-                    SLAB + PROUD,
                     pick(r, &[ROAD, ASPHALT]),
                 ));
             }
@@ -100,11 +99,8 @@ pub(super) fn apply(b: &mut BuildingParams, ground: Ground, f: Frame, r: &mut Rn
                 };
                 let pv = grid(r, 0.1, 0.9 - pw);
                 if left.max(right) >= pw + 2.0 * STEP {
-                    b.masses.push(ground_mass(
-                        f.rect([pu, pv, pu + pw, pv + pw]),
-                        SLAB + PROUD,
-                        DIRT,
-                    ));
+                    b.masses
+                        .push(raised_mass(f.rect([pu, pv, pu + pw, pv + pw]), DIRT));
                 }
             }
             _ => {}
@@ -151,6 +147,15 @@ pub(super) fn fit_plan(m: &mut Mass, [x0, z0, x1, z1]: [f32; 4]) {
     let (nx0, nx1) = span(a0, a1, x0, x1);
     let (nz0, nz1) = span(b0, b1, z0, z1);
     m.rect = [nx0, nz0, nx1, nz1];
+}
+
+/// A drive or a dirt patch over `rect`, lying on the slab so their sides never share a place.
+fn raised_mass(rect: [f32; 4], colour: Colour) -> Mass {
+    Mass {
+        y0: SLAB,
+        on_slab: true,
+        ..ground_mass(rect, PROUD, colour)
+    }
 }
 
 /// A flat ground mass over `rect`, `h` tall, all in `colour`, with no windows.
