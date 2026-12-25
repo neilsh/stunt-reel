@@ -307,14 +307,12 @@ fn end_wall(out: &mut Model, p: &Placed, fine: bool) {
         Look::Flat,
     );
     if fine {
-        for t in [[0.14, 0.17]] {
-            let (lo, hi) = corners(p, [0.251, 0.349], [0.006, 0.064], t);
-            out.add(
-                Solid::cylinder(1.0, 1.0, 5).fit(lo, hi),
-                swatch::DARK_WOOD.darker(0.3),
-                Look::Flat,
-            );
-        }
+        let (lo, hi) = corners(p, [0.251, 0.349], [0.006, 0.064], [0.14, 0.17]);
+        out.add(
+            Solid::cylinder(1.0, 1.0, 5).fit(lo, hi),
+            swatch::DARK_WOOD.darker(0.3),
+            Look::Flat,
+        );
     }
     // The thin sides, carrying the plinth line round the corner.
     for side in [Face::Low, Face::High] {
