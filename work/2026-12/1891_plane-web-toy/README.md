@@ -2,7 +2,7 @@
 title: "Web toy: edit and preview plane stand-ins in the browser (wasm)"
 started: 2026-12-06
 issue: 1891
-outcome: ""
+outcome: "the web plane toy is on the research site (#1895, #1897)"
 ---
 
 # Web toy: edit and preview plane stand-ins in the browser (wasm)
