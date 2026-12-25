@@ -105,6 +105,8 @@ params = { kind = "footbridge" }
 
 Build the model in its box's orientation, at `yaw` 0 or 2, with a strict long axis.
 [`data/open/rules/square-meshes.toml`](../../data/open/rules/square-meshes.toml) lists only generated-pack generators and may only shrink, and a recipe row is never listed there.
+A pack gate fails on a new or larger visible overlap of two faces of different colours in one plane: [`stunt_gen_overlaps.rs`](../../crates/stunt-scene/src/packs/stunt_gen_overlaps.rs) states the rule and what it cannot find.
+[`data/open/rules/coplanar-overlaps.toml`](../../data/open/rules/coplanar-overlaps.toml) lists the rows that did when the gate was added, and may only shrink: a redraw that fixes a listed row takes its line off.
 A recipe mesh whose horizontal sides tie (within 0.05% of the longer, in a box at least 1.5:1) passes both axis gates, so its long axis is checked on the sheet alone: give it a strict long axis ([orientation](../open-models/orientation.md)).
 Check one id on the sheet before writing the others.
 
@@ -191,7 +193,7 @@ Delete a legacy generator only in the family-sized PR that replaces its last con
 - [ ] Author the replacement `[[recipe]]` rows in `data/open/packs/stunt-gen/<recipe>.toml` in final box orientation (`yaw` 0 or 2), never relying on odd legacy `yaw` values.
 - [ ] Verify `dress` and `split` behaviour both when `stunt-gen` wins and when `generated` wins, including scene shapes that stand on a mesh face.
 - [ ] Verify the default order, `stunt-gen` alone, `generated` alone and every affected alternate order (`kenney` before `generated` where `split` rows are involved).
-- [ ] Run the pack gates (`stunt_gen_gates`, `axis_gates`), the open-model shape tests and the affected `data/open/props/*.toml`, `data/open/rules/*.toml` and `data/open/rules/far-twins/*.toml` checks.
+- [ ] Run the pack gates (`stunt_gen_gates`, `stunt_gen_overlaps`, `axis_gates`), the open-model shape tests and the affected `data/open/props/*.toml`, `data/open/rules/*.toml` and `data/open/rules/far-twins/*.toml` checks.
 - [ ] Check odd `yaw` rows and orientation-sensitive props against the replacement rows in final orientation.
 - [ ] Remove the dispatcher entry, the name from `GENERATORS` and the other generator-name tables (`LETTER_NAMES`), its `square-meshes.toml` line and any tie-gate allowlist row in the same PR; leave no dead entry.
 - [ ] Generate the prop sheet, the open-model stills and film frames, and record the per-row blind grades and waivers.
