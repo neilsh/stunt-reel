@@ -152,7 +152,7 @@ fn overlap(a: &Face, b: &Face) -> Option<(f64, Point)> {
 fn visible_overlap(mesh: &OpenModelMesh, directions: &[Point]) -> f64 {
     let mut all = Vec::new();
     let mut faces = Vec::new();
-    let first_decal = mesh.triangles.len() - mesh.decals as usize;
+    let first_decal = mesh.triangles.len() - mesh.decals;
     for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
         let corners = corners.map(|p| p.map(f64::from));
         all.push(corners);
