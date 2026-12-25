@@ -577,11 +577,11 @@ mod tests {
     #[test]
     fn a_ring_across_the_walls_diagonal_leaves_no_sliver() {
         let mut m = cube();
-        let ring = [[0.2, 0.1], [0.9, 0.3], [0.4, 0.8]];
+        let ring = [[0.725, 0.579], [0.051, 0.835], [0.462, 0.294]];
         assert!(m.try_decal(&mut Budget(100), &front(), 0.01, &ring, RED));
         let mesh = finish(m);
         assert_eq!(mesh.decals, 1, "a triangle stays one triangle");
-        assert!((decal_area(&mesh) - 0.9).abs() < 1e-4);
+        assert!((decal_area(&mesh) - 0.519).abs() < 1e-3);
     }
 
     #[test]

@@ -217,7 +217,7 @@ yaw = 0
 params = { kind = "arrow_blade", style = "pump" }
 
 [[recipe]]
-id = 0x3D40                    # tapered hotel blade (#3449)
+id = 0x3D40                    # domed hotel board on posts (#3449)
 recipe = "signboard"
 yaw = 0
 params = { kind = "arrow_blade", style = "inn" }

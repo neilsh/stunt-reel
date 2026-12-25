@@ -474,7 +474,6 @@ impl Recipe for Signboard {
     }
 }
 
-/// The point at the fractional position `f` of `b`.
 /// A budget no row comes near to using up.
 const SPARE: u32 = 2000;
 
@@ -507,6 +506,7 @@ fn paint_z(
     }
 }
 
+/// The point at the fractional position `f` of `b`.
 fn at(b: Box3, f: [f32; 3]) -> [f32; 3] {
     b.point_at(f)
 }

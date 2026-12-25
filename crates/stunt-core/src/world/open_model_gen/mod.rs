@@ -221,13 +221,13 @@ pub const GENERATORS: &[&str] = &[
     "dock:basin:flat",
 ];
 
-/// The light stripe: the grey ramp's bright end.
 /// The navy at index 208, unshaded: its ramp's brighter steps leave the island palette.
 const NAVY: Paint = Paint {
     base: 208,
     dim: 0,
     bright: 0,
 };
+/// The light stripe: the grey ramp's bright end.
 const CREAM: Paint = Paint {
     base: 32,
     dim: 20,
