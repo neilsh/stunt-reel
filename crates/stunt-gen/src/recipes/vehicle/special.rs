@@ -1,7 +1,8 @@
 //! Special kinds of the vehicle recipe: racers, a motorcycle and cart, a circus wagon and a saucer.
 
-use super::{Cx, Feature, box_piece, night_box_piece, rod_piece, shade, tapered_piece};
+use super::{Cx, Feature, box_piece, night_box_piece, painted, rod_piece, shade, tapered_piece};
 use crate::parts::body::{Section, body};
+use crate::parts::mark::{On, rect};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::{Wheel, axle, wheel};
 use crate::prelude::*;
@@ -385,7 +386,7 @@ pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
             swatch::CHROME,
         ));
         pieces.push(tube(
-            [0.5, 0.20, 0.68],
+            [0.5, 0.20, 0.63],
             [x, 0.20, 0.70],
             0.025,
             swatch::CHROME,
@@ -609,28 +610,25 @@ pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
 /// A platform cart: a thin deck on four small wheels, with a push handle at its tail.
 pub(super) fn cart(cx: &Cx) -> Vec<Model> {
     let steel = Paint::Grey.colour();
-    let mut pieces = vec![box_piece(
-        cx,
-        [0.12, 0.88],
-        [0.16, 0.20],
-        [0.05, 0.96],
-        cx.paint,
-    )];
+    let mut deck = box_piece(cx, [0.12, 0.88], [0.16, 0.20], [0.05, 0.96], cx.paint);
+    for x in [0.31, 0.50, 0.69] {
+        let seam = rect([x - 0.008, x + 0.008], [0.06, 0.95]);
+        painted(
+            &mut deck,
+            cx,
+            On::Top(0.20),
+            0.05,
+            &seam,
+            shade(cx.paint, 0.20),
+        );
+    }
+    let mut pieces = vec![deck];
     // A steel rim round the plank deck, and the seams between its planks.
     for x in [[0.08, 0.13], [0.87, 0.92]] {
         pieces.push(box_piece(cx, x, [0.13, 0.22], [0.03, 0.98], steel));
     }
     for z in [[0.03, 0.06], [0.95, 0.98]] {
         pieces.push(box_piece(cx, [0.13, 0.87], [0.13, 0.22], z, steel));
-    }
-    for x in [0.31, 0.50, 0.69] {
-        pieces.push(box_piece(
-            cx,
-            [x - 0.008, x + 0.008],
-            [0.20, 0.205],
-            [0.06, 0.95],
-            shade(cx.paint, 0.20),
-        ));
     }
     let wheel_spec = cx.wheel(0.065, 0.07, 0.45);
     for z in [0.14, 0.86] {
