@@ -375,9 +375,9 @@ recipe = "vehicle"
 params = { kind = "sedan", paint = "white", trim = "red", features = ["stripes"] }
 
 [[recipe]]
-id = 0x4159                 # street sweeper with gutter brushes and a tail broom
+id = 0x4159                 # street sweeper: round tank, disc brooms at the front corners
 recipe = "vehicle"
-params = { kind = "street_sweeper", paint = "tan", trim = "grey" }
+params = { kind = "street_sweeper", paint = "orange", trim = "white" }
 
 [[recipe]]
 id = 0x415A                 # long light-grey windowed coach

@@ -2,6 +2,7 @@
 //! as the budget allows a mane, hooves, muzzle, eyes and blaze.
 
 use crate::parts::limb::{Section, frame, limb, s};
+use crate::parts::mark::rect;
 use crate::prelude::*;
 use crate::solid::SideShading;
 
@@ -87,7 +88,12 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
         ],
     );
     m.try_add_solid(budget, neck, coat, Look::Gouraud);
-    m.try_add_solid(budget, part(0.5, 6, &HEAD), coat, Look::Gouraud);
+    // The head with its blaze painted on: the mane is not in this model yet, so the
+    // blaze cannot paint it.
+    let mut head = Model::new();
+    head.add(part(0.5, 6, &HEAD), coat, Look::Gouraud);
+    blaze(b, coarse, &mut head);
+    m.try_add(budget, head);
     let mut ears = Model::new();
     let base = b.point_at([0.0, 0.925, 0.0])[1];
     for x in [0.40f32, 0.60] {
@@ -158,7 +164,47 @@ fn hooves(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, hooves);
 }
 
-/// Adds the muzzle, the eyes and the white blaze.
+/// Paints the white blaze on the head in `m`, one strip per pair of sections.
+fn blaze(b: Box3, coarse: bool, m: &mut Model) {
+    // The sections the head was lofted through, coarse or full.
+    let kept: Vec<Section> = if coarse {
+        [0, 2, 3]
+            .iter()
+            .filter_map(|&k| HEAD.get(k).copied())
+            .collect()
+    } else {
+        HEAD.to_vec()
+    };
+    let count = if coarse { 2 } else { 3 };
+    // Follows the face from section to section; each strip is a little thinner than the one
+    // before, so the joints share no edge.
+    let along: Vec<[f32; 3]> = (0..count)
+        .filter_map(|k| {
+            let (c, normal) = frame(b, 0.5, &kept, k)?;
+            let half = kept.get(k)?.half;
+            Some([c[0], c[1] + half * normal[1], c[2] + half * normal[2]])
+        })
+        .collect();
+    for (pair, half) in along.windows(2).zip([0.013f32, 0.012]) {
+        let &[from, to] = pair else {
+            continue;
+        };
+        let frame = FaceFrame {
+            o: [from[0] - half, from[1], from[2]],
+            u: [to[0] - from[0], to[1] - from[1], to[2] - from[2]],
+            v: [2.0 * half, 0.0, 0.0],
+        };
+        m.try_decal(
+            &mut Budget(u32::MAX),
+            &frame,
+            0.025,
+            &rect([0.0, 1.0], [0.0, 1.0]),
+            swatch::WHITE,
+        );
+    }
+}
+
+/// Adds the muzzle and the eyes.
 fn face(b: Box3, budget: &mut Budget, m: &mut Model) {
     let muzzle = limb(
         b,
@@ -178,25 +224,4 @@ fn face(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
     m.try_add(budget, eyes);
-    // Follows the face from section to section; each length is a little thinner than the one
-    // before, so the joints share no edge.
-    let along: Vec<[f32; 3]> = (0..3)
-        .filter_map(|k| {
-            let (c, normal) = frame(b, 0.5, &HEAD, k)?;
-            let half = HEAD.get(k)?.half;
-            Some([c[0], c[1] + half * normal[1], c[2] + half * normal[2]])
-        })
-        .collect();
-    let mut blaze = Model::new();
-    for (pair, half) in along.windows(2).zip([0.013f32, 0.012]) {
-        let &[from, to] = pair else {
-            continue;
-        };
-        blaze.add(
-            Solid::beam(from, to, [1.0, 0.0, 0.0], half),
-            swatch::WHITE,
-            Look::Flat,
-        );
-    }
-    m.try_add(budget, blaze);
 }

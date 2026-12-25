@@ -6,7 +6,7 @@
 //! shape's corner buffer (`@group(3)`). A copied vertex carries `corner + 1` in the second
 //! stream's shape word, unused on a shape's vertices ([`crate::mesh::ApexVertex`]); the
 //! vertex stage reads its corner's 8.8 shade, and the fragment stage walks the polygon's
-//! corners. The world keeps its fan and its shared vertices (#1278;
+//! corners; an actor of our own shape is not walked (`ModelUniform::unplaced`). The world keeps its fan and its shared vertices (#1278;
 //! `docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md`).
 
 use stunt_core::contracts::{SodModelIr, arena_index};

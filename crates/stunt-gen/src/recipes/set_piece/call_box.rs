@@ -1,5 +1,6 @@
 //! A roadside telephone box on a post under a blue sign (#3460).
 
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
@@ -104,35 +105,32 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         SideShading::Faceted,
     )
     .unwrap_or_default();
-    m.try_add_solid(budget, body, swatch::OCHRE, Look::Flat);
-    // The front door panel, reaching the front of the box.
-    m.try_add_solid(
-        budget,
+    // The body with its dark side vents painted on its flanks.
+    let mut box_body = Model::new();
+    box_body.add(body, swatch::OCHRE, Look::Flat);
+    let vent = rect([0.48, 0.72], [0.50, 0.535]);
+    mark(b, On::Left(0.125), 0.02, &vent, swatch::BLACK).lay(&mut box_body, &mut Budget(u32::MAX));
+    mark(b, On::Right(0.88), 0.02, &vent, swatch::BLACK).lay(&mut box_body, &mut Budget(u32::MAX));
+    m.try_add(budget, box_body);
+    // The front door panel, reaching the front of the box, with the speaker grille slot
+    // painted on it.
+    let mut door = Model::new();
+    door.add(
         block(b, [0.21, 0.42, 0.88], [0.79, 0.62, 0.97]),
         swatch::OCHRE.lighter(0.12),
         Look::Flat,
     );
-    // The blue sign face, inset on the pale rim plate.
-    m.try_add_solid(
-        budget,
+    let grille = rect([0.32, 0.68], [0.562, 0.592]);
+    mark(b, On::Front(0.97), 0.01, &grille, swatch::BLACK).lay(&mut door, &mut Budget(u32::MAX));
+    m.try_add(budget, door);
+    // The blue sign face, inset on the pale rim plate, with the white handset pictogram
+    // painted on it: the crescent tiled by triangles along its outline.
+    let mut sign = Model::new();
+    sign.add(
         sign_plate(b, 0.07, 0.93, 0.815, 0.985, [0.28, 0.42]),
         swatch::DARK_BLUE,
         Look::Flat,
     );
-    // The sloped rain hood over the box, wider than the body.
-    let hood_outline = [
-        [0.685f32, 0.24],
-        [0.638, 0.98],
-        [0.612, 0.98],
-        [0.659, 0.24],
-    ];
-    m.try_add_solid(
-        budget,
-        Solid::plate(b, Axis::X, &hood_outline, [0.07, 0.93]).unwrap_or_default(),
-        swatch::OCHRE.darker(0.18),
-        Look::Flat,
-    );
-    // The white handset pictogram: one banana-shaped plate with thick ends.
     let handset = [
         [0.22f32, 0.892],
         [0.22, 0.925],
@@ -150,10 +148,39 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.30, 0.912],
         [0.30, 0.892],
     ];
+    for tri in [
+        [0usize, 1, 14],
+        [1, 14, 13],
+        [1, 2, 13],
+        [2, 13, 12],
+        [2, 3, 12],
+        [3, 12, 11],
+        [3, 4, 11],
+        [4, 11, 10],
+        [4, 5, 10],
+        [5, 10, 9],
+        [5, 6, 9],
+        [6, 9, 8],
+        [6, 7, 8],
+    ] {
+        let ring: Vec<[f32; 2]> = tri
+            .iter()
+            .filter_map(|&k| handset.get(k).copied())
+            .collect();
+        mark(b, On::Front(0.42), 0.01, &ring, swatch::WHITE).lay(&mut sign, &mut Budget(u32::MAX));
+    }
+    m.try_add(budget, sign);
+    // The sloped rain hood over the box, wider than the body.
+    let hood_outline = [
+        [0.685f32, 0.24],
+        [0.638, 0.98],
+        [0.612, 0.98],
+        [0.659, 0.24],
+    ];
     m.try_add_solid(
         budget,
-        Solid::plate(b, Axis::Z, &handset, [0.40, 0.49]).unwrap_or_default(),
-        swatch::WHITE,
+        Solid::plate(b, Axis::X, &hood_outline, [0.07, 0.93]).unwrap_or_default(),
+        swatch::OCHRE.darker(0.18),
         Look::Flat,
     );
     // The dark back panel of the sign, inset on the pale rim plate.
@@ -161,13 +188,6 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         sign_plate(b, 0.06, 0.94, 0.815, 0.985, [0.02, 0.10]),
         swatch::DARK_BLUE.darker(0.35),
-        Look::Flat,
-    );
-    // The dark speaker grille slot on the door, its front at the box front.
-    m.try_add_solid(
-        budget,
-        block(b, [0.32, 0.562, 0.94], [0.68, 0.592, 1.0]),
-        swatch::BLACK,
         Look::Flat,
     );
     // The red call button, a round boss reaching the box front.
@@ -202,15 +222,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    // Dark side vents and a brace under the box to the post.
-    for x0 in [0.125f32, 0.83] {
-        m.try_add_solid(
-            budget,
-            block(b, [x0, 0.50, 0.48], [x0 + 0.05, 0.535, 0.72]),
-            swatch::BLACK,
-            Look::Flat,
-        );
-    }
+    // A brace under the box to the post.
     m.try_add_solid(
         budget,
         Solid::beam(
@@ -252,7 +264,7 @@ mod tests {
         );
         let white = corners_in(&mesh, swatch::WHITE);
         assert!(
-            white.iter().any(|p| p[2] > -0.005 && p[1] > 0.8 * SIZE[1]),
+            white.iter().any(|p| p[2] > -0.01 && p[1] > 0.8 * SIZE[1]),
             "handset pictogram on the +z sign face: {white:?}"
         );
         let red = corners_in(&mesh, swatch::RED);

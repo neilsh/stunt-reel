@@ -405,6 +405,11 @@ pub(crate) struct GpuModel {
     pub(crate) paint: Option<crate::paint::PaintOrder>,
     /// Where an eye keeps an actor's body from drawing ([`SodModelIr::hide_inside`]).
     pub(crate) hide_inside: Option<NodeBounds>,
+    /// Whether the shape is one of ours ([`SodModelIr::decode`] is `None`), which the parity look
+    /// draws off `PLAYONE`'s pixels as an actor ([`ModelUniform::unplaced`]).
+    ///
+    /// [`ModelUniform::unplaced`]: crate::pipeline::ModelUniform::unplaced
+    pub(crate) authored: bool,
 }
 
 /// A shape's Gouraud corner buffer ([`crate::gouraud::GpuCorner`]) and its bind group.
@@ -472,6 +477,7 @@ impl GpuModel {
     ) -> Self {
         let (mut model, ..) = Self::plan(ir, None, None, &UnbakedProps::default());
         model.buffers = Some(GpuBuffers::upload(device, queue, ir, apex, word));
+        model.authored = ir.decode().is_none();
         model
     }
 
@@ -545,6 +551,7 @@ impl GpuModel {
             corners: None,
             register_tape: ir.register_tape.clone(),
             paint,
+            authored: false,
             hide_inside: ir.hide_inside.map(|[min, max]| NodeBounds {
                 min: Vec3::from_array(min),
                 max: Vec3::from_array(max),
@@ -2019,6 +2026,7 @@ mod tests {
             register_tape: stunt_core::contracts::RegisterTape::default(),
             paint: None,
             hide_inside: None,
+            authored: false,
         }
     }
 

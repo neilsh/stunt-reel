@@ -1,10 +1,12 @@
 //! The `bridge` recipe's `overpass`: a road deck on dark red girders between two end piers.
 //!
 //! The `-z` pier stops at deck level with short horns; the `+z` pier's horns reach the box
-//! top. Under-deck girders, parapet rails, pier coping and buttresses, and lane markings are
-//! decorative groups, each drawn whole or not at all.
+//! top. Under-deck girders, parapet rails, and pier coping and buttresses are decorative groups,
+//! each drawn whole or not at all; each lane marking is painted on the slab on its own.
 
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
+use crate::recipes::bridge::SEAT;
 use crate::solid::taper_box;
 
 /// Pier tan-brick pink.
@@ -84,7 +86,7 @@ pub(super) fn overpass(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             [main_top, zf(PIER_TOP_OUTER_SHARE)],
         ],
         Axis::X,
-        x0..x1,
+        x0 + SEAT..x1 - SEAT,
     );
     let north_main = extruded(
         &[
@@ -94,7 +96,7 @@ pub(super) fn overpass(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             [main_top, zf(1.0 - PIER_TOP_OUTER_SHARE)],
         ],
         Axis::X,
-        x0..x1,
+        x0 + SEAT..x1 - SEAT,
     );
     if let Some(solid) = north_main {
         m.try_add_solid(budget, solid, PIER, Look::Flat);
@@ -109,7 +111,10 @@ pub(super) fn overpass(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // Horns are essential: add them one by one so all four fit the floor budget together
     // with the pier mains and the slab under it.
     let mut horn_solids: Vec<Solid> = Vec::new();
-    for &(hx0, hx1) in &[(x0, xf(HORN_W_SHARE)), (xf(1.0 - HORN_W_SHARE), x1)] {
+    for &(hx0, hx1) in &[
+        (x0 + SEAT, xf(HORN_W_SHARE)),
+        (xf(1.0 - HORN_W_SHARE), x1 - SEAT),
+    ] {
         for (lo, hi) in [
             (
                 [hx0, horn_bottom, zf(0.018)],
@@ -130,7 +135,7 @@ pub(super) fn overpass(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         m.try_add_solid(budget, solid, PIER, Look::Flat);
     }
 
-    // Essential road slab: a chamfered-underside deck spanning into both piers.
+    // Essential road slab: a chamfered-underside deck running over both piers to the box's ends.
     let (slab_x0, slab_x1) = (xf(0.04), xf(0.96));
     let chamfer_x = 0.03 * w;
     let chamfer_y = 0.45 * SLAB_SHARE * h;
@@ -144,12 +149,13 @@ pub(super) fn overpass(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             [slab_x0, deck_top],
         ],
         Axis::Z,
-        zf(0.08)..zf(0.92),
+        z0..z1,
     );
     if let Some(solid) = slab
         && m.try_add_solid(budget, solid, TARMAC, Look::Flat)
     {
         m.ground(GroundKind::Tarmac, |c| c == TARMAC.0);
+        paint_lanes(bounds, budget, m);
     }
 
     // Decorative group: three longitudinal girders and four cross beams under the deck.
@@ -255,34 +261,36 @@ pub(super) fn overpass(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
     m.try_add(budget, trim);
+}
 
-    // Decorative group: lane markings on the slab top — centre dashes and edge lines.
-    let mut markings = Model::new();
-    let mark_top = deck_top + 0.0025 * h;
-    for k in 0..6 {
-        let za = zf(0.18 + 0.11 * k as f32);
-        let zb = za + 0.055 * l;
-        push_box(
-            &mut markings,
-            [xf(0.494), deck_top, za],
-            [xf(0.506), mark_top, zb],
-            MARKING,
-        );
+/// Paints the lane markings on the slab top: centre dashes and edge lines.
+fn paint_lanes(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let dashes = (0..6).map(|k| {
+        let za = 0.18 + 0.11 * k as f32;
+        ([0.494, 0.506], [za, za + 0.055])
+    });
+    let edges = [[0.10, 0.11], [0.89, 0.90]].map(|x| (x, [0.16, 0.84]));
+    for (x, z) in dashes.chain(edges) {
+        mark(bounds, On::Top(DECK_TOP_SHARE), 1e-4, &rect(x, z), MARKING).lay(m, budget);
     }
-    for &(mx0, mx1) in &[(xf(0.10), xf(0.11)), (xf(0.89), xf(0.90))] {
-        push_box(
-            &mut markings,
-            [mx0, deck_top, zf(0.16)],
-            [mx1, mark_top, zf(0.84)],
-            MARKING,
-        );
-    }
-    m.try_add(budget, markings);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The model reaches every side of `bounds`, its piers a hair inside the two `x` sides.
+    fn assert_fills(m: &Model, bounds: Box3) {
+        let found = m.bounds().expect("a model");
+        for (got, want) in found
+            .min()
+            .iter()
+            .chain(&found.max())
+            .zip(bounds.min().iter().chain(&bounds.max()))
+        {
+            assert!((got - want).abs() <= SEAT + 1e-4, "{found:?} in {bounds:?}");
+        }
+    }
 
     /// The overpass box: 16 m wide, 32.5 m high, 64 m long.
     fn overpass_box() -> Box3 {
@@ -303,7 +311,7 @@ mod tests {
         let m = built(bounds, 120);
         assert!(m.tris() > 0, "the essentials are drawn");
         assert!(m.tris() <= 120, "the essentials fit the floor budget");
-        assert_eq!(m.bounds(), Some(bounds), "the model fills its box");
+        assert_fills(&m, bounds);
     }
 
     #[test]
@@ -326,7 +334,8 @@ mod tests {
     #[test]
     fn the_mesh_is_closed_and_the_space_under_the_deck_is_open() {
         let bounds = overpass_box();
-        let mesh = built(bounds, 100_000).finish(bounds.size());
+        let mut mesh = built(bounds, 100_000).finish(bounds.size());
+        mesh.triangles.truncate(mesh.triangles.len() - mesh.decals);
         assert!(crate::testing::is_closed(&mesh), "every solid is closed");
         let [_, y1, _] = bounds.max();
         let clearance = (DECK_TOP_SHARE - GIRDER_SHARE) * y1 - 1.5;
@@ -343,8 +352,9 @@ mod tests {
     fn a_thin_box_still_fills_its_box_closed() {
         let bounds = Box3::try_new([-0.05, 0.0, -32.0], [0.05, 32.5, 32.0]).expect("a thin box");
         let m = built(bounds, 120);
-        assert_eq!(m.bounds(), Some(bounds), "the model fills its box");
-        let mesh = built(bounds, 100_000).finish(bounds.size());
+        assert_fills(&m, bounds);
+        let mut mesh = built(bounds, 100_000).finish(bounds.size());
+        mesh.triangles.truncate(mesh.triangles.len() - mesh.decals);
         assert!(crate::testing::is_closed(&mesh), "every solid is closed");
     }
 }

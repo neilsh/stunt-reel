@@ -338,7 +338,11 @@ fn a_pentagon_actor_is_filled_by_the_walk_at_every_pixel() {
         };
         let film =
             crate::draw_order::film_looking_at([0.0, 0.0, distance], [0.0; 3], vec![actor], 0x2D);
-        let scene = FilmScene::new(film, HashMap::from([(1, pentagon_shape())]), None);
+        let scene = FilmScene::new(
+            film,
+            HashMap::from([(1, common::as_decoded(pentagon_shape()))]),
+            None,
+        );
         let target = Offscreen::new(320, 200).with_viewport_rows(185);
         let Some(mut test) =
             common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())
@@ -406,7 +410,11 @@ fn pentagon_pixels(walked: bool) -> Option<Vec<bool>> {
     };
     let film =
         crate::draw_order::film_looking_at([0.0, 0.0, distance], [0.0; 3], vec![actor], 0x2D);
-    let scene = FilmScene::new(film, HashMap::from([(1, pentagon_at(0.05, walked))]), None);
+    let scene = FilmScene::new(
+        film,
+        HashMap::from([(1, common::as_decoded(pentagon_at(0.05, walked)))]),
+        None,
+    );
     let target = Offscreen::new(320, 200).with_viewport_rows(185);
     let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
     let page = test.draw(&scene.frame(0.0));
@@ -484,7 +492,7 @@ fn rows_of_a_triangle_just_below_the_eye() -> Option<Vec<usize>> {
     };
     let film =
         crate::draw_order::film_looking_at([0.0, 0.0, distance], [0.0; 3], vec![actor], 0x2D);
-    let scene = FilmScene::new(film, HashMap::from([(1, ir)]), None);
+    let scene = FilmScene::new(film, HashMap::from([(1, common::as_decoded(ir))]), None);
     let target = Offscreen::new(320, 200).with_viewport_rows(185);
     let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
     let page = test.draw(&scene.frame(0.0));
@@ -542,7 +550,7 @@ fn pentagon_indices(k: usize, moved: [f32; 3], flat: Option<u8>) -> Option<Vec<u
     };
     let film =
         crate::draw_order::film_looking_at([0.0, 0.0, distance], [0.0; 3], vec![actor], 0x2D);
-    let scene = FilmScene::new(film, HashMap::from([(1, ir)]), None);
+    let scene = FilmScene::new(film, HashMap::from([(1, common::as_decoded(ir))]), None);
     let target = Offscreen::new(320, 200).with_viewport_rows(185);
     let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
     let page = test.draw(&scene.frame(0.0));

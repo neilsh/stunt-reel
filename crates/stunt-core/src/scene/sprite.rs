@@ -1,6 +1,6 @@
 //! Sprite state: the visibility gate of an `OP_ANIMATE` image and the cel its frame fades with.
 
-use super::film::CelBlend;
+use super::frame::CelBlend;
 use crate::contracts::{ShapeSprite, VisibilityCondition};
 
 /// The bank operand [`super::angle_bank`] fills with the film clock, one sweep every 16 ticks;

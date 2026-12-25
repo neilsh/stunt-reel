@@ -12,7 +12,8 @@ use crate::contracts::{NodeId, NodeKind, SodModelIr, VisibilityCondition, arena_
 use crate::sod::{AngleBank, faces_view};
 use crate::world::{GROUND_NODE, as_placed_prop, face_lies_flat, on_plane};
 
-use super::film::{ActorDraw, DrawSource, FilmScene};
+use super::film::FilmScene;
+use super::frame::{ActorDraw, DrawSource};
 use super::projection::{IDENTITY_MATRIX, distance, facing_matrix};
 
 /// The first spare id handed out; later ones count down from it.

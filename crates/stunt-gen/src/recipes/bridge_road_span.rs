@@ -6,6 +6,7 @@
 //! box under 0.5 m tall is a far, flat piece: the slab fills it almost whole and carries edge
 //! lines and the dashes, no rails.
 
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
@@ -21,8 +22,6 @@ const DECK_DEPTH: f32 = 0.4;
 const FLAT_MAX_H: f32 = 0.5;
 /// How far the deck's underside pulls in from each `z` face, metres.
 const DECK_INSET: f32 = 0.35;
-/// Raised marking height, metres.
-const MARK_H: f32 = 0.008;
 /// Top rail height, metres.
 const RAIL_TOP_H: f32 = 0.09;
 /// Rail band thickness in `z`, metres.
@@ -37,15 +36,6 @@ const POST_SINK: f32 = 0.02;
 const EDGE_LINE_W: f32 = 0.15;
 /// Centre-dash width, metres.
 const CENTRE_LINE_W: f32 = 0.18;
-
-/// A one-box model from `lo` to `hi` in `colour`.
-fn box_model(lo: [f32; 3], hi: [f32; 3], colour: Colour) -> Model {
-    let mut child = Model::new();
-    if let Ok(b) = Box3::try_new(lo, hi) {
-        child.add(Solid::box_(b), colour, Look::Flat);
-    }
-    child
-}
 
 /// Struts of the zig-zag along one side rail.
 const WEB: u16 = 6;
@@ -143,11 +133,9 @@ pub(super) fn road_span(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         return;
     }
     let flat = height < FLAT_MAX_H;
-    let mark_h = MARK_H.min(height * 0.2);
-    // Deck top: 0.4 m up a tall box; just under the top of a flat one, leaving room for the
-    // raised markings to reach `y1` themselves.
+    // Deck top: 0.4 m up a tall box; the whole of a flat one.
     let deck_top = if flat {
-        y1 - mark_h
+        y1
     } else {
         y0 + (DECK_DEPTH.min(height * 0.4))
     };
@@ -173,9 +161,7 @@ pub(super) fn road_span(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             .ok()
             .map(Solid::box_)
     });
-    if let Some(deck) = deck {
-        m.try_add_solid(budget, deck, ASPHALT, Look::Flat);
-    }
+    let deck = deck.is_some_and(|deck| m.try_add_solid(budget, deck, ASPHALT, Look::Flat));
 
     let band_t = RAIL_BAND.min(width_z * 0.12);
     let top_h = if flat {
@@ -215,40 +201,30 @@ pub(super) fn road_span(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
 
-    // Markings, one all-or-nothing group: white centre dashes, and edge lines on the flat
-    // piece, whose rails do not mark its edges. Tall markings sit a few millimetres proud of
-    // the deck; flat ones rise to the box top.
-    let mark_top = if flat { y1 } else { deck_top + mark_h };
-    if mark_top > deck_top && mark_top <= y1 + 1e-6 {
-        let mut markings = Model::new();
-        if flat {
-            let edge_gap = 0.25f32.min(width_z * 0.08);
-            let edge_w = EDGE_LINE_W.min(width_z * 0.06);
-            let gap_x = 0.05f32.min(len_x * 0.02);
-            for (lo, hi) in [
-                (z0 + edge_gap, z0 + edge_gap + edge_w),
-                (z1 - edge_gap - edge_w, z1 - edge_gap),
-            ] {
-                markings.push(box_model(
-                    [x0 + gap_x, deck_top, lo],
-                    [x1 - gap_x, mark_top, hi],
-                    WHITE_LINE,
-                ));
-            }
-        }
-        let centre_w = CENTRE_LINE_W.min(width_z * 0.06);
-        let zc = f32::midpoint(z0, z1);
-        let dashes: u16 = if flat { 6 } else { 3 };
-        let cell = len_x / f32::from(dashes);
-        for k in 0..dashes {
-            let cell_lo = x0 + cell * f32::from(k);
-            markings.push(box_model(
-                [cell_lo + cell * 0.225, deck_top, zc - centre_w / 2.0],
-                [cell_lo + cell * 0.775, mark_top, zc + centre_w / 2.0],
-                WHITE_LINE,
-            ));
-        }
-        m.try_add(budget, markings);
+    // Markings painted on the deck: white centre dashes, and edge lines on the flat piece,
+    // whose rails do not mark its edges.
+    let top = (deck_top - y0) / height;
+    let mut lines: Vec<([f32; 2], [f32; 2])> = Vec::new();
+    if flat {
+        let edge_gap = 0.25f32.min(width_z * 0.08) / width_z;
+        let edge_w = EDGE_LINE_W.min(width_z * 0.06) / width_z;
+        let gap_x = 0.05f32.min(len_x * 0.02) / len_x;
+        let x = [gap_x, 1.0 - gap_x];
+        lines.push((x, [edge_gap, edge_gap + edge_w]));
+        lines.push((x, [1.0 - edge_gap - edge_w, 1.0 - edge_gap]));
+    }
+    let half_w = CENTRE_LINE_W.min(width_z * 0.06) / width_z / 2.0;
+    let dashes: u16 = if flat { 6 } else { 3 };
+    let cell = 1.0 / f32::from(dashes);
+    for k in 0..dashes {
+        let lo = cell * f32::from(k);
+        lines.push((
+            [lo + cell * 0.225, lo + cell * 0.775],
+            [0.5 - half_w, 0.5 + half_w],
+        ));
+    }
+    for (x, z) in lines.into_iter().filter(|_| deck) {
+        mark(bounds, On::Top(top), 1e-3, &rect(x, z), WHITE_LINE).lay(m, budget);
     }
 }
 
@@ -296,7 +272,8 @@ mod tests {
     #[test]
     fn the_solids_are_closed() {
         for bounds in [tall_box(), flat_box()] {
-            let mesh = built(bounds, 100_000).finish(bounds.size());
+            let mut mesh = built(bounds, 100_000).finish(bounds.size());
+            mesh.triangles.truncate(mesh.triangles.len() - mesh.decals);
             assert!(
                 crate::testing::is_closed(&mesh),
                 "closed solids in {bounds:?}"
