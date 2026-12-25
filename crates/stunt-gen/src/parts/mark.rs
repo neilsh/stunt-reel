@@ -200,7 +200,8 @@ mod tests {
                 let low = values.clone().fold(f32::MAX, f32::min);
                 let high = values.fold(f32::MIN, f32::max);
                 let got = f32::midpoint(low, high);
-                assert!((got - want).abs() < 1e-3, "{on:?} axis {axis}: {got}");
+                let allowed = crate::decal::LIFT + 1e-3;
+                assert!((got - want).abs() < allowed, "{on:?} axis {axis}: {got}");
             }
             for &(corner, _) in decals {
                 let facing = dot(facet(corner), out);

@@ -17,10 +17,12 @@ use crate::space::FaceFrame;
 const FACING: f32 = 0.5;
 /// The least area of a decal fragment, in square metres.
 const MIN_AREA: f32 = 1e-6;
-/// How far each decal stands off its face, in metres: enough that rounding cannot sink it under
-/// a face cut into other triangles (`research/parity/drawing/truncated-vertices.md` § 3), too
-/// little to see.
-const LIFT: f32 = 5e-4;
+/// How far each decal stands off its face, in metres: enough that neither rounding nor a face cut
+/// into other triangles sinks it in film frames
+/// (`research/parity/drawing/truncated-vertices.md` § 3), too little to see.
+pub(crate) const LIFT: f32 = 2e-3;
+/// How far a face's corner may lie off a plane, in metres, and count as on it.
+const COPLANAR: f32 = 1e-4;
 /// How far rounding moves a decal's corner, as a share of its coordinates or of one metre.
 const ROUNDING: f32 = 4e-6;
 
@@ -215,7 +217,7 @@ fn coplanar_groups(frame: &FaceFrame, hits: &[Hit]) -> Vec<Vec<usize>> {
             let q = frame.point_at(s, t);
             let d = (hit.offset - dot(hit.normal, q)) / dot(hit.normal, normal);
             let p = [0, 1, 2].map(|a| q[a] + d * normal[a]);
-            (dot(o.normal, p) - o.offset).abs() < LIFT / 5.0
+            (dot(o.normal, p) - o.offset).abs() < COPLANAR
         })
     };
     let mut groups: Vec<Vec<usize>> = Vec::new();
