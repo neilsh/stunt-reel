@@ -12,6 +12,12 @@
 use crate::prelude::*;
 use crate::solid::{cross, dot, unit};
 
+/// `p - q`.
+fn sub(p: [f32; 3], q: [f32; 3]) -> [f32; 3] {
+    let ([x, y, z], [i, j, k]) = (p, q);
+    [x - i, y - j, z - k]
+}
+
 /// A flat mark: a convex ring on a frame, laid on the faces within `reach` of it.
 #[derive(Clone, Debug)]
 pub struct Mark {
@@ -144,7 +150,7 @@ pub fn mark(b: Box3, on: On, reach: f32, ring: &[[f32; 2]], colour: Colour) -> M
 #[must_use]
 pub fn on_points(points: &[[f32; 3]], out: [f32; 3], reach: f32, colour: Colour) -> Mark {
     let [a, b, c] = [0, 1, 2].map(|i| points.get(i).copied().unwrap_or_default());
-    let edge = |p: [f32; 3]| [0, 1, 2].map(|k| p[k] - a[k]);
+    let edge = |p: [f32; 3]| sub(p, a);
     let mut n = unit(cross(edge(b), edge(c)));
     if dot(n, out) < 0.0 {
         n = n.map(|x| -x);

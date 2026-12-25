@@ -855,8 +855,8 @@ mod tests {
         ] {
             let points = corners(row, inlay);
             assert!(!points.is_empty(), "{row}");
-            for t in points.chunks(3) {
-                let n = crate::solid::facet([t[0], t[1], t[2]]);
+            for t in points.as_chunks::<3>().0 {
+                let n = crate::solid::facet(*t);
                 assert!(n[2] > 0.0, "{row}: {t:?}");
             }
         }

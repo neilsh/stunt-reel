@@ -741,6 +741,8 @@ fn helipad(b: Box3, deck: f32, far: bool, budget: &mut Budget, m: &mut Model) {
     /// Half the size of the `H` along `x` and `z`, and half its stroke.
     const LETTER: [f32; 2] = [0.034, 0.023];
     const STROKE: f32 = 0.0065;
+    /// How far off the pad a mark's outline may lie, in metres.
+    const PAD_REACH: f32 = 0.06;
     let width = b.width();
     // `dx` and `dz`, as shares of the width, from the pad's middle at height share `y`.
     let at = |dx: f32, y: f32, dz: f32| {
@@ -773,7 +775,6 @@ fn helipad(b: Box3, deck: f32, far: bool, budget: &mut Budget, m: &mut Model) {
     if !has_pad {
         return;
     }
-    const REACH: f32 = 0.06;
     let sides = if far { 8 } else { 16 };
     let corner = |r: f32, k: usize| {
         let turn = if far { FRAC_PI_8 } else { 0.0 };
@@ -787,7 +788,7 @@ fn helipad(b: Box3, deck: f32, far: bool, budget: &mut Budget, m: &mut Model) {
             corner(CIRCLE[1], k + 1),
             corner(CIRCLE[1], k),
         ];
-        paint(m, budget, &ring, [0.0, 1.0, 0.0], REACH, swatch::YELLOW);
+        paint(m, budget, &ring, [0.0, 1.0, 0.0], PAD_REACH, swatch::YELLOW);
     }
     // The two legs of the `H` run along `x`, its bar along `z`.
     let [x, z] = LETTER;
@@ -798,7 +799,7 @@ fn helipad(b: Box3, deck: f32, far: bool, budget: &mut Budget, m: &mut Model) {
     ] {
         let [from, to] = [from, to].map(|[dx, dz]| at(dx, paint_y, dz));
         let ring = stripe(from, to, width * STROKE);
-        paint(m, budget, &ring, [0.0, 1.0, 0.0], REACH, swatch::WHITE);
+        paint(m, budget, &ring, [0.0, 1.0, 0.0], PAD_REACH, swatch::WHITE);
     }
 }
 
@@ -843,6 +844,8 @@ fn far_hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
 /// long side.
 fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
     const X: [f32; 2] = HUT_X;
+    /// How far off its wall a mark's outline may lie, in metres.
+    const HUT_REACH: f32 = 0.08;
     const Z: [f32; 2] = HUT_Z;
     const EAVES: f32 = HUT_Y[0];
     /// How far a window stands off its wall, as a share.
@@ -868,8 +871,6 @@ fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
     if !has_walls {
         return;
     }
-    /// How far off its wall a mark's outline may lie, in metres.
-    const REACH: f32 = 0.08;
     let front = Z[1] + PROUD;
     let on_front = |x: [f32; 2], y: [f32; 2]| {
         let ring = [[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]];
@@ -877,14 +878,14 @@ fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
     };
     let out = [0.0, 0.0, 1.0];
     let door = on_front([0.27, 0.295], [deck, 0.535]);
-    paint(m, budget, &door, out, REACH, swatch::DARK_WOOD);
+    paint(m, budget, &door, out, HUT_REACH, swatch::DARK_WOOD);
     let pane = on_front([0.315, 0.35], [0.505, 0.54]);
-    paint(m, budget, &pane, out, REACH, WINDOW);
+    paint(m, budget, &pane, out, HUT_REACH, WINDOW);
     for (x, out) in [(X[0] - PROUD, -1.0), (X[1] + PROUD, 1.0)] {
         for z in [0.07, 0.155] {
             let ring = [[0.505, z], [0.505, z + 0.045], [0.54, z + 0.045], [0.54, z]];
             let ring = ring.map(|[y, z]| b.point_at([x, y, z]));
-            paint(m, budget, &ring, [out, 0.0, 0.0], REACH, WINDOW);
+            paint(m, budget, &ring, [out, 0.0, 0.0], HUT_REACH, WINDOW);
         }
     }
 }
