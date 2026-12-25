@@ -59,7 +59,6 @@ pub(super) const SOLID: &[&str] = &[
     "mound:fairway",
     "hedge:maze",
     "rock:grey",
-    "rock:stone",
     "cactus:green",
 ];
 
@@ -174,7 +173,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "mound:fairway" => mound(GRASS_HILL),
         "hedge:maze" => hedge_maze(),
         "rock:grey" => rock(),
-        "rock:stone" => rock_in(super::WALL_GREY),
         "cactus:green" => cactus(),
         _ => return None,
     })

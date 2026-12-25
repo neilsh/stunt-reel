@@ -23,6 +23,7 @@ pub mod canyon;
 pub mod carrier_section;
 pub mod channel;
 pub mod cloud;
+pub mod crag;
 pub mod egg;
 pub mod fence;
 pub mod flat_tile;
