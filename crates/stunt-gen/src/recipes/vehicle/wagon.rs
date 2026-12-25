@@ -4,7 +4,7 @@ use super::{
     Cx, Feature, box_piece, gouraud_loft, night_box_piece, rod_piece, round_piece, stack_piece,
     tapered_piece,
 };
-use crate::parts::body::{Section, body, cab};
+use crate::parts::body::cab;
 use crate::parts::paint::Paint;
 use crate::parts::wheel::{Wheel, axle};
 use crate::prelude::*;
@@ -642,7 +642,7 @@ pub(super) fn street_sweeper(cx: &Cx) -> Vec<Model> {
             [0.42, 0.315],
             &[[z, 1.0], [z + 0.03, 1.0]],
             10,
-            paint.darker(0.25),
+            Paint::Slate.colour(),
         ));
     }
     pieces.push(cab(
@@ -723,6 +723,7 @@ pub(super) fn street_sweeper(cx: &Cx) -> Vec<Model> {
     for x in [[0.18, 0.30], [0.70, 0.82]] {
         pieces.push(box_piece(cx, x, [0.21, 0.27], [0.0, 0.012], swatch::RED));
     }
+    cx.shine(&mut pieces, &[paint, trim], swatch::GLASS);
     for x in [[0.18, 0.30], [0.70, 0.82]] {
         pieces.push(night_box_piece(
             cx,
@@ -732,7 +733,6 @@ pub(super) fn street_sweeper(cx: &Cx) -> Vec<Model> {
             swatch::WHITE,
         ));
     }
-    cx.shine(&mut pieces, &[paint, trim], swatch::GLASS);
     pieces.push(night_box_piece(
         cx,
         [0.40, 0.60],
