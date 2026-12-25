@@ -161,7 +161,7 @@ depends_on = [
 [[modules]]
 paths = ["stunt_reel.merge_bar", "stunt_reel.pr_body", "stunt_reel.pr_threads"]
 layer = "tooling"
-depends_on = ["stunt_reel.pr_body", "stunt_reel.pr_threads"]
+depends_on = ["stunt_reel.git_env", "stunt_reel.pr_body", "stunt_reel.pr_threads"]
 
 # Tooling: re. Reverse engineering PLAYONE.EXE: unpacking its LZEXE loader, finding the code that
 # uses a value, pairing two builds function by function, its embedded scene tree and its live
