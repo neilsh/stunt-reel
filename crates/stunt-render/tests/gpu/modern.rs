@@ -632,7 +632,7 @@ fn largest_step(row: &[[u8; 3]]) -> u8 {
 fn a_preshaded_ramp_is_smoother_than_the_parity_looks_steps() {
     common::gpu_test(|| {
         let (Some(parity), Some(modern)) = (
-            shoot(ramp(16, 31), 10.0, Look::Mode13h),
+            shoot(common::as_decoded(ramp(16, 31)), 10.0, Look::Mode13h),
             shoot(ramp(16, 31), 10.0, Look::Modern),
         ) else {
             return;
@@ -2190,7 +2190,7 @@ fn left_edges_at(look: Look, xs: &[f32]) -> Option<Vec<(usize, f32)>> {
                 Vec::new(),
                 PaletteControls::default().sky,
             ),
-            facet(2.0, FACET_INDEX, UNSHADED),
+            common::as_decoded(facet(2.0, FACET_INDEX, UNSHADED)),
         )
     };
     let scene = scene_from(0.0);
