@@ -61,8 +61,9 @@ pub(super) const STRAIGHT_ROOF: Rock<'_> = Rock {
 };
 
 /// The portal layout's west mass points, chosen by eye: ground points west and north,
-/// passage-edge points at the passage height 0.15 along the bent corridor, and a
-/// shoulder at 0.85 inside west of the corridor.
+/// passage-edge points at the passage height 0.15 along the bent corridor, flaring to the
+/// frame's outer edge at 0.14 at the `q = 0` mouth, and a shoulder at 0.85 inside west of
+/// the corridor.
 pub(super) const PORTAL_WEST_POINTS: &[[f32; 3]] = &[
     [0.0, 0.0, 0.0],
     [0.41, 0.0, 0.14],
@@ -84,7 +85,8 @@ pub(super) const PORTAL_WEST_TRIS: &[[usize; 3]] = &[
 ];
 
 /// The portal layout's east mass points, chosen by eye: ground points east, passage-edge
-/// points at height 0.15 along the bent corridor and a shoulder at 0.75 inside.
+/// points at height 0.15 along the bent corridor (0.14 at the frame's outer edge at the
+/// `q = 0` mouth) and a shoulder at 0.75 inside.
 pub(super) const PORTAL_EAST_POINTS: &[[f32; 3]] = &[
     [0.59, 0.0, 0.14],
     [1.0, 0.0, 0.0],
