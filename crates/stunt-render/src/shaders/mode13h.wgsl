@@ -3724,8 +3724,8 @@ const LIGHT_STRENGTH: f32 = 0.6;
 const LIGHT_ABOVE: f32 = 3.0;
 // A surface takes a lamp's light by how it faces the point `LIGHT_LIFT` metres above the lamp (a
 // lamp just off the ground would else only graze it): none from edge-on to turned away, whole
-// from a cosine of `LIGHT_FACING`. Past `LIGHT_FACING_NEAR` metres from the eye the depth is too
-// coarse to tell, and by `LIGHT_FACING_FAR` every surface takes it.
+// from a cosine of `LIGHT_FACING`. Past `LIGHT_FACING_NEAR` metres from the eye the facing is not
+// read from depth (tuned in 24 bits), and by `LIGHT_FACING_FAR` every surface takes it.
 const LIGHT_LIFT: f32 = 1.5;
 const LIGHT_FACING: f32 = 0.4;
 const LIGHT_FACING_NEAR: f32 = 150.0;

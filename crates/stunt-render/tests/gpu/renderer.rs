@@ -683,9 +683,9 @@ fn a_ground_decal_shows_over_the_terrain_it_lies_on() {
 #[test]
 fn a_ground_decal_a_kilometre_and_a_half_away_still_shows() {
     common::gpu_test(|| {
-        // Depth24Plus resolves about 27 cm at this range; the modern look's float is far finer. The tile ties the terrain exactly, at a
-        // grazing 2 degrees, so the bias must cover the quantisation: the tile shows as many
-        // pixels over the terrain as it does alone.
+        // Depth24Plus resolves over a metre at this range; the modern look's float is far finer.
+        // The tile ties the terrain exactly, at a grazing 2 degrees, so the bias must cover the
+        // rounding: the tile shows as many pixels over the terrain as it does alone.
         for (look, distance) in [Look::Mode13h, Look::Modern]
             .into_iter()
             .flat_map(|look| [1000.0, 1500.0, 2000.0, 4000.0, 8000.0].map(|d| (look, d)))

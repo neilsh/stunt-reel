@@ -462,8 +462,8 @@ fn shallow_plane(x: f32, _y: f32) -> f32 {
     x * 75f32.to_radians().tan()
 }
 
-/// A plane a degree or so off face-on: its depth barely varies, so the slope term of a decal's
-/// bias is almost nothing and the constant decides.
+/// A plane a degree or so off face-on: neighbouring pixels' depths differ by very little, so the
+/// triangulations' interpolation errors are not hidden by a large depth gradient.
 fn nearly_level(x: f32, y: f32) -> f32 {
     0.017 * x + 0.011 * y
 }
@@ -541,7 +541,8 @@ fn a_modern_decal_wins_over_its_base_face_on_and_shallow() {
     });
 }
 
-/// Two world faces 10 cm apart at 1 km, the farther drawn second, which takes a depth tie:
+/// Two world faces 10 cm apart at 1 km, the farther listed second, so drawn first, and keeping a
+/// depth tie:
 /// 24-bit depth holds them on one step (about 60 cm there), so only the modern look's float
 /// depth shows the nearer one (#3519).
 #[test]

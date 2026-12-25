@@ -148,7 +148,7 @@ impl PipelineKey {
 /// `docs/adr/0054-depth-is-reversed-and-infinite.md`).
 const DECAL_DEPTH_BIAS_CONSTANT: i32 = 2;
 /// [`DECAL_DEPTH_BIAS_CONSTANT`] in the modern look's `Depth32Float`, where a step is a fraction
-/// of the depth itself and two of them are a tenth of a millimetre at 1 km
+/// of the triangle's largest depth and two of them are a tenth of a millimetre or so at 1 km
 /// (`docs/adr/0082-the-modern-look-takes-32-bit-depth.md`).
 const MODERN_DECAL_DEPTH_BIAS_CONSTANT: i32 = 32;
 /// The `[I5]` decal pass's slope-scaled depth bias, toward the viewer: two pixels of the decal
@@ -639,7 +639,8 @@ impl RenderPipelines {
         // viewer hid decals (work/2026-10/parity-log/log.md, 2026-10-23). The decal pass writes
         // no depth, so a later coplanar decal covers an earlier one, as PLAYONE's painter does;
         // `decal_depth_pipeline` writes theirs first, behind them, so overhangs still hide. The
-        // values are in docs/adr/0054-depth-is-reversed-and-infinite.md.
+        // values are in docs/adr/0054-depth-is-reversed-and-infinite.md, and the modern look's
+        // constant in docs/adr/0082-the-modern-look-takes-32-bit-depth.md.
         let decal_depth_stencil = depth_stencil(
             depth_format,
             false,
