@@ -92,8 +92,8 @@ pub struct ModernUniform {
     /// them; then the view's width in raster columns, `320 * widen`
     /// ([`CameraController::widen`]), which the parity look leaves 0 for 320; then 1 when an
     /// `OP_DOT` is drawn as a glowing lamp, as the modern look alone draws it, and 0 when it is
-    /// the one pixel `PLAYONE` plots, the 1 also moving each outline's depth (`widen_line` in
-    /// `mode13h.wgsl`); then how far in metres a surface occludes another's sky
+    /// the one pixel `PLAYONE` plots, the 1 also telling `widen_line` (`mode13h.wgsl`)
+    /// to move a line strip's depth; then how far in metres a surface occludes another's sky
     /// (`--ambient-occlusion`), 0 when off.
     pub raster: [f32; 4],
     /// The sun shadow maps' matrices (`--sun-shadows`), near to far: eye-relative

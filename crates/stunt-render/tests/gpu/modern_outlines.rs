@@ -443,8 +443,8 @@ fn two_facets() -> SodModelIr {
     decode_sod(&bytes, "TWOFACET", None, DecodeMode::Strict).expect("the facets decode")
 }
 
-/// The outlines of two faces along the edge they share show one colour from end to end, from
-/// every side both faces are seen from, near edge-on and face-on ones included (#3573).
+/// The outlines of two faces along the edge they share show one colour along it, away from its
+/// ends, in poses that show both faces, near edge-on and face-on ones included (#3573).
 #[test]
 fn a_shared_edges_outline_has_one_colour_in_the_modern_look() {
     common::gpu_test(|| {
@@ -506,7 +506,7 @@ fn a_shared_edges_outline_has_one_colour_in_the_modern_look() {
                 assert!(seen.len() > 100, "the edge is {steps} pixels from {eye}");
                 let count = |i: u8| seen.iter().filter(|&&s| s == Some(i)).count();
                 let most = count(LEFT).max(count(RIGHT));
-                // One pixel may fall to another edge's strip.
+                // One pixel may sample across the colour boundary where the edge steps.
                 if seen.len() - most > 1 {
                     faults.push((eye, side, seen.len() - most, seen.len()));
                 }
