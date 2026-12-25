@@ -58,7 +58,7 @@ use stunt_core::scene::{
 };
 use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
-use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
+use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, UnbakedProps, World, WorldMesh};
 
 use crate::backdrop::is_space_backdrop;
 use crate::camera::{
@@ -188,6 +188,17 @@ impl PlannedWorld {
         ]
         .into_iter()
         .fold(0, usize::saturating_add)
+    }
+
+    /// Frees the arrays of `world`'s mesh that a plan made from a copy of them holds too,
+    /// leaving its nodes; [`crate::Renderer::restore_mesh_copy`] copies them back once that
+    /// plan is installed.
+    pub fn free_mesh_copy(&self, world: &mut World) {
+        world.ir.vertices = Vec::new();
+        world.ir.indices = Vec::new();
+        world.ir.rank_spheres = Vec::new();
+        world.prop_runs = Vec::new();
+        world.unbaked = UnbakedProps::default();
     }
 }
 
@@ -1008,6 +1019,13 @@ impl SceneRenderer {
                 shapes: shapes_time,
                 world: world_time,
             },
+        }
+    }
+
+    /// [`crate::Renderer::restore_mesh_copy`].
+    pub(crate) fn restore_mesh_copy(&self, world: &mut World) {
+        if let Some(streamed) = &self.world {
+            streamed.source.copy_mesh_to(world);
         }
     }
 

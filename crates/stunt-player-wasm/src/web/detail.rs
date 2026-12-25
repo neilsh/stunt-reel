@@ -342,11 +342,15 @@ impl Player {
         let Some(dev) = self.detail.as_mut() else {
             return Err(js_error("no film is loaded with the detail hooks"));
         };
-        // The classic world is kept the first time; a window's world is dropped.
+        // The classic world is kept the first time, its mesh in the plan alone until
+        // `restore_base`; a window's world is dropped.
         if dev.base.is_none()
-            && let Some((world, plan)) = previous
+            && let Some((mut world, plan)) = previous
         {
-            dev.base_bytes = plan.as_ref().map_or(0, PlannedWorld::source_bytes);
+            if let Some(plan) = plan.as_ref() {
+                dev.base_bytes = plan.source_bytes();
+                plan.free_mesh_copy(&mut world);
+            }
             dev.base = Some((world, plan));
         }
         dev.installed = Some(index);
@@ -440,7 +444,15 @@ impl Player {
         dev.installed = None;
         dev.window_bytes = 0;
         dev.stream.restored();
+        // Without a saved plan nothing was freed, and the renderer still holds the window's.
+        let freed = plan.is_some();
+        // The window's plan goes first, so the heap never holds it and the copy.
         self.swap_back(world, plan);
+        if freed
+            && let (Some(scene), Some(renderer)) = (self.scene.as_mut(), self.renderer.as_ref())
+        {
+            scene.edit_world_mesh(|world| renderer.restore_mesh_copy(world));
+        }
     }
 }
 
