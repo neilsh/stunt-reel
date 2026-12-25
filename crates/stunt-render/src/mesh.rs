@@ -350,9 +350,11 @@ pub(crate) struct UnbakedSlices {
     /// by index offset. The slices are numbered past the end of the world's index arena and
     /// outline list, back to back in node order, so none names a real index or edge.
     pub(crate) slices: Vec<(GpuMeshSlice, u32)>,
-    /// Each of [`UnbakedProps::nodes`]' push rank ([`crate::coplanar::push_ranks`]); empty when
+    /// Each of [`UnbakedProps::nodes`]' push rank ([`crate::coplanar::ties`]); empty when
     /// no node is pushed.
     pub(crate) push_ranks: Vec<u8>,
+    /// The clear pairs among the tied nodes ([`crate::coplanar::Ties::overtakes`]).
+    pub(crate) overtakes: Vec<(u32, u32)>,
 }
 
 impl UnbakedSlices {
@@ -364,7 +366,8 @@ impl UnbakedSlices {
             .fold(
                 size_of_val(&*self.outlines)
                     .saturating_add(size_of_val(&*self.slices))
-                    .saturating_add(size_of_val(&*self.push_ranks)),
+                    .saturating_add(size_of_val(&*self.push_ranks))
+                    .saturating_add(size_of_val(&*self.overtakes)),
                 usize::saturating_add,
             )
     }
@@ -934,6 +937,7 @@ fn plan_unbaked(
         outlines,
         slices: table,
         push_ranks: Vec::new(),
+        overtakes: Vec::new(),
     }
 }
 
