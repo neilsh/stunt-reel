@@ -30,8 +30,34 @@ The modern look is never scored.
 * Seen face-on, a decal that lies behind its base is forgiven by far less at distance in the modern look than before (a few millimetres at 1 km, not about 1.2 m); on a tilted face the slope term, unchanged, forgives more.
 * Coplanar faces that are not decals no longer tie by falling on one step, where the draw order settled them, so which one wins depends on the float depth of each pixel.
   The game's own shapes and scenery flicker or change colour in places in the modern look, most likely on such faces: on LAND, a hangar's back wall breaks into stripes around tick 400 to 408 and turns dark green at 419, and a fighter's underside shows a toothed edge (stills on lavapipe, 960x720, 2026-12-25).
-  The owner accepted this; [#3532](https://github.com/neilsh/stunt-reel/issues/3532) tracks it.
+  The owner accepted this; [#3532](https://github.com/neilsh/stunt-reel/issues/3532) tracks it (the amendment below settles the wall; the fighter's edge is another fault, [#3573](https://github.com/neilsh/stunt-reel/issues/3573)).
   Elsewhere in the same stills some edges come out cleaner; 71 of 84 stills differ, none by more than 0.31 % of pixels.
 * The classic look's renders do not change: the planes of all seven reference films are byte-identical.
 * `Depth24Plus` promises at least 24 bits, and a backend may already give it 32-bit float; the gain is where it does not.
 * Speed and a real graphics card are not measured ([#3524](https://github.com/neilsh/stunt-reel/issues/3524)).
+
+## Amendment 2026-12-25: ties between placements are settled by a push
+
+The stripes on LAND's hangar come from two placements, not two faces of one shape: two back-to-back hangars, shape `0x0745`, put one's green inside wall and the other's brown outside wall at `z = 6846`, facing the same way ([plan](https://github.com/neilsh/stunt-reel/issues/3532#issuecomment-8059301223)).
+No decal rule reaches such a pair, since `identify_coplanar_decals` works inside one shape.
+The LAND capture shows the green wall at ticks 288, 298, 309, 397 and 408.
+
+* **Which face wins:** the one whose own placement lies on the side the face looks towards, as far-to-near painting draws it.
+* **How it wins:** when a world is planned, the losing un-baked prop takes a rank (`coplanar.rs`), and the two instanced vertex shaders push each of its vertices back by `rank * 2^-18` of its own distance, about 4 mm a rank at 1 km.
+  On nine LAND frames on lavapipe, `3.0e-8` did nothing, `1.2e-7` and `2.4e-7` worked in part, and every value from `4.8e-7` to `1.2e-4` gave identical frames ([plan](https://github.com/neilsh/stunt-reel/issues/3532#issuecomment-8059301223)).
+  A tie is two faces of different placements and colours, neither a decal, facing the same way, at most 0.25 mm apart, overlapping by at least 10 cm², and not behind opposite branches of one level-of-detail switch.
+* **Level pairs**, whose placements lie within 5 cm of each other along the normal, have no face on the visible side: their ranks only make the choice steady, and it can differ between two web detail windows that hold different neighbours.
+
+Considered: going back to 24-bit depth (undoes #3519, and draws the wrong wall), rounding depth in the fragment shader (faces still split at each step), marking the winner a decal (changes the classic look) and depth-bias pipeline variants (more pipelines for the same result).
+
+Limits:
+
+* Only instanced props are pushed: a loser drawn through the stream, one after a placed sprite among them, still ties.
+* A mutual pair, two nodes each winning on a different plane, cannot be ordered by one rank a node; the smaller pair is dropped.
+* Baked world geometry is not searched, and a decal on a losing wall is not pushed; the plan found no tie with baked geometry in the seven films.
+* The plan found no tie between actors, or between an actor and the world, at the ticks it checked on `ctry`, `land`, `intro`, `balloon` and `traintnl`; `bomb` and `location` actors, community films and `--open-models` worlds are not surveyed.
+* A toothed edge on a fighter's underside is a different fault, an outline tying with the next face's fill ([#3573](https://github.com/neilsh/stunt-reel/issues/3573)).
+* The classic look draws the brown wall at LAND 408, where the game shows green ([#3574](https://github.com/neilsh/stunt-reel/issues/3574)).
+
+The classic and diagnostic looks draw nothing instanced, so no push reaches them.
+The search runs whenever a world is planned in the modern look or for a detail window or web flight, whatever that flight's look: in a cloud container it added roughly 0.1 to 0.3 s to the renderer's open on LOCATION and INTRO (three runs each, noisy), and 0.09 s and 0.27 s to the plans of the two LOCATION detail windows measured (one run each).

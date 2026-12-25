@@ -41,6 +41,8 @@ pub fn placed_position(local: [f32; 3], pos: [f32; 3], base_y: f32) -> [f32; 3] 
 pub struct SharedMesh {
     /// Resource ID of the shape.
     pub shape: u16,
+    /// [`PropRun::authored`] of the model the mesh came from.
+    pub authored: bool,
     /// The vertices the mesh's triangles use, in the order they first use them.
     pub vertices: Vec<SodVertex>,
     /// The mesh's triangles, as indices into [`Self::vertices`].
@@ -341,7 +343,7 @@ fn expand_runs(
                 pieces.push(PropRun {
                     first: start,
                     end: start + (end - first),
-                    shape: run.shape,
+                    ..*run
                 });
             }
             first = end;
@@ -351,11 +353,12 @@ fn expand_runs(
         first: s.vertex_start,
         end: s.vertex_start + arena_index(s.mesh.vertices.len()),
         shape: s.mesh.shape,
+        authored: s.mesh.authored,
     }));
     pieces.sort_by_key(|run| run.first);
     let mut merged: Vec<PropRun> = Vec::with_capacity(pieces.len());
     for run in pieces {
-        super::mesh::record_prop_run(&mut merged, run.first, run.end, run.shape);
+        super::mesh::record_prop_run(&mut merged, run);
     }
     merged
 }
