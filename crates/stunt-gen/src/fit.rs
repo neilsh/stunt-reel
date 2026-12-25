@@ -17,8 +17,8 @@ pub struct SizeRule {
     /// The declared shares along the model's `x`, `y` and `z`; an undeclared axis is held to
     /// [`FREE`].
     pub off: [Option<Share>; 3],
-    /// Whether the model is a flat ground tile: it has no height, whatever its box's, and its
-    /// edges lie on the box's sides to [`SLOP`].
+    /// Whether the model is a ground tile: its edges lie on the box's sides to [`SLOP`], and it
+    /// is either flat, whatever its box's height, or as high as its box to [`FREE`].
     pub flat: bool,
 }
 
@@ -52,7 +52,7 @@ pub enum SizeFault {
     },
     /// The model's lowest point is this many metres above the box's floor.
     Floor(f32),
-    /// A flat tile is this many metres high.
+    /// A ground tile is this many metres high, neither flat nor its box's height.
     Height(f32),
 }
 
@@ -122,7 +122,7 @@ pub fn size_faults(mesh: &OpenModelMesh, size: [f32; 3], rule: &SizeRule) -> Vec
                 faults.push(SizeFault::Floor(lo));
             }
             if rule.flat {
-                if hi - lo > SLOP {
+                if hi - lo > SLOP && (hi - lo - side).abs() > FREE.mul_add(side, SLOP) {
                     faults.push(SizeFault::Height(hi - lo));
                 }
                 continue;
@@ -261,6 +261,20 @@ mod tests {
             let mesh = spanning([-2.0, y, -5.0], [2.0, 1.9, 5.0]);
             assert_eq!(size_faults(&mesh, BOX, &rule), [SizeFault::Floor(y)]);
         }
+    }
+
+    #[test]
+    fn a_raised_ground_tile_fills_its_boxs_height() {
+        let rule = SizeRule {
+            off: [None; 3],
+            flat: true,
+        };
+        let raised = |y| spanning([-2.0, 0.0, -5.0], [2.0, y, 5.0]);
+        assert!(size_faults(&raised(BOX[1]), BOX, &rule).is_empty());
+        assert_eq!(
+            size_faults(&raised(BOX[1] / 2.0), BOX, &rule),
+            [SizeFault::Height(BOX[1] / 2.0)]
+        );
     }
 
     #[test]
