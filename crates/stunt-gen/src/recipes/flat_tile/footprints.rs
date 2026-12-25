@@ -323,7 +323,7 @@ fn dock(p: &mut Painter<'_>) {
 /// The stadium field: a grey-green surround, a mown pitch striped across its length, and
 /// white side lines and yard lines.
 fn stadium(p: &mut Painter<'_>) {
-    p.rect(rect(0.0, 0.0, 1.0, 1.0), Colour::rgb(112, 132, 120));
+    p.rect(rect(0.0, 0.0, 1.0, 1.0), Colour::rgb(120, 132, 112));
     let (u0, v0, u1, v1) = (0.12, 0.2, 0.88, 0.8);
     for k in 0..8u8 {
         let a = u0 + (u1 - u0) * f32::from(k) / 8.0;
