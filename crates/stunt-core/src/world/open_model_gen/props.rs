@@ -3,11 +3,10 @@
 //! original (`u` across, `v` down), with heights as its side view shows them;
 //! [`super::scenery_misc::table_mesh`] builds it.
 
-use super::marker::NAVY;
 use super::scenery::PERIWINKLE;
 use super::scenery_misc::{Part, table_mesh};
 use super::scenery_ship::orient;
-use super::{OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_GREY, WALL_TAN, WALL_WHITE};
+use super::{NAVY, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_GREY, WALL_TAN, WALL_WHITE};
 
 /// The glass of a phone booth and a portable toilet's door.
 const GLASS: Paint = WALL_WHITE;

@@ -286,7 +286,6 @@ generator = "scenery:plant:basin"
 
 [[prop]]
 id = 0x0354
-generator = "dock:basin:flat"
 
 [[prop]]
 id = 0x0356
@@ -324,11 +323,9 @@ solid = true
 
 [[prop]]
 id = 0x037C
-generator = "stadium:field"
 
 [[prop]]
 id = 0x037D
-generator = "stadium:field"
 
 [[prop]]
 id = 0x037E
