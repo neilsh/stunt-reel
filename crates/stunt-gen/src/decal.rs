@@ -10,13 +10,15 @@ use stunt_core::world::{MeshJoint, OpenModelMesh, SmoothTriangle};
 use crate::colour::Colour;
 use crate::model::{Look, Marks, Model, ShadedSolid, emit};
 use crate::recipe::Budget;
-use crate::solid::{Face, Solid, dot, facet, unit};
+use crate::solid::{Face, Solid, cross, dot, facet, unit};
 use crate::space::FaceFrame;
 
 /// The least cosine between a face's normal and the frame's for a decal to lie on it (60°).
 const FACING: f32 = 0.5;
 /// The least area of a decal fragment, in square metres.
 const MIN_AREA: f32 = 1e-6;
+/// How near the line between its neighbours a corner is dropped as lying on it, in metres.
+const ON_LINE: f32 = 1e-5;
 /// How far each decal stands off its face, in metres: enough that rounding cannot sink it under
 /// a face cut into other triangles (`research/parity/drawing/truncated-vertices.md` § 3), too
 /// little to see.
@@ -115,6 +117,8 @@ impl Model {
                         [0, 1, 2].map(|a| q[a] + d * normal[a])
                     })
                     .collect();
+                // Corners along an edge cost triangles that draw nothing new.
+                let verts = corners(verts);
                 // A corner on its neighbours' edge leaves a fan triangle with no area, whose
                 // normal is rounding noise.
                 let faces: Vec<Face> = (1..verts.len().saturating_sub(1))
@@ -203,6 +207,24 @@ impl Model {
         }
         hits
     }
+}
+
+/// `ring` without the points that lie on the line between their neighbours, where clipping to a
+/// face's edges leaves them.
+fn corners(mut ring: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
+    let mut i = 0;
+    while ring.len() > 3 && i < ring.len() {
+        let [a, b, c] = [ring.len() - 1, 0, 1].map(|k| ring[(i + k) % ring.len()]);
+        let along = [0, 1, 2].map(|k| c[k] - a[k]);
+        let off = [0, 1, 2].map(|k| b[k] - a[k]);
+        let area = cross(along, off);
+        if dot(area, area).sqrt() <= ON_LINE * dot(along, along).sqrt() {
+            ring.remove(i);
+        } else {
+            i += 1;
+        }
+    }
+    ring
 }
 
 /// The hits grouped by the plane and look they share.
@@ -494,7 +516,7 @@ mod tests {
     use super::*;
     use crate::model::{FitMode, Joint, Look, Model};
     use crate::parts::wheel::{Wheel, wheel};
-    use crate::solid::{BallTier, ball};
+    use crate::solid::{BallTier, ball, facing};
     use crate::space::Side;
 
     const RED: [u8; 3] = [200, 0, 0];
@@ -552,6 +574,33 @@ mod tests {
         }
         assert_eq!(mesh.corner_normals[12], [[0.0, 0.0, 1.0]; 3]);
         assert_eq!(mesh.corner_colours[12], [RED; 3]);
+    }
+
+    #[test]
+    fn a_ring_across_a_diagonal_costs_only_its_own_triangles() {
+        let wall = [
+            [0.221, 2.231],
+            [-0.487, 2.206],
+            [-0.487, 3.662],
+            [0.221, 3.687],
+        ]
+        .map(|[x, y]| [x, y, 0.0]);
+        let frame = FaceFrame {
+            o: [0.0; 3],
+            u: [1.0, 0.0, 0.0],
+            v: [0.0, 1.0, 0.0],
+        };
+        // Many places: only some leave the crossing points off the edge by a rounding step.
+        for k in 0..200u16 {
+            let shift = f32::from(k) * 0.0007;
+            let ring = [[-0.3, 2.8], [0.03, 2.93], [-0.24, 3.09]]
+                .map(|[x, y]| [x + shift * 0.3, y + shift]);
+            let mut m = Model::new();
+            m.add(facing(&wall, [0.0, 0.0, 1.0]), GREY, Look::Flat);
+            let mut budget = Budget(100);
+            assert!(m.try_decal(&mut budget, &frame, 0.01, &ring, RED));
+            assert_eq!(budget.left(), 99, "shift {shift}");
+        }
     }
 
     #[test]
