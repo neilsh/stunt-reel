@@ -1,9 +1,11 @@
 //! A plain flat-roofed block (#3458): a square-sided stand-in block whose only
 //! extras are a plinth line and panel lines inside its outline, and, with
-//! [`super::Feature::EndWall`], a thin false front at the front end rising to
+//! [`super::Feature::EndWall`], a thin pub front at the front end rising to
 //! the box's top above a roof at about three quarters of its height. The
-//! false front's outward face is a shop front: a dark sign band with plain
-//! pale bars for words (never lettering) over a green door.
+//! pub front's outward face carries a wooden door between two warm-lit
+//! mullioned windows under a dark fascia band with a tankard pictogram
+//! (never lettering), set back behind a paved step with a striped awning
+//! over the door and a barrel beside it, all inside the box.
 //!
 //! The corner shop (#3458) is a long low grey shop of our own massing: a
 //! shallow gable roof, ridge along its length, behind a stepped false-front
@@ -27,11 +29,12 @@ use crate::parts::roof::{Roof, roof};
 use crate::parts::wall::Plan;
 use crate::recipe::Budget;
 
-use crate::solid::facing;
+use crate::parts::front::awning;
+use crate::solid::{Solid, facing};
 
 use super::marks::face_rect;
 
-use super::lots::{Face, corners, gable, level, painted, solid_block, window};
+use super::lots::{Face, corners, face_depth, gable, level, painted, solid_block, window};
 use super::trim::Placed;
 use super::{BuildingParams, Frame, Mass, Trim};
 
@@ -40,7 +43,7 @@ use super::{BuildingParams, Frame, Mass, Trim};
 pub enum Piece {
     /// The block alone: walls to the box's top under a level roof.
     Plain,
-    /// The block with a thin end wall at its front, rising past the roof.
+    /// The block with a thin pub front at its front, rising past the roof.
     EndWall,
     /// A long low grey shop: gabled roof behind a stepped false front, a
     /// recessed entrance, ribbon windows down its sides, and a red corner
@@ -71,7 +74,7 @@ const SHOP_PYLON: [[f32; 2]; 3] = [[0.835, 1.0], [0.0, 0.06], [0.035, 0.84]];
 /// lot), and the gate gap in its yard-side run, in `v` shares.
 const FENCE_T: f32 = 0.02;
 const FENCE_H: f32 = 0.11;
-const GATE_V: [f32; 2] = [0.30, 0.48];
+const GATE_V: [f32; 2] = [0.33, 0.45];
 /// The fenced house's `[u, v]` footprint: about half the lot's width on its
 /// `u = 0` side, about three quarters of its length against the front end,
 /// clear of the hedge by its own thickness.
@@ -80,9 +83,14 @@ const HOUSE_V: [f32; 2] = [0.035, 0.75];
 /// The fenced house's wall top and its hip ridge, shares of its box: the
 /// ridge stops short of the top so the chimney stands clearly above it.
 const HOUSE_EAVE: f32 = 0.52;
+/// The walkway from the yard door to the gate: its span along `v`, and its
+/// pale paving.
+const WALK_V: [f32; 2] = [0.355, 0.425];
+const WALK: Colour = swatch::SAND;
 const HOUSE_RIDGE: f32 = 0.92;
 
-/// A plain block: one mass filling its box, drawn by [`Piece`].
+/// A plain block: one mass filling its box, drawn by [`Piece`]. With its
+/// pub front it is brick; plain, it stays olive.
 pub(super) fn plain_block(f: Frame, end_wall: bool) -> BuildingParams {
     let piece = if end_wall {
         Piece::EndWall
@@ -95,8 +103,12 @@ pub(super) fn plain_block(f: Frame, end_wall: bool) -> BuildingParams {
         trim: Some(Trim::Plain(piece)),
         ..Mass::default()
     };
-    BuildingParams::authored(swatch::OLIVE_DRAB, f.front, vec![mass])
-        .with_roof_colour(swatch::SAND.darker(0.18))
+    let (wall, roof) = if end_wall {
+        (swatch::BRICK, swatch::SAND.darker(0.18))
+    } else {
+        (swatch::OLIVE_DRAB, swatch::SAND.darker(0.18))
+    };
+    BuildingParams::authored(wall, f.front, vec![mass]).with_roof_colour(roof)
 }
 
 /// A corner shop: one grey mass filling its box, drawn by [`Piece::CornerShop`].
@@ -131,7 +143,7 @@ pub(super) fn draw(piece: Piece, p: &Placed, fine: bool) -> Model {
     match piece {
         Piece::Plain => body(&mut out, p, fine, 0.0, 1.0, true),
         Piece::EndWall => {
-            body(&mut out, p, fine, END_V, ROOF_T, false);
+            body(&mut out, p, fine, 2.0 * END_V, ROOF_T, false);
             end_wall(&mut out, p, fine);
         }
         Piece::CornerShop => shop(&mut out, p, fine),
@@ -191,48 +203,116 @@ fn body(out: &mut Model, p: &Placed, fine: bool, v0: f32, top: f32, front: bool)
     level(out, p, [0.0, 1.0], [v0, 1.0], top, p.roof);
 }
 
-/// The thin false front: its painted outward face carries a wide grey
-/// roller door off to one side and a row of framed clerestory windows laid
-/// as decals over it; its sides continue the body's plinth; its back stands
-/// over the roof as the parapet's inner face; its top is a pale coping strip.
+/// The thin pub front, set back one panel's thickness behind the box's
+/// front edge so its step, awning and barrel stand inside the box: a
+/// painted brick face with a central wooden door in a cream frame, a
+/// cream-framed window each side, and a dark fascia band trimmed in cream
+/// carrying a tankard pictogram as decals; warm glass laid as decals in
+/// the window openings (four panes each in the fine form, the cream frame
+/// showing between them as mullions) and in the door; its thin sides
+/// continue the body's plinth; its back stands over the roof as the
+/// parapet's inner face; its top is a level strip.
 fn end_wall(out: &mut Model, p: &Placed, fine: bool) {
-    let shell = [[0.0, 1.0], [0.0, END_V], [0.0, 1.0]];
-    // The shop front, facing the box's front: the roller door wide and off
-    // centre to the `s = 0` side, in a pale frame, its slats in the fine form.
-    let mut patches = vec![
-        Patch::new([0.0, 0.0, 1.0, 0.07], p.wall.darker(0.2)),
-        Patch::new([0.08, 0.07, 0.58, 0.60], swatch::SAND.darker(0.1)),
-        Patch::new([0.105, 0.07, 0.555, 0.57], swatch::GREY),
+    // The paved step filling the strip in front of the pub front.
+    let step = swatch::SAND.darker(0.12);
+    solid_block(out, p, [0.0, 1.0], [0.0, END_V], [0.0, 0.035], step);
+    out.ground(GroundKind::Tarmac, |c| c == step.0);
+
+    let shell = [[0.0, 1.0], [END_V, 2.0 * END_V], [0.0, 1.0]];
+    let cream = swatch::WALL;
+    let fascia = swatch::FOLIAGE_DARK.darker(0.25);
+    // The painted face, kept to a few full-width and framed patches so its
+    // runs stay few; glass, mullion gaps, door details and the tankard are
+    // decals over it, each costing two triangles and none overlapping.
+    let patches = vec![
+        Patch::new([0.0, 0.0, 1.0, 0.10], p.wall.darker(0.25)),
+        Patch::new([0.0, 0.73, 1.0, 0.76], cream),
+        Patch::new([0.0, 0.76, 1.0, 0.92], fascia),
+        Patch::new([0.0, 0.92, 1.0, 0.95], cream),
+        Patch::new([0.06, 0.20, 0.32, 0.62], cream),
+        Patch::new([0.68, 0.20, 0.94, 0.62], cream),
+        Patch::new([0.40, 0.10, 0.60, 0.62], cream),
+        Patch::new([0.42, 0.10, 0.58, 0.62], swatch::DARK_WOOD),
     ];
-    if fine {
-        for t in [0.22f32, 0.38] {
-            patches.push(Patch::new(
-                [0.105, t, 0.555, t + 0.035],
-                swatch::GREY.darker(0.22),
-            ));
-        }
-    }
     painted(out, p, shell, Face::Front, p.wall, &patches);
-    // Four evenly sized framed clerestory windows across the upper face,
-    // laid as decals on the painted wall so each costs two triangles.
     if let Some(face) = super::lots::wall_face(p, shell[0], shell[1], shell[2], Face::Front) {
-        for k in 0..4u8 {
-            let s0 = 0.08 + 0.21 * f32::from(k);
-            let (s1, t0, t1) = (s0 + 0.15, 0.66, 0.82);
-            face_rect(
-                out,
-                &face,
-                [s0 - 0.018, t0 - 0.03, s1 + 0.018, t1 + 0.03],
-                swatch::SAND.darker(0.1),
-            );
+        // Warm glass in each window: four panes in the fine form, one pane
+        // in the coarse, the cream frame between the panes as mullions.
+        let warm = swatch::GOLD.darker(0.15);
+        let glass = |out: &mut Model, [s0, t0, s1, t1]: [f32; 4]| {
             let ring = [[s0, t0], [s1, t0], [s1, t1], [s0, t1]];
             out.try_decal_as(
                 &mut Budget(u32::MAX),
                 &face,
                 0.01,
                 &ring,
-                swatch::GLASS,
+                warm,
                 Look::Windows(WindowMode::Glass),
+            );
+        };
+        for [s0, s1] in [[0.06, 0.32], [0.68, 0.94]] {
+            if fine {
+                for [x0, x1] in [[s0 + 0.02, s0 + 0.12], [s1 - 0.12, s1 - 0.02]] {
+                    for [y0, y1] in [[0.23, 0.40], [0.43, 0.59]] {
+                        glass(out, [x0, y0, x1, y1]);
+                    }
+                }
+            } else {
+                glass(out, [s0 + 0.02, 0.23, s1 - 0.02, 0.59]);
+            }
+        }
+        // A warm pane in the upper door, and in the fine form a kick plate
+        // and a handle, clear of it and of each other.
+        glass(out, [0.465, 0.44, 0.535, 0.58]);
+        if fine {
+            face_rect(
+                out,
+                &face,
+                [0.43, 0.12, 0.57, 0.18],
+                swatch::DARK_WOOD.darker(0.25),
+            );
+            face_rect(out, &face, [0.54, 0.30, 0.555, 0.34], swatch::CHROME);
+        }
+        // The tankard on the fascia, centred over the door: body and foam
+        // one above the other, its handle a C of three bars to one side,
+        // no bar overlapping another.
+        for rect in [
+            [0.475, 0.788, 0.520, 0.885],
+            [0.470, 0.885, 0.525, 0.906],
+            [0.520, 0.864, 0.542, 0.880],
+            [0.520, 0.820, 0.542, 0.840],
+            [0.542, 0.820, 0.558, 0.880],
+        ] {
+            face_rect(out, &face, rect, cream);
+        }
+        // A red awning over the door, reaching forward over the step
+        // without leaving the box.
+        let depth = face_depth(p, END_V) * 0.9;
+        out.push(awning(
+            &face,
+            [0.36, 0.64],
+            0.71,
+            depth,
+            depth * 0.45,
+            &[swatch::DARK_RED],
+            1,
+        ));
+    }
+    // A squat barrel on the step under the left window, inside the box,
+    // with a dark hoop in the fine form.
+    let (lo, hi) = corners(p, [0.255, 0.345], [0.008, 0.062], [0.035, 0.23]);
+    out.add(
+        Solid::cylinder(1.0, 1.0, 5).fit(lo, hi),
+        swatch::WOOD,
+        Look::Flat,
+    );
+    if fine {
+        for t in [[0.14, 0.17]] {
+            let (lo, hi) = corners(p, [0.251, 0.349], [0.006, 0.064], t);
+            out.add(
+                Solid::cylinder(1.0, 1.0, 5).fit(lo, hi),
+                swatch::DARK_WOOD.darker(0.3),
+                Look::Flat,
             );
         }
     }
@@ -253,7 +333,14 @@ fn end_wall(out: &mut Model, p: &Placed, fine: bool) {
         back.push(Patch::new([0.0, 0.82, 1.0, 0.85], p.wall.darker(0.3)));
     }
     painted(out, p, shell, Face::Back, p.wall.darker(0.18), &back);
-    level(out, p, [0.0, 1.0], [0.0, END_V], 1.0, p.roof.darker(0.1));
+    level(
+        out,
+        p,
+        [0.0, 1.0],
+        [END_V, 2.0 * END_V],
+        1.0,
+        p.roof.darker(0.1),
+    );
 }
 
 /// The corner shop, of our own massing: grey walls to [`SHOP_WALL_T`] under
@@ -770,6 +857,13 @@ fn fenced(out: &mut Model, p: &Placed, fine: bool) {
         swatch::BRICK.darker(0.25),
     );
 
+    // The walkway from the doorstep out through the gate, paved, in the
+    // fine form.
+    if fine {
+        level(out, p, [HOUSE_U[1] + 0.05, 1.0], WALK_V, 0.025, WALK);
+        out.ground(GroundKind::Tarmac, |c| c == WALK.0);
+    }
+
     // The doorstep in the yard, in the fine form.
     if fine {
         solid_block(
@@ -813,10 +907,15 @@ mod tests {
     fn plain_block_fills_its_box_within_the_rows_budget_and_drops_nothing() {
         let fine = draw(
             Piece::EndWall,
-            &placed(SIZE, Side::S, swatch::OLIVE_DRAB, swatch::SAND),
+            &placed(SIZE, Side::S, swatch::BRICK, swatch::SAND.darker(0.18)),
             true,
         );
-        assert!(fine.tris() <= budget(ROW_BUDGET.0, ROW_BUDGET.1));
+        let budget = budget(ROW_BUDGET.0, ROW_BUDGET.1);
+        assert!(
+            fine.tris() <= budget,
+            "fine form {} over row budget {budget}",
+            fine.tris()
+        );
         let case = RecipeCase {
             label: "0x4094",
             params: toml_row(ROW).try_into().unwrap(),

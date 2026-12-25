@@ -232,7 +232,7 @@ pub enum Kind {
     /// A low building and a control tower on an asphalt apron (#2819).
     TowerYard,
     /// A plain flat-roofed block with square sides; `end_wall` raises a thin
-    /// false front at its front end above its roof (#3458).
+    /// pub front at its front end above its roof (#3458).
     PlainBlock,
     /// A long low grey shop: glazed front behind a pale green step, windows
     /// down its sides, a loading door at the back, and a tall red blade sign
@@ -310,7 +310,7 @@ pub enum Feature {
     /// A house whose walls are set back 0.15 of the footprint on every side, under a roof
     /// whose eaves span the whole footprint; other kinds draw it as before.
     DeepEaves,
-    /// A plain block's thin false front at its front end, rising to the box's
+    /// A plain block's thin pub front at its front end, rising to the box's
     /// top above a roof at about three quarters of its height (#3458).
     EndWall,
     /// A white-walled house under a dark green gable in a yard hedged round
