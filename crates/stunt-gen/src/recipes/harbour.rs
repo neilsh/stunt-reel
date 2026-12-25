@@ -1092,6 +1092,19 @@ mod tests {
         );
     }
 
+    /// The moss goes where it did before the rubble grew to its box's height.
+    #[test]
+    fn breakwater_moss_keeps_its_facets() {
+        for (budget, want) in [(590, 14), (200, 6)] {
+            let built = model_within(Kind::Breakwater, [75.0, 20.0, 80.0], budget)
+                .finish_with([75.0, 20.0, 80.0], Harbour::FIT);
+            let olive = (0..built.triangles.len())
+                .filter(|&index| painted(&built, index, swatch::OLIVE_DRAB))
+                .count();
+            assert_eq!(olive, want, "budget {budget}");
+        }
+    }
+
     #[test]
     fn breakwater_signed_volume_is_positive() {
         let built = mesh(Kind::Breakwater, [75.0, 20.0, 80.0]);

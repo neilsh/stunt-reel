@@ -55,9 +55,9 @@ pub struct Params {
     pub kind: Kind,
 }
 
-/// The height, as a share of the box, at which a leaning pole leg or guy stands, so that the
-/// lowest corner of its slanted end is on the floor.
-/// The thinner guy stands a few millimetres above it, inside its anchor.
+/// The height, as a share of the box, at which a leaning pole leg stands, so that the lowest
+/// corner of its slanted end is on the floor.
+/// The thinner guy ends 14 mm above it, inside its anchor.
 const FOOT: f32 = 0.00288;
 /// [`FOOT`] for a power span's legs, which lean a little less.
 const SPAN_FOOT: f32 = 0.00273;
