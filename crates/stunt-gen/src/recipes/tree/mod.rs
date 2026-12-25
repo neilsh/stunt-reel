@@ -1,5 +1,5 @@
-//! Trees and plants by species: round, pine, poplar, clump, palm, scatter, row, corn or
-//! palm path.
+//! Trees and plants by species: round, pine, poplar, clump, palm, scatter, row, corn, palm
+//! path or agave.
 //!
 //! A row says which, its colours, how much of its height is bare trunk and how many lobes, tiers
 //! or fronds; the recipe builds them from balls, pyramids, a tube and leaf strips within the
@@ -16,6 +16,7 @@
     reason = "x, y and z of a `[f32; 3]` indexed by an axis in 0..3"
 )]
 
+mod agave;
 mod corn;
 mod palm_path;
 mod row;
@@ -53,6 +54,8 @@ pub enum Species {
     Corn,
     /// A flat tile of grass crossed corner to corner by a sand path, palms on both sides.
     PalmPath,
+    /// A rosette of stiff pointed leaves, with a flower stalk when the row names a bloom.
+    Agave,
 }
 
 /// The diagonal a row of trees runs along.
@@ -94,6 +97,9 @@ pub struct TreeParams {
     /// The diagonal a `row` runs along; the box's longer side when absent.
     #[serde(default)]
     pub run: Option<Run>,
+    /// An `agave`'s flower colour, `#rrggbb`; no flower stalk when absent.
+    #[serde(default)]
+    pub bloom: Option<Colour>,
 }
 
 /// A pot's share of the height and of the width.
@@ -134,6 +140,7 @@ impl Species {
             Self::Row => (0.25, 7),
             Self::Corn => (0.0, 12),
             Self::PalmPath => (0.78, 6),
+            Self::Agave => (0.0, 14),
         }
     }
 }
@@ -182,6 +189,7 @@ impl Recipe for Tree {
             Species::Row => row::build(m, &mut budget, bounds, &t, bare, lobes, p.run),
             Species::Corn => corn::build(m, &mut budget, bounds, &t, lobes),
             Species::PalmPath => palm_path::build(m, &mut budget, bounds, &t, bare, lobes),
+            Species::Agave => agave::build(m, &mut budget, bounds, &t, lobes, p.bloom),
         }
     }
 
@@ -189,12 +197,19 @@ impl Recipe for Tree {
         if p.run.is_some() && p.species != Species::Row {
             return Err(RecipeError::invalid("a run is only for a row"));
         }
-        let plant = matches!(p.species, Species::Row | Species::Corn | Species::PalmPath);
+        if p.bloom.is_some() && p.species != Species::Agave {
+            return Err(RecipeError::invalid("a bloom is only for an agave"));
+        }
+        let plant = matches!(
+            p.species,
+            Species::Row | Species::Corn | Species::PalmPath | Species::Agave
+        );
         if plant && p.pot.is_some() {
             return Err(RecipeError::invalid("a plant takes no pot"));
         }
-        if p.species == Species::Corn && (p.trunk.is_some() || p.bark.is_some()) {
-            return Err(RecipeError::invalid("corn takes no trunk or bark"));
+        let herb = matches!(p.species, Species::Corn | Species::Agave);
+        if herb && (p.trunk.is_some() || p.bark.is_some()) {
+            return Err(RecipeError::invalid("corn and agave take no trunk or bark"));
         }
         if p.species == Species::Scatter {
             if p.leaf.is_some() || p.bark.is_some() || p.trunk.is_some() || p.pot.is_some() {

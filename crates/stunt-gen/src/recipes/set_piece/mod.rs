@@ -23,6 +23,7 @@ mod haystack;
 mod lean_to;
 mod mailbox;
 mod pear;
+mod saguaro;
 mod satellite;
 mod spotlight;
 
@@ -70,6 +71,8 @@ pub enum Kind {
     Satellite,
     /// A road checkpoint with a sign gantry, two booths and barrier arms.
     Checkpoint,
+    /// A tall ribbed saguaro cactus with two upturned arms.
+    Saguaro,
 }
 
 /// A mailbox's paint.
@@ -122,6 +125,7 @@ impl Recipe for SetPiece {
             Kind::LeanTo => lean_to::build(bounds, &mut budget, m),
             Kind::Satellite => satellite::build(bounds, &mut budget, m),
             Kind::Checkpoint => checkpoint::build(bounds, &mut budget, m),
+            Kind::Saguaro => saguaro::build(bounds, &mut budget, m),
         }
     }
 

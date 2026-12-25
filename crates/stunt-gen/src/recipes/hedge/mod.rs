@@ -1,8 +1,12 @@
 //! The hedge recipe: a lightly lumpy clipped hedge rather than a green block.
 
+mod diagonal;
+mod maze;
+
 use serde::Deserialize;
 
 use crate::prelude::*;
+use crate::recipes::tree::Run;
 use crate::solid::Face;
 
 /// The hedge recipe.
@@ -17,6 +21,10 @@ pub enum Kind {
     Corner,
     /// A straight run along the longer side of its box.
     Line,
+    /// A thin run from corner to corner, with a bush beside it when the row names a side.
+    Diagonal,
+    /// A square maze with a way in.
+    Maze,
 }
 
 /// What a hedge row says.
@@ -25,6 +33,12 @@ pub enum Kind {
 pub struct Params {
     /// Which hedge it is.
     pub kind: Kind,
+    /// Which diagonal a `diagonal` hedge runs along; `-x -z` to `+x +z` when absent.
+    #[serde(default)]
+    pub run: Option<Run>,
+    /// The side of the box a `diagonal` hedge's bush stands by; no bush when absent.
+    #[serde(default)]
+    pub bush: Option<Side>,
 }
 
 /// A corner arm's thickness, as a share of the box.
@@ -63,6 +77,18 @@ impl Recipe for Hedge {
         let Ok(bounds) = site.box3() else {
             return;
         };
+        match p.kind {
+            Kind::Diagonal => {
+                let run = p.run.unwrap_or(Run::Diagonal);
+                diagonal::build(m, &mut site.budget(), bounds, run, p.bush, site);
+                return;
+            }
+            Kind::Maze => {
+                maze::build(m, &mut site.budget(), bounds, site);
+                return;
+            }
+            Kind::Corner | Kind::Line => {}
+        }
         let size = bounds.size();
         let corner: [Arm; 2] = [
             ([1.0 - THICK, 0.0, 0.0], [1.0, 1.0, 1.0], true),
@@ -71,7 +97,7 @@ impl Recipe for Hedge {
         let line: [Arm; 1] = [([0.0; 3], [1.0; 3], size[2] > size[0])];
         let arms: &[Arm] = match p.kind {
             Kind::Corner => &corner,
-            Kind::Line => &line,
+            _ => &line,
         };
         let at = |f: [f32; 3]| {
             [
@@ -95,6 +121,13 @@ impl Recipe for Hedge {
                 m.try_add(&mut budget, arm(a, b, along_z, segments, &mut rng));
             }
         }
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        if p.kind != Kind::Diagonal && (p.run.is_some() || p.bush.is_some()) {
+            return Err(RecipeError::invalid("run and bush are only for a diagonal"));
+        }
+        Ok(())
     }
 }
 
