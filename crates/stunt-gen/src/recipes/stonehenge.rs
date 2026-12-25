@@ -125,15 +125,15 @@ pub struct Params {
 impl Recipe for Stonehenge {
     const NAME: &'static str = "stonehenge";
     const FLOOR: u32 = 88;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         let [w, h, l] = site.size;
-        let plan = Plan { w, l };
         let mut budget = site.budget();
         // An arc drops its lintels before it draws nothing.
         for (rough, capped) in [(true, true), (false, true), (false, false)] {
-            let stones = match p.kind {
+            let draw = |plan: Plan| match p.kind {
                 Kind::Upright => match p.style {
                     Some(Style::Tapered) => tapered(site, plan, h, rough),
                     _ => slab(p.lie.unwrap_or(Lie::Z), site, plan, h, rough),
@@ -154,6 +154,7 @@ impl Recipe for Stonehenge {
                 Kind::Fallen => fallen(p, site, plan, h, rough),
                 Kind::Pointed => pointed(p.sides.unwrap_or(5), site, plan, h, rough),
             };
+            let stones = fill(draw, w, l);
             if m.try_add(&mut budget, stones) {
                 return;
             }
@@ -207,17 +208,48 @@ impl Recipe for Stonehenge {
     }
 }
 
+/// Draws `draw` on a plan grown and shifted until its outer stones meet the sides of a `w` by
+/// `l` box, centred on it. A stone keeps its thickness, so only the gaps between stones grow.
+fn fill(draw: impl Fn(Plan) -> Model, w: f32, l: f32) -> Model {
+    let mut plan = Plan {
+        w,
+        l,
+        grow: [1.0; 2],
+        shift: [0.0; 2],
+    };
+    let mut stones = draw(plan);
+    // Two passes bring every row within the size rule.
+    for _ in 0..2 {
+        let Some(b) = stones.bounds() else { break };
+        for (i, (axis, side)) in [(0, w), (2, l)].into_iter().enumerate() {
+            let span = b.max()[axis] - b.min()[axis];
+            let laid = side * plan.grow[i];
+            let k = ((laid + side - span) / laid).max(0.5);
+            plan.grow[i] *= k;
+            plan.shift[i] = (plan.shift[i] - f32::midpoint(b.min()[axis], b.max()[axis])) * k;
+        }
+        stones = draw(plan);
+    }
+    stones
+}
+
 /// The box's top view: `u` runs 0 to 1 from west to east, `v` from north to south.
 #[derive(Clone, Copy, Debug)]
 struct Plan {
     w: f32,
     l: f32,
+    /// How far each of `x` and `z` is spread about the middle, and then moved.
+    grow: [f32; 2],
+    shift: [f32; 2],
 }
 
 impl Plan {
     /// The `[x, z]` metres of `(u, v)`.
     fn at(self, u: f32, v: f32) -> [f32; 2] {
-        [(0.5 - u) * self.w, (0.5 - v) * self.l]
+        [
+            (0.5 - u) * self.w * self.grow[0] + self.shift[0],
+            (0.5 - v) * self.l * self.grow[1] + self.shift[1],
+        ]
     }
 }
 
@@ -961,7 +993,9 @@ fn pointed(sides: u8, site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
             .map(|k| {
                 let a = phase + std::f32::consts::TAU * f32::from(k) / f32::from(sides);
                 let r = radius * rng.range(0.9, 1.1);
-                [centre[0] + r * a.cos(), centre[1] + r * a.sin()]
+                // Held to the box across, which the stone is as wide as.
+                let across = (r * a.sin()).clamp(-1.02 * radius, 1.02 * radius);
+                [centre[0] + r * a.cos(), centre[1] + across]
             })
             .collect();
         let taper = Taper {
@@ -985,7 +1019,7 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
+    use crate::testing::{CheckOpts, RowSite, check_rows, recipe_case, row_mesh, toml_row};
 
     /// The family's rows, as the pack ships them.
     const ROWS: &str = include_str!("../../../../data/open/packs/stunt-gen/stonehenge.toml");
@@ -1157,14 +1191,21 @@ mod tests {
             ("407B", TRILITHON_X, 38, 0),
             ("407D", LINTEL_RUN_STRAIGHT, 50, 0),
         ];
+        // Each row's own box and budget: the thick stones do not fit the made-up boxes.
+        let sites: Vec<[RowSite; 1]> = table
+            .iter()
+            .map(|&(label, _, tris, placed)| {
+                let id = u32::from_str_radix(label, 16).unwrap();
+                [(row(id).site.size, (tris, placed))]
+            })
+            .collect();
         let cases: Vec<_> = table
             .iter()
-            .map(|&(label, toml, ..)| recipe_case(label, toml))
+            .zip(&sites)
+            .map(|(&(label, toml, ..), site)| (recipe_case(label, toml), &site[..]))
             .collect();
-        let budgets: Vec<_> = table.iter().map(|&(.., t, n)| (t, n)).collect();
-        check_recipe::<Stonehenge>(
+        check_rows::<Stonehenge>(
             &cases,
-            &budgets,
             CheckOpts {
                 fit: Stonehenge::FIT,
                 closed_solids: false,
