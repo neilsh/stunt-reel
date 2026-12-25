@@ -114,7 +114,7 @@ pub struct Params {
 
 impl Recipe for Hill {
     const NAME: &'static str = "hill";
-    const FLOOR: u32 = 200;
+    const FLOOR: u32 = 250;
     const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 

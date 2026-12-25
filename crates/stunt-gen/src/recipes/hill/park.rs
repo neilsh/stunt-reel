@@ -17,6 +17,10 @@ const PAVE: Colour = Colour::hex(0xa8_98_90);
 const STRIPE: Colour = Colour::hex(0xd8_c0_70);
 /// Brown dirt (#8a6a48) of the sports square.
 const DIRT_SQUARE: Colour = Colour::hex(0x8a_6a_48);
+/// Pale tan (#b89a6a) of the footpath.
+const PATH: Colour = Colour::hex(0xb8_9a_6a);
+/// Red-brown (#9a4030) blooms at the middle of the flower bed.
+const BLOOM: Colour = Colour::hex(0x9a_40_30);
 /// Dark blue (#1f3f7a) of the goal frame, not pure black.
 const GOAL_BLUE: Colour = Colour::hex(0x1f_3f_7a);
 /// The flat lawn height in metres, lifted clear of the terrain under it.
@@ -204,8 +208,8 @@ fn bench(b: Box3, rect: [f32; 4], height_m: f32, budget: &mut Budget, m: &mut Mo
 }
 
 /// The park: L-shaped grass banks along the low-`p` and low-`q` sides over a flat lawn, a
-/// paved rim along the top and right edges with parking stripes, a marked dirt sports
-/// square with a goal, two benches, and conifers, the tallest reaching the box top.
+/// paved rim along the top and right edges with parking stripes, a round dirt play
+/// circle with a goal, a footpath, a flower bed, two benches, and conifers, the tallest reaching the box top.
 pub(super) fn draw(site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     // A. Ground.
     let grass_child = grass(b, site);
@@ -223,33 +227,36 @@ pub(super) fn draw(site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     for i in 0..5 {
         let p = 0.22 + 0.14 * i as f32;
         let stripe = [
-            [p, 0.87],
-            [p + 0.01, 0.87],
-            [p + 0.045, 0.97],
-            [p + 0.035, 0.97],
+            [p + 0.02, 0.87],
+            [p + 0.032, 0.87],
+            [p + 0.032, 0.97],
+            [p + 0.02, 0.97],
         ];
         super::mark(b, &stripe, STRIPE, budget, m);
     }
     for i in 0..4 {
         let q = 0.25 + 0.15 * i as f32;
-        let stripe = [
-            [0.86, q],
-            [0.97, q + 0.035],
-            [0.97, q + 0.046],
-            [0.86, q + 0.011],
-        ];
+        let stripe = [[0.86, q], [0.97, q], [0.97, q + 0.012], [0.86, q + 0.012]];
         super::mark(b, &stripe, STRIPE, budget, m);
     }
 
-    // C. Sports square: dirt, white corner marks and centre spot, dark-blue goal.
-    super::mark(b, &rect([0.66, 0.66, 0.83, 0.835]), DIRT_SQUARE, budget, m);
-    m.ground(GroundKind::Sand, |c| c == DIRT_SQUARE.0);
-    for &(p, q) in &[(0.675, 0.675), (0.815, 0.675), (0.675, 0.82), (0.815, 0.82)] {
-        let corner = rect([p - 0.015, q - 0.015, p + 0.015, q + 0.015]);
-        super::mark(b, &corner, swatch::WHITE, budget, m);
+    // C. A sandy path across the lawn, a flower bed, and a round dirt play circle with white
+    // marks and a dark-blue goal.
+    let path = [[0.22, 0.28], [0.28, 0.22], [0.71, 0.65], [0.65, 0.71]];
+    super::mark(b, &path, PATH, budget, m);
+    for (radius, colour) in [(0.085, swatch::YELLOW), (0.05, BLOOM)] {
+        let bed = super::octagon([0.64, 0.36], [radius, radius], 0.0);
+        super::mark(b, &bed, colour, budget, m);
     }
-    let spot = super::octagon([0.745, 0.7475], [0.012, 0.012], 0.0);
-    super::mark(b, &spot, swatch::WHITE, budget, m);
+    for (radius, colour) in [
+        (0.095, DIRT_SQUARE),
+        (0.05, swatch::WHITE),
+        (0.035, DIRT_SQUARE),
+    ] {
+        let circle = super::octagon([0.73, 0.735], [radius, radius], 0.0);
+        super::mark(b, &circle, colour, budget, m);
+    }
+    m.ground(GroundKind::Sand, |c| c == DIRT_SQUARE.0 || c == PATH.0);
     let goal_top = (ground_share(0.75, 0.83) + share(0.9)).min(1.0);
     for p in [0.71, 0.79] {
         let solid = prism(

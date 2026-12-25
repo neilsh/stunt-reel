@@ -174,8 +174,9 @@ fn ridge_height(p: f32, q: f32) -> f32 {
     (ridge_p * q_fac + bump).clamp(0.0, 1.0)
 }
 
-/// The sand wedge: base along `q = 0` from `p` 0.55 to 0.98, tip at `(0.75, 0.5)`.
-const RIDGE_BUNKER: [[f32; 2]; 3] = [[0.55, 0.0], [0.98, 0.0], [0.75, 0.5]];
+/// The two lobes of the ridge's bunker: each a plan centre and its radii.
+const RIDGE_BUNKER: [([f32; 2], [f32; 2]); 2] =
+    [([0.76, 0.13], [0.17, 0.085]), ([0.69, 0.27], [0.12, 0.075])];
 
 /// The ridged strip: a grid over the full box falling from the ridge at `q = 0.5` to `h = 0`
 /// at every side, in mown bands by `q`, with a sand bunker wedge, a pond with reeds, and tufts.
@@ -214,17 +215,22 @@ fn ridge(b: Box3, budget: &mut Budget, m: &mut Model) {
     let s = super::fit_scale(b, [15.0, 45.0]);
     m.ground(GroundKind::Grass, |c| c == FAIRWAY_A.0 || c == FAIRWAY_B.0);
 
-    // The darker rim is the wedge spread about its middle, with the sand laid over it.
-    let rim_colour = swatch::SAND.darker(0.18);
-    let rim = RIDGE_BUNKER.map(|[p, q]| [0.76 + (p - 0.76) * 1.25, 0.167 + (q - 0.167) * 1.35]);
-    super::mark(b, &rim, rim_colour, budget, m);
-    super::mark(b, &RIDGE_BUNKER, swatch::SAND, budget, m);
-    m.ground(GroundKind::Sand, |c| {
-        c == swatch::SAND.0 || c == rim_colour.0
-    });
-    let pond = [[0.26, 0.5], [0.50, 0.5], [0.37, 0.37]];
+    let turn = std::f32::consts::FRAC_PI_8;
+    for (centre, radii) in RIDGE_BUNKER {
+        let sand = super::octagon(centre, radii, turn);
+        super::mark(b, &sand, swatch::SAND, budget, m);
+    }
+    m.ground(GroundKind::Sand, |c| c == swatch::SAND.0);
+    let pond = super::octagon([0.36, 0.46], [0.13, 0.055], turn);
     super::mark(b, &pond, swatch::WATER, budget, m);
     m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
+    // A cart path across the far half of the strip.
+    for ring in [
+        [[0.0, 0.70], [0.45, 0.76], [0.45, 0.785], [0.0, 0.725]],
+        [[0.45, 0.76], [1.0, 0.68], [1.0, 0.705], [0.45, 0.785]],
+    ] {
+        super::mark(b, &ring, swatch::GREY, budget, m);
+    }
 
     // Short reeds beside the pond, standing on the ridge surface.
     for &(p, q) in &[(0.22, 0.42), (0.53, 0.44), (0.30, 0.34)] {
@@ -523,17 +529,17 @@ mod tests {
     }
 
     #[test]
-    fn ridge_whole_at_200_and_berm_whole_at_310_match_2000_and_fill_the_box() {
-        let ridge_at_200 = build_layout(Layout::Ridge, [15.0, 2.8, 45.0], 200);
-        let ridge_at_2000 = build_layout(Layout::Ridge, [15.0, 2.8, 45.0], 2000);
-        assert_eq!(ridge_at_200.tris(), ridge_at_2000.tris(), "ridge tris");
+    fn ridge_whole_at_250_and_berm_whole_at_310_match_2000_and_fill_the_box() {
+        let ridge_at_250 = build_layout(Layout::Ridge, [15.0, 2.8, 45.0], 250);
+        let ridge_at_2500 = build_layout(Layout::Ridge, [15.0, 2.8, 45.0], 2000);
+        assert_eq!(ridge_at_250.tris(), ridge_at_2500.tris(), "ridge tris");
         assert!(
-            ridge_at_200.tris() <= 200,
+            ridge_at_250.tris() <= 250,
             "ridge tris {} over budget",
-            ridge_at_200.tris()
+            ridge_at_250.tris()
         );
-        assert!(ridge_at_200.tris() > 0, "ridge: nothing drawn");
-        assert_fills_box(&ridge_at_200, [15.0, 2.8, 45.0]);
+        assert!(ridge_at_250.tris() > 0, "ridge: nothing drawn");
+        assert_fills_box(&ridge_at_250, [15.0, 2.8, 45.0]);
 
         for size in [[35.0, 2.3, 15.0], [15.0, 3.0, 58.0]] {
             let berm_at_310 = build_layout(Layout::Berm, size, 310);
