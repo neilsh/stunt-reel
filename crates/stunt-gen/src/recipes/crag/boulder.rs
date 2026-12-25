@@ -57,37 +57,37 @@ pub(super) const BOULDER_LOW: Rock<'_> = Rock {
     profile: Profile::Domed,
 };
 
-/// The `slab` layout's wide stone, chosen by eye: 7 corners over most of the box, just over
-/// half the height, its jittered rings breaking the top.
+/// The `slab` layout's wide stone, chosen by eye: 7 corners over most of the box at full
+/// height, its jittered rings breaking the top.
 pub(super) const SLAB_MAIN: Rock<'_> = Rock {
     outline: &[
-        [0.06, 0.18],
-        [0.30, 0.98],
-        [0.62, 0.90],
-        [0.88, 0.55],
-        [0.80, 0.12],
-        [0.45, 0.04],
-        [0.15, 0.06],
+        [0.0, 0.149],
+        [0.261, 1.0],
+        [0.609, 0.915],
+        [0.891, 0.543],
+        [0.804, 0.085],
+        [0.424, 0.0],
+        [0.098, 0.021],
     ],
-    peak: [0.48, 0.50],
-    height: 0.55,
+    peak: [0.457, 0.489],
+    height: 1.0,
     foot: 0.0,
     crown: 0.0,
     profile: Profile::Domed,
 };
 
 /// The `slab` layout's small stone beside the wide one, chosen by eye: 5 corners at the
-/// `p = 1` side, under a third of the height.
+/// `p = 1` side, just over half height.
 pub(super) const SLAB_SMALL: Rock<'_> = Rock {
     outline: &[
-        [0.68, 0.08],
-        [0.92, 0.10],
-        [0.98, 0.28],
-        [0.85, 0.38],
-        [0.70, 0.25],
+        [0.674, 0.043],
+        [0.935, 0.064],
+        [1.0, 0.255],
+        [0.859, 0.362],
+        [0.696, 0.223],
     ],
-    peak: [0.84, 0.22],
-    height: 0.30,
+    peak: [0.848, 0.191],
+    height: 0.545,
     foot: 0.0,
     crown: 0.0,
     profile: Profile::Domed,

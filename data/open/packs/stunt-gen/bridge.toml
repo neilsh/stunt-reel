@@ -157,25 +157,25 @@ yaw = 0
 params = { kind = "pier_ramp" }
 
 [[recipe]]
-id = 0x0242                    # far version of 0x0243: the wall with one square window
+id = 0x0242                    # far version of 0x0243: pinnacled piers and a tie beam
 recipe = "bridge"
 yaw = 0
 params = { kind = "tower_wall", features = ["window"] }
 
 [[recipe]]
-id = 0x0243                    # far version of 0x0244: the same wall with coarser arches
+id = 0x0243                    # far version of 0x0244: the same gabled wall
 recipe = "bridge"
 yaw = 0
 params = { kind = "tower_wall", features = ["twin_arches"] }
 
 [[recipe]]
-id = 0x0244                    # olive bridge tower wall with two pointed openings (#2338 sample)
+id = 0x0244                    # olive bridge tower wall: pinnacled piers, tie beam and gable (#2338, #3585)
 recipe = "bridge"
 yaw = 0
 params = { kind = "tower_wall", features = ["twin_arches"] }
 
 [[recipe]]
-id = 0x0245                    # far version of 0x0242: horns either side of a notch
+id = 0x0245                    # far version of 0x0242, drawn as it is
 recipe = "bridge"
 yaw = 0
 params = { kind = "tower_wall", features = ["notch"] }

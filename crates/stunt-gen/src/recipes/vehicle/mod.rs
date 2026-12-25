@@ -80,7 +80,7 @@ pub enum Kind {
     SteamLocomotive,
     /// An elongated airship with tail fins and no gondola.
     Airship,
-    /// A street sweeper with gutter brushes and a rear broom roller.
+    /// A street sweeper with a round tank, front disc brooms and a mid broom roller.
     StreetSweeper,
     /// A short tall streetcar with end windows and a raised roof.
     Streetcar,
@@ -531,13 +531,18 @@ pub(super) fn lamps(cx: &Cx, y: [f32; 2]) -> Model {
 
 /// White night-lit head lamps and flat red tail lamps at the supplied rear-edge share.
 pub(super) fn lamps_at(cx: &Cx, y: [f32; 2], tail_edge: f32) -> Model {
+    lamps_split(cx, y, y, tail_edge)
+}
+
+/// As [`lamps_at`], with the head lamps at height shares `head` and the tail lamps at `tail`.
+pub(super) fn lamps_split(cx: &Cx, head: [f32; 2], tail: [f32; 2], tail_edge: f32) -> Model {
     let mut model = Model::new();
     for x in [[0.16, 0.30], [0.70, 0.84]] {
-        model.push(night_box_piece(cx, x, y, [0.96, 1.0], swatch::WHITE));
+        model.push(night_box_piece(cx, x, head, [0.96, 1.0], swatch::WHITE));
         model.push(box_piece(
             cx,
             x,
-            y,
+            tail,
             [tail_edge - 0.018, tail_edge + 0.002],
             swatch::RED,
         ));
@@ -588,6 +593,20 @@ fn sized(kind: Kind) -> bool {
             | Kind::Backhoe
             | Kind::Tractor
             | Kind::Dozer
+            | Kind::Truck
+            | Kind::GarbageTruck
+            | Kind::Semi
+            | Kind::TowTruck
+            | Kind::MonsterTruck
+            | Kind::Airship
+            | Kind::StreetSweeper
+            | Kind::HorseWagon
+            | Kind::Dragster
+            | Kind::Formula
+            | Kind::Motorcycle
+            | Kind::Cart
+            | Kind::CageWagon
+            | Kind::Saucer
     )
 }
 
@@ -910,6 +929,66 @@ mod tests {
             .count()
     }
 
+    /// The side-view extent, `[x0, x1, y0, y1, z0, z1]`, of each connected group of tyre
+    /// triangles in `mesh`.
+    fn tyres(mesh: &OpenModelMesh) -> Vec<[f32; 6]> {
+        let key = |p: [f32; 3]| p.map(|c| ((c * 2000.0).round() + 0.0).to_bits());
+        let mut groups: Vec<(Vec<[u32; 3]>, [f32; 6])> = Vec::new();
+        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            if colours.first() != Some(&swatch::TYRE.0) {
+                continue;
+            }
+            let mut keys: Vec<[u32; 3]> = corners.iter().map(|&p| key(p)).collect();
+            let mut b = [f32::MAX, f32::MIN, f32::MAX, f32::MIN, f32::MAX, f32::MIN];
+            for p in corners {
+                for (axis, &c) in p.iter().enumerate() {
+                    b[2 * axis] = b[2 * axis].min(c);
+                    b[2 * axis + 1] = b[2 * axis + 1].max(c);
+                }
+            }
+            let mut i = 0;
+            while i < groups.len() {
+                if groups[i].0.iter().any(|k| keys.contains(k)) {
+                    let (other, o) = groups.swap_remove(i);
+                    keys.extend(other);
+                    for axis in 0..3 {
+                        b[2 * axis] = b[2 * axis].min(o[2 * axis]);
+                        b[2 * axis + 1] = b[2 * axis + 1].max(o[2 * axis + 1]);
+                    }
+                } else {
+                    i += 1;
+                }
+            }
+            groups.push((keys, b));
+        }
+        groups.into_iter().map(|(_, b)| b).collect()
+    }
+
+    #[test]
+    fn no_two_tyres_on_a_side_overlap_in_side_view() {
+        for case in row_cases().iter().filter(|c| sized(c.params.kind)) {
+            for &(size, (budget, _)) in row_site(case.label) {
+                let wheels = tyres(&mesh_for(&case.params, size, budget));
+                for (i, a) in wheels.iter().enumerate() {
+                    for b in &wheels[i + 1..] {
+                        if a[1] < b[0] || b[1] < a[0] {
+                            continue;
+                        }
+                        let radius = |w: &[f32; 6]| (w[5] - w[4]) / 2.0;
+                        let mid =
+                            |w: &[f32; 6]| [f32::midpoint(w[2], w[3]), f32::midpoint(w[4], w[5])];
+                        let ([ay, az], [by, bz]) = (mid(a), mid(b));
+                        let gap = (ay - by).hypot(az - bz) - radius(a) - radius(b);
+                        let least = 0.05 * radius(a).min(radius(b));
+                        // A wheel drawn in two groups has one centre.
+                        let same = (ay - by).hypot(az - bz) < 0.5 * radius(a);
+                        assert!(same || gap >= least, "{}: tyres {gap} m apart", case.label);
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_car_sized_to_its_box_keeps_round_wheels() {
         let params = row_params(Kind::Supercar, Paint::Tan, None, Vec::new());
@@ -968,13 +1047,52 @@ mod tests {
             "dozer" => &[([1.0, 0.78, 1.92], (1600, 0))],
             "backhoe" => &[([0.7, 1.43, 3.3], (2000, 0))],
             "row-0x411c" => &[([1.04, 1.72, 2.5], (2000, 0))],
+            "monster-truck" => &[([0.98, 1.07, 1.56], (1814, 0))],
+            "tow-truck" => &[([0.8, 0.7, 1.9], (191, 0))],
+            "crates-truck" => &[([1.04, 1.1, 2.5], (535, 0))],
+            "canvas-truck" => &[([1.22, 1.86, 3.69], (1443, 0))],
+            "mixer-truck" => &[([1.06, 1.14, 3.03], (194, 0))],
+            "low-flatbed-truck" => &[([0.78, 0.93, 3.05], (2568, 0))],
+            "lowboy-truck" => &[([1.0, 1.02, 6.62], (2587, 0))],
+            "gas-truck" => &[([0.8, 0.9, 2.8], (1650, 0))],
+            "rescue-truck" => &[([0.8, 0.82, 1.71], (116, 0))],
+            "marked-truck" => &[([0.7, 0.66, 1.57], (1844, 0))],
+            "white-airship" => &[([11.68, 10.51, 35.02], (210, 0))],
+            "row-0x4164" => &[([11.72, 10.55, 35.16], (210, 0))],
+            "maroon-semi" => &[([0.74, 0.77, 3.28], (344, 0))],
+            "red-semi" => &[([0.8, 0.88, 4.15], (385, 0))],
+            "cage-wagon" => &[([2.14, 1.72, 0.86], (326, 0))],
+            "cart" => &[([0.24, 0.23, 0.53], (526, 0))],
+            "maroon-dragster" => &[([0.8, 0.7, 2.0], (1748, 0))],
+            "blue-dragster" => &[([0.8, 0.7, 2.0], (1260, 0))],
+            "winged-dragster" => &[([0.8, 0.54, 2.06], (1444, 0))],
+            "red-dragster" => &[([0.8, 0.54, 2.06], (704, 0))],
+            "green-formula" => &[([0.64, 0.44, 1.06], (1262, 0))],
+            "indy-formula" => &[([0.96, 0.56, 1.6], (1286, 0))],
+            "grey-saucer" => &[([21.7, 5.42, 21.7], (1760, 0))],
+            "pilot-saucer" => &[
+                ([2.0, 0.51, 1.99], (634, 0)),
+                ([4.0, 1.03, 4.0], (634, 0)),
+                ([8.0, 2.06, 8.0], (634, 0)),
+            ],
+            "chopper" => &[([0.33, 0.47, 0.75], (1645, 0))],
+            "row-0x3e3a" => &[([0.78, 1.08, 3.05], (2614, 0))],
+            "row-0x4119" => &[([1.0, 1.1, 2.4], (554, 0))],
+            "row-0x411a" => &[([0.83, 0.81, 2.41], (132, 0))],
+            "row-0x4122" => &[([2.02, 1.22, 3.66], (2346, 0))],
+            "row-0x412c" => &[([0.66, 0.33, 2.06], (39, 0))],
+            "row-0x4138" => &[([0.98, 0.98, 1.56], (1231, 0))],
+            "row-0x4159" => &[([1.01, 0.75, 1.87], (879, 0))],
+            "row-0x4161" => &[([0.8, 0.95, 2.82], (1154, 0))],
+            "row-0x4171" => &[([0.3, 0.32, 0.76], (1648, 0))],
+            "garbage-truck" => &[([1.36, 1.72, 2.6], (1973, 0))],
             _ => &[],
         }
     }
 
-    #[test]
-    fn vehicle_fills_its_box_within_its_budget() {
-        let cases = [
+    /// Every row case of a kind with wheels, or that draws at true size.
+    fn row_cases() -> Vec<RecipeCase<'static, Params>> {
+        vec![
             recipe_case(
                 "monster-truck",
                 r#"{ kind = "monster_truck", paint = "blue", trim = "red", features = ["light_bar"] }"#,
@@ -1062,10 +1180,6 @@ mod tests {
             recipe_case(
                 "school-bus",
                 r#"{ kind = "bus", paint = "yellow", trim = "black", features = ["stripes"] }"#,
-            ),
-            recipe_case(
-                "box-truck",
-                r#"{ kind = "truck", paint = "tan", features = ["box"] }"#,
             ),
             recipe_case(
                 "rescue-truck",
@@ -1263,7 +1377,7 @@ mod tests {
             recipe_case("row-0x413d", r#"{ kind = "gondola_car", paint = "brown" }"#),
             recipe_case(
                 "row-0x4159",
-                r#"{ kind = "street_sweeper", paint = "tan", trim = "grey" }"#,
+                r#"{ kind = "street_sweeper", paint = "orange", trim = "white" }"#,
             ),
             recipe_case(
                 "row-0x415a",
@@ -1296,7 +1410,12 @@ mod tests {
                 "garbage-truck",
                 r#"{ kind = "garbage_truck", paint = "green", trim = "white" }"#,
             ),
-        ];
+        ]
+    }
+
+    #[test]
+    fn vehicle_fills_its_box_within_its_budget() {
+        let cases = row_cases();
         let (exact, stretch): (Vec<_>, Vec<_>) = cases
             .into_iter()
             .partition(|c: &RecipeCase<'_, Params>| sized(c.params.kind));
@@ -1323,11 +1442,7 @@ mod tests {
                 (1940, 0),
                 (2000, 0),
                 (2481, 0),
-                (2587, 0),
-                (39, 0),
-                (132, 0),
                 (2050, 0),
-                (2346, 0),
                 (2805, 0),
             ],
             CheckOpts {

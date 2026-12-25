@@ -1,32 +1,32 @@
 //! Utility, tow, semi, and monster-truck kinds of the vehicle recipe.
 
 use super::{
-    Cx, Feature, box_piece, lamps_at, night_box_piece, rod_piece, round_piece, tapered_piece,
+    Cx, Feature, box_piece, lamps_at, lamps_split, night_box_piece, painted, painted_sides,
+    rod_piece, round_piece, tapered_piece,
 };
-use crate::parts::bands::{self, Patch};
 use crate::parts::body::{Section, body, cab};
+use crate::parts::mark::{On, rect};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::{Wheel, axle, wheel};
 use crate::prelude::*;
 use crate::solid::{SideShading, Solid, dot, facet, facing, unit};
-use crate::space::BoxFace;
+use crate::space::FaceFrame;
 
-/// A red cross on a white ambulance panel: two equal arms about 0.8 of the panel's height.
-fn red_cross(panel: &Box3) -> Vec<Patch> {
-    let (across, up) = (panel.length().max(1e-6), panel.height().max(1e-6));
-    let (arm, thick) = (0.8 * up, 0.27 * up);
-    let (half_s, half_t) = (arm / across / 2.0, arm / up / 2.0);
-    let (bar_s, bar_t) = (thick / across / 2.0, thick / up / 2.0);
-    vec![
-        Patch::new(
-            [0.5 - bar_s, 0.5 - half_t, 0.5 + bar_s, 0.5 + half_t],
-            swatch::RED,
-        ),
-        Patch::new(
-            [0.5 - half_s, 0.5 - bar_t, 0.5 + half_s, 0.5 + bar_t],
-            swatch::RED,
-        ),
-    ]
+/// Paints a red cross on a white ambulance panel on both sides of `body`, whose walls stand at the
+/// `x` shares: two equal arms about 0.8 of the panel's height.
+fn red_cross(body: &mut Model, cx: &Cx) {
+    let (z, y) = ([0.20, 0.53], [0.34, 0.73]);
+    let [_, height, length] = cx.b.size();
+    let up = (y[1] - y[0]) * height;
+    let (mz, my) = (f32::midpoint(z[0], z[1]), f32::midpoint(y[0], y[1]));
+    let arm = |along: f32, tall: f32| {
+        let (dz, dy) = (along * up / length / 2.0, tall * up / height / 2.0);
+        ([mz - dz, mz + dz], [my - dy, my + dy])
+    };
+    painted_sides(body, cx, [0.07, 0.93], z, y, swatch::WHITE);
+    for (z, y) in [arm(0.27, 0.8), arm(0.8, 0.27)] {
+        painted_sides(body, cx, [0.07, 0.93], z, y, swatch::RED);
+    }
 }
 
 /// The tow truck's pieces in budget order: chassis first, lamps last.
@@ -119,20 +119,25 @@ fn tanker(cx: &Cx) -> Vec<Model> {
             colour,
         )
     };
+    let mut body = tank(
+        &[[0.0, 0.65], [0.035, 1.0], [0.565, 1.0], [0.60, 0.65]],
+        1.0,
+        cx.trim,
+    );
+    if cx.has(Feature::Hazard) {
+        hazard_marks(&mut body, cx);
+    }
     let mut pieces = vec![
         tapered_piece(
             cx,
-            [0.16, 0.84],
+            // Inboard of the tail lamps' outer faces.
+            [0.155, 0.845],
             [0.20, 0.34],
             [0.01, 0.97],
             [0.0; 4],
             swatch::BLACK,
         ),
-        tank(
-            &[[0.0, 0.65], [0.035, 1.0], [0.565, 1.0], [0.60, 0.65]],
-            1.0,
-            cx.trim,
-        ),
+        body,
         cab(
             cx.at([0.08, 0.92], [0.24, 0.82], [0.62, 0.90]),
             0.28,
@@ -149,7 +154,7 @@ fn tanker(cx: &Cx) -> Vec<Model> {
         ),
     ];
     let wheel = cx.wheel(0.18, 0.16, 0.42);
-    for z in [0.13, 0.25, 0.85] {
+    for z in [0.115, 0.255, 0.85] {
         pieces.push(axle(cx.b, z, wheel, swatch::TYRE, swatch::GREY));
     }
     for z in [0.19, 0.40] {
@@ -163,62 +168,51 @@ fn tanker(cx: &Cx) -> Vec<Model> {
         swatch::GREY,
     ));
     cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
-    if cx.has(Feature::Hazard) {
-        pieces.push(hazard_marks(cx));
-    }
-    pieces.push(lamps_at(cx, [0.27, 0.34], 0.02));
+    pieces.push(lamps_at(cx, [0.27, 0.335], 0.02));
     pieces
 }
 
-/// The orange line and the fire diamond (white rim, red field, three-tongue flame) on each side
-/// of the tank, each layer a hair proud of the one under it.
-fn hazard_marks(cx: &Cx) -> Model {
-    let [width, height, length] = cx.b.size();
-    let mut model = Model::new();
-    for (side, out) in [(0.962, 1.0f32), (0.038, -1.0)] {
-        // `s` metres along the length and `t` metres up from the diamond's centre.
-        let at = |s: f32, t: f32, layer: f32| {
-            cx.pt(
-                side + out * layer * 0.006 / width,
-                0.60 + t / height,
-                0.30 + s / length,
-            )
+/// Paints the orange line and the fire diamond (white rim, red field, three-tongue flame) on each
+/// side of `tank`.
+fn hazard_marks(tank: &mut Model, cx: &Cx) {
+    let [_, height, length] = cx.b.size();
+    // The tank curves away under the diamond, so the marks reach further than on a flat wall.
+    let reach = 0.13;
+    for on in [On::Left(0.038), On::Right(0.962)] {
+        let mut plate = |points: &[[f32; 2]], colour: Colour| {
+            // `s` metres along the length and `t` metres up from the diamond's centre.
+            let ring: Vec<[f32; 2]> = points
+                .iter()
+                .map(|&[s, t]| [0.30 + s / length, 0.60 + t / height])
+                .collect();
+            painted(tank, cx, on, reach, &ring, colour);
         };
-        let mut plate = |points: &[[f32; 2]], layer: f32, colour: Colour| {
-            let ring: Vec<[f32; 3]> = points.iter().map(|&[s, t]| at(s, t, layer)).collect();
-            model.add(facing(&ring, [out, 0.0, 0.0]), colour, Look::Flat);
-        };
-        let line = |from: f32, to: f32| {
-            let (s0, s1) = ((from - 0.30) * length, (to - 0.30) * length);
-            let (t0, t1) = (-0.028 * height, 0.028 * height);
-            [[s0, t0], [s1, t0], [s1, t1], [s0, t1]]
-        };
-        plate(&line(0.04, 0.56), 0.0, swatch::SIGNAL_ORANGE);
-        let d = 0.20 * height;
-        let diamond = |r: f32| [[0.0, -r], [r, 0.0], [0.0, r], [-r, 0.0]];
-        plate(&diamond(d), 1.0, swatch::WHITE);
-        plate(&diamond(0.82 * d), 2.0, cx.paint);
-        let u = d / 0.20;
-        let tongue = |points: [[f32; 2]; 3]| points.map(|[s, t]| [s * u, t * u]);
+        let (s0, s1) = ((0.04 - 0.30) * length, (0.56 - 0.30) * length);
+        let (t0, t1) = (-0.028 * height, 0.028 * height);
         plate(
-            &[
-                [-0.050 * u, -0.090 * u],
-                [0.050 * u, -0.090 * u],
-                [0.075 * u, -0.030 * u],
-                [-0.075 * u, -0.030 * u],
-            ],
-            3.0,
-            swatch::YELLOW,
+            &[[s0, t0], [s1, t0], [s1, t1], [s0, t1]],
+            swatch::SIGNAL_ORANGE,
         );
-        for points in [
-            [[-0.075, -0.030], [-0.020, -0.030], [-0.065, 0.050]],
-            [[-0.042, -0.030], [0.042, -0.030], [0.004, 0.105]],
-            [[0.020, -0.030], [0.075, -0.030], [0.062, 0.062]],
-        ] {
-            plate(&tongue(points), 3.0, swatch::YELLOW);
-        }
+        // Small enough that the tips stay on facets facing the side.
+        let d = 0.19 * height;
+        let diamond = |r: f32| [[0.0, -r], [r, 0.0], [0.0, r], [-r, 0.0]];
+        plate(&diamond(d), swatch::WHITE);
+        plate(&diamond(0.82 * d), cx.paint);
+        let u = d / 0.20;
+        let mut flame = |points: &[[f32; 2]]| {
+            let points: Vec<[f32; 2]> = points.iter().map(|&[s, t]| [s * u, t * u]).collect();
+            plate(&points, swatch::YELLOW);
+        };
+        flame(&[
+            [-0.050, -0.090],
+            [0.050, -0.090],
+            [0.075, -0.030],
+            [-0.075, -0.030],
+        ]);
+        flame(&[[-0.075, -0.030], [-0.020, -0.030], [-0.065, 0.050]]);
+        flame(&[[-0.042, -0.030], [0.042, -0.030], [0.004, 0.105]]);
+        flame(&[[0.020, -0.030], [0.075, -0.030], [0.062, 0.062]]);
     }
-    model
 }
 
 /// A flat deck stacked two by two with plank-sided crates, each with two dark straps.
@@ -426,7 +420,14 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
         return tipper(cx);
     }
     let lowboy = cx.has(Feature::Lowboy);
-    let chassis_z = if lowboy { [0.68, 0.98] } else { [0.02, 0.98] };
+    // A deck that starts at z 0.02 stands proud of the chassis end below it.
+    let chassis_z = if lowboy {
+        [0.68, 0.98]
+    } else if cx.has(Feature::Flatbed) || cx.has(Feature::CrateStack) {
+        [0.03, 0.98]
+    } else {
+        [0.02, 0.98]
+    };
     let chassis_y = if lowboy { [0.24, 0.36] } else { [0.12, 0.24] };
     let cab_y = if lowboy { [0.36, 0.86] } else { [0.24, 0.72] };
     let hood_y = if lowboy { [0.34, 0.59] } else { [0.22, 0.50] };
@@ -451,9 +452,9 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
         vec![0.18, 0.28, 0.67, 0.82]
     } else if cx.has(Feature::Flatbed) {
         // A rigid deck on a rear tandem, like the game's 0x3E36.
-        vec![0.11, 0.24, 0.78]
+        vec![0.10, 0.26, 0.78]
     } else if cx.has(Feature::Mixer) {
-        vec![0.18, 0.32, 0.78]
+        vec![0.17, 0.32, 0.78]
     } else {
         vec![0.18, 0.78]
     };
@@ -553,7 +554,8 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
             cx,
             [0.06, 0.94],
             [0.23, 0.33],
-            [0.04, 0.66],
+            // Short of the canvas's front end, so the two share no plane.
+            [0.04, 0.65],
             swatch::GREY,
         ));
         pieces.push(body(
@@ -631,11 +633,12 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
         }
         for x in [0.06, 0.94] {
             for z in [0.18, 0.78] {
+                // Wide and high enough to show round the round wheel under it.
                 for (y0, z0, y1, z1) in [
-                    (0.18, z - 0.07, 0.32, z - 0.05),
-                    (0.32, z - 0.05, 0.42, z),
-                    (0.42, z, 0.32, z + 0.05),
-                    (0.32, z + 0.05, 0.18, z + 0.07),
+                    (0.18, z - 0.085, 0.34, z - 0.062),
+                    (0.34, z - 0.062, 0.46, z),
+                    (0.46, z, 0.34, z + 0.062),
+                    (0.34, z + 0.062, 0.18, z + 0.085),
                 ] {
                     pieces.push(rod_piece(
                         cx,
@@ -651,7 +654,8 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
     } else if cx.has(Feature::Mixer) {
         pieces.push(box_piece(
             cx,
-            [0.10, 0.90],
+            // Inboard of the chassis sides.
+            [0.11, 0.89],
             [0.23, 0.32],
             [0.08, 0.72],
             swatch::GREY,
@@ -731,27 +735,20 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
             cx.trim,
         ));
     } else if cx.has(Feature::Box) {
-        pieces.push(box_piece(
+        let mut load = box_piece(cx, [0.07, 0.93], [0.23, 0.87], [0.06, 0.68], cx.paint);
+        let door = rect([0.44, 0.56], [0.30, 0.80]);
+        painted(
+            &mut load,
             cx,
-            [0.07, 0.93],
-            [0.23, 0.87],
-            [0.06, 0.68],
-            cx.paint,
-        ));
-        pieces.push(box_piece(
-            cx,
-            [0.44, 0.56],
-            [0.30, 0.80],
-            [0.02, 0.06],
+            On::Back(0.06),
+            0.02,
+            &door,
             cx.paint.darker(0.15),
-        ));
+        );
         if cx.has(Feature::Mark) {
-            let panel_box = cx.at([0.06, 0.94], [0.34, 0.73], [0.20, 0.53]);
-            for face in [BoxFace::E, BoxFace::W] {
-                let frame = panel_box.face_frame(face);
-                pieces.push(bands::paint(&frame, swatch::WHITE, &red_cross(&panel_box)));
-            }
+            red_cross(&mut load, cx);
         }
+        pieces.push(load);
     }
 
     for z in axles {
@@ -809,12 +806,12 @@ pub(super) fn truck(cx: &Cx) -> Vec<Model> {
     } else {
         0.06
     };
-    let tail_lamp_height = if cx.has(Feature::Lowboy) {
-        [0.18, 0.26]
+    let (head_y, tail_y) = if cx.has(Feature::Lowboy) {
+        ([0.18, 0.26], [0.115, 0.175])
     } else {
-        [0.24, 0.35]
+        ([0.24, 0.35], [0.24, 0.35])
     };
-    pieces.push(lamps_at(cx, tail_lamp_height, tail_edge));
+    pieces.push(lamps_split(cx, head_y, tail_y, tail_edge));
     pieces
 }
 
@@ -834,14 +831,6 @@ fn side_prism(cx: &Cx, x: [f32; 2], outline: &[(f32, f32)], colour: Colour) -> M
     if let Some(solid) = Solid::plate(cx.b, Axis::X, &points, x) {
         model.add(solid, colour, Look::Flat);
     }
-    model
-}
-
-/// A flat polygon through share points, facing `out`.
-fn polygon(cx: &Cx, points: &[[f32; 3]], out: [f32; 3], colour: Colour) -> Model {
-    let ring: Vec<[f32; 3]> = points.iter().map(|&[x, y, z]| cx.pt(x, y, z)).collect();
-    let mut model = Model::new();
-    model.add(facing(&ring, out), colour, Look::Flat);
     model
 }
 
@@ -911,44 +900,84 @@ pub(super) fn pane(
     facing(&ring, normal)
 }
 
-/// The cab's glass and grille, standing just proud of its faces.
-fn cab_panes(cx: &Cx, rings: &[Vec<[f32; 3]>; 4]) -> Vec<Model> {
+/// Paints the four-cornered window on `quad` (bottom-left, bottom-right, top-right, top-left of a
+/// cab face) over its `u` (across) and `v` (up) shares, facing toward `hint`.
+fn glaze(
+    cab: &mut Model,
+    quad: [[f32; 3]; 4],
+    u: [f32; 2],
+    v: [f32; 2],
+    hint: [f32; 3],
+    colour: Colour,
+) {
+    let mix = |[ax, ay, az]: [f32; 3], [bx, by, bz]: [f32; 3], t: f32| {
+        [ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t]
+    };
+    let [bl, br, tr, tl] = quad;
+    let at = |u: f32, v: f32| mix(mix(bl, br, u), mix(tl, tr, u), v);
+    let sub = |[ax, ay, az]: [f32; 3], [bx, by, bz]: [f32; 3]| [ax - bx, ay - by, az - bz];
+    let (mut right, mut up) = (sub(br, bl), sub(tl, bl));
+    let mut frame = FaceFrame {
+        o: bl,
+        u: right,
+        v: up,
+    };
+    if dot(frame.normal(), hint) < 0.0 {
+        std::mem::swap(&mut right, &mut up);
+        (frame.u, frame.v) = (right, up);
+    }
+    // Each corner's `(s, t)`: the least-squares coordinates on the frame's two edges.
+    let (uu, uv, vv) = (
+        dot(frame.u, frame.u),
+        dot(frame.u, frame.v),
+        dot(frame.v, frame.v),
+    );
+    let det = (uu * vv - uv * uv).max(1e-12);
+    let mut ring: Vec<[f32; 2]> = [(u[0], v[0]), (u[1], v[0]), (u[1], v[1]), (u[0], v[1])]
+        .iter()
+        .map(|&(a, b)| {
+            let d = sub(at(a, b), bl);
+            let (du, dv) = (dot(d, frame.u), dot(d, frame.v));
+            [(du * vv - dv * uv) / det, (dv * uu - du * uv) / det]
+        })
+        .collect();
+    let twice_area: f32 = ring
+        .iter()
+        .zip(ring.iter().cycle().skip(1))
+        .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
+        .sum();
+    if twice_area < 0.0 {
+        ring.reverse();
+    }
+    cab.try_decal(&mut Budget(u32::MAX), &frame, 0.02, &ring, colour);
+}
+
+/// Paints the cab's glass and grille on its faces.
+fn cab_marks(cab: &mut Model, rings: &[Vec<[f32; 3]>; 4]) {
     let [sill, belt, glass_top, _] = rings;
-    let proud = 0.0035 * cx.b.height();
     // The face of the band from `lo` to `hi` between ring corners `a` and `b`.
     let quad = |lo: &[[f32; 3]], hi: &[[f32; 3]], a: usize, b: usize| {
         let at = |ring: &[[f32; 3]], k: usize| ring.get(k).copied().unwrap_or_default();
         [at(lo, a), at(lo, b), at(hi, b), at(hi, a)]
     };
-    let add = |solid: Solid, colour: Colour| {
-        let mut model = Model::new();
-        model.add(solid, colour, Look::Flat);
-        model
-    };
-    let glazed = |a: usize, b: usize, u: [f32; 2], v: [f32; 2], hint: [f32; 3]| {
-        add(
-            pane(quad(belt, glass_top, a, b), u, v, hint, proud),
-            swatch::GLASS,
-        )
-    };
-    vec![
-        // Windscreen, the two angled corner windows, then the side windows.
-        glazed(4, 3, [0.04, 0.96], [0.10, 0.90], [0.0, 0.0, 1.0]),
-        glazed(3, 2, [0.10, 0.90], [0.10, 0.90], [1.0, 0.0, 0.5]),
-        glazed(5, 4, [0.10, 0.90], [0.10, 0.90], [-1.0, 0.0, 0.5]),
-        glazed(1, 2, [0.22, 0.92], [0.06, 0.90], [1.0, 0.0, 0.0]),
-        glazed(0, 5, [0.22, 0.92], [0.06, 0.90], [-1.0, 0.0, 0.0]),
-        add(
-            pane(
-                quad(sill, belt, 4, 3),
-                [0.02, 0.98],
-                [0.30, 0.80],
-                [0.0, 0.0, 1.0],
-                proud,
-            ),
-            swatch::BLACK,
-        ),
-    ]
+    // Windscreen, the two angled corner windows, then the side windows.
+    for (a, b, u, v, hint) in [
+        (4, 3, [0.04, 0.96], [0.10, 0.90], [0.0, 0.0, 1.0]),
+        (3, 2, [0.10, 0.90], [0.10, 0.90], [1.0, 0.0, 0.5]),
+        (5, 4, [0.10, 0.90], [0.10, 0.90], [-1.0, 0.0, 0.5]),
+        (1, 2, [0.22, 0.92], [0.06, 0.90], [1.0, 0.0, 0.0]),
+        (0, 5, [0.22, 0.92], [0.06, 0.90], [-1.0, 0.0, 0.0]),
+    ] {
+        glaze(cab, quad(belt, glass_top, a, b), u, v, hint, swatch::GLASS);
+    }
+    glaze(
+        cab,
+        quad(sill, belt, 4, 3),
+        [0.02, 0.98],
+        [0.30, 0.80],
+        [0.0, 0.0, 1.0],
+        swatch::BLACK,
+    );
 }
 
 /// A rear-loading garbage truck: a cab in the trim colour, a hooped eight-sided compactor body
@@ -971,6 +1000,40 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
         .iter()
         .map(|&[x, y, z]| [cx0 + (x - cx0) * 0.86, cy0 + (y - cy0) * 0.86, z])
         .collect();
+    let mut tailgate = side_prism(
+        cx,
+        [0.06, 0.94],
+        &[
+            (0.20, 0.18),
+            (0.075, 0.18),
+            // Just ahead of the side cheeks' tail faces at z 0.012.
+            (0.014, 0.27),
+            (0.014, 0.38),
+            (0.03, 0.38),
+            (0.10, 0.30),
+            (0.20, 0.30),
+        ],
+        dark,
+    );
+    for stripe in 0..6u8 {
+        let x = 0.09 + 0.142 * f32::from(stripe);
+        let ring = [
+            [x, 0.285],
+            [x + 0.065, 0.285],
+            [x + 0.11, 0.375],
+            [x + 0.045, 0.375],
+        ];
+        painted(
+            &mut tailgate,
+            cx,
+            On::Back(0.014),
+            0.005,
+            &ring,
+            swatch::YELLOW,
+        );
+    }
+    let mut glazed_cab = lofted(&cab, trim);
+    cab_marks(&mut glazed_cab, &cab);
     let mut pieces = vec![
         box_piece(cx, [0.22, 0.78], [0.13, 0.31], [0.10, 0.93], swatch::BLACK),
         lofted(
@@ -981,7 +1044,7 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
             ],
             paint,
         ),
-        lofted(&cab, trim),
+        glazed_cab,
         box_piece(
             cx,
             [0.09, 0.91],
@@ -1001,20 +1064,7 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
             ],
             dark,
         ),
-        side_prism(
-            cx,
-            [0.06, 0.94],
-            &[
-                (0.20, 0.18),
-                (0.075, 0.18),
-                (0.012, 0.27),
-                (0.012, 0.38),
-                (0.03, 0.38),
-                (0.10, 0.30),
-                (0.20, 0.30),
-            ],
-            dark,
-        ),
+        tailgate,
     ];
     for x in [[0.02, 0.09], [0.91, 0.98]] {
         pieces.push(side_prism(
@@ -1053,7 +1103,6 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
             ));
         }
     }
-    pieces.extend(cab_panes(cx, &cab));
     for z in [0.225, 0.33, 0.435, 0.54] {
         pieces.push(lofted(
             &[
@@ -1089,22 +1138,6 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
         [0.04, 0.04, 0.0, 0.25],
         swatch::NAVY_GREY,
     ));
-    let mut stripes = Model::new();
-    for stripe in 0..6u8 {
-        let x = 0.09 + 0.142 * f32::from(stripe);
-        stripes.push(polygon(
-            cx,
-            &[
-                [x, 0.285, 0.009],
-                [x + 0.065, 0.285, 0.009],
-                [x + 0.11, 0.375, 0.009],
-                [x + 0.045, 0.375, 0.009],
-            ],
-            [0.0, 0.0, -1.0],
-            swatch::YELLOW,
-        ));
-    }
-    pieces.push(stripes);
     pieces.push(side_prism(
         cx,
         [0.10, 0.90],
@@ -1152,12 +1185,26 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
     pieces
 }
 
+/// The semi's box trailer with a darker band painted along the foot of each side.
+fn semi_trailer(cx: &Cx) -> Model {
+    let mut trailer = box_piece(cx, [0.07, 0.93], [0.30, 0.90], [0.05, 0.73], cx.trim);
+    painted_sides(
+        &mut trailer,
+        cx,
+        [0.07, 0.93],
+        [0.08, 0.70],
+        [0.30, 0.33],
+        cx.trim.darker(0.10),
+    );
+    trailer
+}
+
 /// A tractor cab with a visibly separate box trailer and its own rear axles.
 pub(super) fn semi(cx: &Cx) -> Vec<Model> {
     let mut pieces = vec![
         box_piece(cx, [0.12, 0.88], [0.12, 0.22], [0.06, 0.98], swatch::BLACK),
         box_piece(cx, [0.12, 0.88], [0.22, 0.30], [0.05, 0.73], swatch::BLACK),
-        box_piece(cx, [0.07, 0.93], [0.30, 0.90], [0.05, 0.73], cx.trim),
+        semi_trailer(cx),
         cab(
             cx.at([0.08, 0.92], [0.24, 0.76], [0.76, 0.98]),
             0.20,
@@ -1183,13 +1230,6 @@ pub(super) fn semi(cx: &Cx) -> Vec<Model> {
             swatch::CHROME,
         ));
     }
-    pieces.push(box_piece(
-        cx,
-        [0.04, 0.96],
-        [0.30, 0.33],
-        [0.08, 0.70],
-        cx.trim.darker(0.10),
-    ));
     cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     pieces.push(lamps_at(cx, [0.24, 0.35], 0.05));
     pieces
@@ -1217,7 +1257,7 @@ pub(super) fn monster_truck(cx: &Cx) -> Vec<Model> {
         [0.08, 0.92],
         swatch::BLACK,
     ));
-    pieces.push(body(
+    let mut shell = body(
         cx.at([0.0, 1.0], [0.0, 1.0], [0.05, 0.98]),
         &[
             Section {
@@ -1240,36 +1280,32 @@ pub(super) fn monster_truck(cx: &Cx) -> Vec<Model> {
             },
         ],
         paint,
-    ));
+    );
+    // Three broken, stepped flashes on each side avoid a continuous copy stripe.
+    // A row with no trim takes a darker shade, or the flat flashes would not show.
+    let flash = if cx.has_trim {
+        trim
+    } else {
+        paint.darker(0.15)
+    };
+    let mut rng = cx.rng.clone();
+    for z0 in [0.12, 0.44, 0.76] {
+        let up_first = rng.chance(0.5);
+        let low = [0.58, 0.62];
+        // Under the body's top edge, which falls toward the nose.
+        let high = [0.62, 0.655];
+        let (first, second) = if up_first { (low, high) } else { (high, low) };
+        for (y, z) in [(first, [z0, z0 + 0.05]), (second, [z0 + 0.05, z0 + 0.10])] {
+            painted_sides(&mut shell, cx, [0.085, 0.915], z, y, flash);
+        }
+    }
+    pieces.push(shell);
     pieces.push(cab(
         cx.at([0.12, 0.88], [0.70, 0.94], [0.44, 0.74]),
         0.30,
         paint,
         swatch::GLASS,
     ));
-
-    // Three broken, stepped flashes on each side avoid a continuous copy stripe.
-    let mut rng = cx.rng.clone();
-    let mut flashes = Model::new();
-    for z0 in [0.12, 0.44, 0.76] {
-        let up_first = rng.chance(0.5);
-        let low = [0.58, 0.62];
-        let high = [0.64, 0.68];
-        for x in [[0.06, 0.09], [0.91, 0.94]] {
-            let (first, second) = if up_first { (low, high) } else { (high, low) };
-            flashes.add(
-                Solid::box_(cx.at(x, first, [z0, z0 + 0.05])),
-                trim,
-                Look::Flat,
-            );
-            flashes.add(
-                Solid::box_(cx.at(x, second, [z0 + 0.05, z0 + 0.10])),
-                trim,
-                Look::Flat,
-            );
-        }
-    }
-    pieces.push(flashes);
 
     // Shocks from the frame to each hub.
     let mut shocks = Model::new();
