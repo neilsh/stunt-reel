@@ -722,7 +722,9 @@ fn scatter(m: &mut Model, b: &mut Budget, bounds: Box3, seed: u32, lobes: u8, he
 mod tests {
     use super::*;
     use crate::recipe::build_row;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
+    use crate::testing::{
+        CheckOpts, assert_authored_fills, check_recipe, recipe_case, row_mesh, toml_row,
+    };
 
     const ROWS: [&str; 10] = [
         r##"{ species = "round", leaf = "#647718" }"##,
@@ -736,6 +738,24 @@ mod tests {
         r##"{ species = "corn", leaf = "#607014" }"##,
         r##"{ species = "palm_path", leaf = "#4c6a1e", bark = "#8a7a5a" }"##,
     ];
+
+    /// The species redrawn for #3463 need no stretch to fill their rows' boxes.
+    #[test]
+    fn redrawn_species_are_drawn_at_the_size_of_their_boxes() {
+        let agave = r##"{ species = "agave", leaf = "#55762c" }"##;
+        let bloom = r##"{ species = "agave", leaf = "#55762c", bloom = "#fed963" }"##;
+        for (row, size) in [
+            (agave, [0.54, 0.81, 0.54]),
+            (bloom, [0.14, 0.2, 0.14]),
+            (ROWS[8], [0.24, 0.74, 0.24]),
+            (ROWS[9], [10.87, 3.06, 10.87]),
+            (r#"{ species = "row" }"#, [9.3, 4.9, 5.4]),
+            (r#"{ species = "row" }"#, [2.92, 4.97, 16.0]),
+            (ROWS[7], [10.8, 4.7, 10.9]),
+        ] {
+            assert_authored_fills::<Tree>(row, size);
+        }
+    }
 
     /// Over species, sizes, seeds and budgets from the floor up: the mesh fills its box on the
     /// floor, holds at most the budget, has aligned corner data and builds the same twice.

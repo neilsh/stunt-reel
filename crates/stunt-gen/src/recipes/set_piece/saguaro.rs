@@ -29,7 +29,7 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
     let floor = bounds.min()[1];
     let trunk_rx = 0.20 * width;
-    let trunk_rz = 0.42 * depth;
+    let trunk_rz = 0.5 * depth;
 
     // 1. The ribbed trunk, domed at the top.
     let trunk: Vec<Station> = [(0.0, 1.0), (0.78, 1.0), (0.92, 0.72), (1.0, 0.16)]
@@ -46,7 +46,7 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let arm_r = 0.115 * width;
     let arm_rz = 0.34 * depth;
     for (sign, arm_y, tip_y) in [(-1.0f32, 0.58f32, 0.88f32), (1.0, 0.42, 0.72)] {
-        let col_x = 0.5 + sign * 0.36;
+        let col_x = 0.5 + sign * 0.385;
         let arc_x = 0.13;
         let arc_y = arc_x * width / height;
         let dome_y = arm_r / height * 1.2;
@@ -170,10 +170,15 @@ fn ribbed(stations: &[Station], budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use crate::recipes::set_piece::SetPiece;
-    use crate::testing::row_mesh;
+    use crate::testing::{assert_authored_fills, row_mesh};
 
     const ROW: &str = r#"{ kind = "saguaro" }"#;
     const SIZE: [f32; 3] = [0.36, 0.8, 0.08];
+
+    #[test]
+    fn the_saguaro_is_drawn_at_the_size_of_its_box() {
+        assert_authored_fills::<SetPiece>(ROW, SIZE);
+    }
 
     #[test]
     fn the_row_budget_draws_the_same_as_a_huge_budget() {

@@ -208,7 +208,7 @@ fn parts_model(verts: &[[f32; 3]], faces: Vec<[u32; 3]>, rng: &mut Rng) -> Model
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh};
+    use crate::testing::{CheckOpts, assert_authored_fills, check_recipe, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     const CORNER: &str = r#"{ kind = "corner" }"#;
@@ -238,6 +238,15 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn lines_diagonals_and_the_maze_are_drawn_at_the_size_of_their_boxes() {
+        assert_authored_fills::<Hedge>(LINE, [0.1, 2.0, 10.0]);
+        assert_authored_fills::<Hedge>(LINE, [128.0, 2.0, 0.1]);
+        assert_authored_fills::<Hedge>(DIAGONAL, [32.0, 5.0, 32.0]);
+        assert_authored_fills::<Hedge>(ANTIDIAGONAL, [128.0, 2.0, 128.0]);
+        assert_authored_fills::<Hedge>(MAZE, [7.0, 1.0, 7.0]);
     }
 
     #[test]

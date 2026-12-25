@@ -240,7 +240,13 @@ pub(super) fn build(
                 continue;
             };
             let side = if gap % 2 == 0 { 1.0 } else { -1.0 };
-            let offset = side * 0.30 * crown_width;
+            // A straight row's side crowns touch the box's long faces, so the row is as deep
+            // as its box.
+            let offset = side
+                * match run {
+                    None => (w.min(l) / 2.0 - extra_half).max(0.0),
+                    Some(_) => 0.30 * crown_width,
+                };
             let mid = [
                 f32::midpoint(left.centre[0], right.centre[0]),
                 f32::midpoint(left.centre[1], right.centre[1]),

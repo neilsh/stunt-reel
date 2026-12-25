@@ -33,6 +33,14 @@ pub(super) fn build(
     let floor = bounds.min()[1];
     let narrow = width.min(length);
     let mut shape = Rng::new(t.seed, "agave-shape");
+    // A branch's end, a leaf's width and its spine can pass a face; the box holds them.
+    let held = |[x, y, z]: [f32; 3]| {
+        [
+            x.clamp(-width / 2.0, width / 2.0),
+            y.clamp(floor, floor + height),
+            z.clamp(-length / 2.0, length / 2.0),
+        ]
+    };
 
     // 1. A blooming agave's stalk, branches and heads come first, so a short budget
     //    keeps the flower; the leaves then stay below about three fifths of the height.
@@ -62,7 +70,7 @@ pub(super) fn build(
             ];
             m.try_add_solid(
                 b,
-                rod(start, end, stalk_r * 0.45, 3),
+                rod(start, end, stalk_r * 0.45, 3).map(held),
                 colour.darker(0.22),
                 Look::Flat,
             );
@@ -153,9 +161,13 @@ pub(super) fn build(
             right.push([p[0] + dz * off, p[1] - drop, p[2] - dx * off]);
         }
         let tone = t.leaf(u32::try_from(k).unwrap_or(0));
-        m.try_add_solid(b, strip(&left, &rib), tone, Look::Flat);
-        m.try_add_solid(b, strip(&rib, &right), tone.darker(0.14), Look::Flat);
-        // Every third leaf carries a paler edge; the others a dark tip spine.
+        m.try_add_solid(
+            b,
+            strip(&rib, &right).map(held),
+            tone.darker(0.14),
+            Look::Flat,
+        );
+        // Every third leaf has a paler edge; the next a dark tip spine.
         if k % 3 == 0 {
             let inset: Vec<[f32; 3]> = left
                 .iter()
@@ -168,8 +180,17 @@ pub(super) fn build(
                     ]
                 })
                 .collect();
-            m.try_add_solid(b, strip(&left, &inset), tone.lighter(0.35), Look::Flat);
-        } else if k % 3 == 1
+            m.try_add_solid(
+                b,
+                strip(&left, &inset).map(held),
+                tone.lighter(0.35),
+                Look::Flat,
+            );
+            m.try_add_solid(b, strip(&inset, &rib).map(held), tone, Look::Flat);
+            continue;
+        }
+        m.try_add_solid(b, strip(&left, &rib).map(held), tone, Look::Flat);
+        if k % 3 == 1
             && let (Some(&near), Some(&tip_pt)) = (rib.get(3), rib.last())
         {
             let from = [
@@ -179,7 +200,7 @@ pub(super) fn build(
             ];
             m.try_add_solid(
                 b,
-                rod(from, tip_pt, 0.013 * narrow, 3),
+                rod(from, tip_pt, 0.013 * narrow, 3).map(held),
                 tone.darker(0.5),
                 Look::Flat,
             );
