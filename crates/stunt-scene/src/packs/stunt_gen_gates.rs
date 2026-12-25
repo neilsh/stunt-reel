@@ -730,6 +730,7 @@ const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
         ("stadium", &[Grass, Sand, Tarmac]),
         ("suspension_bridge", &[Tarmac]),
         ("tower", &[Tarmac]),
+        ("town_block", &[Grass, Tarmac]),
         ("wall", &[Grass, Sand]),
     ]
 };
