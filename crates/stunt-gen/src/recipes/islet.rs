@@ -253,18 +253,17 @@ const OUTCROP_TOP: Colour = Colour::hex(0x7a_74_70);
 fn lighthouse(b: Box3, plain: bool, rng: &mut Rng, budget: &mut Budget, m: &mut Model) {
     let foot = rock(b, [0.5, 0.5], [0.5, 0.5], [0.0, 0.3], 0.8, rng);
     // The drawn outline falls short of the box, so the whole outcrop is spread to its sides.
-    let (lo, hi) = foot
-        .verts
-        .iter()
-        .fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), v| {
-            (
-                [0, 1, 2].map(|a| lo[a].min(v[a])),
-                [0, 1, 2].map(|a| hi[a].max(v[a])),
-            )
-        });
-    let [min, size] = [b.min(), b.size()];
-    let onto = |a: usize, v: f32| min[a] + (v - lo[a]) / (hi[a] - lo[a]) * size[a];
-    let spread = |solid: Solid| solid.map(|[x, y, z]| [onto(0, x), y, onto(2, z)]);
+    let span = |pick: fn([f32; 3]) -> f32| {
+        foot.verts
+            .iter()
+            .map(|&v| pick(v))
+            .fold((f32::MAX, f32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)))
+    };
+    let (across, along) = (span(|[x, _, _]| x), span(|[_, _, z]| z));
+    let [[min_x, _, min_z], [width, _, length]] = [b.min(), b.size()];
+    let onto_x = |x: f32| min_x + (x - across.0) / (across.1 - across.0) * width;
+    let onto_z = |z: f32| min_z + (z - along.0) / (along.1 - along.0) * length;
+    let spread = |solid: Solid| solid.map(|[x, y, z]| [onto_x(x), y, onto_z(z)]);
     add(m, budget, spread(foot), OUTCROP_ROCK);
     add(
         m,
@@ -273,12 +272,9 @@ fn lighthouse(b: Box3, plain: bool, rng: &mut Rng, budget: &mut Budget, m: &mut 
         OUTCROP_TOP,
     );
     let [x, _, z] = b.point_at([0.45, 0.0, 0.58]);
-    let at = [
-        (onto(0, x) - min[0]) / size[0],
-        (onto(2, z) - min[2]) / size[2],
-    ];
+    let at = [(onto_x(x) - min_x) / width, (onto_z(z) - min_z) / length];
     // The tower stays round, so it grows by about the mean of the two spreads.
-    let grow = 0.5 * (size[0] / (hi[0] - lo[0]) + size[2] / (hi[2] - lo[2]));
+    let grow = f32::midpoint(width / (across.1 - across.0), length / (along.1 - along.0));
     let r = 0.07 * b.width().min(b.length()) * grow;
     tower_light(b, at, [0.3, 1.0], r, plain, budget, m);
 }
@@ -299,8 +295,9 @@ fn house_walls(b: Box3) -> Model {
         swatch::WALL,
     );
     let walls = sub_box(b, lo, hi);
-    let across = |x: f32| (x - lo[0]) / (hi[0] - lo[0]);
-    let up = |y: f32| (y - lo[1]) / (hi[1] - lo[1]);
+    let ([x0, y0, _], [x1, y1, _]) = (lo, hi);
+    let across = |x: f32| (x - x0) / (x1 - x0);
+    let up = |y: f32| (y - y0) / (y1 - y0);
     let mut paint = |on: On, x: [f32; 2], y: [f32; 2], colour: Colour| {
         let ring = rect([across(x[0]), across(x[1])], [up(y[0]), up(y[1])]);
         mark(walls, on, FLUSH, &ring, colour).lay(&mut house, &mut Budget(u32::MAX));
@@ -411,7 +408,8 @@ fn oval(b: Box3, y: [f32; 2], half: [f32; 2]) -> Solid {
 /// The moat tower's walls, with a door toward `+z` and two arrow slits on every face.
 fn tower_walls(b: Box3) -> Model {
     let [x0, z0, x1, z1] = TOWER;
-    let (lo, hi) = ([x0, 0.02, z0], [x1, TOWER_Y.0, z1]);
+    let [foot, top] = [0.02, TOWER_Y.0];
+    let (lo, hi) = ([x0, foot, z0], [x1, top, z1]);
     let mut tower = Model::new();
     tower.try_add_box(
         &mut Budget(u32::MAX),
@@ -420,27 +418,27 @@ fn tower_walls(b: Box3) -> Model {
         TOWER_STONE,
     );
     let walls = sub_box(b, lo, hi);
-    let share = |a: usize, v: f32| (v - lo[a]) / (hi[a] - lo[a]);
-    let mut paint = |on: On, a: usize, along: [f32; 2], y: [f32; 2], colour: Colour| {
+    let share = |[from, to]: [f32; 2], v: f32| (v - from) / (to - from);
+    let mut paint = |on: On, side: [f32; 2], along: [f32; 2], y: [f32; 2], colour: Colour| {
         let ring = rect(
-            [share(a, along[0]), share(a, along[1])],
-            [share(1, y[0]), share(1, y[1])],
+            along.map(|v| share(side, v)),
+            y.map(|v| share([foot, top], v)),
         );
         mark(walls, on, FLUSH, &ring, colour).lay(&mut tower, &mut Budget(u32::MAX));
     };
     paint(
         On::Front(1.0),
-        0,
+        [x0, x1],
         [0.46, 0.54],
         [0.02, 0.16],
         swatch::DARK_WOOD,
     );
     for y in [0.4f32, 0.58] {
         let y = [y, y + 0.08];
-        paint(On::Back(0.0), 0, [0.49, 0.51], y, swatch::BLACK);
-        paint(On::Front(1.0), 0, [0.49, 0.51], y, swatch::BLACK);
-        paint(On::Left(0.0), 2, [0.49, 0.51], y, swatch::BLACK);
-        paint(On::Right(1.0), 2, [0.49, 0.51], y, swatch::BLACK);
+        paint(On::Back(0.0), [x0, x1], [0.49, 0.51], y, swatch::BLACK);
+        paint(On::Front(1.0), [x0, x1], [0.49, 0.51], y, swatch::BLACK);
+        paint(On::Left(0.0), [z0, z1], [0.49, 0.51], y, swatch::BLACK);
+        paint(On::Right(1.0), [z0, z1], [0.49, 0.51], y, swatch::BLACK);
     }
     tower
 }
@@ -522,6 +520,7 @@ fn moat_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::budget;
     use crate::testing::{
         CheckOpts, check_recipe, corners_in, materials_in, recipe_case, row_mesh, toml_row,
     };
@@ -602,7 +601,7 @@ mod tests {
                 13,
             ),
         ] {
-            let m = row_mesh::<Islet>(params, size, 1, crate::budget(tris, placed));
+            let m = row_mesh::<Islet>(params, size, 1, budget(tris, placed));
             assert_eq!(m.decals, 2 * marks, "{params}");
         }
     }
