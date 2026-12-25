@@ -4,8 +4,9 @@
 
 use serde::Deserialize;
 
+use crate::parts::mark::on_points;
 use crate::prelude::*;
-use crate::solid::{BallTier, Ends, SideShading, ball, facing, taper_box};
+use crate::solid::{BallTier, Ends, SideShading, ball, taper_box};
 
 /// The gravestone recipe.
 #[derive(Clone, Copy, Debug)]
@@ -85,18 +86,24 @@ impl Cx {
         Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
     }
 
-    /// A flat polygon facing `+z` through the shares `points`.
-    fn front_decal(self, points: &[[f32; 3]]) -> Solid {
+    /// Paints the convex ring through the shares `points` on the face within `reach` metres that
+    /// faces `+z`.
+    fn paint(
+        self,
+        m: &mut Model,
+        budget: &mut Budget,
+        points: &[[f32; 3]],
+        reach: f32,
+        colour: Colour,
+    ) {
         let ring: Vec<[f32; 3]> = points.iter().map(|&[x, y, z]| self.p(x, y, z)).collect();
-        facing(&ring, [0.0, 0.0, 1.0])
+        on_points(&ring, [0.0, 0.0, 1.0], reach, colour).lay(m, budget);
     }
 }
 
-/// Adds `solid` in `colour` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, solid: Option<Solid>, colour: Colour) {
-    if let Some(solid) = solid {
-        m.try_add_solid(budget, solid, colour, Look::Flat);
-    }
+/// Adds `solid` in `colour` to `m` when `budget` can pay for it, and says whether it did.
+fn add(m: &mut Model, budget: &mut Budget, solid: Option<Solid>, colour: Colour) -> bool {
+    solid.is_some_and(|solid| m.try_add_solid(budget, solid, colour, Look::Flat))
 }
 
 /// The outline of the cross's arms, as `(x, y)` shares.
@@ -236,7 +243,7 @@ fn shield(cx: Cx, stone: Stone, budget: &mut Budget, m: &mut Model) {
     };
     let bevel = SHIELD.map(|[x, y]| [0.5 + (x - 0.5) * 0.80, 0.60 + (y - 0.60) * 0.80]);
     let slab = cx.loft_xy(&[(&SHIELD, 0.30), (&SHIELD, 0.56), (&bevel, 0.72)]);
-    add(m, budget, slab, slab_colour);
+    let has_slab = add(m, budget, slab, slab_colour);
     let base = cx.taper(
         [0.0, 1.0],
         [0.0, 0.20],
@@ -244,13 +251,15 @@ fn shield(cx: Cx, stone: Stone, budget: &mut Budget, m: &mut Model) {
         [0.13, 0.13, 0.20, 0.14],
     );
     add(m, budget, base, base_colour);
-    let diamond = cx.front_decal(&[
-        [0.5, 0.74, 0.73],
-        [0.60, 0.62, 0.73],
-        [0.5, 0.50, 0.73],
-        [0.40, 0.62, 0.73],
-    ]);
-    add(m, budget, Some(diamond), diamond_colour);
+    let diamond = [
+        [0.5, 0.74, 0.72],
+        [0.60, 0.62, 0.72],
+        [0.5, 0.50, 0.72],
+        [0.40, 0.62, 0.72],
+    ];
+    if has_slab {
+        cx.paint(m, budget, &diamond, 0.004, diamond_colour);
+    }
 }
 
 /// The slant stone's outline, as `(x, y)` shares.
@@ -280,13 +289,13 @@ fn slope(y: f32) -> f32 {
     0.94 - 0.70 * (y - 0.32) / 0.68
 }
 
-/// A dark wedge leaning back over a chamfered base, a brass plaque raised on its face.
+/// A dark wedge leaning back over a chamfered base, a brass plaque painted on its face.
 fn slant(cx: Cx, budget: &mut Budget, m: &mut Model) {
     let stone = swatch::GREY.darker(0.50);
     let back: Vec<[f32; 3]> = WEDGE.iter().map(|&[x, y]| cx.p(x, y, 0.06)).collect();
     let face: Vec<[f32; 3]> = WEDGE.iter().map(|&[x, y]| cx.p(x, y, slope(y))).collect();
     let wedge = Solid::loft(&[back, face], Caps::Both, SideShading::Faceted).ok();
-    add(m, budget, wedge, stone);
+    let has_wedge = add(m, budget, wedge, stone);
     let nosing = cx.taper([0.06, 0.94], [0.13, 0.32], [0.06, 0.94], [0.0; 4]);
     add(m, budget, nosing, stone);
     let step = |inset: f32, y: f32| {
@@ -304,25 +313,17 @@ fn slant(cx: Cx, budget: &mut Budget, m: &mut Model) {
     )
     .ok();
     add(m, budget, base, swatch::GREY.darker(0.40));
-    // The plaque's outline shrunk about its middle, `proud` of the leaning face.
-    let on_face = |scale: f32, proud: f32| -> Vec<[f32; 3]> {
-        PLAQUE
-            .iter()
-            .map(|&[x, y]| {
-                let (x, y) = (0.5 + (x - 0.5) * scale, 0.62 + (y - 0.62) * scale);
-                cx.p(x, y, slope(y) + proud)
-            })
-            .collect()
+    // The plaque's outline shrunk about its middle, on the leaning face.
+    let on_face = |scale: f32| {
+        PLAQUE.map(|[x, y]| {
+            let (x, y) = (0.5 + (x - 0.5) * scale, 0.62 + (y - 0.62) * scale);
+            [x, y, slope(y)]
+        })
     };
-    let rim = Solid::loft(
-        &[on_face(1.0, -0.02), on_face(0.95, 0.05)],
-        Caps::Both,
-        SideShading::Faceted,
-    )
-    .ok();
-    add(m, budget, rim, swatch::WOOD.darker(0.20));
-    let field = facing(&on_face(0.82, 0.06), [0.0, 0.0, 1.0]);
-    add(m, budget, Some(field), swatch::GOLD.darker(0.15));
+    if has_wedge {
+        cx.paint(m, budget, &on_face(1.0), 0.004, swatch::WOOD.darker(0.20));
+        cx.paint(m, budget, &on_face(0.82), 0.004, swatch::GOLD.darker(0.15));
+    }
 }
 
 /// A headstone outline for the graveyard.
@@ -460,6 +461,7 @@ fn graveyard(cx: Cx, budget: &mut Budget, m: &mut Model) {
 
 impl Recipe for Gravestone {
     const NAME: &'static str = "gravestone";
+    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = 140;
     type Params = Params;
 
@@ -561,25 +563,19 @@ fn open_grave(cx: Cx, budget: &mut Budget, m: &mut Model) {
         .iter()
         .map(|&[x, y]| [0.5 + (x - 0.5) * 0.78, 0.60 + (y - 0.60) * 0.84])
         .collect();
-    add(
+    let has_field = add(
         m,
         budget,
         cx.loft_xy(&[(&*field, 0.95), (&*field, 0.985)]),
         swatch::GREY.lighter(0.15),
     );
-    // A simple cross in relief on that field, the horizontal arm a shade prouder than the upright.
-    add(
-        m,
-        budget,
-        bx([0.47, 0.53], [0.38, 0.82], [0.96, 0.988]),
-        stone,
-    );
-    add(
-        m,
-        budget,
-        bx([0.35, 0.65], [0.63, 0.71], [0.96, 0.994]),
-        stone,
-    );
+    // A simple cross painted on that field.
+    for ([x0, x1], [y0, y1]) in [([0.47, 0.53], [0.38, 0.82]), ([0.35, 0.65], [0.63, 0.71])] {
+        let arm = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(|[x, y]| [x, y, 0.985]);
+        if has_field {
+            cx.paint(m, budget, &arm, 0.004, stone);
+        }
+    }
     // The headstone's wider plinth, sunk into the grass at the front end.
     add(
         m,
@@ -752,12 +748,11 @@ fn open_grave(cx: Cx, budget: &mut Budget, m: &mut Model) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
+    use crate::testing::{CheckOpts, check_recipe, check_rows, corners_in, recipe_case, row_mesh};
 
     #[test]
     fn gravestones_fill_their_boxes_within_their_budgets() {
         let cases = [
-            recipe_case("ring-cross", r#"{ kind = "cross", features = ["ring"] }"#),
             recipe_case("dark-cross", r#"{ kind = "cross", stone = "dark" }"#),
             recipe_case("shield", r#"{ kind = "shield" }"#),
             recipe_case("light-shield", r#"{ kind = "shield", stone = "light" }"#),
@@ -765,6 +760,18 @@ mod tests {
             recipe_case("graveyard", r#"{ kind = "graveyard" }"#),
             recipe_case("open-grave", r#"{ kind = "open_grave" }"#),
         ];
+        // The ring keeps its round in its row's own box only.
+        check_rows::<Gravestone>(
+            &[(
+                recipe_case("ring-cross", r#"{ kind = "cross", features = ["ring"] }"#),
+                &[([0.22, 0.52, 0.22], (164, 0))],
+            )],
+            CheckOpts {
+                fit: Gravestone::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
         check_recipe::<Gravestone>(
             &cases,
             &[(164, 0), (62, 0), (58, 0), (2500, 1)],
@@ -848,7 +855,10 @@ mod tests {
         ] {
             let points = corners(row, inlay);
             assert!(!points.is_empty(), "{row}");
-            assert!(points.iter().all(|p| p[2] > 0.0), "{row}: {points:?}");
+            for t in points.as_chunks::<3>().0 {
+                let n = crate::solid::facet(*t);
+                assert!(n[2] > 0.0, "{row}: {t:?}");
+            }
         }
     }
 
