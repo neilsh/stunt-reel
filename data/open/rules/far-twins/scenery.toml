@@ -2,7 +2,6 @@
 0x036F = "scenery:blocks reads right beside the game's shape for the barn, building, ground, scenery:crate, scenery:lot, scenery:sign, scenery:tank shapes it replaces (#2918)"
 0x0374 = "the game draws one shade of tan beside the green and no farm this far out, so it drops the lighter fields and farmstead of 0x0371"
 0x0478 = "scenery:patches reads right beside the game's shape for the flat shapes it replaces (#2918)"
-0x04B9 = "scenery:yard reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x057C = "scenery:lawn reads right beside the game's shape for the building, flat, tree shapes it replaces (#2918)"
 0x0586 = "scenery:lawn reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x05A3 = "scenery:block reads right beside the game's shape for the building shapes it replaces (one drawn by a kenney model) (#2918)"

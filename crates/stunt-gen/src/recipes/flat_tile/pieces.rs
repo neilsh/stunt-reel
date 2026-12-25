@@ -1,12 +1,12 @@
 //! The flat plans moved from the legacy generator names (#3453): each plan's piece string,
 //! painted in order onto a [`Canvas`] in the legacy grammar: rectangles with `*n+dx` repeats,
-//! `~w` bands, `p` polygons, `o` octagons, `v` diamonds, `mark`/`dash`/`edge` lines, `none@` cuts
-//! and the `t` numeral. Every number is in 48ths of a side, `x` first; a point is `x,z`.
+//! `~w` bands, `p` polygons, `o` octagons, `v` diamonds, `mark`/`dash`/`edge` lines and `none@`
+//! cuts. Every number is in 48ths of a side, `x` first; a point is `x,z`.
 //! Painting onto a canvas cuts each later piece out of the ones under it, so no two faces
 //! overlap. The strings are the legacy ones except where `data/open/props/README.md` says a row
 //! was placed again by eye; the side spans are the legacy ones.
 
-use super::plans::Plan;
+use super::plans::Drawing;
 use crate::prelude::*;
 use crate::recipe::Budget;
 
@@ -17,73 +17,78 @@ const DASH_PERIOD: f32 = 0.12;
 const DASH_ON: f32 = 0.06;
 
 /// The piece string of `plan`.
-fn text(plan: Plan) -> &'static str {
+fn text(plan: Drawing) -> &'static str {
     match plan {
-        Plan::ConcreteBays => "concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
-        Plan::CutJunction => {
+        Drawing::ConcreteBays => "concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
+        Drawing::CutJunction => {
             "grey@0-48,0-48:none@p0,16/48,24/0,32:edge@0,2-48,2:edge@0,46-48,46:\
              mark@0,8-36,14-48,18:mark@0,40-36,34-48,30:edge@0,14-44,23:edge@0,34-44,25"
         }
-        Plan::CutHexagon => {
+        Drawing::CutHexagon => {
             "grey@p0,0/48,0/48,48/30,30/36,24/42,6/24,12/18,18:\
              none@p24,3/42,3/24,9:none@p45,6/45,24/39,24"
         }
-        Plan::GreyFieldLoop => {
+        Drawing::GreyFieldLoop => {
             "grey@p0,0/48,0/48,12/43,24/39,30/29,36/19,36/10,30/5,24/0,12:\
              grey@10-19,30-48:\
              field@p10,0/38,0/39,8/36,16/30,22/24,25/18,22/12,16/9,8:\
              edge@11,30-11,48:edge@18,30-18,48:dash@14,31-14,48"
         }
-        Plan::GreyFieldMirror => {
+        Drawing::GreyFieldMirror => {
             "grey@p29,24/48,0/48,30:none@p48,18/48,30/40,26:\
              grey@p0,48/48,48/48,30/40,24/19,24/10,30/5,36:grey@10-19,0-30:\
              field@p10,48/38,48/39,44/36,39/30,36/24,34/18,36/12,39/9,44:\
              edge@11,0-11,24:edge@18,0-18,24:dash@14,0-14,24:dash@48,9-34,27:\
              edge@48,2-30,25:edge@48,17-38,29"
         }
-        Plan::PairedBands => "grey@48,0-40,8-30,14-16,16-0,16~1:grey@0,48-21,48-34,46-48,40~1",
-        Plan::PairedBandsTurned => "grey@0,48-4,40-12,34-24,32-48,32~1:grey@48,0-27,0-12,3-0,8~1",
-        Plan::ConcreteYard => {
+        Drawing::PairedBands => "grey@48,0-40,8-30,14-16,16-0,16~1:grey@0,48-21,48-34,46-48,40~1",
+        Drawing::PairedBandsTurned => {
+            "grey@0,48-4,40-12,34-24,32-48,32~1:grey@48,0-27,0-12,3-0,8~1"
+        }
+        Drawing::ConcreteYard => {
             "grey@0-48,0-48:concrete@18-48,0-48:grey@33-48,0-24:\
              pale@6-12,18-24:pale@6-12,30-42"
         }
-        Plan::ParkPaths => {
+        Drawing::ParkPaths => {
             "grass@0-48,0-48:path@24-25,0-24:path@0-48,23-26:\
              path@p24,24/27,24/3,48/0,48:path@33-39,21-27"
         }
-        Plan::DiamondYard => {
+        Drawing::DiamondYard => {
             "field@0-48,0-48:none@p0,0/3,0/0,3:clay@2-26,2-26:field@6-20,6-20:\
              clay@v13,13,2,2:white@4-6,4-6:white@19-21,3-5:white@19-21,19-21:\
              white@3-5,19-21"
         }
-        Plan::PoolYard => {
+        Drawing::PoolYard => {
             "field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:\
              field@9-39,9-39:red@9-10,19-24:cyan@30-36,27-36"
         }
-        Plan::PondYard => {
+        Drawing::PondYard => {
             "field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:\
              red@9-10,19-24:earth@12-36,12-36:\
              khaki@p12,16/16,12/36,32/32,36:\
              water@p22,13/28,14/30,22/30,30/26,33/22,28/21,20"
         }
-        Plan::PoolPondYard => {
+        Drawing::PoolPondYard => {
             "field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:\
              field@9-39,9-39:red@9-10,19-24:water@13-16,22-25:white@10-13,22-25"
         }
-        Plan::NumeralEight => "paint@t8/3/0-48,0-48",
-        Plan::MarkedConcrete => {
+        Drawing::LoopTail => {
+            "paint@0-24,36-48:paint@0-24,0-12:paint@0-6,12-36:paint@18-24,12-36:\
+             paint@p24,0/24,12/48,24/48,12"
+        }
+        Drawing::MarkedConcrete => {
             "concrete@0-48,0-48:mark@6,30-18,30:mark@6,27-18,27:mark@30,30-42,30:\
              mark@30,27-42,27:mark@6,9-18,9:mark@6,6-18,6:mark@6,3-18,3:\
              mark@30,9-42,9:mark@30,6-42,6:mark@30,3-42,3:mark@12,27-12,30:\
              mark@36,27-36,30"
         }
-        Plan::GreySlant => "grey@p0,32/48,0/12,48/0,48",
-        Plan::ApronOctagons => {
+        Drawing::GreySlant => "grey@p0,32/48,0/12,48/0,48",
+        Drawing::ApronOctagons => {
             "apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:\
              tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:\
              tar@2-22,32-38"
         }
-        Plan::RailBed | Plan::TownGrid | Plan::FarTownGrid => "",
+        Drawing::RailBed | Drawing::TownGrid | Drawing::FarTownGrid => "",
     }
 }
 
@@ -116,7 +121,7 @@ fn colour(name: &str) -> Option<Colour> {
 
 /// Paints `plan`'s pieces in order. Painted lines lie as decals on the ground under them; a
 /// plan with cuts paints them into its canvas, since a line over a cut has no ground.
-pub(super) fn paint(bounds: Box3, plan: Plan) -> Model {
+pub(super) fn paint(bounds: Box3, plan: Drawing) -> Model {
     let mut c = Canvas::blank(bounds);
     c.min_width(0.002);
     let mut lines = Vec::new();
@@ -156,10 +161,6 @@ fn paint_piece(c: &mut Canvas, bounds: Box3, piece: &str) {
         return;
     }
     let Some(colour) = colour(name) else { return };
-    if let Some(args) = shape.strip_prefix('t') {
-        paint_eight(c, bounds, args, colour);
-        return;
-    }
     for outline in parts(shape).unwrap_or_default() {
         paint_outline(c, bounds, &outline, Some(colour));
     }
@@ -361,47 +362,6 @@ fn offset(line: &[[f32; 2]], d: f32) -> Vec<[f32; 2]> {
         })
         .collect()
 }
-/// Our own `8` for the `t8` text piece: two octagonal rings side by side along `x`, as the
-/// piece's turn lays the glyph's upright along `x`, each ring an octagon with its middle cut
-/// out. No glyph data is copied.
-fn paint_eight(c: &mut Canvas, bounds: Box3, args: &str, colour: Colour) {
-    // `<lines>/<turn>/<rect>`; only the numeral and its full-tile rect are used here.
-    let Some((_, rest)) = args.split_once('/') else {
-        return;
-    };
-    let Some((_, area)) = rest.split_once('/') else {
-        return;
-    };
-    let Some([[x0, z0], [x1, z1]]) = rect(area) else {
-        return;
-    };
-    let (w, h) = (x1 - x0, z1 - z0);
-    for centre_u in [0.22 / 0.86, 0.64 / 0.86] {
-        let centre = [x0 + centre_u * w, z0 + 0.5 * h];
-        // The legacy drawing, stretched over the whole tile as the legacy fitting did.
-        let (hx, hz) = (0.22 / 0.86 * w, 0.5 * h);
-        paint_outline(c, bounds, &octagon(centre, hx, hz), Some(colour));
-        let hole = octagon(centre, hx * 0.52, hz * 0.52);
-        paint_outline(c, bounds, &hole, None);
-    }
-}
-
-/// An octagon about `centre` with half extents `hx`, `hz`, its corners cut 0.3 of its
-/// shorter side, in unit shares.
-fn octagon(centre: [f32; 2], hx: f32, hz: f32) -> Vec<[f32; 2]> {
-    let cut = 0.3 * (2.0 * hx).min(2.0 * hz);
-    let [cx, cz] = centre;
-    vec![
-        [cx - hx + cut, cz - hz],
-        [cx + hx - cut, cz - hz],
-        [cx + hx, cz - hz + cut],
-        [cx + hx, cz + hz - cut],
-        [cx + hx - cut, cz + hz],
-        [cx - hx + cut, cz + hz],
-        [cx - hx, cz + hz - cut],
-        [cx - hx, cz - hz + cut],
-    ]
-}
 
 /// Two or more points `x,z` joined by `separator`, no two in a row the same.
 fn points(text: &str, separator: char) -> Option<Vec<[f32; 2]>> {
@@ -449,30 +409,29 @@ mod tests {
     #[test]
     fn every_piece_of_every_plan_parses() {
         for plan in [
-            Plan::ConcreteBays,
-            Plan::CutJunction,
-            Plan::CutHexagon,
-            Plan::GreyFieldLoop,
-            Plan::GreyFieldMirror,
-            Plan::PairedBands,
-            Plan::PairedBandsTurned,
-            Plan::ConcreteYard,
-            Plan::ParkPaths,
-            Plan::DiamondYard,
-            Plan::PoolYard,
-            Plan::PondYard,
-            Plan::PoolPondYard,
-            Plan::NumeralEight,
-            Plan::MarkedConcrete,
-            Plan::GreySlant,
-            Plan::ApronOctagons,
+            Drawing::ConcreteBays,
+            Drawing::CutJunction,
+            Drawing::CutHexagon,
+            Drawing::GreyFieldLoop,
+            Drawing::GreyFieldMirror,
+            Drawing::PairedBands,
+            Drawing::PairedBandsTurned,
+            Drawing::ConcreteYard,
+            Drawing::ParkPaths,
+            Drawing::DiamondYard,
+            Drawing::PoolYard,
+            Drawing::PondYard,
+            Drawing::PoolPondYard,
+            Drawing::LoopTail,
+            Drawing::MarkedConcrete,
+            Drawing::GreySlant,
+            Drawing::ApronOctagons,
         ] {
             for piece in text(plan).split(':') {
                 let (name, shape) = piece.split_once('@').expect(piece);
                 let known = name == "none" || colour(name).is_some();
                 let read = match name {
                     "mark" | "dash" | "edge" => points(shape, '-').is_some(),
-                    _ if shape.starts_with('t') => true,
                     _ => parts(shape).is_some_and(|p| !p.is_empty()),
                 };
                 let line = matches!(name, "mark" | "dash" | "edge");

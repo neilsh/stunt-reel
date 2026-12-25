@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use crate::prelude::*;
 
+mod airfield;
 mod bands;
 mod curve;
 mod footprints;
@@ -21,13 +22,14 @@ mod plan;
 mod plans;
 mod road;
 
+pub use airfield::Plan;
 pub use bands::{Band, BandColour};
 pub use curve::Curve;
 pub use inside::Inside;
 pub use link::Mouth;
 pub use patches::Layout;
 pub use plan::Style;
-pub use plans::{Outline, Plan};
+pub use plans::{Drawing, Outline};
 pub use road::End;
 
 /// The flat tile recipe.
@@ -68,9 +70,17 @@ pub enum Kind {
     /// A far view in thin lines: a broken diamond with thin arms.
     Roundabout,
     /// A named drawn plan.
-    Plan,
+    Drawn,
     /// A named drawn outline.
     Footprint,
+    /// An airfield compound, runway, designator or rail yard.
+    Airfield,
+    /// An apron: aircraft stands or tie-downs.
+    Apron,
+    /// A taxiway spur past a runway's end, with a holding position.
+    Spur,
+    /// Grass with a windsock's segmented circle.
+    WindsockCircle,
 }
 
 /// Extras of a flat tile.
@@ -135,12 +145,15 @@ pub struct Params {
     /// Which layout a `patches` tile draws.
     #[serde(default)]
     pub layout: Option<Layout>,
-    /// Which plan a `plan` tile draws.
+    /// Which drawing a `drawn` tile draws.
     #[serde(default)]
-    pub plan: Option<Plan>,
+    pub drawing: Option<Drawing>,
     /// Which outline a `footprint` tile draws.
     #[serde(default)]
     pub outline: Option<Outline>,
+    /// Which layout an `airfield` or `apron` tile draws.
+    #[serde(default)]
+    pub plan: Option<Plan>,
 }
 
 impl Recipe for FlatTile {
@@ -250,12 +263,18 @@ impl Recipe for FlatTile {
                     m.push(patches::paint(bounds, layout));
                 }
             }
-            Kind::Plan | Kind::Footprint => {
-                m.push(plans::paint(bounds, p.plan, p.outline));
+            Kind::Drawn | Kind::Footprint => {
+                m.push(plans::paint(bounds, p.drawing, p.outline));
             }
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
+            }
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle => {
+                if let Some(plan) = p.plan {
+                    let mut budget = site.budget();
+                    m.push(airfield::paint(bounds, plan, &mut budget));
+                }
             }
         }
         m.push(c.into_model());
@@ -306,11 +325,18 @@ impl Recipe for FlatTile {
         if p.kind != Kind::Patches && p.layout.is_some() {
             return refuse("layout belongs to the patches kind");
         }
-        if p.kind != Kind::Plan && p.plan.is_some() {
-            return refuse("plan belongs to the plan kind");
+        if p.kind != Kind::Drawn && p.drawing.is_some() {
+            return refuse("drawing belongs to the drawn kind");
         }
         if p.kind != Kind::Footprint && p.outline.is_some() {
             return refuse("outline belongs to the footprint kind");
+        }
+        if !matches!(
+            p.kind,
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+        ) && p.plan.is_some()
+        {
+            return refuse("plan belongs to the airfield, apron, spur and windsock kinds");
         }
         if p.dash_count.is_some() && !(p.kind == Kind::Road && has(Feature::Dashes)) {
             return refuse("dash_count belongs to a dashes road");
@@ -336,8 +362,18 @@ impl Recipe for FlatTile {
                 refuse("a curve takes lines and mirror only")
             }
             Kind::Patches if p.layout.is_none() => refuse("a patches tile names its layout"),
-            Kind::Plan if p.plan.is_none() => refuse("a plan tile names its plan"),
+            Kind::Drawn if p.drawing.is_none() => refuse("a drawn tile names its drawing"),
             Kind::Footprint if p.outline.is_none() => refuse("a footprint tile names its outline"),
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+                if p.plan.is_none() =>
+            {
+                refuse("an airfield, apron, spur or windsock tile names its plan")
+            }
+            Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle
+                if p.plan.is_some_and(|plan| plan.kind() != p.kind) =>
+            {
+                refuse("the plan belongs to another kind")
+            }
             Kind::Roundabout if p.features != [Feature::Lines] => {
                 refuse("a roundabout names lines for now")
             }
@@ -706,6 +742,7 @@ mod tests {
             layout: None,
             plan: None,
             outline: None,
+            drawing: None,
         }
     }
 
@@ -843,11 +880,8 @@ mod tests {
                 colours.iter().all(|colour| *colour == colours[0]),
                 "triangle {index} has one flat colour"
             );
-            if let Some(existing) = found {
-                assert_eq!(existing, colours[0], "triangles disagree at {p:?}");
-            } else {
-                found = Some(colours[0]);
-            }
+            // The last covering triangle wins, as a later decal draws over its ground.
+            found = Some(colours[0]);
         }
         found.unwrap_or_else(|| panic!("no triangle covers {p:?}"))
     }
@@ -997,163 +1031,163 @@ mod tests {
             RecipeCase {
                 label: "concrete-bays",
                 params: Params {
-                    plan: Some(Plan::ConcreteBays),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::ConcreteBays),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "concrete_bays" }"#,
+                toml: r#"{ kind = "drawn", drawing = "concrete_bays" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "cut-junction",
                 params: Params {
-                    plan: Some(Plan::CutJunction),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::CutJunction),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "cut_junction" }"#,
+                toml: r#"{ kind = "drawn", drawing = "cut_junction" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "cut-hexagon",
                 params: Params {
-                    plan: Some(Plan::CutHexagon),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::CutHexagon),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "cut_hexagon" }"#,
+                toml: r#"{ kind = "drawn", drawing = "cut_hexagon" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "grey-field-loop",
                 params: Params {
-                    plan: Some(Plan::GreyFieldLoop),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::GreyFieldLoop),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "grey_field_loop" }"#,
+                toml: r#"{ kind = "drawn", drawing = "grey_field_loop" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "grey-field-mirror",
                 params: Params {
-                    plan: Some(Plan::GreyFieldMirror),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::GreyFieldMirror),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "grey_field_mirror" }"#,
+                toml: r#"{ kind = "drawn", drawing = "grey_field_mirror" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "paired-bands",
                 params: Params {
-                    plan: Some(Plan::PairedBands),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::PairedBands),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "paired_bands" }"#,
+                toml: r#"{ kind = "drawn", drawing = "paired_bands" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "paired-bands-turned",
                 params: Params {
-                    plan: Some(Plan::PairedBandsTurned),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::PairedBandsTurned),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "paired_bands_turned" }"#,
+                toml: r#"{ kind = "drawn", drawing = "paired_bands_turned" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "concrete-yard",
                 params: Params {
-                    plan: Some(Plan::ConcreteYard),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::ConcreteYard),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "concrete_yard" }"#,
+                toml: r#"{ kind = "drawn", drawing = "concrete_yard" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "park-paths",
                 params: Params {
-                    plan: Some(Plan::ParkPaths),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::ParkPaths),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "park_paths" }"#,
+                toml: r#"{ kind = "drawn", drawing = "park_paths" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "diamond-yard",
                 params: Params {
-                    plan: Some(Plan::DiamondYard),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::DiamondYard),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "diamond_yard" }"#,
+                toml: r#"{ kind = "drawn", drawing = "diamond_yard" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "pool-yard",
                 params: Params {
-                    plan: Some(Plan::PoolYard),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::PoolYard),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "pool_yard" }"#,
+                toml: r#"{ kind = "drawn", drawing = "pool_yard" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "pond-yard",
                 params: Params {
-                    plan: Some(Plan::PondYard),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::PondYard),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "pond_yard" }"#,
+                toml: r#"{ kind = "drawn", drawing = "pond_yard" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "pool-pond-yard",
                 params: Params {
-                    plan: Some(Plan::PoolPondYard),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::PoolPondYard),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "pool_pond_yard" }"#,
+                toml: r#"{ kind = "drawn", drawing = "pool_pond_yard" }"#,
                 flat: true,
             },
             RecipeCase {
-                label: "numeral-eight",
+                label: "loop-tail",
                 params: Params {
-                    plan: Some(Plan::NumeralEight),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::LoopTail),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "numeral_eight" }"#,
+                toml: r#"{ kind = "drawn", drawing = "loop_tail" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "marked-concrete",
                 params: Params {
-                    plan: Some(Plan::MarkedConcrete),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::MarkedConcrete),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "marked_concrete" }"#,
+                toml: r#"{ kind = "drawn", drawing = "marked_concrete" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "grey-slant",
                 params: Params {
-                    plan: Some(Plan::GreySlant),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::GreySlant),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "grey_slant" }"#,
+                toml: r#"{ kind = "drawn", drawing = "grey_slant" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "apron-octagons",
                 params: Params {
-                    plan: Some(Plan::ApronOctagons),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::ApronOctagons),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "apron_octagons" }"#,
+                toml: r#"{ kind = "drawn", drawing = "apron_octagons" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "far-town-grid",
                 params: Params {
-                    plan: Some(Plan::FarTownGrid),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::FarTownGrid),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "far_town_grid" }"#,
+                toml: r#"{ kind = "drawn", drawing = "far_town_grid" }"#,
                 flat: true,
             },
             RecipeCase {
@@ -1249,19 +1283,19 @@ mod tests {
             RecipeCase {
                 label: "rail-bed",
                 params: Params {
-                    plan: Some(Plan::RailBed),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::RailBed),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "rail_bed" }"#,
+                toml: r#"{ kind = "drawn", drawing = "rail_bed" }"#,
                 flat: true,
             },
             RecipeCase {
                 label: "town-grid",
                 params: Params {
-                    plan: Some(Plan::TownGrid),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::TownGrid),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "town_grid" }"#,
+                toml: r#"{ kind = "drawn", drawing = "town_grid" }"#,
                 flat: true,
             },
             RecipeCase {
@@ -1288,10 +1322,10 @@ mod tests {
             RecipeCase {
                 label: "lean-rail-bed",
                 params: Params {
-                    plan: Some(Plan::RailBed),
-                    ..of(Kind::Plan)
+                    drawing: Some(Drawing::RailBed),
+                    ..of(Kind::Drawn)
                 },
-                toml: r#"{ kind = "plan", plan = "rail_bed" }"#,
+                toml: r#"{ kind = "drawn", drawing = "rail_bed" }"#,
                 flat: true,
             },
             RecipeCase {
@@ -1332,8 +1366,8 @@ mod tests {
     fn plan_concrete_and_paving_are_marked_as_tarmac() {
         for params in [
             Params {
-                plan: Some(Plan::ConcreteBays),
-                ..of(Kind::Plan)
+                drawing: Some(Drawing::ConcreteBays),
+                ..of(Kind::Drawn)
             },
             Params {
                 outline: Some(Outline::LShapedRoofs),

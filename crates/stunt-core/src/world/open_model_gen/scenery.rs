@@ -1,6 +1,7 @@
-//! Generators for the one-off scenery of issue #2121: plants, canopies,
-//! a pad and rail yards, each a clean-room mesh named by its form in a unit box
-//! standing on `y = 0`; the flat ones are thin slabs the fitting presses onto the ground.
+//! Generators for the one-off scenery of issue #2121: plants, canopies and blocks,
+//! each a clean-room mesh named by its form in a unit box standing on `y = 0`; the flat
+//! ones are thin slabs the fitting presses onto the ground. (The rail yard's lines and
+//! the cable pad are `stunt-gen` recipes now.)
 
 use super::geometry::hexahedron;
 use super::{
@@ -15,7 +16,7 @@ pub(super) const BLUE: Paint = Paint {
     bright: 4,
 };
 
-/// A canopy's or a pad's periwinkle: the cold steel ramp's bluish levels.
+/// A canopy's periwinkle: the cold steel ramp's bluish levels.
 pub(super) const PERIWINKLE: Paint = Paint {
     base: 144,
     dim: 8,
@@ -41,21 +42,6 @@ pub(super) fn turn([x, y, z]: [f32; 3]) -> [f32; 3] {
 fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
     let ([x0, y0, z0], [x1, y1, z1]) = (turn(max), turn(min));
     super::cuboid(mesh, [x0, y0.min(y1), z0], [x1, y0.max(y1), z1], paint);
-}
-
-/// Appends [`super::geometry::frustum`] about `(x, z)`, turned.
-fn frustum(
-    mesh: &mut OpenModelMesh,
-    (x, z): (f32, f32),
-    radii: (f32, f32),
-    heights: (f32, f32),
-    sides: usize,
-    phase: f32,
-    paint: Paint,
-) {
-    let turned = (1.0 - x, 1.0 - z);
-    let phase = phase + core::f32::consts::PI;
-    super::geometry::frustum(mesh, turned, radii, heights, sides, phase, paint);
 }
 
 /// Appends [`super::geometry::beam`] from `a` to `b`, turned.
@@ -88,8 +74,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "scenery:plant:basin" => basin_plant(m),
         "scenery:blocks:scattered" => scattered_blocks(m),
         "scenery:complex:2" => complex_2(m),
-        "scenery:yard:lines" => yard_lines(m),
-        "scenery:pad:cables" => cable_pad(m),
         _ => return None,
     }
     Some(mesh)
@@ -222,52 +206,6 @@ fn house(
                 turn([x, if j { top } else { under }, if k { z1 } else { z0 }])
             },
             roof,
-        );
-    }
-}
-
-/// A yard drawn flat: bundles of track lines along `x` round a small dark works and a pale pad.
-fn yard_lines(mesh: &mut OpenModelMesh) {
-    for z in [0.05, 0.09, 0.13, 0.85, 0.89, 0.93, 0.97] {
-        line(mesh, [0.0, z], [0.85, z], 0.002, ROOF_DARK);
-    }
-    block(mesh, [0.38, 0.2], [0.62, 0.8], SLAB * 1.5, WALL_GREY);
-    block(mesh, [0.62, 0.4], [0.82, 0.6], SLAB, WALL_WHITE);
-    line(mesh, [0.82, 0.5], [1.0, 0.5], 0.003, ROOF_DARK);
-}
-
-/// The cable pad: a purple square, a raised octagon deck on a post and four cables from the
-/// corners to a peak.
-fn cable_pad(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], PERIWINKLE);
-    let phase = core::f32::consts::PI / 8.0;
-    frustum(mesh, (0.5, 0.5), (0.3, 0.3), (0.04, 0.18), 8, phase, BLUE);
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.08, 0.08),
-        (0.18, 0.5),
-        8,
-        phase,
-        ROOF_DARK,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.25, 0.25),
-        (0.5, 0.58),
-        8,
-        phase,
-        PERIWINKLE,
-    );
-    for (x, z) in [(0.02, 0.02), (0.98, 0.02), (0.02, 0.98), (0.98, 0.98)] {
-        beam(
-            mesh,
-            [x, 0.04, z],
-            [0.5, 0.98, 0.5],
-            [0.0, 1.0, 0.0],
-            0.006,
-            CREAM,
         );
     }
 }

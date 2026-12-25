@@ -93,10 +93,15 @@ params = { kind = "footbridge" }
 
 ## 5. Write the recipe
 
-1. Add `crates/stunt-gen/src/recipes/<family>.rs` implementing `Recipe { NAME, FLOOR, FIT, Params, build, check }`, and add the module to [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs).
+1. Add `crates/stunt-gen/src/recipes/<family>.rs` implementing `Recipe { NAME, FLOOR, FIT, Params, build, fit, check }`, and add the module to [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs).
 2. Add the type to the `register_recipes!` list in [`recipe.rs`](../../crates/stunt-gen/src/recipe.rs); it generates `RECIPES`, `build_row` and `check_row`.
 3. Write the recipe's tests with `testing::check_recipe`, one `RecipeCase { label, params, toml, flat }` per row ([`testing.rs`](../../crates/stunt-gen/src/testing.rs)), plus focused tests for what is unique to the family.
    A new recipe sets `const FIT: FitMode = FitMode::Exact`, building its model in the box's own metres ([size rule](#size-rule)).
+   A recipe that moves to `Exact` in parts overrides `fit(params)` with a `match` on its `kind`; `check_recipe` then takes one call per fit.
+   A kind whose pieces do not centre themselves or stand on the floor calls `Model::seat` once everything, lamps and decals included, is in the model.
+   Seating never scales: it is for a model built off-centre, not a cure for a wrong size.
+   A kind that cannot pass `check_recipe`'s made-up boxes (4 × 6 × 4 m and two long ones) is tested with `testing::check_rows` instead, giving each case its committed rows' boxes and `(tris, placed)`.
+   An `Exact` mesh there is checked as `check_recipe` checks it: a standing model that is short, or off-centre without reaching more than 5% past a side, passes and is left to the pack gates, which know the row's `off_size`.
 4. Spend the triangle budget with `Model::try_add`; a recipe reads its budget from `site.budget()`, which the loader computes with `stunt_gen::budget(tris, placed)`, where `tris` is the row's in `shapes.csv` and `placed` its `near` there plus its `placed` in `far-shapes.csv`.
    `check_recipe`'s `row_budgets` pairs are those `(tris, placed)` values.
 
@@ -120,6 +125,22 @@ The pack gates hold each row's model to its prop's box ([`fit.rs`](../../crates/
 
 A piece that meets a neighbour needs its own seam test when its size changes.
 
+#### See which rows miss their box
+
+`mise run open-model:sizes` builds each row as its recipe does today and again at `FitMode::Exact`, and prints a line per recipe.
+Its counts put each row in one of `exact` (built that way already), `fit`, `seat` (fits once centred and stood on the floor) or `off`.
+
+1. `mise run open-model:sizes -- --recipe tree` lists the rows, the furthest moved first; `--kind pine,palm` narrows it.
+   Fix or seat what faults.
+   A row marked `seat` loses a floor, middle or reach fault once centred and grounded, and may still be the wrong size.
+2. `-- --recipe tree --draft` prints `[off_size.<name>]` tables for sizes that are deliberate: write each one's reason.
+   Paste a draft only in the change that flips its rows to `Exact`, since a row that still stretches does not need its table and fails the gate.
+3. Draw the listed rows, if `--ids` lists any: `mise run prop-sheet -- --ids "$(mise run open-model:sizes -- --recipe tree --ids | tail -n 1)"`.
+   The list holds each row with a fault or with a corner that moves over 1% of its box's longest side.
+
+The move compares today's model with the exact one for the code as it stands, so the ids a redraw changes come from `mise run open-model-audit -- select --since <rev> --out <dir>`.
+It is measured before any seating.
+
 ### Build in the final orientation
 
 Build the model in its box's orientation, at `yaw` 0 or 2, with a strict long axis.
@@ -131,13 +152,40 @@ Check one id on the sheet before writing the others.
 
 ### A decal or a raised part
 
-Paint what is painted on, and build what stands out.
-A stripe, window, badge, door, clock face or pitch line is a decal: `Model::try_decal(budget, frame, reach, ring, colour)` lays a convex `ring`, in `frame`'s `(s, t)` coordinates, on the faces that face the frame's way (within 60°) and lie within `reach` metres of its plane.
-A sill, pediment, light bar or anything whose sides you should see is a raised part, a solid of its own.
+For each piece that lies on another, choose one:
+
+1. **Painted on**: a stripe, a window or windscreen flush with its wall, a badge, a grille, camouflage, a sign's symbol, a lane line, an arrow slit, a dark doorway painted on a wall.
+   Make it flat.
+2. **Really stands out**: a sill, frame, keystone, rib, kerb, lamp, light bar, wheel hub, roof rack, handrail, plank.
+   Keep it a solid of its own.
+3. **Two solids in one plane**: cut or move one.
+   They flicker, and a decal does not cure it.
+
 Never stand a thin slab or a floating quad off a face to fake paint: it looks raised close up and flickers far away.
+
+There are two ways to make a mark flat:
+
+- **A decal**, the usual one, on any face already in the model.
+  `Model::try_decal(budget, frame, reach, ring, colour)` lays a convex `ring`, in `frame`'s `(s, t)` coordinates, on the faces that face the frame's way (within 60°) and lie within `reach` metres of its plane.
+  [`parts::mark`](../../crates/stunt-gen/src/parts/mark.rs) places a ring by the shares of a box, and says how a mark and its piece are paid for together.
+  Keep `reach` just over the real gap, or the mark also lands on a solid inside the wall.
+- **Painting the wall itself** with [`parts::bands::paint`](../../crates/stunt-gen/src/parts/bands.rs), for rectangles on a wall the recipe builds as a rectangle.
+  Use it for rows the island repeats many times, `town_block` above all: the modern look draws repeated models instanced, but not their decals.
+
+[`recipes/vehicle/car.rs`](../../crates/stunt-gen/src/recipes/vehicle/car.rs) (the race sedan's stripes) is the worked example.
+
+A redraw runs the tool that lists raised faces on its rows and reads each recipe it touches:
+
+```bash
+RAISED_RECIPES=vehicle,windmill cargo test -p stunt-scene --lib print_raised_faces -- --ignored --nocapture
+```
+
+Without `RAISED_RECIPES` it prints every row.
+It only says where to start: a sill and a stripe look the same to it, and it [misses some marks](../../crates/stunt-scene/src/packs/stunt_gen_overlaps.rs).
 
 Lay decals after the faces they mark are in the model, and after any `warp`; a later decal draws over an earlier one.
 A decal takes the look, corner normals and material of the face under it, or `try_decal_as` names another look.
+It takes that face's sheen too, so lay glass before the recipe's `Model::sheen` calls, which then mark it by its own colour, or call one for the glass after laying it.
 It joins the turning part it lies on, and a ring across two parts is refused.
 All of it is added or, when the budget cannot pay, none; a ring that touches no face fails the recipe's test.
 

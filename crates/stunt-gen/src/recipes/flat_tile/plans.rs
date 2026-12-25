@@ -18,7 +18,7 @@ use crate::prelude::*;
 /// Which drawn plan a `plan` tile draws.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Plan {
+pub enum Drawing {
     /// A town seen from far off: thin streets over bare ground, with roof and tree patches.
     TownGrid,
     /// A far town's streets over its whole extent, with sparse roofs and trees.
@@ -51,8 +51,8 @@ pub enum Plan {
     PondYard,
     /// A pale yard with a field floor and a small water and white mark (#3453).
     PoolPondYard,
-    /// A lone `8` drawn from two octagonal rings (#3453).
-    NumeralEight,
+    /// A painted square loop with a tail running to the side (#3453).
+    LoopTail,
     /// Concrete with two groups of short white lines (#3453).
     MarkedConcrete,
     /// One grey slant filling the tile (#3453).
@@ -137,12 +137,12 @@ fn line(
 }
 
 /// Paints the `plan` or `outline` tile named.
-pub(super) fn paint(bounds: Box3, plan: Option<Plan>, outline: Option<Outline>) -> Model {
-    match (plan, outline) {
-        (Some(Plan::RailBed), _) => rail_bed(bounds),
-        (Some(Plan::TownGrid), _) => town_grid(bounds),
-        (Some(Plan::FarTownGrid), _) => far_town_grid(bounds),
-        (Some(plan), _) => pieces::paint(bounds, plan),
+pub(super) fn paint(bounds: Box3, drawing: Option<Drawing>, outline: Option<Outline>) -> Model {
+    match (drawing, outline) {
+        (Some(Drawing::RailBed), _) => rail_bed(bounds),
+        (Some(Drawing::TownGrid), _) => town_grid(bounds),
+        (Some(Drawing::FarTownGrid), _) => far_town_grid(bounds),
+        (Some(drawing), _) => pieces::paint(bounds, drawing),
         (_, Some(Outline::PoolSteps)) => pool_steps(bounds),
         (_, Some(outline)) => super::footprints::paint(bounds, outline),
         _ => Model::new(),

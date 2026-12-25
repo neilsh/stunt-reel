@@ -206,13 +206,13 @@ params = { kind = "footprint", outline = "stepped_roofs" }
 id = 0x031C                    # concrete with short white lines (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "marked_concrete" }
+params = { kind = "drawn", drawing = "marked_concrete" }
 
 [[recipe]]
 id = 0x031D                    # concrete with two pale bays (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "concrete_bays" }
+params = { kind = "drawn", drawing = "concrete_bays" }
 
 [[recipe]]
 id = 0x0321                    # an L of ridged roofs on warm paving (#3453)
@@ -332,25 +332,25 @@ params = { kind = "road", road = ["w0-12", "e28 42,36", "n24-36"], features = ["
 id = 0x0423                    # one grey slant (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "grey_slant" }
+params = { kind = "drawn", drawing = "grey_slant" }
 
 [[recipe]]
 id = 0x042B                    # a grey junction cut by a triangle (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "cut_junction" }
+params = { kind = "drawn", drawing = "cut_junction" }
 
 [[recipe]]
 id = 0x042C                    # a grey junction cut by a triangle (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "cut_junction" }
+params = { kind = "drawn", drawing = "cut_junction" }
 
 [[recipe]]
 id = 0x042D                    # a grey junction cut by a triangle (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "cut_junction" }
+params = { kind = "drawn", drawing = "cut_junction" }
 
 [[recipe]]
 id = 0x042E                    # straight plain road across the tile (#2886)
@@ -392,13 +392,13 @@ params = { kind = "road", road = ["n36-48", "s20 12,6", "w12-24"], features = ["
 id = 0x0457                    # a grey hexagon with two cuts (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "cut_hexagon" }
+params = { kind = "drawn", drawing = "cut_hexagon" }
 
 [[recipe]]
 id = 0x0458                    # a grey hexagon with two cuts (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "cut_hexagon" }
+params = { kind = "drawn", drawing = "cut_hexagon" }
 
 [[recipe]]
 id = 0x0459                    # straight plain roads, far view of 0x042C and 0x042E-0x0430 (#2886)
@@ -425,10 +425,124 @@ yaw = 0
 params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
 
 [[recipe]]
-id = 0x04BA                    # a painted numeral 8 (#3453)
+id = 0x04B7
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "numeral_eight" }
+params = { kind = "airfield", plan = "tile_04b7" }
+
+[[recipe]]
+id = 0x04B8
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04b8" }
+
+[[recipe]]
+id = 0x04B9
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "yard_lines" }
+
+[[recipe]]
+id = 0x04BA                    # a painted loop with a tail (#3453)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "drawn", drawing = "loop_tail" }
+
+[[recipe]]
+id = 0x04BB
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04bb" }
+
+[[recipe]]
+id = 0x04BC
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04bb" }
+
+[[recipe]]
+id = 0x04BE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "windsock_circle", plan = "windsock" }
+
+[[recipe]]
+id = 0x04BF
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04bf" }
+
+[[recipe]]
+id = 0x04C0
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04c0" }
+
+[[recipe]]
+id = 0x04C2
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "apron", plan = "tiedown" }
+
+[[recipe]]
+id = 0x04C3
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "apron", plan = "stands" }
+
+[[recipe]]
+id = 0x04C6
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04c6" }
+
+[[recipe]]
+id = 0x04C7
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04c7" }
+
+[[recipe]]
+id = 0x04C8
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04c8" }
+
+[[recipe]]
+id = 0x04C9
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04c9" }
+
+[[recipe]]
+id = 0x04CA
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04ca" }
+
+[[recipe]]
+id = 0x04CB
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04cb" }
+
+[[recipe]]
+id = 0x04CC
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04cc" }
+
+[[recipe]]
+id = 0x04CD
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04cd" }
+
+[[recipe]]
+id = 0x04CE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04ce" }
 
 [[recipe]]
 id = 0x04CF                    # the airport's road loop between two airfield ends (#2950)
@@ -437,10 +551,82 @@ yaw = 0
 params = { kind = "airfield_loop" }
 
 [[recipe]]
+id = 0x04D1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04d1" }
+
+[[recipe]]
 id = 0x04D2                    # the airport's road loop (#2950)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "road_loop" }
+
+[[recipe]]
+id = 0x04D3
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04d3" }
+
+[[recipe]]
+id = 0x04DA
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04da" }
+
+[[recipe]]
+id = 0x04DB
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04db" }
+
+[[recipe]]
+id = 0x04DC
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "parallel_runways" }
+
+[[recipe]]
+id = 0x04DD
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04dd" }
+
+[[recipe]]
+id = 0x04DE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04de" }
+
+[[recipe]]
+id = 0x04DF
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04df" }
+
+[[recipe]]
+id = 0x04E0
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04e0" }
+
+[[recipe]]
+id = 0x04E1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04e1" }
+
+[[recipe]]
+id = 0x04E2
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04e2" }
+
+[[recipe]]
+id = 0x04E3
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_04e3" }
 
 [[recipe]]
 id = 0x04E4
@@ -537,6 +723,18 @@ id = 0x04F3
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "link", link = ["84-120", "168-204"], style = "taxiway" }
+
+[[recipe]]
+id = 0x04F4
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "spur", plan = "spur_35_minus" }
+
+[[recipe]]
+id = 0x04F5
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "spur", plan = "spur_20_plus" }
 
 [[recipe]]
 id = 0x0516
@@ -728,13 +926,13 @@ params = { kind = "patches", layout = "roundabout" }
 id = 0x053F                    # a grey loop round a field (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "grey_field_loop" }
+params = { kind = "drawn", drawing = "grey_field_loop" }
 
 [[recipe]]
 id = 0x0540                    # the grey field loop mirrored, with a road out (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "grey_field_mirror" }
+params = { kind = "drawn", drawing = "grey_field_mirror" }
 
 [[recipe]]
 id = 0x0541
@@ -758,13 +956,13 @@ params = { kind = "roundabout", features = ["lines"] }
 id = 0x0544                    # a grey loop round a field (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "grey_field_loop" }
+params = { kind = "drawn", drawing = "grey_field_loop" }
 
 [[recipe]]
 id = 0x0545                    # the grey field loop mirrored, with a road out (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "grey_field_mirror" }
+params = { kind = "drawn", drawing = "grey_field_mirror" }
 
 [[recipe]]
 id = 0x0546
@@ -824,7 +1022,7 @@ params = { kind = "curve", curve = "top_to_corner" }
 id = 0x054F                    # two thin grey bands bending across (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "paired_bands" }
+params = { kind = "drawn", drawing = "paired_bands" }
 
 [[recipe]]
 id = 0x0550
@@ -854,7 +1052,7 @@ params = { kind = "curve", curve = "top_to_bottom" }
 id = 0x0554                    # two thin grey bands bending across, turned (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "paired_bands_turned" }
+params = { kind = "drawn", drawing = "paired_bands_turned" }
 
 [[recipe]]
 id = 0x0555
@@ -1046,7 +1244,7 @@ params = { kind = "bands", base = "lawn", bands = ["sea@114-126+153-159", "road@
 id = 0x05A1                    # a grey and concrete yard (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "concrete_yard" }
+params = { kind = "drawn", drawing = "concrete_yard" }
 
 [[recipe]]
 id = 0x05C0
@@ -1130,7 +1328,7 @@ params = { kind = "centre_dashes" }
 id = 0x064A                    # apron and dark tarmac octagons (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "apron_octagons" }
+params = { kind = "drawn", drawing = "apron_octagons" }
 
 [[recipe]]
 id = 0x064B
@@ -1148,37 +1346,37 @@ params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "da
 id = 0x06C7                    # far town grid (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "town_grid" }
+params = { kind = "drawn", drawing = "town_grid" }
 
 [[recipe]]
 id = 0x06C8                    # a far town grid over its whole extent (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "far_town_grid" }
+params = { kind = "drawn", drawing = "far_town_grid" }
 
 [[recipe]]
 id = 0x06C9                    # a grass park crossed by pale paths (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "park_paths" }
+params = { kind = "drawn", drawing = "park_paths" }
 
 [[recipe]]
 id = 0x06CA                    # a grass park crossed by pale paths (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "park_paths" }
+params = { kind = "drawn", drawing = "park_paths" }
 
 [[recipe]]
 id = 0x06CD                    # far rail bed, as 0x06D1 (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "rail_bed" }
+params = { kind = "drawn", drawing = "rail_bed" }
 
 [[recipe]]
 id = 0x06D1                    # rail bed (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "rail_bed" }
+params = { kind = "drawn", drawing = "rail_bed" }
 
 [[recipe]]
 id = 0x06D3
@@ -1221,6 +1419,132 @@ id = 0x06DC
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"] }
+
+[[recipe]]
+id = 0x0738
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0738" }
+
+[[recipe]]
+id = 0x0739
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0739" }
+
+[[recipe]]
+id = 0x073A
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073a" }
+
+[[recipe]]
+id = 0x073B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073b" }
+
+[[recipe]]
+id = 0x073C
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073c" }
+
+[[recipe]]
+id = 0x073D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073d" }
+
+[[recipe]]
+id = 0x073E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073e" }
+
+[[recipe]]
+id = 0x073F
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_073f" }
+
+[[recipe]]
+id = 0x0740
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0740" }
+
+[[recipe]]
+id = 0x0741
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0738" }
+
+[[recipe]]
+id = 0x0742
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "designator_26" }
+
+[[recipe]]
+id = 0x0746
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0746" }
+
+[[recipe]]
+id = 0x0747
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0747" }
+
+[[recipe]]
+id = 0x0748
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0748" }
+
+[[recipe]]
+id = 0x0749
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_0749" }
+
+[[recipe]]
+id = 0x074A
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074a" }
+
+[[recipe]]
+id = 0x074B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074b" }
+
+[[recipe]]
+id = 0x074C
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074c" }
+
+[[recipe]]
+id = 0x074D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074d" }
+
+[[recipe]]
+id = 0x074E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074e" }
+
+[[recipe]]
+id = 0x074F
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "airfield", plan = "tile_074f" }
 
 [[recipe]]
 id = 0x0792
@@ -1310,22 +1634,22 @@ params = { kind = "bands", bands = ["road@56-72+168-184/dashed", "median@72-76+1
 id = 0x4006                    # a field yard with a clay diamond (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "diamond_yard" }
+params = { kind = "drawn", drawing = "diamond_yard" }
 
 [[recipe]]
 id = 0x405E                    # a pale yard with a cyan pool (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "pool_yard" }
+params = { kind = "drawn", drawing = "pool_yard" }
 
 [[recipe]]
 id = 0x405F                    # a pale yard with an earth pond (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "pond_yard" }
+params = { kind = "drawn", drawing = "pond_yard" }
 
 [[recipe]]
 id = 0x4062                    # a pale yard with a field floor and a small water mark (#3453)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "plan", plan = "pool_pond_yard" }
+params = { kind = "drawn", drawing = "pool_pond_yard" }
