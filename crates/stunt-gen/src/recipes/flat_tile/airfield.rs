@@ -1,6 +1,6 @@
-//! The island airfield's own ground tiles, ported from the legacy `flat:air` and
-//! `flat:apron:stands` painters in `stunt-core`: two parallel runways with their taxiway
-//! strips, the `26` runway designator and the stands apron.
+//! The island airfield's own ground tiles, ported from the legacy painters in `stunt-core`:
+//! runways, taxiways, aprons, designators, the taxiway spurs, the windsock circle and the
+//! rail yard's lines.
 //!
 //! The runway and designator layouts are the legacy canvas rectangles in 48ths of a side,
 //! laid on the box through [`plan::square`], which turns a square a quarter onto a box

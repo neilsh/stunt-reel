@@ -72,8 +72,6 @@ ROAD_GROUND = (
     "flat:plan:concrete",
     "flat:fill:grey",
     "flat:triangle:grey",
-    "flat:apron",
-    "flat:spur",
 )
 WATER_GROUND = (
     "flat:coast",
