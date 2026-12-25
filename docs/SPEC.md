@@ -45,7 +45,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
   Exceptions that follow `PLAYONE`:
   * inside a shape where at least a tenth of the display-list places are spheres, depth follows the display list, not geometry ([ADR 0056](adr/0056-sphere-shapes-are-drawn-in-list-order.md));
   * in the parity look with a perspective camera, the CPU orders the triangles of an actor's shape in display-list order, each `OP_SORT`'s branches as its facing flag picks; depth orders the actor against the world, and against other actors under cameras other than the film's ([ADR 0066][adr0066], [ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md));
-  * inside a per-frame shape's Gouraud polygon, other than on an actor of our own shape,, the fragment stage replays `PLAYONE`'s edge walk instead of interpolating a triangle ([ADR 0062](adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md));
+  * inside a per-frame shape's Gouraud polygon, other than on an actor of our own shape, the fragment stage replays `PLAYONE`'s edge walk instead of interpolating a triangle ([ADR 0062](adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md));
   * the Mode 13h look's world draw (ground, base and decal lists) is cut by Sutherland-Hodgman on the CPU at the eye plane and `PLAYONE`'s four side planes before its vertices snap; the GPU clips the rest ([ADR 0063](adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md)).
 
   Where the orders disagree, and the painter-imitating rules at coplanar ties: [`render-model.md`](../research/parity/drawing/render-model.md).

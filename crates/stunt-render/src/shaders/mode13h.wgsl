@@ -146,7 +146,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     let end = select(-1.0, 1.0, (flags & FLAG_LINE_END) != 0u);
     let side = select(-1.0, 1.0, (flags & FLAG_LINE_SIDE) != 0u);
     var offset: vec2<f32>;
-    // Two ends on one pixel (`playone_vertex` puts every end on a pixel centre) draw that
+    // Two ends on one pixel (`playone_vertex` puts a snapped end on a pixel centre) draw that
     // pixel, as the spans draw a polygon on one row (0xCAB4): `along` is rounding noise there.
     // In the viewer looks, which leave the ends unsnapped, two ends within half a pixel of each
     // other on both axes take the same offsets, each corner half a pixel out from its own end,
@@ -317,8 +317,8 @@ fn fragment_index(in: VertexOutput) -> u32 {
     return u32(clamp(floor(shade + half), 0.0, 255.0));
 }
 
-// The parity look's palette index of a fragment: a walked Gouraud polygon's by
-// `gouraud_index`, else `fragment_index`'s. A walked polygon's fragment, outline quads'
+// The parity look's palette index of a fragment: an actor of our own shape's Gouraud face by
+// its interpolated shade, a walked Gouraud polygon's by `gouraud_index`, else `fragment_index`'s. A walked polygon's fragment, outline quads'
 // included, outside the span PLAYONE's filler writes is discarded, so the walk decides the
 // polygon's coverage as well as its colour. The modern and diagnostic looks, exempt from [I3],
 // interpolate the fan.
@@ -1127,7 +1127,7 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     }
     out.shade = f32(out.palette_index);
     // A Gouraud polygon's corner of a shape drawn per frame carries its 8.8 shade, which
-    // the parity look's `fragment_index` floors as PLAYONE's filler writes its high byte
+    // the parity look's `drawn_index` floors as PLAYONE's filler writes its high byte
     // (terrain-shade.md section 6) and the modern look shades with as it is.
     out.gouraud = 0u;
     if (model.layer.y == 0u && in.attr.z != SCENERY_PROP && in.prop_shape != 0u) {

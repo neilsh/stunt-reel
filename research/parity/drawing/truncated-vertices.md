@@ -63,8 +63,8 @@ In the Mode 13h look an actor of our own shape (`SodModelIr::decode` is `None`) 
 `PLAYONE` draws none of these shapes.
 `[Bounded Observation]`, lavapipe at 640x480: with the walk and the corner placement their marks, about a Mode 13h pixel wide, broke up (#3619), and without the depth rule the two strips on a shared edge speckled.
 Shading in perspective keeps a face that reaches behind the eye within its corners' shades.
-Discs, spheres, blocks and outline widths on such an actor keep the Mode 13h pixel; the game's own shapes, world props and every shadow are drawn as before.
-View-facing props of ours keep their walk and corners, but their outline quads are indexed in the new order, which can change a depth tie (no frame compared).
+Discs, spheres, blocks and outline widths on such an actor keep the Mode 13h pixel; the game's own shapes and world props are drawn as before, and shadows keep their walk-free flat fill on `PLAYONE`'s pixels.
+View-facing props of ours keep their walk and corners, but their outline quads, like those of our actors' shadows, are indexed in the new order, which can change a depth tie (no view-facing prop's frame compared).
 World props of ours were not looked at.
 
 _Source: [our actors leave the 320x200 grid](../../../work/2026-12/3619_actor-marks-classic/journal.md#2026-12-25-our-actors-leave-the-320x200-grid-in-the-classic-look)._
