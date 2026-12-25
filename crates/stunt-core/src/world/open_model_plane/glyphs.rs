@@ -205,7 +205,8 @@ pub(super) fn glyph(c: char) -> &'static [Stroke] {
 }
 
 /// The width of `text` set `height` tall, in `height`'s units.
-pub(super) fn text_width(text: &str, height: f32) -> f32 {
+#[must_use]
+pub fn text_width(text: &str, height: f32) -> f32 {
     #[expect(clippy::cast_precision_loss, reason = "a code has a few characters")]
     let count = text.chars().count() as f32;
     (ADVANCE * count - (ADVANCE - CELL[0])).max(0.0) * height / CELL[1]
@@ -213,7 +214,8 @@ pub(super) fn text_width(text: &str, height: f32) -> f32 {
 
 /// `text` set `height` tall from the origin, its baseline on `y = 0`, as one quad per stroke
 /// `stroke` wide, each stroke's ends lengthened by half its width so strokes meet at corners.
-pub(super) fn stroke_quads(text: &str, height: f32, stroke: f32) -> Vec<[[f32; 2]; 4]> {
+#[must_use]
+pub fn stroke_quads(text: &str, height: f32, stroke: f32) -> Vec<[[f32; 2]; 4]> {
     let scale = height / CELL[1];
     let half = 0.5 * stroke;
     let mut quads = Vec::new();

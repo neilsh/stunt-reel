@@ -42,6 +42,7 @@ pub mod line;
 pub mod military;
 pub mod monument;
 pub mod paraglider;
+pub mod plane;
 pub mod playground;
 pub mod pole;
 pub mod prod_tool;
