@@ -1,4 +1,4 @@
-//! A six-sided coffin with handles (#3460).
+//! A six-sided coffin with handles and a cross on the lid (#3460).
 
 use crate::prelude::*;
 use crate::solid::SideShading;
@@ -14,16 +14,19 @@ const HEX: [[f32; 2]; 6] = [
     [0.00, 0.74],
 ];
 
+/// The cross on the lid as three rectangles `[z0, z1, x0, x1]` in box shares, its arms equal in
+/// metres, centred toward the wide end.
+const CROSS: [[f32; 4]; 3] = [
+    [0.4725, 0.8075, 0.42, 0.58],
+    [0.60, 0.68, 0.16, 0.42],
+    [0.60, 0.68, 0.58, 0.84],
+];
+
 /// The coffin plan scaled about the box centre, at share height `y`.
 fn hex_ring(b: Box3, y: f32, s: f32) -> Vec<[f32; 3]> {
     HEX.iter()
         .map(|&[x, z]| b.point_at([0.5 + (x - 0.5) * s, y, 0.5 + (z - 0.5) * s]))
         .collect()
-}
-
-/// A box solid between two shares, empty when the part is invalid.
-fn block(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Solid {
-    b.part(lo, hi).map_or_else(Solid::default, Solid::box_)
 }
 
 /// One brass bail handle on a long side, swept as a triangular bar along a hanging `U`.
@@ -92,38 +95,24 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     )
     .unwrap_or_default();
     m.try_add_solid(budget, body_solid, body, Look::Flat);
-    // The overhanging lid: a straight flange, then a bevel up to the top plateau.
+    // The overhanging lid: a straight flange, then a bevel up to the flat top.
     let lid = Solid::loft(
         &[
             hex_ring(b, 0.52, 1.00),
-            hex_ring(b, 0.66, 1.00),
-            hex_ring(b, 0.82, 0.90),
-            hex_ring(b, 0.90, 0.845),
+            hex_ring(b, 0.70, 1.00),
+            hex_ring(b, 1.0, 0.90),
         ],
         Caps::Both,
         SideShading::Faceted,
     )
     .unwrap_or_default();
-    m.try_add_solid(budget, lid, body.darker(0.12), Look::Flat);
-    // The raised centre panel in warmer, lighter wood, bevelled to its top.
-    let panel = Solid::loft(
-        &[
-            hex_ring(b, 0.88, 0.58),
-            hex_ring(b, 0.94, 0.58),
-            hex_ring(b, 0.97, 0.53),
-        ],
-        Caps::Both,
-        SideShading::Faceted,
-    )
-    .unwrap_or_default();
-    m.try_add_solid(budget, panel, swatch::WOOD, Look::Flat);
-    // The small brass plate on the panel, reaching the top of the box.
-    m.try_add_solid(
-        budget,
-        block(b, [0.43, 0.95, 0.60], [0.57, 1.0, 0.76]),
-        swatch::GOLD.darker(0.15),
-        Look::Flat,
-    );
+    let lidded = m.try_add_solid(budget, lid, body.darker(0.12), Look::Flat);
+    // The brass cross painted on the lid's flat top.
+    let top = b.face_frame(BoxFace::Top);
+    for [z0, z1, x0, x1] in CROSS.into_iter().filter(|_| lidded) {
+        let ring = [[z0, x0], [z1, x0], [z1, x1], [z0, x1]];
+        m.try_decal(budget, &top, 0.01, &ring, swatch::GOLD.darker(0.15));
+    }
     // Three brass bail handles along each long side.
     let edges = [
         ([HEX[1][0], HEX[1][1]], [HEX[2][0], HEX[2][1]]),
@@ -165,10 +154,10 @@ mod tests {
             brass.iter().any(|p| p[0] < -0.2),
             "a handle on -x: {brass:?}"
         );
-        let plate = corners_in(&mesh, swatch::GOLD.darker(0.15));
+        let cross = corners_in(&mesh, swatch::GOLD.darker(0.15));
         assert!(
-            plate.iter().any(|p| p[1] >= SIZE[1] - 1e-4),
-            "brass plate reaches the top: {plate:?}"
+            cross.iter().any(|p| p[1] >= SIZE[1] - 1e-4),
+            "the cross reaches the top: {cross:?}"
         );
     }
 }
