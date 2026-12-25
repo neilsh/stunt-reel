@@ -949,8 +949,15 @@ impl Renderer {
             options.look,
             options.effects,
         );
-        let mut scene_pass =
-            SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
+        let mut scene_pass = SceneRenderer::new(
+            &device,
+            &queue,
+            &pipelines,
+            scene,
+            taken,
+            options.look,
+            &options.effects,
+        );
         scene_pass.cap_stream_buffers(options.stream_buffer_cap);
         let sun_depth = camera_resources
             .sun
@@ -1085,8 +1092,15 @@ impl Renderer {
             &palette_lut.bind_group_layout,
             PipelineKey::new(options.look, options.effects),
         ));
-        let mut scene_pass =
-            SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
+        let mut scene_pass = SceneRenderer::new(
+            &device,
+            &queue,
+            &pipelines,
+            scene,
+            taken,
+            options.look,
+            &options.effects,
+        );
         scene_pass.cap_stream_buffers(options.stream_buffer_cap);
         let sun_depth = camera_resources
             .sun
@@ -1234,6 +1248,12 @@ impl Renderer {
     #[must_use]
     pub fn stream_bytes(&self) -> Option<StreamBytes> {
         self.scene_pass.stream_bytes()
+    }
+
+    /// The look this renderer draws, which a [`PlannedWorld`] swapped in is planned for.
+    #[must_use]
+    pub const fn look(&self) -> Look {
+        self.options.look
     }
 
     /// The adapter this renderer draws on, chosen at open.

@@ -3,7 +3,7 @@
 //!
 //! Both rotors turn on the propeller word, and no tail rotor.
 
-use super::parts::{self, Arm, BLADE, GLASS, OVAL, Rotor, SECTION, hull, lofted, pane, scale};
+use super::parts::{self, Arm, BLADE, GLASS, OVAL, Rotor, SECTION, glazed, hull, lofted, scale};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -27,12 +27,14 @@ const FORWARD: [Arm; 3] = [
 ];
 
 /// The fuselage stations, `[z, bottom, top, half width]` in box shares.
-const FUSELAGE: [[f32; 4]; 7] = [
+const FUSELAGE: [[f32; 4]; 8] = [
     [0.030, 0.440, 0.540, 0.050],
     [0.130, 0.340, 0.585, 0.125],
     [0.250, 0.180, 0.585, 0.165],
     [0.500, 0.160, 0.585, 0.170],
     [0.750, 0.160, 0.585, 0.170],
+    // Where the windscreen starts, in line with its neighbours.
+    [0.848, 0.171, 0.556, 0.1555],
     [0.885, 0.175, 0.545, 0.150],
     [0.968, 0.240, 0.400, 0.070],
 ];
@@ -40,8 +42,19 @@ const FUSELAGE: [[f32; 4]; 7] = [
 /// Builds the tandem into `m`, in budget order.
 pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     let k = scale(b, DRAWN);
-    let fuselage = hull(b, &SECTION, 0.5, &FUSELAGE);
-    m.try_add_solid(budget, fuselage, BODY, Look::Flat);
+    let mut fuselage = hull(b, &SECTION, 0.5, &FUSELAGE);
+    // The canopy is paint, above the section's shoulder on the nose.
+    let colours = glazed(&fuselage, SECTION.len(), 5..7, 2..7, BODY);
+    // Smooth glass shows a streak; the body keeps its facets.
+    for (face, &colour) in fuselage.faces.iter_mut().zip(&colours) {
+        face.smooth &= colour == GLASS.0;
+    }
+    let mut airframe = Model::new();
+    airframe.add_painted(fuselage, colours, Look::Smooth);
+    let painted = m.try_add(budget, airframe);
+    if painted {
+        parts::nose_glass(b, budget, m, &SECTION, FUSELAGE[7], 0.55);
+    }
     pylon(
         b,
         budget,
@@ -84,23 +97,12 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         parts::mast(b, budget, m, rotor, from, 0.055 * k);
     }
 
-    let glass = hull(
-        b,
-        &OVAL,
-        0.5,
-        &[
-            [0.848, 0.375, 0.605, 0.162],
-            [0.895, 0.355, 0.580, 0.155],
-            [0.940, 0.325, 0.515, 0.122],
-            [0.978, 0.280, 0.420, 0.070],
-        ],
-    );
-    // Smooth, so the canopy shows a streak and not hard triangles.
-    m.try_add_solid(budget, glass, GLASS, Look::Smooth);
     wheels(b, budget, m, k);
     sponsons(b, budget, m);
     engines(b, budget, m, k);
-    portholes(b, budget, m, k);
+    if painted {
+        portholes(b, budget, m, k);
+    }
     m.ground(GroundKind::Plain, |c| c == GLASS.0)
         .sheen(Sheen::Glass, |c| c == GLASS.0);
 }
@@ -193,11 +195,7 @@ fn pylon(b: Box3, budget: &mut Budget, m: &mut Model, levels: &[[f32; 4]]) {
     );
 }
 
-/// How far a porthole stands off the skin, in metres: one depth step at about 90 m,
-/// where a window is only a few pixels.
-const PROUD: f32 = 0.005;
-
-/// Adds three six-sided windows along each side of the cabin.
+/// Paints three six-sided windows along each side of the cabin.
 fn portholes(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
     for side in [-1.0f32, 1.0] {
         for z in [0.37f32, 0.52, 0.67] {
@@ -210,8 +208,7 @@ fn portholes(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
                     ]
                 })
                 .collect();
-            let window = pane(b, &FUSELAGE, side, PROUD * k, &outline, [BODY, GLASS]);
-            m.try_add(budget, window);
+            parts::window(b, budget, m, &FUSELAGE, side, &outline);
         }
     }
 }
