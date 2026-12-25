@@ -65,8 +65,8 @@ pub(crate) struct Ties {
     /// One rank per [`UnbakedProps::nodes`] entry, or nothing when no faces tie: the node of
     /// rank 0 is drawn where it stands, and a higher rank is drawn farther from the eye.
     pub(crate) push_ranks: Vec<u8>,
-    /// Each clear pair as `(winner, loser)` places in [`UnbakedProps::nodes`], in the order a
-    /// single pass moving each winner-before-loser settles every chain.
+    /// Each clear pair as `(winner, loser)` places in [`UnbakedProps::nodes`], in the order in
+    /// which one pass, moving each loser to just after its winner, settles every chain.
     pub(crate) overtakes: Vec<(u32, u32)>,
 }
 
@@ -321,9 +321,9 @@ fn overlap(a: &Triangle, b: &Triangle) -> f64 {
     doubled.abs() * 0.5
 }
 
-/// The rank of each node and the clear pairs that hold, given each node's placement (numbered from 0), the clear pairs as
-/// `(winner, loser)` nodes with their summed overlap area, and the level pairs as placements,
-/// each in both directions.
+/// The rank of each node and the clear pairs that hold, given each node's placement (numbered from
+/// 0), the clear pairs as `(winner, loser)` nodes with their summed overlap area, and the level
+/// pairs as placements, each in both directions.
 ///
 /// A clear winner ranks below its loser; a pair that would close a cycle is dropped, smallest
 /// area first. Level placements take different ranks, every node of one moving together.
