@@ -4,7 +4,7 @@
 //! A pair counts when its faces look the same way, lie within [`PLANE_TOLERANCE`] of one plane,
 //! differ in colour, overlap by more than [`MIN_AREA`], and can be seen: of [`RAYS`] rays from
 //! the middle of the overlap, at least one that is level or rising leaves the model.
-//! Faces looking down are skipped.
+//! Faces looking down are skipped, and so are decals, which the decal pass draws on top.
 //!
 //! What it cannot find:
 //! - overlaps in one colour, which can still shade differently;
@@ -152,9 +152,13 @@ fn overlap(a: &Face, b: &Face) -> Option<(f64, Point)> {
 fn visible_overlap(mesh: &OpenModelMesh, directions: &[Point]) -> f64 {
     let mut all = Vec::new();
     let mut faces = Vec::new();
+    let first_decal = mesh.triangles.len() - mesh.decals as usize;
     for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
         let corners = corners.map(|p| p.map(f64::from));
         all.push(corners);
+        if index >= first_decal {
+            continue;
+        }
         let normal = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
         let length = dot(normal, normal).sqrt();
         if length < 1e-9 {
@@ -292,6 +296,9 @@ fn only_a_visible_overlap_of_two_colours_in_one_plane_counts() {
     assert!((area - 1.0).abs() < 1e-6, "{area}");
     assert!(visible_overlap(&both(0.0, red), &directions) < 1e-9);
     assert!(visible_overlap(&both(0.0005, blue), &directions) < 1e-9);
+    let mut decal = both(0.0, blue);
+    decal.decals = 2;
+    assert!(visible_overlap(&decal, &directions) < 1e-9);
     // A wide lid just above hides the pair from every ray.
     let mut covered = both(0.0, blue);
     let [a, b, c, d] = [
