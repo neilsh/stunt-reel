@@ -58,6 +58,10 @@ pub struct Params {
     /// Sparse-only layout features.
     #[serde(default)]
     pub features: Vec<Feature>,
+    /// Quilt-only open rects `[u0, v0, u1, v1]` on the 12x12 lattice, in final mirrored
+    /// coordinates, left unbuilt.
+    #[serde(default)]
+    pub open: Vec<[u32; 4]>,
 }
 
 const PLAN_A_BLOCKS: [[u32; 4]; 8] = [
@@ -126,6 +130,29 @@ fn plan_for(density: Density, seed: u32) -> (Vec<[u32; 4]>, Vec<[u32; 4]>) {
         blocks.iter().map(|&r| mirror(r)).collect(),
         courts.iter().map(|&r| mirror(r)).collect(),
     )
+}
+
+/// `rects` with every `open` rect subtracted: each overlap splits into up to four
+/// non-overlapping pieces, and pieces under 2 lattice units wide or deep are dropped.
+fn without_open(rects: Vec<[u32; 4]>, open: &[[u32; 4]]) -> Vec<[u32; 4]> {
+    open.iter().fold(rects, |rects, &[ou0, ov0, ou1, ov1]| {
+        rects
+            .iter()
+            .flat_map(|&[u0, v0, u1, v1]| {
+                if u1 <= ou0 || ou1 <= u0 || v1 <= ov0 || ov1 <= v0 {
+                    vec![[u0, v0, u1, v1]]
+                } else {
+                    vec![
+                        [u0, v0, ou0.clamp(u0, u1), v1],
+                        [ou1.clamp(u0, u1), v0, u1, v1],
+                        [ou0.clamp(u0, u1), v0, ou1.clamp(u0, u1), ov0.clamp(v0, v1)],
+                        [ou0.clamp(u0, u1), ov1.clamp(v0, v1), ou1.clamp(u0, u1), v1],
+                    ]
+                }
+            })
+            .filter(|&[u0, v0, u1, v1]| u1 - u0 >= 2 && v1 - v0 >= 2)
+            .collect()
+    })
 }
 
 /// A lattice rect `[u0, v0, u1, v1]` in metres as `[x0, z0, x1, z1]`.
@@ -555,8 +582,14 @@ fn roof_garden(block: &Block, roof_y: f32, height: f32) -> Model {
     model
 }
 
-/// The painted window strips of one block: bands on walls facing the tile edge or a court.
-fn window_bands(block: &Block, courts_m: &[[f32; 4]], bounds: Box3) -> Vec<Model> {
+/// The painted window strips of one block: bands on walls facing the tile edge, a court or
+/// open ground.
+fn window_bands(
+    block: &Block,
+    courts_m: &[[f32; 4]],
+    open_m: &[[f32; 4]],
+    bounds: Box3,
+) -> Vec<Model> {
     let [bx0, _, bz0] = bounds.min();
     let [bx1, _, bz1] = bounds.max();
     let mut storeys = 1usize;
@@ -564,9 +597,9 @@ fn window_bands(block: &Block, courts_m: &[[f32; 4]], bounds: Box3) -> Vec<Model
         storeys += 1;
     }
     let ink = swatch::GLASS.darker(0.15);
-    let on_court = |a: [f32; 2], b: [f32; 2]| {
-        // The edge lies on a court boundary: collinear and overlapping.
-        courts_m.iter().any(|&[cx0, cz0, cx1, cz1]| {
+    let on_rect = |a: [f32; 2], b: [f32; 2], rects: &[[f32; 4]]| {
+        // The edge lies on a rect boundary: collinear and overlapping.
+        rects.iter().any(|&[cx0, cz0, cx1, cz1]| {
             let vertical = (a[0] - b[0]).abs() < 1e-4;
             let horizontal = (a[1] - b[1]).abs() < 1e-4;
             let overlap = |lo: f32, hi: f32, other_lo: f32, other_hi: f32| {
@@ -589,7 +622,7 @@ fn window_bands(block: &Block, courts_m: &[[f32; 4]], bounds: Box3) -> Vec<Model
             || ((a[0] - bx1).abs() < 1e-4 && (b[0] - bx1).abs() < 1e-4)
             || ((a[1] - bz0).abs() < 1e-4 && (b[1] - bz0).abs() < 1e-4)
             || ((a[1] - bz1).abs() < 1e-4 && (b[1] - bz1).abs() < 1e-4);
-        if !(outer || diagonal || on_court(a, b)) {
+        if !(outer || diagonal || on_rect(a, b, courts_m) || on_rect(a, b, open_m)) {
             continue;
         }
         let normal = unit(crate::solid::cross(face.u, face.v));
@@ -623,8 +656,13 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
     let size = bounds.size();
     let height = size[1];
     let (blocks_lat, courts_lat) = plan_for(p.density, site.seed);
+    let (blocks_lat, courts_lat) = (
+        without_open(blocks_lat, &p.open),
+        without_open(courts_lat, &p.open),
+    );
     let n = blocks_lat.len();
     let courts_m: Vec<[f32; 4]> = courts_lat.iter().map(|&r| metres(r, size)).collect();
+    let open_m: Vec<[f32; 4]> = p.open.iter().map(|&r| metres(r, size)).collect();
 
     // Heights, all drawn before any budget decision. The blocks alone fill the box: the
     // tallest block's top is exactly `height` (nothing on it but its parapet), so dropping
@@ -814,7 +852,7 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
     if height < 8.0 {
         let mut windows = Model::new();
         for block in &blocks {
-            for child in window_bands(block, &courts_m, bounds) {
+            for child in window_bands(block, &courts_m, &open_m, bounds) {
                 windows.push(child);
             }
         }
@@ -876,7 +914,7 @@ fn build_quilt(p: &Params, site: &Site, m: &mut Model) {
         for &i in &by_tall {
             if let Some(block) = blocks.get(i) {
                 let mut child = Model::new();
-                for band in window_bands(block, &courts_m, bounds) {
+                for band in window_bands(block, &courts_m, &open_m, bounds) {
                     child.push(band);
                 }
                 // A lower block never gets strips while a taller one stays blank.
@@ -1330,6 +1368,9 @@ impl Recipe for TownBlock {
         if p.kind == Kind::Quilt && !p.features.is_empty() {
             return Err(RecipeError::invalid("features are for sparse rows only"));
         }
+        if p.kind == Kind::Sparse && !p.open.is_empty() {
+            return Err(RecipeError::invalid("open rects are for quilt rows only"));
+        }
         Ok(())
     }
 }
@@ -1353,6 +1394,7 @@ mod tests {
             kind: Kind::Quilt,
             density,
             features: Vec::new(),
+            open: Vec::new(),
         }
     }
 
@@ -1391,6 +1433,7 @@ mod tests {
             kind: Kind::Sparse,
             density: Density::Open,
             features: Vec::new(),
+            open: Vec::new(),
         };
         let c = mesh(&sparse, [24.0, 6.0, 24.0], 1, 2500);
         let d = mesh(&sparse, [24.0, 6.0, 24.0], 2, 2500);
@@ -1456,6 +1499,53 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn quilt_open_rects_stay_clear_at_full_height() {
+        let open = [[3, 8, 8, 12], [0, 4, 5, 8], [8, 8, 10, 10]];
+        for (density, height) in [
+            (Density::Close, 16.0f32),
+            (Density::Close, 4.0),
+            (Density::Open, 16.0),
+        ] {
+            let size = [36.0, height, 36.0];
+            let mut params = quilt(density);
+            params.open = open.to_vec();
+            // Exact finish keeps the local metres the open rects are defined in.
+            let site = Site {
+                size,
+                seed: 5,
+                budget: 2500,
+            };
+            let mut model = Model::new();
+            TownBlock::build(&params, &site, &mut model);
+            let built = model.finish_with(size, FitMode::Exact);
+            for rect in open {
+                // Window strips stand 2 cm proud of a wall on the rect's edge.
+                let [x0, z0, x1, z1] = metres(rect, size);
+                let [x0, z0, x1, z1] = [x0 + 0.05, z0 + 0.05, x1 - 0.05, z1 - 0.05];
+                for (tri, _) in &built.triangles {
+                    let c = tri.iter().fold([0.0f32; 3], |m, p| {
+                        [m[0] + p[0] / 3.0, m[1] + p[1] / 3.0, m[2] + p[2] / 3.0]
+                    });
+                    assert!(
+                        !(c[0] > x0 && c[0] < x1 && c[2] > z0 && c[2] < z1),
+                        "{density:?} height {height}: centroid {c:?} of {tri:?} inside open {rect:?}"
+                    );
+                }
+            }
+            let top = built
+                .triangles
+                .iter()
+                .flat_map(|(t, _)| t.iter().copied())
+                .map(|p| p[1])
+                .fold(f32::MIN, f32::max);
+            assert!(
+                (top - height).abs() < 1e-3,
+                "{density:?} height {height}: top {top} != {height}"
+            );
         }
     }
 
@@ -1540,6 +1630,7 @@ mod tests {
             kind: Kind::Sparse,
             density: Density::Close,
             features: Vec::new(),
+            open: Vec::new(),
         };
         let own = mesh(&sparse_close, size, 4, budget(176, 1));
         let huge = mesh(&sparse_close, size, 4, 2500);
@@ -1555,6 +1646,7 @@ mod tests {
             kind: Kind::Sparse,
             density,
             features: features.to_vec(),
+            open: Vec::new(),
         }
     }
 
@@ -1720,6 +1812,7 @@ mod tests {
                         kind: Kind::Sparse,
                         density,
                         features: features.clone(),
+                        open: Vec::new(),
                     };
                     let site = Site {
                         size,
