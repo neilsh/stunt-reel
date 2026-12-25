@@ -11,43 +11,36 @@ id = 0x022A
 min = [1.9, 7.9, -16.0]
 max = [2.0, 16.0, 16.0]
 solid = true
-generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x022D
 min = [1.9, 7.9, -16.0]
 max = [2.0, 16.0, 16.0]
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x0230
 min = [-2.0, 7.9, -16.0]
 max = [-1.9, 16.0, 16.0]
 solid = true
-generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x0233
 min = [-2.0, 7.9, -16.0]
 max = [-1.9, 16.0, 16.0]
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x0235
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0236
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0237
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0238
@@ -74,37 +67,30 @@ solid = true
 [[prop]]
 id = 0x024E
 solid = true
-generator = "bridge:truss"
 
 [[prop]]
 id = 0x0253
 min = [-16.0, 3.8, -2.0]
 max = [16.0, 12.0, -1.8]
 solid = true
-generator = "bridge:arch:half"
 
 [[prop]]
 id = 0x0255
 min = [-16.0, 3.8, -2.0]
 max = [16.0, 12.0, -1.8]
 solid = true
-generator = "bridge:arch:half"
-yaw = 2
 
 [[prop]]
 id = 0x0257
 min = [-16.0, 3.8, 1.8]
 max = [16.0, 12.0, 2.0]
 solid = true
-generator = "bridge:arch:half"
 
 [[prop]]
 id = 0x0259
 min = [-16.0, 3.8, 1.8]
 max = [16.0, 12.0, 2.0]
 solid = true
-generator = "bridge:arch:half"
-yaw = 2
 
 [[prop]]
 id = 0x025C
@@ -119,7 +105,6 @@ id = 0x0264
 min = [-10.0, 0.0, -0.1]
 max = [10.0, 0.4, 0.1]
 solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x0265
@@ -128,12 +113,10 @@ solid = true
 [[prop]]
 id = 0x0267
 solid = true
-generator = "stadium:seats"
 
 [[prop]]
 id = 0x0268
 solid = true
-generator = "stadium:seats"
 
 [[prop]]
 id = 0x026C
@@ -260,51 +243,41 @@ id = 0x0318
 min = [-2.0, 0.0, -2.0]
 max = [2.0, 30.0, 2.0]
 solid = true
-generator = "tower:chimney"
 
 [[prop]]
 id = 0x031B
 min = [-6.0, 0.0, -6.0]
 max = [6.0, 12.4, 6.0]
 solid = true
-generator = "tower:castle"
 
 [[prop]]
 id = 0x0328
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 12.8, 0.0]
 solid = true
-generator = "arch"
 
 [[prop]]
 id = 0x0329
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x032A
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x032B
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x032C
 solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x032D
 solid = true
-generator = "arch:tan"
-yaw = 1
 
 [[prop]]
 id = 0x034E
-generator = "hill:crag:stone:water"
 
 [[prop]]
 id = 0x034F
@@ -369,44 +342,34 @@ solid = true
 [[prop]]
 id = 0x0388
 solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x0389
 solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x038A
 solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x038B
 solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x038C
 solid = true
-generator = "fence:edge"
-yaw = 2
 
 [[prop]]
 id = 0x038D
 solid = true
-generator = "fence:edge"
-yaw = 2
 
 [[prop]]
 id = 0x038E
 solid = true
-generator = "fence:edge"
 
 [[prop]]
 id = 0x038F
 solid = true
-generator = "fence:edge"
 
 [[prop]]
 id = 0x0390
@@ -430,7 +393,6 @@ id = 0x03CE
 min = [-6.0, 0.0, -6.0]
 max = [6.0, 19.1, 6.0]
 solid = true
-generator = "tower:castle"
 
 [[prop]]
 id = 0x03CF
@@ -504,7 +466,6 @@ solid = true
 
 [[prop]]
 id = 0x03EF
-generator = "wall:stone"
 
 [[prop]]
 id = 0x03F5
@@ -514,7 +475,6 @@ solid = true
 
 [[prop]]
 id = 0x040B
-generator = "animal:small:white"
 
 [[prop]]
 id = 0x0411
@@ -872,12 +832,10 @@ id = 0x0664
 min = [-1.7, 0.0, -1.7]
 max = [1.7, 7.8, 1.7]
 solid = true
-generator = "tower:water"
 
 [[prop]]
 id = 0x0667
 solid = true
-generator = "scenery:tank:round"
 
 [[prop]]
 id = 0x06B7
@@ -956,7 +914,6 @@ generator = "flag:bands-h:red-white-black"
 [[prop]]
 id = 0x0744
 solid = true
-generator = "tower:control:annex"
 
 [[prop]]
 id = 0x075B
@@ -1061,4 +1018,3 @@ solid = true
 [[prop]]
 id = 0x4088
 solid = true
-generator = "tunnel:portal:arched"

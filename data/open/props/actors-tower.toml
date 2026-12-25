@@ -37,32 +37,27 @@ id = 0x0282
 min = [-6.0, 0.0, -6.0]
 max = [6.0, 12.4, 6.0]
 solid = true
-generator = "tower:castle"
 
 [[prop]]
 id = 0x0291
 min = [-6.0, 0.0, -6.0]
 max = [6.0, 19.1, 6.0]
 solid = true
-generator = "tower:castle"
 
 [[prop]]
 id = 0x0316
 min = [-2.0, 0.0, -2.0]
 max = [2.0, 30.0, 2.0]
 solid = true
-generator = "tower:chimney"
 
 [[prop]]
 id = 0x0317
 min = [-2.0, 0.0, -2.0]
 max = [2.0, 30.0, 2.0]
-generator = "tower:chimney"
 
 [[prop]]
 id = 0x0409
 solid = true
-generator = "tower:control:terminal"
 
 
 [[prop]]
@@ -72,7 +67,6 @@ solid = true
 [[prop]]
 id = 0x07B8
 solid = true
-generator = "tower:water"
 
 [[prop]]
 id = 0x4016
@@ -81,12 +75,6 @@ solid = true
 [[prop]]
 id = 0x4039
 solid = true
-generator = "tower:water"
-
-[[prop]]
-id = 0x407E
-solid = true
-generator = "tower:control"
 
 [[prop]]
 id = 0x4086

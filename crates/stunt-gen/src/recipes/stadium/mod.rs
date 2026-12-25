@@ -1,9 +1,12 @@
-//! The stadium recipe (#2346): a bowl, a ballfield, a stand, a flat footprint, a
-//! floodlight tower (#2948), the football stadium's side and end stands (#2689) and a domed
-//! round hall (#2949).
+//! The stadium recipe (#2346).
+//!
+//! The kinds are a bowl, a ballfield, a stand, a flat footprint, a floodlight tower (#2948),
+//! the football stadium's side and end stands (#2689), a domed round hall (#2949) and a
+//! free-standing seat block (#3462).
 //!
 //! Each kind builds at yaw 0 in the box as given; `front` turns the kind's own plan
-//! (`n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`). Shares are of the box: `x` across,
+//! (`n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`), a seat block fronting north when no side is
+//! named. Shares are of the box: `x` across,
 //! `z` along, `y` up. Paint is drawn as thin closed slabs just above its ground so
 //! every solid stays closed and wound outward; the footprint is a flat [`Canvas`].
 
@@ -14,8 +17,11 @@ use stunt_core::contracts::EmissiveMaterial;
 
 use crate::parts::cable::strut;
 use crate::parts::post::{post, post_row};
+use crate::parts::tiers::tiers;
 use crate::prelude::*;
-use crate::solid::{BottomCap, Caps, Face, PrismSpec, Round, SideShading, dot, facet, prism};
+use crate::solid::{
+    BottomCap, Caps, Face, PrismSpec, Round, SideShading, dot, facet, facing, prism,
+};
 
 mod racetrack;
 
@@ -44,6 +50,8 @@ pub enum Kind {
     /// A round hall under a low ribbed dome, with a glazed band and a canopy over each of four
     /// doors.
     Arena,
+    /// A small free-standing block of stepped seating, low at `front` and tall at its back.
+    SeatBlock,
     /// An oval dirt track round an infield, a roofed grandstand and small buildings.
     Racetrack,
 }
@@ -197,7 +205,12 @@ impl Recipe for Stadium {
             return;
         };
         let mut budget = site.budget();
-        let front = p.front.unwrap_or_default();
+        // A seat block fronts north (+z) when its row names no side; other kinds front south.
+        let front = if p.kind == Kind::SeatBlock {
+            p.front.unwrap_or(Side::N)
+        } else {
+            p.front.unwrap_or_default()
+        };
         let painted = roles(p.style);
         match p.kind {
             Kind::Bowl => bowl(p, bounds, front, painted, &mut budget, m),
@@ -208,6 +221,7 @@ impl Recipe for Stadium {
             Kind::SideStand => side_stand(p, bounds, front, painted, &mut budget, m),
             Kind::EndStand => end_stand(p, bounds, front, painted, &mut budget, m),
             Kind::Arena => arena(bounds, &mut budget, m),
+            Kind::SeatBlock => seat_block(bounds, front, painted, &mut budget, m),
             Kind::Racetrack => racetrack::build(bounds, &mut budget, m),
         }
         m.ground_swatches();
@@ -225,7 +239,7 @@ impl Recipe for Stadium {
             ],
             Kind::Ballfield => &[Feature::Floodlights],
             Kind::Footprint => &[Feature::Bare, Feature::Rim, Feature::Pitch],
-            Kind::Stand | Kind::Arena | Kind::Racetrack => &[],
+            Kind::Stand | Kind::Arena | Kind::SeatBlock | Kind::Racetrack => &[],
             Kind::LightTower => &[Feature::Supports],
             Kind::SideStand => &[Feature::PressBox, Feature::Doorway],
             Kind::EndStand => &[
@@ -1638,6 +1652,134 @@ fn side_stand(
     m.try_add(budget, aisles);
 }
 
+/// Builds a seat block into `m`, spending from `budget` in piece order.
+fn seat_block(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut Model) {
+    /// The seat tiers' top share of the box, below the back wall and its coping.
+    const TIER_TOP: f32 = 0.86;
+    /// The share of the box's depth each seat tier takes.
+    const TREAD: f32 = 0.168;
+    let [_, height, _] = bounds.size();
+    let plan = Plan::of_box(bounds, front);
+    // A box in plan shares: `across` and `along` are shares of the box, `h` a height share.
+    let sub_box = |across: (f32, f32), along: (f32, f32), h: (f32, f32)| {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for a in [across.0, across.1] {
+            for l in [along.0, along.1] {
+                for y in [h.0, h.1] {
+                    let p = plan.point(a, l, y, height);
+                    for ((lo_c, hi_c), p_c) in lo.iter_mut().zip(&mut hi).zip(p) {
+                        *lo_c = lo_c.min(p_c);
+                        *hi_c = hi_c.max(p_c);
+                    }
+                }
+            }
+        }
+        Box3::try_new(lo, hi).ok()
+    };
+    // A raked slab between `across` and `along` shares, its top at `h_back` on the back
+    // (`along` 0) side and `h_front` on the front side, its bottom on the floor.
+    let raked_slab =
+        |across: (f32, f32), along: (f32, f32), h_back: f32, h_front: f32, colour: Colour| {
+            let top = [
+                plan.point(across.0, along.0, h_back, height),
+                plan.point(across.1, along.0, h_back, height),
+                plan.point(across.1, along.1, h_front, height),
+                plan.point(across.0, along.1, h_front, height),
+            ];
+            let bottom = top.map(|p| [p[0], 0.0, p[2]]);
+            solid_model(hexa(top, bottom), colour)
+        };
+
+    // 1. The back wall and the coping on top of it, reaching the top of the box at the back.
+    let mut back = raked_slab((0.0, 1.0), (0.0, 0.10), 0.94, 0.94, swatch::DARK_WOOD);
+    let coping_top = [
+        plan.point(0.0, 0.02, 1.0, height),
+        plan.point(1.0, 0.02, 1.0, height),
+        plan.point(1.0, 0.10, 1.0, height),
+        plan.point(0.0, 0.10, 1.0, height),
+    ];
+    let coping_under = [
+        plan.point(0.0, 0.0, 0.93, height),
+        plan.point(1.0, 0.0, 0.93, height),
+        plan.point(1.0, 0.12, 0.93, height),
+        plan.point(0.0, 0.12, 0.93, height),
+    ];
+    back.push(solid_model(
+        hexa(coping_top, coping_under),
+        painted.concrete,
+    ));
+    m.try_add(budget, back);
+
+    // 2. The stepped side walls in warm brown, so neither flank shows the seat colour:
+    // a low front length and a taller back length, stepping up at the middle.
+    let mut flanks = Model::new();
+    for across in [(0.0, 0.055), (0.945, 1.0)] {
+        flanks.push(raked_slab(
+            across,
+            (0.52, 1.0),
+            0.50,
+            0.20,
+            swatch::DARK_WOOD,
+        ));
+        flanks.push(raked_slab(
+            across,
+            (0.0, 0.52),
+            0.92,
+            0.56,
+            swatch::DARK_WOOD,
+        ));
+    }
+    m.try_add(budget, flanks);
+
+    // 3. The low olive kerb along the front edge, its front face raked back as it rises.
+    let kerb_top = [
+        plan.point(0.0, 0.95, 0.14, height),
+        plan.point(1.0, 0.95, 0.14, height),
+        plan.point(1.0, 0.99, 0.14, height),
+        plan.point(0.0, 0.99, 0.14, height),
+    ];
+    let kerb_under = [
+        plan.point(0.0, 0.94, 0.0, height),
+        plan.point(1.0, 0.94, 0.0, height),
+        plan.point(1.0, 1.0, 0.0, height),
+        plan.point(0.0, 1.0, 0.0, height),
+    ];
+    m.try_add(
+        budget,
+        solid_model(hexa(kerb_top, kerb_under), swatch::OLIVE_DRAB),
+    );
+
+    // 4. Five stepped seat tiers between the flanks, rising away from `front`.
+    let rise_toward = match front {
+        Side::N => Side::S,
+        Side::S => Side::N,
+        Side::E => Side::W,
+        Side::W => Side::E,
+    };
+    if let Some(seats) = sub_box((0.055, 0.945), (0.10, 0.94), (0.0, TIER_TOP)) {
+        m.try_add(budget, tiers(seats, rise_toward, 5, None, painted.seat));
+    }
+
+    // 5. Three lighter concrete aisle strips painted up the treads, one quad per tread.
+    let mut aisles = Model::new();
+    for centre in [0.28, 0.5, 0.72] {
+        for k in 0..5u8 {
+            let along_hi = 0.94 - f32::from(k) * TREAD;
+            let along_lo = along_hi - TREAD;
+            let top = TIER_TOP * f32::from(k + 1) / 5.0 + 0.006;
+            let ring = [
+                plan.point(centre - 0.032, along_lo + 0.012, top, height),
+                plan.point(centre + 0.032, along_lo + 0.012, top, height),
+                plan.point(centre + 0.032, along_hi - 0.012, top, height),
+                plan.point(centre - 0.032, along_hi - 0.012, top, height),
+            ];
+            aisles.add(facing(&ring, [0.0, 1.0, 0.0]), painted.concrete, Look::Flat);
+        }
+    }
+    m.try_add(budget, aisles);
+}
+
 /// The press boxes' glass: a blue-grey outside the water ramp.
 const STAND_GLASS: Colour = Colour::hex(0x60_66_88);
 
@@ -2256,6 +2398,9 @@ mod tests {
         r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back"] }"#;
     const END_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "n" }"#;
     const ARENA_ROW: &str = r#"{ kind = "arena" }"#;
+    /// A seat block with no side named, so it fronts north (+z).
+    const SEAT_BLOCK_ROW: &str = r#"{ kind = "seat_block" }"#;
+    const SEAT_BLOCK_RUST_ROW: &str = r#"{ kind = "seat_block", style = "rust", front = "s" }"#;
     const END_GATES_ROW: &str =
         r#"{ kind = "end_stand", style = "rust", front = "n", features = ["doorway"] }"#;
 
@@ -2717,6 +2862,54 @@ mod tests {
                 closed_solids: false,
                 allow_empty: false,
             },
+        );
+    }
+
+    #[test]
+    fn a_seat_block_fills_its_box_within_its_budget() {
+        let cases = [
+            recipe_case("seat-block-default", SEAT_BLOCK_ROW),
+            recipe_case("seat-block-rust-south", SEAT_BLOCK_RUST_ROW),
+        ];
+        check_recipe::<Stadium>(
+            &cases,
+            &[(20, 0)],
+            CheckOpts {
+                fit: Stadium::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn a_seat_block_is_taller_at_its_back_than_at_its_front() {
+        let size = [24.0, 4.5, 12.0];
+        // No side named: the block fronts north (+z), so its back is at -z.
+        let mesh = row_mesh::<Stadium>(SEAT_BLOCK_ROW, size, 0, 200);
+        let corners = shares(&mesh, size, Side::N);
+        let front = highest(&corners, |c| c[0] > 0.9);
+        let back = highest(&corners, |c| c[0] < 0.1);
+        assert!(front < 0.3, "front edge at {front}");
+        assert!((back - 1.0).abs() < 1e-3, "back edge at {back}");
+        assert!(back > front, "back {back} not above front {front}");
+    }
+
+    #[test]
+    fn a_seat_block_draws_every_piece_at_its_whole_budget() {
+        let size = [24.0, 4.5, 12.0];
+        let params = plain(Kind::SeatBlock, Side::N);
+        let at_budget = exact_mesh(&params, &site(size, 200));
+        let huge = exact_mesh(&params, &site(size, 2000));
+        assert_eq!(
+            at_budget.triangles.len(),
+            huge.triangles.len(),
+            "a piece is missing at the row budget"
+        );
+        assert!(
+            at_budget.triangles.len() <= 200,
+            "{} triangles over the row budget",
+            at_budget.triangles.len()
         );
     }
 
