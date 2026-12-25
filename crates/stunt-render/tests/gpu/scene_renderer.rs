@@ -2393,8 +2393,8 @@ fn tied_world(seen_first: bool) -> World {
     world
 }
 
-/// Two props that share a wall show the one on the visible side from every eye in the modern
-/// look, whatever their node order; the classic look draws them as the same world baked.
+/// Two props that share a wall show the one on the visible side, whatever their node order: from
+/// every eye in the modern look, and from one in the classic and diagnostic looks.
 #[test]
 fn tied_props_show_the_visible_one_from_every_eye() {
     common::gpu_test(|| {
@@ -2445,18 +2445,19 @@ fn tied_props_show_the_visible_one_from_every_eye() {
                 assert!(count(SEEN_SHAPE) > 100, "{case}: the wall draws");
             }
 
-            let world = tied_world(seen_first);
-            let (Some((scene, mut instanced)), Some((_, mut baked))) = (
-                renderer(world.clone(), Look::Mode13h),
-                renderer(baked_world(&world), Look::Mode13h),
-            ) else {
-                return;
-            };
-            let frame = eye_at(&scene, (31.0, 0.4, 0.3));
-            assert!(
-                instanced.draw(&frame) == baked.draw(&frame),
-                "seen first {seen_first}: the classic look"
-            );
+            for look in [Look::Mode13h, Look::Diagnostic] {
+                let Some((scene, mut test)) = renderer(tied_world(seen_first), look) else {
+                    return;
+                };
+                let page = test.draw(&eye_at(&scene, (31.0, 0.4, 0.3)));
+                let count = |shape: u16| {
+                    let word = u32::from(shape) + 1;
+                    page.shapes().iter().filter(|&&s| s == word).count()
+                };
+                let case = format!("seen first {seen_first}, {look:?}");
+                assert_eq!(count(HIDDEN_SHAPE), 0, "{case}: the hidden prop shows");
+                assert!(count(SEEN_SHAPE) > 100, "{case}: the wall draws");
+            }
         }
     })
 }

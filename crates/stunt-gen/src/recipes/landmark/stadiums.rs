@@ -1,6 +1,7 @@
 //! Dodger Stadium and the Rose Bowl (#2883).
 
 use super::{add, add_box, add_outline_tier, ellipse, loop_at, upright};
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::strip;
 
@@ -50,6 +51,11 @@ const WALL_ARC: [[f32; 2]; 5] = [
     [0.784, 0.764],
     [0.854, 0.676],
 ];
+
+/// The vector from `q` to `p`.
+fn sub(p: [f32; 3], q: [f32; 3]) -> [f32; 3] {
+    [p[0] - q[0], p[1] - q[1], p[2] - q[2]]
+}
 
 /// Home plate's share of the depth.
 const HOME_Z: f32 = 0.220;
@@ -117,64 +123,55 @@ fn wall_line(b: Box3, y: f32, out: f32) -> Vec<[f32; 3]> {
         .collect()
 }
 
-/// A thin flat line from `a` to `c` (`[x, z]` shares), `half` shares wide each side, lying at
-/// the height share `y`.
-fn line(b: Box3, a: [f32; 2], c: [f32; 2], half: f32, y: f32) -> Solid {
-    strip(
-        &[
-            b.point_at([a[0] - half, y, a[1]]),
-            b.point_at([c[0] - half, y, c[1]]),
-        ],
-        &[
-            b.point_at([a[0] + half, y, a[1]]),
-            b.point_at([c[0] + half, y, c[1]]),
-        ],
-    )
+/// The ring of a line from `a` to `c` (`[x, z]` shares), `half` shares wide each side.
+fn line(a: [f32; 2], c: [f32; 2], half: f32) -> [[f32; 2]; 4] {
+    [
+        [a[0] - half, a[1]],
+        [c[0] - half, c[1]],
+        [c[0] + half, c[1]],
+        [a[0] + half, a[1]],
+    ]
 }
 
-/// The ballpark's field: grass, clay infield, foul lines, bases, mound and warning track.
+/// The ballpark's field, painted on the grass whose top is at the height share 0.03: the
+/// warning track along the wall, the clay infield, foul lines and bases; and the mound.
 fn diamond(b: Box3, budget: &mut Budget, m: &mut Model) {
     let h = HOME_Z;
-    add_outline_tier(
-        m,
-        budget,
-        b,
-        &[[0.5, h], [0.701, 0.481], [0.5, 0.60], [0.299, 0.481]],
-        [0.03, 0.04],
-        [1.0, 1.0],
-        CLAY,
-    );
-    add_outline_tier(
-        m,
-        budget,
-        b,
-        &[[0.5, 0.28], [0.622, 0.437], [0.5, 0.53], [0.378, 0.437]],
-        [0.04, 0.045],
-        [1.0, 1.0],
-        swatch::GRASS,
-    );
+    let paint = |m: &mut Model, budget: &mut Budget, ring: &[[f32; 2]], colour| {
+        mark(b, On::Top(0.03), 0.004, ring, colour).lay(m, budget);
+    };
+    let wall: Vec<[f32; 2]> = WALL_ARC
+        .iter()
+        .rev()
+        .map(|&[x, z]| [1.0 - x, z])
+        .chain(WALL_ARC.iter().skip(1).copied())
+        .collect();
+    for pair in wall.windows(2) {
+        let &[[x0, z0], [x1, z1]] = pair else {
+            continue;
+        };
+        let track = [[x0, z0 - 0.045], [x1, z1 - 0.045], [x1, z1], [x0, z0]];
+        paint(m, budget, &track, CLAY);
+    }
+    let infield = [[0.5, h], [0.701, 0.481], [0.5, 0.60], [0.299, 0.481]];
+    paint(m, budget, &infield, CLAY);
+    let inner = [[0.5, 0.28], [0.622, 0.437], [0.5, 0.53], [0.378, 0.437]];
+    paint(m, budget, &inner, swatch::GRASS);
     for pole in [WALL_ARC[4][0], 1.0 - WALL_ARC[4][0]] {
-        add(
-            m,
-            budget,
-            line(b, [0.5, h], [pole, WALL_ARC[4][1]], 0.006, 0.05),
-            CHALK,
-        );
+        let ring = line([0.5, h], [pole, WALL_ARC[4][1]], 0.006);
+        paint(m, budget, &ring, CHALK);
     }
     for at in [[0.650, 0.414], [0.5, 0.57], [0.350, 0.414], [0.5, h]] {
-        add_box(
-            m,
-            budget,
-            b,
-            [at[0] - 0.009, 0.04, at[1] - 0.011],
-            [at[0] + 0.009, 0.065, at[1] + 0.011],
-            CHALK,
+        let base = rect(
+            [at[0] - 0.009, at[0] + 0.009],
+            [at[1] - 0.011, at[1] + 0.011],
         );
+        paint(m, budget, &base, CHALK);
     }
     add(
         m,
         budget,
-        upright(b, [0.5, 0.41], [0.04, 0.085], 1.5, 0.5, 8),
+        upright(b, [0.5, 0.41], [0.03, 0.085], 1.5, 0.5, 8),
         CLAY,
     );
 }
@@ -314,12 +311,22 @@ pub(super) fn dodger_stadium(b: Box3, budget: &mut Budget, m: &mut Model) {
         .collect();
     grass.extend(WALL_ARC.iter().rev().copied());
     grass.extend(WALL_ARC.iter().skip(1).map(|&[x, z]| [1.0 - x, z]));
-    add_outline_tier(m, budget, b, &grass, [0.0, 0.03], [1.0, 1.0], swatch::GRASS);
+    // Just inside the stand and the outfield wall, so the slab's sides hide in neither.
+    let turf = add_outline_tier(
+        m,
+        budget,
+        b,
+        &grass,
+        [0.0, 0.03],
+        [0.998, 0.998],
+        swatch::GRASS,
+    );
     // The seat decks and the walls between them.
     // The two blue decks stop a station short of where they flatten into a walkway, since an
     // unmarked level blue face draws as water.
+    let mut decks = true;
     for ((row, reach), colour) in [(1, 5), (3, 5), (5, 4), (7, 3)].into_iter().zip(DECKS) {
-        add(m, budget, band(b, row, -reach, reach), colour);
+        decks &= add(m, budget, band(b, row, -reach, reach), colour);
     }
     for (riser, reach, colour) in [
         (0, 5, DODGER_BLUE),
@@ -370,13 +377,9 @@ pub(super) fn dodger_stadium(b: Box3, budget: &mut Budget, m: &mut Model) {
         strip(&wall_line(b, 0.15, 0.0), &wall_line(b, 0.13, 0.0)),
         swatch::YELLOW,
     );
-    add(
-        m,
-        budget,
-        strip(&wall_line(b, 0.035, -0.045), &wall_line(b, 0.035, 0.0)),
-        CLAY,
-    );
-    diamond(b, budget, m);
+    if turf {
+        diamond(b, budget, m);
+    }
     // Fins and two concourse bands on the outer wall.
     for y in [0.30, 0.58] {
         let level = |lift: f32| -> Vec<[f32; 3]> {
@@ -393,7 +396,7 @@ pub(super) fn dodger_stadium(b: Box3, budget: &mut Budget, m: &mut Model) {
         add(
             m,
             budget,
-            upright(b, at, [0.0, height], 0.45, 0.7, 4),
+            upright(b, at, [0.0, height - 0.002], 0.45, 0.7, 4),
             STUCCO.darker(0.12),
         );
     }
@@ -416,25 +419,30 @@ pub(super) fn dodger_stadium(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.57, 0.34, 0.93],
         swatch::FOLIAGE_DARK,
     );
-    // Aisles up the decks.
-    for k in [-3isize, -1, 1, 3] {
-        let [_, a, b1, c, d, e, f, g, h] = profile(k.unsigned_abs());
-        for [lo, hi] in [[a, b1], [c, d], [e, f], [g, h]] {
-            let at = |q: [f32; 2], dx: f32| {
-                let c = stand_point(b, k, [q[0], q[1] + 0.006]);
-                [c[0] + dx * b.width(), c[1], c[2]]
-            };
-            add(
-                m,
-                budget,
-                strip(
-                    &[at(lo, -0.006), at(hi, -0.006)],
-                    &[at(lo, 0.006), at(hi, 0.006)],
-                ),
-                CONCRETE,
-            );
+    if decks {
+        // Aisles, painted up the decks: each a strip in plan, laid on whatever slopes under it.
+        for k in [-3isize, -1, 1, 3] {
+            let [_, a, b1, c, d, e, f, g, h] = profile(k.unsigned_abs());
+            for [lo, hi] in [[a, b1], [c, d], [e, f], [g, h]] {
+                let plan = |q: [f32; 2], dx: f32| {
+                    let [front, back] = station(k);
+                    let x = front[0] + (back[0] - front[0]) * q[0];
+                    let x = if k < 0 { 1.0 - x } else { x };
+                    [x + dx, front[1] + (back[1] - front[1]) * q[0]]
+                };
+                let ring = [
+                    plan(lo, -0.006),
+                    plan(hi, -0.006),
+                    plan(hi, 0.006),
+                    plan(lo, 0.006),
+                ];
+                let middle = On::Top(f32::midpoint(lo[1], hi[1]));
+                let reach = 0.5 * (hi[1] - lo[1]) + 0.02;
+                mark(b, middle, reach, &ring, CONCRETE).lay(m, budget);
+            }
         }
     }
+
     // Light standards on the rim.
     for k in [-3isize, -2, 2, 3] {
         let [x, y, z] = stand_point(b, k, [0.97, 0.90]);
@@ -491,7 +499,7 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
     let rim = [0.470, 0.465, 0.66];
     let edge = [0.490, 0.488, 0.68];
     let bank = [0.470, 0.470, 0.20];
-    add(m, budget, ring(bank, edge), STUCCO);
+    let outer_wall = add(m, budget, ring(bank, edge), STUCCO);
     add_outline_tier(
         m,
         budget,
@@ -502,8 +510,8 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::GRASS,
     );
     m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
-    add(m, budget, ring(front, middle), ROSE[0]);
-    add(m, budget, ring(walk, rim), ROSE[1]);
+    let lower = add(m, budget, ring(front, middle), ROSE[0]);
+    let upper = add(m, budget, ring(walk, rim), ROSE[1]);
     add(m, budget, ring(rim, edge), STUCCO.darker(0.12));
     add(
         m,
@@ -526,7 +534,7 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
     add(m, budget, ring(apron, front), ROSE[1].darker(0.25));
     add(m, budget, ring(middle, walk), CONCRETE);
     // The press box over the west stands: windows toward the field, a flat roof.
-    add_box(
+    let press = add_box(
         m,
         budget,
         b,
@@ -534,14 +542,10 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.67, 0.90, 0.955],
         STUCCO,
     );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.345, 0.75, 0.899],
-        [0.655, 0.86, 0.905],
-        swatch::GLASS,
-    );
+    if press {
+        let windows = rect([0.345, 0.655], [0.75, 0.86]);
+        mark(b, On::Back(0.905), 0.004, &windows, swatch::GLASS).lay(m, budget);
+    }
     add_box(
         m,
         budget,
@@ -561,46 +565,51 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::GLASS,
         );
     }
-    // Aisles up both tiers, at the middle of every other bay.
-    for k in 0..12u8 {
-        let a = core::f32::consts::TAU * (f32::from(k) + 0.25) / 12.0;
-        let at = |[hx, hz, y]: [f32; 3], turn: f32| {
-            let (s, c) = (a + turn).sin_cos();
-            // Stay on the faceted ring's chord, just proud of it.
-            let half = core::f32::consts::PI / 24.0;
-            let step = core::f32::consts::TAU / 24.0;
-            let off = (a + turn).rem_euclid(step) - half;
-            let k = half.cos() / off.cos();
-            b.point_at([0.5 + hx * k * c, y + 0.008, 0.5 + hz * k * s])
-        };
-        for [low, high] in [[front, middle], [walk, rim]] {
-            add(
-                m,
-                budget,
-                strip(
-                    &[at(low, -0.012), at(high, -0.009)],
-                    &[at(low, 0.012), at(high, 0.009)],
-                ),
-                CONCRETE,
-            );
+    if lower && upper {
+        // Aisles painted up both tiers, at the middle of every other bay.
+        for k in 0..12u8 {
+            let a = core::f32::consts::TAU * (f32::from(k) + 0.25) / 12.0;
+            // The `[x, z]` share of the aisle's point on the ring `[hx, hz]`, turned `turn`.
+            let plan = |[hx, hz, _]: [f32; 3], turn: f32| {
+                let (s, c) = (a + turn).sin_cos();
+                // Stay on the faceted ring's chord.
+                let half = core::f32::consts::PI / 24.0;
+                let step = core::f32::consts::TAU / 24.0;
+                let off = (a + turn).rem_euclid(step) - half;
+                let k = half.cos() / off.cos();
+                [0.5 + hx * k * c, 0.5 + hz * k * s]
+            };
+            for [low, high] in [[front, middle], [walk, rim]] {
+                let ring = [
+                    plan(low, -0.012),
+                    plan(high, -0.009),
+                    plan(high, 0.009),
+                    plan(low, 0.012),
+                ];
+                let centre = On::Top(f32::midpoint(low[2], high[2]));
+                let reach = 0.5 * (high[2] - low[2]) + 0.02;
+                mark(b, centre, reach, &ring, CONCRETE).lay(m, budget);
+            }
         }
     }
-    // Yard lines, end zones and goalposts.
+
+    // Yard lines and end zones stand as thin slabs: as decals they fight the field's depth.
+    let slab = |a: [f32; 2], c: [f32; 2], half: f32, y: f32| {
+        let side = |dx: f32| {
+            [
+                b.point_at([a[0] + dx, y, a[1]]),
+                b.point_at([c[0] + dx, y, c[1]]),
+            ]
+        };
+        strip(&side(-half), &side(half))
+    };
     for x in [-0.20, -0.13, -0.065, 0.0, 0.065, 0.13, 0.20] {
-        add(
-            m,
-            budget,
-            line(b, [0.5 + x, 0.37], [0.5 + x, 0.63], 0.0022, 0.045),
-            CHALK,
-        );
+        let chalk = slab([0.5 + x, 0.37], [0.5 + x, 0.63], 0.0022, 0.045);
+        add(m, budget, chalk, CHALK);
     }
     for x in [0.5 - 0.232, 0.5 + 0.232] {
-        add(
-            m,
-            budget,
-            line(b, [x, 0.40], [x, 0.60], 0.026, 0.043),
-            ROSE[0],
-        );
+        let zone = slab([x, 0.40], [x, 0.60], 0.026, 0.043);
+        add(m, budget, zone, ROSE[0]);
     }
     for x in [0.242, 0.752] {
         add_box(
@@ -630,29 +639,31 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
             );
         }
     }
-    // Tunnel entrances through the outer wall, between buttresses.
-    let foot = loop_at(b, [0.4735, 0.4732], 0.21);
-    let head = loop_at(b, [0.4775, 0.4765], 0.32);
-    for k in (1..24).step_by(2) {
-        let (Some(&[low, low_next]), Some(&[high, high_next])) =
-            (foot.get(k..k + 2), head.get(k..k + 2))
-        else {
-            continue;
-        };
-        let across = |p: [f32; 3], q: [f32; 3], t: f32| {
-            let [px, py, pz] = p;
-            let [qx, qy, qz] = q;
-            [px + (qx - px) * t, py + (qy - py) * t, pz + (qz - pz) * t]
-        };
-        add(
-            m,
-            budget,
-            strip(
-                &[across(high, high_next, 0.3), across(high, high_next, 0.7)],
-                &[across(low, low_next, 0.3), across(low, low_next, 0.7)],
-            ),
-            swatch::GLASS,
-        );
+    if outer_wall {
+        // Tunnel entrances painted on the outer wall, between buttresses.
+        let foot = loop_at(b, [0.4735, 0.4732], 0.21);
+        let head = loop_at(b, [0.4775, 0.4765], 0.32);
+        for k in (1..24).step_by(2) {
+            let (Some(&[low, low_next]), Some(&[high, high_next])) =
+                (foot.get(k..k + 2), head.get(k..k + 2))
+            else {
+                continue;
+            };
+            let across = |p: [f32; 3], q: [f32; 3], t: f32| {
+                let [px, py, pz] = p;
+                let [qx, qy, qz] = q;
+                [px + (qx - px) * t, py + (qy - py) * t, pz + (qz - pz) * t]
+            };
+            // From the far jamb, so the frame faces out.
+            let o = across(low, low_next, 0.7);
+            let frame = FaceFrame {
+                o,
+                u: sub(across(low, low_next, 0.3), o),
+                v: sub(across(high, high_next, 0.7), o),
+            };
+            let ring = rect([0.0, 1.0], [0.0, 1.0]);
+            m.try_decal(budget, &frame, 1.0, &ring, swatch::GLASS);
+        }
     }
     // Buttresses round the outer wall.
     let buttress = loop_at(b, [0.478, 0.478], 0.20);

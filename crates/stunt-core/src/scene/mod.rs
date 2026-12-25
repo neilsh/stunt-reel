@@ -29,6 +29,7 @@ mod shapes;
 mod smoke;
 mod spinner;
 mod sprite;
+mod wheel_roll;
 
 pub use self::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 pub use self::blast::{

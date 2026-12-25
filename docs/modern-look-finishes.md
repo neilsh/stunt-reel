@@ -85,7 +85,7 @@ Surface detail gives the ground a material chosen by the lit base colour's famil
 It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props; water facets take the water detail instead (below).
 A face whose `MaterialTable` slot names a ground kind (`GroundKind`) takes it instead of the colour's family: grass, sand and tarmac take the green, warm and grey patterns below whatever the colour, plain takes none, and water takes the water detail.
 A face with a [sheen](#sheen) takes none of these.
-`stunt-gen` recipes and the legacy `flat:` paving name kinds ([ground](open-models/README.md#ground)); the game's shapes, `.glb` pack models and every other open model name none.
+`stunt-gen` recipes name kinds ([ground](open-models/README.md#ground)); the game's shapes, `.glb` pack models and every other open model name none.
 
 - Green (grass, fields): hue patches of about 160 m between yellow-green and blue-green at unchanged luma, a brightness swell with them, clumps of about 6 m and a fine speckle.
 - Warm (sand, dirt): wind ripples of 1.3 m, warped, with dune-scale shading of about 70 m and a speckle.

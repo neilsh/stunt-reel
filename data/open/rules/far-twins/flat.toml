@@ -1,13 +1,2 @@
 [waived]
-0x02FE = "flat reads right beside the game's shape for the building shapes it replaces (#2918)"
-0x030B = "the far view keeps one flat fill where the near 0x0320 is a panelled slab (#3451)"
-0x031D = "far draws the game's own far shape, two light bays on the same concrete"
-0x054F = "far draws the game's own far shape, two thin lines along the two roads of the near 0x054E (#3070)"
-0x0554 = "far draws the game's own far shape, two thin lines along the two roads of the near 0x0553 (#3070)"
-0x05A1 = "the far view keeps one flat fill where the near 0x031E is a panelled slab (#3451)"
-0x06C8 = "flat plan of the town blocks it replaces, with their streets, roofs and trees as patches (#3198)"
-0x06CD = "same track bed and ties as the near tile, without the rails"
 [todo]
-0x02FC = "#3453 redraws the near rows it replaces"
-0x02FD = "#3453 redraws the near rows it replaces"
-0x06C7 = "#3453 redraws it and its near rows"

@@ -11,6 +11,7 @@ use crate::parts::wall::{Plan, footprint};
 use crate::solid::{Solid, facing, rod, strip, taper_box, tube};
 use crate::space::{Axis, Box3, Detail, Path, Side};
 
+use super::marks::{front_decal, front_decal_or_panel};
 use super::{civic, lots, shops, smalls, works};
 
 /// What a mass draws in its box in place of walls and a roof.
@@ -110,14 +111,27 @@ impl Placed {
     }
 }
 
-/// The model of `trim` at `p`, in metres; `fine` adds its small pieces.
-pub(super) fn draw(trim: Trim, p: &Placed, fine: bool) -> Model {
+/// Adds `trim` at `p` to `out`, painting on the walls already there where it has no solid of
+/// its own to paint on.
+pub(super) fn lay(out: &mut Model, trim: Trim, p: &Placed, fine: bool) {
     let facing = |front: Side| Placed { front, ..*p };
+    match trim {
+        Trim::ArchedPorch { out: to, arches } => arched_porch(out, &facing(to), arches, fine),
+        Trim::ArchedWindows { out: to, count } => arched_windows(out, &facing(to), count, fine),
+        _ => {
+            out.push(draw(trim, p, fine));
+        }
+    }
+}
+
+/// The model of `trim` at `p`, in metres; `fine` adds its small pieces.
+fn draw(trim: Trim, p: &Placed, fine: bool) -> Model {
     match trim {
         Trim::Ribs => ribs(p, fine),
         Trim::Railing => railing_round(p),
-        Trim::ArchedPorch { out, arches } => arched_porch(&facing(out), arches, fine),
-        Trim::ArchedWindows { out, count } => arched_windows(&facing(out), count, fine),
+        Trim::ArchedPorch { .. } | Trim::ArchedWindows { .. } => {
+            unreachable!("laid into the whole model")
+        }
         Trim::CocktailSign => cocktail_sign(p, fine),
         Trim::Civic(piece) => civic::draw(piece, p, fine),
         Trim::Tent { strips } => tent(p, strips, fine),
@@ -250,8 +264,7 @@ fn panel(p: &Placed, ring: &[[f32; 2]], v: f32) -> Solid {
 /// The porch's wall, a share of its width.
 const PORCH_WALL: f32 = 0.05;
 
-fn arched_porch(p: &Placed, arches: u8, fine: bool) -> Model {
-    let mut out = Model::new();
+fn arched_porch(out: &mut Model, p: &Placed, arches: u8, fine: bool) {
     let [w, _, l] = p.bounds.size();
     let (across, along, deep) = match p.front {
         Side::S | Side::N => (Axis::X, Axis::Z, w / l.max(1e-6)),
@@ -262,21 +275,16 @@ fn arched_porch(p: &Placed, arches: u8, fine: bool) -> Model {
     if !fine {
         // The walls whole, with the arches painted dark on them.
         out.add(
-            p.block([0.0, 1.0], [0.01, 1.0], [0.0, 1.0]),
+            p.block([0.0, 1.0], [0.0, 1.0], [0.0, 1.0]),
             p.wall,
             Look::Flat,
         );
-        let mut dark = Solid::default();
         for k in 0..arches {
             let bay = |s: f32| (f32::from(k) + s) / f32::from(arches);
-            dark.append(panel(
-                p,
-                &arch([bay(0.18), bay(0.82)], [0.0, 0.5, 0.8], 4),
-                0.0,
-            ));
+            let ring = arch([bay(0.18), bay(0.82)], [0.0, 0.5, 0.8], 4);
+            front_decal(out, p, 0.0, &ring, swatch::GLASS);
         }
-        out.add(dark, swatch::GLASS, Look::Flat);
-        return out;
+        return;
     }
     let detail = Detail::from_budget(500);
     let mut wall = |bounds: Solid, axis: Axis, openings: u8| {
@@ -301,33 +309,29 @@ fn arched_porch(p: &Placed, arches: u8, fine: bool) -> Model {
         swatch::BRICK,
         Look::Flat,
     );
-    out.add(
-        p.block([0.38, 0.62], [0.96, 1.0], [0.03, 0.75]),
-        swatch::DARK_WOOD,
-        Look::Flat,
-    );
-    out
+    // The door, painted on the hall's end.
+    let door = [[0.38, 0.03], [0.62, 0.03], [0.62, 0.75], [0.38, 0.75]];
+    front_decal_or_panel(out, p, 1.0, &door, swatch::DARK_WOOD);
 }
 
-fn arched_windows(p: &Placed, count: u8, fine: bool) -> Model {
-    let mut out = Model::new();
+fn arched_windows(out: &mut Model, p: &Placed, count: u8, fine: bool) {
     let count = count.max(1);
     let chords = if fine { 6 } else { 4 };
-    let (mut surrounds, mut panes) = (Solid::default(), Solid::default());
-    for k in 0..count {
-        let bay = |s: f32| (f32::from(k) + s) / f32::from(count);
-        if fine {
-            let ring = arch([bay(0.22), bay(0.78)], [0.22, 0.6, 0.86], chords);
+    let bay = |k: u8, s: f32| (f32::from(k) + s) / f32::from(count);
+    if fine {
+        let mut surrounds = Solid::default();
+        for k in 0..count {
+            let ring = arch([bay(k, 0.22), bay(k, 0.78)], [0.22, 0.6, 0.86], chords);
             surrounds.append(panel(p, &ring, 0.9));
         }
-        let ring = arch([bay(0.3), bay(0.7)], [0.28, 0.6, 0.79], chords);
-        panes.append(panel(p, &ring, 0.8));
-    }
-    if fine {
         out.add(surrounds, p.wall, Look::Flat);
     }
-    out.add(panes, swatch::GLASS, Look::Flat);
-    out
+    // The glass, painted on its surround, or without one on the wall behind.
+    let wall = if fine { 0.9 } else { 1.0 };
+    for k in 0..count {
+        let ring = arch([bay(k, 0.3), bay(k, 0.7)], [0.28, 0.6, 0.79], chords);
+        front_decal_or_panel(out, p, wall, &ring, swatch::GLASS);
+    }
 }
 
 /// The cocktail glass, as convex outlines in the board's `[across, up]`: the bowl, stem and foot.
@@ -478,7 +482,7 @@ fn tent(p: &Placed, strips: u8, fine: bool) -> Model {
             let r = 0.004 * p.bounds.size()[1];
             let mut ropes = Solid::default();
             for v in [0.15, 0.54, 0.93] {
-                ropes.append(rod(point(hem, v), point([0.01, 0.0], v), r, 3));
+                ropes.append(rod(point(hem, v), point([0.01, 0.004], v), r, 3));
             }
             out.add(ropes, swatch::SAND, Look::Flat);
         }
@@ -505,6 +509,25 @@ mod tests {
     use crate::model::FitMode;
 
     const SIZE: [f32; 3] = [6.0, 5.0, 8.0];
+
+    /// A wall of its own colour across the back of the box, as a hall stands behind a porch or
+    /// a row of windows.
+    const BEHIND: Colour = Colour([1, 2, 3]);
+
+    fn alone(trim: Trim, p: &Placed, fine: bool) -> Model {
+        let mut m = Model::new();
+        if matches!(trim, Trim::ArchedPorch { .. } | Trim::ArchedWindows { .. }) {
+            let out = match trim {
+                Trim::ArchedPorch { out, .. } | Trim::ArchedWindows { out, .. } => out,
+                _ => p.front,
+            };
+            let back = Placed { front: out, ..*p };
+            let ring = [[0.0, 0.0], [1.0, 0.0], [1.0, 0.8], [0.0, 0.8]];
+            m.add(panel(&back, &ring, 1.0), BEHIND, Look::Flat);
+        }
+        lay(&mut m, trim, p, fine);
+        m
+    }
 
     fn placed(front: Side) -> Placed {
         Placed {
@@ -536,7 +559,7 @@ mod tests {
         for trim in TRIMS {
             for front in SIDES {
                 for fine in [false, true] {
-                    let b = draw(trim, &placed(front), fine).bounds().unwrap();
+                    let b = alone(trim, &placed(front), fine).bounds().unwrap();
                     let what = format!("{trim:?} {front:?} {fine}: {b:?}");
                     for (a, side) in SIZE.iter().enumerate() {
                         assert!(b.min()[a] >= -0.05 && b.max()[a] <= side + 0.05, "{what}");
@@ -576,7 +599,7 @@ mod tests {
     /// The triangles of `trim` whose middle is within `near` of the box's `side`, a share of the
     /// box, over the middle tenth of that side.
     fn mid_side(trim: Trim, front: Side, side: Side, near: f32) -> usize {
-        let mesh = draw(trim, &placed(front), true).finish_with(SIZE, FitMode::Exact);
+        let mesh = alone(trim, &placed(front), true).finish_with(SIZE, FitMode::Exact);
         let placed = placed(side);
         let [w, _, l] = SIZE;
         mesh.triangles
@@ -613,10 +636,10 @@ mod tests {
                 let trim = Trim::ArchedPorch { out, arches };
                 let across = SIZE[2 - axis] * SIZE[1];
                 let near = placed(Side::S).wall;
-                let wall = |fine| seen(&draw(trim, &placed(Side::S), fine), near, axis) / across;
+                let wall = |fine| seen(&alone(trim, &placed(Side::S), fine), near, axis) / across;
                 // Both faces of the arcade, and the jambs' ends of the walls beside it.
                 assert!(wall(true) < 1.6, "{out:?} {arches}: {}", wall(true));
-                let mesh = draw(trim, &placed(Side::S), false);
+                let mesh = alone(trim, &placed(Side::S), false);
                 assert!(mesh.tris() < 40, "{out:?} {arches}: {}", mesh.tris());
                 let dark = seen(&mesh, swatch::GLASS, axis) / across;
                 assert!((0.3..0.7).contains(&dark), "{out:?} {arches}: {dark}");

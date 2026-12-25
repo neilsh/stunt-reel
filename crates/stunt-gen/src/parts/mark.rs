@@ -10,6 +10,14 @@
 //! The race sedan's marks predate this and are laid after all its pieces.
 
 use crate::prelude::*;
+use crate::solid::{cross, dot, unit};
+
+/// `p - q`.
+fn sub(p: [f32; 3], q: [f32; 3]) -> [f32; 3] {
+    let ([x, y, z], [i, j, k]) = (p, q);
+    [x - i, y - j, z - k]
+}
+
 /// A flat mark: a convex ring on a frame, laid on the faces within `reach` of it.
 #[derive(Clone, Debug)]
 pub struct Mark {
@@ -135,6 +143,32 @@ pub fn mark(b: Box3, on: On, reach: f32, ring: &[[f32; 2]], colour: Colour) -> M
     }
 }
 
+/// The convex ring through `points`, metres in the model, as a mark on the faces that face `out`
+/// and lie within `reach` metres of the plane of the first three points.
+///
+/// The points may stand a little off the face they mark: the mark is laid on the face itself.
+#[must_use]
+pub fn on_points(points: &[[f32; 3]], out: [f32; 3], reach: f32, colour: Colour) -> Mark {
+    let [a, b, c] = [0, 1, 2].map(|i| points.get(i).copied().unwrap_or_default());
+    let edge = |p: [f32; 3]| sub(p, a);
+    let mut n = unit(cross(edge(b), edge(c)));
+    if dot(n, out) < 0.0 {
+        n = n.map(|x| -x);
+    }
+    let u = unit(edge(b));
+    let v = cross(n, u);
+    Mark {
+        frame: FaceFrame { o: a, u, v },
+        reach,
+        ring: points
+            .iter()
+            .map(|&p| [dot(edge(p), u), dot(edge(p), v)])
+            .collect(),
+        colour,
+        look: None,
+    }
+}
+
 /// The rectangle from `s0` to `s1` and `t0` to `t1`.
 #[must_use]
 pub fn rect([s0, s1]: [f32; 2], [t0, t1]: [f32; 2]) -> [[f32; 2]; 4] {
@@ -200,12 +234,40 @@ mod tests {
                 let low = values.clone().fold(f32::MAX, f32::min);
                 let high = values.fold(f32::MIN, f32::max);
                 let got = f32::midpoint(low, high);
-                assert!((got - want).abs() < 1e-3, "{on:?} axis {axis}: {got}");
+                let allowed = crate::decal::LIFT + 1e-3;
+                assert!((got - want).abs() < allowed, "{on:?} axis {axis}: {got}");
             }
             for &(corner, _) in decals {
                 let facing = dot(facet(corner), out);
                 assert!(facing > 0.0, "{on:?} faces in");
             }
+        }
+    }
+
+    #[test]
+    fn points_off_a_face_mark_the_face_whichever_way_they_turn() {
+        let square = [
+            [-0.5, 0.5, 1.01],
+            [0.5, 0.5, 1.01],
+            [0.5, 1.5, 1.01],
+            [-0.5, 1.5, 1.01],
+        ];
+        let mut turned = square;
+        turned.reverse();
+        for points in [square, turned] {
+            let (mut model, _) = cube();
+            let mark = on_points(&points, [0.0, 0.0, 1.0], 0.02, swatch::RED);
+            assert!(mark.lay(&mut model, &mut Budget(100)));
+            let mesh = finish(model);
+            let decals = &mesh.triangles[mesh.triangles.len() - mesh.decals..];
+            let corners: Vec<[f32; 3]> = decals.iter().flat_map(|(c, _)| *c).collect();
+            assert!(
+                corners
+                    .iter()
+                    .all(|p| (p[2] - 1.0).abs() < crate::decal::LIFT + 1e-3),
+                "{corners:?}"
+            );
+            assert!(corners.iter().all(|p| p[0].abs() < 0.501), "{corners:?}");
         }
     }
 
