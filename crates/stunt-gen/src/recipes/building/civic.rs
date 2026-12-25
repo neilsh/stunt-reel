@@ -11,13 +11,13 @@ use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, paint};
 use crate::parts::symbol::{Symbol, symbols};
-use crate::recipe::Budget;
-use crate::solid::{Solid, dot, facing, rod};
-use crate::space::FaceFrame;
+use crate::solid::{Solid, facing, rod};
 
 use super::lots::{Face, gable, level, painted, solid_block, wall_face, window};
+use super::marks::{face_marks, front_decal, front_rect, ground_rect};
 use super::trim::{Placed, Trim};
 use super::{BuildingParams, Frame, Mass, Streams, pick};
+use crate::prelude::{Budget, FaceFrame};
 
 /// One authored civic building.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -684,18 +684,24 @@ fn arch_window(
 ) {
     let seg = if fine { 6 } else { 4 };
     let ring = |hw: f32, tb: f32, vv: f32| arch_ring(p, cu, vv, tb, t_spring, hw, seg);
-    // A ring painted on the wall, or standing `lift` in front of `v`.
-    let pane = |out: &mut Model, corners: &[[f32; 3]], lift: f32, colour: Colour| {
-        if let Some(wall) = wall {
-            let flat: Vec<[f32; 2]> = corners.iter().map(|c| [c[0], c[2]]).collect();
-            front_decal(out, p, wall, &flat, colour);
-        } else {
-            let raised: Vec<[f32; 3]> = corners.iter().map(|c| [c[0], v + lift, c[2]]).collect();
-            poly(out, p, &raised, colour);
-        }
+    let surround = ring(half_w + 0.010, t_bottom - 0.012, v);
+    // With no wall the surround is a plate of its own, and the rest is painted on it.
+    let plate_only = wall.is_none();
+    let wall = wall.unwrap_or_else(|| {
+        let plate = v + 0.004;
+        let raised: Vec<[f32; 3]> = surround.iter().map(|c| p.at(c[0], plate, c[2])).collect();
+        let front = p.toward([0.5, 1.0, 0.0], [0.5, 0.0, 0.0]);
+        out.add(facing(&raised, front), trim, Look::Flat);
+        plate
+    });
+    let pane = |out: &mut Model, corners: &[[f32; 3]], colour: Colour| {
+        let flat: Vec<[f32; 2]> = corners.iter().map(|c| [c[0], c[2]]).collect();
+        front_decal(out, p, wall, &flat, colour);
     };
-    pane(out, &ring(half_w + 0.010, t_bottom - 0.012, v), 0.004, trim);
-    pane(out, &ring(half_w, t_bottom, v), 0.0, swatch::GLASS);
+    if !plate_only {
+        pane(out, &surround, trim);
+    }
+    pane(out, &ring(half_w, t_bottom, v), swatch::GLASS);
     if fine {
         let [u_len, t_len] = spans(p);
         let top = t_spring + half_w * u_len / t_len;
@@ -706,7 +712,7 @@ fn arch_window(
             [cu + w, v, top - 0.015],
             [cu - w, v, top - 0.015],
         ];
-        pane(out, &mullion, -0.005, trim);
+        pane(out, &mullion, trim);
         let mid_t = f32::midpoint(t_bottom, t_spring);
         let (left, right) = (cu - half_w + 0.004, cu + half_w - 0.004);
         let transom = [
@@ -715,7 +721,7 @@ fn arch_window(
             [right, v, mid_t + 0.012],
             [left, v, mid_t + 0.012],
         ];
-        pane(out, &transom, -0.005, trim);
+        pane(out, &transom, trim);
     }
     if with_pediment {
         let [u_len, t_len] = spans(p);
@@ -760,52 +766,6 @@ fn arch_ring(
     }
     ring.push([cu - half_w, v, t_spring]);
     ring
-}
-
-/// Paints `ring`, corners in `(u, t)`, as a decal on the front face at `wall`, a share of `v`.
-/// The face must be in `out` already.
-fn front_decal(out: &mut Model, p: &Placed, wall: f32, ring: &[[f32; 2]], colour: Colour) {
-    let (o, right, up) = (
-        p.at(0.0, wall, 0.0),
-        p.at(1.0, wall, 0.0),
-        p.at(0.0, wall, 1.0),
-    );
-    let mut frame = FaceFrame {
-        o,
-        u: sub(right, o),
-        v: sub(up, o),
-    };
-    let mut ring = ring.to_vec();
-    // Seen from some sides `u` runs the other way round: the frame's normal has to point out.
-    let out_of_front = sub(p.at(0.0, 0.0, 0.0), p.at(0.0, 1.0, 0.0));
-    let normal = frame.normal();
-    if dot(normal, out_of_front) < 0.0 {
-        frame.o = right;
-        frame.u = sub(o, right);
-        for corner in &mut ring {
-            corner[0] = 1.0 - corner[0];
-        }
-    }
-    // The building's own budget counts these when the piece is added.
-    out.try_decal(&mut Budget(u32::MAX), &frame, 0.01, &ring, colour);
-}
-
-/// [`front_decal`] of the rectangle over `u` and `t`.
-fn front_rect(
-    out: &mut Model,
-    p: &Placed,
-    wall: f32,
-    [u0, u1]: [f32; 2],
-    [t0, t1]: [f32; 2],
-    colour: Colour,
-) {
-    front_decal(
-        out,
-        p,
-        wall,
-        &[[u0, t0], [u1, t0], [u1, t1], [u0, t1]],
-        colour,
-    );
 }
 
 /// A square window on the front face at `wall`: a cream frame and dark glass painted on, over a
@@ -867,14 +827,7 @@ fn mill(out: &mut Model, p: &Placed, fine: bool) {
         roof,
         wall,
     );
-    solid_block(
-        out,
-        p,
-        [0.33, 0.41],
-        [0.135, 0.15],
-        [0.74, 0.86],
-        swatch::BLACK,
-    );
+    front_rect(out, p, 0.14, [0.33, 0.41], [0.74, 0.86], swatch::BLACK);
     solid_block(out, p, [0.355, 0.385], [0.04, 0.14], [0.87, 0.9], roof);
     // An awning over the door, and four steps up to it.
     solid_block(
@@ -897,10 +850,10 @@ fn mill(out: &mut Model, p: &Placed, fine: bool) {
         );
     }
     wheel_on_side(out, p, fine);
-    if let Some(face) = wall_face(p, [0.24, 0.5], [0.98, 0.99], [0.3, 0.6], Face::Back) {
+    if let Some(face) = wall_face(p, [0.24, 0.5], [0.97, 0.98], [0.3, 0.6], Face::Back) {
         let size = face.size();
         let ink = symbols(Symbol::Crate, 1, swatch::BLACK, [0.0, 0.0, 1.0, 1.0], size);
-        out.push(paint(&face, swatch::GOLD, &ink));
+        face_marks(out, &face, swatch::GOLD, &ink);
     }
 }
 
@@ -977,7 +930,7 @@ fn terraces(out: &mut Model, p: &Placed, fine: bool) {
     level(out, p, [0.0, 1.0], [0.0, 1.0], 0.008, grass);
     out.ground(GroundKind::Grass, |c| c == grass.0);
     for (u, v, h, rows) in TERRACES {
-        let body = [u, v, [0.008, h]];
+        let body = [u, v, [0.0, h]];
         // Balcony rows: a dark band under each row of glass.
         let mut patches = Vec::new();
         for r in 0..rows {
@@ -1005,7 +958,7 @@ fn terraces(out: &mut Model, p: &Placed, fine: bool) {
         level(out, p, u, v, t, swatch::WATER);
     }
     // The entrance under a canopy, with our bed on its board.
-    let porch = [[0.04, 0.26], [0.1, 0.38], [0.008, 0.2]];
+    let porch = [[0.04, 0.26], [0.1, 0.38], [0.0, 0.2]];
     painted(
         out,
         p,
@@ -1056,6 +1009,55 @@ fn drum(
     );
 }
 
+/// Paints over `u` and `t` on the front facets of the tower hotel's shaft.
+fn drum_marks(
+    out: &mut Model,
+    p: &Placed,
+    facets: usize,
+    u: [f32; 2],
+    t: [f32; 2],
+    colour: Colour,
+) {
+    let (lo, hi) = box_corners(p, [0.09, 0.47], [0.14, 0.90], [0.0, 0.84]);
+    let shaft = Solid::cylinder(1.0, 1.0, facets).fit(lo, hi);
+    let front = p.toward([0.5, 1.0, 0.0], [0.5, 0.0, 0.0]);
+    // The world axis along the front.
+    let sideways = front[0].abs() > front[2].abs();
+    let across = |[x, _, z]: [f32; 3]| if sideways { z } else { x };
+    let ends = u.map(|u| across(p.at(u, 0.14, 0.0)));
+    let height = p.at(0.0, 0.0, 1.0)[1] - p.at(0.0, 0.0, 0.0)[1];
+    // The bottom ring comes first among the cylinder's vertices.
+    let ring = shaft.verts.iter().take(facets);
+    let next = ring.clone().cycle().skip(1);
+    for (&a, &b) in ring.zip(next) {
+        let (mut a, mut b) = (a, b);
+        // Outward of the edge in plan.
+        let mid = [f32::midpoint(a[0], b[0]), f32::midpoint(a[2], b[2])];
+        let centre = p.at(0.28, 0.52, 0.0);
+        let out_way = [mid[0] - centre[0], mid[1] - centre[2]];
+        if out_way[0] * front[0] + out_way[1] * front[2] <= 1e-4 {
+            continue;
+        }
+        // Run the facet so its frame's normal points out.
+        if (b[2] - a[2]) * out_way[0] - (b[0] - a[0]) * out_way[1] > 0.0 {
+            std::mem::swap(&mut a, &mut b);
+        }
+        let run = across(b) - across(a);
+        let s = ends.map(|x| ((x - across(a)) / run).clamp(0.0, 1.0));
+        if (s[1] - s[0]).abs() < 1e-3 {
+            continue;
+        }
+        let frame = FaceFrame {
+            o: [a[0], p.at(0.0, 0.0, 0.0)[1], a[2]],
+            u: [b[0] - a[0], 0.0, b[2] - a[2]],
+            v: [0.0, height, 0.0],
+        };
+        let (s0, s1) = (s[0].min(s[1]), s[0].max(s[1]));
+        let ring = [[s0, t[0]], [s1, t[0]], [s1, t[1]], [s0, t[1]]];
+        out.try_decal(&mut Budget(u32::MAX), &frame, 0.01, &ring, colour);
+    }
+}
+
 /// A cone cap like [`drum`]'s tower top, from `t0` up to its tip at `t1`.
 #[expect(
     clippy::too_many_arguments,
@@ -1097,10 +1099,10 @@ fn panes(n: u8, t: [f32; 2], half: f32, fine: bool) -> Vec<Patch> {
 fn front_hotel_hall(out: &mut Model, p: &Placed, fine: bool) {
     let red = swatch::DARK_RED;
     let slate = swatch::NAVY_GREY;
-    level(out, p, [0.0, 1.0], [0.0, 1.0], 0.010, swatch::GRASS);
+    level(out, p, [0.0, 1.0], [0.07, 1.0], 0.010, swatch::GRASS);
     out.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
     // The long body behind, slate-grey under a green gable whose ridge runs back.
-    let body = [[0.08, 0.92], [0.24, 1.0], [0.0, 0.48]];
+    let body = [[0.08, 0.92], [0.293, 1.0], [0.0, 0.48]];
     painted(
         out,
         p,
@@ -1136,13 +1138,13 @@ fn front_hotel_hall(out: &mut Model, p: &Placed, fine: bool) {
     gable(
         out,
         p,
-        [[0.08, 0.92], [0.24, 1.0], [0.48, 0.72]],
+        [[0.08, 0.92], [0.293, 1.0], [0.48, 0.72]],
         false,
         swatch::GREEN,
         slate,
     );
     // The dark-red facade slab across most of the front width, three rows of windows.
-    let slab = [[0.03, 0.97], [0.0, 0.26], [0.0, 0.62]];
+    let slab = [[0.03, 0.97], [0.07, 0.312], [0.0, 0.62]];
     let mut front = Vec::new();
     for t in [[0.22, 0.40], [0.50, 0.68], [0.76, 0.92]] {
         front.extend(panes(5, t, 0.055, fine));
@@ -1176,16 +1178,16 @@ fn front_hotel_hall(out: &mut Model, p: &Placed, fine: bool) {
         out,
         p,
         [0.015, 0.985],
-        [-0.015, 0.28],
+        [0.056, 0.33],
         [0.60, 0.65],
         red.darker(0.15),
     );
-    solid_block(out, p, [0.03, 0.97], [0.0, 0.26], [0.65, 0.69], red);
+    solid_block(out, p, [0.03, 0.97], [0.07, 0.312], [0.65, 0.69], red);
     prism(
         out,
         p,
         [0.16, 0.84],
-        [0.02, 0.27],
+        [0.088, 0.321],
         0.69,
         0.90,
         0.5,
@@ -1193,53 +1195,43 @@ fn front_hotel_hall(out: &mut Model, p: &Placed, fine: bool) {
         red.darker(0.12),
     );
     // A chimney on the body's ridge behind the pediment, reaching the top of the box.
-    solid_block(out, p, [0.455, 0.545], [0.56, 0.64], [0.66, 1.0], red);
+    solid_block(out, p, [0.455, 0.545], [0.591, 0.665], [0.66, 1.0], red);
     solid_block(
         out,
         p,
         [0.44, 0.56],
-        [0.545, 0.655],
+        [0.577, 0.679],
         [0.93, 0.97],
         red.darker(0.30),
     );
-    // Our bed board across the top row's middle, and a small entrance porch below it.
-    if fine && let Some(face) = wall_face(p, [0.43, 0.57], [-0.03, 0.0], [0.44, 0.56], Face::Front)
-    {
+    // Our bed board across the top row's middle, painted on the slab.
+    let (board_u, board_t) = ([0.43, 0.57], [0.44, 0.56]);
+    let slab_front = [0.07, 0.079];
+    if let Some(face) = wall_face(p, board_u, slab_front, board_t, Face::Front) {
         let size = face.size();
-        let ink = symbols(
-            Symbol::Bed,
-            1,
-            swatch::DARK_BLUE,
-            [0.0, 0.0, 1.0, 1.0],
-            size,
-        );
-        out.push(paint(&face, swatch::WHITE, &ink));
-    } else {
-        solid_block(
-            out,
-            p,
-            [0.43, 0.57],
-            [-0.025, 0.0],
-            [0.44, 0.56],
-            swatch::WHITE,
-        );
+        let bed = if fine {
+            symbols(
+                Symbol::Bed,
+                1,
+                swatch::DARK_BLUE,
+                [0.0, 0.0, 1.0, 1.0],
+                size,
+            )
+        } else {
+            Vec::new()
+        };
+        face_marks(out, &face, swatch::WHITE, &bed);
     }
+    // A small entrance porch below it, its door painted on.
     solid_block(
         out,
         p,
         [0.44, 0.56],
-        [-0.06, 0.0],
+        [0.0, 0.07],
         [0.0, 0.20],
         red.darker(0.18),
     );
-    solid_block(
-        out,
-        p,
-        [0.475, 0.525],
-        [-0.075, -0.06],
-        [0.01, 0.17],
-        swatch::BLACK,
-    );
+    front_rect(out, p, 0.0, [0.475, 0.525], [0.01, 0.17], swatch::BLACK);
 }
 
 fn hospital_block(out: &mut Model, p: &Placed, fine: bool) {
@@ -1320,19 +1312,18 @@ fn hospital_block(out: &mut Model, p: &Placed, fine: bool) {
     );
     // The blue H on its white board across the tower's front, high up.
     solid_block(out, p, [0.415, 0.585], [0.185, 0.22], [0.56, 0.77], white);
-    if let Some(face) = wall_face(p, [0.415, 0.585], [0.175, 0.185], [0.56, 0.77], Face::Front) {
-        let size = face.size();
-        if fine {
-            let ink = symbols(Symbol::H, 1, swatch::BLUE, [0.05, 0.05, 0.95, 0.95], size);
-            out.push(paint(&face, white, &ink));
+    if let Some(face) = wall_face(p, [0.415, 0.585], [0.185, 0.195], [0.56, 0.77], Face::Front) {
+        let ink = if fine {
+            let size = face.size();
+            symbols(Symbol::H, 1, swatch::BLUE, [0.05, 0.05, 0.95, 0.95], size)
         } else {
-            let ink = vec![
+            vec![
                 Patch::new([0.20, 0.12, 0.36, 0.88], swatch::BLUE),
                 Patch::new([0.64, 0.12, 0.80, 0.88], swatch::BLUE),
                 Patch::new([0.20, 0.42, 0.80, 0.58], swatch::BLUE),
-            ];
-            out.push(paint(&face, white, &ink));
-        }
+            ]
+        };
+        face_marks(out, &face, white, &ink);
     }
     // The ambulance bay: a canopy on posts over the court in front of the tower door.
     solid_block(
@@ -1355,13 +1346,13 @@ fn hospital_block(out: &mut Model, p: &Placed, fine: bool) {
         for u in [[0.385, 0.415], [0.585, 0.615]] {
             solid_block(out, p, u, [0.015, 0.045], [0.01, 0.30], swatch::CHROME);
         }
-        level(out, p, [0.40, 0.60], [0.06, 0.09], 0.016, swatch::WHITE);
+        ground_rect(out, p, 0.010, [0.40, 0.60], [0.06, 0.09], swatch::WHITE);
     }
     // The helipad on the low-u ward's roof: a blue pad, its white mark when fine.
     level(out, p, [0.07, 0.33], [0.52, 0.88], 0.526, swatch::BLUE);
     if fine {
-        level(out, p, [0.165, 0.235], [0.60, 0.80], 0.531, swatch::WHITE);
-        level(out, p, [0.115, 0.285], [0.665, 0.735], 0.531, swatch::WHITE);
+        ground_rect(out, p, 0.526, [0.165, 0.235], [0.60, 0.80], swatch::WHITE);
+        ground_rect(out, p, 0.526, [0.115, 0.285], [0.665, 0.735], swatch::WHITE);
     }
 }
 
@@ -1521,23 +1512,7 @@ fn jail_block(out: &mut Model, p: &Placed, fine: bool) {
         facets,
         swatch::NAVY_GREY,
     );
-    solid_block(
-        out,
-        p,
-        [0.145, 0.175],
-        [0.685, 0.715],
-        [0.52, 0.68],
-        swatch::BLACK,
-    );
     if fine {
-        solid_block(
-            out,
-            p,
-            [0.275, 0.30],
-            [0.765, 0.795],
-            [0.34, 0.50],
-            swatch::BLACK,
-        );
         drum(
             out,
             p,
@@ -1638,14 +1613,7 @@ fn inn_house(out: &mut Model, p: &Placed, fine: bool) {
     arch_window(
         out, p, 0.50, 0.0, 0.02, 0.24, 0.075, wall, fine, false, None,
     );
-    solid_block(
-        out,
-        p,
-        [0.44, 0.56],
-        [0.19, 0.22],
-        [0.0, 0.30],
-        swatch::BLACK,
-    );
+    front_rect(out, p, 0.22, [0.44, 0.56], [0.0, 0.30], swatch::BLACK);
     // The tall dark-red chimney at the low-u end, through the roof to the top.
     solid_block(
         out,
@@ -1818,14 +1786,14 @@ fn tower_hotel_block(out: &mut Model, p: &Placed, fine: bool) {
     if fine {
         // Dark window slots on the tower's flat front facet, between the green bands.
         for t in [[0.04, 0.12], [0.28, 0.38], [0.54, 0.62], [0.78, 0.82]] {
-            solid_block(out, p, [0.245, 0.315], [0.125, 0.165], t, swatch::GLASS);
+            drum_marks(out, p, facets, [0.245, 0.315], t, swatch::GLASS);
         }
     }
     // The rooftop helipad beside the stair house, and the flag over both.
     level(out, p, [0.165, 0.315], [0.30, 0.52], 0.868, swatch::BLUE);
     if fine {
-        level(out, p, [0.225, 0.255], [0.365, 0.455], 0.872, swatch::WHITE);
-        level(out, p, [0.205, 0.275], [0.395, 0.425], 0.872, swatch::WHITE);
+        ground_rect(out, p, 0.868, [0.225, 0.255], [0.365, 0.455], swatch::WHITE);
+        ground_rect(out, p, 0.868, [0.205, 0.275], [0.395, 0.425], swatch::WHITE);
     }
     solid_block(
         out,
@@ -1835,14 +1803,7 @@ fn tower_hotel_block(out: &mut Model, p: &Placed, fine: bool) {
         [0.865, 0.97],
         pale.darker(0.06),
     );
-    solid_block(
-        out,
-        p,
-        [0.345, 0.375],
-        [0.50, 0.52],
-        [0.89, 0.95],
-        swatch::GLASS,
-    );
+    front_rect(out, p, 0.52, [0.345, 0.375], [0.89, 0.95], swatch::GLASS);
     solid_block(
         out,
         p,
@@ -1863,14 +1824,7 @@ fn tower_hotel_block(out: &mut Model, p: &Placed, fine: bool) {
         green,
     );
     // The entrance door and its canopy on the tower's front facet.
-    solid_block(
-        out,
-        p,
-        [0.245, 0.315],
-        [0.125, 0.16],
-        [0.008, 0.20],
-        swatch::GLASS,
-    );
+    drum_marks(out, p, facets, [0.245, 0.315], [0.008, 0.14], swatch::GLASS);
     solid_block(
         out,
         p,
