@@ -4,11 +4,11 @@
 //! `x` with their faces across `z`, so a road passes through them along `z`, and the viaduct
 //! section runs along `z`, a deck on thin posts and an arched brace along both edges.
 
-use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::parts::cable::strut;
 use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::recipes::bridge::{Feature, SEAT};
+use crate::solid::taper_box;
 
 // Per-prop likeness colours, by eye; no role names them.
 
@@ -140,18 +140,14 @@ pub(super) fn pylon_frame(b: Box3, deck: bool, stays: bool, budget: &mut Budget,
 }
 
 /// A tower wall: a solid tapered base up to the road and the road over it. `opening` shapes what
-/// stands on the base: two pointed openings between buttress piers under a dark cap, one square
-/// window between the same piers, or a tapered horn at each end of a notch closed by a top beam
-/// on a thin centre post carried down to the road, forking into two knee braces under the beam.
+/// stands on the base. `twin_arches` and `window`, named for the openings of the game's shapes,
+/// draw two tapered edge piers carrying pyramid pinnacles, joined by a level tie beam, and
+/// `twin_arches` adds a peaked pair of rafters and a king post over the tie. `notch` draws a
+/// tapered horn at each end, closed by a top beam on a thin centre post carried down to the
+/// road, forking into two knee braces under the beam.
 /// All of them carry our own cornice blocks, a string course at deck height on their piers or
 /// horns, and cutwater ribs on the base faces where it meets the water.
-pub(super) fn tower_wall(
-    b: Box3,
-    opening: Feature,
-    detail: Detail,
-    budget: &mut Budget,
-    m: &mut Model,
-) {
+pub(super) fn tower_wall(b: Box3, opening: Feature, budget: &mut Budget, m: &mut Model) {
     /// The road surface, level with the adjoining spans' decks.
     const ROAD_Y: f32 = 0.50;
     const BASE_TOP: f32 = 0.49;
@@ -199,46 +195,59 @@ pub(super) fn tower_wall(
             add_box(m, budget, b, lo, hi, OLIVE_CAP);
         }
     } else {
-        if opening == Feature::TwinArches {
-            let spec = Arcade {
-                openings: 2,
-                opening_share: 0.88,
-                spring: 0.57,
-                head: Head::Pointed,
-                sill: 0.0,
-            };
-            // Its foot is inside the base, so the openings start below the road.
-            if let Ok(wall) = Box3::try_new(
-                b.point_at([0.12, BASE_TOP - 0.01, 0.27]),
-                b.point_at([0.88, 0.96, 0.73]),
-            ) {
-                m.try_add(budget, arcade(wall, Axis::X, spec, detail, OLIVE_STONE));
+        // Two tapered edge piers from inside the base to about nine tenths of the height,
+        // their inner faces vertical so the road between them stays clear, then a four-sided
+        // pyramid pinnacle on each. The pinnacles' feet sit a hair inside the piers.
+        for [low, high] in [
+            [[[0.02, 0.155], [0.14, 0.86]], [[0.04, 0.155], [0.25, 0.75]]],
+            [[[0.845, 0.98], [0.14, 0.86]], [[0.845, 0.96], [0.25, 0.75]]],
+        ] {
+            add_taper(
+                m,
+                budget,
+                b,
+                [BASE_TOP - 0.01, 0.90],
+                [low, high],
+                OLIVE_STONE,
+            );
+        }
+        for [x0, x1] in [[0.04, 0.155], [0.845, 0.96]] {
+            if let Ok(pinnacle) =
+                Box3::try_new(b.point_at([x0, 0.89, 0.25]), b.point_at([x1, 1.0, 0.75]))
+            {
+                add(
+                    m,
+                    budget,
+                    taper_box([0.5; 4], true).fit_box(pinnacle),
+                    OLIVE_CAP,
+                );
             }
         }
-        for [out, mid] in [[0.04, 0.142], [0.96, 0.858]] {
-            let x = [f32::min(out, mid), f32::max(out, mid)];
-            let (low, high) = ([x, [0.14, 0.86]], [x, [0.25, 0.75]]);
-            let y = [BASE_TOP - 0.01, 0.97];
-            add_taper(m, budget, b, y, [low, high], OLIVE_STONE);
-        }
-        if opening == Feature::Window {
-            // The lintel over the window, its ends inside the piers.
-            let (lo, hi) = ([0.13, 0.86, 0.27], [0.87, 0.96, 0.73]);
-            add_box(m, budget, b, lo, hi, OLIVE_STONE);
-        }
-        let (lo, hi) = ([0.02, 0.955, 0.18], [0.98, 1.0, 0.82]);
+        // A level tie beam across between the piers, its ends tucked inside them, above the
+        // clear road. Over it, two sloping rafters meet at the centre and a thin king post
+        // rises from the tie to their meeting; the rafters' feet are tucked inside the piers.
+        let (lo, hi) = ([0.08, 0.74, 0.32], [0.92, 0.79, 0.68]);
         add_box(m, budget, b, lo, hi, OLIVE_CAP);
-        // Our own detail on the piers only, so no opening is crossed: a projecting cornice
-        // block under the cap and a string course at deck height, both proud of the pier
-        // faces in `z` yet inside the cap's and the base shelf's projections. The centre
-        // pier block is there only between the twin openings.
-        let pier_x: &[[f32; 2]] = if opening == Feature::TwinArches {
-            &[[0.03, 0.155], [0.465, 0.535], [0.845, 0.97]]
-        } else {
-            &[[0.03, 0.155], [0.845, 0.97]]
-        };
-        for &[x0, x1] in pier_x {
-            let (lo, hi) = ([x0, 0.895, 0.18], [x1, 0.935, 0.82]);
+        // The near walls roof the tie with the gable; the far one stops at the tie.
+        if opening == Feature::TwinArches {
+            let apex = b.point_at([0.5, 0.93, 0.5]);
+            for x in [0.10, 0.90] {
+                let foot = b.point_at([x, 0.77, 0.5]);
+                add(
+                    m,
+                    budget,
+                    Solid::beam(foot, apex, [0.0, 0.0, 1.0], b.width() * 0.022),
+                    OLIVE_CAP,
+                );
+            }
+            let (lo, hi) = ([0.487, 0.77, 0.44], [0.513, 0.925, 0.56]);
+            add_box(m, budget, b, lo, hi, OLIVE_CAP);
+        }
+        // Our own detail on the edge piers only, so the opening is not crossed: a projecting
+        // cornice block below each pinnacle and a string course at deck height, both proud
+        // of the pier faces yet inside the box.
+        for &[x0, x1] in &[[0.025, 0.162], [0.838, 0.975]] {
+            let (lo, hi) = ([x0, 0.845, 0.20], [x1, 0.885, 0.80]);
             add_box(m, budget, b, lo, hi, OLIVE_CAP);
             let (lo, hi) = ([x0, 0.515, 0.12], [x1, 0.555, 0.88]);
             add_box(m, budget, b, lo, hi, OLIVE_CAP);

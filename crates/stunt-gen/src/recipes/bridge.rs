@@ -417,7 +417,7 @@ impl Recipe for Bridge {
             ),
             Kind::TowerWall => {
                 if let Some(&opening) = p.features.iter().find(|f| f.opens_a_wall()) {
-                    bridge_towers::tower_wall(bounds, opening, site.detail(), &mut budget, m);
+                    bridge_towers::tower_wall(bounds, opening, &mut budget, m);
                 }
             }
             Kind::Viaduct => bridge_towers::viaduct(bounds, &mut budget, m),
@@ -2438,7 +2438,6 @@ mod tests {
                 let before = left.left();
                 let mut m = Model::new();
                 let b = Box3::try_new([0.0; 3], size).expect("box");
-                let detail = Detail::from_budget(budget(tris, near));
                 let has = |f| params.features.contains(&f);
                 match params.kind {
                     Kind::PylonFrame => bridge_towers::pylon_frame(
@@ -2450,7 +2449,7 @@ mod tests {
                     ),
                     Kind::TowerWall => {
                         let opening = params.features[0];
-                        bridge_towers::tower_wall(b, opening, detail, &mut left, &mut m);
+                        bridge_towers::tower_wall(b, opening, &mut left, &mut m);
                     }
                     _ => bridge_towers::viaduct(b, &mut left, &mut m),
                 }
@@ -2524,7 +2523,7 @@ mod tests {
         for x in [-4.0, 0.0, 4.0] {
             assert!(!through(&window, x, 11.0), "the window is blocked at x {x}");
         }
-        assert!(through(&window, 0.0, 14.6), "the window has no lintel");
+        assert!(through(&window, 0.0, 12.2), "the far wall has no tie");
         let notch = built(NOTCH_WALL_ROW, size);
         // The notch stays open above the beam; the beam (y 14.56..) and the thin centre
         // post on the centre line, carried from the beam down to the road, meet a probe
@@ -2551,28 +2550,39 @@ mod tests {
     }
 
     #[test]
-    fn the_twin_arches_are_open_down_to_the_road() {
+    fn the_twin_piers_are_open_between_them_under_the_tie() {
         let size = [12.0, 16.0, 2.0];
         let mesh = built(TOWER_WALL_ROW, size);
         let through = |x: f32, y: f32| segment_hits(&mesh, [x, y, -2.0], [x, y, 2.0]);
-        for x in [-4.0, -2.6, -0.5, 0.5, 2.6, 4.0] {
-            assert!(!through(x, 8.05), "a sill or pier blocks the road at x {x}");
+        // No pier stands in the middle: the road stays clear between the edge piers.
+        for x in [-4.0, -2.6, -0.5, 0.0, 0.5, 2.6, 4.0] {
+            for y in [8.05, 11.0, 11.6] {
+                assert!(!through(x, y), "the road is blocked at x {x}, y {y}");
+            }
         }
         for x in [-2.6, 2.6] {
-            assert!(!through(x, 11.0), "the opening at x {x} is blocked");
             assert!(
                 segment_hits(&mesh, [x, 8.1, -0.98], [x, 7.9, -0.98]),
                 "no road at the wall's face"
             );
             assert!(
                 segment_hits(&mesh, [x, 8.1, 0.0], [x, 7.9, 0.0]),
-                "no road under the arch"
+                "no road under the tie"
             );
+            // The tie beam crosses above the road, with open triangles under the rafters.
+            assert!(through(x, 12.2), "no tie beam at x {x}");
+            assert!(!through(x, 12.9), "the gable triangle at x {x} is blocked");
+            assert!(through(x, 13.5), "no rafter at x {x}");
         }
-        assert!(
-            through(0.05, 11.0),
-            "the pier between the openings is missing"
-        );
+        // The king post rises from the tie to the rafters' meeting, with no flat cap over it.
+        assert!(through(0.0, 12.2), "no tie beam at the centre");
+        assert!(through(0.0, 13.6), "no king post at the centre");
+        assert!(!through(0.0, 15.8), "a flat cap closes the gable");
+        // Each edge pier carries a pinnacle reaching the top of the box.
+        for x in [-4.83, 4.83] {
+            assert!(through(x, 14.0), "no pier under the pinnacle at x {x}");
+            assert!(through(x, 15.2), "no pinnacle at x {x}");
+        }
     }
 
     #[test]
