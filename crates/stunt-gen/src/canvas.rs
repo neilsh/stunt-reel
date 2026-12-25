@@ -325,20 +325,9 @@ impl Canvas {
 
     /// Removes the convex `hole` from every painted piece.
     fn subtract(&mut self, hole: &Profile) {
-        let points = hole.points();
         let mut kept = Vec::with_capacity(self.pieces.len());
         for (piece, colour) in self.pieces.drain(..) {
-            let mut rest = Some(piece);
-            for (&a, &b) in points.iter().zip(points.iter().cycle().skip(1)) {
-                let Some(current) = rest.take() else {
-                    break;
-                };
-                let (inside, outside) = split(&current, a, b);
-                if let Some(outside) = outside {
-                    kept.push((outside, colour));
-                }
-                rest = inside;
-            }
+            split_around(piece, colour, hole, &mut kept);
         }
         self.pieces = kept;
     }
@@ -348,28 +337,42 @@ impl Canvas {
         let Some(hole) = self.clipped(outline) else {
             return;
         };
-        let points = hole.points();
         let mut kept = Vec::with_capacity(self.pieces.len());
         let mut painted = Vec::new();
         for (piece, under) in self.pieces.drain(..) {
-            let mut rest = Some(piece);
-            for (&a, &b) in points.iter().zip(points.iter().cycle().skip(1)) {
-                let Some(current) = rest.take() else {
-                    break;
-                };
-                let (inside, outside) = split(&current, a, b);
-                if let Some(outside) = outside {
-                    kept.push((outside, under));
-                }
-                rest = inside;
-            }
-            if let Some(inside) = rest {
+            if let Some(inside) = split_around(piece, under, &hole, &mut kept) {
                 painted.push((inside, colour));
             }
         }
         kept.extend(painted);
         self.pieces = kept;
     }
+}
+
+/// Returns the part of `piece` inside the convex `hole` and appends the parts outside it to
+/// `kept`. A piece the hole misses is appended whole, uncut.
+fn split_around(
+    piece: Profile,
+    colour: Colour,
+    hole: &Profile,
+    kept: &mut Vec<(Profile, Colour)>,
+) -> Option<Profile> {
+    let points = hole.points();
+    let before = kept.len();
+    let mut rest = Some(piece.clone());
+    for (&a, &b) in points.iter().zip(points.iter().cycle().skip(1)) {
+        let (inside, outside) = split(&rest?, a, b);
+        if let Some(outside) = outside {
+            kept.push((outside, colour));
+        }
+        rest = inside;
+        if rest.is_none() {
+            kept.truncate(before);
+            kept.push((piece, colour));
+            return None;
+        }
+    }
+    rest
 }
 
 /// `value` snapped to `lo` or `hi` when within [`VERTEX_EPS_M`], else clamped to their range.
@@ -702,6 +705,38 @@ mod tests {
         }
         assert_no_overlap(&mesh);
         assert_flat_upward(&mesh);
+    }
+
+    #[test]
+    fn paint_beside_a_piece_leaves_it_whole() {
+        let bounds = box_xz(0.0, 0.0, 8.0, 8.0);
+        let mut canvas = Canvas::blank(bounds);
+        canvas.paint_rect([1.0, 1.0], [3.0, 3.0], BASE);
+        canvas.paint_convex(&[[5.0, 2.0], [7.0, 2.0], [7.0, 4.0], [5.0, 4.0]], MARK);
+        assert_eq!(mesh_of(canvas, bounds).triangles.len(), 4);
+    }
+
+    #[test]
+    fn overpaint_beside_a_piece_leaves_it_whole() {
+        let bounds = box_xz(0.0, 0.0, 8.0, 8.0);
+        let mut canvas = Canvas::blank(bounds);
+        canvas.paint_rect([1.0, 1.0], [3.0, 3.0], BASE);
+        let beside = Profile::rect(2.0, 2.0)
+            .expect("a valid rect")
+            .translate([6.0, 3.0]);
+        canvas.overpaint(&beside, MARK);
+        assert_eq!(mesh_of(canvas, bounds).triangles.len(), 2);
+    }
+
+    #[test]
+    fn paint_over_a_corner_keeps_the_area_without_overlap() {
+        let bounds = box_xz(0.0, 0.0, 8.0, 8.0);
+        let mut canvas = Canvas::blank(bounds);
+        canvas.paint_rect([1.0, 1.0], [5.0, 5.0], BASE);
+        canvas.paint_rect([4.0, 4.0], [7.0, 7.0], MARK);
+        let mesh = mesh_of(canvas, bounds);
+        assert!((covered_area(&mesh) - 24.0).abs() <= 1e-3);
+        assert_no_overlap(&mesh);
     }
 
     #[test]
