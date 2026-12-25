@@ -1,4 +1,24 @@
 [[recipe]]
+id = 0x0316                    # far version of 0x0318
+recipe = "pole"
+seed = 0x0318
+yaw = 0
+params = { kind = "smokestack" }
+
+[[recipe]]
+id = 0x0317                    # far version of 0x0316
+recipe = "pole"
+seed = 0x0318
+yaw = 0
+params = { kind = "smokestack" }
+
+[[recipe]]
+id = 0x0318                    # tall banded chimney (#3464)
+recipe = "pole"
+yaw = 0
+params = { kind = "smokestack" }
+
+[[recipe]]
 id = 0x0648                    # far version of 0x0649
 recipe = "pole"
 params = { kind = "crossbar" }
