@@ -24,7 +24,7 @@ pub enum BandColour {
     Sea,
     /// Sand.
     Sand,
-    /// Dark pasture green.
+    /// Pasture green, as the land behind a shore.
     Field,
     /// Olive scrub.
     Khaki,
@@ -38,6 +38,8 @@ pub enum BandColour {
     Dash,
     /// Dark brown earth.
     Earth,
+    /// The brownish olive of scrub patches.
+    Scrub,
     /// Bare ground: the band cuts what lies under it.
     None,
 }
@@ -52,12 +54,13 @@ impl BandColour {
             Self::Water => swatch::WATER,
             Self::Sea => swatch::SEA,
             Self::Sand => swatch::BEACH,
-            Self::Field => swatch::FOLIAGE_DARK,
+            Self::Field => swatch::FOLIAGE,
             Self::Khaki => swatch::FOLIAGE_OLIVE,
             Self::Dark => swatch::FOLIAGE_DARK.darker(0.2),
             Self::Beige => swatch::DIRT,
             Self::Dash => swatch::ROAD_DASH,
             Self::Earth => swatch::TRUNK,
+            Self::Scrub => swatch::SCRUB,
             Self::None => return None,
         })
     }
@@ -309,6 +312,9 @@ pub(super) fn paint(
             band.colour.colour(),
         );
     }
+    for &(colour, points) in inside.map_or(&[][..], Inside::islets) {
+        plan::polygon(&mut c, bounds, points, colour.colour());
+    }
     let over = bands.iter().any(|b| matches!(b.reach, Reach::Strip(_)));
     let mut lanes = Paving::new(bounds);
     for road in &roads {
@@ -414,7 +420,13 @@ mod tests {
                 continue;
             };
             checked += 1;
-            for &(_, _, points) in inside.runs() {
+            let islets = inside.islets().iter().map(|&(_, points)| points);
+            for points in inside
+                .runs()
+                .iter()
+                .map(|&(_, _, points)| points)
+                .chain(islets)
+            {
                 for p in points {
                     assert!(
                         p.iter().all(|v| (0.02..=0.98).contains(v)),

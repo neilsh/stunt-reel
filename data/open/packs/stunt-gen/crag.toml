@@ -166,6 +166,11 @@ recipe = "crag"
 params = { kind = "far_camp", stone = "brown" }
 
 [[recipe]]
+id = 0x04AD                    # a raised turf plateau on rock walls (#3510)
+recipe = "crag"
+params = { kind = "wedge", layout = "plateau", stone = "grey", features = ["turf"] }
+
+[[recipe]]
 id = 0x063B                    # a central massif with small outlying rocks
 recipe = "crag"
 params = { kind = "spires", layout = "cluster", stone = "grey" }

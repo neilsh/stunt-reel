@@ -56,7 +56,7 @@ params = { kind = "bands", base = "field", bands = ["sea@72-156", "sand@60-72+15
 id = 0x0288
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", base = "field", bands = ["sea@96-168", "sand@84-96+168-180"], jag = 66 }
+params = { kind = "bands", base = "field", bands = ["sand@84-180", "sea@96-168"], inside = "cove_with_islet" }
 
 [[recipe]]
 id = 0x0289
@@ -176,7 +176,7 @@ params = { kind = "bands", bands = ["dark@18-42+60-72+120-132+168-180"], jag = 8
 id = 0x03C2
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", bands = ["dark@0-36+84-114+168-180"], jag = 89 }
+params = { kind = "bands", bands = ["scrub@0-36+84-114+168-180"], inside = "many_arms" }
 
 [[recipe]]
 id = 0x03E5
@@ -285,12 +285,6 @@ id = 0x0461
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
-
-[[recipe]]
-id = 0x04AD
-recipe = "flat_tile"
-yaw = 0
-params = { kind = "patches", layout = "dark_shoulder" }
 
 [[recipe]]
 id = 0x04CF                    # the airport's road loop between two airfield ends (#2950)
