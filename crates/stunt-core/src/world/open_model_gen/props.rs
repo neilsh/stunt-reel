@@ -1,15 +1,15 @@
-//! Generators for the street furniture of issue #2290: boombox, call box, lidded bin, benches,
+//! Generators for the street furniture of issue #2290: boombox, call box, lidded bin,
 //! phone booth, portable toilet and the lamp post with its basin. Each is a table of slabs laid
 //! out as the prop sheet's top view shows the original (`u` across, `v` down), with heights as
 //! its side view shows them; [`super::scenery_misc::table_mesh`] builds it.
 
 use super::marker::NAVY;
-use super::scenery::{BLUE, LAWN, PERIWINKLE};
+use super::scenery::{LAWN, PERIWINKLE};
 use super::scenery_misc::{Part, table_mesh};
 use super::scenery_ship::orient;
 use super::{
-    HANGAR_OLIVE, ISLAND_ROCK as ROCK, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK,
-    WALL_GREY, WALL_TAN, WALL_WHITE,
+    HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK, WALL_GREY, WALL_TAN,
+    WALL_WHITE,
 };
 
 /// The glass of a phone booth and a portable toilet's door.
@@ -96,32 +96,6 @@ const TABLE: &[(&str, &[Part])] = &[
             slab!(0.0, 0.0, 1.0, 0.34, 0.84, 1.0, BIN_GREEN),
             slab!(0.0, 0.34, 1.0, 0.67, 0.84, 0.94, BIN_GREEN),
             slab!(0.0, 0.67, 1.0, 1.0, 0.84, 0.88, BIN_GREEN),
-        ],
-    ),
-    (
-        "prop:bench:plank",
-        &[
-            slab!(0.0, 0.0, 1.0, 1.0, 0.0, 0.04, LAWN),
-            slab!(0.38, 0.12, 0.62, 0.2, 0.04, 0.85, ROCK),
-            slab!(0.38, 0.8, 0.62, 0.88, 0.04, 0.85, ROCK),
-            slab!(0.38, 0.0, 0.62, 1.0, 0.85, 0.95, WALL_TAN),
-        ],
-    ),
-    (
-        "prop:bench:slats",
-        &[
-            slab!(0.0, 0.0, 0.03, 0.1, 0.0, 0.45, LAWN),
-            slab!(0.97, 0.0, 1.0, 0.1, 0.0, 0.45, LAWN),
-            slab!(0.0, 0.9, 0.03, 1.0, 0.0, 0.45, LAWN),
-            slab!(0.97, 0.9, 1.0, 1.0, 0.0, 0.45, LAWN),
-            slab!(0.0, 0.0, 1.0, 0.1, 0.45, 0.5, LAWN),
-            slab!(0.0, 0.18, 1.0, 0.28, 0.45, 0.5, LAWN),
-            slab!(0.0, 0.36, 1.0, 0.46, 0.45, 0.5, LAWN),
-            slab!(0.0, 0.54, 1.0, 0.64, 0.45, 0.5, LAWN),
-            slab!(0.0, 0.72, 1.0, 0.82, 0.45, 0.5, LAWN),
-            slab!(0.0, 0.96, 1.0, 1.0, 0.55, 0.64, LAWN),
-            slab!(0.0, 0.96, 1.0, 1.0, 0.7, 0.79, LAWN),
-            slab!(0.0, 0.96, 1.0, 1.0, 0.85, 1.0, LAWN),
         ],
     ),
     (
@@ -324,17 +298,6 @@ const TABLE: &[(&str, &[Part])] = &[
             slab!(0.1, 0.55, 0.9, 0.8, 0.62, 0.72, HANGAR_OLIVE),
             slab!(0.1, 0.8, 0.9, 0.9, 0.52, 0.62, HANGAR_OLIVE),
             slab!(0.3, 0.9, 0.7, 1.0, 0.0, 0.5, HANGAR_OLIVE),
-        ],
-    ),
-    (
-        "prop:pool",
-        &[
-            slab!(0.0, 0.0, 1.0, 1.0, 0.0, 0.1, WALL_GREY),
-            slab!(0.22, 0.0, 0.24, 0.35, 0.1, 0.11, WALL_WHITE),
-            slab!(0.37, 0.0, 0.39, 0.35, 0.1, 0.11, WALL_WHITE),
-            slab!(0.61, 0.0, 0.63, 0.35, 0.1, 0.11, WALL_WHITE),
-            slab!(0.2, 0.0, 0.3, 0.04, 0.1, 0.6, BLUE),
-            slab!(0.7, 0.0, 0.8, 0.04, 0.1, 0.6, BLUE),
         ],
     ),
     (

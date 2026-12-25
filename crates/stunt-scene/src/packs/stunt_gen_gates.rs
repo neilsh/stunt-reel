@@ -672,7 +672,7 @@ fn no_level_stunt_gen_face_draws_as_water_unmarked() {
 const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
     use GroundKind::{Grass, Sand, Tarmac};
     &[
-        ("bridge", &[Tarmac]),
+        ("bridge", &[Grass, Tarmac]),
         ("building", &[Grass, Sand, Tarmac]),
         ("canal", &[Grass, Sand, Tarmac]),
         ("canyon", &[Sand]),
@@ -682,8 +682,10 @@ const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
         ("interchange", &[Grass, Tarmac]),
         ("islet", &[Grass]),
         ("landmark", &[Grass, Sand, Tarmac]),
+        ("playground", &[Grass, Sand]),
         ("ramp", &[Grass, Sand, Tarmac]),
-        ("stadium", &[Grass, Sand]),
+        ("set_piece", &[Tarmac]),
+        ("stadium", &[Grass, Sand, Tarmac]),
         ("suspension_bridge", &[Tarmac]),
         ("wall", &[Grass, Sand]),
     ]

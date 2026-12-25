@@ -9,7 +9,6 @@ solid = true
 [[prop]]
 id = 0x0250
 solid = true
-generator = "scenery:bridge:ramps"
 
 [[prop]]
 id = 0x0295
@@ -98,7 +97,6 @@ generator = "scenery:camo:khaki"
 [[prop]]
 id = 0x03D0
 solid = true
-generator = "scenery:truss:twin:z"
 
 [[prop]]
 id = 0x03DF
@@ -271,20 +269,16 @@ solid = true
 
 [[prop]]
 id = 0x0648
-generator = "scenery:post:crossbar"
 
 [[prop]]
 id = 0x0658
-generator = "scenery:lamp:street:z"
 
 [[prop]]
 id = 0x065A
-generator = "scenery:lamp:street:z:t"
 
 [[prop]]
 id = 0x065D
 solid = true
-generator = "scenery:posts:wire"
 
 [[prop]]
 id = 0x0660
@@ -361,4 +355,3 @@ id = 0x07D0
 [[prop]]
 id = 0x3F4F
 solid = true
-generator = "scenery:fountain:tiers"

@@ -32,7 +32,6 @@ max = [0.2, 0.2, 0.2]
 id = 0x010F
 min = [-0.5, 0.0, -0.5]
 max = [0.6, 0.2, 0.5]
-generator = "fried_egg"
 
 [[prop]]
 id = 0x020E
@@ -156,7 +155,6 @@ id = 0x0290
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 12.8, 0.0]
 solid = true
-generator = "arch"
 
 [[prop]]
 id = 0x02C7
@@ -248,8 +246,6 @@ generator = "town_block:6"
 [[prop]]
 id = 0x032E
 solid = true
-generator = "arch:tan"
-yaw = 1
 
 [[prop]]
 id = 0x0351
@@ -321,13 +317,11 @@ solid = true
 id = 0x040C
 min = [-0.62, 0.0, -0.25]
 max = [0.25, 0.75, 0.0]
-generator = "animal:small:white"
 
 [[prop]]
 id = 0x040D
 min = [-0.62, 0.0, -0.25]
 max = [0.25, 0.75, 0.0]
-generator = "animal:small:white"
 
 [[prop]]
 id = 0x0410
@@ -489,14 +483,12 @@ solid = true
 id = 0x05A8
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
-generator = "transformer"
 
 [[prop]]
 id = 0x05A9
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
 solid = true
-generator = "transformer"
 
 [[prop]]
 id = 0x05C4
@@ -1001,7 +993,6 @@ generator = "plant:sapling"
 
 [[prop]]
 id = 0x3B09
-generator = "animal:small:brown"
 
 [[prop]]
 id = 0x3B0A
@@ -1035,11 +1026,9 @@ id = 0x3B10
 
 [[prop]]
 id = 0x3B11
-generator = "animal:large:tan"
 
 [[prop]]
 id = 0x3B12
-generator = "animal:large:black"
 
 [[prop]]
 id = 0x3B14
@@ -1048,11 +1037,9 @@ generator = "person:arms_out:red"
 
 [[prop]]
 id = 0x3B15
-generator = "animal:low:tan"
 
 [[prop]]
 id = 0x3B16
-generator = "animal:low:tan"
 
 [[prop]]
 id = 0x3B18
@@ -1107,7 +1094,6 @@ generator = "person:camera:black"
 
 [[prop]]
 id = 0x3B22
-generator = "animal:small:grey"
 
 [[prop]]
 id = 0x3B23
@@ -1158,7 +1144,6 @@ generator = "tile:towel:quarters"
 [[prop]]
 id = 0x3F0C
 solid = true
-generator = "bench:wood"
 
 [[prop]]
 id = 0x3F0E
@@ -1244,7 +1229,6 @@ generator = "hedge:maze"
 [[prop]]
 id = 0x3F31
 solid = true
-generator = "animal:bird:grey:z:t"
 
 [[prop]]
 id = 0x3F37
@@ -1253,7 +1237,6 @@ solid = true
 [[prop]]
 id = 0x3F42
 pass_through = true
-generator = "swing:set"
 
 [[prop]]
 id = 0x3F4A
@@ -1350,7 +1333,6 @@ solid = true
 [[prop]]
 id = 0x4031
 solid = true
-generator = "ferris_wheel"
 
 [[prop]]
 id = 0x4036
@@ -1376,7 +1358,6 @@ solid = true
 [[prop]]
 id = 0x404F
 solid = true
-generator = "seesaw"
 
 [[prop]]
 id = 0x4050

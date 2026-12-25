@@ -1,7 +1,8 @@
 // The summed light pool's light image laid over the scene (`--lamp-lights`, #2489,
 // `renderer/lamps.rs`): the image (`fs_modern_lamp_light` in `mode13h.wgsl`) multiplies the
 // scene's own colour by `1 + LAMP_GAIN * light`, and `LAMP_VEIL` of it is screened over, so
-// ground that is nearly black still shows its light. A shoulder then keeps the light from
+// ground that is nearly black still shows its light. The image's alpha is the film's saturation:
+// the gain greys with it. A shoulder then keeps the light from
 // burning pale surfaces out to white.
 
 const LAMP_GAIN: vec3<f32> = vec3<f32>(2.0, 1.6, 1.0);
@@ -28,9 +29,12 @@ fn vs_lamp_apply(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> 
 @fragment
 fn fs_lamp_apply(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     let p = vec2<i32>(at.xy);
-    let l = textureLoad(light, p, 0).rgb;
+    let texel = textureLoad(light, p, 0);
+    let l = texel.rgb;
     let s = textureLoad(scene, p, 0);
-    let lit = s.rgb * (vec3<f32>(1.0) + LAMP_GAIN * l) + LAMP_VEIL * l * (vec3<f32>(1.0) - s.rgb);
+    let grey = vec3<f32>(dot(LAMP_GAIN, vec3<f32>(0.375, 0.5, 0.125)));
+    let gain = select(mix(grey, LAMP_GAIN, texel.a), LAMP_GAIN, texel.a >= 1.0);
+    let lit = s.rgb * (vec3<f32>(1.0) + gain * l) + LAMP_VEIL * l * (vec3<f32>(1.0) - s.rgb);
     let top = max(lit.r, max(lit.g, lit.b));
     let room = LAMP_CEILING - LAMP_KNEE;
     let held = LAMP_KNEE + room * (1.0 - exp(-(top - LAMP_KNEE) / room));
