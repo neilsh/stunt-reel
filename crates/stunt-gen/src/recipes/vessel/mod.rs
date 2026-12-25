@@ -371,13 +371,13 @@ mod tests {
             ),
             (
                 "tall ship",
-                r#"{ kind = "tall_ship", paint = "maroon", trim = "olive" }"#,
-                Paint::Maroon.colour(),
+                r#"{ kind = "tall_ship", paint = "navy_grey", trim = "ochre" }"#,
+                Paint::NavyGrey.colour(),
             ),
             (
                 "tall ship sails",
-                r#"{ kind = "tall_ship", paint = "maroon", trim = "olive", features = ["sails"] }"#,
-                Paint::Maroon.colour(),
+                r#"{ kind = "tall_ship", paint = "navy_grey", trim = "ochre", features = ["sails"] }"#,
+                Paint::NavyGrey.colour(),
             ),
             (
                 "tall ship khaki",
