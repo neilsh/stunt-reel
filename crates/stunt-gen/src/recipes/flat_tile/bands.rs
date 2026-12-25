@@ -30,7 +30,7 @@ pub enum BandColour {
     Khaki,
     /// The darkest green.
     Dark,
-    /// Bare earth.
+    /// Pale bare earth, darker than a beach.
     Beige,
     /// Lawn green.
     Lawn,
@@ -57,7 +57,7 @@ impl BandColour {
             Self::Field => swatch::FOLIAGE,
             Self::Khaki => swatch::FOLIAGE_OLIVE,
             Self::Dark => swatch::FOLIAGE_DARK.darker(0.2),
-            Self::Beige => swatch::DIRT,
+            Self::Beige => swatch::OCHRE,
             Self::Dash => swatch::ROAD_DASH,
             Self::Earth => swatch::TRUNK,
             Self::Scrub => swatch::SCRUB,

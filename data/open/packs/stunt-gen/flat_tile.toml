@@ -62,7 +62,7 @@ params = { kind = "bands", base = "field", bands = ["sand@84-180", "sea@96-168"]
 id = 0x0289
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", base = "sea", bands = ["field@0-72", "sand@72-84+180-192"], jag = 67 }
+params = { kind = "bands", base = "sea", bands = ["sand@180-276", "field@0-72"], inside = "headland" }
 
 [[recipe]]
 id = 0x028A
@@ -74,7 +74,7 @@ params = { kind = "bands", base = "sea", bands = ["field@180-252", "sand@60-72+1
 id = 0x028B
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", base = "sea", bands = ["field@180-252", "sand@60-72+168-180"], jag = 69 }
+params = { kind = "bands", base = "sea", bands = ["sand@168-264", "field@180-252"], inside = "shallow_bay" }
 
 [[recipe]]
 id = 0x028C
@@ -116,7 +116,7 @@ params = { kind = "bands", base = "sea", bands = ["field@48-144"], jag = 5 }
 id = 0x02AD
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", base = "sea", bands = ["field@24-96"], jag = 6 }
+params = { kind = "bands", base = "sea", bands = ["khaki@24-96", "field@24-96"], inside = "scrub_point" }
 
 [[recipe]]
 id = 0x02AE
@@ -164,13 +164,13 @@ params = { kind = "farmland" }
 id = 0x039D
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", base = "khaki", bands = ["sand@84-120", "beige@72-84"], jag = 52 }
+params = { kind = "bands", base = "khaki", bands = ["beige@72-120", "sand@84-120"], inside = "sand_corner" }
 
 [[recipe]]
 id = 0x03C1
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", bands = ["dark@18-42+60-72+120-132+168-180"], jag = 88 }
+params = { kind = "bands", bands = ["scrub@18-42+60-72+120-132+168-180"], inside = "notched_east" }
 
 [[recipe]]
 id = 0x03C2
@@ -182,13 +182,13 @@ params = { kind = "bands", bands = ["scrub@0-36+84-114+168-180"], inside = "many
 id = 0x03E5
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", base = "sea", bands = ["field@24-48+126-132"], jag = 27 }
+params = { kind = "bands", base = "sea", bands = ["field@24-48", "field@126-132"], inside = "hooked_spit" }
 
 [[recipe]]
 id = 0x03E9
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", base = "field", bands = ["sea@180-198+108-180"], jag = 31 }
+params = { kind = "bands", base = "field", bands = ["sea@108-198"], inside = "jagged_bay" }
 
 [[recipe]]
 id = 0x041D                    # road across the tile, far copy of 0x041E (#2886)
@@ -560,13 +560,13 @@ params = { kind = "bands", bands = ["road@45-69+75-121+147-161+175-189", "none@6
 id = 0x0531
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", bands = ["road@47-69+75-97+152-163+173-184", "median@69-75~24", "none@163-173"] }
+params = { kind = "bands", bands = ["road@47-69+75-97+152-163+173-184", "median@69-75~24", "none@163-173~24"] }
 
 [[recipe]]
 id = 0x0532
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", bands = ["road@47-97+156-180"] }
+params = { kind = "bands", bands = ["road@47-97", "road@157-158", "road@178-179"], inside = "forked_lines" }
 
 [[recipe]]
 id = 0x0535
@@ -794,7 +794,7 @@ params = { kind = "highway_diagonal" }
 id = 0x056B
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "patches", layout = "diagonal" }
+params = { kind = "highway_diagonal" }
 
 [[recipe]]
 id = 0x056D
@@ -830,7 +830,7 @@ params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "da
 id = 0x057B
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", bands = ["dark@96-131+168-183", "road@93-96+183-189", "road@131-168", "field@90-93+189-192"] }
+params = { kind = "bands", bands = ["dark@96-131+168-183", "road@93-96+183-189", "road@131-168", "field@90-93+189-192"], inside = "paved_lot" }
 
 [[recipe]]
 id = 0x057D
@@ -986,7 +986,7 @@ params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "da
 id = 0x0792
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", bands = ["khaki@12-24+96-156"], jag = 95 }
+params = { kind = "bands", bands = ["khaki@12-24+96-156"], inside = "side_notch" }
 
 [[recipe]]
 id = 0x0793
@@ -998,7 +998,7 @@ params = { kind = "bands", bands = ["khaki@80-80+108-108+144-204"], jag = 96 }
 id = 0x0794
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", bands = ["khaki@36-108+132-180"], jag = 0 }
+params = { kind = "bands", bands = ["khaki@36-108", "khaki@132-180"], inside = "split_field" }
 
 [[recipe]]
 id = 0x0795

@@ -23,8 +23,6 @@ pub enum Layout {
     BentRoads,
     /// Two roads bending more sharply near the corner.
     SteepBends,
-    /// One road from corner to corner.
-    Diagonal,
     /// A brown earth cut, its point to the right.
     EarthRight,
     /// A brown earth cut, its point to the left.
@@ -81,10 +79,6 @@ impl Layout {
             Self::SteepBends => &[
                 "road 1,0.9941 0.5176,0.8055 0.5153,0.8114 0.9977,1",
                 "road 0.5191,0.8068 0.0053,0 0,0.0034 0.5138,0.8102",
-            ],
-            Self::Diagonal => &[
-                "road 1,0.9955 0.5022,0.5184 0.4979,0.5229 0.9957,1",
-                "road 0.5023,0.5185 0.0045,0 0,0.0043 0.4978,0.5229",
             ],
             Self::EarthRight => &["earth 0,0 0.5,0 1,1 1,1 0.5,1 0,0"],
             Self::EarthLeft => &["earth 0,1 0.5,0 1,0 1,0 0.5,1 0,1"],
@@ -166,7 +160,6 @@ mod tests {
             Layout::BentDiagonals,
             Layout::BentRoads,
             Layout::SteepBends,
-            Layout::Diagonal,
             Layout::EarthRight,
             Layout::EarthLeft,
             Layout::StreamFalling,
