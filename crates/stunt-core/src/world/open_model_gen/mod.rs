@@ -32,14 +32,13 @@ mod signs;
 mod stadium;
 
 use super::open_model::{OpenModelMesh, crease_normals};
-use super::open_model_plane::{Paint, TAIL, shade};
+use super::open_model_plane::{Paint, shade};
 use crate::contracts::shape::{EmissiveMaterial, GroundKind};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
 /// Generator names [`generator_mesh`] knows, besides the `person:<pose>:<colour>` family and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
-    "post",
     "wireframe",
     "building:flat:grey",
     "building:flat:tan",
@@ -77,32 +76,14 @@ pub const GENERATORS: &[&str] = &[
     "scenery:complex:2",
     "scenery:yard:lines",
     "scenery:pad:cables",
-    "prop:boombox",
-    "prop:callbox",
-    "prop:bin:lid",
     "prop:booth",
     "prop:toilet",
-    "prop:post:basin",
     "prop:bar:bull",
     "prop:gate",
-    "prop:post:basin:z:t",
-    "prop:coffin:z:t",
-    "prop:grave:z:t",
-    "prop:haystack",
-    "prop:beams:1:z",
-    "prop:beams:2:z",
-    "prop:gun:bipod:z",
-    "prop:lean-to:z:t",
-    "scenery:mailbox:dark",
-    "scenery:mailbox:light",
-    "scenery:ramp:legs",
     "scenery:blocks:scatter",
     "scenery:blocks:pair",
     "scenery:wire:diag",
     "scenery:blocks:scatter:z",
-    "scenery:mailbox:dark:z",
-    "scenery:mailbox:light:z",
-    "scenery:ramp:legs:z",
     "ship:stern:0",
     "ship:deck:narrow",
     "ship:deck:taper",
@@ -169,7 +150,6 @@ pub const GENERATORS: &[&str] = &[
     "plant:sapling",
     "rock:grey",
     "cactus:green",
-    "tent:camo",
     "hedge",
     "tunnel:mountain",
     "tunnel:mountain2",
@@ -179,7 +159,6 @@ pub const GENERATORS: &[&str] = &[
     "blade:dark:orange",
     "blade:red:tan",
     "blade:red:tan:wedge",
-    "prop:satellite:upright",
     "prop:bar-sign",
     "prop:hung-sign:board",
     "prop:hung-sign:banner",
@@ -434,13 +413,6 @@ const CREAM: Paint = Paint {
     bright: 31,
 };
 
-/// A post's pole: the upper shadow ramp.
-const HULL: Paint = Paint {
-    base: 0,
-    dim: 7,
-    bright: 12,
-};
-
 /// A plain building's walls: the grey ramp.
 const WALL_GREY: Paint = Paint {
     base: 32,
@@ -522,7 +494,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         return letters::mesh(name);
     }
     match name {
-        "post" => Some(post()),
         "wireframe" => Some(wireframe()),
         "building:flat:grey" => Some(flat_building(WALL_GREY)),
         "building:flat:tan" => Some(flat_building(WALL_TAN)),
@@ -540,7 +511,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "town_block:6" => Some(town_block(6)),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
-        "tent:camo" => Some(nature::tent()),
         _ => nature::mesh(name)
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| plants::mesh(name))
@@ -559,14 +529,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| stadium::mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
-}
-
-/// The post as a pole flying a flag, in a unit box.
-fn post() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.45, 0.0, 0.45], [0.55, 0.85, 0.55], HULL);
-    cuboid(&mut mesh, [0.55, 0.65, 0.48], [1.0, 1.0, 0.52], TAIL);
-    mesh
 }
 
 /// Half the thickness of a [`wireframe`] edge, as a share of the unit box.

@@ -101,7 +101,6 @@ id = 0x03DF
 min = [-0.24, 0.0, -1.14]
 max = [0.24, 0.62, 1.14]
 solid = true
-generator = "scenery:ramp:legs:z"
 
 [[prop]]
 id = 0x03E2

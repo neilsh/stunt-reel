@@ -44,7 +44,8 @@ pub enum Kind {
     CallBox,
     /// A thin post under a flat warm triangle with its point down.
     YieldSign,
-    /// A road sign: a shaped plate with a pictogram or word bars on a post, its face looking `+z`.
+    /// A road sign: a shaped plate with a pictogram or word bars on a post, its face looking `+z`
+    /// unless `front` turns it.
     RoadSign,
     /// Two street-name blades at right angles meeting at one post.
     StreetName,
@@ -141,7 +142,8 @@ pub struct Params {
     #[serde(default)]
     pub features: Vec<Feature>,
     /// The side a call box's telephone housing faces; absent means `w`. A highway board's
-    /// lettered face looks this way and a hand's fingers point this way, and both require it.
+    /// lettered face looks this way and a hand's fingers point this way, and both require it. A
+    /// road sign looks this way, `w` or `e`, or `+z` when absent.
     #[serde(default)]
     pub front: Option<Side>,
     /// A road sign's plate shape; required for a road sign and rejected elsewhere.
@@ -251,12 +253,15 @@ impl Recipe for Signboard {
             Kind::Ferry => ferry(bounds, &mut budget, m),
             Kind::CallBox => call_box(bounds, &mut budget, m, p.front.unwrap_or(Side::W)),
             Kind::YieldSign => yield_sign(bounds, &mut budget, m),
-            Kind::RoadSign => road_sign(
+            Kind::RoadSign => turned_road_sign(
                 bounds,
                 &mut budget,
                 m,
-                p.plate.unwrap_or(Plate::Octagon),
-                p.symbol.unwrap_or(Pictogram::Words),
+                (
+                    p.plate.unwrap_or(Plate::Octagon),
+                    p.symbol.unwrap_or(Pictogram::Words),
+                ),
+                p.front,
             ),
             Kind::StreetName => street_name(bounds, &mut budget, m),
             Kind::HighwayBoard => {
@@ -350,10 +355,15 @@ impl Recipe for Signboard {
                     ));
                 }
             },
+            Kind::RoadSign => {
+                if matches!(p.front, Some(Side::N | Side::S)) {
+                    return Err(RecipeError::invalid("front must be w or e for a road sign"));
+                }
+            }
             _ => {
                 if p.front.is_some() {
                     return Err(RecipeError::invalid(
-                        "front is only for a call box, a highway board or a hand",
+                        "front is only for a call box, a highway board, a road sign or a hand",
                     ));
                 }
             }
@@ -920,6 +930,36 @@ fn add_footing(
         colour,
         Look::Flat,
     );
+}
+
+/// [`road_sign`] turned to look `front` (`w` or `e`), or `+z` when absent.
+fn turned_road_sign(
+    bounds: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    (plate, symbol): (Plate, Pictogram),
+    front: Option<Side>,
+) {
+    let Some(side @ (Side::W | Side::E)) = front else {
+        road_sign(bounds, budget, m, plate, symbol);
+        return;
+    };
+    let [width, height, length] = bounds.size();
+    let Ok(local) = Box3::try_new([0.0; 3], [length, height, width]) else {
+        return;
+    };
+    let mut sign = Model::new();
+    road_sign(local, budget, &mut sign, plate, symbol);
+    // A quarter turn about `y`, never a mirror, so faces keep their winding.
+    m.push(sign.warp(|p| {
+        let (u, v, w) = (p[0] / length, p[1] / height, p[2] / width);
+        let (x, z) = if side == Side::E {
+            (w, 1.0 - u)
+        } else {
+            (1.0 - w, u)
+        };
+        bounds.point_at([x, v, z])
+    }));
 }
 
 /// Builds the road sign into `m`: the post behind the plate, the octagonal rim, face and back,
@@ -1864,7 +1904,7 @@ fn highway_board(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, toml_row};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh, toml_row};
     use stunt_core::world::OpenModelMesh;
 
     const SCOREBOARD_ROW: &str = r#"{ kind = "scoreboard", features = ["pennants"] }"#;
@@ -1874,6 +1914,10 @@ mod tests {
     const FERRY_ROW: &str = r#"{ kind = "ferry" }"#;
     const YIELD_ROW: &str = r#"{ kind = "yield_sign" }"#;
     const ROAD_ROW: &str = r#"{ kind = "road_sign", plate = "octagon", symbol = "words" }"#;
+    const ROAD_E_ROW: &str =
+        r#"{ kind = "road_sign", plate = "dome", symbol = "number", front = "e" }"#;
+    const ROAD_W_ROW: &str =
+        r#"{ kind = "road_sign", plate = "dome", symbol = "number", front = "w" }"#;
     const STREET_ROW: &str = r#"{ kind = "street_name" }"#;
     const HIGHWAY_E_ROW: &str = r#"{ kind = "highway_board", front = "e" }"#;
     const HIGHWAY_W_ROW: &str = r#"{ kind = "highway_board", front = "w" }"#;
@@ -1883,6 +1927,18 @@ mod tests {
             size,
             seed: 0,
             budget,
+        }
+    }
+
+    #[test]
+    fn a_turned_road_sign_shows_its_face_on_the_side_it_looks() {
+        let size = [0.07, 0.92, 0.28];
+        for (row, side) in [(ROAD_E_ROW, 1.0), (ROAD_W_ROW, -1.0)] {
+            let mesh = row_mesh::<Signboard>(row, size, 0, 340);
+            let face = corners_in(&mesh, swatch::GREEN);
+            assert!(!face.is_empty(), "{row}");
+            // The far side of the box from its post.
+            assert!(face.iter().all(|p| side * p[0] > 0.0), "{row}: {face:?}");
         }
     }
 
@@ -1897,6 +1953,8 @@ mod tests {
             recipe_case("call-box", r#"{ kind = "call_box", front = "w" }"#),
             recipe_case("call-box", r#"{ kind = "call_box", front = "e" }"#),
             recipe_case("yield-sign", YIELD_ROW),
+            recipe_case("road-sign-west", ROAD_W_ROW),
+            recipe_case("road-sign-east", ROAD_E_ROW),
             recipe_case(
                 "highway-board",
                 r#"{ kind = "highway_board", front = "e" }"#,
@@ -2283,7 +2341,7 @@ mod tests {
             r#"{ kind = "street_name", symbol = "words" }"#,
             r#"{ kind = "road_sign", symbol = "words" }"#,
             r#"{ kind = "road_sign", plate = "octagon" }"#,
-            r#"{ kind = "road_sign", plate = "octagon", symbol = "words", front = "e" }"#,
+            r#"{ kind = "road_sign", plate = "octagon", symbol = "words", front = "n" }"#,
             r#"{ kind = "street_name", front = "w" }"#,
             r#"{ kind = "highway_board", front = "n" }"#,
             r#"{ kind = "highway_board" }"#,
@@ -2311,6 +2369,18 @@ mod tests {
                 HIGHWAY_E_ROW,
                 [0.1f32, 3.0, 4.0],
                 budget(12, 8),
+            ),
+            (
+                "road_sign_east",
+                ROAD_E_ROW,
+                [0.07f32, 0.92, 0.28],
+                budget(34, 12),
+            ),
+            (
+                "road_sign_west",
+                ROAD_W_ROW,
+                [0.07f32, 0.92, 0.28],
+                budget(34, 12),
             ),
             ("road_sign", ROAD_ROW, [1.2, 1.0, 0.25], budget(38, 0)),
             ("street_name", STREET_ROW, [3.0, 3.0, 3.0], budget(30, 0)),

@@ -1,4 +1,9 @@
 [[recipe]]
+id = 0x3F19                    # green wheeled skip (#3460)
+recipe = "bin"
+params = { kind = "dumpster" }
+
+[[recipe]]
 id = 0x3F4A
 recipe = "bin"
 params = { kind = "drum" }

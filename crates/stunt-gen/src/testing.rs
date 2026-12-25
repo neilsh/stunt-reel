@@ -220,6 +220,22 @@ pub(crate) fn corners_in(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> 
         .collect()
 }
 
+/// The corners [`corners_in`] gives, of the round-shaded triangles alone.
+pub(crate) fn smooth_corners_in(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
+    mesh.smooth
+        .iter()
+        .filter_map(|s| {
+            Some((
+                mesh.triangles.get(s.triangle)?,
+                mesh.corner_colours.get(s.triangle)?,
+            ))
+        })
+        .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
+        .filter(|(_, rgb)| **rgb == colour.0)
+        .map(|(corner, _)| *corner)
+        .collect()
+}
+
 /// Each triangle of `mesh` wholly painted `colour`, with its material slot and that slot's
 /// material.
 pub(crate) fn materials_in(
