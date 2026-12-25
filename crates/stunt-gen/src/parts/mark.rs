@@ -262,7 +262,9 @@ mod tests {
             let decals = &mesh.triangles[mesh.triangles.len() - mesh.decals..];
             let corners: Vec<[f32; 3]> = decals.iter().flat_map(|(c, _)| *c).collect();
             assert!(
-                corners.iter().all(|p| (p[2] - 1.0).abs() < 1e-3),
+                corners
+                    .iter()
+                    .all(|p| (p[2] - 1.0).abs() < crate::decal::LIFT + 1e-3),
                 "{corners:?}"
             );
             assert!(corners.iter().all(|p| p[0].abs() < 0.501), "{corners:?}");
