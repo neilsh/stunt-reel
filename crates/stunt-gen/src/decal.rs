@@ -60,7 +60,7 @@ impl Model {
         ring: &[[f32; 2]],
         colour: impl Into<[u8; 3]>,
     ) -> bool {
-        self.lay(budget, frame, reach, ring, colour.into(), None)
+        self.lay(budget, frame, reach, ring, colour.into(), None, true)
     }
 
     /// [`Self::try_decal`] with `look` in place of the face's own, such as a window lit at night.
@@ -73,16 +73,27 @@ impl Model {
         colour: Colour,
         look: Look,
     ) -> bool {
-        self.lay(budget, frame, reach, ring, colour.0, Some(look))
+        self.lay(budget, frame, reach, ring, colour.0, Some(look), true)
     }
 
-    /// Whether [`Self::try_decal`] would find a face for `ring`, so that a recipe whose face was
-    /// dropped for budget can leave the mark off.
-    #[must_use]
-    pub(crate) fn takes_decal(&self, frame: &FaceFrame, reach: f32, ring: &[[f32; 2]]) -> bool {
-        !self.hits(frame, reach, ring).is_empty()
+    /// [`Self::try_decal`] for a recipe whose face may have been dropped for budget: a ring that
+    /// touches no face asserts only when the face is `required`.
+    pub(crate) fn try_decal_on_any(
+        &mut self,
+        budget: &mut Budget,
+        frame: &FaceFrame,
+        reach: f32,
+        ring: &[[f32; 2]],
+        colour: Colour,
+        required: bool,
+    ) -> bool {
+        self.lay(budget, frame, reach, ring, colour.0, None, required)
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one decal's place, colour and whether its face must be there"
+    )]
     fn lay(
         &mut self,
         budget: &mut Budget,
@@ -91,10 +102,11 @@ impl Model {
         ring: &[[f32; 2]],
         rgb: [u8; 3],
         look: Option<Look>,
+        required: bool,
     ) -> bool {
         let hits = self.hits(frame, reach, ring);
         let Some(joint) = hits.first().map(|h| h.joint) else {
-            debug_assert!(false, "a decal touches no face: {frame:?} {ring:?}");
+            debug_assert!(!required, "a decal touches no face: {frame:?} {ring:?}");
             return false;
         };
         if hits.iter().any(|h| h.joint != joint) {
@@ -160,6 +172,9 @@ impl Model {
         let ring = counter_clockwise(ring);
         // The area of one unit of the frame's `(s, t)` plane, in square metres.
         let unit_area = det.max(0.0).sqrt();
+        // The ring's corners bound what a face must reach to overlap it.
+        let [low, high] = [f32::min, f32::max]
+            .map(|pick| [0, 1].map(|k| ring.iter().map(|p| p[k]).reduce(pick).unwrap_or(0.0)));
         let mut hits = Vec::new();
         for (at, shaded) in self.solids.iter().enumerate() {
             if shaded.decal.is_some() {
@@ -171,6 +186,11 @@ impl Model {
                 .position(|span| span.solid_range.contains(&at));
             for (k, face) in shaded.solid.faces.iter().enumerate() {
                 let corners = shaded.solid.corners(*face);
+                // Most faces lie wholly beyond `reach`: leave them before any more work.
+                let off = corners.map(|p| dot([0, 1, 2].map(|a| p[a] - frame.o[a]), normal));
+                if off.iter().all(|&d| d > reach) || off.iter().all(|&d| d < -reach) {
+                    continue;
+                }
                 let n = unit(facet(corners));
                 let along = dot(n, normal);
                 if along <= FACING || det <= 0.0 {
@@ -182,6 +202,11 @@ impl Model {
                     let (du, dv) = (dot(d, frame.u), dot(d, frame.v));
                     [(du * vv - dv * uv) / det, (dv * uu - du * uv) / det]
                 });
+                if [0, 1].iter().any(|&k| {
+                    flat.iter().all(|p| p[k] < low[k]) || flat.iter().all(|p| p[k] > high[k])
+                }) {
+                    continue;
+                }
                 let mut poly = clip_convex(ring.clone(), &counter_clockwise(&flat));
                 // How far along the normal the face lies over a point of the frame.
                 let depth = |[s, t]: [f32; 2]| (offset - dot(n, frame.point_at(s, t))) / along;
@@ -347,6 +372,8 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
     let base = mesh.triangles.len();
     let joints: Vec<MeshJoint> = mesh.joints.clone();
     let mut under = Vec::new();
+    // Each base face's direction, found once for all the decals.
+    let facing: Vec<[f32; 3]> = mesh.triangles.iter().map(|t| unit(facet(t.0))).collect();
     // The decals that stay still first, then each turning part's together.
     let parts = core::iter::once(None).chain((0..joints.len()).map(Some));
     for part in parts {
@@ -365,7 +392,7 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
                 mesh,
             );
             for triangle in first..mesh.triangles.len() {
-                shade_as_under(mesh, base, triangle, shaded.look, &mut under);
+                shade_as_under(mesh, &facing, triangle, shaded.look, &mut under);
             }
         }
         if let Some(joint) = part.and_then(|j| joints.get(j))
@@ -387,7 +414,7 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
 /// those in `under`.
 fn shade_as_under(
     mesh: &mut OpenModelMesh,
-    base: usize,
+    facing: &[[f32; 3]],
     at: usize,
     look: Look,
     under: &mut Vec<usize>,
@@ -405,12 +432,11 @@ fn shade_as_under(
     let drop = dominant(normal);
     let flat = |t: [[f32; 3]; 3]| t.map(|p| [p[(drop + 1) % 3], p[(drop + 2) % 3]]);
     let own = counter_clockwise(&flat(corners));
-    let beneath: Vec<usize> = (0..base)
+    let beneath: Vec<usize> = (0..facing.len())
         .filter(|&i| {
-            let Some(&(t, _)) = mesh.triangles.get(i) else {
+            let (Some(&(t, _)), Some(&n)) = (mesh.triangles.get(i), facing.get(i)) else {
                 return false;
             };
-            let n = unit(facet(t));
             dot(n, normal) > 0.999
                 && corners
                     .iter()

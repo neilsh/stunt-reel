@@ -501,12 +501,9 @@ fn paint_z(
     let pieces = Profile::poly(&ring).and_then(|p| p.triangle_points());
     debug_assert!(pieces.is_ok(), "a mark's outline: {outline:?}");
     for piece in pieces.into_iter().flatten() {
-        if m.takes_decal(&frame, 0.002, &piece) {
-            m.try_decal(budget, &frame, 0.002, &piece, colour);
-        } else {
-            // Its face was dropped for budget; with plenty to spare the mark is misplaced.
-            debug_assert!(budget.left() < SPARE, "no face under a mark: {outline:?}");
-        }
+        // Its face may be dropped for budget; with plenty to spare the mark is misplaced.
+        let required = budget.left() >= SPARE;
+        m.try_decal_on_any(budget, &frame, 0.002, &piece, colour, required);
     }
 }
 
