@@ -44,7 +44,7 @@ use stunt_render::{
 
 /// Every look: the parity look snaps its vertices to Mode 13h pixels, the viewer looks leave
 /// them where they project, and a tie must hold either way.
-const LOOKS: [Look; 3] = [Look::Mode13h, Look::Modern, Look::Diagnostic];
+pub(crate) const LOOKS: [Look; 3] = [Look::Mode13h, Look::Modern, Look::Diagnostic];
 
 /// Distances (metres) the eye stands from the probed surface: about 10 m, and about 2 km.
 pub(crate) const RANGES: [(&str, f32); 2] = [("near", 10.0), ("far", 2000.0)];

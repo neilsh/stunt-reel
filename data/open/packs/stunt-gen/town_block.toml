@@ -1,0 +1,200 @@
+# Town blocks (#3457): `quilt` tiles of touching flat-roofed blocks round open courts, and `sparse`
+# scattered houses and trees. A far row carries its near row's params and seed.
+
+[[recipe]]
+id = 0x02C8
+recipe = "town_block"
+seed = 0
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02C9
+recipe = "town_block"
+seed = 0
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02CA
+recipe = "town_block"
+seed = 1
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02CB
+recipe = "town_block"
+seed = 1
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02CC
+recipe = "town_block"
+seed = 5
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02CD
+recipe = "town_block"
+seed = 5
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02D0
+recipe = "town_block"
+seed = 3
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02D1
+recipe = "town_block"
+seed = 3
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02D2
+recipe = "town_block"
+seed = 6
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02D3
+recipe = "town_block"
+seed = 6
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02D7
+recipe = "town_block"
+seed = 3
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02D8
+recipe = "town_block"
+seed = 3
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02D9
+recipe = "town_block"
+seed = 2
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02DA
+recipe = "town_block"
+seed = 2
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02DB
+recipe = "town_block"
+seed = 4
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02DC
+recipe = "town_block"
+seed = 4
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02DD
+recipe = "town_block"
+seed = 4
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02DE
+recipe = "town_block"
+seed = 4
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02DF
+recipe = "town_block"
+seed = 7
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02E0
+recipe = "town_block"
+seed = 7
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02E1
+recipe = "town_block"
+seed = 0
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02E2
+recipe = "town_block"
+seed = 0
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02E3
+recipe = "town_block"
+seed = 1
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02E4
+recipe = "town_block"
+seed = 1
+params = { kind = "quilt", density = "close" }
+
+[[recipe]]
+id = 0x02E5
+recipe = "town_block"
+seed = 5
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x02E6
+recipe = "town_block"
+seed = 5
+params = { kind = "quilt", density = "open" }
+
+[[recipe]]
+id = 0x0669
+recipe = "town_block"
+seed = 0
+params = { kind = "sparse", density = "open" }
+
+[[recipe]]
+id = 0x066A
+recipe = "town_block"
+seed = 1
+params = { kind = "sparse", density = "open", features = ["road"] }
+
+[[recipe]]
+id = 0x066B
+recipe = "town_block"
+seed = 2
+params = { kind = "sparse", density = "open" }
+
+[[recipe]]
+id = 0x066C
+recipe = "town_block"
+seed = 3
+params = { kind = "sparse", density = "close" }
+
+[[recipe]]
+id = 0x066D
+recipe = "town_block"
+seed = 4
+params = { kind = "sparse", density = "close" }
+
+[[recipe]]
+id = 0x066E
+recipe = "town_block"
+seed = 5
+params = { kind = "sparse", density = "open" }
+
+[[recipe]]
+id = 0x066F
+recipe = "town_block"
+seed = 6
+params = { kind = "sparse", density = "open", features = ["diagonal"] }
