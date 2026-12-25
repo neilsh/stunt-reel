@@ -954,6 +954,29 @@ mod tests {
         colours
     }
 
+    /// The black triangles of each gun-bearing row in desert paint: its muzzle collar, roof gun or
+    /// casemate barrels among them, so a gun that stops drawing changes the count. The other
+    /// anti-aircraft rows' barrels have their own tests.
+    const GUN_BLACK: &[(&str, usize)] = &[
+        ("3E05", 44),
+        ("3E0B", 132),
+        ("3E13", 114),
+        ("3E1F", 50),
+        ("3E28", 440),
+        ("3E29", 484),
+        ("3E2B", 22),
+        ("3E33", 440),
+        ("3E34", 368),
+        ("3E35", 44),
+        ("3E3B", 528),
+        ("3E40", 324),
+        ("3E4B", 528),
+        ("3E4D", 144),
+        ("3E4E", 44),
+        ("3E51", 336),
+        ("3E52", 528),
+    ];
+
     #[test]
     fn every_armoured_row_keeps_its_marks_gun_and_missile_at_its_own_budget() {
         for &(id, row, size, (tris, placed)) in ARMOUR_ROWS {
@@ -972,23 +995,17 @@ mod tests {
                     assert!(drawn.contains(&colour.0), "{id} lacks its missile");
                 }
             }
-            // The black muzzle collar ends every long barrel; desert paint keeps black to it.
-            if matches!(
-                params.kind,
-                Kind::Tank
-                    | Kind::Turret
-                    | Kind::SpGun
-                    | Kind::TowedGun
-                    | Kind::Cannon
-                    | Kind::EmplacedGun
-            ) {
+            if let Some(&(_, black)) = GUN_BLACK.iter().find(|(gun, _)| *gun == id) {
                 let mut plain = params;
                 (plain.paint, plain.trim) = (Paint::Desert, None);
-                let gun = mesh_of(&plain, size, budget(tris, placed), FitMode::Exact);
-                assert!(
-                    colours_of(&gun, false).contains(&swatch::BLACK.0),
-                    "{id} lacks its gun"
-                );
+                let mesh = mesh_of(&plain, size, budget(tris, placed), FitMode::Exact);
+                let drawn = mesh
+                    .corner_colours
+                    .iter()
+                    .take(mesh.triangles.len() - mesh.decals)
+                    .filter(|corners| corners[0] == swatch::BLACK.0)
+                    .count();
+                assert_eq!(drawn, black, "{id} lacks part of its gun");
             }
         }
     }
