@@ -923,3 +923,61 @@ fn an_engine_set_into_a_wing_gets_no_pylon() {
         "an engine set into a wing still gets a pylon"
     );
 }
+
+#[test]
+fn cabane_struts_span_from_the_fuselage_to_the_upper_wing_on_0x7f37() {
+    let all = rows();
+    let r = row(&all, 0x7F37);
+    let placed = place(&r.spec);
+    let f = placed.fuselage.expect("0x7F37: no fuselage");
+    assert!(placed.struts, "0x7F37: struts are off");
+    let fuselage_top = f.y + f.half_height;
+    let wing = placed
+        .wings
+        .iter()
+        .max_by(|a, b| a.y.total_cmp(&b.y))
+        .expect("0x7F37: no wing");
+    assert!(
+        wing.y > fuselage_top,
+        "0x7F37: the upper wing at {} does not clear the fuselage top at {fuselage_top}",
+        wing.y
+    );
+    let b = Box3::from_size(r.size()).expect("a box");
+    let mesh = surfaces::struts_model(&placed, b).finish_with(r.size(), FitMode::Exact);
+    let top_y = b.point_at([0.5, fuselage_top, 0.5])[1];
+    let wing_y = b.point_at([0.5, wing.y, 0.5])[1];
+    let half_width = f.half_width * r.size()[0];
+    let chord_mid_z = b.point_at([0.5, 0.0, wing.z - 0.5 * wing.chord[0]])[2];
+    // One entry per strut corner column inside the fuselage's half-width, holding
+    // the lowest and highest vertices sharing that (x, z).
+    let mut columns: Vec<([f32; 2], (f32, f32))> = Vec::new();
+    for p in mesh
+        .triangles
+        .iter()
+        .flat_map(|(tri, _)| tri.iter().copied())
+        .filter(|p| p[0].abs() < half_width)
+    {
+        if let Some((_, span)) = columns
+            .iter_mut()
+            .find(|(xz, _)| (xz[0] - p[0]).abs() <= 1e-4 && (xz[1] - p[2]).abs() <= 1e-4)
+        {
+            span.0 = span.0.min(p[1]);
+            span.1 = span.1.max(p[1]);
+        } else {
+            columns.push(([p[0], p[2]], (p[1], p[1])));
+        }
+    }
+    // A cabane column starts below the fuselage top and ends above the wing's
+    // lower face, so it reaches into both with no gap.
+    let mut found = [[false; 2]; 2];
+    for ([x, z], (lo, hi)) in &columns {
+        if *lo < top_y && *hi > wing_y {
+            found[usize::from(*x > 0.0)][usize::from(*z > chord_mid_z)] = true;
+        }
+    }
+    assert!(
+        found.iter().all(|side| side.iter().all(|&hit| hit)),
+        "0x7F37: no cabane strut spans from the fuselage to the upper wing \
+         on a side and chord half: {found:?}"
+    );
+}

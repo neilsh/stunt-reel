@@ -7,7 +7,7 @@ keep_orientation = true
 [[recipe]]
 id = 0x7F02
 recipe = "plane"
-params = { gear = "tricycle", fuselage = { z = [0.0, 1.0], y = 0.4, half_width = 0.06, half_height = 0.14, profile = "slim", nose = "point", paint = "white" }, canopy = { kind = "bubble", along = [0.62, 0.82] }, wings = [{ mount = -0.2857, along = 0.66, span = 1.0, chord = [0.4, 0.12], sweep = 0.38, dihedral = 0.0, paint = "white" }], tail = { kind = "conventional", fin_height = 0.6, fin_chord = 0.24, tailplane_span = 0.42, tailplane_chord = 0.17, paint = "red" }, markings = { code = "Q-FU-417", code_paint = "black", panel_lines = "jet", anti_glare = "olive", insignia = { kind = "star", colours = ["blue", "white"] } } }
+params = { gear = "tricycle", fuselage = { z = [0.0, 1.0], y = 0.4, half_width = 0.06, half_height = 0.14, profile = "slim", nose = "point", paint = "white" }, canopy = { kind = "bubble", along = [0.62, 0.82] }, wings = [{ mount = -0.2857, along = 0.7, span = 1.0, chord = [0.28, 0.1], sweep = 0.44, dihedral = 0.0, paint = "white" }], tail = { kind = "conventional", fin_height = 0.6, fin_chord = 0.24, tailplane_span = 0.42, tailplane_chord = 0.17, paint = "red" }, markings = { code = "Q-FU-417", code_paint = "black", panel_lines = "jet", anti_glare = "olive", insignia = { kind = "star", colours = ["blue", "white"] } } }
 
 [[recipe]]
 id = 0x7F06
@@ -17,7 +17,7 @@ params = { gear = "taildragger", fuselage = { z = [0.0, 1.0], y = 0.45, half_wid
 [[recipe]]
 id = 0x7F17
 recipe = "plane"
-params = { gear = "tricycle", fuselage = { z = [0.0, 1.0], y = 0.4, half_width = 0.09, half_height = 0.14, profile = "slim", nose = "point", paint = "white" }, canopy = { kind = "bubble", along = [0.62, 0.82] }, wings = [{ mount = -0.2857, along = 0.64, span = 1.0, chord = [0.4, 0.1], sweep = 0.32, dihedral = 0.0, paint = "white" }], tail = { kind = "twin", fin_height = 0.6, fin_chord = 0.24, fin_spread = 0.24, tailplane_span = 0.55, tailplane_chord = 0.17, paint = "grey" }, markings = { panel_lines = "jet", insignia = { kind = "star", colours = ["blue", "white"] } } }
+params = { gear = "tricycle", fuselage = { z = [0.0, 1.0], y = 0.4, half_width = 0.09, half_height = 0.14, profile = "slim", nose = "point", paint = "white" }, canopy = { kind = "bubble", along = [0.62, 0.82] }, wings = [{ mount = -0.2857, along = 0.64, span = 1.0, chord = [0.4, 0.1], sweep = 0.32, dihedral = 0.0, paint = "white" }], tail = { kind = "twin", fin_height = 0.6, fin_chord = 0.24, fin_spread = 0.12, tailplane_span = 0.55, tailplane_chord = 0.17, paint = "grey" }, markings = { panel_lines = "jet", insignia = { kind = "star", colours = ["blue", "white"] } } }
 
 [[recipe]]
 id = 0x7F1F

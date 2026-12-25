@@ -313,7 +313,8 @@ pub(super) fn tail_models(placed: &Placed, b: Box3) -> Vec<Model> {
     models
 }
 
-/// A pair of struts between each adjacent pair of stacked wings, as today.
+/// A pair of struts between each adjacent pair of stacked wings, as today, plus cabane
+/// struts from the fuselage to any wing it clears when the plane carries struts.
 #[must_use]
 pub(super) fn struts_model(placed: &Placed, b: Box3) -> Model {
     let mut m = Model::new();
@@ -335,6 +336,33 @@ pub(super) fn struts_model(placed: &Placed, b: Box3) -> Model {
                 paint(Ramp::Black),
                 Look::Flat,
             ));
+        }
+    }
+    // Cabane struts join the fuselage to a wing whose lower face clears its top, so
+    // that wing does not float: from the fuselage centreline, inside it, up into the
+    // wing's slab, two on each side of the centreline near the front and rear chord.
+    if placed.struts
+        && let Some(f) = placed.fuselage
+    {
+        let fuselage_top = f.y + f.half_height;
+        let x_offset = 0.5 * f.half_width;
+        for wing in &placed.wings {
+            if wing.y <= fuselage_top {
+                continue;
+            }
+            for side in [-1.0f32, 1.0] {
+                let x = 0.5 + side * x_offset;
+                for share in [0.25f32, 0.75] {
+                    let z = wing.z - share * wing.chord[0];
+                    m.push(box_model(
+                        b,
+                        [x - 0.005, f.y, z - 0.005],
+                        [x + 0.005, wing.y + 0.005, z + 0.005],
+                        paint(Ramp::Black),
+                        Look::Flat,
+                    ));
+                }
+            }
         }
     }
     m
