@@ -953,8 +953,17 @@ fn tunnel_flank(b: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     clippy::indexing_slicing,
     reason = "a palette index is one of 256 table entries"
 )]
+/// The colour a legacy palette paint drew as: the modern look's recolouring of the game's
+/// scene palette, which differs from recolouring [`MODE_13H_PALETTE`] for near greys.
 const fn idx_colour(index: u8) -> Colour {
-    let (r, g, b) = MODE_13H_PALETTE[index as usize];
+    let (r, g, b) = match index {
+        // The pad's dark core and its cream cables, as their faces drew.
+        0 => (66, 76, 90),
+        32 => (206, 217, 234),
+        144 => (166, 176, 197),
+        224 => (74, 144, 203),
+        _ => MODE_13H_PALETTE[index as usize],
+    };
     Colour::rgb(r, g, b)
 }
 

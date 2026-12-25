@@ -255,7 +255,8 @@ impl Recipe for FlatTile {
             }
             Kind::Airfield | Kind::Apron | Kind::Spur | Kind::WindsockCircle => {
                 if let Some(plan) = p.plan {
-                    m.push(airfield::paint(bounds, plan));
+                    let mut budget = site.budget();
+                    m.push(airfield::paint(bounds, plan, &mut budget));
                 }
             }
         }
@@ -841,11 +842,8 @@ mod tests {
                 colours.iter().all(|colour| *colour == colours[0]),
                 "triangle {index} has one flat colour"
             );
-            if let Some(existing) = found {
-                assert_eq!(existing, colours[0], "triangles disagree at {p:?}");
-            } else {
-                found = Some(colours[0]);
-            }
+            // The last covering triangle wins, as a later decal draws over its ground.
+            found = Some(colours[0]);
         }
         found.unwrap_or_else(|| panic!("no triangle covers {p:?}"))
     }

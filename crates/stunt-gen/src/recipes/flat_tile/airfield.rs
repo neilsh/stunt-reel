@@ -4,11 +4,11 @@
 //!
 //! The runway and designator layouts are the legacy canvas rectangles in 48ths of a side,
 //! laid on the box through [`plan::square`], which turns a square a quarter onto a box
-//! longer in `z` exactly as the legacy fit did. The stands layout is the legacy apron's
-//! own metre grid on its 48 by 80 box, laid out as side-by-side rectangles: a filled
-//! canvas cut by every joint and marking drew over the 200-triangle floor, so the slab
-//! joints are fewer than the legacy draw's (three along `z`, the verticals only across the stand zones)
-//! and the lead-in lines, stop bars, stand dividers and service road keep their places.
+//! longer in `z` exactly as the legacy fit did.
+//! Every flat painted mark (centre dashes, threshold bars, slab joints, lines, tees and the
+//! windsock ring) is a decal on the plain ground under it, laid after that ground is marked,
+//! so the ground is never cut around a mark.
+//! Designator glyphs on bare ground have no face under them and stay ordinary faces.
 
 use serde::Deserialize;
 use stunt_core::contracts::MODE_13H_PALETTE;
@@ -24,8 +24,27 @@ use crate::prelude::*;
     clippy::indexing_slicing,
     reason = "a palette index is one of 256 table entries"
 )]
+/// The colour a legacy palette paint drew as: the modern look's recolouring of the game's
+/// scene palette, which differs from recolouring [`MODE_13H_PALETTE`] for near greys.
 const fn paint_idx(index: u8) -> Colour {
-    let (r, g, b) = MODE_13H_PALETTE[index as usize];
+    let (r, g, b) = match index {
+        22 => (126, 38, 40),
+        38 => (91, 101, 115),
+        39 => (98, 108, 122),
+        43 => (121, 131, 146),
+        45 => (132, 143, 158),
+        46 => (136, 147, 162),
+        48 => (148, 159, 175),
+        52 => (171, 182, 198),
+        63 => (233, 245, 255),
+        80 => (166, 126, 91),
+        84 => (188, 147, 111),
+        153 => (82, 86, 103),
+        177 => (84, 115, 50),
+        178 => (90, 122, 57),
+        194 => (61, 90, 24),
+        _ => MODE_13H_PALETTE[index as usize],
+    };
     Colour::rgb(r, g, b)
 }
 
@@ -936,29 +955,142 @@ const STAND_L: f32 = 80.0;
 const SLAB: Colour = paint_idx(46);
 const JOINT: Colour = paint_idx(43);
 
-/// Breaks of the stands partition across `x`, in metres from the box's low corner: the
-/// stand dividers, the lead-in lines, the stop bars' ends and the slab joints.
-const STAND_X: [f32; 22] = [
-    0.0, 0.3, 7.9, 8.1, 9.5, 11.7, 12.3, 14.5, 15.9, 16.1, 23.7, 24.3, 31.9, 32.1, 33.5, 35.7,
-    36.3, 38.5, 39.9, 40.1, 47.7, 48.0,
-];
-/// Breaks of the stands partition along `z`, in the same metres: where the lead-ins and
-/// dividers start and stop, the stop bars, the service road's lines and the slab joints.
-const STAND_Z: [f32; 18] = [
-    0.0, 1.0, 15.9, 16.1, 31.5, 32.5, 35.7, 36.3, 39.9, 40.1, 43.7, 44.3, 47.5, 48.5, 63.9, 64.1,
-    79.0, 80.0,
-];
+/// How far a mark's frame plane may lie from the face under it, in metres.
+const DECAL_REACH: f32 = 0.01;
 
-/// Paints the airfield layout `plan` on `bounds`.
-pub(super) fn paint(bounds: Box3, plan: Plan) -> Model {
+/// A painted mark in 48ths of a side, with the piece that painted it: a later ground piece
+/// over the same ground hides the part of the mark under it.
+#[derive(Clone, Copy)]
+struct Mark {
+    piece: usize,
+    rect: [f32; 4],
+    colour: Colour,
+}
+
+/// The frame of `bounds`' top face, its normal pointing up.
+fn top_frame(bounds: Box3) -> FaceFrame {
+    let (min, max) = (bounds.min(), bounds.max());
+    FaceFrame {
+        o: [min[0], min[1], max[2]],
+        u: [max[0] - min[0], 0.0, 0.0],
+        v: [0.0, 0.0, -(max[2] - min[2])],
+    }
+}
+
+/// Lays the convex ring `pts`, in box `[x, z]` metres, on `model` as a decal of `colour`.
+fn lay_decal(
+    model: &mut Model,
+    budget: &mut Budget,
+    bounds: Box3,
+    pts: &[[f32; 2]],
+    colour: Colour,
+) {
+    let (min, max) = (bounds.min(), bounds.max());
+    let [sx, sz] = [max[0] - min[0], max[2] - min[2]];
+    if sx <= 0.0 || sz <= 0.0 {
+        return;
+    }
+    let frame = top_frame(bounds);
+    let ring: Vec<[f32; 2]> = pts
+        .iter()
+        .map(|&[x, z]| [(x - min[0]) / sx, (max[2] - z) / sz])
+        .collect();
+    model.try_decal(budget, &frame, DECAL_REACH, &ring, colour.0);
+}
+
+/// Lays the rectangle `[x0, z0, x1, z1]` in metres from `bounds`' low corner as a decal.
+fn lay_rect_m(
+    model: &mut Model,
+    budget: &mut Budget,
+    bounds: Box3,
+    [x0, z0, x1, z1]: [f32; 4],
+    colour: Colour,
+) {
+    let min = bounds.min();
+    lay_decal(
+        model,
+        budget,
+        bounds,
+        &[
+            [min[0] + x0, min[2] + z0],
+            [min[0] + x1, min[2] + z0],
+            [min[0] + x1, min[2] + z1],
+            [min[0] + x0, min[2] + z1],
+        ],
+        colour,
+    );
+}
+
+/// Lays the rectangle `[x0, z0, x1, z1]` in 48ths as a decal.
+fn lay_rect48(
+    model: &mut Model,
+    budget: &mut Budget,
+    bounds: Box3,
+    rect: [f32; 4],
+    colour: Colour,
+) {
+    let [x0, z0, x1, z1] = rect;
+    lay_decal(
+        model,
+        budget,
+        bounds,
+        &[
+            at48(bounds, x0, z0),
+            at48(bounds, x1, z0),
+            at48(bounds, x1, z1),
+            at48(bounds, x0, z1),
+        ],
+        colour,
+    );
+}
+
+/// `rect` with `cut` taken out of it, as up to four rectangles (48ths).
+fn subtract(rect: [f32; 4], cut: [f32; 4]) -> Vec<[f32; 4]> {
+    let [x0, z0, x1, z1] = rect;
+    let [cx0, cz0, cx1, cz1] = cut;
+    let (ix0, iz0, ix1, iz1) = (x0.max(cx0), z0.max(cz0), x1.min(cx1), z1.min(cz1));
+    if ix0 >= ix1 || iz0 >= iz1 {
+        return vec![rect];
+    }
+    [
+        [x0, z0, ix0, z1],
+        [ix1, z0, x1, z1],
+        [ix0, z0, ix1, iz0],
+        [ix0, iz1, ix1, z1],
+    ]
+    .into_iter()
+    .filter(|&[a, b, c, d]| a < c && b < d)
+    .collect()
+}
+
+/// `marks` cut back by every ground rectangle painted after them, piece by piece.
+fn cut_back(marks: Vec<Mark>, grounds: &[([f32; 4], usize)]) -> Vec<Mark> {
+    let mut cut: Vec<Mark> = Vec::new();
+    for mark in marks {
+        let mut rects_left = vec![mark.rect];
+        for &(ground, ground_piece) in grounds {
+            if ground_piece > mark.piece {
+                rects_left = rects_left
+                    .iter()
+                    .flat_map(|&rect| subtract(rect, ground))
+                    .collect();
+            }
+        }
+        cut.extend(rects_left.into_iter().map(|rect| Mark { rect, ..mark }));
+    }
+    cut
+}
+
+/// Paints the airfield layout `plan` on `bounds`, spending decals from `budget`.
+pub(super) fn paint(bounds: Box3, plan: Plan, budget: &mut Budget) -> Model {
     match plan {
-        Plan::Stands => stands(bounds),
-        Plan::Tiedown => tiedown(bounds),
-        Plan::Windsock => windsock(bounds),
-        Plan::Spur35Minus => spur(bounds, 35, -1.0, SPUR35_BASE),
-        Plan::Spur20Plus => spur(bounds, 20, 1.0, SPUR20_BASE),
-        Plan::YardLines => yard_lines(bounds),
-        plan => layout(bounds, plan_pieces(plan)),
+        Plan::Stands => stands(bounds, budget),
+        Plan::Tiedown => tiedown(bounds, budget),
+        Plan::Windsock => windsock(bounds, budget),
+        Plan::Spur35Minus => spur(bounds, 35, -1.0, SPUR35_BASE, budget),
+        Plan::Spur20Plus => spur(bounds, 20, 1.0, SPUR20_BASE, budget),
+        Plan::YardLines => yard_lines(bounds, budget),
+        plan => layout(bounds, plan_pieces(plan), budget),
     }
 }
 
@@ -1042,77 +1174,62 @@ fn extent(values: impl Iterator<Item = f32>) -> Option<(f32, f32)> {
     (low < high).then_some((low, high))
 }
 
-/// The colour of the stands apron at box point `[x, z]` in metres from its low corner,
-/// markings over joints over slab, as the legacy `stands` apron overpainted them.
-fn stands_colour([x, z]: [f32; 2]) -> Colour {
-    for centre in [12.0, 36.0] {
-        let lead =
-            (x - centre).abs() <= 0.3 && ((1.0..=32.0).contains(&z) || (48.0..=79.0).contains(&z));
-        let stop = (centre - 2.5..=centre + 2.5).contains(&x)
-            && ((31.5..=32.5).contains(&z) || (47.5..=48.5).contains(&z));
-        if lead || stop {
-            return YELLOW;
-        }
-    }
-    if (35.7..=36.3).contains(&z) || (43.7..=44.3).contains(&z) {
-        return MARKING;
-    }
-    let divider = x <= 0.3 || (23.7..=24.3).contains(&x) || x >= 47.7;
-    if divider && ((1.0..=32.0).contains(&z) || (48.0..=79.0).contains(&z)) {
-        return MARKING;
-    }
-    if [16.0, 40.0, 64.0].iter().any(|&j| (z - j).abs() <= 0.1) {
-        return JOINT;
-    }
-    let in_stand = (1.0..=32.0).contains(&z) || (48.0..=79.0).contains(&z);
-    if in_stand
-        && [8.0, 16.0, 24.0, 32.0, 40.0]
-            .iter()
-            .any(|&j| (x - j).abs() <= 0.1)
-    {
-        return JOINT;
-    }
-    SLAB
-}
-
-/// Paints [`Plan::Stands`] as side-by-side rectangles: the partition of [`STAND_X`] by
-/// [`STAND_Z`], runs of one colour joined along `x` and then down `z`, so no rectangle lies
-/// on another and no filled canvas is cut.
-fn stands(bounds: Box3) -> Model {
-    let mut paving = Paving::new(bounds);
+/// Paints [`Plan::Stands`]: one slab rectangle marked as tarmac, then its slab joints,
+/// service road lines and stand dividers, then the lead-in lines and stop bars, each later
+/// mark drawing over the ones before it, in the places the legacy apron painted them.
+fn stands(bounds: Box3, budget: &mut Budget) -> Model {
     let at = |x: f32, z: f32| super::at(bounds, x / STAND_W, z / STAND_L);
-    let mut quad = |x0: f32, x1: f32, z0: f32, z1: f32, c: Colour| {
-        paving.quad([at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)], c);
-    };
-    // The runs still growing down `z`: `x0`, `x1`, where each began and its colour.
-    let mut open: Vec<(f32, f32, f32, Colour)> = Vec::new();
-    for rows in STAND_Z.windows(2) {
-        let &[z0, z1] = rows else { continue };
-        let zc = f32::midpoint(z0, z1);
-        let mut runs: Vec<(f32, f32, f32, Colour)> = Vec::new();
-        for cols in STAND_X.windows(2) {
-            let &[x0, x1] = cols else { continue };
-            let colour = stands_colour([f32::midpoint(x0, x1), zc]);
-            match runs.last_mut() {
-                Some(run) if run.3 == colour => run.1 = x1,
-                _ => runs.push((x0, x1, z0, colour)),
-            }
-        }
-        for &(x0, x1, from, c) in &open {
-            match runs.iter_mut().find(|r| {
-                r.0.to_bits() == x0.to_bits() && r.1.to_bits() == x1.to_bits() && r.3 == c
-            }) {
-                Some(run) => run.2 = from,
-                None => quad(x0, x1, from, z0, c),
-            }
-        }
-        open = runs;
-    }
-    for (x0, x1, from, c) in open {
-        quad(x0, x1, from, STAND_L, c);
-    }
+    let mut paving = Paving::new(bounds);
+    paving.quad(
+        [
+            at(0.0, 0.0),
+            at(STAND_W, 0.0),
+            at(STAND_W, STAND_L),
+            at(0.0, STAND_L),
+        ],
+        SLAB,
+    );
     let mut model = paving.into_model();
     model.ground(GroundKind::Tarmac, |c| c == SLAB.0 || c == JOINT.0);
+    let mut mark = |rect: [f32; 4], colour: Colour| {
+        let [x0, z0, x1, z1] = rect;
+        lay_decal(
+            &mut model,
+            budget,
+            bounds,
+            &[at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)],
+            colour,
+        );
+    };
+    // Slab joints: 8 m across the stand zones, and at z = 16, 40 and 64 across the apron.
+    for j in [16.0, 40.0, 64.0] {
+        mark([0.0, j - 0.1, STAND_W, j + 0.1], JOINT);
+    }
+    // The stand zones run to the stop bars' far edges, as the old partition's cells did:
+    // the rows through the stop bars (midpoint z = 32 and 48) held joints and dividers.
+    for zone in [(1.0, 32.5), (47.5, 79.0)] {
+        for j in [8.0, 16.0, 24.0, 32.0, 40.0] {
+            mark([j - 0.1, zone.0, j + 0.1, zone.1], JOINT);
+        }
+    }
+    // The service road's lines, then the stand dividers at the edges and the middle.
+    for j in [36.0, 44.0] {
+        mark([0.0, j - 0.3, STAND_W, j + 0.3], MARKING);
+    }
+    for zone in [(1.0, 32.5), (47.5, 79.0)] {
+        for divider in [(0.0, 0.3), (23.7, 24.3), (47.7, STAND_W)] {
+            mark([divider.0, zone.0, divider.1, zone.1], MARKING);
+        }
+    }
+    // The yellow lead-in lines and stop bars at each stand centre.
+    for centre in [12.0, 36.0] {
+        for zone in [(1.0, 32.0), (48.0, 79.0)] {
+            mark([centre - 0.3, zone.0, centre + 0.3, zone.1], YELLOW);
+        }
+        for j in [32.0, 48.0] {
+            mark([centre - 2.5, j - 0.5, centre + 2.5, j + 0.5], YELLOW);
+        }
+    }
     model
 }
 
@@ -1125,9 +1242,10 @@ fn rect_only(pieces: &[Piece]) -> bool {
 }
 
 /// Paints a named airfield layout: the partition when it is rectangles only, else the
-/// layered canvas, as the legacy compound painted its pieces in order.
-fn layout(bounds: Box3, pieces: &[Piece]) -> Model {
-    let mut model = if rect_only(pieces) {
+/// layered canvas, as the legacy compound painted its pieces in order. The ground goes in
+/// first and is marked, then the painted marks are laid on it as decals.
+fn layout(bounds: Box3, pieces: &[Piece], budget: &mut Budget) -> Model {
+    let (mut model, marks) = if rect_only(pieces) {
         partition(bounds, pieces)
     } else {
         canvas_layout(bounds, pieces)
@@ -1135,11 +1253,15 @@ fn layout(bounds: Box3, pieces: &[Piece]) -> Model {
     model.ground(GroundKind::Tarmac, |c| {
         c == paint_idx(38).0 || c == paint_idx(39).0 || c == paint_idx(43).0 || c == paint_idx(46).0
     });
+    for mark in marks {
+        lay_rect48(&mut model, budget, bounds, mark.rect, mark.colour);
+    }
     model
 }
 
-/// Expands one runway rectangle (48ths) into its grey halves and centre-strip segments,
-/// collecting its edge-lamp points, exactly as the legacy `runway` piece drew them.
+/// Collects one runway rectangle's centre dashes (48ths) and edge-lamp points, exactly as
+/// the legacy `runway` piece drew them: the grey under the dashes is the caller's one plain
+/// rectangle, so only the white dashes are collected here.
 fn runway_rects(
     bounds: Box3,
     [x0, z0, x1, z1]: [f32; 4],
@@ -1149,37 +1271,19 @@ fn runway_rects(
     let long_z = z1 - z0 >= x1 - x0;
     let (along0, along1) = if long_z { (z0, z1) } else { (x0, x1) };
     let length = along1 - along0;
-    let mut segments: Vec<(f32, f32, Colour)> = Vec::new();
-    let mut cursor = 0.0;
+    let half = LINE_SHARE * 48.0;
     for k in 0..16u8 {
         let start = DASH_START + f32::from(k) * DASH_PERIOD;
         if start >= length {
             break;
         }
         let end = (start + DASH_PERIOD * 0.5).min(length);
-        if start > cursor {
-            segments.push((cursor, start, ASPHALT));
-        }
-        segments.push((start, end, MARKING));
-        cursor = end;
-    }
-    if cursor < length {
-        segments.push((cursor, length, ASPHALT));
-    }
-    let half = LINE_SHARE * 48.0;
-    if long_z {
-        let mid = f32::midpoint(x0, x1);
-        out.push(([x0, z0, mid - half, z1], ASPHALT));
-        out.push(([mid + half, z0, x1, z1], ASPHALT));
-        for (from, to, colour) in segments {
-            out.push(([mid - half, z0 + from, mid + half, z0 + to], colour));
-        }
-    } else {
-        let mid = f32::midpoint(z0, z1);
-        out.push(([x0, z0, x1, mid - half], ASPHALT));
-        out.push(([x0, mid + half, x1, z1], ASPHALT));
-        for (from, to, colour) in segments {
-            out.push(([x0 + from, mid - half, x0 + to, mid + half], colour));
+        if long_z {
+            let mid = f32::midpoint(x0, x1);
+            out.push(([mid - half, z0 + start, mid + half, z0 + end], MARKING));
+        } else {
+            let mid = f32::midpoint(z0, z1);
+            out.push(([x0 + start, mid - half, x0 + end, mid + half], MARKING));
         }
     }
     for k in 0..8u8 {
@@ -1256,30 +1360,53 @@ fn keys_rects(
 /// A threshold row's yellow lamps, palette 218, as the legacy `keys` piece drew them.
 const THRESHOLD_LAMP: u8 = 218;
 
-/// Paints a rectangle-only layout as a partition: the breaks of every piece (runways and
-/// keys expanded) along both axes, each cell in the colour of the last piece covering it,
-/// runs joined along `x` then down `z`, so nothing overlaps.
-fn partition(bounds: Box3, pieces: &[Piece]) -> Model {
-    let mut rects: Vec<([f32; 4], Colour)> = Vec::new();
+/// Paints a rectangle-only layout as a partition of its ground pieces alone (each runway
+/// one plain grey rectangle), and collects its marks: the breaks of every ground piece
+/// along both axes, each cell in the colour of the last ground piece covering it, runs
+/// joined along `x` then down `z`, so nothing overlaps and nothing is cut around a mark.
+/// A mark under a later ground piece is cut back to the part still showing.
+fn partition(bounds: Box3, pieces: &[Piece]) -> (Model, Vec<Mark>) {
+    let mut rects: Vec<([f32; 4], Colour, usize)> = Vec::new();
+    let mut marks: Vec<Mark> = Vec::new();
     let mut lamps: Vec<P> = Vec::new();
     let mut key_lamps: Vec<(P, u8)> = Vec::new();
-    for piece in pieces {
+    for (piece_at, piece) in pieces.iter().enumerate() {
         match *piece {
             Piece::Rect(index, r) => {
-                out_rect(&mut rects, r.map(f32::from), paint_idx(index));
+                rects.push((r.map(f32::from), paint_idx(index), piece_at));
             }
             Piece::Runway(r) => {
-                runway_rects(bounds, r.map(f32::from), &mut rects, &mut lamps);
+                let rect = r.map(f32::from);
+                rects.push((rect, ASPHALT, piece_at));
+                let mut dashes: Vec<([f32; 4], Colour)> = Vec::new();
+                runway_rects(bounds, rect, &mut dashes, &mut lamps);
+                marks.extend(dashes.into_iter().map(|(rect, colour)| Mark {
+                    piece: piece_at,
+                    rect,
+                    colour,
+                }));
             }
             Piece::Keys(r) => {
-                keys_rects(bounds, r.map(f32::from), &mut rects, &mut key_lamps);
+                let mut bars: Vec<([f32; 4], Colour)> = Vec::new();
+                keys_rects(bounds, r.map(f32::from), &mut bars, &mut key_lamps);
+                marks.extend(bars.into_iter().map(|(rect, colour)| Mark {
+                    piece: piece_at,
+                    rect,
+                    colour,
+                }));
             }
             _ => {}
         }
     }
+    // A later ground piece painted over a mark hides it there, as it did on the canvas.
+    let grounds: Vec<([f32; 4], usize)> = rects
+        .iter()
+        .map(|&(rect, _, piece)| (rect, piece))
+        .collect();
+    let marks = cut_back(marks, &grounds);
     let mut xs: Vec<f32> = Vec::new();
     let mut zs: Vec<f32> = Vec::new();
-    for ([x0, z0, x1, z1], _) in &rects {
+    for ([x0, z0, x1, z1], _, _) in &rects {
         xs.push(*x0);
         xs.push(*x1);
         zs.push(*z0);
@@ -1293,8 +1420,8 @@ fn partition(bounds: Box3, pieces: &[Piece]) -> Model {
         rects
             .iter()
             .rev()
-            .find(|([x0, z0, x1, z1], _)| cx >= *x0 && cx <= *x1 && cz >= *z0 && cz <= *z1)
-            .map(|(_, colour)| *colour)
+            .find(|([x0, z0, x1, z1], _, _)| cx >= *x0 && cx <= *x1 && cz >= *z0 && cz <= *z1)
+            .map(|(_, colour, _)| *colour)
     };
     let mut paving = Paving::new(bounds);
     // The runs still growing down `z`: `x0`, `x1`, where each began and its colour.
@@ -1335,47 +1462,59 @@ fn partition(bounds: Box3, pieces: &[Piece]) -> Model {
     for (at, index) in key_lamps {
         model.lamp([at[0], LAMP_HEIGHT_M, at[1]], index);
     }
-    model
-}
-
-/// Pushes one expanded rectangle.
-fn out_rect(out: &mut Vec<([f32; 4], Colour)>, rect: [f32; 4], colour: Colour) {
-    out.push((rect, colour));
+    (model, marks)
 }
 
 /// Paints a layout with bands, polygons, octagons, diamonds, `none@` cuts or designator
-/// text on a layered [`Canvas`], pieces in order, later over earlier.
-fn canvas_layout(bounds: Box3, pieces: &[Piece]) -> Model {
+/// text on a layered [`Canvas`], pieces in order, later over earlier: marks and glyphs on
+/// bare ground stay on the canvas, while a runway paints one grey rectangle and its dashes
+/// and threshold bars are collected to lay as decals on the finished ground.
+fn canvas_layout(bounds: Box3, pieces: &[Piece]) -> (Model, Vec<Mark>) {
     let mut canvas = Canvas::blank(bounds);
     canvas.min_width(plan::HAIRLINE_M);
     let mut model = Model::new();
-    for piece in pieces {
+    let mut marks: Vec<Mark> = Vec::new();
+    let mut grounds: Vec<([f32; 4], usize)> = Vec::new();
+    for (piece_at, piece) in pieces.iter().enumerate() {
         match *piece {
             Piece::Rect(index, r) => {
+                let rect = r.map(f32::from);
+                grounds.push((rect, piece_at));
                 canvas.paint_rect(
-                    at48(bounds, f32::from(r[0]), f32::from(r[1])),
-                    at48(bounds, f32::from(r[2]), f32::from(r[3])),
+                    at48(bounds, rect[0], rect[1]),
+                    at48(bounds, rect[2], rect[3]),
                     paint_idx(index),
                 );
             }
             Piece::Runway(r) => {
-                let mut rects: Vec<([f32; 4], Colour)> = Vec::new();
+                let rect = r.map(f32::from);
+                grounds.push((rect, piece_at));
+                canvas.paint_rect(
+                    at48(bounds, rect[0], rect[1]),
+                    at48(bounds, rect[2], rect[3]),
+                    ASPHALT,
+                );
+                let mut dashes: Vec<([f32; 4], Colour)> = Vec::new();
                 let mut lamps: Vec<P> = Vec::new();
-                runway_rects(bounds, r.map(f32::from), &mut rects, &mut lamps);
-                for ([x0, z0, x1, z1], colour) in rects {
-                    canvas.paint_rect(at48(bounds, x0, z0), at48(bounds, x1, z1), colour);
-                }
+                runway_rects(bounds, rect, &mut dashes, &mut lamps);
+                marks.extend(dashes.into_iter().map(|(rect, colour)| Mark {
+                    piece: piece_at,
+                    rect,
+                    colour,
+                }));
                 for at in lamps {
                     canvas.lamp(at, EDGE_LAMP);
                 }
             }
             Piece::Keys(r) => {
-                let mut rects: Vec<([f32; 4], Colour)> = Vec::new();
+                let mut bars: Vec<([f32; 4], Colour)> = Vec::new();
                 let mut key_lamps: Vec<(P, u8)> = Vec::new();
-                keys_rects(bounds, r.map(f32::from), &mut rects, &mut key_lamps);
-                for ([x0, z0, x1, z1], colour) in rects {
-                    canvas.paint_rect(at48(bounds, x0, z0), at48(bounds, x1, z1), colour);
-                }
+                keys_rects(bounds, r.map(f32::from), &mut bars, &mut key_lamps);
+                marks.extend(bars.into_iter().map(|(rect, colour)| Mark {
+                    piece: piece_at,
+                    rect,
+                    colour,
+                }));
                 for (at, index) in key_lamps {
                     canvas.lamp(at, index);
                 }
@@ -1400,7 +1539,7 @@ fn canvas_layout(bounds: Box3, pieces: &[Piece]) -> Model {
         }
     }
     model.push(canvas.into_model());
-    model
+    (model, cut_back(marks, &grounds))
 }
 
 /// Paints `text` stretched to the canvas rectangle `[x0, z0, x1, z1]` (48ths), `turn`
@@ -1464,58 +1603,140 @@ fn text_model(bounds: Box3, text: &str, turn: u8, rect48: [f32; 4], colour: Colo
 const TIEDOWN_COUNT: u8 = 5;
 const TIEDOWN_LINE: f32 = 0.6;
 
-/// Paints [`Plan::Tiedown`] in box metres: asphalt, white edge lines, a yellow taxilane and
-/// two rows of yellow tie-down tees facing it.
-fn tiedown(bounds: Box3) -> Model {
+/// Paints [`Plan::Tiedown`] in box metres: one asphalt rectangle marked as tarmac, then
+/// white edge lines, a yellow taxilane and two rows of yellow tie-down tees facing it.
+fn tiedown(bounds: Box3, budget: &mut Budget) -> Model {
     let [w, _, l] = bounds.size();
     let min = bounds.min();
-    let at_m = |x: f32, z: f32| [min[0] + x, min[2] + z];
-    let mut canvas = Canvas::blank(bounds);
-    canvas.paint_rect(at_m(0.0, 0.0), at_m(w, l), ASPHALT);
+    let mut paving = Paving::new(bounds);
+    paving.quad(
+        [
+            [min[0], min[2]],
+            [min[0] + w, min[2]],
+            [min[0] + w, min[2] + l],
+            [min[0], min[2] + l],
+        ],
+        ASPHALT,
+    );
+    let mut model = paving.into_model();
+    model.ground(GroundKind::Tarmac, |c| c == ASPHALT.0);
     for z in [1.5, l - 1.5] {
-        canvas.paint_rect(
-            at_m(0.0, z - TIEDOWN_LINE / 2.0),
-            at_m(w, z + TIEDOWN_LINE / 2.0),
+        lay_rect_m(
+            &mut model,
+            budget,
+            bounds,
+            [0.0, z - TIEDOWN_LINE / 2.0, w, z + TIEDOWN_LINE / 2.0],
             MARKING,
         );
     }
-    canvas.paint_rect(
-        at_m(0.0, l * 0.5 - TIEDOWN_LINE / 2.0),
-        at_m(w, l * 0.5 + TIEDOWN_LINE / 2.0),
-        paint_idx(84),
+    lay_rect_m(
+        &mut model,
+        budget,
+        bounds,
+        [
+            0.0,
+            l * 0.5 - TIEDOWN_LINE / 2.0,
+            w,
+            l * 0.5 + TIEDOWN_LINE / 2.0,
+        ],
+        YELLOW,
     );
-    let yellow = paint_idx(84);
     let pitch = w / f32::from(TIEDOWN_COUNT);
     for (row, toward) in [(l * 0.22, 1.0f32), (l * 0.78, -1.0f32)] {
         for i in 0..TIEDOWN_COUNT {
             let x = pitch * (f32::from(i) + 0.5);
             let tip = row + toward * 5.0;
-            canvas.paint_rect(
-                at_m(x - TIEDOWN_LINE / 2.0, row.min(tip)),
-                at_m(x + TIEDOWN_LINE / 2.0, row.max(tip)),
-                yellow,
+            lay_rect_m(
+                &mut model,
+                budget,
+                bounds,
+                [
+                    x - TIEDOWN_LINE / 2.0,
+                    row.min(tip),
+                    x + TIEDOWN_LINE / 2.0,
+                    row.max(tip),
+                ],
+                YELLOW,
             );
-            canvas.paint_rect(
-                at_m(x - 2.0, row - TIEDOWN_LINE / 2.0),
-                at_m(x + 2.0, row + TIEDOWN_LINE / 2.0),
-                yellow,
+            lay_rect_m(
+                &mut model,
+                budget,
+                bounds,
+                [
+                    x - 2.0,
+                    row - TIEDOWN_LINE / 2.0,
+                    x + 2.0,
+                    row + TIEDOWN_LINE / 2.0,
+                ],
+                YELLOW,
             );
         }
     }
-    let mut model = canvas.into_model();
-    model.ground(GroundKind::Tarmac, |c| c == ASPHALT.0);
     model
 }
 
-/// Paints [`Plan::Windsock`]: grass, a white segmented circle and an orange base square.
-fn windsock(bounds: Box3) -> Model {
+/// Paints [`Plan::Windsock`]: the grass rectangle, then a white segmented circle and an
+/// orange base square laid on it as decals. The grass is a fan from the centre whose edges
+/// run out at the ring segments' boundary angles (and triangles filling the corners past
+/// the fan's chords), so each segment and each eighth of the base square lies inside one
+/// ground triangle instead of across a diagonal.
+fn windsock(bounds: Box3, budget: &mut Budget) -> Model {
     let [w, _, l] = bounds.size();
     let min = bounds.min();
     let centre = [min[0] + w / 2.0, min[2] + l / 2.0];
     let radius = w.min(l) * 0.35;
     let (inner, outer) = (radius - 0.35, radius + 0.35);
-    let mut canvas = Canvas::blank(bounds);
-    canvas.paint_rect([min[0], min[2]], [min[0] + w, min[2] + l], paint_idx(194));
+    // The point where the ray at `angle` from the centre meets a box of half extents
+    // `[hx, hz]` around it.
+    let ray_exit = |angle: f32, [hx, hz]: [f32; 2]| {
+        let d = [angle.cos(), angle.sin()];
+        let mut t = f32::INFINITY;
+        for (component, half) in [(d[0], hx), (d[1], hz)] {
+            if component.abs() > 1e-6 {
+                t = t.min(half / component.abs());
+            }
+        }
+        [centre[0] + d[0] * t, centre[1] + d[1] * t]
+    };
+    let grass = paint_idx(194);
+    let mut paving = Paving::new(bounds);
+    let exits: Vec<P> = (0..8u8)
+        .map(|k| {
+            ray_exit(
+                core::f32::consts::TAU * f32::from(k) / 8.0,
+                [w / 2.0, l / 2.0],
+            )
+        })
+        .collect();
+    for (&a, &b) in exits
+        .iter()
+        .zip(exits.iter().cycle().skip(1))
+        .take(exits.len())
+    {
+        paving.quad([centre, a, b, b], grass);
+    }
+    for sx in [-1.0, 1.0] {
+        for sz in [-1.0, 1.0] {
+            let corner = [centre[0] + sx * w / 2.0, centre[1] + sz * l / 2.0];
+            let angle = (sz * l / 2.0)
+                .atan2(sx * w / 2.0)
+                .rem_euclid(core::f32::consts::TAU);
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "an angle in 0..TAU over eight sectors gives a sector in 0..8"
+            )]
+            let k = (angle / (core::f32::consts::TAU / 8.0)) as usize % 8;
+            let (Some(&a), Some(&b)) = (exits.get(k), exits.get((k + 1) % 8)) else {
+                continue;
+            };
+            let is_exit = |p: P| (p[0] - corner[0]).abs() < 1e-4 && (p[1] - corner[1]).abs() < 1e-4;
+            if !is_exit(a) && !is_exit(b) {
+                paving.quad([a, corner, b, b], grass);
+            }
+        }
+    }
+    let mut model = paving.into_model();
     for k in 0..8u8 {
         let step = core::f32::consts::TAU / 8.0;
         let a0 = step * f32::from(k);
@@ -1523,7 +1744,10 @@ fn windsock(bounds: Box3) -> Model {
             let a = a0 + step * (2.0 / 3.0) * t;
             [centre[0] + r * a.cos(), centre[1] + r * a.sin()]
         };
-        canvas.paint_convex(
+        lay_decal(
+            &mut model,
+            budget,
+            bounds,
             &[
                 point(outer, 0.0),
                 point(outer, 1.0),
@@ -1533,12 +1757,23 @@ fn windsock(bounds: Box3) -> Model {
             MARKING,
         );
     }
-    canvas.paint_rect(
-        [centre[0] - 0.6, centre[1] - 0.6],
-        [centre[0] + 0.6, centre[1] + 0.6],
-        paint_idx(80),
-    );
-    canvas.into_model()
+    // The base square in the fan's eight sectors, each sector's decal inside one ground
+    // triangle: the triangle from the centre to where the sector's rays meet the square.
+    for k in 0..8u8 {
+        let next = (k + 1) % 8;
+        lay_decal(
+            &mut model,
+            budget,
+            bounds,
+            &[
+                centre,
+                ray_exit(core::f32::consts::TAU * f32::from(k) / 8.0, [0.6, 0.6]),
+                ray_exit(core::f32::consts::TAU * f32::from(next) / 8.0, [0.6, 0.6]),
+            ],
+            paint_idx(80),
+        );
+    }
+    model
 }
 
 /// The paved pentagon of [`Plan::Spur35Minus`], `grey@160-320` on the unit square (48ths).
@@ -1597,7 +1832,7 @@ fn clip_convex(subject: &[P], clip: &[P]) -> Vec<P> {
 /// Paints a taxiway [`Plan::Spur35Minus`] or [`Plan::Spur20Plus`] in box metres on its
 /// paved `base` pentagon: a yellow centre line and a runway holding position, the lines
 /// only over what is paved.
-fn spur(bounds: Box3, hold48: u8, toward: f32, base: &[[f32; 2]]) -> Model {
+fn spur(bounds: Box3, hold48: u8, toward: f32, base: &[[f32; 2]], budget: &mut Budget) -> Model {
     let [w, _, l] = bounds.size();
     let min = bounds.min();
     let at_m = |x: f32, z: f32| [min[0] + x, min[2] + z];
@@ -1605,24 +1840,24 @@ fn spur(bounds: Box3, hold48: u8, toward: f32, base: &[[f32; 2]]) -> Model {
     canvas.min_width(plan::HAIRLINE_M);
     let outline: Vec<P> = base.iter().map(|[x, z]| [x / 48.0, z / 48.0]).collect();
     plan::polygon(&mut canvas, bounds, &outline, Some(ASPHALT));
-    let yellow = paint_idx(84);
-    // Each line rect clipped to the paved pentagon, painted over the grey: the clip keeps
-    // the lines off the bare ground, and painting the clipped pieces (rather than
-    // overpainting) keeps the count under the spur's budget.
+    let mut model = canvas.into_model();
+    model.ground(GroundKind::Tarmac, |c| c == ASPHALT.0);
+    // Each line rect clipped to the paved pentagon, laid over the grey: the clip keeps
+    // the lines off the bare ground with no face under them for a decal to miss.
     let base_box: Vec<P> = outline.iter().map(|&q| plan::square(bounds, q)).collect();
-    let over = |canvas: &mut Canvas, x0: f32, z0: f32, x1: f32, z1: f32| {
+    let mut over = |model: &mut Model, x0: f32, z0: f32, x1: f32, z1: f32| {
         let rect = [at_m(x0, z0), at_m(x1, z0), at_m(x1, z1), at_m(x0, z1)];
         let clipped = clip_convex(&rect, &base_box);
         if clipped.len() >= 3 {
-            canvas.paint_convex(&clipped, yellow);
+            lay_decal(model, budget, bounds, &clipped, YELLOW);
         }
     };
-    over(&mut canvas, w / 2.0 - 0.4, 0.0, w / 2.0 + 0.4, l);
+    over(&mut model, w / 2.0 - 0.4, 0.0, w / 2.0 + 0.4, l);
     let at = f32::from(hold48) / 48.0 * l;
     for offset in [0.6, 1.8] {
         let solid = at - toward * offset;
         over(
-            &mut canvas,
+            &mut model,
             0.0,
             solid - TIEDOWN_LINE / 2.0,
             w,
@@ -1635,7 +1870,7 @@ fn spur(bounds: Box3, hold48: u8, toward: f32, base: &[[f32; 2]]) -> Model {
                 break;
             }
             over(
-                &mut canvas,
+                &mut model,
                 x,
                 dashed - TIEDOWN_LINE / 2.0,
                 (x + 1.5).min(w),
@@ -1643,33 +1878,51 @@ fn spur(bounds: Box3, hold48: u8, toward: f32, base: &[[f32; 2]]) -> Model {
             );
         }
     }
-    let mut model = canvas.into_model();
-    model.ground(GroundKind::Tarmac, |c| c == ASPHALT.0);
     model
 }
 
 /// Paints [`Plan::YardLines`]: track lines on the ground and the yard's two blocks as
 /// cuboids, turned a half turn as the legacy scenery frame turned them. A flat box gives
 /// the blocks a hair of height so their tops do not coincide with their bottoms.
-fn yard_lines(bounds: Box3) -> Model {
+/// No paving lies under the lines, so each line's own plain quad is the ground its decal
+/// is laid on, in the same dark paint and the same place.
+fn yard_lines(bounds: Box3, budget: &mut Budget) -> Model {
     let [w, _, l] = bounds.size();
     let at_s = |x: f32, z: f32| super::at(bounds, x, z);
-    let mut canvas = Canvas::blank(bounds);
-    let dark = paint_idx(0);
+    // The roof-dark lines and the two wall paints as their top faces drew.
+    let dark = Colour::rgb(42, 51, 63);
+    let mut lines: Vec<[P; 4]> = Vec::new();
     for z in [0.05, 0.09, 0.13, 0.85, 0.89, 0.93, 0.97] {
         let zz = 1.0 - z;
-        canvas.paint_rect(at_s(0.15, zz - 0.002), at_s(1.0, zz + 0.002), dark);
+        lines.push([
+            at_s(0.15, zz - 0.002),
+            at_s(1.0, zz - 0.002),
+            at_s(1.0, zz + 0.002),
+            at_s(0.15, zz + 0.002),
+        ]);
     }
-    canvas.paint_rect(at_s(0.0, 0.497), at_s(0.18, 0.503), dark);
-    let mut model = canvas.into_model();
+    lines.push([
+        at_s(0.0, 0.497),
+        at_s(0.18, 0.497),
+        at_s(0.18, 0.503),
+        at_s(0.0, 0.503),
+    ]);
+    let mut paving = Paving::new(bounds);
+    for line in &lines {
+        paving.quad(*line, dark);
+    }
+    let mut model = paving.into_model();
+    for line in &lines {
+        lay_decal(&mut model, budget, bounds, line, dark);
+    }
     let hair = if bounds.height() > 0.0 {
         bounds.height()
     } else {
         w.min(l) * 0.01
     };
     for (u0, v0, u1, v1, share, colour) in [
-        (0.38, 0.2, 0.62, 0.8, 0.03, paint_idx(32)),
-        (0.18, 0.4, 0.38, 0.6, 0.02, paint_idx(48)),
+        (0.38, 0.2, 0.62, 0.8, 0.03, Colour::rgb(176, 187, 203)),
+        (0.18, 0.4, 0.38, 0.6, 0.02, Colour::rgb(221, 233, 250)),
     ] {
         let centre = at_s(f32::midpoint(u0, u1), f32::midpoint(v0, v1));
         let solid = Solid::cuboid((u1 - u0) * w, share * hair, (v1 - v0) * l)
@@ -1745,7 +1998,8 @@ mod tests {
         }
     }
 
-    /// The solid colour covering `p` in `mesh`, if any triangle does.
+    /// The solid colour covering `p` in `mesh`, if any triangle does: the last covering
+    /// triangle wins, as a later decal draws over the ground under it.
     fn colour_at(mesh: &OpenModelMesh, p: [f32; 2]) -> Option<[u8; 3]> {
         let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| {
             (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
@@ -1763,19 +2017,15 @@ mod tests {
                 && sign * cross(q[2], q[0], p) >= -1e-4
             {
                 let colours = &mesh.corner_colours[index];
-                if let Some(existing) = found {
-                    assert_eq!(existing, colours[0], "triangles disagree at {p:?}");
-                } else {
-                    found = Some(colours[0]);
-                }
+                found = Some(colours[0]);
             }
         }
         found
     }
 
-    /// The covered area of `mesh`.
+    /// The covered area of `mesh`'s ground, its trailing decals not counted again.
     fn covered(mesh: &OpenModelMesh) -> f32 {
-        mesh.triangles
+        mesh.triangles[..mesh.triangles.len() - mesh.decals]
             .iter()
             .map(|([a, b, c], _)| {
                 let (u, v) = ([b[0] - a[0], b[2] - a[2]], [c[0] - a[0], c[2] - a[2]]);
