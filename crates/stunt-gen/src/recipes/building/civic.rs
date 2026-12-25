@@ -808,7 +808,8 @@ fn front_rect(
     );
 }
 
-/// A square window painted on the front face at `wall`: a cream frame, dark glass, a sill.
+/// A square window on the front face at `wall`: a cream frame and dark glass painted on, over a
+/// sill that stands out.
 fn square_window(
     out: &mut Model,
     p: &Placed,
@@ -829,7 +830,8 @@ fn square_window(
         swatch::GLASS,
     );
     let sill = [cu - half_w - 0.014, cu + half_w + 0.014];
-    front_rect(out, p, wall, sill, [t0 - 0.018, t0 - 0.006], trim);
+    let ledge = p.block(sill, [wall - 0.012, wall], [t0 - 0.018, t0 - 0.006]);
+    out.add(ledge, trim, Look::Flat);
 }
 
 /// The share of the box along `u` that the mill's body takes; the wheel stands beyond it.
