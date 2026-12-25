@@ -2,3 +2,8 @@
 id = 0x408F                    # tower windmill, sails and door on +z (#2362)
 recipe = "windmill"
 params = { kind = "tower" }
+
+[[recipe]]
+id = 0x4090                    # wind turbine (#3460)
+recipe = "windmill"
+params = { kind = "turbine" }

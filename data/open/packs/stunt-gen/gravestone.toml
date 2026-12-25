@@ -6,6 +6,11 @@ recipe = "gravestone"
 params = { kind = "graveyard" }
 
 [[recipe]]
+id = 0x3F32                    # open grave (#3460)
+recipe = "gravestone"
+params = { kind = "open_grave" }
+
+[[recipe]]
 id = 0x3F45                    # squat dark cross
 recipe = "gravestone"
 params = { kind = "cross", stone = "dark" }
