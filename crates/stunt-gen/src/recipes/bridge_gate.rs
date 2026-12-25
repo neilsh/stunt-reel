@@ -1,6 +1,7 @@
 //! The `bridge` recipe's `gate_arch`: a stone gatehouse with a pointed passage along `z` and battlements.
 
 use crate::prelude::*;
+use crate::recipes::bridge::SEAT;
 
 /// Stone of the main walls.
 const STONE: Colour = Colour::rgb(128, 128, 132);
@@ -202,10 +203,11 @@ pub(super) fn gate_arch(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let outer = arch_line(cx, hw_out, spring, apex_out);
     for &(z_face, z_back) in &faces {
         let proud = 0.11 * d;
+        // Behind the buttresses' faces, so a jamb stone never shares one with them.
         let (z_lo, z_hi) = if z_face < z_back {
-            (z_face, z_face + proud)
+            (z_face + SEAT, z_face + proud)
         } else {
-            (z_face - proud, z_face)
+            (z_face - proud, z_face - SEAT)
         };
         for i in 0..6 {
             let (Some(&a), Some(&b), Some(&c), Some(&dd)) = (
@@ -269,14 +271,18 @@ pub(super) fn gate_arch(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         &mut rails,
         boxed(
             [x0 + 0.01 * w, wall_top - 0.01 * h, z0 + 0.01 * d],
-            [x1 - 0.01 * w, wall_top + 0.35 * MERLON_H_SHARE * h, z0 + md],
+            [
+                x1 - 0.01 * w,
+                wall_top + 0.35 * MERLON_H_SHARE * h,
+                z0 + md - SEAT,
+            ],
         ),
         STONE_LIGHT,
     );
     add(
         &mut rails,
         boxed(
-            [x0 + 0.01 * w, wall_top - 0.01 * h, z1 - md],
+            [x0 + 0.01 * w, wall_top - 0.01 * h, z1 - md + SEAT],
             [
                 x1 - 0.01 * w,
                 wall_top + 0.35 * MERLON_H_SHARE * h,

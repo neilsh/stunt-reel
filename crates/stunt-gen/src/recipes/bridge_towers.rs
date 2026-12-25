@@ -6,8 +6,9 @@
 
 use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::parts::cable::strut;
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
-use crate::recipes::bridge::Feature;
+use crate::recipes::bridge::{Feature, SEAT};
 
 // Per-prop likeness colours, by eye; no role names them.
 
@@ -29,9 +30,23 @@ fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
     m.try_add_solid(budget, solid, colour, Look::Flat);
 }
 
-/// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it.
-fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, lo: [f32; 3], hi: [f32; 3], c: Colour) {
-    m.try_add_box(budget, b.point_at(lo), b.point_at(hi), c);
+/// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it, and says
+/// whether it did.
+fn add_box(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    lo: [f32; 3],
+    hi: [f32; 3],
+    c: Colour,
+) -> bool {
+    m.try_add_box(budget, b.point_at(lo), b.point_at(hi), c)
+}
+
+/// Paints the pale centre strip between the width shares `x` on the deck top at height share
+/// `top`, the deck's whole length.
+fn paint_lane(m: &mut Model, budget: &mut Budget, b: Box3, top: f32, x: [f32; 2]) {
+    mark(b, On::Top(top), 1e-4, &rect(x, [0.0, 1.0]), swatch::WALL).lay(m, budget);
 }
 
 /// A closed box between two level rectangles, each given as `x` and `z` shares of `b`, at the
@@ -102,9 +117,9 @@ pub(super) fn pylon_frame(b: Box3, deck: bool, stays: bool, budget: &mut Budget,
             [ROAD_X[0], DECK_BOTTOM, 0.0],
             [ROAD_X[1], ROAD_Y - 0.003, 1.0],
         );
-        add_box(m, budget, b, lo, hi, swatch::ROAD);
-        let (lo, hi) = ([0.48, ROAD_Y - 0.004, 0.0], [0.52, ROAD_Y, 1.0]);
-        add_box(m, budget, b, lo, hi, swatch::WALL);
+        if add_box(m, budget, b, lo, hi, swatch::ROAD) {
+            paint_lane(m, budget, b, ROAD_Y - 0.003, [0.48, 0.52]);
+        }
     }
     if stays {
         for x in ROAD_X {
@@ -249,9 +264,9 @@ pub(super) fn tower_wall(
         OLIVE_CAP,
     );
     let (lo, hi) = ([0.13, BASE_TOP - 0.005, 0.0], [0.87, ROAD_Y - 0.003, 1.0]);
-    add_box(m, budget, b, lo, hi, swatch::ROAD);
-    let (lo, hi) = ([0.473, ROAD_Y - 0.004, 0.0], [0.527, ROAD_Y, 1.0]);
-    add_box(m, budget, b, lo, hi, swatch::WALL);
+    if add_box(m, budget, b, lo, hi, swatch::ROAD) {
+        paint_lane(m, budget, b, ROAD_Y - 0.003, [0.473, 0.527]);
+    }
 }
 
 /// A viaduct section: a thin deck with a centre line on posts of uneven depth along both edges,
@@ -278,10 +293,13 @@ pub(super) fn viaduct(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.81, 0.390],
     ];
     let (lo, hi) = ([0.0, DECK_Y, 0.0], [1.0, DECK_TOP, 1.0]);
-    add_box(m, budget, b, lo, hi, DECK_GREY);
+    let deck = add_box(m, budget, b, lo, hi, DECK_GREY);
+    // Pieces of another colour than the deck stand a hair inside its sides, and the grey stone
+    // a hair outside the dark grey, so no two colours show in one plane.
+    let [stone, iron] = [SEAT / 2.0, SEAT].map(|d| d / b.width());
     for [z, foot] in POSTS {
         for z in [z, 1.0 - z] {
-            for x in [HALF[1], 1.0 - HALF[1]] {
+            for x in [HALF[1] + iron, 1.0 - HALF[1] - iron] {
                 let lo = [x - HALF[1], foot, z - HALF[0]];
                 let hi = [x + HALF[1], DECK_Y, z + HALF[0]];
                 add_box(m, budget, b, lo, hi, STRUT_GREY);
@@ -293,30 +311,31 @@ pub(super) fn viaduct(b: Box3, budget: &mut Budget, m: &mut Model) {
             add(m, budget, brace, STRUT_GREY);
         }
     }
-    let (lo, hi) = ([0.48, DECK_TOP - 0.001, 0.0], [0.52, 1.0, 1.0]);
-    add_box(m, budget, b, lo, hi, swatch::WALL);
+    if deck {
+        paint_lane(m, budget, b, DECK_TOP, [0.48, 0.52]);
+    }
     // Pier caps on the longest posts (foot at the ground), wider than the post and the
     // stone band in `x`, sitting between the brace head and the deck underside.
     for z in [0.15, 0.85] {
-        for [x0, x1] in [[0.0, 0.095], [0.905, 1.0]] {
+        for [x0, x1] in [[stone, 0.095], [0.905, 1.0 - stone]] {
             let (lo, hi) = ([x0, 0.885, z - 0.06], [x1, DECK_Y + 0.005, z + 0.06]);
             add_box(m, budget, b, lo, hi, swatch::GREY);
         }
     }
     // A contrasting stone band under both deck edges, the full length. Each new piece
     // overlaps its neighbour a hair, so no two solids share an edge endpoint pair.
-    for [x0, x1] in [[0.0, 0.045], [0.955, 1.0]] {
+    for [x0, x1] in [[stone, 0.045], [0.955, 1.0 - stone]] {
         let (lo, hi) = ([x0, 0.915, 0.002], [x1, DECK_Y + 0.004, 0.998]);
         add_box(m, budget, b, lo, hi, swatch::GREY);
     }
     // A low parapet along the deck top edges: a rail flush with its top, with short
     // posts standing slightly wider at intervals; both stay inside the box.
-    for [x0, x1] in [[0.0, 0.04], [0.96, 1.0]] {
+    for [x0, x1] in [[iron, 0.04], [0.96, 1.0 - iron]] {
         let (lo, hi) = ([x0, DECK_TOP - 0.004, 0.002], [x1, 1.0, 0.998]);
         add_box(m, budget, b, lo, hi, STRUT_GREY);
     }
     for z in [0.125, 0.375, 0.625, 0.875] {
-        for [x0, x1] in [[0.0, 0.055], [0.945, 1.0]] {
+        for [x0, x1] in [[iron, 0.055], [0.945, 1.0 - iron]] {
             let (lo, hi) = ([x0, DECK_TOP - 0.004, z - 0.02], [x1, 1.0, z + 0.02]);
             add_box(m, budget, b, lo, hi, STRUT_GREY);
         }
