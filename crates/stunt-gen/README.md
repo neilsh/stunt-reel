@@ -74,7 +74,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/egg.rs`](src/recipes/egg.rs) | A hen's egg lying on its side, or a fried egg. |
 | [`recipes/flag.rs`](src/recipes/flag.rs) | Cloth flags on poles: a folded two-faced cloth in the named patterns. |
 | [`recipes/paraglider.rs`](src/recipes/paraglider.rs) | A ram-air paraglider: an arced canopy, suspension lines and a seated pilot. |
-| [`recipes/tree.rs`](src/recipes/tree.rs) | Trees by species. |
+| [`recipes/tree/`](src/recipes/tree/mod.rs) | Trees and plants by species. |
 | [`recipes/vessel/mod.rs`](src/recipes/vessel/mod.rs) | Low-polygon vessels, built bow-first in the local box each row names. |
 | [`recipes/building/mod.rs`](src/recipes/building/mod.rs) | Buildings, each drawn by a seeded design from the row's kind, style and features and the prop's box. |
 | [`recipes/canal.rs`](src/recipes/canal.rs) | Canal pieces such as cuts and road crossings, built along `z` from one shared cross-section. |
@@ -118,7 +118,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping, parking decks, the far airport tiles and a road tunnel's rock mouth and hill sides. |
 | [`recipes/playground/mod.rs`](src/recipes/playground/mod.rs) | Playground, park and fairground pieces such as slides, swings, benches, fountains, a ferris wheel and a beach court. |
 | [`recipes/trough.rs`](src/recipes/trough.rs) | Water troughs. |
-| [`recipes/hedge.rs`](src/recipes/hedge.rs) | Clipped hedges, a straight run or a corner, as lightly lumpy bodies. |
+| [`recipes/hedge/`](src/recipes/hedge/mod.rs) | Clipped hedges, a straight run, a corner, a diagonal run or a maze, as lightly lumpy bodies. |
 | [`recipes/windmill.rs`](src/recipes/windmill.rs) | Windmills. |
 | [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Vehicles, built nose `+z` in the local box. |
 | [`recipes/suspension_bridge.rs`](src/recipes/suspension_bridge.rs) | The red suspension bridge: towers, deck spans and main cable spans in real metres, so that neighbouring pieces meet. |

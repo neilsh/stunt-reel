@@ -263,8 +263,9 @@ pub enum Atmosphere {
 }
 
 /// The optional finishes `--look modern` puts on its colours, each off in `Default`.
-/// `stuntreel --look modern` turns on `grade`, `vignette`, `detail`, `antialias` and `bloom`;
-/// each `stuntreel --no-<name>` turns one off.
+///
+/// `stuntreel --look modern` turns on `grade`, `detail`, `antialias`, `bloom`, `cel`, `dust` and
+/// `lamp_lights` (`vignette` too with `--no-cel`); `--no-<name>` turns off each but `dust`.
 ///
 /// `atmosphere` is the one switch on in `Default`: see [`Atmosphere`].
 ///
@@ -314,7 +315,8 @@ pub struct ModernEffects {
     pub dust: bool,
     /// The time of day: [`SunPreset::Film`] keeps the film's own sun.
     pub sun: SunPreset,
-    /// The summed light pool (`stuntreel --lamp-lights`): at night the world's lamps light the
+    /// The summed light pool, on in `stuntreel --look modern` and the web player unless turned
+    /// off (`--no-lamp-lights`): at night the world's lamps light the
     /// surfaces facing them in place of their ground pools.
     pub lamp_lights: bool,
     /// Distance fog and aerial haze ([`Atmosphere`]); `Fade` in `Default`, as the look draws them.
@@ -736,7 +738,7 @@ pub struct Renderer {
     labels: Option<LabelPass>,
     /// The modern look's shadow masks, made at the first frame with a shadow.
     shadow_mask: Option<ShadowMask>,
-    /// The summed light pool's light image and scene copy (`--lamp-lights`), made at the first
+    /// The summed light pool's light image and scene copy, made at the first
     /// night frame.
     lamp_image: Option<lamps::LampImage>,
     /// The sun shadow maps' depth pipelines, when the camera has sun maps (`--sun-shadows`).

@@ -68,8 +68,8 @@ junction = "kenney/City Kit - Roads/Models/GLB format/road-intersection.glb"
 crossroad = "kenney/City Kit - Roads/Models/GLB format/road-crossroad.glb"
 
 # No tree or plant takes a Nature Kit model: the Kit's bark and dark leaves have no island-palette
-# match (bark snaps salmon, dark leaves blue), so they draw `stunt-gen` `tree` rows, or
-# `tree:lowpoly:edge` and `plant:` generators (packs/stunt-gen/tree.toml, props/; #2326, #2327).
+# match (bark snaps salmon, dark leaves blue), so they draw `stunt-gen` `tree` rows
+# (packs/stunt-gen/tree.toml; #2326, #2327, #3463).
 
 # Sand mesas and peaks (issue #2178): Nature Kit stones, and one bush in seven picks, scattered on the
 # flanks under the modern look; no cacti (Neil). `avoid = [38, 155]` keeps clear of the roads (paints 38 and 155);

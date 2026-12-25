@@ -51,7 +51,6 @@ names = [
     "flat:spur:24x128:20+:none:grey@118-272",
     "flat:spur:24x128:35-:none:grey@160-320",
     "flat:triangle:grey",
-    "hedge",
     "hill:corner:olive",
     "hill:patch:olive:0:z",
     "hill:patch:olive:1:z",

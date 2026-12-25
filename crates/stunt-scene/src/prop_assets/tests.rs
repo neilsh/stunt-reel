@@ -1680,7 +1680,7 @@ fn an_origin_names_the_winning_row_and_its_line() {
         format!("[[prop]]\nid = {id}\nmin = [-1.0, 0.0, -1.0]\nmax = [1.0, 2.0, 1.0]\n{extra}\n")
     };
     let props = [
-        prop(0x0201, "generator = \"hedge\""),
+        prop(0x0201, "generator = \"person:standing:brown\""),
         prop(0x0202, ""),
         prop(0x0203, ""),
         prop(0x0204, ""),
@@ -1751,7 +1751,12 @@ fn an_origin_names_the_winning_row_and_its_line() {
     for (id, want) in [
         (
             0x0201,
-            origin("generated", at("props.toml", 1), None, "hedge"),
+            origin(
+                "generated",
+                at("props.toml", 1),
+                None,
+                "person:standing:brown",
+            ),
         ),
         (0x0202, origin("a", at("packs/a.toml", 1), None, car)),
         (0x0203, origin("a", at("packs/a.toml", 1), None, car)),

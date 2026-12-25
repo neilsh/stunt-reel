@@ -271,6 +271,37 @@ pub(crate) fn recipe_case<P: DeserializeOwned>(
     }
 }
 
+/// Asserts that `row`, built at `size` before any fit, reaches within 2% of every face of its box
+/// and at most 1 mm past one, so that an `Exact` fit would keep it as authored.
+///
+/// # Panics
+/// When the row draws nothing or misses a face.
+#[track_caller]
+pub(crate) fn assert_authored_fills<T: Recipe>(row: &'static str, size: [f32; 3]) {
+    let params = recipe_case::<T::Params>(row, row).params;
+    let site = Site {
+        size,
+        seed: 7,
+        budget: 100_000,
+    };
+    let mut m = Model::new();
+    T::build(&params, &site, &mut m);
+    let found = m.bounds().unwrap_or_else(|| panic!("{row}: nothing drawn"));
+    let low = [-size[0] / 2.0, 0.0, -size[2] / 2.0];
+    let high = [size[0] / 2.0, size[1], size[2] / 2.0];
+    for axis in 0..3 {
+        for past in [
+            low[axis] - found.min()[axis],
+            found.max()[axis] - high[axis],
+        ] {
+            assert!(
+                past <= 1e-3 && past >= -0.02 * size[axis],
+                "{row} in {size:?}: {past} m past a face on axis {axis}"
+            );
+        }
+    }
+}
+
 fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, what: &str) {
     let n = mesh.triangles.len();
     let tris = u32::try_from(n).unwrap_or(u32::MAX);
