@@ -4,9 +4,9 @@
 
 accepted 2026-12-01 for [#1465](https://github.com/neilsh/stunt-reel/issues/1465), by the adoption rule on the evidence track; the owner agreed the plan on 2026-12-01.
 Amended 2026-12-03 for [#1664](https://github.com/neilsh/stunt-reel/issues/1664): the walk decides a walked polygon's coverage as well as its colour (Decision, last bullet but one).
-Amended 2026-12-24 for [#3420](https://github.com/neilsh/stunt-reel/issues/3420): a polygon with a clipped corner is filled flat (Decision, "Per-frame shapes only").
-Amended 2026-12-25 for [#3619](https://github.com/neilsh/stunt-reel/issues/3619): an actor of our own shape is not walked (Decision, "Decoded per-frame shapes only").
-Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1 as [ADR 0056](0056-sphere-shapes-are-drawn-in-list-order.md) does: within a per-frame shape's Gouraud polygon, the fragment stage replays `PLAYONE`'s span rule instead of interpolating a triangle's corners.
+Amended 2026-12-24 for [#3420](https://github.com/neilsh/stunt-reel/issues/3420): a polygon with a clipped corner is filled flat (Decision, "Per-frame shapes, except an actor of our own shape").
+Amended 2026-12-25 for [#3619](https://github.com/neilsh/stunt-reel/issues/3619): an actor of our own shape is not walked (Decision, "Per-frame shapes, except an actor of our own shape").
+Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1 as [ADR 0056](0056-sphere-shapes-are-drawn-in-list-order.md) does: within a per-frame shape's Gouraud polygon, other than on an actor of our own shape, the fragment stage replays `PLAYONE`'s span rule instead of interpolating a triangle's corners.
 
 ## Context
 
@@ -24,12 +24,12 @@ The prototypes and the sweep are in the [work folder's journal](../../work/2026-
   A vertex's palette index stays the value's high byte, so a consumer that ignores `gouraud` draws as before.
 * **The rule is written once in integers.**
   `stunt_core::sod::gouraud::walk_value` is `0xCA5D`'s two walks and `0x75DB`'s span step; the shader's walk and coverage are tested against it and `walk_covers` on 300 seeded polygons, and a five-corner actor drawn through the whole renderer against them at every pixel it covers (`crates/stunt-render/tests/gpu/gouraud_walk.rs`).
-* **Decoded per-frame shapes only.**
+* **Per-frame shapes, except an actor of our own shape.**
   An actor whose shape is one of ours (`SodModelIr::decode` is `None`) is not walked: `PLAYONE` draws no such shape, and on a page larger than 320x200 the walk, with the corner placement on its pixels, broke up marks about one of its pixels wide.
   Its fragments floor its 8.8 shade interpolated in perspective, so that a face reaching behind the eye keeps within its corners' shades ([`truncated-vertices.md` § 3](../../research/parity/drawing/truncated-vertices.md#3-decal-ties-on-world-props)).
   A shape the renderer places per frame (an actor) gets each Gouraud polygon's corners as vertices of their own (`crates/stunt-render/src/gouraud.rs`), numbered in the apex stream's shape word, which a shape's vertices do not otherwise use, and one corner record each in a storage buffer at `@group(3)`.
   The fragment stage projects the polygon's corners to `PLAYONE`'s pixels and walks them (`mode13h.wgsl` `walk_shade`); a polygon with a corner behind the eye, or 256 or more pixels from the view's centre, is one colour throughout, its flat index (`GouraudPolygon::flat`: from the first corner's shade for `GVPOLY16`, the ramp base for `GVPOLY`), as `PLAYONE` fills a polygon it clips ([`terrain-shade.md` § 5](../../research/playone-exe/terrain-shade.md#5-index-composition)).
-  The renderer tests every actor's corners, where `PLAYONE` flags only those of an object that fails its bounding test (`0x9126..0x914D`, [`sod-animate.md`](../../research/playone-exe/sod-animate.md)); the plan's trial of that exact condition scored the same on the pages it sampled.
+  The renderer tests every walked actor's corners, where `PLAYONE` flags only those of an object that fails its bounding test (`0x9126..0x914D`, [`sod-animate.md`](../../research/playone-exe/sod-animate.md)); the plan's trial of that exact condition scored the same on the pages it sampled.
   A polygon of more than 16 corners, a corner off the view but within that reach, an orthographic view and a non-finite pixel fall back to the fan's value, as does a clipped polygon with no flat index (a view-facing stand-in model's; a stand-in drawn as an actor is not walked).
   The vertex stage gives a copied corner its 8.8 shade and the fragment stage floors the fan's interpolation of it (screen-linear for a fallback, in perspective for an actor of our own shape), so it still carries the fraction.
 * **The walk clips its polygon's coverage** (#1664): where the walk runs, a fragment of a walked polygon, its outline quads' included, outside the rows and inclusive spans `0xCA5D` walks is discarded (`stunt_core::sod::gouraud::walk_covers`, `mode13h.wgsl` `walk_covers`); a polygon that falls back to the fan, a clipped one filled flat, and every flat polygon, keeps the rasteriser's coverage and its outline quads.
