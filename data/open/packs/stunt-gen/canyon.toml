@@ -1,11 +1,100 @@
 # Desert canyon tiles (#2332, #2333, recipes/canyon/): wide, low tiles of flat-topped rock with
 # open ground between. A far or lower copy takes its near row's kind and seed, so it draws the
-# same rock.
+# same rock, except where the game's own far shape differs: 0x047F (no dam), 0x04A0 (a sill),
+# 0x04A1 (closed) and 0x05E7 (no tunnel).
 
 [[recipe]]
 id = 0x0479                    # two mesas and one long one, split by crossing gorges
 recipe = "canyon"
 params = { kind = "quartered" }
+
+[[recipe]]
+id = 0x047A                    # a capped crag against the tile's sides
+recipe = "canyon"
+params = { kind = "capped_crag" }
+
+[[recipe]]
+id = 0x047B                    # 0x047A from far off
+recipe = "canyon"
+seed = 0x047A
+params = { kind = "capped_crag" }
+
+[[recipe]]
+id = 0x047C                    # a cliff aproned out to the far side
+recipe = "canyon"
+params = { kind = "apron_cliff" }
+
+[[recipe]]
+id = 0x047D                    # 0x047C from far off
+recipe = "canyon"
+seed = 0x047C
+params = { kind = "apron_cliff" }
+
+[[recipe]]
+id = 0x047E                    # a gorge pool dammed across its south side
+recipe = "canyon"
+params = { kind = "gorge_dam" }
+
+[[recipe]]
+id = 0x047F                    # 0x047E from far off, undammed
+recipe = "canyon"
+seed = 0x047E
+params = { kind = "gorge_pool" }
+
+[[recipe]]
+id = 0x0480                    # a pool between cliffs at the west edge
+recipe = "canyon"
+params = { kind = "edge_pool" }
+
+[[recipe]]
+id = 0x0481                    # 0x0480 from far off
+recipe = "canyon"
+seed = 0x0480
+params = { kind = "edge_pool" }
+
+[[recipe]]
+id = 0x0482                    # an inlet opening on the near edge
+recipe = "canyon"
+params = { kind = "inlet" }
+
+[[recipe]]
+id = 0x0483                    # 0x0482 from far off
+recipe = "canyon"
+seed = 0x0482
+params = { kind = "inlet" }
+
+[[recipe]]
+id = 0x0484                    # a dark-capped point with a lake inlet
+recipe = "canyon"
+params = { kind = "pool_point" }
+
+[[recipe]]
+id = 0x0485                    # 0x0484 from far off
+recipe = "canyon"
+seed = 0x0484
+params = { kind = "pool_point" }
+
+[[recipe]]
+id = 0x0486                    # a point cliff jutting from the far side
+recipe = "canyon"
+params = { kind = "point_cliff" }
+
+[[recipe]]
+id = 0x0487                    # 0x0486 from far off
+recipe = "canyon"
+seed = 0x0486
+params = { kind = "point_cliff" }
+
+[[recipe]]
+id = 0x0488                    # a shoulder cliff along the near edge
+recipe = "canyon"
+params = { kind = "shoulder_cliff" }
+
+[[recipe]]
+id = 0x0489                    # 0x0488 from far off
+recipe = "canyon"
+seed = 0x0488
+params = { kind = "shoulder_cliff" }
 
 [[recipe]]
 id = 0x048A                    # two long mesas with a zigzag gorge between them
@@ -69,6 +158,28 @@ seed = 0x0493
 params = { kind = "horseshoe" }
 
 [[recipe]]
+id = 0x0495                    # a slanting cliff mass
+recipe = "canyon"
+params = { kind = "slant_cliff" }
+
+[[recipe]]
+id = 0x0496                    # 0x0495 from far off
+recipe = "canyon"
+seed = 0x0495
+params = { kind = "slant_cliff" }
+
+[[recipe]]
+id = 0x0497                    # a ridge of two mesas and a saddle beside a dry floor
+recipe = "canyon"
+params = { kind = "cleft_ridge" }
+
+[[recipe]]
+id = 0x0498                    # 0x0497 from far off
+recipe = "canyon"
+seed = 0x0497
+params = { kind = "cleft_ridge" }
+
+[[recipe]]
 id = 0x0499                    # two buttes joined by a natural rock arch
 recipe = "canyon"
 params = { kind = "natural_bridge" }
@@ -100,6 +211,23 @@ id = 0x049E                    # 0x049D from far off
 recipe = "canyon"
 seed = 0x049D
 params = { kind = "wedge" }
+
+[[recipe]]
+id = 0x049F                    # four masses round a pool basin
+recipe = "canyon"
+params = { kind = "pool_outlet" }
+
+[[recipe]]
+id = 0x04A0                    # 0x049F from far off
+recipe = "canyon"
+seed = 0x049F
+params = { kind = "pool_sill" }
+
+[[recipe]]
+id = 0x04A1                    # 0x049F, lower
+recipe = "canyon"
+seed = 0x049F
+params = { kind = "pool_basin" }
 
 [[recipe]]
 id = 0x04A2                    # a C of low mesa round a dry pan
@@ -139,3 +267,93 @@ id = 0x04A8                    # 0x04A7, narrower and lower
 recipe = "canyon"
 seed = 0x04A7
 params = { kind = "shards" }
+
+[[recipe]]
+id = 0x05DB                    # a sand mesa ramped up to a cap
+recipe = "canyon"
+params = { kind = "mesa_ramp" }
+
+[[recipe]]
+id = 0x05DC                    # the mesa ramp turned end for end
+recipe = "canyon"
+params = { kind = "mesa_ramp_turned" }
+
+[[recipe]]
+id = 0x05DD                    # a stepped sand mesa beside a shelf
+recipe = "canyon"
+params = { kind = "mesa_step" }
+
+[[recipe]]
+id = 0x05DE                    # a peaked shelf with a ramp up to it
+recipe = "canyon"
+params = { kind = "shelf" }
+
+[[recipe]]
+id = 0x05DF                    # 0x05DE from far off
+recipe = "canyon"
+seed = 0x05DE
+params = { kind = "shelf" }
+
+[[recipe]]
+id = 0x05E2                    # a mountain bored through, road in the bore
+recipe = "canyon"
+params = { kind = "bored_west" }
+
+[[recipe]]
+id = 0x05E3                    # 0x05E2 from far off
+recipe = "canyon"
+seed = 0x05E2
+params = { kind = "bored_west" }
+
+[[recipe]]
+id = 0x05E4                    # the bored mountain turned end for end
+recipe = "canyon"
+params = { kind = "bored_east" }
+
+[[recipe]]
+id = 0x05E5                    # 0x05E4 from far off
+recipe = "canyon"
+seed = 0x05E4
+params = { kind = "bored_east" }
+
+[[recipe]]
+id = 0x05E6                    # a hill bored through across its width
+recipe = "canyon"
+params = { kind = "bored_hill" }
+
+[[recipe]]
+id = 0x05E7                    # one pointed crest over most of its tile
+recipe = "canyon"
+params = { kind = "crest" }
+
+[[recipe]]
+id = 0x05E8                    # twin peaks with a road through the pass
+recipe = "canyon"
+params = { kind = "pass" }
+
+[[recipe]]
+id = 0x05E9                    # 0x05E8 from far off
+recipe = "canyon"
+seed = 0x05E8
+params = { kind = "pass" }
+
+[[recipe]]
+id = 0x05EE                    # one pointed peak in a corner mass
+recipe = "canyon"
+params = { kind = "corner" }
+
+[[recipe]]
+id = 0x05EF                    # a hill spur with two tops
+recipe = "canyon"
+params = { kind = "spur" }
+
+[[recipe]]
+id = 0x05F0                    # 0x05EF from far off
+recipe = "canyon"
+seed = 0x05EF
+params = { kind = "spur" }
+
+[[recipe]]
+id = 0x05F5                    # one pointed peak over a many-sided outline
+recipe = "canyon"
+params = { kind = "peaks" }
