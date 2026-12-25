@@ -1,5 +1,5 @@
 //! The prickly pear: flat egg-shaped pads branching from one another, red fruit on the upper
-//! rims and short spines. Drawn in metres and stretched to its box.
+//! rims and short spines. Drawn in metres, then brought to its box's proportions.
 
 use super::lofted;
 use crate::prelude::*;
@@ -86,13 +86,18 @@ impl Pad {
 
 /// Builds the pear into `m`, in budget order: pads, fruit, then spines.
 pub(super) fn build(budget: &mut Budget, m: &mut Model) {
+    let mut clump = Model::new();
     for (k, p) in PADS.into_iter().enumerate() {
         let solid = lofted(&[p.ring(0.72, -1.0), p.ring(1.0, 0.0), p.ring(0.72, 1.0)]);
         let colour = if k % 2 == 0 { PAD.darker(0.15) } else { PAD };
-        m.try_add_solid(budget, solid, colour, Look::Flat);
+        clump.try_add_solid(budget, solid, colour, Look::Flat);
     }
-    fruit(budget, m);
-    spines(budget, m);
+    fruit(budget, &mut clump);
+    spines(budget, &mut clump);
+    // Drawn in metres: shrunk or grown to the box's proportions.
+    let mut clump = clump.scale([1.0 / 1.106, 1.0 / 0.95, 1.0 / 1.174]);
+    clump.seat();
+    m.push(clump);
 }
 
 /// Adds the fruit along the upper pads' rims.

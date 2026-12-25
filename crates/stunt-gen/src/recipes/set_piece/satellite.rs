@@ -244,7 +244,8 @@ fn foil(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Adds the two cone pods, apex back, on their truss rods, each with a dark front lens.
+/// Adds the two cone pods, apex back, on their truss rods, each with a dark front lens
+/// painted on the cone's front cap.
 fn pods(b: Box3, budget: &mut Budget, m: &mut Model, pod_r: f32, rod_r: f32) {
     let cx = pod_r / b.width();
     for centre in [cx, 1.0 - cx] {
@@ -252,16 +253,23 @@ fn pods(b: Box3, budget: &mut Budget, m: &mut Model, pod_r: f32, rod_r: f32) {
             .iter()
             .map(|&(z, s)| ring_z(b, centre, 0.5, pod_r * s, z, 14))
             .collect();
-        m.try_add_solid(budget, smooth(&rings), SILVER, Look::Gouraud);
-        m.try_add_solid(
-            budget,
-            smooth(&[
-                ring_z(b, centre, 0.5, pod_r * 0.38, 0.66, 12),
-                ring_z(b, centre, 0.5, pod_r * 0.38, 0.73, 12),
-            ]),
-            GLASS_DARK,
-            Look::Gouraud,
-        );
+        let mut pod = Model::new();
+        pod.add(smooth(&rings), SILVER, Look::Gouraud);
+        let c = b.point_at([centre, 0.5, 0.68]);
+        let frame = FaceFrame {
+            o: [c[0] - pod_r, c[1] - pod_r, c[2]],
+            u: [2.0 * pod_r, 0.0, 0.0],
+            v: [0.0, 2.0 * pod_r, 0.0],
+        };
+        let ring: Vec<[f32; 2]> = (0..12)
+            .map(|k| {
+                let angle = std::f32::consts::TAU * k as f32 / 12.0;
+                let (sin, cos) = angle.sin_cos();
+                [0.5 + 0.19 * cos, 0.5 + 0.19 * sin]
+            })
+            .collect();
+        pod.try_decal(&mut Budget(u32::MAX), &frame, 0.002, &ring, GLASS_DARK);
+        m.try_add(budget, pod);
     }
     for (bx, px) in [(0.36f32, cx + 0.02), (0.64, 1.0 - cx - 0.02)] {
         m.try_add_solid(

@@ -3,6 +3,7 @@
 //! a guard hut with a pitched roof on the strip beside the road. Traffic drives through along
 //! `z`; every lane stays open under the gantry.
 
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod, taper_box};
 
@@ -40,13 +41,56 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // end inside the panel.
     let panel_z = 0.955;
     let panel_half = mz(0.035);
+    // The panel with our pictogram painted on both faces: a plain white down-arrow over the
+    // middle lane, its shaft and head arms as flat strips.
+    let mut panel = Model::new();
     add_box(
-        m,
-        budget,
+        &mut panel,
+        &mut Budget(u32::MAX),
         at(0.0, CLEAR, panel_z - panel_half),
         at(ROAD_END, 1.0, panel_z + panel_half),
         swatch::DARK_BLUE,
     );
+    let arrow_x = ROAD_END / 2.0;
+    let share = |fx: f32, metres_y: f32| [fx, my(metres_y)];
+    let apex = share(arrow_x, 1.16);
+    let mut arrow_rings: Vec<Vec<[f32; 2]>> = vec![vec![
+        [arrow_x - mx(0.024), my(1.24)],
+        [arrow_x + mx(0.024), my(1.24)],
+        [arrow_x + mx(0.024), my(1.38)],
+        [arrow_x - mx(0.024), my(1.38)],
+    ]];
+    for sign in [-1.0f32, 1.0] {
+        let from = share(arrow_x + sign * mx(0.55), 1.27);
+        // The arm's half width, square to its run in metres, back in shares.
+        let (dx, dy) = ((apex[0] - from[0]) * width, (apex[1] - from[1]) * height);
+        let len = dx.hypot(dy).max(f32::EPSILON);
+        let (px, py) = (-dy / len * 0.024 / width, dx / len * 0.024 / height);
+        arrow_rings.push(vec![
+            [from[0] + px, from[1] + py],
+            [apex[0] + px, apex[1] + py],
+            [apex[0] - px, apex[1] - py],
+            [from[0] - px, from[1] - py],
+        ]);
+    }
+    // Not required: in a box taller than the row's the metre arrow misses the panel face.
+    for ring in &arrow_rings {
+        for on in [
+            On::Front(panel_z + panel_half),
+            On::Back(panel_z - panel_half),
+        ] {
+            let arrow = mark(bounds, on, 0.001, ring, swatch::WHITE);
+            panel.try_decal_on_any(
+                &mut Budget(u32::MAX),
+                &arrow.frame,
+                arrow.reach,
+                &arrow.ring,
+                swatch::WHITE,
+                false,
+            );
+        }
+    }
+    m.try_add(budget, panel);
     for (fx0, fx1) in [
         (mx(0.02), mx(0.14)),
         (ROAD_END - mx(0.14), ROAD_END - mx(0.02)),
@@ -65,14 +109,35 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // overhanging pitched roof (a triangular prism along `z`, its foot buried in the body top),
     // a door and a window plate facing the road, both buried in its road-side wall.
     let hut = (0.852f32, 0.988f32, 0.16f32, 0.50f32);
-    add_taper(
-        m,
-        budget,
-        at(hut.0, 0.0, hut.2),
-        at(hut.1, my(0.92), hut.3),
-        [0.05, 0.05, 0.03, 0.03],
+    // The hut body with its door and window painted on its road-side wall: the wall leans
+    // back as it rises, so the reach covers the lean over the door and window.
+    let hut_face = hut.0 - mx(0.02);
+    let mut hut_body = Model::new();
+    hut_body.add(
+        taper_box([0.05, 0.05, 0.03, 0.03], true)
+            .fit(at(hut.0, 0.0, hut.2), at(hut.1, my(0.92), hut.3)),
         swatch::WALL,
+        Look::Flat,
     );
+    let door_ring = rect([0.30, 0.38], [my(0.06), my(0.62)]);
+    mark(
+        bounds,
+        On::Left(hut_face),
+        0.009,
+        &door_ring,
+        swatch::DARK_WOOD,
+    )
+    .lay(&mut hut_body, &mut Budget(u32::MAX));
+    let window_ring = rect([0.41, 0.48], [my(0.48), my(0.74)]);
+    mark(
+        bounds,
+        On::Left(hut_face),
+        0.009,
+        &window_ring,
+        swatch::GLASS,
+    )
+    .lay(&mut hut_body, &mut Budget(u32::MAX));
+    m.try_add(budget, hut_body);
     let roof_ring = |fz: f32| {
         vec![
             at(ROAD_END, my(0.88), fz),
@@ -86,22 +151,6 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         &[roof_ring(0.145), roof_ring(0.515)],
         swatch::ROOF_BROWN,
     );
-    let hut_face = hut.0 - mx(0.02);
-    add_box(
-        m,
-        budget,
-        at(hut_face, my(0.06), 0.30),
-        at(hut.0 + mx(0.02), my(0.62), 0.38),
-        swatch::DARK_WOOD,
-    );
-    add_box(
-        m,
-        budget,
-        at(hut_face, my(0.48), 0.41),
-        at(hut.0 + mx(0.02), my(0.74), 0.48),
-        swatch::GLASS,
-    );
-
     // Dashed white lane lines on the two lane boundaries: low wedge dashes whose feet are
     // buried in the slab and whose ridges stand proud of it.
     for fx in [ROAD_END / 3.0, 2.0 * ROAD_END / 3.0] {
@@ -206,22 +255,6 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 [0.10, 0.10, 0.04, 0.04],
                 colour,
             );
-        }
-    }
-
-    // Our pictogram on both faces of the panel: a plain white down-arrow over the middle lane,
-    // its shaft and head made of faceted rods half-buried in the panel face.
-    let arrow_x = ROAD_END / 2.0;
-    for side in [-1.0f32, 1.0] {
-        let z = panel_z + side * mz(0.043);
-        let point = |fx: f32, metres_y: f32| at(fx, my(metres_y), z);
-        let apex = point(arrow_x, 1.16);
-        for (from, to) in [
-            (point(arrow_x, 1.38), point(arrow_x, 1.24)),
-            (point(arrow_x - mx(0.55), 1.27), apex),
-            (point(arrow_x + mx(0.55), 1.27), apex),
-        ] {
-            m.try_add_solid(budget, rod(from, to, 0.024, 3), swatch::WHITE, Look::Flat);
         }
     }
 
