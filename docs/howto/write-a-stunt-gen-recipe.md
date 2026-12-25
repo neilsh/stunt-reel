@@ -152,14 +152,40 @@ Check one id on the sheet before writing the others.
 
 ### A decal or a raised part
 
-Paint what is painted on, and build what stands out.
-A stripe, window, badge, door, clock face or pitch line is a decal: `Model::try_decal(budget, frame, reach, ring, colour)` lays a convex `ring`, in `frame`'s `(s, t)` coordinates, on the faces that face the frame's way (within 60°) and lie within `reach` metres of its plane.
-A sill, pediment, light bar or anything whose sides you should see is a raised part, a solid of its own.
+For each piece that lies on another, choose one:
+
+1. **Painted on**: a stripe, a window or windscreen flush with its wall, a badge, a grille, camouflage, a sign's symbol, a lane line, an arrow slit, a dark doorway painted on a wall.
+   Make it flat.
+2. **Really stands out**: a sill, frame, keystone, rib, kerb, lamp, light bar, wheel hub, roof rack, handrail, plank.
+   Keep it a solid of its own.
+3. **Two solids in one plane**: cut or move one.
+   They flicker, and a decal does not cure it.
+
 Never stand a thin slab or a floating quad off a face to fake paint: it looks raised close up and flickers far away.
+
+There are two ways to make a mark flat:
+
+- **A decal**, the usual one, on any face already in the model.
+  `Model::try_decal(budget, frame, reach, ring, colour)` lays a convex `ring`, in `frame`'s `(s, t)` coordinates, on the faces that face the frame's way (within 60°) and lie within `reach` metres of its plane.
+  [`parts::mark`](../../crates/stunt-gen/src/parts/mark.rs) places a ring by the shares of a box, and says how a mark and its piece are paid for together.
+  Keep `reach` just over the real gap, or the mark also lands on a solid inside the wall.
+- **Painting the wall itself** with [`parts::bands::paint`](../../crates/stunt-gen/src/parts/bands.rs), for rectangles on a wall the recipe builds as a rectangle.
+  Use it for rows the island repeats many times, `town_block` above all: the modern look draws repeated models instanced, but not their decals.
+
 [`recipes/vehicle/car.rs`](../../crates/stunt-gen/src/recipes/vehicle/car.rs) (the race sedan's stripes) is the worked example.
+
+A redraw runs the tool that lists raised faces on its rows and reads each recipe it touches:
+
+```bash
+RAISED_RECIPES=vehicle,windmill cargo test -p stunt-scene --lib print_raised_faces -- --ignored --nocapture
+```
+
+Without `RAISED_RECIPES` it prints every row.
+It only says where to start: a sill and a stripe look the same to it, and it [misses some marks](../../crates/stunt-scene/src/packs/stunt_gen_overlaps.rs).
 
 Lay decals after the faces they mark are in the model, and after any `warp`; a later decal draws over an earlier one.
 A decal takes the look, corner normals and material of the face under it, or `try_decal_as` names another look.
+It takes that face's sheen too, so lay glass before the recipe's `Model::sheen` calls, which then mark it by its own colour, or call one for the glass after laying it.
 It joins the turning part it lies on, and a ring across two parts is refused.
 All of it is added or, when the budget cannot pay, none; a ring that touches no face fails the recipe's test.
 
