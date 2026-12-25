@@ -686,18 +686,43 @@ pub(super) const BORED_HILL: &[Piece] = &[
 ];
 
 /// `corner` pieces.
-pub(super) const CORNER: &[Piece] = &[Piece::Peak(
-    &[
-        [0.0, 0.0],
-        [0.30, 0.75],
-        [0.45, 1.0],
-        [1.0, 1.0],
-        [0.75, 0.15],
-        [0.50, 0.25],
-    ],
-    [0.45, 0.97],
-    Profile::Pointed,
-)];
+pub(super) const CORNER: &[Piece] = &[
+    Piece::Peak(
+        &[
+            [0.0, 0.0],
+            [0.30, 0.75],
+            [0.45, 1.0],
+            [1.0, 1.0],
+            [0.75, 0.15],
+            [0.50, 0.25],
+        ],
+        [0.45, 0.97],
+        Profile::Pointed,
+    ),
+    Piece::Stones(&[
+        Stone {
+            at: [0.13, 0.76],
+            half: [0.110, 0.110],
+            foot: 0.00,
+            height: 0.42,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.87, 0.20],
+            half: [0.100, 0.100],
+            foot: 0.00,
+            height: 0.30,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.10, 0.44],
+            half: [0.070, 0.070],
+            foot: 0.00,
+            height: 0.16,
+            crown: 0.3,
+        },
+    ]),
+];
 /// `peaks` pieces.
 pub(super) const PEAKS: &[Piece] = &[Piece::Peak(
     &[
