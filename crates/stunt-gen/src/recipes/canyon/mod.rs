@@ -77,6 +77,10 @@ pub enum Kind {
     SlantCliff,
     /// Four masses round a pool basin.
     PoolBasin,
+    /// The pool basin, a channel let through its south rim.
+    PoolOutlet,
+    /// The pool basin, a low sill across its outlet.
+    PoolSill,
     /// A sand mesa ramped up to a cap, with a road at its foot.
     MesaRamp,
     /// The mesa ramp turned end for end.
@@ -161,6 +165,8 @@ enum Piece {
     Block([[f32; 3]; 8]),
     /// A level road quad over these `p` and `q` ranges at this height.
     Road([f32; 2], [f32; 2], f32),
+    /// A low concrete hexahedron, its corners as [`Piece::Block`]'s.
+    Sill([[f32; 3]; 8]),
     /// A pointed peak over this outline to this apex at this height.
     Peak(&'static [[f32; 2]], [f32; 2], Profile),
     /// The gorge dam: two concrete blocks and two small piers.
@@ -529,6 +535,59 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
                 [0.45, 0.18],
             ]),
         ],
+        Kind::PoolOutlet => &[
+            Piece::Mass(tiles::BASIN_WEST),
+            Piece::Mass(tiles::BASIN_NORTH),
+            Piece::Mass(tiles::BASIN_EAST),
+            Piece::Mass(tiles::BASIN_SOUTH_WEST),
+            Piece::Mass(tiles::BASIN_SOUTH_EAST),
+            Piece::Water(&[
+                [0.24, 0.24],
+                [0.34, 0.56],
+                [0.42, 0.72],
+                [0.56, 0.67],
+                [0.72, 0.56],
+                [0.70, 0.20],
+                [0.57, 0.19],
+                [0.55, 0.01],
+                [0.45, 0.01],
+                [0.43, 0.18],
+            ]),
+            Piece::Lip(
+                [[0.45, 0.01], [0.55, 0.01]],
+                [[0.45, 0.01], [0.55, 0.01]],
+                [0.0, -1.0],
+            ),
+        ],
+        Kind::PoolSill => &[
+            Piece::Mass(tiles::BASIN_WEST),
+            Piece::Mass(tiles::BASIN_NORTH),
+            Piece::Mass(tiles::BASIN_EAST),
+            Piece::Mass(tiles::BASIN_SOUTH_WEST),
+            Piece::Mass(tiles::BASIN_SOUTH_EAST),
+            Piece::Water(&[
+                [0.24, 0.24],
+                [0.34, 0.56],
+                [0.42, 0.72],
+                [0.56, 0.67],
+                [0.72, 0.56],
+                [0.70, 0.20],
+                [0.57, 0.19],
+                [0.55, 0.01],
+                [0.45, 0.01],
+                [0.43, 0.18],
+            ]),
+            Piece::Sill([
+                [0.43, 0.0, 0.0],
+                [0.43, 0.06, 0.0],
+                [0.57, 0.06, 0.0],
+                [0.57, 0.0, 0.0],
+                [0.44, 0.01, 0.8],
+                [0.44, 0.05, 0.8],
+                [0.56, 0.05, 0.8],
+                [0.56, 0.01, 0.8],
+            ]),
+        ],
         Kind::MesaRamp => roads::MESA_RAMP,
         Kind::MesaRampTurned => roads::MESA_RAMP_TURNED,
         Kind::MesaStep => roads::MESA_STEP,
@@ -608,6 +667,7 @@ impl Piece {
             Self::Lip(foot, top, dir) => features::lip(b, foot, top, dir, rng),
             Self::Stones(stones) => features::stones(b, stones, rng),
             Self::Block(pts) => roads::block_piece(b, &pts, rng),
+            Self::Sill(pts) => roads::sill(b, &pts, rng),
             Self::Road(pr, qr, h) => roads::road(b, pr, qr, h),
             Self::Peak(outline, apex, profile) => roads::peak(b, outline, apex, profile, rng),
             Self::Dam => roads::dam(b, rng),
@@ -795,7 +855,7 @@ mod tests {
     const SAMPLES: [Kind; 3] = [Kind::Quartered, Kind::TwinRidge, Kind::NaturalBridge];
 
     /// Every kind.
-    const KINDS: [Kind; 36] = [
+    const KINDS: [Kind; 38] = [
         Kind::Quartered,
         Kind::TwinRidge,
         Kind::NaturalBridge,
@@ -821,6 +881,8 @@ mod tests {
         Kind::ShoulderCliff,
         Kind::SlantCliff,
         Kind::PoolBasin,
+        Kind::PoolOutlet,
+        Kind::PoolSill,
         Kind::MesaRamp,
         Kind::MesaRampTurned,
         Kind::MesaStep,
@@ -883,8 +945,8 @@ mod tests {
         (0x0489, Kind::ShoulderCliff, 0x0488, (12, 0)),
         (0x0495, Kind::SlantCliff, 0x0495, (15, 1)),
         (0x0496, Kind::SlantCliff, 0x0495, (9, 0)),
-        (0x049F, Kind::PoolBasin, 0x049F, (80, 0)),
-        (0x04A0, Kind::PoolBasin, 0x049F, (36, 0)),
+        (0x049F, Kind::PoolOutlet, 0x049F, (80, 0)),
+        (0x04A0, Kind::PoolSill, 0x049F, (36, 0)),
         (0x04A1, Kind::PoolBasin, 0x049F, (17, 0)),
         (0x05DB, Kind::MesaRamp, 0x05DB, (24, 0)),
         (0x05DC, Kind::MesaRampTurned, 0x05DC, (24, 0)),

@@ -1,3 +1,5 @@
 [waived]
 0x047F = "far draws the game's own far shape, the same lake and banks without the dam of the near 0x047E (#3070)"
+0x04A0 = "far draws the game's own far shape, the basin with a sill across the outlet that the near 0x049F leaves open (#3070)"
+0x04A1 = "far draws the game's own far shape, the closed basin without the sill of 0x04A0 (#3070)"
 0x05E7 = "far draws the game's own far shape, the bare hill top without the tunnel under it of the near 0x05E6 (#3070)"

@@ -866,3 +866,28 @@ pub(super) const BASIN_SOUTH: Mass = Mass {
         Col([0.65, 0.00], [0.65, 0.08], 0.8),
     ],
 };
+
+/// The south rim west of the channel through it.
+pub(super) const BASIN_SOUTH_WEST: Mass = Mass {
+    fold: 0.0,
+    capped: true,
+    flush: false,
+    cols: &[
+        Col([0.33, 0.00], [0.33, 0.05], 0.8),
+        Col([0.19, 0.25], [0.20, 0.24], 0.8),
+        Col([0.43, 0.23], [0.43, 0.22], 0.8),
+        Col([0.45, 0.00], [0.45, 0.06], 0.8),
+    ],
+};
+/// The south rim east of the channel.
+pub(super) const BASIN_SOUTH_EAST: Mass = Mass {
+    fold: 0.0,
+    capped: true,
+    flush: false,
+    cols: &[
+        Col([0.55, 0.00], [0.55, 0.06], 0.8),
+        Col([0.57, 0.23], [0.57, 0.22], 0.8),
+        Col([0.74, 0.22], [0.75, 0.22], 0.8),
+        Col([0.65, 0.00], [0.65, 0.08], 0.8),
+    ],
+};

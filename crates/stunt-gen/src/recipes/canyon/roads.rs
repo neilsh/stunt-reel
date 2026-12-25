@@ -1,5 +1,6 @@
 //! Sand mesas, roads and tunnels: hexahedron blocks, level road quads and pointed peaks.
 
+use super::features::Stone;
 use super::{Piece, TOP, point, rock};
 use crate::parts::rock::{Profile, Rock, rock as loft, surface};
 use crate::prelude::*;
@@ -23,6 +24,11 @@ fn add_flat(tri: [[f32; 3]; 3], out: [f32; 3], colour: Colour, model: &mut Model
     if !bare(&tri) {
         model.add(facing(&tri, out), colour, Look::Flat);
     }
+}
+
+/// A low concrete hexahedron through `pts`, its corners as [`block_piece`]'s.
+pub(super) fn sill(b: Box3, pts: &[[f32; 3]; 8], rng: &mut Rng) -> Model {
+    block(b, pts, Some(swatch::CONCRETE), rng)
 }
 
 /// The mean of the points `of`.
@@ -340,6 +346,43 @@ pub(super) const MESA_RAMP: &[Piece] = &[
     Piece::Block(MR_CAP),
     Piece::Block(MR_APRON),
     Piece::Road([0.37, 0.63], [0.0, 0.2], 0.635),
+    Piece::Stones(&[
+        Stone {
+            at: [0.14, 0.55],
+            half: [0.075, 0.075],
+            foot: 0.14,
+            height: 0.30,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.82, 0.60],
+            half: [0.070, 0.070],
+            foot: 0.18,
+            height: 0.33,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.87, 0.11],
+            half: [0.090, 0.090],
+            foot: 0.00,
+            height: 0.13,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.11, 0.10],
+            half: [0.080, 0.080],
+            foot: 0.00,
+            height: 0.11,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.90, 0.88],
+            half: [0.060, 0.060],
+            foot: 0.00,
+            height: 0.09,
+            crown: 0.3,
+        },
+    ]),
 ];
 /// `mesa_ramp` turned.
 pub(super) const MESA_RAMP_TURNED: &[Piece] = &[
@@ -348,19 +391,76 @@ pub(super) const MESA_RAMP_TURNED: &[Piece] = &[
     Piece::Block(turn_block(MR_CAP)),
     Piece::Block(turn_block(MR_APRON)),
     Piece::Road([0.37, 0.63], [0.8, 1.0], 0.635),
+    Piece::Stones(&[
+        Stone {
+            at: [0.86, 0.45],
+            half: [0.075, 0.075],
+            foot: 0.14,
+            height: 0.30,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.18, 0.40],
+            half: [0.070, 0.070],
+            foot: 0.18,
+            height: 0.33,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.13, 0.89],
+            half: [0.090, 0.090],
+            foot: 0.00,
+            height: 0.13,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.89, 0.90],
+            half: [0.080, 0.080],
+            foot: 0.00,
+            height: 0.11,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.10, 0.12],
+            half: [0.060, 0.060],
+            foot: 0.00,
+            height: 0.09,
+            crown: 0.3,
+        },
+    ]),
 ];
 
 /// `mesa_step` pieces.
 pub(super) const MESA_STEP: &[Piece] = &[
     Piece::Block([
         [0.33, 0.0, 0.0],
-        [0.33, 0.67, 0.0],
-        [1.0, 0.67, 0.0],
+        [0.33, 0.24, 0.0],
+        [1.0, 0.24, 0.0],
         [1.0, 0.0, 0.0],
         [0.66, 0.0, 1.0],
-        [0.66, 0.67, 1.0],
-        [0.69, 0.67, 1.0],
+        [0.66, 0.24, 1.0],
+        [0.69, 0.24, 1.0],
         [0.69, 0.0, 1.0],
+    ]),
+    Piece::Block([
+        [0.33, 0.24, 0.0],
+        [0.33, 0.45, 0.0],
+        [1.0, 0.45, 0.0],
+        [1.0, 0.24, 0.0],
+        [0.68, 0.24, 0.78],
+        [0.68, 0.45, 0.78],
+        [0.76, 0.45, 0.78],
+        [0.76, 0.24, 0.78],
+    ]),
+    Piece::Block([
+        [0.33, 0.45, 0.0],
+        [0.33, 0.67, 0.0],
+        [1.0, 0.67, 0.0],
+        [1.0, 0.45, 0.0],
+        [0.63, 0.45, 0.92],
+        [0.63, 0.67, 0.92],
+        [0.66, 0.67, 0.92],
+        [0.66, 0.45, 0.92],
     ]),
     Piece::Block([
         [0.0, 0.0, 0.0],
@@ -373,6 +473,29 @@ pub(super) const MESA_STEP: &[Piece] = &[
         [0.66, 0.0, 0.48],
     ]),
     Piece::Road([0.18, 0.50], [0.0, 1.0], 0.485),
+    Piece::Stones(&[
+        Stone {
+            at: [0.58, 0.85],
+            half: [0.070, 0.070],
+            foot: 0.48,
+            height: 0.57,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.80, 0.80],
+            half: [0.095, 0.095],
+            foot: 0.00,
+            height: 0.15,
+            crown: 0.3,
+        },
+        Stone {
+            at: [0.91, 0.70],
+            half: [0.065, 0.065],
+            foot: 0.00,
+            height: 0.09,
+            crown: 0.3,
+        },
+    ]),
 ];
 
 /// `shelf` pieces.

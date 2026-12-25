@@ -214,13 +214,13 @@ params = { kind = "wedge" }
 [[recipe]]
 id = 0x049F                    # four masses round a pool basin
 recipe = "canyon"
-params = { kind = "pool_basin" }
+params = { kind = "pool_outlet" }
 
 [[recipe]]
 id = 0x04A0                    # 0x049F from far off
 recipe = "canyon"
 seed = 0x049F
-params = { kind = "pool_basin" }
+params = { kind = "pool_sill" }
 
 [[recipe]]
 id = 0x04A1                    # 0x049F, lower
