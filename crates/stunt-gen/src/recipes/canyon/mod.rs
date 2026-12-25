@@ -115,6 +115,7 @@ pub struct Params {
 
 impl Recipe for Canyon {
     const NAME: &'static str = "canyon";
+    const FIT: FitMode = FitMode::Exact;
     /// Room for the largest kind, which draws 324.
     const FLOOR: u32 = 330;
     type Params = Params;
@@ -189,7 +190,7 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
                 Cut(0.36, [0.55, 0.64, 0.88, 0.97], 1.00),
                 Cut(0.52, [0.54, 0.62, 0.82, 0.92], 1.00),
                 Cut(0.69, [0.55, 0.65, 0.91, 1.00], 1.00),
-                Cut(0.85, [0.56, 0.66, 0.92, 1.00], 1.00),
+                Cut(0.85, [0.56, 0.66, 0.92, 1.0 + JITTER], 1.00),
                 Cut(1.00, [0.62, 0.70, 0.84, 0.91], 1.00),
             ]),
             // The back left mesa.
@@ -249,7 +250,7 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
                 Cut(0.48, [0.00, 0.13, 0.43, 0.47], 1.00),
                 Cut(0.64, [0.00, 0.11, 0.495, 0.495], 1.00),
                 Cut(0.81, [0.07, 0.18, 0.45, 0.50], 1.00),
-                Cut(0.99, [0.25, 0.31, 0.37, 0.43], 1.00),
+                Cut(1.00, [0.25, 0.31, 0.37, 0.43], 1.00),
             ]),
             // The smaller butte.
             Piece::Mesa(&[
@@ -911,73 +912,304 @@ mod tests {
         Kind::Peaks,
     ];
 
-    /// Each row's id, kind, seed, and the `tris` and `near` of its `shapes.csv` line.
-    const ROWS: [(u32, Kind, u32, (u32, u32)); 65] = [
-        (0x0479, Kind::Quartered, 0x0479, (68, 1)),
-        (0x0484, Kind::PoolPoint, 0x0484, (29, 1)),
-        (0x0485, Kind::PoolPoint, 0x0484, (24, 0)),
-        (0x048A, Kind::TwinRidge, 0x048A, (59, 1)),
-        (0x048B, Kind::TwinRidge, 0x048A, (60, 0)),
-        (0x048C, Kind::Fork, 0x048C, (31, 1)),
-        (0x048D, Kind::Fork, 0x048C, (27, 0)),
-        (0x048E, Kind::Quartered, 0x0479, (61, 0)),
-        (0x048F, Kind::Headland, 0x048F, (34, 1)),
-        (0x0490, Kind::Headland, 0x048F, (31, 0)),
-        (0x0491, Kind::Tableland, 0x0491, (55, 1)),
-        (0x0492, Kind::Tableland, 0x0491, (34, 0)),
-        (0x0493, Kind::Horseshoe, 0x0493, (56, 1)),
-        (0x0494, Kind::Horseshoe, 0x0493, (39, 0)),
-        (0x0497, Kind::CleftRidge, 0x0497, (42, 1)),
-        (0x0498, Kind::CleftRidge, 0x0497, (43, 0)),
-        (0x0499, Kind::NaturalBridge, 0x0499, (78, 1)),
-        (0x049A, Kind::NaturalBridge, 0x0499, (47, 0)),
-        (0x049B, Kind::Broken, 0x049B, (47, 1)),
-        (0x049C, Kind::Broken, 0x049B, (39, 0)),
-        (0x049D, Kind::Wedge, 0x049D, (8, 1)),
-        (0x049E, Kind::Wedge, 0x049D, (4, 0)),
-        (0x04A2, Kind::PlayaRing, 0x04A2, (111, 0)),
-        (0x04A3, Kind::PlayaRing, 0x04A2, (55, 0)),
-        (0x04A4, Kind::PlayaRing, 0x04A2, (55, 0)),
-        (0x04A5, Kind::Hook, 0x04A5, (66, 0)),
-        (0x04A6, Kind::Hook, 0x04A5, (37, 0)),
-        (0x04A7, Kind::Shards, 0x04A7, (77, 0)),
-        (0x04A8, Kind::Shards, 0x04A7, (31, 0)),
-        (0x05EF, Kind::Spur, 0x05EF, (6, 1)),
-        (0x05F0, Kind::Spur, 0x05EF, (5, 0)),
-        (0x047A, Kind::CappedCrag, 0x047A, (22, 1)),
-        (0x047B, Kind::CappedCrag, 0x047A, (19, 0)),
-        (0x047C, Kind::ApronCliff, 0x047C, (19, 1)),
-        (0x047D, Kind::ApronCliff, 0x047C, (13, 0)),
-        (0x047E, Kind::GorgeDam, 0x047E, (70, 1)),
-        (0x047F, Kind::GorgePool, 0x047E, (64, 0)),
-        (0x0480, Kind::EdgePool, 0x0480, (47, 1)),
-        (0x0481, Kind::EdgePool, 0x0480, (40, 0)),
-        (0x0482, Kind::Inlet, 0x0482, (37, 1)),
-        (0x0483, Kind::Inlet, 0x0482, (31, 0)),
-        (0x0486, Kind::PointCliff, 0x0486, (9, 1)),
-        (0x0487, Kind::PointCliff, 0x0486, (9, 0)),
-        (0x0488, Kind::ShoulderCliff, 0x0488, (13, 1)),
-        (0x0489, Kind::ShoulderCliff, 0x0488, (12, 0)),
-        (0x0495, Kind::SlantCliff, 0x0495, (15, 1)),
-        (0x0496, Kind::SlantCliff, 0x0495, (9, 0)),
-        (0x049F, Kind::PoolOutlet, 0x049F, (80, 0)),
-        (0x04A0, Kind::PoolSill, 0x049F, (36, 0)),
-        (0x04A1, Kind::PoolBasin, 0x049F, (17, 0)),
-        (0x05DB, Kind::MesaRamp, 0x05DB, (24, 0)),
-        (0x05DC, Kind::MesaRampTurned, 0x05DC, (24, 0)),
-        (0x05DD, Kind::MesaStep, 0x05DD, (19, 0)),
-        (0x05DE, Kind::Shelf, 0x05DE, (25, 1)),
-        (0x05DF, Kind::Shelf, 0x05DE, (14, 0)),
-        (0x05E2, Kind::BoredWest, 0x05E2, (59, 1)),
-        (0x05E3, Kind::BoredWest, 0x05E2, (26, 0)),
-        (0x05E4, Kind::BoredEast, 0x05E4, (59, 1)),
-        (0x05E5, Kind::BoredEast, 0x05E4, (26, 0)),
-        (0x05E6, Kind::BoredHill, 0x05E6, (22, 1)),
-        (0x05E7, Kind::Crest, 0x05E7, (4, 0)),
-        (0x05E8, Kind::Pass, 0x05E8, (11, 1)),
-        (0x05E9, Kind::Pass, 0x05E8, (8, 0)),
-        (0x05EE, Kind::Corner, 0x05EE, (6, 1)),
-        (0x05F5, Kind::Peaks, 0x05F5, (12, 0)),
+    /// A row's id, kind, seed, the `tris` and `near` of its `shapes.csv` line, and its box.
+    type Row = (u32, Kind, u32, (u32, u32), [f32; 3]);
+
+    /// Every row.
+    const ROWS: [Row; 65] = [
+        (
+            0x0479,
+            Kind::Quartered,
+            0x0479,
+            (68, 1),
+            [512.0, 100.0, 512.0],
+        ),
+        (
+            0x0484,
+            Kind::PoolPoint,
+            0x0484,
+            (29, 1),
+            [448.0, 100.0, 512.0],
+        ),
+        (
+            0x0485,
+            Kind::PoolPoint,
+            0x0484,
+            (24, 0),
+            [448.0, 100.0, 512.0],
+        ),
+        (
+            0x048A,
+            Kind::TwinRidge,
+            0x048A,
+            (59, 1),
+            [512.0, 100.0, 512.0],
+        ),
+        (
+            0x048B,
+            Kind::TwinRidge,
+            0x048A,
+            (60, 0),
+            [496.0, 100.0, 512.0],
+        ),
+        (0x048C, Kind::Fork, 0x048C, (31, 1), [416.0, 100.0, 464.0]),
+        (0x048D, Kind::Fork, 0x048C, (27, 0), [400.0, 100.0, 464.0]),
+        (
+            0x048E,
+            Kind::Quartered,
+            0x0479,
+            (61, 0),
+            [512.0, 100.0, 512.0],
+        ),
+        (
+            0x048F,
+            Kind::Headland,
+            0x048F,
+            (34, 1),
+            [448.0, 100.0, 512.0],
+        ),
+        (
+            0x0490,
+            Kind::Headland,
+            0x048F,
+            (31, 0),
+            [448.0, 100.0, 512.0],
+        ),
+        (
+            0x0491,
+            Kind::Tableland,
+            0x0491,
+            (55, 1),
+            [512.0, 100.0, 448.0],
+        ),
+        (
+            0x0492,
+            Kind::Tableland,
+            0x0491,
+            (34, 0),
+            [512.0, 100.0, 440.0],
+        ),
+        (
+            0x0493,
+            Kind::Horseshoe,
+            0x0493,
+            (56, 1),
+            [512.0, 100.0, 504.0],
+        ),
+        (
+            0x0494,
+            Kind::Horseshoe,
+            0x0493,
+            (39, 0),
+            [512.0, 100.0, 512.0],
+        ),
+        (
+            0x0497,
+            Kind::CleftRidge,
+            0x0497,
+            (42, 1),
+            [512.0, 100.0, 424.0],
+        ),
+        (
+            0x0498,
+            Kind::CleftRidge,
+            0x0497,
+            (43, 0),
+            [512.0, 100.0, 424.0],
+        ),
+        (
+            0x0499,
+            Kind::NaturalBridge,
+            0x0499,
+            (78, 1),
+            [416.0, 100.0, 436.0],
+        ),
+        (
+            0x049A,
+            Kind::NaturalBridge,
+            0x0499,
+            (47, 0),
+            [416.0, 100.0, 436.0],
+        ),
+        (0x049B, Kind::Broken, 0x049B, (47, 1), [512.0, 100.0, 512.0]),
+        (0x049C, Kind::Broken, 0x049B, (39, 0), [512.0, 100.0, 512.0]),
+        (0x049D, Kind::Wedge, 0x049D, (8, 1), [384.0, 100.0, 224.0]),
+        (0x049E, Kind::Wedge, 0x049D, (4, 0), [384.0, 100.0, 224.0]),
+        (
+            0x04A2,
+            Kind::PlayaRing,
+            0x04A2,
+            (111, 0),
+            [1344.0, 87.5, 960.0],
+        ),
+        (
+            0x04A3,
+            Kind::PlayaRing,
+            0x04A2,
+            (55, 0),
+            [1344.0, 62.5, 960.0],
+        ),
+        (
+            0x04A4,
+            Kind::PlayaRing,
+            0x04A2,
+            (55, 0),
+            [1344.0, 37.5, 960.0],
+        ),
+        (0x04A5, Kind::Hook, 0x04A5, (66, 0), [832.0, 87.5, 1024.0]),
+        (0x04A6, Kind::Hook, 0x04A5, (37, 0), [832.0, 62.5, 1024.0]),
+        (
+            0x04A7,
+            Kind::Shards,
+            0x04A7,
+            (77, 0),
+            [1056.0, 87.5, 1472.0],
+        ),
+        (0x04A8, Kind::Shards, 0x04A7, (31, 0), [928.0, 62.5, 1472.0]),
+        (0x05EF, Kind::Spur, 0x05EF, (6, 1), [24.0, 15.0, 12.0]),
+        (0x05F0, Kind::Spur, 0x05EF, (5, 0), [24.0, 15.0, 12.0]),
+        (
+            0x047A,
+            Kind::CappedCrag,
+            0x047A,
+            (22, 1),
+            [448.0, 100.0, 384.0],
+        ),
+        (
+            0x047B,
+            Kind::CappedCrag,
+            0x047A,
+            (19, 0),
+            [448.0, 100.0, 384.0],
+        ),
+        (
+            0x047C,
+            Kind::ApronCliff,
+            0x047C,
+            (19, 1),
+            [336.0, 100.0, 384.0],
+        ),
+        (
+            0x047D,
+            Kind::ApronCliff,
+            0x047C,
+            (13, 0),
+            [320.0, 100.0, 384.0],
+        ),
+        (
+            0x047E,
+            Kind::GorgeDam,
+            0x047E,
+            (70, 1),
+            [512.0, 100.0, 512.0],
+        ),
+        (
+            0x047F,
+            Kind::GorgePool,
+            0x047E,
+            (64, 0),
+            [512.0, 100.0, 512.0],
+        ),
+        (
+            0x0480,
+            Kind::EdgePool,
+            0x0480,
+            (47, 1),
+            [424.99, 100.0, 462.9],
+        ),
+        (
+            0x0481,
+            Kind::EdgePool,
+            0x0480,
+            (40, 0),
+            [419.95, 100.0, 462.9],
+        ),
+        (0x0482, Kind::Inlet, 0x0482, (37, 1), [512.0, 100.0, 512.0]),
+        (0x0483, Kind::Inlet, 0x0482, (31, 0), [512.0, 100.0, 480.0]),
+        (
+            0x0486,
+            Kind::PointCliff,
+            0x0486,
+            (9, 1),
+            [256.0, 100.0, 256.0],
+        ),
+        (
+            0x0487,
+            Kind::PointCliff,
+            0x0486,
+            (9, 0),
+            [256.0, 100.0, 288.0],
+        ),
+        (
+            0x0488,
+            Kind::ShoulderCliff,
+            0x0488,
+            (13, 1),
+            [448.0, 100.0, 512.0],
+        ),
+        (
+            0x0489,
+            Kind::ShoulderCliff,
+            0x0488,
+            (12, 0),
+            [448.0, 100.0, 512.0],
+        ),
+        (
+            0x0495,
+            Kind::SlantCliff,
+            0x0495,
+            (15, 1),
+            [320.0, 100.0, 256.0],
+        ),
+        (
+            0x0496,
+            Kind::SlantCliff,
+            0x0495,
+            (9, 0),
+            [320.0, 100.0, 256.0],
+        ),
+        (
+            0x049F,
+            Kind::PoolOutlet,
+            0x049F,
+            (80, 0),
+            [1376.0, 87.5, 1024.0],
+        ),
+        (
+            0x04A0,
+            Kind::PoolSill,
+            0x049F,
+            (36, 0),
+            [1344.0, 62.5, 960.0],
+        ),
+        (
+            0x04A1,
+            Kind::PoolBasin,
+            0x049F,
+            (17, 0),
+            [1216.0, 37.5, 960.0],
+        ),
+        (0x05DB, Kind::MesaRamp, 0x05DB, (24, 0), [24.0, 15.0, 20.0]),
+        (
+            0x05DC,
+            Kind::MesaRampTurned,
+            0x05DC,
+            (24, 0),
+            [24.0, 15.0, 20.0],
+        ),
+        (0x05DD, Kind::MesaStep, 0x05DD, (19, 0), [18.0, 20.0, 12.0]),
+        (0x05DE, Kind::Shelf, 0x05DE, (25, 1), [19.5, 20.0, 8.0]),
+        (0x05DF, Kind::Shelf, 0x05DE, (14, 0), [18.0, 20.0, 8.0]),
+        (0x05E2, Kind::BoredWest, 0x05E2, (59, 1), [18.8, 15.0, 8.0]),
+        (0x05E3, Kind::BoredWest, 0x05E2, (26, 0), [18.0, 15.0, 8.0]),
+        (0x05E4, Kind::BoredEast, 0x05E4, (59, 1), [18.8, 15.0, 8.0]),
+        (0x05E5, Kind::BoredEast, 0x05E4, (26, 0), [18.0, 15.0, 8.0]),
+        (0x05E6, Kind::BoredHill, 0x05E6, (22, 1), [8.0, 18.0, 12.0]),
+        (0x05E7, Kind::Crest, 0x05E7, (4, 0), [8.0, 6.0, 12.0]),
+        (0x05E8, Kind::Pass, 0x05E8, (11, 1), [11.2, 10.0, 4.0]),
+        (0x05E9, Kind::Pass, 0x05E8, (8, 0), [9.0, 10.0, 4.0]),
+        (0x05EE, Kind::Corner, 0x05EE, (6, 1), [24.0, 15.0, 12.0]),
+        (0x05F5, Kind::Peaks, 0x05F5, (12, 0), [16.0, 20.0, 19.5]),
     ];
 
     /// `kind`'s triangles at `seed`, unstretched: `x` and `z` about the centre.
@@ -1065,9 +1297,9 @@ mod tests {
         ];
         check_recipe::<Canyon>(
             &cases,
-            &ROWS.map(|(.., budget)| budget),
+            &ROWS.map(|(_, _, _, budget, _)| budget),
             CheckOpts {
-                fit: FitMode::Stretch,
+                fit: FitMode::Exact,
                 closed_solids: false,
                 allow_empty: false,
             },
@@ -1093,26 +1325,26 @@ mod tests {
 
     #[test]
     fn every_row_fills_its_box_unstretched() {
-        for (id, kind, seed, (tris, near)) in ROWS {
+        for (id, kind, seed, (tris, near), size) in ROWS {
             let site = Site {
-                size: TILE,
+                size,
                 seed,
                 budget: budget(tris, near),
             };
             let mut m = Model::new();
             Canyon::build(&Params { kind }, &site, &mut m);
             // Unstretched, so the tables alone fill the box.
-            let mesh = m.finish_with(TILE, FitMode::Exact);
+            let mesh = m.finish_with(size, FitMode::Exact);
             let corners = || mesh.triangles.iter().flat_map(|(tri, _)| tri);
-            let [width, height, length] = TILE;
-            for (axis, lo, hi) in [
-                (0, -width / 2.0, width / 2.0),
-                (1, 0.0, height),
-                (2, -length / 2.0, length / 2.0),
+            let [width, height, length] = size;
+            for (axis, lo, hi, slack) in [
+                // Neighbouring tiles meet on the sides, so the plan is exact.
+                (0, -width / 2.0, width / 2.0, 0.001),
+                (1, 0.0, height, height * 0.015),
+                (2, -length / 2.0, length / 2.0, 0.001),
             ] {
                 let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
                 let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
-                let slack = (hi - lo) * 0.015;
                 assert!(
                     (low - lo).abs() <= slack && (high - hi).abs() <= slack,
                     "{id:#06X} {kind:?} axis {axis}: {low}..{high} of {lo}..{hi}"
@@ -1123,7 +1355,7 @@ mod tests {
 
     #[test]
     fn every_row_can_pay_for_every_piece() {
-        for (id, kind, seed, (tris, near)) in ROWS {
+        for (id, kind, seed, (tris, near), _) in ROWS {
             let budget = budget(tris, near);
             let count = |budget| {
                 let site = Site {
@@ -1157,7 +1389,7 @@ mod tests {
     fn every_mass_has_a_whole_roof() {
         let b = Box3::from_size(TILE).expect("a valid box");
         for kind in KINDS {
-            for seed in (0..200).chain(ROWS.map(|(_, _, seed, _)| seed)) {
+            for seed in (0..200).chain(ROWS.map(|(_, _, seed, ..)| seed)) {
                 let mut rng = Rng::new(seed, "rock");
                 for piece in pieces(kind) {
                     let Piece::Mass(mass) = piece else {

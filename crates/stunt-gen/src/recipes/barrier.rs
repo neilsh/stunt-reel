@@ -3,6 +3,7 @@
 
 use serde::Deserialize;
 
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::{SideShading, taper_box};
 
@@ -41,10 +42,45 @@ fn taper(b: Box3, x: [f32; 2], y: [f32; 2], z: [f32; 2], insets: [f32; 4]) -> Op
     Some(taper_box(insets, true).fit_box(span))
 }
 
-/// Adds `solid` in `colour` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, solid: Option<Solid>, colour: Colour, look: Look) {
-    if let Some(solid) = solid {
-        m.try_add_solid(budget, solid, colour, look);
+/// Adds `solid` in `colour` to `m` when `budget` can pay for it, and says whether it did.
+fn add(
+    m: &mut Model,
+    budget: &mut Budget,
+    solid: Option<Solid>,
+    colour: Colour,
+    look: Look,
+) -> bool {
+    solid.is_some_and(|solid| m.try_add_solid(budget, solid, colour, look))
+}
+
+/// White bands painted round the arm in `arm`, which runs along `axis`, each from and to a share
+/// of its length.
+fn paint_bands(
+    arm: Box3,
+    axis: Axis,
+    bands: impl IntoIterator<Item = [f32; 2]>,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    let [x0, y0, z0] = arm.min();
+    let [w, _, l] = arm.size();
+    let below = FaceFrame {
+        o: [x0, y0, z0],
+        u: [w, 0.0, 0.0],
+        v: [0.0, 0.0, l],
+    };
+    for band in bands {
+        let (top, sides) = if axis == Axis::X {
+            (rect(band, [0.0, 1.0]), [On::Front(1.0), On::Back(0.0)])
+        } else {
+            (rect([0.0, 1.0], band), [On::Left(0.0), On::Right(1.0)])
+        };
+        let white = swatch::WHITE;
+        mark(arm, On::Top(1.0), 1e-4, &top, white).lay(m, budget);
+        for side in sides {
+            mark(arm, side, 1e-4, &rect(band, [0.0, 1.0]), white).lay(m, budget);
+        }
+        m.try_decal(budget, &below, 1e-3, &top, white);
     }
 }
 
@@ -133,18 +169,17 @@ fn crossing_arm(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// A red box, a grey neck and a long arm over them along `z` in red and white bands.
 fn boxed_arm(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let mut part = |lo: [f32; 3], hi: [f32; 3], colour| {
-        let solid = Box3::from_min_max(b.point_at(lo), b.point_at(hi))
-            .ok()
-            .map(Solid::box_);
-        add(m, budget, solid, colour, Look::Flat);
+    let part = |lo: [f32; 3], hi: [f32; 3]| Box3::from_min_max(b.point_at(lo), b.point_at(hi)).ok();
+    let cabinet = part([0.0, 0.0, 0.43], [1.0, 0.68, 0.57]).map(Solid::box_);
+    add(m, budget, cabinet, swatch::DARK_RED, Look::Flat);
+    let neck = part([0.4, 0.68, 0.48], [0.6, 0.78, 0.52]).map(Solid::box_);
+    add(m, budget, neck, swatch::GREY, Look::Flat);
+    let Some(arm) = part([0.25, 0.78, 0.0], [0.75, 1.0, 1.0]) else {
+        return;
     };
-    part([0.0, 0.0, 0.43], [1.0, 0.68, 0.57], swatch::DARK_RED);
-    part([0.4, 0.68, 0.48], [0.6, 0.78, 0.52], swatch::GREY);
-    part([0.25, 0.78, 0.0], [0.75, 0.98, 1.0], swatch::RED);
-    for band in [1.0f32, 3.0, 5.0, 7.0] {
-        let z = [band, band + 1.0].map(|edge| edge / 9.0);
-        part([0.2, 0.77, z[0]], [0.8, 1.0, z[1]], swatch::WHITE);
+    if add(m, budget, Some(Solid::box_(arm)), swatch::RED, Look::Flat) {
+        let bands = [1.0f32, 3.0, 5.0, 7.0].map(|band| [band / 9.0, (band + 1.0) / 9.0]);
+        paint_bands(arm, Axis::Z, bands, budget, m);
     }
 }
 
@@ -184,46 +219,33 @@ fn arm_row(b: Box3, budget: &mut Budget, m: &mut Model) {
             i as f32 * (long - footprint) / (copies - 1) as f32
         };
         let end = start + footprint;
-        let mut part = |u0: f32, u1: f32, y1: f32, y2: f32, v0: f32, v1: f32, colour| {
-            let solid = Box3::from_min_max(at(u0, y1, v0), at(u1, y2, v1))
-                .ok()
-                .map(Solid::box_);
-            add(m, budget, solid, colour, Look::Flat);
+        let part = |lo: [f32; 3], hi: [f32; 3]| {
+            Box3::from_min_max(at(lo[0], lo[1], lo[2]), at(hi[0], hi[1], hi[2])).ok()
         };
-        part(
-            start,
-            end,
-            0.0,
-            0.68 * height,
-            0.43 * short,
-            0.57 * short,
-            swatch::DARK_RED,
-        );
-        part(
-            start + 0.25 * footprint,
-            start + 0.75 * footprint,
-            0.78 * height,
-            0.98 * height,
-            0.0,
-            short,
-            swatch::RED,
-        );
-        for band in [2.0f32, 6.0] {
-            part(
-                start + 0.2 * footprint,
-                start + 0.8 * footprint,
-                0.77 * height,
-                height,
-                band / 9.0 * short,
-                (band + 1.0) / 9.0 * short,
-                swatch::WHITE,
-            );
+        let cabinet = part(
+            [start, 0.0, 0.43 * short],
+            [end, 0.68 * height, 0.57 * short],
+        )
+        .map(Solid::box_);
+        add(m, budget, cabinet, swatch::DARK_RED, Look::Flat);
+        let Some(arm) = part(
+            [start + 0.25 * footprint, 0.78 * height, 0.0],
+            [start + 0.75 * footprint, height, short],
+        ) else {
+            continue;
+        };
+        if add(m, budget, Some(Solid::box_(arm)), swatch::RED, Look::Flat) {
+            let bands = [2.0f32, 6.0].map(|band| [band / 9.0, (band + 1.0) / 9.0]);
+            // The arm runs across the row.
+            let axis = if across_x { Axis::Z } else { Axis::X };
+            paint_bands(arm, axis, bands, budget, m);
         }
     }
 }
 
 impl Recipe for Barrier {
     const NAME: &'static str = "barrier";
+    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = 100;
     type Params = Params;
 
@@ -285,7 +307,7 @@ mod tests {
         );
     }
 
-    /// At its real box the row is four copies of 48 triangles, and loses nothing at 200.
+    /// At its real box the row is four copies of 40 triangles, and loses nothing at 200.
     #[test]
     fn an_arm_row_at_96_metres_is_four_copies_within_200() {
         let build = |budget: u32| {
@@ -300,7 +322,7 @@ mod tests {
             model.finish_with(site.size, Barrier::FIT)
         };
         let at_200 = build(200);
-        assert_eq!(at_200.triangles.len(), 192);
+        assert_eq!(at_200.triangles.len(), 160);
         assert_eq!(at_200, build(100_000), "budget dropped pieces");
         for band in [swatch::DARK_RED, swatch::RED, swatch::WHITE] {
             assert!(
@@ -360,5 +382,27 @@ mod tests {
                 .fold(0.0, f32::max)
         };
         assert!(reach(swatch::WHITE) > 2.0 * reach(swatch::DARK_RED));
+    }
+
+    /// Each painted mark a row shows is there at its own budget.
+    #[test]
+    fn the_rows_lose_no_mark_to_their_budgets() {
+        for (row, size, budget) in [
+            (r#"{ kind = "boxed_arm" }"#, [1.0, 3.0, 8.0], 340),
+            (r#"{ kind = "boxed_arm" }"#, [1.0, 3.0, 8.0], 200),
+            (r#"{ kind = "arm_row" }"#, [96.0, 3.0, 8.0], 200),
+            (r#"{ kind = "crossing_arm" }"#, [2.14, 0.48, 0.3], 240),
+        ] {
+            let drawn = |budget| {
+                crate::testing::row_mesh::<Barrier>(row, size, 0, budget)
+                    .triangles
+                    .len()
+            };
+            assert_eq!(
+                drawn(budget),
+                drawn(100_000),
+                "{row} in {size:?} at {budget}"
+            );
+        }
     }
 }

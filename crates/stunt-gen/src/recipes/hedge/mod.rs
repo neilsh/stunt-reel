@@ -69,6 +69,7 @@ type Arm = ([f32; 3], [f32; 3], bool);
 
 impl Recipe for Hedge {
     const NAME: &'static str = "hedge";
+    const FIT: FitMode = FitMode::Exact;
     /// Two one-segment arms.
     const FLOOR: u32 = 2 * (SEGMENT_TRIS + END_TRIS);
     type Params = Params;
@@ -247,6 +248,36 @@ mod tests {
         assert_authored_fills::<Hedge>(DIAGONAL, [32.0, 5.0, 32.0]);
         assert_authored_fills::<Hedge>(ANTIDIAGONAL, [128.0, 2.0, 128.0]);
         assert_authored_fills::<Hedge>(MAZE, [7.0, 1.0, 7.0]);
+    }
+
+    /// Neighbouring runs meet on their ends, so a line is exact along its run.
+    #[test]
+    fn a_line_reaches_both_ends_of_its_run_to_a_millimetre() {
+        for size in [
+            [40.0, 2.0, 0.8],
+            [0.1, 2.0, 10.0],
+            [9.8, 2.0, 0.8],
+            [0.1, 1.18, 32.0],
+            [32.0, 4.0, 0.1],
+            [128.0, 2.0, 0.1],
+            [0.1, 2.0, 128.0],
+            [0.46, 0.46, 5.72],
+        ] {
+            let along = if size[2] > size[0] { 2 } else { 0 };
+            let built = mesh(LINE, size, budget(10, 4));
+            let ends = built
+                .triangles
+                .iter()
+                .flat_map(|(corners, _)| corners)
+                .fold([f32::MAX, f32::MIN], |[lo, hi], c| {
+                    [lo.min(c[along]), hi.max(c[along])]
+                });
+            let half = 0.5 * size[along];
+            assert!(
+                (ends[0] + half).abs() < 1e-3 && (ends[1] - half).abs() < 1e-3,
+                "{size:?}: {ends:?}"
+            );
+        }
     }
 
     #[test]
