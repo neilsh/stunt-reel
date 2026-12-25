@@ -1,363 +1,447 @@
 # The film set's own markers (#3446): white frames and balls a film places by size.
 
+[off_size.frame_x]
+reason = "A frame's bars are at most 5 cm thick, thinner than its 10 cm box."
+x = [0.02, 0.5]
+
+[off_size.frame_y]
+reason = "A frame's bars are at most 5 cm thick, thinner than its 10 cm box."
+y = [0.02, 0.5]
+
+[off_size.frame_z]
+reason = "A frame's bars are at most 5 cm thick, thinner than its 10 cm box."
+z = [0.02, 0.5]
+
 [[recipe]]
 id = 0x3A02
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A03
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A04
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A05
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A06
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A07
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A08
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A09
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A0A
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A0B
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A0C
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A0D
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A0E
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A0F
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A10
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A11
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A12
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A13
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A14
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A15
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A16
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A17
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A18
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A19
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A1A
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A1B
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A1C
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A1D
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A1E
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A1F
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A20
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A21
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A22
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A23
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A24
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A25
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A28
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A29
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A2A
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A2B
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A2C
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A2D
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A2E
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A2F
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A30
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A31
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A32
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A33
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A34
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A35
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A36
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A37
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A38
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A39
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A3A
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A3B
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A3C
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A3D
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A3E
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A3F
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A40
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A41
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A42
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A43
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A44
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A45
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A46
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A47
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A48
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A49
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A4A
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A4B
 recipe = "prod_tool"
+off_size = "frame_y"
 params = { kind = "frame" }
 
 [[recipe]]
@@ -598,204 +682,245 @@ params = { kind = "ball" }
 [[recipe]]
 id = 0x3A7B
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A7C
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A7D
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A7E
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A7F
 recipe = "prod_tool"
+off_size = "frame_z"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A81
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A82
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A83
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A84
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A85
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A86
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A87
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A88
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A89
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A8A
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A8B
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A8C
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A8D
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A8E
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A8F
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A90
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A91
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A92
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A93
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A94
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A95
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A96
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A97
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A98
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A99
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A9A
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A9B
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A9C
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A9D
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A9E
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3A9F
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3AA0
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3AA1
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3AA2
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3AA3
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }
 
 [[recipe]]
 id = 0x3AA4
 recipe = "prod_tool"
+off_size = "frame_x"
 params = { kind = "frame" }

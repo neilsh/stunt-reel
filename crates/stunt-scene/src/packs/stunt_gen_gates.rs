@@ -1,5 +1,6 @@
 //! Gates on the committed stunt-gen pack (`data/open/packs/stunt-gen/`, #2449): each row's model as
-//! the loader builds it fills its prop's box at stretch one, stands on the ground, keeps within
+//! the loader builds it is its prop's box's size at stretch one, or the share its row declares,
+//! stands on the ground, keeps within
 //! its `shapes.csv` triangle budget and near the island palette, and builds the same twice.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -9,6 +10,7 @@ use crate::test_support::{read_props, repo_assets, repo_source, workspace_root};
 use stunt_core::contracts::{GroundKind, MODE_13H_PALETTE, Sheen, WindowMode};
 use stunt_core::island_palette::{GREY_CHROMA, IslandPalette, oklab};
 use stunt_core::world::{NIGHT_FACE_ENTRIES, OpenModelMesh, PropOpenModel};
+use stunt_gen::fit::{SizeFault, SizeRule, size_faults};
 
 /// The colours of the trial programs whose sheets the owner saw (the sand3d-eval trial's
 /// `fitted.py`, `hard.py`, `buildings.py`, `camera_truck.py`, `heli_edit.py`, `rv_edit.py` and
@@ -124,20 +126,7 @@ fn budget_inputs() -> HashMap<u16, (u32, u32)> {
     shape_budgets(&repo_assets(&repo_source())).expect("the shape tables read")
 }
 
-/// The least and greatest corner over every triangle corner of `mesh`.
-fn extent(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
-    let mut lo = [f32::INFINITY; 3];
-    let mut hi = [f32::NEG_INFINITY; 3];
-    for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
-        for ((l, h), v) in lo.iter_mut().zip(hi.iter_mut()).zip(corner) {
-            *l = l.min(*v);
-            *h = h.max(*v);
-        }
-    }
-    (lo, hi)
-}
-
-/// How far a stunt-gen model may stray outside its local box, in metres.
+/// How far a flat tile's lamp may stray from its place, in metres.
 const SLOP: f32 = 1e-3;
 /// How high above the floor a flat ground tile's lamps stand, in metres.
 const FLAT_LAMP_HEIGHT: f32 = 0.3;
@@ -175,7 +164,7 @@ fn flat_lamp_failures(prop: &PropOpenModel, mesh: &OpenModelMesh) -> Vec<String>
     failures
 }
 
-fn stunt_gen_pack() -> PackFile {
+pub(crate) fn stunt_gen_pack() -> PackFile {
     let source = repo_source();
     super::read_pack(&repo_assets(&source), "stunt-gen")
         .expect("the stunt-gen pack parses")
@@ -248,11 +237,48 @@ fn only_the_listed_flag_rows_lose_pieces_to_their_budget() {
 }
 
 #[test]
-fn every_stunt_gen_model_fills_its_box_on_the_ground_within_budget() {
-    for (prop, budget, mesh) in stunt_gen_models() {
-        let failures = stunt_gen_gate_failures(&prop, budget, &mesh);
-        assert!(failures.is_empty(), "{}", failures.join("\n"));
+fn every_stunt_gen_model_keeps_its_size_and_budget() {
+    let pack = stunt_gen_pack();
+    let mut failures = Vec::new();
+    for (row, (prop, budget, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
+        failures.extend(stunt_gen_gate_failures(
+            &prop,
+            budget,
+            &mesh,
+            &row.size_rule(&prop),
+        ));
     }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Every axis a row's `off_size` table declares is one the row's model misses its box on under
+/// the undeclared rule, so a fixed model drops its excuse.
+#[test]
+fn every_off_size_is_needed() {
+    let pack = stunt_gen_pack();
+    let mut stale = Vec::new();
+    for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
+        let Some(name) = &row.off_size else { continue };
+        let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
+        let undeclared = SizeRule {
+            off: [None; 3],
+            ..row.size_rule(&prop)
+        };
+        let faults = size_faults(&mesh, size, &undeclared);
+        for axis in (0..3).filter(|&axis| row.off[axis].is_some()) {
+            let missed = faults.iter().any(|fault| {
+                matches!(fault, SizeFault::Size { axis: a, .. } | SizeFault::Reach { axis: a, .. } if *a == axis)
+            });
+            if !missed {
+                stale.push(format!(
+                    "prop {:#06X} does not need off_size {name:?} along {}",
+                    row.id,
+                    ["x", "y", "z"][axis]
+                ));
+            }
+        }
+    }
+    assert!(stale.is_empty(), "{}", stale.join("\n"));
 }
 
 /// Why `mesh`, built for `prop` within `budget`, fails the stunt-gen pack placement, grounding,
@@ -261,66 +287,16 @@ pub(crate) fn stunt_gen_gate_failures(
     prop: &PropOpenModel,
     budget: u32,
     mesh: &OpenModelMesh,
+    rule: &SizeRule,
 ) -> Vec<String> {
     let id = prop.id;
     let mut failures = Vec::new();
-    let (lo, hi) = extent(mesh);
-    if mesh.exact_bounds {
-        let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
-        let [width, height, length] = size;
-        // `build_recipe` hands back unplaced local floor-centred metres; an odd yaw swaps
-        // the local horizontal extents in the destination box.
-        let turns = mesh.yaw_quarters % 4;
-        let (local_width, local_length) = if turns % 2 == 1 {
-            (length, width)
-        } else {
-            (width, length)
-        };
-        for (tri, _) in &mesh.triangles {
-            for p in tri {
-                if !p.iter().all(|v| v.is_finite()) {
-                    failures.push(format!(
-                        "prop {id:#06X}: vertex {p:?} has non-finite coordinates"
-                    ));
-                    continue;
-                }
-                if p[0].abs() > local_width * 0.5 + SLOP || p[2].abs() > local_length * 0.5 + SLOP {
-                    failures.push(format!(
-                        "prop {id:#06X}: vertex {p:?} outside exact local box {local_width} x {local_length}"
-                    ));
-                }
-                if p[1] < -SLOP || p[1] > height + SLOP {
-                    failures.push(format!(
-                        "prop {id:#06X}: vertex {p:?} outside exact height 0..{height}"
-                    ));
-                }
-            }
-        }
-    } else {
-        for axis in 0..3 {
-            let want = prop.max[axis] - prop.min[axis];
-            if axis == 1 && prop.flat && want == 0.0 {
-                if (hi[1] - lo[1]).abs() > SLOP {
-                    failures.push(format!(
-                        "prop {id:#06X}: flat mesh has y extent {}",
-                        hi[1] - lo[1]
-                    ));
-                }
-                continue;
-            }
-            let own = hi[axis] - lo[axis];
-            if (own - want).abs() > want * 0.01 {
-                failures.push(format!(
-                    "prop {id:#06X} axis {axis}: mesh size {own} vs box size {want}"
-                ));
-            }
-        }
+    let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
+    for fault in size_faults(mesh, size, rule) {
+        failures.push(format!("prop {id:#06X} in a box of {size:?}: {fault:?}"));
     }
     if prop.flat {
         failures.extend(flat_lamp_failures(prop, mesh));
-    }
-    if lo[1].abs() > 0.001 {
-        failures.push(format!("prop {id:#06X} has least y {}", lo[1]));
     }
     let count = u32::try_from(mesh.triangles.len()).unwrap_or(u32::MAX);
     if count > budget {
@@ -599,9 +575,17 @@ fn flat_pack_gates_check_lamps_and_exact_vertices() {
         let mut bad_vertex = mesh(true, [1.0, 0.3, 0.5]);
         bad_vertex.triangles[0].0[0][axis] = f32::NAN;
         assert!(
-            stunt_gen_gate_failures(&prop, 2, &bad_vertex)
-                .iter()
-                .any(|message| message.contains("vertex") && message.contains("non-finite")),
+            stunt_gen_gate_failures(
+                &prop,
+                2,
+                &bad_vertex,
+                &SizeRule {
+                    flat: true,
+                    ..SizeRule::default()
+                }
+            )
+            .iter()
+            .any(|message| message.contains("NonFinite")),
             "a NaN vertex coordinate on axis {axis} must fail"
         );
     }
