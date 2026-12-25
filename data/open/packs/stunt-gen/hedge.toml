@@ -4,9 +4,89 @@ recipe = "hedge"
 params = { kind = "line" }
 
 [[recipe]]
+id = 0x03F3                    # straight hedge
+recipe = "hedge"
+params = { kind = "line" }
+
+[[recipe]]
 id = 0x03F5                    # tall straight hedge
 recipe = "hedge"
 params = { kind = "line" }
+
+[[recipe]]
+id = 0x03F6                    # straight hedge
+recipe = "hedge"
+params = { kind = "line" }
+
+[[recipe]]
+id = 0x0778                    # straight hedge
+recipe = "hedge"
+params = { kind = "line" }
+
+[[recipe]]
+id = 0x0780                    # diagonal hedge with a bush
+recipe = "hedge"
+params = { kind = "diagonal", run = "antidiagonal", bush = "n" }
+
+[[recipe]]
+id = 0x0784                    # diagonal hedge
+recipe = "hedge"
+params = { kind = "diagonal", run = "antidiagonal" }
+
+[[recipe]]
+id = 0x0788                    # diagonal hedge with a bush
+recipe = "hedge"
+params = { kind = "diagonal", run = "diagonal", bush = "e" }
+
+[[recipe]]
+id = 0x078C                    # diagonal hedge with a bush
+recipe = "hedge"
+params = { kind = "diagonal", run = "diagonal", bush = "w" }
+
+[[recipe]]
+id = 0x0798                    # straight hedge
+recipe = "hedge"
+params = { kind = "line" }
+
+[[recipe]]
+id = 0x0799                    # straight hedge
+recipe = "hedge"
+params = { kind = "line" }
+
+[[recipe]]
+id = 0x079A                    # straight hedge
+recipe = "hedge"
+params = { kind = "line" }
+
+[[recipe]]
+id = 0x079B                    # straight hedge
+recipe = "hedge"
+params = { kind = "line" }
+
+[[recipe]]
+id = 0x079C                    # diagonal hedge
+recipe = "hedge"
+params = { kind = "diagonal", run = "antidiagonal" }
+
+[[recipe]]
+id = 0x079D                    # diagonal hedge
+recipe = "hedge"
+params = { kind = "diagonal", run = "antidiagonal" }
+
+[[recipe]]
+id = 0x079E                    # diagonal hedge
+recipe = "hedge"
+params = { kind = "diagonal", run = "diagonal" }
+
+[[recipe]]
+id = 0x079F                    # diagonal hedge
+recipe = "hedge"
+params = { kind = "diagonal", run = "diagonal" }
+
+[[recipe]]
+id = 0x07A0                    # diagonal hedge
+recipe = "hedge"
+params = { kind = "diagonal", run = "diagonal" }
 
 [[recipe]]
 id = 0x3F15                    # the corner hedge
@@ -17,3 +97,8 @@ params = { kind = "corner" }
 id = 0x3F28                    # low straight hedge
 recipe = "hedge"
 params = { kind = "line" }
+
+[[recipe]]
+id = 0x3F30                    # the hedge maze
+recipe = "hedge"
+params = { kind = "maze" }

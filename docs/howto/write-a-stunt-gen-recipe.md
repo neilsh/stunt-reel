@@ -129,6 +129,18 @@ A pack gate fails on a new or larger visible overlap of two faces of different c
 A recipe mesh whose horizontal sides tie (within 0.05% of the longer, in a box at least 1.5:1) passes both axis gates, so its long axis is checked on the sheet alone: give it a strict long axis ([orientation](../open-models/orientation.md)).
 Check one id on the sheet before writing the others.
 
+### A decal or a raised part
+
+Paint what is painted on, and build what stands out.
+A stripe, window, badge, door, clock face or pitch line is a decal: `Model::try_decal(budget, frame, reach, ring, colour)` lays a convex `ring`, in `frame`'s `(s, t)` coordinates, on the faces that face the frame's way (within 60°) and lie within `reach` metres of its plane.
+A sill, pediment, light bar or anything whose sides you should see is a raised part, a solid of its own.
+Never stand a thin slab or a floating quad off a face to fake paint: it looks raised close up and flickers far away.
+
+Lay decals after the faces they mark are in the model, and after any `warp`; a later decal draws over an earlier one.
+A decal takes the look, corner normals and material of the face under it, or `try_decal_as` names another look.
+It joins the turning part it lies on, and a ring across two parts is refused.
+All of it is added or, when the budget cannot pay, none; a ring that touches no face fails the recipe's test.
+
 ### Delegate the code
 
 Once each kind's pieces are chosen, write them as a table of solids, box shares and colours, one row per piece in budget order, and hand the code, rows and tests to the `light` model through [opencode](../harness/opencode.md#delegating) ([models](../harness/models.md)).

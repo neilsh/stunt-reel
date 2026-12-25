@@ -10,6 +10,7 @@
 pub mod canvas;
 pub mod colour;
 pub mod curve;
+mod decal;
 pub mod fit;
 pub mod model;
 pub mod parts;

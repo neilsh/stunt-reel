@@ -57,10 +57,12 @@ pub enum SizeFault {
 }
 
 /// How `mesh`, floor-centred as a recipe builds it, misses a prop box of `size` under `rule`.
+/// Its decals stand off their faces, so they are not measured.
 #[must_use]
 pub fn size_faults(mesh: &OpenModelMesh, size: [f32; 3], rule: &SizeRule) -> Vec<SizeFault> {
     let corners = || mesh.triangles.iter().flat_map(|(t, _)| t.iter());
-    if mesh.triangles.is_empty() {
+    let faces = mesh.triangles.len().saturating_sub(mesh.decals);
+    if faces == 0 {
         return vec![SizeFault::Empty];
     }
     if corners().flatten().any(|v| !v.is_finite()) {
@@ -75,7 +77,11 @@ pub fn size_faults(mesh: &OpenModelMesh, size: [f32; 3], rule: &SizeRule) -> Vec
     };
     let mut faults = Vec::new();
     for (axis, (&side, &off)) in size.iter().zip(&rule.off).enumerate() {
-        let along = || corners().filter_map(|p| p.get(axis).copied());
+        let along = || {
+            corners()
+                .take(faces * 3)
+                .filter_map(|p| p.get(axis).copied())
+        };
         let lo = along().fold(f32::INFINITY, f32::min);
         let hi = along().fold(f32::NEG_INFINITY, f32::max);
         if axis == 1 {
@@ -183,6 +189,15 @@ mod tests {
             size_faults(&aside, BOX, &rule)[..],
             [SizeFault::Centre { axis: 0, .. }]
         ));
+    }
+
+    #[test]
+    fn a_decal_is_not_measured() {
+        let mut mesh = spanning([-2.0, 0.0, -5.0], [2.0, 2.0, 5.0]);
+        let decal = spanning([-3.0, -1.0, -6.0], [3.0, 3.0, 6.0]);
+        mesh.triangles.extend(decal.triangles);
+        mesh.decals = 1;
+        assert!(size_faults(&mesh, BOX, &SizeRule::default()).is_empty());
     }
 
     #[test]
