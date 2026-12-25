@@ -211,7 +211,7 @@ fn add_arrow(bounds: Box3, budget: &mut Budget, m: &mut Model, centre: [f32; 2],
     m.try_add_solid(
         budget,
         rod(
-            at(bounds, [cx, cy, 0.72]),
+            at(bounds, [cx, cy, 0.69]),
             at(bounds, [tx, ty, 0.97]),
             0.012 * size[0],
             4,
