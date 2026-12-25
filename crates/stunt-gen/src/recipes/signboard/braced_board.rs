@@ -1,6 +1,6 @@
 //! The braced boards (#3449): a wide framed board with leaning braces and two lamps.
 
-use super::{Style, at};
+use super::{Style, at, paint_z};
 use crate::prelude::*;
 use crate::solid::rod;
 
@@ -59,11 +59,15 @@ fn add_dressing(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.48, 0.54],
         FRAME,
     );
+    let mut diamonds = Vec::new();
     for i in 0..5 {
         let x = 0.2 + 0.15 * i as f32;
         let diamond = [[x, 0.135], [x + 0.03, 0.085], [x, 0.035], [x - 0.03, 0.085]];
-        for z in [[0.525, 0.545], [0.475, 0.495]] {
-            plate(&diamond, z, swatch::GOLD);
+        diamonds.push(diamond);
+    }
+    for diamond in diamonds {
+        for (z, north) in [(0.53, true), (0.49, false)] {
+            paint_z(bounds, budget, m, &diamond, z, north, swatch::GOLD);
         }
     }
 }
@@ -233,13 +237,13 @@ fn add_notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         PANEL,
     );
     // Marks on both faces of the panel, the back ones mirrored in `x`.
-    add_notice_face(bounds, budget, m, [0.53, 0.55], false);
-    add_notice_face(bounds, budget, m, [0.47, 0.49], true);
+    add_notice_face(bounds, budget, m, (0.53, true));
+    add_notice_face(bounds, budget, m, (0.49, false));
     m.ground(GroundKind::Plain, |c| c == PANEL.0 || c == SCRAP.0);
 }
 
 /// One face of the notice panel's marks, mirrored in `x` on the back face.
-fn add_notice_face(bounds: Box3, budget: &mut Budget, m: &mut Model, z: [f32; 2], mirror: bool) {
+fn add_notice_face(bounds: Box3, budget: &mut Budget, m: &mut Model, face: (f32, bool)) {
     // A row of seven pointed bars of varied width.
     for x in [
         [0.26f32, 0.34],
@@ -250,7 +254,7 @@ fn add_notice_face(bounds: Box3, budget: &mut Budget, m: &mut Model, z: [f32; 2]
         [0.695, 0.735],
         [0.76, 0.91],
     ] {
-        add_bar(bounds, budget, m, x, [0.58, 0.70], z, mirror);
+        add_bar(bounds, budget, m, x, [0.58, 0.70], face);
     }
     // A thinner second row of smaller bars.
     for x in [
@@ -260,9 +264,9 @@ fn add_notice_face(bounds: Box3, budget: &mut Budget, m: &mut Model, z: [f32; 2]
         [0.65, 0.70],
         [0.73, 0.88],
     ] {
-        add_bar(bounds, budget, m, x, [0.36, 0.44], z, mirror);
+        add_bar(bounds, budget, m, x, [0.36, 0.44], face);
     }
-    add_pictogram(bounds, budget, m, z, mirror);
+    add_pictogram(bounds, budget, m, face);
 }
 
 /// Adds one pointed bar, pointed at both ends, in `WORD` orange.
@@ -272,13 +276,13 @@ fn add_bar(
     m: &mut Model,
     x: [f32; 2],
     y: [f32; 2],
-    z: [f32; 2],
-    mirror: bool,
+    face: (f32, bool),
 ) {
-    let (x0, x1) = if mirror {
-        (1.0 - x[1], 1.0 - x[0])
-    } else {
+    let (z, north) = face;
+    let (x0, x1) = if north {
         (x[0], x[1])
+    } else {
+        (1.0 - x[1], 1.0 - x[0])
     };
     let cut = ((x1 - x0) * 0.25).min(0.02);
     let mid = f32::midpoint(y[0], y[1]);
@@ -290,7 +294,7 @@ fn add_bar(
         [x1 - cut, y[1]],
         [x0 + cut, y[1]],
     ];
-    add_plate(bounds, budget, m, &outline, z, WORD);
+    paint_z(bounds, budget, m, &outline, z, north, WORD);
 }
 
 /// The eight directions of the pictogram's ring, as `(cos, sin)` pairs.
@@ -318,23 +322,30 @@ const RING: [[f32; 2]; 8] = [
 ];
 
 /// A loop pictogram at the left end: a ring of eight small squares about a hub square.
-fn add_pictogram(bounds: Box3, budget: &mut Budget, m: &mut Model, z: [f32; 2], mirror: bool) {
-    let centre = [if mirror { 0.845 } else { 0.155 }, 0.53];
-    let sign = if mirror { -1.0 } else { 1.0 };
+fn add_pictogram(bounds: Box3, budget: &mut Budget, m: &mut Model, face: (f32, bool)) {
+    let (_, north) = face;
+    let centre = [if north { 0.155 } else { 0.845 }, 0.53];
+    let sign = if north { 1.0 } else { -1.0 };
     for [dx, dy] in RING {
         add_square(
             bounds,
             budget,
             m,
             [centre[0] + sign * 0.045 * dx, centre[1] + 0.084 * dy],
-            z,
+            face,
         );
     }
-    add_square(bounds, budget, m, centre, z);
+    add_square(bounds, budget, m, centre, face);
 }
 
 /// Adds one small square of the pictogram at `centre`.
-fn add_square(bounds: Box3, budget: &mut Budget, m: &mut Model, centre: [f32; 2], z: [f32; 2]) {
+fn add_square(
+    bounds: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    centre: [f32; 2],
+    face: (f32, bool),
+) {
     let (hx, hy) = (0.011f32, 0.021f32);
     let outline = [
         [centre[0] - hx, centre[1] - hy],
@@ -342,7 +353,7 @@ fn add_square(bounds: Box3, budget: &mut Budget, m: &mut Model, centre: [f32; 2]
         [centre[0] + hx, centre[1] + hy],
         [centre[0] - hx, centre[1] + hy],
     ];
-    add_plate(bounds, budget, m, &outline, z, WORD);
+    paint_z(bounds, budget, m, &outline, face.0, face.1, WORD);
 }
 
 /// The torn style: no panel, just torn scraps hanging from the empty frame and two strings.

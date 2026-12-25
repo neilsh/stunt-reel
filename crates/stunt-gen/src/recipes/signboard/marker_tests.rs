@@ -212,7 +212,8 @@ fn every_marker_row_is_closed() {
         let mesh = build(id, budget(tris, near));
         // Every directed edge is met by as many of its reverse.
         let mut edges = std::collections::HashMap::new();
-        for (corners, _) in &mesh.triangles {
+        // Decals are flat marks on the solids, not part of their surface.
+        for (corners, _) in &mesh.triangles[..mesh.triangles.len() - mesh.decals] {
             let [a, b, c] = corners.map(|p| p.map(f32::to_bits));
             for (from, to) in [(a, b), (b, c), (c, a)] {
                 let (key, way) = if from < to {

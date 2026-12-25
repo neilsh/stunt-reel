@@ -4,7 +4,7 @@
 use crate::prelude::*;
 use crate::solid::{SideShading, taper_box};
 
-use super::at;
+use super::{at, paint_z};
 
 /// The board faces' dark green.
 const FACE_GREEN: Colour = Colour::rgb(0x2c, 0x5c, 0x46);
@@ -110,8 +110,8 @@ fn cafe(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
     // The marks on both faces; the back reads the same from behind, so it mirrors in `x`.
-    add_face(bounds, budget, m, [0.80, 0.90], false);
-    add_face(bounds, budget, m, [0.10, 0.20], true);
+    add_face(bounds, budget, m, 0.82, false);
+    add_face(bounds, budget, m, 0.18, true);
 }
 
 /// Adds a tapered box from `lo` to `hi` in box shares, in `colour`.
@@ -167,15 +167,23 @@ fn add_board(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Adds the marks of one face at `z` shares, mirrored in `x` when `mirror`.
-fn add_face(bounds: Box3, budget: &mut Budget, m: &mut Model, z: [f32; 2], mirror: bool) {
+/// Paints the marks of one face at the `z` share `z`, mirrored in `x` on the back one.
+fn add_face(bounds: Box3, budget: &mut Budget, m: &mut Model, z: f32, mirror: bool) {
     for (outline, colour) in [
         (&CUP[..], swatch::GOLD),
         (&LIP[..], swatch::WALL),
         (&SAUCER[..], swatch::GOLD),
         (&HANDLE[..], swatch::GOLD),
     ] {
-        add_plate(bounds, budget, m, &placed(outline, mirror), z, colour);
+        paint_z(
+            bounds,
+            budget,
+            m,
+            &placed(outline, mirror),
+            z,
+            !mirror,
+            colour,
+        );
     }
     for cx in [0.155f32, 0.215] {
         // A curl of steam: up, over to the right and back again, about 0.018 wide.
@@ -187,32 +195,43 @@ fn add_face(bounds: Box3, budget: &mut Budget, m: &mut Model, z: [f32; 2], mirro
             [cx - 0.007, 0.862],
             [cx + 0.009, 0.815],
         ];
-        add_plate(bounds, budget, m, &placed(&wisp, mirror), z, swatch::WALL);
+        paint_z(
+            bounds,
+            budget,
+            m,
+            &placed(&wisp, mirror),
+            z,
+            !mirror,
+            swatch::WALL,
+        );
     }
-    add_word_bar(
+    let bar = word_bar([0.40, 0.92], [0.69, 0.79]);
+    paint_z(
         bounds,
         budget,
         m,
-        [0.40, 0.69, z[0]],
-        [0.92, 0.79, z[1]],
-        mirror,
+        &placed(&bar, mirror),
+        z,
+        !mirror,
         swatch::GOLD,
     );
-    add_word_bar(
+    let bar = word_bar([0.44, 0.86], [0.54, 0.62]);
+    paint_z(
         bounds,
         budget,
         m,
-        [0.44, 0.54, z[0]],
-        [0.86, 0.62, z[1]],
-        mirror,
+        &placed(&bar, mirror),
+        z,
+        !mirror,
         swatch::WALL,
     );
-    add_plate(
+    paint_z(
         bounds,
         budget,
         m,
         &placed(&DIAMOND, mirror),
         z,
+        !mirror,
         swatch::GOLD,
     );
 }
@@ -231,38 +250,18 @@ fn add_plate(
     }
 }
 
-/// Adds a word bar from `lo` to `hi` in box shares, pointed at both ends (a hexagonal
-/// silhouette), mirrored in `x` when `mirror`.
-fn add_word_bar(
-    bounds: Box3,
-    budget: &mut Budget,
-    m: &mut Model,
-    lo: [f32; 3],
-    hi: [f32; 3],
-    mirror: bool,
-    colour: Colour,
-) {
-    let (x, y, z) = ([lo[0], hi[0]], [lo[1], hi[1]], [lo[2], hi[2]]);
-    let (x0, x1) = if mirror {
-        (1.0 - x[1], 1.0 - x[0])
-    } else {
-        (x[0], x[1])
-    };
-    let cut = 0.04f32;
-    let pt = |sx: f32, sy: f32, sz: f32| bounds.point_at([sx, sy, sz]);
-    let pole = |sx: f32| vec![pt(sx, f32::midpoint(y[0], y[1]), f32::midpoint(z[0], z[1])); 4];
-    let rect = |sx: f32| {
-        vec![
-            pt(sx, y[0], z[0]),
-            pt(sx, y[0], z[1]),
-            pt(sx, y[1], z[1]),
-            pt(sx, y[1], z[0]),
-        ]
-    };
-    let rings = [pole(x0), rect(x0 + cut), rect(x1 - cut), pole(x1)];
-    if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
-        m.try_add_solid(budget, solid, colour, Look::Flat);
-    }
+/// A word bar's outline spanning `x` by `y` in box shares, pointed at both ends.
+fn word_bar([x0, x1]: [f32; 2], [y0, y1]: [f32; 2]) -> [[f32; 2]; 6] {
+    let cut = 0.04;
+    let mid = f32::midpoint(y0, y1);
+    [
+        [x0, mid],
+        [x0 + cut, y0],
+        [x1 - cut, y0],
+        [x1, mid],
+        [x1 - cut, y1],
+        [x0 + cut, y1],
+    ]
 }
 
 /// `outline` mirrored in `x` when `mirror`, as it reads on the back face.
@@ -432,7 +431,7 @@ fn bar(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             Look::Flat,
         );
     }
-    // The purple faces, stepped proud of the gold blade on each side.
+    // The purple faces painted on the gold blade.
     let purple: [[f32; 2]; 5] = [
         [0.05, 0.52],
         [0.5, 0.38],
@@ -440,8 +439,8 @@ fn bar(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.95, 0.80],
         [0.05, 0.80],
     ];
-    add_plate(bounds, budget, m, &purple, [0.85, 0.88], BAR_PURPLE);
-    add_plate(bounds, budget, m, &purple, [0.12, 0.15], BAR_PURPLE);
+    paint_z(bounds, budget, m, &purple, 0.85, true, BAR_PURPLE);
+    paint_z(bounds, budget, m, &purple, 0.15, false, BAR_PURPLE);
     // Our own marks on both faces: four gold bubbles climbing (radii in metres, so the share
     // radii run wider than tall on this tall narrow box), and a white lime slice.
     let bubbles: [([f32; 2], f32); 4] = [
@@ -458,12 +457,12 @@ fn bar(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.74, 0.415],
         [0.66, 0.415],
     ];
-    for z in [[0.88f32, 0.91], [0.09, 0.12]] {
+    for (z, north) in [(0.85, true), (0.15, false)] {
         for (centre, r) in bubbles {
             let bubble = octagon(centre, r / size[0], r / size[1]);
-            add_plate(bounds, budget, m, &bubble, z, swatch::GOLD);
+            paint_z(bounds, budget, m, &bubble, z, north, swatch::GOLD);
         }
-        add_plate(bounds, budget, m, &lime, z, BAR_GLASS);
+        paint_z(bounds, budget, m, &lime, z, north, BAR_GLASS);
     }
     // The purple and blue level faces are paint, not water.
     m.ground(GroundKind::Plain, |c| c == BAR_PURPLE.0);
@@ -568,17 +567,17 @@ fn hazard(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             m.try_add_solid(budget, solid, HAZARD_OLIVE, Look::Flat);
         }
     }
-    // The pale skull on the front face, proud of the board.
-    add_plate(bounds, budget, m, &SKULL, [0.96, 0.985], HAZARD_BONE);
-    // The black eye octagons, nose triangle and tooth slits, a step prouder still.
+    // The pale skull painted on the front face.
+    paint_z(bounds, budget, m, &SKULL, 0.96, true, HAZARD_BONE);
+    // The black eye octagons, nose triangle and tooth slits, painted over it.
     for centre in [[0.425f32, 0.655], [0.575, 0.655]] {
         let eye = octagon(centre, 0.052, 0.065);
-        add_plate(bounds, budget, m, &eye, [0.985, 0.995], swatch::BLACK);
+        paint_z(bounds, budget, m, &eye, 0.96, true, swatch::BLACK);
     }
     let nose: [[f32; 2]; 3] = [[0.45, 0.575], [0.55, 0.575], [0.5, 0.50]];
-    add_plate(bounds, budget, m, &nose, [0.985, 0.995], swatch::BLACK);
+    paint_z(bounds, budget, m, &nose, 0.96, true, swatch::BLACK);
     for cx in [0.455f32, 0.5, 0.545] {
-        add_plate(
+        paint_z(
             bounds,
             budget,
             m,
@@ -588,26 +587,29 @@ fn hazard(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 [cx + 0.008, 0.49],
                 [cx - 0.008, 0.49],
             ],
-            [0.985, 0.995],
+            0.96,
+            true,
             swatch::BLACK,
         );
     }
-    // The crossed bones under the skull, knobbed at both ends; one passes a step in front of the
-    // other where they cross.
-    add_plate(
+    // The crossed bones under the skull, knobbed at both ends; the second is painted
+    // over the first where they cross.
+    paint_z(
         bounds,
         budget,
         m,
         &bone_outline([0.27, 0.23], [0.73, 0.41]),
-        [0.96, 0.985],
+        0.96,
+        true,
         HAZARD_BONE,
     );
-    add_plate(
+    paint_z(
         bounds,
         budget,
         m,
         &bone_outline([0.27, 0.41], [0.73, 0.23]),
-        [0.985, 1.0],
+        0.96,
+        true,
         HAZARD_BONE,
     );
     // The hazard band along the bottom: slanted alternating yellow and black stripes.
@@ -626,6 +628,6 @@ fn hazard(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         } else {
             swatch::YELLOW
         };
-        add_plate(bounds, budget, m, &outline, [0.96, 0.99], colour);
+        paint_z(bounds, budget, m, &outline, 0.96, true, colour);
     }
 }

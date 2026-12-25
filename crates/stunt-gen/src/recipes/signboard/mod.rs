@@ -14,7 +14,9 @@ use stunt_core::contracts::{Activation, EmissiveMaterial};
 
 use crate::parts::post::post;
 use crate::prelude::*;
+use crate::profile::Profile;
 use crate::solid::{rod, taper_box};
+use crate::space::FaceFrame;
 
 mod arrow_blade;
 mod braced_board;
@@ -473,6 +475,41 @@ impl Recipe for Signboard {
 }
 
 /// The point at the fractional position `f` of `b`.
+/// A budget no row comes near to using up.
+const SPARE: u32 = 2000;
+
+/// Paints `outline`, in `(x, y)` box shares, on the faces at the `z` share `z` that look towards
+/// `+z` when `north`, else `-z`, as decals.
+fn paint_z(
+    bounds: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    outline: &[[f32; 2]],
+    z: f32,
+    north: bool,
+    colour: Colour,
+) {
+    let [w, h, _] = bounds.size();
+    let s = |x: f32| if north { x } else { 1.0 - x };
+    let frame = FaceFrame {
+        o: bounds.point_at([s(0.0), 0.0, z]),
+        u: [if north { w } else { -w }, 0.0, 0.0],
+        v: [0.0, h, 0.0],
+    };
+    let ring: Vec<[f32; 2]> = outline.iter().map(|&[x, y]| [s(x), y]).collect();
+    // A decal's ring must be convex, so a mark goes down one triangle at a time.
+    let pieces = Profile::poly(&ring).and_then(|p| p.triangle_points());
+    debug_assert!(pieces.is_ok(), "a mark's outline: {outline:?}");
+    for piece in pieces.into_iter().flatten() {
+        if m.takes_decal(&frame, 0.002, &piece) {
+            m.try_decal(budget, &frame, 0.002, &piece, colour);
+        } else {
+            // Its face was dropped for budget; with plenty to spare the mark is misplaced.
+            debug_assert!(budget.left() < SPARE, "no face under a mark: {outline:?}");
+        }
+    }
+}
+
 fn at(b: Box3, f: [f32; 3]) -> [f32; 3] {
     b.point_at(f)
 }

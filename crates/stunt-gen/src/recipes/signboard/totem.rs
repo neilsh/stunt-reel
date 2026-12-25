@@ -4,6 +4,7 @@
 //! at `x = 0.5`, `z = 0.40` in box shares.
 
 use super::Scheme;
+use super::paint_z;
 use crate::prelude::*;
 use crate::solid::{SideShading, taper_box};
 
@@ -275,7 +276,7 @@ fn add_beak(bounds: Box3, budget: &mut Budget, m: &mut Model, cols: &SchemeColou
 }
 
 /// Paints one upper wing on both faces: the white inner plate, then red feather bars, teal
-/// ovals with black dots and a teal-and-black tip fan, each layer proud of the one under it.
+/// ovals with black dots and a teal-and-black tip fan, each painted over the one under it.
 fn add_wing_paint(
     bounds: Box3,
     budget: &mut Budget,
@@ -289,25 +290,22 @@ fn add_wing_paint(
     } else {
         mirrored(&WING_WHITE)
     };
-    // Front white faces +z at 0.47, back white faces -z at 0.31.
-    for (white_z, detail_z, dot_z) in [
-        ([0.44, 0.47], [0.465, 0.495], [0.49, 0.517]),
-        ([0.31, 0.34], [0.285, 0.315], [0.258, 0.290]),
-    ] {
-        add_plate(bounds, budget, m, Axis::Z, &white, white_z, cols.body_white);
+    // The black wing's faces: +z at 0.44 and -z at 0.34.
+    for (face, north) in [(0.44, true), (0.34, false)] {
+        paint_z(bounds, budget, m, &white, face, north, cols.body_white);
         // Five long feather bars, narrow triangles with a pointed bottom.
         for cx in [0.375f32, 0.325, 0.275, 0.225, 0.175] {
             let c = mx(cx);
             let bar = [[c - 0.016, 0.728], [c + 0.016, 0.728], [c, 0.668]];
-            add_plate(bounds, budget, m, Axis::Z, &bar, detail_z, cols.feather);
+            paint_z(bounds, budget, m, &bar, face, north, cols.feather);
         }
-        // Three leading-edge ovals, each with a black dot proud of it.
+        // Three leading-edge ovals, each with a black dot on it.
         for cx in [0.36f32, 0.27, 0.18] {
             let c = mx(cx);
             let oval = [[c - 0.030, 0.759], [c + 0.030, 0.759], [c, 0.737]];
-            add_plate(bounds, budget, m, Axis::Z, &oval, detail_z, cols.teal);
+            paint_z(bounds, budget, m, &oval, face, north, cols.teal);
             let dot = [[c - 0.010, 0.753], [c + 0.010, 0.753], [c, 0.743]];
-            add_plate(bounds, budget, m, Axis::Z, &dot, dot_z, swatch::BLACK);
+            paint_z(bounds, budget, m, &dot, face, north, swatch::BLACK);
         }
         // Three tip slivers spreading from about (0.14, 0.70) toward the upturned tip.
         let slivers: [[[f32; 2]; 3]; 3] = [
@@ -322,7 +320,7 @@ fn add_wing_paint(
                 mirrored(sliver)
             };
             let colour = if i % 2 == 0 { cols.teal } else { swatch::BLACK };
-            add_plate(bounds, budget, m, Axis::Z, &placed, detail_z, colour);
+            paint_z(bounds, budget, m, &placed, face, north, colour);
         }
     }
 }
@@ -884,24 +882,9 @@ pub(super) fn build(
                 [[0.255, 0.888], [0.275, 0.884], [0.265, 0.874]],
             ] {
                 let placed: Vec<[f32; 2]> = if left { bar.to_vec() } else { mirrored(&bar) };
-                add_plate(
-                    bounds,
-                    budget,
-                    m,
-                    Axis::Z,
-                    &placed,
-                    [0.435, 0.465],
-                    cols.feather,
-                );
-                add_plate(
-                    bounds,
-                    budget,
-                    m,
-                    Axis::Z,
-                    &placed,
-                    [0.315, 0.345],
-                    cols.feather,
-                );
+                for (face, north) in [(0.44, true), (0.34, false)] {
+                    paint_z(bounds, budget, m, &placed, face, north, cols.feather);
+                }
             }
         }
     } else {
@@ -933,8 +916,8 @@ pub(super) fn build(
             ] {
                 let c = mx(cx);
                 let stripe = [[c - 0.010, 0.480], [c + 0.010, 0.480], [c, 0.435]];
-                add_plate(bounds, budget, m, Axis::Z, &stripe, [0.415, 0.445], colour);
-                add_plate(bounds, budget, m, Axis::Z, &stripe, [0.290, 0.325], colour);
+                paint_z(bounds, budget, m, &stripe, 0.42, true, colour);
+                paint_z(bounds, budget, m, &stripe, 0.32, false, colour);
             }
         }
     }

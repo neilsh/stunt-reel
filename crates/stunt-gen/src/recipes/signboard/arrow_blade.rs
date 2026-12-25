@@ -4,7 +4,7 @@
 use crate::prelude::*;
 use crate::solid::{SideShading, taper_box};
 
-use super::{Style, add_box, at};
+use super::{Style, add_box, at, paint_z};
 
 /// The motel board's purple.
 const MOTEL_PURPLE: Colour = Colour::rgb(120, 90, 160);
@@ -62,24 +62,28 @@ fn plate(
     }
 }
 
-/// Adds the same mark on both faces of a board centred at the `x` share `cx`: `outline` at
-/// `front`, mirrored about `cx` at `back`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one mark's outline, two depths, centre and colour"
-)]
+/// Paints the same mark on both faces of a board centred at the `x` share `cx`: `outline` on
+/// the face at the `z` share `faces[0]`, and mirrored about `cx` on the back one at `faces[1]`.
 fn mark_pair(
     bounds: Box3,
     budget: &mut Budget,
     m: &mut Model,
     outline: &[[f32; 2]],
-    front: [f32; 2],
-    back: [f32; 2],
+    faces: [f32; 2],
     cx: f32,
     colour: Colour,
 ) {
-    plate(bounds, budget, m, outline, front, colour);
-    plate(bounds, budget, m, &mirrored(outline, cx), back, colour);
+    let [front, back] = faces;
+    paint_z(bounds, budget, m, outline, front, true, colour);
+    paint_z(
+        bounds,
+        budget,
+        m,
+        &mirrored(outline, cx),
+        back,
+        false,
+        colour,
+    );
 }
 
 /// A five-pointed star outline centred at (`cx`, `cy`) with the given radii, in shares.
@@ -151,8 +155,6 @@ fn bed(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         at(bounds, [0.54, 0.25, 0.56]),
         swatch::CHROME,
     );
-    let front = [0.69, 0.73];
-    let back = [0.27, 0.31];
     for (x, y) in [
         ([0.335, 0.370], [0.655, 0.790]),
         ([0.370, 0.640], [0.690, 0.722]),
@@ -165,15 +167,14 @@ fn bed(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             budget,
             m,
             &rect(x, y),
-            front,
-            back,
+            [0.70, 0.30],
             0.5,
             swatch::WHITE,
         );
     }
     // The room key: its bow, the shaft and two teeth.
     let bow = disc(0.50, 0.545, 0.10, 0.042);
-    mark_pair(bounds, budget, m, &bow, front, back, 0.5, swatch::GOLD);
+    mark_pair(bounds, budget, m, &bow, [0.70, 0.30], 0.5, swatch::GOLD);
     for (x, y) in [
         ([0.478, 0.522], [0.315, 0.510]),
         ([0.522, 0.600], [0.380, 0.405]),
@@ -184,23 +185,13 @@ fn bed(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             budget,
             m,
             &rect(x, y),
-            front,
-            back,
+            [0.70, 0.30],
             0.5,
             swatch::GOLD,
         );
     }
     let eye = disc(0.50, 0.545, 0.045, 0.019);
-    mark_pair(
-        bounds,
-        budget,
-        m,
-        &eye,
-        [0.72, 0.75],
-        [0.25, 0.28],
-        0.5,
-        MOTEL_PURPLE,
-    );
+    mark_pair(bounds, budget, m, &eye, [0.70, 0.30], 0.5, MOTEL_PURPLE);
     m.ground(GroundKind::Plain, |c| c == MOTEL_PURPLE.0);
 }
 
@@ -253,18 +244,7 @@ fn fork(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         plate(bounds, budget, m, &chevron, [0.40, 0.60], swatch::YELLOW);
     }
     let face = disc(0.40, 0.67, 0.33, 0.148);
-    mark_pair(
-        bounds,
-        budget,
-        m,
-        &face,
-        [0.69, 0.74],
-        [0.26, 0.31],
-        0.40,
-        swatch::WHITE,
-    );
-    let front = [0.73, 0.77];
-    let back = [0.23, 0.27];
+    mark_pair(bounds, budget, m, &face, [0.70, 0.30], 0.40, swatch::WHITE);
     for (x, y) in [
         ([0.265, 0.305], [0.555, 0.680]),
         ([0.230, 0.340], [0.680, 0.700]),
@@ -277,8 +257,7 @@ fn fork(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             budget,
             m,
             &rect(x, y),
-            front,
-            back,
+            [0.70, 0.30],
             0.40,
             swatch::BLACK,
         );
@@ -292,7 +271,7 @@ fn fork(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.505, 0.785],
         [0.47, 0.765],
     ];
-    mark_pair(bounds, budget, m, &knife, front, back, 0.40, swatch::BLACK);
+    mark_pair(bounds, budget, m, &knife, [0.70, 0.30], 0.40, swatch::BLACK);
 }
 
 /// The filling station's blade: the footing, the slanted dark-red blade and the first
@@ -337,8 +316,7 @@ fn pump(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             budget,
             m,
             &rect(inner, frame),
-            [0.67, 0.70],
-            [0.30, 0.33],
+            [0.68, 0.32],
             0.775,
             TEAL,
         );
@@ -349,15 +327,12 @@ fn pump(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         m,
         &rect([0.04, 0.08], [0.46, 0.92]),
-        [0.61, 0.65],
-        [0.35, 0.39],
+        [0.62, 0.38],
         0.06,
         swatch::WHITE,
     );
-    let front = [0.69, 0.73];
-    let back = [0.27, 0.31];
     // The top tile's fuel pump: body, top, hose down its right side and a base, with a
-    // teal screen sitting proud of the white.
+    // teal screen painted over the white.
     for (x, y) in [
         ([0.667, 0.811], [0.815, 0.905]),
         ([0.649, 0.829], [0.895, 0.915]),
@@ -370,8 +345,7 @@ fn pump(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             budget,
             m,
             &rect(x, y),
-            front,
-            back,
+            [0.68, 0.32],
             0.775,
             swatch::WHITE,
         );
@@ -381,8 +355,7 @@ fn pump(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         m,
         &rect([0.629, 0.791], [0.87, 0.895]),
-        [0.676, 0.75],
-        [0.25, 0.28],
+        [0.68, 0.32],
         0.775,
         TEAL,
     );
@@ -397,15 +370,14 @@ fn pump(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.703, 0.675],
         [0.730, 0.71],
     ];
-    mark_pair(bounds, budget, m, &drop, front, back, 0.775, swatch::WHITE);
+    mark_pair(bounds, budget, m, &drop, [0.68, 0.32], 0.775, swatch::WHITE);
     // The bottom tile's five-pointed star.
     mark_pair(
         bounds,
         budget,
         m,
         &star(0.775, 0.505, 0.11, 0.06),
-        front,
-        back,
+        [0.68, 0.32],
         0.775,
         swatch::WHITE,
     );
@@ -456,13 +428,11 @@ fn wedge(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         fins,
         swatch::GOLD,
     );
-    let front = [0.73, 0.77];
-    let back = [0.23, 0.27];
     for rib in [
         [[0.375, 0.05], [0.245, 0.96], [0.275, 0.96], [0.405, 0.05]],
         [[0.595, 0.05], [0.725, 0.96], [0.755, 0.96], [0.625, 0.05]],
     ] {
-        mark_pair(bounds, budget, m, &rib, front, back, 0.5, swatch::DARK_RED);
+        mark_pair(bounds, budget, m, &rib, [0.75, 0.25], 0.5, swatch::DARK_RED);
     }
     let crescent = [
         [0.53, 0.95],
@@ -480,8 +450,7 @@ fn wedge(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         m,
         &crescent,
-        front,
-        back,
+        [0.75, 0.25],
         0.5,
         swatch::WHITE,
     );
@@ -497,8 +466,7 @@ fn wedge(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             budget,
             m,
             &rect(x, y),
-            front,
-            back,
+            [0.75, 0.25],
             0.5,
             swatch::WHITE,
         );
@@ -509,8 +477,7 @@ fn wedge(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             budget,
             m,
             &star(0.50, cy, 0.05, 0.035),
-            front,
-            back,
+            [0.75, 0.25],
             0.5,
             swatch::GOLD,
         );

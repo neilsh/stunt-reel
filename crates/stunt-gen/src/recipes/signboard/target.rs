@@ -1,7 +1,7 @@
 //! The targets (#3449).
 
-use super::Style;
 use super::at;
+use super::{Style, paint_z};
 use crate::prelude::*;
 use crate::solid::rod;
 
@@ -103,7 +103,7 @@ fn disc_outline(
 /// The flat bullseye board with its wedge behind it.
 fn bullseye(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // The board and its wedges first, so they span the box on a small budget.
-    add_box(bounds, budget, m, [0.0, 0.0, 0.90], [1.0, 1.0, 0.96], NAVY);
+    add_box(bounds, budget, m, [0.0, 0.0, 0.90], [1.0, 1.0, 1.0], NAVY);
     let wedge = [[0.0, 0.0], [0.0, 0.90], [1.0, 0.90]];
     for x in [[0.0f32, 0.06], [0.94, 1.0]] {
         add_plate_x(bounds, budget, m, &wedge, x, swatch::DARK_RED);
@@ -116,24 +116,24 @@ fn bullseye(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.94, 0.07, 0.18],
         swatch::DARK_RED,
     );
-    // Concentric discs, each a step further forward, the last reaching z = 1.
-    for (radius, front, colour) in [
-        (0.40f32, 0.97f32, CREAM),
-        (0.30, 0.98, swatch::DARK_BLUE),
-        (0.20, 0.99, CREAM),
-        (0.11, 1.0, swatch::DARK_RED),
+    // Concentric discs painted on the board's front.
+    for (radius, colour) in [
+        (0.40f32, CREAM),
+        (0.30, swatch::DARK_BLUE),
+        (0.20, CREAM),
+        (0.11, swatch::DARK_RED),
     ] {
         let outline = disc_outline([0.5, 0.5], radius, 20, 1.0, std::f32::consts::FRAC_PI_2);
-        add_plate_z(bounds, budget, m, &outline, [0.94, front], colour);
+        paint_z(bounds, budget, m, &outline, 1.0, true, colour);
     }
     // The cream trim: four bars inset from the board's edges, chamfered at the corners.
     let top = [[0.03, 0.92], [0.97, 0.92], [0.92, 0.97], [0.08, 0.97]];
     let bottom = [[0.03, 0.08], [0.97, 0.08], [0.92, 0.03], [0.08, 0.03]];
-    add_plate_z(bounds, budget, m, &top, [0.96, 0.98], CREAM);
-    add_plate_z(bounds, budget, m, &bottom, [0.96, 0.98], CREAM);
+    paint_z(bounds, budget, m, &top, 1.0, true, CREAM);
+    paint_z(bounds, budget, m, &bottom, 1.0, true, CREAM);
     for x in [[0.03f32, 0.08], [0.92, 0.97]] {
         let bar = [[x[0], 0.08], [x[1], 0.08], [x[1], 0.92], [x[0], 0.92]];
-        add_plate_z(bounds, budget, m, &bar, [0.96, 0.98], CREAM);
+        paint_z(bounds, budget, m, &bar, 1.0, true, CREAM);
     }
     // A small cream diamond in each corner of the board.
     for centre in [[0.14f32, 0.86f32], [0.86, 0.86], [0.14, 0.14], [0.86, 0.14]] {
@@ -144,7 +144,7 @@ fn bullseye(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             [centre[0], centre[1] - r],
             [centre[0] - r, centre[1]],
         ];
-        add_plate_z(bounds, budget, m, &diamond, [0.95, 0.98], CREAM);
+        paint_z(bounds, budget, m, &diamond, 1.0, true, CREAM);
     }
     m.ground(GroundKind::Plain, |c| {
         c == NAVY.0 || c == swatch::DARK_BLUE.0
@@ -187,16 +187,16 @@ fn archery(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     for centre in [[0.28f32, 0.72f32], [0.72, 0.28]] {
         add_arrow(bounds, budget, m, centre, size);
     }
-    // The rings on the boss's front, each a step further forward.
-    for (radius, front, colour) in [
-        (0.42f32, 0.71f32, swatch::WHITE),
-        (0.33, 0.72, swatch::BLACK),
-        (0.25, 0.73, swatch::BLUE),
-        (0.17, 0.74, swatch::RED),
-        (0.08, 0.75, swatch::YELLOW),
+    // The rings painted on the boss's front.
+    for (radius, colour) in [
+        (0.42f32, swatch::WHITE),
+        (0.33, swatch::BLACK),
+        (0.25, swatch::BLUE),
+        (0.17, swatch::RED),
+        (0.08, swatch::YELLOW),
     ] {
         let outline = disc_outline([0.5, 0.5], radius, 14, y_stretch, 0.0);
-        add_plate_z(bounds, budget, m, &outline, [0.66, front], colour);
+        paint_z(bounds, budget, m, &outline, 0.70, true, colour);
     }
     m.ground(GroundKind::Plain, |c| {
         c == swatch::BLUE.0 || c == swatch::DARK_BLUE.0
