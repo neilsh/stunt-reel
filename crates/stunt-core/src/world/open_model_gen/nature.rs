@@ -2,17 +2,11 @@
 //! and tunnel portals, each in a unit box.
 
 use super::geometry::{SlopeAxis, hexahedron, sloped_slab};
-use super::{OpenModelMesh, Paint, cuboid, mark_paving, prism, tri};
-
-#[cfg(test)]
-/// The flat ground pieces' generator names: each is one-sided quads on `y = 0`, wound upward,
-/// tiled without overlap so no two of its faces share a point of the plane.
-pub(super) const FLAT: &[&str] = &["tile:path:diag"];
+use super::{OpenModelMesh, Paint, cuboid, tri};
 
 #[cfg(test)]
 /// The solid generators: tunnels and other standing scenery.
 pub(super) const SOLID: &[&str] = &[
-    "hedge",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:hill",
@@ -31,9 +25,7 @@ pub(super) const SOLID: &[&str] = &[
     "crater:pool",
     "crater:dam",
     "mound:fairway",
-    "hedge:maze",
     "rock:grey",
-    "cactus:green",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -47,14 +39,6 @@ const fn flat_paint(index: u8) -> Paint {
 
 const ASPHALT: Paint = flat_paint(38);
 const WATER: Paint = flat_paint(208);
-const SAND: Paint = flat_paint(88);
-const LAWN: Paint = flat_paint(196);
-const LEAF: Paint = Paint {
-    base: 168,
-    dim: 2,
-    bright: 14,
-};
-
 const STONE: Paint = Paint {
     base: 0,
     dim: 5,
@@ -84,7 +68,6 @@ const OLIVE_HILL: Paint = Paint {
 /// The mesh of generator `name` from this module, if it is one.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     Some(match name {
-        "hedge" => hedge(),
         "tunnel:mountain" => tunnel_mountain(false),
         "tunnel:mountain2" => tunnel_mountain(true),
         "tunnel:hill" => tunnel_hill(),
@@ -102,29 +85,10 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "crater:pool" => crater(Crater::Pool),
         "crater:dam" => crater(Crater::Dam),
         "hill:shelf:sand" => mirror_x(hill_shelf(HILL_SAND)),
-        "tile:path:diag" => mirror_x(flat_path_diag()),
         "mound:fairway" => mound(GRASS_HILL),
-        "hedge:maze" => hedge_maze(),
         "rock:grey" => rock(),
-        "cactus:green" => cactus(),
         _ => return None,
     })
-}
-
-/// Appends the upward triangle `a b c` on `y = 0`, whichever way its corners run.
-fn ground_tri(mesh: &mut OpenModelMesh, a: [f32; 2], b: [f32; 2], c: [f32; 2], paint: Paint) {
-    let cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    let [a, b, c] = [a, b, c].map(|[x, z]| [x, 0.0, z]);
-    // Upward means the corners run from +x toward +z seen from above, a negative cross here.
-    let first = mesh.triangles.len();
-    if cross < 0.0 {
-        tri(mesh, a, b, c, paint);
-    } else {
-        tri(mesh, a, c, b, paint);
-    }
-    if paint == ASPHALT {
-        mark_paving(mesh, first);
-    }
 }
 
 /// The boulder's eight corners, indexed as a [`hexahedron`]'s: the low ring then the high one,
@@ -160,25 +124,6 @@ pub(super) fn rock_in(paint: Paint) -> OpenModelMesh {
         (true, true, true) => b111,
     };
     hexahedron(&mut mesh, corner, paint);
-    mesh
-}
-
-/// A cactus standing for a plant about 2.5 m tall: a six-sided column and two short arms.
-pub(super) fn cactus() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.16, 0.0, 1.0, 6, LEAF);
-    // Each arm leaves the trunk in a short box, then turns up in another.
-    cuboid(&mut mesh, [0.18, 0.42, 0.42], [0.38, 0.54, 0.58], LEAF);
-    cuboid(&mut mesh, [0.18, 0.42, 0.42], [0.30, 0.70, 0.58], LEAF);
-    cuboid(&mut mesh, [0.62, 0.58, 0.42], [0.82, 0.70, 0.58], LEAF);
-    cuboid(&mut mesh, [0.70, 0.58, 0.42], [0.82, 0.86, 0.58], LEAF);
-    mesh
-}
-
-/// A clipped hedge along `x`.
-fn hedge() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], LEAF);
     mesh
 }
 
@@ -503,28 +448,6 @@ fn hill_corner(paint: Paint) -> OpenModelMesh {
     mesh
 }
 
-/// Half-width, along `x`, of the sand path [`flat_path_diag`] runs corner to corner.
-const PATH_HALF: f32 = 0.12;
-
-/// Lawn crossed by a sand path from `(0, 0)` to `(1, 1)`.
-fn flat_path_diag() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let w = PATH_HALF;
-    ground_tri(&mut mesh, [w, 0.0], [1.0, 0.0], [1.0, 1.0 - w], LAWN);
-    ground_tri(&mut mesh, [0.0, w], [1.0 - w, 1.0], [0.0, 1.0], LAWN);
-    let path = [
-        [w, 0.0],
-        [1.0, 1.0 - w],
-        [1.0, 1.0],
-        [1.0 - w, 1.0],
-        [0.0, w],
-    ];
-    for (&a, &b) in path.iter().zip(path.iter().skip(1)) {
-        ground_tri(&mut mesh, [0.0, 0.0], a, b, SAND);
-    }
-    mesh
-}
-
 /// A low grassy hump over the whole box, its top a third of the footprint: a raised fairway.
 fn mound(paint: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -541,26 +464,6 @@ fn mound(paint: Paint) -> OpenModelMesh {
         },
         paint,
     );
-    mesh
-}
-
-/// Hedge walls of a garden maze: an outer ring open at `-z`, an inner ring open at `+z`, a
-/// centre block.
-fn hedge_maze() -> OpenModelMesh {
-    const T: f32 = 0.1;
-    let mut mesh = OpenModelMesh::default();
-    let mut wall = |x0: f32, z0: f32, x1: f32, z1: f32| {
-        cuboid(&mut mesh, [x0, 0.0, z0], [x1, 1.0, z1], LEAF);
-    };
-    wall(0.0, 0.0, T, 1.0);
-    wall(1.0 - T, 0.0, 1.0, 1.0);
-    wall(T, 1.0 - T, 1.0 - T, 1.0);
-    wall(T, 0.0, 0.4, T);
-    wall(0.6, 0.0, 1.0 - T, T);
-    wall(0.25, 0.25, 0.25 + T, 0.75);
-    wall(0.75 - T, 0.25, 0.75, 0.75);
-    wall(0.25 + T, 0.25, 0.75 - T, 0.25 + T);
-    wall(0.45, 0.45, 0.55, 0.55);
     mesh
 }
 
@@ -784,15 +687,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_name_has_a_mesh_and_ground_pieces_lie_flat() {
-        for &name in FLAT.iter().chain(SOLID) {
+    fn every_name_has_a_mesh() {
+        for &name in SOLID {
             let mesh = mesh(name).expect(name);
             assert!(!mesh.triangles.is_empty(), "{name}");
-        }
-        for &name in FLAT {
-            for (corners, _) in &mesh(name).expect(name).triangles {
-                assert!(corners.iter().all(|c| c[1] == 0.0), "{name} lies on y = 0");
-            }
         }
     }
 
@@ -807,20 +705,6 @@ mod tests {
                         .contains(p)),
                     "{name} draws paint {}",
                     paint.base
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn ground_pieces_face_up() {
-        for &name in FLAT {
-            for ([a, b, c], _) in &mesh(name).expect(name).triangles {
-                let (u, v) = ([b[0] - a[0], b[2] - a[2]], [c[0] - a[0], c[2] - a[2]]);
-                // The normal's y is u.z * v.x - u.x * v.z, as tri computes it.
-                assert!(
-                    u[1] * v[0] - u[0] * v[1] > 0.0,
-                    "{name}: {a:?} {b:?} {c:?} faces up"
                 );
             }
         }

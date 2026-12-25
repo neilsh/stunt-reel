@@ -1605,7 +1605,8 @@ mod tests {
         );
         let err = parse_props(&row("nope"), &[]).unwrap_err();
         assert!(err.to_string().contains("unknown generator"), "{err}");
-        let turned = parse_props(&format!("{}yaw = 3\n", row("hedge")), &[]).expect("yaw parses");
+        let turned = parse_props(&format!("{}yaw = 3\n", row("person:standing:brown")), &[])
+            .expect("yaw parses");
         assert_eq!(
             turned
                 .first()
@@ -1615,7 +1616,8 @@ mod tests {
             "yaw turns the generator's mesh"
         );
         let err = parse_props(
-            &row("hedge").replace("generator = \"hedge\"", "yaw = 1"),
+            &row("person:standing:brown")
+                .replace("generator = \"person:standing:brown\"", "yaw = 1"),
             &[],
         )
         .unwrap_err();

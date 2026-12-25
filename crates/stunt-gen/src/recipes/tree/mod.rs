@@ -1,4 +1,5 @@
-//! Trees by species: round, pine, poplar, clump, palm or scatter.
+//! Trees and plants by species: round, pine, poplar, clump, palm, scatter, row, corn, palm
+//! path or agave.
 //!
 //! A row says which, its colours, how much of its height is bare trunk and how many lobes, tiers
 //! or fronds; the recipe builds them from balls, pyramids, a tube and leaf strips within the
@@ -14,6 +15,11 @@
     clippy::indexing_slicing,
     reason = "x, y and z of a `[f32; 3]` indexed by an axis in 0..3"
 )]
+
+mod agave;
+mod corn;
+mod palm_path;
+mod row;
 
 use core::f32::consts::{PI, TAU};
 
@@ -42,6 +48,24 @@ pub enum Species {
     Palm,
     /// Separate round crowns scattered over the box, no trunks.
     Scatter,
+    /// Overlapping crowns in a line over a shared bare base.
+    Row,
+    /// A maize plant: a jointed stalk, arching leaves, ears and a tassel.
+    Corn,
+    /// A flat tile of grass crossed corner to corner by a sand path, palms on both sides.
+    PalmPath,
+    /// A rosette of stiff pointed leaves, with a flower stalk when the row names a bloom.
+    Agave,
+}
+
+/// The diagonal a row of trees runs along.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Run {
+    /// From the `-x -z` corner to the `+x +z` corner.
+    Diagonal,
+    /// From the `-x +z` corner to the `+x -z` corner.
+    Antidiagonal,
 }
 
 /// What a tree row says.
@@ -50,7 +74,8 @@ pub enum Species {
 pub struct TreeParams {
     /// The kind.
     pub species: Species,
-    /// Crown balls, pine tiers or palm fronds; 0 takes the species' own. The budget may draw
+    /// Crown balls, pine tiers, palm fronds, a row's main crowns, a corn plant's leaves (4 to 9),
+    /// an agave's leaves or a palm path's palms; 0 takes the species' own. The budget may draw
     /// fewer.
     #[serde(default)]
     pub lobes: u8,
@@ -70,6 +95,12 @@ pub struct TreeParams {
     /// The side a clipped hedge runs along; `scatter` only.
     #[serde(default)]
     pub hedge: Option<Side>,
+    /// The diagonal a `row` runs along; the box's longer side when absent.
+    #[serde(default)]
+    pub run: Option<Run>,
+    /// An `agave`'s flower colour, `#rrggbb`; no flower stalk when absent.
+    #[serde(default)]
+    pub bloom: Option<Colour>,
 }
 
 /// A pot's share of the height and of the width.
@@ -107,6 +138,10 @@ impl Species {
             Self::Clump => (0.0, 3),
             Self::Palm => (0.78, 8),
             Self::Scatter => (0.0, 8),
+            Self::Row => (0.25, 7),
+            Self::Corn => (0.0, 9),
+            Self::PalmPath => (0.78, 6),
+            Self::Agave => (0.0, 14),
         }
     }
 }
@@ -152,10 +187,31 @@ impl Recipe for Tree {
             Species::Clump => clump(m, &mut budget, bounds, &t, lobes),
             Species::Palm => palm(m, &mut budget, bounds, &t, bare, lobes),
             Species::Scatter => scatter(m, &mut budget, bounds, t.seed, lobes, p.hedge),
+            Species::Row => row::build(m, &mut budget, bounds, &t, bare, lobes, p.run),
+            Species::Corn => corn::build(m, &mut budget, bounds, &t, lobes),
+            Species::PalmPath => palm_path::build(m, &mut budget, bounds, &t, bare, lobes),
+            Species::Agave => agave::build(m, &mut budget, bounds, &t, lobes, p.bloom),
         }
     }
 
     fn check(p: &TreeParams) -> Result<(), RecipeError> {
+        if p.run.is_some() && p.species != Species::Row {
+            return Err(RecipeError::invalid("a run is only for a row"));
+        }
+        if p.bloom.is_some() && p.species != Species::Agave {
+            return Err(RecipeError::invalid("a bloom is only for an agave"));
+        }
+        let plant = matches!(
+            p.species,
+            Species::Row | Species::Corn | Species::PalmPath | Species::Agave
+        );
+        if plant && p.pot.is_some() {
+            return Err(RecipeError::invalid("a plant takes no pot"));
+        }
+        let herb = matches!(p.species, Species::Corn | Species::Agave);
+        if herb && (p.trunk.is_some() || p.bark.is_some()) {
+            return Err(RecipeError::invalid("corn and agave take no trunk or bark"));
+        }
         if p.species == Species::Scatter {
             if p.leaf.is_some() || p.bark.is_some() || p.trunk.is_some() || p.pot.is_some() {
                 return Err(RecipeError::invalid(
@@ -666,9 +722,11 @@ fn scatter(m: &mut Model, b: &mut Budget, bounds: Box3, seed: u32, lobes: u8, he
 mod tests {
     use super::*;
     use crate::recipe::build_row;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
+    use crate::testing::{
+        CheckOpts, assert_authored_fills, check_recipe, recipe_case, row_mesh, toml_row,
+    };
 
-    const ROWS: [&str; 7] = [
+    const ROWS: [&str; 10] = [
         r##"{ species = "round", leaf = "#647718" }"##,
         r##"{ species = "pine", leaf = "#546814", lobes = 5 }"##,
         r##"{ species = "poplar", leaf = "#607014" }"##,
@@ -676,7 +734,29 @@ mod tests {
         r##"{ species = "palm", leaf = "#607014", bark = "#8a7a5a", pot = "#8a7a5a" }"##,
         r##"{ species = "pine", leaf = "#546814", trunk = 0.0, lobes = 1 }"##,
         r#"{ species = "scatter", lobes = 9 }"#,
+        r##"{ species = "row", leaf = "#647718", run = "diagonal" }"##,
+        r##"{ species = "corn", leaf = "#607014" }"##,
+        r##"{ species = "palm_path", leaf = "#4c6a1e", bark = "#8a7a5a" }"##,
     ];
+
+    /// The species redrawn for #3463 need no stretch to fill their rows' boxes.
+    #[test]
+    fn redrawn_species_are_drawn_at_the_size_of_their_boxes() {
+        let agave = r##"{ species = "agave", leaf = "#55762c" }"##;
+        let bloom = r##"{ species = "agave", leaf = "#55762c", bloom = "#fed963" }"##;
+        for (row, size) in [
+            (agave, [0.54, 0.81, 0.54]),
+            (bloom, [0.14, 0.2, 0.14]),
+            (ROWS[8], [0.24, 0.74, 0.24]),
+            (ROWS[9], [10.87, 3.06, 10.87]),
+            (r#"{ species = "row" }"#, [9.3, 4.9, 5.4]),
+            (r#"{ species = "row" }"#, [9.15, 4.68, 5.42]),
+            (r#"{ species = "row" }"#, [2.92, 4.97, 16.0]),
+            (ROWS[7], [10.8, 4.7, 10.9]),
+        ] {
+            assert_authored_fills::<Tree>(row, size);
+        }
+    }
 
     /// Over species, sizes, seeds and budgets from the floor up: the mesh fills its box on the
     /// floor, holds at most the budget, has aligned corner data and builds the same twice.
@@ -690,6 +770,9 @@ mod tests {
             recipe_case("palm", ROWS[4]),
             recipe_case("bare-less pine", ROWS[5]),
             recipe_case("scatter", ROWS[6]),
+            recipe_case("row", ROWS[7]),
+            recipe_case("corn", ROWS[8]),
+            recipe_case("palm path", ROWS[9]),
             recipe_case(
                 "hedge n",
                 r#"{ species = "scatter", lobes = 3, hedge = "n" }"#,
@@ -703,6 +786,11 @@ mod tests {
                 r#"{ species = "scatter", lobes = 27, hedge = "e" }"#,
             ),
             recipe_case("hedge w", r#"{ species = "scatter", hedge = "w" }"#),
+            recipe_case("agave", r##"{ species = "agave", leaf = "#5f7d5a" }"##),
+            recipe_case(
+                "agave bloom",
+                r##"{ species = "agave", leaf = "#5f7d5a", bloom = "#c98a3a" }"##,
+            ),
         ];
         check_recipe::<Tree>(
             &cases,
@@ -809,9 +897,38 @@ mod tests {
             r##"{ species = "oak", leaf = "#647718" }"##,
             r#"{ species = "round", leaf = "green" }"#,
             r##"{ species = "round", leaf = "#647718", leaves = 3 }"##,
+            r##"{ species = "corn", leaf = "#647718", trunk = 0.2 }"##,
+            r##"{ species = "round", leaf = "#647718", run = "diagonal" }"##,
+            r##"{ species = "round", leaf = "#647718", bloom = "#c98a3a" }"##,
+            r##"{ species = "corn", leaf = "#647718", bloom = "#c98a3a" }"##,
+            r##"{ species = "pine", leaf = "#647718", bloom = "#c98a3a" }"##,
         ] {
             assert!(check_row("tree", toml_row(bad)).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_bloom_is_only_for_an_agave() {
+        for species in [
+            "round",
+            "pine",
+            "poplar",
+            "clump",
+            "palm",
+            "scatter",
+            "row",
+            "corn",
+            "palm_path",
+        ] {
+            let bad =
+                format!(r##"{{ species = "{species}", leaf = "#647718", bloom = "#c98a3a" }}"##);
+            assert!(check_row("tree", toml_row(&bad)).is_err(), "{bad}");
+        }
+        check_row(
+            "tree",
+            toml_row(r##"{ species = "agave", leaf = "#647718", bloom = "#c98a3a" }"##),
+        )
+        .unwrap();
     }
 
     /// The corners' least and greatest of each connected piece of the built, finished mesh,
