@@ -68,6 +68,8 @@ pub enum Layout {
     TurfEnd,
     /// The wedge layout with a turf top falling to a west point and a south-west corner.
     TurfBank,
+    /// The wedge layout as a raised turf plateau on rock walls.
+    Plateau,
     /// The ridge layout: a jagged cliff line with a turf strip along its top edge.
     Wall,
     /// The ridge layout: a thin crooked rock fin with a narrow turf crest.
@@ -111,6 +113,7 @@ impl Layout {
             Self::Slab => "slab",
             Self::TurfEnd => "turf_end",
             Self::TurfBank => "turf_bank",
+            Self::Plateau => "plateau",
             Self::Wall => "wall",
             Self::Strip => "strip",
             Self::Spine => "spine",
@@ -208,6 +211,7 @@ impl Recipe for Crag {
             Kind::Wedge => match p.layout {
                 Some(Layout::TurfEnd) => banks::turf_end(site, bounds, base, &mut budget, m),
                 Some(Layout::TurfBank) => banks::turf_bank(site, bounds, base, &mut budget, m),
+                Some(Layout::Plateau) => banks::plateau(site, bounds, base, &mut budget, m),
                 Some(Layout::Spur) => banks::spur(site, bounds, base, &mut budget, m),
                 Some(Layout::Fin) => banks::fin(site, bounds, base, &mut budget, m),
                 Some(Layout::Pair) => banks::pair(site, bounds, base, &mut budget, m),
@@ -255,6 +259,7 @@ impl Recipe for Crag {
                     None | Some(
                         Layout::TurfEnd
                             | Layout::TurfBank
+                            | Layout::Plateau
                             | Layout::Spur
                             | Layout::Fin
                             | Layout::Pair
@@ -290,7 +295,7 @@ impl Recipe for Crag {
         }
         let allowed: &[Feature] = match (p.kind, p.layout) {
             (Kind::Ledge, None | Some(Layout::Vee | Layout::SeaWall)) => &[Feature::Water],
-            (Kind::Wedge, Some(Layout::TurfEnd | Layout::TurfBank))
+            (Kind::Wedge, Some(Layout::TurfEnd | Layout::TurfBank | Layout::Plateau))
             | (Kind::Ridge, Some(Layout::Wall)) => &[Feature::Turf],
             (Kind::Ridge, Some(Layout::Strip)) => &[Feature::Strip],
             (Kind::Spires, Some(Layout::Capped)) => &[Feature::Snow],
@@ -303,7 +308,7 @@ impl Recipe for Crag {
         }
         // These layouts always paint their turf, so the row says so.
         let required = match (p.kind, p.layout) {
-            (Kind::Wedge, Some(Layout::TurfEnd | Layout::TurfBank))
+            (Kind::Wedge, Some(Layout::TurfEnd | Layout::TurfBank | Layout::Plateau))
             | (Kind::Ridge, Some(Layout::Wall)) => Some(Feature::Turf),
             (Kind::Ridge, Some(Layout::Strip)) => Some(Feature::Strip),
             _ => None,
@@ -451,6 +456,7 @@ mod tests {
         for (layout, features) in [
             (Layout::TurfEnd, vec![Feature::Turf]),
             (Layout::TurfBank, vec![Feature::Turf]),
+            (Layout::Plateau, vec![Feature::Turf]),
             (Layout::Spur, Vec::new()),
             (Layout::Fin, Vec::new()),
             (Layout::Pair, Vec::new()),
@@ -588,6 +594,7 @@ mod tests {
         for row in [
             r#"{ kind = "wedge", layout = "turf_end", stone = "grey" }"#,
             r#"{ kind = "wedge", layout = "turf_bank", stone = "grey" }"#,
+            r#"{ kind = "wedge", layout = "plateau", stone = "grey" }"#,
             r#"{ kind = "ridge", layout = "wall", stone = "grey" }"#,
             r#"{ kind = "ridge", layout = "strip", stone = "grey" }"#,
         ] {
