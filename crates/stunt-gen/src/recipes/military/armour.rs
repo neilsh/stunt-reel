@@ -147,7 +147,7 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         rows: 3,
     });
     let slabs = if has(p, Feature::Camo) {
-        camo_slabs(&panels, paint, &mut site.rng("camo"))
+        camo_slabs(&panels, &mut site.rng("camo"))
     } else {
         Vec::new()
     };
@@ -358,7 +358,7 @@ fn hull_to_deck(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut M
         rows: 2,
     });
     let slabs = if has(p, Feature::Camo) {
-        camo_slabs(&panels, trim, &mut site.rng("camo"))
+        camo_slabs(&panels, &mut site.rng("camo"))
     } else {
         Vec::new()
     };
@@ -695,7 +695,7 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
         rows: 2,
     }];
     let roof_slabs = if camo {
-        camo_slabs(&cab_roof, paint, &mut rng)
+        camo_slabs(&cab_roof, &mut rng)
     } else {
         Vec::new()
     };
@@ -797,7 +797,7 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
             }
         }
         if camo {
-            for slab in camo_slabs(&rack_panels, paint, &mut rng) {
+            for slab in camo_slabs(&rack_panels, &mut rng) {
                 slab.lay(
                     &rack_panels,
                     &mut rack,
@@ -2296,8 +2296,8 @@ pub(super) fn tracked_launcher(
     let (rack_slabs, hull_slabs) = if has(p, Feature::Camo) {
         let mut rng = site.rng("camo");
         (
-            camo_slabs(&rack_panels, paint, &mut rng),
-            camo_slabs(&hull_panels, paint, &mut rng),
+            camo_slabs(&rack_panels, &mut rng),
+            camo_slabs(&hull_panels, &mut rng),
         )
     } else {
         (Vec::new(), Vec::new())

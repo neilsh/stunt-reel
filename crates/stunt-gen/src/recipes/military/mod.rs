@@ -230,9 +230,9 @@ fn has(p: &Params, feature: Feature) -> bool {
 ///
 /// Each patch is a triangle inside its own cell, one cell edge as its base and its apex anywhere
 /// on the opposite side, so no two patches of a panel overlap and none is a box: the blotches
-/// read as angular splinters in a desert scheme.
-/// Colours alternate between a darker shade of the paint and olive drab by cell.
-fn camo_slabs(panels: &[Panel], paint: Colour, rng: &mut Rng) -> Vec<Slab> {
+/// read as angular splinters.
+/// Each patch is leaf green or brown, by a coin toss.
+fn camo_slabs(panels: &[Panel], rng: &mut Rng) -> Vec<Slab> {
     let mut out = Vec::new();
     for (panel_index, panel) in panels.iter().enumerate() {
         let cell_z = (panel.along[1] - panel.along[0]) / panel.cols.max(1) as f32;
@@ -286,9 +286,9 @@ fn camo_slabs(panels: &[Panel], paint: Colour, rng: &mut Rng) -> Vec<Slab> {
                     ],
                 };
                 let colour = if rng.chance(0.5) {
-                    paint.darker(0.35)
+                    swatch::FOLIAGE
                 } else {
-                    swatch::OLIVE_DRAB
+                    swatch::ROOF_WOOD
                 };
                 out.push(Slab {
                     panel: panel_index,
@@ -1826,7 +1826,7 @@ mod tests {
             },
         ];
         let mut rng = Rng::new(7, "camo");
-        let slabs = camo_slabs(&panels, swatch::DESERT, &mut rng);
+        let slabs = camo_slabs(&panels, &mut rng);
         assert!(!slabs.is_empty(), "camo drew no patches");
         // Each patch keeps to its own cell of its panel, so no two overlap.
         let mut cells = Vec::new();
