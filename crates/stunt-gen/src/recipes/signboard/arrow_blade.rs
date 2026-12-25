@@ -1,8 +1,8 @@
 //! Tall American roadside blade signs (#3449): a motel bed, a diner plate, a filling
-//! station's tiles and a hotel tower, each read from both faces.
+//! station's tiles and a hotel board, each read from both faces.
 
 use crate::prelude::*;
-use crate::solid::{SideShading, taper_box};
+use crate::solid::taper_box;
 
 use super::{Style, add_box, at, paint_z};
 
@@ -381,8 +381,8 @@ fn pump(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     );
 }
 
-/// The hotel blade: the grass pad, a cream shaft under a dark-red gable and the footing, then
-/// an awning on posts over the door, and a moon, bed and stars on both faces.
+/// The hotel sign: the grass pad, two posts and a tall dark-red board with a domed top under a
+/// gold star, a pointed banner across it, and a moon and bed over stars on both faces.
 fn inn(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(
         m,
@@ -391,70 +391,83 @@ fn inn(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         at(bounds, [1.0, 0.03, 1.0]),
         swatch::GRASS,
     );
-    let ring = |x: [f32; 2], y: f32| -> Vec<[f32; 3]> {
-        let [x0, x1] = x;
-        [
-            bounds.point_at([x0, y, 0.25]),
-            bounds.point_at([x1, y, 0.25]),
-            bounds.point_at([x1, y, 0.75]),
-            bounds.point_at([x0, y, 0.75]),
-        ]
-        .to_vec()
-    };
-    if let Ok(solid) = Solid::loft(
-        &[ring([0.34, 0.66], 0.02), ring([0.24, 0.76], 0.90)],
-        Caps::Both,
-        SideShading::Faceted,
-    ) {
-        m.try_add_solid(budget, solid, swatch::WALL, Look::Flat);
-    }
     plate(
         bounds,
         budget,
         m,
-        &[[0.08, 0.88], [0.92, 0.88], [0.50, 1.0]],
-        [0.18, 0.82],
+        &[
+            [0.20, 0.20],
+            [0.80, 0.20],
+            [0.80, 0.82],
+            [0.70, 0.90],
+            [0.58, 0.93],
+            [0.42, 0.93],
+            [0.30, 0.90],
+            [0.20, 0.82],
+        ],
+        [0.30, 0.70],
         swatch::DARK_RED,
     );
-    footing(bounds, budget, m, 0.50, 0.17);
-    plate(
-        bounds,
-        budget,
-        m,
-        &[[0.0, 0.20], [1.0, 0.20], [0.82, 0.27], [0.18, 0.27]],
-        [0.12, 0.88],
-        swatch::DARK_RED,
-    );
-    for x in [[0.04f32, 0.09], [0.91, 0.96]] {
+    for x in [[0.30f32, 0.37], [0.63, 0.70]] {
         add_box(
             m,
             budget,
-            at(bounds, [x[0], 0.02, 0.46]),
-            at(bounds, [x[1], 0.21, 0.54]),
+            at(bounds, [x[0], 0.02, 0.44]),
+            at(bounds, [x[1], 0.22, 0.56]),
             swatch::CHROME,
         );
     }
-    let faces = [0.75, 0.25];
-    let door = rect([0.42, 0.58], [0.04, 0.18]);
-    mark_pair(bounds, budget, m, &door, faces, 0.5, swatch::DARK_WOOD);
+    plate(
+        bounds,
+        budget,
+        m,
+        &star(0.50, 0.958, 0.13, 0.042),
+        [0.42, 0.58],
+        swatch::GOLD,
+    );
+    plate(
+        bounds,
+        budget,
+        m,
+        &[
+            [0.0, 0.345],
+            [0.10, 0.28],
+            [0.90, 0.28],
+            [1.0, 0.345],
+            [0.90, 0.41],
+            [0.10, 0.41],
+        ],
+        [0.25, 0.75],
+        swatch::WALL,
+    );
+    let faces = [0.70, 0.30];
+    let panel = [
+        [0.26, 0.47],
+        [0.74, 0.47],
+        [0.74, 0.80],
+        [0.64, 0.87],
+        [0.36, 0.87],
+        [0.26, 0.80],
+    ];
+    mark_pair(bounds, budget, m, &panel, faces, 0.5, swatch::WALL);
     let crescent = [
-        [0.53, 0.86],
-        [0.47, 0.84],
-        [0.44, 0.80],
-        [0.44, 0.76],
-        [0.47, 0.72],
-        [0.53, 0.70],
-        [0.51, 0.74],
-        [0.50, 0.78],
-        [0.51, 0.82],
+        [0.53, 0.855],
+        [0.47, 0.835],
+        [0.44, 0.795],
+        [0.44, 0.755],
+        [0.47, 0.715],
+        [0.53, 0.695],
+        [0.51, 0.735],
+        [0.50, 0.775],
+        [0.51, 0.815],
     ];
     mark_pair(bounds, budget, m, &crescent, faces, 0.5, swatch::DARK_BLUE);
     for (x, y) in [
-        ([0.335, 0.370], [0.535, 0.670]),
-        ([0.370, 0.640], [0.570, 0.602]),
-        ([0.385, 0.455], [0.608, 0.640]),
-        ([0.480, 0.630], [0.602, 0.632]),
-        ([0.630, 0.665], [0.535, 0.635]),
+        ([0.335, 0.370], [0.525, 0.660]),
+        ([0.370, 0.640], [0.560, 0.592]),
+        ([0.385, 0.455], [0.598, 0.630]),
+        ([0.480, 0.630], [0.592, 0.622]),
+        ([0.630, 0.665], [0.525, 0.625]),
     ] {
         mark_pair(
             bounds,
@@ -466,13 +479,13 @@ fn inn(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             swatch::DARK_BLUE,
         );
     }
-    for cx in [0.38f32, 0.50, 0.62] {
+    for cx in [0.30f32, 0.50, 0.70] {
         mark_pair(
             bounds,
             budget,
             m,
-            &star(cx, 0.40, 0.05, 0.035),
-            faces,
+            &star(cx, 0.345, 0.07, 0.038),
+            [0.75, 0.25],
             0.5,
             swatch::DARK_RED,
         );

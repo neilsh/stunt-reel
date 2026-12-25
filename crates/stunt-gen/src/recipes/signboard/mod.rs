@@ -101,7 +101,7 @@ pub enum Style {
     Fork,
     /// A filling station's blade with square tiles.
     Pump,
-    /// A hotel's gabled shaft over a porch.
+    /// A hotel's domed board on two posts, crossed by a banner.
     Inn,
     /// A flat bull's-eye board with a wedge behind it.
     Bullseye,
