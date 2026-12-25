@@ -65,12 +65,14 @@ fn sandbag(b: Box3, p0: f32, p1: f32, q0: f32, q1: f32, top: f32) -> Solid {
 pub(super) fn draw(site: &Site, b: Box3, dugout: bool, budget: &mut Budget, m: &mut Model) {
     // 1. The mound, toned in shades of the stone colour from its own stream.
     let mut rng = site.rng("mound");
+    // The dugout's slab needs the strip before the mound; without it the mound takes it too.
+    let front = if dugout { 0.10 } else { 0.0 };
     let solid = rock(
         b,
         &Rock {
             outline: &[
-                [0.32, 0.10],
-                [0.72, 0.10],
+                [0.32, front],
+                [0.72, front],
                 [1.0, 0.36],
                 [1.0, 0.74],
                 [0.74, 1.0],

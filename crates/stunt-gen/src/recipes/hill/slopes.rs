@@ -110,12 +110,21 @@ pub(super) fn bluff(site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// An upright right triangle of green, high at `p = 1`, seen from both sides.
 pub(super) fn face(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let corners = [
-        at(b, 0.0, 0.5, 0.0),
-        at(b, 1.0, 0.5, 0.0),
-        at(b, 1.0, 0.5, 1.0),
-    ];
-    let panel = facing(&corners, [0.0, 0.0, 1.0]).two_sided();
+    // The wall is as thick as its box, so it is closed: a front, a back and three edges.
+    let tri = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+    let side = |q: f32| tri.map(|[p, h]| at(b, p, q, h));
+    let (front, back) = (side(0.0), side(1.0));
+    let mut panel = facing(&front, [0.0, 0.0, -1.0]);
+    panel.append(facing(&back, [0.0, 0.0, 1.0]));
+    // Each edge faces away from the corner it does not touch.
+    for (from, to, out) in [
+        (0, 1, [0.0, -1.0, 0.0]),
+        (1, 2, [-1.0, 0.0, 0.0]),
+        (2, 0, [1.0, 1.0, 0.0]),
+    ] {
+        let edge = [front[from], front[to], back[to], back[from]];
+        panel.append(facing(&edge, out));
+    }
     m.try_add_solid(budget, panel, PANEL_GREEN, Look::Flat);
 }
 

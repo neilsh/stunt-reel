@@ -99,7 +99,7 @@ impl Model {
         }
         let normal = unit(frame.normal());
         let mut pieces = Vec::new();
-        for group in coplanar_groups(&hits) {
+        for group in coplanar_groups(frame, &hits) {
             let Some(&first) = group.first() else {
                 continue;
             };
@@ -219,15 +219,26 @@ fn visible(c: [[f32; 3]; 3]) -> bool {
 }
 
 /// The hits grouped by the plane and look they share.
-fn coplanar_groups(hits: &[Hit]) -> Vec<Vec<usize>> {
+fn coplanar_groups(frame: &FaceFrame, hits: &[Hit]) -> Vec<Vec<usize>> {
+    let normal = unit(frame.normal());
+    // Whether every corner of `hit`'s fragment lies on `o`'s plane, to well under the lift: faces
+    // nearly but not quite coplanar would sink part of a mark merged across them.
+    let lies_on = |hit: &Hit, o: &Hit| {
+        hit.poly.iter().all(|&[s, t]| {
+            let q = frame.point_at(s, t);
+            let d = (hit.offset - dot(hit.normal, q)) / dot(hit.normal, normal);
+            let p = [0, 1, 2].map(|a| q[a] + d * normal[a]);
+            (dot(o.normal, p) - o.offset).abs() < LIFT / 5.0
+        })
+    };
     let mut groups: Vec<Vec<usize>> = Vec::new();
     for (i, hit) in hits.iter().enumerate() {
         let same = groups.iter_mut().find(|g| {
             g.first().map(|&j| &hits[j]).is_some_and(|o| {
                 dot(o.normal, hit.normal) > 0.999_99
-                    && (o.offset - hit.offset).abs() < 1e-5
                     && o.look == hit.look
                     && o.marks == hit.marks
+                    && lies_on(hit, o)
             })
         });
         match same {
