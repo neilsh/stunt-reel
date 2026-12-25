@@ -21,6 +21,8 @@ pub(super) struct Mass {
     pub(super) fold: f32,
     /// Whether its top stays [`TOP`] where it slopes, rather than wall rock.
     pub(super) capped: bool,
+    /// Whether its box-side coordinates stay on the side, and its side walls stay plain.
+    pub(super) flush: bool,
 }
 
 /// The shortest wall, in shares of the box's side, that folds halfway along.
@@ -50,10 +52,26 @@ pub(super) fn roof_triangles(ring: &[[f32; 3]]) -> Vec<[[f32; 3]; 3]> {
     triangles.into_iter().map(|tri| tri.map(lift)).collect()
 }
 
+/// Whether `col`'s foot and rim stand at the same plan point.
+fn vertical(col: &Col) -> bool {
+    col.0
+        .iter()
+        .zip(col.1)
+        .all(|(a, b)| a.to_bits() == b.to_bits())
+}
+
 /// A mass as the seed draws it: its walls, and the ring of its rim.
 pub(super) fn walls(b: Box3, mass: &Mass, rng: &mut Rng, model: &mut Model) -> Vec<[f32; 3]> {
-    let mut nudge =
-        |[p, q]: [f32; 2]| [p, q].map(|v| (v + rng.range(-JITTER, JITTER)).clamp(0.0, 1.0));
+    let mut nudge = |[p, q]: [f32; 2]| {
+        [p, q].map(|v| {
+            let nudged = (v + rng.range(-JITTER, JITTER)).clamp(0.0, 1.0);
+            if mass.flush && (v.to_bits() == 0.0f32.to_bits() || v.to_bits() == 1.0f32.to_bits()) {
+                v
+            } else {
+                nudged
+            }
+        })
+    };
     let cols: Vec<Col> = mass
         .cols
         .iter()
@@ -61,13 +79,25 @@ pub(super) fn walls(b: Box3, mass: &Mass, rng: &mut Rng, model: &mut Model) -> V
         .collect();
     let column = |Col([fp, fq], [rp, rq], top): Col| [point(b, fp, fq, 0.0), point(b, rp, rq, top)];
     let mut ring = Vec::new();
-    for (&here, &next) in cols.iter().zip(cols.iter().cycle().skip(1)) {
+    for (i, (&here, &next)) in cols.iter().zip(cols.iter().cycle().skip(1)).enumerate() {
         let [low, high] = column(here);
         let [next_low, next_high] = column(next);
         ring.push(high);
         let along = [next.0[0] - here.0[0], next.0[1] - here.0[1]];
         let length = along[0].hypot(along[1]);
-        if length < FOLD_LEAST {
+        // A flush mass's tile-side and vertical walls stay plain, never folded.
+        let sides = [here.0, here.1, next.0, next.1];
+        let flush_plain = mass.flush
+            && (sides.iter().all(|c| c[0].to_bits() == 0.0f32.to_bits())
+                || sides.iter().all(|c| c[0].to_bits() == 1.0f32.to_bits())
+                || sides.iter().all(|c| c[1].to_bits() == 0.0f32.to_bits())
+                || sides.iter().all(|c| c[1].to_bits() == 1.0f32.to_bits())
+                || (mass.cols.get(i).is_some_and(vertical)
+                    && mass
+                        .cols
+                        .get((i + 1) % mass.cols.len())
+                        .is_some_and(vertical)));
+        if length < FOLD_LEAST || flush_plain {
             let out = [next_low[2] - low[2], 0.0, low[0] - next_low[0]];
             rock([low, next_low, next_high], out, 0.0, rng, model);
             rock([low, next_high, high], out, 0.0, rng, model);
@@ -135,6 +165,7 @@ pub(super) fn pan(b: Box3, ring: &[[f32; 2]]) -> Model {
 pub(super) const FORK_BASE: Mass = Mass {
     fold: 0.8,
     capped: false,
+    flush: false,
     cols: &[
         Col([0.16, 0.02], [0.21, 0.07], 0.10),
         Col([0.17, 0.41], [0.25, 0.43], 1.0),
@@ -152,6 +183,7 @@ pub(super) const FORK_BASE: Mass = Mass {
 pub(super) const FORK_FINGER: Mass = Mass {
     fold: 0.6,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.65, 0.39], [0.67, 0.46], 0.30),
         Col([0.54, 1.00], [0.62, 0.94], 1.0),
@@ -165,6 +197,7 @@ pub(super) const FORK_FINGER: Mass = Mass {
 pub(super) const HEADLAND_NECK: Mass = Mass {
     fold: 0.8,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.00, 0.00], [0.15, 0.05], 1.0),
         Col([0.00, 0.37], [0.13, 0.36], 1.0),
@@ -178,6 +211,7 @@ pub(super) const HEADLAND_NECK: Mass = Mass {
 pub(super) const HEADLAND_HEAD: Mass = Mass {
     fold: 0.8,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.14, 0.45], [0.22, 0.49], 0.50),
         Col([0.07, 0.87], [0.23, 0.78], 0.50),
@@ -194,6 +228,7 @@ pub(super) const HEADLAND_HEAD: Mass = Mass {
 pub(super) const TABLELAND: Mass = Mass {
     fold: 0.7,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.00, 0.72], [0.11, 0.70], 1.0),
         Col([0.07, 0.91], [0.18, 0.82], 1.0),
@@ -217,6 +252,7 @@ pub(super) const TABLELAND: Mass = Mass {
 pub(super) const HORSESHOE: Mass = Mass {
     fold: 0.7,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.00, 0.37], [0.03, 0.49], 1.0),
         Col([0.00, 0.94], [0.05, 0.88], 1.0),
@@ -248,6 +284,7 @@ pub(super) const HORSESHOE_PAN: [[f32; 2]; 5] = [
 pub(super) const BROKEN_WALL: Mass = Mass {
     fold: 0.8,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.00, 0.25], [0.02, 0.50], 1.0),
         Col([0.00, 1.00], [0.04, 0.95], 1.0),
@@ -262,6 +299,7 @@ pub(super) const BROKEN_WALL: Mass = Mass {
 pub(super) const BROKEN_WEDGE: Mass = Mass {
     fold: 0.8,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.50, 0.00], [0.62, 0.04], 1.0),
         Col([0.37, 0.25], [0.51, 0.22], 1.0),
@@ -278,6 +316,7 @@ pub(super) const BROKEN_WEDGE: Mass = Mass {
 pub(super) const BROKEN_BLOCK: Mass = Mass {
     fold: 0.5,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.00, 0.00], [0.13, 0.02], 0.65),
         Col([0.00, 0.13], [0.13, 0.10], 0.65),
@@ -294,6 +333,7 @@ pub(super) const BROKEN_BLOCK: Mass = Mass {
 pub(super) const WEDGE: Mass = Mass {
     fold: 0.35,
     capped: false,
+    flush: false,
     cols: &[
         Col([0.00, 0.00], [0.00, 0.00], 0.02),
         Col([0.32, 0.55], [0.43, 0.48], 0.36),
@@ -309,6 +349,7 @@ pub(super) const WEDGE: Mass = Mass {
 pub(super) const RING: Mass = Mass {
     fold: 0.6,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.07, 0.10], [0.09, 0.19], 1.0),
         Col([0.00, 0.40], [0.05, 0.40], 1.0),
@@ -339,6 +380,7 @@ pub(super) const RING: Mass = Mass {
 pub(super) const RING_OUTLIER: Mass = Mass {
     fold: 0.5,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.15, 0.59], [0.15, 0.68], 0.85),
         Col([0.04, 0.74], [0.09, 0.75], 0.85),
@@ -360,6 +402,7 @@ pub(super) const RING_PAN: [[f32; 2]; 5] = [
 pub(super) const HOOK_BAR: Mass = Mass {
     fold: 0.6,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.46, 0.40], [0.53, 0.42], 1.0),
         Col([0.46, 0.63], [0.54, 0.62], 1.0),
@@ -376,6 +419,7 @@ pub(super) const HOOK_BAR: Mass = Mass {
 pub(super) const HOOK_RAMP: Mass = Mass {
     fold: 0.6,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.00, 0.00], [0.00, 0.00], 0.02),
         Col([0.31, 0.19], [0.35, 0.16], 0.45),
@@ -391,6 +435,7 @@ pub(super) const HOOK_RAMP: Mass = Mass {
 pub(super) const SHARDS_BLOCK: Mass = Mass {
     fold: 0.6,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.18, 0.73], [0.24, 0.81], 1.0),
         Col([0.00, 0.91], [0.22, 0.90], 1.0),
@@ -405,6 +450,7 @@ pub(super) const SHARDS_BLOCK: Mass = Mass {
 pub(super) const SHARDS_LEFT: Mass = Mass {
     fold: 0.25,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.61, 0.00], [0.61, 0.12], 1.0),
         Col([0.43, 0.21], [0.51, 0.28], 1.0),
@@ -420,6 +466,7 @@ pub(super) const SHARDS_LEFT: Mass = Mass {
 pub(super) const SHARDS_RIGHT: Mass = Mass {
     fold: 0.4,
     capped: true,
+    flush: false,
     cols: &[
         Col([0.76, 0.18], [0.77, 0.23], 1.0),
         Col([0.73, 0.64], [0.80, 0.63], 1.0),
@@ -430,5 +477,52 @@ pub(super) const SHARDS_RIGHT: Mass = Mass {
         Col([0.94, 0.64], [0.87, 0.64], 1.0),
         Col([1.00, 0.48], [0.90, 0.49], 1.0),
         Col([0.85, 0.22], [0.80, 0.25], 1.0),
+    ],
+};
+
+/// 0x0497: a dark-capped cliff ridge flush with three sides of its tile.
+pub(super) const ROAD_RIDGE: Mass = Mass {
+    fold: 0.6,
+    capped: true,
+    flush: true,
+    cols: &[
+        Col([0.00, 0.98], [0.00, 0.90], 1.0),
+        Col([0.17, 0.87], [0.13, 0.83], 1.0),
+        Col([0.33, 0.99], [0.28, 0.80], 1.0),
+        Col([0.50, 0.97], [0.40, 0.66], 1.0),
+        Col([0.64, 0.86], [0.56, 0.60], 1.0),
+        Col([0.75, 0.79], [0.75, 0.54], 1.0),
+        Col([1.00, 0.91], [1.00, 0.61], 1.0),
+        Col([1.00, 0.00], [1.00, 0.00], 1.0),
+        Col([0.81, 0.00], [0.81, 0.00], 1.0),
+        Col([0.66, 0.02], [0.64, 0.12], 1.0),
+        Col([0.53, 0.08], [0.53, 0.21], 1.0),
+        Col([0.38, 0.12], [0.39, 0.26], 1.0),
+        Col([0.24, 0.13], [0.25, 0.31], 1.0),
+        Col([0.10, 0.24], [0.12, 0.45], 1.0),
+        Col([0.00, 0.42], [0.00, 0.60], 1.0),
+    ],
+};
+
+/// 0x0484: a dark-capped point flush with its tile, notched on its far side.
+pub(super) const POOL_POINT: Mass = Mass {
+    fold: 0.6,
+    capped: true,
+    flush: true,
+    cols: &[
+        Col([0.71, 1.00], [0.855, 1.00], 1.0),
+        Col([1.00, 1.00], [1.00, 1.00], 1.0),
+        Col([1.00, 0.63], [1.00, 0.63], 1.0),
+        Col([0.86, 0.61], [0.86, 0.61], 1.0),
+        Col([0.84, 0.52], [0.84, 0.52], 1.0),
+        Col([1.00, 0.49], [1.00, 0.49], 1.0),
+        Col([1.00, 0.00], [1.00, 0.127], 1.0),
+        Col([0.707, 0.17], [0.775, 0.294], 1.0),
+        Col([0.217, 0.12], [0.424, 0.342], 1.0),
+        Col([0.00, 0.25], [0.41, 0.40], 1.0),
+        Col([0.12, 0.44], [0.40, 0.456], 1.0),
+        Col([0.23, 0.63], [0.52, 0.60], 1.0),
+        Col([0.43, 0.82], [0.66, 0.76], 1.0),
+        Col([0.645, 0.873], [0.76, 0.88], 1.0),
     ],
 };

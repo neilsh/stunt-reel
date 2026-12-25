@@ -33,7 +33,6 @@ generator = "rock:grey"
 [[prop]]
 id = 0x0498
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x049E

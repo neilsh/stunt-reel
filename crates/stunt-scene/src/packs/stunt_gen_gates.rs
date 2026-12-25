@@ -432,6 +432,11 @@ fn canyon_rock_takes_a_rock_hue_by_day() {
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         if row.recipe == "canyon" {
             for corner in mesh.corner_colours.iter().flatten() {
+                if *corner == stunt_gen::colour::swatch::ASPHALT.0
+                    || *corner == stunt_gen::colour::swatch::WATER.0
+                {
+                    continue;
+                }
                 entries.insert(snap_index(corner.map(f32::from), &snap), prop.id);
             }
         }
@@ -675,7 +680,7 @@ const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
         ("bridge", &[Grass, Tarmac]),
         ("building", &[Grass, Sand, Tarmac]),
         ("canal", &[Grass, Sand, Tarmac]),
-        ("canyon", &[Sand]),
+        ("canyon", &[Sand, Tarmac]),
         ("channel", &[Grass]),
         ("crag", &[Grass]),
         ("flat_tile", &[Grass, Sand, Tarmac]),

@@ -235,13 +235,9 @@ generator = "hill:canyon:water"
 [[prop]]
 id = 0x0484
 solid = true
-generator = "crater:edge"
-yaw = 3
 
 [[prop]]
 id = 0x0485
-generator = "crater:edge"
-yaw = 3
 
 [[prop]]
 id = 0x0486
@@ -281,7 +277,6 @@ generator = "rock:grey"
 [[prop]]
 id = 0x0497
 solid = true
-generator = "rock:grey"
 
 [[prop]]
 id = 0x0499
@@ -360,13 +355,11 @@ yaw = 1
 id = 0x05EF
 min = [-12.0, 0.0, -6.0]
 max = [12.0, 15.0, 6.0]
-generator = "hill:spur:sand"
 
 [[prop]]
 id = 0x05F0
 min = [-12.0, 0.0, -6.0]
 max = [12.0, 15.0, 6.0]
-generator = "hill:spur:sand"
 
 [[prop]]
 id = 0x05F5

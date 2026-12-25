@@ -8,6 +8,17 @@ recipe = "canyon"
 params = { kind = "quartered" }
 
 [[recipe]]
+id = 0x0484                    # a dark-capped point with a lake inlet
+recipe = "canyon"
+params = { kind = "pool_point" }
+
+[[recipe]]
+id = 0x0485                    # 0x0484 from far off
+recipe = "canyon"
+seed = 0x0484
+params = { kind = "pool_point" }
+
+[[recipe]]
 id = 0x048A                    # two long mesas with a zigzag gorge between them
 recipe = "canyon"
 params = { kind = "twin_ridge" }
@@ -67,6 +78,17 @@ id = 0x0494                    # 0x0493 from far off
 recipe = "canyon"
 seed = 0x0493
 params = { kind = "horseshoe" }
+
+[[recipe]]
+id = 0x0497                    # a cliff ridge above a road ledge
+recipe = "canyon"
+params = { kind = "road_ridge" }
+
+[[recipe]]
+id = 0x0498                    # 0x0497 from far off
+recipe = "canyon"
+seed = 0x0497
+params = { kind = "road_ridge" }
 
 [[recipe]]
 id = 0x0499                    # two buttes joined by a natural rock arch
@@ -139,3 +161,14 @@ id = 0x04A8                    # 0x04A7, narrower and lower
 recipe = "canyon"
 seed = 0x04A7
 params = { kind = "shards" }
+
+[[recipe]]
+id = 0x05EF                    # a hill spur with two tops
+recipe = "canyon"
+params = { kind = "spur" }
+
+[[recipe]]
+id = 0x05F0                    # 0x05EF from far off
+recipe = "canyon"
+seed = 0x05EF
+params = { kind = "spur" }

@@ -5,6 +5,8 @@
 //! and `q` bottom to top, so `x = 1 - p` and `z = q`.
 //! Heights are shares of the box height, and every value is chosen by eye.
 
+mod features;
+mod hills;
 mod tiles;
 
 use serde::Deserialize;
@@ -46,6 +48,12 @@ pub enum Kind {
     Hook,
     /// Two long shards side by side and a broad block across their end.
     Shards,
+    /// A hill spur: two tops on its near edge, falling to the ground behind.
+    Spur,
+    /// A dark-capped cliff ridge above a road ledge.
+    RoadRidge,
+    /// A dark-capped point of rock with a lake inlet cut into one side.
+    PoolPoint,
 }
 
 /// What a canyon row says.
@@ -96,6 +104,12 @@ enum Piece {
     Mass(Mass),
     /// A dry pan inside these corners, each `[p, q]`.
     Pan(&'static [[f32; 2]]),
+    /// The hill spur surface.
+    Spur,
+    /// The road ledge and its stones.
+    RoadExtras,
+    /// The inlet water and its stones.
+    PoolExtras,
 }
 
 /// The pieces of `kind`.
@@ -249,6 +263,9 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             Piece::Mass(tiles::SHARDS_LEFT),
             Piece::Mass(tiles::SHARDS_BLOCK),
         ],
+        Kind::Spur => &[Piece::Spur],
+        Kind::RoadRidge => &[Piece::Mass(tiles::ROAD_RIDGE), Piece::RoadExtras],
+        Kind::PoolPoint => &[Piece::Mass(tiles::POOL_POINT), Piece::PoolExtras],
     }
 }
 
@@ -312,6 +329,9 @@ impl Piece {
             Self::Arch(ribs) => arch(b, ribs, rng),
             Self::Mass(mass) => tiles::mass(b, &mass, rng),
             Self::Pan(ring) => tiles::pan(b, ring),
+            Self::Spur => hills::spur(b, rng),
+            Self::RoadExtras => features::road_extras(b, rng),
+            Self::PoolExtras => features::pool_extras(b, rng),
         }
     }
 }
@@ -496,7 +516,7 @@ mod tests {
     const SAMPLES: [Kind; 3] = [Kind::Quartered, Kind::TwinRidge, Kind::NaturalBridge];
 
     /// Every kind.
-    const KINDS: [Kind; 12] = [
+    const KINDS: [Kind; 15] = [
         Kind::Quartered,
         Kind::TwinRidge,
         Kind::NaturalBridge,
@@ -509,11 +529,16 @@ mod tests {
         Kind::PlayaRing,
         Kind::Hook,
         Kind::Shards,
+        Kind::Spur,
+        Kind::RoadRidge,
+        Kind::PoolPoint,
     ];
 
     /// Each row's id, kind, seed, and the `tris` and `near` of its `shapes.csv` line.
-    const ROWS: [(u32, Kind, u32, (u32, u32)); 25] = [
+    const ROWS: [(u32, Kind, u32, (u32, u32)); 31] = [
         (0x0479, Kind::Quartered, 0x0479, (68, 1)),
+        (0x0484, Kind::PoolPoint, 0x0484, (29, 1)),
+        (0x0485, Kind::PoolPoint, 0x0484, (24, 0)),
         (0x048A, Kind::TwinRidge, 0x048A, (59, 1)),
         (0x048B, Kind::TwinRidge, 0x048A, (60, 0)),
         (0x048C, Kind::Fork, 0x048C, (31, 1)),
@@ -525,6 +550,8 @@ mod tests {
         (0x0492, Kind::Tableland, 0x0491, (34, 0)),
         (0x0493, Kind::Horseshoe, 0x0493, (56, 1)),
         (0x0494, Kind::Horseshoe, 0x0493, (39, 0)),
+        (0x0497, Kind::RoadRidge, 0x0497, (42, 1)),
+        (0x0498, Kind::RoadRidge, 0x0497, (43, 0)),
         (0x0499, Kind::NaturalBridge, 0x0499, (78, 1)),
         (0x049A, Kind::NaturalBridge, 0x0499, (47, 0)),
         (0x049B, Kind::Broken, 0x049B, (47, 1)),
@@ -538,6 +565,8 @@ mod tests {
         (0x04A6, Kind::Hook, 0x04A5, (37, 0)),
         (0x04A7, Kind::Shards, 0x04A7, (77, 0)),
         (0x04A8, Kind::Shards, 0x04A7, (31, 0)),
+        (0x05EF, Kind::Spur, 0x05EF, (6, 1)),
+        (0x05F0, Kind::Spur, 0x05EF, (5, 0)),
     ];
 
     /// `kind`'s triangles at `seed`, unstretched: `x` and `z` about the centre.
@@ -596,6 +625,9 @@ mod tests {
             recipe_case("playa_ring", "{ kind = \"playa_ring\" }"),
             recipe_case("hook", "{ kind = \"hook\" }"),
             recipe_case("shards", "{ kind = \"shards\" }"),
+            recipe_case("spur", "{ kind = \"spur\" }"),
+            recipe_case("road_ridge", "{ kind = \"road_ridge\" }"),
+            recipe_case("pool_point", "{ kind = \"pool_point\" }"),
         ];
         check_recipe::<Canyon>(
             &cases,
