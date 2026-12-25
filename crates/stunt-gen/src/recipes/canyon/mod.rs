@@ -50,8 +50,8 @@ pub enum Kind {
     Shards,
     /// A hill spur: two tops on its near edge, falling to the ground behind.
     Spur,
-    /// A ridge of two dark-capped mesas and a saddle, above a road ledge.
-    RoadRidge,
+    /// A ridge of two dark-capped mesas and a saddle, beside a dry floor.
+    CleftRidge,
     /// Two dark-capped buttes round a lake inlet, with a low terrace and its pinnacles.
     PoolPoint,
 }
@@ -106,8 +106,8 @@ enum Piece {
     Pan(&'static [[f32; 2]]),
     /// The hill spur surface.
     Spur,
-    /// The road ledge and its stones.
-    RoadExtras,
+    /// The cleft ridge's fallen boulders.
+    Boulders,
     /// The inlet water and its stones.
     PoolExtras,
 }
@@ -264,11 +264,12 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             Piece::Mass(tiles::SHARDS_BLOCK),
         ],
         Kind::Spur => &[Piece::Spur],
-        Kind::RoadRidge => &[
+        Kind::CleftRidge => &[
             Piece::Mass(tiles::RIDGE_SADDLE),
             Piece::Mass(tiles::RIDGE_WEST),
             Piece::Mass(tiles::RIDGE_EAST),
-            Piece::RoadExtras,
+            Piece::Pan(&tiles::CLEFT_FLOOR),
+            Piece::Boulders,
         ],
         Kind::PoolPoint => &[
             Piece::Mass(tiles::POOL_BENCH),
@@ -341,7 +342,7 @@ impl Piece {
             Self::Mass(mass) => tiles::mass(b, &mass, rng),
             Self::Pan(ring) => tiles::pan(b, ring),
             Self::Spur => hills::spur(b, rng),
-            Self::RoadExtras => features::road_extras(b, rng),
+            Self::Boulders => features::boulders(b, rng),
             Self::PoolExtras => features::pool_extras(b, rng),
         }
     }
@@ -541,7 +542,7 @@ mod tests {
         Kind::Hook,
         Kind::Shards,
         Kind::Spur,
-        Kind::RoadRidge,
+        Kind::CleftRidge,
         Kind::PoolPoint,
     ];
 
@@ -561,8 +562,8 @@ mod tests {
         (0x0492, Kind::Tableland, 0x0491, (34, 0)),
         (0x0493, Kind::Horseshoe, 0x0493, (56, 1)),
         (0x0494, Kind::Horseshoe, 0x0493, (39, 0)),
-        (0x0497, Kind::RoadRidge, 0x0497, (42, 1)),
-        (0x0498, Kind::RoadRidge, 0x0497, (43, 0)),
+        (0x0497, Kind::CleftRidge, 0x0497, (42, 1)),
+        (0x0498, Kind::CleftRidge, 0x0497, (43, 0)),
         (0x0499, Kind::NaturalBridge, 0x0499, (78, 1)),
         (0x049A, Kind::NaturalBridge, 0x0499, (47, 0)),
         (0x049B, Kind::Broken, 0x049B, (47, 1)),
@@ -637,7 +638,7 @@ mod tests {
             recipe_case("hook", "{ kind = \"hook\" }"),
             recipe_case("shards", "{ kind = \"shards\" }"),
             recipe_case("spur", "{ kind = \"spur\" }"),
-            recipe_case("road_ridge", "{ kind = \"road_ridge\" }"),
+            recipe_case("cleft_ridge", "{ kind = \"cleft_ridge\" }"),
             recipe_case("pool_point", "{ kind = \"pool_point\" }"),
         ];
         check_recipe::<Canyon>(

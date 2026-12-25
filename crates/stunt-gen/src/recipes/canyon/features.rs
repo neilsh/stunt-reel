@@ -1,4 +1,4 @@
-//! The road ledge, inlet water and fallen stones of the road-ridge and pool-point tiles.
+//! The inlet water and fallen stones of the cleft-ridge and pool-point tiles.
 
 use super::point;
 use super::rock;
@@ -6,21 +6,6 @@ use super::tiles::roof_triangles;
 use crate::parts::rock::{Profile, Rock, rock as loft};
 use crate::prelude::*;
 use crate::solid::{facet, facing};
-
-/// The road ledge's plan polygon, each `[p, q]`.
-const ROAD_LEDGE: &[[f32; 2]] = &[
-    [0.04, 0.00],
-    [0.81, 0.00],
-    [0.66, 0.12],
-    [0.53, 0.24],
-    [0.38, 0.28],
-    [0.25, 0.28],
-    [0.06, 0.38],
-];
-/// Each centre-line dash's `[p, q]`.
-const DASHES: [[f32; 2]; 4] = [[0.14, 0.15], [0.29, 0.14], [0.45, 0.12], [0.61, 0.06]];
-/// The ledge's height, as a share of the box height.
-const LEDGE_TOP: f32 = 0.5;
 
 /// The inlet's water corners, each `[p, q]`.
 const INLET: &[[f32; 2]] = &[[1.00, 0.66], [0.72, 0.68], [0.72, 0.45], [1.00, 0.46]];
@@ -61,56 +46,12 @@ fn stone(
     }
 }
 
-/// The road-ridge's ledge and stones: a level, dashed tarmac bench on rock walls and
-/// boulders at the far foot.
-pub(super) fn road_extras(b: Box3, rng: &mut Rng) -> Model {
+/// The cleft ridge's two boulders, fallen at its far foot.
+pub(super) fn boulders(b: Box3, rng: &mut Rng) -> Model {
     let mut model = Model::new();
-    let top: Vec<[f32; 3]> = ROAD_LEDGE
-        .iter()
-        .map(|&[p, q]| point(b, p, q, LEDGE_TOP))
-        .collect();
-    let ground: Vec<[f32; 3]> = ROAD_LEDGE
-        .iter()
-        .map(|&[p, q]| point(b, p, q, 0.0))
-        .collect();
-    let centre = [
-        top.iter().map(|c| c[0]).sum::<f32>() / top.len() as f32,
-        top.iter().map(|c| c[2]).sum::<f32>() / top.len() as f32,
-    ];
-    for i in 0..top.len() {
-        let next = (i + 1) % top.len();
-        let (Some(&a), Some(&c), Some(&ha), Some(&hc)) =
-            (ground.get(i), ground.get(next), top.get(i), top.get(next))
-        else {
-            continue;
-        };
-        let out = [
-            f32::midpoint(a[0], c[0]) - centre[0],
-            0.0,
-            f32::midpoint(a[2], c[2]) - centre[1],
-        ];
-        rock([a, c, hc], out, 0.0, rng, &mut model);
-        rock([a, hc, ha], out, 0.0, rng, &mut model);
-    }
-    for tri in roof_triangles(&top) {
-        model.add(facing(&tri, [0.0, 1.0, 0.0]), swatch::ASPHALT, Look::Flat);
-    }
-    model.ground(GroundKind::Tarmac, |colour| colour == swatch::ASPHALT.0);
-    for [p, q] in DASHES {
-        let [a, c, d, e] = [
-            [-0.03, -0.007],
-            [0.03, -0.007],
-            [0.03, 0.007],
-            [-0.03, 0.007],
-        ]
-        .map(|[dp, dq]| point(b, p + dp, q + dq, LEDGE_TOP + 0.004));
-        for tri in [[a, c, d], [a, d, e]] {
-            model.add(facing(&tri, [0.0, 1.0, 0.0]), swatch::ROAD_DASH, Look::Flat);
-        }
-    }
     stone(
         b,
-        [0.62, 0.95],
+        [0.64, 0.91],
         [0.04, 0.04],
         [0.0, 0.28],
         0.0,
@@ -119,7 +60,7 @@ pub(super) fn road_extras(b: Box3, rng: &mut Rng) -> Model {
     );
     stone(
         b,
-        [0.845, 0.95],
+        [0.85, 0.87],
         [0.025, 0.03],
         [0.0, 0.18],
         0.0,

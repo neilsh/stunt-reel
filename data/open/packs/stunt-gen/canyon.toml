@@ -80,15 +80,15 @@ seed = 0x0493
 params = { kind = "horseshoe" }
 
 [[recipe]]
-id = 0x0497                    # a cliff ridge above a road ledge
+id = 0x0497                    # a ridge of two mesas and a saddle beside a dry floor
 recipe = "canyon"
-params = { kind = "road_ridge" }
+params = { kind = "cleft_ridge" }
 
 [[recipe]]
 id = 0x0498                    # 0x0497 from far off
 recipe = "canyon"
 seed = 0x0497
-params = { kind = "road_ridge" }
+params = { kind = "cleft_ridge" }
 
 [[recipe]]
 id = 0x0499                    # two buttes joined by a natural rock arch

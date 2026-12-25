@@ -586,3 +586,14 @@ pub(super) const POOL_BENCH: Mass = Mass {
         Col([0.12, 0.44], [0.17, 0.44], 0.45),
     ],
 };
+
+/// The cleft ridge's floor, along its near side: the same rosy tan as the pan it meets.
+pub(super) const CLEFT_FLOOR: [[f32; 2]; 7] = [
+    [0.04, 0.00],
+    [0.81, 0.00],
+    [0.66, 0.12],
+    [0.53, 0.24],
+    [0.38, 0.28],
+    [0.25, 0.28],
+    [0.06, 0.38],
+];
