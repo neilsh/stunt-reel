@@ -861,11 +861,11 @@ pub(super) fn spur(site: &Site, bounds: Box3, base: Colour, budget: &mut Budget,
 pub(super) const SLOPE_POINTS: &[[f32; 3]] = &[
     [0.0, 1.0, 0.58],
     [1.0, 1.0, 0.0],
-    [0.75, 0.2, 0.0],
-    [0.0, 0.45, 0.55],
-    [0.45, 0.65, 1.0],
-    [0.55, 0.35, 0.45],
-    [0.25, 0.75, 0.65],
+    [0.75, 0.0, 0.0],
+    [0.0, 0.312, 0.55],
+    [0.45, 0.562, 1.0],
+    [0.55, 0.187, 0.45],
+    [0.25, 0.688, 0.65],
 ];
 
 /// The ledge `slope` triangulation over [`SLOPE_POINTS`].
