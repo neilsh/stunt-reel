@@ -70,6 +70,20 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         ribbed(&stations, budget, m);
     }
 
+    // A young third arm low on -x, short of the higher one's elbow.
+    let low = |fx: f32, fy: f32, share: f32| Station {
+        centre: bounds.point_at([fx, fy, 0.5]),
+        in_plane: 0.8 * arm_r * share,
+        across: arm_rz * share,
+    };
+    let bud = [
+        low(0.5, 0.2, 1.0),
+        low(0.3, 0.2, 1.0),
+        low(0.22, 0.27, 1.0),
+        low(0.22, 0.4, 0.3),
+    ];
+    ribbed(&bud, budget, m);
+
     // 3. A small white-and-yellow flower on the trunk top.
     let top = floor + height;
     let half_w = 0.11 * width;

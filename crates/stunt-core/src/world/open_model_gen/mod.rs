@@ -138,7 +138,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:triangle:grey",
     "flat:triangle:olive",
     "flat:triangle:grass",
-    "plant:sapling",
     "rock:grey",
     "tunnel:mountain",
     "tunnel:mountain2",
