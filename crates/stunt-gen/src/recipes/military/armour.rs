@@ -1962,6 +1962,13 @@ pub(super) fn towed_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
         budget,
         wheel::axle(b, 0.40, wheel, swatch::TYRE, trim.darker(0.18)),
     );
+    // Two brackets hang the carriage on the axle.
+    let axle = wheel.drop() / b.height();
+    for [x0, x1] in [[0.27, 0.34], [0.66, 0.73]] {
+        if let Some(bracket) = b.part([x0, axle, 0.385], [x1, 0.435, 0.415]) {
+            add_box(m, budget, bracket, trim.darker(0.28));
+        }
+    }
     if let Some(carriage) = b.part([0.222, 0.435, 0.28], [0.778, 0.597, 0.63]) {
         add_box(m, budget, carriage, trim.darker(0.18));
     }
