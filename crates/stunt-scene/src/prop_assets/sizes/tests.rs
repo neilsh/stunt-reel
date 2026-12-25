@@ -170,6 +170,16 @@ fn a_fault_no_table_excuses_is_a_comment() {
     );
 }
 
+#[test]
+fn a_row_past_the_table_it_names_is_a_comment() {
+    let mut past = row(1, [0.5, 1.0, 1.0]);
+    past.excuse = Some("thin".to_owned());
+    assert_eq!(
+        draft_off_sizes(&[past], |_| true),
+        "# tree 0x0001 is past its off_size.thin: x is 0.50 of the box\n"
+    );
+}
+
 /// A tree row naming the drafted table, under the draft as its author would commit it.
 #[test]
 fn a_draft_loads_once_it_has_a_reason() {

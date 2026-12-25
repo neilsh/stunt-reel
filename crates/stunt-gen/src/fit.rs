@@ -67,7 +67,10 @@ impl std::fmt::Display for SizeFault {
                 write!(f, "reaches {past:.3} m past the box in {}", name(axis))
             }
             Self::Centre { axis, off } => write!(f, "middle {off:.3} m off in {}", name(axis)),
-            Self::Floor(y) => write!(f, "lowest point {y:.3} m above the floor"),
+            Self::Floor(y) => {
+                let side = if y < 0.0 { "below" } else { "above" };
+                write!(f, "lowest point {:.3} m {side} the floor", y.abs())
+            }
             Self::Height(h) => write!(f, "flat tile {h:.3} m high"),
         }
     }
@@ -228,6 +231,18 @@ mod tests {
         mesh.triangles.extend(decal.triangles);
         mesh.decals = 1;
         assert!(size_faults(&mesh, BOX, &SizeRule::default()).is_empty());
+    }
+
+    #[test]
+    fn a_floor_fault_says_which_side_of_the_floor() {
+        assert_eq!(
+            SizeFault::Floor(-0.05).to_string(),
+            "lowest point 0.050 m below the floor"
+        );
+        assert_eq!(
+            SizeFault::Floor(0.05).to_string(),
+            "lowest point 0.050 m above the floor"
+        );
     }
 
     #[test]
