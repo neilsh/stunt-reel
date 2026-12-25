@@ -345,14 +345,20 @@ fn a_wide_actor_part_reaching_behind_the_eye_loses_its_outline() {
 #[test]
 fn the_sides_of_a_thin_slab_of_ours_leave_no_outline() {
     common::gpu_test(|| {
-        for (height, actor) in [(0.0, false), (0.0, true), (0.005, false), (0.005, true)] {
+        // A square slab, and a long one with its short end to the eye, the end its top's
+        // triangles meet by under half their longest edge.
+        let slabs = [(1.0, -8.0), (0.5, -10.0)];
+        for ((half, far), height, actor) in slabs.into_iter().flat_map(|shape| {
+            [(0.0, false), (0.0, true), (0.005, false), (0.005, true)]
+                .map(|(height, actor)| (shape, height, actor))
+        }) {
             // The top, then the near side below its near edge.
-            let mut corners = slab(-1.0, 1.0, -8.0, -6.0);
+            let mut corners = slab(-half, half, far, -6.0);
             corners.extend([
-                [-1.0, -height, -6.0],
-                [1.0, -height, -6.0],
-                [1.0, 0.0, -6.0],
-                [-1.0, 0.0, -6.0],
+                [-half, -height, -6.0],
+                [half, -height, -6.0],
+                [half, 0.0, -6.0],
+                [-half, 0.0, -6.0],
             ]);
             let indices = vec![0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6];
             let top: Vec<u32> = indices[..6].to_vec();
@@ -375,7 +381,10 @@ fn the_sides_of_a_thin_slab_of_ours_leave_no_outline() {
                 .zip(bare.rgba().chunks_exact(4))
                 .filter(|(a, b)| a != b)
                 .count();
-            assert!(changed < 700, "{height} {actor}: {changed} pixels differ");
+            assert!(
+                changed < 400,
+                "{half} {height} {actor}: {changed} pixels differ"
+            );
         }
     });
 }

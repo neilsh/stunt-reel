@@ -219,9 +219,10 @@ pub(crate) fn unoutlined(vertices: &[SodVertex], triangles: &[u32]) -> Vec<bool>
             )
         })
         .collect();
-    // The edges of `t` at least half as long as its longest, as pairs of places; the rest
-    // repeat the longest.
-    let long_edges = |t: &[u32; 3]| {
+    // The edges of `t` as pairs of places, and the same with each edge under half as long as
+    // the longest replaced by it. A face is met across any edge, a short end included; a
+    // triangle looks only along its long ones, so a thin part's end does not widen it.
+    let meeting_edges = |t: &[u32; 3]| {
         let at =
             t.map(|i| Vec3::from_array(vertices.get(i as usize).map_or([0.0; 3], |v| v.position)));
         let [a, b, c] = at;
@@ -233,16 +234,19 @@ pub(crate) fn unoutlined(vertices: &[SodVertex], triangles: &[u32]) -> Vec<bool>
                 ab,
                 |most, e| if length(e) > length(most) { e } else { most },
             );
-        edges.map(|edge| {
-            let [p, q] = if length(edge) >= 0.25 * length(longest) {
-                edge
-            } else {
-                longest
-            };
+        let key = |[p, q]: [Vec3; 2]| {
             let bits = |p: Vec3| p.to_array().map(f32::to_bits);
             let (p, q) = (bits(p), bits(q));
             (p.min(q), p.max(q))
-        })
+        };
+        let long = edges.map(|edge| {
+            key(if length(edge) >= 0.25 * length(longest) {
+                edge
+            } else {
+                longest
+            })
+        });
+        (edges.map(key), long)
     };
     let mut out = Vec::with_capacity(corners.len());
     let mut across = Across::default();
@@ -253,7 +257,7 @@ pub(crate) fn unoutlined(vertices: &[SodVertex], triangles: &[u32]) -> Vec<bool>
             .iter()
             .take(seen.end)
             .skip(seen.start)
-            .map(long_edges)
+            .map(meeting_edges)
             .collect();
         // The widest face each triangle reaches across its long edges. A raised triangle
         // writes its width back, so the other half of a side's quad reaches the face too.
@@ -264,9 +268,9 @@ pub(crate) fn unoutlined(vertices: &[SodVertex], triangles: &[u32]) -> Vec<bool>
             .copied()
             .collect();
         across.clear();
-        for (edges, &code) in edges.iter().zip(&widest) {
+        for ((all, _), &code) in edges.iter().zip(&widest) {
             if code != 0 {
-                for &edge in edges {
+                for &edge in all {
                     let held = across.entry(edge).or_insert(code);
                     *held = code.max(*held);
                 }
@@ -287,11 +291,11 @@ pub(crate) fn unoutlined(vertices: &[SodVertex], triangles: &[u32]) -> Vec<bool>
                 }
             }
         };
-        for (edges, code) in edges.iter().zip(&mut widest) {
-            raise(edges, code);
+        for ((_, long), code) in edges.iter().zip(&mut widest) {
+            raise(long, code);
         }
-        for (edges, code) in edges.iter().zip(&mut widest).rev() {
-            raise(edges, code);
+        for ((_, long), code) in edges.iter().zip(&mut widest).rev() {
+            raise(long, code);
         }
         out.extend(
             own.iter()
