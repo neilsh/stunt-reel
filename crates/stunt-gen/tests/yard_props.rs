@@ -7,8 +7,8 @@ type Row = (&'static str, &'static str, [f32; 3], u32, usize);
 
 /// A part drawn flat lowers its row's count.
 const ROWS: [Row; 17] = [
-    ("set_piece", "bipod_gun", [0.48, 0.62, 2.28], 200, 44),
-    ("set_piece", "bipod_gun", [0.48, 0.62, 2.28], 770, 284),
+    ("set_piece", "sluice_box", [0.48, 0.62, 2.28], 200, 0),
+    ("set_piece", "sluice_box", [0.48, 0.62, 2.28], 770, 200),
     ("set_piece", "boombox", [0.5, 0.3, 0.2], 660, 176),
     ("set_piece", "coffin", [0.68, 0.30, 1.38], 240, 108),
     ("bin", "dumpster", [0.84, 0.66, 0.66], 420, 84),
@@ -23,7 +23,7 @@ const ROWS: [Row; 17] = [
     ("gravestone", "open_grave", [0.61, 0.36, 1.01], 620, 64),
     ("set_piece", "satellite", [3.0, 2.0, 0.62], 2000, 584),
     ("windmill", "turbine", [0.4, 7.3, 1.8], 780, 304),
-    ("set_piece", "bipod_gun", [0.24, 0.30, 1.12], 820, 284),
+    ("set_piece", "sluice_box", [0.24, 0.30, 1.12], 820, 200),
 ];
 
 #[test]

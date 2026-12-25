@@ -1,8 +1,14 @@
 # Eggs designed from their descriptions by eye: a hen's egg lying on its side, and a fried egg.
 
+[off_size.hen]
+reason = "A hen's egg keeps its own proportions in a cube box."
+x = [0.6, 1.0]
+y = [0.6, 1.0]
+
 [[recipe]]
 id = 0x010E
 recipe = "egg"
+off_size = "hen"
 params = { kind = "hen" }
 
 [[recipe]]

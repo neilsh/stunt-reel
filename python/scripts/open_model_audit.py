@@ -262,7 +262,7 @@ def load_snapshot(rev: str, into: Path) -> Snapshot:
             for row in [*data.get("asset", []), *data.get("recipe", [])]:
                 if row.get("dress") is True:
                     continue
-                compared = {k: v for k, v in row.items() if k not in ("id", "ids")}
+                compared = {k: v for k, v in row.items() if k not in ("id", "ids", "off_size")}
                 for ident in row.get("ids", [row.get("id")]):
                     rows.setdefault((name, ident), compared)
             composites.update({(name, c["name"]): c for c in data.get("composite", [])})
