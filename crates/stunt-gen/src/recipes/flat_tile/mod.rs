@@ -892,6 +892,16 @@ mod tests {
                 flat: true,
             },
             RecipeCase {
+                label: "inside-bands",
+                params: Params {
+                    bands: vec![Band::try_from("khaki@36-192".to_owned()).expect("a valid band")],
+                    inside: Some(Inside::BottomNotch),
+                    ..of(Kind::Bands)
+                },
+                toml: r#"{ kind = "bands", bands = ["khaki@36-192"], inside = "bottom_notch" }"#,
+                flat: true,
+            },
+            RecipeCase {
                 label: "highway-bands",
                 params: Params {
                     bands: highway_band_rows(),

@@ -438,6 +438,7 @@ mod tests {
             .find(|&(id, _, _)| id == 0x0795)
             .expect("the row")
             .2;
+        FlatTile::check(&base).expect("the row checks");
         let jagged = Params {
             jag: Some(1),
             ..base.clone()
@@ -449,11 +450,18 @@ mod tests {
         let road = Params {
             kind: Kind::Road,
             bands: Vec::new(),
-            ..base.clone()
+            road: ["w0-48", "e0-48"]
+                .map(|e| toml::Value::from(e).try_into().expect("an end"))
+                .to_vec(),
+            ..base
         };
-        FlatTile::check(&base).expect("the row checks");
-        for bad in [jagged, no_band, road] {
-            assert!(FlatTile::check(&bad).is_err(), "{bad:?}");
+        for (bad, why) in [
+            (jagged, "inside takes no jag"),
+            (no_band, "inside names a gap the bands lack"),
+            (road, "inside belong to the bands kind"),
+        ] {
+            let error = FlatTile::check(&bad).expect_err(why).to_string();
+            assert!(error.contains(why), "{error} is not {why}");
         }
     }
 
