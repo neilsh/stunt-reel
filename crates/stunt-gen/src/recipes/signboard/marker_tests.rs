@@ -1,7 +1,7 @@
 //! Tests of the marker and hung-sign rows (#3449).
 
 use super::*;
-use crate::testing::{CheckOpts, check_recipe, recipe_case, row_mesh, toml_row};
+use crate::testing::{CheckOpts, RowSite, check_rows, recipe_case, row_mesh, toml_row};
 
 /// Each committed marker row: its id, params, box size in metres, and the shape's triangle and
 /// placement counts from `shapes.csv`.
@@ -189,14 +189,17 @@ fn build(id: &str, budget: u32) -> stunt_core::world::OpenModelMesh {
 
 #[test]
 fn the_marker_rows_fill_their_boxes_with_closed_outward_solids() {
-    let cases: Vec<_> = ROWS
+    let sites: Vec<[RowSite; 1]> = ROWS
         .iter()
-        .map(|&(id, row, ..)| recipe_case(id, row))
+        .map(|&(_, _, size, tris, near)| [(size, (tris, near))])
         .collect();
-    let counts: Vec<_> = ROWS.iter().map(|&(.., tris, near)| (tris, near)).collect();
-    check_recipe::<Signboard>(
+    let cases: Vec<(_, &[RowSite])> = ROWS
+        .iter()
+        .zip(&sites)
+        .map(|(&(id, row, ..), site)| (recipe_case(id, row), &site[..]))
+        .collect();
+    check_rows::<Signboard>(
         &cases,
-        &counts,
         CheckOpts {
             fit: Signboard::FIT,
             // Solids that touch share edges; `every_marker_row_is_closed` checks the surface.
