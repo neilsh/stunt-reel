@@ -6,7 +6,7 @@ use stunt_core::scene::ShapeNames;
 
 use stunt_core::scene::FilmScene;
 
-use super::{DEPTH_FORMAT, Look, RenderOptions};
+use super::{Look, RenderOptions, depth_format};
 use crate::camera::CameraGpuResources;
 use crate::labels::{Candidate, layout, rasterise};
 use crate::pipeline::label_pipeline;
@@ -85,7 +85,8 @@ impl LabelPass {
             device,
             color_format,
             plane_format,
-            DEPTH_FORMAT,
+            // The pass exists in the diagnostic look alone ([`Self::open`]).
+            depth_format(Look::Diagnostic),
             &camera_resources.bind_group_layout,
             &layout,
         );

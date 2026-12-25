@@ -304,6 +304,8 @@ pub(crate) fn resolve<'a>(packs: &'a [Pack], p: &PropOpenModel) -> Resolved<'a> 
 pub(crate) mod axis_gates;
 #[cfg(test)]
 pub(crate) mod stunt_gen_gates;
+#[cfg(test)]
+mod stunt_gen_overlaps;
 
 #[cfg(test)]
 mod tests {

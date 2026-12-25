@@ -10,6 +10,8 @@ it removes "any `[I5]` lift the decoder gave a decal": decals have no lift left 
 amended 2026-11-20 by [ADR 0054](0054-depth-is-reversed-and-infinite.md): depth is
 reversed, so the decal pass compares `GreaterEqual` with a bias of `constant: 2,
 slope_scale: 2.0` toward the viewer, and the decal outlines compare `GreaterEqual` unbiased.
+amended 2026-12-25 by [ADR 0082](0082-the-modern-look-takes-32-bit-depth.md): the constant is
+32 in the modern look.
 The compare functions and signs below are those of standard depth.
 
 amended 2026-12-04 by [ADR 0066](0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md): in the parity look an actor's decals are painted at their list place in its painted draw, through this pass's pipeline, so the bias decides only ties with other objects.
