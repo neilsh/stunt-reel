@@ -23,6 +23,10 @@ use crate::parts::wheel::{ROAD_HUB, Wheel, axle, axle_ends, hub_holes};
 use crate::prelude::*;
 use crate::solid::{Caps, Round, SideShading, Solid, rod, taper_box};
 
+/// Each road wheel's centre, shape and outer side, shared between a [`Cx`] and its narrowed
+/// copies.
+type RoadWheels = Rc<RefCell<Vec<([f32; 3], Wheel, Side)>>>;
+
 /// The vehicle recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Vehicle;
@@ -286,7 +290,7 @@ pub(super) struct Cx {
     /// The row seed, used to distinguish seeded designs.
     pub(super) seed: u32,
     /// The road wheels drawn so far, whose hubs take turning holes once every piece is in.
-    pub(super) road_wheels: Rc<RefCell<Vec<([f32; 3], Wheel, Side)>>>,
+    pub(super) road_wheels: RoadWheels,
 }
 
 impl Cx {

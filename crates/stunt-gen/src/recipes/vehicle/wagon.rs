@@ -278,9 +278,10 @@ fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
     let mut model = Model::new();
     model.add(tread, swatch::TYRE, Look::Flat);
     model.add(sides, dark, Look::Flat);
-    // The spokes and hub turn inside the still rim, whose flat sides would make it bob.
+    // The spokes and hub turn inside the still rim, whose flat sides would make it bob, and are
+    // paler than the rim and body so that the turning shows.
     let mut turning = Model::new();
-    turning.add(spokes, dark, Look::Flat);
+    turning.add(spokes, swatch::WOOD, Look::Flat);
     let joint = Joint {
         pivot: ctr,
         axis: [1.0, 0.0, 0.0],
