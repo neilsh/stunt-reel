@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from stunt_reel import merge_bar, pr_threads
+from stunt_reel.git_env import git_stdout
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -701,3 +702,139 @@ def test_is_claude_code_cloud_ignores_case(
 ) -> None:
     monkeypatch.setenv("CLAUDE_CODE_REMOTE", value)
     assert merge_bar.is_claude_code_cloud() is expected
+
+
+def _git(repo: Path, *args: str) -> str:
+    identity = ("-c", "user.name=t", "-c", "user.email=t@example.invalid")
+    return git_stdout(repo, *identity, *args).strip()
+
+
+def _commit(repo: Path, path: str, subject: str) -> str:
+    """Commit *path* holding *subject* in *repo*; the new commit's SHA."""
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_text(subject, encoding="utf-8")
+    _git(repo, "add", path)
+    _git(repo, "commit", "-q", "-m", subject)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repos(tmp_path: Path) -> tuple[Path, Path, str]:
+    """An upstream with a `main` and pull request 9's head ref, a clone of it, and that head."""
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    _git(upstream, "init", "-q", "-b", "main")
+    _commit(upstream, "crates/a.rs", "base")
+    _git(upstream, "checkout", "-q", "-b", "feature")
+    head = _commit(upstream, "crates/b.rs", "the change")
+    _git(upstream, "update-ref", "refs/pull/9/head", head)
+    _git(upstream, "checkout", "-q", "main")
+    clone = tmp_path / "clone"
+    _git(tmp_path, "clone", "-q", "--single-branch", str(upstream), str(clone))
+    return upstream, clone, head
+
+
+def _main_reasons(main: merge_bar.MainState) -> list[str]:
+    return merge_bar.evaluate(_pull(), threads=[], findings=[], main=main)[1]
+
+
+def test_main_passes_when_no_code_landed_since_the_merge_base(
+    repos: tuple[Path, Path, str],
+) -> None:
+    upstream, clone, head = repos
+    _commit(upstream, f"{DOCS}/a.md", "docs only")
+    main = merge_bar.read_main(clone, 9, head)
+    assert main.since == []
+    assert _main_reasons(main) == []
+
+
+@pytest.mark.parametrize("path", ["crates/c.rs", "tests/test_c.py"])
+def test_main_fails_and_names_code_landed_since_the_merge_base(
+    repos: tuple[Path, Path, str], path: str
+) -> None:
+    upstream, clone, head = repos
+    landed = _commit(upstream, path, "a new user of the old field")
+    main = merge_bar.read_main(clone, 9, head)
+    assert main.tip == landed
+    lines, reasons = merge_bar.evaluate(_pull(), threads=[], findings=[], main=main)
+    assert reasons == ["origin/main has commits under crates/ or tests/ that were not checked"]
+    text = "\n".join(lines)
+    assert "a new user of the old field" in text
+    assert "git merge --no-commit --no-ff origin/main" in text
+    assert "--main-checked" in text
+
+
+def test_main_checked_passes_until_more_code_lands(repos: tuple[Path, Path, str]) -> None:
+    upstream, clone, head = repos
+    checked = _commit(upstream, "crates/c.rs", "first")
+    _commit(upstream, f"{DOCS}/a.md", "docs only")
+    assert _main_reasons(merge_bar.read_main(clone, 9, head, checked)) == []
+    _commit(upstream, "tests/test_d.py", "second")
+    main = merge_bar.read_main(clone, 9, head, checked)
+    assert [line.split(" ", 1)[1] for line in main.since] == ["second"]
+    assert _main_reasons(main) != []
+
+
+@pytest.mark.parametrize("checked", ["0123456789abcdef", "--all", "the head"])
+def test_main_checked_must_be_a_commit_on_main(repos: tuple[Path, Path, str], checked: str) -> None:
+    upstream, clone, head = repos
+    _commit(upstream, "crates/c.rs", "first")
+    main = merge_bar.read_main(clone, 9, head, head if checked == "the head" else checked)
+    assert _main_reasons(main) == ["--main-checked does not name a commit on origin/main"]
+
+
+def test_read_main_deepens_a_shallow_clone(repos: tuple[Path, Path, str], tmp_path: Path) -> None:
+    upstream, _clone, head = repos
+    for n in range(3):
+        _commit(upstream, f"{DOCS}/{n}.md", f"docs {n}")
+    shallow = tmp_path / "shallow"
+    _git(tmp_path, "clone", "-q", "--depth", "1", upstream.as_uri(), str(shallow))
+    assert merge_bar.read_main(shallow, 9, head).since == []
+
+
+def test_read_main_raises_when_the_fetch_fails(repos: tuple[Path, Path, str]) -> None:
+    _upstream, clone, head = repos
+    with pytest.raises(merge_bar.GitError, match="git fetch"):
+        merge_bar.read_main(clone, 404, head)
+
+
+def test_the_cli_reads_main_only_for_a_pull_that_touches_code(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    repos: tuple[Path, Path, str],
+) -> None:
+    upstream, clone, head = repos
+    landed = _commit(upstream, "crates/c.rs", "landed")
+    monkeypatch.chdir(clone)
+    monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
+    monkeypatch.setattr(pr_threads, "read_threads", lambda *_a: [])
+    monkeypatch.setattr(pr_threads, "read_reviews", lambda *_a: (None, []))
+    files = [{"filename": "crates/b.rs"}]
+    view = _graphql_view(
+        headRefOid=head,
+        comments=[{"authorAssociation": "OWNER", "body": f"a review at {head[:7]}: clean"}],
+    )
+
+    def gh(*args: str, **_k: Any) -> Any:
+        if args[0] == "pr":
+            return view
+        return files if "/pulls/9/files" in args[1] else {"full_name": "o/r"}
+
+    real_read_main = merge_bar.read_main
+    monkeypatch.setattr(pr_threads, "_gh", gh)
+    assert cli.main(["9"], attribution=lambda _body: []) == 1
+    assert "FAIL main:" in capsys.readouterr().out
+    assert cli.main(["9", "--main-checked", landed], attribution=lambda _body: []) == 0
+    assert "ok   main:" in capsys.readouterr().out
+
+    def no_read(*_a: object) -> merge_bar.MainState:
+        raise AssertionError("main was read")
+
+    monkeypatch.setattr(cli, "read_main", no_read)
+    files[0] = {"filename": f"{DOCS}/a.md"}
+    assert cli.main(["9"], attribution=lambda _body: []) == 0
+
+    monkeypatch.setattr(cli, "read_main", real_read_main)
+    files[0] = {"filename": "tests/test_b.py"}
+    _git(clone, "remote", "set-url", "origin", str(upstream / "gone"))
+    assert cli.main(["9"], attribution=lambda _body: []) == 2
