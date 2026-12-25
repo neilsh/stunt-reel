@@ -159,6 +159,18 @@ pub fn roundel([s, t]: [f32; 2], [hs, ht]: [f32; 2]) -> [[f32; 2]; 8] {
     .map(|[u, v]| [s + u * hs, t + v * ht])
 }
 
+/// Lays every mark `lay` lays, or none of them when `budget` cannot pay for them all.
+///
+/// One decal is all or nothing by itself; this is for a set that reads wrong half laid, such as a
+/// stand's aisles.
+pub fn together(model: &mut Model, budget: &mut Budget, lay: impl FnOnce(&mut Model, &mut Budget)) {
+    let mut painted = model.clone();
+    lay(&mut painted, &mut Budget(u32::MAX));
+    if budget.spend(painted.tris().saturating_sub(model.tris())) {
+        *model = painted;
+    }
+}
+
 /// Straight up, the way a level face looks.
 pub const UP: [f32; 3] = [0.0, 1.0, 0.0];
 
@@ -251,6 +263,24 @@ mod tests {
                 let facing = dot(facet(corner), out);
                 assert!(facing > 0.0, "{on:?} faces in");
             }
+        }
+    }
+
+    #[test]
+    fn marks_laid_together_are_all_paid_for_or_none_is_laid() {
+        let (model, b) = cube();
+        let ring = rect([0.25, 0.75], [0.25, 0.75]);
+        let lay = |m: &mut Model, budget: &mut Budget| {
+            for on in [On::Front(1.0), On::Back(0.0)] {
+                assert!(mark(b, on, 0.005, &ring, swatch::RED).lay(m, budget));
+            }
+        };
+        for (left, laid) in [(3, 0), (4, 4)] {
+            let mut painted = model.clone();
+            let mut budget = Budget(left);
+            together(&mut painted, &mut budget, lay);
+            assert_eq!(painted.tris() - model.tris(), laid, "budget {left}");
+            assert_eq!(budget.left(), left - laid);
         }
     }
 

@@ -749,7 +749,9 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
 
     // 8. Aisles up the seat slope, one per two facets.
     if seats {
-        bowl_aisles(ellipse, slope, n, height, painted.concrete, budget, m);
+        mark::together(m, budget, |m, budget| {
+            bowl_aisles(ellipse, slope, n, height, painted.concrete, budget, m);
+        });
     }
 
     // 9. Four floodlight masts on the diagonals.
@@ -1035,26 +1037,25 @@ fn light_tower(p: &Params, bounds: Box3, front: Side, budget: &mut Budget, m: &m
 /// The ballfield's paint: track ring, infield, mound and foul lines.
 fn ballfield_paint(plan: Plan, painted: Roles, height: f32, budget: &mut Budget, m: &mut Model) {
     // 2. The field paint: track ring, infield, mound and foul lines.
-    let mut lay = |points: &[[f32; 2]], colour: Colour, m: &mut Model| {
-        field_decal(plan, points, BALL_FIELD, height, colour, budget, m);
-    };
     // The track ring, in twelve quads, in shares of the box.
     let round = |r: f32, k: u8| {
         let (sin, cos) = (TAU * f32::from(k) / 12.0).sin_cos();
         [0.5 + 0.5 * r * cos, 0.5 + 0.5 * r * sin]
     };
-    for k in 0..12u8 {
-        lay(
-            &[
+    mark::together(m, budget, |m, budget| {
+        for k in 0..12u8 {
+            let quad = [
                 round(0.84, k),
                 round(0.94, k),
                 round(0.94, k + 1),
                 round(0.84, k + 1),
-            ],
-            painted.dirt,
-            m,
-        );
-    }
+            ];
+            field_decal(plan, &quad, BALL_FIELD, height, painted.dirt, budget, m);
+        }
+    });
+    let mut lay = |points: &[[f32; 2]], colour: Colour, m: &mut Model| {
+        field_decal(plan, points, BALL_FIELD, height, colour, budget, m);
+    };
     let half = 0.26 * FRAC_1_SQRT_2;
     let home = [0.5, 0.90];
     let centre = [0.5, 0.90 - half];
@@ -1142,29 +1143,31 @@ fn ballfield(
     }
 
     // 4. An aisle stripe down each corner seat face.
-    for (corner, _) in corners.into_iter().zip(seated).filter(|&(_, seat)| seat) {
-        let e1 = [if corner[0] < 0.5 { 0.25 } else { 0.75 }, corner[1]];
-        let e2 = [corner[0], if corner[1] < 0.5 { 0.25 } else { 0.75 }];
-        let mid = [f32::midpoint(e1[0], e2[0]), f32::midpoint(e1[1], e2[1])];
-        let dir = [mid[0] - corner[0], mid[1] - corner[1]];
-        let len = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt().max(1e-6);
-        let perp = [-dir[1] / len, dir[0] / len];
-        let start = [corner[0] + dir[0] * 0.10, corner[1] + dir[1] * 0.10];
-        let seat_h = |q: [f32; 2]| {
-            0.72 - 0.66 * ((q[0] - corner[0]).abs() / 0.25 + (q[1] - corner[1]).abs() / 0.25)
-        };
-        let strip =
-            |q: [f32; 2], sign: f32| [q[0] + sign * perp[0] * 0.006, q[1] + sign * perp[1] * 0.006];
-        let quad = [
-            strip(start, -1.0),
-            strip(start, 1.0),
-            strip(mid, 1.0),
-            strip(mid, -1.0),
-        ]
-        .map(|q| plan.point(q[0], q[1], seat_h(q), height));
-        mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
-    }
-
+    mark::together(m, budget, |m, budget| {
+        for (corner, _) in corners.into_iter().zip(seated).filter(|&(_, seat)| seat) {
+            let e1 = [if corner[0] < 0.5 { 0.25 } else { 0.75 }, corner[1]];
+            let e2 = [corner[0], if corner[1] < 0.5 { 0.25 } else { 0.75 }];
+            let mid = [f32::midpoint(e1[0], e2[0]), f32::midpoint(e1[1], e2[1])];
+            let dir = [mid[0] - corner[0], mid[1] - corner[1]];
+            let len = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt().max(1e-6);
+            let perp = [-dir[1] / len, dir[0] / len];
+            let start = [corner[0] + dir[0] * 0.10, corner[1] + dir[1] * 0.10];
+            let seat_h = |q: [f32; 2]| {
+                0.72 - 0.66 * ((q[0] - corner[0]).abs() / 0.25 + (q[1] - corner[1]).abs() / 0.25)
+            };
+            let strip = |q: [f32; 2], sign: f32| {
+                [q[0] + sign * perp[0] * 0.006, q[1] + sign * perp[1] * 0.006]
+            };
+            let quad = [
+                strip(start, -1.0),
+                strip(start, 1.0),
+                strip(mid, 1.0),
+                strip(mid, -1.0),
+            ]
+            .map(|q| plan.point(q[0], q[1], seat_h(q), height));
+            mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
+        }
+    });
     // 5. The outfield fence ring, passing under the corner seats.
     let fence = [(0.94, 0.0), (0.95, 0.0), (0.95, 0.10), (0.94, 0.10)];
     let n = facets_for(budget.left());
@@ -1460,18 +1463,20 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
 
     // 6. Three aisle stripes down the deck, drawn toward the middle as the deck
     // narrows toward its inset back edge.
-    for a in [0.35, 0.5, 0.65].into_iter().filter(|_| decked) {
-        let back_a = 0.5 + (a - 0.5) * (1.0 - 2.0 * e);
-        let hw = 0.0075;
-        let back_hw = hw * (1.0 - 2.0 * e);
-        let quad = [
-            point(a - hw, 0.015, deck_h(0.015)),
-            point(a + hw, 0.015, deck_h(0.015)),
-            point(back_a + back_hw, 0.898, deck_h(0.898)),
-            point(back_a - back_hw, 0.898, deck_h(0.898)),
-        ];
-        mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
-    }
+    mark::together(m, budget, |m, budget| {
+        for a in [0.35, 0.5, 0.65].into_iter().filter(|_| decked) {
+            let back_a = 0.5 + (a - 0.5) * (1.0 - 2.0 * e);
+            let hw = 0.0075;
+            let back_hw = hw * (1.0 - 2.0 * e);
+            let quad = [
+                point(a - hw, 0.015, deck_h(0.015)),
+                point(a + hw, 0.015, deck_h(0.015)),
+                point(back_a + back_hw, 0.898, deck_h(0.898)),
+                point(back_a - back_hw, 0.898, deck_h(0.898)),
+            ];
+            mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
+        }
+    });
 }
 
 /// The height share one [`Hairs`] step draws a piece in by.
@@ -1582,23 +1587,25 @@ fn side_stand(
     }
 
     // 5. Two aisle stripes from the field side up to the top tier's walkway.
-    for across in [0.15, 0.85].into_iter().filter(|_| tiered) {
-        for (k, top) in (0..top_tier).zip(SIDE_TIERS) {
-            let from = f32::from(k) * SIDE_TREAD;
-            // Behind the first, a tier's stripe starts behind its walkway.
-            let start = from + if k == 0 { 0.0 } else { 0.045 };
-            // The top the tier was drawn at, drawn in by its hair.
-            let top = top - f32::from(k) * HAIR;
-            let quad = [
-                (across - 0.009, start),
-                (across + 0.009, start),
-                (across + 0.009, from + SIDE_TREAD),
-                (across - 0.009, from + SIDE_TREAD),
-            ]
-            .map(|(a, depth)| plan.point(a, 1.0 - depth, top, height));
-            mark::quad(quad, UP, 0.0002 * height, painted.concrete, budget, m);
+    mark::together(m, budget, |m, budget| {
+        for across in [0.15, 0.85].into_iter().filter(|_| tiered) {
+            for (k, top) in (0..top_tier).zip(SIDE_TIERS) {
+                let from = f32::from(k) * SIDE_TREAD;
+                // Behind the first, a tier's stripe starts behind its walkway.
+                let start = from + if k == 0 { 0.0 } else { 0.045 };
+                // The top the tier was drawn at, drawn in by its hair.
+                let top = top - f32::from(k) * HAIR;
+                let quad = [
+                    (across - 0.009, start),
+                    (across + 0.009, start),
+                    (across + 0.009, from + SIDE_TREAD),
+                    (across - 0.009, from + SIDE_TREAD),
+                ]
+                .map(|(a, depth)| plan.point(a, 1.0 - depth, top, height));
+                mark::quad(quad, UP, 0.0002 * height, painted.concrete, budget, m);
+            }
         }
-    }
+    });
 }
 
 /// The share of a stand's depth and width its walkways are drawn inside their tiers, so no two
@@ -1719,20 +1726,22 @@ fn seat_block(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m:
     }
 
     // 5. Three lighter concrete aisle stripes painted up the treads, one quad per tread.
-    for centre in [0.28, 0.5, 0.72] {
-        for k in 0..5u8 {
-            let along_hi = 0.94 - f32::from(k) * TREAD;
-            let along_lo = along_hi - TREAD;
-            let top = TIER_TOP * f32::from(k + 1) / 5.0;
-            let quad = [
-                plan.point(centre - 0.032, along_lo + 0.012, top, height),
-                plan.point(centre + 0.032, along_lo + 0.012, top, height),
-                plan.point(centre + 0.032, along_hi - 0.012, top, height),
-                plan.point(centre - 0.032, along_hi - 0.012, top, height),
-            ];
-            mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
+    mark::together(m, budget, |m, budget| {
+        for centre in [0.28, 0.5, 0.72] {
+            for k in 0..5u8 {
+                let along_hi = 0.94 - f32::from(k) * TREAD;
+                let along_lo = along_hi - TREAD;
+                let top = TIER_TOP * f32::from(k + 1) / 5.0;
+                let quad = [
+                    plan.point(centre - 0.032, along_lo + 0.012, top, height),
+                    plan.point(centre + 0.032, along_lo + 0.012, top, height),
+                    plan.point(centre + 0.032, along_hi - 0.012, top, height),
+                    plan.point(centre - 0.032, along_hi - 0.012, top, height),
+                ];
+                mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
+            }
         }
-    }
+    });
 }
 
 /// The press boxes' glass: a blue-grey outside the water ramp.
@@ -2050,26 +2059,28 @@ fn end_stand(
     }
 
     // 5. Aisle stripes across the rows, behind each row's walkway.
-    for &bank in &banks {
-        for &share in bank.aisles {
-            let ends = [share - 0.018, share + 0.018].map(|t| bank.from.toward(bank.to, t));
-            for row in (0..rows).filter(|&row| seated.get(usize::from(row)) == Some(&true)) {
-                let from = f32::from(row) * tread;
-                let h = top(row + 1) * bank.rise;
-                let quad = [
-                    (ends[0], from + 0.05),
-                    (ends[1], from + 0.05),
-                    (ends[1], from + tread),
-                    (ends[0], from + tread),
-                ]
-                .map(|(joint, f)| {
-                    let [across, depth] = joint.at(f);
-                    plan.point(across, 1.0 - depth, h, height)
-                });
-                mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
+    mark::together(m, budget, |m, budget| {
+        for &bank in &banks {
+            for &share in bank.aisles {
+                let ends = [share - 0.018, share + 0.018].map(|t| bank.from.toward(bank.to, t));
+                for row in (0..rows).filter(|&row| seated.get(usize::from(row)) == Some(&true)) {
+                    let from = f32::from(row) * tread;
+                    let h = top(row + 1) * bank.rise;
+                    let quad = [
+                        (ends[0], from + 0.05),
+                        (ends[1], from + 0.05),
+                        (ends[1], from + tread),
+                        (ends[0], from + tread),
+                    ]
+                    .map(|(joint, f)| {
+                        let [across, depth] = joint.at(f);
+                        plan.point(across, 1.0 - depth, h, height)
+                    });
+                    mark::quad(quad, UP, 0.002 * height, painted.concrete, budget, m);
+                }
             }
         }
-    }
+    });
 }
 
 /// The dark openings of an end stand's `back` bank, painted on: `mouth` is the height share of
@@ -2126,9 +2137,11 @@ fn end_doors(
         }
         door((0.38, 0.62), (-0.006, -1.0), 0.85 * mouth, budget, m);
     } else {
-        for share in [0.36, 0.5, 0.64] {
-            door((share - 0.045, share + 0.045), (1.0, 2.0), 0.28, budget, m);
-        }
+        mark::together(m, budget, |m, budget| {
+            for share in [0.36, 0.5, 0.64] {
+                door((share - 0.045, share + 0.045), (1.0, 2.0), 0.28, budget, m);
+            }
+        });
     }
 }
 

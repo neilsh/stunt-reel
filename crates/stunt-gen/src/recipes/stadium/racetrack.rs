@@ -188,19 +188,21 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     };
     // The track is painted on the grass, one quad to each step round the oval.
     let (outer, inner) = (oval(centre_r + track_half), oval(centre_r - track_half));
-    let next = |pts: &[[f32; 3]], k: usize| pts.get((k + 1) % pts.len()).copied();
-    for (k, (&a, &b)) in outer.iter().zip(&inner).enumerate().filter(|_| grassed) {
-        if let (Some(c), Some(d)) = (next(&outer, k), next(&inner, k)) {
-            mark::quad(
-                [a, c, d, b].map(|[px, _, pz]| [px, ym(0.1), pz]),
-                UP,
-                0.01,
-                swatch::DIRT,
-                budget,
-                m,
-            );
+    mark::together(m, budget, |m, budget| {
+        let next = |pts: &[[f32; 3]], k: usize| pts.get((k + 1) % pts.len()).copied();
+        for (k, (&a, &b)) in outer.iter().zip(&inner).enumerate().filter(|_| grassed) {
+            if let (Some(c), Some(d)) = (next(&outer, k), next(&inner, k)) {
+                mark::quad(
+                    [a, c, d, b].map(|[px, _, pz]| [px, ym(0.1), pz]),
+                    UP,
+                    0.01,
+                    swatch::DIRT,
+                    budget,
+                    m,
+                );
+            }
         }
-    }
+    });
 
     // The low white inner rail: a square tube swept round the oval just inside the track's inner
     // edge, on a row of short posts that stand on the track and end inside the tube.
