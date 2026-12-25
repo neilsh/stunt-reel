@@ -1077,8 +1077,9 @@ mod tests {
                 .map(|c| c[long])
                 .fold(f32::NEG_INFINITY, f32::max);
             assert!((low + half).abs() <= 0.001, "{size:?}: crossarm at {low}");
+            // The cable's end is square to its sag, so a corner of it passes by millimetres.
             assert!(
-                (high - half).abs() <= 0.001,
+                (-0.001..=0.005).contains(&(high - half)),
                 "{size:?}: wires end at {high}"
             );
         }
