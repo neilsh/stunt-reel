@@ -368,8 +368,8 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
             }
         }
         FitMode::Exact => {
-            // The made-up boxes check overhang alone: a standing model that is short or off-centre
-            // there may still suit its row's box.
+            // A standing model that is short or off-centre in a made-up box may still suit its
+            // row's box, so those are left to the pack gates.
             let rule = SizeRule {
                 off: [Some([0.0, 1.0 + FREE]); 3],
                 flat,

@@ -251,8 +251,8 @@ fn every_stunt_gen_model_keeps_its_size_and_budget() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Every axis a row's `off_size` table declares is one the row's model misses its box on, so a
-/// fixed model drops its excuse and a table excuses no more than its rows need.
+/// Every axis a row's `off_size` table declares is one the row's model misses its box on under
+/// the undeclared rule, so a fixed model drops its excuse.
 #[test]
 fn every_off_size_is_needed() {
     let pack = stunt_gen_pack();
@@ -260,7 +260,11 @@ fn every_off_size_is_needed() {
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         let Some(name) = &row.off_size else { continue };
         let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
-        let faults = size_faults(&mesh, size, &SizeRule::default());
+        let undeclared = SizeRule {
+            off: [None; 3],
+            ..row.size_rule(&prop)
+        };
+        let faults = size_faults(&mesh, size, &undeclared);
         for axis in (0..3).filter(|&axis| row.off[axis].is_some()) {
             let missed = faults.iter().any(|fault| {
                 matches!(fault, SizeFault::Size { axis: a, .. } | SizeFault::Reach { axis: a, .. } if *a == axis)
