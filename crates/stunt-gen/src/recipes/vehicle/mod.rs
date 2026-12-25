@@ -526,39 +526,38 @@ fn level_paint(paint: Paint) -> Option<Colour> {
     }
 }
 
-/// The shares of its own drawing a car or road kind reaches: `[y0, y1, z0, x0, x1]`.
-fn drawn(p: &Params) -> Option<[f32; 5]> {
-    let has = |f| p.features.contains(&f);
-    let (y1, z0) = match p.kind {
-        Kind::Sedan if has(Feature::TaxiSign) => (0.97, 0.0),
-        Kind::Sedan if has(Feature::LightBar) => (0.95, 0.0),
-        Kind::Sedan | Kind::Limo => (0.86, 0.0),
-        Kind::Wagon if has(Feature::LightBar) => (0.93, 0.0),
-        Kind::Wagon => (0.845, 0.0),
-        Kind::Sports => (0.715, 0.0),
-        Kind::Supercar => (0.60, 0.0),
-        Kind::Van if has(Feature::LightBar) => (0.95, 0.062),
-        Kind::Van => (0.86, 0.062),
-        Kind::StepVan => (if has(Feature::RoofMark) { 0.91 } else { 0.893 }, 0.122),
-        Kind::Motorhome => (0.89, 0.032),
-        Kind::Jeep => (0.879, 0.0),
-        Kind::FoodTruck => (0.89, 0.102),
-        Kind::Pickup if has(Feature::LightBar) => (0.88, 0.04),
-        Kind::Pickup => (0.78, 0.04),
-        Kind::Bus => (0.88, 0.082),
-        Kind::Combine => (0.962, 0.08),
-        Kind::Backhoe => (0.88, 0.0),
-        Kind::Tractor => (0.90, 0.042),
-        Kind::Dozer => return Some([0.10, 0.98, 0.054, -0.02, 1.02]),
-        _ => return None,
-    };
-    let [x0, x1] = match p.kind {
-        Kind::Sports if has(Feature::RearFins) => [0.069, 0.931],
-        Kind::Sports => [0.09, 0.91],
-        Kind::FoodTruck if !has(Feature::Open) => [0.09, 0.88],
-        _ => [0.0, 1.0],
-    };
-    Some([0.0, y1, z0, x0, x1])
+/// Whether `kind` draws to its row's box itself.
+fn sized(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Sedan
+            | Kind::Limo
+            | Kind::Wagon
+            | Kind::Sports
+            | Kind::Supercar
+            | Kind::Van
+            | Kind::StepVan
+            | Kind::Motorhome
+            | Kind::Jeep
+            | Kind::FoodTruck
+            | Kind::Pickup
+            | Kind::Bus
+            | Kind::Combine
+            | Kind::Backhoe
+            | Kind::Tractor
+            | Kind::Dozer
+    )
+}
+
+/// `drawing` moved and grown by what `got`, drawn in it, misses of `whole`.
+fn regrown(drawing: Box3, got: Box3, whole: Box3) -> Box3 {
+    let (mut lo, mut hi) = (drawing.min(), drawing.max());
+    for a in 0..3 {
+        let k = (whole.max()[a] - whole.min()[a]) / (got.max()[a] - got.min()[a]).max(1e-6);
+        let to = |v: f32| whole.min()[a] + (v - got.min()[a]) * k;
+        (lo[a], hi[a]) = (to(lo[a]), to(hi[a]));
+    }
+    Box3::from_min_max(lo, hi).unwrap_or(drawing)
 }
 
 impl Recipe for Vehicle {
@@ -567,7 +566,7 @@ impl Recipe for Vehicle {
     type Params = Params;
 
     fn fit(p: &Params) -> FitMode {
-        if drawn(p).is_some() {
+        if sized(p.kind) {
             FitMode::Exact
         } else {
             FitMode::Stretch
@@ -577,22 +576,9 @@ impl Recipe for Vehicle {
     fn build(p: &Params, site: &Site, m: &mut Model) {
         let (size, frame) = body::heading(site.size, p.front);
         let whole = Box3::from_size(size).unwrap_or_else(|_| Box3::unit());
-        let local_box = match drawn(p) {
-            Some([y0, y1, z0, x0, x1]) => {
-                let at = |a: f32, lo: f32, hi: f32, axis: usize| {
-                    whole.min()[axis] + (a - lo) / (hi - lo) * size[axis]
-                };
-                Box3::from_min_max(
-                    [at(0.0, x0, x1, 0), at(0.0, y0, y1, 1), at(0.0, z0, 1.0, 2)],
-                    [at(1.0, x0, x1, 0), at(1.0, y0, y1, 1), at(1.0, z0, 1.0, 2)],
-                )
-                .unwrap_or(whole)
-            }
-            None => whole,
-        };
         let paint = p.paint.colour();
-        let cx = Cx {
-            b: local_box,
+        let mut cx = Cx {
+            b: whole,
             paint,
             trim: p.trim.map_or(paint, Paint::colour),
             has_trim: p.trim.is_some(),
@@ -602,12 +588,12 @@ impl Recipe for Vehicle {
             rng: site.rng("vehicle"),
             seed: site.seed,
         };
-        let pieces = match p.kind {
-            Kind::Sedan => car::sedan(&cx),
-            Kind::Wagon => car::wagon(&cx),
-            Kind::Limo => car::limo(&cx),
-            Kind::Sports => car::sports(&cx),
-            Kind::Supercar => car::supercar(&cx),
+        let draw = |cx: &Cx| match p.kind {
+            Kind::Sedan => car::sedan(cx),
+            Kind::Wagon => car::wagon(cx),
+            Kind::Limo => car::limo(cx),
+            Kind::Sports => car::sports(cx),
+            Kind::Supercar => car::supercar(cx),
             Kind::Van
             | Kind::StepVan
             | Kind::Motorhome
@@ -616,33 +602,45 @@ impl Recipe for Vehicle {
             | Kind::Pickup
             | Kind::Bus
             | Kind::Combine
-            | Kind::Backhoe => road::build(p.kind, &cx),
-            Kind::Truck => truck::truck(&cx),
-            Kind::GarbageTruck => truck::garbage_truck(&cx),
-            Kind::Semi => truck::semi(&cx),
-            Kind::Tractor => road::tractor(&cx),
-            Kind::Dozer => road::dozer(&cx),
-            Kind::TowTruck => truck::tow_truck(&cx),
-            Kind::MonsterTruck => truck::monster_truck(&cx),
-            Kind::Locomotive => rail::locomotive(&cx),
-            Kind::Coach => rail::coach(&cx),
-            Kind::BoxCar => rail::box_car(&cx),
-            Kind::Caboose => rail::caboose(&cx),
-            Kind::SteamLocomotive => freight::steam_locomotive(&cx),
-            Kind::Airship => wagon::airship(&cx),
-            Kind::StreetSweeper => wagon::street_sweeper(&cx),
-            Kind::Streetcar => freight::streetcar(&cx),
-            Kind::TankCar => freight::tank_car(&cx),
-            Kind::FlatCar => freight::flat_car(&cx),
-            Kind::GondolaCar => freight::gondola_car(&cx),
-            Kind::HorseWagon => wagon::horse_wagon(&cx),
-            Kind::Dragster => special::dragster(&cx),
-            Kind::Formula => special::formula(&cx),
-            Kind::Motorcycle => special::motorcycle(&cx),
-            Kind::Cart => special::cart(&cx),
-            Kind::CageWagon => special::cage_wagon(&cx),
-            Kind::Saucer => special::saucer(&cx),
+            | Kind::Backhoe => road::build(p.kind, cx),
+            Kind::Truck => truck::truck(cx),
+            Kind::GarbageTruck => truck::garbage_truck(cx),
+            Kind::Semi => truck::semi(cx),
+            Kind::Tractor => road::tractor(cx),
+            Kind::Dozer => road::dozer(cx),
+            Kind::TowTruck => truck::tow_truck(cx),
+            Kind::MonsterTruck => truck::monster_truck(cx),
+            Kind::Locomotive => rail::locomotive(cx),
+            Kind::Coach => rail::coach(cx),
+            Kind::BoxCar => rail::box_car(cx),
+            Kind::Caboose => rail::caboose(cx),
+            Kind::SteamLocomotive => freight::steam_locomotive(cx),
+            Kind::Airship => wagon::airship(cx),
+            Kind::StreetSweeper => wagon::street_sweeper(cx),
+            Kind::Streetcar => freight::streetcar(cx),
+            Kind::TankCar => freight::tank_car(cx),
+            Kind::FlatCar => freight::flat_car(cx),
+            Kind::GondolaCar => freight::gondola_car(cx),
+            Kind::HorseWagon => wagon::horse_wagon(cx),
+            Kind::Dragster => special::dragster(cx),
+            Kind::Formula => special::formula(cx),
+            Kind::Motorcycle => special::motorcycle(cx),
+            Kind::Cart => special::cart(cx),
+            Kind::CageWagon => special::cage_wagon(cx),
+            Kind::Saucer => special::saucer(cx),
         };
+        if sized(p.kind) {
+            for _ in 0..4 {
+                let (mut budget, mut trial) = (site.budget(), Model::new());
+                for piece in draw(&cx) {
+                    trial.try_add(&mut budget, piece);
+                }
+                if let Some(got) = trial.bounds() {
+                    cx.b = regrown(cx.b, got, whole);
+                }
+            }
+        }
+        let pieces = draw(&cx);
         let mut budget = site.budget();
         let mut local = Model::new();
         let mut all = true;
@@ -1187,8 +1185,11 @@ mod tests {
                 r#"{ kind = "garbage_truck", paint = "green", trim = "white" }"#,
             ),
         ];
+        let (exact, stretch): (Vec<_>, Vec<_>) = cases
+            .into_iter()
+            .partition(|c: &crate::testing::RecipeCase<'_, Params>| sized(c.params.kind));
         check_recipe::<Vehicle>(
-            &cases,
+            &exact,
             &[
                 (1160, 0),
                 (1910, 0),
@@ -1203,7 +1204,28 @@ mod tests {
                 (2805, 0),
             ],
             CheckOpts {
-                fit: Vehicle::FIT,
+                fit: FitMode::Exact,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+        check_recipe::<Vehicle>(
+            &stretch,
+            &[
+                (1160, 0),
+                (1910, 0),
+                (1940, 0),
+                (2000, 0),
+                (2481, 0),
+                (2587, 0),
+                (39, 0),
+                (132, 0),
+                (2050, 0),
+                (2346, 0),
+                (2805, 0),
+            ],
+            CheckOpts {
+                fit: FitMode::Stretch,
                 closed_solids: false,
                 allow_empty: false,
             },
