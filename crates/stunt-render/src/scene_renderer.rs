@@ -1563,6 +1563,7 @@ impl SceneRenderer {
             let model_matrix = eye_relative_matrix(eye, &actor.world_matrix);
             let caster_box = caster_box(model, &model_matrix);
             let casts = shadow.is_some();
+            let authored = model.authored;
             if let Some((relative, meshes)) = shadow {
                 let uniform = ModelUniform::shadow(relative, layer);
                 self.push_draw(target, &uniform, (Vec::new(), meshes));
@@ -1593,6 +1594,10 @@ impl SceneRenderer {
                     }));
             }
             let mut uniform = ModelUniform::new(model_matrix, layer);
+            // Per draw: a view-facing prop shares the upload but keeps `PLAYONE`'s pixels.
+            if authored && self.look == Look::Mode13h {
+                uniform = uniform.unplaced();
+            }
             if self.backdrops.contains(&shape_id) {
                 uniform = uniform.airless();
             }

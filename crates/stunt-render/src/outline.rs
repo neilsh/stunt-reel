@@ -480,7 +480,8 @@ pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32], look: Look) -> 
             apex: &mut apex,
             word: &mut words,
             places: places.as_mut(),
-            aligned: look == Look::Modern,
+            // Our own actors' outlines in the parity look lie at their own depths too.
+            aligned: look == Look::Modern || (authored && look == Look::Mode13h),
         };
         // The modern look's outlines of ours stay as they are, sized per triangle.
         let counted = if authored && all {
@@ -700,7 +701,9 @@ fn numbered_boundary_edges_with_apex(
 /// keeps one.
 ///
 /// When `aligned`, the indices start from the end whose position sorts first, so the two faces
-/// of a shared edge lay the same triangles and their depths tie to the bit (#3573).
+/// of a shared edge lay the same triangles and their depths tie to the bit (#3573): in the
+/// modern look, and in the parity look for our own shapes, whose outline depths follow the line
+/// there too.
 fn push_segment(
     vertices: &mut Vec<SodVertex>,
     indices: &mut Vec<u32>,
@@ -1171,9 +1174,11 @@ mod tests {
         let modern = shared(Look::Modern);
         assert_eq!(modern.len(), 2);
         assert_eq!(modern[0], modern[1]);
-        let parity = shared(Look::Mode13h);
-        assert_ne!(parity[0], parity[1]);
-        let out = outlined_with_words(&ir, &[], Look::Mode13h).ir;
+        let ours = shared(Look::Mode13h);
+        assert_eq!(ours[0], ours[1]);
+        let diagnostic = shared(Look::Diagnostic);
+        assert_ne!(diagnostic[0], diagnostic[1]);
+        let out = outlined_with_words(&ir, &[], Look::Diagnostic).ir;
         let [p, q, r, s] = [0, 1, 2, 3].map(|k| 6 + k);
         assert_eq!(out.indices[6..18], [p, q, r, p, r, s, p, r, q, p, s, r]);
     }

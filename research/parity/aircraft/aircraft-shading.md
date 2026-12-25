@@ -105,6 +105,7 @@ _Source: [the floored walk corners](../../../work/2026-12/1595_walk-corner-floor
 
 Since [#1465](https://github.com/neilsh/stunt-reel/issues/1465) the renderer fills each Gouraud polygon of a per-frame shape (an aircraft) by `PLAYONE`'s own rule: each vertex's 8.8 shade, stepped down the polygon's left and right edges and across each span as `0xCA5D` and `0x75DB` do ([`terrain-shade.md` § 6](../../playone-exe/terrain-shade.md#6-the-filler-writes-an-index-ramp), [ADR 0062](../../../docs/adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md)).
 Scenery and the ground keep the triangle fan with whole vertex levels.
+An actor of our own shape is not walked ([`truncated-vertices.md` § 3](../drawing/truncated-vertices.md#3-decal-ties-on-world-props)).
 
 On the ten frames the walk cut the actor mismatches by 41% (to 6,164 of 10,461), fewer on nine frames and 35 more on INTRO 1002; the 8.8 fraction alone, floored over the fan, cut them by 2.8%, and the walk on polygons of four or more corners with the floored fraction on triangles left 6,445, so the walk moves triangles' pixels too.
 Over the seven reference films it moved mean SSIM from 0.9298 to 0.9306 on lavapipe, `balloon` most (+0.0037), with no film and no frame down past the adoption rule's bars; the gain is near the noise floor of ±0.002.
