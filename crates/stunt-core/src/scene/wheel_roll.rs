@@ -7,9 +7,13 @@ use crate::contracts::{ActorTransform, SodModelIr};
 use crate::flm::{FilmTimeline, SliceKeyframe, TIMELINE_HZ};
 use crate::sod::ROLL_OPERAND;
 
-/// The fastest a wheel turns, in turns a second: at 30 frames a second it then moves at most
-/// 18° a frame, so that spokes never seem to turn backwards.
-const CAP_TURNS_PER_SECOND: f64 = 1.5;
+/// Up to this many turns a second a wheel turns truly.
+const KNEE: f64 = 0.5;
+/// The turns a second a wheel nears but never passes: at 30 frames a second eight spokes then
+/// never seem to turn backwards.
+const TOP: f64 = 1.8;
+/// The true turns a second shown as [`TOP`]; films drive vehicles at 2 to 60.
+const FAST: f64 = 40.0;
 
 /// How a shape's wheels answer to its motion.
 #[derive(Debug, Clone, Copy)]
@@ -50,8 +54,8 @@ impl Roller {
         })
     }
 
-    /// The turns of rolling from `from` to `to` in `ticks`, at most
-    /// [`CAP_TURNS_PER_SECOND`].
+    /// The turns shown for rolling from `from` to `to` in `ticks`: true ones up to [`KNEE`] a
+    /// second, then up to [`TOP`] by the logarithm of the speed.
     fn turns(self, from: &ActorTransform, to: &ActorTransform, ticks: u32) -> f64 {
         let [m0, m1, m2, _, m4, m5, m6, _, m8, m9, m10, ..] = from.compute_world_matrix();
         let [x, y, z] = self.forward;
@@ -62,8 +66,22 @@ impl Roller {
             .zip(to.position_meters.iter().zip(from.position_meters))
             .map(|(n, (to, from))| n * (to - from))
             .sum();
-        let most = CAP_TURNS_PER_SECOND * f64::from(ticks) / f64::from(TIMELINE_HZ);
-        (f64::from(along) / (std::f64::consts::TAU * f64::from(self.radius))).clamp(-most, most)
+        let true_turns = f64::from(along) / (std::f64::consts::TAU * f64::from(self.radius));
+        let seconds = f64::from(ticks) / f64::from(TIMELINE_HZ);
+        if ticks == 0 {
+            return 0.0;
+        }
+        let rate = true_turns.abs() / seconds;
+        if std::env::var_os("WHEEL_RATES").is_some() && rate > 0.01 {
+            eprintln!("RATE {rate:.2}");
+        }
+        let shown = if rate <= KNEE {
+            rate
+        } else {
+            let share = (rate - KNEE).ln_1p() / (FAST - KNEE).ln_1p();
+            KNEE + (TOP - KNEE) * share.min(1.0)
+        };
+        (shown * seconds).copysign(true_turns)
     }
 }
 
