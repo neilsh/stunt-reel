@@ -424,7 +424,7 @@ fn off_rock_hue(index: usize) -> bool {
     a.hypot(b) <= GREY_CHROMA || !ROCK_HUES.contains(&b.atan2(a).to_degrees())
 }
 
-/// Every canyon colour, the bridge's included, is tan, brown or olive by day; the film's fades
+/// Every canyon colour but water, road and dam concrete, the bridge's included, is tan, brown or olive by day; the film's fades
 /// apply to the recoloured entry, so this hue is the one a darkening film fades.
 #[test]
 fn canyon_rock_takes_a_rock_hue_by_day() {
@@ -438,6 +438,10 @@ fn canyon_rock_takes_a_rock_hue_by_day() {
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         if row.recipe == "canyon" {
             for corner in mesh.corner_colours.iter().flatten() {
+                use stunt_gen::colour::swatch::{CONCRETE, ROAD, WATER};
+                if [WATER, ROAD, CONCRETE].iter().any(|c| c.0 == *corner) {
+                    continue;
+                }
                 entries.insert(snap_index(corner.map(f32::from), &snap), prop.id);
             }
         }
@@ -727,7 +731,7 @@ const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
         ("bridge", &[Grass, Tarmac]),
         ("building", &[Grass, Sand, Tarmac]),
         ("canal", &[Grass, Sand, Tarmac]),
-        ("canyon", &[Sand]),
+        ("canyon", &[Sand, Tarmac]),
         ("channel", &[Grass]),
         ("crag", &[Grass]),
         ("flat_tile", &[Grass, Sand, Tarmac]),

@@ -38,44 +38,6 @@ pub(super) fn triangles(outline: &[[f32; 2]]) -> Option<Vec<[[f32; 2]; 3]>> {
     ear_clip(counter_clockwise(&dedup(outline.to_vec())))
 }
 
-/// The horizontal axis a [`sloped_slab`]'s span runs along.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum SlopeAxis {
-    /// The span runs along `x`; `across` is `z`.
-    X,
-}
-
-/// Append a rectangular slab from `span[0]` to `span[1]` along `x`, its top `tops[0]` to
-/// `tops[1]` high there, `thickness` deep, and `across` wide on `z`.
-///
-/// The span, its tops and `across` are put in ascending order, so the outward winding survives
-/// either reading. `thickness` is positive and measured down from the top.
-pub(super) fn sloped_slab(
-    mesh: &mut OpenModelMesh,
-    axis: SlopeAxis,
-    span: [f32; 2],
-    across: [f32; 2],
-    tops: [f32; 2],
-    thickness: f32,
-    paint: Paint,
-) {
-    let (span, tops) = if span[0] <= span[1] {
-        (span, tops)
-    } else {
-        ([span[1], span[0]], [tops[1], tops[0]])
-    };
-    let SlopeAxis::X = axis;
-    let across = [across[0].min(across[1]), across[0].max(across[1])];
-    let at = |i: bool, j: bool, k: bool| {
-        let span_at = if i { span[1] } else { span[0] };
-        let top = if i { tops[1] } else { tops[0] };
-        let across_at = if k { across[1] } else { across[0] };
-        let y = if j { top } else { top - thickness };
-        [span_at, y, across_at]
-    };
-    hexahedron(mesh, at, paint);
-}
-
 /// Append the closed hexahedron whose corner `corner(x_high, y_high, z_high)` sits where a
 /// cuboid's would, its faces wound outward as [`cuboid`]'s even when `corner` mirrors the cuboid.
 pub(in crate::world) fn hexahedron(
@@ -361,54 +323,8 @@ mod tests {
         [0.3, 0.4],
     ];
 
-    fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-        [
-            a[1] * b[2] - a[2] * b[1],
-            a[2] * b[0] - a[0] * b[2],
-            a[0] * b[1] - a[1] * b[0],
-        ]
-    }
-
-    fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
-        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-    }
-
-    fn triangle_normal([a, b, c]: [[f32; 3]; 3]) -> [f32; 3] {
-        cross(
-            [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-            [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
-        )
-    }
-
     fn area2([a, b, c]: [[f32; 2]; 3]) -> f32 {
         turn(a, b, c).abs() * 0.5
-    }
-
-    /// The mesh's signed volume, positive when its faces wind outward.
-    fn volume(mesh: &OpenModelMesh) -> f32 {
-        mesh.triangles
-            .iter()
-            .map(|([a, b, c], _)| dot3(*a, cross(*b, *c)) / 6.0)
-            .sum()
-    }
-
-    /// Whether every directed edge has its opposite, so the mesh is closed.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "test coordinates are small and rounded to a micrometre"
-    )]
-    fn closed(mesh: &OpenModelMesh) -> bool {
-        let key = |p: [f32; 3]| p.map(|v| (v * 1_000_000.0).round() as i64);
-        let mut edges: Vec<([i64; 3], [i64; 3])> = Vec::new();
-        for (corners, _) in &mesh.triangles {
-            let k = corners.map(key);
-            edges.extend([(k[0], k[1]), (k[1], k[2]), (k[2], k[0])]);
-        }
-        edges.sort_unstable();
-        edges.windows(2).all(|w| w.first() != w.get(1))
-            && edges
-                .iter()
-                .all(|&(a, b)| edges.binary_search(&(b, a)).is_ok())
     }
 
     #[test]
@@ -472,56 +388,6 @@ mod tests {
                 "the opening stays clear: {a:?} {b:?} {c:?}"
             );
         }
-    }
-
-    #[test]
-    fn a_sloped_slab_tops_up_and_slopes_along_x() {
-        let axis = SlopeAxis::X;
-        let span_axis = 0usize;
-        let mut mesh = OpenModelMesh::default();
-        sloped_slab(
-            &mut mesh,
-            axis,
-            [1.0, 5.0],
-            [2.0, 4.0],
-            [1.0, 3.0],
-            0.5,
-            PAINT,
-        );
-        assert!(closed(&mesh), "{axis:?} is closed");
-        assert!(volume(&mesh) > 0.0, "{axis:?} winds outward");
-        let tops = [1.0, 3.0];
-        let top_at = |p: [f32; 3]| {
-            let along = p[span_axis];
-            tops[0] + (tops[1] - tops[0]) * ((along - 1.0) / 4.0)
-        };
-        let top_normals: Vec<f32> = mesh
-            .triangles
-            .iter()
-            .filter(|([a, b, c], _)| [a, b, c].iter().all(|p| (p[1] - top_at(**p)).abs() < 1e-5))
-            .map(|([a, b, c], _)| triangle_normal([*a, *b, *c])[1])
-            .collect();
-        assert!(!top_normals.is_empty(), "{axis:?} has a top face");
-        assert!(
-            top_normals.iter().all(|n| *n > 0.0),
-            "{axis:?} top faces up: {top_normals:?}"
-        );
-        let high = mesh
-            .triangles
-            .iter()
-            .flat_map(|(t, _)| t.iter())
-            .map(|p| p[span_axis])
-            .fold(f32::NEG_INFINITY, f32::max);
-        let low = mesh
-            .triangles
-            .iter()
-            .flat_map(|(t, _)| t.iter())
-            .map(|p| p[span_axis])
-            .fold(f32::INFINITY, f32::min);
-        assert!(
-            (low - 1.0).abs() < 1e-5 && (high - 5.0).abs() < 1e-5,
-            "{axis:?} spans"
-        );
     }
 
     #[test]
