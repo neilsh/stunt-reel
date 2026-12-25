@@ -129,6 +129,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/flyer/`](src/recipes/flyer/mod.rs) | A raptor and a pterosaur in box shares, wings still. |
 | [`recipes/set_piece/`](src/recipes/set_piece/mod.rs) | Film-set and yard pieces, such as movie cameras, a road checkpoint and a mailbox. |
 | [`recipes/helicopter/`](src/recipes/helicopter/mod.rs) | Helicopters in exact box metres, every rotor jointed on the propeller word. |
+| [`recipes/hill/`](src/recipes/hill/mod.rs) | Hills beside a climbing road, corner slopes and rock faces, rock mounds, golf holes and a park square. |
 | [`recipes/canyon/`](src/recipes/canyon/mod.rs) | Desert canyon tiles and sand mesas: flat-topped rock, ramps, shards and peaks, with dry pans, pools and a dam, a natural rock arch, road ledges and bored tunnel mountains. |
 | [`recipes/crag/mod.rs`](src/recipes/crag/mod.rs) | Rock crags: boulders (the sample three stones and the wide `slab` layout), banks built from subdivided surfaces and stones — the ledge and wedge samples, turf wedges, a turf-topped ridge wall, a turf-crested fin, a bare spine, a vee ledge, a masonry sea wall, a spur, a slope, a fin and a pair (`banks.rs`) — tunnel mountains with straight or bent passages and masonry mouth frames (`bored.rs`), a distant olive army camp (`camp.rs`), and standing spires by layout — capped, horn, mesa, scattered spikes, shards, twin, blades, jagged and cluster (`spires.rs`) — built in the box's own orientation. |
 
