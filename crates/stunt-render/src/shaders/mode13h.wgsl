@@ -130,7 +130,9 @@ fn snap_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
 // side the flags name) and half a pixel past its endpoint along the major one. A steep
 // segment then covers one pixel per row and a shallow one one pixel per column, end pixels
 // included, as PLAYONE's inclusive spans draw a two-vertex polygon
-// (research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices). Depth stays the endpoint's.
+// (research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices). Depth stays the endpoint's,
+// except in the modern look (`modern.raster.z`), where it follows the line out to the moved end
+// and a hair toward the eye, so that an outline is in front of the fill it borders (#3573).
 fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     // The screen direction toward `other`, times clip.w squared (positive), so it holds while
     // `other` is behind the eye; in half-pixel units on each axis.
@@ -157,7 +159,19 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     } else {
         offset = vec2<f32>(side, end * select(1.0, -1.0, along.y < 0.0));
     }
-    return vec4<f32>(clip.xy + offset * camera.line_half_ndc * clip.w, clip.zw);
+    var z = clip.z;
+    // An end in front of the near plane keeps its depth, so that it is clipped there.
+    if (modern.raster.z != 0.0 && clip.w > 0.0 && other.w > 0.0
+        && clip.z <= clip.w && other.z <= other.w) {
+        if (!one_pixel) {
+            // Depth over w is linear on the screen, and the end moves one half pixel.
+            let length_px = abs(gap) / camera.line_half_ndc;
+            z += (clip.z / clip.w - other.z / other.w) / max(length_px.x, length_px.y) * clip.w;
+        }
+        // Depth is reversed. Under the modern decal bias, so a decal still covers the outline.
+        z = clamp(z * 1.000001, 0.0, clip.w);
+    }
+    return vec4<f32>(clip.xy + offset * camera.line_half_ndc * clip.w, z, clip.w);
 }
 
 struct ModelUniform {
@@ -1866,8 +1880,8 @@ struct ModernUniform {
     // x: 1 when the vertices are drawn where they project (the viewer looks, `unsnapped`), 0
     // when they are moved to PLAYONE's pixels (the parity look); y: the view's width in raster
     // pixels, 0 for 320 (`raster_columns`); z: 1 when an OP_DOT is a lamp (`is_lamp`), the modern
-    // look alone, 0 when it is PLAYONE's pixel; w: how far in metres a surface occludes another's
-    // sky (`--ambient-occlusion`), 0 when off.
+    // look alone, which also moves an outline's depth (`widen_line`), 0 when it is PLAYONE's pixel;
+    // w: how far in metres a surface occludes another's sky (`--ambient-occlusion`), 0 when off.
     raster: vec4<f32>,
     // The sun shadow maps' matrices, near to far (camera.rs `SunShadows::view_matrix`):
     // eye-relative position to each map's clip space; zero when sun shadows are off.

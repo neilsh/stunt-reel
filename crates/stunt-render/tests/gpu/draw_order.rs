@@ -138,9 +138,14 @@ pub(crate) fn shoot(scene: &FilmScene) -> Option<Shot> {
 
 /// [`shoot`] in `look`, whose plane output carries the same whole palette index.
 pub(crate) fn shoot_in(scene: &FilmScene, look: Look) -> Option<Shot> {
+    shoot_at(scene, look, Offscreen::default())
+}
+
+/// [`shoot_in`] on a page of size `page`.
+pub(crate) fn shoot_at(scene: &FilmScene, look: Look, page: Offscreen) -> Option<Shot> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
-        Offscreen::default(),
+        page,
         RenderOptions {
             look,
             ..RenderOptions::default()
