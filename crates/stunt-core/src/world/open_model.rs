@@ -1919,8 +1919,8 @@ impl OpenModelMesh {
     /// `yaw_quarters` and translated from its local floor centre to the box's floor centre,
     /// without stretching extents. The result is a static snapshot in the box's world metres
     /// with `yaw_quarters` 0, `exact_bounds` false and no turning `joints`; a prop whose mesh
-    /// fills that box draws it unchanged, while a partial exact snapshot assigned back to a prop
-    /// is fitted again as an ordinary mesh and stretched to the box.
+    /// fills that box draws it unchanged; [`Self::settled`] makes any snapshot that prop's mesh,
+    /// unstretched.
     #[must_use]
     pub fn fitted(&self, min: [f32; 3], max: [f32; 3]) -> Self {
         let (turns, lo, scale) = box_fit(self, min, max);
@@ -1989,6 +1989,26 @@ impl OpenModelMesh {
             decals: self.decals,
             under_decals: self.under_decals.clone(),
         }
+    }
+
+    /// This mesh, lying in world metres in the box from `min` to `max` as [`Self::fitted`] leaves
+    /// it, as that box's prop mesh: moved so the box's floor centre is its local origin, with
+    /// `exact_bounds` set, so the prop draws it where it lies even when it does not fill the box.
+    #[must_use]
+    pub fn settled(mut self, min: [f32; 3], max: [f32; 3]) -> Self {
+        let centre = [min[0].midpoint(max[0]), min[1], min[2].midpoint(max[2])];
+        let back = |p: &mut [f32; 3]| {
+            for (v, c) in p.iter_mut().zip(centre) {
+                *v -= c;
+            }
+        };
+        self.triangles
+            .iter_mut()
+            .flat_map(|(t, _)| t)
+            .for_each(back);
+        self.lamps.iter_mut().for_each(|(at, _)| back(at));
+        self.exact_bounds = true;
+        self
     }
 }
 
@@ -3612,6 +3632,20 @@ mod tests {
                     .collect::<Vec<_>>()
             );
         }
+    }
+
+    #[test]
+    fn a_settled_snapshot_draws_where_it_lay() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[-1.0, 0.0, -2.0], [1.0, 0.0, -2.0], [-1.0, 0.5, 1.0]], 7)],
+            lamps: vec![([0.5, 0.25, 1.0], 219)],
+            yaw_quarters: 1,
+            exact_bounds: true,
+            ..OpenModelMesh::default()
+        };
+        let (min, max) = ([10.0, 2.0, -4.0], [18.0, 6.0, 4.0]);
+        let once = mesh.fitted(min, max);
+        assert_eq!(once.clone().settled(min, max).fitted(min, max), once);
     }
 
     /// An odd exact-bounds yaw swaps the mesh's horizontal extents around its floor centre.

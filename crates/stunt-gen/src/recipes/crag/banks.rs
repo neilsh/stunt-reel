@@ -286,6 +286,81 @@ pub(super) fn turf_end(
     m.try_add(budget, child);
 }
 
+/// The `plateau` surface's points, chosen by eye: a notched foot on the wedge the flat `0x04AD`
+/// row drew before (#3510), then the rim above it, drawn in by about 4% of the box.
+const PLATEAU_POINTS: &[[f32; 3]] = &[
+    [1.00, 0.00, 0.0],
+    [0.66, 0.17, 0.0],
+    [0.58, 0.27, 0.0],
+    [0.00, 0.47, 0.0],
+    [0.00, 0.55, 0.0],
+    [0.30, 0.77, 0.0],
+    [0.40, 0.90, 0.0],
+    [0.50, 1.00, 0.0],
+    [1.00, 1.00, 0.0],
+    [0.96, 0.07, 1.0],
+    [0.67, 0.21, 1.0],
+    [0.60, 0.32, 1.0],
+    [0.07, 0.49, 1.0],
+    [0.07, 0.54, 1.0],
+    [0.32, 0.73, 1.0],
+    [0.43, 0.87, 1.0],
+    [0.53, 0.96, 1.0],
+    [0.96, 0.96, 1.0],
+];
+/// The walls, foot to rim, then the top.
+const PLATEAU_TRIS: &[[usize; 3]] = &[
+    [0, 1, 9],
+    [1, 10, 9],
+    [1, 2, 10],
+    [2, 11, 10],
+    [2, 3, 11],
+    [3, 12, 11],
+    [3, 4, 12],
+    [4, 13, 12],
+    [4, 5, 13],
+    [5, 14, 13],
+    [5, 6, 14],
+    [6, 15, 14],
+    [6, 7, 15],
+    [7, 16, 15],
+    [7, 8, 16],
+    [8, 17, 16],
+    [8, 0, 17],
+    [0, 9, 17],
+    [11, 12, 13],
+    [11, 13, 14],
+    [11, 14, 15],
+    [11, 15, 16],
+    [11, 16, 17],
+    [11, 17, 9],
+    [9, 10, 11],
+];
+/// The rim's indices into [`PLATEAU_POINTS`].
+const PLATEAU_RIM: std::ops::Range<usize> = 9..18;
+/// A raised turf top on rock walls, the rim never jittered.
+pub(super) fn plateau(site: &Site, bounds: Box3, base: Colour, budget: &mut Budget, m: &mut Model) {
+    let mut rng = site.rng("wedge-plateau-surface");
+    let surf = surface(
+        bounds,
+        PLATEAU_POINTS,
+        PLATEAU_TRIS,
+        1,
+        &PLATEAU_RIM.collect::<Vec<_>>(),
+        &mut rng,
+    );
+    let mut colours = tones(&surf, base, &mut rng);
+    let rim: Vec<[f32; 2]> = PLATEAU_POINTS
+        .iter()
+        .skip(PLATEAU_RIM.start)
+        .map(|p| [p[0], p[1]])
+        .collect();
+    paint_turf(&surf, &mut colours, bounds, &rim);
+    let mut child = Model::new();
+    child.add_painted(surf, colours, Look::Flat);
+    m.try_add(budget, child);
+}
+
 /// The `turf_bank` surface's points, chosen by eye: ground points west and south-west,
 /// turf points at full height along the east and the `q = 0` side, and a slope point at
 /// 0.75 inside.
@@ -933,6 +1008,35 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    /// The plateau is authored to the box's size, so the fit does not move it.
+    #[test]
+    fn the_plateau_fills_its_box_without_stretching() {
+        let size = [512.0, 24.0, 512.0];
+        let site = Site {
+            size,
+            seed: 0x04AD,
+            budget: 200,
+        };
+        let row: toml::Value = toml::from_str::<toml::Table>(
+            r#"p = { kind = "wedge", layout = "plateau", stone = "grey", features = ["turf"] }"#,
+        )
+        .expect("toml")["p"]
+            .clone();
+        let params = row.try_into().expect("crag params");
+        let mut m = Model::new();
+        Crag::build(&params, &site, &mut m);
+        let fitted = m.clone().finish_with(size, Crag::FIT);
+        let exact = m.finish_with(size, FitMode::Exact);
+        assert_eq!(fitted.triangles.len(), exact.triangles.len());
+        for ((a, _), (b, _)) in fitted.triangles.iter().zip(&exact.triangles) {
+            for (p, q) in a.iter().zip(b) {
+                for axis in 0..3 {
+                    assert!((p[axis] - q[axis]).abs() < 1e-3, "{p:?} moved to {q:?}");
+                }
+            }
+        }
     }
 
     #[test]

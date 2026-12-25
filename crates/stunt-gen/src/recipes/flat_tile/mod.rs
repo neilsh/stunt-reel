@@ -982,10 +982,10 @@ mod tests {
             RecipeCase {
                 label: "patches",
                 params: Params {
-                    layout: Some(Layout::Diagonal),
+                    layout: Some(Layout::EarthRight),
                     ..of(Kind::Patches)
                 },
-                toml: r#"{ kind = "patches", layout = "diagonal" }"#,
+                toml: r#"{ kind = "patches", layout = "earth_right" }"#,
                 flat: true,
             },
             RecipeCase {
@@ -1825,7 +1825,7 @@ mod tests {
             ..of(Kind::Curve)
         };
         let patches = Params {
-            layout: Some(Layout::Diagonal),
+            layout: Some(Layout::EarthRight),
             ..of(Kind::Patches)
         };
         for params in [link(2), curve(vec![Feature::Lines]), patches] {
@@ -1849,7 +1849,7 @@ mod tests {
             },
             of(Kind::Patches),
             Params {
-                layout: Some(Layout::Diagonal),
+                layout: Some(Layout::EarthRight),
                 ..of(Kind::Farmland)
             },
             Params {
