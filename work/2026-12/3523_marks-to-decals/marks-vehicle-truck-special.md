@@ -17,7 +17,7 @@
 | cart | deck seams | painted |
 | cart | wheels and their brackets, rim rails, handle | raised: real parts |
 | airship | hoops, fins | raised: real parts |
-| street_sweeper | brushes, broom roller, beacon | raised: real parts |
+| street_sweeper | brushes, broom roller, tank hoops, fan cowl, lamps, beacon | raised: real parts |
 | horse_wagon | spokes, rims, tongue, canvas hoops and lacing | raised: real parts |
 | cage_wagon | layered spoked wheels, bars, carved figures and scrollwork | raised: real parts |
 | dragster | wheels, engine, wing | raised: real parts |
