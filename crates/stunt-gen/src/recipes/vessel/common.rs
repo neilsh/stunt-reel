@@ -28,6 +28,37 @@ pub(super) const fn sec(
     }
 }
 
+/// `hull` with its top raised to `level` where it lies lower: the flat main deck that films stand
+/// props on. The sheer above `level` keeps its line.
+pub(super) fn decked(hull: &[Section], level: f32) -> Vec<Section> {
+    let raised = |s: Section| Section {
+        y1: s.y1.max(level),
+        ..s
+    };
+    let mut out = Vec::with_capacity(hull.len() + 2);
+    for (i, &a) in hull.iter().enumerate() {
+        out.push(raised(a));
+        let Some(&b) = hull.get(i + 1) else { continue };
+        let (from, to) = (a.y1 - level, b.y1 - level);
+        // A section a hair off the level needs no ring of its own.
+        if from * to < 0.0 && from.abs().min(to.abs()) > 1e-3 {
+            // Where the sheer crosses the deck.
+            let t = (level - a.y1) / (b.y1 - a.y1);
+            let mix = |from: f32, to: f32| from + t * (to - from);
+            out.push(Section {
+                at: mix(a.at, b.at),
+                y0: mix(a.y0, b.y0),
+                belt: mix(a.belt, b.belt),
+                y1: level,
+                bottom: mix(a.bottom, b.bottom),
+                shoulder: mix(a.shoulder, b.shoulder),
+                top: mix(a.top, b.top),
+            });
+        }
+    }
+    out
+}
+
 /// The point of `b` at shares `(x, y, z)`.
 pub(super) fn at(b: Box3, x: f32, y: f32, z: f32) -> [f32; 3] {
     b.point_at([x, y, z])

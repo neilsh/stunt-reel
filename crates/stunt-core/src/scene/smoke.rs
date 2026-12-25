@@ -9,7 +9,7 @@
 use crate::contracts::ShapeSprite;
 
 use super::blast::{BlastGround, BlastSolid};
-use super::film::DrawSource;
+use super::frame::DrawSource;
 
 /// The bank word `SMOKE.BIN`'s cels follow: the film clock times 4,096 (`smokevar`).
 pub const SMOKE_SELECTOR: u16 = 0x10;

@@ -3,7 +3,7 @@
 enable clip_distances;
 
 // The view's rotation and projection only: every model matrix arrives eye-relative, with the
-// eye's translation applied on the CPU in f64 (camera.rs `eye_relative_matrix`), so the only
+// eye's translation applied on the CPU in f64 (camera/controller.rs `eye_relative_matrix`), so the only
 // world-scale arithmetic left here is a world vertex's `position - eye`, rounded once
 // (research/parity/lavapipe/lavapipe-depth-ties.md).
 struct CameraUniform {
@@ -29,10 +29,10 @@ struct CameraUniform {
     // lower end's row.
     sky_spans: array<vec4<i32>, 16>,
     // One register unit left, up and nearer in view space, eye-relative, in a default lens's
-    // units, so longer under a zoomed lens (camera.rs `floor_step`); zero for a parallel view.
+    // units, so longer under a zoomed lens (camera/controller.rs `floor_step`); zero for a parallel view.
     floor_step: vec4<f32>,
     // Each terrain patch's place in the scenery walk's paint order at this frame's eye, by
-    // `MAP.BIN` area, four to a row (camera.rs `terrain_ranks`); 0 for an area with no place.
+    // `MAP.BIN` area, four to a row (camera/controller.rs `terrain_ranks`); 0 for an area with no place.
     terrain_ranks: array<vec4<u32>, 64>,
 };
 
@@ -44,7 +44,7 @@ const FLAG_LINE_END: u32 = 0x20u;
 const FLAG_TWO_SIDED: u32 = 0x02u;
 
 // Whether the triangle `p`, `q`, `r` (clip space) winds back-facing on screen, as the
-// rasteriser culls it (pipeline.rs: `FrontFace::Cw`, `cull_mode: Some(Face::Back)`), and
+// rasteriser culls it (pipeline/mod.rs: `FrontFace::Cw`, `cull_mode: Some(Face::Back)`), and
 // covers at least one Mode 13h pixel. The determinant of their homogeneous screen coordinates
 // is positive when it winds back; over `|p.w q.w r.w|` it is twice its area in NDC, and a
 // pixel is `4 * line_half_ndc.x * line_half_ndc.y` of NDC. A thinner triangle (an edge-on
@@ -625,13 +625,13 @@ const PLANE_SLIDE_MAX: f32 = 1.0e6;
 const LAYER_FIRST_ACTOR: u32 = 16u;
 
 // Whether the vertices are drawn where they project rather than on the Mode 13h pixels
-// `PLAYONE` puts them on: true in the viewer looks (camera.rs `ModernUniform::raster`), false in
+// `PLAYONE` puts them on: true in the viewer looks (camera/modern.rs `ModernUniform::raster`), false in
 // the parity look, which never writes the modern buffer and reads its default of 0.
 fn unsnapped() -> bool {
     return modern.raster.x != 0.0;
 }
 
-// The view's width in raster pixels (camera.rs `raster_columns`): 320, or wider for a viewer
+// The view's width in raster pixels (camera/controller.rs `raster_columns`): 320, or wider for a viewer
 // look's page wider than 4:3 (Hor+); the parity look leaves the field 0, for 320.
 fn raster_columns() -> f32 {
     return select(320.0, modern.raster.y, modern.raster.y > 0.0);
@@ -1173,7 +1173,7 @@ const EDGE_CLIP_BAND: f32 = 1.1;
 // quad is a Mode 13h row tall, so up to one page pixel thicker in some columns). With
 // `s = max(floor(view width / raster_columns() + 0.5), 1)` page pixels to a column, stamp k < s shifts it
 // `d(k)` page pixels across and stamp k >= s `d(k - s)` down, `d(j) = j - (s - 1) / 2`; the
-// draw issues `2s` stamps (stunt-render camera.rs `edge_brush_instances`), or one, unshifted,
+// draw issues `2s` stamps (stunt-render camera/controller.rs `edge_brush_instances`), or one, unshifted,
 // when s is 1.
 fn edge_brush(clip: vec4<f32>, instance: u32) -> vec4<f32> {
     let s = max(floor(modern.view.z / raster_columns() + 0.5), 1.0);
@@ -1564,7 +1564,7 @@ fn terrain_vertex(in: VertexInput) -> TerrainVertexOutput {
     out.shape = v.shape;
     out.disc = modern_perfdisk_disc(in, v.disc);
     out.plane = vec4<f32>(0.0);
-    // The world's model matrix is a translation by minus the eye (camera.rs
+    // The world's model matrix is a translation by minus the eye (camera/controller.rs
     // `eye_relative_matrix`), so its `y` is the ground's height relative to the eye.
     out.ground_y = model.model_matrix[3].y;
     let eye_pos = model.model_matrix * vec4<f32>(in.position, 1.0);
@@ -1863,7 +1863,7 @@ fn fs_sky_plane(in: SkyVertexOutput) -> PlaneOutput {
 // optional colour grade and vignette (the grade and vignette fields); the letterbox bars have their own
 // pipeline and take neither.
 
-// The sun and fog the modern entry points read (camera.rs `ModernUniform`).
+// The sun and fog the modern entry points read (camera/modern.rs `ModernUniform`).
 struct ModernUniform {
     // xyz: the unit direction toward the sun in [I1] axes; w: the sun's strength, the share of
     // full brightness a facet facing it gains.
@@ -1905,7 +1905,7 @@ struct ModernUniform {
     // look alone, which also moves an outline's depth (`widen_line`), 0 when it is PLAYONE's pixel;
     // w: how far in metres a surface occludes another's sky (`--ambient-occlusion`), 0 when off.
     raster: vec4<f32>,
-    // The sun shadow maps' matrices, near to far (camera.rs `SunShadows::view_matrix`):
+    // The sun shadow maps' matrices, near to far (camera/modern.rs `SunShadows::view_matrix`):
     // eye-relative position to each map's clip space; zero when sun shadows are off.
     sun_view: array<mat4x4<f32>, 3>,
     // The sun shadows: x is 1 when on and 0 when off, where they are skipped; y: the share of the
@@ -1922,7 +1922,7 @@ struct ModernUniform {
     // skipped; y: the layer's height in metres; z: the noise's base cell in metres; w: the share
     // of a lit facet's colour the thickest cloud's shadow takes away.
     clouds: vec4<f32>,
-    // The time of day (camera.rs `ModernUniform::tod`, `--sun`): [0] the sun's colour, w 1 when a
+    // The time of day (camera/modern.rs `ModernUniform::tod`, `--sun`): [0] the sun's colour, w 1 when a
     // preset is on and 0 for the film's own sun, where the rest is skipped but the lit windows;
     // [1] the zenith sky's multiplier, w the share of window panes lit; [2] the horizon's warm
     // colour, w its strength; [3] the fill's multiplier, w the lamps' strength (below 1 is 1).
@@ -1937,7 +1937,7 @@ struct ModernUniform {
 };
 
 @group(0) @binding(1) var<uniform> modern: ModernUniform;
-// The sun shadow maps (`--sun-shadows`, camera.rs `SunShadows`), near to far: depth along the
+// The sun shadow maps (`--sun-shadows`, camera/modern.rs `SunShadows`), near to far: depth along the
 // sun, less toward it, from `vs_sun_depth`; and their comparison sampler, which passes where a
 // reference is less. `sun_cascade` is the matrix of the map a depth pass draws, bound in that
 // pass alone.
@@ -1945,7 +1945,7 @@ struct ModernUniform {
 @group(0) @binding(3) var sun_sampler: sampler_comparison;
 @group(0) @binding(4) var<uniform> sun_cascade: mat4x4<f32>;
 
-// The scene's face materials (camera.rs `gpu_materials`, contracts/shape/material.rs
+// The scene's face materials (camera/gpu.rs `gpu_materials`, contracts/shape/material.rs
 // `MaterialTable`), a face naming its own by slot (`with_material`): `light.rgb` the linear light
 // it adds, strength included; `mode.x` 1 when it glows by day too, `mode.y` the windows drawn on
 // it, 0 none, 1 a grid and 2 a pane (`modern_windows`), `mode.z` what a level face is drawn
@@ -3527,7 +3527,7 @@ fn modern_sheen(
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
 // cast shadow, about their facet; a fragment with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
-// the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), except on a
+// the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera/modern.rs `ModernUniform`), except on a
 // space backdrop (`model.cel_blend.z`), and `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
 // the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet nor
@@ -4039,7 +4039,7 @@ fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
 }
 
-// The modern look's OP_ANIMATE sprites (#1697, `pipeline.rs` `SpritePipelines`): each sprite is
+// The modern look's OP_ANIMATE sprites (#1697, `pipeline/sprites.rs` `SpritePipelines`): each sprite is
 // one quad (`sprite_atlas.rs` `quad_ir`) that samples its cel, the palette indices of the scene's
 // atlas at the rectangle `sprite_cels[model.layer.w - 1]`. The 4x4 nearest texels are resolved to
 // palette colours and coverage (index 0, or outside the cel, covers nothing) and filtered by hand
@@ -4253,7 +4253,7 @@ fn fs_modern_sprite_clear(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
 }
 
-// The modern look's particle explosions (`particles/mod.rs`, `pipeline.rs` `ParticlePipelines`):
+// The modern look's particle explosions (`particles/mod.rs`, `pipeline/actors.rs` `ParticlePipelines`):
 // each explosion is lit 3D spheres of fire and smoke, one instanced icosphere (smooth normals,
 // or each face's own for the faceted styles), drawn opaque in true depth, then additive spark
 // streaks, depth-tested, writing no depth. Each

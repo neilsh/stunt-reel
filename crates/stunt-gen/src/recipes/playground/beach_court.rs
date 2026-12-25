@@ -1,5 +1,6 @@
 //! A sand volleyball court with a net on two posts and four corner flags.
 
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::{SideShading, ball, taper_box};
 
@@ -17,14 +18,53 @@ pub(super) fn beach_court(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     };
     let y_at = |fy: f32| fy.mul_add(height, bounds.min()[1]);
 
-    // The sand slab first: the whole footprint, about 0.06 m high, its top edges chamfered in.
+    // The sand slab first: the whole footprint, about 0.06 m high, its top edges chamfered in,
+    // with the boundary tapes and raked patches painted on its top.
     let sand_top = 0.055f32;
-    m.try_add_solid(
-        budget,
+    let mut sand = Model::new();
+    sand.add(
         taper_box([0.02; 4], true).fit(at(0.0, 0.0, 0.0), at(1.0, sand_top, 1.0)),
         swatch::SAND,
         Look::Flat,
     );
+    let tape_w = 0.026f32;
+    let court_lo = 0.10f32;
+    let court_hi = 0.90f32;
+    for fz in [court_lo, court_hi - tape_w] {
+        let tape = rect([court_lo, court_hi], [fz, fz + tape_w]);
+        mark(bounds, On::Top(sand_top), 0.002, &tape, swatch::WHITE)
+            .lay(&mut sand, &mut Budget(u32::MAX));
+    }
+    for fx in [court_lo, court_hi - tape_w] {
+        let z0 = court_lo + tape_w - 0.008;
+        let z1 = court_hi - tape_w + 0.008;
+        let tape = rect([fx, fx + tape_w], [z0, z1]);
+        mark(bounds, On::Top(sand_top), 0.002, &tape, swatch::WHITE)
+            .lay(&mut sand, &mut Budget(u32::MAX));
+    }
+    // Each patch's outline where its sides met the sand, between its foot and top rings.
+    let dark_sand = swatch::SAND.darker(0.12);
+    let at_sand = 1.0 - 0.14 * (0.020 / 0.027);
+    for (cx, cz, radius, turn) in [
+        (0.30f32, 0.26f32, 0.085f32, 0.0f32),
+        (0.71, 0.73, 0.090, 0.7),
+        (0.70, 0.27, 0.080, 1.9),
+    ] {
+        let radii = [1.0f32, 0.82, 1.08, 0.90, 1.12, 0.86];
+        let ring: Vec<[f32; 2]> = radii
+            .iter()
+            .enumerate()
+            .map(|(k, &share)| {
+                let angle = turn + std::f32::consts::TAU * k as f32 / 6.0;
+                let (sin, cos) = angle.sin_cos();
+                let reach = radius * at_sand * share;
+                [cx + reach * cos, cz + reach * sin]
+            })
+            .collect();
+        mark(bounds, On::Top(sand_top), 0.002, &ring, dark_sand)
+            .lay(&mut sand, &mut Budget(u32::MAX));
+    }
+    m.try_add(budget, sand);
 
     // The four slim corner flag poles, tapered square bars from inside the sand to the top of
     // the box, so the top face is reached early.
@@ -42,37 +82,6 @@ pub(super) fn beach_court(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 Look::Flat,
             );
         }
-    }
-
-    // The white boundary tapes on the sand: their feet end inside the slab and their tops stand
-    // proud of it.
-    // The long tapes run to the court corners and the short ones end buried in them.
-    let tape_w = 0.026f32;
-    let court_lo = 0.10f32;
-    let court_hi = 0.90f32;
-    let tape_bottom = sand_top - 0.018;
-    let tape_top = sand_top + 0.017;
-    for fz in [court_lo, court_hi - tape_w] {
-        m.try_add_solid(
-            budget,
-            taper_box([0.0; 4], true).fit(
-                at(court_lo, tape_bottom, fz),
-                at(court_hi, tape_top, fz + tape_w),
-            ),
-            swatch::WHITE,
-            Look::Flat,
-        );
-    }
-    for fx in [court_lo, court_hi - tape_w] {
-        m.try_add_solid(
-            budget,
-            taper_box([0.0; 4], true).fit(
-                at(fx, tape_bottom, court_lo + tape_w - 0.008),
-                at(fx + tape_w, tape_top, court_hi - tape_w + 0.008),
-            ),
-            swatch::WHITE,
-            Look::Flat,
-        );
     }
 
     // The net posts near the `x` ends of the centre line, tapered square bars on foot pads, both
@@ -170,36 +179,6 @@ pub(super) fn beach_court(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             SideShading::Faceted,
         ) {
             m.try_add_solid(budget, pennant, colour, Look::Flat);
-        }
-    }
-
-    // A few irregular raked patches in darker sand, their feet inside the slab and their tops a
-    // little proud of it, clear of the tapes, the net and the ball.
-    let dark_sand = swatch::SAND.darker(0.12);
-    for (cx, cz, radius, turn) in [
-        (0.30f32, 0.26f32, 0.085f32, 0.0f32),
-        (0.71, 0.73, 0.090, 0.7),
-        (0.70, 0.27, 0.080, 1.9),
-    ] {
-        let radii = [1.0f32, 0.82, 1.08, 0.90, 1.12, 0.86];
-        let ring = |fy: f32, scale: f32| -> Vec<[f32; 3]> {
-            radii
-                .iter()
-                .enumerate()
-                .map(|(k, &share)| {
-                    let angle = turn + std::f32::consts::TAU * k as f32 / 6.0;
-                    let (sin, cos) = angle.sin_cos();
-                    let reach = radius * scale * share;
-                    at(cx + reach * cos, fy, cz + reach * sin)
-                })
-                .collect()
-        };
-        if let Ok(patch) = Solid::loft(
-            &[ring(sand_top - 0.020, 1.0), ring(sand_top + 0.007, 0.86)],
-            Caps::Both,
-            SideShading::Faceted,
-        ) {
-            m.try_add_solid(budget, patch, dark_sand, Look::Flat);
         }
     }
 

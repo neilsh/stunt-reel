@@ -98,7 +98,7 @@ pub struct Params {
 impl Recipe for SetPiece {
     const NAME: &'static str = "set_piece";
     const FLOOR: u32 = 160;
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -145,7 +145,9 @@ fn lofted(rings: &[Vec<[f32; 3]>]) -> Solid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
+    use crate::testing::{
+        CheckOpts, RowSite, check_recipe, check_rows, corners_in, recipe_case, row_mesh,
+    };
     use stunt_core::world::OpenModelMesh;
 
     const ROWS: [(&str, &str); 19] = [
@@ -170,6 +172,42 @@ mod tests {
         ("saguaro", r#"{ kind = "saguaro" }"#),
     ];
     const SIZE: [f32; 3] = [1.0, 2.0, 3.0];
+    /// The kinds that draw at true size only in their rows' own boxes, with those boxes.
+    const OWN_BOXES: [(&str, &[RowSite]); 7] = [
+        ("movie_camera", &[([0.2, 0.4, 0.6], (120, 0))]),
+        ("movie_camera_twin", &[([0.24, 0.36, 0.62], (143, 0))]),
+        ("spotlight", &[([0.36, 0.97, 0.4], (324, 0))]),
+        // The far 0x03DF stands 0.9 mm up, inside the pack gate's 1 mm but not this test's.
+        (
+            "sluice_box",
+            &[([0.48, 0.62, 2.28], (77, 1)), ([0.24, 0.3, 1.12], (82, 0))],
+        ),
+        ("haystack", &[([0.74, 0.87, 0.66], (38, 0))]),
+        (
+            "beams",
+            &[
+                ([1.07, 0.31, 2.44], (88, 0)),
+                ([1.07, 0.62, 2.44], (168, 0)),
+            ],
+        ),
+        ("saguaro", &[([0.36, 0.8, 0.08], (70, 0))]),
+    ];
+
+    #[test]
+    fn the_true_size_kinds_fill_their_rows_boxes() {
+        let cases = OWN_BOXES.map(|(label, sites)| {
+            let row = ROWS.iter().find(|(l, _)| *l == label).map_or("", |r| r.1);
+            (recipe_case(label, row), sites)
+        });
+        check_rows::<SetPiece>(
+            &cases,
+            CheckOpts {
+                fit: SetPiece::FIT,
+                closed_solids: true,
+                allow_empty: false,
+            },
+        );
+    }
 
     fn built(row: &str, budget: u32) -> OpenModelMesh {
         row_mesh::<SetPiece>(row, SIZE, 0, budget)
@@ -178,7 +216,11 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_solids() {
         check_recipe::<SetPiece>(
-            &ROWS.map(|(label, row)| recipe_case(label, row)),
+            &ROWS
+                .iter()
+                .filter(|(label, _)| !OWN_BOXES.iter().any(|(own, _)| own == label))
+                .map(|&(label, row)| recipe_case(label, row))
+                .collect::<Vec<_>>(),
             &[
                 (120, 0),
                 (143, 0),

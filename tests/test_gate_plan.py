@@ -1141,7 +1141,7 @@ def _gpu_crates() -> set[str]:
 #: folder; ``workspace_root()`` with its literal joins; and a literal starting ``..``, relative
 #: to the crate's folder.
 _RUST_PATH = re.compile(
-    r'(?:include(?:_str|_bytes)?!\(\s*|#\[path\s*=\s*)"(?P<sibling>[^"]+)"'
+    r'(?:include(?:_str|_bytes|_wgsl)?!\(\s*|#\[path\s*=\s*)"(?P<sibling>[^"]+)"'
     r'|(?<!fn )workspace_root\(\)(?P<joins>(?:\s*\.join\(\s*"[^"]*"\s*\))*)'
     r'|"/?(?P<relative>\.\.(?:/[^"]*)?)"'
 )
@@ -1167,6 +1167,7 @@ include_bytes!(
     "../../x.bin"
 );
 #[path = "y.rs"]
+wgpu::include_wgsl!("../s.wgsl")
 crate::test_support::workspace_root()
     .join("tests")
     .join("fixtures");
@@ -1178,6 +1179,7 @@ let dir = workspace_root();
     assert _rust_paths(source, "crates/a/src", "crates/a") == [
         "crates/x.bin",
         "crates/a/src/y.rs",
+        "crates/a/s.wgsl",
         "tests/fixtures",
         "corpus/z",
         "crates/w",

@@ -2,7 +2,7 @@
 title: "prop_assets.rs mixes pack parsing, placement, model import and palette snapping"
 started: 2026-12-24
 issue: 3262
-outcome: ""
+outcome: "prop_assets.rs is split by subject (#3339, #3340)"
 ---
 
 # prop_assets.rs mixes pack parsing, placement, model import and palette snapping

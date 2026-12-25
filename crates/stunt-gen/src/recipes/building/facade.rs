@@ -615,7 +615,7 @@ pub(super) fn soundstage(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
     main.ridge = Some(f.ridge(true));
     main.storeys = Some(0);
     main.door = Some(wall.darker(0.6));
-    main.door_at = Some([0.3, 0.1, 0.7]);
+    main.door_at = Some([0.3, 0.7, 0.7]);
     let mut p = params(wall, roof, None, vec![main]);
     p.storeys = 0;
     p

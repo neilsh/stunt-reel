@@ -1,7 +1,9 @@
 //! Tug, ferry and tanker builders.
 
 use super::Params;
-use super::common::{at, box_piece, painted_box, rods_piece, sec, taper_piece, trim_colour};
+use super::common::{
+    at, box_piece, decked, painted_box, rods_piece, sec, taper_piece, trim_colour,
+};
 use crate::parts::bands::Patch;
 use crate::parts::body;
 use crate::parts::mark::{On, mark, rect};
@@ -16,11 +18,12 @@ pub(super) fn tugboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
         sec(0.78, 0.0, 0.104, 0.25, 0.422, 0.822, 0.8),
         sec(1.0, 0.125, 0.208, 0.354, 0.111, 0.333, 0.356),
     ];
-    let mut marked = body::body(b, &hull, paint);
+    let deck = 0.2917;
+    let mut marked = body::body(b, &decked(&hull, deck), paint);
     mark(
         b,
-        On::Top(0.302),
-        0.06,
+        On::Top(deck),
+        0.004,
         &rect([0.189, 0.811], [0.08, 0.87]),
         paint.darker(0.2),
     )
@@ -63,8 +66,8 @@ pub(super) fn tugboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     ));
     built.try_add(budget, towgear);
     let fenders = [
-        (at(b, 0.167, 0.26, 0.15), at(b, 0.167, 0.26, 0.86)),
-        (at(b, 0.833, 0.26, 0.15), at(b, 0.833, 0.26, 0.86)),
+        (at(b, 0.167, 0.3017, 0.15), at(b, 0.167, 0.3017, 0.86)),
+        (at(b, 0.833, 0.3017, 0.15), at(b, 0.833, 0.3017, 0.86)),
     ];
     built.try_add(
         budget,
@@ -82,9 +85,10 @@ pub(super) fn riverboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
         sec(1.0, 0.06, 0.16, 0.30, 0.0, 0.0, 0.0),
     ];
     let trim = trim_colour(p, swatch::NAVY_GREY);
-    let mut marked = body::body(b, &hull, paint);
+    let deck = 0.262;
+    let mut marked = body::body(b, &decked(&hull, deck), paint);
     for (x, z) in [([0.12, 0.88], [0.17, 0.82]), ([0.22, 0.78], [0.82, 0.887])] {
-        mark(b, On::Top(0.25), 0.045, &rect(x, z), trim).lay(&mut marked, &mut Budget(u32::MAX));
+        mark(b, On::Top(deck), 0.004, &rect(x, z), trim).lay(&mut marked, &mut Budget(u32::MAX));
     }
     built.try_add(budget, marked);
     let deck_band = [Patch::new([0.0, 0.3, 1.0, 0.41], trim)];
@@ -92,7 +96,7 @@ pub(super) fn riverboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
         budget,
         painted_box(
             b,
-            [0.14, 0.86, 0.22, 0.50, 0.18, 0.83],
+            [0.14, 0.86, 0.22, 0.508, 0.18, 0.83],
             swatch::WHITE,
             &deck_band,
         ),
@@ -102,20 +106,20 @@ pub(super) fn riverboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
         budget,
         painted_box(
             b,
-            [0.20, 0.80, 0.48, 0.66, 0.26, 0.74],
+            [0.20, 0.80, 0.48, 0.6655, 0.26, 0.74],
             swatch::WHITE,
             &windows,
         ),
     );
     built.try_add(
         budget,
-        box_piece(b, 0.25, 0.75, 0.78, 0.81, 0.34, 0.66, trim),
+        box_piece(b, 0.25, 0.75, 0.784, 0.813, 0.34, 0.66, trim),
     );
     built.try_add(
         budget,
         painted_box(
             b,
-            [0.28, 0.72, 0.66, 0.78, 0.34, 0.66],
+            [0.28, 0.72, 0.66, 0.784, 0.34, 0.66],
             swatch::WHITE,
             &windows,
         ),
@@ -217,11 +221,12 @@ pub(super) fn tanker(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model
         sec(0.84, 0.0, 0.216, 0.486, 0.83, 0.979, 1.0),
         sec(1.0, 0.108, 0.351, 0.649, 0.0, 0.0, 0.0),
     ];
-    let mut marked = body::body(b, &hull, paint);
+    let deck = 0.54;
+    let mut marked = body::body(b, &decked(&hull, deck), paint);
     mark(
         b,
-        On::Top(0.54),
-        0.12,
+        On::Top(deck),
+        0.004,
         // To where the sloped stern and bow rise through the deck's level.
         &rect([0.096, 0.904], [0.06, 0.893]),
         swatch::GREY,
@@ -252,9 +257,9 @@ pub(super) fn tanker(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model
         ),
     );
     let pipes = [
-        (at(b, 0.309, 0.486, 0.26), at(b, 0.309, 0.486, 0.90)),
-        (at(b, 0.5, 0.486, 0.26), at(b, 0.5, 0.486, 0.90)),
-        (at(b, 0.691, 0.486, 0.26), at(b, 0.691, 0.486, 0.90)),
+        (at(b, 0.309, deck, 0.26), at(b, 0.309, deck, 0.90)),
+        (at(b, 0.5, deck, 0.26), at(b, 0.5, deck, 0.90)),
+        (at(b, 0.691, deck, 0.26), at(b, 0.691, deck, 0.90)),
     ];
     built.try_add(
         budget,

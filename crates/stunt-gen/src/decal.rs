@@ -33,6 +33,8 @@ const EXIT_SLACK: f32 = 1e-4;
 pub(crate) struct Decal {
     /// The joint it turns with, as an index into [`Model::joints`].
     pub(crate) joint: Option<usize>,
+    /// Whether it stays joined where it lies over a fold ([`Model::join_decal_folds`]).
+    pub(crate) joins_folds: bool,
 }
 
 /// A base face a ring overlaps: where it is, what it looks like and the fragment.
@@ -139,6 +141,14 @@ impl Model {
         self.lay(budget, frame, reach, ring, colour.0, None, required)
     }
 
+    /// Makes every decal laid so far stand off both faces of a fold it lies over, so it does
+    /// not open a hairline there.
+    pub(crate) fn join_decal_folds(&mut self) {
+        for decal in self.solids.iter_mut().filter_map(|s| s.decal.as_mut()) {
+            decal.joins_folds = true;
+        }
+    }
+
     #[expect(
         clippy::too_many_arguments,
         reason = "one decal's place, colour and whether its face must be there"
@@ -212,7 +222,10 @@ impl Model {
                 face_paint: Vec::new(),
                 look,
                 marks,
-                decal: Some(Decal { joint }),
+                decal: Some(Decal {
+                    joint,
+                    joins_folds: false,
+                }),
             });
         }
         true
@@ -473,8 +486,12 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
     let base = mesh.triangles.len();
     let joints: Vec<MeshJoint> = mesh.joints.clone();
     let mut under = Vec::new();
+    // The decal triangles that stay joined over folds, standing off together at the end.
+    let mut joined = Vec::new();
     // Each base face's direction, found once for all the decals.
     let facing: Vec<[f32; 3]> = mesh.triangles.iter().map(|t| unit(facet(t.0))).collect();
+    // And each one's box.
+    let boxes: Vec<[[f32; 3]; 2]> = mesh.triangles.iter().map(|t| extent(t.0)).collect();
     // The decals that stay still first, then each turning part's together.
     let parts = core::iter::once(None).chain((0..joints.len()).map(Some));
     for part in parts {
@@ -493,7 +510,17 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
                 mesh,
             );
             for triangle in first..mesh.triangles.len() {
-                shade_as_under(mesh, &facing, triangle, shaded.look, &mut under);
+                shade_as_under(mesh, (&facing, &boxes), triangle, shaded.look, &mut under);
+            }
+            if shaded.decal.is_some_and(|d| d.joins_folds) {
+                joined.extend(first..mesh.triangles.len());
+            } else {
+                for triangle in &mut mesh.triangles[first..] {
+                    let normal = unit(facet(triangle.0));
+                    triangle.0 = triangle
+                        .0
+                        .map(|c| [0, 1, 2].map(|a| c[a] + LIFT * normal[a]));
+                }
             }
         }
         if let Some(joint) = part.and_then(|j| joints.get(j))
@@ -507,6 +534,7 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
     }
     // A turning decal's joint turns no base triangle.
     mesh.joints.retain(|j| !j.triangles.is_empty());
+    mitre(&mut mesh.triangles, &joined);
     under.sort_unstable();
     under.dedup();
     mesh.decals = mesh.triangles.len() - base;
@@ -517,7 +545,7 @@ pub(crate) fn emit_decals(mesh: &mut OpenModelMesh, decals: &[ShadedSolid]) {
 /// those in `under`.
 fn shade_as_under(
     mesh: &mut OpenModelMesh,
-    facing: &[[f32; 3]],
+    (facing, boxes): (&[[f32; 3]], &[[[f32; 3]; 2]]),
     at: usize,
     look: Look,
     under: &mut Vec<usize>,
@@ -538,8 +566,17 @@ fn shade_as_under(
     // small mark's area far out.
     let about = |t: [[f32; 3]; 3]| flat(t.map(|p| [0, 1, 2].map(|a| p[a] - corners[0][a])));
     let own = counter_clockwise(&about(corners));
+    let [low, high] = extent(corners);
+    // Wider than the coplanar and area tolerances below, so it drops no face they would keep.
+    let slack = EXIT_SLACK + 1e-3 * size;
     let beneath: Vec<usize> = (0..facing.len())
         .filter(|&i| {
+            // Most faces lie clear of the mark: leave them before any more work.
+            if boxes.get(i).is_some_and(|[l, h]| {
+                (0..3).any(|a| l[a] > high[a] + slack || h[a] < low[a] - slack)
+            }) {
+                return false;
+            }
             let (Some(&(t, _)), Some(&n)) = (mesh.triangles.get(i), facing.get(i)) else {
                 return false;
             };
@@ -586,11 +623,40 @@ fn shade_as_under(
         }
     }
     under.extend(beneath);
-    if let Some(triangle) = mesh.triangles.get_mut(at) {
-        for corner in &mut triangle.0 {
-            *corner = [0, 1, 2].map(|a| corner[a] + LIFT * normal[a]);
-        }
+}
+
+/// Stands each corner of the `joined` decal triangles [`LIFT`] off every joined face that meets
+/// there.
+fn mitre(triangles: &mut [([[f32; 3]; 3], u8)], joined: &[usize]) {
+    let flat: Vec<[[f32; 3]; 3]> = joined.iter().map(|&i| triangles[i].0).collect();
+    let normals: Vec<[f32; 3]> = flat.iter().map(|&t| unit(facet(t))).collect();
+    for (i, &at) in joined.iter().enumerate() {
+        triangles[at].0 = flat[i].map(|corner| {
+            let meets: Vec<[f32; 3]> = (0..flat.len())
+                .filter(|&j| {
+                    dot(normals[j], normals[i]) > FACING
+                        && flat[j]
+                            .iter()
+                            .any(|p| (0..3).all(|a| (p[a] - corner[a]).abs() < COPLANAR))
+                })
+                .map(|j| normals[j])
+                .collect();
+            // Projects onto each face's lifted plane in turn until the corner lies on all.
+            let mut offset = [0.0f32; 3];
+            for _ in 0..32 {
+                for n in &meets {
+                    let short = LIFT - dot(offset, *n);
+                    offset = [0, 1, 2].map(|a| offset[a] + short * n[a]);
+                }
+            }
+            [0, 1, 2].map(|a| corner[a] + offset[a])
+        });
     }
+}
+
+/// The least and greatest corner of the triangle's box.
+fn extent(t: [[f32; 3]; 3]) -> [[f32; 3]; 2] {
+    [f32::min, f32::max].map(|pick| [0, 1, 2].map(|a| pick(pick(t[0][a], t[1][a]), t[2][a])))
 }
 
 /// The axis `n` points most along.
@@ -623,7 +689,8 @@ mod tests {
     use super::*;
     use crate::model::{FitMode, Joint, JointError, Look, Model};
     use crate::parts::wheel::{Wheel, wheel};
-    use crate::solid::{BallTier, ball};
+    use crate::profile::Profile;
+    use crate::solid::{Axis, BallTier, Caps, ball};
     use crate::space::Side;
 
     const RED: [u8; 3] = [200, 0, 0];
@@ -681,6 +748,46 @@ mod tests {
         }
         assert_eq!(mesh.corner_normals[12], [[0.0, 0.0, 1.0]; 3]);
         assert_eq!(mesh.corner_colours[12], [RED; 3]);
+    }
+
+    #[test]
+    fn a_mark_over_a_fold_stays_joined_and_off_both_faces() {
+        // A prism along `z` whose `+x` side folds at `y = 1`, the fold the nearer to the eye.
+        let side = [[0.0, 0.0], [1.0, 0.0], [1.3, 1.0], [1.0, 2.0], [0.0, 2.0]];
+        let profile = Profile::poly(&side).expect("a convex outline");
+        let prism = Solid::extrude(&profile, Axis::Z, -1.0..1.0, Caps::Both).expect("a prism");
+        let mut m = Model::new();
+        m.add(prism, GREY, Look::Flat);
+        let frame = FaceFrame {
+            o: [1.3, 0.0, 1.0],
+            u: [0.0, 0.0, -2.0],
+            v: [0.0, 2.0, 0.0],
+        };
+        assert!(m.try_decal(&mut Budget(100), &frame, 0.4, &square(0.25, 0.75), RED));
+        m.join_decal_folds();
+        let mesh = m.finish_with([1.3, 2.0, 2.0], FitMode::Exact);
+        let fold: Vec<[f32; 3]> = mesh.triangles[mesh.triangles.len() - mesh.decals..]
+            .iter()
+            .flat_map(|(c, _)| *c)
+            .filter(|c| (c[1] - 1.0).abs() < 0.01)
+            .collect();
+        assert!(!fold.is_empty());
+        let across = fold[0][0];
+        for c in &fold {
+            assert!((c[0] - across).abs() < 1e-5, "a gap at the fold: {fold:?}");
+            assert!((c[1] - 1.0).abs() < 1e-5, "a gap at the fold: {fold:?}");
+        }
+        // Each face's normal is (1, ∓0.3) over 1.044, so their shared corner stands 1.044 lifts out.
+        let edge = mesh.triangles[..mesh.triangles.len() - mesh.decals]
+            .iter()
+            .flat_map(|(c, _)| *c)
+            .filter(|c| (c[1] - 1.0).abs() < 1e-5)
+            .map(|c| c[0])
+            .fold(f32::MIN, f32::max);
+        assert!(
+            (across - edge - LIFT * 1.044).abs() < 1e-5,
+            "{across} {edge}"
+        );
     }
 
     #[test]
@@ -744,6 +851,16 @@ mod tests {
     }
 
     #[test]
+    fn a_decal_lists_only_the_faces_under_it_among_those_in_its_plane() {
+        let mut m = cube();
+        m.push(cube().translate([3.0, 0.0, 0.0]));
+        assert!(m.try_decal(&mut Budget(100), &front(), 0.01, &square(0.25, 0.75), RED));
+        let mesh = finish(m);
+        assert_eq!(mesh.under_decals.len(), 2);
+        assert!(mesh.under_decals.iter().all(|&i| i < 12));
+    }
+
+    #[test]
     fn an_earlier_decal_is_not_a_face_and_a_later_one_draws_after_it() {
         let mut m = cube();
         let mut budget = Budget(100);
@@ -760,7 +877,7 @@ mod tests {
         let mut m = cube();
         assert!(m.try_decal(&mut Budget(100), &front(), 0.01, &square(0.25, 0.75), RED));
         let mut pushed = Model::new();
-        pushed.push(m.mirror(crate::solid::Axis::X).yaw_deg(30.0));
+        pushed.push(m.mirror(Axis::X).yaw_deg(30.0));
         let mesh = pushed.finish([4.0, 1.0, 3.0]);
         assert_eq!(mesh.decals, 2);
         assert_eq!(mesh.under_decals.len(), 2);

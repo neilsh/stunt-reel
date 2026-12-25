@@ -96,7 +96,7 @@ fn turned(
 impl Recipe for Animal {
     const NAME: &'static str = "animal";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -125,7 +125,7 @@ impl Recipe for Animal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
+    use crate::testing::{CheckOpts, RowSite, check_rows, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     const HORSE_ROW: &str = r#"{ kind = "horse" }"#;
@@ -147,19 +147,41 @@ mod tests {
 
     #[test]
     fn rows_fill_their_boxes_with_closed_solids() {
-        check_recipe::<Animal>(
+        const HORSE: &[RowSite] = &[([0.24, 1.0, 1.31], (67, 0))];
+        const COW: &[RowSite] = &[([0.3, 0.52, 1.02], (118, 0))];
+        const PIG: &[RowSite] = &[([0.22, 0.42, 0.88], (520, 0))];
+        const GOAT: &[RowSite] = &[
+            ([0.87, 0.75, 0.25], (15, 15)),
+            ([0.87, 0.75, 0.25], (4, 8)),
+            ([0.87, 0.75, 0.25], (4, 7)),
+        ];
+        check_rows::<Animal>(
             &[
-                recipe_case("horse", HORSE_ROW),
-                recipe_case("duck", DUCK_ROW),
-                recipe_case("cow", COW_ROW),
-                recipe_case("pig", PIG_ROW),
-                recipe_case("goat", GOAT_ROW),
-                recipe_case("tan_horse", r#"{ kind = "horse", coat = "tan" }"#),
-                recipe_case("black_horse", r#"{ kind = "horse", coat = "black" }"#),
-                recipe_case("brown_cow", r#"{ kind = "cow", coat = "brown" }"#),
-                recipe_case("brown_pig", r#"{ kind = "pig", coat = "brown" }"#),
+                (recipe_case("horse", HORSE_ROW), HORSE),
+                (
+                    recipe_case("tan_horse", r#"{ kind = "horse", coat = "tan" }"#),
+                    HORSE,
+                ),
+                (
+                    recipe_case("black_horse", r#"{ kind = "horse", coat = "black" }"#),
+                    HORSE,
+                ),
+                (
+                    recipe_case("duck", DUCK_ROW),
+                    &[([0.1, 0.11, 0.2], (56, 0))],
+                ),
+                (recipe_case("cow", COW_ROW), COW),
+                (
+                    recipe_case("brown_cow", r#"{ kind = "cow", coat = "brown" }"#),
+                    COW,
+                ),
+                (recipe_case("pig", PIG_ROW), PIG),
+                (
+                    recipe_case("brown_pig", r#"{ kind = "pig", coat = "brown" }"#),
+                    PIG,
+                ),
+                (recipe_case("goat", GOAT_ROW), GOAT),
             ],
-            &[(67, 0), (56, 0), (15, 15), (520, 0), (118, 0)],
             CheckOpts {
                 fit: Animal::FIT,
                 closed_solids: true,

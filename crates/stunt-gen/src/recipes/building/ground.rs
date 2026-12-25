@@ -39,7 +39,15 @@ pub(super) fn apply(b: &mut BuildingParams, ground: Ground, f: Frame, r: &mut Rn
     if b.masses.len() >= MASSES_MAX {
         return;
     }
-    let lot = place(f, r);
+    let [mut u0, v0, mut u1, v1] = f.uv(place(f, r));
+    while u1 - u0 < 1.0 - 1e-4 && squeezed(&b.masses, f.rect([u0, v0, u1, v1])) {
+        if u1 + STEP <= 1.0 + 1e-4 {
+            u1 = snap(u1 + STEP, 0.0, 1.0);
+        } else {
+            u0 = snap(u0 - STEP, 0.0, 1.0);
+        }
+    }
+    let lot = f.rect([u0, v0, u1, v1]);
     for m in &mut b.masses {
         fit(m, lot);
     }
@@ -83,9 +91,8 @@ pub(super) fn apply(b: &mut BuildingParams, ground: Ground, f: Frame, r: &mut Rn
                     0.0,
                     1.0 - dw,
                 );
-                b.masses.push(ground_mass(
+                b.masses.push(raised_mass(
                     f.rect([du, 0.0, du + dw, v0]),
-                    SLAB + PROUD,
                     pick(r, &[ROAD, ASPHALT]),
                 ));
             }
@@ -100,16 +107,39 @@ pub(super) fn apply(b: &mut BuildingParams, ground: Ground, f: Frame, r: &mut Rn
                 };
                 let pv = grid(r, 0.1, 0.9 - pw);
                 if left.max(right) >= pw + 2.0 * STEP {
-                    b.masses.push(ground_mass(
-                        f.rect([pu, pv, pu + pw, pv + pw]),
-                        SLAB + PROUD,
-                        DIRT,
-                    ));
+                    b.masses
+                        .push(raised_mass(f.rect([pu, pv, pu + pw, pv + pw]), DIRT));
                 }
             }
             _ => {}
         }
     }
+}
+
+/// Whether fitting into `lot` pushes two masses that stand apart into each other, as
+/// [`fit_plan`]'s least width does to a row of houses on a narrow lot.
+fn squeezed(masses: &[Mass], lot: [f32; 4]) -> bool {
+    let meet = |a: [f32; 4], b: [f32; 4]| {
+        a[0].max(b[0]) + 1e-3 < a[2].min(b[2]) && a[1].max(b[1]) + 1e-3 < a[3].min(b[3])
+    };
+    let fitted: Vec<[f32; 4]> = masses
+        .iter()
+        .map(|m| {
+            let mut m = m.clone();
+            fit_plan(&mut m, lot);
+            m.rect
+        })
+        .collect();
+    let mut pairs = masses.iter().zip(fitted);
+    while let Some((a, fitted_a)) = pairs.next() {
+        if pairs
+            .clone()
+            .any(|(b, fitted_b)| meet(fitted_a, fitted_b) && !meet(a.rect, b.rect))
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// The plan rectangle the building stands in: a share of each side, at a corner, an edge or
@@ -151,6 +181,15 @@ pub(super) fn fit_plan(m: &mut Mass, [x0, z0, x1, z1]: [f32; 4]) {
     let (nx0, nx1) = span(a0, a1, x0, x1);
     let (nz0, nz1) = span(b0, b1, z0, z1);
     m.rect = [nx0, nz0, nx1, nz1];
+}
+
+/// A drive or a dirt patch over `rect`, lying on the slab so their sides never share a place.
+fn raised_mass(rect: [f32; 4], colour: Colour) -> Mass {
+    Mass {
+        y0: SLAB,
+        on_slab: true,
+        ..ground_mass(rect, PROUD, colour)
+    }
 }
 
 /// A flat ground mass over `rect`, `h` tall, all in `colour`, with no windows.
@@ -206,13 +245,12 @@ mod tests {
                 assert_eq!(slab.rect, [0.0, 0.0, 1.0, 1.0], "{kind:?} seed {seed}");
                 assert_eq!((slab.y0, slab.h), (0.0, 0.05));
                 for m in &d.masses[1..] {
-                    let proud = m.h <= 0.1 + 1e-4 && m.y0 == 0.0;
                     assert!(
-                        proud || m.y0 >= 0.05 - 1e-4,
+                        m.on_slab || m.y0 >= 0.05 - 1e-4,
                         "{kind:?} seed {seed}: a body below the lawn {m:?}"
                     );
                 }
-                let bodies: Vec<_> = d.masses[1..].iter().filter(|m| m.y0 > 0.0).collect();
+                let bodies: Vec<_> = d.masses[1..].iter().filter(|m| !m.on_slab).collect();
                 let area: f32 = bodies
                     .iter()
                     .map(|m| (m.rect[2] - m.rect[0]) * (m.rect[3] - m.rect[1]))
@@ -221,6 +259,27 @@ mod tests {
                     area < 0.7,
                     "{kind:?} seed {seed}: the building fills the lot"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn a_narrow_lawn_never_pushes_cottages_into_each_other() {
+        for seed in (0..400).chain([0x0685, 0x0686]) {
+            let params = design(&row(Kind::Cottages, vec![Feature::Lawn]), &site(seed));
+            let houses: Vec<[f32; 4]> = params
+                .masses
+                .iter()
+                .skip(1)
+                .filter(|m| !m.on_slab)
+                .map(|m| m.rect)
+                .collect();
+            for (i, a) in houses.iter().enumerate() {
+                for b in houses.iter().skip(i + 1) {
+                    let w = a[2].min(b[2]) - a[0].max(b[0]);
+                    let d = a[3].min(b[3]) - a[1].max(b[1]);
+                    assert!(w < 1e-3 || d < 1e-3, "seed {seed}: {a:?} {b:?}");
+                }
             }
         }
     }

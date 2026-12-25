@@ -3,6 +3,7 @@
 //! a guard hut with a pitched roof on the strip beside the road. Traffic drives through along
 //! `z`; every lane stays open under the gantry.
 
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod, taper_box};
 
@@ -26,27 +27,83 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let my = |v: f32| v / height;
     let mz = |v: f32| v / depth;
 
-    // The asphalt slab: the whole `z` face-to-face, the road's share of `x`, about 0.04 m thick.
+    // The asphalt slab: the whole `z` face-to-face, the road's share of `x`, about 0.04 m thick,
+    // with the dashed white lane lines painted on its top.
+    let mut road = Model::new();
     add_box(
-        m,
-        budget,
+        &mut road,
+        &mut Budget(u32::MAX),
         at(0.0, 0.0, 0.0),
         at(ROAD_END, my(0.04), 1.0),
         swatch::ASPHALT,
     );
+    for fx in [ROAD_END / 3.0, 2.0 * ROAD_END / 3.0] {
+        for fz in [0.16f32, 0.46] {
+            let ring = rect(
+                [fx - mx(0.05), fx + mx(0.05)],
+                [fz - mz(0.62), fz + mz(0.62)],
+            );
+            mark(bounds, On::Top(my(0.04)), 0.002, &ring, swatch::WHITE)
+                .lay(&mut road, &mut Budget(u32::MAX));
+        }
+    }
+    m.try_add(budget, road);
 
     // The sign gantry across the road at the `+z` end: a wide panel from the clearance height
     // to the top of the box on two end posts whose feet are buried in the slab and whose heads
     // end inside the panel.
     let panel_z = 0.955;
     let panel_half = mz(0.035);
+    // The panel with our pictogram painted on both faces: a plain white down-arrow over the
+    // middle lane, its shaft and head arms as flat strips.
+    let mut panel = Model::new();
     add_box(
-        m,
-        budget,
+        &mut panel,
+        &mut Budget(u32::MAX),
         at(0.0, CLEAR, panel_z - panel_half),
         at(ROAD_END, 1.0, panel_z + panel_half),
         swatch::DARK_BLUE,
     );
+    let arrow_x = ROAD_END / 2.0;
+    let share = |fx: f32, metres_y: f32| [fx, my(metres_y)];
+    let apex = share(arrow_x, 1.16);
+    let mut arrow_rings: Vec<Vec<[f32; 2]>> = vec![vec![
+        [arrow_x - mx(0.024), my(1.24)],
+        [arrow_x + mx(0.024), my(1.24)],
+        [arrow_x + mx(0.024), my(1.38)],
+        [arrow_x - mx(0.024), my(1.38)],
+    ]];
+    for sign in [-1.0f32, 1.0] {
+        let from = share(arrow_x + sign * mx(0.55), 1.27);
+        // The arm's half width, square to its run in metres, back in shares.
+        let (dx, dy) = ((apex[0] - from[0]) * width, (apex[1] - from[1]) * height);
+        let len = dx.hypot(dy).max(f32::EPSILON);
+        let (px, py) = (-dy / len * 0.024 / width, dx / len * 0.024 / height);
+        arrow_rings.push(vec![
+            [from[0] + px, from[1] + py],
+            [apex[0] + px, apex[1] + py],
+            [apex[0] - px, apex[1] - py],
+            [from[0] - px, from[1] - py],
+        ]);
+    }
+    // Not required: in a box taller than the row's the metre arrow misses the panel face.
+    for ring in &arrow_rings {
+        for on in [
+            On::Front(panel_z + panel_half),
+            On::Back(panel_z - panel_half),
+        ] {
+            let arrow = mark(bounds, on, 0.001, ring, swatch::WHITE);
+            panel.try_decal_on_any(
+                &mut Budget(u32::MAX),
+                &arrow.frame,
+                arrow.reach,
+                &arrow.ring,
+                swatch::WHITE,
+                false,
+            );
+        }
+    }
+    m.try_add(budget, panel);
     for (fx0, fx1) in [
         (mx(0.02), mx(0.14)),
         (ROAD_END - mx(0.14), ROAD_END - mx(0.02)),
@@ -65,14 +122,35 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // overhanging pitched roof (a triangular prism along `z`, its foot buried in the body top),
     // a door and a window plate facing the road, both buried in its road-side wall.
     let hut = (0.852f32, 0.988f32, 0.16f32, 0.50f32);
-    add_taper(
-        m,
-        budget,
-        at(hut.0, 0.0, hut.2),
-        at(hut.1, my(0.92), hut.3),
-        [0.05, 0.05, 0.03, 0.03],
+    // The hut body with its door and window painted on its road-side wall: the wall leans
+    // back as it rises, so the reach covers the lean over the door and window.
+    let hut_face = hut.0 - mx(0.02);
+    let mut hut_body = Model::new();
+    hut_body.add(
+        taper_box([0.05, 0.05, 0.03, 0.03], true)
+            .fit(at(hut.0, 0.0, hut.2), at(hut.1, my(0.92), hut.3)),
         swatch::WALL,
+        Look::Flat,
     );
+    let door_ring = rect([0.30, 0.38], [my(0.06), my(0.62)]);
+    mark(
+        bounds,
+        On::Left(hut_face),
+        0.009,
+        &door_ring,
+        swatch::DARK_WOOD,
+    )
+    .lay(&mut hut_body, &mut Budget(u32::MAX));
+    let window_ring = rect([0.41, 0.48], [my(0.48), my(0.74)]);
+    mark(
+        bounds,
+        On::Left(hut_face),
+        0.009,
+        &window_ring,
+        swatch::GLASS,
+    )
+    .lay(&mut hut_body, &mut Budget(u32::MAX));
+    m.try_add(budget, hut_body);
     let roof_ring = |fz: f32| {
         vec![
             at(ROAD_END, my(0.88), fz),
@@ -86,45 +164,9 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         &[roof_ring(0.145), roof_ring(0.515)],
         swatch::ROOF_BROWN,
     );
-    let hut_face = hut.0 - mx(0.02);
-    add_box(
-        m,
-        budget,
-        at(hut_face, my(0.06), 0.30),
-        at(hut.0 + mx(0.02), my(0.62), 0.38),
-        swatch::DARK_WOOD,
-    );
-    add_box(
-        m,
-        budget,
-        at(hut_face, my(0.48), 0.41),
-        at(hut.0 + mx(0.02), my(0.74), 0.48),
-        swatch::GLASS,
-    );
-
-    // Dashed white lane lines on the two lane boundaries: low wedge dashes whose feet are
-    // buried in the slab and whose ridges stand proud of it.
-    for fx in [ROAD_END / 3.0, 2.0 * ROAD_END / 3.0] {
-        for fz in [0.16f32, 0.46] {
-            let ring = |z: f32| {
-                vec![
-                    at(fx - mx(0.05), my(0.032), z),
-                    at(fx + mx(0.05), my(0.032), z),
-                    at(fx, my(0.052), z),
-                ]
-            };
-            add_loft(
-                m,
-                budget,
-                &[ring(fz - mz(0.62)), ring(fz + mz(0.62))],
-                swatch::WHITE,
-            );
-        }
-    }
-
     // Two booths on raised kerb islands between the lanes, under the gantry: a blue tapered
-    // body buried in its island, a flat roof slab overhanging it and a dark window band proud
-    // of the walls all round. Each island carries a barrier housing at its far end with a
+    // body buried in its island with a dark window band painted on its walls all round, a flat
+    // roof slab overhanging it. Each island carries a barrier housing at its far end with a
     // short red-and-white arm raised nearly upright over the next lane, its tip well below the
     // gantry panel, so every lane stays open.
     for fx in [ROAD_END / 3.0, 2.0 * ROAD_END / 3.0] {
@@ -136,21 +178,28 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             [0.12, 0.12, 0.05, 0.05],
             swatch::GREY,
         );
+        // The window band painted on each wall of the tapered body: the reach covers the
+        // wall's lean over the band (about 0.023 m on the `x` walls, 0.037 m on the `z` walls).
+        let mut booth = Model::new();
         add_taper(
-            m,
-            budget,
+            &mut booth,
+            &mut Budget(u32::MAX),
             at(fx - mx(0.24), my(0.06), 0.70),
             at(fx + mx(0.24), my(0.80), 0.84),
             [0.06, 0.06, 0.04, 0.04],
             swatch::BLUE,
         );
-        add_box(
-            m,
-            budget,
-            at(fx - mx(0.26), my(0.42), 0.70 - mz(0.02)),
-            at(fx + mx(0.26), my(0.64), 0.84 + mz(0.02)),
-            swatch::GLASS,
-        );
+        let band_x = rect([0.70 - mz(0.02), 0.84 + mz(0.02)], [my(0.42), my(0.64)]);
+        let band_z = rect([fx - mx(0.26), fx + mx(0.26)], [my(0.42), my(0.64)]);
+        for (on, ring, reach) in [
+            (On::Right(fx + mx(0.24)), &band_x, 0.03 / width),
+            (On::Left(fx - mx(0.24)), &band_x, 0.03 / width),
+            (On::Front(0.84), &band_z, 0.045 / depth),
+            (On::Back(0.70), &band_z, 0.045 / depth),
+        ] {
+            mark(bounds, on, reach, ring, swatch::GLASS).lay(&mut booth, &mut Budget(u32::MAX));
+        }
+        m.try_add(budget, booth);
         add_taper(
             m,
             budget,
@@ -206,22 +255,6 @@ pub(super) fn build(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 [0.10, 0.10, 0.04, 0.04],
                 colour,
             );
-        }
-    }
-
-    // Our pictogram on both faces of the panel: a plain white down-arrow over the middle lane,
-    // its shaft and head made of faceted rods half-buried in the panel face.
-    let arrow_x = ROAD_END / 2.0;
-    for side in [-1.0f32, 1.0] {
-        let z = panel_z + side * mz(0.043);
-        let point = |fx: f32, metres_y: f32| at(fx, my(metres_y), z);
-        let apex = point(arrow_x, 1.16);
-        for (from, to) in [
-            (point(arrow_x, 1.38), point(arrow_x, 1.24)),
-            (point(arrow_x - mx(0.55), 1.27), apex),
-            (point(arrow_x + mx(0.55), 1.27), apex),
-        ] {
-            m.try_add_solid(budget, rod(from, to, 0.024, 3), swatch::WHITE, Look::Flat);
         }
     }
 
@@ -293,6 +326,61 @@ mod tests {
             mesh_at(10_000).triangles.len(),
             "every piece is drawn at budget 400"
         );
+    }
+
+    #[test]
+    fn lane_lines_and_booth_windows_are_painted_on_their_faces() {
+        let mesh = mesh_at(400);
+        let x0 = -SIZE[0] / 2.0;
+        let z0 = -SIZE[2] / 2.0;
+        // White lane dashes flat on the slab top (its 0.04 m face, lifted a decal's width).
+        for fx in [ROAD_END / 3.0, 2.0 * ROAD_END / 3.0] {
+            let cx = x0 + fx * SIZE[0];
+            let dashes = mesh
+                .triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.iter().all(|c| *c == swatch::WHITE.0))
+                .filter(|((corners, _), _)| {
+                    corners.iter().all(|p| (p[1] - 0.04).abs() < 0.0035)
+                        && corners.iter().all(|p| (p[0] - cx).abs() < 0.06)
+                })
+                .count();
+            assert!(
+                dashes >= 2,
+                "lane dashes at {fx} painted on the slab top: {dashes}"
+            );
+        }
+        // The glass band on all four walls of each booth, inside the body's nominal faces.
+        let cz = z0 + 0.77 * SIZE[2];
+        let half_depth = 0.07 * SIZE[2];
+        for fx in [ROAD_END / 3.0, 2.0 * ROAD_END / 3.0] {
+            let cx = x0 + fx * SIZE[0];
+            let glass: Vec<[f32; 3]> = mesh
+                .triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.iter().all(|c| *c == swatch::GLASS.0))
+                .flat_map(|((corners, _), _)| *corners)
+                .filter(|p| p[1] > 0.40 && p[1] < 0.66)
+                .filter(|p| (p[0] - cx).abs() < 0.30 && (p[2] - cz).abs() < half_depth + 0.05)
+                .collect();
+            assert!(!glass.is_empty(), "booth glass at {fx}");
+            for p in &glass {
+                assert!(
+                    (p[0] - cx).abs() <= 0.2435 && (p[2] - cz).abs() <= half_depth + 0.0035,
+                    "glass stands proud of the booth body: {p:?}"
+                );
+            }
+            assert!(
+                glass.iter().any(|p| p[0] > cx + 0.18) && glass.iter().any(|p| p[0] < cx - 0.18),
+                "glass on both side walls at {fx}"
+            );
+            assert!(
+                glass.iter().any(|p| p[2] > cz + 0.40) && glass.iter().any(|p| p[2] < cz - 0.40),
+                "glass on both end walls at {fx}"
+            );
+        }
     }
 
     #[test]

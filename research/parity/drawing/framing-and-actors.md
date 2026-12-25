@@ -14,7 +14,7 @@ Method: [`method.md`](../measurement/method.md); score history: journal entries,
 `[Supported Inference]`, 2026-11-02.
 `PLAYONE.EXE` projects with square pixels on the 320 x 200 raster and a focal length of 256 raster pixels at the default lens, so horizontal and vertical focal lengths are equal; the CRT's 1.2x vertical stretch comes after projection.
 We had projected at 4:3 with a 45 degree vertical field of view: 241.4 px vertically and 289.7 px horizontally.
-The vertical field of view is now `2 * atan(100 / 256)` = 42.67 degrees ([`PLAYONE_FOV_Y_DEGREES`](../../../crates/stunt-core/src/contracts/trajectory.rs)) at aspect 320 / 200 ([`MODE13H_PROJECTION_ASPECT`](../../../crates/stunt-render/src/camera.rs)). 256 matches the `x 256` screen slopes `0x22A0`/`0x22A2` ([`lod.md`](../../playone-exe/lod.md)), but the rule itself has not been read from the disassembly.
+The vertical field of view is now `2 * atan(100 / 256)` = 42.67 degrees ([`PLAYONE_FOV_Y_DEGREES`](../../../crates/stunt-core/src/contracts/trajectory.rs)) at aspect 320 / 200 ([`MODE13H_PROJECTION_ASPECT`](../../../crates/stunt-render/src/camera/mod.rs)). 256 matches the `x 256` screen slopes `0x22A0`/`0x22A2` ([`lod.md`](../../playone-exe/lod.md)), but the rule itself has not been read from the disassembly.
 
 * **Horizon probe.**
   The sky/ground boundary was fitted column by column in every scored frame where it is visible: 49 CTRY and 23 INTRO frames.
