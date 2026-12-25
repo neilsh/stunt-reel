@@ -1,5 +1,8 @@
-//! Pole props (#2341): a four-way traffic light, a signal head, a lantern lamp, a guyed spire, a
-//! globe lamp, a windmill, a street lamp, a utility pole, a smokestack and an air-race pylon (#3086).
+//! Pole props (#2341): lamps, signals, masts, posts and other tall thin things.
+//!
+//! The kinds are a four-way traffic light, a signal head, a lantern lamp, a guyed spire, a globe
+//! lamp, a windmill, a street lamp, a utility pole, a smokestack, an air-race pylon (#3086), a
+//! crossbar post and a `z`-arm lamp (#3465).
 //!
 //! Each kind builds in the final box orientation from closed boxes, the shared [`post`] part and,
 //! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's shaft and flag, and
@@ -43,6 +46,10 @@ pub enum Kind {
     Smokestack,
     /// A tapered, banded air-race pylon with a ball, a mast and a swallow-tailed flag (#3086).
     RacePylon,
+    /// A wooden post with a full-width crossbar, knobs at its ends and two braces.
+    Crossbar,
+    /// A street lamp at the high `z` end, its arm and head reaching to the low `z` end.
+    ArmLamp,
 }
 
 /// A feature some pole kinds add.
@@ -116,6 +123,10 @@ const SPIRE_MAST: Colour = swatch::WHITE;
 const SPIRE_BLUE: Colour = Colour::hex(0x28_4a80);
 /// The spire's grey guy lines.
 const SPIRE_GUY: Colour = Colour::rgb(0x40, 0x40, 0x40);
+/// The crossbar post's timber.
+const CROSSBAR_WOOD: Colour = swatch::WOOD;
+/// The crossbar beam's and braces' darker timber.
+const CROSSBAR_DARK: Colour = swatch::DARK_WOOD;
 
 /// The night-lit palette index shared by the globe and street lamp heads.
 const LAMP_INDEX: u8 = 218;
@@ -145,6 +156,8 @@ impl Recipe for Pole {
             Kind::RacePylon => race_pylon(bounds, &mut budget, m),
             Kind::UtilityPole => utility_pole(bounds, &mut budget, m, transformer),
             Kind::Smokestack => smokestack(bounds, &mut budget, m),
+            Kind::Crossbar => crossbar(bounds, &mut budget, m),
+            Kind::ArmLamp => arm_lamp(bounds, &mut budget, m),
         }
     }
 
@@ -899,6 +912,129 @@ fn street_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, child);
 }
 
+/// Builds the crossbar post into `m`: a six-sided post in the middle of the box at full height,
+/// a beam along `x` spanning the whole width just under the top, a knob standing on
+/// each end of the beam, and two diagonal braces from the post up to the beam.
+fn crossbar(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [width, _, length] = bounds.size();
+    let min_side = width.min(length);
+    let [cx, y0, cz] = at(bounds, [0.5, 0.0, 0.5]);
+    let y = |f: f32| at(bounds, [0.5, f, 0.5])[1];
+    m.try_add_solid(
+        budget,
+        hexagon(cx, cz, 0.5 * min_side, y0, y(1.0), 1.0),
+        CROSSBAR_WOOD,
+        Look::Flat,
+    );
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.0, 0.895, 0.15]),
+        at(bounds, [1.0, 0.93, 0.85]),
+        CROSSBAR_DARK,
+    );
+    let knob_half = 0.30 * length;
+    for kx in [bounds.min()[0] + knob_half, bounds.max()[0] - knob_half] {
+        m.try_add_solid(
+            budget,
+            hexagon(kx, cz, knob_half, y(0.93), y(0.98), 1.0),
+            UTILITY_INSULATOR,
+            Look::Flat,
+        );
+    }
+    // The braces start at slightly different heights, so their end rings share no edge.
+    let brace_r = 0.15 * min_side;
+    for (end_x, start_y) in [
+        (at(bounds, [0.22, 0.0, 0.5])[0], 0.54f32),
+        (at(bounds, [0.78, 0.0, 0.5])[0], 0.56),
+    ] {
+        m.try_add_solid(
+            budget,
+            rod([cx, y(start_y), cz], [end_x, y(0.9), cz], brace_r, 6),
+            CROSSBAR_DARK,
+            Look::Flat,
+        );
+    }
+}
+
+/// Builds the arm lamp into `m`: a tapered steel post on a dark foot plate at the high `z` end,
+/// a two-segment arm up-and-over then level along `z`, and a flat night-lit head filling the box
+/// width at the low `z` end.
+fn arm_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [width, height, length] = bounds.size();
+    let min_side = width.min(length);
+    let [px, y0, _] = at(bounds, [0.5, 0.0, 0.5]);
+    let y = |f: f32| at(bounds, [0.5, f, 0.5])[1];
+    let post_half = 0.30 * min_side;
+    let pz = bounds.max()[2] - post_half;
+    let foot_half = 0.40 * min_side;
+    add_box(
+        m,
+        budget,
+        [px - foot_half, y0, pz - foot_half],
+        [px + foot_half, y(0.04), bounds.max()[2]],
+        STREET_BASE,
+    );
+    m.try_add_solid(
+        budget,
+        hexagon(px, pz, post_half, y0, y(0.90), 0.55),
+        STREET_STEEL,
+        Look::Flat,
+    );
+    let start = [px, y(0.88), pz];
+    let bend = at(bounds, [0.5, 0.97, 0.55]);
+    let end = at(bounds, [0.5, 0.97, 0.15]);
+    // One loft through the bend, so the two segments meet without a shared cap edge.
+    let arm_r = 0.015 * height;
+    let arm_points = [start, bend, end];
+    let mut dirs: Vec<[f32; 3]> = arm_points
+        .windows(2)
+        .map(|pair| match pair {
+            [a, b] => [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+            _ => [0.0, 0.0, -1.0],
+        })
+        .collect();
+    match dirs.last().copied() {
+        Some(last) => dirs.push(last),
+        None => dirs.push([0.0, 0.0, -1.0]),
+    }
+    let arm_rings: Vec<Vec<[f32; 3]>> = arm_points
+        .iter()
+        .zip(&dirs)
+        .map(|(p, dir)| {
+            let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
+            let w = [dir[0] / len, dir[1] / len, dir[2] / len];
+            let u_raw = [-w[2], 0.0, w[0]];
+            let ulen = (u_raw[0] * u_raw[0] + u_raw[2] * u_raw[2]).sqrt();
+            let u = [u_raw[0] / ulen, 0.0, u_raw[2] / ulen];
+            let v = [
+                w[1] * u[2] - w[2] * u[1],
+                w[2] * u[0] - w[0] * u[2],
+                w[0] * u[1] - w[1] * u[0],
+            ];
+            (0..6)
+                .map(|k| {
+                    let t = std::f32::consts::TAU * k as f32 / 6.0;
+                    let (sin, cos) = t.sin_cos();
+                    [
+                        p[0] + arm_r * (cos * u[0] + sin * v[0]),
+                        p[1] + arm_r * (cos * u[1] + sin * v[1]),
+                        p[2] + arm_r * (cos * u[2] + sin * v[2]),
+                    ]
+                })
+                .collect()
+        })
+        .collect();
+    add_loft(m, budget, &arm_rings, STREET_STEEL);
+    if let Ok(head_box) = Box3::try_new(at(bounds, [0.0, 0.93, 0.0]), at(bounds, [1.0, 1.0, 0.30]))
+    {
+        let mut child = Model::new();
+        child.add(Solid::box_(head_box), STREET_HEAD, Look::NightLit);
+        child.lamp(at(bounds, [0.5, 0.965, 0.15]), LAMP_INDEX);
+        m.try_add(budget, child);
+    }
+}
+
 /// Builds the utility pole into `m`, with its transformer when `transformer`.
 fn utility_pole(bounds: Box3, budget: &mut Budget, m: &mut Model, transformer: bool) {
     let [width, height, length] = bounds.size();
@@ -997,6 +1133,8 @@ mod tests {
     const SIGNAL_HEAD_ROW: &str = r#"{ kind = "signal_head" }"#;
     const LANTERN_LAMP_ROW: &str = r#"{ kind = "lantern_lamp" }"#;
     const SPIRE_ROW: &str = r#"{ kind = "spire", features = ["guys"] }"#;
+    const CROSSBAR_ROW: &str = r#"{ kind = "crossbar" }"#;
+    const ARM_LAMP_ROW: &str = r#"{ kind = "arm_lamp" }"#;
 
     fn site(size: [f32; 3], budget: u32) -> Site {
         Site {
@@ -1034,6 +1172,8 @@ mod tests {
             recipe_case("lantern-lamp", LANTERN_LAMP_ROW),
             recipe_case("spire", SPIRE_ROW),
             recipe_case("race-pylon", r#"{ kind = "race_pylon" }"#),
+            recipe_case("crossbar", CROSSBAR_ROW),
+            recipe_case("arm-lamp", ARM_LAMP_ROW),
         ];
         check_recipe::<Pole>(
             &cases,
@@ -1061,7 +1201,7 @@ mod tests {
     fn the_smokestack_row_fills_its_box() {
         check_recipe::<Pole>(
             &[recipe_case("smokestack", r#"{ kind = "smokestack" }"#)],
-            &[(84, 0)],
+            &[(6, 0), (26, 0), (54, 8), (84, 0)],
             CheckOpts {
                 fit: Pole::FIT,
                 closed_solids: false,
@@ -1482,6 +1622,51 @@ mod tests {
         for &(y, reach) in &levels {
             let want = 0.5 * size[0] * (1.0 - 0.6 * y / shaft_top);
             assert!((reach - want).abs() < 0.005, "at {y}: {reach}, not {want}");
+        }
+    }
+
+    /// The arm lamp's head hangs at the low `z` end, its post stands at the high `z` end, and
+    /// it has exactly one lamp.
+    #[test]
+    fn the_arm_lamp_post_and_head_are_at_opposite_ends() {
+        let size = [0.2f32, 3.06, 0.95];
+        let mesh = build_row(Pole::NAME, toml_row(ARM_LAMP_ROW), &site(size, 200))
+            .expect("arm lamp builds");
+        assert_eq!(mesh.lamps.len(), 1, "one lamp");
+        assert_eq!(mesh.lamps[0].1, LAMP_INDEX, "lamp palette index");
+        let head = corners_in(&mesh, STREET_HEAD);
+        assert!(!head.is_empty(), "a head");
+        assert!(head.iter().all(|p| p[2] < 0.0), "head at low z: {head:?}");
+        let post_low = corners_in(&mesh, STREET_STEEL)
+            .into_iter()
+            .filter(|p| p[1] < 0.5 * size[1])
+            .collect::<Vec<_>>();
+        assert!(!post_low.is_empty(), "a post");
+        assert!(
+            post_low.iter().all(|p| p[2] > 0.3),
+            "post at high z: {post_low:?}"
+        );
+    }
+
+    /// The new kinds lose nothing at a budget of 200: the mesh is the mesh at 100000.
+    #[test]
+    fn the_new_pole_kinds_fit_200_triangles() {
+        for (row, size) in [
+            (CROSSBAR_ROW, [2.6f32, 4.5, 0.32]),
+            (CROSSBAR_ROW, [2.25, 4.5, 0.1]),
+            (ARM_LAMP_ROW, [0.2, 3.06, 0.95]),
+            (ARM_LAMP_ROW, [0.1, 3.0, 1.0]),
+        ] {
+            let at_200 =
+                build_row(Pole::NAME, toml_row(row), &site(size, 200)).expect("new kind builds");
+            assert!(
+                at_200.triangles.len() <= 200,
+                "{row} {size:?}: {} triangles over 200",
+                at_200.triangles.len()
+            );
+            let at_full = build_row(Pole::NAME, toml_row(row), &site(size, 100_000))
+                .expect("new kind builds");
+            assert_eq!(at_200, at_full, "{row} {size:?}: budget dropped pieces");
         }
     }
 }

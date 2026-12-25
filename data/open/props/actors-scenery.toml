@@ -9,7 +9,6 @@ solid = true
 [[prop]]
 id = 0x0250
 solid = true
-generator = "scenery:bridge:ramps"
 
 [[prop]]
 id = 0x0295
@@ -26,22 +25,18 @@ solid = true
 [[prop]]
 id = 0x02A2
 solid = true
-generator = "scenery:spikes:0"
 
 [[prop]]
 id = 0x02A3
 solid = true
-generator = "scenery:spikes:1"
 
 [[prop]]
 id = 0x02A4
 solid = true
-generator = "scenery:spikes:2"
 
 [[prop]]
 id = 0x02A8
 solid = true
-generator = "scenery:canopy:octagon"
 
 [[prop]]
 id = 0x02B8
@@ -65,12 +60,10 @@ generator = "scenery:plant:flat:1"
 [[prop]]
 id = 0x0319
 solid = true
-generator = "scenery:lot:lights"
 
 [[prop]]
 id = 0x031A
 solid = true
-generator = "scenery:lot:lights"
 
 [[prop]]
 id = 0x0355
@@ -80,7 +73,6 @@ generator = "scenery:slab:slant"
 [[prop]]
 id = 0x035D
 solid = true
-generator = "scenery:legs:four"
 
 [[prop]]
 id = 0x036F
@@ -103,7 +95,6 @@ generator = "scenery:camo:khaki"
 [[prop]]
 id = 0x03D0
 solid = true
-generator = "scenery:truss:twin:z"
 
 [[prop]]
 id = 0x03DF
@@ -133,7 +124,6 @@ solid = true
 [[prop]]
 id = 0x0464
 solid = true
-generator = "scenery:rubble:olive:t"
 
 [[prop]]
 id = 0x0478
@@ -148,32 +138,26 @@ generator = "scenery:yard:lines"
 [[prop]]
 id = 0x0516
 solid = true
-generator = "scenery:blocks:pair"
 
 [[prop]]
 id = 0x0517
 solid = true
-generator = "scenery:blocks:pair"
 
 [[prop]]
 id = 0x0518
 solid = true
-generator = "scenery:blocks:pair"
 
 [[prop]]
 id = 0x053E
 solid = true
-generator = "scenery:roundabout"
 
 [[prop]]
 id = 0x0541
 solid = true
-generator = "scenery:roundabout"
 
 [[prop]]
 id = 0x0542
 solid = true
-generator = "scenery:roundabout"
 
 [[prop]]
 id = 0x0543
@@ -182,32 +166,26 @@ solid = true
 [[prop]]
 id = 0x054A
 solid = true
-generator = "scenery:roads:pair"
 
 [[prop]]
 id = 0x0557
 solid = true
-generator = "scenery:roads:bend"
 
 [[prop]]
 id = 0x0558
 solid = true
-generator = "scenery:roads:bend"
 
 [[prop]]
 id = 0x0559
 solid = true
-generator = "scenery:roads:bend"
 
 [[prop]]
 id = 0x055E
 solid = true
-generator = "scenery:road:kink"
 
 [[prop]]
 id = 0x056B
 solid = true
-generator = "scenery:road:diagonal"
 
 [[prop]]
 id = 0x057C
@@ -235,30 +213,24 @@ solid = true
 [[prop]]
 id = 0x05C9
 solid = true
-generator = "scenery:sign:board:green:z"
 
 [[prop]]
 id = 0x05CA
 solid = true
-generator = "scenery:sign:board:sage:z"
 
 [[prop]]
 id = 0x05CE
-generator = "scenery:line:water:2"
 
 [[prop]]
 id = 0x05D0
-generator = "scenery:line:water:1"
 
 [[prop]]
 id = 0x05D2
 solid = true
-generator = "scenery:line:water:1"
 
 [[prop]]
 id = 0x05D4
 solid = true
-generator = "scenery:line:water:2"
 
 [[prop]]
 id = 0x05F9
@@ -278,20 +250,16 @@ solid = true
 
 [[prop]]
 id = 0x0648
-generator = "scenery:post:crossbar"
 
 [[prop]]
 id = 0x0658
-generator = "scenery:lamp:street:z"
 
 [[prop]]
 id = 0x065A
-generator = "scenery:lamp:street:z:t"
 
 [[prop]]
 id = 0x065D
 solid = true
-generator = "scenery:posts:wire"
 
 [[prop]]
 id = 0x0660
@@ -308,7 +276,6 @@ solid = true
 [[prop]]
 id = 0x0668
 solid = true
-generator = "scenery:tank:round"
 
 [[prop]]
 id = 0x06B8
@@ -368,4 +335,3 @@ id = 0x07D0
 [[prop]]
 id = 0x3F4F
 solid = true
-generator = "scenery:fountain:tiers"

@@ -32,7 +32,6 @@ max = [0.2, 0.2, 0.2]
 id = 0x010F
 min = [-0.5, 0.0, -0.5]
 max = [0.6, 0.2, 0.5]
-generator = "fried_egg"
 
 [[prop]]
 id = 0x020E
@@ -156,7 +155,6 @@ id = 0x0290
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 12.8, 0.0]
 solid = true
-generator = "arch"
 
 [[prop]]
 id = 0x02C7
@@ -248,8 +246,6 @@ generator = "town_block:6"
 [[prop]]
 id = 0x032E
 solid = true
-generator = "arch:tan"
-yaw = 1
 
 [[prop]]
 id = 0x0351
@@ -321,18 +317,15 @@ solid = true
 id = 0x040C
 min = [-0.62, 0.0, -0.25]
 max = [0.25, 0.75, 0.0]
-generator = "animal:small:white"
 
 [[prop]]
 id = 0x040D
 min = [-0.62, 0.0, -0.25]
 max = [0.25, 0.75, 0.0]
-generator = "animal:small:white"
 
 [[prop]]
 id = 0x0410
 solid = true
-generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x0415
@@ -490,14 +483,12 @@ solid = true
 id = 0x05A8
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
-generator = "transformer"
 
 [[prop]]
 id = 0x05A9
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
 solid = true
-generator = "transformer"
 
 [[prop]]
 id = 0x05C4
@@ -784,237 +775,190 @@ solid = true
 [[prop]]
 id = 0x3A4C
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A4D
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A4E
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A4F
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A50
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A51
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A52
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A53
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A54
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A55
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A56
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A57
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A58
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A59
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A5A
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A5B
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A5C
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A5D
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A5E
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A5F
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A60
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A61
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A62
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A63
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A64
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A65
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A66
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A67
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A68
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A69
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A6A
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A6B
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A6C
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A6D
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A6E
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A6F
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A70
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A71
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A72
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A73
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A74
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A75
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A76
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A77
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A78
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A79
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3A7A
 solid = true
-generator = "sphere"
 
 [[prop]]
 id = 0x3B02
@@ -1049,7 +993,6 @@ generator = "plant:sapling"
 
 [[prop]]
 id = 0x3B09
-generator = "animal:small:brown"
 
 [[prop]]
 id = 0x3B0A
@@ -1083,11 +1026,9 @@ id = 0x3B10
 
 [[prop]]
 id = 0x3B11
-generator = "animal:large:tan"
 
 [[prop]]
 id = 0x3B12
-generator = "animal:large:black"
 
 [[prop]]
 id = 0x3B14
@@ -1096,11 +1037,9 @@ generator = "person:arms_out:red"
 
 [[prop]]
 id = 0x3B15
-generator = "animal:low:tan"
 
 [[prop]]
 id = 0x3B16
-generator = "animal:low:tan"
 
 [[prop]]
 id = 0x3B18
@@ -1155,7 +1094,6 @@ generator = "person:camera:black"
 
 [[prop]]
 id = 0x3B22
-generator = "animal:small:grey"
 
 [[prop]]
 id = 0x3B23
@@ -1206,7 +1144,6 @@ generator = "tile:towel:quarters"
 [[prop]]
 id = 0x3F0C
 solid = true
-generator = "bench:wood"
 
 [[prop]]
 id = 0x3F0E
@@ -1216,27 +1153,22 @@ generator = "tent:camo"
 [[prop]]
 id = 0x3F0F
 pass_through = true
-generator = "cloud:bank"
 
 [[prop]]
 id = 0x3F10
 pass_through = true
-generator = "cloud:bank"
 
 [[prop]]
 id = 0x3F11
 pass_through = true
-generator = "cloud:bank"
 
 [[prop]]
 id = 0x3F12
 pass_through = true
-generator = "cloud:bank"
 
 [[prop]]
 id = 0x3F13
 pass_through = true
-generator = "cloud:bank"
 
 [[prop]]
 id = 0x3F15
@@ -1297,7 +1229,6 @@ generator = "hedge:maze"
 [[prop]]
 id = 0x3F31
 solid = true
-generator = "animal:bird:grey:z:t"
 
 [[prop]]
 id = 0x3F37
@@ -1306,7 +1237,6 @@ solid = true
 [[prop]]
 id = 0x3F42
 pass_through = true
-generator = "swing:set"
 
 [[prop]]
 id = 0x3F4A
@@ -1339,7 +1269,6 @@ solid = true
 [[prop]]
 id = 0x400E
 solid = true
-generator = "landmark:pagoda"
 
 [[prop]]
 id = 0x4015
@@ -1404,7 +1333,6 @@ solid = true
 [[prop]]
 id = 0x4031
 solid = true
-generator = "ferris_wheel"
 
 [[prop]]
 id = 0x4036
@@ -1422,17 +1350,14 @@ solid = true
 [[prop]]
 id = 0x404D
 solid = true
-generator = "landmark:observatory"
 
 [[prop]]
 id = 0x404E
 solid = true
-generator = "landmark:tower:dome"
 
 [[prop]]
 id = 0x404F
 solid = true
-generator = "seesaw"
 
 [[prop]]
 id = 0x4050
@@ -1522,6 +1447,10 @@ id = 0x407D
 solid = true
 
 [[prop]]
+id = 0x407E
+solid = true
+
+[[prop]]
 id = 0x4080
 solid = true
 
@@ -1552,12 +1481,10 @@ solid = true
 [[prop]]
 id = 0x4092
 solid = true
-generator = "crane:tower"
 
 [[prop]]
 id = 0x4099
 solid = true
-generator = "mast:radio"
 
 [[prop]]
 id = 0x4160

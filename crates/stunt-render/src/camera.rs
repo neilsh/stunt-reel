@@ -11,8 +11,8 @@ use std::mem::offset_of;
 use glam::{DMat4, DVec3, Mat4, Vec3, camera::rh};
 use stunt_core::contracts::trajectory::{CameraTransform, PLAYONE_FOV_Y_DEGREES};
 use stunt_core::contracts::{
-    Activation, DrawWords, GroundKind, MATERIAL_SLOTS, MaterialTable, RegisterTape, Sheen,
-    WindowMode,
+    Activation, DrawWords, GroundKind, MATERIAL_SLOTS, MaterialTable, PaletteControls,
+    RegisterTape, Sheen, WindowMode,
 };
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
@@ -92,7 +92,8 @@ pub struct ModernUniform {
     /// them; then the view's width in raster columns, `320 * widen`
     /// ([`CameraController::widen`]), which the parity look leaves 0 for 320; then 1 when an
     /// `OP_DOT` is drawn as a glowing lamp, as the modern look alone draws it, and 0 when it is
-    /// the one pixel `PLAYONE` plots; then padding.
+    /// the one pixel `PLAYONE` plots; then how far in metres a surface occludes another's sky
+    /// (`--ambient-occlusion`), 0 when off.
     pub raster: [f32; 4],
     /// The sun shadow maps' matrices (`--sun-shadows`), near to far: eye-relative
     /// position to each map's clip space, columns, orthographic along the sun, its texels
@@ -119,6 +120,9 @@ pub struct ModernUniform {
     /// sun sets at night; `tod[2]` the horizon's warm colour toward the sun, then its strength;
     /// `tod[3]` the sky fill's colour multiplier, then the lamps' strength (below 1 is 1).
     pub tod: [[f32; 4]; 4],
+    /// The film's fades ([`PaletteControls::film_tone`]): scene brightness, plain brightness,
+    /// saturation, then the plain brightness as linear light; all 1 changes nothing.
+    pub film: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
@@ -175,6 +179,18 @@ fn night_lights(variable_13: u16) -> f32 {
     )]
     let t = (night_term(variable_13) as f32 / ModernUniform::NIGHT_WINDOWS_FROM as f32).min(1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+/// The sRGB level `v`, `0.0..=1.0`, as linear light; 1 stays exactly 1, so a film at full
+/// brightness leaves a material's light as it came.
+fn linear_light(v: f32) -> f32 {
+    if v >= 1.0 {
+        1.0
+    } else if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 impl ModernUniform {
@@ -287,6 +303,7 @@ impl ModernUniform {
                 Self::CLOUD_SHADOW,
             ],
             tod: [[0.0; 4]; 4],
+            film: [1.0; 4],
             view: [0.0; 4],
         }
     }
@@ -323,6 +340,8 @@ impl ModernUniform {
         self.with_sun_preset(effects.sun)
     }
 
+    /// How far, in metres, a surface occludes another's sky (`modern.raster.w`).
+    pub const OCCLUSION_RADIUS: f32 = 3.0;
     /// The elevation in degrees of the [`SunPreset::Dawn`] and [`SunPreset::Dusk`] sun.
     pub const PRESET_SUN_ELEVATION_DEGREES: f32 = 10.0;
     /// The strength of the dawn and dusk sun, in place of [`SUN`](Self::SUN).
@@ -629,8 +648,9 @@ pub struct CameraUniform {
     /// The lens zoom over `PLAYONE`'s default lens: the factor a disc's rim vertex
     /// (`SodVertex::flags` bit 6) has its depth offset from the disc's centre scaled by.
     pub disc_depth_scale: f32,
-    /// Alignment padding to the 16-byte uniform stride.
-    pub _pad1: f32,
+    /// The eye-relative height of the ground plane (world height 0), which painted actors
+    /// are not hidden by (`mode13h.wgsl` `painted_depth`).
+    pub ground_y: f32,
     /// The sky band walk's step in columns a row (`sky.rs` `SkyWalk::step`): its integer part
     /// and its 16-bit fraction.
     pub sky_step: [u32; 2],
@@ -692,7 +712,7 @@ impl Default for CameraUniform {
             rotation_proj: Mat4::IDENTITY.to_cols_array(),
             line_half_ndc: line_half_ndc(1.0, 1.0),
             disc_depth_scale: 1.0,
-            _pad1: 0.0,
+            ground_y: 0.0,
             sky_step: [0; 2],
             sky_edge_count: 0,
             sky_flags: 0,
@@ -1222,7 +1242,7 @@ impl CameraController {
             rotation_proj: rotation_proj.to_cols_array(),
             line_half_ndc: line_half_ndc(self.projection_y_scale, self.widen),
             disc_depth_scale: self.disc_depth_scale(),
-            _pad1: 0.0,
+            ground_y: -self.eye_position().y,
             sky_step: [sky.walk.step >> 16, sky.walk.step & 0xFFFF],
             sky_edge_count: sky.edge_count,
             sky_flags,
@@ -1313,11 +1333,21 @@ pub(crate) struct CameraGpuResources {
     /// The finish the modern look applies; both off for any other look.
     effects: ModernEffects,
     /// Bind group layout for `@group(0) @binding(0)` and `@binding(1)`, the sun shadow map
-    /// and its comparison sampler at `@binding(2)` and `@binding(3)`, and the materials at
-    /// `@binding(5)`.
+    /// and its comparison sampler at `@binding(2)` and `@binding(3)`, the materials at
+    /// `@binding(5)`, and the occlusion views at `@binding(6)` to `@binding(8)`.
     pub(crate) bind_group_layout: wgpu::BindGroupLayout,
-    /// Bind group containing the buffer.
+    /// The main pass's bind group, naming [`Self::occlusion`]'s views when there are any.
     pub(crate) bind_group: wgpu::BindGroup,
+    /// [`Self::bind_group`] with the occlusion stand-ins, for the pass that draws the depth and
+    /// normals the occlusion is found from.
+    pub(crate) bare_bind_group: wgpu::BindGroup,
+    map_view: wgpu::TextureView,
+    sampler: wgpu::Sampler,
+    no_occlusion: [wgpu::TextureView; 3],
+    /// The view's occlusion targets, made at its first occluded frame.
+    pub(crate) occlusion: Option<crate::renderer::OcclusionTargets>,
+    /// [`Self::occluding`].
+    occluding: std::cell::Cell<bool>,
     /// The sun shadow maps when the modern look has `--sun-shadows` ([`ModernEffects::sun_shadows`]).
     pub(crate) sun: Option<SunMap>,
     /// [`Self::night_share`].
@@ -1370,12 +1400,57 @@ impl SunMap {
     }
 }
 
+/// What a camera bind group names besides the occlusion views.
+struct CameraBindings<'a> {
+    layout: &'a wgpu::BindGroupLayout,
+    buffer: &'a wgpu::Buffer,
+    modern_buffer: &'a wgpu::Buffer,
+    map_view: &'a wgpu::TextureView,
+    sampler: &'a wgpu::Sampler,
+    materials: &'a wgpu::Buffer,
+}
+
+impl CameraBindings<'_> {
+    fn bind(
+        &self,
+        device: &wgpu::Device,
+        [open, depth, normal]: [&wgpu::TextureView; 3],
+    ) -> wgpu::BindGroup {
+        let view = wgpu::BindingResource::TextureView;
+        let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("stunt_camera_bind_group"),
+            layout: self.layout,
+            entries: &[
+                entry(0, self.buffer.as_entire_binding()),
+                entry(1, self.modern_buffer.as_entire_binding()),
+                entry(2, view(self.map_view)),
+                entry(3, wgpu::BindingResource::Sampler(self.sampler)),
+                entry(5, self.materials.as_entire_binding()),
+                entry(6, view(open)),
+                entry(7, view(depth)),
+                entry(8, view(normal)),
+            ],
+        })
+    }
+}
+
 /// The sun shadow map's format.
 pub(crate) const SUN_MAP_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 impl CameraGpuResources {
     /// Creates the bind group layout for `@group(0) @binding(0) var<uniform> camera: CameraUniform;`.
     pub(crate) fn create_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+        let texture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type,
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
         let [camera, modern] = [0, 1].map(|binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
@@ -1420,8 +1495,41 @@ impl CameraGpuResources {
                     },
                     count: None,
                 },
+                // Ambient occlusion (`--ambient-occlusion`, `renderer::occlusion`): the openness
+                // the main pass looks up, and the depth and facet normals it was found from.
+                texture(6, wgpu::TextureSampleType::Float { filterable: false }),
+                texture(7, wgpu::TextureSampleType::Depth),
+                texture(8, wgpu::TextureSampleType::Float { filterable: false }),
             ],
         })
+    }
+
+    /// A camera bind group naming `occlusion`'s openness, depth and normal views.
+    pub(crate) fn occlusion_bind_group(
+        &self,
+        device: &wgpu::Device,
+        occlusion: [&wgpu::TextureView; 3],
+    ) -> wgpu::BindGroup {
+        CameraBindings {
+            layout: &self.bind_group_layout,
+            buffer: &self.buffer,
+            modern_buffer: &self.modern_buffer,
+            map_view: &self.map_view,
+            sampler: &self.sampler,
+            materials: &self.materials,
+        }
+        .bind(device, occlusion)
+    }
+
+    /// The openness, depth and normal stand-ins: one texel each.
+    pub(crate) fn no_occlusion(&self) -> [&wgpu::TextureView; 3] {
+        self.no_occlusion.each_ref()
+    }
+
+    /// Whether the last [`Self::upload_look`] left the frame to take ambient occlusion: the
+    /// modern look with [`ModernEffects::ambient_occlusion`] through a perspective lens.
+    pub(crate) fn occluding(&self) -> bool {
+        self.occluding.get()
     }
 
     /// The look the renderer draws in.
@@ -1502,32 +1610,16 @@ impl CameraGpuResources {
             ..Default::default()
         });
 
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("stunt_camera_bind_group"),
+        let no_occlusion = crate::renderer::occlusion_views(device, [1, 1]);
+        let bind_group = CameraBindings {
             layout: &bind_group_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: modern_buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&map_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: materials.as_entire_binding(),
-                },
-            ],
-        });
+            buffer: &buffer,
+            modern_buffer: &modern_buffer,
+            map_view: &map_view,
+            sampler: &sampler,
+            materials: &materials,
+        }
+        .bind(device, no_occlusion.each_ref());
         let sun = shadows.map(|shadows| {
             let layout = SunMap::create_layout(device);
             let buffers = [(); SUN_CASCADES].map(|()| {
@@ -1574,7 +1666,13 @@ impl CameraGpuResources {
             look,
             effects,
             bind_group_layout,
-            bind_group,
+            bind_group: bind_group.clone(),
+            bare_bind_group: bind_group,
+            map_view,
+            sampler,
+            no_occlusion,
+            occlusion: None,
+            occluding: std::cell::Cell::new(false),
             sun,
             night_share: std::cell::Cell::new(0.0),
         }
@@ -1591,22 +1689,31 @@ impl CameraGpuResources {
     }
 
     /// Uploads the modern look's sun, sky and effects for a frame at film tick `tick` whose
-    /// variable 13 is `variable_13`, seen by `controller`, all but the view rectangle
+    /// film variables 13 to 15 are `film`, seen by `controller`, all but the view rectangle
     /// ([`Self::upload_view`]), with `sprite_lights` in the modern look alone; the parity look
     /// writes nothing.
     pub(crate) fn upload_look(
         &self,
         queue: &wgpu::Queue,
-        variable_13: u16,
+        film: PaletteControls,
         tick: f32,
         controller: &CameraController,
         sprite_lights: &SpriteLights,
     ) {
         if self.look != Look::Mode13h {
-            let mut uniform = ModernUniform::for_view(variable_13, controller, self.effects, tick);
+            let mut uniform = ModernUniform::for_view(film.sky, controller, self.effects, tick);
+            let occluding = self.look == Look::Modern
+                && self.effects.ambient_occlusion
+                && matches!(controller.projection, Projection::Perspective);
+            self.occluding.set(occluding);
             if self.look == Look::Modern {
+                if occluding {
+                    uniform.raster[3] = ModernUniform::OCCLUSION_RADIUS;
+                }
                 uniform.raster[2] = 1.0;
                 uniform.sprite_lights = *sprite_lights;
+                let [scene, plain, saturation] = film.film_tone();
+                uniform.film = [scene, plain, saturation, linear_light(plain)];
             }
             self.night_share.set(uniform.fill[3]);
             if let Some(sun) = &self.sun {
@@ -2299,7 +2406,7 @@ mod tests {
 
     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-seven
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-eight
     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
     #[test]
     fn only_the_viewer_looks_draw_unsnapped() {
@@ -2312,8 +2419,8 @@ mod tests {
         );
         assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
-        assert_eq!(offset_of!(ModernUniform, view), 47 * 16);
-        assert_eq!(size_of::<ModernUniform>(), 48 * 16);
+        assert_eq!(offset_of!(ModernUniform, view), 48 * 16);
+        assert_eq!(size_of::<ModernUniform>(), 49 * 16);
     }
 
     /// The layout `mode13h.wgsl` declares: 1,472 bytes, with each member at the offset its
@@ -2326,7 +2433,7 @@ mod tests {
         assert_eq!(std::mem::offset_of!(CameraUniform, rotation_proj), 0);
         assert_eq!(std::mem::offset_of!(CameraUniform, line_half_ndc), 64);
         assert_eq!(std::mem::offset_of!(CameraUniform, disc_depth_scale), 72);
-        assert_eq!(std::mem::offset_of!(CameraUniform, _pad1), 76);
+        assert_eq!(std::mem::offset_of!(CameraUniform, ground_y), 76);
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_step), 80);
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_edge_count), 88);
         assert_eq!(std::mem::offset_of!(CameraUniform, sky_flags), 92);

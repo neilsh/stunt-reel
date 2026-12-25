@@ -10,7 +10,6 @@ use super::{OpenModelMesh, Paint, mark_paving, tri};
 
 mod air;
 mod airfield;
-mod curve;
 mod runway_glyphs;
 
 #[cfg(test)]
@@ -21,86 +20,10 @@ pub(super) const FLAT: &[&str] = &[
     "flat:fill:moss",
     "flat:apron:stands:48x80:2",
     "flat:apron:tiedown:64x44:5",
-    "flat:link:taxiway:132-168:24-60",
-    "flat:link:taxiway:180-216:72-108",
-    "flat:link:taxiway:120-156:36-72",
-    "flat:link:taxiway:84-120:168-204",
     "flat:spur:24x128:35-:none:grey@160-320",
     "flat:spur:24x128:20+:none:grey@118-272",
     "flat:windsock:12x16",
-    "flat:cut:field:0:50x50:0:100",
-    "flat:cut:dark:0:100x50:50:0",
-    "flat:cut:earth:0:50x100:0:50x100",
-    "flat:cut:earth:50x100:0:50x100:0",
-    "flat:cut:khaki:0:0:0:50x100",
     "flat:disc:moss",
-    "flat:tile:field:water@96-156:sand@84-96+156-180:j61",
-    "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62",
-    "flat:tile:field:water@84-156:sand@72-84+156-180:j63",
-    "flat:tile:field:water@96-168:sand@72-96+168-180:j64",
-    "flat:tile:field:water@72-156:sand@60-72+156-168:j65",
-    "flat:tile:field:water@96-168:sand@84-96+168-180:j66",
-    "flat:tile:water:field@0-72:sand@72-84+180-192:j67",
-    "flat:tile:water:field@180-252:sand@60-72+168-180:j68",
-    "flat:tile:water:field@180-252:sand@60-72+168-180:j69",
-    "flat:tile:field:water@84-180:j70",
-    "flat:tile:field:water@84-174:j71",
-    "flat:tile:field:water@78-174:j72",
-    "flat:tile:field:water@90-168:j73",
-    "flat:tile:water:field@48-144:j5",
-    "flat:tile:water:field@24-96:j6",
-    "flat:tile:water:field@48-144:j7",
-    "flat:tile:field:water@145-234:j9",
-    "flat:tile:water:field@24-96:olive@12-24:j10",
-    "flat:tile:water:field@24-72:j11",
-    "flat:tile:none:water@16-80+144-144",
-    "flat:tile:khaki:sand@84-120:beige@72-84:j52",
-    "flat:tile:none:dark@18-42+60-72+120-132+168-180:j88",
-    "flat:tile:none:dark@0-36+84-114+168-180:j89",
-    "flat:tile:water:field@24-48+126-132:j27",
-    "flat:tile:field:water@180-198+108-180:j31",
-    "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
-    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/dashed:olive@22-26+118-122:grey@26-44+102-118/dashed:moss@44-50+100-102",
-    "flat:tile:none:grey@3-21+123-139/dashed:olive@21-27+117-123:grey@27-45+101-117/dashed:moss@192-195:moss@45-48",
-    "flat:tile:none:grey@57-70+170-188/dashed:olive@70-74+166-170:grey@74-87+148-166/dashed:moss@188-192:moss@144-148",
-    "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
-    "flat:tile:none:grey@53-70+171-192/dashed:olive@70-74+165-171:grey@74-91+144-165/dashed",
-    "flat:tile:none:grey@54-90+144-192/dashed:olive@166-170~24",
-    "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
-    "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171~44",
-    "flat:tile:none:grey@143-193+60-84",
-    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/dashed:olive@22-26+118-122:grey@26-42+100-118/dashed:moss@42-44+94-100",
-    "flat:tile:none:grey@5-21+123-141/dashed:olive@21-27+117-123:grey@27-43+99-117/dashed:moss@96-99:moss@141-144",
-    "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170",
-    "flat:tile:none:grey@75-163:grey@75-101+146-163/dashed:grey@43-69+173-190/dashed",
-    "flat:tile:none:grey@43-66+176-190/dashed:grey@76-99+148-162/dashed",
-    "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175",
-    "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75~24:none@163-173",
-    "flat:tile:none:grey@47-97+156-180",
-    "flat:tile:none:navy@48-72+112-144",
-    "flat:tile:none:dark@96-131+168-183:grey@93-96+183-189:grey@131-168:field@90-93+189-192",
-    "flat:tile:none:dark@93-132+165-189:grey@132-165:field@90-93+189-192:j47",
-    "flat:tile:lawn:cyan@18-30+80-87+114-120+168-169:grey@186-196:j49",
-    "flat:tile:lawn:cyan@114-126+153-159:grey@140-153:j51",
-    "flat:tile:none:khaki@12-24+96-156:j95",
-    "flat:tile:none:khaki@80-80+108-108+144-204:j96",
-    "flat:tile:none:khaki@36-108+132-180:j0",
-    "flat:tile:none:khaki@36-192:j1",
-    "flat:tile:none:khaki@186-306",
-    "flat:tile:grey:olive@69-75+165-171",
-    "flat:tile:moss:grey@52-92+148-188",
-    "flat:tile:none:grey@52-70+170-188/dashed:olive@70-74+166-170:grey@74-92+148-166/dashed:moss@188-244:moss@92-148",
-    "flat:tile:none:grey@52-68+172-188/dashed:olive@68-72+168-172:grey@72-88+152-168/dashed:moss@188-244:moss@88-152",
-    "flat:tile:none:grey@56-72+168-184/dashed:olive@72-76+164-168:grey@76-92+148-164/dashed:moss@92-148:moss@184-248",
-    "flat:link:centre:132-168:24-60",
-    "flat:link:edges:132-168:24-60",
-    "flat:link:plain:132-168:24-60",
-    "flat:link:centre:180-216:72-108",
-    "flat:link:edges:180-216:72-108",
-    "flat:link:centre:36-72:120-156",
-    "flat:link:edges:120-156:36-72",
-    "flat:link:centre:84-120:168-204",
-    "flat:link:plain:84-120:168-204",
     "flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:red@16-20,45-48:runway@0-48,19-26",
     "flat:air:apron@0-24,0-15:roof@3-8,2-11:roof@13-18,2-11:grey@0-48,15-19:grey@0-48,38-42:grey@0-48,46-48:runway@0-48,22-31",
     "flat:air:apron@0-48,0-15:roof@3-15,0-11:roof@40-45,3-12:grey@0-48,15-19:grey@19-48,38-42:grey@23-25,42-46:grey@0-48,46-48:runway@0-48,22-31",
@@ -147,7 +70,6 @@ pub(super) const FLAT: &[&str] = &[
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
     "flat:plan:field@0-48,0-48:none@p0,0/3,0/0,3:clay@2-26,2-26:field@6-20,6-20:clay@v13,13,2,2:white@4-6,4-6:white@19-21,3-5:white@19-21,19-21:white@3-5,19-21",
-    "flat:plan:field@0-48,0-48:pale@0-48,0-22:grey@21-27,0-4:red@2-6,4-15:red@10-38,17-25:red@17-31,15-17:clay@o4-44,26-44:field@o8-40,30-40",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:earth@12-36,12-36:khaki@p12,16/16,12/36,32/32,36:water@p22,13/28,14/30,22/30,30/26,33/22,28/21,20",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36:water@12-16,22-25",
@@ -156,26 +78,15 @@ pub(super) const FLAT: &[&str] = &[
     "flat:plan:grey@0-48,0-48:concrete@18-48,0-48:grey@33-48,0-24:pale@6-12,18-24:pale@6-12,30-42",
     "flat:plan:grey@0-48,0-48:none@p0,16/48,24/0,32:edge@0,2-48,2:edge@0,46-48,46:mark@0,8-36,14-48,18:mark@0,40-36,34-48,30:edge@0,14-44,23:edge@0,34-44,25",
     "flat:plan:grey@48,0-40,8-30,14-16,16-0,16~1:grey@0,48-21,48-34,46-48,40~1",
-    "flat:curve:top-to-bottom",
-    "flat:curve:top-to-bottom:lines",
-    "flat:curve:top-to-corner",
-    "flat:curve:top-to-corner:lines",
-    "flat:curve:side-to-bottom",
-    "flat:curve:side-to-bottom:lines",
     "flat:plan:grey@p0,0/29,0/48,48/19,48:edge@3,0-22,48:edge@25,0-44,48:dash@14,0-33,48",
     "flat:plan:grey@p0,0/48,0/48,12/43,24/39,30/29,36/19,36/10,30/5,24/0,12:grey@10-19,30-48:field@p10,0/38,0/39,8/36,16/30,22/24,25/18,22/12,16/9,8:edge@11,30-11,48:edge@18,30-18,48:dash@14,31-14,48",
     "flat:plan:grey@p0,0/48,0/48,48/30,30/36,24/42,6/24,12/18,18:none@p24,3/42,3/24,9:none@p45,6/45,24/39,24",
     "flat:plan:grey@p0,32/48,0/12,48/0,48",
-    "flat:curve:top-to-corner:mirror:lines",
     "flat:plan:grey@p29,24/48,0/48,30:none@p48,18/48,30/40,26:grey@p0,48/48,48/48,30/40,24/19,24/10,30/5,36:grey@10-19,0-30:field@p10,48/38,48/39,40/36,32/30,26/24,23/18,26/12,32/9,40:edge@11,0-11,24:edge@18,0-18,24:dash@14,0-14,24:dash@48,9-34,27:edge@48,2-30,25:edge@48,17-38,29",
     "flat:plan:paint@t8/3/0-48,0-48",
     "flat:plan:pale@0-48,0-48:field@p8,8/48,8/48,48/1,48/8,40:dark@p38,8/48,0/48,48:grass@p24,24/36,40/12,40:dirt@8-16,8-16:paint@9-10,9-10:paint@14-15,9-10:paint@9-10,14-15:paint@14-15,14-15",
-    "flat:plan:sand@0-48,0-48:dune@p24,0/48,0/36,48/24,48:sand@p36,48/48,48/42,36",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3:rail@0-48,12-13:rail@0-48,35-36",
-    "flat:tile:field:water@96-156:sand@84-96+156-180",
-    "flat:tile:field:water@96-156:sand@84-96+156-180:j1",
-    "flat:tile:grey:none@12-36+108-132",
     "flat:air:grey@3-43,13-16:grey@19-43,33-36:grey@5-44,40-41:grey@43-44,3-41:grey@38-39,13-41:grey@4-5,13-46:apron@9-28,0-13:apron@32-36,0-13:apron@33-36,41-48:roof@10-11,0-9*3+2:roof@17-19,0-9:roof@22-23,3-10:roof@25-26,2-9*2+2:roof@34-35,3-12:roof@44-45,0-12:red@33-35,42-48:roof@2-3,6-12:roof@3-4,42-48*2+2:runway@0-48,19-26",
     "flat:air:grey@0-39,13-16:grey@0-38,33-36:grey@0-40,40-41:grey@39-40,3-41:grey@37-38,33-41:grey@28-29,13-41:apron@15-23,0-13:apron@0-8,0-13:apron@17-23,41-48:roof@19-21,3-12:roof@1-3,2-9*2+3:roof@40-42,0-12:red@17-20,42-48:red@21-22,45-48:runway@0-48,19-26",
     "flat:air:grey@8-48,13-16:grey@39-48,33-36:grey@40-41,36-39:grey@10-48,40-41:grey@8-9,7-13:grey@9-10,13-46:apron@18-48,0-13:roof@20-23,0-9*3+4:roof@34-38,0-9:roof@46-47,3-10:roof@6-8,6-12:roof@7-9,42-48*2+3:runway@0-48,19-26",
@@ -259,65 +170,14 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let parts: Vec<&str> = name.strip_prefix("flat:")?.split(':').collect();
     let canvas = match parts.as_slice() {
         ["fill", c] => Canvas::filled(colour(c)?),
-        ["cut", c, corners @ ..] => cut(colour(c)?, corners)?,
         ["disc", c] => disc(colour(c)?),
-        ["tile", base, layers @ ..] => tile(base, layers)?,
-        ["link", style, mouths @ ..] => link(RoadStyle::parse(style)?, mouths)?,
         ["apron", kind, size, count] => airfield::apron(kind, size, count)?,
         ["spur", size, hold, base, layers @ ..] => airfield::spur(size, hold, tile(base, layers)?)?,
         ["windsock", size] => airfield::windsock(size)?,
         ["air" | "plan", pieces @ ..] => air::compound(pieces)?,
-        ["curve", rest @ ..] => {
-            let plan = curve::pieces(rest)?;
-            let pieces: Vec<&str> = plan.split(':').collect();
-            air::compound(&pieces)?
-        }
         _ => return None,
     };
     Some(canvas.into_mesh())
-}
-
-/// `text` as a fraction, read as a whole percent from 0 to 100.
-fn percent(text: &str) -> Option<f32> {
-    let value: u8 = text.parse().ok()?;
-    (value <= 100).then(|| f32::from(value) / 100.0)
-}
-
-/// A corner's cut, `N` (`N` percent along both edges) or `NxM` (along `x`, then along `z`).
-fn cut_size(text: &str) -> Option<[f32; 2]> {
-    match text.split_once('x') {
-        Some((x, z)) => Some([percent(x)?, percent(z)?]),
-        None => percent(text).map(|both| [both, both]),
-    }
-}
-
-/// The square with each corner cut off straight: `corners` gives the cuts of `(0, 0)`, `(1, 0)`,
-/// `(1, 1)` and `(0, 1)` in turn, so one full cut leaves a triangle and two leave a strip.
-fn cut(paint: Paint, corners: &[&str]) -> Option<Canvas> {
-    let [a, b, c, d] = corners else {
-        return None;
-    };
-    let cuts = [cut_size(a)?, cut_size(b)?, cut_size(c)?, cut_size(d)?];
-    let square = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-    let mut outline = Vec::new();
-    for (i, (&[x, z], &[cx, cz])) in square.iter().zip(&cuts).enumerate() {
-        if cx == 0.0 || cz == 0.0 {
-            outline.push([x, z]);
-            continue;
-        }
-        // The cut's ends on the corner's two edges, toward the square's inside.
-        let on_x = [if x == 0.0 { cx } else { 1.0 - cx }, z];
-        let on_z = [x, if z == 0.0 { cz } else { 1.0 - cz }];
-        // The outline meets corners 0 and 2 along an edge of constant x, 1 and 3 along one of z.
-        if i % 2 == 0 {
-            outline.extend([on_z, on_x]);
-        } else {
-            outline.extend([on_x, on_z]);
-        }
-    }
-    let mut canvas = Canvas::blank();
-    canvas.polygon(&outline, paint);
-    Some(canvas)
 }
 
 /// A round patch filling the square.
@@ -559,44 +419,6 @@ impl RoadStyle {
     }
 }
 
-/// A road joining two openings in the square's edge, each a span `a-b` of the perimeter in 48ths
-/// of a side as for [`tile`], so each opening sits where a neighbour's road meets it. The road
-/// leaves each opening square to it for a fifth of the tile, or `d` 48ths when written `a-b~d`,
-/// then runs straight between, marked in `style` down its middle.
-fn link(style: RoadStyle, parts: &[&str]) -> Option<Canvas> {
-    let [first, last] = parts else {
-        return None;
-    };
-    let opening = |text: &str| -> Option<[Vec<[f32; 2]>; 2]> {
-        let (text, depth) = match text.split_once('~') {
-            Some((text, depth)) => (text, f32::from(depth.parse::<u16>().ok()?) / 48.0),
-            None => (text, 0.2),
-        };
-        let mouth = span(text)?;
-        let stub = stub_by(&mouth, depth)?;
-        Some([mouth, stub])
-    };
-    let ([start, out], [end, back]) = (opening(first)?, opening(last)?);
-    let chords = [start, out, back, end];
-    let mut canvas = Canvas::blank();
-    let mut line = Vec::with_capacity(chords.len());
-    for chord in &chords {
-        line.push(chord_middle(chord)?);
-    }
-    let mut half = f32::INFINITY;
-    for (pair, ends) in chords.windows(2).zip(line.windows(2)) {
-        let ([a, b], &[from, to]) = (pair, ends) else {
-            continue;
-        };
-        let mut corners = a.clone();
-        corners.extend_from_slice(b);
-        canvas.convex(&hull(corners), ASPHALT);
-        half = half.min(across(a, from, to)?).min(across(b, from, to)?);
-    }
-    canvas.markings(&reach_out(&line), 0.85 * half, style);
-    Some(canvas)
-}
-
 /// The chord of `mouth` moved `depth` in, square to it, toward the middle.
 fn stub_by(mouth: &[[f32; 2]], depth: f32) -> Option<Vec<[f32; 2]>> {
     let (first, last) = (*mouth.first()?, *mouth.last()?);
@@ -710,32 +532,6 @@ fn across(mouth: &[[f32; 2]], from: [f32; 2], to: [f32; 2]) -> Option<f32> {
     let length = dx.hypot(dz).max(1e-6);
     let (nx, nz) = (-dz / length, dx / length);
     Some(0.5 * ((last[0] - first[0]) * nx + (last[1] - first[1]) * nz).abs())
-}
-
-/// The convex hull of `points`, counter-clockwise.
-fn hull(mut points: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
-    points.sort_by(|p, q| p[0].total_cmp(&q[0]).then(p[1].total_cmp(&q[1])));
-    let turn = |o: [f32; 2], a: [f32; 2], b: [f32; 2]| {
-        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-    };
-    let chain = |points: &mut dyn Iterator<Item = [f32; 2]>| {
-        let mut side: Vec<[f32; 2]> = Vec::new();
-        for p in points {
-            while let [.., a, b] = side.as_slice() {
-                if turn(*a, *b, p) > 1e-9 {
-                    break;
-                }
-                side.pop();
-            }
-            side.push(p);
-        }
-        side.pop();
-        side
-    };
-    let mut lower = chain(&mut points.iter().copied());
-    let upper = chain(&mut points.iter().rev().copied());
-    lower.extend(upper);
-    lower
 }
 
 /// Flat ground being painted: convex pieces in the unit square on `y = 0`, none overlapping, and
@@ -1055,6 +851,17 @@ fn split(polygon: &[[f32; 2]], a: [f32; 2], b: [f32; 2]) -> (Vec<[f32; 2]>, Vec<
 mod tests {
     use super::*;
 
+    /// The mesh of `name`, drawing a `flat:tile` name, which no row has now, with [`tile`],
+    /// which the spurs still use.
+    fn mesh(name: &str) -> Option<OpenModelMesh> {
+        let Some(rest) = name.strip_prefix("flat:tile:") else {
+            return super::mesh(name);
+        };
+        let mut parts = rest.split(':');
+        let base = parts.next()?;
+        Some(tile(base, &parts.collect::<Vec<_>>())?.into_mesh())
+    }
+
     fn covered(mesh: &OpenModelMesh) -> f32 {
         mesh.triangles
             .iter()
@@ -1160,31 +967,13 @@ mod tests {
     #[test]
     fn the_older_ground_pieces_are_unchanged() {
         // Pinned before this module landed (#2306): its families leave the older pieces alone.
-        for (name, want) in [("flat:road", PINNED_ROAD), ("flat:coast", PINNED_COAST)] {
-            let got = fingerprint(&super::super::generator_mesh(name).expect(name));
-            assert_eq!(got.0, want.0, "{name} triangle count");
-            assert!((got.1 - want.1).abs() < 1e-3, "{name}: {got:?} is {want:?}");
-        }
+        let (name, want) = ("flat:coast", PINNED_COAST);
+        let got = fingerprint(&super::super::generator_mesh(name).expect(name));
+        assert_eq!(got.0, want.0, "{name} triangle count");
+        assert!((got.1 - want.1).abs() < 1e-3, "{name}: {got:?} is {want:?}");
     }
 
-    const PINNED_ROAD: (usize, f64) = (36, 39_361.619_797);
     const PINNED_COAST: (usize, f64) = (6, 3_821.400_002);
-
-    #[test]
-    fn a_link_meets_the_edge_only_at_its_openings() {
-        // Openings on z = 0 from x = 0.25 to 0.75, and on z = 1 from x = 0.75 to 0.25.
-        let road = mesh("flat:link:centre:12-36:108-132").expect("link");
-        for ([a, b, c], _) in &road.triangles {
-            for p in [a, b, c] {
-                let on_z_edge = p[2] < 1e-4 || p[2] > 1.0 - 1e-4;
-                assert!(
-                    !on_z_edge || (0.25 - 1e-4..=0.75 + 1e-4).contains(&p[0]),
-                    "{p:?}"
-                );
-                assert!(p[0] > 1e-4 && p[0] < 1.0 - 1e-4, "{p:?} on an x edge");
-            }
-        }
-    }
 
     #[test]
     fn a_tile_meets_each_edge_only_in_its_spans() {
@@ -1236,65 +1025,9 @@ mod tests {
     }
 
     #[test]
-    fn curves_draw_the_plans_they_name() {
-        // Pinned before the family landed (#2478): each curve draws the plan its old row named.
-        for (name, plan) in [
-            (
-                "flat:curve:side-to-bottom",
-                "flat:plan:grey@p0,0/21,12/16,21/0,12:grey@p21,12/32,24/28,32/16,21:grey@p32,24/48,48/40,48/28,32:grey@p0,12/16,21/12,30/0,24:grey@p16,21/26,34/18,40/12,30:grey@p26,34/35,48/27,48/18,40",
-            ),
-            (
-                "flat:curve:side-to-bottom:lines",
-                "flat:plan:grey@p0,0/21,12/16,21/0,12:grey@p21,12/32,24/28,32/16,21:grey@p32,24/48,48/40,48/28,32:grey@p0,12/16,21/12,30/0,24:grey@p16,21/26,34/18,40/12,30:grey@p26,34/35,48/27,48/18,40:dash@0,6-18,16-30,28-44,48:edge@0,2-20,14-31,26-46,48:edge@0,10-17,19-29,30-42,48:dash@0,18-14,26-22,37-31,48:edge@0,14-15,23-24,35-33,48:edge@0,22-13,28-20,39-29,48",
-            ),
-            (
-                "flat:curve:top-to-corner",
-                "flat:plan:grey@p0,0/14,0/20,12/5,8:grey@p5,8/20,12/24,24/14,24:grey@p14,24/24,24/29,40/19,40:grey@p19,40/29,40/29,48/19,48:grey@p24,0/38,0/44,8/32,12:grey@p32,12/44,8/48,24/38,28:grey@p38,28/48,24/48,48/38,48",
-            ),
-            (
-                "flat:curve:top-to-corner:lines",
-                "flat:plan:grey@p0,0/14,0/20,12/5,8:grey@p5,8/20,12/24,24/14,24:grey@p14,24/24,24/29,40/19,40:grey@p19,40/29,40/29,48/19,48:grey@p24,0/38,0/44,8/32,12:grey@p32,12/44,8/48,24/38,28:grey@p38,28/48,24/48,48/38,48:dash@7,0-12,10-19,24-24,40-24,48:edge@3,0-8,9-16,24-21,40-21,48:edge@11,0-17,11-22,24-27,40-27,48:dash@31,0-38,10-43,26-43,48:edge@27,0-34,11-40,27-40,48:edge@35,0-42,9-46,25-46,48",
-            ),
-            (
-                "flat:curve:top-to-corner:mirror:lines",
-                "flat:plan:grey@p0,48/14,48/20,36/5,40:grey@p5,40/20,36/24,24/14,24:grey@p14,24/24,24/29,8/19,8:grey@p19,8/29,8/29,0/19,0:grey@p24,48/38,48/44,40/32,36:grey@p32,36/44,40/48,24/38,20:grey@p38,20/48,24/48,0/38,0:dash@7,48-12,38-19,24-24,8-24,0:edge@3,48-8,39-16,24-21,8-21,0:edge@11,48-17,37-22,24-27,8-27,0:dash@31,48-38,38-43,22-43,0:edge@27,48-34,37-40,21-40,0:edge@35,48-42,39-46,23-46,0",
-            ),
-            (
-                "flat:curve:top-to-bottom",
-                "flat:plan:grey@p0,0/10,0/10,18/0,24:grey@p0,24/10,18/14,34/4,38:grey@p4,38/14,34/24,48/9,48:grey@p19,0/29,0/29,12/19,12:grey@p19,12/29,12/36,28/24,30:grey@p24,30/36,28/48,48/34,48",
-            ),
-            (
-                "flat:curve:top-to-bottom:lines",
-                "flat:plan:grey@p0,0/10,0/10,18/0,24:grey@p0,24/10,18/14,34/4,38:grey@p4,38/14,34/24,48/9,48:grey@p19,0/29,0/29,12/19,12:grey@p19,12/29,12/36,28/24,30:grey@p24,30/36,28/48,48/34,48:dash@5,0-5,21-9,36-16,48:edge@2,0-2,23-6,37-12,48:edge@8,0-8,19-12,35-21,48:dash@24,0-24,12-30,29-41,48:edge@21,0-21,12-26,30-37,48:edge@27,0-27,12-34,28-45,48",
-            ),
-        ] {
-            let parts: Vec<&str> = name
-                .strip_prefix("flat:curve:")
-                .expect("a curve name")
-                .split(':')
-                .collect();
-            let pieces = curve::pieces(&parts).expect(name);
-            assert_eq!(format!("flat:plan:{pieces}"), plan, "{name}");
-            assert_eq!(
-                mesh(name).expect(name).triangles,
-                mesh(plan).expect(plan).triangles,
-                "{name}"
-            );
-        }
-    }
-
-    #[test]
     fn unknown_parameters_have_no_mesh() {
         for name in [
-            "flat:curve",
-            "flat:curve:bogus",
-            "flat:curve:top-to-bottom:lines:mirror",
             "flat:fill:mauve",
-            "flat:cut:lawn:0:0:0",
-            "flat:link:wavy:0-24:96-120",
-            "flat:link:centre:0-24",
-            "flat:link:centre:24-12:96-120",
-            "flat:link:centre:0-24:96-400",
             "flat:tile:mauve",
             "flat:tile:none:khaki",
             "flat:tile:none:khaki@24",

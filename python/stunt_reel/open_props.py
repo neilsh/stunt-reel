@@ -65,30 +65,20 @@ STRUCTURE_CATEGORIES = frozenset(
     }
 )
 ROAD_GROUND = (
-    "flat:road",
     "flat:air",
     "flat:plan:grey",
     "flat:plan:apron",
     "flat:plan:tar",
     "flat:plan:concrete",
-    "flat:curve",
     "flat:fill:grey",
     "flat:triangle:grey",
-    "flat:link",
     "flat:apron",
     "flat:spur",
-    "flat:tile:grey",
-    "flat:tile:none:grey",
-    "flat:tile:none:moss",
 )
 WATER_GROUND = (
     "flat:coast",
     "flat:lake",
     "flat:fill:water",
-    "flat:cut:water",
-    "flat:tile:water",
-    "flat:tile:field:water",
-    "flat:tile:none:water",
 )
 AIR_KINDS = frozenset({"helicopter", "balloon", "paraglider"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
@@ -105,8 +95,6 @@ ACTOR_SPLIT_KINDS = frozenset(
         "bridge",
         "fence",
         "flag",
-        "plate",
-        "plate:outline",
         "post",
         "prop",
         "pylon",

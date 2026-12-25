@@ -16,6 +16,7 @@ A new family's three-row sample ([§ Three sample rows first](../open-models/REA
    ```
 
    It writes `build/scratch/blind/blind-01.png`, `blind-02.png`, ... (10 rows each, `--rows` to change) and `key.csv`, shuffling the rows across sheets with a seed it records in the key's first line ([`blind_sheet.py`](../../python/scripts/blind_sheet.py)).
+   Each row shows the game's shape on the left and ours on the right, under column headings.
    Each row is labelled only `row NN`, and the id captions `shape-views` draws under each view are cropped off; the key maps rows back to ids, models and sources.
    It also writes a copy of each sheet under `labelled/`, every row labelled with its number and prop id, for people to read and annotate; never give a grader those.
    It needs `SUPERSET.ALL` (`mise run film:archive -- superset`), as [`mise run prop-sheet`](render-quick-stills.md#open-model-comparison-for-a-pr) does.

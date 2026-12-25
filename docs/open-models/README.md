@@ -35,6 +35,7 @@ A prop whose parts would fill a film's view from inside can leave the view while
 
 Open models draw in the island palette: each scene entry below 200 keeps its lightness and takes the hue and chroma of the nearest anchor in [`data/open/palette.toml`](../../data/open/palette.toml), and a near-grey takes a cool blue-grey ([`island_palette.rs`](../../crates/stunt-core/src/island_palette.rs)).
 So a colour can land on another hue than the one drafted.
+A film's night, brightness and saturation fades apply after the recolouring, to the recoloured entry, so a fade never picks another anchor.
 
 - The one yellow anchor is school-bus yellow (254, 217, 99), which holds scene entry 95 in the classic snap.
   The modern look draws each colour in the hue of its nearest anchor, so a colour whose nearest anchor is this one draws yellow and any other does not.
@@ -43,6 +44,7 @@ So a colour can land on another hue than the one drafted.
   The test `the_darkest_browns_snap_blue_on_the_island` ([`island_features.rs`](../../crates/stunt-scene/src/island_features.rs)) computes which entries of the brown and olive ramps (64-75, 100-127) snap blue from `palette.toml`; a palette change that moves them fails there, and this line moves with it.
 - The modern look draws a pack model's own corner colours instead of a palette index, but still gives each the hue and chroma of its nearest anchor, so the same snaps apply ([modern look](../modern-look.md)).
 - In a `stunt-gen` recipe, a face wholly in the swatch `SIGNAL_ORANGE` takes entry 202, the pennants' orange above the scene entries, and keeps its own colour in both looks ([#2952](https://github.com/neilsh/stunt-reel/issues/2952)).
+- A face wholly in the swatch `SEA` takes entry 208, the island's water, which is also above the scene entries, so a coast tile meets the sea around it ([#3450](https://github.com/neilsh/stunt-reel/issues/3450)).
 - Check every new colour on a prop sheet beside the game shape; a snap seen on a sheet but not yet tested goes on the family's issue, and joins this list with its test.
   The retro's other snaps (light olive to vivid green, grey-green, 64-67 and 102-108) have no test yet, so they are not rules here.
 - A recipe takes a role's colour from [`swatch`](../../crates/stunt-gen/src/colour.rs).
@@ -82,7 +84,7 @@ An olive (military) `vehicle` row stays matt, and a recipe marks its own materia
 The modern look draws a level face of a scenery prop (`abs(normal.y) > 0.95`) by its colour ([ground materials](../modern-look-finishes.md#ground-materials)) unless its material names a kind: plain, grass, sand, tarmac or water.
 A `stunt-gen` recipe names one with `Model::ground(kind, matches_colour)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which marks every solid added so far whose colour matches (a solid painted face by face, per face), on its faces with `|normal.y|` above 0.1; the kind shows only on the level ones.
 A face with a [sheen](#sheen) takes no ground pattern and no water, whatever it names.
-Water is `GroundKind::Water` on faces painted `swatch::WATER`, and a blue paint on a roof or awning is `GroundKind::Plain`; the building recipe marks its own blue paints.
+Water is `GroundKind::Water` on faces painted `swatch::WATER` or `swatch::SEA`, and a blue paint on a roof or awning is `GroundKind::Plain`; the building recipe marks its own blue paints.
 A face a recipe means as ground is marked too: grass as `Grass`, sand, dirt or clay as `Sand`, and a road or paving as `Tarmac`.
 The building recipe marks a mass with `open_ground` (a lawn, plaza, patio or lot) by its colour: green as `Grass`, `SAND` and `DIRT` as `Sand`, any other as `Tarmac`.
 `Model::ground_swatches` marks `swatch::GRASS`, `SAND`, `DIRT`, `ROAD` and `ASPHALT`, so call it only where every face in those colours is ground, since `DIRT` is also a vehicle paint.

@@ -10,7 +10,8 @@ Usage::
 pack wins (default ``stunt-gen,people,picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``.
 For each prop the sheet runs ``stuntreel shape-views`` twice with that shape id: once with
 ``--open-models`` for the stand-in the kit draws, and once without it for the original game
-shape. The two renders sit side by side in one cell, under a label naming the prop id, model
+shape. The two renders sit side by side in one cell, the original on the left and ours on the
+right, under a label naming the prop id, model
 path, family and where the model came from. ``--group`` and ``--ids`` keep only the props of
 those group files and ids.
 
@@ -31,6 +32,7 @@ from PIL import Image, ImageDraw
 
 from stunt_reel import open_props, parity_pipeline
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.images import ORIGINAL_LABEL, OURS_LABEL
 from stunt_reel.link import binary_locked, binary_path
 from stunt_reel.open_packs import pack_files
 
@@ -443,7 +445,7 @@ def _panel_size(
 def draw_sheet(
     rendered: list[RenderedCell], out: Path, labels: Sequence[str] | None = None
 ) -> None:
-    """Writes every cell as a row: its label, then the stand-in and the original side by side.
+    """Writes every cell as a row: its label, then the original on the left and ours on the right.
 
     ``labels[i]``, when given, replaces row ``i``'s :meth:`Cell.label`.
     """
@@ -458,13 +460,13 @@ def draw_sheet(
     sheet = Image.new("RGB", (width, height), BACKGROUND)
     draw = ImageDraw.Draw(sheet)
     draw.fontmode = "1"
-    draw.text((MARGIN, 1), "stand-in model", fill=TEXT)
-    draw.text((MARGIN + panel_width + GAP, 1), "original shape", fill=TEXT)
+    draw.text((MARGIN, 1), ORIGINAL_LABEL, fill=TEXT)
+    draw.text((MARGIN + panel_width + GAP, 1), OURS_LABEL, fill=TEXT)
     top = TITLE_HEIGHT
     for row, label in zip(rendered, labels, strict=True):
         draw.text((MARGIN, top), label, fill=TEXT)
         image_top = top + LABEL_HEIGHT
-        for column, path in enumerate((row.standin, row.original)):
+        for column, path in enumerate((row.original, row.standin)):
             left = MARGIN + column * (panel_width + GAP)
             image = _load_rgb(path)
             if image is None:

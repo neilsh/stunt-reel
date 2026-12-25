@@ -9,6 +9,7 @@ use crate::solid::SideShading;
 
 mod block;
 mod camera;
+mod checkpoint;
 mod gallows;
 mod pear;
 
@@ -30,6 +31,8 @@ pub enum Kind {
     Block,
     /// A clump of prickly-pear pads with fruit and spines.
     PricklyPear,
+    /// A road checkpoint with a sign gantry, two booths and barrier arms.
+    Checkpoint,
 }
 
 /// What a set-piece row says.
@@ -57,6 +60,7 @@ impl Recipe for SetPiece {
             Kind::Gallows => gallows::build(bounds, &mut budget, m),
             Kind::Block => block::build(bounds, &mut budget, m),
             Kind::PricklyPear => pear::build(&mut budget, m),
+            Kind::Checkpoint => checkpoint::build(bounds, &mut budget, m),
         }
     }
 }
@@ -72,12 +76,13 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [(&str, &str); 5] = [
+    const ROWS: [(&str, &str); 6] = [
         ("movie_camera", r#"{ kind = "movie_camera" }"#),
         ("movie_camera_twin", r#"{ kind = "movie_camera_twin" }"#),
         ("gallows", r#"{ kind = "gallows" }"#),
         ("block", r#"{ kind = "block" }"#),
         ("prickly_pear", r#"{ kind = "prickly_pear" }"#),
+        ("checkpoint", r#"{ kind = "checkpoint" }"#),
     ];
     const SIZE: [f32; 3] = [1.0, 2.0, 3.0];
 
@@ -89,7 +94,7 @@ mod tests {
     fn rows_fill_their_boxes_with_closed_solids() {
         check_recipe::<SetPiece>(
             &ROWS.map(|(label, row)| recipe_case(label, row)),
-            &[(120, 0), (143, 0), (94, 0), (14, 0), (80, 0)],
+            &[(120, 0), (143, 0), (94, 0), (14, 0), (80, 0), (40, 0)],
             CheckOpts {
                 fit: SetPiece::FIT,
                 closed_solids: true,

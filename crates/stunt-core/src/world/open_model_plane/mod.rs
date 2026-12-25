@@ -284,6 +284,7 @@ pub(super) fn push_smooth(
             .map(|&n| shade_8_8(n, paint))
             .collect(),
         normals: normals.iter().take(count).copied().collect(),
+        flat: None,
         indices: fan..arena_index(ir.indices.len()),
     });
 }

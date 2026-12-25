@@ -26,11 +26,25 @@ Under a sun below about 3 degrees the maps are not drawn and the flat shadows da
 On lavapipe at 1280x960 a frame of the prototype took about 30% longer with them on, over a `CTRY` and a `LOCATION` span.
 _Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../work/2026-12/1478_modern-sun-shadows/journal.md#2026-12-02-why-the-owner-found-ctrys-plane-and-locations-canyon-odd)._
 
+## Ambient occlusion
+
+`--ambient-occlusion`, off by default, takes some of the sky fill from a facet where nearby geometry hides the sky from it: the foot of a wall, a corner, the ground under a parked plane or a mast (`renderer/occlusion.rs`, `fs_occlusion_search` in `mode13h.wgsl`, [#3153](https://github.com/neilsh/stunt-reel/issues/3153)).
+Only the fill is scaled, by up to 0.6 less, so the sun's own light, lamps, lit windows, glowing faces and the sky keep their colour, and fog and haze fade the darkening with distance.
+Ahead of the main pass, in images half the page's size each way, the opaque scene is drawn once more for its depth and facet normals, and a horizon search (Jimenez and others, "Practical Realtime Strategies for Accurate Indirect Occlusion", 2016) reads them in three directions, both ways, four steps each.
+An occluder counts whole within 1.5 m and not at all beyond 3 m, so a plane 3 m or more up leaves no halo on the ground; the search reaches at most a fifth of the view's height, and fades out where 3 m is under 8 pixels down to none under 2.
+A second pass averages the result over the 4x4 texels round each texel that lie on its own facet, which takes out the search's ordered pattern, and the main pass reads the four texels round each pixel that lie on the pixel's facet; nothing carries over between frames.
+It runs at half size because at full size it cost about 8 to 11 ms a frame at 1920x1080 in Chrome on an RTX 4070 laptop.
+At half size it still added 3.2 ms on `LOCATION` 2650..=2850 and 2.5 ms on `BOMB` 2600..=2800, over the 2 ms bar set for it; the owner chose on 2026-12-24 to ship it off by default at that cost.
+A fragment with no facet (a disc, a sphere, a block, a `ZLINETO` line) is left as it is, as are particles, smoke, rotors, sprites and a pre-shaded polygon with no paint ramp, which takes no fill; an outline takes its facet's value.
+Lines, discs, spheres, blocks, sprites and the flat shadows occlude nothing.
+The one-pixel outline of a ground polygon keeps the ground's openness where it lies over a darkened wall's foot, and can show as a faint dashed line.
+A parallel view takes no occlusion, and the web player has no control for it.
+
 ## Antialiasing
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
 It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
-`--no-antialias` turns it off: with `--no-bloom` and `--no-cel` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
+`--no-antialias` turns it off: with `--no-bloom` and `--no-cel` too, and without `--lamp-lights`, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## Grade, vignette and bloom
 

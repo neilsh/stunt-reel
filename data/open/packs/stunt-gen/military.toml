@@ -387,6 +387,12 @@ id = 0x3E56
 recipe = "military"
 params = { kind = "tracked_launcher", paint = "desert", features = ["camo"] }
 
+# Radar station: a tilted dish on a mast over an equipment hut.
+[[recipe]]
+id = 0x3F36
+recipe = "military"
+params = { kind = "radar_station", paint = "grey" }
+
 # Same olive launcher truck and trailer erector rail as 0x3E38.
 [[recipe]]
 id = 0x416E

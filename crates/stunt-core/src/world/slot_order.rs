@@ -177,7 +177,7 @@ impl Walk {
 /// The plane test's sum at an `SP_XPLANE` or `SP_ZPLANE` on `axis` (0 for `x`, 2 for `z`):
 /// the high word of the negated eye plus the node's accumulated `origin` and `sortvalue`,
 /// negative when the eye lies on the greater side (`0x1F05..0x1F0D`).
-fn plane_sum(eye_neg: [i64; 3], axis: usize, origin: i32, sortvalue: i16) -> i64 {
+pub(super) fn plane_sum(eye_neg: [i64; 3], axis: usize, origin: i32, sortvalue: i16) -> i64 {
     let rel = word(
         eye_neg
             .get(axis)
@@ -191,7 +191,13 @@ fn plane_sum(eye_neg: [i64; 3], axis: usize, origin: i32, sortvalue: i16) -> i64
 /// Whether `point` (high words) lies on the greater side of the slope
 /// `((c * slope * 2) >> 16) + coord` in the coordinate `key`, compared with the coordinate
 /// `other` (`0x2021..0x2028`).
-fn slope_greater(point: [i64; 3], key: usize, other: usize, slope: i16, coord: i16) -> bool {
+pub(super) fn slope_greater(
+    point: [i64; 3],
+    key: usize,
+    other: usize,
+    slope: i16,
+    coord: i16,
+) -> bool {
     let at = |i: usize| point.get(i).copied().unwrap_or(0);
     let line = word(
         (at(key).wrapping_mul(i64::from(slope)).wrapping_mul(2) >> 16)

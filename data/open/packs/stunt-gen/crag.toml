@@ -1,0 +1,206 @@
+# Rock crags (recipes/crag/): boulders, sloping banks and ridges, tunnel mountains with
+# passages through them, standing spires by layout, slab boulders and a distant camp.
+
+[[recipe]]
+id = 0x0213                    # tall snow-capped mountain with two shoulders
+recipe = "crag"
+params = { kind = "spires", layout = "capped", stone = "brown", features = ["snow"] }
+
+[[recipe]]
+id = 0x0214                    # 0x0213 from far off
+recipe = "crag"
+seed = 0x0213
+params = { kind = "spires", layout = "capped", stone = "brown", features = ["snow"] }
+
+[[recipe]]
+id = 0x0215                    # 0x0213 from far off
+recipe = "crag"
+seed = 0x0213
+params = { kind = "spires", layout = "capped", stone = "brown", features = ["snow"] }
+
+[[recipe]]
+id = 0x02A0                    # a tall leaning summit with one shoulder
+recipe = "crag"
+params = { kind = "spires", layout = "horn", stone = "brown" }
+
+[[recipe]]
+id = 0x02A1                    # one flat-topped mesa
+recipe = "crag"
+params = { kind = "spires", layout = "mesa", stone = "brown" }
+
+[[recipe]]
+id = 0x02A2                    # four small spires standing apart
+recipe = "crag"
+params = { kind = "spires", layout = "scatter_a", stone = "brown" }
+
+[[recipe]]
+id = 0x02A3                    # three small spires standing apart
+recipe = "crag"
+params = { kind = "spires", layout = "scatter_b", stone = "brown" }
+
+[[recipe]]
+id = 0x02A4                    # two spires and a pebble standing apart
+recipe = "crag"
+params = { kind = "spires", layout = "scatter_c", stone = "brown" }
+
+[[recipe]]
+id = 0x02A5
+recipe = "crag"
+params = { kind = "ledge", stone = "grey", features = ["water"] }
+
+[[recipe]]
+id = 0x02A6                    # a triangle of rock pointed at q = 0, water along both sides
+recipe = "crag"
+params = { kind = "ledge", layout = "vee", stone = "grey", features = ["water"] }
+
+[[recipe]]
+id = 0x030C                    # stone faces falling from a flat turf top
+recipe = "crag"
+params = { kind = "wedge", layout = "turf_end", stone = "grey", features = ["turf"] }
+
+[[recipe]]
+id = 0x030D                    # 0x030C from far off
+recipe = "crag"
+seed = 0x030C
+params = { kind = "wedge", layout = "turf_end", stone = "grey", features = ["turf"] }
+
+[[recipe]]
+id = 0x030E                    # a turf top falling to a west point and a south-west corner
+recipe = "crag"
+params = { kind = "wedge", layout = "turf_bank", stone = "grey", features = ["turf"] }
+
+[[recipe]]
+id = 0x030F                    # 0x030E from far off
+recipe = "crag"
+seed = 0x030E
+params = { kind = "wedge", layout = "turf_bank", stone = "grey", features = ["turf"] }
+
+[[recipe]]
+id = 0x0310                    # a jagged cliff line with a turf strip along its top edge
+recipe = "crag"
+params = { kind = "ridge", layout = "wall", stone = "grey", features = ["turf"] }
+
+[[recipe]]
+id = 0x0311                    # 0x0310 from far off
+recipe = "crag"
+seed = 0x0310
+params = { kind = "ridge", layout = "wall", stone = "grey", features = ["turf"] }
+
+[[recipe]]
+id = 0x0314                    # a thin crooked rock fin with a narrow turf crest
+recipe = "crag"
+params = { kind = "ridge", layout = "strip", stone = "grey", features = ["strip"] }
+
+[[recipe]]
+id = 0x0315                    # 0x0314 from far off
+recipe = "crag"
+seed = 0x0314
+params = { kind = "ridge", layout = "strip", stone = "grey", features = ["strip"] }
+
+[[recipe]]
+id = 0x034E                    # wide water, an L-shaped masonry sea wall and rock behind it
+recipe = "crag"
+params = { kind = "ledge", layout = "sea_wall", stone = "grey", features = ["water"] }
+
+[[recipe]]
+id = 0x0350                    # a rock spur rising along its length, masonry abutment
+recipe = "crag"
+params = { kind = "wedge", layout = "spur", stone = "grey" }
+
+[[recipe]]
+id = 0x0369                    # a bare rocky spine at full height along one edge
+recipe = "crag"
+params = { kind = "ridge", layout = "spine", stone = "brown" }
+
+[[recipe]]
+id = 0x03D4                    # twin masses east and west with a small stone
+recipe = "crag"
+params = { kind = "spires", layout = "twin", stone = "grey" }
+
+[[recipe]]
+id = 0x03D5                    # a bent tunnel passage through a mountain, portal frame
+recipe = "crag"
+params = { kind = "bored", layout = "portal", stone = "grey" }
+
+[[recipe]]
+id = 0x03D6                    # a tall east blade with two smaller rocks
+recipe = "crag"
+params = { kind = "spires", layout = "blades", stone = "grey" }
+
+[[recipe]]
+id = 0x03D7                    # 0x03D5 from far off
+recipe = "crag"
+seed = 0x03D5
+params = { kind = "bored", layout = "portal", stone = "grey" }
+
+[[recipe]]
+id = 0x03DA                    # a tall west rock with two small east rocks
+recipe = "crag"
+params = { kind = "spires", layout = "jagged", stone = "grey" }
+
+[[recipe]]
+id = 0x0450                    # a broad low mound rock slope
+recipe = "crag"
+params = { kind = "ledge", layout = "slope", stone = "grey" }
+
+[[recipe]]
+id = 0x0451                    # 0x0450 from far off
+recipe = "crag"
+seed = 0x0450
+params = { kind = "ledge", layout = "slope", stone = "grey" }
+
+[[recipe]]
+id = 0x0452
+recipe = "crag"
+params = { kind = "wedge", stone = "grey" }
+
+[[recipe]]
+id = 0x0453
+recipe = "crag"
+seed = 0x0452
+params = { kind = "wedge", stone = "grey" }
+
+[[recipe]]
+id = 0x0464                    # a distant army camp: hangar, vehicles, pads, tents, trucks
+recipe = "crag"
+params = { kind = "far_camp", stone = "brown" }
+
+[[recipe]]
+id = 0x063B                    # a central massif with small outlying rocks
+recipe = "crag"
+params = { kind = "spires", layout = "cluster", stone = "grey" }
+
+[[recipe]]
+id = 0x0644                    # a straight tunnel passage through the whole square box
+recipe = "crag"
+params = { kind = "bored", layout = "straight", stone = "grey" }
+
+[[recipe]]
+id = 0x0645                    # shards: a tall west shard and two smaller rocks
+recipe = "crag"
+params = { kind = "spires", layout = "shards", stone = "grey" }
+
+[[recipe]]
+id = 0x0646                    # a fin rising from the ground to full height
+recipe = "crag"
+params = { kind = "wedge", layout = "fin", stone = "grey" }
+
+[[recipe]]
+id = 0x0647                    # a large sloping mass and a small one apart from it
+recipe = "crag"
+params = { kind = "wedge", layout = "pair", stone = "grey" }
+
+[[recipe]]
+id = 0x3F09
+recipe = "crag"
+params = { kind = "boulder", stone = "grey" }
+
+[[recipe]]
+id = 0x3F0A                    # one wide low stone and a small stone beside it
+recipe = "crag"
+params = { kind = "boulder", layout = "slab", stone = "grey" }
+
+[[recipe]]
+id = 0x3F0B                    # one wide low stone and a small stone beside it
+recipe = "crag"
+params = { kind = "boulder", layout = "slab", stone = "grey" }

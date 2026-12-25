@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::prop_assets::{PackFile, build_recipe, shape_budgets, snap_distance, snap_index};
 use crate::test_support::{read_props, repo_assets, repo_source, workspace_root};
-use stunt_core::contracts::palette::{PALETTE_CONTROL_FULL, PaletteControls};
 use stunt_core::contracts::{GroundKind, MODE_13H_PALETTE, Sheen, WindowMode};
 use stunt_core::island_palette::{GREY_CHROMA, IslandPalette, oklab};
 use stunt_core::world::{NIGHT_FACE_ENTRIES, OpenModelMesh, PropOpenModel};
@@ -409,35 +408,23 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     assert!(snapped_blue.is_empty(), "{}", snapped_blue.join("\n"));
 }
 
-/// The scene brightness, in 64ths, of the darkest dusk in a film that draws a canyon tile
-/// (`RETURN.FLM`).
-const DUSK: u16 = 41;
 /// The `OKLab` hues, in degrees, of tan, brown and olive: red lies below them, green above.
 const ROCK_HUES: std::ops::RangeInclusive<f32> = 45.0..=115.0;
 
-/// The brightness, in 64ths, at which palette entry `index` first draws off [`ROCK_HUES`] as a
-/// film darkens from full light to [`DUSK`]; `None` when it stays rock-coloured throughout.
-fn leaves_rock_hue(index: usize) -> Option<u16> {
-    let island = island_palette();
-    (DUSK..=64).rev().find(|&level| {
-        let film = PaletteControls {
-            brightness: level * (PALETTE_CONTROL_FULL / 64),
-            ..PaletteControls::default()
-        };
-        let (r, g, b) = island.apply(&film.film_palette())[index];
-        let [_, a, b] = oklab([r, g, b].map(f32::from));
-        a.hypot(b) <= GREY_CHROMA || !ROCK_HUES.contains(&b.atan2(a).to_degrees())
-    })
+/// Whether palette entry `index` draws off [`ROCK_HUES`], or as a grey, by day.
+fn off_rock_hue(index: usize) -> bool {
+    let (r, g, b) = island_snap()[index];
+    let [_, a, b] = oklab([r, g, b].map(f32::from));
+    a.hypot(b) <= GREY_CHROMA || !ROCK_HUES.contains(&b.atan2(a).to_degrees())
 }
 
-/// A film draws a scenery face by its palette entry and takes the island's hue after darkening
-/// it, so an entry can change hue as the light falls: every canyon colour, the bridge's
-/// included, stays tan, brown or olive down to dusk.
+/// Every canyon colour, the bridge's included, is tan, brown or olive by day; the film's fades
+/// apply to the recoloured entry, so this hue is the one a darkening film fades.
 #[test]
-fn canyon_rock_keeps_its_hue_as_a_film_darkens() {
-    // A slate, the two rusts that are brown in full light, and a blue-grey.
-    for index in [64, 134, 135, 157] {
-        assert!(leaves_rock_hue(index).is_some(), "entry {index} passes");
+fn canyon_rock_takes_a_rock_hue_by_day() {
+    // A slate and a blue-grey.
+    for index in [64, 157] {
+        assert!(off_rock_hue(index), "entry {index} passes");
     }
     let snap = island_snap();
     let pack = stunt_gen_pack();
@@ -452,11 +439,8 @@ fn canyon_rock_keeps_its_hue_as_a_film_darkens() {
     assert!(!entries.is_empty(), "no canyon colours");
     let failures: Vec<String> = entries
         .iter()
-        .filter_map(|(&index, id)| {
-            leaves_rock_hue(index).map(|level| {
-                format!("prop {id:#06X}: entry {index} leaves the rock hues at {level}/64 light")
-            })
-        })
+        .filter(|&(&index, _)| off_rock_hue(index))
+        .map(|(&index, id)| format!("prop {id:#06X}: entry {index} is off the rock hues"))
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
@@ -644,10 +628,14 @@ fn stunt_gen_island_models() -> Vec<(PropOpenModel, OpenModelMesh)> {
 
 /// No level face of a stunt-gen model draws as rippling water in the modern look unless its
 /// recipe marks it `Water`: a blue (or other) colour that snaps into the water ramp stays on
-/// walls, slopes and faces of another ground kind. Only `swatch::WATER` faces are marked.
+/// walls, slopes and faces of another ground kind. Only `swatch::WATER` and `swatch::SEA` faces
+/// are marked.
 #[test]
 fn no_level_stunt_gen_face_draws_as_water_unmarked() {
-    let water = stunt_gen::colour::swatch::WATER.0;
+    let waters = [
+        stunt_gen::colour::swatch::WATER.0,
+        stunt_gen::colour::swatch::SEA.0,
+    ];
     let mut offending: Vec<String> = Vec::new();
     let mut marked = 0;
     for (prop, mesh) in stunt_gen_island_models() {
@@ -660,8 +648,8 @@ fn no_level_stunt_gen_face_draws_as_water_unmarked() {
                 assert!(
                     mesh.corner_colours
                         .get(i)
-                        .is_some_and(|corners| corners.iter().all(|c| *c == water)),
-                    "{:#06X}: face {i} is marked water but not painted swatch::WATER",
+                        .is_some_and(|corners| corners.iter().all(|c| waters.contains(c))),
+                    "{:#06X}: face {i} is marked water but painted neither WATER nor SEA",
                     prop.id
                 );
             }
@@ -683,24 +671,62 @@ fn no_level_stunt_gen_face_draws_as_water_unmarked() {
     assert!(marked > 0, "no face is marked water");
 }
 
+/// No flat tile keeps a hairline, the sliver under a millimetre wide that cuts along nearly
+/// the same line leave behind and that draws as a crack.
+#[test]
+fn no_flat_tile_keeps_a_hairline() {
+    let mut offending: Vec<String> = Vec::new();
+    for (row, (prop, _, mesh)) in stunt_gen_pack().recipe.iter().zip(stunt_gen_models()) {
+        if row.recipe != "flat_tile" {
+            continue;
+        }
+        let hairline = mesh.triangles.iter().any(|(tri, _)| {
+            let longest = (0..3)
+                .map(|i| {
+                    let (a, b) = (tri[i], tri[(i + 1) % 3]);
+                    (0..3).map(|k| (b[k] - a[k]).powi(2)).sum::<f32>().sqrt()
+                })
+                .fold(0.0, f32::max);
+            let twice_area = stunt_gen::solid::facet(*tri)
+                .iter()
+                .map(|n| n * n)
+                .sum::<f32>()
+                .sqrt();
+            twice_area / longest < 0.001
+        });
+        if hairline {
+            offending.push(format!("{:#06X}", prop.id));
+        }
+    }
+    assert!(
+        offending.is_empty(),
+        "hairline triangles in props {}: paint them with `Canvas::min_width`",
+        offending.join(", ")
+    );
+}
+
 /// The ground kinds each recipe's rows carry between them (#2936); a recipe with no line marks
 /// no grass, sand or tarmac.
 const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
     use GroundKind::{Grass, Sand, Tarmac};
     &[
-        ("bridge", &[Tarmac]),
+        ("bridge", &[Grass, Tarmac]),
         ("building", &[Grass, Sand, Tarmac]),
         ("canal", &[Grass, Sand, Tarmac]),
         ("canyon", &[Sand]),
         ("channel", &[Grass]),
+        ("crag", &[Grass]),
         ("flat_tile", &[Grass, Sand, Tarmac]),
         ("grounds", &[Grass, Sand, Tarmac]),
         ("interchange", &[Grass, Tarmac]),
         ("islet", &[Grass]),
         ("landmark", &[Grass, Sand, Tarmac]),
+        ("playground", &[Grass, Sand]),
         ("ramp", &[Grass, Sand, Tarmac]),
-        ("stadium", &[Grass, Sand]),
+        ("set_piece", &[Tarmac]),
+        ("stadium", &[Grass, Sand, Tarmac]),
         ("suspension_bridge", &[Tarmac]),
+        ("tower", &[Tarmac]),
         ("wall", &[Grass, Sand]),
     ]
 };

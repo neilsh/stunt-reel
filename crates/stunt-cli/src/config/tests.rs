@@ -414,6 +414,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         antialias: true,
         bloom: true,
         sun_shadows: false,
+        ambient_occlusion: false,
         lamp_lights: false,
         atmosphere: Atmosphere::Fade,
         clouds: false,
@@ -588,6 +589,7 @@ fn test_the_finish_flags_are_refused_without_the_modern_look() {
         "--no-bloom",
         "--no-cel",
         "--sun-shadows",
+        "--ambient-occlusion",
         "--smoke=particles",
         "--explosions=spheres",
         "--scenery-detail=4",
@@ -745,6 +747,26 @@ fn test_sun_shadows_are_off_by_default_and_reach_the_render_options() {
         "--look",
         "modern",
         "--sun-shadows",
+        "-o",
+        "s.png",
+        "x.FLM"
+    ]));
+}
+
+#[test]
+fn test_ambient_occlusion_is_off_by_default_and_reaches_the_render_options() {
+    let occlusion = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .ambient_occlusion
+    };
+    assert!(!occlusion(&["--look", "modern", "-o", "s.png", "x.FLM"]));
+    assert!(occlusion(&[
+        "--look",
+        "modern",
+        "--ambient-occlusion",
         "-o",
         "s.png",
         "x.FLM"

@@ -2,6 +2,7 @@
 
 pub use crate::canvas::{Canvas, LAMP_HEIGHT_M};
 pub use crate::colour::{Colour, swatch};
+pub use crate::curve::{CurvePoint, cubic, quadratic};
 pub use crate::model::{Canopy, FitMode, Joint, JointError, Look, Model};
 pub use crate::profile::{Profile, ProfileError};
 pub use crate::recipe::{Budget, RECIPES, Recipe, RecipeError, Site, budget, build_row, check_row};

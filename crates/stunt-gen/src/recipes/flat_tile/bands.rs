@@ -1,219 +1,172 @@
-//! Perimeter-span bands: quads between two spans, and wedges tapering in from one span.
+//! Tiles drawn from where their colours meet the sides of a square laid on the box, so that each
+//! meets its neighbours where the game's does.
 
 use serde::Deserialize;
 
+use super::plan::{self, P, square};
 use super::road::{Paving, Sides};
 use crate::prelude::*;
 
-/// A band's colour name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum BandColour {
-    /// `road`: the legacy road grey, ground tarmac.
+/// A band's or a base's colour name.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum BandColour {
+    /// The road grey.
     Road,
-    /// `median`: `swatch::GRASS`, ground grass.
+    /// Lawn-green median.
     Median,
-    /// `verge`: `swatch::GRASS` darkened, ground grass.
+    /// Darker green verge.
     Verge,
+    /// Water.
+    Water,
+    /// The island's sea, deeper than `water`.
+    Sea,
+    /// Sand.
+    Sand,
+    /// Dark pasture green.
+    Field,
+    /// Olive scrub.
+    Khaki,
+    /// The darkest green.
+    Dark,
+    /// Bare earth.
+    Beige,
+    /// Lawn green.
+    Lawn,
+    /// A road's centre dash.
+    Dash,
+    /// Dark brown earth.
+    Earth,
+    /// Bare ground: the band cuts what lies under it.
+    None,
 }
 
 impl BandColour {
-    /// The band's paint.
-    fn colour(self) -> Colour {
-        match self {
-            Self::Road => super::LEGACY_ROAD,
-            Self::Median => swatch::GRASS,
-            Self::Verge => swatch::GRASS.darker(0.3),
-        }
+    /// The colour of a painted band, `None` for bare ground.
+    pub(super) fn colour(self) -> Option<Colour> {
+        Some(match self {
+            Self::Road => swatch::ROAD,
+            Self::Median | Self::Lawn => swatch::GRASS,
+            Self::Verge => swatch::VERGE,
+            Self::Water => swatch::WATER,
+            Self::Sea => swatch::SEA,
+            Self::Sand => swatch::BEACH,
+            Self::Field => swatch::FOLIAGE_DARK,
+            Self::Khaki => swatch::FOLIAGE_OLIVE,
+            Self::Dark => swatch::FOLIAGE_DARK.darker(0.2),
+            Self::Beige => swatch::DIRT,
+            Self::Dash => swatch::ROAD_DASH,
+            Self::Earth => swatch::TRUNK,
+            Self::None => return None,
+        })
     }
 }
 
-/// One band, joining or wedging in from perimeter spans.
+/// How far a band of one span reaches in, in 48ths of a side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reach {
+    /// As a strip this deep, written `a-b~d`.
+    Strip(u16),
+    /// To a point this deep, written `a-b^d`.
+    Tip(u16),
+    /// To a point a third as far as the span's chord is long.
+    Third,
+}
+
+/// One area of a tile: the perimeter spans it encloses.
 ///
-/// Written `<colour>@<a>-<b>+<c>-<d>`, or `<colour>@<a>-<b>~<depth>` for a wedge; a second span
-/// with `c == d` is one point, so the band tapers to it.
-/// Every number is in 48ths of a side round the perimeter of a square laid on the box, turned a
-/// quarter where the box is longer in `z`.
-/// A two-span band's spans may cross a corner of the square (a span runs at most 48ths, and
-/// past 192 back to the start of the perimeter); a wedge span lies on one face.
-/// A `/dashed` suffix makes a `road` band a marked road, painted lane by lane: each of its two
-/// spans lies on one face, and the faces are opposite.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+/// Written `<colour>@<a>-<b>[+<c>-<d>...]`, each span in 48ths of a side round the perimeter,
+/// past 192 wrapping round; `c-c` is one point, where the area only touches the side.
+/// One span alone reaches in to a point, `a-b~d` as a strip `d` deep, `a-b^d` to a point `d`
+/// deep.
+/// A `/dashed` suffix makes a `road` band of two spans a marked road between them.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(try_from = "String")]
 pub struct Band {
     /// The band's colour.
     colour: BandColour,
-    /// The first span, in 48ths round the perimeter.
-    first: [u16; 2],
-    /// The second span, for a two-span band.
-    second: Option<[u16; 2]>,
-    /// How far the tip sits in from the span's face, for a wedge.
-    depth: Option<u16>,
-    /// Whether this is a marked road (`/dashed`), between opposite faces.
+    /// Its spans, in order round the perimeter.
+    spans: Vec<[u16; 2]>,
+    /// How far a band of one span reaches in.
+    reach: Reach,
+    /// Whether this is a marked road.
     dashed: bool,
 }
 
-/// The face `0..4` a span lies on, if it lies on one face of the square.
-fn face_of(span: [u16; 2]) -> Option<usize> {
-    let [a, b] = span;
-    (0..4u16)
-        .find(|&k| a >= 48 * k && b <= 48 * (k + 1))
-        .map(usize::from)
-}
-
-/// A span parsed from `a-b`, in 48ths round the perimeter.
-///
-/// A wedge span (`wedge`) lies on one face; any other span may cross a corner: `a <= b <= 240`
-/// with `b - a <= 48`, and `a < b` unless `point` allows one point, as a second span may be.
-fn span_of(text: &str, whole: &str, point: bool, wedge: bool) -> Result<[u16; 2], String> {
-    let bad = || {
-        format!(
-            "{whole:?} is not a band with perimeter spans in 48ths, at most 48 long, \
-             a wedge span on one face of the square"
-        )
-    };
-    let (a, b) = text.split_once('-').ok_or_else(bad)?;
-    let a: u16 = a.parse().map_err(|_| bad())?;
-    let b: u16 = b.parse().map_err(|_| bad())?;
-    let ok = if wedge {
-        a < b && b <= 192 && face_of([a, b]).is_some()
-    } else {
-        a <= b && b <= 240 && b - a <= 48 && (a < b || point)
-    };
-    if !ok {
-        return Err(bad());
-    }
-    Ok([a, b])
-}
-
-/// Whether faces `a` and `b` of the square are opposite: on one axis, not the same face.
-fn opposite(a: usize, b: usize) -> bool {
-    a != b && a % 2 == b % 2
+/// A span parsed from `a-b`.
+pub(super) fn span_of(text: &str) -> Option<[u16; 2]> {
+    let (a, b) = text.split_once('-')?;
+    let (a, b): (u16, u16) = (a.parse().ok()?, b.parse().ok()?);
+    (a <= b && b <= 384 && b - a <= 192).then_some([a, b])
 }
 
 impl TryFrom<String> for Band {
     type Error = String;
 
     fn try_from(text: String) -> Result<Self, String> {
-        let bad = || {
-            format!(
-                "{text:?} is not a band: <colour>@<a>-<b>+<c>-<d> or <colour>@<a>-<b>~<depth>, \
-                 in 48ths round the perimeter"
-            )
-        };
-        let (name, rest) = text.split_once('@').ok_or_else(bad)?;
-        let colour = match name {
-            "road" => BandColour::Road,
-            "median" => BandColour::Median,
-            "verge" => BandColour::Verge,
-            _ => {
-                return Err(format!(
-                    "{text:?} names no band colour: road, median or verge"
-                ));
-            }
-        };
+        let bad = |why: &str| format!("{text:?} is not a band: {why}");
+        let (name, rest) = text.split_once('@').ok_or_else(|| bad("no @"))?;
+        let colour = BandColour::deserialize(serde::de::value::StrDeserializer::<
+            serde::de::value::Error,
+        >::new(name))
+        .map_err(|_| bad("an unknown colour"))?;
         let (rest, dashed) = match rest.strip_suffix("/dashed") {
             Some(rest) => (rest, true),
             None => (rest, false),
         };
-        if dashed && colour != BandColour::Road {
-            return Err(format!(
-                "{text:?} is not a marked road: /dashed takes the road colour"
-            ));
-        }
-        if dashed && rest.contains('~') {
-            return Err(format!(
-                "{text:?} is not a marked road: /dashed takes two spans on opposite faces"
-            ));
-        }
-        if let Some((a, b)) = rest.split_once('+') {
-            if b.contains('~') {
-                return Err(bad());
-            }
-            let first = span_of(a, &text, false, false)?;
-            let second = span_of(b, &text, true, false)?;
-            if dashed {
-                let marked = second[0] < second[1]
-                    && face_of(first)
-                        .zip(face_of(second))
-                        .is_some_and(|(fa, fb)| opposite(fa, fb));
-                if !marked {
-                    return Err(format!(
-                        "{text:?} is not a marked road: /dashed takes two spans, each on one \
-                         face, on opposite faces"
-                    ));
+        let mut reach = Reach::Third;
+        let mut spans = Vec::new();
+        for part in rest.split('+') {
+            let (span, deep) = if let Some((span, d)) = part.split_once('~') {
+                (span, Some((d, false)))
+            } else if let Some((span, d)) = part.split_once('^') {
+                (span, Some((d, true)))
+            } else {
+                (part, None)
+            };
+            if let Some((d, tip)) = deep {
+                let d: u16 = d.parse().map_err(|_| bad("a depth is a number"))?;
+                if d == 0 || d > 48 || reach != Reach::Third {
+                    return Err(bad("one depth, of 1 to 48"));
                 }
+                reach = if tip { Reach::Tip(d) } else { Reach::Strip(d) };
             }
-            return Ok(Self {
-                colour,
-                first,
-                second: Some(second),
-                depth: None,
-                dashed,
-            });
+            spans.push(span_of(span).ok_or_else(|| bad("a span is a-b round the perimeter"))?);
         }
-        if dashed {
-            return Err(format!(
-                "{text:?} is not a marked road: /dashed takes two spans on opposite faces"
-            ));
+        spans.sort_by_key(|&[a, _]| a % 192);
+        if reach != Reach::Third && spans.len() != 1 {
+            return Err(bad("a depth takes one span"));
         }
-        let (a, depth) = rest.split_once('~').ok_or_else(bad)?;
-        let depth: u16 = depth.parse().map_err(|_| bad())?;
-        if depth == 0 || depth > 48 {
-            return Err(bad());
+        if let Reach::Tip(_) = reach
+            && !spans.iter().all(|&[a, b]| a < b && a / 48 == (b - 1) / 48)
+        {
+            return Err(bad("a tip's span lies on one face"));
+        }
+        if dashed
+            && (colour != BandColour::Road
+                || spans.len() != 2
+                || spans.iter().any(|&[a, b]| a == b))
+        {
+            return Err(bad("/dashed takes a road of two spans"));
         }
         Ok(Self {
             colour,
-            first: span_of(a, &text, false, true)?,
-            second: None,
-            depth: Some(depth),
-            dashed: false,
+            spans,
+            reach,
+            dashed,
         })
     }
 }
 
-/// The `(u, v)` of perimeter position `s`, in 48ths of a side, reduced round the perimeter.
-fn point48(s: u16) -> [f32; 2] {
-    let s = f32::from(s % 192);
-    if s <= 48.0 {
-        [s, 0.0]
-    } else if s <= 96.0 {
-        [48.0, s - 48.0]
-    } else if s <= 144.0 {
-        [144.0 - s, 48.0]
-    } else {
-        [0.0, 192.0 - s]
-    }
-}
-
-/// The point at perimeter position `s` in `bounds`.
-fn point(bounds: Box3, s: u16) -> [f32; 2] {
-    let [u, v] = point48(s);
-    at48(bounds, u, v)
-}
-
-/// The point at 48ths `(u, v)` of the band square laid on `bounds`, not necessarily on the
-/// perimeter: the square's `u` runs along `x`, and in a box longer in `z` the square is turned a
-/// quarter, its `v` along `x` and its `u`, reversed, along `z`.
-fn at48(bounds: Box3, u: f32, v: f32) -> [f32; 2] {
-    let [sx, _, sz] = bounds.size();
-    if sz > sx {
-        super::at(bounds, v / 48.0, 1.0 - u / 48.0)
-    } else {
-        super::at(bounds, u / 48.0, v / 48.0)
-    }
-}
-
-/// The tip of a wedge from `span`, `depth` 48ths in from its face, straight in.
-///
-/// The tip sits level with a corner end of the span when an end is a corner of the square,
-/// and level with the middle of the span otherwise.
-fn tip48(span: [u16; 2], depth: u16) -> [f32; 2] {
-    let face = face_of(span).unwrap_or(0);
-    let [a, b] = span.map(point48);
-    let along = |p: [f32; 2]| if face.is_multiple_of(2) { p[0] } else { p[1] };
-    let corner = |p: [f32; 2]| {
-        (p[0].abs() < 1e-6 || (p[0] - 48.0).abs() < 1e-6)
-            && (p[1].abs() < 1e-6 || (p[1] - 48.0).abs() < 1e-6)
+/// The tip of a band reaching in to a point `depth` 48ths from `span`'s face: level with a
+/// corner end of the span when an end is a corner of the square, and with its middle otherwise.
+fn tip(span: [u16; 2], depth: u16) -> P {
+    let face = (span[0] % 192) / 48;
+    let [a, b] = span.map(|s| plan::perimeter(f32::from(s)));
+    let along = |p: P| if face.is_multiple_of(2) { p[0] } else { p[1] };
+    let corner = |p: P| {
+        (p[0].abs() < 1e-6 || (p[0] - 1.0).abs() < 1e-6)
+            && (p[1].abs() < 1e-6 || (p[1] - 1.0).abs() < 1e-6)
     };
     let level = if corner(a) {
         along(a)
@@ -222,77 +175,252 @@ fn tip48(span: [u16; 2], depth: u16) -> [f32; 2] {
     } else {
         f32::midpoint(along(a), along(b))
     };
-    let d = f32::from(depth);
+    let d = f32::from(depth) / 48.0;
     match face {
         0 => [level, d],
-        1 => [48.0 - d, level],
-        2 => [level, 48.0 - d],
+        1 => [1.0 - d, level],
+        2 => [level, 1.0 - d],
         _ => [d, level],
     }
 }
 
-/// The perimeter positions of a two-span band, in cyclic order round the square: every span's
-/// end points plus any square corners inside a span, each reduced modulo 192, sorted and
-/// deduped. Points on a square's boundary in cyclic order always form a convex polygon.
-fn polygon_of(first: [u16; 2], second: [u16; 2]) -> Vec<u16> {
-    let mut positions: Vec<u16> = Vec::new();
-    for span in [first, second] {
-        positions.push(span[0] % 192);
-        positions.push(span[1] % 192);
-        for corner in [0, 48, 96, 144, 192] {
-            if span[0] <= corner && corner <= span[1] {
-                positions.push(corner % 192);
+/// The outline of `band`, whose spans open at `mouths`: its spans joined in order, dented in
+/// where two would join along a side, and zigzagged between them with `jag`.
+fn outline(band: &Band, mouths: &[Vec<P>], jag: Option<u32>) -> Vec<P> {
+    let mut outline = Vec::new();
+    let count = mouths.len();
+    for (i, mouth) in mouths.iter().enumerate() {
+        outline.extend_from_slice(mouth);
+        let next = mouths.get(i + 1).or_else(|| mouths.first());
+        let (Some(&from), Some(&to)) = (mouth.last(), next.and_then(|m| m.first())) else {
+            continue;
+        };
+        if let (1, Reach::Tip(_)) = (count, band.reach) {
+        } else if plan::along_a_side(from, to) {
+            if count > 1 || mouth.len() > 2 {
+                // A bare stretch of edge: dent in so the area leaves it.
+                outline.extend(plan::stub_at(&[from, to], plan::from_to(from, to) / 3.0));
+            }
+        } else if let Some(seed) = jag {
+            outline.extend(plan::zigzag(from, to, seed));
+        }
+    }
+    let [mouth] = mouths else {
+        return outline;
+    };
+    match band.reach {
+        Reach::Strip(depth) => {
+            if let Some([a, b]) = plan::stub_by(mouth, f32::from(depth) / 48.0) {
+                outline.extend([b, a]);
+            }
+        }
+        Reach::Tip(depth) => {
+            if let Some(&span) = band.spans.first() {
+                outline.push(tip(span, depth));
+            }
+        }
+        Reach::Third => {
+            if let (true, Some(&first), Some(&last)) =
+                (mouth.len() == 2, outline.first(), outline.last())
+            {
+                outline.extend(plan::stub_at(mouth, plan::from_to(first, last) / 3.0));
             }
         }
     }
-    positions.sort_unstable();
-    positions.dedup();
-    positions
+    outline
 }
 
-/// Paints every band in `bounds`; the row keeps its bands apart, as overlap is not checked.
-pub(super) fn paint(bounds: Box3, bands: &[Band]) -> Model {
-    let mut c = Paving::new(bounds);
+/// A marked road's two cuts and its centre line, from its two openings.
+struct Road {
+    cuts: [[P; 2]; 2],
+    line: [P; 2],
+    half: f32,
+}
+
+impl Road {
+    fn new(mouths: &[Vec<P>]) -> Option<Self> {
+        let [from, to] = mouths else {
+            return None;
+        };
+        let line = [plan::chord_middle(from)?, plan::chord_middle(to)?];
+        let [a, b] = line;
+        let half = plan::across(from, a, b)?.min(plan::across(to, a, b)?);
+        let cut = |m: &[P]| Some([*m.first()?, *m.last()?]);
+        Some(Self {
+            cuts: [cut(from)?, cut(to)?],
+            line,
+            half,
+        })
+    }
+}
+
+/// Paints `base` over the box, then each band over what lies under it, then the marked roads.
+///
+/// A marked road is laid lane by lane in place of what lies under it; a tile with a strip band,
+/// which lies inside a road, has its lines painted over everything instead.
+pub(super) fn paint(
+    bounds: Box3,
+    base: Option<BandColour>,
+    bands: &[Band],
+    jag: Option<u32>,
+) -> Model {
+    let mut c = match base.and_then(BandColour::colour) {
+        Some(colour) => Canvas::filled(bounds, colour),
+        None => Canvas::blank(bounds),
+    };
+    let mut roads = Vec::new();
     for band in bands {
-        let colour = band.colour.colour();
-        let a = [point(bounds, band.first[0]), point(bounds, band.first[1])];
+        let mouths: Vec<Vec<P>> = band.spans.iter().map(|&s| plan::opening(s)).collect();
         if band.dashed {
-            let Some(second) = band.second else {
-                continue;
-            };
-            let b = [point(bounds, second[0]), point(bounds, second[1])];
-            Sides::straight(a, b).paint(&mut c, false, true, super::LEGACY_ROAD, swatch::YELLOW);
-        } else if let Some(second) = band.second {
-            // One convex polygon, fan-triangulated from its first point: `Paving::quad` drops
-            // the degenerate second triangle of each fan quad, leaving one triangle a step.
-            let polygon: Vec<[f32; 2]> = polygon_of(band.first, second)
-                .iter()
-                .map(|&s| point(bounds, s))
+            roads.extend(Road::new(&mouths));
+        }
+        plan::polygon(
+            &mut c,
+            bounds,
+            &outline(band, &mouths, jag),
+            band.colour.colour(),
+        );
+    }
+    let over = bands.iter().any(|b| matches!(b.reach, Reach::Strip(_)));
+    let mut lanes = Paving::new(bounds);
+    for road in &roads {
+        if over {
+            let line = plan::reach_out(&road.line);
+            plan::dashed_markings(&mut c, bounds, &line, road.half);
+            continue;
+        }
+        let [a, b] = road.cuts.map(|cut| cut.map(|p| square(bounds, p)));
+        let sides = Sides::straight(a, b);
+        if let Ok(quad) = Profile::poly(&sides.quad()) {
+            c.cut(&quad);
+        }
+        sides.paint(&mut lanes, false, true, swatch::ROAD, swatch::YELLOW);
+    }
+    c.min_width(plan::HAIRLINE_M);
+    let mut m = c.into_model();
+    m.push(lanes.into_model());
+    plan::mark_ground(&mut m);
+    m
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::plan::square;
+    use super::super::{FlatTile, Kind, Params};
+    use super::*;
+
+    #[derive(serde::Deserialize)]
+    struct Pack {
+        recipe: Vec<Row>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Row {
+        id: u16,
+        recipe: String,
+        params: toml::Value,
+    }
+
+    /// The `flat_tile` rows of the pack, each with its `shapes.csv` box.
+    fn rows() -> Vec<(u16, Box3, Params)> {
+        const PACK: &str = include_str!("../../../../../data/open/packs/stunt-gen/flat_tile.toml");
+        const SHAPES: &str = include_str!("../../../../../data/open/shapes.csv");
+        let pack: Pack = toml::from_str(PACK).expect("the pack reads");
+        let size = |id: u16| {
+            let want = format!("0x{id:04X},");
+            let line = SHAPES
+                .lines()
+                .find(|l| l.starts_with(&want))
+                .expect("a shape row");
+            let n: Vec<f32> = line
+                .split(',')
+                .skip(2)
+                .take(6)
+                .map(|v| v.parse().expect("a number"))
                 .collect();
-            if let Some(&p) = polygon.first() {
-                for step in polygon.windows(2).skip(1) {
-                    if let &[q, r] = step {
-                        c.quad([p, q, r, r], colour);
+            [n[3] - n[0], 0.0, n[5] - n[2]]
+        };
+        pack.recipe
+            .into_iter()
+            .filter(|r| r.recipe == "flat_tile")
+            .map(|r| {
+                let bounds = Box3::from_size(size(r.id)).expect("a box");
+                (r.id, bounds, r.params.try_into().expect("flat_tile params"))
+            })
+            .collect()
+    }
+
+    /// Every span a row names ends at a vertex on the box side, so that neighbouring tiles'
+    /// colours meet where the row says.
+    #[test]
+    fn every_row_meets_the_sides_where_its_spans_end() {
+        let mut missing = Vec::new();
+        let mut checked = 0;
+        for (id, bounds, params) in rows() {
+            let mut points: Vec<[f32; 2]> = Vec::new();
+            match params.kind {
+                Kind::Bands => {
+                    for (i, band) in params.bands.iter().enumerate() {
+                        if band.colour.colour().is_none() && params.base.is_none() {
+                            continue;
+                        }
+                        // An end inside a later band's span is painted over.
+                        let covered = |e: u16| {
+                            params.bands.iter().skip(i + 1).any(|later| {
+                                later
+                                    .spans
+                                    .iter()
+                                    .any(|&[a, b]| [e, e + 192].iter().any(|&e| a < e && e < b))
+                            })
+                        };
+                        // Where two spans of one band meet, the area runs on past the end.
+                        let joined = |j: usize, e: u16| {
+                            band.spans.iter().enumerate().any(|(k, &[a, b])| {
+                                k != j && [e % 192, e % 192 + 192].iter().any(|&e| a <= e && e <= b)
+                            })
+                        };
+                        for (j, span) in band.spans.iter().enumerate() {
+                            points.extend(
+                                span.iter()
+                                    .filter(|&&e| !covered(e) && !joined(j, e))
+                                    .map(|&e| square(bounds, plan::perimeter(f32::from(e)))),
+                            );
+                        }
                     }
                 }
+                Kind::Link => {
+                    for mouth in &params.link {
+                        points.extend(
+                            mouth
+                                .ends()
+                                .map(|e| square(bounds, plan::perimeter(f32::from(e)))),
+                        );
+                    }
+                }
+                Kind::Road => points.extend(params.road.iter().flat_map(|e| e.cut(bounds))),
+                _ => continue,
             }
-        } else if let Some(depth) = band.depth {
-            let tip = tip48(band.first, depth);
-            c.quad(
-                [
-                    a[0],
-                    a[1],
-                    at48(bounds, tip[0], tip[1]),
-                    at48(bounds, tip[0], tip[1]),
-                ],
-                colour,
-            );
+            let site = Site {
+                size: bounds.size(),
+                seed: u32::from(id),
+                budget: 4000,
+            };
+            let mut m = Model::new();
+            FlatTile::build(&params, &site, &mut m);
+            let mesh = m.finish_with(bounds.size(), FlatTile::FIT);
+            checked += 1;
+            for [x, z] in points {
+                if !mesh
+                    .triangles
+                    .iter()
+                    .flat_map(|(tri, _)| tri)
+                    .any(|v| (v[0] - x).hypot(v[2] - z) < 0.02)
+                {
+                    missing.push(format!("0x{id:04X} ({x}, {z})"));
+                }
+            }
         }
+        assert!(checked > 100, "only {checked} rows checked");
+        assert!(missing.is_empty(), "no vertex at {missing:#?}");
     }
-    let mut m = c.into_model();
-    // A marked road's paint lies on tarmac, not on a colour the modern look may take for water.
-    m.ground(GroundKind::Tarmac, |c| {
-        c == swatch::YELLOW.0 || c == swatch::ROAD_DASH.0
-    });
-    m
 }

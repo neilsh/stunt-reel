@@ -1,8 +1,104 @@
 [[recipe]]
+id = 0x020B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x020D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
 id = 0x0227                    # six white threshold stripes (#2354)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "threshold" }
+
+[[recipe]]
+id = 0x023B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x0283
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@96-156", "sand@84-96+156-180"], jag = 61 }
+
+[[recipe]]
+id = 0x0284
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "sea", bands = ["field@180-216+24-60", "sand@60-84+168-180"], jag = 62 }
+
+[[recipe]]
+id = 0x0285
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@84-156", "sand@72-84+156-180"], jag = 63 }
+
+[[recipe]]
+id = 0x0286
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@96-168", "sand@72-96+168-180"], jag = 64 }
+
+[[recipe]]
+id = 0x0287
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@72-156", "sand@60-72+156-168"], jag = 65 }
+
+[[recipe]]
+id = 0x0288
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@96-168", "sand@84-96+168-180"], jag = 66 }
+
+[[recipe]]
+id = 0x0289
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "sea", bands = ["field@0-72", "sand@72-84+180-192"], jag = 67 }
+
+[[recipe]]
+id = 0x028A
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "sea", bands = ["field@180-252", "sand@60-72+168-180"], jag = 68 }
+
+[[recipe]]
+id = 0x028B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "sea", bands = ["field@180-252", "sand@60-72+168-180"], jag = 69 }
+
+[[recipe]]
+id = 0x028C
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@84-180"], jag = 70 }
+
+[[recipe]]
+id = 0x028D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@84-174"], jag = 71 }
+
+[[recipe]]
+id = 0x028E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@78-174"], jag = 72 }
+
+[[recipe]]
+id = 0x028F
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@90-168"], jag = 73 }
 
 [[recipe]]
 id = 0x02AA                    # grass field with a sand-rimmed pond and asphalt track (#2354)
@@ -11,10 +107,88 @@ yaw = 0
 params = { kind = "pond_field" }
 
 [[recipe]]
+id = 0x02AC
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "sea", bands = ["field@48-144"], jag = 5 }
+
+[[recipe]]
+id = 0x02AD
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "sea", bands = ["field@24-96"], jag = 6 }
+
+[[recipe]]
+id = 0x02AE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "sea", bands = ["field@48-144"], jag = 7 }
+
+[[recipe]]
+id = 0x02B0
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@145-234"], jag = 9 }
+
+[[recipe]]
+id = 0x02B1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "sea", bands = ["field@24-96", "median@12-24"], jag = 10 }
+
+[[recipe]]
+id = 0x02B2
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "sea", bands = ["field@24-72"], jag = 11 }
+
+[[recipe]]
+id = 0x0324
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["sea@16-80+144-144"] }
+
+[[recipe]]
+id = 0x0325
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "field_wedge" }
+
+[[recipe]]
 id = 0x0371                    # farmland with a farmstead, the far view of the farm tiles (#2948)
 recipe = "flat_tile"
 yaw = 2
 params = { kind = "farmland" }
+
+[[recipe]]
+id = 0x039D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "khaki", bands = ["sand@84-120", "beige@72-84"], jag = 52 }
+
+[[recipe]]
+id = 0x03C1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["dark@18-42+60-72+120-132+168-180"], jag = 88 }
+
+[[recipe]]
+id = 0x03C2
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["dark@0-36+84-114+168-180"], jag = 89 }
+
+[[recipe]]
+id = 0x03E5
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "sea", bands = ["field@24-48+126-132"], jag = 27 }
+
+[[recipe]]
+id = 0x03E9
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "field", bands = ["sea@180-198+108-180"], jag = 31 }
 
 [[recipe]]
 id = 0x041D                    # road across the tile, far copy of 0x041E (#2886)
@@ -107,6 +281,18 @@ yaw = 0
 params = { kind = "road", road = ["s0-1", "n18-20", "s20-22", "n21-23", "s47-48", "n22-24"], features = ["straight", "plain"] }
 
 [[recipe]]
+id = 0x0461
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x04AD
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "dark_shoulder" }
+
+[[recipe]]
 id = 0x04CF                    # the airport's road loop between two airfield ends (#2950)
 recipe = "flat_tile"
 yaw = 0
@@ -119,22 +305,412 @@ yaw = 0
 params = { kind = "road_loop" }
 
 [[recipe]]
+id = 0x04E4
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["132-168", "24-60"], style = "centre" }
+
+[[recipe]]
+id = 0x04E5
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["132-168", "24-60"], style = "edges" }
+
+[[recipe]]
+id = 0x04E6
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["132-168", "24-60"], style = "plain" }
+
+[[recipe]]
+id = 0x04E7
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["132-168", "24-60"], style = "taxiway" }
+
+[[recipe]]
+id = 0x04E8
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["180-216", "72-108"], style = "centre" }
+
+[[recipe]]
+id = 0x04E9
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["180-216", "72-108"], style = "edges" }
+
+[[recipe]]
+id = 0x04EA
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["180-216", "72-108"], style = "edges" }
+
+[[recipe]]
+id = 0x04EB
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["180-216", "72-108"], style = "taxiway" }
+
+[[recipe]]
+id = 0x04EC
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["36-72", "120-156"], style = "centre" }
+
+[[recipe]]
+id = 0x04ED
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["120-156", "36-72"], style = "edges" }
+
+[[recipe]]
+id = 0x04EE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["120-156", "36-72"], style = "edges" }
+
+[[recipe]]
+id = 0x04EF
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["120-156", "36-72"], style = "taxiway" }
+
+[[recipe]]
+id = 0x04F0
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["84-120", "168-204"], style = "centre" }
+
+[[recipe]]
+id = 0x04F1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["84-120", "168-204"], style = "plain" }
+
+[[recipe]]
+id = 0x04F2
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["84-120", "168-204"], style = "plain" }
+
+[[recipe]]
+id = 0x04F3
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "link", link = ["84-120", "168-204"], style = "taxiway" }
+
+[[recipe]]
+id = 0x0516
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "two_strips" }
+
+[[recipe]]
+id = 0x0517
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "two_strips" }
+
+[[recipe]]
+id = 0x0518
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "two_strips" }
+
+[[recipe]]
+id = 0x0519
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@63-81+148-166+170-188", "verge@144-148", "verge@188-192", "median@166-170~42"] }
+
+[[recipe]]
 id = 0x051A                    # highway, two carriageways (#3450)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "bands", bands = ["verge@190-196+138-140", "road@4-22+122-138/dashed", "median@22-26+118-122", "road@26-44+102-118/dashed", "verge@44-50+100-102"] }
 
 [[recipe]]
+id = 0x051B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["verge@190-196+138-140", "road@4-22+122-138/dashed", "median@22-26+118-122", "road@26-44+102-118/dashed", "verge@44-50+100-102"] }
+
+[[recipe]]
+id = 0x051C
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@3-21+123-139/dashed", "median@21-27+117-123", "road@27-45+101-117/dashed", "verge@192-195", "verge@45-48"] }
+
+[[recipe]]
+id = 0x051D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@3-21+123-139/dashed", "median@21-27+117-123", "road@27-45+101-117/dashed", "verge@192-195", "verge@45-48"] }
+
+[[recipe]]
+id = 0x051E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@57-70+170-188/dashed", "median@70-74+166-170", "road@74-87+148-166/dashed", "verge@188-192", "verge@144-148"] }
+
+[[recipe]]
+id = 0x051F
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@171-192+53-70+74-91+144-165", "median@70-74+165-171"] }
+
+[[recipe]]
+id = 0x0520
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@53-70+171-192/dashed", "median@70-74+165-171", "road@74-91+144-165/dashed"] }
+
+[[recipe]]
+id = 0x0521
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@54-90+144-192/dashed", "median@166-170~24"] }
+
+[[recipe]]
+id = 0x0522
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@54-90+144-192/dashed", "median@166-170~24"] }
+
+[[recipe]]
+id = 0x0523
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@171-192+58-86+144-165", "median@165-171"] }
+
+[[recipe]]
+id = 0x0524
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@171-193+61-83+143-165", "median@165-171~44"] }
+
+[[recipe]]
+id = 0x0525
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@143-193+60-84"] }
+
+[[recipe]]
 id = 0x0526                    # highway narrowing to two roads, far view (#3450)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "bands", bands = ["road@52-70+172-181", "road@74-92+155-164", "median@70-74~28", "verge@48-52+181-181", "verge@92-96+155-155"] }
+params = { kind = "bands", bands = ["road@52-70+172-181", "road@74-92+155-164", "median@70-74^28", "verge@48-52+181-181", "verge@92-96+155-155"] }
+
+[[recipe]]
+id = 0x0527
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["verge@4-6+140-146", "road@6-22+122-140/dashed", "median@22-26+118-122", "road@26-42+100-118/dashed", "verge@42-44+94-100"] }
+
+[[recipe]]
+id = 0x0528
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["verge@4-6+140-146", "road@6-22+122-140/dashed", "median@22-26+118-122", "road@26-42+100-118/dashed", "verge@42-44+94-100"] }
+
+[[recipe]]
+id = 0x0529
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@5-21+123-141/dashed", "median@21-27+117-123", "road@27-43+99-117/dashed", "verge@96-99", "verge@141-144"] }
+
+[[recipe]]
+id = 0x052A
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@5-21+123-141/dashed", "median@21-27+117-123", "road@27-43+99-117/dashed", "verge@96-99", "verge@141-144"] }
+
+[[recipe]]
+id = 0x052B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@52-70+74-92+153-166+170-183", "verge@47-52", "verge@92-97", "median@70-74+166-170"] }
+
+[[recipe]]
+id = 0x052C
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@75-163", "road@75-101+146-163/dashed", "road@43-69+173-190/dashed"] }
+
+[[recipe]]
+id = 0x052D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@75-163", "road@75-101+146-163/dashed", "road@43-69+173-190/dashed"] }
+
+[[recipe]]
+id = 0x052E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@43-66+176-190/dashed", "road@76-99+148-162/dashed"] }
+
+[[recipe]]
+id = 0x052F
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@43-66+176-190/dashed", "road@76-99+148-162/dashed"] }
+
+[[recipe]]
+id = 0x0530
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@45-69+75-121+147-161+175-189", "none@69-75+161-175"] }
+
+[[recipe]]
+id = 0x0531
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@47-69+75-97+152-163+173-184", "median@69-75~24", "none@163-173"] }
+
+[[recipe]]
+id = 0x0532
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@47-97+156-180"] }
+
+[[recipe]]
+id = 0x0535
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["water@48-72+112-144"] }
+
+[[recipe]]
+id = 0x053E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "roundabout" }
+
+[[recipe]]
+id = 0x0541
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "roundabout" }
+
+[[recipe]]
+id = 0x0542
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "roundabout" }
 
 [[recipe]]
 id = 0x0543                    # roundabout, far view in thin lines (#3450)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "roundabout", features = ["lines"] }
+
+[[recipe]]
+id = 0x0546
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "side_to_bottom", features = ["lines"] }
+
+[[recipe]]
+id = 0x0547
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "side_to_bottom", features = ["lines"] }
+
+[[recipe]]
+id = 0x0548
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "side_to_bottom" }
+
+[[recipe]]
+id = 0x0549
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "side_to_bottom" }
+
+[[recipe]]
+id = 0x054A
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "bent_diagonals" }
+
+[[recipe]]
+id = 0x054B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "top_to_corner", features = ["lines"] }
+
+[[recipe]]
+id = 0x054C
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "top_to_corner", features = ["lines"] }
+
+[[recipe]]
+id = 0x054D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "top_to_corner" }
+
+[[recipe]]
+id = 0x054E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "top_to_corner" }
+
+[[recipe]]
+id = 0x0550
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "top_to_bottom", features = ["lines"] }
+
+[[recipe]]
+id = 0x0551
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "top_to_bottom", features = ["lines"] }
+
+[[recipe]]
+id = 0x0552
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "top_to_bottom" }
+
+[[recipe]]
+id = 0x0553
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "top_to_bottom" }
+
+[[recipe]]
+id = 0x0555
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "top_to_corner", features = ["mirror", "lines"] }
+
+[[recipe]]
+id = 0x0556
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "curve", curve = "top_to_corner", features = ["mirror", "lines"] }
+
+[[recipe]]
+id = 0x0557
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "bent_roads" }
+
+[[recipe]]
+id = 0x0558
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "bent_roads" }
+
+[[recipe]]
+id = 0x0559
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "bent_roads" }
 
 [[recipe]]
 id = 0x055A                    # a road bending gently across its tile (#3093)
@@ -161,6 +737,48 @@ yaw = 0
 params = { kind = "road", road = ["e32-48", "w0-24"], features = ["slant", "plain"] }
 
 [[recipe]]
+id = 0x055E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "steep_bends" }
+
+[[recipe]]
+id = 0x055F
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"] }
+
+[[recipe]]
+id = 0x0560
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x0561
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x0562
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x0564
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x0566
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"] }
+
+[[recipe]]
 id = 0x0568                    # diagonal highway, the far view of three tiles (#2888)
 recipe = "flat_tile"
 yaw = 0
@@ -179,13 +797,277 @@ yaw = 0
 params = { kind = "highway_diagonal" }
 
 [[recipe]]
+id = 0x056B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "diagonal" }
+
+[[recipe]]
+id = 0x056D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"] }
+
+[[recipe]]
+id = 0x056E
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x056F
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x0570
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
 id = 0x0572                    # ordinary road square (#3450)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"] }
 
 [[recipe]]
+id = 0x057B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["dark@96-131+168-183", "road@93-96+183-189", "road@131-168", "field@90-93+189-192"] }
+
+[[recipe]]
+id = 0x057D
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["dark@93-132+165-189", "road@132-165", "field@90-93+189-192"], jag = 47 }
+
+[[recipe]]
+id = 0x057F
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "lawn", bands = ["sea@18-30+80-87+114-120+168-169", "road@186-196"], jag = 49 }
+
+[[recipe]]
+id = 0x0581
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "lawn", bands = ["sea@114-126+153-159", "road@140-153"], jag = 51 }
+
+[[recipe]]
+id = 0x05C0
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "earth_right" }
+
+[[recipe]]
+id = 0x05C1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "earth_left" }
+
+[[recipe]]
+id = 0x05CE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "stream_falling" }
+
+[[recipe]]
+id = 0x05CF
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "wide_stream_falling" }
+
+[[recipe]]
+id = 0x05D0
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "stream_rising" }
+
+[[recipe]]
+id = 0x05D1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "wide_stream_rising" }
+
+[[recipe]]
+id = 0x05D2
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "stream_returning" }
+
+[[recipe]]
+id = 0x05D3
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "narrow_stream_falling" }
+
+[[recipe]]
+id = 0x05D4
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "stream_rising" }
+
+[[recipe]]
+id = 0x05D5
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "narrow_stream_rising" }
+
+[[recipe]]
+id = 0x05D6
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "corner_stream_falling" }
+
+[[recipe]]
+id = 0x05D7
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "corner_stream_rising" }
+
+[[recipe]]
 id = 0x05F6                    # two white centre dashes (#2354)
 recipe = "flat_tile"
 yaw = 0
 params = { kind = "centre_dashes" }
+
+[[recipe]]
+id = 0x064B
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x064C
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x06D3
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x06D5
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["w0-48", "e0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x06D7
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x06D9
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x06DA
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x06DB
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"], dash_count = 8 }
+
+[[recipe]]
+id = 0x06DC
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "road", road = ["s0-48", "n0-48"], features = ["straight", "dashes"] }
+
+[[recipe]]
+id = 0x0792
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["khaki@12-24+96-156"], jag = 95 }
+
+[[recipe]]
+id = 0x0793
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["khaki@80-80+108-108+144-204"], jag = 96 }
+
+[[recipe]]
+id = 0x0794
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["khaki@36-108+132-180"], jag = 0 }
+
+[[recipe]]
+id = 0x0795
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["khaki@36-192"], jag = 1 }
+
+[[recipe]]
+id = 0x07B1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "patches", layout = "khaki_corner" }
+
+[[recipe]]
+id = 0x07B2
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["khaki@186-306"] }
+
+[[recipe]]
+id = 0x07BD
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "road", bands = ["median@69-75+165-171"] }
+
+[[recipe]]
+id = 0x07BE
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "verge", bands = ["road@52-92+148-188"] }
+
+[[recipe]]
+id = 0x07BF
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "verge", bands = ["road@52-92+148-188"] }
+
+[[recipe]]
+id = 0x07C0
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "road", bands = ["median@69-75+165-171"] }
+
+[[recipe]]
+id = 0x07C1
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", base = "road", bands = ["median@69-75+165-171"] }
+
+[[recipe]]
+id = 0x07C2
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@52-70+170-188/dashed", "median@70-74+166-170", "road@74-92+148-166/dashed", "verge@188-244", "verge@92-148"] }
+
+[[recipe]]
+id = 0x07C3
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@52-68+172-188/dashed", "median@68-72+168-172", "road@72-88+152-168/dashed", "verge@188-244", "verge@88-152"] }
+
+[[recipe]]
+id = 0x07C4
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "bands", bands = ["road@56-72+168-184/dashed", "median@72-76+164-168", "road@76-92+148-164/dashed", "verge@92-148", "verge@184-248"] }

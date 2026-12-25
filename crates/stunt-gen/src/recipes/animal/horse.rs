@@ -5,7 +5,7 @@ use crate::parts::limb::{Section, frame, limb, s};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
-/// The bay coat, warm enough to take the island palette's wood anchors.
+/// The bay coat of a row that names none, warm enough to take the island palette's wood anchors.
 pub(super) const COAT: Colour = Colour::rgb(132, 84, 52);
 /// The dark mane and tail.
 pub(super) const HAIR: Colour = swatch::BLACK;
@@ -23,10 +23,26 @@ const HEAD: [Section; 4] = [
 /// Where the four legs stand across, and whether each is a fore leg.
 const LEGS: [(f32, bool); 4] = [(0.27, true), (0.73, true), (0.27, false), (0.73, false)];
 
-/// Builds the horse into `m`, in budget order.
-pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let body = limb(
-        b,
+/// The triangles the full barrel, legs, neck and head take; a smaller budget draws them coarse.
+const FULL_FRAME: u32 = 420;
+
+/// Builds the horse in `coat` into `m`, in budget order.
+pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
+    let coarse = budget.left() < FULL_FRAME;
+    // A coarse part keeps its first, middle and last sections and has four corners round.
+    let part = |x: f32, sides: usize, sections: &[Section]| {
+        if coarse {
+            let ends = [0, sections.len() / 2, sections.len().saturating_sub(1)];
+            let kept: Vec<Section> = ends
+                .iter()
+                .filter_map(|&k| sections.get(k).copied())
+                .collect();
+            limb(b, x, 4, &kept)
+        } else {
+            limb(b, x, sides, sections)
+        }
+    };
+    let body = part(
         0.5,
         8,
         &[
@@ -39,7 +55,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             s(0.66, 0.610, 0.24, 0.080),
         ],
     );
-    m.try_add_solid(budget, body, COAT, Look::Gouraud);
+    m.try_add_solid(budget, body, coat, Look::Gouraud);
     for (x, fore) in LEGS {
         let sections = if fore {
             [
@@ -58,10 +74,9 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
                 s(0.162, 0.055, 0.075, 0.024),
             ]
         };
-        m.try_add_solid(budget, limb(b, x, 6, &sections), COAT, Look::Gouraud);
+        m.try_add_solid(budget, part(x, 6, &sections), coat, Look::Gouraud);
     }
-    let neck = limb(
-        b,
+    let neck = part(
         0.5,
         6,
         &[
@@ -71,8 +86,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             s(0.805, 0.895, 0.13, 0.068),
         ],
     );
-    m.try_add_solid(budget, neck, COAT, Look::Gouraud);
-    m.try_add_solid(budget, limb(b, 0.5, 6, &HEAD), COAT, Look::Gouraud);
+    m.try_add_solid(budget, neck, coat, Look::Gouraud);
+    m.try_add_solid(budget, part(0.5, 6, &HEAD), coat, Look::Gouraud);
     let mut ears = Model::new();
     let base = b.point_at([0.0, 0.925, 0.0])[1];
     for x in [0.40f32, 0.60] {
@@ -80,7 +95,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         let height = b.point_at([0.0, 1.0, 0.0])[1] - base;
         ears.add(
             Solid::cone(0.11 * b.width(), 0.0, height, 3).translate([at[0], base, at[2]]),
-            COAT,
+            coat,
             Look::Flat,
         );
     }

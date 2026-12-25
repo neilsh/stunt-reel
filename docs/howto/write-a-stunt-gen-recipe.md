@@ -8,15 +8,15 @@ The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) a
 ## 1. Where new geometry goes
 
 Any new or changed model shape for an open-model row is a `stunt-gen` recipe, never code in the legacy [`open_model_gen`](../../crates/stunt-core/src/world/open_model_gen/mod.rs) or `open_model_person.rs` ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
-`open_model_gen` keeps only three kinds of change:
+`open_model_gen` keeps only four kinds of change:
 
 - **Rebinding** a `data/open/props/` row, as data alone, to an existing generator.
 - **A narrow defect fix** that leaves the generator's other users unchanged; check its other rows.
 - **A ground mark** (`GroundKind`) on painted faces, moving no geometry, colour or row.
+- **A night-gated glow** (`EmissiveMaterial::night`) on painted faces, moving no geometry, colour, row or day frame.
 
 A fix that redraws a shape (new pieces, new proportions, a new look) is a recipe, even for an id the old generator draws.
 [ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md) records this rule and its dates.
-It supersedes the #2514 D2 note that the other 20 audit-fix families (the "rest" issues in #2514's plan) are fixed in their existing Rust generators.
 
 ## 2. Use the current names
 
@@ -117,7 +117,7 @@ The table, the pictures, the grade and the review stay with the lead.
 
 ## 6. Reuse parts, add shared ones
 
-Reuse what `crates/stunt-gen/` already holds before writing geometry in the recipe: `Profile`, `Box3`, `Frame`, `Layout`, `Path`, `Canvas`, `Joint`, `Look::NightLit` (amber at night), `Look::Emissive` (any colour), `Look::Windows` (the modern look's windows), the `solid::{ball, prism, tube, strip, taper_box}` constructors, and the parts under `src/parts/` (`bands`, `front`, `roof`, `wall`, `ramp`, `stilts`, `tiers`, `sawtooth`, `symbol`, `text`, `curved_band`, and the structural `post`, `planks`, `railing`, `truss`, `cable` and `arcade`).
+Reuse what `crates/stunt-gen/` already holds before writing geometry in the recipe: `Profile`, `Box3`, `Frame`, `Layout`, `Path`, the Bezier `quadratic` and `cubic`, `Canvas`, `Joint`, `Look::NightLit` (amber at night), `Look::Emissive` (any colour), `Look::Windows` (the modern look's windows), the `solid::{ball, prism, tube, strip, taper_box}` constructors, and the parts under `src/parts/` (`bands`, `front`, `roof`, `wall`, `ramp`, `stilts`, `tiers`, `sawtooth`, `symbol`, `text`, `curved_band`, and the structural `post`, `planks`, `railing`, `truss`, `cable` and `arcade`).
 Read the README's [module table](../../crates/stunt-gen/README.md#current-public-surface-cratesstunt-gensrc) at the current head; it is the list.
 
 A shape that two or more recipes use goes in `src/parts/`, in the first port that needs it.
@@ -193,7 +193,7 @@ Delete a legacy generator only in the family-sized PR that replaces its last con
 - [ ] Verify the default order, `stunt-gen` alone, `generated` alone and every affected alternate order (`kenney` before `generated` where `split` rows are involved).
 - [ ] Run the pack gates (`stunt_gen_gates`, `axis_gates`), the open-model shape tests and the affected `data/open/props/*.toml`, `data/open/rules/*.toml` and `data/open/rules/far-twins/*.toml` checks.
 - [ ] Check odd `yaw` rows and orientation-sensitive props against the replacement rows in final orientation.
-- [ ] Remove the dispatcher entry, the name from `GENERATORS` and the other generator-name tables (`LETTER_NAMES`, `ANIMAL_KINDS`), its `square-meshes.toml` line and any tie-gate allowlist row in the same PR; leave no dead entry.
+- [ ] Remove the dispatcher entry, the name from `GENERATORS` and the other generator-name tables (`LETTER_NAMES`), its `square-meshes.toml` line and any tie-gate allowlist row in the same PR; leave no dead entry.
 - [ ] Generate the prop sheet, the open-model stills and film frames, and record the per-row blind grades and waivers.
 - [ ] Run the budget gate above.
 - [ ] Delete the family only when the replacement rows cover every affected id.
@@ -209,7 +209,7 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 ## Consolidation
 
 - **Recipe:** <new or existing recipe name>; kinds: <kind values this family adds or uses>.
-- **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked | open_model_gen ground mark>.
+- **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked | open_model_gen ground mark | open_model_gen night glow>.
 - **Row contract:** <the params a row gives>; no sizes or places; every value chosen by eye, or <value> with Neil's recorded approval linked in the PR body and its NOTICE.md line.
 - **Far versions:** <the far ids that replace these rows, from `data/open/far-shapes.csv`, and how each is bound or waived, or none>.
 - **Orientation:** built at yaw 0 or 2 with a strict long axis, checked on the sheet.

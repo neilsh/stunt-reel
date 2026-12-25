@@ -45,11 +45,21 @@ _Source: [the actor cull applied](../../work/2026-12/3410_actor-cull/journal.md#
 | `SP_GROUND`, `SP_GLEAF`, `SP_LIST` | `0x2360`, `0x23BF`, `0x1FD0` | not drawn: a ground-leaf chain returns at its end and `SP_LIST` walks each child with an empty list |
 
 The split lists are `DGROUP:0x232E` (child `+2`) and `DGROUP:0x2330` (child `+4`).
+`SP_1NODE` rejects its own box, extent word `+4`, against the view before it measures the distance (`0x20A7..0x2120`); an `SP_1NODE` reached as the near child of another is entered at `0x2121` and keeps the depth already measured.
+`SP_LEAF` queues its object's origin, with the shape's ground offset applied, through `0x31CF` and `0x1B0C` as an actor's is (`0x2220..0x226A`).
 `0x1B8C` sorts a list into the tree of [`actor-shadow.md`](actor-shadow.md#1-the-scene-walk-queues-a-shadow) and draws it, so the entry sort there is also the list draw of the `SP_1NODE` and `SP_LEAF` handlers.
 `SP_LEAF` draws an entry whose depth word exceeds the object's before the object, and the sort draws the larger depth first, so both read a larger depth word as farther.
 The cull `0x1B0C` confirms the sign: it rejects a point whose depth word plus half its scaled extent is negative, behind the eye (`0x1B3C..0x1B3E`), so the depth word grows away from the eye (`[Established]`, static, [§ 6](#6-intro-tick-1398)).
 
 In the image's tree the list never reaches the nodes that would drop it (`[Established]`, static, for the image's tree): a scratch walk that hands the list on as the table does reaches 496 `SP_LEAF` and 866 `SP_1NODE` nodes with it, and no `SP_GROUND`, `SP_GLEAF` or `SP_LIST` node.
+
+**The order of a list.**
+`0x1AD8` pushes each entry onto the head, so the list starts with the highest slot.
+Each plane, slope and drawn leaf that splits a list pushes onto the head of the list it chooses, so each part comes out reversed.
+`0x1B8C` takes the first entry as the root and inserts the rest in list order: an entry farther than a node goes to its right, else to its left, the depths compared at the coarser of the two scale bytes, and the draw takes the right subtree, the node, then the left.
+So of two entries at one depth the one met later in the list is drawn afterwards, and the comparison is not transitive across scale bytes.
+The list-order, `SP_1NODE` and `SP_LEAF` statements above are read statically from the image and not watched live (`[Established]`, static).
+_Source: [actors painted in the walk's order](../../work/2026-12/3411_actor-paint-order/journal.md#2026-12-24-actors-painted-in-the-walks-order)._
 
 So an actor is ordered against world objects by the scenery's partition planes, the eye's side last; against the object of the leaf it reaches, by depth; and after a far `SP_1NODE`'s stand-in.
 No step compares it with an object of another leaf by distance.
@@ -138,7 +148,7 @@ The depth word is the slot's own position: the actor queue `0x1A90` subtracts th
 No header word but `[es:4]`, `[es:8]` and `[es:9]` is read between them, so the shape's ground offset, which the renderer takes out of an actor's model matrix ([`projection.rs`](../../crates/stunt-core/src/scene/projection.rs) `lifted`), does not move the point the sort compares.
 _Source: [the `INTRO` tick 1398 entries replayed through the walk](../../work/2026-11/819_actor-slot-depth/journal.md#2026-11-22-the-intro-tick-1398-entries-replayed-through-the-walk)._
 
-`stunt-render` orders a 3D actor against a placed sprite by the two slots' view depths taken at `ActorDraw::position`, the slot's position, the nearer actor after the sprite; it took them at the model matrix's origin before, which the explosion's ground offset puts 4.0 m below its slot, and so drew the vehicle over the explosion at this frame.
+Outside the film's camera or the Mode 13h look, `stunt-render` orders a 3D actor against a placed sprite by the two slots' view depths taken at `ActorDraw::position`, the slot's position, the nearer actor after the sprite; it took them at the model matrix's origin before, which the explosion's ground offset puts 4.0 m below its slot, and so drew the vehicle over the explosion at this frame.
 Taking the slots' positions puts the explosion over the vehicle, as the capture does, and raised `INTRO` (evidence-backed, adopted; one run on one GPU; the other six reference films did not move a scored frame).
 _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/819_actor-slot-depth/journal.md#2026-11-22-actors-and-placed-sprites-by-their-slots-depth)._
 
@@ -155,8 +165,8 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
   Whether an actor's probe ever records `0x024A`'s, `0x02DE`'s or `0x03FD`'s missing `w` (§ 5), and which object's display list then takes that head, is not read.
 * **Buckets beyond the stock shapes and the traced path.**
   § 5 leaves out the shapes of `corpus/siarchive` beyond FreeFlight, which only `local-windows` holds, and the display-list branches `sod-trace` does not take.
-* **Actors other than `OP_ANIMATE` sprites in the renderer.**
-  `stunt-render` draws an `OP_ANIMATE` sprite at its slot's place in the walk, by the records' order of § 4 ([`sod-animate.md`](sod-animate.md) § 4); 3D actors stay depth-tested against props and are ordered against a placed sprite by their slots' view depths (§ 6), the sort of a shared leaf.
-  An actor whose entry parts from the sprite's at a plane is ordered by that plane in `PLAYONE`, which the renderer does not model; no frame has been searched for one.
+* **Actors against props in the renderer.**
+  Under the film's camera the parity look paints actors over each other, and places `OP_ANIMATE` sprites among them, in the walk's order ([ADR 0081](../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md), [`world/actor_walk.rs`](../../crates/stunt-core/src/world/actor_walk.rs)); 3D actors stay depth-tested against props.
+  The port models no bucket (§ 3) and draws shadows before every actor.
 * **Live check.**
   No breakpoint has confirmed a pending list, a split or a bucket push at run time.

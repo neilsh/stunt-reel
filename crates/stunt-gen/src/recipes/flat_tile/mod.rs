@@ -2,16 +2,26 @@
 //!
 //! A grass field with a sand-rimmed pond and asphalt track, a six-stripe threshold, two centre
 //! dashes, farmland with a farmstead (#2948), two road-loop stand-ins (#2950) and the far views
-//! of the diagonal highway (#2888), and the bending roads of the interchanges (#2886).
+//! of the diagonal highway (#2888).
+//! Roads and the bending roads of the interchanges (#2886), and the flat highways, coasts,
+//! links, curves and roundabouts (#3450).
 
 use serde::Deserialize;
 
 use crate::prelude::*;
 
 mod bands;
+mod curve;
+mod link;
+mod patches;
+mod plan;
 mod road;
 
-pub use bands::Band;
+pub use bands::{Band, BandColour};
+pub use curve::Curve;
+pub use link::Mouth;
+pub use patches::Layout;
+pub use plan::Style;
 pub use road::End;
 
 /// The flat tile recipe.
@@ -41,8 +51,14 @@ pub enum Kind {
     /// A road from one end to another, bent, `straight` or `slant`, with an optional stub;
     /// `straight` also takes two or three separate roads.
     Road,
-    /// Bands between perimeter spans, or wedges tapering in from one span.
+    /// Areas named by the sides' spans they join, over an optional base colour.
     Bands,
+    /// A road joining two openings, marked in a style.
+    Link,
+    /// Two curved carriageways.
+    Curve,
+    /// The tile's own areas and lines, in shares of the box.
+    Patches,
     /// A far view in thin lines: a broken diamond with thin arms.
     Roundabout,
 }
@@ -62,8 +78,10 @@ pub enum Feature {
     Slant,
     /// A straight `road` with only short centre dashes and no edge lines.
     Dashes,
-    /// A `roundabout` drawn as thin lines, with no paving.
+    /// A `roundabout` drawn as thin lines, with no paving, or a `curve` with its lines.
     Lines,
+    /// A `curve` mirrored across its square's `z`.
+    Mirror,
 }
 
 /// What a flat tile row says.
@@ -76,12 +94,34 @@ pub struct Params {
     /// or six ends are pairs, one for each road.
     #[serde(default)]
     pub road: Vec<End>,
-    /// Extras, on a `road` only, except `lines` on a `roundabout`.
+    /// Extras, on a `road` only, except `lines` on a `roundabout` or a `curve`, and `mirror` on a
+    /// `curve`.
     #[serde(default)]
     pub features: Vec<Feature>,
     /// A `bands` tile's bands.
     #[serde(default)]
     pub bands: Vec<Band>,
+    /// The colour under a `bands` tile's bands; bare ground without one.
+    #[serde(default)]
+    pub base: Option<BandColour>,
+    /// The seed a `bands` tile zigzags its edges with; straight without one.
+    #[serde(default)]
+    pub jag: Option<u32>,
+    /// How many centre dashes a `dashes` road draws, four without it.
+    #[serde(default)]
+    pub dash_count: Option<u8>,
+    /// A `link`'s two openings.
+    #[serde(default)]
+    pub link: Vec<Mouth>,
+    /// The lines of a `link`.
+    #[serde(default)]
+    pub style: Option<Style>,
+    /// Which curve a `curve` draws.
+    #[serde(default)]
+    pub curve: Option<Curve>,
+    /// Which layout a `patches` tile draws.
+    #[serde(default)]
+    pub layout: Option<Layout>,
 }
 
 impl Recipe for FlatTile {
@@ -163,14 +203,33 @@ impl Recipe for FlatTile {
                 } else {
                     road::Run::Bent
                 };
-                let dashes = p.features.contains(&Feature::Dashes);
+                let dashes = p
+                    .features
+                    .contains(&Feature::Dashes)
+                    .then(|| p.dash_count.unwrap_or(4));
                 m.push(road::paint(bounds, &p.road, plain, run, flare, dashes));
             }
             Kind::Bands => {
-                m.push(bands::paint(bounds, &p.bands));
+                m.push(bands::paint(bounds, p.base, &p.bands, p.jag));
             }
             Kind::Roundabout => {
                 m.push(roundabout_lines(bounds));
+            }
+            Kind::Link => {
+                let style = p.style.unwrap_or(Style::Plain);
+                m.push(link::paint(bounds, &p.link, style));
+            }
+            Kind::Curve => {
+                if let Some(curve) = p.curve {
+                    let mirror = p.features.contains(&Feature::Mirror);
+                    let lines = p.features.contains(&Feature::Lines);
+                    m.push(curve::paint(bounds, curve, mirror, lines));
+                }
+            }
+            Kind::Patches => {
+                if let Some(layout) = p.layout {
+                    m.push(patches::paint(bounds, layout));
+                }
             }
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
@@ -179,78 +238,107 @@ impl Recipe for FlatTile {
         }
         m.push(c.into_model());
         m.ground_swatches()
-            .ground(GroundKind::Water, |c| c == swatch::WATER.0)
+            .ground(GroundKind::Water, |c| {
+                c == swatch::WATER.0 || c == swatch::SEA.0
+            })
             // The legacy road grey.
             .ground(GroundKind::Tarmac, |c| c == LEGACY_ROAD.0)
+            .ground(GroundKind::Tarmac, |c| c == swatch::ROAD_DASH.0)
             // The farmland's pasture and yard; its crops keep their colour's look.
             .ground(GroundKind::Grass, |c| {
                 c == swatch::FOLIAGE_DARK.0 || c == swatch::FOLIAGE_DARK.darker(0.25).0
-            })
-            // A `bands` tile's verges.
-            .ground(GroundKind::Grass, |c| c == swatch::GRASS.darker(0.3).0);
+            });
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
         let refuse = |why: &str| Err(RecipeError::invalid(why.to_owned()));
-        if !p.bands.is_empty() && p.kind != Kind::Bands {
-            return refuse("bands belong to the bands kind");
+        let has = |feature| p.features.contains(&feature);
+        if p.kind != Kind::Bands && (!p.bands.is_empty() || p.base.is_some() || p.jag.is_some()) {
+            return refuse("bands, base and jag belong to the bands kind");
         }
-        if p.kind == Kind::Bands {
-            if p.bands.is_empty() {
-                return refuse("a bands tile names at least one band");
-            }
-            if !p.road.is_empty() || !p.features.is_empty() {
-                return refuse("road and features belong to the road kind");
-            }
-        } else if p.kind == Kind::Roundabout {
-            if p.features != [Feature::Lines] {
-                return refuse("a roundabout names lines for now");
-            }
-            if !p.road.is_empty() {
-                return refuse("road belongs to the road kind");
-            }
-        } else if p.kind == Kind::Road {
-            if p.features.contains(&Feature::Lines) {
-                return refuse("lines belong to the roundabout kind");
-            }
-            if p.features.contains(&Feature::Dashes) {
-                if !p.features.contains(&Feature::Straight) {
-                    return refuse("dashes need a straight road");
-                }
-                if p.features.contains(&Feature::Plain) {
-                    return refuse("a dashes road is not plain");
-                }
-                if p.road.len() != 2 {
-                    return refuse("a dashes road names two ends");
-                }
-            }
-            if p.features.contains(&Feature::Slant) {
-                if p.features.contains(&Feature::Straight) || p.features.contains(&Feature::Flare) {
-                    return refuse("a slant road is neither straight nor a flare");
-                }
-                let opposite = matches!(
-                    p.road.as_slice(),
-                    [a, b] if matches!((a.face(), b.face()), (Some((axis_a, face_a)), Some((axis_b, face_b))) if axis_a == axis_b && face_a != face_b)
-                );
-                if !opposite {
-                    return refuse("a slant road names two ends on opposite faces");
-                }
-            }
-            if p.features.contains(&Feature::Flare) && p.road.len() != 3 {
-                return refuse("a flare road names three ends");
-            }
-            if p.features.contains(&Feature::Straight) {
-                if !matches!(p.road.len(), 2 | 3 | 4 | 6) {
-                    return refuse("a straight road names two, three, four or six ends");
-                }
-            } else if !(2..=3).contains(&p.road.len()) {
-                return refuse("a road names two ends, or three with a stub");
-            }
-        } else if !p.road.is_empty() || !p.features.is_empty() {
-            return refuse("road and features belong to the road kind");
+        if p.kind != Kind::Link && (!p.link.is_empty() || p.style.is_some()) {
+            return refuse("link and style belong to the link kind");
         }
-        Ok(())
+        if p.kind != Kind::Curve && p.curve.is_some() {
+            return refuse("curve belongs to the curve kind");
+        }
+        if p.kind != Kind::Patches && p.layout.is_some() {
+            return refuse("layout belongs to the patches kind");
+        }
+        if p.dash_count.is_some() && !(p.kind == Kind::Road && has(Feature::Dashes)) {
+            return refuse("dash_count belongs to a dashes road");
+        }
+        if p.kind != Kind::Road && !p.road.is_empty() {
+            return refuse("road belongs to the road kind");
+        }
+        if !matches!(p.kind, Kind::Road | Kind::Roundabout | Kind::Curve) && !p.features.is_empty()
+        {
+            return refuse("this kind takes no features");
+        }
+        match p.kind {
+            Kind::Bands if p.bands.is_empty() => refuse("a bands tile names at least one band"),
+            Kind::Link if p.link.len() != 2 || p.style.is_none() => {
+                refuse("a link names two openings and a style")
+            }
+            Kind::Curve if p.curve.is_none() => refuse("a curve names its curve"),
+            Kind::Curve
+                if p.features
+                    .iter()
+                    .any(|f| !matches!(f, Feature::Lines | Feature::Mirror)) =>
+            {
+                refuse("a curve takes lines and mirror only")
+            }
+            Kind::Patches if p.layout.is_none() => refuse("a patches tile names its layout"),
+            Kind::Roundabout if p.features != [Feature::Lines] => {
+                refuse("a roundabout names lines for now")
+            }
+            Kind::Road => check_road(p),
+            _ => Ok(()),
+        }
     }
+}
+
+/// The checks of a `road` row's ends and features.
+fn check_road(p: &Params) -> Result<(), RecipeError> {
+    let refuse = |why: &str| Err(RecipeError::invalid(why.to_owned()));
+    let has = |feature| p.features.contains(&feature);
+    if has(Feature::Lines) || has(Feature::Mirror) {
+        return refuse("lines and mirror do not belong to a road");
+    }
+    if has(Feature::Dashes) {
+        if !has(Feature::Straight) {
+            return refuse("dashes need a straight road");
+        }
+        if has(Feature::Plain) {
+            return refuse("a dashes road is not plain");
+        }
+        if p.road.len() != 2 {
+            return refuse("a dashes road names two ends");
+        }
+    }
+    if has(Feature::Slant) {
+        if has(Feature::Straight) || has(Feature::Flare) {
+            return refuse("a slant road is neither straight nor a flare");
+        }
+        let opposite = matches!(
+            p.road.as_slice(),
+            [a, b] if matches!((a.face(), b.face()), (Some((axis_a, face_a)), Some((axis_b, face_b))) if axis_a == axis_b && face_a != face_b)
+        );
+        if !opposite {
+            return refuse("a slant road names two ends on opposite faces");
+        }
+    }
+    if has(Feature::Flare) && p.road.len() != 3 {
+        return refuse("a flare road names three ends");
+    }
+    if has(Feature::Straight) {
+        if !matches!(p.road.len(), 2 | 3 | 4 | 6) {
+            return refuse("a straight road names two, three, four or six ends");
+        }
+    } else if !(2..=3).contains(&p.road.len()) {
+        return refuse("a road names two ends, or three with a stub");
+    }
+    Ok(())
 }
 
 /// The longest diagonal highway box, in metres of `z`, that still shows road markings.
@@ -447,8 +535,8 @@ fn farmland(bounds: Box3, m: &mut Model) {
     m.push(c.into_model());
 }
 
-/// The legacy flat tiles' plain grey, which no swatch matches: the road loops, `bands` and
-/// `dashes` roads take it.
+/// The legacy flat tiles' plain grey, which no swatch matches: the road loop and the airfield
+/// ends take it.
 const LEGACY_ROAD: Colour = Colour::rgb(92, 102, 115);
 
 /// Paints the road loop, open at `+x`, over the shares `v` of `bounds`' z side.
@@ -559,6 +647,13 @@ mod tests {
             road: Vec::new(),
             features: Vec::new(),
             bands: Vec::new(),
+            base: None,
+            jag: None,
+            dash_count: None,
+            link: Vec::new(),
+            style: None,
+            curve: None,
+            layout: None,
         }
     }
 
@@ -567,7 +662,7 @@ mod tests {
         [
             "road@52-70+172-181",
             "road@74-92+155-164",
-            "median@70-74~28",
+            "median@70-74^28",
             "verge@48-52+181-181",
             "verge@92-96+155-155",
         ]
@@ -588,6 +683,13 @@ mod tests {
         .iter()
         .map(|&b| Band::try_from(b.to_owned()).expect("a valid band"))
         .collect()
+    }
+
+    fn coast_rows() -> Vec<Band> {
+        ["field@180-216+24-60", "sand@60-84+168-180"]
+            .iter()
+            .map(|&b| Band::try_from(b.to_owned()).expect("a valid band"))
+            .collect()
     }
 
     /// The plain parameters of `id`'s `ROWS` row, where a kind has more than one row.
@@ -767,7 +869,7 @@ mod tests {
                     bands: band_rows(),
                     ..of(Kind::Bands)
                 },
-                toml: r#"{ kind = "bands", bands = ["road@52-70+172-181", "road@74-92+155-164", "median@70-74~28", "verge@48-52+181-181", "verge@92-96+155-155"] }"#,
+                toml: r#"{ kind = "bands", bands = ["road@52-70+172-181", "road@74-92+155-164", "median@70-74^28", "verge@48-52+181-181", "verge@92-96+155-155"] }"#,
                 flat: true,
             },
             RecipeCase {
@@ -786,6 +888,48 @@ mod tests {
                     ..of(Kind::Roundabout)
                 },
                 toml: r#"{ kind = "roundabout", features = ["lines"] }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "jagged-coast",
+                params: Params {
+                    base: Some(BandColour::Water),
+                    jag: Some(62),
+                    bands: coast_rows(),
+                    ..of(Kind::Bands)
+                },
+                toml: r#"{ kind = "bands", base = "water", bands = ["field@180-216+24-60", "sand@60-84+168-180"], jag = 62 }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "link",
+                params: Params {
+                    link: ["132-168", "24-60"]
+                        .map(|m| Mouth::try_from(m.to_owned()).expect("a mouth"))
+                        .to_vec(),
+                    style: Some(Style::Centre),
+                    ..of(Kind::Link)
+                },
+                toml: r#"{ kind = "link", link = ["132-168", "24-60"], style = "centre" }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "curve",
+                params: Params {
+                    curve: Some(Curve::TopToCorner),
+                    features: vec![Feature::Lines, Feature::Mirror],
+                    ..of(Kind::Curve)
+                },
+                toml: r#"{ kind = "curve", curve = "top_to_corner", features = ["lines", "mirror"] }"#,
+                flat: true,
+            },
+            RecipeCase {
+                label: "patches",
+                params: Params {
+                    layout: Some(Layout::Diagonal),
+                    ..of(Kind::Patches)
+                },
+                toml: r#"{ kind = "patches", layout = "diagonal" }"#,
                 flat: true,
             },
         ];
@@ -1469,7 +1613,7 @@ mod tests {
         );
         assert_eq!(
             colour_at(&mesh, centre(3.0)),
-            LEGACY_ROAD.0,
+            swatch::ROAD.0,
             "the gap 3 m along the first carriageway"
         );
         // A point in the yellow line inset 6% of the width from the first carriageway's
@@ -1505,7 +1649,7 @@ mod tests {
             let dash = at(bounds, (f + 0.5) / 4.0, 0.5);
             assert_eq!(colour_at(&mesh, dash), swatch::ROAD_DASH.0, "dash {k}");
             let gap = at(bounds, f / 4.0 + 0.025, 0.5);
-            assert_eq!(colour_at(&mesh, gap), LEGACY_ROAD.0, "gap before dash {k}");
+            assert_eq!(colour_at(&mesh, gap), swatch::ROAD.0, "gap before dash {k}");
         }
         assert!(mesh.triangles.len() <= 60, "over 60 triangles");
     }
@@ -1580,6 +1724,61 @@ mod tests {
     }
 
     #[test]
+    fn check_keeps_each_kinds_parameters_to_that_kind() {
+        let mouths = |n: usize| {
+            ["132-168", "24-60"][..n]
+                .iter()
+                .map(|&m| Mouth::try_from(m.to_owned()).expect("a mouth"))
+                .collect()
+        };
+        let link = |n| Params {
+            link: mouths(n),
+            style: Some(Style::Centre),
+            ..of(Kind::Link)
+        };
+        let curve = |features| Params {
+            curve: Some(Curve::TopToCorner),
+            features,
+            ..of(Kind::Curve)
+        };
+        let patches = Params {
+            layout: Some(Layout::Diagonal),
+            ..of(Kind::Patches)
+        };
+        for params in [link(2), curve(vec![Feature::Lines]), patches] {
+            assert!(FlatTile::check(&params).is_ok(), "{params:?}");
+        }
+        for params in [
+            link(1),
+            Params {
+                style: None,
+                ..link(2)
+            },
+            Params {
+                kind: Kind::Farmland,
+                ..link(2)
+            },
+            of(Kind::Curve),
+            curve(vec![Feature::Dashes]),
+            Params {
+                kind: Kind::Farmland,
+                ..curve(Vec::new())
+            },
+            of(Kind::Patches),
+            Params {
+                layout: Some(Layout::Diagonal),
+                ..of(Kind::Farmland)
+            },
+            Params {
+                dash_count: Some(4),
+                ..road(&["w0-48", "e0-48"])
+            },
+        ] {
+            assert!(FlatTile::check(&params).is_err(), "{params:?}");
+        }
+    }
+
+    #[test]
     fn check_counts_dashes_bands_and_roundabout_lines() {
         let dashes = road_with(&["w0-48", "e0-48"], &[Feature::Straight, Feature::Dashes]);
         assert!(
@@ -1625,25 +1824,25 @@ mod tests {
             Band::try_from("pink@0-48".to_owned()).is_err(),
             "an unknown band colour"
         );
-        assert!(
-            Band::try_from("road@44-52".to_owned()).is_err(),
-            "a span crossing a corner"
-        );
         for good in [
             "verge@44-50+100-102",
             "verge@190-196+138-140",
+            "verge@188-244",
             "road@4-22+122-138/dashed",
+            "road@75-101+146-163/dashed",
         ] {
             assert!(Band::try_from(good.to_owned()).is_ok(), "{good}");
         }
         for bad in [
-            "road@44-52~10",
-            "road@0-49+96-144",
-            "road@0-48+192-241",
-            "road@4-22+52-70/dashed",
-            "road@4-22+26-44/dashed",
-            "road@44-50+122-138/dashed",
-            "road@4-22~10/dashed",
+            "road@52-44",
+            "road@0-193",
+            "road@370-385",
+            "road@0-12~0",
+            "road@0-12~49",
+            "road@0-12~4+20-30",
+            "road@40-52^8",
+            "road@4-4+122-138/dashed",
+            "road@4-22+96-110+122-138/dashed",
             "median@4-22+122-138/dashed",
         ] {
             assert!(Band::try_from(bad.to_owned()).is_err(), "{bad}");

@@ -38,7 +38,9 @@ use stunt_core::sod::{
 };
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{LodSpan, World, WorldInputs, build_world};
-use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions};
+use stunt_render::{
+    CameraController, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage,
+};
 
 /// Every look: the parity look snaps its vertices to Mode 13h pixels, the viewer looks leave
 /// them where they project, and a tie must hold either way.
@@ -170,6 +172,84 @@ pub(crate) fn assert_winners(label: &str, shot: &Shot, expected: &[([f32; 3], u8
     }
 }
 
+/// A film variable 13 past the end of dusk: full night.
+pub(crate) const NIGHT_SKY: u16 = 0x6000;
+
+/// The modern pages of `scene`'s first frame at full, half and no film brightness (variable 14),
+/// with variable 13 at `sky` if given; `None` without a GPU adapter.
+pub(crate) fn shoot_fades(
+    scene: &FilmScene,
+    page: Offscreen,
+    effects: ModernEffects,
+    sky: Option<u16>,
+) -> Option<[RenderedPage; 3]> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        page,
+        RenderOptions {
+            look: Look::Modern,
+            effects,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some([0x8000, 0x4000, 0].map(|brightness| {
+        let mut frame = scene.frame(0.0);
+        frame.palette.brightness = brightness;
+        if let Some(sky) = sky {
+            frame.palette.sky = sky;
+        }
+        test.draw(&frame)
+    }))
+}
+
+/// The modern page of `scene`'s first frame in a grey film (variable 15 at 0) at full
+/// brightness, with variable 13 at `sky` if given; `None` without a GPU adapter.
+pub(crate) fn shoot_grey(
+    scene: &FilmScene,
+    page: Offscreen,
+    effects: ModernEffects,
+    sky: Option<u16>,
+) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        page,
+        RenderOptions {
+            look: Look::Modern,
+            effects,
+            ..RenderOptions::default()
+        },
+    )?;
+    let mut frame = scene.frame(0.0);
+    frame.palette.brightness = 0x8000;
+    frame.palette.saturation = 0;
+    if let Some(sky) = sky {
+        frame.palette.sky = sky;
+    }
+    Some(test.draw(&frame))
+}
+
+/// Asserts that no pixel of a grey film's `page` has a colour.
+pub(crate) fn assert_grey(label: &str, page: &RenderedPage) {
+    let spread = page
+        .rgba()
+        .chunks_exact(4)
+        .filter_map(|p| p.get(..3))
+        .filter_map(|p| Some(p.iter().max()? - p.iter().min()?))
+        .max();
+    assert!(spread <= Some(8), "{label}: a colour {spread:?} from grey");
+}
+
+/// Asserts that a light's summed colour at full, half and no film brightness fades with it.
+pub(crate) fn assert_fades(label: &str, [full, half, none]: [i32; 3]) {
+    assert!(full > 40, "{label}: no light to fade: {full}");
+    let share = f64::from(half) / f64::from(full);
+    assert!(
+        (0.35..=0.65).contains(&share),
+        "{label}: {full} at full brightness, {half} at half"
+    );
+    assert_eq!(none, 0, "{label}: lit with no brightness");
+}
+
 /// A one-slice film seen from `eye` towards the origin, with `actors` in it.
 pub(crate) fn film(eye: [f32; 3], actors: Vec<ActorTransform>) -> FilmTimeline {
     film_with_sky(eye, actors, PaletteControls::default().sky)
@@ -187,6 +267,20 @@ pub(crate) fn film_looking_at(
     actors: Vec<ActorTransform>,
     sky: u16,
 ) -> FilmTimeline {
+    let palette = PaletteControls {
+        sky,
+        ..Default::default()
+    };
+    film_in_palette(eye, target, actors, palette)
+}
+
+/// [`film_looking_at`] with all three palette variables.
+pub(crate) fn film_in_palette(
+    eye: [f32; 3],
+    target: [f32; 3],
+    actors: Vec<ActorTransform>,
+    palette: PaletteControls,
+) -> FilmTimeline {
     let record = TrajectoryRecord {
         tick: 0,
         camera: CameraTransform {
@@ -199,10 +293,7 @@ pub(crate) fn film_looking_at(
         },
         actors,
         audio_cues: Vec::new(),
-        palette: PaletteControls {
-            sky,
-            ..Default::default()
-        },
+        palette,
         bank: Default::default(),
     };
     FilmTimeline::new(
@@ -1113,6 +1204,122 @@ fn a_painted_actors_decal_hides_an_actor_behind_it_near_and_far() {
                 return;
             };
             assert_winners(label, &shot, &[([0.0, 0.0, 0.2 * d], ACTOR)]);
+        }
+    });
+}
+
+// ---- Actors painted over each other in the scenery walk's order (ADR 0081) -------------------
+
+/// A one-slice film from `height` metres over the origin toward `+z` with zero view words, so
+/// the game's own words cull and order its `actors`.
+fn film_the_game_orders(height: f32, actors: Vec<ActorTransform>) -> FilmTimeline {
+    let record = TrajectoryRecord {
+        tick: 0,
+        camera: CameraTransform {
+            eye: [0.0, height, 0.0],
+            target: [0.0, height, 1000.0],
+            view_bam: Some([0; 3]),
+            ..CameraTransform::default()
+        },
+        actors,
+        audio_cues: Vec::new(),
+        palette: PaletteControls::default(),
+        bank: Default::default(),
+    };
+    FilmTimeline::new(
+        vec![SliceKeyframe {
+            record,
+            tick: 0,
+            tick_duration: 1,
+        }],
+        Vec::new(),
+    )
+}
+
+/// A painted square of half-width `a` in the plane `z` of its model, wound both ways.
+fn painted_square(a: f32, z: f32, index: u8) -> SodModelIr {
+    let at = |x: f32, y: f32| vertex([x, y, z], [0.0, 0.0, -1.0], index, 0);
+    let mut ir = SodModelIr::new("SQUARE");
+    ir.vertices = vec![at(-a, -a), at(-a, a), at(a, a), at(a, -a)];
+    push_mesh(&mut ir, "SQUARE", 4, &both_ways(0), false);
+    painted(ir, vec![0; 4], Vec::new())
+}
+
+/// The parity look paints the actor whose slot is nearer over the farther one, though its
+/// square lies behind the other's; the modern look keeps the nearer square. Given in either
+/// slot order.
+#[test]
+fn actors_are_painted_in_the_walks_order_not_by_their_faces_depths() {
+    common::gpu_test(|| {
+        for swap in [false, true] {
+            // The far slot's square at 70 m, the near slot's at 100 m.
+            let far_slot = (ACTOR_SHAPE, [0.0, 0.0, 100.0]);
+            let near_slot = (ACTOR_SHAPE + 1, [0.0, 0.0, 80.0]);
+            let slots = if swap {
+                [near_slot, far_slot]
+            } else {
+                [far_slot, near_slot]
+            };
+            let actors = (0u32..)
+                .zip(slots)
+                .map(|(id, (shape, at))| actor_at(id, shape, at))
+                .collect();
+            let shapes = HashMap::from([
+                (ACTOR_SHAPE, painted_square(5.0, -30.0, EARLIER)),
+                (ACTOR_SHAPE + 1, painted_square(10.0, 20.0, LATER)),
+            ]);
+            let scene = FilmScene::new(film_the_game_orders(0.0, actors), shapes, None);
+            for (look, want) in [(Look::Mode13h, LATER), (Look::Modern, EARLIER)] {
+                let Some(shot) = shoot_in(&scene, look) else {
+                    return;
+                };
+                assert_winners(
+                    &format!("swap {swap} {look:?}"),
+                    &shot,
+                    &[([0.0, 0.0, 70.0], want)],
+                );
+            }
+        }
+    });
+}
+
+/// A painted actor still loses to a nearer scenery polygon.
+#[test]
+fn an_actor_painted_in_the_walks_order_stays_behind_a_nearer_wall() {
+    common::gpu_test(|| {
+        let shapes = HashMap::from([(ACTOR_SHAPE, painted_square(5.0, 0.0, ACTOR))]);
+        let film = film_the_game_orders(0.0, vec![actor_at(0, ACTOR_SHAPE, [0.0, 0.0, 100.0])]);
+        let at = |x: f32, y: f32| vertex([x, y, 50.0], [0.0, 0.0, -1.0], WALL, SCENERY_PROP);
+        let mut wall = SodModelIr::new("WORLD_SCENERY");
+        wall.vertices = vec![
+            at(-15.0, -15.0),
+            at(-15.0, 15.0),
+            at(15.0, 15.0),
+            at(15.0, -15.0),
+        ];
+        push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
+        let scene = FilmScene::new(film, shapes, Some(world_of(wall)));
+        let Some(shot) = shoot(&scene) else {
+            return;
+        };
+        assert_winners("wall", &shot, &[([0.0, 0.0, 100.0], WALL)]);
+    });
+}
+
+/// The parity look paints an actor wholly under the ground over it, as `PLAYONE` paints the
+/// ground first; the modern look hides it.
+#[test]
+fn the_ground_never_hides_an_actor_painted_in_the_walks_order() {
+    common::gpu_test(|| {
+        let shapes = HashMap::from([(ACTOR_SHAPE, painted_square(3.0, 0.0, ACTOR))]);
+        let at = [0.0, -5.0, 100.0];
+        let film = film_the_game_orders(30.0, vec![actor_at(0, ACTOR_SHAPE, at)]);
+        let scene = FilmScene::new(film, shapes, Some(terrain_world(tile(0.5, 0.0))));
+        for (look, want) in [(Look::Mode13h, ACTOR), (Look::Modern, TERRAIN)] {
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(&format!("{look:?}"), &shot, &[(at, want)]);
         }
     });
 }
