@@ -18,10 +18,8 @@ mod flat_plan;
 mod geometry;
 mod hills;
 mod letters;
-mod lowpoly_tree;
 mod marker;
 mod nature;
-mod plants;
 mod props;
 mod scenery;
 mod scenery_ground;
@@ -63,7 +61,6 @@ pub const GENERATORS: &[&str] = &[
     "prop:bar:bull",
     "prop:gate",
     "scenery:blocks:scatter",
-    "scenery:wire:diag",
     "scenery:blocks:scatter:z",
     "ship:stern:0",
     "ship:deck:narrow",
@@ -91,9 +88,6 @@ pub const GENERATORS: &[&str] = &[
     "ship:island:0:z",
     "ship:stern:0:z",
     "scenery:camo:khaki",
-    "scenery:hedge:tree:0",
-    "scenery:hedge:tree:1",
-    "scenery:hedge:line",
     "scenery:slab:slant",
     "scenery:slab:rhomb",
     "scenery:patches:scrub",
@@ -109,13 +103,7 @@ pub const GENERATORS: &[&str] = &[
     "flat:triangle:grey",
     "flat:triangle:olive",
     "flat:triangle:grass",
-    "strip:palms",
-    "plant:agave",
-    "plant:agave:flower",
-    "plant:sapling",
     "rock:grey",
-    "cactus:green",
-    "hedge",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:hill",
@@ -219,9 +207,7 @@ pub const GENERATORS: &[&str] = &[
     "tile:towel:quarters",
     "tile:green",
     "tile:fairway",
-    "tile:path:diag",
     "mound:fairway",
-    "hedge:maze",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",
@@ -309,7 +295,7 @@ const GRASS: Paint = Paint {
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
-    if name.starts_with("tree:lowpoly:") || name.starts_with("person:") {
+    if name.starts_with("person:") {
         mesh.corner_normals = crease_normals(&mesh, MODEL_CREASE_DEG);
     }
     Some(mesh)
@@ -332,10 +318,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "lot:church" => Some(lot_church()),
         "lot:fire_hall" => Some(lot_fire_hall()),
         "rock:grey" => Some(nature::rock()),
-        "cactus:green" => Some(nature::cactus()),
         _ => nature::mesh(name)
-            .or_else(|| lowpoly_tree::mesh(name))
-            .or_else(|| plants::mesh(name))
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| flat_plan::mesh(name))
@@ -575,35 +558,6 @@ fn lot_fire_hall() -> OpenModelMesh {
     mesh
 }
 
-/// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
-pub(super) fn prism(
-    mesh: &mut OpenModelMesh,
-    (x, z): (f32, f32),
-    radius: f32,
-    low: f32,
-    high: f32,
-    sides: usize,
-    paint: Paint,
-) {
-    let ring = |segment: usize, y: f32| -> [f32; 3] {
-        let angle = core::f32::consts::TAU * segment as f32 / sides as f32;
-        let (sin, cos) = angle.sin_cos();
-        [x + radius * cos, y, z + radius * sin]
-    };
-    let around = || (0..sides).zip((1..sides).chain(core::iter::once(0)));
-    let low_centre = [x, low, z];
-    let high_centre = [x, high, z];
-    for (segment, next) in around() {
-        let b0 = ring(segment, low);
-        let b1 = ring(next, low);
-        let t0 = ring(segment, high);
-        let t1 = ring(next, high);
-        quad(mesh, [b0, t0, t1, b1], paint);
-        tri(mesh, low_centre, b0, b1, paint);
-        tri(mesh, high_centre, t1, t0, paint);
-    }
-}
-
 /// The squared area of `a`-`b`-`c`: zero when the corners are collinear.
 pub(super) fn area_squared([a, b, c]: [[f32; 3]; 3]) -> f32 {
     let [ax, ay, az] = a;
@@ -786,14 +740,11 @@ mod tests {
     fn every_generator_is_closed() {
         use std::collections::BTreeMap;
 
-        // Ground pieces are one-sided quads on the ground, not closed; so is the palm strip's.
-        // A forest edge's crowns lose the faces hidden inside their neighbours.
+        // Ground pieces are one-sided quads on the ground, not closed.
         for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
             !nature::FLAT.contains(name)
                 && !dock::FLAT.contains(name)
                 && !flat_plan::FLAT.contains(name)
-                && **name != "strip:palms"
-                && !name.starts_with("tree:lowpoly:edge")
         }) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();

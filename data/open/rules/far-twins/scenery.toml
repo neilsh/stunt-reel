@@ -6,8 +6,3 @@
 0x057C = "scenery:lawn reads right beside the game's shape for the building, flat, tree shapes it replaces (#2918)"
 0x0586 = "scenery:lawn reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x05A3 = "scenery:block reads right beside the game's shape for the building shapes it replaces (one drawn by a kenney model) (#2918)"
-0x0780 = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
-0x0784 = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
-0x0788 = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
-0x078C = "scenery:hedge reads right beside the game's shape for the tree shapes it replaces (#2918)"
-0x079C = "scenery:wire reads right beside the game's shape for the scenery:hedge, tree shapes it replaces (#2918)"

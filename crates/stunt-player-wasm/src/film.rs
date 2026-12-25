@@ -848,6 +848,7 @@ impl PlayerLook {
                     Explosions::Cels
                 },
                 dust: modern,
+                lamp_lights: modern,
                 sun: if modern { sun } else { SunPreset::Film },
                 ..ModernEffects::default()
             },

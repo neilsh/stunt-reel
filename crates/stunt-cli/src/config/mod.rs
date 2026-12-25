@@ -179,10 +179,10 @@ struct Options {
     /// things (ambient occlusion)
     #[arg(long)]
     ambient_occlusion: bool,
-    /// With --look modern: at night the lamps light the surfaces facing them, nothing blocking
-    /// the light, in place of their ground pools; by day nothing changes
+    /// With --look modern: at night lay a soft pool under each lamp, in place of the default
+    /// lamp light on the surfaces facing it
     #[arg(long)]
-    lamp_lights: bool,
+    no_lamp_lights: bool,
     /// With --look modern: how SMOKE.BIN's smoke columns are drawn: cels (the film's flat
     /// smoke images), particles (a stream of lit smoke spheres, kept out of solids) or
     /// billboards (the stream as soft discs blended over the scene; the default)
@@ -393,10 +393,10 @@ pub(crate) struct CliConfig {
     pub software_only: bool,
     /// How the film is shaded (`--look`); only the default is ever scored or stored.
     pub look: Look,
-    /// The finish `--look modern` adds (grade, detail, bloom, antialiasing and cel shading unless
-    /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias` or `--no-cel`, the vignette with `--no-cel`, `--sun-shadows`,
-    /// `--ambient-occlusion`,
-    /// `--lamp-lights`, `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
+    /// The finish `--look modern` adds (grade, detail, bloom, antialiasing, cel shading and lamp
+    /// light unless `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom`, `--no-antialias`,
+    /// `--no-cel` or `--no-lamp-lights`, the vignette with `--no-cel`, `--sun-shadows`,
+    /// `--ambient-occlusion`, `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
     /// `--smoke cels`);
     /// all off for any other look.
     pub effects: ModernEffects,
@@ -500,7 +500,7 @@ impl CliConfig {
             no_cel,
             sun_shadows,
             ambient_occlusion,
-            lamp_lights,
+            no_lamp_lights,
             smoke,
             explosions,
             sparks,
@@ -694,7 +694,7 @@ impl CliConfig {
             ("--no-cel", no_cel),
             ("--sun-shadows", sun_shadows),
             ("--ambient-occlusion", ambient_occlusion),
-            ("--lamp-lights", lamp_lights),
+            ("--no-lamp-lights", no_lamp_lights),
             ("--smoke", smoke.is_some()),
             ("--explosions", explosions.is_some()),
             ("--sparks", sparks.is_some()),
@@ -780,7 +780,7 @@ impl CliConfig {
                 cel: look == LookArg::Modern && !no_cel,
                 sun_shadows,
                 ambient_occlusion,
-                lamp_lights,
+                lamp_lights: look == LookArg::Modern && !no_lamp_lights,
                 clouds,
                 smoke: match look {
                     LookArg::Modern => smoke.map_or(Smoke::Billboards, Into::into),
