@@ -1,6 +1,5 @@
 # Rock crags (recipes/crag/): boulders, sloping banks and ridges, tunnel mountains with
-# passages through them, standing spires by layout, slab boulders, a low mound over a dugout
-# and a distant camp.
+# passages through them, standing spires by layout, slab boulders and a distant camp.
 
 [[recipe]]
 id = 0x0213                    # tall snow-capped mountain with two shoulders
@@ -165,17 +164,6 @@ params = { kind = "wedge", stone = "grey" }
 id = 0x0464                    # a distant army camp: hangar, vehicles, pads, tents, trucks
 recipe = "crag"
 params = { kind = "far_camp", stone = "brown" }
-
-[[recipe]]
-id = 0x0465                    # a low eight-sided rock mound over a dugout
-recipe = "crag"
-params = { kind = "mound", stone = "umber" }
-
-[[recipe]]
-id = 0x0466                    # 0x0465 from far off
-recipe = "crag"
-seed = 0x0465
-params = { kind = "mound", stone = "umber" }
 
 [[recipe]]
 id = 0x063B                    # a central massif with small outlying rocks

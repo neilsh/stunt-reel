@@ -1,9 +1,11 @@
-//! A low eight-sided rock mound over a dugout.
+//! A low eight-sided rock mound, with or without a dugout in its face.
 
 use crate::parts::rock::{Profile, Rock, prism, rock, tones};
 use crate::prelude::*;
 use crate::solid::{facing, taper_box};
 
+/// Dark olive-brown stone of the mound, picked by eye.
+const UMBER: Colour = Colour::hex(0x6a_5c_3a);
 /// Weathered brown concrete, picked by eye.
 const CONCRETE: Colour = Colour::hex(0x72_62_52);
 /// Khaki sandbag canvas, picked by eye.
@@ -58,8 +60,9 @@ fn sandbag(b: Box3, p0: f32, p1: f32, q0: f32, q1: f32, top: f32) -> Solid {
 /// `q` 0..0.16 (top 0.08), jambs and a lintel (top 0.52) at `q` 0.08..0.20 against the
 /// mound's low-`q` face with a dark opening between them, a six-sided vent pipe from the
 /// crown to exactly `h = 1.0` with a wider cap, and four khaki sandbags beside the doorway
-/// at `p` 0.50..0.70, `q` 0.065..0.13 (top 0.18). Drawn whole within 200 triangles.
-pub(super) fn draw(site: &Site, b: Box3, base: Colour, budget: &mut Budget, m: &mut Model) {
+/// at `p` 0.50..0.70, `q` 0.065..0.13 (top 0.18). Without `dugout` only the mound is drawn,
+/// with its crown at exactly `h = 1.0`. Drawn whole within 200 triangles.
+pub(super) fn draw(site: &Site, b: Box3, dugout: bool, budget: &mut Budget, m: &mut Model) {
     // 1. The mound, toned in shades of the stone colour from its own stream.
     let mut rng = site.rng("mound");
     let solid = rock(
@@ -76,7 +79,7 @@ pub(super) fn draw(site: &Site, b: Box3, base: Colour, budget: &mut Budget, m: &
                 [0.0, 0.36],
             ],
             peak: [0.52, 0.56],
-            height: 0.88,
+            height: if dugout { 0.88 } else { 1.0 },
             foot: 0.0,
             crown: 0.42,
             profile: Profile::Domed,
@@ -84,8 +87,12 @@ pub(super) fn draw(site: &Site, b: Box3, base: Colour, budget: &mut Budget, m: &
         &mut rng,
     );
     let mut child = Model::new();
-    child.add_painted(solid.clone(), tones(&solid, base, &mut rng), Look::Flat);
+    child.add_painted(solid.clone(), tones(&solid, UMBER, &mut rng), Look::Flat);
     m.try_add(budget, child);
+
+    if !dugout {
+        return;
+    }
 
     // 2. The concrete entrance slab on the ground.
     m.try_add_solid(
@@ -150,26 +157,7 @@ pub(super) fn draw(site: &Site, b: Box3, base: Colour, budget: &mut Budget, m: &
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::recipes::crag::Crag;
     use crate::solid::facet;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
-
-    #[test]
-    fn mound_row_fills_its_box_within_its_budget() {
-        let cases = [recipe_case(
-            "mound",
-            r#"{ kind = "mound", stone = "umber" }"#,
-        )];
-        check_recipe::<Crag>(
-            &cases,
-            &[(54, 2), (9, 2)],
-            CheckOpts {
-                fit: Crag::FIT,
-                closed_solids: false,
-                allow_empty: false,
-            },
-        );
-    }
 
     /// The mound drawn in its box at `budget` triangles, seed 0.
     fn built(budget: u32) -> Model {
@@ -180,7 +168,7 @@ mod tests {
         };
         let b = Box3::from_size(site.size).expect("a box");
         let mut m = Model::new();
-        draw(&site, b, swatch::ROCK, &mut Budget(budget), &mut m);
+        draw(&site, b, true, &mut Budget(budget), &mut m);
         m
     }
 

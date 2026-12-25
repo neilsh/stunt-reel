@@ -1,4 +1,31 @@
-# Hills (recipes/hill/): half hills beside a climbing road and golf mounds (#3456).
+# Hills (recipes/hill/): hills beside a climbing road, corner and bluff pieces, rock mounds,
+# golf holes and a park square (#3456).
+
+[[recipe]]
+id = 0x0312                    # a flat green corner over a rock face
+recipe = "hill"
+params = { kind = "bluff", cover = "fairway" }
+
+[[recipe]]
+id = 0x0313                    # 0x0312 from far off
+recipe = "hill"
+seed = 0x0312
+params = { kind = "bluff", cover = "fairway" }
+
+[[recipe]]
+id = 0x0401                    # an upright green triangle
+recipe = "hill"
+params = { kind = "face", cover = "fairway" }
+
+[[recipe]]
+id = 0x042A                    # a small corner slope
+recipe = "hill"
+params = { kind = "corner", cover = "olive" }
+
+[[recipe]]
+id = 0x0443                    # a small corner slope
+recipe = "hill"
+params = { kind = "corner", cover = "olive" }
 
 [[recipe]]
 id = 0x0445                    # half a flat-topped hill, road up its south flank
@@ -6,6 +33,63 @@ recipe = "hill"
 params = { kind = "half_peak", cover = "olive", features = ["road"] }
 
 [[recipe]]
+id = 0x0446                    # a wedge hill, road on its low-q side
+recipe = "hill"
+params = { kind = "wedge", cover = "olive", features = ["road"] }
+
+[[recipe]]
+id = 0x0447                    # a peak with a shoulder, road on its high-q side
+recipe = "hill"
+params = { kind = "peak", cover = "olive", features = ["road"] }
+
+[[recipe]]
+id = 0x0448                    # a wedge hill, road on its high-q side
+recipe = "hill"
+params = { kind = "wedge", cover = "olive", features = ["road"], mirror = true }
+
+[[recipe]]
+id = 0x0465                    # a low eight-sided rock mound over a dugout
+recipe = "hill"
+params = { kind = "mound", cover = "brown", features = ["dugout"] }
+
+[[recipe]]
+id = 0x0466                    # 0x0465 from far off
+recipe = "hill"
+seed = 0x0465
+params = { kind = "mound", cover = "brown", features = ["dugout"] }
+
+[[recipe]]
+id = 0x0467                    # a low eight-sided rock mound
+recipe = "hill"
+params = { kind = "mound", cover = "brown" }
+
+[[recipe]]
+id = 0x0468                    # 0x0467 from far off
+recipe = "hill"
+seed = 0x0467
+params = { kind = "mound", cover = "brown" }
+
+[[recipe]]
+id = 0x3F1A                    # a ridged golf strip with a bunker wedge and a pond
+recipe = "hill"
+params = { kind = "golf_mound", layout = "ridge", cover = "fairway", features = ["bunker", "water"] }
+
+[[recipe]]
 id = 0x3F1B                    # a golf hole with a raised green, bunker and flag
 recipe = "hill"
 params = { kind = "golf_mound", cover = "fairway", features = ["bunker", "flag"] }
+
+[[recipe]]
+id = 0x3F1C                    # a golf berm along x with sand behind it
+recipe = "hill"
+params = { kind = "golf_mound", layout = "berm", cover = "fairway", features = ["bunker", "flag"] }
+
+[[recipe]]
+id = 0x3F1D                    # a golf berm at one end of a strip with sand beyond
+recipe = "hill"
+params = { kind = "golf_mound", layout = "berm", cover = "fairway", features = ["bunker", "flag"] }
+
+[[recipe]]
+id = 0x4005                    # a park square: grass banks, trees, a marked square and a paved rim
+recipe = "hill"
+params = { kind = "park_knoll", cover = "fairway", features = ["trees"] }

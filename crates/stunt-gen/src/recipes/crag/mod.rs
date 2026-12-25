@@ -5,7 +5,6 @@ mod banks;
 mod bored;
 mod boulder;
 mod camp;
-mod mound;
 mod spires;
 
 use serde::Deserialize;
@@ -35,8 +34,6 @@ pub enum Kind {
     Bored,
     /// A distant army camp: a hangar, parked vehicles, pads, tents and truck columns.
     FarCamp,
-    /// A low eight-sided dome of dark rock over a dugout, about 16 × 2 × 14 m.
-    Mound,
 }
 
 /// A named layout of pieces for its kind; each kind has its own layouts.
@@ -137,8 +134,6 @@ pub enum Stone {
     Brown,
     /// Grey stone.
     Grey,
-    /// Dark olive-brown stone.
-    Umber,
 }
 
 /// A feature a crag may carry.
@@ -174,15 +169,11 @@ pub struct Params {
 /// Brown stone: no swatch is rock brown, so the hex is picked by eye.
 pub(super) const BROWN_STONE: Colour = Colour::hex(0x9c_7e_58);
 
-/// Dark olive-brown stone, picked by eye.
-const UMBER_STONE: Colour = Colour::hex(0x6a_5c_3a);
-
 /// The base colour of `stone`.
 pub(super) fn base_colour(stone: Stone) -> Colour {
     match stone {
         Stone::Brown => BROWN_STONE,
         Stone::Grey => swatch::ROCK.darker(0.22),
-        Stone::Umber => UMBER_STONE,
     }
 }
 
@@ -234,7 +225,6 @@ impl Recipe for Crag {
                 _ => {}
             },
             Kind::FarCamp => camp::camp(site, bounds, &mut budget, m),
-            Kind::Mound => mound::draw(site, bounds, base, &mut budget, m),
             Kind::Spires => {
                 if let Some(layout) = p.layout {
                     spires::build(
@@ -275,7 +265,7 @@ impl Recipe for Crag {
                     Some(Layout::Wall | Layout::Strip | Layout::Spine)
                 )
                 | (Kind::Bored, Some(Layout::Straight | Layout::Portal))
-                | (Kind::FarCamp | Kind::Mound, None)
+                | (Kind::FarCamp, None)
                 | (
                     Kind::Spires,
                     Some(

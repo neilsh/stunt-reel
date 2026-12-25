@@ -41,9 +41,7 @@ pub(super) const SOLID: &[&str] = &[
     "tunnel:mountain2",
     "tunnel:hill",
     "hill:peak:sand",
-    "hill:peak:olive",
     "hill:corner:sand",
-    "hill:corner:olive",
     "hill:pass:sand",
     "hill:shelf:sand",
     "hill:spur:sand",
@@ -54,7 +52,6 @@ pub(super) const SOLID: &[&str] = &[
     "crater:edge",
     "crater:pool",
     "crater:dam",
-    "mound:fairway",
     "hedge:maze",
     "rock:grey",
     "cactus:green",
@@ -100,16 +97,6 @@ const HILL_SAND: Paint = Paint {
     dim: 2,
     bright: 12,
 };
-const GRASS_HILL: Paint = Paint {
-    base: 192,
-    dim: 1,
-    bright: 7,
-};
-const OLIVE_HILL: Paint = Paint {
-    base: 176,
-    dim: 1,
-    bright: 7,
-};
 /// Towel stripes (issue #2056): the red ramp, unshaded.
 const TOWEL_RED: Paint = flat_paint(20);
 
@@ -143,9 +130,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "tunnel:mountain2" => tunnel_mountain(true),
         "tunnel:hill" => tunnel_hill(),
         "hill:peak:sand" => hill_peak(HILL_SAND),
-        "hill:peak:olive" => hill_peak(OLIVE_HILL),
         "hill:corner:sand" => hill_corner(HILL_SAND),
-        "hill:corner:olive" => hill_corner(OLIVE_HILL),
         "hill:pass:sand" => mirror_x(hill_pass(HILL_SAND)),
         "hill:spur:sand" => hill_spur(HILL_SAND),
         "hill:mesa:step" => mirror_x(mesa_step(HILL_SAND)),
@@ -164,7 +149,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "tile:green" => flat_ring(LAWN, SCRUB),
         "tile:fairway" => flat_bands(&[(0.15, SAND), (1.0, LAWN)]),
         "tile:path:diag" => mirror_x(flat_path_diag()),
-        "mound:fairway" => mound(GRASS_HILL),
         "hedge:maze" => hedge_maze(),
         "rock:grey" => rock(),
         "cactus:green" => cactus(),
@@ -813,25 +797,6 @@ fn flat_path_diag() -> OpenModelMesh {
     mesh
 }
 
-/// A low grassy hump over the whole box, its top a third of the footprint: a raised fairway.
-fn mound(paint: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    hexahedron(
-        &mut mesh,
-        |i, j, k| {
-            let lo = if j { 0.33 } else { 0.0 };
-            let hi = if j { 0.67 } else { 1.0 };
-            [
-                if i { hi } else { lo },
-                if j { 1.0 } else { 0.0 },
-                if k { hi } else { lo },
-            ]
-        },
-        paint,
-    );
-    mesh
-}
-
 /// Hedge walls of a garden maze: an outer ring open at `-z`, an inner ring open at `+z`, a
 /// centre block.
 fn hedge_maze() -> OpenModelMesh {
@@ -1204,19 +1169,6 @@ mod tests {
                 let inside = (d0 > 1e-6 && d1 > 1e-6 && d2 > 1e-6)
                     || (d0 < -1e-6 && d1 < -1e-6 && d2 < -1e-6);
                 assert!(!inside, "{a:?} {b:?} {c:?} blocks the bore at {p:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_mound_peaks_inside_its_box() {
-        let mesh = mesh("mound:fairway").expect("mound:fairway");
-        for (corners, _) in &mesh.triangles {
-            for c in corners {
-                assert!(c.iter().all(|v| (0.0..=1.0).contains(v)), "{c:?}");
-                if c[1] > 1.0 - 1e-6 {
-                    assert!((0.3..=0.7).contains(&c[0]) && (0.3..=0.7).contains(&c[2]));
-                }
             }
         }
     }
