@@ -1154,16 +1154,13 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
                     }
                 }
                 let mark_reach = deepest * 1.08 + 0.0015 * b.height() + 0.0005;
-                let quad_frame = upper.map(|p| frame_point(&frame, p));
                 for (local, colour) in &pieces {
-                    for piece in split_by_diagonals(to_ring(local), &[quad_frame]) {
-                        out.push(Mark {
-                            frame,
-                            reach: mark_reach,
-                            ring: piece,
-                            colour: *colour,
-                        });
-                    }
+                    out.push(Mark {
+                        frame,
+                        reach: mark_reach,
+                        ring: to_ring(local),
+                        colour: *colour,
+                    });
                 }
             }
         }
