@@ -87,15 +87,15 @@ struts = true
 gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.45
+y = 0.36
 half_width = 0.07
-half_height = 0.16
+half_height = 0.11
 profile = "fighter"
 nose = "cowl"
 paint = "red"
 [[recipe.params.wings]]
 mount = 1.0
-gap = 0.31
+gap = 0.26
 along = 0.78
 span = 1.0
 chord = [0.2, 0.2]
@@ -112,7 +112,7 @@ sweep = 0.0
 dihedral = 0.0
 paint = "red"
 [[recipe.params.wings]]
-mount = -0.5625
+mount = -0.9
 along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
@@ -121,7 +121,7 @@ dihedral = 0.0
 paint = "red"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.4
+fin_height = 0.24
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
@@ -131,7 +131,7 @@ kind = "prop"
 on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
-radius = 0.38
+radius = 0.27
 [recipe.params.markings]
 [recipe.params.markings.insignia]
 kind = "cross"
@@ -294,9 +294,9 @@ aircraft = "F-16C Falcon"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
-half_width = 0.06
-half_height = 0.14
+y = 0.36
+half_width = 0.07
+half_height = 0.2
 profile = "slim"
 nose = "point"
 paint = "olive"
@@ -305,16 +305,16 @@ kind = "bubble"
 along = [0.62, 0.82]
 [[recipe.params.wings]]
 mount = -0.2857
-along = 0.66
+along = 0.7
 span = 1.0
-chord = [0.5, 0.08]
-sweep = 0.4
+chord = [0.34, 0.1]
+sweep = 0.3
 dihedral = 0.0
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.6
-fin_chord = 0.24
+fin_height = 0.74
+fin_chord = 0.22
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
@@ -332,9 +332,9 @@ aircraft = "F/A-18 Hornet"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
-half_width = 0.06
-half_height = 0.14
+y = 0.36
+half_width = 0.08
+half_height = 0.2
 profile = "slim"
 nose = "point"
 paint = "white"
@@ -343,16 +343,16 @@ kind = "bubble"
 along = [0.62, 0.82]
 [[recipe.params.wings]]
 mount = -0.2857
-along = 0.56
+along = 0.58
 span = 1.0
-chord = [0.28, 0.12]
-sweep = 0.16
+chord = [0.3, 0.13]
+sweep = 0.18
 dihedral = 0.0
 paint = "white"
 [recipe.params.tail]
 kind = "twin"
-fin_height = 0.6
-fin_chord = 0.24
+fin_height = 0.68
+fin_chord = 0.22
 fin_spread = 0.16
 fin_lean = 0.05
 tailplane_span = 0.46
@@ -374,9 +374,9 @@ aircraft = "Mirage 2000"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
-half_width = 0.06
-half_height = 0.14
+y = 0.36
+half_width = 0.07
+half_height = 0.21
 profile = "slim"
 nose = "point"
 paint = "yellow"
@@ -387,14 +387,14 @@ along = [0.62, 0.82]
 mount = -0.2857
 along = 0.82
 span = 1.0
-chord = [0.75, 0.04]
-sweep = 0.7
+chord = [0.72, 0.05]
+sweep = 0.68
 dihedral = 0.0
 paint = "yellow"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.6
-fin_chord = 0.24
+fin_height = 0.74
+fin_chord = 0.26
 tailplane_span = 0.0
 tailplane_chord = 0.17
 paint = "yellow"
@@ -412,9 +412,9 @@ aircraft = "BAe Hawk (red, Red Hawk)"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
-half_width = 0.07
-half_height = 0.17
+y = 0.36
+half_width = 0.055
+half_height = 0.19
 profile = "slim"
 nose = "point"
 paint = "red"
@@ -423,15 +423,15 @@ kind = "bubble"
 along = [0.58, 0.84]
 [[recipe.params.wings]]
 mount = -0.5
-along = 0.62
+along = 0.64
 span = 1.0
-chord = [0.26, 0.12]
-sweep = 0.18
+chord = [0.22, 0.1]
+sweep = 0.26
 dihedral = 0.03
 paint = "red"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.55
+fin_height = 0.72
 fin_chord = 0.2
 tailplane_span = 0.4
 tailplane_chord = 0.15
@@ -439,6 +439,7 @@ paint = "red"
 [recipe.params.markings]
 fin_band = "white"
 cheatline = "white"
+
 [[recipe]]
 id = 0x7F0D
 recipe = "plane"
@@ -447,9 +448,9 @@ aircraft = "MiG-25 Foxbat"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
+y = 0.36
 half_width = 0.09
-half_height = 0.14
+half_height = 0.19
 profile = "slim"
 nose = "point"
 paint = "olive"
@@ -466,9 +467,10 @@ dihedral = -0.1
 paint = "olive"
 [recipe.params.tail]
 kind = "twin"
-fin_height = 0.6
+fin_height = 0.78
 fin_chord = 0.24
 fin_spread = 0.2
+fin_lean = 0.04
 tailplane_span = 0.55
 tailplane_chord = 0.17
 paint = "olive"
@@ -520,6 +522,7 @@ at = [-0.08, 1.4667, 0.42]
 mirror = true
 length = 0.2
 radius = 0.18
+paint = "olive"
 [recipe.params.markings]
 panel_lines = "jet"
 [recipe.params.markings.insignia]
@@ -534,9 +537,9 @@ aircraft = "A-6E Intruder"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
-half_width = 0.06
-half_height = 0.14
+y = 0.36
+half_width = 0.075
+half_height = 0.19
 profile = "slim"
 nose = "point"
 paint = "grey"
@@ -553,8 +556,8 @@ dihedral = 0.0
 paint = "grey"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.6
-fin_chord = 0.24
+fin_height = 0.68
+fin_chord = 0.22
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "grey"
@@ -615,9 +618,9 @@ aircraft = "Learjet 60"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
+y = 0.31
 half_width = 0.07
-half_height = 0.16
+half_height = 0.2
 profile = "tube"
 nose = "point"
 paint = "white"
@@ -634,7 +637,7 @@ dihedral = 0.08
 paint = "red"
 [recipe.params.tail]
 kind = "t"
-fin_height = 0.7
+fin_height = 0.69
 fin_chord = 0.2
 tailplane_span = 0.35
 tailplane_chord = 0.12
@@ -642,10 +645,10 @@ paint = "red"
 [[recipe.params.engines]]
 kind = "jet"
 on = "fuselage"
-at = [-0.1, 0.75, 0.32]
+at = [-0.09, 0.6, 0.34]
 mirror = true
-length = 0.15
-radius = 0.13
+length = 0.18
+radius = 0.1
 [recipe.params.markings]
 code = "Q-603RX"
 code_paint = "red"
@@ -660,41 +663,40 @@ gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.45
-half_width = 0.08
-half_height = 0.18
+half_width = 0.065
+half_height = 0.15
 profile = "fighter"
 nose = "cowl"
 paint = "olive"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.5, 0.68]
+along = [0.52, 0.66]
 [[recipe.params.wings]]
-mount = -0.5
+mount = -0.7
 along = 0.74
 span = 1.0
-chord = [0.24, 0.14]
-sweep = 0.03
+chord = [0.2, 0.09]
+sweep = 0.04
 dihedral = 0.06
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.45
-fin_chord = 0.16
-tailplane_span = 0.38
-tailplane_chord = 0.13
+fin_height = 0.38
+fin_chord = 0.2
+tailplane_span = 0.34
+tailplane_chord = 0.12
 paint = "olive"
 [[recipe.params.engines]]
 kind = "prop"
 on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
-radius = 0.4
+radius = 0.35
 [recipe.params.markings]
 panel_lines = "prop"
-anti_glare = "black"
 [recipe.params.markings.insignia]
 kind = "roundel"
-colours = ["white", "red"]
+colours = ["red"]
 
 [[recipe]]
 id = 0x7F14
@@ -705,35 +707,35 @@ gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.45
-half_width = 0.08
-half_height = 0.18
+half_width = 0.07
+half_height = 0.16
 profile = "fighter"
 nose = "cowl"
 paint = "yellow"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.5, 0.68]
+along = [0.54, 0.7]
 [[recipe.params.wings]]
-mount = -0.5
+mount = -0.7
 along = 0.74
 span = 1.0
-chord = [0.24, 0.14]
-sweep = 0.03
-dihedral = 0.06
+chord = [0.22, 0.1]
+sweep = 0.1
+dihedral = 0.03
 paint = "yellow"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.45
-fin_chord = 0.16
-tailplane_span = 0.38
-tailplane_chord = 0.13
+fin_height = 0.48
+fin_chord = 0.18
+tailplane_span = 0.36
+tailplane_chord = 0.12
 paint = "yellow"
 [[recipe.params.engines]]
 kind = "prop"
 on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
-radius = 0.4
+radius = 0.36
 [recipe.params.markings]
 code = "Q-7"
 code_paint = "black"
@@ -752,37 +754,38 @@ gear = "tricycle"
 z = [0.45, 0.95]
 y = 0.45
 half_width = 0.05
-half_height = 0.15
+half_height = 0.13
 profile = "fighter"
 nose = "round"
-paint = "black"
+paint = "grey"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.34, 0.7]
+along = [0.45, 0.65]
 [[recipe.params.wings]]
 mount = -0.2
 along = 0.54
 span = 1.0
-chord = [0.2, 0.12]
-sweep = 0.0
+chord = [0.22, 0.1]
+sweep = 0.05
 dihedral = 0.03
 paint = "grey"
 [recipe.params.tail]
 kind = "twin"
 along = -0.86
-fin_height = 0.4
+fin_height = 0.34
 fin_chord = 0.24
 tailplane_span = 0.38
 tailplane_chord = 0.2
-paint = "black"
+paint = "grey"
 [[recipe.params.engines]]
 kind = "prop"
 on = 0
 at = [-0.38, 0.0186, 0.27]
 mirror = true
 length = 0.95
-radius = 0.3
+radius = 0.28
 nacelle = 0.4
+paint = "grey"
 [recipe.params.markings]
 [recipe.params.markings.insignia]
 kind = "star"
@@ -796,9 +799,9 @@ aircraft = "BAe Hawk"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
-half_width = 0.06
-half_height = 0.14
+y = 0.36
+half_width = 0.055
+half_height = 0.18
 profile = "slim"
 nose = "point"
 paint = "olive"
@@ -809,13 +812,13 @@ along = [0.62, 0.82]
 mount = -0.2857
 along = 0.62
 span = 1.0
-chord = [0.28, 0.14]
-sweep = 0.2
+chord = [0.23, 0.11]
+sweep = 0.26
 dihedral = 0.0
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.6
+fin_height = 0.72
 fin_chord = 0.24
 tailplane_span = 0.42
 tailplane_chord = 0.17
@@ -874,9 +877,9 @@ struts = true
 gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.45
+y = 0.36
 half_width = 0.07
-half_height = 0.16
+half_height = 0.115
 profile = "fighter"
 nose = "cowl"
 paint = "grey"
@@ -890,7 +893,7 @@ sweep = 0.0
 dihedral = 0.0
 paint = "white"
 [[recipe.params.wings]]
-mount = -0.3125
+mount = -0.85
 along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
@@ -899,7 +902,7 @@ dihedral = 0.0
 paint = "white"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.4
+fin_height = 0.24
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
@@ -909,7 +912,7 @@ kind = "prop"
 on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
-radius = 0.38
+radius = 0.27
 [recipe.params.markings]
 fin_flash = ["blue", "white", "red"]
 [recipe.params.markings.insignia]
@@ -925,9 +928,9 @@ struts = true
 gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.45
+y = 0.36
 half_width = 0.07
-half_height = 0.16
+half_height = 0.115
 profile = "fighter"
 nose = "cowl"
 paint = "olive"
@@ -941,7 +944,7 @@ sweep = 0.0
 dihedral = 0.0
 paint = "olive"
 [[recipe.params.wings]]
-mount = -0.3125
+mount = -0.85
 along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
@@ -950,7 +953,7 @@ dihedral = 0.0
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.4
+fin_height = 0.24
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
@@ -960,7 +963,7 @@ kind = "prop"
 on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
-radius = 0.38
+radius = 0.27
 [recipe.params.markings]
 fin_flash = ["blue", "white", "red"]
 [recipe.params.markings.insignia]
@@ -976,36 +979,36 @@ gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.45
-half_width = 0.08
-half_height = 0.18
+half_width = 0.07
+half_height = 0.16
 profile = "fighter"
 nose = "cowl"
 paint = "olive"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.5, 0.68]
+along = [0.48, 0.64]
 [[recipe.params.wings]]
 mount = 0.0
-along = 0.74
+along = 0.66
 span = 1.0
-chord = [0.24, 0.14]
-sweep = 0.03
-dihedral = 0.06
-gull = [0.35, 0.12]
+chord = [0.22, 0.1]
+sweep = 0.08
+dihedral = 0.08
+gull = [0.3, 0.18]
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.45
-fin_chord = 0.16
-tailplane_span = 0.38
-tailplane_chord = 0.13
+fin_height = 0.42
+fin_chord = 0.17
+tailplane_span = 0.36
+tailplane_chord = 0.12
 paint = "olive"
 [[recipe.params.engines]]
 kind = "prop"
 on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
-radius = 0.4
+radius = 0.38
 [recipe.params.markings]
 code = "Q-27"
 code_paint = "white"
@@ -1023,35 +1026,35 @@ gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.45
-half_width = 0.08
-half_height = 0.18
+half_width = 0.06
+half_height = 0.14
 profile = "fighter"
 nose = "cowl"
 paint = "olive"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.5, 0.68]
+along = [0.56, 0.72]
 [[recipe.params.wings]]
-mount = -0.5
-along = 0.74
+mount = -0.7
+along = 0.7
 span = 1.0
-chord = [0.24, 0.14]
-sweep = 0.03
+chord = [0.22, 0.06]
+sweep = 0.1
 dihedral = 0.06
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.45
-fin_chord = 0.16
-tailplane_span = 0.38
-tailplane_chord = 0.13
+fin_height = 0.4
+fin_chord = 0.22
+tailplane_span = 0.34
+tailplane_chord = 0.11
 paint = "olive"
 [[recipe.params.engines]]
 kind = "prop"
 on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
-radius = 0.4
+radius = 0.35
 [recipe.params.markings]
 code = "Q-JX-R"
 code_paint = "grey"
@@ -1130,10 +1133,10 @@ stations = [
 ]
 [recipe.params.tail]
 kind = "twin"
-fin_height = 0.45
-fin_chord = 0.22
-fin_spread = 0.16
-fin_lean = 0.18
+fin_height = 0.38
+fin_chord = 0.19
+fin_spread = 0.12
+fin_lean = 0.07
 tailplane_span = 0.0
 tailplane_chord = 0.0
 paint = "black"
@@ -1146,9 +1149,9 @@ aircraft = "MiG-29 Fulcrum"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
-half_width = 0.06
-half_height = 0.14
+y = 0.37
+half_width = 0.075
+half_height = 0.19
 profile = "slim"
 nose = "point"
 paint = "yellow"
@@ -1157,16 +1160,18 @@ kind = "bubble"
 along = [0.62, 0.82]
 [[recipe.params.wings]]
 mount = -0.2857
-along = 0.62
+along = 0.64
 span = 1.0
-chord = [0.5, 0.08]
-sweep = 0.45
+chord = [0.34, 0.13]
+sweep = 0.3
 dihedral = 0.0
 paint = "yellow"
 [recipe.params.tail]
 kind = "twin"
-fin_height = 0.6
-fin_chord = 0.24
+fin_height = 0.72
+fin_chord = 0.22
+fin_spread = 0.2
+fin_lean = 0.08
 tailplane_span = 0.5
 tailplane_chord = 0.17
 paint = "yellow"
@@ -1235,9 +1240,9 @@ aircraft = "Douglas DC-10"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.42
+y = 0.34
 half_width = 0.055
-half_height = 0.14
+half_height = 0.16
 profile = "tube"
 nose = "round"
 paint = "red"
@@ -1245,7 +1250,7 @@ paint = "red"
 kind = "windows"
 along = [0.15, 0.9]
 [[recipe.params.wings]]
-mount = -0.8571
+mount = -0.55
 along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
@@ -1254,24 +1259,24 @@ dihedral = 0.08
 paint = "grey"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.75
-fin_chord = 0.16
+fin_height = 0.66
+fin_chord = 0.18
 tailplane_span = 0.36
 tailplane_chord = 0.1
 paint = "red"
 [[recipe.params.engines]]
 kind = "jet"
 on = 0
-at = [-0.4, -0.112, 0.1]
+at = [-0.4, -0.07, 0.1]
 mirror = true
 length = 0.12
-radius = 0.12
+radius = 0.09
 [[recipe.params.engines]]
 kind = "jet"
 on = "fuselage"
-at = [0.0, 1.4, 0.12]
-length = 0.12
-radius = 0.12
+at = [0.0, 1.25, 0.16]
+length = 0.16
+radius = 0.08
 [recipe.params.markings]
 cheatline = "white"
 
@@ -1283,9 +1288,9 @@ aircraft = "Boeing 727"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.42
+y = 0.34
 half_width = 0.055
-half_height = 0.14
+half_height = 0.15
 profile = "tube"
 nose = "round"
 paint = "olive"
@@ -1293,7 +1298,7 @@ paint = "olive"
 kind = "windows"
 along = [0.15, 0.9]
 [[recipe.params.wings]]
-mount = -0.8571
+mount = -0.55
 along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
@@ -1302,7 +1307,7 @@ dihedral = 0.08
 paint = "olive"
 [recipe.params.tail]
 kind = "t"
-fin_height = 0.75
+fin_height = 0.66
 fin_chord = 0.16
 tailplane_span = 0.36
 tailplane_chord = 0.1
@@ -1310,16 +1315,16 @@ paint = "olive"
 [[recipe.params.engines]]
 kind = "jet"
 on = "fuselage"
-at = [-0.075, 0.4, 0.25]
+at = [-0.06, 0.2, 0.27]
 mirror = true
-length = 0.14
-radius = 0.11
+length = 0.16
+radius = 0.07
 [[recipe.params.engines]]
 kind = "jet"
 on = "fuselage"
-at = [0.0, 1.3, 0.2]
-length = 0.2
-radius = 0.11
+at = [0.0, 0.9, 0.18]
+length = 0.18
+radius = 0.07
 [recipe.params.markings]
 cheatline = "yellow"
 
@@ -1331,9 +1336,9 @@ aircraft = "Boeing 737"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.42
+y = 0.36
 half_width = 0.055
-half_height = 0.14
+half_height = 0.18
 profile = "tube"
 nose = "round"
 paint = "yellow"
@@ -1341,7 +1346,7 @@ paint = "yellow"
 kind = "windows"
 along = [0.15, 0.9]
 [[recipe.params.wings]]
-mount = -0.8571
+mount = -0.55
 along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
@@ -1350,7 +1355,7 @@ dihedral = 0.08
 paint = "yellow"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.75
+fin_height = 0.64
 fin_chord = 0.16
 tailplane_span = 0.36
 tailplane_chord = 0.1
@@ -1358,10 +1363,10 @@ paint = "yellow"
 [[recipe.params.engines]]
 kind = "jet"
 on = 0
-at = [-0.36, -0.11, 0.1]
+at = [-0.36, -0.07, 0.1]
 mirror = true
 length = 0.12
-radius = 0.12
+radius = 0.08
 [recipe.params.markings]
 cheatline = "red"
 
@@ -1373,9 +1378,9 @@ aircraft = "Boeing 747"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.42
+y = 0.35
 half_width = 0.055
-half_height = 0.16
+half_height = 0.15
 profile = "tube"
 nose = "round"
 paint = "grey"
@@ -1383,7 +1388,7 @@ paint = "grey"
 kind = "windows"
 along = [0.15, 0.9]
 [[recipe.params.wings]]
-mount = -0.8571
+mount = -0.55
 along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
@@ -1400,17 +1405,17 @@ paint = "grey"
 [[recipe.params.engines]]
 kind = "jet"
 on = 0
-at = [-0.36, -0.11, 0.08]
+at = [-0.36, -0.07, 0.08]
 mirror = true
 length = 0.12
-radius = 0.11
+radius = 0.09
 [[recipe.params.engines]]
 kind = "jet"
 on = 0
-at = [-0.66, -0.11, 0.1]
+at = [-0.66, -0.07, 0.1]
 mirror = true
 length = 0.12
-radius = 0.11
+radius = 0.09
 [recipe.params.markings]
 cheatline = "blue"
 
@@ -1419,18 +1424,18 @@ id = 0x7F24
 recipe = "plane"
 [recipe.params]
 aircraft = "Piper Cherokee"
-gear = "taildragger"
+gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.45
+y = 0.40
 half_width = 0.08
-half_height = 0.18
+half_height = 0.14
 profile = "fighter"
 nose = "cowl"
 paint = "red"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.5, 0.68]
+along = [0.56, 0.76]
 [[recipe.params.wings]]
 mount = -0.5
 along = 0.74
@@ -1441,7 +1446,7 @@ dihedral = 0.06
 paint = "red"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.45
+fin_height = 0.36
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
@@ -1451,7 +1456,7 @@ kind = "prop"
 on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
-radius = 0.4
+radius = 0.3
 [recipe.params.markings]
 code = "Q-8312W"
 code_paint = "white"
@@ -1466,14 +1471,14 @@ gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.45
-half_width = 0.06
-half_height = 0.17
+half_width = 0.055
+half_height = 0.15
 profile = "fighter"
 nose = "round"
 paint = "yellow"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.68, 0.82]
+along = [0.66, 0.8]
 [[recipe.params.wings]]
 mount = -0.1765
 along = 0.7
@@ -1497,6 +1502,7 @@ mirror = true
 length = 0.3
 radius = 0.3
 nacelle = 0.5
+paint = "yellow"
 [recipe.params.markings]
 code = "Q-CK"
 code_paint = "black"
@@ -1514,36 +1520,36 @@ gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.45
-half_width = 0.08
-half_height = 0.18
+half_width = 0.07
+half_height = 0.16
 profile = "fighter"
 nose = "cowl"
 paint = "olive"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.5, 0.68]
+along = [0.52, 0.7]
 [[recipe.params.wings]]
 mount = -0.1667
-along = 0.74
+along = 0.7
 span = 1.0
-chord = [0.24, 0.14]
-sweep = 0.03
-dihedral = 0.06
-gull = [0.35, 0.15]
+chord = [0.24, 0.12]
+sweep = 0.02
+dihedral = 0.05
+gull = [0.32, 0.2]
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.45
-fin_chord = 0.16
-tailplane_span = 0.38
-tailplane_chord = 0.13
+fin_height = 0.48
+fin_chord = 0.18
+tailplane_span = 0.36
+tailplane_chord = 0.12
 paint = "olive"
 [[recipe.params.engines]]
 kind = "prop"
 on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
-radius = 0.4
+radius = 0.36
 [recipe.params.markings]
 code = "Q-AK"
 code_paint = "black"
@@ -1557,12 +1563,12 @@ id = 0x7F27
 recipe = "plane"
 [recipe.params]
 aircraft = "Beechcraft V35 Bonanza"
-gear = "taildragger"
+gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.45
+y = 0.42
 half_width = 0.08
-half_height = 0.2
+half_height = 0.22
 profile = "fighter"
 nose = "cowl"
 paint = "white"
@@ -1579,7 +1585,7 @@ dihedral = 0.05
 paint = "white"
 [recipe.params.tail]
 kind = "twin" # a V tail: two leaning fins and no tailplane
-fin_height = 0.4
+fin_height = 0.28
 fin_chord = 0.16
 fin_spread = 0.04
 fin_lean = 0.16
@@ -1591,7 +1597,7 @@ kind = "prop"
 on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
-radius = 0.33
+radius = 0.29
 [recipe.params.markings]
 code = "Q-35VB"
 code_paint = "blue"
@@ -1606,8 +1612,8 @@ gear = "none"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.4
-half_width = 0.04
-half_height = 0.25
+half_width = 0.024
+half_height = 0.17
 profile = "slim"
 nose = "point"
 paint = "black"
@@ -1639,8 +1645,8 @@ gear = "none"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.4
-half_width = 0.04
-half_height = 0.25
+half_width = 0.024
+half_height = 0.17
 profile = "slim"
 nose = "point"
 paint = "black"
@@ -1672,9 +1678,9 @@ struts = true
 gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.45
+y = 0.36
 half_width = 0.07
-half_height = 0.16
+half_height = 0.115
 profile = "fighter"
 nose = "cowl"
 paint = "green"
@@ -1688,7 +1694,7 @@ sweep = 0.0
 dihedral = 0.0
 paint = "white"
 [[recipe.params.wings]]
-mount = -0.3125
+mount = -0.85
 along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
@@ -1697,7 +1703,7 @@ dihedral = 0.0
 paint = "white"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.4
+fin_height = 0.24
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
@@ -1707,7 +1713,7 @@ kind = "prop"
 on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
-radius = 0.38
+radius = 0.27
 [recipe.params.markings]
 wingtips = "green"
 [recipe.params.markings.insignia]
@@ -1723,9 +1729,9 @@ aircraft = "F-4E Phantom II"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
-half_width = 0.06
-half_height = 0.14
+y = 0.36
+half_width = 0.07
+half_height = 0.18
 profile = "slim"
 nose = "point"
 paint = "olive"
@@ -1734,16 +1740,16 @@ kind = "bubble"
 along = [0.62, 0.82]
 [[recipe.params.wings]]
 mount = -0.2857
-along = 0.62
+along = 0.64
 span = 1.0
-chord = [0.45, 0.12]
-sweep = 0.4
+chord = [0.36, 0.15]
+sweep = 0.3
 dihedral = 0.1
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.6
-fin_chord = 0.24
+fin_height = 0.7
+fin_chord = 0.26
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "olive"
@@ -1761,9 +1767,9 @@ aircraft = "Tupolev Tu-142 Bear"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.42
+y = 0.35
 half_width = 0.055
-half_height = 0.14
+half_height = 0.16
 profile = "tube"
 nose = "round"
 paint = "grey"
@@ -1771,7 +1777,7 @@ paint = "grey"
 kind = "windows"
 along = [0.15, 0.9]
 [[recipe.params.wings]]
-mount = -0.3
+mount = -0.6
 along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
@@ -1780,7 +1786,7 @@ dihedral = 0.08
 paint = "grey"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.75
+fin_height = 0.65
 fin_chord = 0.16
 tailplane_span = 0.36
 tailplane_chord = 0.1
@@ -1788,17 +1794,19 @@ paint = "grey"
 [[recipe.params.engines]]
 kind = "prop"
 on = 0
-at = [-0.3, -0.11, 0.0]
+at = [-0.3, -0.02, -0.02]
 mirror = true
 length = 0.18
-radius = 0.24
+radius = 0.22
+nacelle = 0.5
 [[recipe.params.engines]]
 kind = "prop"
 on = 0
-at = [-0.62, -0.11, 0.0]
+at = [-0.62, -0.02, -0.02]
 mirror = true
 length = 0.18
-radius = 0.24
+radius = 0.22
+nacelle = 0.5
 [recipe.params.markings]
 [recipe.params.markings.insignia]
 kind = "star"
@@ -1815,15 +1823,15 @@ struts = true
 gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.45
+y = 0.36
 half_width = 0.07
-half_height = 0.16
+half_height = 0.11
 profile = "fighter"
 nose = "cowl"
 paint = "olive"
 [[recipe.params.wings]]
 mount = 1.0
-gap = 0.24
+gap = 0.21
 along = 0.78
 span = 1.0
 chord = [0.14, 0.14]
@@ -1840,7 +1848,7 @@ sweep = 0.0
 dihedral = 0.0
 paint = "olive"
 [[recipe.params.wings]]
-mount = -0.5625
+mount = -0.9
 along = 0.76
 span = 1.0
 chord = [0.14, 0.14]
@@ -1849,7 +1857,7 @@ dihedral = 0.0
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.4
+fin_height = 0.24
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
@@ -1859,7 +1867,7 @@ kind = "prop"
 on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
-radius = 0.38
+radius = 0.27
 [recipe.params.markings]
 fin_flash = ["blue", "white", "red"]
 [recipe.params.markings.insignia]
@@ -1874,11 +1882,11 @@ aircraft = "MiG-15"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
+y = 0.37
 half_width = 0.06
-half_height = 0.14
+half_height = 0.18
 profile = "slim"
-nose = "point"
+nose = "round"
 paint = "grey"
 [recipe.params.canopy]
 kind = "bubble"
@@ -1911,41 +1919,42 @@ id = 0x7F2F
 recipe = "plane"
 [recipe.params]
 aircraft = "Ju 88A"
-gear = "tricycle"
+gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.45
-half_width = 0.05
+half_width = 0.055
 half_height = 0.15
 profile = "fighter"
 nose = "round"
 paint = "olive"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.72, 0.82]
+along = [0.74, 0.88]
 [[recipe.params.wings]]
-mount = 0.4667
-along = 0.7
+mount = 0.3
+along = 0.68
 span = 1.0
-chord = [0.2, 0.1]
-sweep = 0.0
-dihedral = 0.08
+chord = [0.22, 0.11]
+sweep = 0.06
+dihedral = 0.04
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.45
-fin_chord = 0.14
-tailplane_span = 0.35
-tailplane_chord = 0.1
+fin_height = 0.38
+fin_chord = 0.15
+tailplane_span = 0.36
+tailplane_chord = 0.11
 paint = "olive"
 [[recipe.params.engines]]
 kind = "prop"
 on = 0
-at = [-0.36, -0.0488, 0.18]
+at = [-0.36, -0.08, 0.18]
 mirror = true
-length = 0.3
-radius = 0.3
-nacelle = 0.5
+length = 0.38
+radius = 0.28
+nacelle = 0.4
+paint = "olive"
 [recipe.params.markings]
 code = "Q-AL"
 code_paint = "black"
@@ -1962,7 +1971,7 @@ aircraft = "E-3 Sentry (AWACS)"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.42
+y = 0.34
 half_width = 0.055
 half_height = 0.14
 profile = "tube"
@@ -1973,12 +1982,12 @@ kind = "windows"
 along = [0.15, 0.9]
 [recipe.params.dome]
 along = 0.3
-height = 2.6
-radius = 0.13
+height = 2.4
+radius = 0.12
 thickness = 0.035
 paint = "white"
 [[recipe.params.wings]]
-mount = -0.8571
+mount = -0.55
 along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
@@ -1987,7 +1996,7 @@ dihedral = 0.08
 paint = "grey"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.75
+fin_height = 0.66
 fin_chord = 0.16
 tailplane_span = 0.36
 tailplane_chord = 0.1
@@ -1995,17 +2004,17 @@ paint = "grey"
 [[recipe.params.engines]]
 kind = "jet"
 on = 0
-at = [-0.34, -0.11, 0.08]
+at = [-0.34, -0.07, 0.08]
 mirror = true
 length = 0.12
-radius = 0.12
+radius = 0.08
 [[recipe.params.engines]]
 kind = "jet"
 on = 0
-at = [-0.6, -0.11, 0.1]
+at = [-0.6, -0.07, 0.1]
 mirror = true
 length = 0.12
-radius = 0.12
+radius = 0.08
 [recipe.params.markings]
 [recipe.params.markings.insignia]
 kind = "star"
@@ -2019,9 +2028,9 @@ aircraft = "F-16C Fighting Falcon (white, Silver Falcon)"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.4
-half_width = 0.06
-half_height = 0.14
+y = 0.36
+half_width = 0.07
+half_height = 0.2
 profile = "slim"
 nose = "point"
 paint = "white"
@@ -2030,16 +2039,16 @@ kind = "bubble"
 along = [0.62, 0.82]
 [[recipe.params.wings]]
 mount = -0.2857
-along = 0.66
+along = 0.7
 span = 1.0
-chord = [0.5, 0.08]
-sweep = 0.4
+chord = [0.34, 0.1]
+sweep = 0.3
 dihedral = 0.0
 paint = "white"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.6
-fin_chord = 0.24
+fin_height = 0.74
+fin_chord = 0.22
 tailplane_span = 0.42
 tailplane_chord = 0.17
 paint = "white"
@@ -2056,35 +2065,35 @@ gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.45
-half_width = 0.08
-half_height = 0.18
+half_width = 0.07
+half_height = 0.15
 profile = "fighter"
 nose = "cowl"
 paint = "olive"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.5, 0.68]
+along = [0.52, 0.68]
 [[recipe.params.wings]]
-mount = -0.5
+mount = -0.8
 along = 0.74
 span = 1.0
-chord = [0.24, 0.14]
-sweep = 0.03
-dihedral = 0.06
+chord = [0.21, 0.11]
+sweep = 0.05
+dihedral = 0.05
 paint = "olive"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.45
-fin_chord = 0.16
-tailplane_span = 0.38
-tailplane_chord = 0.13
+fin_height = 0.4
+fin_chord = 0.17
+tailplane_span = 0.36
+tailplane_chord = 0.12
 paint = "olive"
 [[recipe.params.engines]]
 kind = "prop"
 on = "nose"
 at = [0.0, 0.1111, -0.01]
 length = 0.0
-radius = 0.4
+radius = 0.36
 [recipe.params.markings]
 [recipe.params.markings.insignia]
 kind = "star"
@@ -2099,14 +2108,14 @@ gear = "none"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
 y = 0.42
-half_width = 0.11
+half_width = 0.14
 half_height = 0.2
 profile = "tube"
 nose = "round"
 paint = "white"
 [recipe.params.canopy]
 kind = "bubble"
-along = [0.8, 0.9]
+along = [0.85, 0.95]
 [[recipe.params.wings]]
 mount = -0.8
 along = 0.62
@@ -2117,24 +2126,24 @@ dihedral = 0.02
 paint = "white"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.55
-fin_chord = 0.24
+fin_height = 0.42
+fin_chord = 0.26
 tailplane_span = 0.0
 tailplane_chord = 0.0
-paint = "grey"
+paint = "white"
 [[recipe.params.engines]]
 kind = "jet"
 on = "fuselage"
 at = [0.0, 0.45, 0.05]
-length = 0.08
-radius = 0.09
+length = 0.05
+radius = 0.065
 [[recipe.params.engines]]
 kind = "jet"
 on = "fuselage"
 at = [0.045, -0.25, 0.05]
 mirror = true
-length = 0.08
-radius = 0.09
+length = 0.05
+radius = 0.065
 
 [[recipe]]
 id = 0x7F35
@@ -2144,9 +2153,9 @@ aircraft = "Shuttle Carrier (747 with Space Shuttle)"
 gear = "tricycle"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.42
+y = 0.35
 half_width = 0.055
-half_height = 0.14
+half_height = 0.15
 profile = "tube"
 nose = "round"
 paint = "white"
@@ -2154,7 +2163,7 @@ paint = "white"
 kind = "windows"
 along = [0.15, 0.9]
 [[recipe.params.wings]]
-mount = -0.8571
+mount = -0.55
 along = 0.6
 span = 1.0
 chord = [0.22, 0.07]
@@ -2163,7 +2172,7 @@ dihedral = 0.08
 paint = "grey"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.5
+fin_height = 0.65
 fin_chord = 0.16
 tailplane_span = 0.36
 tailplane_chord = 0.1
@@ -2171,24 +2180,24 @@ paint = "white"
 [[recipe.params.engines]]
 kind = "jet"
 on = 0
-at = [-0.34, -0.13, 0.08]
+at = [-0.34, -0.07, 0.08]
 mirror = true
 length = 0.12
-radius = 0.12
+radius = 0.09
 [[recipe.params.engines]]
 kind = "jet"
 on = 0
-at = [-0.6, -0.13, 0.1]
+at = [-0.6, -0.07, 0.1]
 mirror = true
 length = 0.12
-radius = 0.12
+radius = 0.09
 [recipe.params.markings]
 cheatline = "blue"
 [recipe.params.rider]
-along = [0.1, 0.62]
+along = [0.25, 0.78]
 span = 0.45
-height = 0.4
-gap = 0.3
+height = 0.55
+gap = -0.3
 struts = 2
 [recipe.params.rider.plane]
 gear = "none"
@@ -2231,6 +2240,7 @@ at = [0.045, -0.25, 0.05]
 mirror = true
 length = 0.08
 radius = 0.09
+
 [[recipe]]
 id = 0x7F36
 recipe = "plane"
@@ -2240,9 +2250,9 @@ struts = true
 gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.45
+y = 0.36
 half_width = 0.07
-half_height = 0.16
+half_height = 0.115
 profile = "fighter"
 nose = "cowl"
 paint = "black"
@@ -2256,7 +2266,7 @@ sweep = 0.0
 dihedral = 0.0
 paint = "black"
 [[recipe.params.wings]]
-mount = -0.3125
+mount = -0.85
 along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
@@ -2265,7 +2275,7 @@ dihedral = 0.0
 paint = "black"
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.4
+fin_height = 0.24
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
@@ -2275,7 +2285,7 @@ kind = "prop"
 on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
-radius = 0.38
+radius = 0.27
 [recipe.params.markings]
 wingtips = "yellow"
 [recipe.params.markings.insignia]
@@ -2285,6 +2295,7 @@ on = "fuselage"
 
 
 # Blind grade: the checks, where the game has stripes, are ours on purpose (#2349, #3199).
+
 [[recipe]]
 id = 0x7F37
 recipe = "plane"
@@ -2349,9 +2360,9 @@ struts = true
 gear = "taildragger"
 [recipe.params.fuselage]
 z = [0.0, 1.0]
-y = 0.45
+y = 0.36
 half_width = 0.07
-half_height = 0.16
+half_height = 0.115
 profile = "fighter"
 nose = "cowl"
 paint = "red"
@@ -2368,7 +2379,7 @@ paint = "red"
 colours = ["red", "white"]
 cells = [5, 1]
 [[recipe.params.wings]]
-mount = -0.3125
+mount = -0.85
 along = 0.76
 span = 0.92
 chord = [0.2, 0.2]
@@ -2380,7 +2391,7 @@ colours = ["red", "white"]
 cells = [5, 1]
 [recipe.params.tail]
 kind = "conventional"
-fin_height = 0.4
+fin_height = 0.24
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
@@ -2390,6 +2401,6 @@ kind = "prop"
 on = "nose"
 at = [0.0, 0.0, -0.01]
 length = 0.0
-radius = 0.38
+radius = 0.27
 [recipe.params.markings]
 fin_flash = ["blue", "white", "red"]

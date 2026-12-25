@@ -180,11 +180,11 @@ fn every_plane_row_builds_inside_its_prop_box() {
 
 /// 0x7F09's position floats, indices and weighted position sum, which follows the corner order.
 /// Repinned when its faces were turned outward (#3168) and when a loft's caps and points stopped
-/// storing triangles with no area (#3186), and when its gear legs were raised to the airframe
-/// (#3277).
+/// storing triangles with no area (#3186), when its gear legs were raised to the airframe
+/// (#3277), and when the row's fuselage, wing and fin changed as the rows moved (#3621).
 const PINNED_FLOATS: usize = 2772;
 const PINNED_INDICES: usize = 1596;
-const PINNED_SUM: f64 = 4_096.979_419;
+const PINNED_SUM: f64 = 4_538.420_479;
 
 #[test]
 fn an_untouched_row_builds_as_before_pilots_and_wing_patterns() {
