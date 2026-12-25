@@ -9,7 +9,7 @@
     reason = "a vector's x, y and z indexed by an axis in 0..3"
 )]
 
-use super::{OpenModelMesh, Paint, area_squared, quad, tri};
+use super::{OpenModelMesh, Paint, quad};
 
 /// Corners closer than this are the same corner.
 const SAME: f32 = 1e-6;
@@ -69,45 +69,6 @@ fn quad_volume([a, b, c, d]: [[f32; 3]; 4]) -> f32 {
         ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)
     };
     triple(a, b, c) + triple(a, c, d)
-}
-
-/// Appends `a`-`b`-`c` on `paint` when it has area.
-fn face(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: Paint) {
-    if area_squared([a, b, c]) > 0.0 {
-        tri(mesh, a, b, c, paint);
-    }
-}
-
-/// Appends a closed `sides`-sided frustum about `(x, z)` from radius `r0` at `low` to `r1` (zero
-/// for a cone) at `high`, its first corner at angle `phase`.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "`sides` is small, far from usize overflow"
-)]
-pub(super) fn frustum(
-    mesh: &mut OpenModelMesh,
-    (x, z): (f32, f32),
-    (r0, r1): (f32, f32),
-    (low, high): (f32, f32),
-    sides: usize,
-    phase: f32,
-    paint: Paint,
-) {
-    #[expect(clippy::cast_precision_loss, reason = "sides is small")]
-    let ring = |segment: usize, radius: f32, y: f32| -> [f32; 3] {
-        let angle = phase + core::f32::consts::TAU * segment as f32 / sides as f32;
-        let (sin, cos) = angle.sin_cos();
-        [x + radius * cos, y, z + radius * sin]
-    };
-    for segment in 0..sides {
-        let next = (segment + 1) % sides;
-        let (b0, b1) = (ring(segment, r0, low), ring(next, r0, low));
-        let (t0, t1) = (ring(segment, r1, high), ring(next, r1, high));
-        face(mesh, b0, t0, t1, paint);
-        face(mesh, b0, t1, b1, paint);
-        face(mesh, [x, low, z], b0, b1, paint);
-        face(mesh, [x, high, z], t1, t0, paint);
-    }
 }
 
 /// Append a square beam of half-width `half` from `a` to `b`, its sides square to `across`.
