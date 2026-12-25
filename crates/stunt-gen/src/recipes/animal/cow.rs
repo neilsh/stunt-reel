@@ -54,6 +54,7 @@ pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
     let mut barrel = Model::new();
     barrel.add(body, coat, Look::Gouraud);
     patches(b, coat, &mut barrel);
+    barrel.join_decal_folds();
     m.try_add(budget, barrel);
     for (x, fore) in LEGS {
         let sections = if fore {
