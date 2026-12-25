@@ -51,6 +51,8 @@ struct ArenaMesh {
     indices: Range<u32>,
     /// Its outline indices.
     edges: Range<u32>,
+    /// Its outline segments in the segment buffer, filled at upload.
+    segments: Range<u32>,
 }
 
 /// Where each eligible mesh's vertices and indices go in the arena.
@@ -95,6 +97,7 @@ impl ArenaLayout {
                             base_vertex,
                             indices: start..edges,
                             edges: edges..layout.indices,
+                            segments: 0..0,
                         }
                     });
             layout.meshes.push(entry);
@@ -301,6 +304,10 @@ struct Arena {
     meshes: Vec<Option<ArenaMesh>>,
     /// The zeroed corner at binding 0 (`gouraud_corners`), which no prop vertex reads.
     no_corner: wgpu::Buffer,
+    /// Each outline segment's two vertices (`prop_segments`).
+    segments: wgpu::Buffer,
+    /// The quads' indices, `0 1 2 2 1 3` for as many segments as the largest mesh has.
+    quads: wgpu::Buffer,
 }
 
 impl Arena {
@@ -308,8 +315,55 @@ impl Arena {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         source: &WorldSource<'_>,
-        layout: ArenaLayout,
+        mut layout: ArenaLayout,
     ) -> Self {
+        let mut ends: Vec<SodVertex> = Vec::new();
+        let mut most = 1u32;
+        for ((mesh, entry), outline) in source
+            .unbaked
+            .meshes
+            .iter()
+            .zip(&mut layout.meshes)
+            .zip(&source.unbaked_slices.outlines)
+        {
+            let Some(entry) = entry else {
+                continue;
+            };
+            let start = arena_index(ends.len() / 2);
+            ends.extend(
+                outline
+                    .iter()
+                    .filter_map(|&i| mesh.vertices.get(i as usize).copied()),
+            );
+            entry.segments = start..arena_index(ends.len() / 2);
+            most = most.max(entry.segments.end - entry.segments.start);
+        }
+        if ends.is_empty() {
+            ends.push(bytemuck::Zeroable::zeroed());
+        }
+        let init = |label, contents: &[u8], usage| {
+            wgpu::util::DeviceExt::create_buffer_init(
+                device,
+                &wgpu::util::BufferInitDescriptor {
+                    label: Some(label),
+                    contents,
+                    usage,
+                },
+            )
+        };
+        let segments = init(
+            "stunt_prop_segments",
+            bytemuck::cast_slice(&ends),
+            wgpu::BufferUsages::STORAGE,
+        );
+        let quads: Vec<u32> = (0..most)
+            .flat_map(|q| [0u32, 1, 2, 2, 1, 3].map(|i| q * 4 + i))
+            .collect();
+        let quads = init(
+            "stunt_prop_quads",
+            bytemuck::cast_slice(&quads),
+            wgpu::BufferUsages::INDEX,
+        );
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stunt_prop_arena"),
             size: layout.bytes(),
@@ -353,6 +407,8 @@ impl Arena {
             index_offset,
             meshes: layout.meshes,
             no_corner,
+            segments,
+            quads,
         }
     }
 }
@@ -495,6 +551,10 @@ impl WorldInstances {
                         binding: 5,
                         resource: buffer.as_entire_binding(),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 6,
+                        resource: arena.segments.as_entire_binding(),
+                    },
                 ],
             });
             self.instances = Some(InstanceBuffer { buffer, bind_group });
@@ -517,14 +577,27 @@ impl WorldInstances {
     /// Draws each group's triangles, one instance a copy; the fill pipeline and groups 0 to 2
     /// must be set, and group 3 is set here.
     pub(crate) fn draw_fills(&self, rpass: &mut wgpu::RenderPass<'_>) {
-        self.draw(rpass, |mesh| mesh.indices.clone(), 1);
+        self.draw(rpass, |mesh| mesh.indices.clone());
     }
 
-    /// Draws each group's outlines in `stamps` brush stamps (`camera::edge_brush_instances`),
-    /// stamp `k` of copy `n` as instance `k * len + n`, `len` the instances the buffer holds,
-    /// as `vs_modern_edge_instanced` reads `instance_index`.
-    pub(crate) fn draw_edges(&self, rpass: &mut wgpu::RenderPass<'_>, stamps: u32) {
-        self.draw(rpass, |mesh| mesh.edges.clone(), stamps);
+    /// Draws each group's outlines, one quad a segment.
+    pub(crate) fn draw_edges(&self, rpass: &mut wgpu::RenderPass<'_>) {
+        let Some((arena, _)) = self.bind(rpass) else {
+            return;
+        };
+        rpass.set_index_buffer(arena.quads.slice(..), wgpu::IndexFormat::Uint32);
+        for group in &self.batches.groups {
+            let Some(Some(mesh)) = arena.meshes.get(group.mesh as usize) else {
+                continue;
+            };
+            let count = mesh.segments.end - mesh.segments.start;
+            if count == 0 {
+                continue;
+            }
+            let base = i32::try_from(mesh.segments.start * 4).unwrap_or(i32::MAX);
+            let end = group.first.saturating_add(group.count);
+            rpass.draw_indexed(0..count * 6, base, group.first..end);
+        }
     }
 
     /// Draws sun map `map`'s casters' triangles; the depth pipeline and groups 0 and 2 must be
@@ -562,13 +635,8 @@ impl WorldInstances {
         Some((arena, len))
     }
 
-    fn draw(
-        &self,
-        rpass: &mut wgpu::RenderPass<'_>,
-        range: impl Fn(&ArenaMesh) -> Range<u32>,
-        stamps: u32,
-    ) {
-        let Some((arena, len)) = self.bind(rpass) else {
+    fn draw(&self, rpass: &mut wgpu::RenderPass<'_>, range: impl Fn(&ArenaMesh) -> Range<u32>) {
+        let Some((arena, _)) = self.bind(rpass) else {
             return;
         };
         for group in &self.batches.groups {
@@ -579,11 +647,8 @@ impl WorldInstances {
             if indices.is_empty() {
                 continue;
             }
-            for stamp in 0..stamps {
-                let first = stamp.saturating_mul(len).saturating_add(group.first);
-                let end = first.saturating_add(group.count);
-                rpass.draw_indexed(indices.clone(), mesh.base_vertex, first..end);
-            }
+            let end = group.first.saturating_add(group.count);
+            rpass.draw_indexed(indices, mesh.base_vertex, group.first..end);
         }
     }
 }
@@ -699,6 +764,7 @@ mod tests {
                 base_vertex: 3,
                 indices: 9..12,
                 edges: 12..18,
+                segments: 0..0,
             })
         );
         assert!(layout.meshes[2..].iter().all(Option::is_none));
