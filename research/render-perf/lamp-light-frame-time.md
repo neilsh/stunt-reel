@@ -1,5 +1,5 @@
 ---
-summary: "Lamp light against the soft pools on a laptop (#2489): about 1 ms or less a frame in Chrome on an RTX 4070, up to 17 ms on a Radeon 610M, at night."
+summary: "Lamp light against the soft pools on a laptop (#2489): about 1 ms or less a frame in Chrome on an RTX 4070; single readings of up to 17 ms more on a Radeon 610M at night."
 sidebar_label: "Lamp light frame time"
 ---
 # Render Perf: Lamp Light Frame Time on a Laptop's GPUs
@@ -13,6 +13,7 @@ sidebar_label: "Lamp light frame time"
 `[Bounded Observation]`: canvas 1280×960, seek-driven with the frame-rate limit off, mean ms per frame over one round of 3 passes of 100 ticks, LAND from tick 1000 and LOCATION from tick 2700.
 "Modern Standard" is the web player's Modern look at Standard quality; "Low" is its Modern, no cel shading look at Low quality.
 Quality High was not measured.
+Each cell is one round, so no gap between on and off has a measured run-to-run spread; the 610M's gaps are single readings, and one of its day cells read 1.7 ms slower with lamp light off.
 
 | Film, time, setting | RTX 4070, on / off | Radeon 610M, on / off |
 |---|---|---|

@@ -36,5 +36,6 @@
   Chrome showed no WebGPU errors.
   Chrome's console said it ignores `powerPreference` on Windows ([crbug 369219127](https://crbug.com/369219127)), so the player's request for the high-performance GPU did nothing.
 - **Verdict**: keep lamp light as the default at the Standard and Low qualities measured, and at High, which was not measured.
-  The owner chose the default on the condition that speed was measured before the merge; it adds about 1 ms or less on the 4070, and on the 610M up to 4 ms at Standard and 7 to 17 ms at Low at night.
+  The owner chose the default on the condition that speed was measured before the merge; it adds about 1 ms or less on the 4070.
+  On the 610M, single readings (one round a cell, spread unknown) put it up to 4 ms higher at Standard and 7 to 17 ms higher at Low at night.
 - **Lives in**: [lamp light frame time](../../../research/render-perf/lamp-light-frame-time.md).
