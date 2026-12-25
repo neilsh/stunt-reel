@@ -55,7 +55,7 @@ fn site_sizes(flat: bool) -> &'static [[f32; 3]; 3] {
 /// Checks `T` over `cases`, seeds, box aspect ratios and budgets derived from `row_budgets`.
 ///
 /// Each point builds directly through [`Recipe::build`] and through [`crate::build_row`], then
-/// checks both meshes for budget, geometry, fill or containment, grounding, determinism and
+/// checks both meshes for budget, geometry, fill or the Exact size rule, grounding, determinism and
 /// aligned corner data. A case's `flat` input selects zero-height sites and requires zero height;
 /// other cases use standing sites. `row_budgets` holds `(tris, placed)` pairs passed to
 /// [`crate::budget`]; [`Recipe::FLOOR`] and a budget above 2000 are always included. Invalid
@@ -546,7 +546,7 @@ mod tests {
     }
 
     #[test]
-    fn exact_containment_uses_the_yawed_non_square_local_box() {
+    fn exact_size_uses_the_yawed_non_square_local_box() {
         let site = test_site(EXTENTS);
         let opts = CheckOpts {
             fit: FitMode::Exact,
@@ -564,7 +564,7 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "outside Exact box")]
-    fn exact_containment_rejects_a_mis_yawed_non_square_fixture() {
+    fn exact_size_rejects_a_mis_yawed_non_square_fixture() {
         let site = test_site(EXTENTS);
         let opts = CheckOpts {
             fit: FitMode::Exact,

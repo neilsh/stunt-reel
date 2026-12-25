@@ -263,7 +263,7 @@ fn exact_bounds_meshes_place_by_yaw_alone() {
     assert_eq!(z_long.fit_turns(p.min, p.max), 0, "no auto-turn");
 }
 
-/// An exact-bounds mesh with a non-finite corner fails containment instead of passing every
+/// An exact-bounds mesh with a non-finite corner fails the size rule instead of passing every
 /// comparison.
 #[test]
 fn exact_bounds_non_finite_vertices_fail() {
