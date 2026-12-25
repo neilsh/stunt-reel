@@ -334,7 +334,6 @@ id = 0x06A4
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 2.2, 4.0]
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x06B9
@@ -554,7 +553,6 @@ solid = true
 id = 0x402B
 class = "building"
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x402F
@@ -761,7 +759,6 @@ solid = true
 id = 0x4094
 class = "building"
 solid = true
-generator = "scenery:block:olive"
 
 [[prop]]
 id = 0x4095

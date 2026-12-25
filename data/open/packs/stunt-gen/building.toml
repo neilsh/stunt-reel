@@ -979,6 +979,12 @@ seed = 1678
 params = { kind = "barn", features = ["lawn"] }
 
 [[recipe]]
+id = 0x06A4                    # house in a hedged yard (#3458)
+recipe = "building"
+seed = 0x06A4
+params = { kind = "house", features = ["fenced"] }
+
+[[recipe]]
 id = 0x06A5                    # house on a lawn
 recipe = "building"
 params = { kind = "house", features = ["lawn"] }
@@ -988,6 +994,12 @@ id = 0x06A6                    # far version of 0x06A5
 recipe = "building"
 seed = 1701
 params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06A7                    # far stand-in for 0x06A4 (#3458)
+recipe = "building"
+seed = 0x06A4
+params = { kind = "house", features = ["fenced"] }
 
 [[recipe]]
 id = 0x06A8                    # house on a lawn (C2)
@@ -1486,6 +1498,11 @@ recipe = "building"
 params = { kind = "domed_hall" }
 
 [[recipe]]
+id = 0x402B                    # small drug store: grey shop, red blade sign (#3458)
+recipe = "building"
+params = { kind = "corner_shop", front = "n" }
+
+[[recipe]]
 id = 0x402F                    # barn with a lower shed at one end (#2522)
 recipe = "building"
 seed = 24
@@ -1704,6 +1721,11 @@ id = 0x4093                    # bank behind a row of columns, stone (#3061)
 recipe = "building"
 seed = 2
 params = { kind = "bank", front = "n" }
+
+[[recipe]]
+id = 0x4094                    # plain block with a shop-front end wall (#3458)
+recipe = "building"
+params = { kind = "plain_block", front = "s", features = ["end_wall"] }
 
 [[recipe]]
 id = 0x4095                    # salon (#3084)

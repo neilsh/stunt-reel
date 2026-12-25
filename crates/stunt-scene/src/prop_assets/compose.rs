@@ -419,7 +419,7 @@ mod tests {
                 }
             }
         }
-        assert!(checked >= 8, "only {checked} split props checked");
+        assert!(checked >= 6, "only {checked} split props checked");
     }
 
     /// Two placements placed side by side give one mesh over the union of their boxes.

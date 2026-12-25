@@ -18,6 +18,7 @@ mod landmark;
 mod lots;
 mod marks;
 mod masses;
+mod plain;
 mod shops;
 mod smalls;
 mod trim;
@@ -28,6 +29,7 @@ pub use civic::Piece as CivicPiece;
 pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
+pub use plain::Piece as PlainPiece;
 pub use shops::Piece as ShopPiece;
 pub use smalls::Piece as SmallPiece;
 pub use trim::Trim;
@@ -227,6 +229,13 @@ pub enum Kind {
     RampHall,
     /// A low building and a control tower on an asphalt apron (#2819).
     TowerYard,
+    /// A plain flat-roofed block with square sides; `end_wall` raises a thin
+    /// false front at its front end above its roof (#3458).
+    PlainBlock,
+    /// A long low grey shop: glazed front behind a pale green step, windows
+    /// down its sides, a loading door at the back, and a tall red blade sign
+    /// over the door (#3458).
+    CornerShop,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -299,6 +308,12 @@ pub enum Feature {
     /// A house whose walls are set back 0.15 of the footprint on every side, under a roof
     /// whose eaves span the whole footprint; other kinds draw it as before.
     DeepEaves,
+    /// A plain block's thin false front at its front end, rising to the box's
+    /// top above a roof at about three quarters of its height (#3458).
+    EndWall,
+    /// A white-walled house under a dark green gable in a yard hedged round
+    /// its edge; other kinds draw it as before (#3458).
+    Fenced,
 }
 
 /// What a kind-based row says.
@@ -495,6 +510,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::ArcadeHall => facade::arcade_hall(f, site, &mut r),
         Kind::StorefrontRow => facade::storefront_row(f, &mut r),
         Kind::Church => facade::church(f, end_tower, &mut r),
+        Kind::House if p.features.contains(&Feature::Fenced) => plain::fenced_house(f),
         Kind::House => {
             let deep_eaves = p.features.contains(&Feature::DeepEaves);
             gabled::house(f, deep_eaves, site, &mut r)
@@ -535,6 +551,11 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::IndustrialBlock => lots::industrial_block(f),
         Kind::RampHall => lots::ramp_hall(f),
         Kind::TowerYard => lots::tower_yard(f),
+        Kind::PlainBlock => {
+            let end_wall = p.features.contains(&Feature::EndWall);
+            plain::plain_block(f, end_wall)
+        }
+        Kind::CornerShop => plain::corner_shop(f),
         Kind::Depot => block::depot(f, site, &mut r),
         Kind::Soundstage => facade::soundstage(f, site, &mut r),
         Kind::PoliceStation => facade::police_station(f, site, &mut r),
@@ -787,7 +808,9 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::OpenFront
         | Feature::Street
         | Feature::ThreeBays
-        | Feature::DeepEaves => 0.0,
+        | Feature::DeepEaves
+        | Feature::EndWall
+        | Feature::Fenced => 0.0,
     }
 }
 
@@ -1840,6 +1863,8 @@ mod tests {
         Kind::IndustrialBlock,
         Kind::RampHall,
         Kind::TowerYard,
+        Kind::PlainBlock,
+        Kind::CornerShop,
     ];
 
     /// The authored one-off building variants, fixed by kind rather than varied by seed.
@@ -1860,6 +1885,8 @@ mod tests {
         Kind::IndustrialBlock,
         Kind::RampHall,
         Kind::TowerYard,
+        Kind::PlainBlock,
+        Kind::CornerShop,
         Kind::BigBox,
         Kind::Saloon,
         Kind::Roadhouse,

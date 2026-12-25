@@ -293,7 +293,6 @@ solid = true
 [[prop]]
 id = 0x06A7
 solid = true
-generator = "building:gable:grey"
 
 [[prop]]
 id = 0x06A9

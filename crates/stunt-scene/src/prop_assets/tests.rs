@@ -614,7 +614,7 @@ fn pack_ids(pack: &PackFile) -> std::collections::BTreeSet<u16> {
 
 /// `people` holds the 23 posed crew (#2491), `picks` 6 other ids (towers, hangars and the tank
 /// `0x3E29`) and `kenney` 115 (ADR 0069, #2401); no id is in two of them. The three hangars and the
-/// tank in `picks`, and 74 `kenney` ids, name no generator.
+/// tank in `picks`, and 77 `kenney` ids, name no generator.
 #[test]
 fn picks_and_kenney_split_the_old_id_rows_by_generator() {
     let root = crate::test_support::workspace_root();
@@ -622,7 +622,7 @@ fn picks_and_kenney_split_the_old_id_rows_by_generator() {
     let packs = committed_packs();
     let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
     let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 88));
+    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 86));
     assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
     assert!(people.is_disjoint(&kenney));
     let generator = |id: &u16| {
@@ -643,7 +643,7 @@ fn picks_and_kenney_split_the_old_id_rows_by_generator() {
         [0x060C, 0x063C, 0x063E, 0x3E29, 0x4044, 0x407E],
         "people and picks ids with no generator"
     );
-    assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 76);
+    assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 77);
 }
 
 /// The pack name [`resolve`] picks for `p`: `generated`, the winning table pack's name, or
