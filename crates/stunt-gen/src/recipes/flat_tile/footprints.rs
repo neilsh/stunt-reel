@@ -192,17 +192,15 @@ fn slant(p: &mut Painter<'_>) {
     // The legacy roof polygon, turned: [(0,0),(1,.17),(1,.8),(0,.8)] -> [(0,1),(.17,0),(.8,0),(.8,1)].
     let roof_poly: [[f32; 2]; 4] = [[0.0, 1.0], [0.17, 0.0], [0.8, 0.0], [0.8, 1.0]];
     p.poly(&roof_poly, PAVING_WARM);
+    p.rect(rect(0.3, 0.47, 0.8, 0.48), PAVING_JOINT);
     // The ridged roof, inset, split two-tone at its middle in `v`.
     let upper: [[f32; 2]; 4] = [[0.02, 0.98], [0.1025, 0.5], [0.78, 0.5], [0.78, 0.98]];
     let lower: [[f32; 2]; 4] = [[0.1025, 0.5], [0.185, 0.02], [0.78, 0.02], [0.78, 0.5]];
     p.poly(&upper, ROOF_LIT);
     p.poly(&lower, ROOF_SHADE);
-    // The lawn triangle to the right, with two tree squares on it.
+    // The lawn triangle to the right.
     let lawn: [[f32; 2]; 3] = [[0.8, 1.0], [0.8, 0.0], [1.0, 0.0]];
     p.poly(&lawn, swatch::GRASS);
-    for (u, v) in [(0.94, 0.2), (0.86, 0.5)] {
-        p.square(u, v, 7.0, swatch::FOLIAGE_DARK);
-    }
 }
 
 /// The notch plan: a paved block ending on a slant, a band of lawn under it, a rimmed
@@ -226,7 +224,7 @@ fn notch(p: &mut Painter<'_>) {
     );
     p.square(0.79, 0.8, 5.0, swatch::FOLIAGE_DARK);
     p.pool(rect(0.19, 0.62, 0.24, 0.87));
-    p.line((0.05, 0.99), (0.15, 0.87), 1.5, swatch::CHROME);
+    p.line((0.0, 0.99), (0.15, 0.87), 1.5, swatch::CHROME);
     p.line((0.01, 0.62), (0.095, 0.5), 1.5, swatch::CHROME);
 }
 
@@ -236,7 +234,7 @@ fn park(p: &mut Painter<'_>) {
     let lawn: [[f32; 2]; 3] = [[0.25, 1.0], [0.7, 0.27], [0.7, 1.0]];
     p.poly(&lawn, swatch::GRASS);
     p.rect(rect(0.7, 0.27, 1.0, 1.0), swatch::ROAD);
-    p.rect(rect(0.85, 0.02, 1.0, 0.2), swatch::ROAD);
+    p.rect(rect(0.85, 0.0, 1.0, 0.2), swatch::ROAD);
     p.line((0.0, 0.99), (0.25, 0.99), 1.5, swatch::CHROME);
     let pond: [[f32; 2]; 6] = [
         [0.56, 0.9],

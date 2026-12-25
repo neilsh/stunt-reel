@@ -70,8 +70,8 @@ fn text(plan: Plan) -> &'static str {
              red@9-10,19-24:field@9-39,9-39:water@13-16,22-25:white@10-13,22-25"
         }
         Plan::NumeralEight => {
-            "paint@0-24,30-36:paint@0-24,12-18:paint@0-6,18-30:paint@18-24,18-30:\
-             paint@p24,12/24,18/47,27/47,21"
+            "paint@0-24,36-48:paint@0-24,0-12:paint@0-6,12-36:paint@18-24,12-36:\
+             paint@p24,0/24,12/48,24/48,12"
         }
         Plan::MarkedConcrete => {
             "concrete@0-48,0-48:mark@6,30-18,30:mark@6,27-18,27:mark@30,30-42,30:\
