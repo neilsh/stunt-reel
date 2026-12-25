@@ -16,10 +16,8 @@ mod buildings;
 mod dock;
 mod flat_plan;
 mod geometry;
-mod hills;
 mod letters;
 mod marker;
-mod nature;
 mod props;
 mod scenery;
 mod scenery_ground;
@@ -88,23 +86,9 @@ pub const GENERATORS: &[&str] = &[
     "ship:hull:boat:z",
     "ship:island:0:z",
     "ship:stern:0:z",
-    "scenery:camo:khaki",
     "scenery:park:pond",
-    "scenery:slab:slant",
-    "scenery:slab:rhomb",
-    "scenery:patches:scrub",
-    "scenery:lawn:road",
-    "scenery:lawn:lake",
     "scenery:block:brick",
     "scenery:block:olive",
-    "flat:coast",
-    "flat:lake",
-    "flat:fields",
-    "flat:farm",
-    "flat:patch:olive",
-    "flat:triangle:grey",
-    "flat:triangle:olive",
-    "flat:triangle:grass",
     "billboard:brown:grey:2:lines-gold",
     "blade:green:blue",
     "blade:dark:orange",
@@ -116,25 +100,6 @@ pub const GENERATORS: &[&str] = &[
     "prop:rx",
     "prop:board:toxic",
     "prop:drive-in",
-    "hill:patch:olive:0",
-    "hill:patch:olive:0:z",
-    "hill:patch:olive:1",
-    "hill:patch:olive:1:z",
-    "hill:patch:olive:2",
-    "hill:patch:olive:2:z",
-    "hill:patch:olive:3",
-    "hill:patch:olive:4",
-    "flat:fill:grey",
-    "flat:fill:sand",
-    "flat:fill:lawn",
-    "flat:fill:field",
-    "flat:fill:water",
-    "flat:fill:olive",
-    "flat:fill:dark",
-    "flat:fill:sage",
-    "flat:fill:dirt",
-    "flat:fill:moss",
-    "flat:disc:moss",
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
@@ -155,13 +120,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:plan:paint@t8/3/0-48,0-48",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
     "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3:rail@0-48,12-13:rail@0-48,35-36",
-    "tile:towel:stripes",
-    "tile:towel:blocks",
-    "tile:towel:diag",
-    "tile:towel:panel",
-    "tile:towel:quarters",
-    "tile:green",
-    "tile:fairway",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",
@@ -272,13 +230,11 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "building:gable:tan" => Some(gable_building(WALL_TAN, ROOF_RED)),
         "lot:church" => Some(lot_church()),
         "lot:fire_hall" => Some(lot_fire_hall()),
-        _ => nature::mesh(name)
-            .or_else(|| scenery::mesh(name))
+        _ => scenery::mesh(name)
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| flat_plan::mesh(name))
             .or_else(|| scenery_ship::mesh(name))
             .or_else(|| scenery_misc::mesh(name))
-            .or_else(|| hills::mesh(name))
             .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
             .or_else(|| billboards::mesh(name))
@@ -582,9 +538,7 @@ mod tests {
     fn every_generator_gives_a_mesh_in_the_unit_box() {
         for &name in GENERATORS.iter().chain(LETTER_NAMES) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
-            let flat = nature::FLAT.contains(&name)
-                || dock::FLAT.contains(&name)
-                || flat_plan::FLAT.contains(&name);
+            let flat = dock::FLAT.contains(&name) || flat_plan::FLAT.contains(&name);
             let least = if flat { 1 } else { 12 };
             assert!(
                 mesh.triangles.len() >= least,
@@ -695,11 +649,11 @@ mod tests {
         use std::collections::BTreeMap;
 
         // Ground pieces are one-sided quads on the ground, not closed.
-        for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
-            !nature::FLAT.contains(name)
-                && !dock::FLAT.contains(name)
-                && !flat_plan::FLAT.contains(name)
-        }) {
+        for &name in GENERATORS
+            .iter()
+            .chain(LETTER_NAMES)
+            .filter(|name| !dock::FLAT.contains(name) && !flat_plan::FLAT.contains(name))
+        {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();
             for (corners, _) in &mesh.triangles {
@@ -737,12 +691,8 @@ mod tests {
     fn flat_paving_is_marked_and_nothing_else_is() {
         use crate::contracts::shape::GroundKind;
 
-        // Each name with the palette indices of its faces that stay unmarked.
-        let paved: &[(&str, &[u8])] = &[("flat:fill:grey", &[])];
+        // Names whose faces all stay unmarked.
         let plain = [
-            "flat:lake",
-            "flat:fill:lawn",
-            "flat:fill:sand",
             "flat:footprint:l:t",
             "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
         ];
@@ -757,18 +707,11 @@ mod tests {
                 })
                 .collect::<Vec<_>>()
         };
-        for &(name, unmarked) in paved {
-            let faces = faces(name);
-            assert!(faces.iter().any(|f| f.1 == GroundKind::Tarmac), "{name}");
-            for (colour, ground) in faces {
-                let expected = if unmarked.contains(&colour) {
-                    GroundKind::ByColour
-                } else {
-                    GroundKind::Tarmac
-                };
-                assert_eq!(ground, expected, "{name}: palette {colour}");
-            }
-        }
+        let paved = "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42";
+        assert!(
+            faces(paved).iter().any(|f| f.1 == GroundKind::Tarmac),
+            "{paved}"
+        );
         for name in plain {
             assert!(
                 faces(name).iter().all(|f| f.1 == GroundKind::ByColour),
