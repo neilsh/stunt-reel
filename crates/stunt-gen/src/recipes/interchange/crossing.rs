@@ -100,12 +100,13 @@ const SLIP_HALF: f32 = 0.020;
 const DECK: [f32; 2] = [0.43, 0.57];
 const PIERS: [f32; 2] = [0.470, 0.530];
 /// One slip road's stations in the `-x`, `-z` quarter, `(u, w, bank top)`, from the road
-/// down to the box edge beside the gap. The other three mirror it.
+/// down to the box edge beside the gap. The other three mirror it. The last segment runs
+/// square to that edge, so both corners of the road's end and its bank's lie on it.
 const SLIP: [[f32; 3]; 5] = [
     [0.50, 0.33, SHOULDER - SEAT],
     [0.31, 0.405, SHOULDER - SEAT],
     [0.17, 0.435, 0.24],
-    [0.07, 0.443, 0.09],
+    [0.07, 0.446, 0.09],
     [0.0, 0.446, 0.02],
 ];
 
@@ -594,6 +595,41 @@ mod tests {
                 "top {top} against {}",
                 size[1]
             );
+        }
+    }
+    #[test]
+    fn both_corners_of_every_slip_road_end_lie_on_the_box_side() {
+        for budget in [900, 590] {
+            let mesh = mesh(BOX, budget);
+            let half = BOX[0] / 2.0;
+            for side in [-1.0f32, 1.0] {
+                // Road corners within a road's width of this side are the two slip ends.
+                let ends: Vec<f32> = corners(&mesh, swatch::ROAD)
+                    .iter()
+                    .filter(|p| p[0] * side > half - 1.0)
+                    .map(|p| p[0] * side)
+                    .collect();
+                assert!(!ends.is_empty(), "no slip end at side {side}");
+                assert!(
+                    ends.iter().all(|x| (x - half).abs() <= 1e-3),
+                    "slip end corners {ends:?} miss {half} at {budget}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_row_paints_its_lines_at_its_own_budget() {
+        for (size, tris) in [(BOX, 90), (BOX, 59), (LOW_BOX, 10)] {
+            let mesh = mesh(size, budget(tris, 0));
+            let body = mesh.triangles.len() - mesh.decals;
+            let white = mesh
+                .corner_colours
+                .iter()
+                .skip(body)
+                .filter(|c| c.contains(&swatch::WHITE.0))
+                .count();
+            assert!(white > 0, "no painted line at {tris} game triangles");
         }
     }
 }

@@ -377,7 +377,7 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
 
     // 9. Parapets on both edges of the bridge span `P3` to `P4`, standing on the road
     // surface (0.80 H) so their tops reach the box top (1.0 H): the tallest piece, which
-    // the stretch fit needs. The fullest railing that fits is chosen, leaving the flat
+    // the exact fit needs to fill the box. The fullest railing that fits is chosen, leaving the flat
     // roads' cost: posts a third of the span apart with two rails, else corner posts
     // with one rail, else corner posts alone. Both edges are budgeted together.
     let (a, b) = (frame.plan(P3.0, P3.1), frame.plan(P4.0, P4.1));

@@ -585,4 +585,25 @@ mod tests {
         }
         assert!(!mesh.triangles.is_empty());
     }
+    #[test]
+    fn a_truss_road_paints_its_lines_at_its_own_budget() {
+        for (kind, size, tris, near) in [
+            (Kind::TrussRoad, TRUSS_BOX, 312, 1),
+            (Kind::Road, BOX, 42, 0),
+            (Kind::Road, BOX, 292, 0),
+        ] {
+            let mesh = mesh(kind, size, budget(tris, near));
+            let body = mesh.triangles.len() - mesh.decals;
+            let white = mesh
+                .corner_colours
+                .iter()
+                .skip(body)
+                .filter(|c| c.contains(&swatch::WHITE.0))
+                .count();
+            assert!(
+                white > 0,
+                "{kind:?}: no painted line at {tris} game triangles"
+            );
+        }
+    }
 }
