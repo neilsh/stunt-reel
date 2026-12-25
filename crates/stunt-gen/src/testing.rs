@@ -271,6 +271,37 @@ pub(crate) fn recipe_case<P: DeserializeOwned>(
     }
 }
 
+/// Asserts that `row`, built at `size` before any fit, reaches within 2% of every face of its box
+/// and at most 1 mm past one, so that an `Exact` fit would keep it as authored.
+///
+/// # Panics
+/// When the row draws nothing or misses a face.
+#[track_caller]
+pub(crate) fn assert_authored_fills<T: Recipe>(row: &'static str, size: [f32; 3]) {
+    let params = recipe_case::<T::Params>(row, row).params;
+    let site = Site {
+        size,
+        seed: 7,
+        budget: 100_000,
+    };
+    let mut m = Model::new();
+    T::build(&params, &site, &mut m);
+    let found = m.bounds().unwrap_or_else(|| panic!("{row}: nothing drawn"));
+    let low = [-size[0] / 2.0, 0.0, -size[2] / 2.0];
+    let high = [size[0] / 2.0, size[1], size[2] / 2.0];
+    for axis in 0..3 {
+        for past in [
+            low[axis] - found.min()[axis],
+            found.max()[axis] - high[axis],
+        ] {
+            assert!(
+                past <= 1e-3 && past >= -0.02 * size[axis],
+                "{row} in {size:?}: {past} m past a face on axis {axis}"
+            );
+        }
+    }
+}
+
 fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, what: &str) {
     let n = mesh.triangles.len();
     let tris = u32::try_from(n).unwrap_or(u32::MAX);
@@ -314,6 +345,8 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
     }
     let mut lo = [f32::INFINITY; 3];
     let mut hi = [f32::NEG_INFINITY; 3];
+    // A decal stands off its face, so it is left out of the bounds.
+    let base = n.saturating_sub(mesh.decals);
     for (index, (corners, paint)) in mesh.triangles.iter().enumerate() {
         assert!(
             *paint == 0 || is_night_face(*paint),
@@ -330,8 +363,10 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
                     value.is_finite(),
                     "{what}: triangle {index} has non-finite vertex {corner:?}"
                 );
-                lo[axis] = lo[axis].min(*value);
-                hi[axis] = hi[axis].max(*value);
+                if index < base {
+                    lo[axis] = lo[axis].min(*value);
+                    hi[axis] = hi[axis].max(*value);
+                }
             }
         }
     }
@@ -391,7 +426,9 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
         }
     }
     if opts.closed_solids {
-        assert!(is_closed(mesh), "{what}: mesh is not closed");
+        let mut base = mesh.clone();
+        base.triangles.truncate(n.saturating_sub(mesh.decals));
+        assert!(is_closed(&base), "{what}: mesh is not closed");
     }
 }
 
@@ -613,6 +650,33 @@ mod tests {
             true,
             "yawed non-square flat Exact fixture",
         );
+    }
+
+    #[test]
+    fn a_decal_on_a_flat_prop_leaves_it_flat() {
+        let ring = [
+            [-2.0, 0.0, -2.0],
+            [2.0, 0.0, -2.0],
+            [2.0, 0.0, 2.0],
+            [-2.0, 0.0, 2.0],
+        ];
+        let mut m = Model::new();
+        m.add(facing(&ring, [0.0, 1.0, 0.0]), [40, 80, 120], Look::Flat);
+        let top = crate::space::FaceFrame {
+            o: [-1.0, 0.0, 1.0],
+            u: [2.0, 0.0, 0.0],
+            v: [0.0, 0.0, -2.0],
+        };
+        let square = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        assert!(m.try_decal(&mut crate::Budget(10), &top, 0.01, &square, [200, 0, 0]));
+        let mesh = m.finish_with(FLAT_EXTENTS, FitMode::Exact);
+        assert!(mesh.triangles.iter().any(|(t, _)| t[0][1] > 0.0), "lifted");
+        let opts = CheckOpts {
+            fit: FitMode::Exact,
+            closed_solids: false,
+            allow_empty: false,
+        };
+        check_mesh(&mesh, &test_site(FLAT_EXTENTS), opts, true, "decal on flat");
     }
 
     #[test]

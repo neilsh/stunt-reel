@@ -2,7 +2,7 @@
 //! and tunnel portals, each in a unit box.
 
 use super::geometry::{SlopeAxis, hexahedron, sloped_slab};
-use super::{OpenModelMesh, Paint, cuboid, mark_paving, prism, quad, tri};
+use super::{OpenModelMesh, Paint, cuboid, mark_paving, quad, tri};
 
 #[cfg(test)]
 /// The flat ground pieces' generator names: each is one-sided quads on `y = 0`, wound upward,
@@ -30,13 +30,11 @@ pub(super) const FLAT: &[&str] = &[
     "tile:towel:quarters",
     "tile:green",
     "tile:fairway",
-    "tile:path:diag",
 ];
 
 #[cfg(test)]
 /// The solid generators: tunnels and other standing scenery.
 pub(super) const SOLID: &[&str] = &[
-    "hedge",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:hill",
@@ -52,9 +50,7 @@ pub(super) const SOLID: &[&str] = &[
     "crater:edge",
     "crater:pool",
     "crater:dam",
-    "hedge:maze",
     "rock:grey",
-    "cactus:green",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -74,12 +70,6 @@ const FIELD: Paint = flat_paint(194);
 const SCRUB: Paint = flat_paint(178);
 const CROP: Paint = flat_paint(70);
 const DARK_GREEN: Paint = flat_paint(193);
-
-const LEAF: Paint = Paint {
-    base: 168,
-    dim: 2,
-    bright: 14,
-};
 
 const STONE: Paint = Paint {
     base: 0,
@@ -125,7 +115,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "flat:fill:water" => flat_bands(&[(1.0, WATER)]),
         "flat:fill:olive" => flat_bands(&[(1.0, SCRUB)]),
         "flat:fill:dark" => flat_bands(&[(1.0, DARK_GREEN)]),
-        "hedge" => hedge(),
         "tunnel:mountain" => tunnel_mountain(false),
         "tunnel:mountain2" => tunnel_mountain(true),
         "tunnel:hill" => tunnel_hill(),
@@ -148,10 +137,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "tile:towel:quarters" => flat_quarters([TOWEL_RED, TOWEL_YELLOW, WATER, DARK_GREEN]),
         "tile:green" => flat_ring(LAWN, SCRUB),
         "tile:fairway" => flat_bands(&[(0.15, SAND), (1.0, LAWN)]),
-        "tile:path:diag" => mirror_x(flat_path_diag()),
-        "hedge:maze" => hedge_maze(),
         "rock:grey" => rock(),
-        "cactus:green" => cactus(),
         _ => return None,
     })
 }
@@ -313,25 +299,6 @@ pub(super) fn rock_in(paint: Paint) -> OpenModelMesh {
         (true, true, true) => b111,
     };
     hexahedron(&mut mesh, corner, paint);
-    mesh
-}
-
-/// A cactus standing for a plant about 2.5 m tall: a six-sided column and two short arms.
-pub(super) fn cactus() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.16, 0.0, 1.0, 6, LEAF);
-    // Each arm leaves the trunk in a short box, then turns up in another.
-    cuboid(&mut mesh, [0.18, 0.42, 0.42], [0.38, 0.54, 0.58], LEAF);
-    cuboid(&mut mesh, [0.18, 0.42, 0.42], [0.30, 0.70, 0.58], LEAF);
-    cuboid(&mut mesh, [0.62, 0.58, 0.42], [0.82, 0.70, 0.58], LEAF);
-    cuboid(&mut mesh, [0.70, 0.58, 0.42], [0.82, 0.86, 0.58], LEAF);
-    mesh
-}
-
-/// A clipped hedge along `x`.
-fn hedge() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], LEAF);
     mesh
 }
 
@@ -772,48 +739,6 @@ fn flat_ring(inner: Paint, outer: Paint) -> OpenModelMesh {
         ground_tri(&mut mesh, r, m, m_next, outer);
         ground_tri(&mut mesh, r, m_next, r_next, outer);
     }
-    mesh
-}
-
-/// Half-width, along `x`, of the sand path [`flat_path_diag`] runs corner to corner.
-const PATH_HALF: f32 = 0.12;
-
-/// Lawn crossed by a sand path from `(0, 0)` to `(1, 1)`.
-fn flat_path_diag() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let w = PATH_HALF;
-    ground_tri(&mut mesh, [w, 0.0], [1.0, 0.0], [1.0, 1.0 - w], LAWN);
-    ground_tri(&mut mesh, [0.0, w], [1.0 - w, 1.0], [0.0, 1.0], LAWN);
-    let path = [
-        [w, 0.0],
-        [1.0, 1.0 - w],
-        [1.0, 1.0],
-        [1.0 - w, 1.0],
-        [0.0, w],
-    ];
-    for (&a, &b) in path.iter().zip(path.iter().skip(1)) {
-        ground_tri(&mut mesh, [0.0, 0.0], a, b, SAND);
-    }
-    mesh
-}
-
-/// Hedge walls of a garden maze: an outer ring open at `-z`, an inner ring open at `+z`, a
-/// centre block.
-fn hedge_maze() -> OpenModelMesh {
-    const T: f32 = 0.1;
-    let mut mesh = OpenModelMesh::default();
-    let mut wall = |x0: f32, z0: f32, x1: f32, z1: f32| {
-        cuboid(&mut mesh, [x0, 0.0, z0], [x1, 1.0, z1], LEAF);
-    };
-    wall(0.0, 0.0, T, 1.0);
-    wall(1.0 - T, 0.0, 1.0, 1.0);
-    wall(T, 1.0 - T, 1.0 - T, 1.0);
-    wall(T, 0.0, 0.4, T);
-    wall(0.6, 0.0, 1.0 - T, T);
-    wall(0.25, 0.25, 0.25 + T, 0.75);
-    wall(0.75 - T, 0.25, 0.75, 0.75);
-    wall(0.25 + T, 0.25, 0.75 - T, 0.25 + T);
-    wall(0.45, 0.45, 0.55, 0.55);
     mesh
 }
 

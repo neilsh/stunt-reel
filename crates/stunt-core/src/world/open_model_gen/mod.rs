@@ -14,21 +14,17 @@
 mod billboards;
 mod buildings;
 mod dock;
-mod flags;
 mod flat_plan;
 mod geometry;
 mod hills;
 mod letters;
-mod lowpoly_tree;
 mod marker;
 mod nature;
-mod plants;
 mod props;
 mod scenery;
 mod scenery_ground;
 mod scenery_misc;
 mod scenery_ship;
-mod signs;
 mod stadium;
 
 use super::open_model::{OpenModelMesh, crease_normals};
@@ -67,7 +63,6 @@ pub const GENERATORS: &[&str] = &[
     "prop:bar:bull",
     "prop:gate",
     "scenery:blocks:scatter",
-    "scenery:wire:diag",
     "scenery:blocks:scatter:z",
     "ship:stern:0",
     "ship:deck:narrow",
@@ -95,9 +90,6 @@ pub const GENERATORS: &[&str] = &[
     "ship:island:0:z",
     "ship:stern:0:z",
     "scenery:camo:khaki",
-    "scenery:hedge:tree:0",
-    "scenery:hedge:tree:1",
-    "scenery:hedge:line",
     "scenery:park:pond",
     "scenery:slab:slant",
     "scenery:slab:rhomb",
@@ -114,13 +106,7 @@ pub const GENERATORS: &[&str] = &[
     "flat:triangle:grey",
     "flat:triangle:olive",
     "flat:triangle:grass",
-    "strip:palms",
-    "plant:agave",
-    "plant:agave:flower",
-    "plant:sapling",
     "rock:grey",
-    "cactus:green",
-    "hedge",
     "tunnel:mountain",
     "tunnel:mountain2",
     "tunnel:hill",
@@ -237,8 +223,6 @@ pub const GENERATORS: &[&str] = &[
     "tile:towel:quarters",
     "tile:green",
     "tile:fairway",
-    "tile:path:diag",
-    "hedge:maze",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",
@@ -249,40 +233,7 @@ pub const GENERATORS: &[&str] = &[
     "marker:totem:dark-sage",
     "marker:totem:red",
     "marker:panel",
-    "marker:race-flag:white-black",
-    "marker:race-flag:red-black",
     "marker:billboard:logo",
-    "flag:bands-h:black-red-yellow",
-    "flag:bands-h:green-yellow-red",
-    "flag:bands-h:red-white",
-    "flag:bands-h:red-white-black",
-    "flag:bands-h:yellow-blue-red",
-    "flag:bands-v:black-yellow-red",
-    "flag:bands-v:blue-white-red",
-    "flag:bands-v:blue-yellow",
-    "flag:bands-v:green-white-red",
-    "flag:bands-v:red-white",
-    "flag:bands-v:yellow-white-green",
-    "flag:canton:blue-blue-white",
-    "flag:canton:blue-red-white",
-    "flag:chevron:black-blue-yellow",
-    "flag:cross:blue-yellow",
-    "flag:cross:red-white",
-    "flag:cross:red-white-navy",
-    "flag:diamond:green-yellow-navy",
-    "flag:disc:white-red",
-    "flag:ensign:navy-red-white",
-    "flag:hoist:blue-white-red",
-    "flag:hoist:red-green-black",
-    "flag:hoist:white-red",
-    "flag:plain:red",
-    "flag:pennant:olive",
-    "flag:pennant:red",
-    "flag:pennant:gold",
-    "flag:stripes:white-navy",
-    "flag:triangle:green-red-white-black",
-    "flag:triangle:white-navy-red",
-    "flag:union:navy-white-red",
     "dock:basin:flat",
 ];
 
@@ -360,7 +311,7 @@ const GRASS: Paint = Paint {
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
-    if name.starts_with("tree:lowpoly:") || name.starts_with("person:") {
+    if name.starts_with("person:") {
         mesh.corner_normals = crease_normals(&mesh, MODEL_CREASE_DEG);
     }
     Some(mesh)
@@ -383,10 +334,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "lot:church" => Some(lot_church()),
         "lot:fire_hall" => Some(lot_fire_hall()),
         "rock:grey" => Some(nature::rock()),
-        "cactus:green" => Some(nature::cactus()),
         _ => nature::mesh(name)
-            .or_else(|| lowpoly_tree::mesh(name))
-            .or_else(|| plants::mesh(name))
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| flat_plan::mesh(name))
@@ -396,7 +344,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
             .or_else(|| billboards::mesh(name))
-            .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))
@@ -627,35 +574,6 @@ fn lot_fire_hall() -> OpenModelMesh {
     mesh
 }
 
-/// Appends a closed `sides`-sided prism about `(x, z)`, from `low` to `high`, on `paint`.
-pub(super) fn prism(
-    mesh: &mut OpenModelMesh,
-    (x, z): (f32, f32),
-    radius: f32,
-    low: f32,
-    high: f32,
-    sides: usize,
-    paint: Paint,
-) {
-    let ring = |segment: usize, y: f32| -> [f32; 3] {
-        let angle = core::f32::consts::TAU * segment as f32 / sides as f32;
-        let (sin, cos) = angle.sin_cos();
-        [x + radius * cos, y, z + radius * sin]
-    };
-    let around = || (0..sides).zip((1..sides).chain(core::iter::once(0)));
-    let low_centre = [x, low, z];
-    let high_centre = [x, high, z];
-    for (segment, next) in around() {
-        let b0 = ring(segment, low);
-        let b1 = ring(next, low);
-        let t0 = ring(segment, high);
-        let t1 = ring(next, high);
-        quad(mesh, [b0, t0, t1, b1], paint);
-        tri(mesh, low_centre, b0, b1, paint);
-        tri(mesh, high_centre, t1, t0, paint);
-    }
-}
-
 /// The squared area of `a`-`b`-`c`: zero when the corners are collinear.
 pub(super) fn area_squared([a, b, c]: [[f32; 3]; 3]) -> f32 {
     let [ax, ay, az] = a;
@@ -838,14 +756,11 @@ mod tests {
     fn every_generator_is_closed() {
         use std::collections::BTreeMap;
 
-        // Ground pieces are one-sided quads on the ground, not closed; so is the palm strip's.
-        // A forest edge's crowns lose the faces hidden inside their neighbours.
+        // Ground pieces are one-sided quads on the ground, not closed.
         for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
             !nature::FLAT.contains(name)
                 && !dock::FLAT.contains(name)
                 && !flat_plan::FLAT.contains(name)
-                && **name != "strip:palms"
-                && !name.starts_with("tree:lowpoly:edge")
         }) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();

@@ -289,12 +289,10 @@ max = [20.0, 2.0, 0.4]
 [[prop]]
 id = 0x03F3
 solid = true
-generator = "hedge"
 
 [[prop]]
 id = 0x03F6
 solid = true
-generator = "hedge"
 
 [[prop]]
 id = 0x03F8
@@ -669,27 +667,22 @@ solid = true
 [[prop]]
 id = 0x0778
 solid = true
-generator = "hedge"
 
 [[prop]]
 id = 0x0798
 solid = true
-generator = "hedge"
 
 [[prop]]
 id = 0x0799
 solid = true
-generator = "hedge"
 
 [[prop]]
 id = 0x079A
 solid = true
-generator = "hedge"
 
 [[prop]]
 id = 0x079B
 solid = true
-generator = "hedge"
 
 [[prop]]
 id = 0x07C7
@@ -952,7 +945,6 @@ generator = "person:holding:blue"
 
 [[prop]]
 id = 0x3B04
-generator = "cactus:green"
 
 [[prop]]
 id = 0x3B05
@@ -969,18 +961,15 @@ generator = "person:holding:red"
 
 [[prop]]
 id = 0x3B08
-generator = "plant:sapling"
 
 [[prop]]
 id = 0x3B09
 
 [[prop]]
 id = 0x3B0A
-generator = "plant:agave:flower"
 
 [[prop]]
 id = 0x3B0B
-generator = "plant:agave"
 
 [[prop]]
 id = 0x3B0C
@@ -1194,12 +1183,10 @@ solid = true
 
 [[prop]]
 id = 0x3F2D
-generator = "tile:path:diag"
 
 [[prop]]
 id = 0x3F30
 solid = true
-generator = "hedge:maze"
 
 [[prop]]
 id = 0x3F31
