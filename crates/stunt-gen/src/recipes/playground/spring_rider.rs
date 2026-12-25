@@ -2,6 +2,7 @@
 //! out and up from its head, seated on a real coil spring over a low base plate, with a chrome
 //! hand bar through its head and foot pegs at its sides.
 
+use crate::parts::mark::{On, mark, roundel};
 use crate::prelude::*;
 use crate::solid::{SideShading, ball, circle, rod, taper_box};
 
@@ -167,7 +168,10 @@ pub(super) fn spring_rider(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 
     // The body: a smooth eight-sided loft, small at the rump and widest under the saddle. The
-    // tail root and the neck root are buried in it.
+    // tail root and the neck root are buried in it. The two brown hide patches are painted on
+    // its flanks, each a roundel the size of the flattened ball it replaces (centred at
+    // z 0.44, y 0.63, half sizes 0.075 in z and 0.065 in y); the flank planes sit near x 0.68
+    // and 0.32 over that span, within the marks' reach of the ball centres' planes.
     let body_rings: Vec<_> = [
         [0.15f32, 0.620, 0.045, 0.055],
         [0.21, 0.620, 0.125, 0.145],
@@ -180,7 +184,14 @@ pub(super) fn spring_rider(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     .map(|&[fz, cy, ry, rx]| ring(fz, 0.5, cy, rx, ry, 8, flat_top))
     .collect();
     if let Ok(body) = Solid::loft(&body_rings, Caps::Both, SideShading::Smooth) {
-        m.try_add_solid(budget, body, swatch::WALL, Look::Smooth);
+        let mut local = Model::new();
+        local.add(body, swatch::WALL, Look::Smooth);
+        let patch = roundel([0.44, 0.63], [0.075, 0.065]);
+        mark(bounds, On::Right(0.69), 0.02, &patch, swatch::ROOF_BROWN)
+            .lay(&mut local, &mut Budget(u32::MAX));
+        mark(bounds, On::Left(0.31), 0.02, &patch, swatch::ROOF_BROWN)
+            .lay(&mut local, &mut Budget(u32::MAX));
+        m.try_add(budget, local);
     }
 
     // The neck: a smooth loft climbing from inside the chest to inside the head, throat below.
@@ -213,17 +224,6 @@ pub(super) fn spring_rider(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::ROOF_BROWN,
         Look::Flat,
     );
-
-    // Two brown hide patches: flattened balls half-buried in the flanks, their outer halves
-    // standing proud of the body on faces no other piece shares a plane with.
-    for (fx_lo, fx_hi) in [(0.655f32, 0.725f32), (0.275, 0.345)] {
-        m.try_add_solid(
-            budget,
-            ball(BallTier::Ring).fit(at(fx_lo, 0.565, 0.365), at(fx_hi, 0.695, 0.515)),
-            swatch::ROOF_BROWN,
-            Look::Flat,
-        );
-    }
 
     // The tail tuft: a dark diamond-section loft around the tail stub's end, from a pole above
     // the stub through a ring straddling it to a pole on the back face of the box.
@@ -425,11 +425,20 @@ mod tests {
             saddle.iter().any(|p| p[1] > 0.75 * SIZE[1]),
             "the brown saddle sits on the back"
         );
-        let patches = corners_in(&mesh, swatch::ROOF_BROWN);
+        // The hide patches painted on the flanks, beside the saddle knob (which sits higher):
+        // present on both sides, and no farther out than the flank they lie on.
+        let patches: Vec<[f32; 3]> = corners_in(&mesh, swatch::ROOF_BROWN)
+            .into_iter()
+            .filter(|p| p[1] > 0.50 * SIZE[1] && p[1] < 0.75 * SIZE[1])
+            .collect();
         assert!(
-            patches.iter().any(|p| p[0] > 0.18 * SIZE[0])
-                && patches.iter().any(|p| p[0] < -0.18 * SIZE[0]),
-            "the brown hide patches stand proud of both flanks"
+            patches.iter().any(|p| p[0] > 0.10 * SIZE[0])
+                && patches.iter().any(|p| p[0] < -0.10 * SIZE[0]),
+            "the brown hide patches are on both flanks"
+        );
+        assert!(
+            patches.iter().all(|p| p[0].abs() < 0.20 * SIZE[0] + 0.0035),
+            "the hide patches lie on the flanks, not proud of them"
         );
     }
 

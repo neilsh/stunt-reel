@@ -11,6 +11,8 @@
 | `beach_court` | pads, net, posts, pennants and ball | raised: real parts |
 | `goalposts` | white band on the pad | painted on the pad's eight sides |
 | `goalposts` | pad and ribbons | raised: real parts |
+| `bench` | advert cup pictogram | painted on the board face |
+| `spring_rider` | brown hide patches | painted on the flanks |
 | `bench`, `ferris_wheel`, `seesaw`, `spring_rider`, `swing`, `water_slide`, `picnic_table`, `sandbox`, `fountain` | seats, slats, rims, water, stripes | raised: parts that stand out |
 | `slide` | green top of the rails | raised: a rail |
 | `boombox` | back hatch, vent slots and port; cassette window, reels, tuner and needle | painted on the back panel and face plate |
@@ -20,9 +22,12 @@
 | `mailbox` | mail slot and hasp | painted on the door |
 | `mailbox` | flag, knob, hinges, rims, runners, stones | raised: fittings |
 | `movie_camera`, `movie_camera_twin` | lenses, reel lids, hood, knobs, handle | raised: real parts, no flat dial or label |
-| `checkpoint` | hut door and window, gantry arrow | painted |
-| `checkpoint` | booth window bands (2 cm proud), rails, barrier arms | raised: parts that stand out |
-| `checkpoint` | lane dashes | raised: the recipe's ridges stand 1.2 cm proud of the slab; left as they are |
+| `checkpoint` | hut door and window, gantry arrow | painted on their faces |
+| `checkpoint` | booth window bands | painted on the booth walls |
+| `checkpoint` | rails, barrier arms | raised: parts that stand out |
+| `checkpoint` | lane dashes | painted on the road slab |
 | `satellite` | pod front lenses | painted on the cones' front caps |
 | `satellite` | solar panels, instrument face, sensors | raised: real parts |
-| `basin`, `beams`, `chest`, `gallows`, `haystack`, `lean_to`, `sluice_box`, `spotlight`, `coffin`, `block`, `saguaro`, `prickly_pear` | planks, straps, flanges, stones, spines | raised: real parts |
+| `basin`, `beams`, `chest`, `gallows`, `haystack`, `lean_to`, `sluice_box`, `spotlight`, `block`, `saguaro`, `prickly_pear` | planks, straps, flanges, stones, spines | raised: real parts |
+| `coffin` | lid cross | painted (already a flat mark) |
+| `coffin` | the box, lid and handles | raised: real parts |
