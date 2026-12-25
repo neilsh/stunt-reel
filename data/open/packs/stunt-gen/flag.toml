@@ -48,44 +48,44 @@ yaw = 2
 params = { kind = "cloth", pattern = "chevron", colours = ["black", "blue", "yellow"] }
 
 [[recipe]]
-id = 0x070A                    # hoist white red
+id = 0x070A                    # serrated white maroon
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "hoist", colours = ["white", "red"] }
+params = { kind = "cloth", pattern = "serrated", colours = ["white", "maroon"] }
 
 [[recipe]]
 id = 0x070B                    # far version of 0x070A
 recipe = "flag"
 yaw = 2
 seed = 0x070A
-params = { kind = "cloth", pattern = "hoist", colours = ["white", "red"] }
+params = { kind = "cloth", pattern = "serrated", colours = ["white", "maroon"] }
 
 [[recipe]]
 id = 0x070C                    # far version of 0x070B
 recipe = "flag"
 yaw = 2
 seed = 0x070A
-params = { kind = "cloth", pattern = "hoist", colours = ["white", "red"] }
+params = { kind = "cloth", pattern = "serrated", colours = ["white", "maroon"] }
 
 [[recipe]]
-id = 0x070D                    # bands v blue yellow
+id = 0x070D                    # bands v blue yellow, trident
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "bands_v", colours = ["blue", "yellow"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["blue", "yellow"], emblem = { shape = "trident", colour = "black" } }
 
 [[recipe]]
 id = 0x070E                    # far version of 0x070D
 recipe = "flag"
 yaw = 2
 seed = 0x070D
-params = { kind = "cloth", pattern = "bands_v", colours = ["blue", "yellow"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["blue", "yellow"], emblem = { shape = "trident", colour = "black" } }
 
 [[recipe]]
 id = 0x070F                    # far version of 0x070E
 recipe = "flag"
 yaw = 2
 seed = 0x070D
-params = { kind = "cloth", pattern = "bands_v", colours = ["blue", "yellow"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["blue", "yellow"], emblem = { shape = "trident", colour = "black" } }
 
 [[recipe]]
 id = 0x0710                    # bands v black yellow red
@@ -142,24 +142,24 @@ seed = 0x0715
 params = { kind = "cloth", pattern = "diamond", colours = ["green", "yellow", "navy"] }
 
 [[recipe]]
-id = 0x0718                    # bands v red white
+id = 0x0718                    # bands v red white, leaf
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "bands_v", colours = ["red", "white"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["red", "white"], emblem = { shape = "leaf", colour = "red" } }
 
 [[recipe]]
 id = 0x0719                    # far version of 0x0718
 recipe = "flag"
 yaw = 2
 seed = 0x0718
-params = { kind = "cloth", pattern = "bands_v", colours = ["red", "white"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["red", "white"], emblem = { shape = "leaf", colour = "red" } }
 
 [[recipe]]
 id = 0x071A                    # far version of 0x0719
 recipe = "flag"
 yaw = 2
 seed = 0x0718
-params = { kind = "cloth", pattern = "bands_v", colours = ["red", "white"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["red", "white"], emblem = { shape = "leaf", colour = "red" } }
 
 [[recipe]]
 id = 0x071B                    # far version of 0x071D
@@ -202,24 +202,24 @@ seed = 0x0721
 params = { kind = "cloth", pattern = "bands_h", colours = ["green", "yellow", "red"] }
 
 [[recipe]]
-id = 0x0726                    # bands v green white red
+id = 0x0726                    # bands v green white red, eagle
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "bands_v", colours = ["green", "white", "red"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["green", "white", "red"], emblem = { shape = "eagle", colour = "brown" } }
 
 [[recipe]]
 id = 0x0727                    # far version of 0x0726
 recipe = "flag"
 yaw = 2
 seed = 0x0726
-params = { kind = "cloth", pattern = "bands_v", colours = ["green", "white", "red"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["green", "white", "red"], emblem = { shape = "eagle", colour = "brown" } }
 
 [[recipe]]
 id = 0x0728                    # far version of 0x0727
 recipe = "flag"
 yaw = 2
 seed = 0x0726
-params = { kind = "cloth", pattern = "bands_v", colours = ["green", "white", "red"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["green", "white", "red"], emblem = { shape = "eagle", colour = "brown" } }
 
 [[recipe]]
 id = 0x072D                    # union navy white red
@@ -300,16 +300,16 @@ yaw = 2
 params = { kind = "cloth", pattern = "chevron", colours = ["black", "blue", "yellow"] }
 
 [[recipe]]
-id = 0x3D05                    # hoist white red
+id = 0x3D05                    # serrated white maroon
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "hoist", colours = ["white", "red"] }
+params = { kind = "cloth", pattern = "serrated", colours = ["white", "maroon"] }
 
 [[recipe]]
-id = 0x3D07                    # bands v blue yellow blue
+id = 0x3D07                    # bands v blue yellow blue, trident
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "bands_v", colours = ["blue", "yellow", "blue"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["blue", "yellow", "blue"], emblem = { shape = "trident", colour = "black" } }
 
 [[recipe]]
 id = 0x3D08                    # bands v black yellow red
@@ -324,16 +324,16 @@ yaw = 2
 params = { kind = "cloth", pattern = "diamond", colours = ["green", "yellow", "navy"] }
 
 [[recipe]]
-id = 0x3D0F                    # bands v red white
+id = 0x3D0F                    # bands v red white, leaf
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "bands_v", colours = ["red", "white"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["red", "white"], emblem = { shape = "leaf", colour = "red" } }
 
 [[recipe]]
-id = 0x3D11                    # canton blue white red
+id = 0x3D11                    # star canton blue white red
 recipe = "flag"
 yaw = 0
-params = { kind = "cloth", pattern = "canton", colours = ["blue", "white", "red"] }
+params = { kind = "cloth", pattern = "star_canton", colours = ["blue", "white", "red"] }
 
 [[recipe]]
 id = 0x3D13                    # bands h yellow blue red
@@ -342,10 +342,10 @@ yaw = 2
 params = { kind = "cloth", pattern = "bands_h", colours = ["yellow", "blue", "red"] }
 
 [[recipe]]
-id = 0x3D17                    # hoist blue white red
+id = 0x3D17                    # triangle blue white red
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "hoist", colours = ["blue", "white", "red"] }
+params = { kind = "cloth", pattern = "triangle", colours = ["blue", "white", "red"] }
 
 [[recipe]]
 id = 0x3D18                    # cross red white
@@ -408,10 +408,10 @@ yaw = 2
 params = { kind = "cloth", pattern = "bands_h", colours = ["black", "red", "yellow"] }
 
 [[recipe]]
-id = 0x3D2A                    # canton blue blue white
+id = 0x3D2A                    # cross canton, blue and white stripes
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "canton", colours = ["blue", "blue", "white"] }
+params = { kind = "cloth", pattern = "cross_canton", colours = ["blue", "blue", "white"] }
 
 [[recipe]]
 id = 0x3D2B                    # bands h red white green
@@ -450,10 +450,10 @@ yaw = 2
 params = { kind = "cloth", pattern = "disc", colours = ["white", "red"] }
 
 [[recipe]]
-id = 0x3D35                    # bands h green white red
+id = 0x3D35                    # triangle black green white red
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "bands_h", colours = ["green", "white", "red"] }
+params = { kind = "cloth", pattern = "triangle", colours = ["black", "green", "white", "red"] }
 
 [[recipe]]
 id = 0x3D36                    # bands h red white red
@@ -480,10 +480,10 @@ yaw = 2
 params = { kind = "cloth", pattern = "bands_v", colours = ["green", "yellow", "red"] }
 
 [[recipe]]
-id = 0x3D3B                    # bands v green white red
+id = 0x3D3B                    # bands v green white red, eagle
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "bands_v", colours = ["green", "white", "red"] }
+params = { kind = "cloth", pattern = "bands_v", colours = ["green", "white", "red"], emblem = { shape = "eagle", colour = "brown" } }
 
 [[recipe]]
 id = 0x3D3C                    # bands h red white white
@@ -516,22 +516,22 @@ yaw = 2
 params = { kind = "cloth", pattern = "cross", colours = ["red", "white", "navy"] }
 
 [[recipe]]
-id = 0x3D46                    # triangle white navy red
+id = 0x3D46                    # triangle white navy red, sun
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "triangle", colours = ["white", "navy", "red"] }
+params = { kind = "cloth", pattern = "triangle", colours = ["white", "navy", "red"], emblem = { shape = "sun", colour = "yellow" } }
 
 [[recipe]]
-id = 0x3D4A                    # plain red
+id = 0x3D4A                    # serrated white maroon
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "plain", colours = ["red"] }
+params = { kind = "cloth", pattern = "serrated", colours = ["white", "maroon"] }
 
 [[recipe]]
-id = 0x3D4E                    # disc white red
+id = 0x3D4E                    # disc white, red over blue
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "disc", colours = ["white", "red"] }
+params = { kind = "cloth", pattern = "disc", colours = ["white", "red", "blue"] }
 
 [[recipe]]
 id = 0x3D4F                    # bands h red yellow red
@@ -558,10 +558,10 @@ yaw = 2
 params = { kind = "cloth", pattern = "stars_stripes", colours = ["navy", "red", "white"] }
 
 [[recipe]]
-id = 0x3D5D                    # hoist red green black
+id = 0x3D5D                    # hoist red, green white black
 recipe = "flag"
 yaw = 2
-params = { kind = "cloth", pattern = "hoist", colours = ["red", "green", "black"] }
+params = { kind = "cloth", pattern = "hoist", colours = ["red", "green", "white", "black"] }
 
 [[recipe]]
 id = 0x3D5E                    # union navy white red

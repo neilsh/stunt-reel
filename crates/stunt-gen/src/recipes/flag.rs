@@ -28,15 +28,19 @@ pub enum Pattern {
     BandsH,
     /// Vertical bands from the hoist.
     BandsV,
-    /// A hoist block beside a split fly.
+    /// A hoist block beside a fly of two halves or three bands.
     Hoist,
     /// A cross.
     Cross,
-    /// Stripes with a canton.
-    Canton,
+    /// A top and bottom half with a starred canton.
+    StarCanton,
+    /// Nine stripes with a crossed canton.
+    CrossCanton,
+    /// A field with a zigzag hoist band.
+    Serrated,
     /// Thirteen stripes with a canton of fifty stars.
     StarsStripes,
-    /// A disc on a plain field.
+    /// A disc on a plain field, its halves in two colours when a third is named.
     Disc,
     /// Three bands with a hoist triangle.
     Chevron,
@@ -64,6 +68,33 @@ pub struct Params {
     pub pattern: Pattern,
     /// The pattern colours.
     pub colours: Vec<Paint>,
+    /// A device laid on the cloth.
+    #[serde(default)]
+    pub emblem: Option<Emblem>,
+}
+
+/// A device and its colour.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Emblem {
+    /// Which device it is.
+    pub shape: Device,
+    /// Its colour.
+    pub colour: Paint,
+}
+
+/// A device's shape.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Device {
+    /// A pointed leaf in the middle.
+    Leaf,
+    /// A spread bird in the middle.
+    Eagle,
+    /// A three-pointed fork in the middle.
+    Trident,
+    /// A sun and three stars in a hoist triangle.
+    Sun,
 }
 
 /// One convex piece of a cloth partition.
@@ -83,10 +114,12 @@ struct Piece {
 fn colour_span(pattern: Pattern) -> (usize, usize) {
     match pattern {
         Pattern::Plain | Pattern::Pennant => (1, 1),
-        Pattern::BandsH | Pattern::BandsV | Pattern::Hoist | Pattern::Cross => (2, 3),
+        Pattern::BandsH | Pattern::BandsV | Pattern::Cross | Pattern::Disc => (2, 3),
+        Pattern::Hoist => (2, 4),
         Pattern::Triangle => (3, 4),
-        Pattern::Disc | Pattern::Stripes => (2, 2),
-        Pattern::Canton
+        Pattern::Serrated | Pattern::Stripes => (2, 2),
+        Pattern::StarCanton
+        | Pattern::CrossCanton
         | Pattern::StarsStripes
         | Pattern::Chevron
         | Pattern::Diamond
@@ -226,6 +259,92 @@ fn star_triangle(up: bool, rv: f32, aspect: f32) -> Vec<[f32; 2]> {
     ]
 }
 
+/// A five-pointed star at `(cu, cv)` of radius `rv`: its inner pentagon and five points.
+fn star(cu: f32, cv: f32, rv: f32, aspect: f32) -> Vec<Poly> {
+    let at = |k: u8| {
+        let angle = std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * f32::from(k) / 5.0;
+        let r = if k.is_multiple_of(2) { rv } else { 0.4 * rv };
+        [cu + r * aspect * angle.cos(), cv + r * angle.sin()]
+    };
+    let mut parts = vec![[1u8, 3, 5, 7, 9].map(at).to_vec()];
+    parts.extend([0u8, 2, 4, 6, 8].map(|k| vec![at((k + 9) % 10), at(k), at(k + 1)]));
+    parts
+}
+
+/// The convex pieces of `emblem`, each lying on the cloth.
+fn emblem_pieces(emblem: Emblem, aspect: f32) -> Vec<Piece> {
+    // Outlines in units of the device's half height, from its middle.
+    let (middle, half, outlines): ([f32; 2], f32, Vec<Poly>) = match emblem.shape {
+        Device::Leaf => {
+            let side = |s: f32| {
+                [
+                    vec![[0.15 * s, 0.1], [s, 0.4], [0.2 * s, -0.35]],
+                    vec![[0.0, 0.0], [0.65 * s, -0.55], [0.0, -0.4]],
+                    vec![[0.1 * s, 0.2], [0.6 * s, 0.75], [0.35 * s, 0.0]],
+                ]
+            };
+            let mut outlines = vec![
+                vec![[0.0, 1.0], [0.36, 0.1], [0.0, -0.45], [-0.36, 0.1]],
+                rect(-0.07, -1.0, 0.07, -0.4),
+            ];
+            outlines.extend(side(1.0));
+            outlines.extend(side(-1.0));
+            ([0.5, 0.5], 0.27, outlines)
+        }
+        Device::Eagle => (
+            [0.5, 0.5],
+            0.22,
+            vec![
+                vec![[0.0, 0.5], [0.32, 0.0], [0.0, -0.7], [-0.32, 0.0]],
+                vec![[0.1, 0.0], [1.0, 0.8], [0.65, -0.2]],
+                vec![[-0.1, 0.0], [-0.65, -0.2], [-1.0, 0.8]],
+                vec![[0.0, 0.35], [0.45, 0.75], [0.1, 0.8]],
+                rect(-0.7, -0.95, 0.7, -0.75),
+            ],
+        ),
+        Device::Trident => {
+            let mut outlines = vec![
+                rect(-0.09, -1.0, 0.09, 0.7),
+                rect(-0.62, -0.05, 0.62, 0.15),
+                vec![[-0.22, 0.6], [0.22, 0.6], [0.0, 1.0]],
+            ];
+            for x in [-0.53f32, 0.53] {
+                outlines.push(rect(x - 0.09, 0.1, x + 0.09, 0.55));
+                outlines.push(vec![[x - 0.2, 0.45], [x + 0.2, 0.45], [x, 0.85]]);
+            }
+            ([0.5, 0.5], 0.3, outlines)
+        }
+        Device::Sun => {
+            let mut outlines = vec![octagon(0.0, 0.0, 0.55, 1.0)];
+            outlines.extend([diamond(0.0, 0.0, 0.18, 1.0), diamond(0.0, 0.0, 1.0, 0.18)]);
+            let mut pieces = ([0.13, 0.5], 0.16, outlines);
+            // The stars sit by the triangle's three corners.
+            for [u, v] in [[0.05, 0.87], [0.05, 0.13], [0.33, 0.5]] {
+                let [du, dv] = [(u - 0.13) / (0.16 * aspect), (v - 0.5) / 0.16];
+                pieces.2.extend(star(du, dv, 0.4, 1.0));
+            }
+            pieces
+        }
+    };
+    let [cu, cv] = middle;
+    outlines
+        .into_iter()
+        .filter_map(|outline| {
+            let placed: Poly = outline
+                .iter()
+                .map(|&[x, y]| [cu + half * aspect * x, cv + half * y])
+                .collect();
+            clean(&placed)
+        })
+        .map(|poly| Piece {
+            poly,
+            colour: emblem.colour,
+            detail: true,
+            overlay: true,
+        })
+        .collect()
+}
+
 /// The canton's share of the fly.
 const CANTON_U: f32 = 0.4;
 /// The share of the fly by the pole that the stars keep clear of, as the pole hides it.
@@ -289,14 +408,19 @@ fn pattern_parts(pattern: Pattern, colours: &[Paint], aspect: f32) -> (Poly, Pai
                 layer(rect(2.0 / 3.0, 0.0, 1.0, 1.0), c, false),
             ],
         ),
-        Pattern::Hoist => (
-            full,
-            a,
-            vec![
-                layer(rect(1.0 / 3.0, 0.5, 1.0, 1.0), b, false),
-                layer(rect(1.0 / 3.0, 0.0, 1.0, 0.5), last, false),
-            ],
-        ),
+        Pattern::Hoist => {
+            let fly = |lo: f32, hi: f32, colour| layer(rect(1.0 / 3.0, lo, 1.0, hi), colour, false);
+            let layers = if colours.len() > 3 {
+                vec![
+                    fly(2.0 / 3.0, 1.0, b),
+                    fly(1.0 / 3.0, 2.0 / 3.0, c),
+                    fly(0.0, 1.0 / 3.0, d),
+                ]
+            } else {
+                vec![fly(0.5, 1.0, b), fly(0.0, 0.5, last)]
+            };
+            (full, a, layers)
+        }
         Pattern::Cross => {
             let mut layers = vec![
                 layer(rect(0.36 - 0.053, 0.0, 0.36 + 0.053, 1.0), b, false),
@@ -308,15 +432,39 @@ fn pattern_parts(pattern: Pattern, colours: &[Paint], aspect: f32) -> (Poly, Pai
             }
             (full, a, layers)
         }
-        Pattern::Canton => (
-            full,
-            b,
-            vec![
-                layer(rect(0.0, 0.6, 1.0, 0.8), c, false),
-                layer(rect(0.0, 0.2, 1.0, 0.4), c, false),
-                layer(rect(0.0, 0.4, CANTON_U, 1.0), a, false),
-            ],
-        ),
+        Pattern::StarCanton => {
+            let mut layers = vec![
+                layer(rect(0.0, 0.0, 1.0, 0.5), c, false),
+                layer(rect(0.0, 0.5, 1.0 / 3.0, 1.0), a, false),
+            ];
+            layers.extend(
+                star(1.0 / 6.0, 0.75, 0.17, aspect)
+                    .into_iter()
+                    .map(|p| layer(p, b, true)),
+            );
+            (full, b, layers)
+        }
+        Pattern::CrossCanton => {
+            let v = |k: u8| f32::from(k) / 9.0;
+            let mut layers: Vec<Layer> = [1, 3, 5, 7]
+                .map(|k| layer(rect(0.0, v(k), 1.0, v(k + 1)), c, false))
+                .into();
+            let (half_u, side) = (aspect / 18.0, 5.0 * aspect / 9.0);
+            layers.push(layer(rect(0.0, v(4), side, 1.0), a, false));
+            let mid = 0.5 * side;
+            layers.push(layer(rect(mid - half_u, v(4), mid + half_u, 1.0), c, false));
+            layers.push(layer(rect(0.0, v(6), side, v(7)), c, false));
+            (full, b, layers)
+        }
+        Pattern::Serrated => {
+            let mut layers = vec![layer(rect(0.0, 0.0, 0.26, 1.0), a, false)];
+            layers.extend((0..5u8).map(|k| {
+                let v = |half: u8| f32::from(half) / 10.0;
+                let tooth = vec![[0.26, v(2 * k)], [0.38, v(2 * k + 1)], [0.26, v(2 * k + 2)]];
+                layer(tooth, a, false)
+            }));
+            (full, b, layers)
+        }
         Pattern::StarsStripes => {
             // The seven stripes of the first stripe colour lie over a field of the second, so
             // they stand proud and keep their width where outlines meet.
@@ -329,11 +477,19 @@ fn pattern_parts(pattern: Pattern, colours: &[Paint], aspect: f32) -> (Poly, Pai
             layers.push(layer(rect(0.0, stripe_v(6), CANTON_U, 1.0), a, false));
             (full, c, layers)
         }
-        Pattern::Disc => (
-            full,
-            a,
-            vec![layer(octagon(0.5, 0.5, 0.3, aspect), b, false)],
-        ),
+        Pattern::Disc => {
+            let disc = octagon(0.5, 0.5, 0.3, aspect);
+            let layers = if colours.len() > 2 {
+                let (top, bottom) = split(&disc, [0.0, 0.5], [1.0, 0.5]);
+                top.map(|p| layer(p, b, false))
+                    .into_iter()
+                    .chain(bottom.map(|p| layer(p, c, false)))
+                    .collect()
+            } else {
+                vec![layer(disc, b, false)]
+            };
+            (full, a, layers)
+        }
         Pattern::Chevron => (
             full,
             b,
@@ -597,7 +753,8 @@ fn cloth_model(pieces: &[Piece], stations: &[Station], rig: Rig, lift: f32) -> M
 /// The cloths to try, richest first: folded, flat, without detail, then the plain outline.
 fn cloths(p: &Params, depth: f32, rig: Rig) -> Vec<Model> {
     let aspect = rig.height / rig.run;
-    let all = partition(p.pattern, &p.colours, aspect, true);
+    let mut all = partition(p.pattern, &p.colours, aspect, true);
+    all.extend(p.emblem.into_iter().flat_map(|e| emblem_pieces(e, aspect)));
     let no_detail = partition(p.pattern, &p.colours, aspect, false);
     let (outline, base, _) = pattern_parts(p.pattern, &p.colours, aspect);
     let base_only: Vec<Piece> = clean(&outline)
@@ -799,7 +956,11 @@ mod tests {
             (Pattern::Hoist, vec![Red, White, Black]),
             (Pattern::Cross, vec![Red, White, Navy]),
             (Pattern::Cross, vec![Red, White]),
-            (Pattern::Canton, vec![Navy, Red, White]),
+            (Pattern::Hoist, vec![Red, Green, White, Black]),
+            (Pattern::StarCanton, vec![Navy, White, Red]),
+            (Pattern::CrossCanton, vec![Blue, Blue, White]),
+            (Pattern::Serrated, vec![White, Red]),
+            (Pattern::Disc, vec![White, Red, Navy]),
             (Pattern::StarsStripes, vec![Navy, Red, White]),
             (Pattern::Disc, vec![Red, White]),
             (Pattern::Chevron, vec![Black, Blue, Yellow]),
@@ -826,6 +987,24 @@ mod tests {
                 .sum();
             assert!((got - want).abs() < 1e-4, "{pattern:?}: {got} vs {want}");
             assert!(!pieces.is_empty(), "{pattern:?}");
+        }
+    }
+
+    #[test]
+    fn every_device_lies_on_the_cloth() {
+        for shape in [Device::Leaf, Device::Eagle, Device::Trident, Device::Sun] {
+            let emblem = Emblem {
+                shape,
+                colour: Paint::Black,
+            };
+            let pieces = emblem_pieces(emblem, 0.62);
+            assert!(!pieces.is_empty(), "{shape:?}");
+            for [u, v] in pieces.iter().flat_map(|p| p.poly.iter().copied()) {
+                assert!(
+                    (0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v),
+                    "{shape:?} reaches ({u}, {v})"
+                );
+            }
         }
     }
 
@@ -858,7 +1037,7 @@ mod tests {
             }
             seen.push((pattern, layout));
         }
-        assert_eq!(seen.len(), 15);
+        assert_eq!(seen.len(), 17);
     }
 
     #[test]
@@ -897,7 +1076,7 @@ mod tests {
     fn wrong_colour_counts_are_rejected() {
         for row in [
             r#"{ kind = "cloth", pattern = "plain", colours = ["red", "white"] }"#,
-            r#"{ kind = "cloth", pattern = "canton", colours = ["navy", "red"] }"#,
+            r#"{ kind = "cloth", pattern = "star_canton", colours = ["navy", "red"] }"#,
             r#"{ kind = "cloth", pattern = "disc", colours = ["red"] }"#,
             r#"{ kind = "cloth", pattern = "triangle", colours = ["red", "white"] }"#,
             r#"{ kind = "cloth", pattern = "bands_h", colours = ["red"] }"#,
@@ -912,6 +1091,7 @@ mod tests {
         assert_eq!(colour_span(Pattern::Triangle), (3, 4));
         let ok = Params {
             kind: Kind::Cloth,
+            emblem: None,
             pattern: Pattern::Triangle,
             colours: vec![Paint::Red, Paint::White, Paint::Black, Paint::Blue],
         };
@@ -976,7 +1156,7 @@ mod tests {
                 budget(16, 0),
             ),
             (
-                r#"{ kind = "cloth", pattern = "canton", colours = ["navy", "red", "white"] }"#,
+                r#"{ kind = "cloth", pattern = "star_canton", colours = ["navy", "red", "white"] }"#,
                 budget(16, 0),
             ),
         ] {
