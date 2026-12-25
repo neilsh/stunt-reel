@@ -205,6 +205,36 @@ pub(super) fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
     models
 }
 
+/// Only the far flag rows the `flag.toml` header lists lose pieces to their own budget.
+#[test]
+fn only_the_listed_flag_rows_lose_pieces_to_their_budget() {
+    let pack = stunt_gen_pack();
+    let props = read_props(&workspace_root().join("data/open")).expect("the open props read");
+    let budgets = budget_inputs();
+    let lose: Vec<u16> = pack
+        .recipe
+        .iter()
+        .filter(|row| row.recipe == "flag")
+        .filter(|row| {
+            let prop = props.iter().find(|p| p.id == row.id).expect("a prop");
+            let &(tris, placed) = budgets.get(&row.id).expect("tris");
+            let drawn = |budget| {
+                build_recipe(row, prop, budget, &MODE_13H_PALETTE, None)
+                    .unwrap_or_else(|e| panic!("{e}"))
+                    .triangles
+                    .len()
+            };
+            drawn(stunt_gen::budget(tris, placed)) < drawn(100_000)
+        })
+        .map(|row| row.id)
+        .collect();
+    assert_eq!(
+        lose,
+        [0x0706, 0x0707, 0x070C, 0x0717, 0x072E, 0x072F, 0x0732],
+        "{lose:04X?}"
+    );
+}
+
 #[test]
 fn every_stunt_gen_model_fills_its_box_on_the_ground_within_budget() {
     let pack = stunt_gen_pack();
