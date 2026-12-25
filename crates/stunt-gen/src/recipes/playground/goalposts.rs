@@ -1,6 +1,7 @@
 //! American-football goalposts for prop `0x037F`: a yellow crossbar and uprights on a forked
 //! stem, a blue padded base with a white band, and a red ribbon at the top of each upright.
 
+use crate::parts::mark::rect;
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
 
@@ -80,22 +81,49 @@ pub(super) fn goalposts(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 
     // The padded base: a capped 8-sided sleeve about 0.34 m wide and most of the depth, round the
-    // central post from the floor to `fy` 0.17.
+    // central post from the floor to `fy` 0.17, with a white band painted near its top.
     let pad_w = (0.34 / width).min(0.80);
-    if let Ok(pad) = octagon(
+    let (pad_lo, pad_hi) = (
         at(0.5 - pad_w / 2.0, 0.0, 0.08),
         at(0.5 + pad_w / 2.0, 0.17, 0.92),
-    ) {
-        m.try_add_solid(budget, pad, swatch::BLUE, Look::Flat);
-    }
-
-    // A white band a little wider than the pad, near its top.
-    let band_w = (0.38 / width).min(0.84);
-    if let Ok(band) = octagon(
-        at(0.5 - band_w / 2.0, 0.13, 0.0),
-        at(0.5 + band_w / 2.0, 0.16, 1.0),
-    ) {
-        m.try_add_solid(budget, band, swatch::WHITE, Look::Flat);
+    );
+    if let Ok(pad) = octagon(pad_lo, pad_hi) {
+        let mut base = Model::new();
+        base.add(pad, swatch::BLUE, Look::Flat);
+        // One stripe per side face of the octagon, between `fy` 0.13 and 0.16.
+        let [lo_x, _, lo_z] = pad_lo;
+        let [hi_x, _, hi_z] = pad_hi;
+        let centre = [f32::midpoint(lo_x, hi_x), f32::midpoint(lo_z, hi_z)];
+        let half = [(hi_x - lo_x) / 2.0, (hi_z - lo_z) / 2.0];
+        let band_y = at(0.5, 0.13, 0.5)[1];
+        let band_h = at(0.5, 0.16, 0.5)[1] - band_y;
+        // The prism's octagon stretched to the pad's box: its corners reach the box faces.
+        let stretch = 1.0 / std::f32::consts::FRAC_PI_8.cos();
+        let corner = |k: usize| {
+            let angle = std::f32::consts::FRAC_PI_8 + std::f32::consts::TAU * k as f32 / 8.0;
+            let (sin, cos) = angle.sin_cos();
+            [
+                centre[0] + cos * half[0] * stretch,
+                centre[1] + sin * half[1] * stretch,
+            ]
+        };
+        for k in 0..8usize {
+            let a = corner(k);
+            let b = corner(k + 1);
+            let frame = FaceFrame {
+                o: [a[0], band_y, a[1]],
+                u: [0.0, band_h, 0.0],
+                v: [b[0] - a[0], 0.0, b[1] - a[1]],
+            };
+            base.try_decal(
+                &mut Budget(u32::MAX),
+                &frame,
+                0.003,
+                &rect([0.0, 1.0], [0.015, 0.985]),
+                swatch::WHITE,
+            );
+        }
+        m.try_add(budget, base);
     }
 
     // A red ribbon at the top of each upright: a closed triangular prism, its vertical base
