@@ -41,7 +41,7 @@ Estimate a long device run's time and cost from its run ledger, not from one sam
 A background run stops soon after its thread's turn ends, and a cloud container can restart under it.
 A thread therefore stays in its turn while an opencode run is going, and resumes a run that died with `-s <sessionID>` ([opencode headless](opencode.md#running-a-turn)).
 Before any wait on a run, CI or the owner's laptop, a thread also schedules a self-check 30 minutes out (`send_later`), and schedules the next one at each check until the wait ends (Neil, 2026-12-25).
-This backs up PR events, since one CI-finished notice never arrived.
+This backs up PR events: on 2026-12-25 the CI-finished notice for PR 3629 never arrived.
 
 ## Models
 
@@ -61,7 +61,8 @@ The [routing policy](../harness.md#policy-any-agent) applies, with these project
 ## Talking with the owner
 
 * Questions pending across threads, and plan-review issues, go out as one daily digest from the coordinator ([plan-review-clearance](../agents/plan-review-clearance.md#daily-digest)), each with a recommended answer.
-* A PR that needs the owner's approval of what it looks like gets at most one final card before it merges, after any sample card, and that card lists the visible changes and every grader or critique doubt first (Neil, 2026-12-25).
+* A PR that needs the owner's approval of what it looks like gets at most one final card before it merges, after any sample card, posted once grading and review fixes are done, and that card lists the visible changes and every grader or critique doubt first (Neil, 2026-12-25).
+  An approved row whose drawing changes after that card is still shown to the owner again ([three sample rows](../open-models/README.md#three-sample-rows-first)).
 * Render images are attached as PNGs in the thread, so the owner can annotate them, not only linked on GitHub.
 * A choice between visual options comes with a short animation of each option and of the original.
 * Before asking the owner to choose between looks, a fresh `Opus` subagent critiques what the owner will see, and the thread fixes what it finds, or says why not, before posting the question.
