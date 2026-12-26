@@ -2278,6 +2278,16 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
     return modern_edge_vertex(in, instance);
 }
 
+// `vs_modern_edge` for a decal's outline: one of a mark of ours keeps the mark's own colour.
+@vertex
+fn vs_modern_edge_decal(in: VertexInput, @builtin(instance_index) instance: u32) -> ModernEdgeVertexOutput {
+    var out = modern_edge_vertex(in, instance);
+    if (width_bits(in) != 0u && model.layer.y == 0u) {
+        out.true_colour = in.true_colour;
+    }
+    return out;
+}
+
 // `vs_modern_edge` for a shared mesh's vertex. Brush stamp `k` of copy `n` is instance
 // `k * len + n`, `len` the instances the buffer holds, so the shader takes the CPU's stamp
 // count without recomputing it.
@@ -5523,7 +5533,9 @@ fn vs_modern_decal_depth(in: VertexInput) -> ModernVertexOutput {
 
 @fragment
 fn fs_modern_decal_depth(in: ModernVertexOutput) {
-    if (modern_outside_sphere(in.disc, in.palette_index)) {
+    // A decal node's outlines are among its triangles: one the colour pass drops writes no depth.
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;
     }
 }

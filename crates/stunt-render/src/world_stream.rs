@@ -559,8 +559,7 @@ impl WorldStream {
             .ok_or(SliceOutsideSource)?;
         let outline = source
             .unbaked_slices
-            .outlines
-            .get(node.mesh as usize)
+            .outline_of(node.mesh, slice.is_decal)
             .ok_or(SliceOutsideSource)?;
         let streamed = GpuMeshSlice {
             index_offset: arena_index(self.indices.len()),
@@ -636,6 +635,7 @@ mod tests {
     };
     static NO_SLICES: UnbakedSlices = UnbakedSlices {
         outlines: Vec::new(),
+        decal_outlines: std::collections::BTreeMap::new(),
         slices: Vec::new(),
         push_ranks: Vec::new(),
         overtakes: Vec::new(),
