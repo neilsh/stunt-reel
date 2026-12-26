@@ -5,8 +5,9 @@
 //! crossbar post, a `z`-arm lamp (#3465) and a chequered pylon (#3447).
 //!
 //! Each kind builds in the final box orientation from closed boxes, the shared [`post`] part and,
-//! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's shaft and flag, and
-//! the smokestack's open walls), single-sided faces (the smokestack's lip and throat, the chequered pylon's sides), a beam,
+//! where a kind needs them, a ball, a pyramid, lofts (also the race pylon's banded round post and
+//! its neck ring, and the smokestack's open walls), single-sided faces (the smokestack's lip and
+//! throat, the chequered pylon's sides), a beam,
 //! rods and [`strut`]s; `features` add the utility pole's transformer, the traffic light's flared
 //! foot and the spire's guy lines.
 
@@ -47,7 +48,7 @@ pub enum Kind {
     UtilityPole,
     /// A round banded chimney with a flared crown, a gallery and a sloped plinth.
     Smokestack,
-    /// A straight-tapered 4-sided race pylon with horizontal stripes and a beacon light on top.
+    /// A round red-and-white bollard pylon with five horizontal bands and a lit dome lamp on top.
     RacePylon,
     /// A square tapered pylon chequered in two colours, with a plinth, cap, stem and red pennant.
     ChequeredPylon,
@@ -354,71 +355,67 @@ fn chequered_pylon(b: Box3, colours: &[Paint], budget: &mut Budget, m: &mut Mode
     }
 }
 
-/// Builds the race pylon into `m`: a flared dark base, a straight-tapered 4-sided shaft with
-/// horizontal orange-and-white stripes, and a collar crowned by a glowing beacon light.
+/// Builds the race pylon into `m`: a round red-and-white bollard on a thin dark base plate,
+/// with a dark neck ring and a glowing amber dome lamp reaching the top of the box.
 fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let [w, h, l] = b.size();
-    let [cx, _, cz] = b.center();
-    let rect_ring = |y: f32, s: f32| -> Vec<[f32; 3]> {
-        let y = at(b, [0.0, y, 0.0])[1];
-        let (hx, hz) = (0.5 * w * s, 0.5 * l * s);
-        vec![
-            [cx - hx, y, cz - hz],
-            [cx - hx, y, cz + hz],
-            [cx + hx, y, cz + hz],
-            [cx + hx, y, cz - hz],
-        ]
-    };
-    let frustum = |y0: f32, s0: f32, y1: f32, s1: f32| {
-        Solid::loft(
-            &[rect_ring(y0, s0), rect_ring(y1, s1)],
-            Caps::Both,
-            SideShading::Faceted,
-        )
-    };
-    // Flared dark 4-sided base filling the full footprint at `y = 0`.
-    if let Ok(base) = frustum(0.0, 1.0, 0.14, 0.78) {
-        m.try_add_solid(budget, base, PYLON_FOOT, Look::Flat);
-    }
-    // One continuous straight-tapered 4-sided shaft in six alternating horizontal stripes.
-    let (y_bot, y_top, s_bot, s_top) = (0.14f32, 0.78f32, 0.76f32, 0.35f32);
-    let scale_at = |y: f32| s_bot + (s_top - s_bot) * (y - y_bot) / (y_top - y_bot);
-    let bands = 6usize;
+    let [w, _h, l] = b.size();
+    let [cx, y0, cz] = b.bottom_center();
+    let y = |f: f32| at(b, [0.0, f, 0.0])[1];
+    // Round in plan: one radius in `x` and `z`, about 0.80 of the box depth across.
+    let post_r = 0.40 * w.min(l);
+    let neck_r = 1.08 * post_r;
+    // A thin, flat, low dark base plate filling the full footprint.
+    let base_top = 0.06f32;
+    add_box(
+        m,
+        budget,
+        [b.min()[0], y0, b.min()[2]],
+        [b.max()[0], y(base_top), b.max()[2]],
+        PYLON_FOOT,
+    );
+    // One continuous parallel-sided round post in five alternating horizontal bands,
+    // red at the bottom and top, each band flat-shaded in colour on smooth sides.
+    let bands_top = 0.78f32;
+    let bands = 5usize;
     let mut shaft = Model::new();
     for k in 0..bands {
-        let y0 = y_bot + (y_top - y_bot) * k as f32 / bands as f32;
-        let y1 = y_bot + (y_top - y_bot) * (k + 1) as f32 / bands as f32;
+        let lo = base_top + (bands_top - base_top) * k as f32 / bands as f32;
+        let hi = base_top + (bands_top - base_top) * (k + 1) as f32 / bands as f32;
         let colour = if k % 2 == 0 {
-            swatch::SIGNAL_ORANGE
+            swatch::RED
         } else {
-            swatch::WALL
+            Paint::White.colour()
         };
         let caps = match k {
             0 => Caps::Start,
             n if n + 1 == bands => Caps::End,
             _ => Caps::Neither,
         };
-        if let Ok(band) = Solid::loft(
-            &[rect_ring(y0, scale_at(y0)), rect_ring(y1, scale_at(y1))],
-            caps,
-            SideShading::Faceted,
-        ) {
-            shaft.add(band, colour, Look::Flat);
+        let rings = [
+            ring(12, [cx, y(lo), cz], post_r, Axis::Y),
+            ring(12, [cx, y(hi), cz], post_r, Axis::Y),
+        ];
+        if let Ok(band) = Solid::loft(&rings, caps, SideShading::Smooth) {
+            shaft.add(band, colour, Look::Smooth);
         }
     }
     m.try_add(budget, shaft);
-    // Dark beacon collar flange.
-    if let Ok(flange) = frustum(0.77, 0.40, 0.83, 0.34) {
-        m.try_add_solid(budget, flange, PYLON_FOOT, Look::Flat);
+    // A short dark neck ring on top of the post.
+    let neck_top = 0.84f32;
+    let neck_rings = [
+        ring(12, [cx, y(bands_top), cz], neck_r, Axis::Y),
+        ring(12, [cx, y(neck_top), cz], neck_r, Axis::Y),
+    ];
+    if let Ok(neck) = Solid::loft(&neck_rings, Caps::Both, SideShading::Smooth) {
+        m.try_add_solid(budget, neck, PYLON_FOOT, Look::Smooth);
     }
-    // Glowing amber faceted beacon light on top (replacing the flag at owner request).
-    let r = (0.20 * w).min(0.08 * h);
-    let y_lo = at(b, [0.0, 0.81, 0.0])[1];
-    let y_hi = at(b, [0.0, 0.96, 0.0])[1];
-    let centre = [cx, f32::midpoint(y_lo, y_hi), cz];
+    // A rounded dome lamp on the neck ring, its top at the top of the box: the ball's centre
+    // sits at the neck ring's top, so its lower half is buried in the ring.
+    let lamp_centre = neck_top;
+    let lamp_lo = y(2.0 * lamp_centre - 1.0);
     if let Ok(lamp_box) = Box3::try_new(
-        [centre[0] - r, y_lo, centre[2] - r],
-        [centre[0] + r, y_hi, centre[2] + r],
+        [cx - post_r, lamp_lo, cz - post_r],
+        [cx + post_r, y(1.0), cz + post_r],
     ) {
         m.try_add_solid(
             budget,
@@ -431,27 +428,12 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
             }),
         );
     }
-    // Dark weather hood crowning the beacon at `y = 1.0`.
-    let cap_r = r * 0.92;
-    let cap_lo = at(b, [0.0, 0.945, 0.0])[1];
-    let cap_hi = at(b, [0.0, 1.0, 0.0])[1];
-    if let Ok(cap_box) = Box3::try_new(
-        [cx - cap_r, cap_lo, cz - cap_r],
-        [cx + cap_r, cap_hi, cz + cap_r],
-    ) {
-        m.try_add_solid(
-            budget,
-            taper_box([0.28, 0.28, 0.28, 0.28], true).fit_box(cap_box),
-            PYLON_FOOT,
-            Look::Flat,
-        );
-    }
     m.ground(GroundKind::Plain, |c| {
-        c == swatch::SIGNAL_ORANGE.0 || c == swatch::WALL.0
+        c == swatch::RED.0 || c == Paint::White.colour().0
     });
 }
 
-/// The race pylon's dark foot, waist collar, flange and beacon hood.
+/// The race pylon's dark base plate and neck ring.
 const PYLON_FOOT: Colour = STREET_BASE;
 
 /// Builds the four-way traffic light into `m`, with its three-step flared foot when `flared`.
@@ -1722,11 +1704,10 @@ mod tests {
         }
     }
 
-    /// The race pylon tapers smoothly from its dark base to its collar in six alternating
-    /// horizontal orange-and-white stripes, crowned with an always-lit amber beacon under a dark
-    /// hood.
+    /// The race pylon is a round bollard: parallel-sided, five alternating red-and-white
+    /// horizontal bands from the bottom, crowned with an always-lit amber dome lamp.
     #[test]
-    fn the_race_pylon_tapers_with_horizontal_stripes_and_a_lit_beacon() {
+    fn the_race_pylon_is_a_round_banded_bollard_with_a_lit_dome() {
         let size = [0.7f32, 1.47, 0.48];
         let mesh = build_row(
             Pole::NAME,
@@ -1735,40 +1716,102 @@ mod tests {
         )
         .expect("race pylon builds");
         assert!(mesh.triangles.len() <= 540, "{}", mesh.triangles.len());
-        let orange = corners_in(&mesh, swatch::SIGNAL_ORANGE);
-        let white = corners_in(&mesh, swatch::WALL);
-        assert!(
-            !orange.is_empty() && !white.is_empty(),
-            "horizontal stripes"
-        );
-        let (y_bot, y_top, s_bot, s_top) = (0.14f32, 0.78f32, 0.76f32, 0.35f32);
-        let mut levels: Vec<(f32, f32)> = Vec::new();
-        for p in white.iter().chain(orange.iter()) {
-            let y_share = p[1] / size[1];
-            if !(y_bot - 1e-3..=y_top + 1e-3).contains(&y_share) {
-                continue;
-            }
-            match levels.iter_mut().find(|(y, _)| (*y - y_share).abs() < 1e-3) {
-                Some((_, reach)) => *reach = reach.max(p[0].abs()),
-                None => levels.push((y_share, p[0].abs())),
-            }
-        }
-        levels.sort_by(|a, b| a.0.total_cmp(&b.0));
-        assert_eq!(levels.len(), 7, "six horizontal stripes: {levels:?}");
-        for &(y_share, reach) in &levels {
-            let want_scale = s_bot + (s_top - s_bot) * (y_share - y_bot) / (y_top - y_bot);
-            let want = 0.5 * size[0] * want_scale;
+        let (lo, hi) = mesh_bounds(&mesh);
+        for axis in 0..3 {
             assert!(
-                (reach - want).abs() < 0.005,
-                "at y={y_share}: {reach}, want {want}"
+                (hi[axis] - lo[axis] - size[axis]).abs() < 1e-3,
+                "axis {axis} fills {} of {}: {lo:?}..{hi:?}",
+                hi[axis] - lo[axis],
+                size[axis]
             );
         }
+        let white = Paint::White.colour();
+        let (base_top, bands_top) = (0.06f32, 0.78f32);
+        // Every band's colour, bottom to top, and no triangle of the other colour in it.
+        for k in 0..5 {
+            let want = if k % 2 == 0 { swatch::RED } else { white };
+            let other = if k % 2 == 0 { white } else { swatch::RED };
+            let (band_lo, band_hi) = (
+                (base_top + (bands_top - base_top) * k as f32 / 5.0) * size[1],
+                (base_top + (bands_top - base_top) * (k + 1) as f32 / 5.0) * size[1],
+            );
+            let in_band = |colour: Colour| {
+                mesh.triangles
+                    .iter()
+                    .zip(&mesh.corner_colours)
+                    .filter(|(_, colours)| colours.iter().all(|&rgb| Colour(rgb) == colour))
+                    .filter(|((corners, _), _)| {
+                        corners
+                            .iter()
+                            .all(|p| p[1] >= band_lo - 1e-3 && p[1] <= band_hi + 1e-3)
+                    })
+                    .count()
+            };
+            assert!(in_band(want) > 0, "band {k} has its colour {want:?}");
+            assert_eq!(in_band(other), 0, "band {k} has none of {other:?}");
+        }
+        // Parallel-sided and round: every band corner sits one post radius (0.40 of the
+        // smaller footprint side) from the axis, at the bottom as at the top, all round.
+        let post_r = 0.40 * size[0].min(size[2]);
+        let stripe_corners: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| {
+                colours
+                    .iter()
+                    .all(|&rgb| Colour(rgb) == swatch::RED || Colour(rgb) == white)
+            })
+            .flat_map(|((corners, _), _)| corners.iter().copied())
+            .filter(|p| p[1] >= base_top * size[1] - 1e-3 && p[1] <= bands_top * size[1] + 1e-3)
+            .collect();
+        assert!(!stripe_corners.is_empty(), "band corners");
+        for p in &stripe_corners {
+            let radius = (p[0] * p[0] + p[2] * p[2]).sqrt();
+            assert!(
+                (radius - post_r).abs() < 0.002,
+                "corner {p:?} at radius {radius}, want {post_r}"
+            );
+        }
+        let radius_at = |low: bool| {
+            stripe_corners
+                .iter()
+                .filter(|p| {
+                    if low {
+                        p[1] < 0.25 * size[1]
+                    } else {
+                        p[1] > 0.60 * size[1]
+                    }
+                })
+                .map(|p| (p[0] * p[0] + p[2] * p[2]).sqrt())
+                .fold(f32::INFINITY, f32::min)
+        };
+        assert!(
+            (radius_at(true) - radius_at(false)).abs() < 0.002,
+            "post radius low {} vs high {} (parallel-sided)",
+            radius_at(true),
+            radius_at(false)
+        );
+        // A level ring of the post has twelve corners round the axis.
+        let ring_y = (base_top + (bands_top - base_top) / 5.0) * size[1];
+        let mut ring_corners: Vec<[f32; 3]> = stripe_corners
+            .iter()
+            .filter(|p| (p[1] - ring_y).abs() < 1e-3)
+            .copied()
+            .collect();
+        ring_corners.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        ring_corners.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-3 && (a[2] - b[2]).abs() < 1e-3);
+        assert_eq!(
+            ring_corners.len(),
+            12,
+            "twelve-sided post: {ring_corners:?}"
+        );
         let lit = crate::testing::materials_in(&mesh, swatch::SIGNAL_ORANGE);
         assert!(
             lit.iter().any(|(t, _, mat)| {
                 mat.activation == Activation::Always && t.iter().all(|p| p[1] >= 0.80 * size[1])
             }),
-            "top beacon glows always"
+            "top dome lamp glows always"
         );
     }
 

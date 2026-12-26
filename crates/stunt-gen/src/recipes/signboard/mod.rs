@@ -290,9 +290,9 @@ const FERRY_FUNNEL: Colour = swatch::RED;
 const FERRY_WAVE: Colour = swatch::BLUE;
 /// The call box's pale rim, symbol and housing.
 const CALL_PALE: Colour = swatch::WALL;
-/// The call box housing's dark recess, a blue-black short of `swatch::BLACK`.
+/// The call box door's dark face, a blue-black short of `swatch::BLACK`.
 const CALL_RECESS: Colour = Colour::rgb(0x2c, 0x30, 0x34);
-/// The bare metal of the signs' posts and plate backs and the barricade's legs and struts.
+/// The bare metal of the signs' posts and plate backs and the barricade's posts.
 const SIGN_METAL: Colour = swatch::CHROME;
 /// The road and street signs' brackets, collars and cap.
 const SIGN_BRACKET: Colour = swatch::NAVY_GREY;
@@ -876,8 +876,8 @@ fn handset(bounds: Box3, centre: [f32; 2], half_length: f32, angle_deg: f32) -> 
 }
 
 /// Builds the emergency call box into `m`: a chamfered plinth, a tapered full-height kiosk
-/// pillar, a sloped hooded beacon cap, flat blue handset panels on both sides and a recessed
-/// handset door on `front`.
+/// pillar, a sloped hooded beacon cap, flat blue handset panels on both sides and a projecting
+/// handset door with a rain hood on `front`.
 fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     let size = bounds.size();
     let east = front == Side::E;
@@ -961,7 +961,7 @@ fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     if let Some(rain) = Solid::plate(bounds, Axis::Z, &visor, [0.16, 0.84]) {
         m.try_add_solid(budget, rain, SIGN_BRACKET, Look::Flat);
     }
-    // Dark recessed door face and inner handset, painted on the front side.
+    // Dark door face and inner handset, painted on the front side.
     let recess = rect([0.28, 0.72], [0.26, 0.48]);
     paint_face(bounds, budget, m, face, &recess, CALL_RECESS, None);
     let inside = handset(bounds, [0.37, 0.50], 0.30 * size[2], 90.0);

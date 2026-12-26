@@ -16,7 +16,8 @@ pub struct Gravestone;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A flared-arm cross on a tapered pillar and one sloped foot.
+    /// A flared-arm cross on a tapered pillar and one sloped foot; ringed, a Celtic cross on an
+    /// octagonal shaft and plinth.
     Cross,
     /// A shield-shaped or gothic-arch slab on a base, with a front inlay.
     Shield,
@@ -171,8 +172,8 @@ fn oct_ring(cx: Cx, half: f32, y: f32) -> Vec<[f32; 3]> {
     .collect()
 }
 
-/// A flared cross on a tapered pillar and a sloped foot, with a ring behind it when `ring`;
-/// without one the pillar is broader and taller (leaving `0x3F45` unchanged).
+/// A flared cross on a tapered pillar and a sloped foot; when `ring`, a Celtic cross with a ring
+/// and boss on a collared octagonal shaft and plinth.
 fn cross(cx: Cx, ring: bool, stone: Stone, budget: &mut Budget, m: &mut Model) {
     let (arms_colour, pillar_colour, foot_colour) = match (stone, ring) {
         (Stone::Light, true) => (
@@ -1057,7 +1058,8 @@ mod tests {
     #[test]
     fn a_ring_reaches_round_the_arms() {
         let rock = swatch::ROCK.darker(0.15);
-        let high = |row: &str| corners(row, rock).iter().any(|p| p[1] > 1.2);
+        // Only the hoop reaches above the centre boss and the plain cross's pillar.
+        let high = |row: &str| corners(row, rock).iter().any(|p| p[1] > 1.7);
         assert!(high("kind = \"cross\"\nfeatures = [\"ring\"]"));
         assert!(!high(r#"kind = "cross""#));
     }
