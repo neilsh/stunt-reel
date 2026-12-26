@@ -2885,12 +2885,6 @@ impl SceneRenderer {
             // A world decal slice's outline follows its own fill, so a later slice covers
             // it as it covers the fill: the decal pass writes no depth to hide it ([I5]).
             if world {
-                // A mark of ours goes under every fill, so its outline widens it over the
-                // surface alone, never over another mark (#3682).
-                if let Some(under) = &pipelines.edge_decal_under_pipeline {
-                    rpass.set_pipeline(under);
-                    model.draw_edges(rpass, meshes, edge_instances);
-                }
                 for slice in meshes {
                     let slices = std::slice::from_ref(slice);
                     rpass.set_pipeline(&pipelines.decal_pipeline);

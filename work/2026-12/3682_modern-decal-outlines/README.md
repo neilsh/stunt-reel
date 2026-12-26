@@ -20,10 +20,10 @@ I saw no lost or blotted window, stripe or clock ring in them; the near clock of
   Skipping decal triangles whose longest edge is under 0.25 m brought the hubs back.
 - A decal's dropped outline still wrote depth in the decal depth pass, which removed the cel ink line round a decal (`cel_shading_inks_a_facet_that_is_all_decal`).
   `fs_modern_decal_depth` now discards it.
-- A placed prop's outlines were drawn after all of a decal slice's fills, so an earlier polygon's outline could cover a later one (`a_thin_decal_of_ours_is_outlined_without_covering_a_decal`).
-  They are now drawn before every decal fill.
-- `SZ2.FLM` tick 3293, not fixed: a far building clock that read as a white disc now reads mostly dark, its hands and ticks outlined on the face.
-- Far windows grow: `BANK.FLM` 236's dark panes and light bars each draw wider or narrower by about a line, and `SZ2.FLM` 3293's small panes to the clock's lower right break up.
+- Drawing a placed prop's mark outlines before every decal fill, so they cover no other mark, removed the outline of a mark lying on another decal, such as a window bar on glass or a clock hand on its face.
+  It changed no pixel of the 160 sampled modern frames of the four films, and was reverted; world outlines follow all of a decal slice's fills, as `docs/SPEC.md` [I5] says.
+- `SZ2.FLM` tick 3293, not fixed: a far building clock that read as a white disc now reads mostly dark, its hands, under 1.5 page pixels wide, outlined.
+- Far windows change: `BANK.FLM` 236's dark panes and light bars each draw wider or narrower by about a line, its clock hands draw thicker, and `SZ2.FLM` 3293's small panes to the clock's lower right break up.
 - Edge-on wing roundels (`BANK.FLM` 2132) draw more whole.
 - `edge_decal_pipeline`'s zero depth bias: a reviewer's probe of a strip lifted 2 mm over a base (slopes 0 to 2, 40 to 400 m, 1280x960) found strips across the view on slopes up to 0.5 losing about 40 to 50% of their outlined pixels to the base, strips running away at most 6 pixels, and none vanishing.
   This is the loss `docs/SPEC.md` [I5] describes, and it is left.

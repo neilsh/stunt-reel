@@ -2278,25 +2278,12 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
     return modern_edge_vertex(in, instance);
 }
 
-// `vs_modern_edge` for the world's decal outlines, drawn twice (#3682): a mark of ours before
-// every decal fill, so a fill covers it, in the mark's own colour; any other after its slice's
-// fill, as `PLAYONE` draws them. A mark of ours is one with a width code.
+// `vs_modern_edge` for a decal's outline: one of a mark of ours keeps the mark's own colour.
 @vertex
-fn vs_modern_edge_decal_under(in: VertexInput, @builtin(instance_index) instance: u32) -> ModernEdgeVertexOutput {
+fn vs_modern_edge_decal(in: VertexInput, @builtin(instance_index) instance: u32) -> ModernEdgeVertexOutput {
     var out = modern_edge_vertex(in, instance);
-    if (width_bits(in) == 0u) {
-        out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
-    } else if (model.layer.y == 0u) {
+    if (width_bits(in) != 0u && model.layer.y == 0u) {
         out.true_colour = in.true_colour;
-    }
-    return out;
-}
-
-@vertex
-fn vs_modern_edge_decal_over(in: VertexInput, @builtin(instance_index) instance: u32) -> ModernEdgeVertexOutput {
-    var out = modern_edge_vertex(in, instance);
-    if (width_bits(in) != 0u) {
-        out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
     return out;
 }

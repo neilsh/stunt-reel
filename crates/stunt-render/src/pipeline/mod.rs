@@ -250,8 +250,6 @@ pub(crate) struct RenderPipelines {
     /// allows depth bias only on triangles, so it compares `GreaterEqual` without the `[I5]`
     /// bias.
     pub(crate) edge_decal_pipeline: wgpu::RenderPipeline,
-    /// The modern look's outlines of our world marks, drawn before every decal fill.
-    pub(crate) edge_decal_under_pipeline: Option<wgpu::RenderPipeline>,
     /// The modern look's particle explosions, smoke and rotor blur (`crate::particles`,
     /// `crate::rotors`); `None` in every other look.
     pub(crate) particles: Option<ParticlePipelines>,
@@ -510,13 +508,10 @@ impl RenderPipelines {
             }
             Look::Diagnostic => ("vs_diagnostic", "vs_diagnostic_edge", "fs_diagnostic"),
         };
-        // The modern look draws our marks' outlines apart, under the decal fills.
-        let (edge_decal_vertex, edge_decal_under_vertex) = match look {
-            Look::Modern => (
-                "vs_modern_edge_decal_over",
-                Some("vs_modern_edge_decal_under"),
-            ),
-            Look::Mode13h | Look::Diagnostic => (scene_edge_vertex, None),
+        // A decal's outline keeps its mark's colour in the looks with colours of their own.
+        let edge_decal_vertex = match look {
+            Look::Modern => "vs_modern_edge_decal",
+            Look::Mode13h | Look::Diagnostic => scene_edge_vertex,
         };
         let (decal_depth_vertex, decal_depth_fragment) = match look {
             Look::Mode13h => ("vs_decal_depth", "fs_decal_depth"),
@@ -661,19 +656,6 @@ impl RenderPipelines {
             )
         };
 
-        let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
-        let edge_decals = |entry| {
-            create_pipeline(
-                device,
-                "stunt_edge_decal_pipeline",
-                Some(&pipeline_layout),
-                vertex_state(&shader_module, entry, &vertex_buffers),
-                fragment_state(&shader_module, scene_fragment, &targets),
-                edge_primitive,
-                edge_decal_depth_stencil.clone(),
-            )
-        };
-
         let bar_shader = device.create_shader_module(wgpu::include_wgsl!("../shaders/bars.wgsl"));
         let sky_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("stunt_sky_pipeline_layout"),
@@ -683,6 +665,7 @@ impl RenderPipelines {
 
         // Lavapipe compiles every pipeline whole, a `mode13h.wgsl` scene pipeline at 40 to 110 ms,
         // so each pipeline (or look-only group) is created on a thread of its own (#1787).
+        let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
         std::thread::scope(|scope| {
             let ground_pipeline = spawn(scope, || {
                 scene_pipeline(
@@ -860,9 +843,17 @@ impl RenderPipelines {
                     base_depth_stencil.clone(),
                 ),
             });
-            let edge_decal_pipeline = spawn(scope, || edge_decals(edge_decal_vertex));
-            let edge_decal_under_pipeline =
-                spawn(scope, || edge_decal_under_vertex.map(edge_decals));
+            let edge_decal_pipeline = spawn(scope, || {
+                create_pipeline(
+                    device,
+                    "stunt_edge_decal_pipeline",
+                    Some(&pipeline_layout),
+                    vertex_state(&shader_module, edge_decal_vertex, &vertex_buffers),
+                    fragment_state(&shader_module, scene_fragment, &targets),
+                    edge_primitive,
+                    edge_decal_depth_stencil.clone(),
+                )
+            });
 
             // The modern look draws a shadow's colour in the composite, so its main pass writes the
             // plane alone.
@@ -998,7 +989,6 @@ impl RenderPipelines {
                 shadow_pipeline: join(shadow_pipeline),
                 edge_pipeline: join(edge_pipeline),
                 edge_decal_pipeline: join(edge_decal_pipeline),
-                edge_decal_under_pipeline: join(edge_decal_under_pipeline),
                 particles: join(particles),
                 actor_paint: join(actor_paint),
                 ink_depth: join(ink_depth),

@@ -552,9 +552,9 @@ fn decal_strip(under: Vec<[f32; 3]>, paint: impl Fn(&mut SodVertex)) -> Option<R
     node_page(vertices, indices, true, true)
 }
 
-/// A mark under a pixel wide keeps its outline, which covers no other mark of its node.
+/// A mark under a pixel wide keeps its outline, on the bare surface and on another mark.
 #[test]
-fn a_thin_decal_of_ours_is_outlined_without_covering_a_decal() {
+fn a_thin_decal_of_ours_is_outlined_on_the_surface_and_on_a_decal() {
     common::gpu_test(|| {
         let crisp = |v: &mut SodVertex| v.flags |= VERTEX_FLAG_NO_OUTLINE;
         let Some(bare) = decal_strip(Vec::new(), |_| {}) else {
@@ -565,7 +565,10 @@ fn a_thin_decal_of_ours_is_outlined_without_covering_a_decal() {
         let face = || slab(-8.0, 8.0, -60.0, -25.0);
         let marked = decal_strip(face(), |_| {}).expect("adapter");
         let marked_crisp = decal_strip(face(), crisp).expect("adapter");
-        assert!(marked.rgba() == marked_crisp.rgba(), "the face is covered");
+        assert!(
+            marked.rgba() != marked_crisp.rgba(),
+            "no outline on a decal"
+        );
     });
 }
 
