@@ -6,7 +6,7 @@
 //! `[[composite]]` rows and `[[recipe]]` rows a built-in [`stunt_gen`] recipe builds
 //! ([`crate::prop_assets`]), or a `packs/<name>/` folder of recipe rows, one `<recipe>.toml` per
 //! recipe beside a `pack.toml` header (#2782); the built-in [`GENERATED`] pack
-//! covers a prop whose row has a `generator`, `plane`, `sprite` or `flat`.
+//! covers a prop whose row has a `generator`, `sprite` or `flat`.
 
 use std::fmt;
 use std::str::FromStr;
@@ -17,7 +17,7 @@ use crate::LoadError;
 use crate::assets::OpenAssets;
 use crate::prop_assets::{AssetRow, PackFile, RecipeRow, parse_pack, parse_pack_dir};
 
-/// The built-in pack: a prop's own generator mesh, plane model, sprite or flat quad.
+/// The built-in pack: a prop's own generator mesh, sprite or flat quad.
 pub const GENERATED: &str = "generated";
 
 /// The folder of table packs in the open-model folder.
@@ -278,7 +278,7 @@ pub(crate) enum Resolved<'a> {
 
 /// Whether [`GENERATED`] covers `p`, as [`crate::island_features::load_props`] built it.
 pub(crate) const fn generated_covers(p: &PropOpenModel) -> bool {
-    p.mesh.is_some() || p.plane.is_some() || p.sprite || p.flat
+    p.mesh.is_some() || p.sprite || p.flat
 }
 
 /// The first of `packs` covering `p`, else [`Resolved::Floor`].
@@ -324,7 +324,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             mesh: generator.then(OpenModelMesh::default),
             colour: None,
             dressing: None,
@@ -391,7 +390,7 @@ mod tests {
     }
 
     #[test]
-    fn generated_covers_a_generator_plane_sprite_or_flat_row() {
+    fn generated_covers_a_generator_sprite_or_flat_row() {
         let packs = [Pack::Generated];
         let mut p = prop(1, false);
         assert_eq!(winner(&packs, &p), "floor");
@@ -401,8 +400,6 @@ mod tests {
         p.flat = true;
         assert_eq!(winner(&packs, &p), GENERATED);
         p.flat = false;
-        p.plane = Some(stunt_core::world::PlaneKind::Jet.spec());
-        assert_eq!(winner(&packs, &p), GENERATED);
         assert!(generator_mesh("wireframe").is_some());
     }
 

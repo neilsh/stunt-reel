@@ -20,7 +20,7 @@ pub struct Origin {
     pub pack: String,
     /// The winning row; for sprite cels, the row the built-in sprite table overrides.
     pub row: RowRef,
-    /// The `[[composite]]` or `planes.toml` row that `row` leads to.
+    /// The `[[composite]]` row that `row` leads to.
     pub via: Option<RowRef>,
     /// The model path, recipe, generator, box kind, `sprite cels` or `hill`.
     pub draws: String,
@@ -34,12 +34,11 @@ pub(crate) struct PropSource {
 }
 
 /// Where the rows that are not a pack's sit, for the origins of
-/// [`crate::prop_assets::apply_prop_assets`]; empty, its origins of prop and plane rows name no
+/// [`crate::prop_assets::apply_prop_assets`]; empty, its origins of prop rows name no
 /// file.
 #[derive(Clone, Debug, Default)]
 pub struct PropSources {
     pub(crate) props: HashMap<u16, PropSource>,
-    pub(crate) planes: HashMap<u16, RowRef>,
 }
 
 /// Line numbers of the `[[key]]` headers of `text`, one per row, or `None` for each of `rows`

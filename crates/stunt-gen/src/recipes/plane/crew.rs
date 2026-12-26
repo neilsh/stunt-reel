@@ -1,8 +1,8 @@
-//! The pilot and the rider plane: today's `push_pilot` boxes and rods in body lengths
-//! about the hips, and `push_rider`'s static build of the rider plane in its own box on
+//! The pilot and the rider plane: a pilot of boxes and rods in body lengths
+//! about the hips, and a static build of the rider plane in its own box on
 //! struts over the host, its moving parts fixed.
 
-use stunt_core::world::{Pilot, PlacedRider, PlacedWing, Pose, Ramp};
+use super::{Pilot, PlacedRider, PlacedWing, Pose, Ramp};
 
 use crate::model::{Look, Model};
 use crate::prelude::*;

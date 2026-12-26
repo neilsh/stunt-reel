@@ -65,7 +65,8 @@ pub(crate) struct ModelUniform {
     /// 1 + the neighbouring cel's slot in the sprite atlas (0 for no fade), the second the
     /// neighbour's weight as `f32` bits; the third is nonzero for a shape the modern look draws
     /// without fog or haze ([`Self::airless`]); bit 0 of the last shades Gouraud faces in perspective
-    /// ([`Self::perspective_shade`]).
+    /// ([`Self::perspective_shade`]), and bits 8 to 15 are 1 + the scale index of an actor's shape
+    /// in the parity look ([`Self::register_scale`]), 0 for none.
     pub(crate) cel_blend: [u32; 4],
 }
 
@@ -122,6 +123,14 @@ impl ModelUniform {
     #[must_use]
     pub(crate) fn airless(mut self) -> Self {
         self.cel_blend[2] = 1;
+        self
+    }
+
+    /// This uniform drawing an actor of a game shape in the parity look, whose register unit
+    /// is no finer than the shape's own, `2^(1 - scale_index)` m.
+    #[must_use]
+    pub(crate) fn register_scale(mut self, scale_index: u8) -> Self {
+        self.cel_blend[3] |= (u32::from(scale_index) + 1) << 8;
         self
     }
 

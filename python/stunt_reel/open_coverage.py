@@ -1,8 +1,8 @@
 """Which stock shape ids the open-model data draws as a model, as a box, or not at all.
 
 Mirrors ``prop_sheet.mapped_cells`` without its PIL dependency, so the gap ranking (#2252) and
-any stdlib caller can use it. A prop id maps to ``model`` when its row draws a ``generator`` or
-a ``plane``, or an id row of a pack table under ``packs/`` (or of ``prop_assets.toml`` in older
+any stdlib caller can use it. A prop id maps to ``model`` when its row draws a ``generator``,
+or an id row of a pack table under ``packs/`` (or of ``prop_assets.toml`` in older
 layouts) or a class row for its class names it (a generator row keeps its generator, and a
 ``dress`` row is not a mapping). Any other prop row draws a wireframe of its box, ``box``. Ids listed in ``skip.toml``
 map to ``skip``; an id absent from the map draws nothing from the open data (a wireframe in the
@@ -58,7 +58,7 @@ def coverage_from(
     for row in prop_rows:
         prop_id = int(row["id"])
         cls = str(row.get("class", "other"))
-        if "generator" in row or "plane" in row or prop_id in id_mapped or cls in class_mapped:
+        if "generator" in row or prop_id in id_mapped or cls in class_mapped:
             status[prop_id] = MODEL
         else:
             status[prop_id] = BOX

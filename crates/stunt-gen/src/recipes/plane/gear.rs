@@ -1,11 +1,9 @@
-//! Landing gear: legs and wheels placed as today's `push_main_gear`/`push_nose_gear` (the
-//! leg top on the lowest wing covering it, else a stub to the fuselage), each leg and wheel
-//! a jointed child on its gear word. The stub stays with the airframe.
+//! Landing gear: legs and wheels placed with the leg top on the lowest wing covering it, else a
+//! stub to the fuselage, each leg and wheel a jointed child on its gear word. The stub stays
+//! with the airframe.
 
-use stunt_core::world::{
-    Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, PROP_LEGS, PROP_WHEELS, Placed, Ramp,
-    WHEEL_RADIUS, wing_panels,
-};
+use super::{Fuselage, Gear, PROP_LEGS, PROP_WHEELS, Placed, Ramp, WHEEL_RADIUS, wing_panels};
+use stunt_core::world::{GEAR_MIRROR_OPERAND, GEAR_OPERAND};
 
 use crate::model::{Look, Model};
 use crate::parts::wheel::{Wheel, wheel};

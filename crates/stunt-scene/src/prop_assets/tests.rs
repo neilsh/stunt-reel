@@ -429,7 +429,6 @@ pub(super) fn car(id: u16, mesh: Option<OpenModelMesh>) -> PropOpenModel {
         hide_inside: None,
         flat: false,
         sprite: false,
-        plane: None,
         mesh,
         colour: None,
         dressing: None,
@@ -539,8 +538,7 @@ fn a_prop_no_pack_covers_draws_its_box_as_a_wireframe() {
         (prop.min, prop.max, prop.solid, prop.class),
         "box, solidity and class stay"
     );
-    let mut generated = car(0x0103, Some(box_mesh()));
-    generated.plane = Some(stunt_core::world::PlaneKind::Jet.spec());
+    let generated = car(0x0103, generator_mesh("ship:bow:1"));
     let left_out = applied(&source, "generated", vec![generated.clone()]).expect("applies");
     assert_eq!(left_out[0].mesh, generated.mesh, "generated draws it");
     let source = mem_source(&[("open/packs/picks.toml", "")], &[]);
@@ -550,7 +548,6 @@ fn a_prop_no_pack_covers_draws_its_box_as_a_wireframe() {
         generator_mesh("wireframe"),
         "a pack left out draws nothing"
     );
-    assert_eq!(dropped[0].plane, None);
 }
 
 /// A dress row stands its cave on a generator's mesh, and on no pack model ordered ahead of
@@ -954,7 +951,6 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_have_no_generated_fallback() {
             )
             .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
             let loaded = &loaded_props[0];
-            assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
             assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
             assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
             assert_eq!(
@@ -1167,7 +1163,6 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_have_no_generated_fallback() {
                 "{id:#06X} {label}: built the recipe mesh"
             );
             let loaded = &loaded_props[case];
-            assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
             assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
             assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
             let loaded_mesh = loaded.mesh.as_ref().expect("applied mesh");
@@ -1289,7 +1284,6 @@ pub(super) fn recipe_prop(min: [f32; 3], max: [f32; 3], flat: bool) -> PropOpenM
         hide_inside: None,
         flat,
         sprite: false,
-        plane: None,
         mesh: None,
         colour: None,
         dressing: None,
