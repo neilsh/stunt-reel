@@ -1,5 +1,5 @@
 ---
-summary: "Instanced props in the modern look (#3139, #3150): dense SZ3 frames far faster in Chrome on an RTX 4070, with and without sun shadows; maps, memory and pages on lavapipe."
+summary: "Instanced props in the modern look (#3139, #3150, #3655): faster dense frames on an RTX 4070; small copies unoutlined save 47-65% frame time on lavapipe."
 ---
 # Render Perf: Instanced Props in the Modern Look
 
@@ -98,37 +98,33 @@ The same ticks differ between the instanced and streamed draws without sun shado
 With the maps equal, the differences come from the main pass; they are inferred to be equal-depth ties and were not traced.
 Some differing pixels with shadows are not among those without them.
 
+## 4. Outlines of small copies
+
+A copy draws no outlines when its box's sphere projects to a radius, down the picture, under one Mode 13h column ([#3655](https://github.com/neilsh/stunt-reel/issues/3655), [the rule](../../docs/modern-look.md#geometry)).
+Headless `stuntreel` on lavapipe in a cloud container, modern look, `--scenery-detail 32`, `--software-only`, 1280x960, main `a3af77bb` against the #3655 change.
+Frame time is the timing loop's total over its frames, median of 3 alternated rounds.
+A changed pixel differs by more than 16 in some channel; the share is the mean over the stills.
+
+| Film | Ticks | ms a frame | changed pixels |
+|---|---|--:|--:|
+| POLICE | 0, 50, 100, 150, 200, 250, 300, 350, 400, 475 | 1213 → 425 | 0.037% |
+| LOCATION | 300, 900, 1500, 2100, 2894, 3300, 3700, 3900, 4500, 5100 | 1112 → 585 | 0.096% |
+| BALLOON | 100, 300, 500, 800, 1100 | 967 → 478 | 0.772% |
+
+The most changed still of each film had 0.131%, 0.656% and 1.465%.
+Mode 13h stores of POLICE and LOCATION ticks 200 to 500, and diagnostic stills (POLICE and LOCATION ticks 300, 900 and 1500, BALLOON 300 and 900), were byte-identical.
+No GPU has been timed.
+
 ## Ruled out
 
-### A fog cull of far nodes
+### Sizing the cut by screen area
 
-Planned on [#3105](https://github.com/neilsh/stunt-reel/issues/3105#issuecomment-7986754154) and not built: an estimated, not GPU-timed, saving of at most about 1.3 ms a frame at 1280x720, on 6 of 89 frames.
-
-The rule skipped a node when every point of its box is at least 8,000 m from the eye and the box's top is no higher than the sky's horizon line, testing in `VisibleWalk::walk`:
-
-    let near = eye.clamp(bounds.min, bounds.max) - eye;
-    near.length() >= ModernUniform::FOG_END
-        && bounds.max.y - eye.y <= SKY_HORIZON_TAN * near.x.hypot(near.z)
-
-`SKY_HORIZON_TAN` is 0.017857.
-`GROUND_NODE` nodes and every group holding one have to stay: skipping ground changed up to 529 pixels.
-It would be off with the atmosphere off, for an orthographic camera, and while the viewer swaps a placement.
-
-What the cull changes, counted over 89 stills at 320x240, open models, `--scenery-detail 32`, at `f4ec8f55`:
-
-| film | bytes streamed, instancing off | instances | instanced triangles | instanced triangles with #3077 | bytes still streamed |
-|---|--:|--:|--:|--:|--:|
-| SZ3 | -26.5% | -10.1% | -27.3% | -15.2% | -15.1% |
-| LOCATION | -24.8% | -21.2% | -26.0% | -19.8% | -5.3% |
-| INTRO | -17.3% | -6.5% | -18.8% | -8.0% | -0.1% |
-| BACKSTAB | -37.5% | -19.5% | -39.0% | -21.2% | -14.2% |
-| ACCIDENT | -9.2% | -23.3% | -9.1% | -7.9% | -13.0% |
-| all | -24.6% | -17.5% | -25.5% | -15.5% | -11.6% |
-
-9 of the 89 stills changed, by at most 164 pixels at the horizon; with prop outlines off none did.
+Cuts by the area of the box's screen rectangle, or by a quarter of its surface area over its squared distance, traded speed for picture about as the sphere did in a lavapipe trial of the same films; the rectangle may be slightly ahead on LOCATION, so the simpler sphere was kept ([figures](https://github.com/neilsh/stunt-reel/issues/3655#issuecomment-8084654324)).
 
 ## Open questions
 
+* What the outline cut saves on a GPU.
+* Whether outlines snapping on shows in a fast pass over forest: none was seen in clips of BALLOON ticks 800 to 1080 and LOCATION 3820 to 4120, where few trees cross the size.
 * Why peak RSS read 33 MiB higher on tick 4300, where nothing is instanced (without sun shadows, `f4ec8f55`; with them on the #3150 change it did not rise).
 * A far prop's outline covers pixels of the horizon row that are otherwise drawn too clear: `modern_surface_point` measures fog where the pixel's ray meets the facet's plane, which can be far nearer than the pixel's interpolated position.
   Reading the fog from the interpolated position stopped 6 of the 9 changed stills above from changing.
