@@ -2452,6 +2452,9 @@ mod tests {
                 let cover = &d.masses[0];
                 assert!(cover.y0 > 0.4, "{what}: the roof stands high");
                 for m in &d.masses[1..] {
+                    if m.y0 >= cover.y0 {
+                        continue;
+                    }
                     let [u0, _, u1, _] = f.uv(m.rect);
                     assert!(u1 < 0.25 || u0 > 0.75, "{what}: {m:?}");
                 }

@@ -49,15 +49,24 @@ pub(super) fn hangar(f: Frame, open: bool, site: &Site, r: &mut Streams) -> Buil
     shed.pitch = Some(pitch);
     shed.ridge = Some(f.ridge(false));
     if open {
-        return open_hangar(f, shed, 1.0 - pitch, wall, roof, door);
+        shed.roof = Roof::Gable;
+        shed.pitch = Some(0.28);
+        return open_hangar(
+            f,
+            shed,
+            0.65,
+            SAND.darker(0.08),
+            DARK_RED.darker(0.08),
+            ASPHALT,
+        );
     }
     shed.door = Some(door);
     shed.door_at = Some([0.14, 0.84, 0.88]);
     params(wall, roof, None, vec![shed])
 }
 
-/// The shallow hangar open right through: `shed`'s roof raised onto two side walls, with a
-/// sliding door leaf parked at each side of the front opening.
+/// The shallow hangar open right through: `shed`'s roof raised onto bayed side walls with a
+/// raised central ridge monitor, and a sliding door leaf parked at each side of the front opening.
 fn open_hangar(
     f: Frame,
     mut cover: Mass,
@@ -66,13 +75,23 @@ fn open_hangar(
     roof: Colour,
     door: Colour,
 ) -> BuildingParams {
-    let eave = snap(eave, 0.5, 0.8);
+    let eave = snap(eave, 0.5, 0.70);
     cover.y0 = eave;
-    cover.h = 1.0 - eave;
+    cover.h = 0.90 - eave;
     // All roof but a fascia board.
-    cover.pitch = Some(0.9);
+    cover.pitch = Some(0.88);
     cover.storeys = Some(0);
     cover.blank = true;
+    // Raised clerestory / ridge monitor running along the roof crown above `eave`.
+    let mut monitor = mass(f, [0.35, 0.15, 0.65, 0.85], 0.20);
+    monitor.y0 = 0.80;
+    monitor.roof = Roof::Gable;
+    monitor.ridge = Some(f.ridge(false));
+    monitor.pitch = Some(0.55);
+    monitor.wall = Some(ASPHALT);
+    monitor.roof_colour = Some(roof.darker(0.18));
+    monitor.storeys = Some(0);
+    monitor.blank = true;
     let part = |rect: [f32; 4], h: f32, colour: Colour| {
         let mut m = mass(f, rect, h);
         m.wall = Some(colour);
@@ -81,10 +100,18 @@ fn open_hangar(
         m.blank = true;
         m
     };
-    let mut masses = vec![cover];
-    for (side, leaf) in [([0.0, 0.1], [0.1, 0.2]), ([0.9, 1.0], [0.8, 0.9])] {
+    let mut masses = vec![cover, monitor];
+    for (side, leaf, pier) in [
+        ([0.05, 0.10], [0.10, 0.20], [0.0, 0.05]),
+        ([0.90, 0.95], [0.80, 0.90], [0.95, 1.0]),
+    ] {
         masses.push(part([side[0], 0.0, side[1], 1.0], eave, wall));
         masses.push(part([leaf[0], 0.0, leaf[1], 0.05], eave - 0.05, door));
+        masses.push(part(
+            [pier[0], 0.35, pier[1], 0.65],
+            eave,
+            roof.darker(0.25),
+        ));
     }
     params(wall, roof, None, masses)
 }

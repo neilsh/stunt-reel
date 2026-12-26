@@ -134,6 +134,6 @@ yaw = 0
 params = { kind = "windmill" }
 
 [[recipe]]
-id = 0x4098                    # tall banded chimney
+id = 0x4098                    # tall octagonal banded chimney
 recipe = "pole"
-params = { kind = "smokestack" }
+params = { kind = "smokestack", style = "octagonal" }
