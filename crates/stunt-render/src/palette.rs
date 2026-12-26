@@ -62,8 +62,8 @@ pub fn build_palette_lut_bytes_from(palette: &[(u8, u8, u8); 256]) -> [u8; PALET
 /// Byte size of the modern look's palette uniform: 256 `vec4<f32>`.
 const COLOURS_BYTE_SIZE: usize = 256 * 16;
 
-/// `palette` as the modern look's uniform array, each channel as `textureLoad` reads it from the
-/// LUT: `byte * (1.0 / 255.0)`, not `byte / 255.0`, which differs in the last bit for some bytes
+/// `palette` as the modern look's uniform array, each channel as lavapipe's `textureLoad` reads
+/// it from the LUT: `byte * (1.0 / 255.0)`, not `byte / 255.0`, which differs in the last bit for some bytes
 /// and would move lavapipe pixels.
 fn colour_bytes(palette: &[(u8, u8, u8); 256]) -> [u8; COLOURS_BYTE_SIZE] {
     const SCALE: f32 = 1.0 / 255.0;
