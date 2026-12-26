@@ -371,6 +371,7 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
             let alone = BuildingParams {
                 masses: vec![Mass {
                     open_ground: false,
+                    blank: true,
                     ..mass.clone()
                 }],
                 ..p.clone()
@@ -1080,6 +1081,11 @@ mod tests {
             mass.blank = true;
         }
         assert!(!draws_windows(&p), "a blank mass draws none");
+        for mass in &mut p.masses {
+            mass.blank = false;
+            mass.open_ground = true;
+        }
+        assert!(!draws_windows(&p), "nor does open ground");
     }
 
     #[test]
