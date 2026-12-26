@@ -138,6 +138,18 @@ A pull request that changes rendered output attaches comparison images, and may 
 A pull request made where `gh` cannot attach files, as in a cloud session, commits them instead, as comparison sheets or clips in its issue's work folder, each cited by a journal entry there and under every limit above.
 All other captures stay in the external data root.
 
+## A rendered clip on the blog
+
+The blog may commit a short video of this project's own render of a film, where motion shows what the player does better than a still can.
+The renderer draws the game's shapes, palette and scenery from the maintainer's own copy of the demo and the community files it reads, so what the video shows is game-derived and is not relicensed by this project.
+Every such video:
+
+- is rendered by `stuntreel` from a film in the game's demo, and holds no frame captured from the original player;
+- has no sound and runs at most 15 seconds;
+- lives in `site/public/blog/`, is cited by a post, and has the command that rendered it in `site/blog/README.md`.
+
+For a clip on the blog, these limits replace the folder and length rules above; the 5 MB limit still applies.
+
 ## Third-party material and credits
 
 Quoted manual text, cited community research, and third-party tools remain under their original terms; citation does not relicense them.

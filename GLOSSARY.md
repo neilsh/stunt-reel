@@ -174,7 +174,7 @@ It is documented in [`NOTICE.md`](NOTICE.md) and is not relicensed by the projec
 _Avoid_: extracted asset, proprietary blob
 
 **Asset isolation**: The rule that retail executables and data files are never committed; the corpus is an external oracle only, and tests use synthetic fixtures.
-The game-derived constants above are the only documented exceptions.
+[`NOTICE.md`](NOTICE.md) lists the documented exceptions.
 _Avoid_: cleanroom
 
 **Open model**: A model the project made itself from no game geometry, named open so it reads as freely usable: the island's feature boxes and the prop shapes that stand in for missing game shapes, played with `stuntreel --open-models`; what one must look like is the [open-models brief](docs/open-models/README.md).
