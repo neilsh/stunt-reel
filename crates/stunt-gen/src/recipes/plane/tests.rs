@@ -1,17 +1,16 @@
 //! The plane recipe's tests: every committed plane recipe row at its real box and
 //! `(tris, placed)` budget, the shared harness over rows holding every part and mark,
-//! joints against today's builder, and marks against the faces they paint.
+//! the turning joints, and marks against the faces they paint.
 
 use super::*;
+use super::{Dome, EngineKind, Hull, Pilot, Pose, TailKind, WingPattern};
 use crate::model::Model;
 use crate::recipe::Site;
 use crate::solid::{dot, facet};
 use crate::testing::{CheckOpts, RecipeCase, RowSite, check_recipe, check_rows};
 use std::collections::HashMap;
 use stunt_core::contracts::GroundKind;
-use stunt_core::world::{
-    Dome, EngineKind, Hull, Pilot, Pose, PropClass, PropOpenModel, TailKind, open_model_shape,
-};
+use stunt_core::world::{GEAR_MIRROR_OPERAND, GEAR_OPERAND, PROPELLER_OPERAND};
 
 /// One committed row: its spec, real box, `(tris, placed)` budget and inline TOML.
 struct Row {
@@ -263,7 +262,7 @@ fn check_refuses_only_nonfinite_sizes_and_places_and_oversized_counts() {
         helmet: Ramp::Black,
     });
     if let Some(wing) = wide.wings.first_mut() {
-        wing.pattern = Some(stunt_core::world::WingPattern {
+        wing.pattern = Some(WingPattern {
             colours: [Ramp::Black, Ramp::Yellow],
             cells: [2, 2],
         });
@@ -386,68 +385,62 @@ fn every_part_row_passes_check_recipe() {
     );
 }
 
-/// Today's builder on the prop's real box, for pivot comparison.
-fn today(spec: &PlaneSpec, min: [f32; 3], max: [f32; 3]) -> Vec<(u16, [f32; 3], [f32; 3])> {
-    let prop = PropOpenModel {
-        id: 1,
-        min,
-        max,
-        class: PropClass::Plane,
-        solid: false,
-        pass_through: false,
-        hide_inside: None,
-        flat: false,
-        sprite: false,
-        plane: Some(spec.clone()),
-        mesh: None,
-        colour: None,
-        dressing: None,
-        scatter: None,
+/// Each row's turning joints, as sorted `(operand, axis)`: a propeller turns about `z`; a
+/// tricycle's legs and nose leg fold about `-x`, a taildragger's legs about `z`.
+fn expected_joints(id: u16) -> Vec<(u16, [f32; 3])> {
+    let prop = (PROPELLER_OPERAND, [0.0, 0.0, 1.0]);
+    let tricycle = [
+        (GEAR_OPERAND, [-1.0, 0.0, 0.0]),
+        (GEAR_OPERAND, [-1.0, 0.0, 0.0]),
+        (GEAR_MIRROR_OPERAND, [-1.0, 0.0, 0.0]),
+    ];
+    let taildragger = [
+        (GEAR_OPERAND, [0.0, 0.0, 1.0]),
+        (GEAR_MIRROR_OPERAND, [0.0, 0.0, 1.0]),
+    ];
+    let (props, gear): (usize, &[(u16, [f32; 3])]) = match id {
+        0x7F2C => (4, &tricycle),
+        0x7F15 => (2, &tricycle),
+        0x7F07 | 0x7F11 | 0x7F24 | 0x7F27 => (1, &tricycle),
+        0x7F25 | 0x7F2F => (2, &taildragger),
+        0x7F04..=0x7F06
+        | 0x7F13
+        | 0x7F14
+        | 0x7F18..=0x7F1B
+        | 0x7F26
+        | 0x7F2A
+        | 0x7F2D
+        | 0x7F33
+        | 0x7F36..=0x7F38 => (1, &taildragger),
+        0x7F03 | 0x7F1C | 0x7F1D | 0x7F1F | 0x7F28 | 0x7F29 | 0x7F34 => (0, &[]),
+        _ => (0, &tricycle),
     };
-    let centre = [0, 1, 2].map(|a| f32::midpoint(min[a], max[a]));
-    open_model_shape(&prop)
-        .joint_turns()
-        .map(|t| {
-            (
-                t.operand,
-                t.axis,
-                [
-                    t.pivot[0] - centre[0],
-                    t.pivot[1] - min[1],
-                    t.pivot[2] - centre[2],
-                ],
-            )
-        })
-        .collect()
+    let mut keys = vec![prop; props];
+    keys.extend_from_slice(gear);
+    sorted_keys(keys)
 }
 
-/// The rows that already fill their box as built today, whose pivots the fit does not move.
-const FILLED_TODAY: [u16; 22] = [
-    0x7F02, 0x7F09, 0x7F0A, 0x7F0B, 0x7F0C, 0x7F0D, 0x7F0F, 0x7F10, 0x7F12, 0x7F16, 0x7F17, 0x7F1E,
-    0x7F20, 0x7F21, 0x7F22, 0x7F23, 0x7F2B, 0x7F2C, 0x7F2E, 0x7F30, 0x7F32, 0x7F35,
-];
+/// `keys` ordered by operand, then axis.
+fn sorted_keys(mut keys: Vec<(u16, [f32; 3])>) -> Vec<(u16, [f32; 3])> {
+    keys.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| a.1.partial_cmp(&b.1).unwrap_or(core::cmp::Ordering::Equal))
+    });
+    keys
+}
+
+/// The sorted `(operand, axis)` of `mesh`'s joints.
+fn joint_keys(mesh: &stunt_core::world::OpenModelMesh) -> Vec<(u16, [f32; 3])> {
+    sorted_keys(mesh.joints.iter().map(|j| (j.operand, j.axis)).collect())
+}
 
 #[test]
-fn joints_match_todays_builder_for_all_52() {
+fn every_row_turns_its_propellers_and_gear_about_their_own_parts() {
     for r in rows() {
         let mesh = direct(&r.spec, r.size(), r.budget());
-        let ours: Vec<(u16, [f32; 3], [f32; 3])> = mesh
-            .joints
-            .iter()
-            .map(|j| (j.operand, j.axis, j.pivot))
-            .collect();
-        let theirs = today(&r.spec, r.min, r.max);
-        let key = |list: &[(u16, [f32; 3], [f32; 3])]| {
-            let mut keys: Vec<(u16, [f32; 3])> = list.iter().map(|(o, a, _)| (*o, *a)).collect();
-            keys.sort_by(|a, b| {
-                a.0.cmp(&b.0)
-                    .then_with(|| a.1.partial_cmp(&b.1).unwrap_or(core::cmp::Ordering::Equal))
-            });
-            keys
-        };
         assert_eq!(
-            key(&ours),
-            key(&theirs),
+            joint_keys(&mesh),
+            expected_joints(r.id),
             "{:#06X}: joint count, operands and axes",
             r.id
         );
@@ -468,33 +461,6 @@ fn joints_match_todays_builder_for_all_52() {
                 (0..3).all(|a| pivot[a] >= lo[a] - 1e-3 && pivot[a] <= hi[a] + 1e-3),
                 "{:#06X}: pivot {pivot:?} off its leg or hub {lo:?}..{hi:?}",
                 r.id
-            );
-        }
-        if !FILLED_TODAY.contains(&r.id) {
-            continue;
-        }
-        // Each of today's pivots sits within 0.05 m of a distinct one of ours.
-        let mut used = vec![false; ours.len()];
-        for (operand, axis, pivot) in &theirs {
-            let mut best: Option<(usize, f32)> = None;
-            for (i, (o, a, p)) in ours.iter().enumerate() {
-                if used[i] || o != operand || (*a).map(f32::to_bits) != (*axis).map(f32::to_bits) {
-                    continue;
-                }
-                let d = (p[0] - pivot[0]).powi(2)
-                    + (p[1] - pivot[1]).powi(2)
-                    + (p[2] - pivot[2]).powi(2);
-                if best.is_none_or(|(_, bd)| d < bd) {
-                    best = Some((i, d));
-                }
-            }
-            let (i, d) = best.unwrap_or_else(|| panic!("{:#06X}: no match for {operand:#x}", r.id));
-            used[i] = true;
-            assert!(
-                d.sqrt() <= 0.05,
-                "{:#06X}: pivot {pivot:?} is {} m from ours",
-                r.id,
-                d.sqrt()
             );
         }
     }
@@ -752,23 +718,9 @@ fn a_rider_turns_nothing() {
     let mesh = direct(&r.spec, r.size(), r.budget());
     let mut host = r.spec.clone();
     host.rider = None;
-    let theirs = today(&host, r.min, r.max);
-    let key = |list: &[(u16, [f32; 3], [f32; 3])]| {
-        let mut keys: Vec<(u16, [f32; 3])> = list.iter().map(|(o, a, _)| (*o, *a)).collect();
-        keys.sort_by(|a, b| {
-            a.0.cmp(&b.0)
-                .then_with(|| a.1.partial_cmp(&b.1).unwrap_or(core::cmp::Ordering::Equal))
-        });
-        keys
-    };
-    let ours: Vec<(u16, [f32; 3], [f32; 3])> = mesh
-        .joints
-        .iter()
-        .map(|j| (j.operand, j.axis, j.pivot))
-        .collect();
     assert_eq!(
-        key(&ours),
-        key(&theirs),
+        joint_keys(&mesh),
+        joint_keys(&direct(&host, r.size(), r.budget())),
         "0x7F35: the rider added or dropped a turning joint"
     );
 }
@@ -1026,4 +978,24 @@ fn no_cabane_strut_intersects_the_june_bug_pilots_torso_or_helmet() {
              or helmet at z {torso_lo_z}..{torso_hi_z}"
         );
     }
+}
+
+#[test]
+fn an_empty_spec_builds_nothing() {
+    let spec: PlaneSpec = toml::from_str("gear = \"none\"").expect("every other field defaults");
+    let mesh = direct(&spec, [4.0, 1.5, 6.0], 100_000);
+    assert!(mesh.triangles.is_empty(), "{}", mesh.triangles.len());
+    assert!(mesh.joints.is_empty());
+}
+
+#[test]
+fn a_zero_chord_tailplane_adds_no_geometry() {
+    let all = rows();
+    let r = row(&all, 0x7F02);
+    let mut none = r.spec.clone();
+    if let Some(tail) = none.tail.as_mut() {
+        tail.tailplane_chord = 0.0;
+    }
+    let (with, without) = counts(&r.spec, &none, r.size());
+    assert!(without < with, "{without} of {with} triangles");
 }

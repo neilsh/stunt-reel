@@ -179,7 +179,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
     layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image or, in the parity look, an actor of our own shape; in the modern look 1 + its cel's slot in `sprite_cels`
-    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits; z: nonzero for a shape drawn without fog or haze (backdrop.rs); w: bit 0: shade Gouraud faces in perspective; bits 8 to 15 are reserved for #3639
+    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits; z: nonzero for a shape drawn without fog or haze (backdrop.rs); w: bit 0: shade Gouraud faces in perspective; bits 8 to 15: 1 + an actor's shape's scale index in the parity look, 0 for none (`register_unit`)
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -732,11 +732,18 @@ fn held_prop_slide(in: VertexInput, eye: vec4<f32>, placed: vec4<f32>, slid: vec
 // bit length of the whole metres of its largest coordinate, and the vertex loaders keep half
 // of that unit's rotated words, so a unit is `2^(s - 15)` m under the default lens; a zoomed
 // lens lengthens it per axis through `floor_step` (research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane,
-// research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis).
+// research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis). `PLAYONE` keeps an
+// actor's unit no finer than its shape's own, `2^(1 - scale_index)` m, so `s` is at least
+// `16 - scale_index` for an actor that carries one (`model.cel_blend.w`,
+// research/playone-exe/scene-walk-actors.md). A world prop carries none.
 fn register_unit(origin: vec3<f32>) -> f32 {
     let largest = max(max(abs(origin.x), abs(origin.y)), abs(origin.z));
     let high = u32(min(floor(largest), 65535.0));
-    let s = 33u - countLeadingZeros(high);
+    var s = 33u - countLeadingZeros(high);
+    let scale = (model.cel_blend.w >> 8u) & 0xffu;
+    if (scale != 0u) {
+        s = max(s, 17u - min(scale, 17u));
+    }
     return exp2(f32(s) - 15.0);
 }
 

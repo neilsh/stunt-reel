@@ -1,9 +1,9 @@
 //! Builds a plane's triangle data from a `PlaneSpec` row with the `stunt-gen` `plane` recipe, for
 //! a web viewer.
 
-use stunt_core::world::{OpenModelMesh, PlaneSpec};
+use stunt_core::world::OpenModelMesh;
 use stunt_gen::Site;
-use stunt_gen::recipes::plane::Plane;
+use stunt_gen::recipes::plane::{Plane, PlaneSpec};
 
 /// The most triangles a built plane may hold, fixed so that an edited plane is not cut short.
 const BUDGET: u32 = 8_000;

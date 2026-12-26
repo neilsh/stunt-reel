@@ -42,6 +42,7 @@ def test_defaults() -> None:
     plan = parse_plan('[[probe]]\nname = "p"\nkind = "break"\nat = 0x9100\n', "one")
     assert plan.cycles == 8000
     assert plan.stop_tick is None
+    assert plan.hit_timeout == 120
     probe = plan.probes[0]
     assert (probe.hits, probe.arm, probe.cs, probe.size, probe.capture) == (
         1,
@@ -50,6 +51,14 @@ def test_defaults() -> None:
         1,
         (),
     )
+
+
+def test_hit_timeout_is_a_positive_int() -> None:
+    body = '[[probe]]\nname = "p"\nkind = "break"\nat = 1\n'
+    assert parse_plan(f"[run]\nhit_timeout = 420\n{body}", "p").hit_timeout == 420
+    for bad in ("0", '"420"', "1.5"):
+        with pytest.raises(PlanError, match="hit_timeout"):
+            parse_plan(f"[run]\nhit_timeout = {bad}\n{body}", "p")
 
 
 @pytest.mark.parametrize(

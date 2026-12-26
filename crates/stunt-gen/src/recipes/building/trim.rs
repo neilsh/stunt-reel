@@ -12,7 +12,7 @@ use crate::solid::{Solid, facing, rod, strip, taper_box, tube};
 use crate::space::{Axis, Box3, Detail, Path, Side};
 
 use super::marks::{front_decal, front_decal_or_panel};
-use super::{civic, lots, shops, smalls, works};
+use super::{blocks, civic, lots, odd, plain, shops, smalls, street, works, yards};
 
 /// What a mass draws in its box in place of walls and a roof.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,6 +57,16 @@ pub enum Trim {
     Shop(shops::Piece),
     /// A flat sheet of paving just above the box's floor, in the wall colour.
     Paving,
+    /// A plain flat-roofed block, with or without a false front at its front end.
+    Plain(plain::Piece),
+    /// A stand-in block, or a hardware-store front at its front end (#3458 batch D).
+    Block(blocks::Piece),
+    /// An odd small building or lot (#3458 batch C).
+    Odd(odd::Piece),
+    /// A street building redrawn (#3458 batch B).
+    Street(street::Piece),
+    /// A yard or scatter redrawn (#3458 batch A).
+    Yards(yards::Piece),
 }
 
 /// The glass's tubes, unlit.
@@ -140,6 +150,11 @@ fn draw(trim: Trim, p: &Placed, fine: bool) -> Model {
         Trim::Lot(piece) => lots::draw(piece, p, fine),
         Trim::Shop(piece) => shops::draw(piece, p, fine),
         Trim::Paving => paving(p),
+        Trim::Plain(piece) => plain::draw(piece, p, fine),
+        Trim::Block(piece) => blocks::draw(piece, p, fine),
+        Trim::Odd(piece) => odd::draw(piece, p, fine),
+        Trim::Street(piece) => street::draw(piece, p, fine),
+        Trim::Yards(piece) => yards::draw(piece, p, fine),
     }
 }
 

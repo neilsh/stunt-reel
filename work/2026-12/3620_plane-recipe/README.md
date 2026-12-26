@@ -2,7 +2,7 @@
 title: "The new generator can draw only 22 of the 52 planes"
 started: 2026-12-25
 issue: 3620
-outcome: ""
+outcome: "The stunt-gen plane recipe draws all 52 planes and the web toy, and the old builder is deleted (#3618)."
 ---
 
 # The new generator can draw only 22 of the 52 planes
@@ -21,7 +21,9 @@ Neil [approved the five sample planes](https://github.com/neilsh/stunt-reel/issu
 - With all 52 rows in a `stunt-gen` pack, the only pack gate that fails is `only_the_listed_kinds_name_a_sheen`, as the plan expects.
 - A wing insignia is not split by the wing's diagonals: the split broke the star up on the swept wing.
 
-## Handoff to the toy (#3622) and the old builder (#3623)
+## The toy (#3622) and the old builder (#3623)
 
-- `crates/stunt-plane-wasm` still draws with `stunt-core`'s builder, from the same `plane.toml` rows.
-- `every_plane_part_faces_outward` in `island_features.rs` still walks the old builder's shapes; #3623 removes them.
+- The web plane toy draws with the recipe.
+- `open_model_plane` is deleted.
+  The plane descriptions are in [`crates/stunt-gen/src/recipes/plane/`](../../../crates/stunt-gen/src/recipes/plane/), and the paint shading the other stunt-core models use is in `world/open_model_paint.rs`.
+- Every actor shape of the default order hashes the same before and after the removal, so no picture changed.

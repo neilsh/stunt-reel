@@ -22,6 +22,11 @@ seed = 522
 params = { kind = "warehouse", front = "n", style = "industrial" }
 
 [[recipe]]
+id = 0x0260                    # gabled bull bar, bull's head on the ridge at its door end (#3458 batch B)
+recipe = "building"
+params = { kind = "bull_bar", front = "s" }
+
+[[recipe]]
 id = 0x0262                    # round-roofed barn (#2522)
 recipe = "building"
 seed = 168
@@ -76,6 +81,11 @@ seed = 726
 params = { kind = "industrial_block", front = "s" }
 
 [[recipe]]
+id = 0x034F                    # hall behind a wall beside a water basin with two jetties (#3458 batch C)
+recipe = "building"
+params = { kind = "basin_hall", front = "n" }
+
+[[recipe]]
 id = 0x0357                    # house
 recipe = "building"
 params = { kind = "house" }
@@ -97,6 +107,12 @@ id = 0x035A                    # pharmacy (#2819)
 recipe = "building"
 seed = 858
 params = { kind = "pharmacy", front = "n" }
+
+[[recipe]]
+id = 0x036F                    # far cluster of small coloured blocks and sheds (#3458 batch A)
+recipe = "building"
+seed = 0x036F
+params = { kind = "scattered_blocks", front = "s" }
 
 [[recipe]]
 id = 0x0372                    # house on a lawn (#2520)
@@ -152,6 +168,18 @@ seed = 1
 params = { kind = "turret" }
 
 [[recipe]]
+id = 0x03E1                    # a scatter of about eight small gabled cottages on open ground (#3458 batch A)
+recipe = "building"
+seed = 0x03E1
+params = { kind = "cottage_scatter", front = "s" }
+
+[[recipe]]
+id = 0x03E2                    # far stand-in for 0x03E1: thin low slivers (#3458 batch A)
+recipe = "building"
+seed = 0x03E1
+params = { kind = "cottage_scatter", front = "s" }
+
+[[recipe]]
 id = 0x03F0                    # castle (kind-based, #2565)
 recipe = "building"
 seed = 1008
@@ -186,6 +214,18 @@ id = 0x03FA                    # cottages, copy of 0x03F9 (#3108)
 recipe = "building"
 seed = 1017
 params = { kind = "cottages", style = "victorian" }
+
+[[recipe]]
+id = 0x03FB                    # farm-like complex: road strip, gabled sheds, open yard (#3458 batch A)
+recipe = "building"
+seed = 0x03FB
+params = { kind = "farm_complex", front = "s" }
+
+[[recipe]]
+id = 0x03FC                    # far stand-in for 0x03FB: flat low footprints (#3458 batch A)
+recipe = "building"
+seed = 0x03FB
+params = { kind = "farm_complex", front = "s" }
 
 [[recipe]]
 id = 0x03FD                    # stilt huts (kind-based, #2565)
@@ -285,9 +325,20 @@ seed = 8
 params = { kind = "arcade_hall", front = "n" }
 
 [[recipe]]
+id = 0x05A0                    # far stand-in: three flat-roofed blocks with thin red masts (#3458 batch A)
+recipe = "building"
+seed = 0x05A0
+params = { kind = "mast_compound", front = "s" }
+
+[[recipe]]
 id = 0x05A2                    # warehouse
 recipe = "building"
 params = { kind = "warehouse" }
+
+[[recipe]]
+id = 0x05A3                    # far stand-in block, reddish brown (#3458 batch D)
+recipe = "building"
+params = { kind = "plain_block", front = "s", features = ["red_brown"] }
 
 [[recipe]]
 id = 0x05A6                    # far twin of 0x059F (#2522)
@@ -306,6 +357,11 @@ id = 0x05AB                    # far twin of 0x05AA (#2522)
 recipe = "building"
 seed = 15
 params = { kind = "station", front = "s" }
+
+[[recipe]]
+id = 0x05BF                    # long lodge, stepped hips and a railed veranda (#3458 batch B)
+recipe = "building"
+params = { kind = "long_lodge", front = "s" }
 
 [[recipe]]
 id = 0x05C4                    # hangar, copy of 0x05C5 (#3108)
@@ -710,6 +766,30 @@ seed = 1637
 params = { kind = "lodge" }
 
 [[recipe]]
+id = 0x0670                    # pale church, corner tower with octagonal copper-green spire, on a lawn (#3458)
+recipe = "building"
+seed = 97
+params = { kind = "church", front = "s", features = ["corner_spire", "lawn"] }
+
+[[recipe]]
+id = 0x0671                    # far version of 0x0670 (#3458)
+recipe = "building"
+seed = 97
+params = { kind = "church", front = "s", features = ["corner_spire", "lawn"] }
+
+[[recipe]]
+id = 0x0672                    # red-brick firehouse, three engine bays, short cupola, on paved apron and grass (#3458)
+recipe = "building"
+seed = 1
+params = { kind = "firehouse", front = "w", features = ["engine_bays", "lawn", "plaza"] }
+
+[[recipe]]
+id = 0x0673                    # far version of 0x0672 (#3458)
+recipe = "building"
+seed = 1
+params = { kind = "firehouse", front = "w", features = ["engine_bays", "lawn", "plaza"] }
+
+[[recipe]]
 id = 0x0674                    # ridge tent with an open flap (#3059)
 recipe = "building"
 params = { kind = "tent", front = "n" }
@@ -979,6 +1059,12 @@ seed = 1678
 params = { kind = "barn", features = ["lawn"] }
 
 [[recipe]]
+id = 0x06A4                    # house in a hedged yard (#3458)
+recipe = "building"
+seed = 0x06A4
+params = { kind = "house", features = ["fenced"] }
+
+[[recipe]]
 id = 0x06A5                    # house on a lawn
 recipe = "building"
 params = { kind = "house", features = ["lawn"] }
@@ -988,6 +1074,12 @@ id = 0x06A6                    # far version of 0x06A5
 recipe = "building"
 seed = 1701
 params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06A7                    # far stand-in for 0x06A4 (#3458)
+recipe = "building"
+seed = 0x06A4
+params = { kind = "house", features = ["fenced"] }
 
 [[recipe]]
 id = 0x06A8                    # house on a lawn (C2)
@@ -1222,6 +1314,18 @@ seed = 1765
 params = { kind = "big_box", front = "n" }
 
 [[recipe]]
+id = 0x06E7                    # small shops on a paved lot, sage shop and yellow kiosk (#3458 batch B)
+recipe = "building"
+seed = 0x06E7
+params = { kind = "paved_shops", front = "s" }
+
+[[recipe]]
+id = 0x06E8                    # far stand-in for 0x06E7 (#3458 batch B)
+recipe = "building"
+seed = 0x06E7
+params = { kind = "paved_shops", front = "s" }
+
+[[recipe]]
 id = 0x06E9                    # block of joined shops, near (#3108)
 recipe = "building"
 params = { kind = "city_block", front = "s" }
@@ -1364,6 +1468,11 @@ recipe = "building"
 params = { kind = "low_block", style = "modern" }
 
 [[recipe]]
+id = 0x072A                    # long low pavilion, dark band and roof box (#3458 batch B)
+recipe = "building"
+params = { kind = "pavilion_block", front = "s" }
+
+[[recipe]]
 id = 0x072C                    # tower with an annex (#2521)
 recipe = "building"
 seed = 4
@@ -1374,6 +1483,11 @@ id = 0x0736                    # theatre (kind-based sample, #2559)
 recipe = "building"
 seed = 1846
 params = { kind = "theatre", front = "s", style = "modern", features = ["chequer_roof"] }
+
+[[recipe]]
+id = 0x0737                    # very long low strip block, pitched in two sections (#3458 batch B)
+recipe = "building"
+params = { kind = "strip_block", front = "s" }
 
 [[recipe]]
 id = 0x0745                    # gabled hangar with blue-grey walls and blue door leaves (#2522)
@@ -1398,6 +1512,21 @@ id = 0x075B                    # kiosk: red-and-white counter ring under a red g
 recipe = "building"
 seed = 1883
 params = { kind = "kiosk" }
+
+[[recipe]]
+id = 0x3F26                    # plain stand-in block, olive-brown (#3458 batch D)
+recipe = "building"
+params = { kind = "plain_block", front = "s" }
+
+[[recipe]]
+id = 0x3F34                    # phone booth: framed glass, header band, stepped cap (#3458 batch C)
+recipe = "building"
+params = { kind = "phone_booth", front = "n" }
+
+[[recipe]]
+id = 0x3F35                    # portable toilet: blue tapered cabin, pale roof, vent pipe (#3458 batch C)
+recipe = "building"
+params = { kind = "portable_toilet", front = "n" }
 
 [[recipe]]
 id = 0x4002                    # wide shallow hangar (#2522)
@@ -1484,6 +1613,16 @@ params = { kind = "open_shed", front = "n" }
 id = 0x4026                    # domed hall (landmark, #2334)
 recipe = "building"
 params = { kind = "domed_hall" }
+
+[[recipe]]
+id = 0x402A                    # drive-in cinema lot: screen, fenced field, speaker posts, ticket booth (#3458 batch C)
+recipe = "building"
+params = { kind = "drive_in", front = "n" }
+
+[[recipe]]
+id = 0x402B                    # small drug store: grey shop, red blade sign (#3458)
+recipe = "building"
+params = { kind = "corner_shop", front = "n" }
 
 [[recipe]]
 id = 0x402F                    # barn with a lower shed at one end (#2522)
@@ -1613,6 +1752,11 @@ seed = 16472
 params = { kind = "theatre", front = "n", style = "art_deco", features = ["twin_towers", "mast"] }
 
 [[recipe]]
+id = 0x405A                    # parking gate: booth with car pictogram, striped barrier arm (#3458 batch C)
+recipe = "building"
+params = { kind = "park_gate", front = "n" }
+
+[[recipe]]
 id = 0x405D                    # police station (kind-based, #2565)
 recipe = "building"
 seed = 16477
@@ -1706,9 +1850,19 @@ seed = 2
 params = { kind = "bank", front = "n" }
 
 [[recipe]]
+id = 0x4094                    # plain block with a pub front end wall (#3458)
+recipe = "building"
+params = { kind = "plain_block", front = "s", features = ["end_wall"] }
+
+[[recipe]]
 id = 0x4095                    # salon (#3084)
 recipe = "building"
 params = { kind = "salon", front = "n" }
+
+[[recipe]]
+id = 0x4096                    # hardware store: block with a shop-front end wall (#3458 batch D)
+recipe = "building"
+params = { kind = "plain_block", front = "s", features = ["hardware"] }
 
 [[recipe]]
 id = 0x4097                    # laundromat: dark box with round machine doors (#2941)

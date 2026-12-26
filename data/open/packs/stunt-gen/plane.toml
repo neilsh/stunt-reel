@@ -4,7 +4,7 @@
 # centreline; y up; z tail 0 to nose 1), and parts hang off one another: the canopy, wings and
 # tail sit on the fuselage (`along` its length, `mount` in its half-heights), each engine on the
 # nose, the fuselage or a wing. The recipe shrinks or grows the plane to fill its box.
-# No game geometry. Types and units: stunt-core world/open_model_plane/spec.rs. Markings (#1962, #1961) follow public photographs of the real aircraft:
+# No game geometry. Types and units: stunt-gen recipes/plane/spec.rs. Markings (#1962, #1961) follow public photographs of the real aircraft:
 # national insignia, fin flash, airline cheatlines, anti-glare panels and panel lines; no game art.
 # Codes are invented in each aircraft's real style (squadron letters, buzz numbers, registrations),
 # never a real airframe's serial, and all start with the made-up nationality mark `Q-` (#2027):

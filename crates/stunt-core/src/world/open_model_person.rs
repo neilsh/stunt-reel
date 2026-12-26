@@ -7,7 +7,7 @@
 
 use super::open_model::OpenModelMesh;
 use super::open_model_gen::{cuboid, hexahedron};
-use super::open_model_plane::Paint;
+use super::open_model_paint::Paint;
 
 /// The poses a `person:<pose>:<colour>` row may name.
 pub const PERSON_POSES: &[&str] = &[

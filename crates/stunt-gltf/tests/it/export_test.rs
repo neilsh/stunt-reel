@@ -1691,7 +1691,6 @@ fn decalled_prop() -> PropOpenModel {
         hide_inside: None,
         flat: false,
         sprite: false,
-        plane: None,
         mesh: Some(OpenModelMesh {
             triangles: [square(1.0, 10), square(0.5, 20)].concat(),
             decals: 2,
