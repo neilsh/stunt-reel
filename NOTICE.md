@@ -43,7 +43,6 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
 - `MODE_13H_PALETTE` (768 bytes: 256 RGB triples), the Stunt Island master palette (240 scene entries + 16 UI entries).
   It was transcribed from the community `SODParse/pal.h` in the Stunt Island Central archive and re-encoded as 6-bit DAC levels shifted left by two.
   It is committed in two places, kept identical so the Rust table cannot drift from its pin: `crates/stunt-core/src/contracts/palette/mod.rs` and the test pin `tests/fixtures/mode13h_palette.json`.
-  The web plane toy (`crates/stunt-plane-wasm`, #1891) compiles this table into the WebAssembly the project site serves at `toys/plane/`, so a previewed plane takes its palette colours from it.
 - `SOD_SCALE_TABLE` (18 floating-point entries), the scale table from the community `SODParse/SOD.H` (Dave Palmowski), matching the historical `DECODE.C` implementation.
   It is committed once, in `crates/stunt-core/src/sod/vm.rs`.
 - `data/open/features.toml`, `data/open/props/*.toml`, `data/open/prop_assets.toml`, `data/open/packs/*.toml` and `data/open/packs/*/*.toml`, the clean-room open-model island, actor boxes (#1846) and the pack model a shape draws as (#1851, ADR 0069).
