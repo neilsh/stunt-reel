@@ -536,8 +536,13 @@ impl CameraController {
         let high = largest as u16;
         // A u16 has at most 16 leading zeros, so this is 1..=17.
         let s = 17 - high.leading_zeros();
-        // The unit is no finer than the shape's own (`0x1B15..0x1B21`).
-        let s = s.max(16u32.saturating_sub(u32::from(tape.scale_index)));
+        // The unit is no finer than the shape's own (`0x1B15..0x1B21`). A shape with no `.SOD`
+        // header carries scale index 0, which names no unit, as in the vertex shader.
+        let s = if tape.scale_index == 0 {
+            s
+        } else {
+            s.max(16u32.saturating_sub(u32::from(tape.scale_index)))
+        };
         let shift = u32::from(tape.scale_index)
             .checked_add(s)?
             .checked_sub(16)?;

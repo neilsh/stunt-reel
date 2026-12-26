@@ -11,12 +11,14 @@
   No reference film lost 0.002 SSIM: `intro` moved most downward, by 0.00017, and `balloon` most upward, by 0.0004.
   All seven community films rose in mean SSIM, `twars2-b` from 0.9422 to 0.9495.
   Single pages fall too: 212 `twars2-b` pages lose over 0.01 SSIM.
-  On tick 892 a black seam of a few pixels opens between ground sheets; ticks 3895 and 13839, from two other runs of those pages, look alike before and after, and the rest were not looked at.
+  On ticks 892, 1717 and 2718 a black seam one row high and about 39 pixels long opens between ground sheets.
+  Ticks 3895 (SSIM 0.952 to 0.928) and 13839 (0.985 to 0.974), from two other runs of those pages, look close by eye; the rest were not looked at.
 - **Verdict**: adopted, because the unit is `PLAYONE`'s own and no reference film reaches the 0.002 margin.
-  The pages that got worse are the cost of expected floors and are left to [#3662](https://github.com/neilsh/stunt-reel/issues/3662).
+  The pages that got worse are left to [#3662](https://github.com/neilsh/stunt-reel/issues/3662).
   Each picture is the capture, `main`, then the change:
   `twars2-b` [tick 6667](images/twars2-b-6667-register-unit.png) and [tick 892](images/twars2-b-892-register-unit.png),
   `egalloc5` [tick 7911](images/egalloc-egalloc5-7911-register-unit.png) and [tick 7228](images/egalloc-egalloc5-7228-register-unit.png).
+  That expected floors cause them is a guess.
 - **Lives in**: [`scene-walk-actors.md` § 7](../../../research/playone-exe/scene-walk-actors.md#7-the-unit-a-close-actor-is-drawn-in).
 
 ## 2026-12-26: The unit and the tie order, live

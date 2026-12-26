@@ -1,5 +1,5 @@
 # #3639: the registers, origin and draw matrix PLAYONE leaves after drawing each actor.
-# For egalloc's EGALLOC5.FLM: the film takes about 146 s to reach the armed tick.
+# Addresses are for Patch #3 on DOSBox-X 2026.10.01, egalloc's EGALLOC5.FLM: the film takes about 146 s to reach the armed tick.
 [run]
 stop_tick = 7345
 hit_timeout = 420

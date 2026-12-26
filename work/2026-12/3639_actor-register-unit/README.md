@@ -2,7 +2,7 @@
 title: "Two actor paint-order faults remain in community films (twars2-b, egalloc5)"
 started: 2026-12-26
 issue: 3639
-outcome: "Close actors are floored in their shape's register unit: twars2-b fixed, egalloc5 explained and partly fixed."
+outcome: "Close actors are floored in their shape's register unit: twars2-b's recorded fault fixed, egalloc5 explained and partly fixed."
 ---
 
 # Two actor paint-order faults remain in community films (twars2-b, egalloc5)

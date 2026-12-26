@@ -155,20 +155,24 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
 ## 7. The Unit a Close Actor Is Drawn In
 
 A negative gap (§ 1) means the distance would give a finer register unit than the shape's own, `2^(1 − scale_index)` m, and `PLAYONE` keeps the shape's (`[Established]`, static, for `0x1B15..0x1B21`).
-That is an actor nearer than 1,024 m at `scale_index` 4, or 512 m at 5.
-The renderer floors an actor's vertices and takes its facing verdicts in that unit; world props still use the distance's.
+That is an actor whose largest coordinate from the eye is under 1,024 m at `scale_index` 4, or 512 m at 5.
+In the parity look the renderer floors the vertices of an actor of a game shape, and takes its facing verdicts, in that unit.
+`PLAYONE` queues a world object through the same `0x1B0C` (§ 2); the renderer leaves world props on the distance's unit, a known departure ([#3662](https://github.com/neilsh/stunt-reel/issues/3662)).
 
 `[Bounded Observation]`, `egalloc`'s `EGALLOC5.FLM`, DOSBox-X, Patch #3, plan `actor-registers`, film ticks 7290 to 7343, the two copies of the tunnel `0x7E14` (scale index 5) at slots 7 and 8, 18 draws:
 
-* `PLAYONE` draws slot 7, then slot 8, as the renderer does: of two entries at one depth, the one met later in the list is drawn afterwards (§ 2).
-* Their origin words are in 1/16 m, the shape's own unit.
+* The two copies' draw matrices are turned opposite ways and come in the same order on every page.
+* Their origin words are (10, 11, 11) in 1/16 m, the shape's own unit.
+* The order is slot 7, then slot 8, as the renderer's is: of two entries at one depth, the one met later in the list is drawn afterwards (§ 2).
+  The run that planned #3639 [reported](https://github.com/neilsh/stunt-reel/issues/3639) the slots; the plan captures none.
 * A replay of the shape's vector program from those words gives all 169 registers and all 184 facing flags ([replayed on the issue](https://github.com/neilsh/stunt-reel/issues/3639); the replay script was not kept).
 
 The two faults [#3639](https://github.com/neilsh/stunt-reel/issues/3639) recorded were this unit, not paint order.
 `twars2-b`'s ground sheet `0x5F7B` (scale index 4, unit 12.5 cm, the eye about 20 cm above it; `[Supported Inference]`, read from the code, not traced) ended 8 to 10 rows from the capture's far edge; in its unit the 43 pages of the fault go from 0.9424 to 0.9682 of equal palette indices, none worse.
 `egalloc5`'s tunnel is only partly fixed: ticks 7150 to 7920 go from 0.8377 to 0.8560, 47 pages up and 23 down by more than 0.001.
 The renderer moves vertices by their expected floors, where `PLAYONE` floors each and clips in whole numbers, so rounding still decides which wall shows on some pages ([#3662](https://github.com/neilsh/stunt-reel/issues/3662)).
-The coarser unit also opens a black seam of a few pixels between ground sheets on some `twars2-b` pages (tick 892).
+Pages outside the faults move both ways: every community film measured rose in mean SSIM, but 212 of `twars2-b`'s 1,312 scored pages lose over 0.01.
+On ticks 892, 1717 and 2718 a black seam one row high and about 39 pixels long opens between ground sheets; expected floors moving neighbouring sheets apart is a guess, not diagnosed.
 _Source: [close actors drawn in their shape's unit](../../work/2026-12/3639_actor-register-unit/journal.md#2026-12-26-close-actors-drawn-in-their-shapes-unit)._
 
 ## Ruled out
@@ -188,4 +192,4 @@ _Source: [close actors drawn in their shape's unit](../../work/2026-12/3639_acto
   Under the film's camera the parity look paints actors over each other, and places `OP_ANIMATE` sprites among them, in the walk's order ([ADR 0081](../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md), [`world/actor_walk.rs`](../../crates/stunt-core/src/world/actor_walk.rs)); 3D actors stay depth-tested against props.
   The port models no bucket (§ 3) and draws shadows before every actor.
 * **Live check.**
-  § 7 confirms one tie's draw order; no breakpoint has confirmed a pending list, a split or a bucket push at run time.
+  § 7 sees one tie drawn in a steady order; no breakpoint has confirmed a pending list, a split or a bucket push at run time.
