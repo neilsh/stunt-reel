@@ -1694,16 +1694,17 @@ fn an_origin_names_the_winning_row_and_its_line() {
         prop(0x0203, ""),
         prop(0x0204, ""),
         prop(0x0205, ""),
-        prop(0x0206, "plane = \"jet\""),
+        prop(0x0206, ""),
         prop(0x0207, ""),
     ]
     .concat();
     let planes = std::fs::read_to_string(
-        crate::test_support::workspace_root().join("data/open/planes.toml"),
+        crate::test_support::workspace_root().join("data/open/packs/stunt-gen/plane.toml"),
     )
     .expect("planes");
-    let first = planes.split("[[plane]]").nth(1).expect("a plane row");
-    let planes = format!("# ours\n\n[[plane]]{}", first.replace("0x7F02", "0x0206"));
+    let first = planes.split("[[recipe]]").nth(1).expect("a plane row");
+    let first = first.split("\n[[recipe]]").next().expect("a plane row");
+    let plane_row = format!("# ours\n\n[[recipe]]{}", first.replace("0x7F02", "0x0206"));
     let a = format!(
         "[[asset]]\nids = [0x0202, 0x0203]\nmodels = [\"{car}\"]\n\n\
          [[asset]]\nid = 0x0205\nmodels = [\"composite:pair\"]\n\n\
@@ -1718,7 +1719,7 @@ fn an_origin_names_the_winning_row_and_its_line() {
                 "[coast]\ncentre = [0, 0]\nradius = 10\n",
             ),
             ("open/props.toml", &props),
-            ("open/planes.toml", &planes),
+            ("open/packs/r/plane.toml", &plane_row),
             ("open/packs/a.toml", &a),
             ("open/packs/b.toml", &b),
             (
@@ -1784,12 +1785,7 @@ fn an_origin_names_the_winning_row_and_its_line() {
         ),
         (
             0x0206,
-            origin(
-                "generated",
-                at("props.toml", 26),
-                Some(at("planes.toml", 3)),
-                "plane",
-            ),
+            origin("r", at("packs/r/plane.toml", 3), None, "recipe plane"),
         ),
         (
             0x0207,

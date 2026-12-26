@@ -3,8 +3,8 @@
 //! face by face so their edges read, the rest smooth.
 
 use stunt_core::world::{
-    Fuselage, Hull, PROPELLER_OPERAND, Panel, Placed, PlacedEngine, PlacedTail, PlacedWing, Ramp,
-    Ring, TailKind, wing_panels,
+    Fuselage, Hull, PROPELLER_OPERAND, Panel, Pilot, Placed, PlacedEngine, PlacedTail, PlacedWing,
+    Pose, Ramp, Ring, TailKind, wing_panels,
 };
 
 use crate::model::{Look, Model};
@@ -313,6 +313,22 @@ pub(super) fn tail_models(placed: &Placed, b: Box3) -> Vec<Model> {
     models
 }
 
+/// The `z` of a cabane station at `z` under `wing`: a station through a seated pilot's
+/// torso below that wing moves forward to just ahead of the torso (the torso and helmet
+/// reach `0.07` of a body length ahead of the hips, and the strut is `0.005` thick in
+/// `z`), never past the wing's leading edge at `wing.z`.
+fn cabane_z(pilot: Option<Pilot>, wing: &PlacedWing, z: f32) -> f32 {
+    let Some(pilot) = pilot.filter(|p| p.pose == Pose::Seated && p.at[1] < wing.y) else {
+        return z;
+    };
+    let front = pilot.at[2] + 0.07 * pilot.size;
+    let half_torso = 0.07 * pilot.size;
+    if z < pilot.at[2] - half_torso - 0.005 || z > front + 0.005 {
+        return z;
+    }
+    (front + 0.005 + 0.001).min(wing.z)
+}
+
 /// A pair of struts between each adjacent pair of stacked wings, as today, plus cabane
 /// struts from the fuselage to any wing it clears when the plane carries struts.
 #[must_use]
@@ -353,7 +369,7 @@ pub(super) fn struts_model(placed: &Placed, b: Box3) -> Model {
             for side in [-1.0f32, 1.0] {
                 let x = 0.5 + side * x_offset;
                 for share in [0.25f32, 0.75] {
-                    let z = wing.z - share * wing.chord[0];
+                    let z = cabane_z(placed.pilot, wing, wing.z - share * wing.chord[0]);
                     m.push(box_model(
                         b,
                         [x - 0.005, f.y, z - 0.005],

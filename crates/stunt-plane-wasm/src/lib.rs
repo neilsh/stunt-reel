@@ -73,7 +73,7 @@ pub fn build_plane(
     Ok(PlaneGeometry { mesh })
 }
 
-/// Every committed `planes.toml` row with its `props/planes.toml` box, as JSON
+/// Every committed plane recipe row with its `props/planes.toml` box, as JSON
 /// (`[{id, aircraft, min, max, spec}]`).
 ///
 /// # Errors
@@ -83,7 +83,7 @@ pub fn committed_planes() -> Result<String, JsError> {
     catalog::committed_planes_json().map_err(|e| JsError::new(&e))
 }
 
-/// The plane row `row` (as [`build_plane`] reads it) written as one `planes.toml` entry.
+/// The plane row `row` (as [`build_plane`] reads it) written as one `[[recipe]]` entry.
 ///
 /// # Errors
 /// Returns an error when the row does not parse.

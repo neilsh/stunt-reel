@@ -3,6 +3,7 @@
 import re
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -81,10 +82,17 @@ def test_every_person_row_names_a_known_person_generator() -> None:
     assert not wrong, "person row naming an unknown person generator:\n" + "\n".join(wrong)
 
 
+def _plane_params() -> dict[int, dict[str, Any]]:
+    rows = tomllib.loads((OPEN / "packs" / "stunt-gen" / "plane.toml").read_text(encoding="utf-8"))[
+        "recipe"
+    ]
+    return {row["id"]: row["params"] for row in rows}
+
+
 def test_every_plane_row_has_its_box_in_the_planes_file() -> None:
-    planes = tomllib.loads((OPEN / "planes.toml").read_text(encoding="utf-8"))["plane"]
+    planes = _plane_params()
     boxes = tomllib.loads((OPEN / "props" / "planes.toml").read_text(encoding="utf-8"))["prop"]
-    assert {p["id"] for p in planes} <= {b["id"] for b in boxes}
+    assert set(planes) <= {b["id"] for b in boxes}
 
 
 @pytest.mark.parametrize(
@@ -105,8 +113,7 @@ def test_every_plane_row_has_its_box_in_the_planes_file() -> None:
 def test_a_plane_has_its_aircrafts_wings_fins_and_engines(
     plane_id: int, wings: int, tail: str, engines: list[str]
 ) -> None:
-    planes = tomllib.loads((OPEN / "planes.toml").read_text(encoding="utf-8"))["plane"]
-    plane = next(p for p in planes if p["id"] == plane_id)
+    plane = _plane_params()[plane_id]
     drawn = [e["kind"] for e in plane.get("engines", []) for _ in range(1 + e.get("mirror", False))]
     assert (len(plane["wings"]), plane["tail"]["kind"], drawn) == (wings, tail, engines)
 

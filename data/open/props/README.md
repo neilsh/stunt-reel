@@ -145,7 +145,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 | `min`, `max` | the shape's `shapes.csv` box, raised by its `lift`, a zero-thickness axis widened by 0.05 m each side | The box, in [I1] metres; both or neither, set only to override `shapes.csv`. A row with the `plane` key and a shape with no `shapes.csv` box must set them. |
 | `class` | `"other"` | `plane`, `car`, `train`, `boat`, `building`, `ramp`, `person`, `tile` or `other`: the fallback colour of its box, flat quad or sprite. |
 | `solid`, `pass_through`, `flat`, `sprite` | `false` | The collision and drawing flags. |
-| `plane` | none | `"prop"` or `"jet"`: a clean-room plane model (issue #1850), dressed by `planes.toml`. "prop" is a shape whose walk turns a part by ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`). |
+| `plane` | none | `"prop"` or `"jet"`: a clean-room plane preset model (issue #1850) for a row with no `plane` recipe row. The 52 plane rows instead draw from `data/open/packs/stunt-gen/plane.toml` and set no `plane` key. "prop" is a shape whose walk turns a part by ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`). |
 | `generator` | none | A named procedural mesh from stunt-core's `open_model_gen` (issue #1863). |
 | `yaw` | 0 | Quarter turns about `+y` for the generator's mesh; needs a `generator`. |
 | `hide_inside` | none | `{ min, max }`, a box in the shape's own metres: an actor's body is not drawn, nor casts a sun shadow, while the eye that draws is in it; its flat shadow stays. For a shape whose own parts would fill a film's view from inside (issue #3175); keep the box small, since a free camera sees the prop vanish in it. Only an open model takes it. |
@@ -159,7 +159,8 @@ Each file opens with `group = "<file stem>"` and holds its rows in ascending id 
 A row with no `generator` whose id has a `stunt-gen` recipe row is exempt: it stays in the file it is in.
 For the other rows, in order:
 
-1. A row with `plane` goes in `planes.toml` here, the boxes `data/open/planes.toml` dresses.
+1. A row with `plane` and no `plane` recipe row goes in `planes.toml` here.
+A row whose id has a `plane` recipe row stays here for its box, which that row dresses.
 2. A shape with a `shapes.csv` category goes by it: `flat piece` to `ground-fill` (the recipe rows already in `ground-roads` stay, being exempt); `hill` to `hills` (a tunnel generator to `structures`); `tree` to `nature`; `town block` and `building` lots to `buildings-lots`; other `building` to `buildings`; bridges, fences, walls, tunnels, towers and masts, water and docks, signs and small props, and stadiums to `structures`.
 3. Any other row goes by class and generator: `boat` to `vehicles-water`; helicopters, balloons, the paraglider and class `plane` to `vehicles-air`; the MILITARY catalog to `vehicles-military`; `train` to `vehicles-rail`; `car` to `vehicles-road`; `hill:` generators to `hills` and `tunnel:` and `stadium:` generators to `structures`; class `building` to `buildings`; `letter:` generators to `actors-letters`; `building:`, `dock:`, `flat:` and `scenery:` generators to `actors-building`, `actors-dock`, `actors-flat` and `actors-scenery`; the rest to `actors`.
 

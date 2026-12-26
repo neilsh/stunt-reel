@@ -1321,6 +1321,7 @@ mod tests {
     /// A spec with every optional part absent.
     fn empty_spec() -> PlaneSpec {
         PlaneSpec {
+            aircraft: String::new(),
             fuselage: None,
             canopy: None,
             dome: None,
