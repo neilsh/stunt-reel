@@ -55,6 +55,7 @@ mod plane;
 mod renderer;
 mod scene_renderer;
 mod shape_override;
+mod sky;
 mod sphere;
 mod sprite;
 mod swap_world;

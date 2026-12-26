@@ -2156,10 +2156,8 @@ impl SceneRenderer {
         palette: &PaletteLut,
         edge_instances: u32,
     ) {
-        rpass.set_pipeline(&pipelines.sky_pipeline);
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
         rpass.set_bind_group(1, &palette.bind_group, &[]);
-        rpass.draw(0..3, 0..1);
         rpass.set_bind_group(3, &pipelines.no_gouraud, &[]);
 
         // The world's flat ground first, each slice over what is there, then its outline:
@@ -2188,8 +2186,12 @@ impl SceneRenderer {
             self.paint_ground(rpass, pipelines, draw, slices, edge_instances);
         }
 
+        // The sky, only where the ground left the depth clear, so it is not shaded under it. It
+        // must precede every draw that writes no depth, or it would paint over that draw.
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
         rpass.set_bind_group(1, &palette.bind_group, &[]);
+        rpass.set_pipeline(&pipelines.sky_pipeline);
+        rpass.draw(0..3, 0..1);
         // The modern look draws its unplaced sprites last, blended (`Self::draw_modern_sprites`).
         let modern_sprites = self.atlas.as_ref().zip(pipelines.sprites.as_ref());
         for decal_pass in [false, true] {

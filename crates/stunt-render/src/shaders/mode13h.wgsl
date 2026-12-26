@@ -1794,7 +1794,8 @@ fn vs_sky(@builtin(vertex_index) vertex_index: u32) -> SkyVertexOutput {
         vec2<f32>(-1.0, 3.0),
     );
     var out: SkyVertexOutput;
-    out.clip_position = vec4<f32>(positions[vertex_index], 1.0, 1.0);
+    // Depth 0 is the far plane and the cleared value, which the sky's `Equal` test keeps.
+    out.clip_position = vec4<f32>(positions[vertex_index], 0.0, 1.0);
     out.ndc = positions[vertex_index];
     return out;
 }
