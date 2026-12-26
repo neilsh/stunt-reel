@@ -64,7 +64,8 @@ pub(crate) struct ModelUniform {
     /// The modern look's cel cross-fade ([`stunt_core::scene::CelBlend`]): the first word is
     /// 1 + the neighbouring cel's slot in the sprite atlas (0 for no fade), the second the
     /// neighbour's weight as `f32` bits; the third is nonzero for a shape the modern look draws
-    /// without fog or haze ([`Self::airless`]); the last is 0.
+    /// without fog or haze ([`Self::airless`]); bit 0 of the last shades Gouraud faces in perspective
+    /// ([`Self::perspective_shade`]).
     pub(crate) cel_blend: [u32; 4],
 }
 
@@ -121,6 +122,14 @@ impl ModelUniform {
     #[must_use]
     pub(crate) fn airless(mut self) -> Self {
         self.cel_blend[2] = 1;
+        self
+    }
+
+    /// This uniform shading its Gouraud faces in perspective in the viewer looks, for a shape of
+    /// ours: screen-linear shading leaves its corners' range on a face reaching behind the eye.
+    #[must_use]
+    pub(crate) fn perspective_shade(mut self) -> Self {
+        self.cel_blend[3] |= 1;
         self
     }
 

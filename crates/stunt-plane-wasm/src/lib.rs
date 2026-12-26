@@ -1,4 +1,4 @@
-//! WebAssembly bindings for the plane open model builder.
+//! WebAssembly bindings for the `plane` recipe of `stunt-gen`.
 
 // Checked vertex range arithmetic only.
 #![warn(clippy::arithmetic_side_effects)]
@@ -25,13 +25,13 @@ impl PlaneGeometry {
         self.mesh.positions.clone()
     }
 
-    /// The unit vertex normals, three floats each; empty for a flat mesh.
+    /// The unit vertex normals, three floats each.
     #[must_use]
     pub fn normals(&self) -> Vec<f32> {
         self.mesh.normals.clone()
     }
 
-    /// The palette RGB colours, three bytes per vertex.
+    /// The sRGB colours, three bytes per vertex.
     #[must_use]
     pub fn colors(&self) -> Vec<u8> {
         self.mesh.colors.clone()
@@ -54,7 +54,7 @@ impl PlaneGeometry {
 ///
 /// # Errors
 /// Returns an error when `min` or `max` is not three floats, when the row does not parse, or
-/// when the box or row is not a valid plane spec.
+/// when the box is not valid or the recipe refuses the row.
 #[wasm_bindgen]
 pub fn build_plane(
     row: &str,

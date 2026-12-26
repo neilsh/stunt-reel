@@ -50,6 +50,9 @@ pub enum Scene {
     ShoreIslet,
     /// Open sea over a slanting coast with a spit.
     ShoreSpit,
+    /// A grass spit curling round a harbour basin, open to the sea on its south, with a stub
+    /// of quay.
+    HarbourSpit,
     /// A ragged coast with two inlets.
     ShoreInlets,
     /// A round lake with a path round its west side.
@@ -161,6 +164,12 @@ impl Scene {
             Self::ShoreSpit => flat(&[
                 "sea 0,0 1,0 1,1 0,1",
                 "field 0,0.04 0.22,0.30 0.40,0.60 0.58,0.76 0.72,0.96 0.86,0.78 0.94,0.56 1,0.54 1,1 0,1",
+            ]),
+            // The lawn and the basin share their corners, so neither paints over the other.
+            Self::HarbourSpit => flat(&[
+                "lawn 1,0 0.94,0.22 0.78,0.48 0.64,0.67 0.56,0.57 0.42,0.57 0.24,0.64 0.13,0.76 0.14,0.87 0,0.79 0,0.69 0.14,0.53 0.38,0.38 0.64,0.24",
+                "sea 0.14,0.87 0.13,0.76 0.24,0.64 0.42,0.57 0.56,0.57 0.64,0.67 0.68,0.72 0.68,0.76 0.66,0.77 0.65,0.79 0.58,0.79 0.50,0.83 0.40,0.86",
+                "road 0.40,0.86 0.37,0.87 0.35,0.94 0.38,1",
             ]),
             Self::ShoreInlets => flat(&[
                 "sea 0,0 1,0 1,1 0,1",
