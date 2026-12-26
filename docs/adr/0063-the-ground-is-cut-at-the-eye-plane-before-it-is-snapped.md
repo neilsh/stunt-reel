@@ -4,7 +4,8 @@
 
 accepted 2026-12-01 for [#1496](https://github.com/neilsh/stunt-reel/issues/1496): the owner approved the [revised plan](https://github.com/neilsh/stunt-reel/issues/1496#issuecomment-7323151422), decision 2 asking for this ADR, and its sweep adopted the cut ([journal](../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-clip-the-ground-at-the-eye-plane-before-the-snap)).
 Amended 2026-12-01 for [#1531](https://github.com/neilsh/stunt-reel/issues/1531): the cut takes the world draw's base and decal lists too ([journal](../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-the-worlds-base-and-decals-at-the-eye-plane-too)), and `PLAYONE`'s four side planes after the near plane, which the owner chose over the near plane alone ([journal](../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-at-playones-side-planes-as-well)).
-It narrows [`SPEC.md` § 2.1](../SPEC.md#21-explicit-scope-boundaries--non-goals)'s non-goal of CPU clipping to the near plane and `PLAYONE`'s side planes on the world draw's three lists, and leaves [ADR 0059](0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md) standing, and works inside [ADR 0060](0060-the-static-world-is-streamed-each-frame-not-uploaded.md)'s per-frame stream.
+Amended 2026-12-26 for [#3693](https://github.com/neilsh/stunt-reel/issues/3693): the cut takes a game actor that reaches behind the eye too ([journal](../../work/2026-12/3693_actor-eye-cut/journal.md#2026-12-26-cut-a-close-actor-at-the-eye-before-the-snap)); the title's "ground" is where it began.
+It narrows [`SPEC.md` § 2.1](../SPEC.md#21-explicit-scope-boundaries--non-goals)'s non-goal of CPU clipping to the near plane and `PLAYONE`'s side planes on the world draw's three lists and on a game actor reaching behind the eye, and leaves [ADR 0059](0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md) standing, and works inside [ADR 0060](0060-the-static-world-is-streamed-each-frame-not-uploaded.md)'s per-frame stream.
 
 ## Context
 
@@ -30,6 +31,11 @@ Taking the ground's depth per fragment, as ADR 0059 does for raised terrain, mov
   The sweep scored this against terrain only and chose it (owner's decision 1).
   Raised terrain in the base slice and the world's decals snap the same way, so #1531 cut them too: its sweep chose every flat-coloured triangle of both lists over their class-2 terrain alone.
   The props a walk step draws after a sprite are not cut.
+* **An actor that reaches behind the eye.**
+  Under the film's camera, once any vertex of a game shape's actor lies behind the near plane, every flat-coloured triangle of it with a corner outside any of the five planes is cut the same way, in eye-relative space, from the decode before its outlines are built (`cut_actor` in `eye_clip.rs`).
+  The cut mesh is uploaded for that draw alone, so a model kept for an unchanged pose is never a cut one, and the shadow is drawn from the uncut mesh, whose part behind the eye the ground still takes.
+  The edges the cut creates get no outline, and a triangle wholly cut away stays as one degenerate triangle, so that no mesh node or place of the paint order empties.
+  Gouraud polygons, lines and discs are left to the GPU, as in the world, and a shape of our own is not cut: it is not snapped.
 * **The parity look only.**
   The viewer looks snap nothing (`unsnapped`), so the cut is skipped for them, and for an orthographic view.
 
@@ -43,6 +49,8 @@ Taking the ground's depth per fragment, as ADR 0059 does for raised terrain, mov
 * `PLAYONE` cuts at the view pyramid's side planes, not a near plane; the renderer cuts at both, since the GPU still needs a near plane, so most of its crossings lie off the view as `PLAYONE`'s do; only geometry the near plane cuts inside the pyramid keeps a crossing on the view.
 * Cutting the base and decal lists too ([#1531](https://github.com/neilsh/stunt-reel/issues/1531)), on every reference film: class-2 base triangles cross the eye plane on most rendered frames, the SSIM of 102 of 1,687 scored frames moves, `traintnl` rises by 0.00015 and the other film means are level to four places, within the noise floor; no frame falls by more than 0.005 ([journal](../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-the-worlds-base-and-decals-at-the-eye-plane-too)).
 * The side planes ([#1531](https://github.com/neilsh/stunt-reel/issues/1531)), against the near-plane cut alone: `intro` 2432's grass edge is one row, as in the capture; film means rise on six films (`land` by 0.0009, `ctry` by 0.0007) and `traintnl` falls by 0.0002, within the noise floor; 7 frames fall by more than 0.005, and on `intro` 3103, the one of them inspected, a hill's long ridge edge lies a row off along its length ([journal](../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-at-playones-side-planes-as-well)).
+
+`[Bounded Observation]`, lavapipe, the actors' cut ([#3693](https://github.com/neilsh/stunt-reel/issues/3693), [journal](../../work/2026-12/3693_actor-eye-cut/journal.md#2026-12-26-cut-a-close-actor-at-the-eye-before-the-snap)): inside `egalloc-egalloc5`'s tunnel the 70 pages of ticks 7150-7920 rise from 0.856 to 0.938 equal palette indices; six reference film means are level or up and `traintnl` falls by 0.0002.
 
 ## Considered Options
 
