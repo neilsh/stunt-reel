@@ -14,8 +14,8 @@ The first Decision bullet now allows a third kind of change, a ground mark.
 Amended 2026-12-24 (Neil): asked "Allow night glow on the control tower's old code?", Neil chose "Yes, allow night glow there" ([#3428](https://github.com/neilsh/stunt-reel/issues/3428#issuecomment-8031926163)).
 The first Decision bullet now allows a fourth kind of change, a night-gated glow.
 
-Amended 2026-12-25 (Neil): the owner accepted the plane rows as `stunt-gen` `plane` recipes (#3621).
-For now a `plane` row may give sizes and places, as shares of its box or of a host part, chosen by eye.
+Amended 2026-12-25 (Neil): the planes are `stunt-gen` `plane` recipe rows ([#3621](https://github.com/neilsh/stunt-reel/issues/3621)).
+Asked whether plane rows keep sizes, Neil answered "Let's keep sizes in rows for now" ([Neil's answer](https://github.com/neilsh/stunt-reel/issues/3621#issuecomment-8080330272)), so a `plane` row may give sizes and places, as shares of its box or of a host part, chosen by eye.
 
 ## Context
 

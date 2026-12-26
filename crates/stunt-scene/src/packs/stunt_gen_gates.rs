@@ -886,7 +886,8 @@ fn only_upright_building_faces_ask_for_windows() {
 }
 
 /// The kinds that name a sheen (#3208), with every sheen their civilian rows name between them.
-/// Farm and wooden vehicles, olive (military) rows, freight cars and coaches stay matt.
+/// Farm and wooden vehicles, olive (military) rows, freight cars and coaches stay matt; a
+/// plane's canopy glass is sheened whatever its paint.
 const SHEEN_KINDS: &[(&str, &[Sheen])] = {
     const GLASS: &[Sheen] = &[Sheen::Glass];
     const ALL: &[Sheen] = &[Sheen::Metal, Sheen::Glass, Sheen::Paint];
@@ -918,7 +919,8 @@ const SHEEN_KINDS: &[(&str, &[Sheen])] = {
     ]
 };
 
-/// Sheen is opt-in (#3152): only the listed kinds name one, an olive (military) row names none,
+/// Sheen is opt-in (#3152): only the listed kinds name one, an olive (military) row names none
+/// (planes aside, whose glass is sheened),
 /// and no night-lit face has one.
 #[test]
 fn only_the_listed_kinds_name_a_sheen() {

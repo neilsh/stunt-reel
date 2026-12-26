@@ -26,7 +26,7 @@ The blind grade adds `too-close`: ours reads as a copy (same masses, roofs and c
 
 A kind-based family's row says what, and the recipe says how: `kind` (a snake_case enum of the family), `seed` as a row field, and optionally family-specific fields such as `front`, `style`, `features`, `paint` and `trim`.
 Choose family names and visual values by eye, never a part's place or size; no sign words, only the family's pictograms ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)). _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md); the notes, `too-close` and the row contract: [#2559](https://github.com/neilsh/stunt-reel/issues/2559)._
-A `plane` row may give sizes and places, as shares of its box or of a host part, chosen by eye (the owner accepted this for the plane rows, 2026-12-25, [#3621](https://github.com/neilsh/stunt-reel/issues/3621)).
+A `plane` row may give sizes and places, as shares of its box or of a host part, chosen by eye ([for now](https://github.com/neilsh/stunt-reel/issues/3621#issuecomment-8080330272), 2026-12-25).
 
 The triangle budget a model may spend is `stunt_gen::budget` ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)), from a shape's `tris` in [`shapes.csv`](../../data/open/shapes.csv) and its placement count, which adds a far version's `placed` in [`far-shapes.csv`](../../data/open/far-shapes.csv) to `near` ([ADR 0069](../adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)).
 

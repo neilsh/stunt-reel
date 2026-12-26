@@ -199,8 +199,8 @@ fn the_project_lists_one_part_a_colour() {
 }
 
 /// A stadium hall, a hangar, a road sign, a plane, a breakwater and a jetty tile.
-/// The plane is 0x7F06: 0x7F11's recipe mesh has corners either side of `key`'s rounding
-/// boundary, so its blue mesh does not read closed here.
+/// The plane is 0x7F06: eight recipe planes, 0x7F11 among them, do not read closed here.
+/// 0x7F11's corners fall either side of `key`'s rounding boundary.
 #[test]
 fn committed_open_models_export_closed_meshes() {
     let dir = crate::test_support::workspace_root().join("data/open");

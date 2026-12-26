@@ -12,7 +12,7 @@ Amended 2026-12-15 for [#2657](https://github.com/neilsh/stunt-reel/issues/2657)
 Amended 2026-12-18 for [#2782](https://github.com/neilsh/stunt-reel/issues/2782): a table pack may also be a folder, `data/open/packs/<name>/`, of a `pack.toml` header and one `<recipe>.toml` of `[[recipe]]` rows per recipe; the `stunt-gen` pack is one, and the pack names list a folder pack when the default order names it.
 Amended 2026-12-23 for [#2647](https://github.com/neilsh/stunt-reel/issues/2647): the `sand3d` pack is retired. Its rows are now `stunt-gen` recipes, and the default order is `stunt-gen, people, picks, generated, kenney`.
 Amended 2026-12-25 for [#3621](https://github.com/neilsh/stunt-reel/issues/3621): the 52 plane rows are `stunt-gen` `plane` recipe rows in `data/open/packs/stunt-gen/plane.toml`.
-The owner accepted, for now, that a `plane` row may give sizes and places, as shares of its box or of a host part, chosen by eye.
+Asked whether plane rows keep sizes, Neil answered "Let's keep sizes in rows for now" ([Neil's answer](https://github.com/neilsh/stunt-reel/issues/3621#issuecomment-8080330272)): a `plane` row may give sizes and places, as shares of its box or of a host part, chosen by eye.
 
 ## Context
 
@@ -58,7 +58,7 @@ A solid box also hides a gap: it reads as a model.
 * **A table pack may also hold `[[recipe]]` rows** (amended for #2449): each names one prop `id`, a built-in `recipe` of the `stunt-gen` crate, an optional `seed` (the id by default), a `yaw` of 0 or 2 and the `params` saying what the model is.
   The loader builds the model at load time at the prop's true box size within the `shapes.csv` triangle budget (`stunt_gen::budget`; 200 for an id `shapes.csv` gives no `tris`), snaps and recolours its colours as a baked model's, and covers the id as an `[[asset]]` row would; an id named by two rows of one pack is an error.
   The `stunt-gen` pack ([`data/open/packs/stunt-gen/`](../../data/open/packs/stunt-gen/), one row file per recipe since #2782) holds only recipe rows and joined the default order first after the owner's go (#2449, #2507).
-  A `plane` recipe row may give sizes and places, as shares of its box or of a host part, chosen by eye (amended 2026-12-25 for [#3621](https://github.com/neilsh/stunt-reel/issues/3621); the owner accepted this for the plane rows for now).
+  A `plane` recipe row may give sizes and places, as shares of its box or of a host part, chosen by eye (amended 2026-12-25 for [#3621](https://github.com/neilsh/stunt-reel/issues/3621); [Neil's answer](https://github.com/neilsh/stunt-reel/issues/3621#issuecomment-8080330272), for now).
 * **A pack may declare its models pre-oriented**, with `[pack] keep_orientation = true` in its table: the loader then turns them by a row's `yaw` alone, never a quarter to line a model's longer axis up with its box's, a turn that exists for one Kenney or generated model shared by boxes running either way.
   `sand3d` declares it: each of its models is built in its own prop's box ([#2406](https://github.com/neilsh/stunt-reel/issues/2406), D1).
 * **Pack models are standard glTF** (Q1f): node hierarchy, smooth corner normals, real sphere meshes, thin geometry for lines.

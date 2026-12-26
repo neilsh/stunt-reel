@@ -1556,7 +1556,9 @@ mod tests {
             .expect("data/open/palette.toml")
             .apply(&MODE_13H_PALETTE);
         let mut olive = 0;
-        for p in &recipe_plane_props() {
+        let ids: Vec<u16> = recipe_plane_props().iter().map(|p| p.id).collect();
+        // The meshes the default order draws, which carry their recipe mesh.
+        for p in open.props.iter().filter(|p| ids.contains(&p.id)) {
             let shape = stunt_core::world::open_model_shape(p);
             // Panel lines are drawn darker on purpose, so only the parts count.
             let parts = shape.nodes.iter().find_map(|n| match n.kind {
@@ -1569,7 +1571,8 @@ mod tests {
             });
             for v in shape.vertices.iter().take(parts.unwrap_or(usize::MAX)) {
                 let i = usize::from(v.palette_index);
-                if !(96..=127).contains(&i) {
+                // 96 and 99 are the near-black of tyres and struts on a plane of any paint.
+                if !(96..=127).contains(&i) || i == 96 || i == 99 {
                     continue;
                 }
                 olive += 1;

@@ -1,6 +1,6 @@
 //! A plane's open-model parameters (issues #1884, #1905): our own description of a plane's parts,
 //! read as a `plane` recipe row's params from `data/open/packs/stunt-gen/plane.toml`, in shares
-//! of the prop's measured box (a plane that overshoots it is shrunk back in). No game geometry.
+//! of the prop's measured box (the recipe shrinks or grows the plane to fill it). No game geometry.
 //!
 //! Unit-box axes: `x` across (span, `0.5` on the centreline), `y` up, `z` tail (`0`) to nose (`1`).
 //!
