@@ -245,7 +245,6 @@ fn arm_row(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 impl Recipe for Barrier {
     const NAME: &'static str = "barrier";
-    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = 100;
     type Params = Params;
 

@@ -196,7 +196,6 @@ fn roles(style: Style) -> Roles {
 impl Recipe for Stadium {
     const NAME: &'static str = "stadium";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

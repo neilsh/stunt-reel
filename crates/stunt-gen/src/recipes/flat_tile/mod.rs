@@ -193,7 +193,6 @@ pub struct Params {
 impl Recipe for FlatTile {
     const NAME: &'static str = "flat_tile";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

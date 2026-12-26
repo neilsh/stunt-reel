@@ -17,6 +17,8 @@ The first Decision bullet now allows a fourth kind of change, a night-gated glow
 Amended 2026-12-25 (Neil): the planes are `stunt-gen` `plane` recipe rows ([#3621](https://github.com/neilsh/stunt-reel/issues/3621)).
 Asked whether plane rows keep sizes, Neil answered "Let's keep sizes in rows for now" ([Neil's answer](https://github.com/neilsh/stunt-reel/issues/3621#issuecomment-8080330272)), so a `plane` row may give sizes and places, as shares of its box or of a host part, chosen by eye.
 
+Amended 2026-12-26 (Neil): `Recipe::FIT` now defaults to `FitMode::Exact` ([#3556](https://github.com/neilsh/stunt-reel/issues/3556)), so `stunt-gen` recipes build with `exact_bounds = true` unless they explicitly opt out; `OpenModelMesh::exact_bounds` itself remains `false` by default.
+
 ## Context
 
 Non-plane procedural open-model generators are split between the legacy unit-box string dispatcher in `crates/stunt-core/src/world/open_model_gen/` (22,602 lines across 31 files at `90848a8d`, plus sibling `open_model_vehicle.rs` and `open_model_person.rs`) and the pure recipe crate `crates/stunt-gen/` (8,149 lines across 23 files under `src/` at `90848a8d`) that backs `data/open/packs/stunt-gen.toml`.
@@ -38,6 +40,7 @@ At the same time, moving 22k lines of legacy `open_model_gen` code directly into
   String-keyed scene graphs, implicit global/thread-local `facets` state, post-process mesh decimation, and 3D boolean CSG (`hole`, `pocket`, `fillet`) are excluded by design; reusable clean parts take precedence over bit-identical output matching legacy generators or earlier baseline digests.
 * **Extend `OpenModelMesh` for exact-bounds placement, night-lit faces, and v1 joints.**
   `OpenModelMesh::exact_bounds` (`#[cfg_attr(feature = "serde", serde(default))]`, false by default) declares an intrinsic unstretched floor-centred placement contract independent of `[pack] keep_orientation`, supporting partial and flat ground tiles built via `Canvas`.
+  `Recipe::FIT` defaults to `FitMode::Exact`, so `stunt-gen` recipes set `exact_bounds = true` unless they explicitly opt out; `OpenModelMesh::exact_bounds` itself remains `false` by default (including `FitMode::Stretch` rows and `Model::finish`).
   `build_recipe` preserves night-lit palette entries (`is_night_face`, `Look::NightLit`) through snapping and island recolouring, and `stunt-gen` + `pose_joints` support v1 single-joint rigid/uniformly-scaled moving joints (`MeshJoint`).
 
 ## Considered options

@@ -149,7 +149,6 @@ impl Species {
 impl Recipe for Tree {
     const NAME: &'static str = "tree";
     const FLOOR: u32 = 60;
-    const FIT: FitMode = FitMode::Exact;
     type Params = TreeParams;
 
     fn build(p: &TreeParams, site: &Site, m: &mut Model) {

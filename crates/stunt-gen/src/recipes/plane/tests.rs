@@ -4,7 +4,7 @@
 
 use super::*;
 use super::{Dome, EngineKind, Hull, Pilot, Pose, TailKind, WingPattern};
-use crate::model::Model;
+use crate::model::{FitMode, Model};
 use crate::recipe::Site;
 use crate::solid::{dot, facet};
 use crate::testing::{CheckOpts, RecipeCase, RowSite, check_recipe, check_rows};

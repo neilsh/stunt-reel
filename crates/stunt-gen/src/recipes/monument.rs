@@ -58,7 +58,6 @@ const BALL_PLINTH_GEM_SIDES: usize = 8;
 
 impl Recipe for Monument {
     const NAME: &'static str = "monument";
-    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
 

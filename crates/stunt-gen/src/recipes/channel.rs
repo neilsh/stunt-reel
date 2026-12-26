@@ -34,7 +34,6 @@ pub struct Params {
 
 impl Recipe for Channel {
     const NAME: &'static str = "channel";
-    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
 

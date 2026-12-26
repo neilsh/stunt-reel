@@ -98,7 +98,6 @@ pub struct Params {
 impl Recipe for SetPiece {
     const NAME: &'static str = "set_piece";
     const FLOOR: u32 = 160;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

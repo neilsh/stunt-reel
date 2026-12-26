@@ -651,7 +651,6 @@ fn regrown(drawing: Box3, got: Box3, whole: Box3) -> Box3 {
 impl Recipe for Vehicle {
     const NAME: &'static str = "vehicle";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

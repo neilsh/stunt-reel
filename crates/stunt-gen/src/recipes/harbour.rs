@@ -73,7 +73,6 @@ const HAIR: f32 = 0.000_05;
 impl Recipe for Harbour {
     const NAME: &'static str = "harbour";
     const FLOOR: u32 = 108;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

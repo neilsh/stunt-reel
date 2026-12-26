@@ -173,7 +173,6 @@ const BARRIER_DARK: Colour = Colour::hex(0x44_44_44);
 impl Recipe for Wall {
     const NAME: &'static str = "wall";
     const FLOOR: u32 = 10;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

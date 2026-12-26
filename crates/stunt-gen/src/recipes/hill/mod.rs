@@ -12,7 +12,6 @@ mod slopes;
 
 use serde::Deserialize;
 
-use crate::model::FitMode;
 use crate::prelude::*;
 
 /// The share of its true size a metre-sized detail keeps in `b`, 1 in a box at least
@@ -115,7 +114,6 @@ pub struct Params {
 impl Recipe for Hill {
     const NAME: &'static str = "hill";
     const FLOOR: u32 = 280;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

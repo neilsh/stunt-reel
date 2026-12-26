@@ -110,7 +110,6 @@ const DECK_Y: [f32; 2] = [0.31, 0.46];
 
 impl Recipe for Tower {
     const NAME: &'static str = "tower";
-    const FIT: FitMode = FitMode::Exact;
     /// The smallest real budget (`stunt_gen::budget` never gives less): the main masses fit it.
     const FLOOR: u32 = 120;
     type Params = Params;

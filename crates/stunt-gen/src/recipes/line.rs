@@ -101,7 +101,6 @@ const BUSHING_TAN: Colour = Colour::rgb(190, 160, 110);
 impl Recipe for Line {
     const NAME: &'static str = "line";
     const FLOOR: u32 = 60;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

@@ -154,7 +154,6 @@ const LAMP_INDEX: u8 = 218;
 impl Recipe for Pole {
     const NAME: &'static str = "pole";
     const FLOOR: u32 = 120;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
