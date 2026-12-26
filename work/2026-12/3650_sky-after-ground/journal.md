@@ -19,3 +19,22 @@
 
 - **Verdict**: pixel-shader time falls on `LAND` and `LOCATION`; `POLICE` is within the rounds' spread. No GPU timing or GPU picture was taken.
 - **Lives in**: [`research/render-perf/lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
+
+## 2026-12-26: the change on an RTX 4070 (#3650)
+
+- **Question**: is the change no slower on a real GPU, and what does it move in the picture there?
+- **Method**: `55dfbbe7` (base) against `d64151f6` (head), median loop ms.
+  Not `mise run ab`, which cannot render the modern look: an alternating script on `modern-bench`'s code, `stuntreel --headless --at-ticks ... --report-timing`, 300 frames, 6 rounds, on `CTRY`, `LAND` and `LOCATION`, base and head alternating, run by another session on the owner's RTX 4070.
+  The raw figures are on that machine under `<data root>/bench/job1-20261226`; the medians below are as that session reported them.
+  Each modern frame saves a PNG inside the timed loop, so a small shader change can be hidden in it.
+- **Result**: The GPU's frame hashes match between base and head.
+
+  | Look and size | `CTRY` | `LAND` | `LOCATION` |
+  |---|---|---|---|
+  | modern 320x200 | 915 to 912 | 863 to 872 | 3354 to 3371 |
+  | modern 1280x960 | 7519 to 7587 | 6872 to 6855 | 10545 to 10609 |
+  | Mode 13h 320x200 | 438 to 429 | 328 to 331 | 438 to 435 |
+  | Mode 13h 1280x960 | 4606 to 4609 | 4428 to 4398 | 4548 to 4574 |
+
+- **Verdict**: no case is measurably slower, and no speed-up is visible on this GPU with this method.
+- **Lives in**: [`research/render-perf/lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
