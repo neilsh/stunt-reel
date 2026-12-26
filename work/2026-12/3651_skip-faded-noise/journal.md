@@ -27,3 +27,20 @@
 - **Result**: no saving (+3%); the `if` saved 4 to 7% over three films.
 - **Verdict**: `break` is ruled out.
 - **Lives in**: [`research/render-perf/lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
+
+## 2026-12-26: the change on an RTX 4070 (#3651)
+
+- **Question**: is the change no slower on a real GPU, and what does it move in the picture there?
+- **Method**: `55dfbbe7` (base) against `6666cfcf` (head), median loop ms.
+  Not `mise run ab`, which cannot render the modern look: an alternating script on `modern-bench`'s code, `stuntreel --headless --at-ticks ... --report-timing`, 300 frames, 6 rounds, on `CTRY`, `LAND` and `LOCATION`, base and head alternating, run by another session on the owner's RTX 4070.
+  The raw figures are on that machine under `<data root>/bench/job1-20261226`; the medians below are as that session reported them.
+  Each modern frame saves a PNG inside the timed loop, so a small shader change can be hidden in it.
+- **Result**: The GPU's frames differ in one `LOCATION` frame by 1 level at 320x200, and at 1280x960 in one `CTRY` frame by 1 level and 60 `LOCATION` frames by up to 5.
+
+  | Look and size | `CTRY` | `LAND` | `LOCATION` |
+  |---|---|---|---|
+  | modern 320x200 | 954 to 951 | 899 to 919, ranges overlapping | 3487 to 3488 |
+  | modern 1280x960 | 7497 to 7475 | 6942 to 6992 | 10664 to 10641 |
+
+- **Verdict**: no case is measurably slower, and no speed-up is visible on this GPU with this method.
+- **Lives in**: [`research/render-perf/lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
