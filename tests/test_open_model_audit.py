@@ -488,7 +488,7 @@ def test_renderer_and_assembly_edits_are_listed_out_of_scope(repo: Repo, tmp_pat
 
 
 def test_assembly_code_beside_the_generator_is_also_listed(repo: Repo, tmp_path: Path) -> None:
-    assembly = "crates/stunt-core/src/world/open_model.rs"
+    assembly = "crates/stunt-core/src/world/open_model/shape.rs"
     manifest = select(repo, {assembly: "// assembly\n", GEN_CODE: "// generator 2\n"}, tmp_path)
     assert selected(manifest) == {0x1106: ["source"]}
     assert manifest["out_of_scope"] == [assembly]

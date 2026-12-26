@@ -61,7 +61,7 @@ None of these is game data; each is ours, documented where it is defined:
 - **`category`** in [`data/open/shapes.csv`](../../data/open/shapes.csv): one of thirteen kinds (hill, flat piece, building, town block, tree, bridge, tunnel, water and dock, fence and wall, tower and mast, stadium and stand, vehicle, sign and small prop), assigned by model passes over names, sizes and pictures, for near scenery ids only.
   _Source: [the #1928 plan's step 4](../../work/2026-12/1928_playone-island-models/plan.md)._
 - **`family`** in the same file: a shape's main colour family, counted from its triangles' palette indices ([`stock-shapes.md` § 2](stock-shapes.md#2-method)).
-- **`class`** on an open-model row: `PropClass` in [`open_model.rs`](../../crates/stunt-core/src/world/open_model.rs).
+- **`class`** on an open-model row: `PropClass` in [`open_model/shape.rs`](../../crates/stunt-core/src/world/open_model/shape.rs).
 - **The group files** under [`data/open/props/`](../../data/open/props/README.md): `group_of` in `python/stunt_reel/open_props.py` sorts rows by our `category`, then our `class` or generator kind, and uses the archive only to send `MILITARY` and `MARKERS` rows to their own files.
 
 ## Ruled out
