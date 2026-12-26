@@ -2613,8 +2613,12 @@ fn ripple_slope(xz: vec2<f32>, t: f32, footprint: f32) -> vec2<f32> {
     var slope = vec2<f32>(0.0);
     for (var k = 0; k < 3; k = k + 1) {
         let o = RIPPLE_OCTAVES[k];
+        let fade = detail_fade(o.x, footprint);
+        if (fade == 0.0) {
+            continue;
+        }
         let g = detail_noise_grad((xz - o.yz * t) / o.x);
-        slope = slope + o.w * detail_fade(o.x, footprint) * g.yz;
+        slope = slope + o.w * fade * g.yz;
     }
     return slope * RIPPLE_SLOPE;
 }
@@ -2664,7 +2668,11 @@ fn ground_fbm(p: vec2<f32>, cell: f32, n: i32, fp: f32) -> f32 {
     var sum = 0.0;
     var norm = 0.0;
     for (var i = 0; i < n; i = i + 1) {
-        sum = sum + a * detail_noise(q) * detail_fade(c, fp);
+        // Finer octaves fade first; an `if` saves on lavapipe where leaving the loop did not.
+        let fade = detail_fade(c, fp);
+        if (fade != 0.0) {
+            sum = sum + a * detail_noise(q) * fade;
+        }
         norm = norm + a;
         q = GROUND_ROT * q * 2.03 + vec2<f32>(7.1, 3.3);
         c = c / 2.03;
@@ -2680,6 +2688,14 @@ const GROUND_GRASS: f32 = 2.0;
 const GROUND_SAND: f32 = 3.0;
 const GROUND_TARMAC: f32 = 4.0;
 const GROUND_WATER: f32 = 5.0;
+
+// `detail_noise(p) * fade`, without computing the noise where `fade` is 0.
+fn faded_noise(p: vec2<f32>, fade: f32) -> f32 {
+    if (fade == 0.0) {
+        return 0.0;
+    }
+    return detail_noise(p) * fade;
+}
 
 // `colour` with the surface material of level ground or a hill whose lit colour is `base`, at
 // `world`, footprint `fp`, `strength` the detail scale times the fog's clear share. The family is
@@ -2728,7 +2744,7 @@ fn ground_material(
         let luma = vec3<f32>(0.299, 0.587, 0.114);
         let hue = tint * dot(base, luma) / max(dot(base * tint, luma), 1e-4);
         let clumps = ground_fbm(xz, 6.0, 2, fp);
-        let fine = detail_noise(GROUND_ROT * xz / 0.7) * detail_fade(0.7, fp);
+        let fine = faded_noise(GROUND_ROT * xz / 0.7, detail_fade(0.7, fp));
         let g = hue * (1.0 + 0.10 * m) * (1.0 + 0.12 * clumps) * (1.0 + 0.08 * fine);
         k = mix(k, g, green);
     }
@@ -2737,18 +2753,18 @@ fn ground_material(
         let warp = 2.5 * ground_fbm(xz, 14.0, 2, fp);
         let ripple = sin((dot(xz, dir) + warp) / 1.3 * 6.2831853) * detail_fade(1.3, fp);
         let dune = ground_fbm(xz, 70.0, 2, fp);
-        let speck = detail_noise(xz / 0.25) * detail_fade(0.25, fp);
+        let speck = faded_noise(xz / 0.25, detail_fade(0.25, fp));
         let w = (1.0 + 0.05 * ripple) * (1.0 + 0.09 * dune) * (1.0 + 0.05 * speck);
         k = mix(k, vec3<f32>(w), warm);
     }
     if (grey > 0.0) {
-        let speck = detail_noise(GROUND_ROT * xz / 0.3) * detail_fade(0.3, fp);
+        let speck = faded_noise(GROUND_ROT * xz / 0.3, detail_fade(0.3, fp));
         let stain = ground_fbm(xz, 18.0, 3, fp);
         k = mix(k, vec3<f32>((1.0 + 0.06 * speck) * (1.0 + 0.07 * stain)), grey);
     }
     if (slope > 0.0 && in.layer == LAYER_TERRAIN) {
         let warp = 1.5 * ground_fbm(xz, 60.0, 2, fp);
-        let strata = detail_noise(vec2<f32>(world.y / 7.0 + warp, 0.37)) * detail_fade(7.0, fp);
+        let strata = faded_noise(vec2<f32>(world.y / 7.0 + warp, 0.37), detail_fade(7.0, fp));
         let mottle = ground_fbm(xz + world.y, 25.0, 3, fp);
         let rock = (1.0 + 0.06 * strata) * (1.0 + 0.08 * mottle);
         k = k * mix(vec3<f32>(1.0), vec3<f32>(rock), slope);
