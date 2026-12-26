@@ -1041,7 +1041,7 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
         cx,
         [0.085, 0.915],
         &[(0.22, 0.64), (0.065, 0.66), (0.115, 0.84), (0.22, 0.945)],
-        dark,
+        paint,
     );
 
     let mut pieces = vec![
@@ -1077,6 +1077,16 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
             dark,
         ),
     ];
+
+    // Two ribs standing proud of the tailgate's sloped face.
+    for x in [[0.25, 0.31], [0.69, 0.75]] {
+        pieces.push(side_prism(
+            cx,
+            x,
+            &[(0.052, 0.67), (0.096, 0.83), (0.13, 0.83), (0.086, 0.67)],
+            dark,
+        ));
+    }
 
     // Clamshell cheek plates framing the hopper mouth and riding steps.
     for x in [[0.025, 0.085], [0.915, 0.975]] {
@@ -1189,11 +1199,18 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
 
     // White night-lit headlamps in the cab-over fascia (z > 1.1).
     for x in [[0.18, 0.30], [0.70, 0.82]] {
+        pieces.push(box_piece(
+            cx,
+            [x[0] - 0.015, x[1] + 0.015],
+            [0.225, 0.305],
+            [0.955, 0.988],
+            swatch::BLACK,
+        ));
         pieces.push(night_box_piece(
             cx,
             x,
-            [0.26, 0.33],
-            [0.965, 0.995],
+            [0.238, 0.292],
+            [0.975, 0.997],
             swatch::WHITE,
         ));
     }
@@ -1211,7 +1228,7 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
         [0.0, 0.10],
         swatch::NAVY_GREY,
     ));
-    for x in [0.025, 0.975] {
+    for x in [0.0135, 0.9865] {
         pieces.push(rod_piece(
             cx,
             [x, 0.26, 0.02],
@@ -1234,15 +1251,17 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
         ));
     }
 
-    // Roof amber beacon bar.
-    pieces.push(tapered_piece(
-        cx,
-        [0.34, 0.66],
-        [0.83, 0.89],
-        [0.80, 0.86],
-        [0.12, 0.12, 0.15, 0.15],
-        swatch::YELLOW,
-    ));
+    // Two amber roof beacons.
+    for x in [[0.24, 0.33], [0.67, 0.76]] {
+        pieces.push(tapered_piece(
+            cx,
+            x,
+            [0.83, 0.89],
+            [0.80, 0.85],
+            [0.15, 0.15, 0.2, 0.2],
+            swatch::YELLOW,
+        ));
+    }
 
     // Vertical chrome exhaust stacks tucked directly behind the cab, with bent-back tips.
     for x in [0.05, 0.95] {

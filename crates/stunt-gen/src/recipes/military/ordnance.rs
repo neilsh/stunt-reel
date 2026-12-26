@@ -282,20 +282,30 @@ fn upright_bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     for angle in [0.0f32, 90.0, 180.0, 270.0] {
         let points = [
             [0.24, y(0.0)],
-            [0.95, y(0.0)],
-            [0.95, y(0.15)],
-            [0.54, y(0.32)],
+            [0.93, y(0.0)],
+            [0.93, y(0.19)],
+            [0.54, y(0.34)],
         ];
         if let Some(solid) = radial_fin(&points, [cx, cz], radius, angle, 0.06 * w) {
             add(m, budget, solid, trim);
         }
     }
+    // The ring has a wall, so its rim shows from above; the fin tips end inside it.
     let shroud = [
-        level_ring([cx, cz], radius, y(0.015), 0.98, ROUND_SIDES),
-        level_ring([cx, cz], radius, y(0.14), 0.98, ROUND_SIDES),
+        [0.99, 0.015],
+        [0.99, 0.12],
+        [0.89, 0.12],
+        [0.89, 0.015],
+        [0.99, 0.015],
     ];
-    if let Ok(ring) = Solid::loft(&shroud, Caps::Neither, SideShading::Smooth) {
-        add_round(m, budget, ring.two_sided(), dark);
+    let rings: Vec<_> = shroud
+        .iter()
+        .rev()
+        .map(|&[share, at]| level_ring([cx, cz], radius, y(at), share, ROUND_SIDES))
+        .collect();
+    // One loft round the whole section, so the inner wall faces the axis.
+    if let Ok(ring) = Solid::loft(&rings, Caps::Neither, SideShading::Faceted) {
+        add(m, budget, ring, dark);
     }
 
     // 4. Two suspension lugs on the +x flank near the widest section.
