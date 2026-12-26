@@ -15,8 +15,9 @@
 //! The slip quadrant's piece order for the budget (`try_add` drops later pieces first):
 //! banks and the slip and branch roads (the outline), then the bridge parapets (the fullest
 //! railing that still leaves room for the flat roads), then the flat roads, then the marks,
-//! which the shipped rows' budgets leave no room for. Between the two plateau stations the
-//! slip road has no bank under it: that span is a bridge over the local road. The diagonal
+//! flat decals that take what is left: `0x0455`/`0x045D`'s budget leaves too little for the
+//! edge lines. Between the two plateau stations the slip road has no bank under it: that span
+//! is a bridge over the local road. The diagonal
 //! kinds' order is `diagonal::draw`'s, and the crossing's `crossing::draw`'s.
 
 use serde::Deserialize;
@@ -300,10 +301,8 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
         .map(|&p| frame.station(p, p.2 + ROAD_LIFT))
         .collect();
     // 4. The slip road, `P0` through `P7`.
-    m.try_add(
-        budget,
-        mitred_road(&slip_under, slip_half, ROAD_THICK * h, swatch::ROAD),
-    );
+    let slip_road = mitred_road(&slip_under, slip_half, ROAD_THICK * h, swatch::ROAD);
+    let slip_drawn = m.try_add(budget, slip_road.clone());
     // 5. The branch road, from `P4`.
     let branch_under: Vec<Station> = BRANCH.iter().map(|&p| frame.station(p, p.2)).collect();
     if !lean {
@@ -408,12 +407,10 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
         width: 0.00303 * s,
         dash: 0.05046 * s,
         gap: 0.05046 * s,
-        proud: 0.01,
     };
-    m.try_add(
-        budget,
-        road_marks(&slip_surface, slip_half, marks, budget.left()),
-    );
+    if slip_drawn {
+        road_marks(m, budget, &slip_road, &slip_surface, slip_half, marks);
+    }
 }
 
 #[cfg(test)]
@@ -824,8 +821,9 @@ mod tests {
             let mut marked = false;
             // The signed volume of each paint's solids: an inward-wound piece shows as a
             // negative or shrunken total for its paint.
-            let paints = [swatch::GRASS, swatch::ROAD, swatch::CONCRETE, swatch::WHITE];
-            let mut volume = [0.0f32; 4];
+            // The marks are flat decals, so they enclose no volume.
+            let paints = [swatch::GRASS, swatch::ROAD, swatch::CONCRETE];
+            let mut volume = [0.0f32; 3];
             for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
                 let [a, b, c] = *corners;
                 let v = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
@@ -839,6 +837,13 @@ mod tests {
                     continue;
                 }
                 marked = true;
+                // A mark stands `LIFT` off the road it is laid on.
+                let centre = [0, 1, 2].map(|k| (a[k] + b[k] + c[k]) / 3.0);
+                let under = surface(&mesh, swatch::ROAD, [centre[0], centre[2]]);
+                assert!(
+                    under.is_some_and(|y| centre[1] > y && centre[1] - y < 0.01),
+                    "mark at {centre:?} does not lie on the road at {under:?}"
+                );
                 for p in corners {
                     let near = path
                         .windows(2)
@@ -857,6 +862,37 @@ mod tests {
             assert!(
                 volume.iter().all(|&v| v > 0.0),
                 "a paint's solids wind inward in {size:?}: {volume:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn each_row_draws_the_marks_its_budget_leaves_room_for() {
+        // 0x0454/0x045C, 0x0455/0x045D and 0x0456/0x045E: the edge lines and the dashes.
+        for (size, budget, marks) in [
+            (X_LONG, 440, (14, 13)),
+            (Z_LONG, 440, (14, 13)),
+            (X_LONG, 350, (0, 0)),
+            (Z_LONG, 350, (0, 0)),
+            (X_LONG, 200, (6, 4)),
+            (Z_LONG, 200, (6, 3)),
+        ] {
+            let params = Params {
+                kind: Kind::SlipQuadrant,
+                high_road: false,
+            };
+            let mut m = Model::new();
+            Interchange::build(&params, &site(size, budget), &mut m);
+            let count = |colour: Colour| {
+                m.solids
+                    .iter()
+                    .filter(|s| s.decal.is_some() && s.rgb == colour.0)
+                    .count()
+            };
+            assert_eq!(
+                (count(swatch::WHITE), count(swatch::ROAD_DASH)),
+                marks,
+                "budget {budget} in {size:?}"
             );
         }
     }

@@ -2,12 +2,21 @@
 //! grass bank, its road slab and the markings on it, each following a centreline of stations.
 
 use crate::colour::Colour;
-use crate::model::{Look, Model};
+use crate::model::{Look, Model, ShadedSolid};
+use crate::parts::mark::{UP, quad_frame, together};
+use crate::recipe::Budget;
 use crate::solid::{Face, Solid, dot, facet};
 use crate::space::{Box3, Side};
 
-/// The thickness of a road marking, in metres.
-const MARK_THICK: f32 = 0.02;
+/// How far off a mark's plane its slab's top may be, in metres: a mitred slab sags below its path
+/// on a climbing bend.
+const MARK_REACH: f32 = 1.0;
+
+/// A mark's four corners, in order round it.
+type Strip = [[f32; 3]; 4];
+
+/// A mark and the index of the slab it lies on.
+type OnSlab = (usize, Strip);
 
 /// The greatest vertical thickness of a ramp slab, in metres.
 const THICK: f32 = 0.1;
@@ -152,7 +161,7 @@ pub struct Bank {
     pub lip: f32,
 }
 
-/// Road markings standing proud of a road.
+/// Flat road markings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Marks {
     /// The edge lines' colour.
@@ -167,8 +176,6 @@ pub struct Marks {
     pub dash: f32,
     /// The gap between centre dashes, metres.
     pub gap: f32,
-    /// The height of every mark's underside above the road top, metres.
-    pub proud: f32,
 }
 
 /// One non-zero segment of a path.
@@ -389,27 +396,57 @@ pub fn road(path: &[Station], half: f32, thick: f32, colour: Colour) -> Model {
     model
 }
 
-/// The edge lines and the centre dashes of `path`'s road markings, each a closed slab.
+/// The corners of a flat strip on `seg`'s top, `u` metres along it and spanning `s` (least,
+/// greatest) metres to its left, or `None` when it has no area.
+fn strip_on(seg: &Segment, u: [f32; 2], s: [f32; 2]) -> Option<[[f32; 3]; 4]> {
+    if u[1] <= u[0] || s[1] <= s[0] {
+        return None;
+    }
+    Some(
+        [(u[0], s[0]), (u[1], s[0]), (u[1], s[1]), (u[0], s[1])].map(|(u, s)| {
+            let [x, z] = seg.plan(u, s);
+            [x, seg.top_at(u), z]
+        }),
+    )
+}
+
+/// Lays `strip` on `model` as a decal of `slab` alone, `false` when `budget` cannot pay for it.
 ///
-/// Both are empty when the edge lines alone exceed `max_tris`.
-fn marks_solids(
-    path: &[Station],
-    half: f32,
-    marks: &Marks,
-    max_tris: u32,
-) -> (Vec<Solid>, Vec<Solid>) {
+/// Marking one slab keeps a mark from being laid twice where slabs overlap at a bend, and off a
+/// road that branches from this one. A strip too small to lay is left out.
+fn lay_strip(
+    model: &mut Model,
+    budget: &mut Budget,
+    slab: &ShadedSolid,
+    strip: Strip,
+    colour: Colour,
+) -> bool {
+    let Some((frame, ring)) = quad_frame(strip, UP) else {
+        return true;
+    };
+    let mut marked = Model::new();
+    marked.solids.push(slab.clone());
+    if !marked.takes_decal(&frame, MARK_REACH, &ring) {
+        return true;
+    }
+    if !marked.try_decal(budget, &frame, MARK_REACH, &ring, colour) {
+        return false;
+    }
+    marked.solids.retain(|s| s.decal.is_some());
+    model.push(marked);
+    true
+}
+
+/// The edge lines and the centre dashes of `path`'s road markings, each a flat strip on its top.
+fn mark_strips(path: &[Station], half: f32, marks: &Marks) -> (Vec<OnSlab>, Vec<OnSlab>) {
     let segs = segments(path);
     let mut edges = Vec::new();
-    for seg in &segs {
+    for (i, seg) in segs.iter().enumerate() {
         let outer = half - marks.inset;
         let inner = outer - marks.width;
         for s in [[inner, outer], [-outer, -inner]] {
-            edges.extend(slab_on(seg, [0.0, seg.len], s, marks.proud, MARK_THICK));
+            edges.extend(strip_on(seg, [0.0, seg.len], s).map(|strip| (i, strip)));
         }
-    }
-    let mut spent: u32 = edges.iter().map(Solid::tris).sum();
-    if spent > max_tris {
-        return (Vec::new(), Vec::new());
     }
     let mut dashes = Vec::new();
     let period = marks.dash + marks.gap;
@@ -420,7 +457,7 @@ fn marks_solids(
         && period > 0.0
     {
         let dash_half = marks.width / 2.0;
-        'path: for seg in &segs {
+        'path: for (i, seg) in segs.iter().enumerate() {
             // The first dash starting at or after this segment's start; a dash that runs past
             // its segment's end stops there.
             let mut k = (seg.start / period).ceil();
@@ -436,50 +473,71 @@ fn marks_solids(
                 let from = t.max(0.0);
                 let to = (t + marks.dash).min(seg.len);
                 k += 1.0;
-                if to <= from {
-                    continue;
-                }
-                let Some(dash) = slab_on(
-                    seg,
-                    [from, to],
-                    [-dash_half, dash_half],
-                    marks.proud,
-                    MARK_THICK,
-                ) else {
-                    continue;
-                };
-                if spent + dash.tris() > max_tris {
-                    break 'path;
-                }
-                spent += dash.tris();
-                dashes.push(dash);
+                let dash = strip_on(seg, [from, to], [-dash_half, dash_half]);
+                dashes.extend(dash.map(|strip| (i, strip)));
             }
         }
     }
     (edges, dashes)
 }
 
-/// Road markings on a road `half` either side of `path`: edge lines, then centre dashes.
+/// Lays road markings on `model`'s road, `half` either side of `path`: edge lines, then centre
+/// dashes.
 ///
+/// `slabs` is that road: one slab per segment of `path`, in order, before any other solid.
 /// `path`'s tops are the road's top surface, so the caller adds its road's `thick`.
 /// There are two continuous edge lines `inset` in from each road edge, `width` wide, one per segment.
 /// Centre dashes are `dash` long every `dash + gap` along the whole path, and one that runs past its segment's end stops there.
-/// Each mark is a thin closed strip whose underside is `proud` above that surface, so no mark is coplanar with the road.
-/// Edge lines come first, then dashes in path order while their 12 triangles fit in `max_tris`.
-/// If the edge lines alone do not fit, there are no marks at all.
+/// Each mark is a decal ([`Model::try_decal`]) of its segment's slab, costing two triangles.
+/// The edge lines are laid all or none; dashes follow in path order while `budget` can pay.
 /// A zero-length segment is skipped.
-/// A mark costs 12 triangles.
-#[must_use]
-pub fn road_marks(path: &[Station], half: f32, marks: Marks, max_tris: u32) -> Model {
-    let (edges, dashes) = marks_solids(path, half, &marks, max_tris);
-    let mut model = Model::new();
-    for solid in edges {
-        model.add(solid, marks.edge, Look::Flat);
+pub fn road_marks(
+    model: &mut Model,
+    budget: &mut Budget,
+    slabs: &Model,
+    path: &[Station],
+    half: f32,
+    marks: Marks,
+) {
+    let (edges, dashes) = mark_strips(path, half, &marks);
+    let before = budget.left();
+    together(model, budget, |m, free| {
+        for &(i, strip) in &edges {
+            if let Some(slab) = slabs.solids.get(i) {
+                lay_strip(m, free, slab, strip, marks.edge);
+            }
+        }
+    });
+    // Nothing spent: the edge lines did not fit, so there are no marks at all.
+    if budget.left() == before {
+        return;
     }
-    for solid in dashes {
-        model.add(solid, marks.centre, Look::Flat);
+    for (i, strip) in dashes {
+        if let Some(slab) = slabs.solids.get(i)
+            && !lay_strip(model, budget, slab, strip, marks.centre)
+        {
+            break;
+        }
     }
-    model
+}
+
+/// Lays a continuous line `half` either side of `path` on `model`'s road `slabs`, as
+/// [`road_marks`] takes them, one decal per segment, all or none.
+pub fn road_line(
+    model: &mut Model,
+    budget: &mut Budget,
+    slabs: &Model,
+    path: &[Station],
+    half: f32,
+    colour: Colour,
+) {
+    together(model, budget, |m, free| {
+        for (seg, slab) in segments(path).iter().zip(&slabs.solids) {
+            if let Some(strip) = strip_on(seg, [0.0, seg.len], [-half, half]) {
+                lay_strip(m, free, slab, strip, colour);
+            }
+        }
+    });
 }
 
 /// The exact bottom and top elevations at a ramp's low and high ends, or `None` when its rise or
@@ -937,7 +995,6 @@ mod tests {
             width: 0.2,
             dash: 2.0,
             gap: 3.0,
-            proud: 0.01,
         }
     }
 
@@ -954,42 +1011,85 @@ mod tests {
         0.0
     }
 
+    /// `path`'s road, 3 m either side, with `marks` laid from a budget of `max` triangles, and the
+    /// triangles they cost.
+    fn marked(path: &[Station], marks: Marks, max: u32) -> (Model, u32) {
+        let mut model = road(path, 3.0, 0.2, TARMAC);
+        let surface: Vec<Station> = path
+            .iter()
+            .map(|s| station(s.at[0], s.at[1], s.top + 0.2))
+            .collect();
+        let mut budget = Budget(max);
+        let slabs = model.clone();
+        road_marks(&mut model, &mut budget, &slabs, &surface, 3.0, marks);
+        (model, max - budget.left())
+    }
+
+    /// Each mark is an unsplit quad.
+    const MARK: u32 = 2;
+
     #[test]
-    fn marks_stand_proud_and_inside_the_road() {
-        let (edges, dashes) = marks_solids(&run_x(), 3.0, &marks(), u32::MAX);
+    fn marks_lie_flat_on_the_road_and_inside_it() {
+        let (edges, dashes) = mark_strips(&run_x(), 3.0, &marks());
         assert_eq!(edges.len(), 4, "two edge lines a segment");
         assert_eq!(dashes.len(), 4, "a dash every 5 m along 20 m");
-        let all: Vec<Solid> = edges.into_iter().chain(dashes).collect();
-        assert!(volume(&all) > 0.0, "the marks wind outward");
-        for p in all.iter().flat_map(|s| s.verts.iter()) {
+        for p in edges.iter().chain(&dashes).flat_map(|(_, strip)| strip) {
             assert!(
-                p[1] >= top_at(p[0]) + 0.01 - 1e-4,
-                "{p:?} is below the road's top plus its lift"
+                (p[1] - top_at(p[0])).abs() < 1e-4,
+                "{p:?} is off the road's top"
             );
             assert!(p[2].abs() <= 3.0, "{p:?} is off the road");
         }
-        crate::parts::assert_closed(&road_marks(&run_x()[..2], 3.0, marks(), u32::MAX));
+        let (model, spent) = marked(&run_x(), marks(), 1000);
+        assert_eq!(
+            spent,
+            model.tris() - road(&run_x(), 3.0, 0.2, TARMAC).tris()
+        );
+        assert!(spent >= 8 * MARK, "four edges and four dashes: {spent}");
+        assert!(model.solids.iter().filter(|s| s.decal.is_some()).count() >= 8);
     }
 
     #[test]
     fn dashes_drop_first_when_short() {
         let path = [station(0.0, 0.0, 1.0), station(20.0, 0.0, 1.0)];
-        let edge_tris = 2 * SLAB;
-        let (edges, dashes) = marks_solids(&path, 3.0, &marks(), edge_tris + 2 * SLAB);
-        assert_eq!((edges.len(), dashes.len()), (2, 2));
-        let model = road_marks(&path, 3.0, marks(), edge_tris + 2 * SLAB + SLAB - 1);
-        assert_eq!(model.tris(), edge_tris + 2 * SLAB);
-        let (edges, dashes) = marks_solids(&path, 3.0, &marks(), edge_tris);
-        assert_eq!((edges.len(), dashes.len()), (2, 0));
+        let edges = 2 * MARK;
+        assert_eq!(marked(&path, marks(), edges + 2 * MARK).1, edges + 2 * MARK);
+        assert_eq!(
+            marked(&path, marks(), edges + 3 * MARK - 1).1,
+            edges + 2 * MARK
+        );
+        assert_eq!(marked(&path, marks(), edges).1, edges);
     }
 
     #[test]
     fn no_marks_when_edges_do_not_fit() {
         let path = [station(0.0, 0.0, 1.0), station(20.0, 0.0, 1.0)];
-        for max in [0, 1, 2 * SLAB - 1] {
-            let model = road_marks(&path, 3.0, marks(), max);
-            assert_eq!(model.tris(), 0, "max {max}");
-            assert!(model.bounds().is_none(), "max {max}");
+        for max in [0, 1, 2 * MARK - 1] {
+            let (model, spent) = marked(&path, marks(), max);
+            assert_eq!((model.tris(), spent), (12, 0), "max {max}");
+        }
+    }
+
+    #[test]
+    fn a_line_is_one_decal_per_segment_all_or_none() {
+        let path = [
+            station(0.0, 0.0, 0.2),
+            station(10.0, 0.0, 0.2),
+            station(20.0, 0.0, 0.2),
+        ];
+        for (max, spent) in [(2 * MARK - 1, 0), (2 * MARK, 2 * MARK)] {
+            let under = [station(0.0, 0.0, 0.0), station(20.0, 0.0, 0.0)];
+            let mut model = Model::new();
+            let mut budget = Budget(max);
+            let slabs = road(
+                &[under[0], station(10.0, 0.0, 0.0), under[1]],
+                3.0,
+                0.2,
+                TARMAC,
+            );
+            road_line(&mut model, &mut budget, &slabs, &path, 0.1, marks().edge);
+            assert_eq!(max - budget.left(), spent, "max {max}");
+            assert_eq!(model.tris(), spent, "max {max}");
         }
     }
 
@@ -1006,7 +1106,7 @@ mod tests {
             gap: 0.0,
             ..marks()
         };
-        let (_, dashes) = marks_solids(&path, 3.0, &tiny, u32::MAX);
+        let (_, dashes) = mark_strips(&path, 3.0, &tiny);
         assert!(dashes.is_empty());
     }
 
@@ -1017,7 +1117,7 @@ mod tests {
         for path in &paths {
             assert_eq!(bank(path, spec(Flanks::Both, 0.45), GRASS).tris(), 0);
             assert_eq!(road(path, 3.0, 0.2, TARMAC).tris(), 0);
-            assert_eq!(road_marks(path, 3.0, marks(), u32::MAX).tris(), 0);
+            assert_eq!(mark_strips(path, 3.0, &marks()), (vec![], vec![]));
         }
     }
 
@@ -1035,8 +1135,8 @@ mod tests {
             road(&plain, 3.0, 0.2, TARMAC)
         );
         assert_eq!(
-            road_marks(&doubled, 3.0, marks(), u32::MAX),
-            road_marks(&plain, 3.0, marks(), u32::MAX)
+            mark_strips(&doubled, 3.0, &marks()),
+            mark_strips(&plain, 3.0, &marks())
         );
     }
 }
