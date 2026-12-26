@@ -1,8 +1,8 @@
 //! Sailing craft builders: junk, sailboat, brigantine and tall ship.
 
 use super::common::{
-    at, box_piece, has, painted_box, rods_piece, round_piece, sec, sheet, single, taper_piece,
-    together, transverse_sail, triangle_sail, trim_colour,
+    at, box_piece, decked, has, painted_box, rods_piece, round_piece, sec, sheet, single,
+    taper_piece, together, transverse_sail, triangle_sail, trim_colour,
 };
 use super::{Feature, Params};
 use crate::parts::bands::Patch;
@@ -135,8 +135,8 @@ fn junk_sail(
 struct SailHeights {
     /// Bottom edge, belt and top edge of each hull section, stern first.
     hull: [[f32; 3]; 4],
-    /// The level the deck's colour is laid from, and how far it reaches to the hull's top.
-    deck: [f32; 2],
+    /// The main deck.
+    deck: f32,
     /// The cabin's foot and roof.
     cabin: [f32; 2],
     /// The masts' foot, in the hull.
@@ -153,7 +153,7 @@ const ONE_MAST: SailHeights = SailHeights {
         [0.0, 0.093, 0.151],
         [0.035, 0.14, 0.198],
     ],
-    deck: [0.174, 0.035],
+    deck: 0.1744,
     cabin: [0.151, 0.326],
     foot: 0.151,
     sail: 0.326,
@@ -167,7 +167,7 @@ const KETCH: SailHeights = SailHeights {
         [0.0, 0.1, 0.163],
         [0.038, 0.15, 0.213],
     ],
-    deck: [0.188, 0.038],
+    deck: 0.1875,
     cabin: [0.163, 0.35],
     foot: 0.163,
     sail: 0.35,
@@ -201,7 +201,7 @@ pub(super) fn sailboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mod
         ]
     };
     let deck_colour = trim_colour(p, swatch::DIRT);
-    let mut hull_model = body::body(b, &hull, paint);
+    let mut hull_model = body::body(b, &decked(&hull, heights.deck), paint);
     if p.paint == Paint::Blue {
         hull_model = hull_model.recolour_level(paint, swatch::GREY.darker(0.25));
     }
@@ -211,11 +211,10 @@ pub(super) fn sailboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mod
     } else {
         ([0.18, 0.82], [0.34, 0.66])
     };
-    let [level, reach] = heights.deck;
     mark(
         b,
-        On::Top(level),
-        reach,
+        On::Top(heights.deck),
+        0.004,
         // To where the sloped stern and bow rise through the deck's level.
         &rect(
             deck_x,
@@ -313,13 +312,14 @@ pub(super) fn brigantine(p: &Params, b: Box3, budget: &mut Budget, built: &mut M
         sec(0.78, 0.0, 0.08, 0.16, 0.196, 0.457, 0.435),
         sec(0.92, 0.05, 0.16, 0.23, 0.0, 0.0, 0.0),
     ];
-    let plain = body::body(b, &hull, paint);
+    let deck = 0.19;
+    let plain = body::body(b, &decked(&hull, deck), paint);
     let mut marked = plain.clone();
     for (x, z) in [
         ([0.283, 0.717], [0.045, 0.78]),
         ([0.326, 0.674], [0.78, 0.84]),
     ] {
-        mark(b, On::Top(0.195), 0.04, &rect(x, z), swatch::DIRT)
+        mark(b, On::Top(deck), 0.004, &rect(x, z), swatch::DIRT)
             .lay(&mut marked, &mut Budget(u32::MAX));
     }
     gunports(b, &mut marked);
@@ -475,10 +475,10 @@ pub(super) fn tall_ship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
     ];
     built.try_add(budget, body::body(b, &lower, paint));
     let middle = [
-        sec(0.0, 0.12, 0.16, 0.20, 0.30, 0.38, 0.38),
-        sec(0.18, 0.12, 0.16, 0.20, 0.48, 0.50, 0.50),
-        sec(0.72, 0.12, 0.16, 0.20, 0.48, 0.50, 0.50),
-        sec(0.92, 0.18, 0.19, 0.20, 0.0, 0.02, 0.03),
+        sec(0.0, 0.12, 0.16, 0.205, 0.30, 0.38, 0.38),
+        sec(0.18, 0.12, 0.16, 0.205, 0.48, 0.50, 0.50),
+        sec(0.72, 0.12, 0.16, 0.205, 0.48, 0.50, 0.50),
+        sec(0.92, 0.18, 0.19, 0.205, 0.0, 0.02, 0.03),
     ];
     let mut marked = body::body(b, &middle, trim);
     let deck = [
@@ -490,7 +490,8 @@ pub(super) fn tall_ship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
         [0.26, 0.72],
         [0.26, 0.20],
     ];
-    mark(b, On::Top(0.20), 0.002, &deck, swatch::DARK_WOOD).lay(&mut marked, &mut Budget(u32::MAX));
+    mark(b, On::Top(0.205), 0.002, &deck, swatch::DARK_WOOD)
+        .lay(&mut marked, &mut Budget(u32::MAX));
     built.try_add(budget, marked);
     // The masts, stern to bow.
     let masts = [0.24, 0.45, 0.66];

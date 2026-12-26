@@ -127,7 +127,7 @@ pub struct Params {
 
 impl Recipe for Vessel {
     const NAME: &'static str = "vessel";
-    const FLOOR: u32 = 60;
+    const FLOOR: u32 = 120;
     const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
@@ -399,7 +399,7 @@ mod tests {
         m.finish_with(size, Vessel::FIT)
     }
 
-    /// Widths across `across` in ten bins along `along`, from the mesh's vertices.
+    /// Widths across `across` in fifty bins along `along`, from the mesh's vertices.
     fn width_profile(mesh: &OpenModelMesh, along: usize, across: usize) -> Vec<f32> {
         let mut lo = [f32::INFINITY; 3];
         let mut hi = [f32::NEG_INFINITY; 3];
@@ -412,18 +412,18 @@ mod tests {
             }
         }
         let span = hi[along] - lo[along];
-        let mut mins = [f32::INFINITY; 10];
-        let mut maxs = [f32::NEG_INFINITY; 10];
+        let mut mins = [f32::INFINITY; 50];
+        let mut maxs = [f32::NEG_INFINITY; 50];
         if span <= 0.0 {
-            return vec![0.0; 10];
+            return vec![0.0; 50];
         }
         for (corners, _) in &mesh.triangles {
             for p in corners {
-                let t = ((p[along] - lo[along]) / span * 10.0).clamp(0.0, 9.999);
+                let t = ((p[along] - lo[along]) / span * 50.0).clamp(0.0, 49.99);
                 #[expect(
                     clippy::cast_possible_truncation,
                     clippy::cast_sign_loss,
-                    reason = "clamped to 0..10 first"
+                    reason = "clamped to 0..50 first"
                 )]
                 let bin = t as usize;
                 mins[bin] = mins[bin].min(p[across]);
@@ -727,8 +727,8 @@ mod tests {
     fn a_warship_without_features_is_unchanged() {
         // Figures of the mesh as 0x3E25 draws without its fittings.
         for (features, tris, want) in [
-            ("[]", 114, [-2.801_600_2, 803.364, 885.041_6]),
-            ("['helideck']", 120, [-2.801_600_5, 839.809_5, 801.521_9]),
+            ("[]", 114, [-2.801_600_2, 818.119_2, 885.041_6]),
+            ("['helideck']", 130, [-2.801_602_3, 914.990_4, 662.321_6]),
         ] {
             let toml =
                 format!("{{ kind = 'warship', paint = 'navy_grey', features = {features} }}");

@@ -96,6 +96,7 @@ A test fails a level face that would draw as water unmarked (`no_level_stunt_gen
 A wheel turns when its joint is on `ROLL_OPERAND`, a bank word of our own ([`wheel_roll.rs`](../../crates/stunt-core/src/scene/wheel_roll.rs)).
 The angle comes from how far the actor drives across the axle, over the pivot's height above the model's lowest point, at most 1.5 turns a second.
 All of a model's wheels share one level axle, `+x` for a model whose nose is `+z`.
+A road wheel keeps its tyre and hub still and turns five holes on the hub ([`hub_holes`](../../crates/stunt-gen/src/parts/wheel.rs)); a spoked wagon wheel turns its spokes and hub inside a still rim.
 `Model::try_decal_turning` turns a mark on a face that stays still, so that a round part need not turn to look as if it does.
 
 ## Three sample rows first
