@@ -20,15 +20,12 @@ pub(super) enum EndTower {
     CornerSpire,
 }
 
-/// The copper-green roof of a corner-spire church.
-const COPPER_GREEN: Colour = Colour::rgb(74, 124, 108);
-
 /// A stone church with a pitched nave, two low aisles and a decorated entrance, behind the
 /// `end` tower when there is one.
 pub(super) fn church(f: Frame, end: Option<EndTower>, r: &mut Streams) -> BuildingParams {
     let corner = end == Some(EndTower::CornerSpire);
     let (wall, roof) = if corner {
-        (WHITE.darker(0.08), COPPER_GREEN)
+        (WHITE.darker(0.08), DARK_RED)
     } else {
         pick(
             &mut r.tone,
@@ -41,7 +38,7 @@ pub(super) fn church(f: Frame, end: Option<EndTower>, r: &mut Streams) -> Buildi
     };
     // A corner tower's nave sits back and to one side of it, without aisles.
     let nave_uv = if corner {
-        [0.25, 0.25, 1.0, 1.0]
+        [0.0, 0.2, 0.75, 1.0]
     } else {
         [0.15, 0.0, 0.85, 1.0]
     };
@@ -49,6 +46,10 @@ pub(super) fn church(f: Frame, end: Option<EndTower>, r: &mut Streams) -> Buildi
     nave.roof = Roof::Gable;
     nave.ridge = Some(f.ridge(false));
     nave.pitch = Some(grid(&mut r.roof, 0.25, 0.4));
+    if corner {
+        // A shallower roof reads as flat from the ground.
+        nave.pitch = Some(0.55);
+    }
     nave.door = Some(DARK_WOOD);
     // The door's head stays below the window band's sill (0.38 of the wall), and the
     // diamond sits in the plain strip above the band's head (0.78), under the gable.
@@ -95,7 +96,7 @@ fn stand_tower(masses: &mut Vec<Mass>, f: Frame, end: EndTower, wall: Colour, r:
             m.door.take();
             m.emblem.take();
         }
-        let uv = [0.0, 0.0, 0.25, 0.25];
+        let uv = [0.75, 0.0, 1.0, 0.25];
         let mut tower = mass(f, uv, 0.60);
         tower.wall = Some(wall.darker(0.06));
         tower.storeys = Some(0);
@@ -115,7 +116,7 @@ fn stand_tower(masses: &mut Vec<Mass>, f: Frame, end: EndTower, wall: Colour, r:
         spire.roof = Roof::Cone;
         spire.pitch = Some(0.92);
         spire.wall = Some(wall.darker(0.12));
-        spire.roof_colour = Some(COPPER_GREEN);
+        spire.roof_colour = Some(WHITE);
         spire.storeys = Some(0);
         spire.blank = true;
         masses.push(spire);
