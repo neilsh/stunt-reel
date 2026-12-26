@@ -797,7 +797,7 @@ ecosystem = "npm"
 manifest = "site/package.json"
 name = "starlight-blog"
 category = "runtime"
-admission = "docs/adr/0079-the-research-site-takes-starlight-blog.md"
+admission = "docs/adr/0083-the-research-site-takes-starlight-blog.md"
 usage = "the research site's blog: post list, tags, authors and RSS"
 
 [[admission]]
