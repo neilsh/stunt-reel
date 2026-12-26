@@ -514,8 +514,8 @@ fn roof_fan(cx: &Cx, z: f32, y: [f32; 2]) -> Model {
 }
 
 /// A streamlined cab diesel with a blunt bulldog nose, in one lofted hull on two three-axle
-/// trucks, with a trim band that bends into a V on the nose; a wedge cab turns it into a
-/// passenger diesel.
+/// trucks, with a trim side band that dips toward a trim V on the nose; a wedge cab turns it into
+/// a passenger diesel.
 pub(super) fn locomotive(cx: &Cx) -> Vec<Model> {
     if cx.has(Feature::WedgeCab) {
         return wedge_cab_diesel(cx);
@@ -585,7 +585,8 @@ fn bulldog_hull(cx: &Cx, band: Colour) -> Model {
     if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Smooth) {
         hull.add(solid, cx.paint, Look::Smooth);
     }
-    // The side band runs level to the nose joint, then drops to meet the nose V.
+    // The side band runs level to the nose joint, then drops toward the nose; the nose V is a
+    // separate mark.
     let half = [0.05 * cx.b.height() / cx.b.length(), 0.05];
     for on in [On::Left(0.10), On::Right(0.90)] {
         painted(

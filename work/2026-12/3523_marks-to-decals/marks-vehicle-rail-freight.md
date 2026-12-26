@@ -12,8 +12,8 @@ Verdicts on `print_raised_faces`' candidates, 29 rows before the change and 28 a
 | coach | coupler stubs, roof | raised: real parts |
 | caboose | window panes, on their green frames; end doors | painted |
 | caboose | green frames, awnings, roof walks, steps, railings, grab rails, stack | raised: real parts |
-| locomotive (hood) | windscreens, side windows, louvres, radiator grilles | painted |
-| locomotive (hood) | number lamp, roof fans, exhaust, handrails, sill | raised: real parts |
+| locomotive (bulldog nose) | windscreens, side windows, portholes, side band, nose V, headlight | painted |
+| locomotive (bulldog nose) | roof fans, tank, plow, pilot, coupler | raised: real parts |
 | locomotive (wedge cab) | red side and nose stripes, windscreens, side windows, louvres; on the streamlined cab also the blue panels, stripe and portholes | painted |
 | locomotive (wedge cab) | lamps, roof grille, fans, pilot, tank | raised: real parts |
 | steam_locomotive | cab window frames and panes | painted |

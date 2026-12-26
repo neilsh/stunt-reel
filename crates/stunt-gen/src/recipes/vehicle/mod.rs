@@ -83,7 +83,7 @@ pub enum Kind {
     Combine,
     /// A wheeled backhoe with a rear digging arm.
     Backhoe,
-    /// A freight hood diesel with a raised cab and railed walkways.
+    /// A streamlined cab diesel with a blunt nose.
     Locomotive,
     /// A passenger coach with a window band and two doors.
     Coach,
