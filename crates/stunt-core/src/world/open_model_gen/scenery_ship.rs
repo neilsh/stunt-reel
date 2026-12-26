@@ -7,8 +7,12 @@
 
 use super::{HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, WALL_GREY, tri};
 
-/// The sage of the island's side strip.
-const STRIP: Paint = super::scenery::SAGE;
+/// Weathered sage blocks: the olive hill ramp, the sage of the island's side strip.
+const STRIP: Paint = Paint {
+    base: 176,
+    dim: 4,
+    bright: 12,
+};
 
 /// The deck's thickness, below `h = 1` or the island's foot.
 const DECK: f32 = 0.06;

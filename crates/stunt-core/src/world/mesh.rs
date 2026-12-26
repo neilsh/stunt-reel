@@ -1388,7 +1388,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             mesh: Some(OpenModelMesh {
                 triangles: [
                     square(0.0, 10),

@@ -1,11 +1,12 @@
 //! Wings, tailplane and fin as closed slabs, jet nacelles and their pylons, and the
-//! propellers: the surfaces of today's builder, wings, fins and tailplanes flat-shaded
+//! propellers: wings, fins and tailplanes flat-shaded
 //! face by face so their edges read, the rest smooth.
 
-use stunt_core::world::{
-    Fuselage, Hull, PROPELLER_OPERAND, Panel, Pilot, Placed, PlacedEngine, PlacedTail, PlacedWing,
-    Pose, Ramp, Ring, TailKind, wing_panels,
+use super::{
+    Fuselage, Hull, Panel, Pilot, Placed, PlacedEngine, PlacedTail, PlacedWing, Pose, Ramp, Ring,
+    TailKind, wing_panels,
 };
+use stunt_core::world::PROPELLER_OPERAND;
 
 use crate::model::{Look, Model};
 use crate::prelude::*;
@@ -51,7 +52,7 @@ pub(super) fn slab(corners: [[f32; 3]; 4], offset: [f32; 3]) -> Solid {
     solid
 }
 
-/// Fixed light direction today's plane builder shades by: high, ahead and to the right.
+/// Fixed light direction the flat surfaces are shaded by: high, ahead and to the right.
 const LIGHT: [f32; 3] = [0.37, 0.84, 0.40];
 
 /// `colour` shaded for a face with unit `normal`, in one of eight steps from its dimmest
@@ -87,7 +88,7 @@ pub(super) fn shade_step(colour: Colour, step: u8) -> Colour {
 }
 
 /// A flat-look model of `solid` with each face shaded by its facing, so a flat part's
-/// edges read as today's builder shades them.
+/// edges read.
 #[must_use]
 pub(super) fn flat_model(solid: Solid, colour: Colour) -> Model {
     let colours = solid
@@ -114,7 +115,7 @@ pub(super) fn box_model(b: Box3, lo: [f32; 3], hi: [f32; 3], colour: Colour, loo
 }
 
 /// A panel's span share `u` at unit `x`, and its leading and trailing `z` there; `None` off
-/// the panel (today's `panel_chord_at`).
+/// the panel.
 #[must_use]
 pub(super) fn panel_chord_at(panel: &Panel, x: f32) -> Option<(f32, f32, f32)> {
     let [inner, outer, _, _] = *panel;
@@ -262,7 +263,7 @@ pub(super) fn fin_quads(f: &Fuselage, tail: &PlacedTail, wings: &[PlacedWing]) -
         .collect()
 }
 
-/// The fin or fins and the tailplane models, as today: fin slabs off the centreline or
+/// The fin or fins and the tailplane models: fin slabs off the centreline or
 /// spread and leaning, and the tailplane at the fin's foot, on its top for a T-tail.
 #[must_use]
 pub(super) fn tail_models(placed: &Placed, b: Box3) -> Vec<Model> {
@@ -329,7 +330,7 @@ fn cabane_z(pilot: Option<Pilot>, wing: &PlacedWing, z: f32) -> f32 {
     (front + 0.005 + 0.001).min(wing.z)
 }
 
-/// A pair of struts between each adjacent pair of stacked wings, as today, plus cabane
+/// A pair of struts between each adjacent pair of stacked wings, plus cabane
 /// struts from the fuselage to any wing it clears when the plane carries struts.
 #[must_use]
 pub(super) fn struts_model(placed: &Placed, b: Box3) -> Model {
@@ -384,7 +385,7 @@ pub(super) fn struts_model(placed: &Placed, b: Box3) -> Model {
     m
 }
 
-/// The cabin joining a lone high wing to a fuselage whose top it clears, as today;
+/// The cabin joining a lone high wing to a fuselage whose top it clears;
 /// `None` where the rule does not match.
 #[must_use]
 pub(super) fn cabin_model(placed: &Placed, f: &Fuselage, b: Box3) -> Option<Model> {
@@ -520,7 +521,7 @@ fn stub_inside_fin(placed: &Placed, f: &Fuselage, corners: &[[f32; 3]; 4]) -> bo
     })
 }
 
-/// A jet nacelle's pylon: up to a wing above it, as today's under-wing case, else a stub to
+/// A jet nacelle's pylon: up to a wing above it, else a stub to
 /// the fuselage centreline.
 #[must_use]
 pub(super) fn pylon_model(e: &PlacedEngine, placed: &Placed, b: Box3) -> Option<Model> {

@@ -14,7 +14,7 @@ use crate::sod::snorm8;
 use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
 use super::open_hill::OpenHill;
 use super::open_model_gen::generator_mesh;
-use super::open_model_plane::{Built, Paint, PlaneSpec, shade_8_8};
+use super::open_model_paint::{Paint, shade_8_8};
 use super::open_model_sprites::open_model_sprite_extent;
 use super::stand_in::{HillModel, ShapeStandIns};
 use super::{GROUND_NODE, GroundOrder, PlacementRecords, TerrainSurface, UnbakedProps, World};
@@ -390,7 +390,6 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
                         hide_inside: None,
                         flat: false,
                         sprite: false,
-                        plane: None,
                         mesh: None,
                         colour: None,
                         dressing: None,
@@ -449,7 +448,6 @@ fn push_road_tile(
         hide_inside: None,
         flat: false,
         sprite: false,
-        plane: None,
         mesh: None,
         colour: None,
         dressing: None,
@@ -968,9 +966,7 @@ pub struct PropOpenModel {
     pub flat: bool,
     /// Whether it is an icosahedron at its box centre instead of a box.
     pub sprite: bool,
-    /// The plane model it draws as instead of a box, if any.
-    pub plane: Option<PlaneSpec>,
-    /// The authored mesh it draws as instead of a box, if any; it wins over `plane`.
+    /// The authored mesh it draws as instead of a box, if any.
     pub mesh: Option<OpenModelMesh>,
     /// A model drawn beside its shape under the modern look only, fitted to the open face of its
     /// `mesh`, which it leaves unchanged; ignored on a prop without a `mesh`.
@@ -1084,7 +1080,16 @@ pub struct MeshJoint {
     pub operand: u16,
 }
 
-/// The shape drawing `p` in its colour, else its class colour: its sprite, plane model, flat quad or
+/// What appending a mesh added: one [`JointTurn`] per moving part, and where its decals, which
+/// follow the rest, start.
+struct Built {
+    turns: Vec<JointTurn>,
+    /// The first vertex and the first index of the decals: the ends of `ir`'s lists when it
+    /// has none.
+    decals: (u32, u32),
+}
+
+/// The shape drawing `p` in its colour, else its class colour: its mesh, sprite, flat quad or
 /// box; a sprite-only stock shape (an explosion or smoke column) draws its sprite table instead.
 #[must_use]
 pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
@@ -1113,10 +1118,6 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
         ];
         let radius = extent[0].max(extent[1]).max(extent[2]) * 0.5;
         push_icosahedron(&mut ir, centre, radius, colour);
-    } else if let Some(spec) = &p.plane {
-        let built = super::open_model_plane::push_plane(&mut ir, p, spec);
-        turns = built.turns;
-        decals = Some(built.decals);
     } else if p.flat {
         push_flat_top(&mut ir, p, colour);
     } else {
@@ -1153,8 +1154,7 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
         },
     );
     if decal_index < index_count {
-        // A plane's markings (#1962) or a mesh's decals, drawn after the rest in the ordered
-        // decal pass (`[I5]`).
+        // A mesh's decals, drawn after the rest in the ordered decal pass (`[I5]`).
         ir.allocate_node(
             "OPEN_MODEL_DECAL",
             None,
@@ -1594,22 +1594,6 @@ pub(super) fn push_quad(
         .extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
 }
 
-/// Appends one triangle with an explicit normal, wound as given.
-pub(super) fn push_triangle(
-    ir: &mut SodModelIr,
-    corners: [[f32; 3]; 3],
-    normal: [f32; 3],
-    colour: u8,
-    flags: u8,
-    scenery_class: u8,
-) {
-    let start = arena_index(ir.vertices.len());
-    for position in corners {
-        push_vertex(ir, position, normal, colour, flags, scenery_class);
-    }
-    ir.indices.extend(start..start.saturating_add(3));
-}
-
 /// Appends one vertex with the fields an open model leaves zero.
 fn push_vertex(
     ir: &mut SodModelIr,
@@ -1663,7 +1647,7 @@ pub fn grounded_open_shape(prop: &PropOpenModel, poses: &[[f32; 16]]) -> SodMode
         PropClass::Car | PropClass::Train | PropClass::Plane
     );
     let mut shape = open_model_shape(prop);
-    if wheeled && (prop.mesh.is_some() || prop.plane.is_some()) {
+    if wheeled && prop.mesh.is_some() {
         let gap = lowest_point(&shape, poses);
         if gap > 0.0 && gap <= MAX_GROUND_GAP {
             // Moving the box moves the turned floor by less than the gap, so a few rounds
@@ -1732,7 +1716,6 @@ impl ShapeStandIns for OpenModelStandIns {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             mesh: generator_mesh("wireframe"),
             colour: None,
             dressing: None,
@@ -2813,7 +2796,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             mesh: Some(mesh),
             colour: None,
             dressing: None,
@@ -2828,12 +2810,11 @@ mod tests {
         assert_eq!(flags, [0, 0, 0, n, n, n]);
     }
 
-    /// A prop plane's spinner and blades turn on the propeller word about the box's nose axis,
-    /// and a mesh's main and tail rotor joints keep their axes and pivots inside the box.
+    /// A mesh's main and tail rotor joints keep their axes and pivots inside the box.
     #[test]
-    fn prop_planes_and_jointed_meshes_turn_their_rotors_on_word_0x14() {
-        use crate::world::{MeshJoint, PROPELLER_OPERAND, PlaneKind};
-        let prop = |plane, mesh| PropOpenModel {
+    fn jointed_meshes_turn_their_rotors_on_word_0x14() {
+        use crate::world::{MeshJoint, PROPELLER_OPERAND};
+        let prop = |mesh| PropOpenModel {
             id: 7,
             min: [-4.4, -0.2, -5.8],
             max: [4.4, 2.5, 6.9],
@@ -2843,7 +2824,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane,
             mesh,
             colour: None,
             dressing: None,
@@ -2851,33 +2831,6 @@ mod tests {
         };
         let inside =
             |p: &PropOpenModel, q: [f32; 3]| (0..3).all(|i| p.min[i] <= q[i] && q[i] <= p.max[i]);
-        let plane = prop(Some(PlaneKind::Prop.spec()), None);
-        let ir = open_model_shape(&plane);
-        let turns: Vec<_> = ir
-            .joint_turns()
-            .filter(|turn| turn.operand == PROPELLER_OPERAND)
-            .copied()
-            .collect();
-        let [spin] = turns.as_slice() else {
-            panic!("one propeller, got {turns:?}");
-        };
-        assert_eq!(spin.operand, PROPELLER_OPERAND);
-        assert_eq!(spin.axis, [0.0, 0.0, 1.0]);
-        assert!(inside(&plane, spin.pivot));
-        assert!(spin.vertex_count > 0);
-        assert!(
-            (spin.vertex_offset + spin.vertex_count) as usize <= ir.vertices.len(),
-            "the propeller's run lies in the model"
-        );
-        let jet = open_model_shape(&prop(Some(PlaneKind::Jet.spec()), None));
-        let jet_turns: Vec<_> = jet
-            .joint_turns()
-            .filter(|turn| turn.operand == PROPELLER_OPERAND)
-            .collect();
-        assert!(
-            jet_turns.is_empty(),
-            "the jet preset has no propeller, got {jet_turns:?}"
-        );
 
         // Longer in `z`, as the box is, so the fit gives it no quarter turn.
         let blade = [[0.2, 0.0, 0.0], [0.8, 0.0, 0.0], [0.5, 1.0, 1.0]];
@@ -2887,17 +2840,14 @@ mod tests {
             axis,
             operand: PROPELLER_OPERAND,
         };
-        let heli = prop(
-            None,
-            Some(OpenModelMesh {
-                triangles: vec![(blade, 7), (blade, 7)],
-                joints: vec![
-                    joint(0..1, [0.5, 0.94, 0.6], [0.0, -1.0, 0.0]),
-                    joint(1..2, [0.56, 0.58, 0.05], [1.0, 0.0, 0.0]),
-                ],
-                ..OpenModelMesh::default()
-            }),
-        );
+        let heli = prop(Some(OpenModelMesh {
+            triangles: vec![(blade, 7), (blade, 7)],
+            joints: vec![
+                joint(0..1, [0.5, 0.94, 0.6], [0.0, -1.0, 0.0]),
+                joint(1..2, [0.56, 0.58, 0.05], [1.0, 0.0, 0.0]),
+            ],
+            ..OpenModelMesh::default()
+        }));
         let ir = open_model_shape(&heli);
         let turns: Vec<_> = ir.joint_turns().copied().collect();
         let [main, tail] = turns.as_slice() else {
@@ -2942,7 +2892,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             dressing: None,
             scatter: None,
         };
@@ -2983,7 +2932,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             dressing,
             scatter: None,
         };
@@ -3056,7 +3004,6 @@ mod tests {
                 hide_inside: None,
                 flat: false,
                 sprite: false,
-                plane: None,
                 dressing: Some(dress),
                 scatter: None,
             });
@@ -3128,7 +3075,6 @@ mod tests {
                 hide_inside: None,
                 flat: false,
                 sprite: false,
-                plane: None,
                 dressing: None,
                 scatter,
             })
@@ -3210,7 +3156,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             dressing: Some(cube(9, 2)),
             scatter: None,
         });
@@ -3295,7 +3240,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             dressing: None,
             scatter: None,
         };
@@ -3390,7 +3334,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             dressing: None,
             scatter: None,
         };
@@ -3531,7 +3474,6 @@ mod tests {
             hide_inside: None,
             flat: true,
             sprite: false,
-            plane: None,
             dressing: None,
             scatter: None,
         });
@@ -3585,7 +3527,6 @@ mod tests {
             hide_inside: None,
             flat,
             sprite: false,
-            plane: None,
             dressing: None,
             scatter: None,
         }
@@ -3906,7 +3847,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             dressing: None,
             scatter: None,
         }
@@ -4057,7 +3997,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             dressing: None,
             scatter: None,
         };
@@ -4147,7 +4086,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             mesh: Some(mesh),
             colour: None,
             dressing: None,

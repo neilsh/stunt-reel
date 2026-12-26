@@ -1,7 +1,7 @@
-//! Planes: every `PlaneSpec` row redrawn with stunt-gen shapes from the places and sizes
-//! of today's `open_model_plane` builder, on the same words, axes and pivots.
+//! Planes: each [`PlaneSpec`] row drawn with stunt-gen shapes from the places and sizes it
+//! gives, its propellers and gear turning on their angle-bank words.
 //!
-//! The geometry keeps today's shares of the box: smooth fuselage loft, wing and
+//! A row's parts are: smooth fuselage loft, wing and
 //! tailplane slabs, fins (conventional, T and twin), hulls, struts, a bubble canopy or
 //! radar dome, jet nacelles and nose or pusher propellers, gear, pilot and rider, and
 //! the painted markings. The build fits by measurement: without marks it measures its
@@ -14,7 +14,6 @@
 )]
 
 use stunt_core::contracts::GroundKind;
-use stunt_core::world::{EngineKind, Placed, PlaneSpec, Ramp, place};
 
 use crate::colour::{Colour, swatch};
 use crate::model::{FitMode, Joint, Model};
@@ -24,20 +23,36 @@ use crate::space::Box3;
 mod crew;
 mod fuselage;
 mod gear;
+mod glyphs;
 mod hull;
 mod markings;
+mod outline;
+mod resolve;
+mod spec;
 mod surfaces;
+
+use glyphs::{stroke_quads, text_width};
+use outline::{
+    PROP_LEGS, PROP_WHEELS, Panel, RING_SIDES, Ring, WHEEL_RADIUS, fuselage_rings, wing_panels,
+};
+use resolve::{
+    Placed, PlacedCanopy, PlacedDome, PlacedEngine, PlacedRider, PlacedTail, PlacedWing, place,
+};
+pub use spec::{
+    Canopy, CanopyKind, Code, CodeError, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
+    Gear, Hull, Insignia, InsigniaKind, InsigniaOn, Markings, Nose, PanelLines, Pilot, PlaneSpec,
+    Pose, Profile, Ramp, Rider, Tail, TailKind, Wing, WingPattern,
+};
 
 /// The plane recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Plane;
 
-/// The 737 row's "yellow": a sandy tan, as today's ramp draws it.
+/// The 737 row's "yellow": a sandy tan.
 const TAN: Colour = Colour::rgb(214, 184, 128);
 
 /// What a ramp paints in true sRGB: a role colour from [`swatch`] chosen by eye for the
-/// island palette (the old ramps were palette ranges, so this is a fresh choice, checked
-/// on the sheet).
+/// island palette (checked on the sheet).
 #[must_use]
 pub(super) fn paint(ramp: Ramp) -> Colour {
     match ramp {
@@ -105,7 +120,7 @@ fn build_inner(
 
 /// The static parts of [`build_inner`] in box `b`, with the reserved gear and propeller
 /// joints not yet added (the markings test lays its marks at this point, as the build
-/// does). Parts that hang on a fuselage are skipped where there is none, as today.
+/// does). Parts that hang on a fuselage are skipped where there is none.
 fn build_static(
     placed: &Placed,
     b: Box3,
@@ -216,7 +231,7 @@ fn build_static(
             let _added = m.try_add(budget, cabin);
         }
         if let Some(canopy) = placed.canopy
-            && canopy.kind == stunt_core::world::CanopyKind::Bubble
+            && canopy.kind == CanopyKind::Bubble
         {
             let _added = m.try_add(budget, fuselage::canopy_model(&f, &canopy, b));
         }

@@ -185,6 +185,13 @@ The switch is still one task of 248 to 678 ms, which #3158's 100 ms cap, counted
 `[Bounded Observation]`, one RTX 4070 laptop, headed Chrome 159, two films, six runs a film and build.
 _Source: [2026-12-24: The switch's wait was the wasm heap growing (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-24-the-switchs-wait-was-the-wasm-heap-growing-3158)._
 
+On the same kind of laptop and `main` 2d25ee6df (2026-12-25) the page's wasm heap under `?detail=stream` was 1.85 to 2.16 times the classic load's on `ACCIDENT`, over the bar of 2 in 5 of 6 `stream` runs, and at most 1.83 times on `BACKSTAB`.
+A 100 MiB window cap still gave up to 2.16 times on `ACCIDENT`, and its window 6 then fit at no detail.
+At 125 MiB, Modern was moving within the classic load plus 10% in every run, the switch was still one task (367 to 975 ms on `ACCIDENT`, 263 to 364 ms on `BACKSTAB`), no task after that was over 100 ms, and no window was late in 120 s of play.
+The maintainer accepted up to 2.2 times on `ACCIDENT`; the cap stays at 125 MiB and the stream stays opt-in.
+`[Bounded Observation]`, one laptop, headed Chrome 159, two films.
+_Source: [2026-12-25: The streaming bars re-measured on an RTX 4070, and ACCIDENT's heap accepted (#3158, #3192)](../../work/2026-12/2129_web-player/journal.md#2026-12-25-the-streaming-bars-re-measured-on-an-rtx-4070-and-accidents-heap-accepted-3158-3192)._
+
 ## 6. Built at load time, against decoded
 
 The 134 trees `stunt-gen`'s `tree` recipe builds from `[[recipe]]` rows (#2449) load about as fast natively, in this container, as sand3d's 134 tree GLBs decode, and faster in wasm:

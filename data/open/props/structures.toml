@@ -282,7 +282,6 @@ id = 0x034E
 [[prop]]
 id = 0x034F
 solid = true
-generator = "scenery:plant:basin"
 
 [[prop]]
 id = 0x0354
@@ -428,7 +427,6 @@ solid = true
 [[prop]]
 id = 0x03E1
 solid = true
-generator = "scenery:blocks:scatter:z"
 
 [[prop]]
 id = 0x03E4

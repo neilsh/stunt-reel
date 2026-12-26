@@ -182,12 +182,12 @@ fn table_origin(
 /// Gives each of `props` the model of the first pack of `order` covering it ([`crate::packs`]).
 ///
 /// That is a table pack's row model, its `split` row's lots over the prop's generator mesh,
-/// or the prop's own generator mesh, plane, sprite or flat quad under `generated`; a prop no
+/// or the prop's own generator mesh, sprite or flat quad under `generated`; a prop no
 /// pack covers draws a wireframe of its box.
 /// Then `prop_assets.toml`, when present, gives a `generated` prop its `[letters]` glyph and
 /// its dress model, any prop with a mesh its scatter, and each city grid a `district` row
 /// names its buildings.
-/// Returns what draws each of `props`, in their order; `sources` says where the prop and plane
+/// Returns what draws each of `props`, in their order; `sources` says where the prop
 /// rows sit, which the origins of those name.
 /// Models are read from `packs`; their colours snap to `snap`, the palette the island draws
 /// in, and their modern-look corner colours take `island`'s hues
@@ -258,23 +258,16 @@ pub fn apply_prop_assets(
                         glyph = Some(path);
                     }
                 }
-                // In the order `open_model_shape` picks: a mesh, a sprite, a plane, a flat quad.
+                // In the order `open_model_shape` picks: a mesh, a sprite, a flat quad.
                 let generator = source.and_then(|s| s.generator.clone());
-                let plane = p.mesh.is_none() && !p.sprite && p.plane.is_some();
                 let draws = glyph.or(generator).unwrap_or_else(|| {
-                    let kind = if p.sprite {
-                        "sprite"
-                    } else if plane {
-                        "plane"
-                    } else {
-                        "flat quad"
-                    };
+                    let kind = if p.sprite { "sprite" } else { "flat quad" };
                     kind.to_owned()
                 });
                 Origin {
                     pack: GENERATED.to_owned(),
                     row: prop_row(),
-                    via: sources.planes.get(&p.id).filter(|_| plane).cloned(),
+                    via: None,
                     draws,
                 }
             }
@@ -302,7 +295,6 @@ pub fn apply_prop_assets(
                     row.lots.unwrap_or(MAX_LOTS),
                     snap,
                 )?);
-                p.plane = None;
                 table_origin(name, pack, row, &row.models, row.models.join(", "))
             }
             Resolved::Table {
@@ -320,7 +312,6 @@ pub fn apply_prop_assets(
                 let mut mesh = loader.row_model(model, row, &pack.composite, name)?;
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
-                p.plane = None;
                 table_origin(name, pack, row, std::slice::from_ref(model), model.clone())
             }
             Resolved::Recipe {
@@ -337,7 +328,6 @@ pub fn apply_prop_assets(
                     .map_err(|e| LoadError::at(pack.row_key(name, row), e))?;
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
-                p.plane = None;
                 Origin {
                     pack: name.to_owned(),
                     row: RowRef {
@@ -350,7 +340,6 @@ pub fn apply_prop_assets(
             }
             Resolved::Floor => {
                 p.mesh = generator_mesh("wireframe");
-                p.plane = None;
                 Origin {
                     pack: String::new(),
                     row: prop_row(),

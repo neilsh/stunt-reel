@@ -31,8 +31,8 @@ mod open_hill;
 mod open_model;
 mod open_model_gen;
 mod open_model_masses;
+mod open_model_paint;
 mod open_model_person;
-mod open_model_plane;
 mod open_model_sprites;
 mod placed;
 mod probe;
@@ -62,19 +62,8 @@ pub use open_model::{
 };
 pub use open_model_gen::{GENERATORS, GLYPHS, Glyph, LETTER_NAMES, generator_mesh};
 pub use open_model_masses::{Masses, building_masses};
+pub use open_model_paint::{GEAR_MIRROR_OPERAND, GEAR_OPERAND, PROPELLER_OPERAND};
 pub use open_model_person::{PERSON_COLOURS, PERSON_POSES};
-pub use open_model_plane::{
-    Canopy, CanopyKind, Code, CodeError, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
-    GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, Hull, Insignia, InsigniaKind, InsigniaOn, Markings,
-    Nose, PROPELLER_OPERAND, PanelLines, Pilot, PlaneKind, PlaneSpec, Pose, Profile, Ramp, Rider,
-    Tail, TailKind, Wing, WingPattern,
-};
-// stunt-gen's `plane` recipe builds from the same placed parts.
-pub use open_model_plane::{
-    PROP_LEGS, PROP_WHEELS, Panel, Placed, PlacedCanopy, PlacedDome, PlacedEngine, PlacedRider,
-    PlacedTail, PlacedWing, RING_SIDES, Ring, WHEEL_RADIUS, fuselage_rings, place, stroke_quads,
-    text_width, wing_panels,
-};
 pub use open_model_sprites::{
     EXPLOSION_CELS, EXPLOSION_SHAPES, SMOKE_SHAPES, open_model_sprite_extent,
     open_model_sprite_shape, open_model_sprites,

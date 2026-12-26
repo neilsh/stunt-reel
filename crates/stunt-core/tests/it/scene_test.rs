@@ -606,7 +606,6 @@ fn open_box(id: u16, h: f32, colour: u8) -> stunt_core::world::PropOpenModel {
         hide_inside: None,
         flat: false,
         sprite: false,
-        plane: None,
         mesh: None,
         colour: Some(colour),
         dressing: None,

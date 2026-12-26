@@ -127,8 +127,7 @@ class = "other"
 solid = false
 pass_through = false
 flat = false
-sprite = false
-plane = "jet"
+sprite = true
 
 [[prop]]
 id = 0x1140
@@ -149,7 +148,7 @@ EXPECTED_LABELS = [
     "0x1110 | kenney/city/building-a.glb | building | kenney",
     "0x1111 | kenney/city/building-a.glb | building | kenney",
     "0x1120 | vehicle:locomotive:olive | train | generator:vehicle:locomotive:olive",
-    "0x1130 | jet | other | plane:jet",
+    "0x1130 | box | other | box",
     "0x1140 | box | other | box",
 ]
 
@@ -191,8 +190,8 @@ def test_mapped_cells_labels_every_prop_and_expands_an_ids_row(tmp_path: Path) -
         next(cell for cell in cells if cell.prop_id == 0x1120).source
         == "generator:vehicle:locomotive:olive"
     )
-    # A prop with no pack still gets its own plane shape, or the box fallback.
-    assert next(cell for cell in cells if cell.prop_id == 0x1130).source == "plane:jet"
+    # A prop with no pack gets the box fallback.
+    assert next(cell for cell in cells if cell.prop_id == 0x1130).source == "box"
     assert next(cell for cell in cells if cell.prop_id == 0x1140).source == "box"
     assert all("district" not in cell.model for cell in cells)
 
