@@ -110,7 +110,6 @@ fn an_open_models_mesh_decal_exports_as_a_marking() {
         hide_inside: None,
         flat: false,
         sprite: false,
-        plane: None,
         mesh: Some(OpenModelMesh {
             triangles: [square(1.0, 1), square(0.5, 2)].concat(),
             decals: 2,

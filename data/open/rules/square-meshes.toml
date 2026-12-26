@@ -3,10 +3,6 @@
 # here and on a name here that no row still ties, so the list only shrinks. Give a new mesh a
 # strict long axis, or use :z or yaw, instead of adding to it.
 names = [
-    "building:compound:three:t",
-    "building:flat:grey",
-    "building:flat:tan",
-    "building:gable:tan",
     "letter:0",
     "letter:1",
     "letter:2",
@@ -112,6 +108,4 @@ names = [
     "person:running:tan",
     "person:standing:brown",
     "person:standing:green",
-    "prop:bar:bull",
-    "scenery:block:brick",
 ]

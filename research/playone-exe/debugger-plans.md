@@ -78,7 +78,8 @@ The link has no stop event: a stop is two equal register snapshots 50 ms apart.
 A stop counts for an armed break site, then for an interrupt probe whose `AH` matches on a `CD nn` or at the vector, then for a watch the filter attributes.
 A stop equal to the previous one is not counted again; the loop sends `RUN` once more, so a `RUN` that had not yet resumed the guest neither counts one hit twice nor leaves the guest stopped.
 The guest's clock keeps running while the controller reads (`dosbox-x-legacy.md` § 5), so each hit carries its own `film_tick`; spurious stops are written too (the first 50), with their code bytes.
-A run ends `spent`, `stop_tick`, `timeout` (no counted stop in 120 s), `link_lost`, `refused` or `error`, and always writes an `end` record.
+A run ends `spent`, `stop_tick`, `timeout` (no counted stop in 120 s, or in the plan's `[run] hit_timeout` seconds), `link_lost`, `refused` or `error`, and always writes an `end` record.
+Plan `actor-registers` records each actor's registers, origin words and draw matrix after it is drawn ([`scene-walk-actors.md` § 7](scene-walk-actors.md#7-the-unit-a-close-actor-is-drawn-in)).
 
 ## Ruled out
 

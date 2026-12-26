@@ -606,7 +606,6 @@ fn flat_pack_gates_check_lamps_and_exact_vertices() {
         hide_inside: None,
         flat: true,
         sprite: false,
-        plane: None,
         mesh: None,
         colour: None,
         dressing: None,
@@ -705,6 +704,50 @@ fn stunt_gen_island_models() -> Vec<(PropOpenModel, OpenModelMesh)> {
             (prop.clone(), mesh)
         })
         .collect()
+}
+
+/// The harbour tile `0x02AA` lays water under the piers that stand on it (#3638): without it the
+/// grey city ground shows there. Points are metres from the tile's placement, chosen beside the
+/// piers and in the open basin, with one on the spit.
+#[test]
+fn the_harbour_tile_lays_water_under_its_piers() {
+    use stunt_gen::colour::swatch::{GRASS, SEA};
+    let models = stunt_gen_island_models();
+    let (prop, mesh) = models
+        .iter()
+        .find(|(prop, _)| prop.id == 0x02AA)
+        .expect("the harbour tile has a stunt-gen row");
+    let colour_at = |x: f32, z: f32| {
+        mesh.triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .find(|((corners, _), _)| {
+                let side = |a: [f32; 3], b: [f32; 3]| {
+                    (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0])
+                };
+                let [a, b, c] = *corners;
+                let sides = [side(a, b), side(b, c), side(c, a)];
+                sides.iter().all(|&s| s > 0.0) || sides.iter().all(|&s| s < 0.0)
+            })
+            .map(|(_, colours)| colours[0])
+    };
+    for [x, z] in [
+        [-320.0, -190.0],
+        [-300.0, -140.0],
+        [-250.0, -140.0],
+        [-160.0, -180.0],
+        [-110.0, -230.0],
+        [-50.0, -250.0],
+        [-100.0, 0.0],
+    ] {
+        assert_eq!(
+            colour_at(x, z),
+            Some(SEA.0),
+            "{:#06X} at ({x}, {z})",
+            prop.id
+        );
+    }
+    assert_eq!(colour_at(330.0, -200.0), Some(GRASS.0), "the spit");
 }
 
 /// No level face of a stunt-gen model draws as rippling water in the modern look unless its

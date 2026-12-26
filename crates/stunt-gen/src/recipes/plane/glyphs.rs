@@ -10,7 +10,7 @@ pub(super) const CELL: [f32; 2] = [4.0, 6.0];
 /// The distance from one character's left edge to the next's, in grid units.
 const ADVANCE: f32 = 6.0;
 
-/// The strokes of `c`, or none for a character [`super::Code`] does not allow.
+/// The strokes of `c`, or none for a character [`super::spec::Code`] does not allow.
 #[expect(
     clippy::too_many_lines,
     reason = "a table of the 37 characters a code allows"
@@ -206,7 +206,7 @@ pub(super) fn glyph(c: char) -> &'static [Stroke] {
 
 /// The width of `text` set `height` tall, in `height`'s units.
 #[must_use]
-pub fn text_width(text: &str, height: f32) -> f32 {
+pub(super) fn text_width(text: &str, height: f32) -> f32 {
     #[expect(clippy::cast_precision_loss, reason = "a code has a few characters")]
     let count = text.chars().count() as f32;
     (ADVANCE * count - (ADVANCE - CELL[0])).max(0.0) * height / CELL[1]
@@ -215,7 +215,7 @@ pub fn text_width(text: &str, height: f32) -> f32 {
 /// `text` set `height` tall from the origin, its baseline on `y = 0`, as one quad per stroke
 /// `stroke` wide, each stroke's ends lengthened by half its width so strokes meet at corners.
 #[must_use]
-pub fn stroke_quads(text: &str, height: f32, stroke: f32) -> Vec<[[f32; 2]; 4]> {
+pub(super) fn stroke_quads(text: &str, height: f32, stroke: f32) -> Vec<[[f32; 2]; 4]> {
     let scale = height / CELL[1];
     let half = 0.5 * stroke;
     let mut quads = Vec::new();
