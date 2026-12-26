@@ -94,7 +94,7 @@ recipe = "signboard"
 params = { kind = "airport_sign" }
 
 [[recipe]]
-id = 0x3D0B                    # A-frame barricade with a stop octagon and lamp
+id = 0x3D0B                    # trestle barricade with chevron plank, stop octagon and centred beacon
 recipe = "signboard"
 params = { kind = "barricade" }
 

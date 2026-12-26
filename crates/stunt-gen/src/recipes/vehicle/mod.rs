@@ -119,7 +119,7 @@ pub enum Kind {
     CageWagon,
     /// A flying saucer standing on its lower disc.
     Saucer,
-    /// A rear-loading garbage truck with a hooped compactor body and an open hopper.
+    /// A rear-loading garbage truck with a ribbed refuse body and a clamshell tailgate.
     GarbageTruck,
 }
 
