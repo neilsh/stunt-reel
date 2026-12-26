@@ -69,7 +69,7 @@ pub(super) fn park_gate(f: Frame) -> BuildingParams {
     whole(
         f,
         Piece::ParkGate,
-        swatch::GREEN.lighter(0.42),
+        Colour::rgb(118, 158, 118),
         swatch::GREY.darker(0.18),
     )
 }
@@ -248,9 +248,9 @@ const BOOTH_U: [f32; 2] = [0.06, 0.44];
 const BOOTH_V: [f32; 2] = [0.36, 0.90];
 const BOOTH_TOP: f32 = 0.89;
 
-/// The parking gate: a paved island filling the box, a pale green booth on
-/// it at the back-left with a windowed front under a white sign board
-/// carrying a car pictogram, a flat roof slab to the box's top, and a
+/// The parking gate: a paved island filling the box, a muted sage booth on
+/// it at the back-left with a windowed front under a blue sign board
+/// carrying a white car pictogram, a flat roof slab to the box's top, and a
 /// striped barrier arm resting horizontally on its post beside the booth.
 fn gate(out: &mut Model, p: &Placed, fine: bool) {
     // The paved island.
@@ -261,14 +261,14 @@ fn gate(out: &mut Model, p: &Placed, fine: bool) {
     // The booth's walls from the island top to under its roof slab.
     let shell = [BOOTH_U, BOOTH_V, [0.05, BOOTH_TOP]];
     let front_patches = vec![
-        Patch::new([0.10, 0.60, 0.90, 0.94], swatch::WHITE),
+        Patch::new([0.10, 0.60, 0.90, 0.94], swatch::BLUE.darker(0.18)),
         window([0.18, 0.14, 0.82, 0.50]),
     ];
     painted(out, p, shell, Face::Front, p.wall, &front_patches);
-    // A car pictogram on the sign board: cabin, body and two wheels are
-    // rects that touch but never overlap.
+    // A white car pictogram on the blue sign board: cabin, body and two
+    // wheels are rects that touch but never overlap.
     if let Some(face) = wall_face(p, shell[0], shell[1], shell[2], Face::Front) {
-        let ink = swatch::DARK_BLUE;
+        let ink = swatch::WHITE;
         for rect in [
             [0.36, 0.82, 0.64, 0.92],
             [0.24, 0.70, 0.76, 0.80],
@@ -661,7 +661,7 @@ mod tests {
                 r#"{ kind = "park_gate", front = "n" }"#,
                 [1.53, 1.01, 1.1],
                 (99, 0),
-                swatch::GREEN.lighter(0.42),
+                Colour::rgb(118, 158, 118),
                 swatch::GREY.darker(0.18),
             ),
             (

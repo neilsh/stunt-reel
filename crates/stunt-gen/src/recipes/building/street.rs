@@ -222,23 +222,35 @@ fn bull_bar_hall(out: &mut Model, p: &Placed, fine: bool) {
         roof_c.darker(0.2),
     );
 
-    // The longhorn head on the ridge at the entrance end: head and snout
-    // blocks facing `-u`, long pale horns sweeping out along `v` and up.
-    let hide = swatch::DARK_WOOD.darker(0.25);
-    solid_block(out, p, [0.07, 0.17], [0.43, 0.57], [0.79, 0.92], hide);
+    // The bull's head on the ridge at the entrance (gable) end, facing `-u`:
+    // a big brown head with a paler muzzle, dark nostrils and eyes and ears,
+    // and two short horns that curve out and up in a U, tips pointing up.
+    let hide = swatch::WOOD.darker(0.2);
+    solid_block(out, p, [0.045, 0.21], [0.33, 0.67], [0.73, 0.96], hide);
     solid_block(
         out,
         p,
-        [0.025, 0.07],
-        [0.465, 0.535],
-        [0.79, 0.85],
-        hide.lighter(0.25),
+        [0.02, 0.07],
+        [0.41, 0.59],
+        [0.75, 0.86],
+        hide.lighter(0.35),
     );
-    let horn_r = p.bounds.size()[1] * 0.022;
-    for vt in [0.15f32, 0.85] {
-        let from = p.at(0.12, if vt < 0.5 { 0.44 } else { 0.56 }, 0.90);
-        let tip = p.at(0.12, vt, 0.995);
-        out.add(rod(from, tip, horn_r, 5), swatch::WHITE, Look::Flat);
+    for v in [[0.38f32, 0.44], [0.56, 0.62]] {
+        solid_block(out, p, [0.028, 0.048], v, [0.88, 0.94], swatch::BLACK);
+    }
+    for v in [[0.45f32, 0.48], [0.52, 0.55]] {
+        solid_block(out, p, [0.004, 0.022], v, [0.79, 0.83], swatch::BLACK);
+    }
+    for v in [[0.28f32, 0.34], [0.66, 0.72]] {
+        solid_block(out, p, [0.09, 0.16], v, [0.82, 0.90], hide.lighter(0.15));
+    }
+    let horn_r = p.bounds.size()[1] * 0.026;
+    for (base_v, mid_v, tip_v) in [(0.35f32, 0.24, 0.27), (0.65, 0.76, 0.73)] {
+        let base = p.at(0.12, base_v, 0.94);
+        let mid = p.at(0.12, mid_v, 0.985);
+        let tip = p.at(0.12, tip_v, 0.995);
+        out.add(rod(base, mid, horn_r, 5), swatch::WHITE, Look::Flat);
+        out.add(rod(mid, tip, horn_r, 5), swatch::WHITE, Look::Flat);
     }
     if fine {
         // A brick chimney at the plain end of the ridge.

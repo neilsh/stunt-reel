@@ -766,28 +766,28 @@ seed = 1637
 params = { kind = "lodge" }
 
 [[recipe]]
-id = 0x0670                    # white chapel with a spire on a lawn with a path (#3458)
+id = 0x0670                    # pale church, corner tower with octagonal copper-green spire, on a lawn (#3458)
 recipe = "building"
 seed = 97
-params = { kind = "church", front = "s", style = "classical", features = ["spire", "lawn"] }
+params = { kind = "church", front = "s", features = ["corner_spire", "lawn"] }
 
 [[recipe]]
 id = 0x0671                    # far version of 0x0670 (#3458)
 recipe = "building"
 seed = 97
-params = { kind = "church", front = "s", style = "classical", features = ["spire", "lawn"] }
+params = { kind = "church", front = "s", features = ["corner_spire", "lawn"] }
 
 [[recipe]]
-id = 0x0672                    # red firehouse with a turret on a paved lot with grass (#3458)
+id = 0x0672                    # red-brick firehouse, three engine bays, short cupola, on paved apron and grass (#3458)
 recipe = "building"
 seed = 1
-params = { kind = "firehouse", front = "w", features = ["lawn", "plaza"] }
+params = { kind = "firehouse", front = "w", features = ["engine_bays", "lawn", "plaza"] }
 
 [[recipe]]
 id = 0x0673                    # far version of 0x0672 (#3458)
 recipe = "building"
 seed = 1
-params = { kind = "firehouse", front = "w", features = ["lawn", "plaza"] }
+params = { kind = "firehouse", front = "w", features = ["engine_bays", "lawn", "plaza"] }
 
 [[recipe]]
 id = 0x0674                    # ridge tent with an open flap (#3059)

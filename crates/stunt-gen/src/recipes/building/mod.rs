@@ -371,6 +371,13 @@ pub enum Feature {
     /// A plain block whose thin end wall is a hardware-store shop front
     /// instead of a pub front; other kinds draw it as before (#3458 batch D).
     Hardware,
+    /// A church tower at a front corner under an octagonal spire, its roofs
+    /// copper-green; other kinds draw it as before (#3458).
+    CornerSpire,
+    /// A firehouse as three wide pale engine-bay doors under gables, a low
+    /// grey-green roof and a short bell cupola; other kinds draw it as before
+    /// (#3458).
+    EngineBays,
 }
 
 /// What a kind-based row says.
@@ -563,7 +570,10 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Pavilion => facade::pavilion(f, &mut r),
         Kind::Tent => gabled::tent(f, &mut r),
         Kind::Bar => gabled::bar(f, &mut r),
-        Kind::Firehouse => facade::firehouse(f, &mut r),
+        Kind::Firehouse => {
+            let engine_bays = p.features.contains(&Feature::EngineBays);
+            facade::firehouse(f, engine_bays, &mut r)
+        }
         Kind::ArcadeHall => facade::arcade_hall(f, site, &mut r),
         Kind::StorefrontRow => facade::storefront_row(f, &mut r),
         Kind::Church => facade::church(f, end_tower, &mut r),
@@ -647,7 +657,10 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         .features
         .iter()
         .copied()
-        .filter(|x| end_tower.is_none() || !matches!(x, Feature::Tower | Feature::Spire))
+        .filter(|x| {
+            end_tower.is_none()
+                || !matches!(x, Feature::Tower | Feature::Spire | Feature::CornerSpire)
+        })
         .collect();
     apply_features(
         &mut b,
@@ -677,6 +690,8 @@ fn church_tower(p: &KindParams) -> Option<facade::EndTower> {
     let has = |x: Feature| p.features.contains(&x);
     if p.kind != Kind::Church || has(Feature::TwinSpires) {
         None
+    } else if has(Feature::CornerSpire) {
+        Some(facade::EndTower::CornerSpire)
     } else if has(Feature::Spire) {
         Some(facade::EndTower::Spire)
     } else if has(Feature::Tower) {
@@ -886,6 +901,8 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::EndWall
         | Feature::RedBrown
         | Feature::Hardware
+        | Feature::CornerSpire
+        | Feature::EngineBays
         | Feature::Fenced => 0.0,
     }
 }
@@ -2048,7 +2065,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 20] = [
+    const FEATURES: [Feature; 22] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -2069,6 +2086,8 @@ mod tests {
         Feature::OpenFront,
         Feature::Street,
         Feature::DeepEaves,
+        Feature::CornerSpire,
+        Feature::EngineBays,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.
@@ -2691,9 +2710,10 @@ mod tests {
     /// `(tris, placed)` budgets (`placed` is `near` plus the far twin's `placed`).
     #[test]
     fn batch_e_lots_fill_their_rows_boxes_within_budget_and_drop_nothing() {
-        const CHURCH: &str = r#"{ kind = "church", front = "s", style = "classical", features = ["spire", "lawn"] }"#;
+        const CHURCH: &str =
+            r#"{ kind = "church", front = "s", features = ["corner_spire", "lawn"] }"#;
         const FIREHOUSE: &str =
-            r#"{ kind = "firehouse", front = "w", features = ["lawn", "plaza"] }"#;
+            r#"{ kind = "firehouse", front = "w", features = ["engine_bays", "lawn", "plaza"] }"#;
         check_rows::<Building>(
             &[
                 (
@@ -2749,6 +2769,109 @@ mod tests {
             }
             assert!(build(budget) <= budget, "{label}: over row budget");
         }
+    }
+
+    /// The #3458 flagged rows' own designs: the church's tower stands at a
+    /// front corner under a copper-green octagonal spire with a round window
+    /// over its door, and the firehouse fronts three pale engine-bay doors
+    /// under a short cupola. Other church and firehouse rows keep theirs.
+    #[test]
+    fn corner_spire_church_and_engine_bay_firehouse_designs() {
+        // Without `lawn`, the tower stands at the box's own front corner;
+        // the lawn only moves the whole lot within the box.
+        let church: KindParams =
+            toml_row(r#"{ kind = "church", front = "s", features = ["corner_spire"] }"#)
+                .try_into()
+                .unwrap();
+        let site = Site {
+            size: [16.0, 8.0, 16.0],
+            seed: 97,
+            budget: 100_000,
+        };
+        let d = design(&church, &site);
+        let f = Frame { front: Side::S };
+        let copper = Colour::rgb(74, 124, 108);
+        assert_eq!(d.wall, WHITE.darker(0.08), "a pale church");
+        assert_eq!(d.roof_colour, Some(copper), "copper-green roofs");
+        let tower = d
+            .masses
+            .iter()
+            .find(|m| m.door.is_some())
+            .expect("the tower carries the door");
+        let [tu0, tv0, tu1, tv1] = f.uv(tower.rect);
+        assert!(
+            tu0 < 1e-4 && tv0 < 1e-4 && tu1 <= 0.3 && tv1 <= 0.3,
+            "tower at a front corner: {tu0} {tv0} {tu1} {tv1}"
+        );
+        assert!(
+            matches!(
+                tower.emblem,
+                Some(Emblem {
+                    shape: Shape::Disc,
+                    ..
+                })
+            ),
+            "a round window over the door"
+        );
+        let spire = d
+            .masses
+            .iter()
+            .find(|m| m.plan == crate::parts::wall::Plan::Octagon)
+            .expect("an octagonal spire");
+        assert_eq!(spire.roof, Roof::Cone);
+        assert_eq!(spire.roof_colour, Some(copper));
+        assert_eq!(spire.rect, tower.rect, "the spire stands on the tower");
+        let plain: KindParams =
+            toml_row(r#"{ kind = "church", front = "s", features = ["spire"] }"#)
+                .try_into()
+                .unwrap();
+        let plain_d = design(&plain, &site);
+        assert_ne!(
+            d.roof_colour, plain_d.roof_colour,
+            "other churches unchanged"
+        );
+
+        let fire: KindParams = toml_row(
+            r#"{ kind = "firehouse", front = "w", features = ["engine_bays", "lawn", "plaza"] }"#,
+        )
+        .try_into()
+        .unwrap();
+        let fsite = Site {
+            size: [12.0, 5.81, 12.0],
+            seed: 1,
+            budget: 100_000,
+        };
+        let d = design(&fire, &fsite);
+        let doors: Vec<_> = d.masses.iter().filter(|m| m.door.is_some()).collect();
+        assert_eq!(doors.len(), 3, "three engine bays");
+        assert!(
+            doors.iter().all(|m| m.door == Some(WHITE.darker(0.06))),
+            "pale garage doors"
+        );
+        assert!(
+            !doors
+                .iter()
+                .any(|m| m.plan == crate::parts::wall::Plan::Octagon),
+            "no slim tower over the bays"
+        );
+        let cupola = d
+            .masses
+            .iter()
+            .find(|m| m.plan == crate::parts::wall::Plan::Octagon)
+            .expect("a bell cupola");
+        assert!(
+            (cupola.y0 + cupola.h - 1.0).abs() < 1e-4,
+            "the cupola crowns it"
+        );
+        let plain_fire: KindParams = toml_row(r#"{ kind = "firehouse", front = "w" }"#)
+            .try_into()
+            .unwrap();
+        let plain_d = design(&plain_fire, &fsite);
+        assert_eq!(
+            plain_d.masses.iter().filter(|m| m.door.is_some()).count(),
+            2,
+            "other firehouses keep their twin bays"
+        );
     }
 
     #[test]

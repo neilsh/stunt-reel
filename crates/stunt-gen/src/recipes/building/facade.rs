@@ -16,20 +16,36 @@ pub(super) enum EndTower {
     Belfry,
     /// A square tower under a tall spire.
     Spire,
+    /// A tower at one front corner under an octagonal spire.
+    CornerSpire,
 }
+
+/// The copper-green roof of a corner-spire church.
+const COPPER_GREEN: Colour = Colour::rgb(74, 124, 108);
 
 /// A stone church with a pitched nave, two low aisles and a decorated entrance, behind the
 /// `end` tower when there is one.
 pub(super) fn church(f: Frame, end: Option<EndTower>, r: &mut Streams) -> BuildingParams {
-    let (wall, roof) = pick(
-        &mut r.tone,
-        &[
-            (ROCK, DARK_BLUE.darker(0.25)),
-            (Colour::rgb(173, 156, 138), ASPHALT),
-            (WHITE.darker(0.18), ROAD.darker(0.22)),
-        ],
-    );
-    let mut nave = mass(f, [0.15, 0.0, 0.85, 1.0], 1.0);
+    let corner = end == Some(EndTower::CornerSpire);
+    let (wall, roof) = if corner {
+        (WHITE.darker(0.08), COPPER_GREEN)
+    } else {
+        pick(
+            &mut r.tone,
+            &[
+                (ROCK, DARK_BLUE.darker(0.25)),
+                (Colour::rgb(173, 156, 138), ASPHALT),
+                (WHITE.darker(0.18), ROAD.darker(0.22)),
+            ],
+        )
+    };
+    // A corner tower's nave sits back and to one side of it, without aisles.
+    let nave_uv = if corner {
+        [0.25, 0.25, 1.0, 1.0]
+    } else {
+        [0.15, 0.0, 0.85, 1.0]
+    };
+    let mut nave = mass(f, nave_uv, 1.0);
     nave.roof = Roof::Gable;
     nave.ridge = Some(f.ridge(false));
     nave.pitch = Some(grid(&mut r.roof, 0.25, 0.4));
@@ -45,7 +61,12 @@ pub(super) fn church(f: Frame, end: Option<EndTower>, r: &mut Streams) -> Buildi
     });
     let aisle_height = grid(&mut r.plan, 0.5, 0.65);
     let mut masses = vec![nave];
-    for (u0, u1) in [(0.0, 0.15), (0.85, 1.0)] {
+    let aisle_spans: [(f32, f32); 2] = if corner {
+        [(0.0, 0.0); 2]
+    } else {
+        [(0.0, 0.15), (0.85, 1.0)]
+    };
+    for &(u0, u1) in aisle_spans.iter().filter(|(a, b)| b > a) {
         // Aisles run to the back wall, so the rear elevation has no cut-off notch.
         let mut aisle = mass(f, [u0, 0.2, u1, 1.0], aisle_height);
         aisle.roof = Roof::Hip;
@@ -65,11 +86,47 @@ pub(super) fn church(f: Frame, end: Option<EndTower>, r: &mut Streams) -> Buildi
 /// Stands the `end` tower before the nave: the nave and aisles move back behind it and come
 /// down below its top, and the door and the diamond move onto it.
 fn stand_tower(masses: &mut Vec<Mass>, f: Frame, end: EndTower, wall: Colour, r: &mut Streams) {
+    if end == EndTower::CornerSpire {
+        // The nave already sits back and aside; it just comes down below the
+        // corner tower, which carries the door and a round window over it.
+        for m in masses.iter_mut() {
+            m.h = snap(m.h * 0.55, 0.05, 1.0);
+            m.blank |= m.door.is_some();
+            m.door.take();
+            m.emblem.take();
+        }
+        let uv = [0.0, 0.0, 0.25, 0.25];
+        let mut tower = mass(f, uv, 0.60);
+        tower.wall = Some(wall.darker(0.06));
+        tower.storeys = Some(0);
+        tower.blank = true;
+        tower.door = Some(DARK_WOOD);
+        tower.door_at = Some([0.3, 0.7, 0.38]);
+        tower.emblem = Some(Emblem {
+            shape: Shape::Disc,
+            colour: BLUE,
+            at: [0.5, 0.8],
+            size: 0.28,
+        });
+        masses.push(tower);
+        let mut spire = mass(f, uv, 0.40);
+        spire.y0 = 0.60;
+        spire.plan = Plan::Octagon;
+        spire.roof = Roof::Cone;
+        spire.pitch = Some(0.92);
+        spire.wall = Some(wall.darker(0.12));
+        spire.roof_colour = Some(COPPER_GREEN);
+        spire.storeys = Some(0);
+        spire.blank = true;
+        masses.push(spire);
+        return;
+    }
     let half = pick(&mut r.plan, &[0.15, 0.2]);
     let depth = grid(&mut r.plan, 0.15, 0.25);
     let nave_h = match end {
         EndTower::Belfry => grid(&mut r.plan, 0.7, 0.8),
         EndTower::Spire => grid(&mut r.plan, 0.5, 0.6),
+        EndTower::CornerSpire => 0.55,
     };
     let mut door = None;
     let mut emblem = None;
@@ -87,6 +144,7 @@ fn stand_tower(masses: &mut Vec<Mass>, f: Frame, end: EndTower, wall: Colour, r:
     let top = match end {
         EndTower::Belfry => 1.0,
         EndTower::Spire => nave_h + 0.1,
+        EndTower::CornerSpire => 0.60,
     };
     let uv = [0.5 - half, 0.0, 0.5 + half, depth];
     let mut tower = mass(f, uv, top);
@@ -160,7 +218,10 @@ pub(super) fn pavilion(f: Frame, r: &mut Streams) -> BuildingParams {
 
 /// A firehouse: two gabled engine bays side by side at one end, a flat-roofed wing at the other
 /// and a slim tower with an octagonal lantern before the joint between them.
-pub(super) fn firehouse(f: Frame, r: &mut Streams) -> BuildingParams {
+pub(super) fn firehouse(f: Frame, engine_bays: bool, r: &mut Streams) -> BuildingParams {
+    if engine_bays {
+        return engine_bay_firehouse(f);
+    }
     let (brick, roof) = pick(
         &mut r.tone,
         &[
@@ -220,6 +281,56 @@ pub(super) fn firehouse(f: Frame, r: &mut Streams) -> BuildingParams {
         rows: 0,
     });
     masses.extend([wing, cornice, shaft, lantern]);
+    params(brick, roof, Some(ASPHALT), masses)
+}
+
+/// A fire station front: three wide pale engine-bay doors side by side under
+/// gables and a pale band, a low grey-green roof, and a short octagonal bell
+/// cupola on the ridge (its top reaches the box's top, as every tallest mass
+/// does, but it is wide and low over the roof).
+fn engine_bay_firehouse(f: Frame) -> BuildingParams {
+    let brick = RED.darker(0.22);
+    let roof = Colour::rgb(90, 120, 94);
+    let stone = SAND.darker(0.1);
+    let mut masses = Vec::new();
+    for k in 0..3 {
+        #[expect(clippy::cast_precision_loss, reason = "k is 0..3")]
+        let u0 = 0.05 + 0.30 * k as f32;
+        let mut bay = mass(f, [u0, 0.05, u0 + 0.30, 1.0], 0.70);
+        bay.roof = Roof::Gable;
+        bay.ridge = Some(f.ridge(false));
+        bay.pitch = Some(0.28);
+        bay.storeys = Some(0);
+        bay.blank = true;
+        bay.door = Some(WHITE.darker(0.06));
+        bay.door_at = Some([0.14, 0.86, 0.72]);
+        masses.push(bay);
+    }
+    // A pale band across the front, above the bay doors.
+    let mut band = mass(f, [0.0, 0.0, 1.0, 0.05], 0.10);
+    band.y0 = 0.45;
+    band.wall = Some(stone);
+    band.storeys = Some(0);
+    band.blank = true;
+    masses.push(band);
+    // The short bell cupola on the ridge: pale rings round dark louvres
+    // under a low cone cap, in the roof's grey-green.
+    let mut cupola = mass(f, [0.45, 0.4, 0.55, 0.6], 0.20);
+    cupola.y0 = 0.60;
+    cupola.plan = Plan::Octagon;
+    cupola.roof = Roof::Cone;
+    cupola.pitch = Some(0.5);
+    cupola.wall = Some(stone);
+    cupola.roof_colour = Some(roof.darker(0.15));
+    cupola.storeys = Some(0);
+    cupola.bands = Some(Bands {
+        colours: vec![stone, ASPHALT, stone],
+        n: 3,
+        across: Axis::Y,
+        check: false,
+        rows: 0,
+    });
+    masses.push(cupola);
     params(brick, roof, Some(ASPHALT), masses)
 }
 
