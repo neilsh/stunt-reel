@@ -1408,7 +1408,10 @@ impl SceneRenderer {
             // A placement's replacement names the prop layer in its vertices' class, as the
             // world it stands in does; any other shape's vertices name none.
             let layer = if stand_in { 0 } else { LAYER_PROP };
-            let uniform = ModelUniform::new(model_matrix, layer).with_shape(original);
+            let mut uniform = ModelUniform::new(model_matrix, layer).with_shape(original);
+            if model.authored && self.look != Look::Mode13h {
+                uniform = uniform.perspective_shade();
+            }
             let mut draw = self.stage(
                 |uniform| Target::Shape { shape_id, uniform },
                 &uniform,
@@ -1602,6 +1605,9 @@ impl SceneRenderer {
             // A shape with no `.SOD` header has scale index 0, which names no unit.
             if !authored && scale_index != 0 && self.look == Look::Mode13h {
                 uniform = uniform.register_scale(scale_index);
+            }
+            if authored && self.look != Look::Mode13h {
+                uniform = uniform.perspective_shade();
             }
             if self.backdrops.contains(&shape_id) {
                 uniform = uniform.airless();

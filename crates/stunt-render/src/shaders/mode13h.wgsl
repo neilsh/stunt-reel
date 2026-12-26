@@ -179,7 +179,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
     layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image or, in the parity look, an actor of our own shape; in the modern look 1 + its cel's slot in `sprite_cels`
-    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits; z: nonzero for a shape drawn without fog or haze (backdrop.rs); w bits 8 to 15: 1 + an actor's shape's scale index in the parity look, 0 for none (`register_unit`)
+    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits; z: nonzero for a shape drawn without fog or haze (backdrop.rs); w: bit 0: shade Gouraud faces in perspective; bits 8 to 15: 1 + an actor's shape's scale index in the parity look, 0 for none (`register_unit`)
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -259,8 +259,9 @@ struct VertexOutput {
     @location(3) @interpolate(linear) shade: f32,
     // `shade * w` and `w` at the vertex, both interpolated perspective-correct: their ratio is
     // the screen-space linear interpolation of `shade` (`fragment_index`). For a Gouraud face
-    // of our own shape drawn as an actor they are `shade` and 1, so the ratio is `shade`
-    // interpolated in perspective (`drawn_index`).
+    // of our own shape drawn as an actor (in the viewer looks, also as a view-facing prop) they
+    // are `shade` and 1, so the ratio is `shade` interpolated in perspective (`drawn_index`,
+    // `modern_shade`, `diagnostic_shade`).
     @location(4) @interpolate(perspective) shade_w: f32,
     @location(5) @interpolate(perspective) w: f32,
     // The shape word of the pixel: a world prop vertex's own (`VertexInput::prop_shape`),
@@ -1148,9 +1149,10 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     let w = out.clip_position.w;
     out.shade_w = out.shade * w;
     out.w = w;
-    // An actor of our own shape shades a Gouraud face in perspective, as a face reaching
-    // behind the eye needs: there `shade_w / w` is `shade` itself, interpolated by depth.
-    if (out.gouraud != 0u && model.layer.w != 0u) {
+    // A draw of our own shape (an actor, or in the viewer looks a view-facing prop) shades a
+    // Gouraud face in perspective, as a face reaching behind the eye needs: there `shade_w / w`
+    // is `shade` itself, interpolated by depth.
+    if (out.gouraud != 0u && (model.layer.w != 0u || (model.cel_blend.w & 1u) != 0u)) {
         out.shade_w = out.shade;
         out.w = 1.0;
     }
@@ -1864,8 +1866,8 @@ fn fs_sky_plane(in: SkyVertexOutput) -> PlaneOutput {
 // scored or stored (docs/SPEC.md [I3]). It reuses `vertex_output`, so the culling is the parity
 // look's, but its vertices stay where they project (`unsnapped`), not on Mode 13h pixels; lines,
 // outlines, `is_back_facing`'s threshold and a block's square keep Mode 13h sizes as a style, but
-// an OP_DOT is a glowing disc (`lamp_clip`). The plane output keeps `fragment_index`'s
-// whole index.
+// an OP_DOT is a glowing disc (`lamp_clip`). The plane output holds a whole index, `modern_shade`
+// rounded.
 // Its sky (`fs_sky_modern`) is a smooth gradient reusing `vs_sky`. Both end in `modern_finish`, the
 // optional colour grade and vignette (the grade and vignette fields); the letterbox bars have their own
 // pipeline and take neither.
@@ -2314,27 +2316,17 @@ fn modern_edge_vertex(in: VertexInput, instance: u32) -> ModernEdgeVertexOutput 
     return out;
 }
 
-// The `VertexOutput` the parity fragment code reads, rebuilt from `in`.
-fn parity_input(in: ModernVertexOutput) -> VertexOutput {
-    var v: VertexOutput;
-    v.clip_position = in.clip_position;
-    v.palette_index = in.palette_index;
-    v.light_level = in.light_level;
-    v.layer = in.layer;
-    v.shade = in.shade;
-    v.shade_w = in.shade_w;
-    v.w = in.w;
-    v.shape = in.shape;
-    v.disc = in.disc;
-    return v;
-}
-
 // The fractional palette index the modern look colours a fragment by: `fragment_index`'s guarded
 // read of `shade`, unrounded. A modern copy of that logic, not a refactor of it, so the parity
-// entry points keep their code. The same lavapipe guard applies: where `shade` interpolates to
-// NaN, the perspective ratio `shade_w / w` stands in, then the provoking vertex's index.
+// entry points keep their code. A shape of ours reads it in perspective (`cel_blend.w` bit 0),
+// since screen-linear shading leaves the corners' range on a face reaching behind the eye. The
+// same lavapipe guard applies: where `shade` interpolates to NaN, the ratio `shade_w / w` stands
+// in, then the provoking vertex's index.
 fn modern_shade(in: ModernVertexOutput) -> f32 {
     var shade = in.shade;
+    if ((model.cel_blend.w & 1u) != 0u) {
+        shade = in.shade_w / in.w;
+    }
     if (is_non_finite(shade)) {
         let screen_linear = in.shade_w / in.w;
         if (is_non_finite(screen_linear)) {
@@ -3701,7 +3693,7 @@ fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     var out: PlaneOutput;
-    let index = fragment_index(parity_input(in));
+    let index = u32(floor(modern_shade(in) + 0.5));
     out.color = modern_colour(in, modern_shade(in));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     if (modern_outside_sphere(in.disc, in.palette_index)
@@ -4953,9 +4945,13 @@ fn diagnostic_object(in: DiagnosticVertexOutput) -> vec3<f32> {
     return diagnostic_hue(in.layer);
 }
 
-// `modern_shade` for a diagnostic fragment: the unrounded palette index, with its lavapipe guard.
+// `modern_shade` for a diagnostic fragment: the unrounded palette index, in perspective for a
+// shape of ours, with its lavapipe guard.
 fn diagnostic_shade(in: DiagnosticVertexOutput) -> f32 {
     var shade = in.shade;
+    if ((model.cel_blend.w & 1u) != 0u) {
+        shade = in.shade_w / in.w;
+    }
     if (is_non_finite(shade)) {
         let screen_linear = in.shade_w / in.w;
         if (is_non_finite(screen_linear)) {
@@ -5031,7 +5027,7 @@ fn fs_diagnostic(in: DiagnosticVertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn fs_diagnostic_plane(in: DiagnosticVertexOutput) -> PlaneOutput {
     var out: PlaneOutput;
-    let index = fragment_index(parity_input_diagnostic(in));
+    let index = u32(floor(diagnostic_shade(in) + 0.5));
     out.color = vec4<f32>(diagnostic_colour(in), 1.0);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     if (outside_sphere(in.disc)) {
@@ -5055,21 +5051,6 @@ fn modern_diagnostic_input(in: DiagnosticVertexOutput) -> ModernVertexOutput {
     m.normal = in.normal;
     m.disc = in.disc;
     return m;
-}
-
-// The `VertexOutput` the parity index code reads, rebuilt from `in`.
-fn parity_input_diagnostic(in: DiagnosticVertexOutput) -> VertexOutput {
-    var v: VertexOutput;
-    v.clip_position = in.clip_position;
-    v.palette_index = in.palette_index;
-    v.light_level = in.light_level;
-    v.layer = in.layer;
-    v.shade = in.shade;
-    v.shade_w = in.shade_w;
-    v.w = in.w;
-    v.shape = in.shape;
-    v.disc = in.disc;
-    return v;
 }
 
 // `fs_modern` and `fs_diagnostic` and their plane variants for terrain, which takes its depth
