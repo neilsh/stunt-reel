@@ -70,12 +70,23 @@ pub enum Feature {
     Guys,
 }
 
+/// An alternative silhouette style for a pole kind.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// A faceted octagonal smokestack on a stepped boiler pedestal with a corbelled mid-collar.
+    Octagonal,
+}
+
 /// What a pole row says.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
     /// Which pole prop it is.
     pub kind: Kind,
+    /// Optional silhouette style (only `smokestack` accepts `octagonal`).
+    #[serde(default)]
+    pub style: Option<Style>,
     /// The extra features its kind draws.
     #[serde(default)]
     pub features: Vec<Feature>,
@@ -164,7 +175,10 @@ impl Recipe for Pole {
             Kind::StreetLamp => street_lamp(bounds, &mut budget, m),
             Kind::RacePylon => race_pylon(bounds, &mut budget, m),
             Kind::UtilityPole => utility_pole(bounds, &mut budget, m, transformer),
-            Kind::Smokestack => smokestack(bounds, &mut budget, m),
+            Kind::Smokestack => match p.style {
+                Some(Style::Octagonal) => octagonal_smokestack(bounds, &mut budget, m),
+                None => smokestack(bounds, &mut budget, m),
+            },
             Kind::ChequeredPylon => chequered_pylon(bounds, &p.colours, &mut budget, m),
             Kind::Crossbar => crossbar(bounds, &mut budget, m),
             Kind::ArmLamp => arm_lamp(bounds, &mut budget, m),
@@ -172,6 +186,9 @@ impl Recipe for Pole {
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
+        if p.style.is_some() && p.kind != Kind::Smokestack {
+            return Err(RecipeError::invalid("a style is only for a smokestack"));
+        }
         if p.features.contains(&Feature::Transformer) && p.kind != Kind::UtilityPole {
             return Err(RecipeError::invalid(
                 "a transformer is only for a utility pole",
@@ -788,6 +805,102 @@ fn smokestack(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.ground(GroundKind::Plain, |_| true);
 }
 
+/// The corners of a level eight-sided ring at height share `y`, `r` a share of the half-width.
+fn octagon_ring(b: Box3, y: f32, r: f32) -> Vec<[f32; 3]> {
+    Round {
+        axis: Axis::Y,
+        centre: at(b, [0.5, y, 0.5]),
+        radii: [0.5 * b.width(), 0.5 * b.length()],
+        sides: 8,
+        turn: 0.5,
+    }
+    .ring(0.0, r)
+}
+
+/// A faceted octagonal brick smokestack (`0x4098`) on a taller stepped boiler pedestal, with a
+/// corbelled brick mid-collar, iron tension hoops, soot-darkened upper shaft, and spark-arrestor
+/// hood reaching the top of its box.
+fn octagonal_smokestack(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let stone = swatch::WALL.darker(0.28);
+    let band = swatch::OCHRE;
+    let soot = swatch::GREY.darker(0.55);
+    let iron = swatch::BLACK.lighter(0.10);
+    let facet =
+        |lo: (f32, f32), hi: (f32, f32), colour: Colour, m: &mut Model, budget: &mut Budget| {
+            let rings = [octagon_ring(b, lo.0, lo.1), octagon_ring(b, hi.0, hi.1)];
+            if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+                m.try_add_solid(budget, solid, colour, Look::Flat);
+            }
+        };
+    // 1. Stepped square boiler pedestal (0.0..0.24) with dark cleanout panels.
+    add_box(
+        m,
+        budget,
+        at(b, [0.0, 0.0, 0.0]),
+        at(b, [1.0, 0.05, 1.0]),
+        soot,
+    );
+    add_box(
+        m,
+        budget,
+        at(b, [0.06, 0.05, 0.06]),
+        at(b, [0.94, 0.19, 0.94]),
+        stone,
+    );
+    add_box(
+        m,
+        budget,
+        at(b, [0.12, 0.19, 0.12]),
+        at(b, [0.88, 0.23, 0.88]),
+        soot,
+    );
+    for (lo, hi) in [
+        ([0.34, 0.06, 0.04], [0.66, 0.16, 0.06]),
+        ([0.34, 0.06, 0.94], [0.66, 0.16, 0.96]),
+        ([0.04, 0.06, 0.34], [0.06, 0.16, 0.66]),
+        ([0.94, 0.06, 0.34], [0.96, 0.16, 0.66]),
+    ] {
+        add_box(m, budget, at(b, lo), at(b, hi), iron);
+    }
+    // 2. Faceted octagonal tapered brick shaft with bold lower ochre band, corbelled mid-collar,
+    // iron tension hoops, and soot-darkened upper quarter.
+    for (lo, hi, colour) in [
+        ((0.23, 0.64), (0.31, 0.60), swatch::BRICK),
+        ((0.31, 0.60), (0.38, 0.56), band),
+        ((0.38, 0.56), (0.48, 0.52), swatch::BRICK),
+        ((0.48, 0.52), (0.50, 0.66), swatch::BRICK.darker(0.18)),
+        ((0.50, 0.66), (0.52, 0.66), soot),
+        ((0.52, 0.66), (0.54, 0.50), swatch::BRICK.darker(0.18)),
+        ((0.54, 0.50), (0.63, 0.46), swatch::BRICK),
+        ((0.63, 0.46), (0.645, 0.49), iron),
+        ((0.645, 0.46), (0.74, 0.42), swatch::BRICK),
+        ((0.74, 0.42), (0.755, 0.45), iron),
+        ((0.755, 0.42), (0.89, 0.38), soot),
+    ] {
+        facet(lo, hi, colour, m, budget);
+    }
+    // 3. Stepped corbelled brick crown and spark-arrestor hood reaching y = 1.0.
+    facet(
+        (0.89, 0.38),
+        (0.915, 0.54),
+        swatch::BRICK.darker(0.20),
+        m,
+        budget,
+    );
+    facet((0.915, 0.54), (0.945, 0.58), soot, m, budget);
+    for (x, z) in [(0.30, 0.30), (0.70, 0.30), (0.30, 0.70), (0.70, 0.70)] {
+        add_box(
+            m,
+            budget,
+            at(b, [x - 0.03, 0.945, z - 0.03]),
+            at(b, [x + 0.03, 0.985, z + 0.03]),
+            iron,
+        );
+    }
+    facet((0.985, 0.52), (1.0, 0.42), iron, m, budget);
+    m.ground(GroundKind::Plain, |_| true);
+}
+
 /// Builds the globe lamp into `m`.
 fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
     let [width, height, length] = bounds.size();
@@ -1357,6 +1470,31 @@ mod tests {
     }
 
     #[test]
+    fn the_octagonal_smokestack_is_banded_low_and_reaches_the_top() {
+        let size = [4.0, 30.0, 4.0];
+        let row = r#"{ kind = "smokestack", style = "octagonal" }"#;
+        check_recipe::<Pole>(
+            &[recipe_case("smokestack-octagonal", row)],
+            &[(84, 0)],
+            CheckOpts {
+                fit: Pole::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+        let mesh = build_row(Pole::NAME, toml_row(row), &site(size, 840)).expect("it builds");
+        assert!(mesh.triangles.len() <= 840);
+        let (lo, hi) = mesh_bounds(&mesh);
+        assert!(lo[1].abs() < 1e-3 && (hi[1] - size[1]).abs() < 1e-3);
+        let band = corners_in(&mesh, swatch::OCHRE);
+        assert!(!band.is_empty());
+        assert!(
+            band.iter().all(|p| p[1] < 0.5 * size[1]),
+            "the band sits low"
+        );
+    }
+
+    #[test]
     fn a_smokestack_fills_its_box_within_budget_and_is_banded() {
         let size = [4.0, 30.0, 4.0];
         let mesh = build_row(
@@ -1381,6 +1519,7 @@ mod tests {
     #[test]
     fn a_feature_its_kind_does_not_draw_is_rejected() {
         for bad in [
+            r#"{ kind = "windmill", style = "octagonal" }"#,
             r#"{ kind = "windmill", features = ["transformer"] }"#,
             r#"{ kind = "globe_lamp", features = ["flared_foot"] }"#,
             r#"{ kind = "traffic_light", features = ["guys"] }"#,

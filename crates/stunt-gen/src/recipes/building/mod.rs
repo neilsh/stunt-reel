@@ -174,7 +174,7 @@ pub enum Kind {
     /// A two-storey saloon: a gabled bay with a porch, balcony and hat sign beside a lower wing
     /// (#2941).
     Saloon,
-    /// A brown gabled hall with a longhorn head on its gable (#2941).
+    /// A pale hall with a longhorn head on its stepped parapet (#3668).
     Roadhouse,
     /// A courtyard store: olive-roofed hall, wing and tower around a paved court, with a
     /// chevron board at the court's opening (#2941).
@@ -2452,6 +2452,9 @@ mod tests {
                 let cover = &d.masses[0];
                 assert!(cover.y0 > 0.4, "{what}: the roof stands high");
                 for m in &d.masses[1..] {
+                    if m.y0 >= cover.y0 {
+                        continue;
+                    }
                     let [u0, _, u1, _] = f.uv(m.rect);
                     assert!(u1 < 0.25 || u0 > 0.75, "{what}: {m:?}");
                 }
