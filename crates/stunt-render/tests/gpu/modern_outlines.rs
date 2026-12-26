@@ -13,7 +13,7 @@ use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
     CameraTransform, NodeKind, PaletteControls, SCENERY_PROP, SodModelIr, SodVertex,
-    VisibilityCondition,
+    VERTEX_FLAG_NO_OUTLINE, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, decode_sod};
@@ -239,13 +239,24 @@ fn placed_slab(corners: Vec<[f32; 3]>, ours: bool) -> Option<RenderedPage> {
 
 /// [`placed_slab`] with its triangles given.
 fn placed_page(corners: Vec<[f32; 3]>, indices: Vec<u32>, ours: bool) -> Option<RenderedPage> {
+    let vertices = corners
+        .into_iter()
+        .map(|p| flat_vertex(p, SCENERY_PROP))
+        .collect();
+    node_page(vertices, indices, ours, false)
+}
+
+/// The page of [`placed_slab`] with one placed prop of `vertices` under one node.
+fn node_page(
+    vertices: Vec<SodVertex>,
+    indices: Vec<u32>,
+    ours: bool,
+    is_decal: bool,
+) -> Option<RenderedPage> {
     let mesh = SharedMesh {
         shape: 0x31,
         authored: ours,
-        vertices: corners
-            .into_iter()
-            .map(|p| flat_vertex(p, SCENERY_PROP))
-            .collect(),
+        vertices,
         indices,
         rank_sphere: None,
     };
@@ -261,7 +272,7 @@ fn placed_page(corners: Vec<[f32; 3]>, indices: Vec<u32>, ours: bool) -> Option<
             vertex_count: 0,
             index_offset: 0,
             index_count: 0,
-            is_decal: false,
+            is_decal,
         },
     );
     ir.root_nodes.push(node);
@@ -514,5 +525,64 @@ fn a_shared_edges_outline_has_one_colour_in_the_modern_look() {
         }
         assert!(drawn >= 20, "{drawn} poses show both facets");
         assert!(faults.is_empty(), "(eye, side, other, of): {faults:?}");
+    });
+}
+
+/// A strip 0.6 m wide across the view 40 m off, under a page pixel tall, over `under`: a
+/// prop of ours whose one node is a decal, each corner changed by `paint`.
+fn decal_strip(under: Vec<[f32; 3]>, paint: impl Fn(&mut SodVertex)) -> Option<RenderedPage> {
+    let mut vertices: Vec<SodVertex> = under
+        .into_iter()
+        .map(|p| SodVertex {
+            palette_index: 15,
+            ..flat_vertex(p, SCENERY_PROP)
+        })
+        .collect();
+    let first = vertices.len();
+    vertices.extend(slab(-5.0, 5.0, -40.3, -39.7).into_iter().map(|p| {
+        let mut v = flat_vertex(p, SCENERY_PROP);
+        paint(&mut v);
+        v
+    }));
+    let indices = (0..vertices.len() as u32)
+        .step_by(4)
+        .flat_map(|i| [i, i + 1, i + 2, i, i + 2, i + 3])
+        .collect();
+    assert_eq!(vertices.len(), first + 4);
+    node_page(vertices, indices, true, true)
+}
+
+/// A mark under a pixel wide keeps its outline, which covers no other mark of its node.
+#[test]
+fn a_thin_decal_of_ours_is_outlined_without_covering_a_decal() {
+    common::gpu_test(|| {
+        let crisp = |v: &mut SodVertex| v.flags |= VERTEX_FLAG_NO_OUTLINE;
+        let Some(bare) = decal_strip(Vec::new(), |_| {}) else {
+            return;
+        };
+        let bare_crisp = decal_strip(Vec::new(), crisp).expect("adapter");
+        assert!(bare.rgba() != bare_crisp.rgba(), "no outline");
+        let face = || slab(-8.0, 8.0, -60.0, -25.0);
+        let marked = decal_strip(face(), |_| {}).expect("adapter");
+        let marked_crisp = decal_strip(face(), crisp).expect("adapter");
+        assert!(marked.rgba() == marked_crisp.rgba(), "the face is covered");
+    });
+}
+
+/// A decal's outline takes its mark's own colour, not its palette entry's.
+#[test]
+fn a_decal_outline_of_ours_takes_the_marks_own_colour() {
+    common::gpu_test(|| {
+        let red = |index| {
+            move |v: &mut SodVertex| {
+                v.true_colour = [200, 30, 30, 255];
+                v.palette_index = index;
+            }
+        };
+        let Some(first) = decal_strip(Vec::new(), red(40)) else {
+            return;
+        };
+        let second = decal_strip(Vec::new(), red(15)).expect("adapter");
+        assert!(first.rgba() == second.rgba(), "the palette shows");
     });
 }
