@@ -390,7 +390,7 @@ mod tests {
     }
 
     #[test]
-    fn generated_covers_a_generator_plane_sprite_or_flat_row() {
+    fn generated_covers_a_generator_sprite_or_flat_row() {
         let packs = [Pack::Generated];
         let mut p = prop(1, false);
         assert_eq!(winner(&packs, &p), "floor");
