@@ -110,6 +110,7 @@ def test_render_argv_for_each_variant() -> None:
     binary = Path("/opt/stuntreel")
     flm = Path("/out/NAME.flm")
     game_dir = Path("/data/builds/patch3")
+    player = Path("/data/playone-dist/PLAYONE.EXE")
     sidata_dir = Path("/data/corpus/siarchive/Developer/FreeFlight/SIDATA")
     game = script.render_argv(
         binary,
@@ -121,7 +122,7 @@ def test_render_argv_for_each_variant() -> None:
         Path("/out/NAME_game"),
         "game",
         game_dir=game_dir,
-        sidata_dir=sidata_dir,
+        player=player,
     )
     assert game == [
         str(binary),
@@ -141,9 +142,36 @@ def test_render_argv_for_each_variant() -> None:
         "--software-only",
         "--game",
         str(game_dir),
-        "--sidata",
-        str(sidata_dir),
+        "--player",
+        str(player),
     ]
+    game_sidata = script.render_argv(
+        binary,
+        flm,
+        "modern",
+        1536,
+        960,
+        "1,2",
+        Path("/out/NAME_game"),
+        "game",
+        game_dir=game_dir,
+        sidata_dir=sidata_dir,
+    )
+    assert game_sidata[-4:] == ["--game", str(game_dir), "--sidata", str(sidata_dir)]
+    with pytest.raises(ValueError, match="not both"):
+        script.render_argv(
+            binary,
+            flm,
+            "modern",
+            1536,
+            960,
+            "1,2",
+            Path("/out/NAME_game"),
+            "game",
+            game_dir=game_dir,
+            player=player,
+            sidata_dir=sidata_dir,
+        )
     ours = script.render_argv(
         binary,
         flm,
@@ -195,9 +223,10 @@ def test_main_renders_variants_clears_old_ticks_and_prints_mosaics(
 ) -> None:
     root = tmp_path / "data"
     game = root / "builds" / "patch3"
-    sidata = root / "corpus" / "siarchive" / "Developer" / "FreeFlight" / "SIDATA"
+    kit = root / "playone-dist"
     game.mkdir(parents=True)
-    sidata.mkdir(parents=True)
+    kit.mkdir(parents=True)
+    (kit / "PLAYONE.EXE").write_bytes(b"MZ")
     monkeypatch.setenv(dataroot.DATA_ENV, str(root))
     dataroot.data_root.cache_clear()
     monkeypatch.setattr(script, "binary_path", lambda: Path("/opt/stuntreel"))
@@ -254,7 +283,9 @@ def test_main_renders_variants_clears_old_ticks_and_prints_mosaics(
     assert len(calls) == 1
     argv = calls[0]
     assert "--game" in argv
-    assert "--sidata" in argv
+    assert "--player" in argv
+    assert "--sidata" not in argv
+    assert argv[argv.index("--player") + 1] == str(kit / "PLAYONE.EXE")
     assert argv[argv.index("--look") + 1] == "modern"
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 1
