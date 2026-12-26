@@ -1,12 +1,9 @@
 //! Rail kinds of the vehicle recipe: freight cars, a coach, a caboose and a diesel.
 
-use super::{
-    Cx, Feature, box_piece, night_box_piece, painted, painted_sides, rod_piece, shade,
-    tapered_piece,
-};
+use super::{Cx, Feature, box_piece, painted, painted_sides, rod_piece, shade, tapered_piece};
 use crate::parts::body::{Section, body};
-use crate::parts::mark::{On, on_points, rect, roundel};
-use crate::parts::wheel::bogie;
+use crate::parts::mark::{On, mark, on_points, rect, roundel};
+use crate::parts::wheel::{axle, bogie};
 use crate::prelude::*;
 use crate::solid::{Caps, SideShading, Solid};
 
@@ -483,155 +480,171 @@ pub(super) fn coach(cx: &Cx) -> Vec<Model> {
     pieces
 }
 
-/// A freight hood diesel with a short nose, a raised cab, railed walkways and a trim sill; a wedge
-/// cab turns it into a passenger diesel.
+/// A three-axle truck: a frame slab and three axles over `z`, standing on the floor.
+fn three_axle_truck(cx: &Cx, z: [f32; 2]) -> Model {
+    let b = cx.at([0.10, 0.90], [0.0, 0.24], z);
+    let wheel = cx.wheel(0.09, 0.12, 0.35);
+    let mut model = box_piece(cx, [0.20, 0.80], [0.08, 0.16], z, swatch::BLACK);
+    for at in [0.18, 0.5, 0.82] {
+        model.push(axle(b, at, wheel, swatch::TYRE, swatch::CHROME));
+    }
+    model
+}
+
+/// A round roof fan on the centreline at length share `z`.
+fn roof_fan(cx: &Cx, z: f32, y: [f32; 2]) -> Model {
+    let radius = 0.13 * cx.b.width();
+    let ring = |height: f32| {
+        (0..10)
+            .map(|k| {
+                let (s, c) = (std::f32::consts::TAU * k as f32 / 10.0).sin_cos();
+                cx.pt(
+                    0.5 + radius * c / cx.b.width(),
+                    height,
+                    z + radius * s / cx.b.length(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut model = Model::new();
+    if let Ok(solid) = Solid::loft(&[ring(y[0]), ring(y[1])], Caps::Both, SideShading::Smooth) {
+        model.add(solid, swatch::BLACK, Look::Smooth);
+    }
+    model
+}
+
+/// A streamlined cab diesel with a blunt bulldog nose, in one lofted hull on two three-axle
+/// trucks, with a trim band that bends into a V on the nose; a wedge cab turns it into a
+/// passenger diesel.
 pub(super) fn locomotive(cx: &Cx) -> Vec<Model> {
     if cx.has(Feature::WedgeCab) {
         return wedge_cab_diesel(cx);
     }
-    let dark = shade(cx.paint, 0.2);
     let band = if cx.has_trim { cx.trim } else { cx.paint };
-    let mut hood = box_piece(cx, [0.25, 0.75], [0.31, 0.76], [0.04, 0.64], cx.paint);
-    let mut wings = box_piece(cx, [0.17, 0.83], [0.66, 0.82], [0.04, 0.19], cx.paint);
-    let mut cab = box_piece(cx, [0.16, 0.84], [0.31, 0.93], [0.64, 0.80], cx.paint);
-    // Windscreens above the nose and a side window each side.
-    for x in [[0.22, 0.46], [0.54, 0.78]] {
-        painted(
-            &mut cab,
+    let mut pieces = vec![
+        box_piece(cx, [0.18, 0.82], [0.14, 0.24], [0.02, 0.98], swatch::BLACK),
+        bulldog_hull(cx, band),
+        three_axle_truck(cx, [0.05, 0.33]),
+        three_axle_truck(cx, [0.67, 0.95]),
+        // Fuel tank, snow plow under the nose, and a pilot and coupler at the tail.
+        box_piece(
             cx,
-            On::Front(0.80),
-            0.003,
-            &rect(x, [0.74, 0.87]),
+            [0.28, 0.72],
+            [0.04, 0.15],
+            [0.38, 0.62],
+            swatch::NAVY_GREY,
+        ),
+        tapered_piece(
+            cx,
+            [0.14, 0.86],
+            [0.04, 0.22],
+            [0.94, 1.0],
+            [0.0, 0.0, 0.0, 0.5],
+            swatch::BLACK,
+        ),
+        box_piece(cx, [0.20, 0.80], [0.10, 0.22], [0.0, 0.04], swatch::BLACK),
+        box_piece(cx, [0.40, 0.60], [0.03, 0.10], [0.0, 0.05], swatch::BLACK),
+    ];
+    for z in [0.16, 0.30, 0.44] {
+        pieces.push(roof_fan(cx, z, [0.95, 0.995]));
+    }
+    pieces
+}
+
+/// The locomotive's body, painted with its windows, portholes, headlight and `band`.
+fn bulldog_hull(cx: &Cx, band: Colour) -> Model {
+    // Stations `(z, belt, roof, bottom, shoulder, top)`, widths as shares of the hull's half.
+    let rings: Vec<Vec<[f32; 3]>> = [
+        (0.0, 0.48, 0.83, 0.90, 0.94, 0.62),
+        (0.06, 0.50, 0.957, 0.96, 1.0, 0.84),
+        (0.55, 0.52, 0.957, 0.96, 1.0, 0.84),
+        (0.68, 0.54, 1.0, 0.97, 1.0, 0.86),
+        (0.76, 0.52, 0.87, 0.96, 1.0, 0.74),
+        (0.88, 0.50, 0.84, 0.95, 0.985, 0.66),
+        (0.96, 0.49, 0.80, 0.93, 0.95, 0.58),
+        (1.0, 0.48, 0.77, 0.90, 0.92, 0.52),
+    ]
+    .iter()
+    .map(
+        |&(z, belt, roof, bottom, shoulder, top): &(f32, f32, f32, f32, f32, f32)| {
+            let (b, s, t) = (0.4 * bottom, 0.4 * shoulder, 0.4 * top);
+            [
+                [0.5 - b, 0.22, z],
+                [0.5 + b, 0.22, z],
+                [0.5 + s, belt, z],
+                [0.5 + t, roof, z],
+                [0.5 - t, roof, z],
+                [0.5 - s, belt, z],
+            ]
+            .map(|p| cx.pt(p[0], p[1], p[2]))
+            .to_vec()
+        },
+    )
+    .collect();
+    let mut hull = Model::new();
+    if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Smooth) {
+        hull.add(solid, cx.paint, Look::Smooth);
+    }
+    // The side band runs level to the nose joint, then drops to meet the nose V.
+    let half = [0.05 * cx.b.height() / cx.b.length(), 0.05];
+    for on in [On::Left(0.10), On::Right(0.90)] {
+        painted(
+            &mut hull,
+            cx,
+            on,
+            0.04,
+            &rect([0.03, 0.68], [0.35, 0.44]),
+            band,
+        );
+        let nose = [[0.68, 0.35], [0.97, 0.26], [0.97, 0.34], [0.68, 0.44]];
+        painted(&mut hull, cx, on, 0.05, &nose, band);
+        for z in [0.14, 0.26, 0.38, 0.50] {
+            painted(
+                &mut hull,
+                cx,
+                on,
+                0.05,
+                &roundel([z, 0.66], half),
+                swatch::GLASS,
+            );
+        }
+        painted(
+            &mut hull,
+            cx,
+            on,
+            0.07,
+            &rect([0.54, 0.66], [0.76, 0.90]),
             swatch::GLASS,
         );
     }
-    painted_sides(
-        &mut cab,
-        cx,
-        [0.16, 0.84],
-        [0.68, 0.76],
-        [0.70, 0.85],
-        swatch::GLASS,
-    );
-    // Louvre panels and radiator grilles.
-    for z in [[0.24, 0.30], [0.33, 0.39], [0.52, 0.60]] {
-        painted_sides(&mut hood, cx, [0.25, 0.75], z, [0.50, 0.70], dark);
+    for arm in [
+        [[0.20, 0.38], [0.50, 0.25], [0.50, 0.31], [0.20, 0.44]],
+        [[0.50, 0.25], [0.80, 0.38], [0.80, 0.44], [0.50, 0.31]],
+    ] {
+        painted(&mut hull, cx, On::Front(1.0), 0.01, &arm, band);
     }
-    painted_sides(
-        &mut wings,
-        cx,
-        [0.17, 0.83],
-        [0.06, 0.17],
-        [0.69, 0.79],
-        swatch::BLACK,
-    );
-    let mut pieces = vec![
-        box_piece(cx, [0.16, 0.84], [0.16, 0.24], [0.02, 0.98], swatch::BLACK),
-        box_piece(cx, [0.12, 0.88], [0.24, 0.31], [0.03, 0.97], band),
-        // Long hood, radiator wings at its tail, cab, then the short nose.
-        hood,
-        wings,
-        cab,
-        tapered_piece(
-            cx,
-            [0.16, 0.84],
-            [0.93, 1.0],
-            [0.64, 0.80],
-            [0.2, 0.2, 0.0, 0.0],
-            dark,
-        ),
-        box_piece(cx, [0.24, 0.76], [0.31, 0.70], [0.80, 0.86], cx.paint),
-        box_piece(cx, [0.24, 0.76], [0.31, 0.70], [0.86, 0.92], band),
-    ];
-    let wheel = cx.wheel(0.09, 0.12, 0.35);
-    for z in [[0.06, 0.28], [0.68, 0.90]] {
-        pieces.push(bogie(
-            cx.at([0.10, 0.90], [0.0, 0.24], z),
-            wheel,
-            swatch::BLACK,
-            swatch::TYRE,
-            swatch::CHROME,
-        ));
-    }
-    pieces.push(box_piece(
-        cx,
-        [0.26, 0.74],
-        [0.03, 0.16],
-        [0.36, 0.62],
-        swatch::NAVY_GREY,
-    ));
-    // Snow plow under the front walkway and a plain pilot at the tail.
-    pieces.push(tapered_piece(
-        cx,
-        [0.14, 0.86],
-        [0.04, 0.20],
-        [0.94, 1.0],
-        [0.0, 0.0, 0.0, 0.5],
-        swatch::BLACK,
-    ));
-    pieces.push(box_piece(
-        cx,
-        [0.20, 0.80],
-        [0.10, 0.20],
-        [0.0, 0.04],
-        swatch::BLACK,
-    ));
-    pieces.push(night_box_piece(
-        cx,
-        [0.44, 0.56],
-        [0.88, 0.92],
-        [0.80, 0.81],
+    mark(
+        cx.b,
+        On::Front(1.0),
+        0.01,
+        &rect([0.425, 0.575], [0.58, 0.67]),
         swatch::WHITE,
-    ));
-    // Roof fans.
-    for z in [[0.07, 0.16], [0.24, 0.33]] {
-        let y = if z[0] < 0.2 {
-            [0.82, 0.85]
-        } else {
-            [0.76, 0.79]
-        };
-        pieces.push(box_piece(cx, [0.36, 0.64], y, z, swatch::GREY));
+    )
+    .with_look(Look::NightLit)
+    .lay(&mut hull, &mut Budget(u32::MAX));
+    // Windscreens on the roof slope between stations `z` 0.68 and 0.76.
+    let slope = |z: f32| 1.0 - (z - 0.68) * (0.13 / 0.08);
+    for [x0, x1] in [[0.21, 0.46], [0.54, 0.79]] {
+        let pane = [
+            cx.pt(x0, slope(0.755), 0.755),
+            cx.pt(x1, slope(0.755), 0.755),
+            cx.pt(x1, slope(0.695), 0.695),
+            cx.pt(x0, slope(0.695), 0.695),
+        ];
+        on_points(&pane, [0.0, 1.0, 1.3], 0.02 * cx.b.height(), swatch::GLASS)
+            .lay(&mut hull, &mut Budget(u32::MAX));
     }
-    pieces.push(box_piece(
-        cx,
-        [0.40, 0.60],
-        [0.76, 0.84],
-        [0.44, 0.52],
-        swatch::BLACK,
-    ));
-    // Handrails along both walkways and across both ends.
-    let thin = 0.012 * cx.b.width();
-    for x in [0.13, 0.87] {
-        pieces.push(rod_piece(
-            cx,
-            [x, 0.52, 0.04],
-            [x, 0.52, 0.63],
-            thin,
-            4,
-            swatch::CHROME,
-        ));
-        for z in [0.04, 0.19, 0.34, 0.49, 0.63, 0.96] {
-            pieces.push(rod_piece(
-                cx,
-                [x, 0.31, z],
-                [x, 0.52, z],
-                thin,
-                4,
-                swatch::CHROME,
-            ));
-        }
-    }
-    for z in [0.035, 0.965] {
-        pieces.push(rod_piece(
-            cx,
-            [0.13, 0.52, z],
-            [0.87, 0.52, z],
-            thin,
-            4,
-            swatch::WHITE,
-        ));
-    }
-    pieces
+    hull
 }
 
 /// A passenger diesel with a sloped wedge cab: the hull in paint, the cab and roof sweep in trim,
