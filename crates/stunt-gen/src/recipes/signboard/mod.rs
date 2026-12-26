@@ -16,7 +16,7 @@ use crate::parts::mark::{On, mark, rect};
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::profile::Profile;
-use crate::solid::{rod, taper_box};
+use crate::solid::{SideShading, rod, taper_box};
 use crate::space::FaceFrame;
 
 mod arrow_blade;
@@ -49,7 +49,7 @@ pub enum Kind {
     /// A two-faced sign on one footed white post: a car ferry pictogram on `-z`, a framed blue
     /// panel on `+z`.
     Ferry,
-    /// An emergency call box: a blue telephone board on one round post.
+    /// An emergency call box: a tapered full-height pillar with a hooded beacon and handset face.
     CallBox,
     /// A thin post under a flat warm triangle with its point down.
     YieldSign,
@@ -60,7 +60,7 @@ pub enum Kind {
     StreetName,
     /// A chamfer-cornered highway board on two legs, its lettered face looking toward `front`.
     HighwayBoard,
-    /// A small A-frame road barrier with a stop octagon on top of `+z`.
+    /// A weighted trestle road barricade with a chevron plank, offset stop octagon and top beacon.
     Barricade,
     /// A board for a roadside business or warning, its `style` saying which.
     RoadsideBoard,
@@ -875,84 +875,106 @@ fn handset(bounds: Box3, centre: [f32; 2], half_length: f32, angle_deg: f32) -> 
         .collect()
 }
 
-/// Builds the emergency call box into `m`: the round post on its foot, the blue board under its
-/// peaked cap with a handset on both faces, then the housing on `front`.
+/// Builds the emergency call box into `m`: a chamfered plinth, a tapered full-height kiosk
+/// pillar, a sloped hooded beacon cap, flat blue handset panels on both sides and a recessed
+/// handset door on `front`.
 fn call_box(bounds: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     let size = bounds.size();
     let east = front == Side::E;
-    add_box(
-        m,
-        budget,
-        at(bounds, [0.0, 0.0, 0.30]),
-        at(bounds, [1.0, 0.07, 0.70]),
-        SCORE_LEG,
-    );
-    m.try_add_solid(
-        budget,
-        rod(
-            at(bounds, [0.5, 0.03, 0.5]),
-            at(bounds, [0.5, 0.72, 0.5]),
-            0.09 * size[2],
-            6,
-        ),
-        SCORE_LEG,
-        Look::Flat,
-    );
-    add_box(
-        m,
-        budget,
-        at(bounds, [0.12, 0.68, 0.08]),
-        at(bounds, [0.88, 0.95, 0.92]),
-        CALL_PALE,
-    );
-    if let Ok(cap) = Box3::try_new(at(bounds, [0.04, 0.94, 0.0]), at(bounds, [0.96, 1.0, 1.0])) {
+    // Chamfered plinth base spanning the full footprint.
+    if let Ok(plinth) = Box3::try_new(at(bounds, [0.0, 0.0, 0.0]), at(bounds, [1.0, 0.09, 1.0])) {
         m.try_add_solid(
             budget,
-            taper_box([0.0, 0.0, 0.3, 0.3], true).fit_box(cap),
-            GANTRY_POST,
+            taper_box([0.14, 0.14, 0.08, 0.08], true).fit_box(plinth),
+            SIGN_BRACKET,
             Look::Flat,
         );
     }
-    let board = handset(bounds, [0.815, 0.5], 0.36 * size[2], 45.0);
-    for on in [On::Left(0.12), On::Right(0.88)] {
-        let panel = rect([0.16, 0.84], [0.70, 0.93]);
-        paint_face(bounds, budget, m, on, &panel, swatch::DARK_BLUE, None);
-        paint_face(bounds, budget, m, on, &board, CALL_PALE, None);
+    // Tapered full-height kiosk column: straight in `x` for flush panels, tapered in `z`.
+    let x_col = [0.16f32, 0.84];
+    let col_lo = vec![
+        at(bounds, [x_col[0], 0.07, 0.06]),
+        at(bounds, [x_col[1], 0.07, 0.06]),
+        at(bounds, [x_col[1], 0.07, 0.94]),
+        at(bounds, [x_col[0], 0.07, 0.94]),
+    ];
+    let col_hi = vec![
+        at(bounds, [x_col[0], 0.88, 0.14]),
+        at(bounds, [x_col[1], 0.88, 0.14]),
+        at(bounds, [x_col[1], 0.88, 0.86]),
+        at(bounds, [x_col[0], 0.88, 0.86]),
+    ];
+    if let Ok(column) = Solid::loft(&[col_lo, col_hi], Caps::Both, SideShading::Faceted) {
+        m.try_add_solid(budget, column, GANTRY_POST, Look::Flat);
     }
-    // The housing and its rounded hood, on the front side only.
-    let (hx, face) = if east {
-        ([0.48f32, 0.98], On::Right(0.98))
+    // Sloped hooded cap higher on the `front` side, with a small glowing amber beacon tucked under it.
+    let (hi_x, lo_x) = if east {
+        (0.96f32, 0.04f32)
     } else {
-        ([0.02, 0.52], On::Left(0.02))
+        (0.04, 0.96)
+    };
+    let roof = [[lo_x, 0.92], [hi_x, 1.00], [hi_x, 0.92], [lo_x, 0.85]];
+    if let Some(hood) = Solid::plate(bounds, Axis::Z, &roof, [0.06, 0.94]) {
+        m.try_add_solid(budget, hood, SIGN_BRACKET, Look::Flat);
+    }
+    let beacon_x = if east { [0.56f32, 0.90] } else { [0.10, 0.44] };
+    if let Ok(beacon) = Box3::try_new(
+        at(bounds, [beacon_x[0], 0.86, 0.30]),
+        at(bounds, [beacon_x[1], 0.94, 0.70]),
+    ) {
+        m.try_add_solid(
+            budget,
+            Solid::box_(beacon),
+            swatch::SIGNAL_ORANGE,
+            Look::Emissive(EmissiveMaterial {
+                strength: 0.6,
+                activation: Activation::Always,
+                ..EmissiveMaterial::night(swatch::SIGNAL_ORANGE.0)
+            }),
+        );
+    }
+    // Integrated upper blue handset panel flat on both vertical sides of the column.
+    let upper_handset = handset(bounds, [0.71, 0.5], 0.32 * size[2], 45.0);
+    for on in [On::Left(x_col[0]), On::Right(x_col[1])] {
+        let panel = rect([0.22, 0.78], [0.58, 0.83]);
+        paint_face(bounds, budget, m, on, &panel, swatch::DARK_BLUE, None);
+        paint_face(bounds, budget, m, on, &upper_handset, CALL_PALE, None);
+    }
+    // Lower projecting handset door housing and angled rain hood, on `front` only.
+    let (door_x, face) = if east {
+        ([0.74f32, 0.98], On::Right(0.98))
+    } else {
+        ([0.02, 0.26], On::Left(0.02))
     };
     add_box(
         m,
         budget,
-        at(bounds, [hx[0], 0.30, 0.18]),
-        at(bounds, [hx[1], 0.53, 0.82]),
+        at(bounds, [door_x[0], 0.22, 0.20]),
+        at(bounds, [door_x[1], 0.52, 0.80]),
         CALL_PALE,
     );
-    let arch = [
-        [0.52, 0.14],
-        [0.56, 0.17],
-        [0.595, 0.30],
-        [0.61, 0.50],
-        [0.595, 0.70],
-        [0.56, 0.83],
-        [0.52, 0.86],
-    ];
-    let hood = if east { [0.46, 1.0] } else { [0.0, 0.54] };
-    if let Some(solid) = Solid::plate(bounds, Axis::X, &arch, hood) {
-        m.try_add_solid(budget, solid, GANTRY_POST, Look::Flat);
+    let visor = if east {
+        [[0.70f32, 0.56], [1.0, 0.53], [1.0, 0.49], [0.70, 0.51]]
+    } else {
+        [[0.30, 0.56], [0.0, 0.53], [0.0, 0.49], [0.30, 0.51]]
+    };
+    if let Some(rain) = Solid::plate(bounds, Axis::Z, &visor, [0.16, 0.84]) {
+        m.try_add_solid(budget, rain, SIGN_BRACKET, Look::Flat);
     }
-    // The dark recess and its handset, painted on the housing.
-    let recess = rect([0.27, 0.73], [0.33, 0.50]);
+    // Dark recessed door face and inner handset, painted on the front side.
+    let recess = rect([0.28, 0.72], [0.26, 0.48]);
     paint_face(bounds, budget, m, face, &recess, CALL_RECESS, None);
-    let inside = handset(bounds, [0.415, 0.46], 0.36 * size[2], 90.0);
+    let inside = handset(bounds, [0.37, 0.50], 0.30 * size[2], 90.0);
     paint_face(bounds, budget, m, face, &inside, CALL_PALE, None);
-    // Its level blue and pale faces are paint, not water.
+    // Its level blue, pale and orange faces are paint, not water.
     m.ground(GroundKind::Plain, |c| {
-        [swatch::DARK_BLUE.0, CALL_PALE.0, GANTRY_POST.0].contains(&c)
+        [
+            swatch::DARK_BLUE.0,
+            CALL_PALE.0,
+            GANTRY_POST.0,
+            swatch::SIGNAL_ORANGE.0,
+        ]
+        .contains(&c)
     });
 }
 
@@ -1590,45 +1612,52 @@ fn add_rail(bounds: Box3, budget: &mut Budget, m: &mut Model, y: [f32; 2], z: [f
     }
 }
 
-/// Builds the barricade: A-frame legs, striped rails front and back, the stop octagon on struts
-/// and a lamp on top.
+/// Builds the barricade: weighted sled feet, vertical trestle posts, a single broad chevron
+/// plank with top and bottom trims, an offset stop octagon and a centred hooded beacon.
 fn barricade(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let size = bounds.size();
-    let leg_radius = 0.03 * size[2];
-    // A slanted leg's end cap dips below its axis, so the ends stand that far up.
-    let foot = |run: f32, rise: f32| {
-        let (run, rise) = (run * size[2], rise * size[1]);
-        leg_radius * run / run.hypot(rise) / size[1]
-    };
-    for x in [0.05f32, 0.95] {
-        m.try_add_solid(
+    // Weighted horizontal sled feet spanning the full depth.
+    for x in [[0.03f32, 0.21], [0.79, 0.97]] {
+        if let Ok(foot) = Box3::try_new(at(bounds, [x[0], 0.0, 0.0]), at(bounds, [x[1], 0.11, 1.0]))
+        {
+            m.try_add_solid(
+                budget,
+                taper_box([0.10, 0.10, 0.08, 0.08], true).fit_box(foot),
+                SIGN_BRACKET,
+                Look::Flat,
+            );
+        }
+    }
+    // Upright vertical trestle posts and a top crossbar holding the centred beacon.
+    for x in [[0.08f32, 0.16], [0.84, 0.92]] {
+        add_box(
+            m,
             budget,
-            rod(
-                at(bounds, [x, foot(0.45, 0.92), 0.05]),
-                at(bounds, [x, 0.92, 0.50]),
-                leg_radius,
-                4,
-            ),
+            at(bounds, [x[0], 0.09, 0.43]),
+            at(bounds, [x[1], 0.78, 0.57]),
             SIGN_METAL,
-            Look::Flat,
-        );
-        m.try_add_solid(
-            budget,
-            rod(
-                at(bounds, [x, foot(0.45, 0.88), 0.95]),
-                at(bounds, [x, 0.88, 0.50]),
-                leg_radius,
-                4,
-            ),
-            SIGN_METAL,
-            Look::Flat,
         );
     }
-    add_rail(bounds, budget, m, [0.22, 0.38], [0.81, 0.87]);
-    add_rail(bounds, budget, m, [0.64, 0.82], [0.60, 0.66]);
-    add_rail(bounds, budget, m, [0.22, 0.38], [0.13, 0.19]);
-    add_rail(bounds, budget, m, [0.64, 0.82], [0.34, 0.40]);
-    let (cx, cy, hw, hh) = (0.5f32, 0.52f32, 0.26f32, 0.19f32);
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.06, 0.71, 0.42]),
+        at(bounds, [0.94, 0.78, 0.58]),
+        SIGN_BRACKET,
+    );
+    // One broad chevron plank board with dark top and bottom trims spanning the full width.
+    add_rail(bounds, budget, m, [0.22, 0.52], [0.46, 0.54]);
+    for y in [[0.18f32, 0.22], [0.52, 0.56]] {
+        add_box(
+            m,
+            budget,
+            at(bounds, [0.0, y[0], 0.445]),
+            at(bounds, [1.0, y[1], 0.555]),
+            SIGN_BRACKET,
+        );
+    }
+    // Offset stop octagon mounted on its own short vertical post on the left side.
+    let (cx, cy, hw, hh) = (0.28f32, 0.62f32, 0.20f32, 0.17f32);
     let (cutx, cuty) = (0.293 * hw, 0.293 * hh);
     let octagon = [
         [cx - hw + cutx, cy - hh],
@@ -1640,31 +1669,35 @@ fn barricade(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [cx - hw, cy + hh - cuty],
         [cx - hw, cy - hh + cuty],
     ];
-    m.try_add(
+    add_box(
+        m,
         budget,
-        slab(bounds, &octagon, [0.70, 0.76], swatch::DARK_RED),
+        at(bounds, [cx - 0.025, 0.50, 0.52]),
+        at(bounds, [cx + 0.025, 0.68, 0.58]),
+        SIGN_METAL,
     );
-    let bar = rect([0.36, 0.64], [0.485, 0.555]);
-    paint_face(bounds, budget, m, On::Front(0.76), &bar, SIGN_WHITE, None);
-    let strut_radius = 0.015 * size[0];
-    for (from, to) in [
-        ([0.5f32, 0.30, 0.84], [0.5, cy - 0.05, 0.73]),
-        ([0.5, 0.73, 0.63], [0.5, cy + 0.05, 0.73]),
-    ] {
-        m.try_add_solid(
-            budget,
-            rod(at(bounds, from), at(bounds, to), strut_radius, 4),
-            SIGN_METAL,
-            Look::Flat,
-        );
-    }
+    m.try_add(budget, slab(bounds, &octagon, [0.57, 0.65], STOP_FACE));
+    let bar = rect([cx - 0.12, cx + 0.12], [cy - 0.035, cy + 0.035]);
+    paint_face(bounds, budget, m, On::Front(0.65), &bar, SIGN_WHITE, None);
+    // Centred hooded amber dome beacon on top of the crossbar.
     m.try_add_solid(
         budget,
         rod(
-            at(bounds, [0.12, 0.86, 0.5]),
-            at(bounds, [0.12, 1.0, 0.5]),
-            0.07 * size[0],
-            6,
+            at(bounds, [0.50, 0.77, 0.50]),
+            at(bounds, [0.50, 0.83, 0.50]),
+            0.095 * size[0],
+            8,
+        ),
+        SIGN_BRACKET,
+        Look::Flat,
+    );
+    m.try_add_solid(
+        budget,
+        rod(
+            at(bounds, [0.50, 0.82, 0.50]),
+            at(bounds, [0.50, 0.95, 0.50]),
+            0.075 * size[0],
+            8,
         ),
         swatch::SIGNAL_ORANGE,
         Look::Emissive(EmissiveMaterial {
@@ -1673,6 +1706,17 @@ fn barricade(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             ..EmissiveMaterial::night(swatch::SIGNAL_ORANGE.0)
         }),
     );
+    if let Ok(cap) = Box3::try_new(
+        at(bounds, [0.40, 0.94, 0.40]),
+        at(bounds, [0.60, 1.0, 0.60]),
+    ) {
+        m.try_add_solid(
+            budget,
+            taper_box([0.22, 0.22, 0.22, 0.22], true).fit_box(cap),
+            SIGN_BRACKET,
+            Look::Flat,
+        );
+    }
     m.ground(GroundKind::Plain, |c| {
         c == swatch::SIGNAL_ORANGE.0 || c == SIGN_WHITE.0
     });

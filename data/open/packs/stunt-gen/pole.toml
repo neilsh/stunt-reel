@@ -67,7 +67,7 @@ yaw = 2
 params = { kind = "chequered_pylon", colours = ["dark_red", "black"] }
 
 [[recipe]]
-id = 0x3D49                    # tapered red-and-white race pylon with a ball and flag (#3086)
+id = 0x3D49                    # tapered horizontally striped race pylon with a top beacon light (#3086, #3667)
 recipe = "pole"
 params = { kind = "race_pylon" }
 

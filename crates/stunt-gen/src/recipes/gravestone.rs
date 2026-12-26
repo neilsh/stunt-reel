@@ -18,9 +18,9 @@ pub struct Gravestone;
 pub enum Kind {
     /// A flared-arm cross on a tapered pillar and one sloped foot.
     Cross,
-    /// A slab widening to a point, with a diamond inlay.
+    /// A shield-shaped or gothic-arch slab on a base, with a front inlay.
     Shield,
-    /// A low wedge whose face leans back, with a plaque on it.
+    /// A dark grey barrel-arched slant stone with side cheeks and a brass plaque.
     Slant,
     /// A small plot of assorted headstones about an open path.
     Graveyard,
@@ -34,6 +34,14 @@ pub enum Kind {
 pub enum Feature {
     /// A ring behind the arms of a cross.
     Ring,
+}
+
+/// The variant of a shield slab.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// A curved-shoulder gothic-arch slab on a stepped curb base with bolsters and a ribbon bar.
+    Arch,
 }
 
 /// The stone a cross or a shield is cut from.
@@ -58,6 +66,9 @@ pub struct Params {
     /// The stone; a cross is light and a shield dark when not named.
     #[serde(default)]
     pub stone: Option<Stone>,
+    /// A shield slab's variant; rejected on other kinds.
+    #[serde(default)]
+    pub style: Option<Style>,
 }
 
 /// Lays out shares of the row's box: `x` across, `y` up from the floor, `z` from back to front.
@@ -106,22 +117,6 @@ fn add(m: &mut Model, budget: &mut Budget, solid: Option<Solid>, colour: Colour)
     solid.is_some_and(|solid| m.try_add_solid(budget, solid, colour, Look::Flat))
 }
 
-/// The outline of the cross's arms, as `(x, y)` shares.
-const CROSS: [[f32; 2]; 12] = [
-    [0.35, 1.0],
-    [0.65, 1.0],
-    [0.57, 0.785],
-    [0.92, 0.818],
-    [0.92, 0.692],
-    [0.57, 0.725],
-    [0.67, 0.455],
-    [0.33, 0.455],
-    [0.43, 0.725],
-    [0.08, 0.692],
-    [0.08, 0.818],
-    [0.43, 0.785],
-];
-
 /// The arms of a cross without a ring: shorter in the upright, on a taller pillar.
 const SQUAT_CROSS: [[f32; 2]; 12] = [
     [0.35, 1.0],
@@ -138,22 +133,65 @@ const SQUAT_CROSS: [[f32; 2]; 12] = [
     [0.43, 0.797],
 ];
 
+/// The wider notched Celtic cross's outline, as `(x, y)` shares, for a ringed cross.
+const CELTIC_CROSS: [[f32; 2]; 16] = [
+    [0.34, 1.0],
+    [0.66, 1.0],
+    [0.62, 0.87],
+    [0.58, 0.82],
+    [0.78, 0.84],
+    [0.97, 0.87],
+    [0.97, 0.65],
+    [0.78, 0.68],
+    [0.58, 0.70],
+    [0.66, 0.45],
+    [0.34, 0.45],
+    [0.42, 0.70],
+    [0.22, 0.68],
+    [0.03, 0.65],
+    [0.03, 0.87],
+    [0.22, 0.84],
+];
+
+/// An octagon ring inside `half` share of `x` and `z`, centred at `(0.5, y, 0.5)`.
+fn oct_ring(cx: Cx, half: f32, y: f32) -> Vec<[f32; 3]> {
+    let c = 0.414_213_57 * half;
+    [
+        [0.5 - c, 0.5 - half],
+        [0.5 + c, 0.5 - half],
+        [0.5 + half, 0.5 - c],
+        [0.5 + half, 0.5 + c],
+        [0.5 + c, 0.5 + half],
+        [0.5 - c, 0.5 + half],
+        [0.5 - half, 0.5 + c],
+        [0.5 - half, 0.5 - c],
+    ]
+    .into_iter()
+    .map(|[x, z]| cx.p(x, y, z))
+    .collect()
+}
+
 /// A flared cross on a tapered pillar and a sloped foot, with a ring behind it when `ring`;
-/// without one the pillar is broader and taller.
+/// without one the pillar is broader and taller (leaving `0x3F45` unchanged).
 fn cross(cx: Cx, ring: bool, stone: Stone, budget: &mut Budget, m: &mut Model) {
-    let (arms_colour, pillar_colour, foot_colour) = match stone {
-        Stone::Light => (
+    let (arms_colour, pillar_colour, foot_colour) = match (stone, ring) {
+        (Stone::Light, true) => (
+            swatch::ROCK.lighter(0.32),
+            swatch::ROCK.darker(0.15),
+            swatch::ROCK.darker(0.05),
+        ),
+        (Stone::Light, false) => (
             swatch::ROCK.lighter(0.25),
             swatch::ROCK.darker(0.15),
             swatch::ROCK.darker(0.15),
         ),
-        Stone::Dark => (
+        (Stone::Dark, _) => (
             swatch::GREY.darker(0.30),
             swatch::GREY.darker(0.55),
             swatch::GREY.darker(0.30),
         ),
     };
-    let outline = if ring { CROSS } else { SQUAT_CROSS };
+    let outline: &[[f32; 2]] = if ring { &CELTIC_CROSS } else { &SQUAT_CROSS };
     let arms: Vec<[f32; 2]> = outline
         .iter()
         .map(|&[x, y]| {
@@ -162,48 +200,91 @@ fn cross(cx: Cx, ring: bool, stone: Stone, budget: &mut Budget, m: &mut Model) {
         })
         .collect();
     let solid = Profile::poly(&arms).ok().and_then(|profile| {
-        let span = cx.p(0.0, 0.0, 0.39)[2]..cx.p(0.0, 0.0, 0.61)[2];
+        let span = if ring {
+            cx.p(0.0, 0.0, 0.40)[2]..cx.p(0.0, 0.0, 0.60)[2]
+        } else {
+            cx.p(0.0, 0.0, 0.39)[2]..cx.p(0.0, 0.0, 0.61)[2]
+        };
         Solid::extrude(&profile, Axis::Z, span, Caps::Both).ok()
     });
     add(m, budget, solid, arms_colour);
-    let pillar = if ring {
-        cx.taper([0.27, 0.73], [0.14, 0.46], [0.27, 0.73], [0.16; 4])
-    } else {
-        cx.taper([0.22, 0.78], [0.14, 0.50], [0.22, 0.78], [0.12; 4])
-    };
-    add(m, budget, pillar, pillar_colour);
-    let square = |inset: f32, y: f32| {
-        vec![
-            cx.p(inset, y, inset),
-            cx.p(1.0 - inset, y, inset),
-            cx.p(1.0 - inset, y, 1.0 - inset),
-            cx.p(inset, y, 1.0 - inset),
-        ]
-    };
-    let foot = Solid::loft(
-        &[square(0.0, 0.0), square(0.0, 0.05), square(0.19, 0.14)],
-        Caps::Both,
-        SideShading::Faceted,
-    )
-    .ok();
-    add(m, budget, foot, foot_colour);
     if ring {
+        // Chamfered octagonal plinth reaching the full plan at `y = 0`.
+        let plinth = Solid::loft(
+            &[
+                oct_ring(cx, 0.50, 0.0),
+                oct_ring(cx, 0.50, 0.07),
+                oct_ring(cx, 0.38, 0.14),
+            ],
+            Caps::Both,
+            SideShading::Faceted,
+        )
+        .ok();
+        add(m, budget, plinth, foot_colour);
+        // Collared octagonal shaft: wider base collar, tapered body, necking collar below the arms.
+        let shaft = Solid::loft(
+            &[
+                oct_ring(cx, 0.31, 0.13),
+                oct_ring(cx, 0.31, 0.18),
+                oct_ring(cx, 0.23, 0.19),
+                oct_ring(cx, 0.18, 0.41),
+                oct_ring(cx, 0.26, 0.43),
+                oct_ring(cx, 0.26, 0.48),
+            ],
+            Caps::Both,
+            SideShading::Faceted,
+        )
+        .ok();
+        add(m, budget, shaft, pillar_colour);
+        // Thick bevelled ring behind the wider Celtic cross arms and a raised centre boss.
         add(m, budget, Some(hoop(cx)), pillar_colour);
+        let boss_pts = [
+            [0.44f32, 0.72],
+            [0.56, 0.72],
+            [0.61, 0.76],
+            [0.56, 0.80],
+            [0.44, 0.80],
+            [0.39, 0.76],
+        ];
+        add(
+            m,
+            budget,
+            cx.loft_xy(&[(&boss_pts, 0.36), (&boss_pts, 0.64)]),
+            pillar_colour,
+        );
+    } else {
+        let pillar = cx.taper([0.22, 0.78], [0.14, 0.50], [0.22, 0.78], [0.12; 4]);
+        add(m, budget, pillar, pillar_colour);
+        let square = |inset: f32, y: f32| {
+            vec![
+                cx.p(inset, y, inset),
+                cx.p(1.0 - inset, y, inset),
+                cx.p(1.0 - inset, y, 1.0 - inset),
+                cx.p(inset, y, 1.0 - inset),
+            ]
+        };
+        let foot = Solid::loft(
+            &[square(0.0, 0.0), square(0.0, 0.05), square(0.19, 0.14)],
+            Caps::Both,
+            SideShading::Faceted,
+        )
+        .ok();
+        add(m, budget, foot, foot_colour);
     }
 }
 
-/// A flat-sided ring of sixteen lengths round the crossing.
+/// A thicker flat-sided ring of sixteen lengths round the crossing.
 fn hoop(cx: Cx) -> Solid {
-    const OUTER: f32 = 0.31;
-    const INNER: f32 = 0.235;
-    const Z: [f32; 2] = [0.44, 0.56];
+    const OUTER: f32 = 0.36;
+    const INNER: f32 = 0.23;
+    const Z: [f32; 2] = [0.43, 0.57];
     let [width, height, length] = cx.b.size();
     let aspect = width / height.max(1e-6);
     let mid = f32::midpoint(OUTER, INNER);
     let path: Vec<_> = (0..16)
         .map(|k| {
             let (sin, cos) = (std::f32::consts::TAU * (k as f32 + 0.5) / 16.0).sin_cos();
-            (cx.p(0.5 + mid * cos, 0.755 + aspect * mid * sin, 0.5), 1.0)
+            (cx.p(0.5 + mid * cos, 0.76 + aspect * mid * sin, 0.5), 1.0)
         })
         .collect();
     let (a, c) = (0.5 * (OUTER - INNER) * width, 0.5 * (Z[1] - Z[0]) * length);
@@ -262,67 +343,158 @@ fn shield(cx: Cx, stone: Stone, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// The slant stone's outline, as `(x, y)` shares.
-const WEDGE: [[f32; 2]; 6] = [
-    [0.06, 0.32],
-    [0.94, 0.32],
-    [0.94, 0.84],
-    [0.80, 1.0],
-    [0.20, 1.0],
-    [0.06, 0.84],
+/// The gothic-arch slab's curved-shoulder ogee outline, as `(x, y)` shares.
+const OGEE_ARCH: [[f32; 2]; 11] = [
+    [0.17, 0.15],
+    [0.17, 0.50],
+    [0.12, 0.62],
+    [0.18, 0.74],
+    [0.32, 0.85],
+    [0.50, 1.00],
+    [0.68, 0.85],
+    [0.82, 0.74],
+    [0.88, 0.62],
+    [0.83, 0.50],
+    [0.83, 0.15],
 ];
 
-/// The plaque's outline, as `(x, y)` shares.
-const PLAQUE: [[f32; 2]; 8] = [
-    [0.18, 0.47],
-    [0.23, 0.43],
-    [0.77, 0.43],
-    [0.82, 0.47],
-    [0.82, 0.77],
-    [0.77, 0.81],
-    [0.23, 0.81],
-    [0.18, 0.77],
+/// A curved-shoulder gothic-arch slab on a stepped overhanging curb base with side bolsters and
+/// a horizontal ribbon bar inlay.
+fn shield_arch(cx: Cx, stone: Stone, budget: &mut Budget, m: &mut Model) {
+    let (slab_colour, base_colour, bolster_colour, bar_colour) = match stone {
+        Stone::Dark => (
+            swatch::BLACK,
+            swatch::GREY.darker(0.45),
+            swatch::GREY.darker(0.32),
+            swatch::GREY.darker(0.15),
+        ),
+        Stone::Light => (
+            swatch::GREY.darker(0.15),
+            swatch::GREY.lighter(0.20),
+            swatch::GREY.lighter(0.05),
+            swatch::GREY.darker(0.45),
+        ),
+    };
+    let bevel = OGEE_ARCH.map(|[x, y]| [0.5 + (x - 0.5) * 0.82, 0.56 + (y - 0.56) * 0.88]);
+    let slab = cx.loft_xy(&[(&OGEE_ARCH, 0.28), (&OGEE_ARCH, 0.60), (&bevel, 0.72)]);
+    let has_slab = add(m, budget, slab, slab_colour);
+    // Overhanging curb base filling the full plan, then a narrower stepped sill.
+    add(
+        m,
+        budget,
+        cx.taper(
+            [0.0, 1.0],
+            [0.0, 0.09],
+            [0.0, 1.0],
+            [0.04, 0.04, 0.05, 0.05],
+        ),
+        base_colour,
+    );
+    add(
+        m,
+        budget,
+        cx.taper(
+            [0.07, 0.93],
+            [0.08, 0.17],
+            [0.14, 0.86],
+            [0.05, 0.05, 0.08, 0.08],
+        ),
+        base_colour,
+    );
+    // Side bolsters flanking the slab feet.
+    for x in [[0.03f32, 0.19], [0.81, 0.97]] {
+        add(
+            m,
+            budget,
+            cx.taper(x, [0.15, 0.30], [0.24, 0.76], [0.18, 0.18, 0.14, 0.14]),
+            bolster_colour,
+        );
+    }
+    // Horizontal ribbon bar across the front bevel face.
+    let ribbon = [
+        [0.24, 0.64, 0.72],
+        [0.76, 0.64, 0.72],
+        [0.76, 0.54, 0.72],
+        [0.24, 0.54, 0.72],
+    ];
+    if has_slab {
+        cx.paint(m, budget, &ribbon, 0.004, bar_colour);
+    }
+}
+
+/// The barrel-arched slant stone's outline, as `(x, y)` shares.
+const BARREL_SLANT: [[f32; 2]; 9] = [
+    [0.07, 0.25],
+    [0.93, 0.25],
+    [0.93, 0.78],
+    [0.84, 0.90],
+    [0.68, 0.97],
+    [0.50, 1.00],
+    [0.32, 0.97],
+    [0.16, 0.90],
+    [0.07, 0.78],
+];
+
+/// The arched brass plaque's outline, as `(x, y)` shares.
+const ARCH_PLAQUE: [[f32; 2]; 7] = [
+    [0.14, 0.38],
+    [0.86, 0.38],
+    [0.86, 0.70],
+    [0.71, 0.80],
+    [0.50, 0.84],
+    [0.29, 0.80],
+    [0.14, 0.70],
 ];
 
 /// The `z` share of the slant stone's leaning face at height share `y`.
 fn slope(y: f32) -> f32 {
-    0.94 - 0.70 * (y - 0.32) / 0.68
+    0.90 - 0.62 * (y - 0.25) / 0.75
 }
 
-/// A dark wedge leaning back over a chamfered base, a brass plaque painted on its face.
+/// A dark grey barrel-arched wedge with chamfered side cheeks on a single splayed apron footing,
+/// carrying a wider arched brass plaque on its leaning face.
 fn slant(cx: Cx, budget: &mut Budget, m: &mut Model) {
     let stone = swatch::GREY.darker(0.50);
-    let back: Vec<[f32; 3]> = WEDGE.iter().map(|&[x, y]| cx.p(x, y, 0.06)).collect();
-    let face: Vec<[f32; 3]> = WEDGE.iter().map(|&[x, y]| cx.p(x, y, slope(y))).collect();
+    let back: Vec<[f32; 3]> = BARREL_SLANT
+        .iter()
+        .map(|&[x, y]| cx.p(x, y, 0.08))
+        .collect();
+    let face: Vec<[f32; 3]> = BARREL_SLANT
+        .iter()
+        .map(|&[x, y]| cx.p(x, y, slope(y)))
+        .collect();
     let wedge = Solid::loft(&[back, face], Caps::Both, SideShading::Faceted).ok();
     let has_wedge = add(m, budget, wedge, stone);
-    let nosing = cx.taper([0.06, 0.94], [0.13, 0.32], [0.06, 0.94], [0.0; 4]);
-    add(m, budget, nosing, stone);
-    let step = |inset: f32, y: f32| {
-        vec![
-            cx.p(inset, y, inset),
-            cx.p(1.0 - inset, y, inset),
-            cx.p(1.0 - inset, y, 1.0 - inset),
-            cx.p(inset, y, 1.0 - inset),
-        ]
-    };
-    let base = Solid::loft(
-        &[step(0.0, 0.0), step(0.0, 0.09), step(0.05, 0.15)],
-        Caps::Both,
-        SideShading::Faceted,
-    )
-    .ok();
-    add(m, budget, base, swatch::GREY.darker(0.40));
-    // The plaque's outline shrunk about its middle, on the leaning face.
+    // Low apron riser joining the wedge cleanly into the splayed footing.
+    add(
+        m,
+        budget,
+        cx.taper([0.07, 0.93], [0.12, 0.26], [0.08, 0.90], [0.0; 4]),
+        stone,
+    );
+    // Chamfered side cheek buttresses along the lower wedge flanks.
+    for x in [[0.03f32, 0.14], [0.86, 0.97]] {
+        let cheek = cx.taper(x, [0.12, 0.56], [0.10, 0.88], [0.10, 0.10, 0.05, 0.45]);
+        add(m, budget, cheek, swatch::GREY.darker(0.42));
+    }
+    // Single wide splayed apron footing filling the full plan at `y = 0`.
+    let foot = cx.taper(
+        [0.0, 1.0],
+        [0.0, 0.14],
+        [0.0, 1.0],
+        [0.05, 0.05, 0.08, 0.08],
+    );
+    add(m, budget, foot, swatch::GREY.darker(0.40));
+    // Arched-top framed brass plaque on the leaning face, no text.
     let on_face = |scale: f32| {
-        PLAQUE.map(|[x, y]| {
-            let (x, y) = (0.5 + (x - 0.5) * scale, 0.62 + (y - 0.62) * scale);
+        ARCH_PLAQUE.map(|[x, y]| {
+            let (x, y) = (0.5 + (x - 0.5) * scale, 0.58 + (y - 0.58) * scale);
             [x, y, slope(y)]
         })
     };
     if has_wedge {
         cx.paint(m, budget, &on_face(1.0), 0.004, swatch::WOOD.darker(0.20));
-        cx.paint(m, budget, &on_face(0.82), 0.004, swatch::GOLD.darker(0.15));
+        cx.paint(m, budget, &on_face(0.84), 0.004, swatch::GOLD.darker(0.15));
     }
 }
 
@@ -479,7 +651,12 @@ impl Recipe for Gravestone {
                 &mut budget,
                 m,
             ),
-            Kind::Shield => shield(cx, p.stone.unwrap_or(Stone::Dark), &mut budget, m),
+            Kind::Shield => match p.style {
+                Some(Style::Arch) => {
+                    shield_arch(cx, p.stone.unwrap_or(Stone::Dark), &mut budget, m);
+                }
+                None => shield(cx, p.stone.unwrap_or(Stone::Dark), &mut budget, m),
+            },
             Kind::Slant => slant(cx, &mut budget, m),
             Kind::Graveyard => graveyard(cx, &mut budget, m),
             Kind::OpenGrave => open_grave(cx, &mut budget, m),
@@ -488,6 +665,9 @@ impl Recipe for Gravestone {
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
+        if p.style.is_some() && p.kind != Kind::Shield {
+            return Err(RecipeError::invalid("style is only for a shield slab"));
+        }
         if p.kind == Kind::Graveyard && (!p.features.is_empty() || p.stone.is_some()) {
             return Err(RecipeError::invalid(
                 "a graveyard takes no features or stone",
@@ -789,6 +969,7 @@ mod tests {
             kind: Kind::Graveyard,
             features: Vec::new(),
             stone: None,
+            style: None,
         };
         let site = Site {
             size: [1.56, 0.30, 2.03],
@@ -852,6 +1033,10 @@ mod tests {
         for (row, inlay) in [
             (r#"kind = "slant""#, swatch::GOLD.darker(0.15)),
             (r#"kind = "shield""#, swatch::GREY.darker(0.15)),
+            (
+                "kind = \"shield\"\nstyle = \"arch\"",
+                swatch::GREY.darker(0.15),
+            ),
         ] {
             let points = corners(row, inlay);
             assert!(!points.is_empty(), "{row}");
@@ -894,6 +1079,18 @@ mod tests {
             kind: Kind::Shield,
             features: vec![Feature::Ring],
             stone: None,
+            style: None,
+        };
+        assert!(Gravestone::check(&params).is_err());
+    }
+
+    #[test]
+    fn style_is_refused_off_a_shield() {
+        let params = Params {
+            kind: Kind::Cross,
+            features: Vec::new(),
+            stone: None,
+            style: Some(Style::Arch),
         };
         assert!(Gravestone::check(&params).is_err());
     }
@@ -905,11 +1102,13 @@ mod tests {
                 kind: Kind::Graveyard,
                 features: vec![Feature::Ring],
                 stone: None,
+                style: None,
             },
             Params {
                 kind: Kind::Graveyard,
                 features: Vec::new(),
                 stone: Some(Stone::Dark),
+                style: None,
             },
         ] {
             assert!(Gravestone::check(&params).is_err(), "{params:?}");
@@ -935,6 +1134,7 @@ mod tests {
             kind: Kind::Slant,
             features: Vec::new(),
             stone: Some(Stone::Light),
+            style: None,
         };
         assert!(Gravestone::check(&params).is_err());
     }

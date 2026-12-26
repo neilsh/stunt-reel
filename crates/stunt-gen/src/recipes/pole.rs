@@ -11,6 +11,7 @@
 //! foot and the spire's guy lines.
 
 use serde::Deserialize;
+use stunt_core::contracts::{Activation, EmissiveMaterial};
 
 use crate::parts::cable::strut;
 use crate::parts::mark::{On, mark, rect};
@@ -46,7 +47,7 @@ pub enum Kind {
     UtilityPole,
     /// A round banded chimney with a flared crown, a gallery and a sloped plinth.
     Smokestack,
-    /// A tapered, banded air-race pylon with a ball, a mast and a swallow-tailed flag (#3086).
+    /// A straight-tapered 4-sided race pylon with horizontal stripes and a beacon light on top.
     RacePylon,
     /// A square tapered pylon chequered in two colours, with a plinth, cap, stem and red pennant.
     ChequeredPylon,
@@ -353,98 +354,105 @@ fn chequered_pylon(b: Box3, colours: &[Paint], budget: &mut Budget, m: &mut Mode
     }
 }
 
-/// Builds the race pylon into `m`: the banded shaft, ball, flag and mast.
+/// Builds the race pylon into `m`: a flared dark base, a straight-tapered 4-sided shaft with
+/// horizontal orange-and-white stripes, and a collar crowned by a glowing beacon light.
 fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
     let [w, h, l] = b.size();
     let [cx, _, cz] = b.center();
-    // One straight taper from the ground, so no level is a step.
-    let ring = |y: f32| -> Vec<[f32; 3]> {
-        let share = 1.0 - 0.6 * y / 0.62;
+    let rect_ring = |y: f32, s: f32| -> Vec<[f32; 3]> {
         let y = at(b, [0.0, y, 0.0])[1];
-        (0..6)
-            .map(|k| {
-                let (s, c) = (std::f32::consts::FRAC_PI_6 * (2 * k + 1) as f32).sin_cos();
-                let rx = 0.5 * w / std::f32::consts::FRAC_PI_6.cos();
-                [cx + share * rx * c, y, cz + share * 0.5 * l * s]
-            })
-            .collect()
+        let (hx, hz) = (0.5 * w * s, 0.5 * l * s);
+        vec![
+            [cx - hx, y, cz - hz],
+            [cx - hx, y, cz + hz],
+            [cx + hx, y, cz + hz],
+            [cx + hx, y, cz - hz],
+        ]
     };
-    let levels = [0.0f32, 0.07, 0.18, 0.29, 0.40, 0.51, 0.62];
-    let colours = [
-        PYLON_FOOT,
-        PYLON_RED,
-        swatch::WALL,
-        PYLON_RED,
-        swatch::WALL,
-        PYLON_RED,
-    ];
+    let frustum = |y0: f32, s0: f32, y1: f32, s1: f32| {
+        Solid::loft(
+            &[rect_ring(y0, s0), rect_ring(y1, s1)],
+            Caps::Both,
+            SideShading::Faceted,
+        )
+    };
+    // Flared dark 4-sided base filling the full footprint at `y = 0`.
+    if let Ok(base) = frustum(0.0, 1.0, 0.14, 0.78) {
+        m.try_add_solid(budget, base, PYLON_FOOT, Look::Flat);
+    }
+    // One continuous straight-tapered 4-sided shaft in six alternating horizontal stripes.
+    let (y_bot, y_top, s_bot, s_top) = (0.14f32, 0.78f32, 0.76f32, 0.35f32);
+    let scale_at = |y: f32| s_bot + (s_top - s_bot) * (y - y_bot) / (y_top - y_bot);
+    let bands = 6usize;
     let mut shaft = Model::new();
-    for (k, (pair, colour)) in levels.windows(2).zip(colours).enumerate() {
-        let &[lo, hi] = pair else { continue };
+    for k in 0..bands {
+        let y0 = y_bot + (y_top - y_bot) * k as f32 / bands as f32;
+        let y1 = y_bot + (y_top - y_bot) * (k + 1) as f32 / bands as f32;
+        let colour = if k % 2 == 0 {
+            swatch::SIGNAL_ORANGE
+        } else {
+            swatch::WALL
+        };
         let caps = match k {
             0 => Caps::Start,
-            5 => Caps::End,
+            n if n + 1 == bands => Caps::End,
             _ => Caps::Neither,
         };
-        if let Ok(band) = Solid::loft(&[ring(lo), ring(hi)], caps, SideShading::Faceted) {
+        if let Ok(band) = Solid::loft(
+            &[rect_ring(y0, scale_at(y0)), rect_ring(y1, scale_at(y1))],
+            caps,
+            SideShading::Faceted,
+        ) {
             shaft.add(band, colour, Look::Flat);
         }
     }
     m.try_add(budget, shaft);
-    let r = (0.15 * w).min(0.07 * h);
-    let centre = [cx, at(b, [0.0, 0.62, 0.0])[1] + 0.8 * r, cz];
-    if let Ok(ball_box) = Box3::try_new(centre.map(|c| c - r), centre.map(|c| c + r)) {
+    // Dark beacon collar flange.
+    if let Ok(flange) = frustum(0.77, 0.40, 0.83, 0.34) {
+        m.try_add_solid(budget, flange, PYLON_FOOT, Look::Flat);
+    }
+    // Glowing amber faceted beacon light on top (replacing the flag at owner request).
+    let r = (0.20 * w).min(0.08 * h);
+    let y_lo = at(b, [0.0, 0.81, 0.0])[1];
+    let y_hi = at(b, [0.0, 0.96, 0.0])[1];
+    let centre = [cx, f32::midpoint(y_lo, y_hi), cz];
+    if let Ok(lamp_box) = Box3::try_new(
+        [centre[0] - r, y_lo, centre[2] - r],
+        [centre[0] + r, y_hi, centre[2] + r],
+    ) {
         m.try_add_solid(
             budget,
-            ball(BallTier::Fine).fit_box(ball_box),
-            swatch::YELLOW,
+            ball(BallTier::Fine).fit_box(lamp_box),
+            swatch::SIGNAL_ORANGE,
+            Look::Emissive(EmissiveMaterial {
+                strength: 0.65,
+                activation: Activation::Always,
+                ..EmissiveMaterial::night(swatch::SIGNAL_ORANGE.0)
+            }),
+        );
+    }
+    // Dark weather hood crowning the beacon at `y = 1.0`.
+    let cap_r = r * 0.92;
+    let cap_lo = at(b, [0.0, 0.945, 0.0])[1];
+    let cap_hi = at(b, [0.0, 1.0, 0.0])[1];
+    if let Ok(cap_box) = Box3::try_new(
+        [cx - cap_r, cap_lo, cz - cap_r],
+        [cx + cap_r, cap_hi, cz + cap_r],
+    ) {
+        m.try_add_solid(
+            budget,
+            taper_box([0.28, 0.28, 0.28, 0.28], true).fit_box(cap_box),
+            PYLON_FOOT,
             Look::Flat,
         );
     }
-    let mut flag = Model::new();
-    for (y_out, lap, half, colour) in [
-        ([0.985f32, 0.975, 0.98, 0.955], 0.0, 0.010 * w, PYLON_RED),
-        ([0.795, 0.785, 0.79, 0.765], 0.002, 0.008 * w, swatch::WALL),
-    ] {
-        // Stations from the hoist to the tail: outer edge x, middle edge x, sideways wave.
-        let stations = [
-            (0.50f32, 0.50f32, 0.0f32, 0.890f32),
-            (0.38, 0.38, 0.05, 0.880),
-            (0.27, 0.27, -0.03, 0.885),
-            (0.02, 0.15, 0.04, 0.860),
-        ];
-        let rings: Vec<_> = stations
-            .iter()
-            .zip(y_out)
-            .map(|(&(xo, xm, wave, ym), yo)| {
-                let z = cz + wave * w;
-                let [xo, yo, _] = at(b, [xo, yo, 0.0]);
-                let [xm, ym, _] = at(b, [xm, ym + lap, 0.0]);
-                vec![
-                    [xm, ym, z - half],
-                    [xm, ym, z + half],
-                    [xo, yo, z + half],
-                    [xo, yo, z - half],
-                ]
-            })
-            .collect();
-        if let Ok(half_flag) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
-            flag.add(half_flag, colour, Look::Flat);
-        }
-    }
-    m.try_add(budget, flag);
-    m.try_add_solid(
-        budget,
-        rod(at(b, [0.5, 0.66, 0.5]), at(b, [0.5, 1.0, 0.5]), 0.02 * w, 6),
-        STREET_STEEL,
-        Look::Flat,
-    );
+    m.ground(GroundKind::Plain, |c| {
+        c == swatch::SIGNAL_ORANGE.0 || c == swatch::WALL.0
+    });
 }
 
-/// The race pylon's dark foot.
+/// The race pylon's dark foot, waist collar, flange and beacon hood.
 const PYLON_FOOT: Colour = STREET_BASE;
-/// The race pylon's marker red, brighter than `swatch::RED`.
-const PYLON_RED: Colour = Colour::rgb(0xd0, 0x20, 0x20);
 
 /// Builds the four-way traffic light into `m`, with its three-step flared foot when `flared`.
 fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model, flared: bool) {
@@ -1714,10 +1722,11 @@ mod tests {
         }
     }
 
-    /// The race pylon's shaft narrows on one straight line from the full plan to two fifths of
-    /// it, and changes colour four times above its foot.
+    /// The race pylon tapers smoothly from its dark base to its collar in six alternating
+    /// horizontal orange-and-white stripes, crowned with an always-lit amber beacon under a dark
+    /// hood.
     #[test]
-    fn the_race_pylon_tapers_without_a_step() {
+    fn the_race_pylon_tapers_with_horizontal_stripes_and_a_lit_beacon() {
         let size = [0.7f32, 1.47, 0.48];
         let mesh = build_row(
             Pole::NAME,
@@ -1725,58 +1734,42 @@ mod tests {
             &site(size, 540),
         )
         .expect("race pylon builds");
-        let shaft_top = 0.62 * size[1];
+        assert!(mesh.triangles.len() <= 540, "{}", mesh.triangles.len());
+        let orange = corners_in(&mesh, swatch::SIGNAL_ORANGE);
+        let white = corners_in(&mesh, swatch::WALL);
+        assert!(
+            !orange.is_empty() && !white.is_empty(),
+            "horizontal stripes"
+        );
+        let (y_bot, y_top, s_bot, s_top) = (0.14f32, 0.78f32, 0.76f32, 0.35f32);
         let mut levels: Vec<(f32, f32)> = Vec::new();
-        for colour in [PYLON_FOOT, PYLON_RED, swatch::WALL] {
-            for p in corners_in(&mesh, colour) {
-                if p[1] > shaft_top + 1e-3 {
-                    continue;
-                }
-                match levels.iter_mut().find(|(y, _)| (*y - p[1]).abs() < 1e-3) {
-                    Some((_, reach)) => *reach = reach.max(p[0].abs()),
-                    None => levels.push((p[1], p[0].abs())),
-                }
+        for p in white.iter().chain(orange.iter()) {
+            let y_share = p[1] / size[1];
+            if !(y_bot - 1e-3..=y_top + 1e-3).contains(&y_share) {
+                continue;
+            }
+            match levels.iter_mut().find(|(y, _)| (*y - y_share).abs() < 1e-3) {
+                Some((_, reach)) => *reach = reach.max(p[0].abs()),
+                None => levels.push((y_share, p[0].abs())),
             }
         }
         levels.sort_by(|a, b| a.0.total_cmp(&b.0));
-        assert_eq!(levels.len(), 7, "a foot and five bands: {levels:?}");
-        // Each band's colour, from the triangle whose corners lie on its two levels.
-        let bands: Vec<[u8; 3]> = levels
-            .windows(2)
-            .map(|pair| {
-                let &[(lo, _), (hi, _)] = pair else {
-                    panic!("a pair of levels");
-                };
-                let on = |p: &[f32; 3], y: f32| (p[1] - y).abs() < 1e-3;
-                mesh.triangles
-                    .iter()
-                    .zip(&mesh.corner_colours)
-                    .find(|((t, _), _)| {
-                        t.iter().all(|p| on(p, lo) || on(p, hi))
-                            && t.iter().any(|p| on(p, lo))
-                            && t.iter().any(|p| on(p, hi))
-                    })
-                    .map(|(_, c)| c[0])
-                    .expect("a band triangle")
-            })
-            .collect();
-        let want = [
-            PYLON_FOOT,
-            PYLON_RED,
-            swatch::WALL,
-            PYLON_RED,
-            swatch::WALL,
-            PYLON_RED,
-        ];
-        assert_eq!(
-            bands,
-            want.map(<[u8; 3]>::from),
-            "foot, then red and white in turn"
-        );
-        for &(y, reach) in &levels {
-            let want = 0.5 * size[0] * (1.0 - 0.6 * y / shaft_top);
-            assert!((reach - want).abs() < 0.005, "at {y}: {reach}, not {want}");
+        assert_eq!(levels.len(), 7, "six horizontal stripes: {levels:?}");
+        for &(y_share, reach) in &levels {
+            let want_scale = s_bot + (s_top - s_bot) * (y_share - y_bot) / (y_top - y_bot);
+            let want = 0.5 * size[0] * want_scale;
+            assert!(
+                (reach - want).abs() < 0.005,
+                "at y={y_share}: {reach}, want {want}"
+            );
         }
+        let lit = crate::testing::materials_in(&mesh, swatch::SIGNAL_ORANGE);
+        assert!(
+            lit.iter().any(|(t, _, mat)| {
+                mat.activation == Activation::Always && t.iter().all(|p| p[1] >= 0.80 * size[1])
+            }),
+            "top beacon glows always"
+        );
     }
 
     #[test]
