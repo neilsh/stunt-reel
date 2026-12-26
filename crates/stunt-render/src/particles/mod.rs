@@ -60,8 +60,15 @@ const REACH: f32 = 0.45;
 /// the light washed the ground out to the explosion's whole reach.
 const LIGHT_SHARE: f32 = 0.15;
 
-/// The emitter's least height over the ground plane, as a share of the cel's side.
+/// The emitter's least height over the ground plane, as a share of the cel's side, for smoke
+/// columns.
 const LIFT: f32 = 0.25;
+
+/// An explosion emitter's least height over the ground plane, as a share of the cel's side.
+///
+/// Kept at or below [`stunt_core::scene::BLAST_ENGULF_SHARE`] so the lifted emitter stays outside
+/// any non-engulfed actor at rest, while keeping late-age ground blasts rooted to the ground.
+const BLAST_LIFT: f32 = 0.08;
 
 /// What a sphere is made of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,7 +185,7 @@ impl Frame {
         let up = Vec3::from_array(plane.normal).normalize_or(Vec3::Y);
         let mut emitter = Vec3::from_array(blast.centre);
         if rules {
-            let floor = LIFT * blast.size;
+            let floor = BLAST_LIFT * blast.size;
             let height = up.dot(emitter) - plane.offset;
             if height < floor {
                 emitter += up * (floor - height);
@@ -382,7 +389,7 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
     let fade = (a / 0.06).min(1.0) * (1.0 - ((a - 0.5) / 0.45).max(0.0)).max(0.0);
     for i in 0..FIRE {
         let mut d = Draws::new(key, 0, i);
-        let dir = frame.direction(d.next(), frame.rise(&mut d, 0.05) * 0.75);
+        let dir = frame.direction(d.next(), frame.rise(&mut d, 0.0) * 0.75);
         let speed = d.range(0.15, 1.0).powf(0.7);
         let radius = reach * (0.14 + 0.26 * (a * 1.6).min(1.0)) * d.range(0.6, 1.2);
         let heat = (1.45 - 0.85 * a * d.range(0.7, 1.3) - 0.25 * speed).clamp(0.0, 1.0);
@@ -390,7 +397,7 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
         let path = |share: f32| {
             let t = a * share;
             let spread = reach * 0.85 * speed * ease((t / 0.6).min(1.0), 4.0);
-            frame.emitter + dir * spread + frame.up * (reach * 0.35 * t * t)
+            frame.emitter + dir * spread + frame.up * (reach * 0.08 * t * t)
         };
         sphere(Kind::Fire, &path, radius * 0.8 * fade.sqrt(), heat, seed);
     }
@@ -414,7 +421,7 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
         let path = |share: f32| {
             let t = t * share;
             let spread = reach * 0.7 * speed * ease((t / 0.7).min(1.0), 3.0);
-            frame.emitter + dir * spread + frame.up * (reach * (0.2 + 1.1 * t) * t)
+            frame.emitter + dir * spread + frame.up * (reach * (0.05 + 0.25 * t) * t)
         };
         sphere(
             Kind::Smoke,
@@ -1402,6 +1409,39 @@ mod tests {
     fn nothing_is_drawn_before_or_after_the_explosion() {
         assert_eq!(at(blast(Vec::new()), 0.0), Particles::default());
         assert_eq!(at(blast(Vec::new()), 1.0), Particles::default());
+    }
+
+    #[test]
+    fn late_age_ground_blast_stays_near_the_ground() {
+        const {
+            assert!(BLAST_LIFT <= stunt_core::scene::BLAST_ENGULF_SHARE);
+        }
+        let mut b = blast(Vec::new());
+        b.centre = [10.0, 0.0, -5.0];
+        for age in [0.8, 0.85, 0.9, 0.95] {
+            let p = at(b.clone(), age);
+            assert!(!p.spheres.is_empty(), "age {age}: expected spheres");
+            let lowest_bottom = p
+                .spheres
+                .iter()
+                .map(|s| s.centre.y - s.radius)
+                .fold(f32::INFINITY, f32::min);
+            let highest_centre = p
+                .spheres
+                .iter()
+                .map(|s| s.centre.y)
+                .fold(f32::NEG_INFINITY, f32::max);
+            assert!(
+                lowest_bottom <= 0.08 * b.size,
+                "age {age}: lowest bottom {lowest_bottom} detached above ground (size {})",
+                b.size
+            );
+            assert!(
+                highest_centre <= 0.45 * b.size,
+                "age {age}: highest centre {highest_centre} floated too high (size {})",
+                b.size
+            );
+        }
     }
 
     #[test]
