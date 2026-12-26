@@ -1,11 +1,14 @@
 //! Rail kinds of the vehicle recipe: freight cars, a coach, a caboose and a diesel.
 
-use super::truck::pane;
-use super::{Cx, Feature, box_piece, night_box_piece, rod_piece, shade, tapered_piece};
+use super::{
+    Cx, Feature, box_piece, night_box_piece, painted, painted_sides, rod_piece, shade,
+    tapered_piece,
+};
 use crate::parts::body::{Section, body};
+use crate::parts::mark::{On, on_points, rect, roundel};
 use crate::parts::wheel::bogie;
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, Solid, facing};
+use crate::solid::{Caps, SideShading, Solid};
 
 /// Two two-axle bogies under a rail car, as black-framed small wheels.
 pub(super) fn bogies(cx: &Cx) -> Vec<Model> {
@@ -110,27 +113,38 @@ fn proud(cx: &Cx) -> f32 {
 
 /// A box car's underframe, walls, bogies, door and ribs, without a roof.
 fn box_car_body(cx: &Cx) -> Vec<Model> {
-    let mut pieces = vec![
-        box_piece(cx, [0.22, 0.78], [0.14, 0.22], [0.02, 0.98], swatch::BLACK),
-        if cx.has(Feature::RoundRoof) {
-            bevelled_walls(cx, [0.03, 0.97])
-        } else {
-            box_piece(cx, [0.12, 0.88], [0.22, 0.88], [0.03, 0.97], cx.paint)
-        },
-    ];
-    pieces.extend(bogies(cx));
+    let mut walls = if cx.has(Feature::RoundRoof) {
+        bevelled_walls(cx, [0.03, 0.97])
+    } else {
+        box_piece(cx, [0.12, 0.88], [0.22, 0.88], [0.03, 0.97], cx.paint)
+    };
     let out = proud(cx);
     if cx.has(Feature::Door) {
-        for x in [[0.115 - out, 0.12 - out], [0.88 + out, 0.885 + out]] {
-            pieces.push(box_piece(
-                cx,
-                x,
-                [0.28, 0.80],
-                [0.40, 0.60],
-                shade(cx.paint, 0.12),
-            ));
-        }
+        let c = shade(cx.paint, 0.12);
+        painted_sides(
+            &mut walls,
+            cx,
+            [0.12 - out / 2.0, 0.88 + out / 2.0],
+            [0.40, 0.60],
+            [0.28, 0.80],
+            c,
+        );
     }
+    if cx.has(Feature::Missile) {
+        painted(
+            &mut walls,
+            cx,
+            On::Top(0.88),
+            0.005,
+            &rect([0.15, 0.85], [0.045, 0.955]),
+            swatch::BLACK,
+        );
+    }
+    let mut pieces = vec![
+        box_piece(cx, [0.22, 0.78], [0.14, 0.22], [0.02, 0.98], swatch::BLACK),
+        walls,
+    ];
+    pieces.extend(bogies(cx));
     if cx.has(Feature::Ribs) {
         // Ribs stop under a round roof's lower eaves.
         let rib_top = if cx.has(Feature::RoundRoof) {
@@ -159,13 +173,6 @@ fn missile_car(cx: &Cx) -> Vec<Model> {
     // The open doors widen the row's box, so the car keeps the plain box car's width inside it.
     let car = cx.narrowed([0.08, 0.92]);
     let mut pieces = box_car_body(&car);
-    pieces.push(box_piece(
-        &car,
-        [0.15, 0.85],
-        [0.88, 0.885],
-        [0.045, 0.955],
-        swatch::BLACK,
-    ));
     let round = |at: f32| Section {
         at,
         y0: 0.0,
@@ -195,7 +202,7 @@ fn missile_car(cx: &Cx) -> Vec<Model> {
         swatch::RED,
     ));
     for x in [[0.30, 0.36], [0.64, 0.70]] {
-        pieces.push(box_piece(cx, x, [0.885, 0.905], [0.08, 0.20], swatch::RED));
+        pieces.push(box_piece(cx, x, [0.88, 0.905], [0.08, 0.20], swatch::RED));
     }
     for (hinge, tip) in [(0.18, 0.0), (0.82, 1.0)] {
         let ring = |z: f32| {
@@ -217,6 +224,18 @@ fn missile_car(cx: &Cx) -> Vec<Model> {
 pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
     let glass = if cx.has_trim { cx.trim } else { swatch::GLASS };
     let dark = shade(cx.paint, 0.2);
+    let mut walls = box_piece(cx, [0.14, 0.86], [0.20, 0.68], [0.09, 0.91], cx.paint);
+    // The end doors.
+    for on in [On::Back(0.09), On::Front(0.91)] {
+        painted(
+            &mut walls,
+            cx,
+            on,
+            0.002,
+            &rect([0.40, 0.60], [0.22, 0.60]),
+            dark,
+        );
+    }
     let mut pieces = vec![
         box_piece(
             cx,
@@ -225,7 +244,7 @@ pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
             [0.012, 0.988],
             swatch::BLACK,
         ),
-        box_piece(cx, [0.14, 0.86], [0.20, 0.68], [0.09, 0.91], cx.paint),
+        walls,
         box_piece(cx, [0.08, 0.92], [0.68, 0.73], [0.02, 0.98], dark),
         box_piece(cx, [0.20, 0.80], [0.73, 0.91], [0.60, 0.84], cx.paint),
         tapered_piece(
@@ -244,20 +263,27 @@ pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
             ([0.128, 0.14], [0.122, 0.128], [0.09, 0.14]),
             ([0.86, 0.872], [0.872, 0.878], [0.86, 0.91]),
         ] {
-            pieces.push(box_piece(
+            let mut f = box_piece(
                 cx,
                 frame,
                 [0.38, 0.57],
                 [z - 0.045, z + 0.045],
                 swatch::GREEN,
-            ));
-            pieces.push(box_piece(
+            );
+            let on = if pane[0] < 0.5 {
+                On::Left(pane[1])
+            } else {
+                On::Right(pane[0])
+            };
+            painted(
+                &mut f,
                 cx,
-                pane,
-                [0.405, 0.545],
-                [z - 0.03, z + 0.03],
+                on,
+                0.005,
+                &rect([z - 0.03, z + 0.03], [0.405, 0.545]),
                 glass,
-            ));
+            );
+            pieces.push(f);
             pieces.push(box_piece(
                 cx,
                 awning,
@@ -271,27 +297,41 @@ pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
         ([0.188, 0.20], [0.182, 0.188]),
         ([0.80, 0.812], [0.812, 0.818]),
     ] {
-        pieces.push(box_piece(
+        let mut f = box_piece(cx, frame, [0.76, 0.89], [0.63, 0.81], swatch::GREEN);
+        let on = if pane[0] < 0.5 {
+            On::Left(pane[1])
+        } else {
+            On::Right(pane[0])
+        };
+        painted(
+            &mut f,
             cx,
-            frame,
-            [0.76, 0.89],
-            [0.63, 0.81],
-            swatch::GREEN,
-        ));
-        pieces.push(box_piece(cx, pane, [0.78, 0.87], [0.645, 0.795], glass));
+            on,
+            0.005,
+            &rect([0.645, 0.795], [0.78, 0.87]),
+            glass,
+        );
+        pieces.push(f);
     }
     for (frame, pane) in [
         ([0.594, 0.60], [0.590, 0.594]),
         ([0.84, 0.846], [0.846, 0.850]),
     ] {
-        pieces.push(box_piece(
+        let mut f = box_piece(cx, [0.30, 0.70], [0.76, 0.89], frame, swatch::GREEN);
+        let on = if pane[0] < 0.7 {
+            On::Back(pane[1])
+        } else {
+            On::Front(pane[0])
+        };
+        painted(
+            &mut f,
             cx,
-            [0.30, 0.70],
-            [0.76, 0.89],
-            frame,
-            swatch::GREEN,
-        ));
-        pieces.push(box_piece(cx, [0.34, 0.66], [0.78, 0.87], pane, glass));
+            on,
+            0.002,
+            &rect([0.34, 0.66], [0.78, 0.87]),
+            glass,
+        );
+        pieces.push(f);
     }
     // Black roof walks either side of the cupola.
     for x in [[0.28, 0.42], [0.58, 0.72]] {
@@ -299,10 +339,7 @@ pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
             pieces.push(box_piece(cx, x, [0.73, 0.75], z, swatch::BLACK));
         }
     }
-    // End doors, platform steps, gold railings and the curved grab rails.
-    for z in [[0.084, 0.09], [0.91, 0.916]] {
-        pieces.push(box_piece(cx, [0.40, 0.60], [0.22, 0.60], z, dark));
-    }
+    // Platform steps, gold railings and the curved grab rails.
     for x in [[0.14, 0.26], [0.74, 0.86]] {
         for z in [[0.0, 0.07], [0.93, 1.0]] {
             pieces.push(box_piece(cx, x, [0.08, 0.12], z, cx.paint));
@@ -375,81 +412,75 @@ pub(super) fn coach(cx: &Cx) -> Vec<Model> {
         [0.02, 0.98],
         swatch::BLACK,
     )];
-    if round {
-        pieces.push(bevelled_walls(cx, [0.02, 0.98]));
-        pieces.push(arch_roof(cx, [0.02, 0.98]));
+    let mut walls = if round {
+        bevelled_walls(cx, [0.02, 0.98])
     } else {
-        pieces.push(box_piece(
+        box_piece(cx, [0.12, 0.88], [0.22, 0.86], [0.02, 0.98], cx.paint)
+    };
+    let out = proud(cx);
+    let x = [0.12 - out / 2.0, 0.88 + out / 2.0];
+    for i in 0..9 {
+        let z = 0.08 + i as f32 * 0.10;
+        painted_sides(
+            &mut walls,
             cx,
-            [0.12, 0.88],
-            [0.22, 0.86],
-            [0.02, 0.98],
-            cx.paint,
-        ));
-        pieces.push(tapered_piece(
+            x,
+            [z, z + 0.06],
+            [0.52, 0.74],
+            swatch::GLASS,
+        );
+    }
+    for z in [[0.12, 0.20], [0.80, 0.88]] {
+        painted_sides(&mut walls, cx, x, z, [0.26, 0.76], shade(cx.paint, 0.12));
+        painted_sides(
+            &mut walls,
+            cx,
+            x,
+            [z[0] + 0.015, z[1] - 0.015],
+            [0.52, 0.70],
+            swatch::GLASS,
+        );
+    }
+    if !round {
+        painted_sides(&mut walls, cx, x, [0.04, 0.96], [0.76, 0.80], cx.trim);
+    }
+    if cx.has(Feature::Star) {
+        let [_, height, length] = cx.b.size();
+        let radius = 0.11 * height;
+        let at = |k: usize| {
+            let (s, c) = (std::f32::consts::TAU * k as f32 / 10.0).sin_cos();
+            let r = if k.is_multiple_of(2) {
+                radius
+            } else {
+                0.4 * radius
+            };
+            [0.5 + r * s / length, 0.39 + r * c / height]
+        };
+        for k in 0..5 {
+            let ring = [[0.5, 0.39], at(2 * k + 9), at(2 * k), at(2 * k + 1)];
+            for on in [On::Left(x[0]), On::Right(x[1])] {
+                painted(&mut walls, cx, on, 0.02, &ring, swatch::RED);
+            }
+        }
+    }
+    pieces.push(walls);
+    pieces.push(if round {
+        arch_roof(cx, [0.02, 0.98])
+    } else {
+        tapered_piece(
             cx,
             [0.12, 0.88],
             [0.86, 0.92],
             [0.02, 0.98],
             [0.22, 0.22, 0.0, 0.0],
             cx.paint,
-        ));
-    }
+        )
+    });
     pieces.extend(bogies(cx));
-    let out = proud(cx);
-    for i in 0..9 {
-        let z = 0.08 + i as f32 * 0.10;
-        for x in [[0.116 - out, 0.120 - out], [0.880 + out, 0.884 + out]] {
-            pieces.push(box_piece(cx, x, [0.52, 0.74], [z, z + 0.06], swatch::GLASS));
-        }
-    }
-    for z in [[0.12, 0.20], [0.80, 0.88]] {
-        // The door window stands proud of the door panel under it.
-        for (x, window) in [
-            ([0.112 - out, 0.120 - out], [0.100 - out, 0.120 - out]),
-            ([0.880 + out, 0.888 + out], [0.880 + out, 0.900 + out]),
-        ] {
-            pieces.push(box_piece(cx, x, [0.26, 0.76], z, shade(cx.paint, 0.12)));
-            pieces.push(box_piece(
-                cx,
-                window,
-                [0.52, 0.70],
-                [z[0] + 0.015, z[1] - 0.015],
-                swatch::GLASS,
-            ));
-        }
-    }
-    // A round-roofed coach takes its trim on the roof, so it has no trim band.
-    if !round {
-        for x in [[0.116, 0.120], [0.880, 0.884]] {
-            pieces.push(box_piece(cx, x, [0.76, 0.80], [0.04, 0.96], cx.trim));
-        }
-    }
-    if cx.has(Feature::Star) {
-        pieces.push(side_stars(cx, [0.11 - out, 0.89 + out]));
-    }
     for z in [[0.0, 0.02], [0.98, 1.0]] {
         pieces.push(box_piece(cx, [0.45, 0.55], [0.22, 0.30], z, swatch::BLACK));
     }
     pieces
-}
-
-/// A five-point red star at mid-length on each side, on the planes at the `x` shares.
-fn side_stars(cx: &Cx, x: [f32; 2]) -> Model {
-    let [_, height, length] = cx.b.size();
-    let radius = 0.11 * height;
-    let mut model = Model::new();
-    for (side, out) in [(x[0], -1.0f32), (x[1], 1.0)] {
-        let at = |s: f32, t: f32| cx.pt(side, 0.39 + t / height, 0.5 + s / length);
-        let mut ring = vec![at(0.0, 0.0)];
-        for k in 0..=10 {
-            let angle = std::f32::consts::TAU * (k % 10) as f32 / 10.0;
-            let r = if k % 2 == 0 { radius } else { 0.4 * radius };
-            ring.push(at(r * angle.sin(), r * angle.cos()));
-        }
-        model.add(facing(&ring, [out, 0.0, 0.0]), swatch::RED, Look::Flat);
-    }
-    model
 }
 
 /// A freight hood diesel with a short nose, a raised cab, railed walkways and a trim sill; a wedge
@@ -460,13 +491,47 @@ pub(super) fn locomotive(cx: &Cx) -> Vec<Model> {
     }
     let dark = shade(cx.paint, 0.2);
     let band = if cx.has_trim { cx.trim } else { cx.paint };
+    let mut hood = box_piece(cx, [0.25, 0.75], [0.31, 0.76], [0.04, 0.64], cx.paint);
+    let mut wings = box_piece(cx, [0.17, 0.83], [0.66, 0.82], [0.04, 0.19], cx.paint);
+    let mut cab = box_piece(cx, [0.16, 0.84], [0.31, 0.93], [0.64, 0.80], cx.paint);
+    // Windscreens above the nose and a side window each side.
+    for x in [[0.22, 0.46], [0.54, 0.78]] {
+        painted(
+            &mut cab,
+            cx,
+            On::Front(0.80),
+            0.003,
+            &rect(x, [0.74, 0.87]),
+            swatch::GLASS,
+        );
+    }
+    painted_sides(
+        &mut cab,
+        cx,
+        [0.16, 0.84],
+        [0.68, 0.76],
+        [0.70, 0.85],
+        swatch::GLASS,
+    );
+    // Louvre panels and radiator grilles.
+    for z in [[0.24, 0.30], [0.33, 0.39], [0.52, 0.60]] {
+        painted_sides(&mut hood, cx, [0.25, 0.75], z, [0.50, 0.70], dark);
+    }
+    painted_sides(
+        &mut wings,
+        cx,
+        [0.17, 0.83],
+        [0.06, 0.17],
+        [0.69, 0.79],
+        swatch::BLACK,
+    );
     let mut pieces = vec![
         box_piece(cx, [0.16, 0.84], [0.16, 0.24], [0.02, 0.98], swatch::BLACK),
         box_piece(cx, [0.12, 0.88], [0.24, 0.31], [0.03, 0.97], band),
         // Long hood, radiator wings at its tail, cab, then the short nose.
-        box_piece(cx, [0.25, 0.75], [0.31, 0.76], [0.04, 0.64], cx.paint),
-        box_piece(cx, [0.17, 0.83], [0.66, 0.82], [0.04, 0.19], cx.paint),
-        box_piece(cx, [0.16, 0.84], [0.31, 0.93], [0.64, 0.80], cx.paint),
+        hood,
+        wings,
+        cab,
         tapered_piece(
             cx,
             [0.16, 0.84],
@@ -511,13 +576,6 @@ pub(super) fn locomotive(cx: &Cx) -> Vec<Model> {
         [0.0, 0.04],
         swatch::BLACK,
     ));
-    // Windscreens above the nose and a side window each side.
-    for x in [[0.22, 0.46], [0.54, 0.78]] {
-        pieces.push(box_piece(cx, x, [0.74, 0.87], [0.80, 0.806], swatch::GLASS));
-    }
-    for x in [[0.150, 0.16], [0.84, 0.850]] {
-        pieces.push(box_piece(cx, x, [0.70, 0.85], [0.68, 0.76], swatch::GLASS));
-    }
     pieces.push(night_box_piece(
         cx,
         [0.44, 0.56],
@@ -525,15 +583,7 @@ pub(super) fn locomotive(cx: &Cx) -> Vec<Model> {
         [0.80, 0.81],
         swatch::WHITE,
     ));
-    // Louvre panels, radiator grilles and roof fans.
-    for x in [[0.242, 0.25], [0.75, 0.758]] {
-        for z in [[0.24, 0.30], [0.33, 0.39], [0.52, 0.60]] {
-            pieces.push(box_piece(cx, x, [0.50, 0.70], z, dark));
-        }
-    }
-    for x in [[0.164, 0.17], [0.83, 0.836]] {
-        pieces.push(box_piece(cx, x, [0.69, 0.79], [0.06, 0.17], swatch::BLACK));
-    }
+    // Roof fans.
     for z in [[0.07, 0.16], [0.24, 0.33]] {
         let y = if z[0] < 0.2 {
             [0.82, 0.85]
@@ -606,28 +656,110 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
     let streamlined = cx.has(Feature::Streamlined);
     let cab_paint = if streamlined { cx.paint } else { cx.trim };
     // The cab's lower edge falls toward the nose; the hull fills the space beneath it.
+    let mut lower = hull(
+        &[
+            section(0.02, 0.22, 0.90, 1.0),
+            section(0.56, 0.22, 0.90, 1.0),
+            section(0.57, 0.22, 0.84, 1.0),
+            section(0.72, 0.22, 0.52, 1.0),
+            section(0.90, 0.22, 0.52, 1.0),
+            section(0.985, 0.22, 0.46, 0.80),
+        ],
+        cx.paint,
+    );
+    let mut upper = hull(
+        &[
+            section(0.57, 0.84, 0.90, 1.0),
+            section(0.72, 0.52, 0.90, 1.0),
+            section(0.80, 0.52, 0.90, 1.0),
+            section(0.90, 0.52, 0.72, 1.0),
+            section(0.985, 0.46, 0.53, 0.80),
+        ],
+        cab_paint,
+    );
+    if !streamlined {
+        painted_sides(
+            &mut lower,
+            cx,
+            [0.12, 0.88],
+            [0.03, 0.90],
+            [0.27, 0.30],
+            swatch::RED,
+        );
+    }
+    painted(
+        &mut lower,
+        cx,
+        On::Front(0.985),
+        0.002,
+        &rect([0.20, 0.80], [0.27, 0.30]),
+        swatch::RED,
+    );
+    // Two windscreens lying on the cab slope: glass, or trim on the streamlined cab.
+    let slope = |x: f32, z: f32| cx.pt(x, 0.90 - 1.8 * (z - 0.80), z);
+    let (screens, colour) = if streamlined {
+        ([[0.225, 0.485], [0.515, 0.775]], cx.trim)
+    } else {
+        ([[0.25, 0.47], [0.53, 0.75]], swatch::GLASS)
+    };
+    for [l, r] in screens {
+        let quad = [
+            slope(l, 0.89),
+            slope(r, 0.89),
+            slope(r, 0.81),
+            slope(l, 0.81),
+        ];
+        on_points(&quad, [0.0, 1.0, 0.0], 0.005 * cx.b.height(), colour)
+            .lay(&mut upper, &mut Budget(u32::MAX));
+    }
+    let sides = [0.12, 0.88];
+    if streamlined {
+        painted_sides(&mut upper, cx, sides, [0.68, 0.82], [0.64, 0.74], cx.trim);
+        painted_sides(&mut lower, cx, sides, [0.04, 0.70], [0.32, 0.42], cx.trim);
+        for on in [On::Left(0.12), On::Right(0.88)] {
+            painted(
+                &mut lower,
+                cx,
+                on,
+                0.09,
+                &rect([0.70, 0.94], [0.38, 0.48]),
+                cx.trim,
+            );
+            for z in [0.10, 0.21, 0.32, 0.43, 0.54] {
+                let half = [0.07 * cx.b.height() / cx.b.length(), 0.07];
+                painted(
+                    &mut lower,
+                    cx,
+                    on,
+                    0.02,
+                    &roundel([z, 0.68], half),
+                    swatch::GLASS,
+                );
+            }
+        }
+    } else {
+        painted_sides(
+            &mut upper,
+            cx,
+            sides,
+            [0.74, 0.80],
+            [0.64, 0.76],
+            swatch::GLASS,
+        );
+        for z in [0.10, 0.18, 0.26, 0.34] {
+            painted_sides(
+                &mut lower,
+                cx,
+                sides,
+                [z, z + 0.06],
+                [0.66, 0.80],
+                swatch::GREY,
+            );
+        }
+    }
     let mut pieces = vec![
-        hull(
-            &[
-                section(0.02, 0.22, 0.90, 1.0),
-                section(0.56, 0.22, 0.90, 1.0),
-                section(0.57, 0.22, 0.84, 1.0),
-                section(0.72, 0.22, 0.52, 1.0),
-                section(0.90, 0.22, 0.52, 1.0),
-                section(0.985, 0.22, 0.46, 0.80),
-            ],
-            cx.paint,
-        ),
-        hull(
-            &[
-                section(0.57, 0.84, 0.90, 1.0),
-                section(0.72, 0.52, 0.90, 1.0),
-                section(0.80, 0.52, 0.90, 1.0),
-                section(0.90, 0.52, 0.72, 1.0),
-                section(0.985, 0.46, 0.53, 0.80),
-            ],
-            cab_paint,
-        ),
+        lower,
+        upper,
         box_piece(cx, [0.18, 0.82], [0.14, 0.22], [0.02, 0.98], swatch::BLACK),
     ];
     let wheel = cx.wheel(0.09, 0.12, 0.35);
@@ -655,78 +787,6 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
         [0.97, 1.0],
         swatch::BLACK,
     ));
-    if !streamlined {
-        for x in [[0.108, 0.124], [0.876, 0.892]] {
-            pieces.push(box_piece(cx, x, [0.27, 0.30], [0.03, 0.90], swatch::RED));
-        }
-    }
-    pieces.push(box_piece(
-        cx,
-        [0.20, 0.80],
-        [0.27, 0.30],
-        [0.975, 1.0],
-        swatch::RED,
-    ));
-    // Two windscreens lying on the cab slope: glass, or trim on the streamlined cab.
-    if streamlined {
-        // The roof falls from (0.80, 0.90) to (0.90, 0.72), flat out to 0.76 of the cab's width.
-        let slope = |x: f32, z: f32| cx.pt(x, 0.90 - 1.8 * (z - 0.80), z);
-        for [left, right] in [[0.225, 0.485], [0.515, 0.775]] {
-            let quad = [
-                slope(left, 0.895),
-                slope(right, 0.895),
-                slope(right, 0.81),
-                slope(left, 0.81),
-            ];
-            // One depth step at about 150 m.
-            let proud = 0.016 * cx.b.height();
-            let glass = pane(quad, [0.0, 1.0], [0.0, 1.0], [0.0, 1.0, 0.0], proud);
-            let mut screen = Model::new();
-            screen.add(glass, cx.trim, Look::Flat);
-            pieces.push(screen);
-        }
-        for x in [[0.108, 0.124], [0.876, 0.892]] {
-            pieces.push(box_piece(cx, x, [0.64, 0.74], [0.68, 0.82], cx.trim));
-            // A broad low stripe in two steps, rising toward the nose.
-            pieces.push(box_piece(cx, x, [0.32, 0.42], [0.04, 0.70], cx.trim));
-            pieces.push(box_piece(cx, x, [0.38, 0.48], [0.70, 0.94], cx.trim));
-        }
-    } else {
-        for x in [[0.25, 0.47], [0.53, 0.75]] {
-            pieces.push(body(
-                cx.at(x, [0.0, 1.0], [0.81, 0.89]),
-                &[
-                    section(0.0, 0.85, 0.895, 1.0),
-                    section(1.0, 0.71, 0.755, 1.0),
-                ],
-                swatch::GLASS,
-            ));
-        }
-    }
-    for x in [[0.112, 0.124], [0.876, 0.888]] {
-        if !streamlined {
-            pieces.push(box_piece(cx, x, [0.64, 0.76], [0.74, 0.80], swatch::GLASS));
-        }
-        if streamlined {
-            // Round portholes along the hood.
-            let [face, proud] = if x[0] < 0.5 { [x[1], x[0]] } else { x };
-            for z in [0.10, 0.21, 0.32, 0.43, 0.54] {
-                pieces.push(rod_piece(
-                    cx,
-                    [face, 0.68, z],
-                    [proud, 0.68, z],
-                    0.075 * cx.b.height(),
-                    10,
-                    swatch::GLASS,
-                ));
-            }
-        } else {
-            // Radiator louvres high on the hood.
-            for z in [0.10, 0.18, 0.26, 0.34] {
-                pieces.push(box_piece(cx, x, [0.66, 0.80], [z, z + 0.06], swatch::GREY));
-            }
-        }
-    }
     if streamlined {
         // Three round roof fans.
         for z in [0.10, 0.22, 0.34] {
