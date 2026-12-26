@@ -105,15 +105,17 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
   The rail bed (`0x06D1`, `0x06CD`), town grid (`0x06C7`) and pier-side plaza (`0x02FD`) layouts were placed by eye from each original's top view, and the far town grid (`0x06C8`) over its earlier streets' extent.
   The other plans keep the areas and lines of their earlier `flat:plan` names (`flat_tile/pieces.rs`), except where a blind sheet showed a wrong shape (`0x031C`, `0x0540`, `0x0545`, `0x064A`, `0x405E`, `0x4062`), where pieces inside the tile were placed again by eye, and `0x04BA`, a painted loop with a tail placed by eye (approved 2026-12-25).
   The footprint outlines (`flat_tile/footprints.rs`) were placed by eye from each original's top view, but for the L and stepped roofs and the stadiums, which keep their earlier ones.
-- Flat ground tiles (issue #2354): 0x02AA, 0x0227 and 0x05F6 are drawn by the `flat_tile` stunt-gen recipe (rows in `data/open/packs/stunt-gen/flat_tile.toml`).
+- Flat ground tiles (issue #2354): 0x0227 and 0x05F6 are drawn by the `flat_tile` stunt-gen recipe (rows in `data/open/packs/stunt-gen/flat_tile.toml`).
 - Flat roads, highways and rivers (issue #3450): 151 flat rows, the coasts, lake shores and grass patches among them, drawn by `flat_tile`.
   128 replace `flat:` names, and the side spans those names held moved unchanged.
   23 replace `scenery:` one-offs with rows of our own layout; [NOTICE.md](../../../NOTICE.md) lists what the thin-line roundabout `0x0543` takes from the game.
   `road` draws roads by their two end cuts, `bands` areas by the side spans they join, `link` a road between two openings, `curve` the paired bends, `patches` named outlines (the paved roundabout among them) and `roundabout` the far roundabout's thin lines.
   Insides, lane lines and the roundabouts' arms are our own, but for where the arms of `0x0543` meet the box sides ([`NOTICE.md`](../../../NOTICE.md)).
   0x0568, 0x0569 and 0x056A (#2888), the far views of the diagonal highway, are drawn by it too.
-  0x02AA keeps only the side touches its tile neighbours rely on (a corner, a stretch of one side and a point on another).
   `0x04CF` and `0x04D2` (#2950) are drawn by it too.
+- The harbour tile `0x02AA` (issue #3638) is the `flat_tile` scene `harbour_spit`: a grass spit round a basin of sea, its outline set by eye.
+  The basin lies over the grey city ground under one harbour's piers, so it must stay `sea`.
+  It touches its box only where its tile neighbours rely on it (a corner, a stretch of one side and a point on another).
 - Fields, water and mats (issue #3451): the flat fills, fields, pools, patches, shores, towels, fairways and slabs that were left, drawn by `flat_tile`.
   They replace the `flat:`, `tile:`, `hill:patch:olive` and `scenery:` names those rows held, and the sides, outlines and heights inside each box are our own, set by eye from pictures of the shapes.
 - Last scenery residual (issue #2094): 6 rows reuse existing generators, each picked by eye from `shape-views` pictures of the shape and its neighbours, no geometry taken from it: the far Alcatraz 0x020E draws the `alcatraz` landmark recipe; 0x0367 draws the `ramp` recipe's `dirt_bank` (the row of 0x036A), 0x047B `hill:crag:brown:flat:z`, 0x03CC the `building` recipe's `gas_station` (0x065C too until it took its near row's `barrier` `boxed_arm`) and 0x07D0 a `stonehenge` recipe row. 0x065E is in `data/open/skip.toml` (specks only; 0x031A was too, until #3132). 0x03F4, 0x0729 and 0x0797 have no `MODEL_` chunk in the archives searched (stock and FreeFlight SIDATA), so they are in `data/open/skip.toml` too (Neil's call, 2026-12-20). The 14 hill panels 0x0202-0x0208 and 0x0402-0x0408 keep blank boxes in `shapes.csv` on purpose and are drawn from `data/open/hills.toml`: a boxed row with no props row would draw a catch-all box over them.
