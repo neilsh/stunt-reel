@@ -1422,7 +1422,6 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
 impl Recipe for TownBlock {
     const NAME: &'static str = "town_block";
     const FLOOR: u32 = 110;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

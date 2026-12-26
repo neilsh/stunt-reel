@@ -69,7 +69,6 @@ type Arm = ([f32; 3], [f32; 3], bool);
 
 impl Recipe for Hedge {
     const NAME: &'static str = "hedge";
-    const FIT: FitMode = FitMode::Exact;
     /// Two one-segment arms.
     const FLOOR: u32 = 2 * (SEGMENT_TRIS + END_TRIS);
     type Params = Params;

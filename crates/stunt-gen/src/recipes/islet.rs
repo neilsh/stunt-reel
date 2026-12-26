@@ -56,7 +56,6 @@ impl Recipe for Islet {
     /// The smallest real budget (`stunt_gen::budget` never gives less): the rock tiers and the
     /// main landmark fit within it.
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

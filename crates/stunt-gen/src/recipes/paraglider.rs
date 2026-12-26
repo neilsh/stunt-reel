@@ -289,8 +289,6 @@ impl Recipe for Paraglider {
     const NAME: &'static str = "paraglider";
     /// The canopy and pilot without every line.
     const FLOOR: u32 = 600;
-    /// Exact metres, so the box's depth does not stretch the chord.
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(_p: &Params, site: &Site, m: &mut Model) {

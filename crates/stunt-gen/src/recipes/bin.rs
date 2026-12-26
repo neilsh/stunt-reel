@@ -43,7 +43,6 @@ pub struct Params {
 
 impl Recipe for Bin {
     const NAME: &'static str = "bin";
-    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
 

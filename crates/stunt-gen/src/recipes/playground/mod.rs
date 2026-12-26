@@ -102,7 +102,6 @@ impl Recipe for Playground {
     const NAME: &'static str = "playground";
     /// The ladder, platform and legs alone.
     const FLOOR: u32 = 120;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

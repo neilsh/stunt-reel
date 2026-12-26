@@ -46,7 +46,6 @@ const PUMP_X: f32 = 0.335;
 
 impl Recipe for Trough {
     const NAME: &'static str = "trough";
-    const FIT: FitMode = FitMode::Exact;
     /// The plinth, the plank courses, the water and the rim.
     const FLOOR: u32 = 156;
     type Params = Params;

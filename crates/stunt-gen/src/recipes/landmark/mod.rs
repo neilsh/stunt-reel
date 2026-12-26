@@ -220,7 +220,6 @@ pub struct Params {
 
 impl Recipe for Landmark {
     const NAME: &'static str = "landmark";
-    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = 200;
     type Params = Params;
 

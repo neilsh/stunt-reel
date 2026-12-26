@@ -40,7 +40,6 @@ pub struct Params {
 impl Recipe for Helicopter {
     const NAME: &'static str = "helicopter";
     const FLOOR: u32 = 760;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

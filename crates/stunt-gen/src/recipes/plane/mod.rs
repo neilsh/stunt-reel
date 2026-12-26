@@ -16,7 +16,7 @@
 use stunt_core::contracts::GroundKind;
 
 use crate::colour::{Colour, swatch};
-use crate::model::{FitMode, Joint, Model};
+use crate::model::{Joint, Model};
 use crate::recipe::{Budget, Recipe, RecipeError, Site};
 use crate::space::Box3;
 
@@ -338,7 +338,6 @@ impl Recipe for Plane {
     // Room for the fuselage, wings, tail, engines and one main leg, so a floor-budget row
     // still stands on a wheel.
     const FLOOR: u32 = 470;
-    const FIT: FitMode = FitMode::Exact;
     type Params = PlaneSpec;
 
     fn build(p: &Self::Params, site: &Site, m: &mut Model) {

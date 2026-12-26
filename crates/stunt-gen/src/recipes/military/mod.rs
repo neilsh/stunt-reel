@@ -342,7 +342,6 @@ impl Recipe for Military {
     // chassis 12 tris + cab about 36 + five axles of 128 tris each (two 8-side wheels at
     // 4*8-4 = 28 tris a rod, tyre and hub, plus a 16-tri axle rod) + rack 12 is about 700.
     const FLOOR: u32 = 700;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

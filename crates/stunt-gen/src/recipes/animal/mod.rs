@@ -96,7 +96,6 @@ fn turned(
 impl Recipe for Animal {
     const NAME: &'static str = "animal";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

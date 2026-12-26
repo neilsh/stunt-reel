@@ -94,11 +94,11 @@ params = { kind = "footbridge" }
 
 ## 5. Write the recipe
 
-1. Add `crates/stunt-gen/src/recipes/<family>.rs` implementing `Recipe { NAME, FLOOR, FIT, Params, build, fit, check }`, and add the module to [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs).
+1. Add `crates/stunt-gen/src/recipes/<family>.rs` implementing `Recipe { NAME, FLOOR, Params, build, check }` (and `FIT` or `fit` only when opting out of `FitMode::Exact`), and add the module to [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs).
 2. Add the type to the `register_recipes!` list in [`recipe.rs`](../../crates/stunt-gen/src/recipe.rs); it generates `RECIPES`, `build_row` and `check_row`.
 3. Write the recipe's tests with `testing::check_recipe`, one `RecipeCase { label, params, toml, flat }` per row ([`testing.rs`](../../crates/stunt-gen/src/testing.rs)), plus focused tests for what is unique to the family.
-   A new recipe sets `const FIT: FitMode = FitMode::Exact`, building its model in the box's own metres ([size rule](#size-rule)).
-   A recipe that moves to `Exact` in parts overrides `fit(params)` with a `match` on its `kind`; `check_recipe` then takes one call per fit.
+   `Recipe::FIT` defaults to `FitMode::Exact`, so a recipe omits `FIT` and builds its model in the box's own metres ([size rule](#size-rule)).
+   A recipe whose rows differ in fit overrides `fit(params)` with a `match` on its `kind`; `check_recipe` then takes one call per fit.
    A kind whose pieces do not centre themselves or stand on the floor calls `Model::seat` once everything, lamps and decals included, is in the model.
    Seating never scales: it is for a model built off-centre, not a cure for a wrong size.
    A kind that cannot pass `check_recipe`'s made-up boxes (4 × 6 × 4 m and two long ones) is tested with `testing::check_rows` instead, giving each case its committed rows' boxes and `(tris, placed)`.
@@ -128,18 +128,19 @@ A piece that meets a neighbour needs its own seam test when its size changes.
 
 #### See which rows miss their box
 
-`mise run open-model:sizes` builds each row as its recipe does today and again at `FitMode::Exact`, and prints a line per recipe.
+`mise run open-model:sizes` builds each row as its recipe does and again at `FitMode::Exact`, and prints a line per recipe.
 Its counts put each row in one of `exact` (built that way already), `fit`, `seat` (fits once centred and stood on the floor) or `off`.
+All committed recipes inherit `FitMode::Exact`, so these steps apply when checking a new or changed recipe's rows, or one that opts out to `FitMode::Stretch`:
 
 1. `mise run open-model:sizes -- --recipe tree` lists the rows, the furthest moved first; `--kind pine,palm` narrows it.
    Fix or seat what faults.
    A row marked `seat` loses a floor, middle or reach fault once centred and grounded, and may still be the wrong size.
 2. `-- --recipe tree --draft` prints `[off_size.<name>]` tables for sizes that are deliberate: write each one's reason.
-   Paste a draft only in the change that flips its rows to `Exact`, since a row that still stretches does not need its table and fails the gate.
+   Paste a draft only in the change that moves its rows to `Exact`, since a row that still stretches does not need its table and fails the gate.
 3. Draw the listed rows, if `--ids` lists any: `mise run prop-sheet -- --ids "$(mise run open-model:sizes -- --recipe tree --ids | tail -n 1)"`.
    The list holds each row with a fault or with a corner that moves over 1% of its box's longest side.
 
-The move compares today's model with the exact one for the code as it stands, so the ids a redraw changes come from `mise run open-model-audit -- select --since <rev> --out <dir>`.
+The move compares the row's current fit with `FitMode::Exact` for the code as it stands, so the ids a redraw changes come from `mise run open-model-audit -- select --since <rev> --out <dir>`.
 It is measured before any seating.
 
 ### Build in the final orientation

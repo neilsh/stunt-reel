@@ -137,7 +137,6 @@ fn colour_span(pattern: Pattern) -> (usize, usize) {
 impl Recipe for Flag {
     const NAME: &'static str = "flag";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

@@ -310,7 +310,6 @@ const STREET_WHITE: Colour = swatch::WHITE;
 impl Recipe for Signboard {
     const NAME: &'static str = "signboard";
     const FLOOR: u32 = 60;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

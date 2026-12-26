@@ -651,7 +651,6 @@ fn regrown(drawing: Box3, got: Box3, whole: Box3) -> Box3 {
 impl Recipe for Vehicle {
     const NAME: &'static str = "vehicle";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -2399,7 +2398,7 @@ mod tests {
                 .map(|p| p[1])
                 .fold(0.0f32, f32::max)
         };
-        // The fixed airbox (top share .68) sets the stretched height, under the high wing
+        // The fixed airbox (top share .68) sets the model's height, under the high wing
         // and over the plain wing, so the trim tops stay comparable.
         assert!(top_trim(vec![Feature::HighWing]) > top_trim(Vec::new()));
     }

@@ -115,7 +115,6 @@ pub struct Params {
 
 impl Recipe for Canyon {
     const NAME: &'static str = "canyon";
-    const FIT: FitMode = FitMode::Exact;
     /// Room for the largest kind, which draws 324.
     const FLOOR: u32 = 330;
     type Params = Params;

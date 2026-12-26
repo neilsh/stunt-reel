@@ -634,7 +634,6 @@ fn graveyard(cx: Cx, budget: &mut Budget, m: &mut Model) {
 
 impl Recipe for Gravestone {
     const NAME: &'static str = "gravestone";
-    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = 140;
     type Params = Params;
 

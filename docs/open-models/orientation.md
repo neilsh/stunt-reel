@@ -10,10 +10,11 @@ Its longer horizontal side, after the turns its box fit gives it, runs along the
 The loader gives the turns: `OpenModelMesh::fit_turns` returns the quarter turns `fitted` applies, so a test asks the loader rather than repeating its arithmetic.
 
 - An Exact mesh (`exact_bounds`) turns only by its own `yaw` around its local floor centre and is held to the [size rule](../howto/write-a-stunt-gen-recipe.md#size-rule) after that turn.
-  It is built in exact box metres by `FitMode::Exact`.
+  `stunt-gen` recipes default to `FitMode::Exact`, building in exact box metres unless they opt out.
   It is checked for yaw and size, not the long-axis rule.
   An odd yaw swaps its local horizontal extents.
-- A Stretch mesh that keeps its orientation (`keep_orientation`, as the stunt-gen pack declares) turns only by its row's `yaw`.
+- A Stretch mesh that keeps its orientation (`keep_orientation`, which `data/open/packs/stunt-gen/pack.toml` declares and [`stunt_gen_gates.rs`](../../crates/stunt-scene/src/packs/stunt_gen_gates.rs) asserts) turns only by its row's `yaw`.
+  For `stunt-gen`, that applies only to Stretch rows such as an explicit `FitMode::Stretch` override.
 - Every other Stretch mesh turns once when its longer side and its box's disagree, plus its row's `yaw`.
 - A Stretch box or mesh whose two horizontal sides tie (within 0.05% of the longer) has no long axis to check, so it is exempt from the long-axis rule.
   Nothing else is exempt from the long-axis rule.

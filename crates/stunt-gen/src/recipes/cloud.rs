@@ -189,7 +189,6 @@ impl Recipe for Cloud {
     const NAME: &'static str = "cloud";
     /// Three puffs of eight corners.
     const FLOOR: u32 = 234;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

@@ -128,7 +128,6 @@ pub struct Params {
 impl Recipe for Vessel {
     const NAME: &'static str = "vessel";
     const FLOOR: u32 = 120;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

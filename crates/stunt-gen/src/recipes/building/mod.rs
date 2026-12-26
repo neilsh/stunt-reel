@@ -48,7 +48,7 @@ use crate::colour::swatch::{
     ASPHALT, BLUE, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, GOLD, GREEN, RED, ROAD, ROCK, SAND, WHITE,
     WOOD,
 };
-use crate::model::{FitMode, Model};
+use crate::model::Model;
 use crate::parts::front::Shape;
 use crate::parts::roof::Roof;
 use crate::parts::symbol::Symbol;
@@ -400,7 +400,6 @@ pub struct KindParams {
 impl Recipe for Building {
     const NAME: &'static str = "building";
     const FLOOR: u32 = masses::FLOOR;
-    const FIT: FitMode = FitMode::Exact;
     type Params = KindParams;
 
     fn build(p: &KindParams, site: &Site, m: &mut Model) {
@@ -1878,6 +1877,7 @@ fn low_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 mod tests {
     use super::*;
     use super::{DESIGN_MASSES, check_up_to};
+    use crate::model::FitMode;
     use crate::test_overlap::coplanar_colour_overlaps;
     use crate::testing::{CheckOpts, check_recipe, check_rows, recipe_case, toml_row};
 

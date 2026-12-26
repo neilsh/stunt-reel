@@ -149,7 +149,7 @@ pub trait Recipe {
     /// The fewest triangles it draws recognisably: a budget at or above it is never exceeded.
     const FLOOR: u32;
     /// The default for [`Recipe::fit`].
-    const FIT: FitMode = FitMode::Stretch;
+    const FIT: FitMode = FitMode::Exact;
     /// What a row says.
     type Params: DeserializeOwned;
     /// Builds the model of `p` at `site` into `m`, within `site.budget` triangles.
@@ -334,7 +334,7 @@ fn mixed_night_fixture() -> OpenModelMesh {
 mod flat_canvas_fixture {
     use crate::canvas::Canvas;
     use crate::colour::Colour;
-    use crate::model::{FitMode, Model};
+    use crate::model::Model;
     use crate::profile::Profile;
     use crate::recipe::{Recipe, Site};
 
@@ -352,7 +352,6 @@ mod flat_canvas_fixture {
     impl Recipe for FlatCanvasFixture {
         const NAME: &'static str = "test_flat_canvas";
         const FLOOR: u32 = 19;
-        const FIT: FitMode = FitMode::Exact;
         type Params = serde::de::IgnoredAny;
 
         fn build(_p: &Self::Params, site: &Site, m: &mut Model) {
@@ -678,6 +677,34 @@ mod tests {
             let mesh = build::<ByRow, _>(params, &site, None).unwrap();
             assert_eq!(mesh.exact_bounds, exact, "exact = {exact}");
         }
+    }
+
+    /// A test-only recipe that relies on the default [`Recipe::FIT`] and [`Recipe::fit`].
+    struct DefaultFit;
+
+    impl Recipe for DefaultFit {
+        const NAME: &'static str = "default_fit_fixture";
+        const FLOOR: u32 = 12;
+        type Params = serde::de::IgnoredAny;
+
+        fn build(_p: &Self::Params, _site: &Site, m: &mut Model) {
+            m.add(
+                crate::solid::Solid::cuboid(1.0, 1.0, 1.0),
+                [90, 90, 90],
+                crate::model::Look::Flat,
+            );
+        }
+    }
+
+    #[test]
+    fn a_recipe_omitting_fit_defaults_to_exact() {
+        let site = Site {
+            size: [4.0, 3.0, 2.0],
+            seed: 1,
+            budget: 200,
+        };
+        let mesh = build::<DefaultFit, _>(real_params("{}"), &site, None).unwrap();
+        assert!(mesh.exact_bounds, "default Recipe::FIT is Exact");
     }
 
     #[test]

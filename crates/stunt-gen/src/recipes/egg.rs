@@ -58,8 +58,6 @@ impl Recipe for Egg {
     const NAME: &'static str = "egg";
     /// The whole egg: two pole fans and eight bands of sixteen.
     const FLOOR: u32 = 288;
-    /// The prop box is a cube in exact metres, so the box must not stretch the egg.
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

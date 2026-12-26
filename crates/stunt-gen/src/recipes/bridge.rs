@@ -380,7 +380,6 @@ impl Recipe for Bridge {
     /// lowest-detail closed assembly needs 120; the other kinds' first child is a single closed
     /// solid, so lower budgets would not add outline geometry.
     const FLOOR: u32 = 120;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

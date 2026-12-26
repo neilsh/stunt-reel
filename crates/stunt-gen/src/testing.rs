@@ -612,7 +612,6 @@ mod tests {
     impl Recipe for ExactFlatFixture {
         const NAME: &'static str = "exact_flat_fixture";
         const FLOOR: u32 = 12;
-        const FIT: FitMode = FitMode::Exact;
         type Params = FlatFixtureParams;
 
         fn build(p: &FlatFixtureParams, site: &Site, m: &mut Model) {
