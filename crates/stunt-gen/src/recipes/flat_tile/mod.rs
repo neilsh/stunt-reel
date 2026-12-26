@@ -1,8 +1,7 @@
 //! Flat ground tiles (#2354), painted in layers with [`Canvas`], and bending roads.
 //!
-//! A grass field with a sand-rimmed pond and asphalt track, a six-stripe threshold, two centre
-//! dashes, farmland with a farmstead (#2948), two road-loop stand-ins (#2950) and the far views
-//! of the diagonal highway (#2888).
+//! A six-stripe threshold, two centre dashes, farmland with a farmstead (#2948), two road-loop
+//! stand-ins (#2950) and the far views of the diagonal highway (#2888).
 //! Roads and the bending roads of the interchanges (#2886), and the flat highways, coasts,
 //! links, curves and roundabouts (#3450).
 //! Fields, pools and beach mats (#3451).
@@ -47,8 +46,6 @@ pub struct FlatTile;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A grass field with a sand-rimmed pond and an asphalt track.
-    PondField,
     /// Six white threshold stripes.
     Threshold,
     /// Two white centre dashes.
@@ -203,49 +200,8 @@ impl Recipe for FlatTile {
         let Ok(bounds) = site.box3() else {
             return;
         };
-        let size = bounds.size();
-        let (sx, sz) = (size[0], size[2]);
-        let s = sx.min(sz);
         let mut c = Canvas::blank(bounds);
         match p.kind {
-            Kind::PondField => {
-                // Shares of the box's x and z. The prop sheet draws the mesh turned, so the tip
-                // at the box's (0, 1) corner shows top right, like the game's.
-                let egg = [
-                    (0.0, 1.0),
-                    (0.06, 0.78),
-                    (0.22, 0.52),
-                    (0.46, 0.28),
-                    (0.70, 0.14),
-                    (1.0, 0.21),
-                    (1.0, 0.31),
-                    (0.84, 0.60),
-                    (0.62, 0.74),
-                    (0.30, 0.94),
-                ];
-                let outline: Vec<[f32; 2]> = egg.iter().map(|&(u, v)| at(bounds, u, v)).collect();
-                let Ok(profile) = Profile::poly(&outline) else {
-                    return;
-                };
-                // The egg is convex, so paint its cleaned outline as one piece rather than
-                // letting `paint_profile` ear-clip it into eight tessellating triangles.
-                c.paint_convex(profile.points(), swatch::GRASS);
-                let centre = at(bounds, 0.42, 0.58);
-                c.paint_convex(&octagon(centre, 0.13 * s), swatch::SAND);
-                c.paint_convex(&octagon(centre, 0.10 * s), swatch::WATER);
-                let line = [
-                    at(bounds, 0.44, 0.48),
-                    at(bounds, 0.56, 0.20),
-                    at(bounds, 0.62, 0.0),
-                ];
-                let path = Path::new(&line);
-                c.strip(
-                    &path,
-                    (-0.01 * s, 0.01 * s),
-                    (0.0, path.total_length()),
-                    swatch::ASPHALT,
-                );
-            }
             Kind::Threshold => {
                 for k in 0..=5u8 {
                     let v0 = 2.0 * f32::from(k) / 11.0;
@@ -801,17 +757,6 @@ fn at(bounds: Box3, u: f32, v: f32) -> [f32; 2] {
     [(u - 0.5) * sx, (v - 0.5) * sz]
 }
 
-/// A regular octagon centred on `centre` with circumradius `radius`, in metres.
-fn octagon(centre: [f32; 2], radius: f32) -> [[f32; 2]; 8] {
-    std::array::from_fn(|k| {
-        let angle = std::f32::consts::TAU * k as f32 / 8.0;
-        [
-            centre[0] + radius * angle.cos(),
-            centre[1] + radius * angle.sin(),
-        ]
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -819,9 +764,8 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     /// One prop row's test data: kind, id, real `shapes.csv` box and `budget(tris, placed)`.
-    const ROWS: [(Kind, u16, [f32; 3], u32); 16] = [
+    const ROWS: [(Kind, u16, [f32; 3], u32); 15] = [
         (Kind::Threshold, 0x0227, [20.0, 0.0, 10.5], 200),
-        (Kind::PondField, 0x02AA, [1056.0, 0.0, 1472.0], 250),
         (Kind::Farmland, 0x0371, [1536.0, 0.0, 1536.0], 570),
         (Kind::HighwayDiagonal, 0x0568, [18.0, 0.0, 12.0], 99),
         (Kind::HighwayDiagonal, 0x0569, [66.0, 0.0, 60.0], 200),
@@ -1054,6 +998,12 @@ mod tests {
                 flat: true,
             },
             RecipeCase {
+                label: "harbour-spit",
+                params: scene(Scene::HarbourSpit),
+                toml: r#"{ kind = "scene", scene = "harbour_spit" }"#,
+                flat: true,
+            },
+            RecipeCase {
                 label: "tee",
                 params: scene(Scene::Tee),
                 toml: r#"{ kind = "scene", scene = "tee" }"#,
@@ -1079,12 +1029,6 @@ mod tests {
                 label: "farmland",
                 params: of(Kind::Farmland),
                 toml: r#"{ kind = "farmland" }"#,
-                flat: true,
-            },
-            RecipeCase {
-                label: "pond-field",
-                params: of(Kind::PondField),
-                toml: r#"{ kind = "pond_field" }"#,
                 flat: true,
             },
             RecipeCase {
@@ -1625,13 +1569,14 @@ mod tests {
     }
 
     #[test]
-    fn pond_field_keeps_its_side_touches() {
+    fn the_harbour_spit_keeps_its_side_touches() {
         const EDGE: f32 = 1e-4;
-        let &(_, id, size, budget) = ROWS
-            .iter()
-            .find(|&&(kind, ..)| kind == Kind::PondField)
-            .expect("pond field row");
-        let mesh = mesh(Kind::PondField, size, u32::from(id), budget);
+        let size = [1056.0, 0.0, 1472.0];
+        let params = Params {
+            scene: Some(Scene::HarbourSpit),
+            ..of(Kind::Scene)
+        };
+        let mesh = mesh_with(&params, size, 0x02AA, 250);
         let mut corner = false;
         let mut right = Vec::new();
         let mut top = Vec::new();
@@ -1667,10 +1612,6 @@ mod tests {
     fn markings_reach_their_edges() {
         const EDGE: f32 = 1e-4;
         for &(kind, id, size, budget) in &ROWS {
-            // The pond field touches only the sides its neighbours rely on.
-            if kind == Kind::PondField {
-                continue;
-            }
             let mesh = mesh_with(&row_params(kind, id), size, u32::from(id), budget);
             let mut edges = [false; 4];
             for (tri, _) in &mesh.triangles {
@@ -1802,29 +1743,6 @@ mod tests {
             let p = at(bounds, 0.999, (f32::from(k) + 0.5) / 48.0);
             assert_eq!(covered(&mesh, p), paved.contains(&k), "48th {k}");
         }
-    }
-
-    #[test]
-    fn the_pond_is_water_in_sand_in_grass() {
-        let &(_, _, size, _) = ROWS
-            .iter()
-            .find(|&&(kind, ..)| kind == Kind::PondField)
-            .expect("pond field row");
-        let bounds = Box3::from_size(size).expect("pond field box");
-        let s = size[0].min(size[2]);
-        let centre = at(bounds, 0.42, 0.58);
-        let mesh = mesh(Kind::PondField, size, 0x02AA, 250);
-        assert_eq!(colour_at(&mesh, centre), swatch::WATER.0, "pond centre");
-        assert_eq!(
-            colour_at(&mesh, [centre[0] + 0.115 * s, centre[1]]),
-            swatch::SAND.0,
-            "sand ring"
-        );
-        assert_eq!(
-            colour_at(&mesh, [centre[0] + 0.20 * s, centre[1]]),
-            swatch::GRASS.0,
-            "grass field"
-        );
     }
 
     /// One `road` row's test data: id, ends, features and real `shapes.csv` box.
