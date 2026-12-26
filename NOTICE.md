@@ -148,6 +148,8 @@ Every such video:
 - has no sound and runs at most 15 seconds;
 - lives in `site/public/blog/`, is cited by a post, and has the command that rendered it in `site/blog/README.md`.
 
+For a clip on the blog, these limits replace the folder and length rules above; the 5 MB limit still applies.
+
 ## Third-party material and credits
 
 Quoted manual text, cited community research, and third-party tools remain under their original terms; citation does not relicense them.

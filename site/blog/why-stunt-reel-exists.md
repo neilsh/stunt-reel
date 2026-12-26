@@ -1,6 +1,6 @@
 ---
 title: "Why Stunt Reel exists"
-date: 2026-12-24
+date: 2026-12-26
 authors: neil
 tags: [introduction, architecture, agents]
 excerpt: "A 1992 stunt-filming game, a modern player for its films, and an experiment in how far AI agents can be trusted with careful reverse engineering."
@@ -59,13 +59,13 @@ Drawing it in that same pass raised this frame's similarity score from 0.759 to 
 ![The ballpark in LOCATION.FLM at tick 2608: the original player's frame, our render before the fix with the infield missing, and our render after it with the infield drawn](../../work/2026-11/651_infield-ground-pass/images/location-2608-infield-ground-pass.png)
 
 The repository holds no game programs or films.
-Every test runs offline against small synthetic fixtures, and the web player plays the free demo's films, a library of community films, or your own.
+Every test runs offline against small synthetic fixtures, and the web player plays the free demo's films, a library of community films (drawn with stand-in models, ours and free third-party ones), or your own.
 
 ## How it is built
 
 The engine is Rust.
 `stunt-core` parses the formats, runs the display-list VM and evaluates a film's timeline on its 50 Hz clock; it does no I/O and touches no GPU, so its tests run offline in seconds.
-`stunt-render` draws with [`wgpu`](https://wgpu.rs/), keeping the game's flat-shaded, 256-colour look by default, with an optional modern one.
+`stunt-render` draws with [`wgpu`](https://wgpu.rs/), keeping the game's mostly flat-shaded, 256-colour look by default, with an optional modern one.
 `stunt-cli` is the `stuntreel` program: interactive playback, headless rendering to images or video, and glTF export.
 `stunt-score` compares rendered frames with captured ones.
 
@@ -88,7 +88,7 @@ The second is that each recovered fact about the original's formats and code car
 The checks fail the build if a document uses a tag that is not on the list.
 [How we know what we know](../reading.md) explains the tiers.
 
-The [specification](../../docs/SPEC.md) sets out the goals and invariants, the [architecture page](../../docs/ARCHITECTURE.md) maps each module to the notes that govern it, and more than seventy [decision records](../../docs/adr/) say why things are the way they are.
+The [specification](../../docs/SPEC.md) sets out the goals and invariants, the [architecture page](../../docs/ARCHITECTURE.md) maps each module to the notes that govern it, and more than eighty [decision records](../../docs/adr/) say why things are the way they are.
 
 ## Built with agents
 
@@ -113,7 +113,7 @@ So most of the process is about evidence and review:
 - Work that needs a plan gets a dated journal in a work folder, so current facts and the history of how we found them stay apart.
 
 The repository's first commit was on 17 October 2026.
-Since then more than 1,700 pull requests have merged.
+Since then more than 1,900 pull requests have merged.
 [How Stunt Reel is developed](../guides/process.md) walks through one piece of work from issue to merge.
 
 ## What this blog is for

@@ -32,13 +32,13 @@ The front matter is copied as written, so it may use flow-style YAML lists (`tag
 
 A post may show images from a work folder, which `mise run site-prep` publishes beside it, and a short clip of our own render under the limits in [`NOTICE.md`](../../NOTICE.md#a-rendered-clip-on-the-blog).
 Clips go in `site/public/blog/` and are embedded with a `<video>` tag whose `src` starts with `/stunt-reel/blog/`.
-`ctry-flight.mp4`, in the first post, was rendered with:
+`ctry-flight.mp4`, in the first post, is rendered with:
 
 ```bash
 mkdir -p build
 stuntreel --headless "<data root>/corpus/stisldem/VAULT/CTRY.FLM" --all "<data root>/corpus/stisldem/VAULT/CTRY.ALL" \
     --sidata "<data root>/corpus/siarchive/Developer/FreeFlight/SIDATA" \
-    --video build/ctry-flight.mkv --tick-range 200..=800 --width 960 --height 720
+    --video build/ctry-flight.mkv --no-sound --tick-range 200..=800 --width 960 --height 720
 ffmpeg -i build/ctry-flight.mkv -c:v libx264 -crf 30 -preset slow -pix_fmt yuv420p \
     -movflags +faststart -an -map_metadata -1 site/public/blog/ctry-flight.mp4
 ```

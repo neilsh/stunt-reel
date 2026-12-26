@@ -77,6 +77,9 @@ and MSRV job need fixing before a "green in private" gate is meaningful (separat
   approved by the maintainer for [#987](https://github.com/neilsh/stunt-reel/issues/987).
   Each stays within the limits its `NOTICE.md` section sets, is credited there and is not
   relicensed; `[I7]` lists these beside the open-model island's data files.
+- **§3, composite videos (2026-11-29).** Research notes and work folders may also commit composite
+  videos with at most 10 s of captured footage per clip
+  ([#1365](https://github.com/neilsh/stunt-reel/issues/1365)), under the limits in `NOTICE.md`.
 - **§5, wording (2026-10-28).** The README says reverse engineering, because that is what the
   project does: format analysis of a 1992 program for interoperability and preservation.
   Avoiding the term made the description vaguer without changing the legal footing. The

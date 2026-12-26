@@ -97,7 +97,8 @@ This is an unofficial, non-commercial research and preservation project: it is n
 
 The game's executables and data files are not part of this repository.
 `corpus/` is gitignored and every test runs offline against synthetic fixtures; you must supply your own lawfully obtained copy of any retail files.
-Two small game-derived tables are committed as documented exceptions because the renderer needs them for format fidelity — the 256-entry master palette (768 bytes) and an 18-entry SOD scale table. The small data files for a clean-room open-model island (`data/open/`) and a short clip of our own render, which a blog post cites, are exceptions too; all are credited and described in [`NOTICE.md`](NOTICE.md).
+Two small game-derived tables are committed as documented exceptions because the renderer needs them for format fidelity — the 256-entry master palette (768 bytes) and an 18-entry SOD scale table.
+The small data files for a clean-room open-model island (`data/open/`) and a short clip of our own render, which a blog post cites, are exceptions too; all are credited and described in [`NOTICE.md`](NOTICE.md).
 Quoted manual text and cited community research remain under their original terms.
 
 See [`NOTICE.md`](NOTICE.md) for provenance and third-party credits, and [License](#license) for the licence split.
