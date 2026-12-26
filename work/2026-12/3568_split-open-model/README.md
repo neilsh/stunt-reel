@@ -2,7 +2,7 @@
 title: "open_model.rs mixes island building, prop shapes and mesh fitting"
 started: 2026-12-26
 issue: 3568
-outcome: ""
+outcome: "Split into world/open_model/{mod,island,shape,fit}.rs as a pure move; public paths and all 48 tests are unchanged."
 ---
 
 # open_model.rs mixes island building, prop shapes and mesh fitting
