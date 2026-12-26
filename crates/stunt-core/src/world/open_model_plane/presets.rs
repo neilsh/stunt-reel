@@ -17,6 +17,7 @@ use super::{
 #[must_use]
 pub fn prop_preset() -> PlaneSpec {
     PlaneSpec {
+        aircraft: String::new(),
         fuselage: Some(Fuselage {
             z: [0.0, 0.95],
             y: 0.38,
@@ -78,6 +79,7 @@ pub fn prop_preset() -> PlaneSpec {
 #[must_use]
 pub fn jet_preset() -> PlaneSpec {
     PlaneSpec {
+        aircraft: String::new(),
         fuselage: Some(Fuselage {
             z: [0.0, 1.0],
             y: 0.36,

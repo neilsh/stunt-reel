@@ -42,7 +42,7 @@ const WEAPON_GENERATORS: [&str; 2] = ["prop:gun", "ship"];
 /// Weapon models whose row's generator does not say so: armoured vehicles, guns, missiles, bombs,
 /// warships, carriers and submarines, a gun-pit bunker and its far twin, a rocket, a guyed spire,
 /// a car with a roof gun, two catapult parts, a tank monument, and the combat aircraft of
-/// `data/open/planes.toml`.
+/// `data/open/packs/stunt-gen/plane.toml`.
 const WEAPON_IDS: [u16; 140] = [
     0x032F, 0x0330, 0x0331, 0x0332, 0x0333, 0x0334, 0x0335, 0x0336, 0x0337, 0x0338, 0x0339, 0x033A,
     0x033B, 0x033D, 0x033E, 0x033F, 0x0340, 0x0341, 0x0342, 0x0343, 0x0344, 0x0345, 0x0346, 0x0347,

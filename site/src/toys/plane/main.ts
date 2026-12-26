@@ -1,4 +1,4 @@
-// The plane toy: a lil-gui editor over one planes.toml row, built by the stunt-plane-wasm
+// The plane toy: a lil-gui editor over one plane recipe row, built by the stunt-plane-wasm
 // generator and drawn with three.js. "Modern" lights the generator's smooth palette colours with a
 // sun and sky fill, as the modern look does; "Mode 13h" shows the flat palette colours as built.
 import * as THREE from "three";
@@ -343,7 +343,7 @@ async function copy() {
     tomlBox.value = text;
     tomlBox.style.display = "block";
     await navigator.clipboard?.writeText(text);
-    status.textContent = "Copied the row as planes.toml text.";
+    status.textContent = "Copied the row as a plane recipe entry.";
     status.className = "";
   } catch (e) {
     status.textContent = String(e);

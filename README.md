@@ -20,9 +20,9 @@ https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
 
 *Five clips from `INTRO.FLM`, `LOCATION.FLM`, `TRAINTNL.FLM` and `BOMB.FLM`, 28 s: capture from the original player, Classic (Mode 13h), Modern and Diagnostic renders ([play the clip](work/2026-12/1842_readme-showcase-script-run/images/intro-2650-readme-showcase-script.mp4)).*
 
-[![The plane toy: a blue and white biplane open model with sliders for every planes.toml field](work/2026-12/1891_plane-web-toy/images/plane-toy-7F37.png)](https://neilsh.github.io/stunt-reel/toys/plane/)
+[![The plane toy: a blue and white biplane open model with sliders for every plane recipe field](work/2026-12/1891_plane-web-toy/images/plane-toy-7F37.png)](https://neilsh.github.io/stunt-reel/toys/plane/)
 
-*[Try the plane toy](https://neilsh.github.io/stunt-reel/toys/plane/): edit an open-model plane in your browser (the generator compiled to WebAssembly) and copy the row back into `planes.toml`.*
+*[Try the plane toy](https://neilsh.github.io/stunt-reel/toys/plane/): edit an open-model plane in your browser (the generator compiled to WebAssembly) and copy the row back into `data/open/packs/stunt-gen/plane.toml`.*
 
 [![The film player: INTRO.FLM's red triplane on the airfield in the modern look, with film, look, play, speed and seek controls](work/2026-12/2129_web-player/images/film-player-intro-modern.png)](https://neilsh.github.io/stunt-reel/player/)
 
