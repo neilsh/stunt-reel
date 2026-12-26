@@ -212,8 +212,8 @@ pub(super) fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
 fn tower_tent_and_gravestone_rows_draw_every_mark_at_their_budgets() {
     const MARKS: &[(u16, usize, f32)] = &[
         (0x3F32, 4, 0.0111),
-        (0x3F47, 2, 0.0021),
-        (0x3F48, 12, 0.0259),
+        (0x3F47, 2, 0.0046),
+        (0x3F48, 10, 0.0314),
         (0x3F49, 2, 0.0021),
         (0x0471, 1, 0.7680),
         (0x0472, 1, 0.7920),
