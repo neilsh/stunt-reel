@@ -167,7 +167,7 @@ For the other rows, in order:
 Find an id with `rg 'id = 0x3E57' data/open/props/`.
 The loader refuses an id in two files, a file whose `group` is not its name, and rows out of id order.
 A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split.
-The `actors-<kind>.toml` files were split so and hold recipe rows, which `group_of` does not move.
+The `actors-<kind>.toml` files were split so; all but `actors-letters.toml` hold recipe rows, which `group_of` does not move.
 
 Look rows from #2289: 0x3F02-0x3F06 (towels), 0x3F09-0x3F0B (boulders) and 0x3F15 (hedge) were set from the game's shape pictures, colours and layout only, no geometry.
 0x03F2, 0x03F5, 0x3F15 and 0x3F28 are drawn by the `stunt-gen` `hedge` recipe ([`hedge.toml`](../packs/stunt-gen/hedge.toml), #3136), which stands the arms of 0x3F15 on the game's sides.

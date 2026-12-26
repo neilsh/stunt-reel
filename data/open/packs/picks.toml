@@ -1,6 +1,6 @@
-# The `picks` shape pack (ADR 0069, #2401): the 2 ids whose model draws ahead of their generator under
-# the default order `stunt-gen, people, picks, generated, kenney`: the towers the #2394 sheets showed
-# better than the generator. The hangar and tank rows are the fallback under an order without `stunt-gen`. Each `[[asset]]` row maps a prop `id`, or several
+# The `picks` shape pack (ADR 0069, #2401): models drawn ahead of the `generated` pack, under the
+# default order `stunt-gen, people, picks, generated, kenney`. By default it draws only 0x4044 and
+# 0x407E; the other rows are the fallback under an order without `stunt-gen`. Each `[[asset]]` row maps a prop `id`, or several
 # `ids`, to models under assets/packs/ (several models pick one by the prop's id); `yaw` adds quarter
 # turns about +y after the model's long axis is lined up with the prop's box, and the model is
 # stretched on each axis to fill the box. `tint = [r, g, b]` multiplies its colours, `texture` draws

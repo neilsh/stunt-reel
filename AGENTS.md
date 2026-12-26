@@ -42,7 +42,7 @@ Cite, never restate:
 | **Agents & Harnesses** | [`docs/harness.md`](docs/harness.md), [`docs/harness-setup.md`](docs/harness-setup.md) | Agent policy, harness notes, data root; Windows: [`powershell.md`](docs/harness/powershell.md). |
 
 A spec, plan or two or more PRs gets a [work folder](work/README.md): run `mise run work -- new` before `superpowers:brainstorming` or `writing-plans` writes a file; write there.
-New procedural open models go in [`crates/stunt-gen/`](crates/stunt-gen/README.md); `open_model_gen` holds only the wireframe floor, letter names and people, and takes no new shape ([ADR 0072](docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
+New procedural open models go in [`crates/stunt-gen/`](crates/stunt-gen/README.md); `open_model_gen` (wireframe, letters, runway glyphs) and `open_model_person.rs` take no new shape ([ADR 0072](docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
 
 ---
 

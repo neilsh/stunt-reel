@@ -211,7 +211,7 @@ Bend a tube along a curve with `Solid::sweep` (note its limits), not loose beams
 `stunt-gen` is first in `PackOrder::DEFAULT` (then `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins.
 In the same PR, drop `generator` and `yaw` from its `data/open/props/` row.
 A pull request that ports or redraws a near shape binds its far versions too, in every chain below it.
-A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed (a `person:` far row, the `generator` and, where the sheet needs it, the `yaw`).
+A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed.
 `tests/test_far_shapes.py` fails until [`far-twins/`](../../data/open/rules/far-twins/README.md) lists exactly the ids that do not match, so remove the lines you fix; the failure names the family file each id belongs in.
 The per-pack counts are derived, not pinned (#2781): `cargo test -p stunt-scene --lib print_default_order_pack_counts -- --ignored --nocapture` prints them for the PR body.
 A `data/open/props/` row with a `generator`, or with no recipe row, must sit in the file `group_of` ([`open_props.py`](../../python/stunt_reel/open_props.py)) names; `tests/test_open_props.py` checks it.

@@ -1,5 +1,6 @@
-//! The open-model meshes drawn by generator name: the wireframe floor, the letter names
-//! (`letters.rs`) and the posed people (`open_model_person.rs`), in a unit box; no game geometry.
+//! The open-model meshes drawn by generator name, in a unit box: the wireframe floor, the letter
+//! names (`letters.rs`) and the posed people (`open_model_person.rs`); no game geometry.
+//! Also holds the runway glyphs the `flat_tile` recipe paints (`flat_plan/`).
 //!
 //! Every other procedural model is a `crates/stunt-gen/` recipe (ADR 0072).
 

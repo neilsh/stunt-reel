@@ -2,7 +2,7 @@
 title: "Open models still draw through the frozen stunt-core generators"
 started: 2026-12-24
 issue: 3260
-outcome: ""
+outcome: "Done: every family draws through a stunt-gen recipe; open_model_gen keeps the wireframe floor, letter names and runway glyphs."
 ---
 
 # Open models still draw through the frozen stunt-core generators
@@ -13,4 +13,4 @@ How do we delete the frozen generators in `stunt-core` without changing what the
 Its five slices landed on 2026-12-24.
 [plan-family-redraws.md](plan-family-redraws.md): the redraws, 23 families and a last clean-up, #3446 to #3469, with every live row in exactly one of them.
 
-Handoff: each issue names its slice and what blocks it; a family's sample rows wait for Neil's go.
+Landed: #3469 removed what only the generators used; the people stay in `open_model_person.rs`.
