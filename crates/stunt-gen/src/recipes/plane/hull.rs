@@ -1,7 +1,7 @@
-//! A hull: the flat-faceted body of today's `push_hull`, mirrored about the centreline,
+//! A hull: a flat-faceted body mirrored about the centreline,
 //! drawn with flat facets and no smoothing.
 
-use stunt_core::world::Hull;
+use super::Hull;
 
 use crate::model::Model;
 use crate::prelude::*;

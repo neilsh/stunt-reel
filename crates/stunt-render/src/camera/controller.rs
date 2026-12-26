@@ -491,7 +491,10 @@ impl CameraController {
     /// position right by `s`, one more than the bit length of the whole metres of its largest
     /// coordinate, so a register unit is `2^(s − 15)` m and a raw unit (`2^−scale_index` m)
     /// loads as `2^(16 − scale_index − s)` registers' worth of the matrix's high word, the
-    /// shift `scale_index + s − 16`. The origin is the object's view position in register
+    /// shift `scale_index + s − 16`. Where that would be negative, the unit stays the shape's
+    /// own, `2^(1 − scale_index)` m, and the shift 0
+    /// (`research/playone-exe/scene-walk-actors.md`); scale index 0 is not held, so a close
+    /// shape carrying it has no words. The origin is the object's view position in register
     /// units, lifted by the shape's ground offset as `OP_TAP`'s origin is, floored
     /// (`research/playone-exe/sod-vm.md#vector-accumulator`).
     #[must_use]
@@ -534,6 +537,13 @@ impl CameraController {
         let high = largest as u16;
         // A u16 has at most 16 leading zeros, so this is 1..=17.
         let s = 17 - high.leading_zeros();
+        // The unit is no finer than the shape's own (`0x1B15..0x1B21`). A shape with no `.SOD`
+        // header carries scale index 0, which names no unit, as in the vertex shader.
+        let s = if tape.scale_index == 0 {
+            s
+        } else {
+            s.max(16u32.saturating_sub(u32::from(tape.scale_index)))
+        };
         let shift = u32::from(tape.scale_index)
             .checked_add(s)?
             .checked_sub(16)?;
@@ -721,6 +731,33 @@ mod tests {
         assert!((h[0] - 1.0 / 480.0).abs() < 1e-9 && (h[1] - 1.0 / 185.0).abs() < 1e-7);
         let sky = squeezed.sky_camera().expect("perspective");
         assert!((sky.size[0] - 480.0).abs() < 1e-9 && (sky.size[1] - 185.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_close_coarse_shape_is_measured_in_its_own_unit() {
+        let controller = CameraController::default();
+        let lens = CameraTransform::default().lens;
+        let view = glam::Mat3::from_mat4(controller.compute_view_rotation());
+        // Half a unit of 1/8 m right and down, so no origin word sits on a floor's edge.
+        let (forward, aside) = (-view.row(2), (view.row(0) - view.row(1)) * 0.0625);
+        let tape = RegisterTape {
+            scale_index: 4,
+            ..RegisterTape::default()
+        };
+        let words = |metres: f32| {
+            let at = controller.eye_position() + forward * metres + aside;
+            let world = Mat4::from_translation(at).to_cols_array();
+            controller
+                .draw_words(lens, &world, &tape)
+                .expect("a perspective authored view")
+        };
+        // The unit stays 2^(1 - 4) m where the distance alone would make it finer: at 1 m,
+        // and at 1000 m, the last distance band short of the 1024 m where both agree.
+        for (metres, units) in [(1.0625, 8), (1000.0625, 8000), (1100.0625, 8800)] {
+            let got = words(metres);
+            assert_eq!(got.shift, 0, "{metres} m");
+            assert_eq!(got.origin, [0, 0, units], "{metres} m");
+        }
     }
 
     #[test]

@@ -10,7 +10,7 @@
     reason = "axis-indexed [f32; 3] points, ring fields and panel corners in this recipe"
 )]
 
-use stunt_core::world::{
+use super::{
     CanopyKind, Fuselage, Insignia, InsigniaKind, InsigniaOn, Panel, Placed, RING_SIDES, Ramp,
     Ring, TailKind, stroke_quads, text_width, wing_panels,
 };
@@ -181,11 +181,7 @@ impl Ctx {
     }
 
     /// The spans of `s` the panel lines cover in segment `seg`.
-    fn panel_spans(
-        &self,
-        seg: usize,
-        lines: Option<stunt_core::world::PanelLines>,
-    ) -> Vec<[f32; 2]> {
+    fn panel_spans(&self, seg: usize, lines: Option<super::PanelLines>) -> Vec<[f32; 2]> {
         let Some(lines) = lines else {
             return Vec::new();
         };
@@ -503,7 +499,7 @@ struct InsSide {
     gap: [f32; 2],
 }
 
-/// The placement today's markings choose on `face`, or `None` off the fuselage.
+/// The insignia's placement on `face`, or `None` off the fuselage.
 fn fuselage_inside(ctx: &Ctx, ins: &Insignia, face: usize) -> Option<InsSide> {
     let quads = ctx.quads(face);
     let station = ctx.f.z[0] + (ctx.f.z[1] - ctx.f.z[0]) * ins.along.clamp(0.0, 1.0);
@@ -554,7 +550,7 @@ fn rect_ring(half: [f32; 2]) -> Vec<[f32; 2]> {
 }
 
 /// An insignia as convex pieces in its local `(across, up)` metres, in draw order: a disc
-/// of the first colour, then the design of the last, as today's `push_insignia` shapes them.
+/// of the first colour, then the design of the last.
 fn insignia_pieces(
     kind: InsigniaKind,
     colours: &[Ramp],
@@ -706,7 +702,7 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
                     .collect()
             });
             for seg in 0..ctx.rings.len().saturating_sub(1) {
-                // A segment ending in a point has no top face to paint, as today's.
+                // A segment ending in a point has no top face to paint.
                 let (Some(back_ring), Some(front_ring)) =
                     (ctx.rings.get(seg), ctx.rings.get(seg + 1))
                 else {
@@ -830,7 +826,7 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
             }
         }
         // Cheatline and cabin windows, per side face (0 right, 3 left), broken around the
-        // panel lines and the fuselage insignia as today's.
+        // panel lines and the fuselage insignia.
         for (face, widest_first, ins_side) in [(0usize, true, &ins_right), (3, false, &ins_left)] {
             let quads = ctx.quads(face);
             let mut taken_all: Vec<(usize, [f32; 2])> = Vec::new();
@@ -955,8 +951,7 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
                 }
             }
         }
-        // The code over the side, its place and height chosen as today's on the side faces
-        // but laid out on a frame facing ±x, reading left to right from outside.
+        // The code over the side, placed and sized on the side faces and laid out on a frame facing ±x, reading left to right from outside.
         if let Some(code) = &m.code {
             for (face, widest_first, ins_side) in
                 [(0usize, true, &ins_right), (3, false, &ins_left)]
@@ -976,7 +971,7 @@ pub(super) fn marks(placed: &Placed, b: Box3, fuselage: bool, wings: bool) -> Ve
                     [1.0 - band[1], 1.0 - band[0]]
                 };
                 let quads = ctx.quads(face);
-                // The stretch where the code is set tallest, as today's `push_code`.
+                // The stretch where the code is set tallest.
                 let mut best: Option<(usize, [f32; 2], f32)> = None;
                 for (seg, quad) in quads.iter().enumerate() {
                     let Some(quad) = quad else { continue };

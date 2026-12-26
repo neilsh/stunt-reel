@@ -541,12 +541,10 @@ solid = true
 [[prop]]
 id = 0x0671
 solid = true
-generator = "lot:church"
 
 [[prop]]
 id = 0x0673
 solid = true
-generator = "lot:fire_hall"
 
 [[prop]]
 id = 0x0677

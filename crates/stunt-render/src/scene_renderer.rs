@@ -88,7 +88,7 @@ use crate::rotors::{Rotors, leave_out, rotor_spin};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
-use crate::world_instances::WorldInstances;
+use crate::world_instances::{OutlineCut, WorldInstances};
 use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 use stunt_core::hash::FxBuild;
@@ -1408,7 +1408,10 @@ impl SceneRenderer {
             // A placement's replacement names the prop layer in its vertices' class, as the
             // world it stands in does; any other shape's vertices name none.
             let layer = if stand_in { 0 } else { LAYER_PROP };
-            let uniform = ModelUniform::new(model_matrix, layer).with_shape(original);
+            let mut uniform = ModelUniform::new(model_matrix, layer).with_shape(original);
+            if model.authored && self.look != Look::Mode13h {
+                uniform = uniform.perspective_shade();
+            }
             let mut draw = self.stage(
                 |uniform| Target::Shape { shape_id, uniform },
                 &uniform,
@@ -1564,6 +1567,7 @@ impl SceneRenderer {
             let caster_box = caster_box(model, &model_matrix);
             let casts = shadow.is_some();
             let authored = model.authored;
+            let scale_index = model.register_tape.scale_index;
             if let Some((relative, meshes)) = shadow {
                 let uniform = ModelUniform::shadow(relative, layer);
                 self.push_draw(target, &uniform, (Vec::new(), meshes));
@@ -1597,6 +1601,13 @@ impl SceneRenderer {
             // Per draw: a view-facing prop shares the upload but keeps `PLAYONE`'s pixels.
             if authored && self.look == Look::Mode13h {
                 uniform = uniform.unplaced();
+            }
+            // A shape with no `.SOD` header has scale index 0, which names no unit.
+            if !authored && scale_index != 0 && self.look == Look::Mode13h {
+                uniform = uniform.register_scale(scale_index);
+            }
+            if authored && self.look != Look::Mode13h {
+                uniform = uniform.perspective_shade();
             }
             if self.backdrops.contains(&shape_id) {
                 uniform = uniform.airless();
@@ -1748,7 +1759,14 @@ impl SceneRenderer {
                 Mat4::from_cols_array(&eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array()));
             sun.clips().map(|clip| clip * world)
         });
-        self.stream_world(device, queue, eye_clip, sun_clips);
+        let outline_cut = (controller.projection == Projection::Perspective).then(|| {
+            OutlineCut::new(
+                eye,
+                &rotation_proj,
+                controller.build_uniform().line_half_ndc[1],
+            )
+        });
+        self.stream_world(device, queue, eye_clip, sun_clips, outline_cut);
         self.uniforms.upload(device, queue, &self.model_layout);
         self.paint.upload(device, queue);
     }
@@ -1772,6 +1790,7 @@ impl SceneRenderer {
         queue: &wgpu::Queue,
         eye_clip: Option<EyeClip>,
         sun_clips: Option<[Mat4; SUN_CASCADES]>,
+        outline_cut: Option<OutlineCut>,
     ) {
         let Some(streamed) = &mut self.world else {
             return;
@@ -1787,6 +1806,7 @@ impl SceneRenderer {
                         queue,
                         &streamed.source.source(),
                         &mut draw.base,
+                        outline_cut,
                         sun_clips.as_ref(),
                     );
                 }

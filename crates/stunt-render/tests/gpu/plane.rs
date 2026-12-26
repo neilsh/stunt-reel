@@ -1,4 +1,4 @@
-//! Pins that our plane open models draw their near faces (#3168): under `--sun-shadows` a lone
+//! Pins that a plane-shaped open model draws its near faces (#3168): under `--sun-shadows` a lone
 //! plane's wing and fuselage tops stay lit, and a checked wing seen from above shows its checks.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
@@ -17,7 +17,9 @@ use std::collections::HashMap;
 
 use stunt_core::contracts::{ActorTransform, SodModelIr};
 use stunt_core::scene::FilmScene;
-use stunt_core::world::{PlaneKind, PropClass, PropOpenModel, Ramp, WingPattern, open_model_shape};
+use stunt_core::world::{
+    OpenModelBox, OpenModelMesh, PropClass, PropOpenModel, box_faces, open_model_shape,
+};
 use stunt_render::Look;
 
 /// The plane's shape id.
@@ -25,14 +27,52 @@ const PLANE: u16 = 0x7F23;
 /// Variable 13 for a sun 40 degrees up.
 const SUN_40: u16 = 0x238E;
 
-/// The jet preset in `0x7F23`'s box, its wing checked when `checked`.
+/// The body's palette index, and the two a checked wing alternates.
+const BODY: u8 = 45;
+const CHECKS: [u8; 2] = [32, 40];
+
+/// The two triangles of `quad`, in `colour`.
+fn halves([a, b, c, d]: [[f32; 3]; 4], colour: u8) -> [([[f32; 3]; 3], u8); 2] {
+    [([a, b, c], colour), ([a, c, d], colour)]
+}
+
+/// A fuselage box and a wing slab in `0x7F23`'s box, in metres about its floor centre, the wing's
+/// upper face painted in checks when `checked`.
 fn jet(checked: bool) -> SodModelIr {
-    let mut plane = PlaneKind::Jet.spec();
-    if checked && let Some(wing) = plane.wings.first_mut() {
-        wing.pattern = Some(WingPattern {
-            colours: [Ramp::Black, Ramp::Red],
-            cells: [4, 3],
-        });
+    let part = |min, max| OpenModelBox {
+        min,
+        max,
+        open: None,
+        wall: 0.0,
+        colour: BODY,
+    };
+    let fuselage = part([-0.7, 1.0, -10.0], [0.7, 3.5, 10.0]);
+    let wing = part([-10.8, 2.0, -3.0], [10.8, 2.4, 3.0]);
+    let mut mesh = OpenModelMesh {
+        triangles: [fuselage, wing]
+            .iter()
+            .flat_map(box_faces)
+            .flat_map(|quad| halves(quad, BODY))
+            .collect(),
+        exact_bounds: true,
+        ..OpenModelMesh::default()
+    };
+    if checked {
+        let solid = mesh.triangles.len();
+        let top = |x: f32| [x, 2.41];
+        for column in 0..8u8 {
+            for row in 0..3u8 {
+                let x = -10.8 + f32::from(column) * 2.7;
+                let z = -3.0 + f32::from(row) * 2.0;
+                let ([x0, y], [x1, _]) = (top(x), top(x + 2.7));
+                // Wound as a box's upper face is.
+                let quad = [[x0, y, z], [x0, y, z + 2.0], [x1, y, z + 2.0], [x1, y, z]];
+                let colour = CHECKS[usize::from((column + row) % 2)];
+                mesh.triangles.extend(halves(quad, colour));
+            }
+        }
+        mesh.decals = mesh.triangles.len() - solid;
+        mesh.under_decals = (0..solid).collect();
     }
     open_model_shape(&PropOpenModel {
         id: PLANE,
@@ -43,8 +83,7 @@ fn jet(checked: bool) -> SodModelIr {
         pass_through: false,
         flat: false,
         sprite: false,
-        plane: Some(plane),
-        mesh: None,
+        mesh: Some(mesh),
         dressing: None,
         scatter: None,
         colour: None,

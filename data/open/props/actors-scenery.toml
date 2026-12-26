@@ -73,7 +73,6 @@ solid = true
 [[prop]]
 id = 0x036F
 solid = true
-generator = "scenery:blocks:scattered"
 
 [[prop]]
 id = 0x0371
@@ -100,7 +99,6 @@ solid = true
 [[prop]]
 id = 0x03E2
 solid = true
-generator = "scenery:blocks:scatter:z"
 
 [[prop]]
 id = 0x03FA
@@ -109,7 +107,6 @@ solid = true
 [[prop]]
 id = 0x03FC
 solid = true
-generator = "scenery:complex:2"
 
 [[prop]]
 id = 0x03FE
@@ -190,7 +187,6 @@ solid = true
 [[prop]]
 id = 0x05A3
 solid = true
-generator = "scenery:block:brick"
 
 [[prop]]
 id = 0x05A6

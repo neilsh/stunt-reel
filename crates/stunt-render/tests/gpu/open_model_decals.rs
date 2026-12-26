@@ -42,7 +42,6 @@ fn decalled_wall(s: f32) -> PropOpenModel {
         hide_inside: None,
         flat: false,
         sprite: false,
-        plane: None,
         mesh: Some(OpenModelMesh {
             triangles: [
                 quad([at(-s, -s), at(s, -s), at(s, s), at(-s, s)], BASE),

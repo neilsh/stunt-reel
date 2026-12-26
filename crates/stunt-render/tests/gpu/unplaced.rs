@@ -1,5 +1,6 @@
-//! The parity look's draw of an actor of our own shape (#3619): its corners stay where they
-//! project and its Gouraud faces are not walked, so its marks draw whole on a larger page.
+//! The draw of an actor of our own shape. In the parity look (#3619) its corners stay where
+//! they project and its Gouraud faces are not walked, so its marks draw whole on a larger page.
+//! In every look (#3633) it shades a Gouraud face in perspective.
 
 use std::collections::HashMap;
 
@@ -57,9 +58,14 @@ fn actor() -> ActorTransform {
 
 /// A 640x480 parity-look page of `ir`, a shape of ours, as an actor seen head on.
 fn shoot_ours(ir: SodModelIr) -> Option<Shot> {
+    shoot_ours_in(ir, Look::Mode13h)
+}
+
+/// [`shoot_ours`] in `look`.
+fn shoot_ours_in(ir: SodModelIr, look: Look) -> Option<Shot> {
     let timeline = film_looking_at([0.0, 0.0, distance()], [0.0; 3], vec![actor()], 0x2D);
     let scene = FilmScene::new(timeline, HashMap::from([(1, ir)]), None);
-    shoot_at(&scene, Look::Mode13h, Offscreen::new(640, 480))
+    shoot_at(&scene, look, Offscreen::new(640, 480))
 }
 
 /// The page columns of `row` drawn with an index `wanted` accepts.
@@ -169,20 +175,25 @@ fn a_smooth_face_reaching_behind_the_eye_keeps_to_its_corners_shades() {
             ],
             true,
         );
-        let Some(shot) = shoot_ours(ir) else { return };
-        let mut seen = 0;
-        for row in 0..shot.height {
-            for col in 0..shot.width {
-                if let Some(index) = shot.at((col, row)) {
-                    seen += 1;
-                    assert!(
-                        (0x20..=0x40).contains(&index),
-                        "index {index:#04x} at ({col}, {row})"
-                    );
-                }
+        let mut bad = Vec::new();
+        for look in [Look::Mode13h, Look::Modern, Look::Diagnostic] {
+            let Some(shot) = shoot_ours_in(ir.clone(), look) else {
+                return;
+            };
+            let drawn: Vec<u8> = (0..shot.height)
+                .flat_map(|row| (0..shot.width).map(move |col| (col, row)))
+                .filter_map(|at| shot.at(at))
+                .collect();
+            assert!(drawn.len() > 1000, "{look:?}: {} pixels", drawn.len());
+            let outside = drawn.iter().filter(|i| !(0x20..=0x40).contains(*i)).count();
+            if outside > 0 {
+                bad.push((look, outside));
             }
         }
-        assert!(seen > 1000, "{seen} pixels");
+        assert!(
+            bad.is_empty(),
+            "pixels outside the corners' shades: {bad:?}"
+        );
     });
 }
 

@@ -1,146 +1,146 @@
 //! Resolves a [`PlaneSpec`]'s relative placements (#1905) into unit-box positions for the
-//! builder.
+//! recipe.
 
-use super::{
+use super::spec::{
     CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Hull, Markings, Pilot,
     PlaneSpec, Ramp, Tail, TailKind, Wing, WingPattern,
 };
 
 /// A wing placed in the unit box.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PlacedWing {
+pub(super) struct PlacedWing {
     /// Its root's height, as a share of the box's height.
-    pub y: f32,
+    pub(super) y: f32,
     /// Its root leading edge's `z`, as a share of the box's depth.
-    pub z: f32,
+    pub(super) z: f32,
     /// Its span tip to tip, as a share of the box's width.
-    pub span: f32,
+    pub(super) span: f32,
     /// Its chord at the root and at the tip, as shares of the box's depth.
-    pub chord: [f32; 2],
+    pub(super) chord: [f32; 2],
     /// How far back the tip's leading edge sits behind the root's, as a share of the box's depth.
-    pub sweep: f32,
+    pub(super) sweep: f32,
     /// How far up the tip sits above the root, as a share of the box's height.
-    pub dihedral: f32,
+    pub(super) dihedral: f32,
     /// A gull bend: the share of the half-span where it turns, and how far down it sits as a share of the box's height.
-    pub gull: Option<[f32; 2]>,
+    pub(super) gull: Option<[f32; 2]>,
     /// Its paint.
-    pub paint: Ramp,
+    pub(super) paint: Ramp,
     /// A pattern painted over its upper faces.
-    pub pattern: Option<WingPattern>,
+    pub(super) pattern: Option<WingPattern>,
 }
 
 /// The canopy placed in the unit box.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PlacedCanopy {
+pub(super) struct PlacedCanopy {
     /// What it is.
-    pub kind: CanopyKind,
+    pub(super) kind: CanopyKind,
     /// Its back and front, as shares of the box's depth.
-    pub z: [f32; 2],
+    pub(super) z: [f32; 2],
 }
 
 /// The radar dome placed in the unit box.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PlacedDome {
+pub(super) struct PlacedDome {
     /// Its centre's `z`, as a share of the box's depth.
-    pub z: f32,
+    pub(super) z: f32,
     /// Its centre's height, as a share of the box's height.
-    pub y: f32,
+    pub(super) y: f32,
     /// Its radius, as a share of the box's depth.
-    pub radius: f32,
+    pub(super) radius: f32,
     /// Its half-thickness, as a share of the box's height.
-    pub thickness: f32,
+    pub(super) thickness: f32,
     /// Its paint.
-    pub paint: Ramp,
+    pub(super) paint: Ramp,
 }
 
 /// The tail with its chords in the unit box.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PlacedTail {
+pub(super) struct PlacedTail {
     /// Its arrangement.
-    pub kind: TailKind,
+    pub(super) kind: TailKind,
     /// The fin's height above the fuselage centreline, as a share of the box's height.
-    pub fin_height: f32,
+    pub(super) fin_height: f32,
     /// The fin's root chord, as a share of the box's depth.
-    pub fin_chord: f32,
+    pub(super) fin_chord: f32,
     /// The tailplane's span, as a share of the box's width.
-    pub tailplane_span: f32,
+    pub(super) tailplane_span: f32,
     /// The tailplane's root chord, as a share of the box's depth.
-    pub tailplane_chord: f32,
+    pub(super) tailplane_chord: f32,
     /// Its trailing end's `z`, as a share of the box's depth.
-    pub z: f32,
+    pub(super) z: f32,
     /// The distance between twin fins, as a share of the box's width.
-    pub fin_spread: f32,
+    pub(super) fin_spread: f32,
     /// How far outward each twin fin's top leans from its foot, as a share of the box's width.
-    pub fin_lean: f32,
+    pub(super) fin_lean: f32,
     /// The fin's paint.
-    pub paint: Ramp,
+    pub(super) paint: Ramp,
 }
 
 /// An engine placed in the unit box: its axis's `x` and `y`, and the `z` of its front.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PlacedEngine {
+pub(super) struct PlacedEngine {
     /// What it is.
-    pub kind: EngineKind,
+    pub(super) kind: EngineKind,
     /// Its axis's `x` and `y` and its front's `z`, as shares of the box's width, height and depth.
-    pub at: [f32; 3],
+    pub(super) at: [f32; 3],
     /// Its nacelle's length, as a share of the box's depth.
-    pub length: f32,
+    pub(super) length: f32,
     /// Its radius (a propeller's blade length), as a share of the box's height.
-    pub radius: f32,
+    pub(super) radius: f32,
     /// Its nacelle's radius, as a share of the box's height.
-    pub nacelle: f32,
+    pub(super) nacelle: f32,
     /// Its nacelle's paint.
-    pub paint: Option<Ramp>,
+    pub(super) paint: Option<Ramp>,
     /// Its intake spike's length, as a share of the box's depth.
-    pub spike: f32,
+    pub(super) spike: f32,
 }
 
 /// A whole plane placed in the unit box.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Placed {
+pub(super) struct Placed {
     /// The fuselage, in shares of the box as [`Fuselage`] declares them.
-    pub fuselage: Option<Fuselage>,
+    pub(super) fuselage: Option<Fuselage>,
     /// The canopy, placed in the unit box.
-    pub canopy: Option<PlacedCanopy>,
+    pub(super) canopy: Option<PlacedCanopy>,
     /// The radar dome, placed in the unit box.
-    pub dome: Option<PlacedDome>,
+    pub(super) dome: Option<PlacedDome>,
     /// Every wing, placed in the unit box.
-    pub wings: Vec<PlacedWing>,
+    pub(super) wings: Vec<PlacedWing>,
     /// Flat-faceted hulls, in unit-box shares as [`Hull`] declares them.
-    pub hulls: Vec<Hull>,
+    pub(super) hulls: Vec<Hull>,
     /// Whether struts join each pair of stacked wings.
-    pub struts: bool,
+    pub(super) struts: bool,
     /// The tail, placed in the unit box.
-    pub tail: Option<PlacedTail>,
+    pub(super) tail: Option<PlacedTail>,
     /// Every engine, placed in the unit box.
-    pub engines: Vec<PlacedEngine>,
+    pub(super) engines: Vec<PlacedEngine>,
     /// The landing gear.
-    pub gear: Gear,
+    pub(super) gear: Gear,
     /// Painted markings, as the spec writes them.
-    pub markings: Markings,
+    pub(super) markings: Markings,
     /// A second plane riding over the fuselage, placed in the unit box.
-    pub rider: Option<PlacedRider>,
+    pub(super) rider: Option<PlacedRider>,
     /// A pilot figure, in unit-box shares as [`Pilot`] declares them.
-    pub pilot: Option<Pilot>,
+    pub(super) pilot: Option<Pilot>,
 }
 
 /// A rider placed over its host: its box in the host's unit box, the host fuselage's centreline
 /// and top `y`,
 /// and the rider's own parts in its box.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PlacedRider {
+pub(super) struct PlacedRider {
     /// Its box's low corner, as shares of the host box's width, height and depth.
-    pub lo: [f32; 3],
+    pub(super) lo: [f32; 3],
     /// Its box's high corner, in the same shares.
-    pub hi: [f32; 3],
+    pub(super) hi: [f32; 3],
     /// The host fuselage's centreline height, as a share of the host box's height.
-    pub host_mid: f32,
+    pub(super) host_mid: f32,
     /// The host fuselage's top, as a share of the host box's height.
-    pub host_top: f32,
+    pub(super) host_top: f32,
     /// How many struts join the two centrelines.
-    pub struts: u8,
+    pub(super) struts: u8,
     /// The rider plane, placed in its own unit box.
-    pub plane: Box<Placed>,
+    pub(super) plane: Box<Placed>,
 }
 
 /// Places `spec`'s rider over its fuselage; none without a fuselage. The rider's own rider is
@@ -238,7 +238,7 @@ fn place_engine(frame: &Frame, wings: &[PlacedWing], e: &Engine, side: f32) -> O
 
 /// `spec` with every part placed in the unit box; an engine on a missing wing is dropped.
 #[must_use]
-pub fn place(spec: &PlaneSpec) -> Placed {
+pub(super) fn place(spec: &PlaneSpec) -> Placed {
     let frame = Frame::of(spec.fuselage.as_ref());
     let wings: Vec<PlacedWing> = spec.wings.iter().map(|w| place_wing(&frame, w)).collect();
     let mut engines = Vec::new();
@@ -290,5 +290,94 @@ pub fn place(spec: &PlaneSpec) -> Placed {
         markings: spec.markings.clone(),
         rider: place_rider(spec),
         pilot: spec.pilot,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fuselage from tail `z` 0, a bubble canopy and one wing.
+    const PLANE: &str = "[fuselage]\nz = [0.0, 1.0]\ny = 0.36\nhalf_width = 0.065\n\
+        half_height = 0.13\n[canopy]\nkind = \"bubble\"\nalong = [0.55, 0.8]\n\
+        [[wings]]\nmount = -0.3\nalong = 0.65\nspan = 1.0\nchord = [0.4, 0.1]\nsweep = 0.43\n";
+
+    fn spec(toml: &str) -> PlaneSpec {
+        toml::from_str(toml).expect("the spec parses")
+    }
+
+    fn engine_on(wing: u8) -> Engine {
+        Engine {
+            kind: EngineKind::Jet,
+            on: EngineOn::Wing(wing),
+            at: [0.5, -0.05, 0.02],
+            mirror: true,
+            length: 0.2,
+            radius: 0.1,
+            nacelle: None,
+            paint: None,
+            spike: 0.0,
+        }
+    }
+
+    #[test]
+    fn a_wing_engine_follows_its_wing_and_a_canopy_its_fuselage() {
+        let mut plane = spec(PLANE);
+        plane.wings[0].along = 0.5;
+        plane.engines = vec![engine_on(0)];
+        let before = place(&plane).engines;
+        plane.wings[0].along = 0.6;
+        plane.wings[0].mount = -1.0;
+        let after = place(&plane).engines;
+        assert_eq!(after.len(), 2, "a mirrored engine is two");
+        for (b, a) in before.iter().zip(&after) {
+            assert!((a.at[2] - b.at[2] - 0.1).abs() < 1e-6, "{b:?} -> {a:?}");
+            assert!(a.at[1] < b.at[1], "lowering the wing lowers its engine");
+        }
+        assert!(
+            (after[0].at[0] + after[1].at[0] - 1.0).abs() < 1e-6,
+            "mirrored across the centreline"
+        );
+
+        let canopy_before = place(&plane).canopy.expect("a canopy").z;
+        if let Some(f) = plane.fuselage.as_mut() {
+            f.z = [0.2, 1.0];
+        }
+        let canopy_after = place(&plane).canopy.expect("a canopy").z;
+        assert!(
+            canopy_after[0] > canopy_before[0],
+            "the canopy moves with the fuselage"
+        );
+    }
+
+    #[test]
+    fn a_mount_past_one_half_height_rests_on_the_fuselage_plus_its_gap() {
+        let mut plane = spec(PLANE);
+        plane.wings[0].mount = 3.0;
+        plane.wings[0].gap = 0.1;
+        let y = place(&plane).wings[0].y;
+        assert!((y - (0.36 + 0.13 + 0.1)).abs() < 1e-6, "{y}");
+    }
+
+    #[test]
+    fn an_engine_on_a_missing_wing_is_dropped() {
+        let mut plane = spec("");
+        plane.engines = vec![engine_on(3)];
+        assert!(place(&plane).engines.is_empty());
+    }
+
+    #[test]
+    fn a_rider_sits_above_its_host_and_needs_a_fuselage() {
+        let row = "[rider]\nalong = [0.2, 0.7]\nspan = 0.4\nheight = 0.3\ngap = 0.3\n\
+            [rider.plane.rider]\nalong = [0.0, 1.0]\nspan = 1.0\nheight = 1.0\n\
+            [rider.plane.rider.plane]\n";
+        let placed = place(&spec(&format!("{PLANE}{row}")));
+        let rider = placed.rider.expect("a placed rider");
+        assert!(rider.plane.rider.is_none(), "a rider's rider is dropped");
+        assert!(rider.lo[1] > rider.host_top);
+        assert!(
+            place(&spec(row)).rider.is_none(),
+            "no host fuselage, no rider"
+        );
     }
 }

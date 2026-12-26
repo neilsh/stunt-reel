@@ -104,8 +104,6 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
     cls = row.get("class", "other")
     category = (shape or {}).get("category", "")
     res = (shape or {}).get("res", "")
-    if "plane" in row:
-        return "planes"
     if category == "flat piece":
         return "ground-fill"
     if category == "hill":

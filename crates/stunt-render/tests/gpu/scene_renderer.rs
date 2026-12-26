@@ -2465,3 +2465,68 @@ fn tied_props_show_the_visible_one_from_every_eye() {
         }
     })
 }
+
+/// A close actor of a coarse shape is floored in the shape's own register unit, `2^(1 - scale)`
+/// m, not the finer unit of its distance: a sheet of scale 4 just below the eye ends on another
+/// row than the same sheet of scale 11, and from 1024 m the two draw alike.
+#[test]
+fn a_close_coarse_actor_is_floored_in_its_own_unit() {
+    use crate::draw_order::film_looking_at;
+    common::gpu_test(|| {
+        // The top row of a sheet `depth` m long, `near` m ahead of an eye `up` m above it.
+        let far_row = |scale_index: u8, up: f32, near: f32, depth: f32| {
+            let mut ir = triangle("TRI", VisibilityCondition::Always);
+            let corner = |x: f32, z: f32| SodVertex {
+                position: [x, 0.0, z],
+                normal: [0.0, 1.0, 0.0],
+                floor_bias: 0.5,
+                ..ir.vertices[0]
+            };
+            let half = near;
+            ir.vertices = vec![
+                corner(-half, 0.0),
+                corner(half, 0.0),
+                corner(half, -depth),
+                corner(-half, -depth),
+            ];
+            // Both windings, so the sheet draws whichever way it projects.
+            ir.indices = vec![0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0];
+            ir.nodes[0].kind = NodeKind::Mesh {
+                vertex_offset: 0,
+                vertex_count: 4,
+                index_offset: 0,
+                index_count: 12,
+                is_decal: false,
+            };
+            ir.register_tape.scale_index = scale_index;
+            let mut actor = actor_at(0.0, 0);
+            actor.position_meters = [0.0, 0.0, -near];
+            let film = film_looking_at([0.0, up, 0.0], [0.0, up, -1000.0], vec![actor], 0x002D);
+            let shapes = HashMap::from([(SHAPE_ID, common::as_decoded(ir))]);
+            let scene = FilmScene::new(film, shapes, None);
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::default(),
+                RenderOptions::default(),
+            )?;
+            let page = test.draw(&scene.frame(0.0));
+            let width = page.width() as usize;
+            let first = page
+                .layers()
+                .iter()
+                .position(|&layer| layer != LAYER_NONE)
+                .expect("the sheet is on the page");
+            Some(first / width)
+        };
+        let (Some(coarse), Some(fine)) = (far_row(4, 0.2, 1.0, 4.0), far_row(11, 0.2, 1.0, 4.0))
+        else {
+            return;
+        };
+        assert_ne!(coarse, fine, "the close sheet");
+        assert_eq!(
+            far_row(4, 200.0, 1100.0, 900.0),
+            far_row(11, 200.0, 1100.0, 900.0),
+            "the far sheet"
+        );
+    });
+}

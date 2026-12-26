@@ -1,5 +1,5 @@
 ---
-summary: "Instanced props in the modern look (#3139, #3150): dense SZ3 frames far faster in Chrome on an RTX 4070, with and without sun shadows; maps, memory and pages on lavapipe."
+summary: "Instanced props in the modern look (#3139, #3150, #3655): faster dense frames on an RTX 4070; small copies unoutlined save 47-65% frame time on lavapipe."
 ---
 # Render Perf: Instanced Props in the Modern Look
 
@@ -98,7 +98,28 @@ The same ticks differ between the instanced and streamed draws without sun shado
 With the maps equal, the differences come from the main pass; they are inferred to be equal-depth ties and were not traced.
 Some differing pixels with shadows are not among those without them.
 
+## 4. Outlines of small copies
+
+A copy draws no outlines when its box's sphere projects to a radius, down the picture, under one Mode 13h column ([#3655](https://github.com/neilsh/stunt-reel/issues/3655), [the rule](../../docs/modern-look.md#geometry)).
+Headless `stuntreel` on lavapipe in a cloud container, modern look, `--scenery-detail 32`, `--software-only`, 1280x960, main `a3af77bb` against the #3655 change.
+Frame time is the timing loop's total over its frames, median of 3 alternated rounds.
+A changed pixel differs by more than 16 in some channel; the share is the mean over the stills.
+
+| Film | Ticks | ms a frame | changed pixels |
+|---|---|--:|--:|
+| POLICE | 0, 50, 100, 150, 200, 250, 300, 350, 400, 475 | 1213 → 425 | 0.037% |
+| LOCATION | 300, 900, 1500, 2100, 2894, 3300, 3700, 3900, 4500, 5100 | 1112 → 585 | 0.096% |
+| BALLOON | 100, 300, 500, 800, 1100 | 967 → 478 | 0.772% |
+
+The most changed still of each film had 0.131%, 0.656% and 1.465%.
+Mode 13h stores of POLICE and LOCATION ticks 200 to 500, and diagnostic stills (POLICE and LOCATION ticks 300, 900 and 1500, BALLOON 300 and 900), were byte-identical.
+No GPU has been timed.
+
 ## Ruled out
+
+### Sizing the cut by screen area
+
+Cuts by the area of the box's screen rectangle, or by a quarter of its surface area over its squared distance, traded speed for picture about as the sphere did in a lavapipe trial of the same films; the rectangle may be slightly ahead on LOCATION; the threshold matters far more than the measure, so the sphere was kept ([figures](https://github.com/neilsh/stunt-reel/issues/3655#issuecomment-8084654324)).
 
 ### A fog cull of far nodes
 
@@ -129,6 +150,8 @@ What the cull changes, counted over 89 stills at 320x240, open models, `--scener
 
 ## Open questions
 
+* What the outline cut saves on a GPU.
+* Whether outlines snapping on shows in a fast pass over forest: none was seen in clips of BALLOON ticks 800 to 1080 and LOCATION 3820 to 4120, where few trees cross the size.
 * Why peak RSS read 33 MiB higher on tick 4300, where nothing is instanced (without sun shadows, `f4ec8f55`; with them on the #3150 change it did not rise).
 * A far prop's outline covers pixels of the horizon row that are otherwise drawn too clear: `modern_surface_point` measures fog where the pixel's ray meets the facet's plane, which can be far nearer than the pixel's interpolated position.
   Reading the fog from the interpolated position stopped 6 of the 9 changed stills above from changing.

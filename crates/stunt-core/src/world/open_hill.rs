@@ -104,7 +104,6 @@ impl OpenHill {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             mesh: Some(OpenModelMesh {
                 triangles,
                 ..OpenModelMesh::default()

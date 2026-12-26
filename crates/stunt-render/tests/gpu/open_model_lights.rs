@@ -35,7 +35,6 @@ fn prop(mesh: OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> PropOpenModel {
         hide_inside: None,
         flat: false,
         sprite: false,
-        plane: None,
         mesh: Some(OpenModelMesh {
             keep_orientation: true,
             ..mesh

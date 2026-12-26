@@ -121,7 +121,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
 
   * Retail binaries and data (`corpus/`) are gitignored, never committed or downloaded in CI.
     Documented exceptions: two small game-derived tables `[I3]` rendering needs, the 256-entry master palette and the 18-entry SOD scale table.
-    The clean-room open-model island's data files (`data/open/`: feature positions and sizes, actor boxes and plane kinds by shape, the pack model each shape draws as, and each `OP_TAP` hill's anchor indices and colour) are a further exception.
+    The clean-room open-model island's data files (`data/open/`: feature positions and sizes, actor boxes by shape, the pack model each shape draws as, and each `OP_TAP` hill's anchor indices and colour) are a further exception.
     Illustrative comparison images, and composite videos with at most 10 s of captured footage per clip, that a note cites are the third.
     All are credited and not relicensed ([`NOTICE.md`][notice]).
   * The handbook's free PLAYONE kit (the demo's unmodified `PLAYONE.EXE`, `PFONT.BIN`, `VDATA.BIN` and two stock films) is one pinned zip that each Pages deploy from `main` copies from the private bucket into the site (or deploys without it, warning, when the read secrets are unset); the repository commits only its README and its pin in `manifests/public-assets.toml`, and no test reads it ([ADR 0067](adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)).

@@ -550,31 +550,36 @@ pub(super) fn locomotive(cx: &Cx) -> Vec<Model> {
 
 /// The locomotive's body, painted with its windows, portholes, headlight and `band`.
 fn bulldog_hull(cx: &Cx, band: Colour) -> Model {
-    // Stations `(z, belt, roof, bottom, shoulder, top)`, widths as shares of the hull's half.
+    // Stations `(z, roof, bottom, shoulder, top)`, widths as shares of the hull's half. Each side
+    // wall rounds over into the flat of the roof, so the light rolls across it.
     let rings: Vec<Vec<[f32; 3]>> = [
-        (0.0, 0.48, 0.83, 0.90, 0.94, 0.62),
-        (0.06, 0.50, 0.957, 0.96, 1.0, 0.84),
-        (0.55, 0.52, 0.957, 0.96, 1.0, 0.84),
-        (0.68, 0.54, 1.0, 0.97, 1.0, 0.86),
-        (0.76, 0.52, 0.87, 0.96, 1.0, 0.74),
-        (0.88, 0.50, 0.84, 0.95, 0.985, 0.66),
-        (0.96, 0.49, 0.80, 0.93, 0.95, 0.58),
-        (1.0, 0.48, 0.77, 0.90, 0.92, 0.52),
+        (0.0, 0.83, 0.90, 0.94, 0.52),
+        (0.06, 0.957, 0.96, 1.0, 0.70),
+        (0.55, 0.957, 0.96, 1.0, 0.70),
+        (0.68, 1.0, 0.97, 1.0, 0.72),
+        (0.76, 0.87, 0.96, 1.0, 0.64),
+        (0.88, 0.84, 0.95, 0.985, 0.56),
+        (0.96, 0.80, 0.93, 0.95, 0.48),
+        (1.0, 0.77, 0.90, 0.92, 0.42),
     ]
     .iter()
     .map(
-        |&(z, belt, roof, bottom, shoulder, top): &(f32, f32, f32, f32, f32, f32)| {
+        |&(z, roof, bottom, shoulder, top): &(f32, f32, f32, f32, f32)| {
             let (b, s, t) = (0.4 * bottom, 0.4 * shoulder, 0.4 * top);
-            [
-                [0.5 - b, 0.22, z],
-                [0.5 + b, 0.22, z],
-                [0.5 + s, belt, z],
-                [0.5 + t, roof, z],
-                [0.5 - t, roof, z],
-                [0.5 - s, belt, z],
-            ]
-            .map(|p| cx.pt(p[0], p[1], p[2]))
-            .to_vec()
+            let eave = roof - 0.24;
+            // A quarter round from the wall's top to the roof, as `[half width, y]`.
+            let arc = [0.0f32, 30.0, 60.0, 90.0].map(|degrees| {
+                let (sin, cos) = degrees.to_radians().sin_cos();
+                [t + (s - t) * cos, eave + (roof - eave) * sin]
+            });
+            let right = arc.iter().map(|&[half, y]| [0.5 + half, y, z]);
+            let left = arc.iter().rev().map(|&[half, y]| [0.5 - half, y, z]);
+            [[0.5 - b, 0.22, z], [0.5 + b, 0.22, z]]
+                .into_iter()
+                .chain(right)
+                .chain(left)
+                .map(|p| cx.pt(p[0], p[1], p[2]))
+                .collect()
         },
     )
     .collect();
@@ -611,7 +616,7 @@ fn bulldog_hull(cx: &Cx, band: Colour) -> Model {
             cx,
             on,
             0.07,
-            &rect([0.54, 0.66], [0.76, 0.90]),
+            &rect([0.54, 0.66], [0.70, 0.82]),
             swatch::GLASS,
         );
     }
@@ -632,7 +637,7 @@ fn bulldog_hull(cx: &Cx, band: Colour) -> Model {
     .lay(&mut hull, &mut Budget(u32::MAX));
     // Windscreens on the roof slope between stations `z` 0.68 and 0.76.
     let slope = |z: f32| 1.0 - (z - 0.68) * (0.13 / 0.08);
-    for [x0, x1] in [[0.21, 0.46], [0.54, 0.79]] {
+    for [x0, x1] in [[0.29, 0.47], [0.53, 0.71]] {
         let pane = [
             cx.pt(x0, slope(0.755), 0.755),
             cx.pt(x1, slope(0.755), 0.755),

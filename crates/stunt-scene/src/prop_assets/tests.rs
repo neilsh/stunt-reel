@@ -369,6 +369,54 @@ fn a_letter_prop_takes_its_glyph_and_keeps_the_floor_without_one() {
 /// most this factor between any two axes, the horizontal axes compared long to long.
 pub(super) const MAX_STRETCH: f32 = 1.5;
 
+/// A small closed box mesh, distinct from the `wireframe` floor mesh.
+pub(super) fn box_mesh() -> OpenModelMesh {
+    let faces: [[[f32; 3]; 4]; 6] = [
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 1.0, 1.0],
+            [0.0, 1.0, 0.0],
+        ],
+        [
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [1.0, 1.0, 1.0],
+            [1.0, 0.0, 1.0],
+        ],
+        [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 0.0, 1.0],
+            [0.0, 0.0, 1.0],
+        ],
+        [
+            [0.0, 1.0, 0.0],
+            [0.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [1.0, 1.0, 0.0],
+        ],
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [1.0, 0.0, 0.0],
+        ],
+        [
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [0.0, 1.0, 1.0],
+        ],
+    ];
+    let mut mesh = OpenModelMesh::default();
+    for [a, b, c, d] in faces {
+        mesh.triangles.push(([a, b, c], 0));
+        mesh.triangles.push(([a, c, d], 0));
+    }
+    mesh
+}
+
 /// A car prop with `mesh`, id `id`.
 pub(super) fn car(id: u16, mesh: Option<OpenModelMesh>) -> PropOpenModel {
     PropOpenModel {
@@ -381,7 +429,6 @@ pub(super) fn car(id: u16, mesh: Option<OpenModelMesh>) -> PropOpenModel {
         hide_inside: None,
         flat: false,
         sprite: false,
-        plane: None,
         mesh,
         colour: None,
         dressing: None,
@@ -402,7 +449,7 @@ fn the_first_pack_covering_a_prop_draws_its_model() {
             "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
         ],
     );
-    let generated = generator_mesh("building:flat:grey");
+    let generated = Some(box_mesh());
     let props = || vec![car(0x0102, generated.clone())];
     let after = applied(&source, "generated,kenney", props()).expect("applies");
     assert_eq!(after[0].mesh, generated, "the generator draws first");
@@ -453,7 +500,7 @@ fn a_split_row_reads_the_generator_mesh_in_any_order() {
             "kenney/City Kit - Industrial/Models/GLB format/Textures/colormap.png",
         ],
     );
-    let generator = generator_mesh("building:flat:grey");
+    let generator = Some(box_mesh());
     let mut prop = car(0x0102, generator.clone());
     prop.max = [20.0, 6.0, 20.0];
     for order in ["kenney", "kenney,generated"] {
@@ -491,8 +538,7 @@ fn a_prop_no_pack_covers_draws_its_box_as_a_wireframe() {
         (prop.min, prop.max, prop.solid, prop.class),
         "box, solidity and class stay"
     );
-    let mut generated = car(0x0103, generator_mesh("building:flat:grey"));
-    generated.plane = Some(stunt_core::world::PlaneKind::Jet.spec());
+    let generated = car(0x0103, Some(box_mesh()));
     let left_out = applied(&source, "generated", vec![generated.clone()]).expect("applies");
     assert_eq!(left_out[0].mesh, generated.mesh, "generated draws it");
     let source = mem_source(&[("open/packs/picks.toml", "")], &[]);
@@ -502,7 +548,6 @@ fn a_prop_no_pack_covers_draws_its_box_as_a_wireframe() {
         generator_mesh("wireframe"),
         "a pack left out draws nothing"
     );
-    assert_eq!(dropped[0].plane, None);
 }
 
 /// A dress row stands its cave on a generator's mesh, and on no pack model ordered ahead of
@@ -613,8 +658,8 @@ fn pack_ids(pack: &PackFile) -> std::collections::BTreeSet<u16> {
 }
 
 /// `people` holds the 23 posed crew (#2491), `picks` 6 other ids (towers, hangars and the tank
-/// `0x3E29`) and `kenney` 115 (ADR 0069, #2401); no id is in two of them. The three hangars and the
-/// tank in `picks`, and 74 `kenney` ids, name no generator.
+/// `0x3E29`) and `kenney` 80 (ADR 0069, #2401); no id is in two of them. The three hangars and the
+/// tank in `picks`, and 80 `kenney` ids, name no generator.
 #[test]
 fn picks_and_kenney_split_the_old_id_rows_by_generator() {
     let root = crate::test_support::workspace_root();
@@ -622,7 +667,7 @@ fn picks_and_kenney_split_the_old_id_rows_by_generator() {
     let packs = committed_packs();
     let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
     let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 88));
+    assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 80));
     assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
     assert!(people.is_disjoint(&kenney));
     let generator = |id: &u16| {
@@ -643,7 +688,7 @@ fn picks_and_kenney_split_the_old_id_rows_by_generator() {
         [0x060C, 0x063C, 0x063E, 0x3E29, 0x4044, 0x407E],
         "people and picks ids with no generator"
     );
-    assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 76);
+    assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 80);
 }
 
 /// The pack name [`resolve`] picks for `p`: `generated`, the winning table pack's name, or
@@ -906,7 +951,6 @@ fn pilot_arched_bridges_resolve_by_pack_order_and_have_no_generated_fallback() {
             )
             .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
             let loaded = &loaded_props[0];
-            assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
             assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
             assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
             assert_eq!(
@@ -1119,7 +1163,6 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_have_no_generated_fallback() {
                 "{id:#06X} {label}: built the recipe mesh"
             );
             let loaded = &loaded_props[case];
-            assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
             assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
             assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
             let loaded_mesh = loaded.mesh.as_ref().expect("applied mesh");
@@ -1241,7 +1284,6 @@ pub(super) fn recipe_prop(min: [f32; 3], max: [f32; 3], flat: bool) -> PropOpenM
         hide_inside: None,
         flat,
         sprite: false,
-        plane: None,
         mesh: None,
         colour: None,
         dressing: None,

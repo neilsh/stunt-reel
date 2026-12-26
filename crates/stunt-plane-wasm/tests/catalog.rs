@@ -27,12 +27,12 @@ fn a_code_panel_lines_and_anti_glare_round_trip_through_the_writer() {
         spec.markings
             .code
             .as_ref()
-            .map(stunt_core::world::Code::as_str),
+            .map(stunt_gen::recipes::plane::Code::as_str),
         Some("QX-07")
     );
     assert_eq!(
         spec.markings.panel_lines,
-        Some(stunt_core::world::PanelLines::Prop)
+        Some(stunt_gen::recipes::plane::PanelLines::Prop)
     );
     let text = plane_row_toml(0x7F00, "test", &spec).unwrap();
     assert_eq!(parse_row(&text).unwrap(), spec, "{text}");
@@ -55,7 +55,7 @@ fn every_committed_code_carries_the_fictional_prefix() {
         if let Some(code) = &spec.markings.code {
             assert!(
                 code.as_str()
-                    .starts_with(stunt_core::world::Code::FICTIONAL_PREFIX),
+                    .starts_with(stunt_gen::recipes::plane::Code::FICTIONAL_PREFIX),
                 "{} carries {}",
                 row["aircraft"],
                 code.as_str()
