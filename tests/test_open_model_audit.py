@@ -423,14 +423,10 @@ def test_a_row_texture_edit_selects_its_row(repo: Repo, tmp_path: Path) -> None:
     assert selected(manifest) == {0x1104: ["source"]}
 
 
-def test_a_generator_code_edit_selects_generated_and_split_winners(
-    repo: Repo, tmp_path: Path
-) -> None:
-    split = KENNEY_TOML.replace("ids = [0x1104]", "split = true\nids = [0x1104]")
-    repo.commit({KENNEY: split})
+def test_a_generator_code_edit_selects_generated_winners(repo: Repo, tmp_path: Path) -> None:
     manifest = select(repo, {GEN_CODE: "// generator 2\n"}, tmp_path)
-    assert selected(manifest) == {0x1104: ["source"], 0x1106: ["source"]}
-    assert manifest["conservative"] == {"source": 2}
+    assert selected(manifest) == {0x1106: ["source"]}
+    assert manifest["conservative"] == {"source": 1}
 
 
 def test_a_letter_glyph_edit_selects_the_letter_props(repo: Repo, tmp_path: Path) -> None:

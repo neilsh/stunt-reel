@@ -184,6 +184,9 @@ struct ModelUniform {
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
 @group(1) @binding(0) var palette_lut: texture_2d<f32>;
+// Row 31 of `palette_lut` for the viewer looks, which read it several times a pixel; lavapipe
+// reads a uniform faster than it fetches a texel.
+@group(1) @binding(1) var<uniform> modern_colours: array<vec4<f32>, 256>;
 @group(2) @binding(0) var<uniform> model: ModelUniform;
 
 // One corner of a Gouraud polygon of a shape drawn per frame (gouraud.rs `GpuCorner`).
@@ -1791,7 +1794,8 @@ fn vs_sky(@builtin(vertex_index) vertex_index: u32) -> SkyVertexOutput {
         vec2<f32>(-1.0, 3.0),
     );
     var out: SkyVertexOutput;
-    out.clip_position = vec4<f32>(positions[vertex_index], 1.0, 1.0);
+    // Depth 0 is the far plane and the cleared value, which the sky's `Equal` test keeps.
+    out.clip_position = vec4<f32>(positions[vertex_index], 0.0, 1.0);
     out.ndc = positions[vertex_index];
     return out;
 }
@@ -2339,7 +2343,7 @@ fn modern_shade(in: ModernVertexOutput) -> f32 {
 
 // The palette colour of index `index` at full brightness (row 31, so palette fades still apply).
 fn modern_palette(index: i32) -> vec3<f32> {
-    return textureLoad(palette_lut, vec2<i32>(index, 31), 0).rgb;
+    return modern_colours[index].rgb;
 }
 
 // `c` toward its grey by the film's saturation, then by `brightness`; `c` itself, to the bit,

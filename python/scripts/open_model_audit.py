@@ -353,20 +353,15 @@ def read_edits(changed: list[str], rev: str, recipes: set[str]) -> Edits:
     )
 
 
-def _model_names(winner: Winner, row: dict[str, Any]) -> list[str]:
-    """The models the winning table row can draw: every one of a ``split`` row."""
-    return list(row.get("models", [])) if row.get("split") else [winner.model]
-
-
 def _asset_reasons(new: Snapshot, winner: Winner, row: dict[str, Any], edits: Edits) -> list[bool]:
     """One entry per way a changed asset reaches the winner, ``True`` when only by its folder."""
     files: set[str] = set()
-    for model in _model_names(winner, row):
-        if model.startswith("composite:"):
-            composite = new.composites.get((winner.pack, model.removeprefix("composite:")), {})
-            files.update(p["model"] for p in composite.get("placements", []))
-        else:
-            files.add(model)
+    model = winner.model
+    if model.startswith("composite:"):
+        composite = new.composites.get((winner.pack, model.removeprefix("composite:")), {})
+        files.update(p["model"] for p in composite.get("placements", []))
+    else:
+        files.add(model)
     named = files | {row.get("texture")}
     folders = {PurePosixPath(model).parent for model in files}
     found: list[bool] = []
@@ -413,7 +408,7 @@ def reasons_for(
     if old.by_id[ident] != new.by_id[ident]:
         add(ROW)
     if after.from_table and before.pack == after.pack:
-        models = _model_names(after, row)
+        models = [after.model]
         if old.rows.get(key, {}) != row or _composites(old, after.pack, models) != _composites(
             new, after.pack, models
         ):
@@ -431,7 +426,7 @@ def reasons_for(
     elif after.from_table:
         for by_folder in _asset_reasons(new, after, row, edits):
             add(SOURCE, conservative=by_folder)
-    if edits.generator and (after.pack == prop_sheet.GENERATED or row.get("split")):
+    if edits.generator and after.pack == prop_sheet.GENERATED:
         add(SOURCE, conservative=True)
     if (
         after.pack == prop_sheet.GENERATED
