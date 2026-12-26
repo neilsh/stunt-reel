@@ -1178,7 +1178,8 @@ mod tests {
             // part shares its colour: faces first, then decals.
             let (face, decals): (Counts<'_>, Counts<'_>) = match id {
                 "3E02" | "3E24" => (&[(swatch::OCHRE, 16), (dark, 64)], &[]),
-                "3E07" | "3E09" | "3E21" => (&[(swatch::OCHRE, 24)], &[]),
+                "3E07" | "3E09" => (&[(swatch::OCHRE, 24)], &[]),
+                "3E21" => (&[(trim, 72), (dark, 212), (swatch::RED, 48)], &[]),
                 "3E08" => (&[(dark, 72), (trim, 72)], &[]),
                 "3E0A" => (&[(trim, 48)], &[]),
                 "3E0F" => (&[(dark, 24)], &[]),
