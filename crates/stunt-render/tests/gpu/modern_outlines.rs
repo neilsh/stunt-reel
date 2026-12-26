@@ -552,9 +552,9 @@ fn decal_strip(under: Vec<[f32; 3]>, paint: impl Fn(&mut SodVertex)) -> Option<R
     node_page(vertices, indices, true, true)
 }
 
-/// A mark under a pixel wide keeps its outline, on the bare surface and on another mark.
+/// A mark under a pixel wide keeps its outline, alone and on another mark.
 #[test]
-fn a_thin_decal_of_ours_is_outlined_on_the_surface_and_on_a_decal() {
+fn a_thin_decal_of_ours_is_outlined_alone_and_on_a_decal() {
     common::gpu_test(|| {
         let crisp = |v: &mut SodVertex| v.flags |= VERTEX_FLAG_NO_OUTLINE;
         let Some(bare) = decal_strip(Vec::new(), |_| {}) else {
