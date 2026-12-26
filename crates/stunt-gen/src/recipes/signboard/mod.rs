@@ -288,17 +288,17 @@ const FERRY_CAR: Colour = swatch::BLACK;
 const FERRY_FUNNEL: Colour = swatch::RED;
 /// The ferry pictogram's pale blue wave.
 const FERRY_WAVE: Colour = swatch::BLUE;
-/// The call box's pale rim, symbol and housing.
+/// The call box's pale handset symbols and door housing.
 const CALL_PALE: Colour = swatch::WALL;
 /// The call box door's dark face, a blue-black short of `swatch::BLACK`.
 const CALL_RECESS: Colour = Colour::rgb(0x2c, 0x30, 0x34);
 /// The bare metal of the signs' posts and plate backs and the barricade's posts.
 const SIGN_METAL: Colour = swatch::CHROME;
-/// The road and street signs' brackets, collars and cap.
+/// The dark fittings and bases of the road and street signs, the barricade and the call box.
 const SIGN_BRACKET: Colour = swatch::NAVY_GREY;
 /// The road and street signs' and the highway board's concrete footings.
 const SIGN_FOOTING: Colour = swatch::CONCRETE;
-/// The road sign's stop face.
+/// The stop face of the road sign and the barricade.
 const STOP_FACE: Colour = swatch::DARK_RED;
 /// The white of the signs' rims, faces, bars and pictograms and the barricade's stripes.
 const SIGN_WHITE: Colour = swatch::WHITE;

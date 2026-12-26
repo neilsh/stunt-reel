@@ -412,7 +412,7 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
         m.try_add_solid(budget, neck, PYLON_FOOT, Look::Smooth);
     }
     // A rounded dome lamp on the neck ring, its top at the top of the box: the ball's centre
-    // sits at the neck ring's top, so its lower half is buried in the ring.
+    // sits at the neck ring's top, so its lower half is buried in the ring and the post.
     let lamp_centre = neck_top;
     let lamp_lo = y(2.0 * lamp_centre - 1.0);
     if let Ok(lamp_box) = Box3::try_new(
