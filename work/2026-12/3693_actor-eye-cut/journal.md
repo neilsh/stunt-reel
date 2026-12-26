@@ -11,5 +11,5 @@
   On 1035 and 1101, the two looked at, the changed pixels are one-pixel steps along two long wall edges.
   A whole render of the 70 pages took 19 ms a page against `main`'s 20, so the cut's cost is inside the run-to-run spread.
 - **Verdict**: adopted (evidence track): the clipper's order is `PLAYONE`'s ([`sod-vm-spans.md`](../../../research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane)), one film rises and none falls by 0.002.
-- Ruled out here: moving the side planes out by 0.01% or 0.1% to hold a crossing on its pixel raises `traintnl` 1035 by only 0.0005 of the 0.0015 it lost; no side planes at all recovers it, and lowers the 70 tunnel pages' mean by 0.0015.
+- Ruled out here: moving the side planes out by 0.01% or 0.1% to hold a crossing on its pixel raises `traintnl` 1035's share of equal palette indices by only 0.0005 of the 0.0015 it lost; no side planes at all recovers it, and lowers the 70 tunnel pages' mean by 0.0015.
 - **Lives in**: `truncated-vertices.md` § 2 and ADR 0063.
