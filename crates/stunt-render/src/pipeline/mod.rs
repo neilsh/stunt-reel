@@ -508,6 +508,11 @@ impl RenderPipelines {
             }
             Look::Diagnostic => ("vs_diagnostic", "vs_diagnostic_edge", "fs_diagnostic"),
         };
+        // A decal's outline keeps its mark's colour in the looks with colours of their own.
+        let edge_decal_vertex = match look {
+            Look::Modern => "vs_modern_edge_decal",
+            Look::Mode13h | Look::Diagnostic => scene_edge_vertex,
+        };
         let (decal_depth_vertex, decal_depth_fragment) = match look {
             Look::Mode13h => ("vs_decal_depth", "fs_decal_depth"),
             Look::Modern => ("vs_modern_decal_depth", "fs_modern_decal_depth"),
@@ -839,8 +844,12 @@ impl RenderPipelines {
                 ),
             });
             let edge_decal_pipeline = spawn(scope, || {
-                scene_pipeline(
+                create_pipeline(
+                    device,
                     "stunt_edge_decal_pipeline",
+                    Some(&pipeline_layout),
+                    vertex_state(&shader_module, edge_decal_vertex, &vertex_buffers),
+                    fragment_state(&shader_module, scene_fragment, &targets),
                     edge_primitive,
                     edge_decal_depth_stencil.clone(),
                 )

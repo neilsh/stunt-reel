@@ -733,6 +733,7 @@ mod tests {
             UnbakedProps { meshes, nodes },
             UnbakedSlices {
                 outlines,
+                decal_outlines: std::collections::BTreeMap::new(),
                 slices,
                 push_ranks: Vec::new(),
                 overtakes: Vec::new(),

@@ -123,7 +123,7 @@ pub(crate) fn outlined(ir: &SodModelIr) -> Outlined {
 
 /// Whether `look` outlines every polygon of a shape, or of a world prop, that is `authored`,
 /// or not: in the modern look ours, which have no `PLAYONE` pixels to give back, keep an outline
-/// only where a part is about a pixel wide on the page ([`width_code`]), and none on a decal.
+/// only where a part, or a decal's mark, is about a pixel wide on the page ([`width_code`]).
 pub(crate) fn outlines_all(look: Look, authored: bool) -> bool {
     !(authored && look == Look::Modern)
 }
@@ -171,6 +171,26 @@ fn width_code(vertices: &[SodVertex], corners: &[u32]) -> Option<(u8, Vec3)> {
 /// How many width codes wider the face across a long edge is for a triangle to be its rim:
 /// about three times as wide.
 const RIM_CODES: u8 = 6;
+
+/// The longest edge, in metres, under which a decal's triangle is a speck, not a line.
+const SPECK_M: f32 = 0.25;
+
+/// For each of the decal triangles `triangles` (indices into `vertices`), whether a look that
+/// does not [`outlines_all`] gives it no outline: it is a speck, such as a wheel's hub hole,
+/// which an outline would grow into a blot.
+pub(crate) fn specks(vertices: &[SodVertex], triangles: &[u32]) -> Vec<bool> {
+    triangles
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|t| {
+            let [a, b, c] = t.map(|i| {
+                Vec3::from_array(vertices.get(i as usize).map_or([0.0; 3], |v| v.position))
+            });
+            a.distance(b).max(b.distance(c)).max(c.distance(a)) < SPECK_M
+        })
+        .collect()
+}
 
 /// The triangles [`unoutlined`] matches at a time, and how far past them it looks: more than
 /// a slab's sides lie from its faces, few enough that the edge table stays in the cache.
@@ -418,8 +438,8 @@ pub(crate) fn shared_corners(
 /// (0 past its end), and a line corner its edge end's.
 ///
 /// The outline is every edge exactly one of the node's filled triangles uses ([`outlines`]), where
-/// a look that [`outlines_all`] of an authored shape takes the [`shared_corners`] of its
-/// triangles with no shape word as one, as a one-pixel screen line whose ends take the colours of the edge's vertices. A polygon's
+/// a look that [`outlines_all`] of an authored shape, or any look in a decal node of one, takes
+/// the [`shared_corners`] of its triangles with no shape word as one, as a one-pixel screen line whose ends take the colours of the edge's vertices. A polygon's
 /// own fan diagonals are used twice, and so is an edge between two coplanar polygons of
 /// one colour when the decoder has welded their vertices (`tessellate.rs` welds by position,
 /// normal, colour and flags), so neither is outlined. Triangles of line
@@ -432,7 +452,8 @@ pub(crate) fn shared_corners(
 ///
 /// Where `look` does not [`outlines_all`] of `ir`, each line corner carries its triangle's
 /// [`width_code`], by which the shader drops the line where the part is wide on the page; an
-/// [`unoutlined`] triangle and a decal node, which holds marks on a surface, get no outline.
+/// [`unoutlined`] triangle gets no outline, nor does one of [`specks`] in a decal node, whose
+/// marks have no rims.
 ///
 /// The lines are wound both ways, like every line; the shader collapses a corner whose
 /// apex's triangle faces away, unless the polygon is two-sided, so a back-facing polygon's
@@ -492,23 +513,21 @@ pub(crate) fn outlined_cut(ir: &SodModelIr, word: &[u32], look: Look, on: &[u8])
             aligned: look == Look::Modern || (authored && look == Look::Mode13h),
         };
         // The modern look's outlines of ours stay as they are, sized per triangle.
-        let counted = if authored && all {
+        let counted = if authored && (all || *is_decal) {
             // Gouraud corners, which carry a shape word, are lit one by one.
             let flat = |i: &u32| word.get(*i as usize).is_none_or(|&w| w == 0);
             shared_corners(&ir.vertices, source, |t| t.iter().all(flat))
         } else {
             source.to_vec()
         };
-        if *is_decal && all {
-            append_decal_fans(&mut sink, &ir.vertices, source, &counted, on, place);
+        if *is_decal {
+            append_decal_fans(&mut sink, &ir.vertices, source, &counted, !all, on, place);
         } else {
             sink.indices.extend_from_slice(source);
             if let Some(p) = sink.places.as_deref_mut() {
                 p.extend((0..source.len() / 3).map(place));
             }
-            if !*is_decal {
-                append_outline(&mut sink, &ir.vertices, source, &counted, !all, on, place);
-            }
+            append_outline(&mut sink, &ir.vertices, source, &counted, !all, on, place);
         }
         *index_offset = start;
         *index_count = arena_index(out.indices.len()).saturating_sub(start);
@@ -555,27 +574,38 @@ fn cut_edge(on: &[u8], [p, q, _]: [u32; 3]) -> bool {
 /// triangles sharing their first corner, one decoded polygon) followed by its share of the
 /// node's outline, so a later decal covers an earlier one's outline as it covers its fill:
 /// the decal pass writes no depth to hide it (`[I5]`). Edges and fans are matched by `counted`,
-/// each corner's [`shared_corners`] entry.
+/// each corner's [`shared_corners`] entry. Each line corner carries its triangle's
+/// [`width_code`] when `sized`.
 fn append_decal_fans(
     sink: &mut Sink<'_>,
     source: &[SodVertex],
     triangles: &[u32],
     counted: &[u32],
+    sized: bool,
     on: &[u8],
     place: impl Fn(usize) -> u32,
 ) {
     let filled = |i: u32| source.get(i as usize).is_some_and(outlines);
     let ends = |p: u32, q: u32| (p.min(q), p.max(q));
     let keys = counted.as_chunks::<3>().0;
-    let mut pending: HashMap<(u32, u32), [u32; 3]> =
+    let skip = if sized {
+        specks(source, triangles)
+    } else {
+        Vec::new()
+    };
+    let mut pending: HashMap<(u32, u32), ([u32; 3], Option<u8>)> =
         numbered_boundary_edges_with_apex(triangles, counted, filled)
             .into_iter()
-            .filter(|&(edge, _)| !cut_edge(on, edge))
+            .filter(|&(edge, number)| !cut_edge(on, edge) && skip.get(number) != Some(&true))
             .filter_map(|(edge, number)| {
                 let t = triangles.as_chunks::<3>().0.get(number)?;
                 let k = keys.get(number)?;
                 let key = |i: u32| t.iter().zip(k).find(|c| *c.0 == i).map_or(i, |c| *c.1);
-                Some((ends(key(edge[0]), key(edge[1])), edge))
+                let code = sized
+                    .then(|| width_code(source, t))
+                    .flatten()
+                    .map(|(code, _)| code);
+                Some((ends(key(edge[0]), key(edge[1])), (edge, code)))
             })
             .collect();
     let mut number: usize = 0;
@@ -587,10 +617,10 @@ fn append_decal_fans(
         }
         for (k, &[a, b, c]) in fan.iter().enumerate() {
             for (p, q) in [(a, b), (b, c), (c, a)] {
-                let Some(edge) = pending.remove(&ends(p, q)) else {
+                let Some((edge, code)) = pending.remove(&ends(p, q)) else {
                     continue;
                 };
-                push_edge(sink, source, edge, place(number.saturating_add(k)));
+                push_edge(sink, source, edge, code, place(number.saturating_add(k)));
             }
         }
         number = number.saturating_add(fan.len());
@@ -625,22 +655,29 @@ fn append_outline(
         if skip.get(number) == Some(&true) || cut_edge(on, edge) {
             continue;
         }
+        push_edge(sink, source, edge, code, place(number));
+    }
+}
+
+/// Appends the boundary edge `[p, q, apex]` (indices into `source`) as a line quad whose
+/// corners all take the apex's position and the width code `code`, and whose four triangles
+/// take `place`.
+fn push_edge(
+    sink: &mut Sink<'_>,
+    source: &[SodVertex],
+    [p, q, r]: [u32; 3],
+    code: Option<u8>,
+    place: u32,
+) {
+    let at = |i: u32| source.get(i as usize);
+    if let (Some(a), Some(b), Some(c)) = (at(p), at(q), at(r)) {
         let first = sink.vertices.len();
-        push_edge(sink, source, edge, place(number));
+        push_segment(sink.vertices, sink.indices, a, b, sink.aligned);
         if let (Some(code), Some(corners)) = (code, sink.vertices.get_mut(first..)) {
             for v in corners {
                 narrow(v, code);
             }
         }
-    }
-}
-
-/// Appends the boundary edge `[p, q, apex]` (indices into `source`) as a line quad whose
-/// corners all take the apex's position, and whose four triangles take `place`.
-fn push_edge(sink: &mut Sink<'_>, source: &[SodVertex], [p, q, r]: [u32; 3], place: u32) {
-    let at = |i: u32| source.get(i as usize);
-    if let (Some(a), Some(b), Some(c)) = (at(p), at(q), at(r)) {
-        push_segment(sink.vertices, sink.indices, a, b, sink.aligned);
         sink.placed(place, 4);
         let [x, y, z] = c.position;
         sink.apex.resize(sink.vertices.len(), [x, y, z, 0.0]);
@@ -1067,9 +1104,9 @@ mod tests {
     }
 
     /// The modern look outlines the game's shapes, which carry a decode record, and only the
-    /// thin parts of ours, but no decal of ours.
+    /// thin parts of ours, its decals sized the same way.
     #[test]
-    fn the_modern_look_sizes_the_outlines_of_ours_and_drops_their_decals() {
+    fn the_modern_look_sizes_the_outlines_of_ours_their_decals_included() {
         let decoded = stunt_core::sod::decode_sod(
             include_bytes!("../../../tests/fixtures/synthetic_minimal.sod"),
             "MINIMAL",
@@ -1102,9 +1139,80 @@ mod tests {
             let code = if modern { 18 } else { 0 };
             assert_eq!(codes(&ours, 4), [code; 16], "{look:?}");
             assert_eq!(codes(&ours, 0)[..4], [0; 4], "{look:?}");
-            let marked = outlined(&mark).vertices.len() == mark.vertices.len();
-            assert_eq!(marked, modern, "decal, {look:?}");
+            let marked = outlined(&mark);
+            assert_eq!(codes(&marked, 4), [code; 16], "decal, {look:?}");
         }
+    }
+
+    /// `quad` with each triangle owning its corners, as our models' polygons do.
+    fn split_quad() -> SodModelIr {
+        let mut ir = quad();
+        ir.vertices = ir
+            .indices
+            .iter()
+            .map(|&i| ir.vertices[i as usize])
+            .collect();
+        ir.indices = (0..6).collect();
+        if let Some(NodeKind::Mesh { vertex_count, .. }) = ir.nodes.first_mut().map(|n| &mut n.kind)
+        {
+            *vertex_count = 6;
+        }
+        ir
+    }
+
+    /// A decal of ours in the modern look outlines its boundary, not its diagonal, and a
+    /// narrow mark beside a wide one keeps its outline.
+    #[test]
+    fn a_modern_decal_of_ours_outlines_its_boundary_alone() {
+        let mut ir = split_quad();
+        if let Some(NodeKind::Mesh { is_decal, .. }) = ir.nodes.first_mut().map(|n| &mut n.kind) {
+            *is_decal = true;
+        }
+        let out = outlined_with_words(&ir, &[], Look::Modern).ir;
+        assert_eq!(out.vertices.len(), 6 + 4 * 4);
+        assert!(out.vertices[6..].iter().all(|v| v.decal_tie >> 1 != 0));
+
+        // A 1 m quad with a 1 cm strip along its right side.
+        let strip = [
+            [1.0, 0.0],
+            [1.01, 0.0],
+            [1.01, 1.0],
+            [1.0, 0.0],
+            [1.01, 1.0],
+            [1.0, 1.0],
+        ];
+        ir.vertices.extend(strip.map(|[x, y]| SodVertex {
+            position: [x, y, 0.0],
+            palette_index: 7,
+            ..ir.vertices[0]
+        }));
+        ir.indices.extend(6..12);
+        if let Some(NodeKind::Mesh {
+            vertex_count,
+            index_count,
+            ..
+        }) = ir.nodes.first_mut().map(|n| &mut n.kind)
+        {
+            (*vertex_count, *index_count) = (12, 12);
+        }
+        let out = outlined_with_words(&ir, &[], Look::Modern).ir;
+        assert_eq!(out.vertices.len(), 12 + 8 * 4);
+    }
+
+    /// A speck, such as a wheel's hub hole, would grow into a blot under an outline, so in the
+    /// modern look it gets none; the parity look outlines it as before.
+    #[test]
+    fn a_decal_speck_of_ours_gets_no_modern_outline() {
+        let mut ir = split_quad();
+        for v in &mut ir.vertices {
+            v.position = v.position.map(|c| c * 0.1);
+        }
+        if let Some(NodeKind::Mesh { is_decal, .. }) = ir.nodes.first_mut().map(|n| &mut n.kind) {
+            *is_decal = true;
+        }
+        let vertices = |look| outlined_with_words(&ir, &[], look).ir.vertices.len();
+        assert_eq!(vertices(Look::Modern), 6);
+        assert_eq!(vertices(Look::Mode13h), 6 + 4 * 4);
     }
 
     #[test]
