@@ -400,14 +400,6 @@ pub(crate) struct AssetRow {
     pub(crate) models: Vec<String>,
     #[serde(default)]
     pub(crate) yaw: u8,
-    /// Whether each building mass of the prop's generator mesh takes the one of `models` that
-    /// fits it best, the rest of that mesh (ground, plazas) staying, instead of one model filling
-    /// the box (#2164).
-    #[serde(default)]
-    pub(super) split: bool,
-    /// A split row's most lots a mass is cut into along `x` and along `z` (default 4).
-    #[serde(default)]
-    pub(super) lots: Option<u8>,
     #[serde(default)]
     dress: bool,
     #[serde(default)]
@@ -502,8 +494,8 @@ fn check_composites(composites: &[CompositeRow], rows: &[AssetRow]) -> Result<()
     Ok(())
 }
 
-/// Rejects a pack row that is a dress row, names no id, has no models, or whose `ids`, `split`
-/// or `lots` disagree.
+/// Rejects a pack row that is a dress row, names no id or has no models, or whose `id` and `ids`
+/// disagree.
 fn check_pack_rows(rows: &[AssetRow]) -> Result<(), LoadError> {
     for row in rows {
         if row.dress
@@ -524,9 +516,6 @@ fn check_pack_rows(rows: &[AssetRow]) -> Result<(), LoadError> {
         }
         if row.models.is_empty() {
             return Err(LoadError::message("a pack row needs models"));
-        }
-        if !row.split && row.lots.is_some() {
-            return Err(LoadError::message("lots needs split = true"));
         }
         if !row.emissive.is_empty() && row.models.iter().any(|m| m.starts_with(COMPOSITE_PREFIX)) {
             return Err(LoadError::message(
@@ -560,11 +549,6 @@ pub(super) fn check_feature_rows(file: &AssetsFile) -> Result<(), LoadError> {
         }
         if row.id.is_none() || !row.ids.is_empty() {
             return Err(LoadError::message("a dress row needs an id"));
-        }
-        if row.split || row.lots.is_some() {
-            return Err(LoadError::message(
-                "split and lots need a row without dress",
-            ));
         }
         if row.look.as_deref() != Some("modern") {
             return Err(LoadError::message("a dress row needs look = \"modern\""));
@@ -690,7 +674,6 @@ mod tests {
             "[[asset]]\nid = 0x05F1\nlook = \"modern\"\nmodels = [\"m.glb\"]\n",
             "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"classic\"\nmodels = [\"d.glb\"]\n",
             "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nyaw = 1\nmodels = [\"d.glb\"]\n",
-            "[[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nsplit = true\nmodels = [\"d.glb\"]\n",
         ] {
             assert!(check(bad).is_err(), "{bad}");
         }
@@ -699,17 +682,15 @@ mod tests {
     }
 
     #[test]
-    fn a_pack_table_rejects_bad_ids_and_split_rows() {
+    fn a_pack_table_rejects_bad_ids_and_empty_models() {
         for bad in [
             "[[asset]]\nids = [1, 2]\nid = 3\nmodels = [\"m.glb\"]\n",
             "[[asset]]\nmodels = [\"m.glb\"]\n",
-            "[[asset]]\nids = [1, 2]\nsplit = true\nmodels = []\n",
-            "[[asset]]\nids = [1, 2]\nlots = 2\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nids = [1, 2]\nmodels = []\n",
         ] {
             assert!(parse_pack(bad).is_err(), "{bad}");
         }
-        parse_pack("[[asset]]\nids = [1, 2]\nsplit = true\nlots = 1\nmodels = [\"m.glb\"]\n")
-            .expect("a valid split row");
+        parse_pack("[[asset]]\nids = [1, 2]\nmodels = [\"m.glb\"]\n").expect("a valid row");
     }
 
     #[test]

@@ -75,5 +75,7 @@ A slice that alone passes the limit is not drawn, and the run says so once.
 * Mode 13h, the diagnostic look and every other slice stream as before.
 * With `--sun-shadows` ([#3150](https://github.com/neilsh/stunt-reel/issues/3150)) the instanced props are also drawn into the sun maps, from the same buffers.
   Each map draws only the copies whose box touches it.
+* A copy too small on screen draws no outlines ([#3655](https://github.com/neilsh/stunt-reel/issues/3655), [the rule](../modern-look.md#geometry)).
+  Each group holds its outlined copies first, and the outline draw stops after them; the instance layout and the shader are unchanged.
 
 This replaces the rejection of "Instanced draws per shape" under Considered Options for the modern look only.

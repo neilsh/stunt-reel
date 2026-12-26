@@ -1,7 +1,6 @@
 # The `kenney` shape pack (ADR 0069, #2401): last in the default order `stunt-gen, people, picks, generated, kenney`, so it
-# draws only the ids no earlier pack covers; the building, city-tile and wall rows here are behind
-# a generator or a `stunt-gen` recipe until a user orders `kenney` before `generated`
-# (`--packs stunt-gen,people,picks,kenney,generated`), or before `stunt-gen` too for a recipe.
+# draws only the ids no earlier pack covers; most of its rows are behind a `stunt-gen` recipe until
+# a user orders `kenney` before `stunt-gen` (`--packs kenney,stunt-gen,people,picks,generated`).
 # Rows take the form ./picks.toml's header describes.
 
 # Composite models (#2207): named placements, each fitted into its box in metres.
@@ -321,7 +320,7 @@ id = 0x4097
 models = ["kenney/City Kit - Industrial/Models/GLB format/building-s.glb"]
 
 # Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
-# draw `stunt-gen` rows or their props/ generator.
+# draw `stunt-gen` rows.
 
 [[asset]]
 id = 0x4120

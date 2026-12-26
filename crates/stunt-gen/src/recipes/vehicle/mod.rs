@@ -19,7 +19,7 @@ use std::rc::Rc;
 use crate::parts::body;
 use crate::parts::mark::{On, mark, rect};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{ROAD_HUB, Wheel, axle, axle_ends, hole_face, hub_holes, wheel};
+use crate::parts::wheel::{ROAD_HUB, Wheel, axle, axle_ends, bogie, hole_face, hub_holes, wheel};
 use crate::prelude::*;
 use crate::solid::{Caps, Round, SideShading, Solid, rod, taper_box};
 
@@ -83,7 +83,7 @@ pub enum Kind {
     Combine,
     /// A wheeled backhoe with a rear digging arm.
     Backhoe,
-    /// A freight hood diesel with a raised cab and railed walkways.
+    /// A streamlined cab diesel with a blunt nose.
     Locomotive,
     /// A passenger coach with a window band and two doors.
     Coach,
@@ -381,6 +381,18 @@ impl Cx {
         wheel(centre, w, outer, swatch::TYRE, hub)
     }
 
+    /// [`bogie`] in `b` with wide hubs, whose holes turn as the vehicle drives.
+    #[must_use]
+    pub(super) fn road_bogie(&self, b: Box3, w: Wheel, frame: Colour, hub: Colour) -> Model {
+        let w = road(w);
+        for z in [0.25, 0.75] {
+            self.road_wheels
+                .borrow_mut()
+                .extend(axle_ends(b, z, w).map(|(centre, side)| (centre, w, side)));
+        }
+        bogie(b, w, frame, swatch::TYRE, hub)
+    }
+
     /// `got` widened to hold the holes of the road wheels drawn so far, which stand proud of
     /// their hubs.
     fn with_holes(&self, got: Box3) -> Box3 {
@@ -621,43 +633,6 @@ fn level_paint(paint: Paint) -> Option<Colour> {
     }
 }
 
-/// Whether `kind` draws to its row's box itself.
-fn sized(kind: Kind) -> bool {
-    matches!(
-        kind,
-        Kind::Sedan
-            | Kind::Limo
-            | Kind::Wagon
-            | Kind::Sports
-            | Kind::Supercar
-            | Kind::Van
-            | Kind::StepVan
-            | Kind::Motorhome
-            | Kind::Jeep
-            | Kind::FoodTruck
-            | Kind::Pickup
-            | Kind::Bus
-            | Kind::Combine
-            | Kind::Backhoe
-            | Kind::Tractor
-            | Kind::Dozer
-            | Kind::Truck
-            | Kind::GarbageTruck
-            | Kind::Semi
-            | Kind::TowTruck
-            | Kind::MonsterTruck
-            | Kind::Airship
-            | Kind::StreetSweeper
-            | Kind::HorseWagon
-            | Kind::Dragster
-            | Kind::Formula
-            | Kind::Motorcycle
-            | Kind::Cart
-            | Kind::CageWagon
-            | Kind::Saucer
-    )
-}
-
 /// `drawing` moved and grown by what `got`, drawn in it, misses of `whole`.
 #[expect(
     clippy::indexing_slicing,
@@ -676,15 +651,8 @@ fn regrown(drawing: Box3, got: Box3, whole: Box3) -> Box3 {
 impl Recipe for Vehicle {
     const NAME: &'static str = "vehicle";
     const FLOOR: u32 = 200;
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
-
-    fn fit(p: &Params) -> FitMode {
-        if sized(p.kind) {
-            FitMode::Exact
-        } else {
-            FitMode::Stretch
-        }
-    }
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         let (size, frame) = body::heading(site.size, p.front);
@@ -743,18 +711,16 @@ impl Recipe for Vehicle {
             Kind::CageWagon => special::cage_wagon(cx),
             Kind::Saucer => special::saucer(cx),
         };
-        if sized(p.kind) {
-            // Round parts do not grow with every side of the drawing box, so it takes a few
-            // passes to settle.
-            for _ in 0..4 {
-                let (mut budget, mut trial) = (site.budget(), Model::new());
-                cx.road_wheels.borrow_mut().clear();
-                for piece in draw(&cx) {
-                    trial.try_add(&mut budget, piece);
-                }
-                if let Some(got) = trial.face_bounds().map(|got| cx.with_holes(got)) {
-                    cx.b = regrown(cx.b, got, whole);
-                }
+        // Round parts do not grow with every side of the drawing box, so it takes a few
+        // passes to settle.
+        for _ in 0..4 {
+            let (mut budget, mut trial) = (site.budget(), Model::new());
+            cx.road_wheels.borrow_mut().clear();
+            for piece in draw(&cx) {
+                trial.try_add(&mut budget, piece);
+            }
+            if let Some(got) = trial.face_bounds().map(|got| cx.with_holes(got)) {
+                cx.b = regrown(cx.b, got, whole);
             }
         }
         cx.road_wheels.borrow_mut().clear();
@@ -923,9 +889,7 @@ mod tests {
 
     use super::*;
     use crate::solid::{facet, unit};
-    use crate::testing::{
-        CheckOpts, RecipeCase, RowSite, check_recipe, check_rows, corners_in, recipe_case,
-    };
+    use crate::testing::{CheckOpts, RecipeCase, RowSite, check_rows, corners_in, recipe_case};
     use stunt_core::contracts::Sheen;
     use stunt_core::world::OpenModelMesh;
 
@@ -1028,8 +992,10 @@ mod tests {
 
     #[test]
     fn no_two_tyres_on_a_side_overlap_in_side_view() {
-        for case in row_cases().iter().filter(|c| sized(c.params.kind)) {
+        for case in row_cases() {
             for &(size, (budget, _)) in row_site(case.label) {
+                // The check below runs along z, so the longer side goes there.
+                let size = [size[0].min(size[2]), size[1], size[0].max(size[2])];
                 let wheels = tyres(&mesh_for(&case.params, size, budget));
                 for (i, a) in wheels.iter().enumerate() {
                     for b in &wheels[i + 1..] {
@@ -1051,8 +1017,24 @@ mod tests {
         }
     }
 
-    /// The wheels of a `case` that turn. `None` for a rail kind, which this does not cover.
-    fn turning_wheels(params: &Params) -> Option<usize> {
+    /// Whether `kind` is a rail or freight car.
+    fn is_rail(kind: Kind) -> bool {
+        matches!(
+            kind,
+            Kind::Locomotive
+                | Kind::Coach
+                | Kind::BoxCar
+                | Kind::Caboose
+                | Kind::SteamLocomotive
+                | Kind::Streetcar
+                | Kind::TankCar
+                | Kind::FlatCar
+                | Kind::GondolaCar
+        )
+    }
+
+    /// The wheels of a `case` that turn.
+    fn turning_wheels(params: &Params) -> usize {
         let has = |f| params.features.contains(&f);
         let truck_axles = if has(Feature::Lowboy) {
             4
@@ -1061,46 +1043,62 @@ mod tests {
         } else {
             2
         };
-        Some(match params.kind {
-            Kind::Locomotive
-            | Kind::Coach
-            | Kind::BoxCar
-            | Kind::Caboose
-            | Kind::SteamLocomotive
-            | Kind::Streetcar
-            | Kind::TankCar
-            | Kind::FlatCar
-            | Kind::GondolaCar => return None,
+        match params.kind {
             // No wheels, or tracks, or wheels too small or too many-spoked to turn.
             Kind::Airship | Kind::Saucer | Kind::Dozer | Kind::Cart | Kind::CageWagon => 0,
             Kind::Motorcycle => 2,
             Kind::Truck => 2 * truck_axles,
             Kind::GarbageTruck => 6,
-            Kind::Semi => 8,
+            Kind::Locomotive if !has(Feature::WedgeCab) => 12,
+            Kind::Semi
+            | Kind::Locomotive
+            | Kind::Coach
+            | Kind::BoxCar
+            | Kind::Caboose
+            | Kind::Streetcar
+            | Kind::TankCar
+            | Kind::FlatCar
+            | Kind::GondolaCar => 8,
+            Kind::SteamLocomotive => 18,
             _ => 4,
-        })
+        }
     }
 
     #[test]
     fn every_road_wheel_turns_about_one_axis_inside_a_still_tyre() {
         for case in row_cases() {
-            let Some(wheels) = turning_wheels(&case.params) else {
-                continue;
-            };
+            let wheels = turning_wheels(&case.params);
             // The budget a row placed once gets, not the game shape's own count.
             for &(size, (tris, _)) in row_site(case.label) {
                 let mesh = mesh_for(&case.params, size, budget(tris, 0));
+                // A row longer in x with no explicit front is turned 90° by `body::heading`.
+                let (want_axis, flat_dim) = if size[0] > size[2] && case.params.front.is_none() {
+                    ([0.0, 0.0, -1.0], 2)
+                } else {
+                    ([1.0, 0.0, 0.0], 0)
+                };
                 let mut marks = std::collections::BTreeMap::new();
                 for joint in &mesh.joints {
                     assert_eq!(joint.operand, ROLL_OPERAND, "{}", case.label);
-                    assert_eq!(joint.axis, [1.0, 0.0, 0.0], "{}", case.label);
+                    assert!(
+                        joint
+                            .axis
+                            .iter()
+                            .zip(want_axis)
+                            .all(|(a, b)| (a - b).abs() < 1e-5),
+                        "{}: axis {:?} != {want_axis:?}",
+                        case.label,
+                        joint.axis
+                    );
                     *marks.entry(joint.pivot.map(f32::to_bits)).or_insert(0) +=
                         joint.triangles.len();
                     // A wagon turns its spokes; any other wheel only the flat holes on its
                     // hub, so neither the tyre nor the hub turns.
                     for i in joint.triangles.clone() {
                         let ((corners, _), colour) = (mesh.triangles[i], mesh.corner_colours[i][0]);
-                        let flat = corners.iter().all(|p| (p[0] - corners[0][0]).abs() < 1e-4);
+                        let flat = corners
+                            .iter()
+                            .all(|p| (p[flat_dim] - corners[0][flat_dim]).abs() < 1e-4);
                         assert!(
                             if case.params.kind == Kind::HorseWagon {
                                 colour == swatch::WOOD.0
@@ -1151,7 +1149,13 @@ mod tests {
                 }
             }
         }
-        for kind in [Kind::Sedan, Kind::Truck, Kind::Motorcycle] {
+        for kind in [
+            Kind::Sedan,
+            Kind::Truck,
+            Kind::Motorcycle,
+            Kind::BoxCar,
+            Kind::SteamLocomotive,
+        ] {
             assert!(checked.contains(&kind), "no {kind:?} row checked");
         }
     }
@@ -1184,7 +1188,7 @@ mod tests {
         assert!(!corners_in(&mesh, swatch::BLUE).is_empty());
     }
 
-    /// The box and budget of the row a case of a kind that draws at true size stands for.
+    /// The box and budget of each row a case stands for.
     fn row_site(label: &str) -> &'static [RowSite] {
         match label {
             "police-sedan" => &[([0.6, 0.6, 1.4], (2000, 0))],
@@ -1252,12 +1256,44 @@ mod tests {
             "row-0x4159" => &[([1.01, 0.75, 1.87], (879, 0))],
             "row-0x4161" => &[([0.8, 0.95, 2.82], (1154, 0))],
             "row-0x4171" => &[([0.3, 0.32, 0.76], (1648, 0))],
+            "steam-engine" => &[([0.94, 1.22, 4.14], (2805, 0))],
+            "navy-coach" => &[([0.6, 0.9, 3.1], (2108, 0))],
+            "navy-diesel" => &[([0.8, 1.0, 4.0], (2495, 0))],
+            "slate-box-car" => &[([0.7, 1.35, 4.2], (1028, 0))],
+            "ribbed-box-car" => &[([0.74, 1.02, 3.66], (2024, 0))],
+            "khaki-door-box-car" => &[
+                ([0.7, 1.35, 4.2], (1030, 0)),
+                ([0.74, 1.08, 3.66], (2040, 0)),
+            ],
+            "slate-door-box-car" => &[([0.7, 1.35, 4.2], (2030, 0))],
+            "maroon-caboose-stack" => &[([0.7, 1.67, 4.2], (1084, 0))],
+            "maroon-caboose" => &[([0.7, 1.58, 4.2], (1050, 0))],
+            "yellow-locomotive" => &[([0.71, 0.7, 2.62], (1640, 0))],
+            "red-caboose" => &[([3.4, 1.8, 1.2], (1062, 0))],
+            "tan-coach" => &[([2.79, 1.24, 0.94], (1056, 0))],
+            "grey-coach" => &[([0.74, 1.22, 3.66], (1056, 0))],
+            "olive-box-car" => &[([0.74, 1.22, 3.66], (2028, 0))],
+            "missile-box-car" => &[([1.1, 1.22, 3.66], (2188, 0))],
+            "row-0x4108" => &[([0.7, 1.35, 4.2], (2050, 0))],
+            "row-0x4109" => &[([0.7, 1.35, 4.2], (1026, 0))],
+            "row-0x4124" => &[([4.2, 0.33, 0.7], (2034, 0))],
+            "row-0x4125" => &[([0.76, 0.23, 2.32], (1516, 0))],
+            "row-0x4129" => &[([0.6, 0.7, 1.7], (2074, 0))],
+            "row-0x4135" => &[([1.2, 0.8, 3.0], (2207, 0))],
+            "row-0x413a" => &[([0.8, 1.4, 3.0], (2052, 0))],
+            "row-0x413d" => &[([4.2, 0.95, 0.7], (2046, 0))],
+            "row-0x415a" => &[([0.7, 0.82, 3.11], (2088, 0))],
+            "row-0x415b" => &[([0.88, 0.68, 2.08], (2074, 0))],
+            "row-0x415e" => &[([0.98, 1.34, 2.92], (2600, 0))],
+            "row-0x4167" => &[([0.7, 0.94, 3.45], (2455, 0))],
+            "row-0x4168" => &[([0.74, 1.01, 3.33], (2087, 0))],
+            "row-0x416c" => &[([0.74, 1.26, 3.66], (2028, 0))],
             "garbage-truck" => &[([1.36, 1.72, 2.6], (1973, 0))],
             _ => &[],
         }
     }
 
-    /// Every row case of a kind with wheels, or that draws at true size.
+    /// Every vehicle row case.
     fn row_cases() -> Vec<RecipeCase<'static, Params>> {
         vec![
             recipe_case(
@@ -1582,38 +1618,18 @@ mod tests {
 
     #[test]
     fn vehicle_fills_its_box_within_its_budget() {
-        let cases = row_cases();
-        let (exact, stretch): (Vec<_>, Vec<_>) = cases
-            .into_iter()
-            .partition(|c: &RecipeCase<'_, Params>| sized(c.params.kind));
-        let exact: Vec<_> = exact
+        let cases: Vec<_> = row_cases()
             .into_iter()
             .map(|case| {
                 let sites = row_site(case.label);
+                assert!(!sites.is_empty(), "{}: no row box", case.label);
                 (case, sites)
             })
             .collect();
         check_rows::<Vehicle>(
-            &exact,
+            &cases,
             CheckOpts {
                 fit: FitMode::Exact,
-                closed_solids: false,
-                allow_empty: false,
-            },
-        );
-        check_recipe::<Vehicle>(
-            &stretch,
-            &[
-                (1160, 0),
-                (1910, 0),
-                (1940, 0),
-                (2000, 0),
-                (2481, 0),
-                (2050, 0),
-                (2805, 0),
-            ],
-            CheckOpts {
-                fit: FitMode::Stretch,
                 closed_solids: false,
                 allow_empty: false,
             },
@@ -2704,28 +2720,181 @@ mod tests {
         assert!(!has_smooth_faces(&cab, swatch::GLASS, 1.0));
     }
 
-    /// The counts were taken from the recipe as it stood before `round_roof`.
     #[test]
-    fn plain_rail_cars_are_unchanged() {
-        for (kind, tris) in [(Kind::BoxCar, 812), (Kind::Coach, 1172)] {
+    fn plain_rail_cars_fill_their_box() {
+        for kind in [Kind::BoxCar, Kind::Coach] {
             let size = [1.0, 1.5, 4.0];
             let mesh = mesh_for(
                 &row_params(kind, Paint::Olive, Some(Paint::Tan), Vec::new()),
                 size,
                 2000,
             );
-            assert_eq!(mesh.triangles.len(), tris, "{kind:?}");
-            let mut lo = [f32::INFINITY; 3];
-            let mut hi = [f32::NEG_INFINITY; 3];
-            for p in mesh.triangles.iter().flat_map(|(corners, _)| corners) {
-                for axis in 0..3 {
-                    lo[axis] = lo[axis].min(p[axis]);
-                    hi[axis] = hi[axis].max(p[axis]);
-                }
+            let (lo, hi) = extent(&mesh.triangles);
+            for (got, want) in lo.iter().chain(&hi).zip([-0.5, 0.0, -2.0, 0.5, 1.5, 2.0]) {
+                assert!((got - want).abs() < 1e-3, "{kind:?}: {lo:?} {hi:?}");
             }
-            assert_eq!(lo, [-0.5, 0.0, -2.0], "{kind:?}");
-            assert_eq!(hi, [0.5, 1.5, 2.0], "{kind:?}");
         }
+    }
+
+    /// The least and greatest coordinates of `triangles`.
+    fn extent(triangles: &[([[f32; 3]; 3], u8)]) -> ([f32; 3], [f32; 3]) {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for p in triangles.iter().flat_map(|(corners, _)| corners) {
+            for (axis, &c) in p.iter().enumerate() {
+                lo[axis] = lo[axis].min(c);
+                hi[axis] = hi[axis].max(c);
+            }
+        }
+        (lo, hi)
+    }
+
+    /// Films couple rail cars end to end, and the size rule's free 5% would leave a visible gap.
+    #[test]
+    fn every_rail_row_reaches_both_ends_of_its_box() {
+        let mut rows = 0;
+        for case in row_cases().iter().filter(|c| is_rail(c.params.kind)) {
+            for &(size, (budget, _)) in row_site(case.label) {
+                let mesh = mesh_for(&case.params, size, budget);
+                // A decal stands off its face, so it does not count.
+                let faces = &mesh.triangles[..mesh.triangles.len() - mesh.decals];
+                let (lo, hi) = extent(faces);
+                // A car lies along the longer side of its box.
+                let axis = if size[0] > size[2] { 0 } else { 2 };
+                let half = size[axis] / 2.0;
+                assert!(
+                    (lo[axis] + half).abs() < 1e-3 && (hi[axis] - half).abs() < 1e-3,
+                    "{}: {} to {} in {half}",
+                    case.label,
+                    lo[axis],
+                    hi[axis]
+                );
+                rows += 1;
+            }
+        }
+        assert_eq!(rows, 30);
+    }
+
+    /// The area of the decals of `colour` in `mesh`, in square metres.
+    fn painted_area(mesh: &OpenModelMesh, colour: Colour) -> f32 {
+        let faces = mesh.triangles.len() - mesh.decals;
+        mesh.triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .skip(faces)
+            .filter(|(_, colours)| colours.first() == Some(&colour.0))
+            .map(|(&([a, b, c], _), _)| {
+                let [ux, uy, uz]: [f32; 3] = std::array::from_fn(|k| b[k] - a[k]);
+                let [vx, vy, vz]: [f32; 3] = std::array::from_fn(|k| c[k] - a[k]);
+                let normal = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+                normal.iter().map(|n| n * n).sum::<f32>().sqrt() / 2.0
+            })
+            .sum()
+    }
+
+    /// A mark that reaches too little of its wall is cut away without a word, so each painted
+    /// colour is held to the area of its rings.
+    ///
+    /// The rings are shares of the drawing box `[w, h, l]`, which each row outgrows its own box by.
+    #[test]
+    fn painted_rail_marks_keep_the_area_of_their_rings() {
+        let check =
+            |label: &str, expected: &dyn Fn([f32; 3]) -> Vec<(Colour, f32)>, grown: [f32; 3]| {
+                let case = row_cases()
+                    .into_iter()
+                    .find(|c| c.label == label)
+                    .expect("a row case");
+                let &(size, (budget, _)) = row_site(label).first().expect("a row box");
+                let mesh = mesh_for(&case.params, size, budget);
+                let drawing = std::array::from_fn(|a| size[a] / grown[a]);
+                for (colour, area) in expected(drawing) {
+                    let got = painted_area(&mesh, colour);
+                    assert!(
+                        (got - area).abs() < 0.01 * area,
+                        "{label} {colour:?}: {got} of {area}"
+                    );
+                }
+            };
+        let trim_grey = Paint::Grey.colour();
+        check(
+            "steam-engine",
+            &|[w, h, l]| {
+                // The side panes and their frames lean in with the cab wall.
+                let side = |rise: f32| (rise * 0.3 * h).hypot(rise * 0.04 * w);
+                vec![
+                    (
+                        swatch::GLASS,
+                        4.0 * 0.065 * l * side(0.74) + 2.0 * 0.48 * w * 0.19 * h,
+                    ),
+                    (
+                        trim_grey,
+                        4.0 * 0.085 * l * side(0.84) + 2.0 * 0.52 * w * 0.23 * h,
+                    ),
+                ]
+            },
+            [0.896, 1.0, 1.0],
+        );
+        // The pole's end stands about 14 mm above the box's share of 1, inside the row's height.
+        check(
+            "row-0x415e",
+            &|[w, h, l]| {
+                let h = h - 0.0143;
+                let corner = (0.216 * w).hypot(0.0992 * l);
+                vec![
+                    (
+                        swatch::GLASS,
+                        (10.0 * 0.10 * l * 0.23
+                            + 2.0 * 0.28 * w * 0.25
+                            + 4.0 * 0.6 * corner * 0.25)
+                            * h,
+                    ),
+                    (
+                        Paint::Ochre.colour(),
+                        (2.0 * 0.7936 * l + 2.0 * 0.528 * w + 4.0 * corner) * 0.09 * h,
+                    ),
+                ]
+            },
+            [0.96, 1.0, 1.002],
+        );
+        check(
+            "row-0x4168",
+            &|[_, h, l]| {
+                let star = 0.11 * h;
+                vec![
+                    (
+                        swatch::GLASS,
+                        18.0 * 0.06 * l * 0.22 * h + 4.0 * 0.05 * l * 0.18 * h,
+                    ),
+                    (shade(Paint::Olive.colour(), 0.12), 4.0 * 0.08 * l * 0.5 * h),
+                    // Twenty triangles of the two five-point stars.
+                    (
+                        swatch::RED,
+                        20.0 * 0.5 * star * 0.4 * star * 36f32.to_radians().sin(),
+                    ),
+                ]
+            },
+            [0.8, 0.99, 1.0],
+        );
+        check(
+            "row-0x4167",
+            &|[w, h, l]| {
+                // The screens on the slope, the cab panel and both parts of the side stripe.
+                let screen = 0.26 * w * (0.08 * l).hypot(0.144 * h);
+                vec![
+                    (
+                        Paint::Blue.colour(),
+                        2.0 * (0.14 * l * 0.1 * h
+                            + 0.66 * l * 0.1 * h
+                            + screen
+                            + 0.20 * l * 0.08 * h),
+                    ),
+                    // Ten ten-sided portholes, laid as octagons.
+                    (swatch::GLASS, 10.0 * 3.313 * (0.07 * h).powi(2)),
+                    (swatch::RED, 0.6 * w * 0.06 * h),
+                ]
+            },
+            [0.8, 0.94, 0.98],
+        );
     }
 
     #[test]
@@ -2747,7 +2916,9 @@ mod tests {
                     continue;
                 }
                 // The roof fans, at 0.94 of the height, set the fit.
-                let off = y - (0.90 - 1.8 * (z - 0.80)) / 0.94;
+                // The drawing starts at 0.02 of its own length, and fills the box from there.
+                let drawn = 0.02 + 0.98 * z;
+                let off = y - (0.90 - 1.8 * (drawn - 0.80)) / 0.94;
                 assert!((0.0..0.02).contains(&off), "{off} off the roof at {p:?}");
                 assert!(x.abs() < 0.36, "over the roof's edge at {p:?}");
                 corners += 1;

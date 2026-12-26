@@ -7,8 +7,8 @@ The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) a
 
 ## 1. Where new geometry goes
 
-Any new or changed model shape for an open-model row is a `stunt-gen` recipe, never code in the legacy [`open_model_gen`](../../crates/stunt-core/src/world/open_model_gen/mod.rs) or `open_model_person.rs` ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
-`open_model_gen` keeps only four kinds of change:
+Any new or changed model shape for an open-model row is a `stunt-gen` recipe, never code in [`open_model_gen`](../../crates/stunt-core/src/world/open_model_gen/mod.rs) or `open_model_person.rs` ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
+Those two keep only four kinds of change:
 
 - **Rebinding** a `data/open/props/` row, as data alone, to an existing generator.
 - **A narrow defect fix** that leaves the generator's other users unchanged; check its other rows.
@@ -193,7 +193,7 @@ All of it is added or, when the budget cannot pay, none; a ring that touches no 
 ### Delegate the code
 
 Once each kind's pieces are chosen, write them as a table of solids, box shares and colours, one row per piece in budget order, and hand the code, rows and tests to the `light` model through [opencode](../harness/opencode.md#delegating) ([models](../harness/models.md)).
-When the brief also retires an `open_model_gen` generator, list every touched crate's `cargo clippy -p <crate> --all-targets` in its checks: in #2802 a delegate ran the listed ones and left a `stunt-core` lint ([models](../harness/models.md#notes)).
+When the brief also touches another crate, list every touched crate's `cargo clippy -p <crate> --all-targets` in its checks: in #2802 a delegate ran the listed ones and left a `stunt-core` lint ([models](../harness/models.md#notes)).
 The table, the pictures, the grade and the review stay with the lead.
 
 ## 6. Reuse parts, add shared ones
@@ -209,9 +209,9 @@ Bend a tube along a curve with `Solid::sweep` (note its limits), not loose beams
 ## 7. Bind the rows
 
 `stunt-gen` is first in `PackOrder::DEFAULT` (then `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins.
-In the same PR, drop `generator` and `yaw` from its `data/open/props/` row, unless a kenney `split` row needs them.
+In the same PR, drop `generator` and `yaw` from its `data/open/props/` row.
 A pull request that ports or redraws a near shape binds its far versions too, in every chain below it.
-A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed (a legacy far row, the `generator` and, where the sheet needs it, the `yaw`).
+A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed.
 `tests/test_far_shapes.py` fails until [`far-twins/`](../../data/open/rules/far-twins/README.md) lists exactly the ids that do not match, so remove the lines you fix; the failure names the family file each id belongs in.
 The per-pack counts are derived, not pinned (#2781): `cargo test -p stunt-scene --lib print_default_order_pack_counts -- --ignored --nocapture` prints them for the PR body.
 A `data/open/props/` row with a `generator`, or with no recipe row, must sit in the file `group_of` ([`open_props.py`](../../python/stunt_reel/open_props.py)) names; `tests/test_open_props.py` checks it.
@@ -253,7 +253,7 @@ Attach as PNGs in the project thread, and link or embed the prop sheet in the PR
 - `mise run open-model-stills`, each film's game render beside ours;
 - game-versus-ours film frames, same frame, for films that show the shape (`mise run open-compare`).
 
-## 10. Pass the budget gate, then delete the legacy family
+## 10. Pass the budget gate
 
 `--wasm` needs `mise run wasm-player` first.
 A deliberate growth past the gate is waived in the PR body, which the gate reads with `--body-file`.
@@ -264,18 +264,6 @@ mise run open-model-budget -- --wasm --baseline build/open-model-budget/main.jso
 ```
 
 Report load and bytes in the PR body; [budget](../open-models/budget.md) says what gates.
-
-Delete a legacy generator only in the family-sized PR that replaces its last consumer, after this checklist for the affected ids and pack orders:
-
-- [ ] Author the replacement `[[recipe]]` rows in `data/open/packs/stunt-gen/<recipe>.toml` in final box orientation (`yaw` 0 or 2), never relying on odd legacy `yaw` values.
-- [ ] Verify `dress` and `split` behaviour both when `stunt-gen` wins and when `generated` wins, including scene shapes that stand on a mesh face.
-- [ ] Verify the default order, `stunt-gen` alone, `generated` alone and every affected alternate order (`kenney` before `generated` where `split` rows are involved).
-- [ ] Run the pack gates (`stunt_gen_gates`, `stunt_gen_overlaps`, `axis_gates`), the open-model shape tests and the affected `data/open/props/*.toml`, `data/open/rules/*.toml` and `data/open/rules/far-twins/*.toml` checks.
-- [ ] Check odd `yaw` rows and orientation-sensitive props against the replacement rows in final orientation.
-- [ ] Remove the dispatcher entry, the name from `GENERATORS` and the other generator-name tables (`LETTER_NAMES`), its `square-meshes.toml` line and any tie-gate allowlist row in the same PR; leave no dead entry.
-- [ ] Generate the prop sheet, the open-model stills and film frames, and record the per-row blind grades and waivers.
-- [ ] Run the budget gate above.
-- [ ] Delete the family only when the replacement rows cover every affected id.
 
 ## 11. What a plan must contain
 
@@ -296,7 +284,6 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 - **Parts reused:** <existing parts>. **Parts added:** <new `src/parts/` items and which recipe also uses them, or none>; added by this PR or by issue #<n>.
 - **Tests:** `testing::check_recipe` with one `RecipeCase` per row, plus focused tests for what is unique to the family.
 - **Binding:** <pack order effect; `data/open/props/` rows touched and their `group_of` file; `generator` dropped; per-pack counts from `print_default_order_pack_counts` in the PR body>.
-- **Legacy retired:** <generator names, dispatcher entries, tie lines and `GENERATORS` entries removed, with the checklist of § 10 run, or none>.
 - **Grade:** final round fresh Opus `sheet-grader` over every changed id; earlier rounds <Haiku xhigh | dsh | none>.
 - **Evidence:** prop sheet, `open-model-stills` and game-vs-ours film frames attached as PNGs.
 - **Budget:** `mise run wasm-player` first; `mise run open-model-budget -- --wasm --baseline build/open-model-budget/main.json --gate`.

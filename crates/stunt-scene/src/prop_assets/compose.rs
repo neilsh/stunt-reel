@@ -2,7 +2,7 @@ use super::glb::Paint;
 use super::rows::{CompositePlacement, CompositeRow};
 use crate::LoadError;
 use std::collections::HashMap;
-use stunt_core::world::{OpenModelMesh, PropOpenModel, building_masses};
+use stunt_core::world::OpenModelMesh;
 
 /// `composite`'s placements, each of `load`'s mesh fitted into its box and merged into one mesh.
 /// Jointed inputs are rejected before fitting can strip their joints, and inputs with decals
@@ -43,138 +43,6 @@ fn reject_unmergeable(mesh: &OpenModelMesh) -> Result<(), LoadError> {
     Err(LoadError::message(format!(
         "cannot merge a {lost} into a compound model"
     )))
-}
-
-/// The shortest piece of a generator mesh that counts as a building mass, in metres.
-pub(super) const MIN_MASS_HEIGHT: f32 = 1.0;
-
-/// How much worse than the best fit a model may fit a mass and still be picked, as a ratio.
-const NEAR_BEST: f32 = 1.15;
-
-/// The box from `lo` to `hi`'s size on each axis.
-pub(super) fn extent([lx, ly, lz]: [f32; 3], [hx, hy, hz]: [f32; 3]) -> [f32; 3] {
-    [hx - lx, hy - ly, hz - lz]
-}
-
-/// `model`'s bounding box size on each axis, each at least a micrometre so a ratio of it stays finite.
-fn model_extent(model: &OpenModelMesh) -> [f32; 3] {
-    let mut lo = [f32::INFINITY; 3];
-    let mut hi = [f32::NEG_INFINITY; 3];
-    for corner in model.triangles.iter().flat_map(|(t, _)| t.iter()) {
-        for ((l, h), v) in lo.iter_mut().zip(hi.iter_mut()).zip(corner) {
-            *l = l.min(*v);
-            *h = h.max(*v);
-        }
-    }
-    extent(lo, hi).map(|d| d.max(1e-6))
-}
-
-/// How far a model of extent `own` ([`model_extent`]) is in proportion from a box of `size`: its
-/// largest over its smallest stretch, horizontal sides compared longest to longest.
-fn stretch_ratio(own: [f32; 3], size: [f32; 3]) -> f32 {
-    let sorted = |[x, y, z]: [f32; 3]| [x.max(z), y, x.min(z)];
-    let ([ox, oy, oz], [sx, sy, sz]) = (sorted(own), sorted(size));
-    let stretch = [sx / ox, sy / oy, sz / oz];
-    stretch.iter().copied().fold(0.0f32, f32::max)
-        / stretch.iter().copied().fold(f32::INFINITY, f32::min)
-}
-
-/// `p`'s `generator` mesh with each building mass ([`building_masses`]) cut into lots
-/// ([`lot_grid`]), each drawn as one of `models`: the best fit, or one within [`NEAR_BEST`] of it
-/// picked by the prop id and the lot's place. The ground and other pieces stay. The result is
-/// `p`'s own mesh ([`OpenModelMesh::settled`]), so it draws unstretched.
-pub(super) fn compose_masses(
-    p: &PropOpenModel,
-    generator: &OpenModelMesh,
-    models: &[OpenModelMesh],
-    max_lots: u8,
-    snap: &[(u8, u8, u8); 256],
-) -> Result<OpenModelMesh, LoadError> {
-    reject_unmergeable(generator)?;
-    for model in models {
-        reject_unmergeable(model)?;
-    }
-    let ground = generator.fitted(p.min, p.max);
-    let split = building_masses(&ground, MIN_MASS_HEIGHT);
-    let mut parts: Vec<(OpenModelMesh, Vec<usize>)> = vec![(ground, split.keep)];
-    // Each model's extent once: the lot search below compares every model with every lot size.
-    let extents: Vec<[f32; 3]> = models.iter().map(model_extent).collect();
-    let best_fit = |size: [f32; 3]| {
-        extents
-            .iter()
-            .map(|&own| stretch_ratio(own, size))
-            .fold(f32::INFINITY, f32::min)
-    };
-    let mut cell_index = 0usize;
-    for (lo, hi) in &split.masses {
-        let [nx, nz] = lot_grid(*lo, *hi, max_lots, best_fit);
-        let step = [
-            (hi[0] - lo[0]) / f32::from(nx),
-            (hi[2] - lo[2]) / f32::from(nz),
-        ];
-        for i in 0..nx {
-            for j in 0..nz {
-                let cell_lo = [
-                    step[0].mul_add(f32::from(i), lo[0]),
-                    lo[1],
-                    step[1].mul_add(f32::from(j), lo[2]),
-                ];
-                let cell_hi = [cell_lo[0] + step[0], hi[1], cell_lo[2] + step[1]];
-                let size = [step[0], hi[1] - lo[1], step[1]];
-                let ratios: Vec<f32> = extents
-                    .iter()
-                    .map(|&own| stretch_ratio(own, size))
-                    .collect();
-                let best = ratios.iter().copied().fold(f32::INFINITY, f32::min);
-                let near: Vec<usize> = (0..models.len())
-                    .filter(|&m| ratios.get(m).is_some_and(|&r| r <= best * NEAR_BEST))
-                    .collect();
-                let pick = usize::from(p.id)
-                    .wrapping_mul(31)
-                    .wrapping_add(cell_index)
-                    .checked_rem(near.len())
-                    .unwrap_or(0);
-                cell_index = cell_index.wrapping_add(1);
-                let Some(model) = near.get(pick).and_then(|&m| models.get(m)) else {
-                    continue;
-                };
-                let placed = model.fitted(cell_lo, cell_hi);
-                let all = (0..placed.triangles.len()).collect();
-                parts.push((placed, all));
-            }
-        }
-    }
-    Ok(merge(&parts, snap)?.settled(p.min, p.max))
-}
-
-/// Most lots a mass is cut into along `x` and along `z`, unless its row sets `lots`.
-pub(super) const MAX_LOTS: u8 = 4;
-
-/// How much worse a fit may be per extra lot and still be chosen over fewer, larger lots.
-const LOT_COST: f32 = 0.04;
-
-/// How many lots, at most `max_lots`, along `x` and `z` the mass from `lo` to `hi` is cut into, so
-/// that each takes a model whose proportions fit (`best_fit`, a lot's best stretch ratio), more
-/// lots costing a little.
-fn lot_grid(
-    lo: [f32; 3],
-    hi: [f32; 3],
-    max_lots: u8,
-    best_fit: impl Fn([f32; 3]) -> f32,
-) -> [u8; 2] {
-    let [width, height, depth] = extent(lo, hi);
-    let mut choice = ([1, 1], f32::INFINITY);
-    for nx in 1..=max_lots.max(1) {
-        for nz in 1..=max_lots.max(1) {
-            let lots = f32::from(nx) * f32::from(nz);
-            let fit = best_fit([width / f32::from(nx), height, depth / f32::from(nz)]);
-            let score = fit * LOT_COST.mul_add(lots - 1.0, 1.0);
-            if score < choice.1 {
-                choice = ([nx, nz], score);
-            }
-        }
-    }
-    choice.0
 }
 
 /// The listed triangles of each mesh in `parts` as one mesh with their materials; corner colours and normals are kept
@@ -282,7 +150,7 @@ pub(super) fn pave_kerbs(mut mesh: OpenModelMesh) -> OpenModelMesh {
 mod tests {
     use super::*;
     use crate::prop_assets::tests::{
-        MAX_STRETCH, committed_packs, load_glb_path, mesh_extent, recipe_prop,
+        MAX_STRETCH, committed_packs, extent, load_glb_path, mesh_extent,
     };
     use stunt_core::contracts::{EmissiveMaterial, MODE_13H_PALETTE};
 
@@ -383,23 +251,6 @@ mod tests {
         )
         .expect_err("exact placement rejected");
         assert!(err.to_string().contains("keeps its own size"), "{err}");
-    }
-
-    /// A generator that keeps its own size inside its box still does once composed.
-    #[test]
-    fn a_partial_exact_generator_is_not_stretched_to_its_box() {
-        let prop = recipe_prop([10.0, 2.0, -4.0], [18.0, 6.0, 4.0], false);
-        let generator = OpenModelMesh {
-            triangles: vec![([[-1.0, 0.0, -2.0], [3.0, 0.0, -2.0], [-1.0, 0.5, 2.0]], 7)],
-            exact_bounds: true,
-            ..OpenModelMesh::default()
-        };
-        let mesh = compose_masses(&prop, &generator, &[], 1, &MODE_13H_PALETTE).expect("composes");
-        let drawn = mesh.fitted(prop.min, prop.max);
-        assert_eq!(
-            drawn.triangles,
-            generator.fitted(prop.min, prop.max).triangles
-        );
     }
 
     /// A placement is fitted to its own box, so it must not be distorted past the guard inside it.
@@ -535,43 +386,6 @@ mod tests {
             &MODE_13H_PALETTE,
         )
         .expect_err("jointed placement rejected");
-        assert!(err.to_string().contains("jointed"), "{err}");
-    }
-
-    /// A jointed replacement model or generator is rejected before composition fits it and
-    /// clears its joints.
-    #[test]
-    fn compose_masses_rejects_jointed_inputs_before_fitting() {
-        let prop = recipe_prop([0.0; 3], [2.0, 2.0, 2.0], false);
-        let generator = OpenModelMesh {
-            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 2.0, 0.0]], 1)],
-            keep_orientation: true,
-            ..OpenModelMesh::default()
-        };
-        let model = OpenModelMesh {
-            triangles: vec![([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 2)],
-            ..OpenModelMesh::default()
-        };
-        let jointed = |mut mesh: OpenModelMesh| {
-            mesh.joints = vec![stunt_core::world::MeshJoint {
-                triangles: 0..1,
-                pivot: [0.0; 3],
-                axis: [0.0, 1.0, 0.0],
-                operand: 0x10,
-            }];
-            mesh
-        };
-        let err = compose_masses(
-            &prop,
-            &jointed(generator.clone()),
-            std::slice::from_ref(&model),
-            1,
-            &MODE_13H_PALETTE,
-        )
-        .expect_err("jointed generator rejected");
-        assert!(err.to_string().contains("jointed"), "{err}");
-        let err = compose_masses(&prop, &generator, &[jointed(model)], 1, &MODE_13H_PALETTE)
-            .expect_err("jointed replacement rejected");
         assert!(err.to_string().contains("jointed"), "{err}");
     }
 }

@@ -4,7 +4,7 @@ Usage::
 
     mise run island-mosaic -- OUT NAME X0 X1 Z0 Z1 HEIGHT [STEP_X STEP_Z]
         [WIDTH HEIGHT_PX] [game|ours ...] [--look modern|diagnostic] [--packs P,..]
-        [--game DIR] [--sidata DIR] [--no-build]
+        [--game DIR] [--player PLAYONE.EXE | --sidata DIR] [--no-build]
 
 OUT/NAME.flm holds one straight-down slice per tile;
 OUT/NAME_<variant>/tick_NNNNN.png holds the frames and OUT/NAME_<variant>.png the mosaic.
@@ -33,15 +33,15 @@ import os
 import sys
 from pathlib import Path
 
-from stunt_reel import dataroot, island_mosaic, parity_pipeline
+from stunt_reel import dataroot, island_mosaic, parity_pipeline, public_assets
 from stunt_reel.images import load_rgb
 from stunt_reel.link import binary_locked, binary_path
 
-#: FreeFlight's SIDATA under the corpus.
-SIDATA = Path("siarchive/Developer/FreeFlight/SIDATA")
 #: Default game tree names under the data root's builds directory.
 PATCH3 = "patch3"
 PATCHED = "patched"
+#: What a missing playone-dist kit needs fetched.
+KIT_FETCH = "mise run public-assets -- fetch"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -66,8 +66,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--packs", default=None, help="PACK[,PACK]: ours variant's pack order")
     parser.add_argument("--game", type=Path, default=None, help="game tree for the game variant")
-    parser.add_argument(
-        "--sidata", type=Path, default=None, help="SIDATA directory for the game variant"
+    island = parser.add_mutually_exclusive_group()
+    island.add_argument(
+        "--player",
+        type=Path,
+        default=None,
+        help="PLAYONE.EXE for the game variant (default: the playone-dist kit's)",
+    )
+    island.add_argument(
+        "--sidata",
+        type=Path,
+        default=None,
+        help="SIDATA directory for the game variant, instead of the default --player",
     )
     parser.add_argument("--no-build", action="store_true", help="reuse the release binary")
     return parser.parse_args(argv)
@@ -84,6 +94,7 @@ def render_argv(
     variant: str,
     *,
     game_dir: Path | None = None,
+    player: Path | None = None,
     sidata_dir: Path | None = None,
     packs: str | None = None,
 ) -> list[str]:
@@ -107,9 +118,15 @@ def render_argv(
         "--software-only",
     ]
     if variant == "game":
-        if game_dir is None or sidata_dir is None:
-            raise ValueError("the game variant needs --game and --sidata")
-        argv += ["--game", str(game_dir), "--sidata", str(sidata_dir)]
+        if game_dir is None or (player is None) == (sidata_dir is None):
+            raise ValueError(
+                "the game variant needs --game and either --player or --sidata, not both"
+            )
+        argv += ["--game", str(game_dir)]
+        if player is not None:
+            argv += ["--player", str(player)]
+        elif sidata_dir is not None:
+            argv += ["--sidata", str(sidata_dir)]
     elif variant == "ours":
         argv += ["--force-open-models"]
         if packs is not None:
@@ -124,6 +141,11 @@ def default_game_dir() -> Path:
     root = dataroot.data_root()
     patch3 = root / "builds" / PATCH3
     return patch3 if patch3.is_dir() else root / "builds" / PATCHED
+
+
+def default_player() -> Path:
+    """The data root's ``playone-dist/PLAYONE.EXE``."""
+    return dataroot.data_root() / public_assets.INTO / "PLAYONE.EXE"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -143,16 +165,28 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     game_dir: Path | None = None
+    player: Path | None = None
     sidata_dir: Path | None = None
     if "game" in tail.variants:
         game_dir = args.game if args.game is not None else default_game_dir()
-        sidata_dir = args.sidata if args.sidata is not None else dataroot.corpus_root() / SIDATA
         if not game_dir.is_dir():
             print(f"island_mosaic: missing game directory {game_dir}", file=sys.stderr)
             return 1
-        if not sidata_dir.is_dir():
-            print(f"island_mosaic: missing sidata directory {sidata_dir}", file=sys.stderr)
-            return 1
+        if args.sidata is not None:
+            sidata_dir = args.sidata
+            if not sidata_dir.is_dir():
+                print(f"island_mosaic: missing sidata directory {sidata_dir}", file=sys.stderr)
+                return 1
+        else:
+            # Match ours's PLAYONE.EXE island and anchors: FreeFlight's ANCHORPT.DAT marks
+            # anchors 51, 68 and 71 as sentinels, dropping leaf 0x060E (#3656).
+            player = args.player if args.player is not None else default_player()
+            if not player.is_file():
+                print(
+                    f"island_mosaic: missing player executable {player}; {KIT_FETCH}",
+                    file=sys.stderr,
+                )
+                return 1
 
     if not args.no_build:
         if binary_locked(binary_path()):
@@ -187,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
             frame_dir,
             variant,
             game_dir=game_dir,
+            player=player,
             sidata_dir=sidata_dir,
             packs=args.packs,
         )
