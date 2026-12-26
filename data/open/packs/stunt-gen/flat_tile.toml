@@ -113,10 +113,10 @@ yaw = 0
 params = { kind = "bands", base = "field", bands = ["sea@90-168"], jag = 73 }
 
 [[recipe]]
-id = 0x02AA                    # grass field with a sand-rimmed pond and asphalt track (#2354)
+id = 0x02AA                    # grass spit round a harbour basin (#3638)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "pond_field" }
+params = { kind = "scene", scene = "harbour_spit" }
 
 [[recipe]]
 id = 0x02AB
