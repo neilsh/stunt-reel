@@ -985,7 +985,7 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             add_painted_round(m, budget, body, colours);
         }
     }
-    // 2. The tube's mouth, the finless or staged tip, the fat missile's cone, or a blunt cap.
+    // 2. The tube's mouth, the finless or staged tip, or a blunt cap.
     if tube {
         if let Some(mouth) = loft(&[[0.955, casing], [0.96, casing]], Caps::Both, 12) {
             add(m, budget, mouth, swatch::BLACK);
@@ -1084,10 +1084,8 @@ fn grid_fins(
     }
 }
 
-/// The satellite: a slim eight-sided drum about half the box width, two big flat solar wings
-/// on short booms reaching the box sides along x, a small red cone narrower than the drum on
-/// top, a thruster bell underneath, a dish on the front pointing +z reaching the box front,
-/// and a whip antenna at the back reaching the box back.
+/// The satellite: a drum with a solar wing on each side, a `trim` cone on top and a thruster
+/// bell below; its dish faces +z.
 pub(super) fn satellite(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
     let [cx, _, cz] = b.point_at([0.5, 0.0, 0.5]);
