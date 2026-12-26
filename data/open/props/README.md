@@ -144,7 +144,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 | Key | Default | Meaning |
 |---|---|---|
 | `id` | required | The shape id, as `0x` and four hex digits. |
-| `min`, `max` | the shape's `shapes.csv` box, raised by its `lift`, a zero-thickness axis widened by 0.05 m each side | The box, in [I1] metres; both or neither, set only to override `shapes.csv`. |
+| `min`, `max` | the shape's `shapes.csv` box, raised by its `lift`, a zero-thickness axis widened by 0.05 m each side | The box, in [I1] metres; both or neither, set only to override `shapes.csv`. A row for a shape with no `shapes.csv` box must set them. |
 | `class` | `"other"` | `plane`, `car`, `train`, `boat`, `building`, `ramp`, `person`, `tile` or `other`: the fallback colour of its box, flat quad or sprite. |
 | `solid`, `pass_through`, `flat`, `sprite` | `false` | The collision and drawing flags. |
 | `generator` | none | A named procedural mesh from stunt-core's `open_model_gen` (issue #1863). |

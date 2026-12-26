@@ -366,7 +366,7 @@ pub enum Gear {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlaneSpec {
-    /// The real aircraft the row was modelled on, for people; empty for a preset or a toy row.
+    /// The real aircraft the row was modelled on, for people; empty for a toy row.
     /// It changes no geometry.
     #[serde(default)]
     pub aircraft: String,

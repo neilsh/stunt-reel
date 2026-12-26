@@ -16,8 +16,9 @@ const FOUR_STATIONS: [f32; 4] = [0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0];
 /// Pieces each curved end of the fuselage is cut into.
 const END_PIECES: u8 = 3;
 
-/// Today's six rings with the tail and nose ends rounded: each end is a quadratic through its
-/// three stations, so it keeps their places and sizes, and never grows past the widest of them.
+/// The six rings of [`fuselage_rings`] with the tail and nose ends rounded: each end is a
+/// quadratic through its three stations, so it keeps their places and sizes, and never grows
+/// past the widest of them.
 #[must_use]
 pub(super) fn rings(f: &Fuselage) -> Vec<Ring> {
     let base = fuselage_rings(f);
