@@ -16,7 +16,7 @@ This spec retires the public, pack-schema and out-of-crate uses of `part` / `par
 | 2 | **Reusable sub-builders** (`Box3`/`FaceFrame`/`Colour` -> `Model`, `RoofModel`, `Vec<Patch>`, or `Vec<FaceFrame>`) | [`crates/stunt-gen/src/parts/mod.rs`](../../../crates/stunt-gen/src/parts/mod.rs) (`bands`, `curved_band`, `front`, `ramp`, `roof`, `sawtooth`, `stilts`, `symbol`, `text`, `tiers`, `wall`; zero imports outside `crates/stunt-gen/`) | Yes — keep `parts` exclusively here |
 | 3 | **Placed shaded `Solid` inside `Model`** | Private `struct Part { solid, rgb, look }`, `Model::parts: Vec<Part>`, and `JointSpan::part_range` in [`model.rs`](../../../crates/stunt-gen/src/model.rs) | Yes — rename to `ShadedSolid` / `solids` / `solid_range` |
 | 4 | **Composable sub-`Model` argument** | `Model::{try_add, place, place_each, add_joint}` taking `part: Self` / `&Self` in [`model.rs`](../../../crates/stunt-gen/src/model.rs) (while `Model::push` takes `other: Self`) | Yes — rename the four arguments to `child`; `push` keeps `other` as the raw merge |
-| 5 | **Articulated moving triangle range on `OpenModelMesh`** | [`OpenModelMesh::parts: Vec<MeshPart>`](../../../crates/stunt-core/src/world/open_model.rs) (`{ triangles, pivot, axis, operand }`), where static props have `mesh.parts.is_empty()` ([`reject_jointed`](../../../crates/stunt-scene/src/prop_assets/mod.rs)) | Yes — rename to `MeshJoint` / `joints` |
+| 5 | **Articulated moving triangle range on `OpenModelMesh`** | [`OpenModelMesh::parts: Vec<MeshPart>`](../../../crates/stunt-core/src/world/open_model/fit.rs) (`{ triangles, pivot, axis, operand }`), where static props have `mesh.parts.is_empty()` ([`reject_jointed`](../../../crates/stunt-scene/src/prop_assets/mod.rs)) | Yes — rename to `MeshJoint` / `joints` |
 | 6 | **Out-of-crate uses** | `CompositeRow::parts: Vec<CompositePart>` in [`prop_assets.rs`](../../../crates/stunt-scene/src/prop_assets/mod.rs) (`picks.toml`/`kenney.toml`); `PlaneGeometry::parts()` and `PlaneMesh::parts` in [`stunt-plane-wasm`](../../../crates/stunt-plane-wasm/src/lib.rs) and the [plane toy](../../../site/src/toys/plane/main.ts); `PackCredit.parts: list[Part]` in [`open_assets.py`](../../../python/stunt_reel/open_assets.py) and the [credits page](../../../site/src/pages/player/credits.astro) | Yes — rename to `CompositePlacement` / `placements`, `joints()`, and `CreditEntry` / `entries` |
 
 ### `template` roles and TOML stutter
@@ -114,8 +114,8 @@ Deliberately not borrowed: 3D CSG/boolean and mesh-edit verbs, implicit fields/`
 
 | File | Current symbol / path / text | Target symbol / path / text |
 |---|---|---|
-| [`open_model.rs`](../../../crates/stunt-core/src/world/open_model.rs) | `pub parts: Vec<MeshPart>` on `OpenModelMesh` | `pub joints: Vec<MeshJoint>` |
-| [`open_model.rs`](../../../crates/stunt-core/src/world/open_model.rs) | `pub struct MeshPart` and doc/test references to `parts` | `pub struct MeshJoint` and updated doc/test references (`mesh.joints`, `fitted.joints`, `JointTurn`) |
+| [`open_model.rs`](../../../crates/stunt-core/src/world/open_model/fit.rs) | `pub parts: Vec<MeshPart>` on `OpenModelMesh` | `pub joints: Vec<MeshJoint>` |
+| [`open_model.rs`](../../../crates/stunt-core/src/world/open_model/fit.rs) | `pub struct MeshPart` and doc/test references to `parts` | `pub struct MeshJoint` and updated doc/test references (`mesh.joints`, `fitted.joints`, `JointTurn`) |
 | [`world/mod.rs`](../../../crates/stunt-core/src/world/mod.rs) | `pub use open_model::{..., MeshPart, ...}` | `pub use open_model::{..., MeshJoint, ...}` |
 | [`open_model_gen/mod.rs`](../../../crates/stunt-core/src/world/open_model_gen/mod.rs) | `data/open/packs/parts.toml`, `` `parts` `` pack order note, `use super::open_model::{MeshPart, ...}`, `mesh.parts.push(MeshPart { ... })` | `data/open/packs/stunt-gen.toml`, `` `stunt-gen` `` pack order note, `use super::open_model::{MeshJoint, ...}`, `mesh.joints.push(MeshJoint { ... })` |
 
