@@ -36,6 +36,13 @@ A thread that drives a session on the owner's device (a Remote Control session) 
 A detached run, one started in the background on the device, is left alone, since a silent status check does not show that it stopped.
 Estimate a long device run's time and cost from its run ledger, not from one sample.
 
+## Waiting on a machine
+
+A background run stops soon after its thread's turn ends, and a cloud container can restart under it.
+A thread therefore stays in its turn while an opencode run is going, and resumes a run that died with `-s <sessionID>` ([opencode headless](opencode.md#running-a-turn)).
+Before any wait on a run, CI or the owner's laptop, a thread also schedules a self-check 30 minutes out (`send_later`), and schedules the next one at each check until the wait ends (Neil, 2026-12-25).
+This backs up PR events, since one CI-finished notice never arrived.
+
 ## Models
 
 The [routing policy](../harness.md#policy-any-agent) applies, with these project defaults:
@@ -48,11 +55,13 @@ The [routing policy](../harness.md#policy-any-agent) applies, with these project
 
 * The thread that opens a PR reviews it, fixes the findings, and merges it once CI is green and the review is clean, without waiting for the owner.
 * Auto-merge is armed only after the reviewer's clean verdict; a docs-only PR merges as soon as CI is green.
+* Which ADR edits wait for the owner is in step 5 of [`pr-and-filing.md`](../../.agents/skills/running-unattended/pr-and-filing.md).
 * After its last merge a thread resolves itself, and sends the coordinator one message naming the next ready-for-agent issue in priority order (step 6 of [`pr-and-filing.md`](../../.agents/skills/running-unattended/pr-and-filing.md)).
 
 ## Talking with the owner
 
 * Questions pending across threads, and plan-review issues, go out as one daily digest from the coordinator ([plan-review-clearance](../agents/plan-review-clearance.md#daily-digest)), each with a recommended answer.
+* A PR that needs the owner's approval of what it looks like gets at most one final card before it merges, after any sample card, and that card lists the visible changes and every grader or critique doubt first (Neil, 2026-12-25).
 * Render images are attached as PNGs in the thread, so the owner can annotate them, not only linked on GitHub.
 * A choice between visual options comes with a short animation of each option and of the original.
 * Before asking the owner to choose between looks, a fresh `Opus` subagent critiques what the owner will see, and the thread fixes what it finds, or says why not, before posting the question.
