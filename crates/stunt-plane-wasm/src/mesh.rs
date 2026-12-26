@@ -66,7 +66,8 @@ fn lift_decals(ir: &mut SodModelIr, min: [f32; 3], max: [f32; 3]) {
 /// Parses one plane row from JSON or TOML.
 ///
 /// JSON input is a `PlaneSpec` object. TOML input is either a bare row or a file holding exactly
-/// one `[[plane]]` entry; in both forms `id` and `aircraft` are ignored.
+/// one `[[recipe]]` entry (its `params` are the spec); a legacy one-entry `[[plane]]` file still
+/// parses. In the wrapped forms `id` is ignored.
 ///
 /// # Errors
 /// Returns an error when the text is not a JSON or TOML row, or when the row has a field
@@ -79,31 +80,33 @@ pub fn parse_row(row: &str) -> Result<PlaneSpec, String> {
             .as_object_mut()
             .ok_or("a plane row must be a JSON object")?;
         object.remove("id");
-        object.remove("aircraft");
         return serde_json::from_value(value).map_err(|e| e.to_string());
     }
     let mut table: toml::Table = toml::from_str(text).map_err(|e| e.to_string())?;
-    if let Some(plane) = table.remove("plane") {
-        let mut rows = plane
-            .as_array()
-            .cloned()
-            .ok_or("`plane` must be an array of tables")?;
-        if rows.len() != 1 {
-            return Err(format!(
-                "expected exactly one [[plane]] entry, found {}",
-                rows.len()
-            ));
+    for key in ["recipe", "plane"] {
+        if let Some(entries) = table.remove(key) {
+            let mut rows = entries
+                .as_array()
+                .cloned()
+                .ok_or("the row entry must be an array of tables")?;
+            if rows.len() != 1 {
+                return Err(format!("expected exactly one entry, found {}", rows.len()));
+            }
+            let Some(row) = rows.pop() else {
+                return Err("expected exactly one entry, found none".to_owned());
+            };
+            let mut entry = row
+                .as_table()
+                .cloned()
+                .ok_or("each entry must be a table")?;
+            table = entry
+                .remove("params")
+                .and_then(|v| v.as_table().cloned())
+                .unwrap_or(entry);
+            break;
         }
-        let Some(row) = rows.pop() else {
-            return Err("expected exactly one [[plane]] entry, found none".to_owned());
-        };
-        table = row
-            .as_table()
-            .cloned()
-            .ok_or("each [[plane]] entry must be a table")?;
     }
     table.remove("id");
-    table.remove("aircraft");
     table
         .try_into::<PlaneSpec>()
         .map_err(|e: toml::de::Error| e.to_string())

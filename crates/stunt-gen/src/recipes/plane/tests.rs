@@ -1,4 +1,4 @@
-//! The plane recipe's tests: every committed `planes.toml` row at its real box and
+//! The plane recipe's tests: every committed plane recipe row at its real box and
 //! `(tris, placed)` budget, the shared harness over rows holding every part and mark,
 //! joints against today's builder, and marks against the faces they paint.
 
@@ -36,20 +36,20 @@ impl Row {
     }
 }
 
-/// A `planes.toml` row before its id and aircraft name are taken off.
+/// A plane recipe row: its `params` are the spec, aircraft name included.
 #[derive(serde::Deserialize)]
 struct PlaneRow {
     id: u32,
-    #[serde(default)]
-    aircraft: Option<String>,
-    #[serde(flatten)]
+    #[serde(default, rename = "recipe")]
+    _recipe: Option<String>,
+    #[serde(rename = "params")]
     spec: PlaneSpec,
 }
 
-/// The `planes.toml` file.
+/// The plane recipe file.
 #[derive(serde::Deserialize)]
 struct PlanesFile {
-    plane: Vec<PlaneRow>,
+    recipe: Vec<PlaneRow>,
 }
 
 /// A `props/planes.toml` row's box.
@@ -142,11 +142,11 @@ fn shape_budgets() -> HashMap<u32, (u32, u32)> {
     budgets
 }
 
-/// All 52 rows of `planes.toml` with their props boxes and shape budgets.
+/// All 52 rows of the plane recipe file with their props boxes and shape budgets.
 fn rows() -> Vec<Row> {
-    const PLANES: &str = include_str!("../../../../../data/open/planes.toml");
+    const PLANES: &str = include_str!("../../../../../data/open/packs/stunt-gen/plane.toml");
     const PROPS: &str = include_str!("../../../../../data/open/props/planes.toml");
-    let file: PlanesFile = toml::from_str(PLANES).expect("planes.toml reads");
+    let file: PlanesFile = toml::from_str(PLANES).expect("plane.toml reads");
     let props: PropsFile = toml::from_str(PROPS).expect("props/planes.toml reads");
     let boxes: HashMap<u32, ([f32; 3], [f32; 3])> = props
         .prop
@@ -154,12 +154,12 @@ fn rows() -> Vec<Row> {
         .map(|p| (p.id, (p.min, p.max)))
         .collect();
     let budgets = shape_budgets();
-    assert_eq!(file.plane.len(), 52, "planes.toml row count");
-    file.plane
+    assert_eq!(file.recipe.len(), 52, "plane.toml row count");
+    file.recipe
         .into_iter()
         .map(|row| {
             assert!(
-                row.aircraft.as_deref().is_some_and(|a| !a.is_empty()),
+                !row.spec.aircraft.is_empty(),
                 "row {:#06X} names no aircraft",
                 row.id
             );
@@ -980,4 +980,50 @@ fn cabane_struts_span_from_the_fuselage_to_the_upper_wing_on_0x7f37() {
         "0x7F37: no cabane strut spans from the fuselage to the upper wing \
          on a side and chord half: {found:?}"
     );
+}
+
+#[test]
+fn no_cabane_strut_intersects_the_june_bug_pilots_torso_or_helmet() {
+    let all = rows();
+    let r = row(&all, 0x7F07);
+    let placed = place(&r.spec);
+    let pilot = placed.pilot.expect("0x7F07: no pilot");
+    assert_eq!(pilot.pose, Pose::Seated, "0x7F07: the pilot is not seated");
+    let b = Box3::from_size(r.size()).expect("a box");
+    let body = crew::body_scale(placed.pilot, b);
+    // The torso and helmet boxes (`crew::pilot_boxes`): across +/-0.11 (helmet
+    // +/-0.065), up 0..0.36 (helmet 0.37..0.51) and forward -0.07..0.07 of a body
+    // length from the hips, seated.
+    let torso_hi_z = b.point_at([0.5, 0.0, pilot.at[2] + 0.07 * body[2]])[2];
+    let torso_lo_z = b.point_at([0.5, 0.0, pilot.at[2] - 0.07 * body[2]])[2];
+    let torso_lo_y = b.point_at([0.5, pilot.at[1], 0.5])[1];
+    let helmet_hi_y = b.point_at([0.5, pilot.at[1] + 0.51 * body[1], 0.5])[1];
+    let torso_half_x = 0.11 * body[0] * r.size()[0];
+    let mesh = surfaces::struts_model(&placed, b).finish_with(r.size(), FitMode::Exact);
+    // One (x, z) column per cabane strut corner, spanning the pilot's height.
+    let mut columns: Vec<([f32; 2], [f32; 2])> = Vec::new();
+    for p in mesh
+        .triangles
+        .iter()
+        .flat_map(|(tri, _)| tri.iter().copied())
+        .filter(|p| p[0].abs() < torso_half_x && p[1] > torso_lo_y && p[1] < helmet_hi_y)
+    {
+        if let Some((_, span)) = columns
+            .iter_mut()
+            .find(|(xz, _)| (xz[0] - p[0]).abs() <= 1e-4 && (xz[1] - p[2]).abs() <= 1e-4)
+        {
+            span[0] = span[0].min(p[2]);
+            span[1] = span[1].max(p[2]);
+        } else {
+            columns.push(([p[0], p[2]], [p[2], p[2]]));
+        }
+    }
+    assert!(!columns.is_empty(), "0x7F07: no cabane strut by the pilot");
+    for ([x, _], [lo, hi]) in &columns {
+        assert!(
+            *hi <= torso_lo_z || *lo >= torso_hi_z,
+            "0x7F07: a cabane strut at x {x}, z {lo}..{hi} meets the pilot's torso \
+             or helmet at z {torso_lo_z}..{torso_hi_z}"
+        );
+    }
 }

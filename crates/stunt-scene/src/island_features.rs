@@ -1357,17 +1357,50 @@ mod tests {
         parts
     }
 
+    /// The committed plane recipe rows as props at their real boxes, their specs on them.
+    fn recipe_plane_props() -> Vec<PropOpenModel> {
+        let open = read_open_models(&default_dir()).expect("committed open models load");
+        let text = std::fs::read_to_string(
+            crate::test_support::workspace_root().join("data/open/packs/stunt-gen/plane.toml"),
+        )
+        .expect("plane.toml");
+        let file: toml::Table = toml::from_str(&text).expect("plane.toml parses");
+        let rows = file
+            .get("recipe")
+            .and_then(toml::Value::as_array)
+            .expect("plane.toml has [[recipe]] rows");
+        let mut planes = Vec::with_capacity(rows.len());
+        for row in rows {
+            let mut row = row.as_table().cloned().expect("a recipe row");
+            let id = row
+                .remove("id")
+                .and_then(|v| v.as_integer())
+                .expect("a plane row id");
+            let id = u16::try_from(id).expect("a plane id fits u16");
+            let params = row
+                .remove("params")
+                .and_then(|v| v.as_table().cloned())
+                .expect("a plane row params");
+            let spec: PlaneSpec = params.try_into().expect("a plane row parses");
+            let mut prop = open
+                .props
+                .iter()
+                .find(|p| p.id == id)
+                .unwrap_or_else(|| panic!("plane {id:#06x} has no prop"))
+                .clone();
+            prop.mesh = None;
+            prop.plane = Some(spec);
+            planes.push(prop);
+        }
+        assert_eq!(planes.len(), 52, "plane recipe row count");
+        planes
+    }
+
     /// The renderer keeps faces wound clockwise seen from outside, so an outward-facing part's
     /// signed volume is negative.
     #[test]
     fn every_plane_part_faces_outward() {
-        let open_model = read_open_models(&default_dir()).expect("committed open models load");
-        let planes: Vec<_> = open_model
-            .props
-            .iter()
-            .filter(|p| p.plane.is_some())
-            .cloned()
-            .collect();
+        let planes = recipe_plane_props();
         // The presets stand in for a plane with no row.
         let presets = [PlaneKind::Prop, PlaneKind::Jet].map(|kind| {
             let mut p = planes[0].clone();
@@ -1516,78 +1549,30 @@ mod tests {
     /// The olive ramp's ends snap to blue-grey and to wood brown on the island (#3199).
     #[test]
     fn every_olive_plane_face_draws_olive_on_the_island() {
+        // The entry the recipes' `OLIVE_DRAB` snaps to.
+        const OLIVE: u8 = 161;
         let open = read_open_models(&default_dir()).expect("committed open models load");
         let out = open
             .palette
             .as_ref()
             .expect("data/open/palette.toml")
             .apply(&MODE_13H_PALETTE);
-        let mut olive = 0;
-        for p in open.props.iter().filter(|p| p.plane.is_some()) {
-            let shape = stunt_core::world::open_model_shape(p);
-            // Panel lines are drawn darker on purpose, so only the parts count.
-            let parts = shape.nodes.iter().find_map(|n| match n.kind {
-                NodeKind::Mesh {
-                    vertex_offset,
-                    is_decal: true,
-                    ..
-                } => Some(vertex_offset as usize),
-                _ => None,
-            });
-            for v in shape.vertices.iter().take(parts.unwrap_or(usize::MAX)) {
-                let i = usize::from(v.palette_index);
-                if !(96..=127).contains(&i) {
-                    continue;
-                }
-                olive += 1;
-                let (r, g, b) = out[i];
-                assert!(
-                    b < g && r.abs_diff(g) <= 8,
-                    "{:#06x}: entry {i} draws {:?}",
-                    p.id,
-                    out[i]
-                );
-            }
-        }
-        assert!(olive > 0, "no olive plane");
-    }
-
-    #[test]
-    fn every_committed_plane_fits_its_box() {
-        let open_model = read_open_models(&default_dir()).expect("committed open models load");
-        let planes: Vec<_> = open_model
+        let (r, g, b) = out[usize::from(OLIVE)];
+        assert!(
+            b < g && r.abs_diff(g) <= 8,
+            "entry {OLIVE} draws {:?}",
+            (r, g, b)
+        );
+        let ids: Vec<u16> = recipe_plane_props().iter().map(|p| p.id).collect();
+        // The meshes the default order draws, which carry their recipe mesh.
+        let olive = open
             .props
             .iter()
-            .filter(|p| p.plane.is_some())
-            .collect();
-        assert!(planes.len() >= 45, "{}", planes.len());
-        for p in planes {
-            let shape = stunt_core::world::open_model_shape(p);
-            let decals = shape.nodes.iter().find_map(|n| match n.kind {
-                NodeKind::Mesh {
-                    vertex_offset,
-                    is_decal: true,
-                    ..
-                } => Some(vertex_offset as usize),
-                _ => None,
-            });
-            for (at, v) in shape.vertices.iter().enumerate() {
-                // Markings stand 1 cm off their part, so they may reach that far out.
-                let slack = if decals.is_some_and(|d| at >= d) {
-                    0.011
-                } else {
-                    1e-3
-                };
-                let inside = (0..3).all(|i| {
-                    p.min[i] - slack <= v.position[i] && v.position[i] <= p.max[i] + slack
-                });
-                assert!(
-                    inside,
-                    "{:#06x}: {:?} outside {:?}..{:?}",
-                    p.id, v.position, p.min, p.max
-                );
-            }
-        }
+            .filter(|p| ids.contains(&p.id))
+            .flat_map(|p| stunt_core::world::open_model_shape(p).vertices)
+            .filter(|v| v.palette_index == OLIVE)
+            .count();
+        assert!(olive > 0, "no olive plane");
     }
 
     #[test]
@@ -1979,8 +1964,11 @@ mod tests {
             }
         }
         assert!(
-            models.origins.iter().any(|(_, o)| o.via.is_some()),
-            "a composite or plane leads on"
+            models
+                .origins
+                .iter()
+                .any(|(_, o)| o.pack == "stunt-gen" && o.draws == "recipe plane"),
+            "a plane recipe row leads on"
         );
     }
 

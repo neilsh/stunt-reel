@@ -1,6 +1,6 @@
 //! Clean-room low-poly plane open models (issues #1850, #1884): a plane described by our own
 //! [`PlaneSpec`] of parts in a unit box, built and fitted to a plane prop's measured box; the
-//! prop and jet presets stand in for planes `planes.toml` has no row for. No game geometry.
+//! prop and jet presets stand in for planes with no `plane` recipe row. No game geometry.
 
 mod build;
 mod glyphs;
