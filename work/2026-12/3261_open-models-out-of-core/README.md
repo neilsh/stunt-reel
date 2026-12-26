@@ -2,7 +2,7 @@
 title: "Open-model code and inputs live inside the stunt-core decoder"
 started: 2026-12-24
 issue: 3261
-outcome: ""
+outcome: "The decoder no longer calls open-model code; on 2026-12-26 the owner kept the modules in stunt-core and declined the new crate."
 ---
 
 # Open-model code and inputs live inside the stunt-core decoder
