@@ -156,7 +156,7 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
 
 A negative gap (§ 1) means the distance would give a finer register unit than the shape's own, `2^(1 − scale_index)` m, and `PLAYONE` keeps the shape's (`[Established]`, static, for `0x1B15..0x1B21`).
 That is an actor whose largest coordinate from the eye is under 1,024 m at `scale_index` 4, or 512 m at 5.
-In the parity look the renderer floors the vertices of an actor of a game shape, and takes its facing verdicts, in that unit.
+The renderer takes the facing verdicts of an actor of a game shape in that unit in every look under the film's camera, and floors its vertices in it in the parity look.
 `PLAYONE` queues a world object through the same `0x1B0C` (§ 2); the renderer leaves world props on the distance's unit, a known departure ([#3662](https://github.com/neilsh/stunt-reel/issues/3662)).
 
 `[Bounded Observation]`, `egalloc`'s `EGALLOC5.FLM`, DOSBox-X, Patch #3, plan `actor-registers`, film ticks 7290 to 7343, the two copies of the tunnel `0x7E14` (scale index 5) at slots 7 and 8, 18 draws:

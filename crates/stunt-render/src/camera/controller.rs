@@ -493,7 +493,8 @@ impl CameraController {
     /// loads as `2^(16 − scale_index − s)` registers' worth of the matrix's high word, the
     /// shift `scale_index + s − 16`. Where that would be negative, the unit stays the shape's
     /// own, `2^(1 − scale_index)` m, and the shift 0
-    /// (`research/playone-exe/scene-walk-actors.md`). The origin is the object's view position in register
+    /// (`research/playone-exe/scene-walk-actors.md`); scale index 0 is not held, so a close
+    /// shape carrying it has no words. The origin is the object's view position in register
     /// units, lifted by the shape's ground offset as `OP_TAP`'s origin is, floored
     /// (`research/playone-exe/sod-vm.md#vector-accumulator`).
     #[must_use]
