@@ -73,7 +73,7 @@
 - [`parity/drawing/raised-prop-slide.md`](parity/drawing/raised-prop-slide.md): A raised world prop vertex near the eye's height far off slides along a grazing ray far nearer or farther; it keeps its own depth outside 90% to 102% (LOCATION's chevron #1684, tower marks #1692).
 - [`parity/drawing/render-model.md`](parity/drawing/render-model.md): PLAYONE's painter against our depth buffer stage by stage: each divergence, the `[I5]` and ground-decal tie rules, and the parity look's actors painted in list order inside.
 - [`parity/drawing/terrain-loss.md`](parity/drawing/terrain-loss.md): Terrain loss on TRAINTNL, LAND and BALLOON lies at edges; the 12-bit angle lookup cuts it; at a border between patches, the one PLAYONE paints later wins the row.
-- [`parity/drawing/truncated-vertices.md`](parity/drawing/truncated-vertices.md): How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, slide planes, the world's eye-plane cut, decal ties, terrain and the viewer looks.
+- [`parity/drawing/truncated-vertices.md`](parity/drawing/truncated-vertices.md): How our renderer draws vertices on `PLAYONE`'s truncated pixels: the differences, slide planes, the eye-plane cut of world and actors, decal ties, terrain and viewer looks.
 
 ## parity/film-scenes
 

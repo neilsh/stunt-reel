@@ -169,8 +169,9 @@ The renderer takes the facing verdicts of an actor of a game shape in that unit 
 
 The two faults [#3639](https://github.com/neilsh/stunt-reel/issues/3639) recorded were this unit, not paint order.
 `twars2-b`'s ground sheet `0x5F7B` (scale index 4, unit 12.5 cm, the eye about 20 cm above it; `[Supported Inference]`, read from the code, not traced) ended 8 to 10 rows from the capture's far edge; in its unit the 43 pages of the fault go from 0.9424 to 0.9682 of equal palette indices, none worse.
-`egalloc5`'s tunnel is only partly fixed: ticks 7150 to 7920 go from 0.8377 to 0.8560, 47 pages up and 23 down by more than 0.001.
-The renderer moves vertices by their expected floors, where `PLAYONE` floors each and clips in whole numbers, so rounding still decides which wall shows on some pages ([#3662](https://github.com/neilsh/stunt-reel/issues/3662)).
+The unit alone fixed `egalloc5`'s tunnel only partly: ticks 7150 to 7920 went from 0.8377 to 0.8560, 47 pages up and 23 down by more than 0.001.
+Cutting the actor at the eye before it is snapped then takes those ticks to 0.938 ([`truncated-vertices.md` § 2](../parity/drawing/truncated-vertices.md#2-the-slide-plane)).
+The renderer moves vertices by their expected floors, where `PLAYONE` floors each and clips in whole numbers, so rounding may still decide which wall shows on some pages ([#3662](https://github.com/neilsh/stunt-reel/issues/3662)).
 Pages outside the faults move both ways: every community film measured rose in mean SSIM, but 212 of `twars2-b`'s 1,312 scored pages lose over 0.01.
 On ticks 892, 1717 and 2718 a black seam one row high and about 39 pixels long opens between ground sheets; expected floors moving neighbouring sheets apart is a guess, not diagnosed.
 _Source: [close actors drawn in their shape's unit](../../work/2026-12/3639_actor-register-unit/journal.md#2026-12-26-close-actors-drawn-in-their-shapes-unit)._
