@@ -1,15 +1,15 @@
 //! An open model's own colour in the modern look.
 
 use crate::common;
-use crate::draw_order::film_in_palette;
+use crate::draw_order::{film_in_palette, film_with_sky};
 use crate::modern::{
     FACET_INDEX, LEVEL_FACES, LevelFace, UNSHADED, centre, facet, green_index, grey_index,
-    level_ir, level_scene, shoot, shoot_scene,
+    level_ir, level_scene, preshaded, shoot, shoot_scene,
 };
 use stunt_core::contracts::{MaterialTable, PaletteControls, SodModelIr};
 use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::FilmScene;
-use stunt_render::{Look, ModernEffects};
+use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions};
 
 /// `facet` with every corner in `rgb`, an open model's own colour (#1950).
 fn true_colour_facet(rgb: [u8; 3]) -> SodModelIr {
@@ -151,5 +151,33 @@ fn an_island_palette_loses_its_colour_with_the_film() {
         };
         let [r, g, b] = centre(&page);
         assert!(r > 0 && r == g && g == b, "{:?} is not grey", [r, g, b]);
+    });
+}
+
+/// The viewer looks read the palette from a buffer, which a change of palette must rewrite too.
+#[test]
+fn a_renderer_that_has_drawn_follows_a_palette_fade() {
+    common::gpu_test(|| {
+        let scene = FilmScene::with_single_model(
+            film_with_sky([0.0, 0.0, 10.0], Vec::new(), PaletteControls::default().sky),
+            preshaded(green_index()),
+        );
+        let modern = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
+        };
+        let (Some(mut used), Some(mut fresh)) = (
+            common::gpu_or_skip_offscreen(&scene, Offscreen::default(), modern),
+            common::gpu_or_skip_offscreen(&scene, Offscreen::default(), modern),
+        ) else {
+            return;
+        };
+        let lit = scene.frame(0.0);
+        let mut dark = lit.clone();
+        dark.palette.brightness /= 2;
+        let before = centre(&used.draw(&lit));
+        let after = centre(&used.draw(&dark));
+        assert_ne!(before, after, "the fade changes the face");
+        assert_eq!(after, centre(&fresh.draw(&dark)));
     });
 }
