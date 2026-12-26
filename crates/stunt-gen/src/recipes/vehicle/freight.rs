@@ -8,7 +8,7 @@ use super::{
 use crate::parts::body::{Section, body};
 use crate::parts::mark::{On, on_points, rect};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{Wheel, axle, bogie};
+use crate::parts::wheel::Wheel;
 use crate::prelude::*;
 use crate::solid::{Caps, SideShading, Solid, rod};
 
@@ -186,22 +186,16 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
     let inner = cx.narrowed([0.08, 0.92]);
     let driver = inner.wheel(0.15, 0.10, 0.45);
     for z in [0.585, 0.677, 0.769] {
-        pieces.push(axle(inner.b, z, driver, swatch::TYRE, hub));
+        pieces.push(cx.road_axle(inner.b, z, driver, hub));
     }
     let small = cx.narrowed([0.12, 0.88]);
     let pony = small.wheel(0.08, 0.10, 0.45);
     for z in [0.45, 0.87] {
-        pieces.push(axle(small.b, z, pony, swatch::TYRE, hub));
+        pieces.push(cx.road_axle(small.b, z, pony, hub));
     }
     for z in [[0.02, 0.14], [0.18, 0.30]] {
         let under = cx.at([0.14, 0.86], [0.0, 0.22], z);
-        pieces.push(bogie(
-            under,
-            cx.wheel(0.08, 0.10, 0.45),
-            swatch::BLACK,
-            swatch::TYRE,
-            hub,
-        ));
+        pieces.push(cx.road_bogie(under, cx.wheel(0.08, 0.10, 0.45), swatch::BLACK, hub));
     }
 
     // Running board, pilot wedge and the frame under the boiler.
@@ -429,11 +423,10 @@ pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
     let mut pieces = vec![shell, roof];
     let wheel = cx.wheel(0.09, 0.14, 0.4);
     for z in [[0.10, 0.34], [0.66, 0.90]] {
-        pieces.push(bogie(
+        pieces.push(cx.road_bogie(
             cx.at([0.12, 0.88], [0.0, 0.20], z),
             wheel,
             swatch::BLACK,
-            swatch::TYRE,
             swatch::CHROME,
         ));
     }
@@ -624,11 +617,10 @@ pub(super) fn flat_car(cx: &Cx) -> Vec<Model> {
     let [width, height, _] = cx.b.size();
     let wheel = Wheel::for_detail(radius * height, 0.10 * width, 0.4, cx.detail);
     for z in [[0.04, 0.30], [0.70, 0.96]] {
-        pieces.push(bogie(
+        pieces.push(cx.road_bogie(
             cx.at([0.08, 0.92], [0.0, 2.6 * radius], z),
             wheel,
             swatch::BLACK,
-            swatch::TYRE,
             swatch::CHROME,
         ));
     }

@@ -3,7 +3,6 @@
 use super::{Cx, Feature, box_piece, painted, painted_sides, rod_piece, shade, tapered_piece};
 use crate::parts::body::{Section, body};
 use crate::parts::mark::{On, mark, on_points, rect, roundel};
-use crate::parts::wheel::{axle, bogie};
 use crate::prelude::*;
 use crate::solid::{Caps, SideShading, Solid};
 
@@ -11,18 +10,16 @@ use crate::solid::{Caps, SideShading, Solid};
 pub(super) fn bogies(cx: &Cx) -> Vec<Model> {
     let wheel = cx.wheel(0.09, 0.14, 0.4);
     vec![
-        bogie(
+        cx.road_bogie(
             cx.at([0.10, 0.90], [0.0, 0.26], [0.04, 0.30]),
             wheel,
             swatch::BLACK,
-            swatch::TYRE,
             swatch::CHROME,
         ),
-        bogie(
+        cx.road_bogie(
             cx.at([0.10, 0.90], [0.0, 0.26], [0.70, 0.96]),
             wheel,
             swatch::BLACK,
-            swatch::TYRE,
             swatch::CHROME,
         ),
     ]
@@ -486,7 +483,7 @@ fn three_axle_truck(cx: &Cx, z: [f32; 2]) -> Model {
     let wheel = cx.wheel(0.09, 0.12, 0.35);
     let mut model = box_piece(cx, [0.20, 0.80], [0.08, 0.16], z, swatch::BLACK);
     for at in [0.18, 0.5, 0.82] {
-        model.push(axle(b, at, wheel, swatch::TYRE, swatch::CHROME));
+        model.push(cx.road_axle(b, at, wheel, swatch::CHROME));
     }
     model
 }
@@ -772,11 +769,10 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
     ];
     let wheel = cx.wheel(0.09, 0.12, 0.35);
     for z in [[0.07, 0.29], [0.67, 0.89]] {
-        pieces.push(bogie(
+        pieces.push(cx.road_bogie(
             cx.at([0.10, 0.90], [0.0, 0.24], z),
             wheel,
             swatch::BLACK,
-            swatch::TYRE,
             swatch::CHROME,
         ));
     }
