@@ -1,9 +1,13 @@
 //! Vans, utility vehicles and farm equipment in the vehicle recipe.
 
-use super::{Cx, Feature, Kind, box_piece, lamps_at, night_box_piece, rod_piece, tapered_piece};
+use super::{
+    Cx, Feature, Kind, box_piece, joined, lamps_at, night_box_piece, painted, painted_sides,
+    rod_piece, tapered_piece,
+};
 use crate::parts::body::{self, Section};
+use crate::parts::mark::{On, rect};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{axle, track_run};
+use crate::parts::wheel::track_run;
 use crate::prelude::*;
 use crate::solid::Solid;
 use crate::space::Side;
@@ -30,41 +34,33 @@ pub(super) fn build(kind: Kind, cx: &Cx) -> Vec<Model> {
 fn wheels(cx: &Cx, z: &[f32], radius: f32, width: f32) -> Vec<Model> {
     let wheel = cx.wheel(radius, width, 0.42);
     z.iter()
-        .map(|at| axle(cx.b, *at, wheel, swatch::TYRE, swatch::CHROME))
+        .map(|at| cx.road_axle(cx.b, *at, wheel, swatch::CHROME))
         .collect()
 }
 
-/// Side window panes along the body, inset from both ends of the supplied span.
-fn side_windows(cx: &Cx, z: [f32; 2], y: [f32; 2], count: u8) -> Model {
-    side_windows_at(cx, [[0.065, 0.075], [0.925, 0.935]], z, y, count)
-}
-
-/// Side window panes placed against the supplied body sides.
-fn side_windows_at(cx: &Cx, x: [[f32; 2]; 2], z: [f32; 2], y: [f32; 2], count: u8) -> Model {
-    let mut out = Model::new();
+/// Paints `count` window panes along the walls of `model` at the `x` shares, inset from both ends
+/// of the `z` span.
+fn side_windows(model: &mut Model, cx: &Cx, x: [f32; 2], z: [f32; 2], y: [f32; 2], count: u8) {
     let pitch = (z[1] - z[0]) / f32::from(count.max(1));
     for i in 0..count {
         let a = z[0] + pitch * (f32::from(i) + 0.12);
         let b = z[0] + pitch * (f32::from(i) + 0.82);
-        for side in x {
-            out.push(box_piece(cx, side, y, [a, b], swatch::GLASS));
-        }
+        painted_sides(model, cx, x, [a, b], y, swatch::GLASS);
     }
-    out
 }
 
-/// A thin painted band along both sides of a vehicle.
-fn side_band(cx: &Cx, y: [f32; 2], z: [f32; 2], ink: Colour) -> Model {
-    side_band_at(cx, [[0.065, 0.075], [0.925, 0.935]], y, z, ink)
-}
-
-/// A thin painted band along supplied body sides.
-fn side_band_at(cx: &Cx, x: [[f32; 2]; 2], y: [f32; 2], z: [f32; 2], ink: Colour) -> Model {
-    let mut out = Model::new();
-    for side in x {
-        out.push(box_piece(cx, side, y, z, ink));
-    }
-    out
+/// A straight painted line from `a` to `b`, both `(z, y)` shares, `half` metres to each side.
+fn stroke(cx: &Cx, a: [f32; 2], b: [f32; 2], half: f32) -> [[f32; 2]; 4] {
+    let [_, height, length] = cx.b.size();
+    let (dz, dy) = ((b[0] - a[0]) * length, (b[1] - a[1]) * height);
+    let run = dz.hypot(dy).max(1e-6);
+    let (z, y) = (-dy / run * half / length, dz / run * half / height);
+    [
+        [a[0] - z, a[1] - y],
+        [b[0] - z, b[1] - y],
+        [b[0] + z, b[1] + y],
+        [a[0] + z, a[1] + y],
+    ]
 }
 
 /// Three shallow roof vents on a service van.
@@ -94,10 +90,11 @@ fn lamps_at_x(cx: &Cx, x: [[f32; 2]; 2], y: [f32; 2], tail: f32) -> Model {
 
 /// A short-nose van with cargo panels or a passenger-window row.
 fn van(cx: &Cx) -> Vec<Model> {
-    let mut pieces = vec![
-        box_piece(cx, [0.07, 0.93], [0.26, 0.86], [0.08, 0.71], cx.paint),
+    let walls = [0.07, 0.93];
+    let mut shell = joined([
+        box_piece(cx, walls, [0.26, 0.86], [0.08, 0.71], cx.paint),
         body::cab(
-            cx.at([0.07, 0.93], [0.24, 0.86], [0.71, 0.99]),
+            cx.at(walls, [0.24, 0.86], [0.71, 0.99]),
             0.30,
             cx.paint,
             swatch::GLASS,
@@ -110,10 +107,9 @@ fn van(cx: &Cx) -> Vec<Model> {
             [0.0, 0.0, 0.0, 0.18],
             cx.paint,
         ),
-    ];
-    pieces.extend(wheels(cx, &[0.19, 0.79], 0.18, 0.16));
+    ]);
     if cx.has(Feature::Windows) {
-        pieces.push(side_windows(cx, [0.13, 0.70], [0.53, 0.72], 4));
+        side_windows(&mut shell, cx, walls, [0.13, 0.70], [0.53, 0.72], 4);
     }
     if cx.has(Feature::Stripes) {
         // Same-kind stripe vans use their row seed to separate their side profiles.
@@ -124,53 +120,29 @@ fn van(cx: &Cx) -> Vec<Model> {
         } else {
             [0.48, 0.54]
         };
-        pieces.push(side_band(cx, y, [0.12, 0.75], cx.trim));
+        painted_sides(&mut shell, cx, walls, [0.12, 0.75], y, cx.trim);
     }
-    cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     if cx.has(Feature::PostalEmblem) {
         // The envelope mark is generic; the narrow stripe leaves space around it.
-        for (side, x) in [([0.065, 0.075], 0.065), ([0.925, 0.935], 0.935)] {
-            pieces.push(box_piece(
-                cx,
-                side,
-                [0.54, 0.69],
-                [0.36, 0.52],
-                Paint::Navy.colour(),
-            ));
-            pieces.push(rod_piece(
-                cx,
-                [x, 0.65, 0.38],
-                [x, 0.59, 0.44],
-                0.008,
-                5,
-                swatch::WHITE,
-            ));
-            pieces.push(rod_piece(
-                cx,
-                [x, 0.59, 0.44],
-                [x, 0.65, 0.50],
-                0.008,
-                5,
-                swatch::WHITE,
-            ));
-            pieces.push(rod_piece(
-                cx,
-                [x, 0.65, 0.38],
-                [x, 0.65, 0.50],
-                0.006,
-                5,
-                swatch::WHITE,
-            ));
-            // Cab-door break and hood edge make the cab distinct from the cargo body.
-            pieces.push(rod_piece(
-                cx,
-                [x, 0.30, 0.73],
-                [x, 0.61, 0.73],
-                0.005,
-                5,
-                swatch::NAVY_GREY,
-            ));
+        let navy = Paint::Navy.colour();
+        painted_sides(&mut shell, cx, walls, [0.36, 0.52], [0.54, 0.69], navy);
+        for on in [On::Left(walls[0]), On::Right(walls[1])] {
+            for (a, b, half, colour) in [
+                ([0.38, 0.65], [0.44, 0.59], 0.008, swatch::WHITE),
+                ([0.44, 0.59], [0.50, 0.65], 0.008, swatch::WHITE),
+                ([0.38, 0.65], [0.50, 0.65], 0.006, swatch::WHITE),
+                // The cab-door break makes the cab distinct from the cargo body.
+                ([0.73, 0.30], [0.73, 0.61], 0.005, swatch::NAVY_GREY),
+            ] {
+                painted(&mut shell, cx, on, 0.02, &stroke(cx, a, b, half), colour);
+            }
         }
+    }
+    let mut pieces = vec![shell];
+    pieces.extend(wheels(cx, &[0.19, 0.79], 0.18, 0.16));
+    cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
+    if cx.has(Feature::PostalEmblem) {
+        // The hood edge.
         pieces.push(rod_piece(
             cx,
             [0.12, 0.29, 0.84],
@@ -182,42 +154,36 @@ fn van(cx: &Cx) -> Vec<Model> {
     }
     if cx.light_bar {
         if cx.has_trim {
-            let bands = pieces.len();
-            pieces.push(side_band(cx, [0.20, 0.54], [0.08, 0.97], cx.trim));
-            // A white cab door breaks the wide black band, like a police van's.
-            pieces.push(side_band_at(
-                cx,
-                [[0.055, 0.065], [0.935, 0.945]],
-                [0.24, 0.62],
-                [0.74, 0.90],
-                Paint::White.colour(),
-            ));
-            let slate = Paint::Slate.colour();
-            pieces.push(box_piece(
-                cx,
-                [0.07, 0.93],
-                [0.845, 0.875],
-                [0.08, 0.906],
-                slate,
-            ));
-            pieces.push(box_piece(
-                cx,
-                [0.09, 0.91],
-                [0.54, 0.58],
-                [0.84, 1.0],
-                slate,
-            ));
-            pieces.push(box_piece(
-                cx,
-                [0.08, 0.92],
-                [0.36, 0.54],
-                [0.97, 1.0],
-                cx.trim,
-            ));
-            // The band, doors and roof plates are paint too; the beacon after them is not.
-            if let Some(added) = pieces.get_mut(bands..) {
-                cx.shine(added, &[cx.paint, cx.trim, slate], swatch::GLASS);
+            if let Some(shell) = pieces.first_mut() {
+                // The hood is narrower than the walls, so the band reaches further in.
+                for on in [On::Left(0.07), On::Right(0.93)] {
+                    let band = rect([0.068, 0.97], [0.20, 0.54]);
+                    painted(shell, cx, on, 0.03, &band, cx.trim);
+                }
+                // A white cab door breaks the wide black band, like a police van's.
+                let white = Paint::White.colour();
+                painted_sides(shell, cx, [0.07, 0.93], [0.74, 0.90], [0.24, 0.62], white);
+                cx.shine(
+                    std::slice::from_mut(shell),
+                    &[cx.paint, cx.trim],
+                    swatch::GLASS,
+                );
             }
+            let slate = Paint::Slate.colour();
+            let mut fittings = Vec::new();
+            // The skirt below the walls, then the roof cap, the cowl and the nose bar: all real
+            // parts that overhang the body.
+            for (x, y, z, ink) in [
+                ([0.068, 0.932], [0.20, 0.26], [0.08, 0.71], cx.trim),
+                ([0.058, 0.942], [0.845, 0.875], [0.068, 0.92], slate),
+                ([0.09, 0.91], [0.54, 0.58], [0.84, 1.0], slate),
+                ([0.08, 0.92], [0.36, 0.54], [0.97, 1.0], cx.trim),
+            ] {
+                fittings.push(box_piece(cx, x, y, z, ink));
+            }
+            // These are paint too; the beacon after them is not.
+            cx.shine(&mut fittings, &[cx.paint, cx.trim, slate], swatch::GLASS);
+            pieces.extend(fittings);
         }
         pieces.push(box_piece(
             cx,
@@ -284,9 +250,13 @@ fn step_van(cx: &Cx) -> Vec<Model> {
             swatch::GLASS,
         ),
     ];
-    if cx.has(Feature::RoofMark) {
+    if cx.has(Feature::RoofMark)
+        && let Some(roof) = pieces.first_mut()
+    {
+        // The body loft's top, 0.91 of the way up its own box.
+        let top = On::Top(0.22 + 0.91 * 0.74);
         for z in [[0.22, 0.29], [0.41, 0.48], [0.60, 0.67]] {
-            pieces.push(box_piece(cx, [0.40, 0.60], [0.89, 0.91], z, cx.trim));
+            painted(roof, cx, top, 0.01, &rect([0.40, 0.60], z), cx.trim);
         }
     }
     pieces.push(box_piece(
@@ -311,8 +281,25 @@ fn step_van(cx: &Cx) -> Vec<Model> {
 
 /// A coach-bodied motorhome with side windows, a door and a painted belt stripe.
 fn motorhome(cx: &Cx) -> Vec<Model> {
+    let walls = [0.06, 0.94];
+    let mut coach = box_piece(cx, walls, [0.22, 0.89], [0.05, 0.84], cx.paint);
+    side_windows(&mut coach, cx, walls, [0.12, 0.32], [0.52, 0.73], 1);
+    side_windows(&mut coach, cx, walls, [0.52, 0.72], [0.52, 0.73], 1);
+    if cx.has(Feature::Stripes) {
+        for z in [[0.08, 0.32], [0.50, 0.73]] {
+            painted_sides(&mut coach, cx, walls, z, [0.42, 0.47], cx.trim);
+        }
+    }
+    for (z, y, colour) in [
+        ([0.34, 0.49], [0.23, 0.75], swatch::GREY),
+        ([0.36, 0.47], [0.26, 0.55], cx.paint),
+        ([0.36, 0.47], [0.56, 0.72], swatch::GLASS),
+        ([0.445, 0.46], [0.38, 0.43], swatch::BLACK),
+    ] {
+        painted_sides(&mut coach, cx, walls, z, y, colour);
+    }
     let mut pieces = vec![
-        box_piece(cx, [0.06, 0.94], [0.22, 0.89], [0.05, 0.84], cx.paint),
+        coach,
         body::cab(
             cx.at([0.08, 0.92], [0.22, 0.84], [0.78, 1.0]),
             0.36,
@@ -321,40 +308,6 @@ fn motorhome(cx: &Cx) -> Vec<Model> {
         ),
     ];
     pieces.extend(wheels(cx, &[0.16, 0.82], 0.17, 0.15));
-    let sides = [[0.055, 0.08], [0.92, 0.945]];
-    pieces.push(side_windows_at(cx, sides, [0.12, 0.32], [0.52, 0.73], 1));
-    pieces.push(side_windows_at(cx, sides, [0.52, 0.72], [0.52, 0.73], 1));
-    if cx.has(Feature::Stripes) {
-        pieces.push(side_band_at(cx, sides, [0.42, 0.47], [0.08, 0.32], cx.trim));
-        pieces.push(side_band_at(cx, sides, [0.42, 0.47], [0.50, 0.73], cx.trim));
-    }
-    for (frame, panel, handle) in [
-        ([0.055, 0.08], [0.052, 0.077], [0.047, 0.072]),
-        ([0.92, 0.945], [0.923, 0.948], [0.928, 0.953]),
-    ] {
-        pieces.push(box_piece(
-            cx,
-            frame,
-            [0.23, 0.75],
-            [0.34, 0.49],
-            swatch::GREY,
-        ));
-        pieces.push(box_piece(cx, panel, [0.26, 0.55], [0.36, 0.47], cx.paint));
-        pieces.push(box_piece(
-            cx,
-            panel,
-            [0.56, 0.72],
-            [0.36, 0.47],
-            swatch::GLASS,
-        ));
-        pieces.push(box_piece(
-            cx,
-            handle,
-            [0.38, 0.43],
-            [0.445, 0.46],
-            swatch::BLACK,
-        ));
-    }
     cx.shine(&mut pieces, &[cx.paint, cx.trim], swatch::GLASS);
     pieces.push(lamps_at(cx, [0.25, 0.36], 0.05));
     pieces
@@ -458,13 +411,13 @@ fn food_truck(cx: &Cx) -> Vec<Model> {
     ];
     if open {
         let wall_x = body_x[0];
-        pieces.push(box_piece(
-            cx,
-            [wall_x - 0.006, wall_x + 0.014],
-            [0.46, 0.70],
-            [0.30, 0.70],
-            swatch::BLACK,
-        ));
+        if let Some(wall) = pieces.first_mut() {
+            let on = On::Left(wall_x);
+            let hatch = rect([0.30, 0.70], [0.46, 0.70]);
+            painted(wall, cx, on, 0.01, &hatch, swatch::BLACK);
+            let panel = rect([0.15, 0.26], [0.52, 0.64]);
+            painted(wall, cx, on, 0.01, &panel, cx.trim);
+        }
         pieces.push(box_piece(
             cx,
             [0.0, wall_x],
@@ -496,37 +449,20 @@ fn food_truck(cx: &Cx) -> Vec<Model> {
                 swatch::GREY,
             ));
         }
-        pieces.push(box_piece(
-            cx,
-            [wall_x - 0.006, wall_x + 0.014],
-            [0.52, 0.64],
-            [0.15, 0.26],
-            cx.trim,
-        ));
     } else {
-        pieces.push(box_piece(
-            cx,
-            [body_x[0] - 0.015, body_x[0] + 0.006],
-            [0.48, 0.68],
-            [0.30, 0.70],
-            cx.paint.darker(0.15),
-        ));
-        let hatch_frame_x = [body_x[0] - 0.018, body_x[0] + 0.009];
-        for (y, z) in [
-            ([0.47, 0.49], [0.28, 0.72]),
-            ([0.68, 0.70], [0.28, 0.72]),
-            ([0.49, 0.68], [0.28, 0.30]),
-            ([0.49, 0.68], [0.70, 0.72]),
-        ] {
-            pieces.push(box_piece(cx, hatch_frame_x, y, z, swatch::GREY));
+        if let Some(wall) = pieces.first_mut() {
+            let dark = cx.paint.darker(0.15);
+            for (y, z, colour) in [
+                ([0.48, 0.68], [0.30, 0.70], dark),
+                ([0.47, 0.49], [0.28, 0.72], swatch::GREY),
+                ([0.68, 0.70], [0.28, 0.72], swatch::GREY),
+                ([0.49, 0.68], [0.28, 0.30], swatch::GREY),
+                ([0.49, 0.68], [0.70, 0.72], swatch::GREY),
+                ([0.49, 0.53], [0.46, 0.54], swatch::GREY),
+            ] {
+                painted(wall, cx, On::Left(body_x[0]), 0.01, &rect(z, y), colour);
+            }
         }
-        pieces.push(box_piece(
-            cx,
-            [body_x[0] - 0.020, body_x[0] + 0.009],
-            [0.49, 0.53],
-            [0.46, 0.54],
-            swatch::GREY,
-        ));
         pieces.push(box_piece(
             cx,
             [body_x[0] - 0.03, body_x[0] + 0.005],
@@ -539,7 +475,7 @@ fn food_truck(cx: &Cx) -> Vec<Model> {
     let wheel = cx.wheel(0.17, wheel_width, 0.42);
     let axle_box = cx.at(wheel_x, [0.0, 1.0], [0.0, 1.0]);
     for z in [0.22, 0.80] {
-        pieces.push(axle(axle_box, z, wheel, swatch::TYRE, swatch::CHROME));
+        pieces.push(cx.road_axle(axle_box, z, wheel, swatch::CHROME));
     }
     // The trim is only the black of the service openings.
     cx.shine(&mut pieces, &[cx.paint], swatch::GLASS);
@@ -550,7 +486,14 @@ fn food_truck(cx: &Cx) -> Vec<Model> {
 /// A pickup with a short cab and open bed, optionally carrying plants or a flat deck.
 fn pickup(cx: &Cx) -> Vec<Model> {
     let mut pieces = vec![
-        box_piece(cx, [0.08, 0.92], [0.19, 0.30], [0.05, 0.98], swatch::BLACK),
+        // Inset from the cab sides (x 0.08 and 0.92), so no face shares their plane.
+        box_piece(
+            cx,
+            [0.095, 0.905],
+            [0.19, 0.30],
+            [0.05, 0.98],
+            swatch::BLACK,
+        ),
         body::cab(
             cx.at([0.08, 0.92], [0.28, 0.78], [0.48, 0.80]),
             0.30,
@@ -686,8 +629,28 @@ fn pickup(cx: &Cx) -> Vec<Model> {
 
 /// A long school bus with a projecting hood, repeated windows and black rub rails.
 fn bus(cx: &Cx) -> Vec<Model> {
+    let walls = [0.07, 0.93];
+    let mut coach = box_piece(cx, walls, [0.18, 0.88], [0.10, 0.785], cx.paint);
+    side_windows(&mut coach, cx, walls, [0.12, 0.725], [0.52, 0.75], 6);
+    let (right, left) = (On::Left(walls[0]), On::Right(walls[1]));
+    for y in [[0.42, 0.46], [0.30, 0.33]] {
+        // The right-side passenger door interrupts both rub rails.
+        for z in [[0.10, 0.72], [0.78, 0.785]] {
+            painted(&mut coach, cx, right, 0.02, &rect(z, y), cx.trim);
+        }
+        painted(&mut coach, cx, left, 0.02, &rect([0.10, 0.785], y), cx.trim);
+    }
+    // Keep a single inset passenger door on the right (-x) side.
+    for (z, y, colour) in [
+        ([0.72, 0.78], [0.27, 0.75], cx.trim),
+        ([0.728, 0.772], [0.29, 0.72], cx.paint),
+        ([0.728, 0.772], [0.52, 0.70], swatch::GLASS),
+        ([0.748, 0.765], [0.40, 0.43], cx.trim),
+    ] {
+        painted(&mut coach, cx, right, 0.02, &rect(z, y), colour);
+    }
     let mut pieces = vec![
-        box_piece(cx, [0.07, 0.93], [0.18, 0.88], [0.10, 0.785], cx.paint),
+        coach,
         body::cab(
             cx.at([0.08, 0.92], [0.22, 0.76], [0.778, 0.90]),
             0.26,
@@ -696,7 +659,7 @@ fn bus(cx: &Cx) -> Vec<Model> {
         ),
         tapered_piece(
             cx,
-            [0.07, 0.93],
+            walls,
             [0.18, 0.43],
             [0.88, 1.0],
             [0.0, 0.0, 0.0, 0.17],
@@ -704,42 +667,6 @@ fn bus(cx: &Cx) -> Vec<Model> {
         ),
     ];
     pieces.extend(wheels(cx, &[0.17, 0.82], 0.18, 0.16));
-    pieces.push(side_windows(cx, [0.12, 0.725], [0.52, 0.75], 6));
-    for y in [[0.42, 0.46], [0.30, 0.33]] {
-        // The right-side passenger door interrupts both rub rails.
-        pieces.push(box_piece(cx, [0.065, 0.075], y, [0.10, 0.72], cx.trim));
-        pieces.push(box_piece(cx, [0.065, 0.075], y, [0.78, 0.785], cx.trim));
-        pieces.push(box_piece(cx, [0.925, 0.935], y, [0.10, 0.785], cx.trim));
-    }
-    // Keep a single inset passenger door on the right (-x) side.
-    pieces.push(box_piece(
-        cx,
-        [0.062, 0.078],
-        [0.27, 0.75],
-        [0.72, 0.78],
-        cx.trim,
-    ));
-    pieces.push(box_piece(
-        cx,
-        [0.058, 0.062],
-        [0.29, 0.72],
-        [0.728, 0.772],
-        cx.paint,
-    ));
-    pieces.push(box_piece(
-        cx,
-        [0.056, 0.058],
-        [0.52, 0.70],
-        [0.728, 0.772],
-        swatch::GLASS,
-    ));
-    pieces.push(box_piece(
-        cx,
-        [0.054, 0.058],
-        [0.40, 0.43],
-        [0.748, 0.765],
-        cx.trim,
-    ));
     // The trim is the rubber rub rails.
     cx.shine(&mut pieces, &[cx.paint], swatch::GLASS);
     pieces.push(lamps_at(cx, [0.25, 0.36], 0.10));
@@ -782,20 +709,8 @@ pub(super) fn tractor(cx: &Cx) -> Vec<Model> {
             swatch::GREY,
         ),
     ];
-    pieces.push(axle(
-        cx.b,
-        0.25,
-        cx.wheel(0.38, 0.22, 0.42),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.b,
-        0.80,
-        cx.wheel(0.17, 0.14, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.25, cx.wheel(0.38, 0.22, 0.42), swatch::CHROME));
+    pieces.push(cx.road_axle(cx.b, 0.80, cx.wheel(0.17, 0.14, 0.40), swatch::CHROME));
     pieces.push(box_piece(
         cx,
         [0.22, 0.78],
@@ -831,8 +746,9 @@ pub(super) fn dozer(cx: &Cx) -> Vec<Model> {
         [0.10, 0.82],
         cx.paint,
     ));
+    // Wider than the body sides (x 0.22 and 0.78), so the cab band stands proud of them.
     pieces.push(body::cab(
-        cx.at([0.22, 0.78], [0.54, 0.98], [0.18, 0.52]),
+        cx.at([0.208, 0.792], [0.54, 0.98], [0.18, 0.52]),
         0.0,
         cx.trim,
         swatch::GLASS,
@@ -914,20 +830,8 @@ fn combine(cx: &Cx) -> Vec<Model> {
             combine_paint,
         ),
     ];
-    pieces.push(axle(
-        cx.b,
-        0.76,
-        cx.wheel(0.30, 0.19, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.b,
-        0.18,
-        cx.wheel(0.16, 0.13, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.76, cx.wheel(0.30, 0.19, 0.40), swatch::CHROME));
+    pieces.push(cx.road_axle(cx.b, 0.18, cx.wheel(0.16, 0.13, 0.40), swatch::CHROME));
     let mut header = Model::new();
     for x in ends {
         let points: Vec<[f32; 3]> = (0..8)
@@ -1094,20 +998,8 @@ fn backhoe(cx: &Cx) -> Vec<Model> {
         [0.46, 0.49],
         swatch::BLACK,
     ));
-    pieces.push(axle(
-        cx.b,
-        0.26,
-        cx.wheel(0.33, 0.20, 0.42),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.b,
-        0.81,
-        cx.wheel(0.16, 0.13, 0.40),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.26, cx.wheel(0.33, 0.20, 0.42), swatch::CHROME));
+    pieces.push(cx.road_axle(cx.b, 0.81, cx.wheel(0.16, 0.13, 0.40), swatch::CHROME));
     pieces.push(rod_piece(
         cx,
         [0.50, 0.54, 0.26],

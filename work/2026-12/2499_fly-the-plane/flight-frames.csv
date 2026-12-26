@@ -1,0 +1,17 @@
+shapes,look,round,takeover_ms,first_frame_ms,what,seconds,frames,mean_ms,p95_ms,worst_ms,over_16_7_ms
+open,classic,1,,,film,60.01,9885,6.071,6.2,10.1,0
+open,classic,1,453.7,449.3,flight,59.63,9822,6.071,6.2,6.7,0
+open,modern,1,,,film,60.01,9429,6.365,6.3,23.9,5
+open,modern,1,639.6,643.5,flight,59.52,9805,6.071,6.2,7.7,0
+open,modern,2,,,film,60.01,9370,6.404,12.1,18.2,1
+open,modern,2,660.8,667.8,flight,60.01,9885,6.071,6.2,10.4,0
+open,classic,2,,,film,60.01,9884,6.071,6.2,12,0
+open,classic,2,363,364.3,flight,60.01,9885,6.071,6.2,6.6,0
+open,classic,3,,,film,60,9884,6.071,6.2,6.6,0
+open,classic,3,379.2,376.4,flight,60.01,9885,6.071,6.2,6.5,0
+open,modern,3,,,film,60,9413,6.374,6.6,18.2,4
+open,modern,3,507.3,516,flight,60.01,9886,6.071,6.2,6.4,0
+own,classic,1,,,film,60.01,9885,6.071,6.2,6.5,0
+own,classic,1,0.2,6.2,flight,59.63,9822,6.071,6.2,6.4,0
+own,modern,1,,,film,60.01,9885,6.071,6.2,10.1,0
+own,modern,1,0.3,6.4,flight,59.53,9806,6.071,6.2,8,0

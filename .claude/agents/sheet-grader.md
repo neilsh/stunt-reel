@@ -13,7 +13,7 @@ This rubric comes from the #2272 open-model audit's `rubric.md` (`work/2026-12/2
 
 ## The sheets
 
-Each sheet row shows one prop: our open model on the left (the "stand-in model" column), the game shape on the right ("original shape"), each in three views, left to right: top (looking down), side and front.
+Each sheet row shows one prop: the game shape on the left (the "original game" column), our open model on the right ("ours"), each in three views, left to right: top (looking down), side and front.
 The label above a row is only its row number, `row NN`; the views carry no captions, and nothing on the sheet says what either side was meant to be.
 Grade every row with one verdict:
 
@@ -30,8 +30,8 @@ Describe the game shape in at most 10 words, ours in at most 6.
 
 Method, for every row:
 
-1. Look at the game shape alone (right half) in all three views, and name the object it shows, as a person would, before looking at ours.
-2. Look at ours alone (left half) and name what it shows.
+1. Look at the game shape alone (left half) in all three views, and name the object it shows, as a person would, before looking at ours.
+2. Look at ours alone (right half) and name what it shows.
 3. Compare the two names: different objects are `wrong-kind`, even when the sizes and colours agree (a tree for a statue, a wall for a stack of pipes, a shed for a car).
 
 Notes for reading the sheets:

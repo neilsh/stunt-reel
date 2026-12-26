@@ -148,12 +148,19 @@ pub trait Recipe {
     const NAME: &'static str;
     /// The fewest triangles it draws recognisably: a budget at or above it is never exceeded.
     const FLOOR: u32;
-    /// How the built model is settled into the site's box.
-    const FIT: FitMode = FitMode::Stretch;
+    /// The default for [`Recipe::fit`].
+    const FIT: FitMode = FitMode::Exact;
     /// What a row says.
     type Params: DeserializeOwned;
     /// Builds the model of `p` at `site` into `m`, within `site.budget` triangles.
     fn build(p: &Self::Params, site: &Site, m: &mut Model);
+
+    /// How the model of `p` is settled into the site's box: [`Recipe::FIT`] unless the recipe
+    /// chooses by row.
+    #[must_use]
+    fn fit(_p: &Self::Params) -> FitMode {
+        Self::FIT
+    }
 
     /// Whether `p` is a row this recipe can build as it says: the checks a parse cannot make.
     ///
@@ -187,14 +194,32 @@ macro_rules! register_recipes {
             D: Deserializer<'de>,
             D::Error: Display,
         {
+            build_row_as(recipe, params, site, None)
+        }
+
+        /// As [`build_row`], settled into the box as `fit` says in place of the recipe's own
+        /// choice, or as the recipe says for `None`.
+        ///
+        /// # Errors
+        /// As [`build_row`].
+        pub fn build_row_as<'de, D>(
+            recipe: &str,
+            params: D,
+            site: &Site,
+            fit: Option<FitMode>,
+        ) -> Result<OpenModelMesh, RecipeError>
+        where
+            D: Deserializer<'de>,
+            D::Error: Display,
+        {
             match recipe {
-                $(<$recipe as Recipe>::NAME => Ok(build::<$recipe, D>(params, site)?),)+
+                $(<$recipe as Recipe>::NAME => Ok(build::<$recipe, D>(params, site, fit)?),)+
                 #[cfg(feature = "test-fixture")]
                 "test_mixed_night" => Ok(mixed_night_fixture()),
                 #[cfg(feature = "test-fixture")]
                 "test_flat_canvas" => {
                     Ok(build::<flat_canvas_fixture::FlatCanvasFixture, D>(
-                        params, site,
+                        params, site, fit,
                     )?)
                 }
                 other => Err(RecipeError::UnknownRecipe {
@@ -241,9 +266,13 @@ register_recipes!(
     crate::recipes::building::Building,
     crate::recipes::canal::Canal,
     crate::recipes::canyon::Canyon,
+    crate::recipes::carrier_section::CarrierSection,
     crate::recipes::channel::Channel,
+    crate::recipes::cloud::Cloud,
+    crate::recipes::crag::Crag,
     crate::recipes::egg::Egg,
     crate::recipes::fence::Fence,
+    crate::recipes::flag::Flag,
     crate::recipes::flat_tile::FlatTile,
     crate::recipes::flyer::Flyer,
     crate::recipes::gravestone::Gravestone,
@@ -251,6 +280,7 @@ register_recipes!(
     crate::recipes::harbour::Harbour,
     crate::recipes::hedge::Hedge,
     crate::recipes::helicopter::Helicopter,
+    crate::recipes::hill::Hill,
     crate::recipes::interchange::Interchange,
     crate::recipes::islet::Islet,
     crate::recipes::landmark::Landmark,
@@ -258,8 +288,10 @@ register_recipes!(
     crate::recipes::military::Military,
     crate::recipes::monument::Monument,
     crate::recipes::paraglider::Paraglider,
+    crate::recipes::plane::Plane,
     crate::recipes::playground::Playground,
     crate::recipes::pole::Pole,
+    crate::recipes::prod_tool::ProdTool,
     crate::recipes::ramp::Ramp,
     crate::recipes::set_piece::SetPiece,
     crate::recipes::signboard::Signboard,
@@ -268,6 +300,7 @@ register_recipes!(
     crate::recipes::suspension_bridge::SuspensionBridge,
     crate::recipes::tent::Tent,
     crate::recipes::tower::Tower,
+    crate::recipes::town_block::TownBlock,
     crate::recipes::tree::Tree,
     crate::recipes::trough::Trough,
     crate::recipes::vehicle::Vehicle,
@@ -301,7 +334,7 @@ fn mixed_night_fixture() -> OpenModelMesh {
 mod flat_canvas_fixture {
     use crate::canvas::Canvas;
     use crate::colour::Colour;
-    use crate::model::{FitMode, Model};
+    use crate::model::Model;
     use crate::profile::Profile;
     use crate::recipe::{Recipe, Site};
 
@@ -319,7 +352,6 @@ mod flat_canvas_fixture {
     impl Recipe for FlatCanvasFixture {
         const NAME: &'static str = "test_flat_canvas";
         const FLOOR: u32 = 19;
-        const FIT: FitMode = FitMode::Exact;
         type Params = serde::de::IgnoredAny;
 
         fn build(_p: &Self::Params, site: &Site, m: &mut Model) {
@@ -368,15 +400,34 @@ where
     Ok(p)
 }
 
-fn build<'de, T: Recipe, D>(params: D, site: &Site) -> Result<OpenModelMesh, RecipeError>
+fn build<'de, T: Recipe, D>(
+    params: D,
+    site: &Site,
+    fit: Option<FitMode>,
+) -> Result<OpenModelMesh, RecipeError>
 where
     D: Deserializer<'de>,
     D::Error: Display,
 {
     let p = parse::<T, D>(params)?;
+    Ok(finish::<T>(&p, site, fit))
+}
+
+/// The model of `p` built at `site` and settled as `fit` says, or as the recipe does.
+fn finish<T: Recipe>(p: &T::Params, site: &Site, fit: Option<FitMode>) -> OpenModelMesh {
     let mut m = Model::new();
-    T::build(&p, site, &mut m);
-    Ok(m.finish_with(site.size, T::FIT))
+    T::build(p, site, &mut m);
+    m.finish_with(site.size, fit.unwrap_or_else(|| T::fit(p)))
+}
+
+/// As [`build_row`] for a caller that names recipe `T` and holds its parameters: only `T`
+/// is linked into the caller's binary, not every recipe.
+///
+/// # Errors
+/// Parameters `T` does not take.
+pub fn build_params<T: Recipe>(p: &T::Params, site: &Site) -> Result<OpenModelMesh, RecipeError> {
+    T::check(p).map_err(|e| e.named(T::NAME))?;
+    Ok(finish::<T>(p, site, None))
 }
 
 /// The triangle budget of a shape of `tris` triangles that the island places `placed` times.
@@ -485,9 +536,13 @@ mod tests {
                 "building",
                 "canal",
                 "canyon",
+                "carrier_section",
                 "channel",
+                "cloud",
+                "crag",
                 "egg",
                 "fence",
+                "flag",
                 "flat_tile",
                 "flyer",
                 "gravestone",
@@ -495,6 +550,7 @@ mod tests {
                 "harbour",
                 "hedge",
                 "helicopter",
+                "hill",
                 "interchange",
                 "islet",
                 "landmark",
@@ -502,8 +558,10 @@ mod tests {
                 "military",
                 "monument",
                 "paraglider",
+                "plane",
                 "playground",
                 "pole",
+                "prod_tool",
                 "ramp",
                 "set_piece",
                 "signboard",
@@ -512,6 +570,7 @@ mod tests {
                 "suspension_bridge",
                 "tent",
                 "tower",
+                "town_block",
                 "tree",
                 "trough",
                 "vehicle",
@@ -528,6 +587,29 @@ mod tests {
             .get("p")
             .cloned()
             .unwrap()
+    }
+
+    #[test]
+    fn a_named_fit_replaces_the_recipes_own() {
+        let params = || real_params(r#"{ kind = "warehouse", front = "n" }"#);
+        let site = Site {
+            size: [12.0, 7.0, 9.0],
+            seed: 1,
+            budget: 2000,
+        };
+        let own = build_row("tree", tree(), &site).unwrap();
+        assert_eq!(own, build_row_as("tree", tree(), &site, None).unwrap());
+        assert!(own.exact_bounds, "a tree is drawn at its box's size");
+        let stretched = build_row_as("tree", tree(), &site, Some(FitMode::Stretch)).unwrap();
+        assert!(!stretched.exact_bounds);
+        let stretched = build_row_as("building", params(), &site, Some(FitMode::Stretch)).unwrap();
+        assert!(!stretched.exact_bounds);
+    }
+
+    fn tree() -> toml::Value {
+        real_params(
+            r##"{ species = "pine", leaf = "#546814", bark = "#837048", trunk = 0.25, lobes = 4 }"##,
+        )
     }
 
     #[test]
@@ -551,6 +633,78 @@ mod tests {
                 "{err}"
             );
         }
+    }
+
+    /// A test-only recipe whose params choose its fit.
+    struct ByRow;
+
+    #[derive(serde::Deserialize)]
+    struct ByRowParams {
+        exact: bool,
+    }
+
+    impl Recipe for ByRow {
+        const NAME: &'static str = "by_row_fixture";
+        const FLOOR: u32 = 12;
+        type Params = ByRowParams;
+
+        fn build(_p: &ByRowParams, _site: &Site, m: &mut Model) {
+            m.add(
+                crate::solid::Solid::cuboid(1.0, 1.0, 1.0),
+                [90, 90, 90],
+                crate::model::Look::Flat,
+            );
+        }
+
+        fn fit(p: &ByRowParams) -> FitMode {
+            if p.exact {
+                FitMode::Exact
+            } else {
+                FitMode::Stretch
+            }
+        }
+    }
+
+    #[test]
+    fn a_row_builds_with_the_fit_its_params_choose() {
+        let site = Site {
+            size: [4.0, 3.0, 2.0],
+            seed: 1,
+            budget: 200,
+        };
+        for exact in [true, false] {
+            let params = real_params(&format!("{{ exact = {exact} }}"));
+            let mesh = build::<ByRow, _>(params, &site, None).unwrap();
+            assert_eq!(mesh.exact_bounds, exact, "exact = {exact}");
+        }
+    }
+
+    /// A test-only recipe that relies on the default [`Recipe::FIT`] and [`Recipe::fit`].
+    struct DefaultFit;
+
+    impl Recipe for DefaultFit {
+        const NAME: &'static str = "default_fit_fixture";
+        const FLOOR: u32 = 12;
+        type Params = serde::de::IgnoredAny;
+
+        fn build(_p: &Self::Params, _site: &Site, m: &mut Model) {
+            m.add(
+                crate::solid::Solid::cuboid(1.0, 1.0, 1.0),
+                [90, 90, 90],
+                crate::model::Look::Flat,
+            );
+        }
+    }
+
+    #[test]
+    fn a_recipe_omitting_fit_defaults_to_exact() {
+        let site = Site {
+            size: [4.0, 3.0, 2.0],
+            seed: 1,
+            budget: 200,
+        };
+        let mesh = build::<DefaultFit, _>(real_params("{}"), &site, None).unwrap();
+        assert!(mesh.exact_bounds, "default Recipe::FIT is Exact");
     }
 
     #[test]

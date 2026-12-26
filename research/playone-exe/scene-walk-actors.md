@@ -4,7 +4,7 @@ sidebar_label: "Actors in the scenery walk"
 ---
 # `PLAYONE.EXE`: Actors in the Scenery Walk
 
-`[Established]` for the instruction sequences, static, read from the unpatched load image `build/re/playone.img` with `mise run re-tool` (2026-11-18, [#680](https://github.com/neilsh/stunt-reel/issues/680)); nothing here has been run.
+`[Established]` for the instruction sequences, static, read from the unpatched load image `build/re/playone.img` with `mise run re-tool` (2026-11-18, [#680](https://github.com/neilsh/stunt-reel/issues/680)); nothing here has been run, except what § 7 records.
 The walk's node layouts are [`scenery.md`](../formats/auxiliary/scenery.md)'s and its dispatch tables are in [`lod.md` § 1.1](lod.md#11-it-is-the-sp_1node-handler-and-obj-is-a-far-stand-in).
 
 ## 1. The Pending List
@@ -26,6 +26,12 @@ The scene walk `0x1DD5` clears `0x4F00` (`0x1DFA`) and sets `0x22D2` to `0x4A00`
 After the loop, `0x1E3C` loads `DI = [0x4F00]` and starts the scenery walk at `SS:0` (`0x1E82`, `jmp [bx+0x554]`).
 `DI` is the pending list, handed from node to node.
 
+Before an actor is queued, `0x31CF` shifts its 16.16 eye-relative position down by `s`, one more than the bit length of the largest high word, `0824:06B0` (image `0x88F0`) returns each view row's 32-bit sum, of which the queue keeps the high word, and [`0x1B0C`](memory-map-main.md) takes the gap `scale_index + s - 16` (`[Established]`, static).
+A negative gap shifts the three words down by it and culls at the shape's own exponent, `scale_byte = scale_index` (`0x1B15..0x1B21`).
+So a shape whose `bounding_size` is 0 is kept only while its origin is inside the frustum.
+The renderer applies the cull to actors in the parity look under the film's camera ([`world/actor_cull.rs`](../../crates/stunt-core/src/world/actor_cull.rs)).
+_Source: [the actor cull applied](../../work/2026-12/3410_actor-cull/journal.md#2026-12-24-the-actor-cull)._
+
 ## 2. How Each Node Passes It On
 
 | Node | Handler | What happens to the list |
@@ -39,11 +45,21 @@ After the loop, `0x1E3C` loads `DI = [0x4F00]` and starts the scenery walk at `S
 | `SP_GROUND`, `SP_GLEAF`, `SP_LIST` | `0x2360`, `0x23BF`, `0x1FD0` | not drawn: a ground-leaf chain returns at its end and `SP_LIST` walks each child with an empty list |
 
 The split lists are `DGROUP:0x232E` (child `+2`) and `DGROUP:0x2330` (child `+4`).
+`SP_1NODE` rejects its own box, extent word `+4`, against the view before it measures the distance (`0x20A7..0x2120`); an `SP_1NODE` reached as the near child of another is entered at `0x2121` and keeps the depth already measured.
+`SP_LEAF` queues its object's origin, with the shape's ground offset applied, through `0x31CF` and `0x1B0C` as an actor's is (`0x2220..0x226A`).
 `0x1B8C` sorts a list into the tree of [`actor-shadow.md`](actor-shadow.md#1-the-scene-walk-queues-a-shadow) and draws it, so the entry sort there is also the list draw of the `SP_1NODE` and `SP_LEAF` handlers.
 `SP_LEAF` draws an entry whose depth word exceeds the object's before the object, and the sort draws the larger depth first, so both read a larger depth word as farther.
 The cull `0x1B0C` confirms the sign: it rejects a point whose depth word plus half its scaled extent is negative, behind the eye (`0x1B3C..0x1B3E`), so the depth word grows away from the eye (`[Established]`, static, [§ 6](#6-intro-tick-1398)).
 
 In the image's tree the list never reaches the nodes that would drop it (`[Established]`, static, for the image's tree): a scratch walk that hands the list on as the table does reaches 496 `SP_LEAF` and 866 `SP_1NODE` nodes with it, and no `SP_GROUND`, `SP_GLEAF` or `SP_LIST` node.
+
+**The order of a list.**
+`0x1AD8` pushes each entry onto the head, so the list starts with the highest slot.
+Each plane, slope and drawn leaf that splits a list pushes onto the head of the list it chooses, so each part comes out reversed.
+`0x1B8C` takes the first entry as the root and inserts the rest in list order: an entry farther than a node goes to its right, else to its left, the depths compared at the coarser of the two scale bytes, and the draw takes the right subtree, the node, then the left.
+So of two entries at one depth the one met later in the list is drawn afterwards, and the comparison is not transitive across scale bytes.
+The list-order, `SP_1NODE` and `SP_LEAF` statements above are read statically from the image and not watched live (`[Established]`, static).
+_Source: [actors painted in the walk's order](../../work/2026-12/3411_actor-paint-order/journal.md#2026-12-24-actors-painted-in-the-walks-order)._
 
 So an actor is ordered against world objects by the scenery's partition planes, the eye's side last; against the object of the leaf it reaches, by depth; and after a far `SP_1NODE`'s stand-in.
 No step compares it with an object of another leaf by distance.
@@ -132,9 +148,32 @@ The depth word is the slot's own position: the actor queue `0x1A90` subtracts th
 No header word but `[es:4]`, `[es:8]` and `[es:9]` is read between them, so the shape's ground offset, which the renderer takes out of an actor's model matrix ([`projection.rs`](../../crates/stunt-core/src/scene/projection.rs) `lifted`), does not move the point the sort compares.
 _Source: [the `INTRO` tick 1398 entries replayed through the walk](../../work/2026-11/819_actor-slot-depth/journal.md#2026-11-22-the-intro-tick-1398-entries-replayed-through-the-walk)._
 
-`stunt-render` orders a 3D actor against a placed sprite by the two slots' view depths taken at `ActorDraw::position`, the slot's position, the nearer actor after the sprite; it took them at the model matrix's origin before, which the explosion's ground offset puts 4.0 m below its slot, and so drew the vehicle over the explosion at this frame.
+Outside the film's camera or the Mode 13h look, `stunt-render` orders a 3D actor against a placed sprite by the two slots' view depths taken at `ActorDraw::position`, the slot's position, the nearer actor after the sprite; it took them at the model matrix's origin before, which the explosion's ground offset puts 4.0 m below its slot, and so drew the vehicle over the explosion at this frame.
 Taking the slots' positions puts the explosion over the vehicle, as the capture does, and raised `INTRO` (evidence-backed, adopted; one run on one GPU; the other six reference films did not move a scored frame).
 _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/819_actor-slot-depth/journal.md#2026-11-22-actors-and-placed-sprites-by-their-slots-depth)._
+
+## 7. The Unit a Close Actor Is Drawn In
+
+A negative gap (§ 1) means the distance would give a finer register unit than the shape's own, `2^(1 − scale_index)` m, and `PLAYONE` keeps the shape's (`[Established]`, static, for `0x1B15..0x1B21`).
+That is an actor whose largest coordinate from the eye is under 1,024 m at `scale_index` 4, or 512 m at 5.
+The renderer takes the facing verdicts of an actor of a game shape in that unit in every look under the film's camera, and floors its vertices in it in the parity look.
+`PLAYONE` queues a world object through the same `0x1B0C` (§ 2); the renderer leaves world props on the distance's unit, a known departure ([#3662](https://github.com/neilsh/stunt-reel/issues/3662)).
+
+`[Bounded Observation]`, `egalloc`'s `EGALLOC5.FLM`, DOSBox-X, Patch #3, plan `actor-registers`, film ticks 7290 to 7343, the two copies of the tunnel `0x7E14` (scale index 5) at slots 7 and 8, 18 draws:
+
+* The two copies' draw matrices are turned opposite ways and come in the same order on every page.
+* Their origin words are (10, 11, 11) in 1/16 m, the shape's own unit.
+* The order is slot 7, then slot 8, as the renderer's is: of two entries at one depth, the one met later in the list is drawn afterwards (§ 2).
+  The run that planned #3639 [reported](https://github.com/neilsh/stunt-reel/issues/3639) the slots; the plan captures none.
+* A replay of the shape's vector program from those words gives all 169 registers and all 184 facing flags ([replayed on the issue](https://github.com/neilsh/stunt-reel/issues/3639); the replay script was not kept).
+
+The two faults [#3639](https://github.com/neilsh/stunt-reel/issues/3639) recorded were this unit, not paint order.
+`twars2-b`'s ground sheet `0x5F7B` (scale index 4, unit 12.5 cm, the eye about 20 cm above it; `[Supported Inference]`, read from the code, not traced) ended 8 to 10 rows from the capture's far edge; in its unit the 43 pages of the fault go from 0.9424 to 0.9682 of equal palette indices, none worse.
+`egalloc5`'s tunnel is only partly fixed: ticks 7150 to 7920 go from 0.8377 to 0.8560, 47 pages up and 23 down by more than 0.001.
+The renderer moves vertices by their expected floors, where `PLAYONE` floors each and clips in whole numbers, so rounding still decides which wall shows on some pages ([#3662](https://github.com/neilsh/stunt-reel/issues/3662)).
+Pages outside the faults move both ways: every community film measured rose in mean SSIM, but 212 of `twars2-b`'s 1,312 scored pages lose over 0.01.
+On ticks 892, 1717 and 2718 a black seam one row high and about 39 pixels long opens between ground sheets; expected floors moving neighbouring sheets apart is a guess, not diagnosed.
+_Source: [close actors drawn in their shape's unit](../../work/2026-12/3639_actor-register-unit/journal.md#2026-12-26-close-actors-drawn-in-their-shapes-unit)._
 
 ## Ruled out
 
@@ -149,8 +188,8 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
   Whether an actor's probe ever records `0x024A`'s, `0x02DE`'s or `0x03FD`'s missing `w` (§ 5), and which object's display list then takes that head, is not read.
 * **Buckets beyond the stock shapes and the traced path.**
   § 5 leaves out the shapes of `corpus/siarchive` beyond FreeFlight, which only `local-windows` holds, and the display-list branches `sod-trace` does not take.
-* **Actors other than `OP_ANIMATE` sprites in the renderer.**
-  `stunt-render` draws an `OP_ANIMATE` sprite at its slot's place in the walk, by the records' order of § 4 ([`sod-animate.md`](sod-animate.md) § 4); 3D actors stay depth-tested against props and are ordered against a placed sprite by their slots' view depths (§ 6), the sort of a shared leaf.
-  An actor whose entry parts from the sprite's at a plane is ordered by that plane in `PLAYONE`, which the renderer does not model; no frame has been searched for one.
+* **Actors against props in the renderer.**
+  Under the film's camera the parity look paints actors over each other, and places `OP_ANIMATE` sprites among them, in the walk's order ([ADR 0081](../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md), [`world/actor_walk.rs`](../../crates/stunt-core/src/world/actor_walk.rs)); 3D actors stay depth-tested against props.
+  The port models no bucket (§ 3) and draws shadows before every actor.
 * **Live check.**
-  No breakpoint has confirmed a pending list, a split or a bucket push at run time.
+  § 7 sees one tie drawn in a steady order; no breakpoint has confirmed a pending list, a split or a bucket push at run time.

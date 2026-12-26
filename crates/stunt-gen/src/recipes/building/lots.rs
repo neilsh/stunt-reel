@@ -18,6 +18,7 @@ use crate::solid::{Solid, facing};
 use crate::space::{Axis, Box3, FaceFrame, Side};
 use stunt_core::contracts::WindowMode;
 
+use super::marks::{face_marks, ground_rect, upright_decal};
 use super::trim::{Placed, Trim};
 use super::{BuildingParams, Frame, Mass};
 
@@ -460,7 +461,7 @@ fn forecourt(out: &mut Model, p: &Placed, fine: bool) {
     level(out, p, [0.0, 1.0], [0.0, 1.0], 0.012, asphalt);
     if fine {
         let island = swatch::CHROME.lighter(0.2);
-        solid_block(out, p, [0.05, 0.76], [0.3, 0.68], [0.012, 0.07], island);
+        solid_block(out, p, [0.05, 0.76], [0.3, 0.68], [0.0, 0.07], island);
     }
     for u in PUMPS {
         let us = [u - PUMP_HALF, u + PUMP_HALF];
@@ -476,15 +477,14 @@ fn forecourt(out: &mut Model, p: &Placed, fine: bool) {
         if fine {
             solid_block(out, p, us, v, [0.4, 0.5], swatch::WHITE);
             let screen = [u - 0.035, u + 0.035];
-            for (vv, way) in [(v[0] - 0.004, 0.0), (v[1] + 0.004, 1.0)] {
-                let ring = [
-                    p.at(screen[0], vv, 0.24),
-                    p.at(screen[1], vv, 0.24),
-                    p.at(screen[1], vv, 0.36),
-                    p.at(screen[0], vv, 0.36),
-                ];
-                let toward = p.toward([0.5, 0.5, 0.0], [0.5, way, 0.0]);
-                out.add(facing(&ring, toward), swatch::WHITE, Look::Flat);
+            let ring = [
+                [screen[0], 0.24],
+                [screen[1], 0.24],
+                [screen[1], 0.36],
+                [screen[0], 0.36],
+            ];
+            for (vv, back) in [(v[0], false), (v[1], true)] {
+                upright_decal(out, p, vv, back, &ring, swatch::WHITE);
             }
             let hose = [u + PUMP_HALF, u + PUMP_HALF + 0.02];
             solid_block(out, p, hose, [0.44, 0.54], [0.14, 0.34], swatch::BLACK);
@@ -496,7 +496,7 @@ fn forecourt(out: &mut Model, p: &Placed, fine: bool) {
             p,
             [u, u + 0.03],
             [0.46, 0.53],
-            [0.012, 0.8],
+            [0.0, 0.8],
             swatch::CHROME,
         );
     }
@@ -518,7 +518,7 @@ fn forecourt(out: &mut Model, p: &Placed, fine: bool) {
         p,
         [0.9, 0.93],
         [0.15, 0.22],
-        [0.012, 0.62],
+        [0.0, 0.62],
         swatch::CHROME,
     );
     let sign = [[0.83, 1.0], [0.04, 0.34], [0.6, 1.0]];
@@ -552,7 +552,7 @@ fn store(out: &mut Model, p: &Placed, fine: bool) {
     let asphalt = swatch::ASPHALT;
     level(out, p, [0.0, 1.0], [0.0, 1.0], 0.016, asphalt);
     let v = [0.33, 1.0];
-    let shell = [[0.02, 0.98], v, [0.016, 0.76]];
+    let shell = [[0.02, 0.98], v, [0.0, 0.76]];
     let fascia = Patch::new([0.0, 0.84, 1.0, 1.0], swatch::RED);
     let frame = swatch::GREY.darker(0.4);
     let mut front = vec![
@@ -610,11 +610,11 @@ fn yard(out: &mut Model, p: &Placed, fine: bool) {
     let paint = swatch::GOLD;
     for k in 0..7u8 {
         let v = 0.04 + 0.14 * f32::from(k);
-        level(out, p, [0.368, 0.382], [v, v + 0.07], 0.5, paint);
+        ground_rect(out, p, 0.4, [0.368, 0.382], [v, v + 0.07], paint);
     }
     for k in 0..4u8 {
         let u = 0.44 + 0.14 * f32::from(k);
-        level(out, p, [u, u + 0.07], [0.618, 0.632], 0.5, paint);
+        ground_rect(out, p, 0.4, [u, u + 0.07], [0.618, 0.632], paint);
     }
 }
 
@@ -655,9 +655,10 @@ const EAST: Shed = Shed {
 /// The top of a shed's big doors, a share of its walls.
 const DOOR_TOP: f32 = 0.56;
 
-/// The walls of a shed over its box: window bands round it and big doors on `doors`.
-fn shed_walls(out: &mut Model, p: &Placed, fine: bool, s: &Shed, doors: &[Face]) {
-    let shell = [[0.0, 1.0], [0.0, 1.0], [0.0, s.eave]];
+/// The walls of a shed over its box up to `end` in `u`: window bands round it and big doors on
+/// `doors`.
+fn shed_walls(out: &mut Model, p: &Placed, fine: bool, s: &Shed, doors: &[Face], end: f32) {
+    let shell = [[0.0, end], [0.0, 1.0], [0.0, s.eave]];
     let bands: &[[f32; 2]] = if s.levels > 1 {
         &[[0.2, 0.38], [0.68, 0.86]]
     } else {
@@ -708,7 +709,7 @@ fn shed(out: &mut Model, p: &Placed, fine: bool, s: &Shed) {
     } else {
         &[Face::High]
     };
-    shed_walls(out, p, fine, s, doors);
+    shed_walls(out, p, fine, s, doors, 1.0);
     gable(
         out,
         p,
@@ -730,7 +731,15 @@ fn main_shed(out: &mut Model, p: &Placed, fine: bool) {
         levels: 2,
         along_u: true,
     };
-    shed_walls(out, p, fine, &s, &[Face::Low, Face::High, Face::Front]);
+    // The gear's wall stands a hair back, so the sign keeps the plane of the box's end.
+    shed_walls(
+        out,
+        p,
+        fine,
+        &s,
+        &[Face::Low, Face::High, Face::Front],
+        0.999,
+    );
     for v in [[0.0, 0.5], [0.5, 1.0]] {
         // Short of the box's end, so the gear stands proud of the gable.
         gable(
@@ -1189,12 +1198,12 @@ fn apron(out: &mut Model, p: &Placed, fine: bool) {
         // Taxi lines: from the building north, then across to the tower's foot.
         for k in 0..6u8 {
             let v = 0.59 + 0.045 * f32::from(k);
-            level(out, p, [0.25, 0.27], [v, v + 0.028], 0.014, swatch::GOLD);
+            ground_rect(out, p, 0.008, [0.25, 0.27], [v, v + 0.028], swatch::GOLD);
         }
-        level(out, p, [0.25, 0.4], [0.865, 0.875], 0.014, swatch::GOLD);
+        ground_rect(out, p, 0.008, [0.25, 0.4], [0.865, 0.875], swatch::GOLD);
         for k in 0..9u8 {
             let v = 0.05 + 0.095 * f32::from(k);
-            level(out, p, [0.72, 0.745], [v, v + 0.055], 0.014, swatch::WHITE);
+            ground_rect(out, p, 0.008, [0.72, 0.745], [v, v + 0.055], swatch::WHITE);
         }
     }
 }
@@ -1270,7 +1279,7 @@ fn news_stand(out: &mut Model, p: &Placed, fine: bool) {
     // The head board over the opening, with marks of our own, and its pale roof.
     let board = [[0.0, 1.0], [BOOTH, 1.0], [head, top]];
     let cap = top - 0.03;
-    let behind = [BOOTH + 0.01, 1.0];
+    let behind = [BOOTH, 1.0];
     solid_block(out, p, board[0], behind, [head, cap], swatch::DARK_RED);
     solid_block(out, p, board[0], behind, [cap, top], swatch::WALL);
     if let Some(face) = wall_face(p, board[0], board[1], board[2], Face::Front) {
@@ -1289,7 +1298,7 @@ fn news_stand(out: &mut Model, p: &Placed, fine: bool) {
                 patches.push(Patch::new(rect, swatch::GOLD));
             }
         }
-        out.push(paint(&face, swatch::DARK_RED, &patches));
+        face_marks(out, &face, swatch::DARK_RED, &patches);
         out.push(awning(
             &face,
             [0.0, 1.0],
@@ -1374,7 +1383,7 @@ mod tests {
     use super::super::{Building, KindParams};
     use super::*;
     use crate::recipe::{Recipe as _, Site, budget};
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe, toml_row};
+    use crate::testing::{CheckOpts, RecipeCase, check_recipe, check_rows, toml_row};
     use stunt_core::world::OpenModelMesh;
 
     const PHARMACY: &str = r#"{ kind = "pharmacy", front = "n" }"#;
@@ -1434,21 +1443,34 @@ mod tests {
 
     #[test]
     fn lot_rows_fill_their_box_within_budget_and_repeat() {
-        let cases = ROWS.map(|(id, text, _, _)| RecipeCase {
+        // These suit only their own rows' boxes, not made-up ones.
+        let true_size = ["0x4085"];
+        let case = |id, text| RecipeCase {
             label: id,
             params: toml_row(text).try_into().unwrap(),
             toml: text,
             flat: false,
-        });
+        };
+        let opts = CheckOpts {
+            fit: Building::FIT,
+            closed_solids: false,
+            allow_empty: false,
+        };
+        let made_up: Vec<Row> = ROWS
+            .into_iter()
+            .filter(|r| !true_size.contains(&r.0))
+            .collect();
         check_recipe::<Building>(
-            &cases,
-            &ROWS.map(|r| r.3),
-            CheckOpts {
-                fit: Building::FIT,
-                closed_solids: false,
-                allow_empty: false,
-            },
+            &made_up
+                .iter()
+                .map(|&(id, text, _, _)| case(id, text))
+                .collect::<Vec<_>>(),
+            &made_up.iter().map(|r| r.3).collect::<Vec<_>>(),
+            opts,
         );
+        for (id, text, size, budgets) in ROWS.into_iter().filter(|r| true_size.contains(&r.0)) {
+            check_rows::<Building>(&[(case(id, text), &[(size, budgets)])], opts);
+        }
     }
 
     #[test]

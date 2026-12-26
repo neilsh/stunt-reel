@@ -1,7 +1,10 @@
 //! Pieces the helicopter kinds share: solids in box shares, rotors and wheels.
 
+use std::ops::Range;
+
 use stunt_core::world::PROPELLER_OPERAND;
 
+use crate::parts::mark::{On, mark};
 use crate::parts::wheel::{Wheel, wheel};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
@@ -23,11 +26,6 @@ pub(super) fn scale(b: Box3, drawn: [f32; 3]) -> f32 {
 /// The solid of a loft through `rings`, capped at both ends; empty when it cannot be built.
 pub(super) fn lofted(rings: &[Vec<[f32; 3]>], shading: SideShading) -> Solid {
     Solid::loft(rings, Caps::Both, shading).unwrap_or_default()
-}
-
-/// The closed box from the shares `lo` to the shares `hi` of `b`.
-pub(super) fn block(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Solid {
-    Box3::try_new(b.point_at(lo), b.point_at(hi)).map_or_else(|_| Solid::default(), Solid::box_)
 }
 
 /// Adds `child` as a rotor turning about `pivot` on `axis` with the propeller word, when
@@ -102,6 +100,100 @@ pub(super) fn hull(b: Box3, section: &[[f32; 2]], x: f32, stations: &[[f32; 4]])
     lofted(&rings, SideShading::Smooth)
 }
 
+/// The colours of a `solid` lofted through rings of `n` points: [`GLASS`] on the `sides` of the
+/// `bands`, `body` elsewhere.
+pub(super) fn glazed(
+    solid: &Solid,
+    n: usize,
+    bands: Range<usize>,
+    sides: Range<usize>,
+    body: Colour,
+) -> Vec<[u8; 3]> {
+    let last = bands.end.min(solid.faces.len() / (2 * n));
+    (0..solid.faces.len())
+        .map(|i| {
+            // The loft lists each band's sides in ring order, two triangles each, then the caps.
+            let (band, side) = (i / (2 * n), (i / 2) % n);
+            if (bands.start..last).contains(&band) && sides.contains(&side) {
+                GLASS.0
+            } else {
+                body.0
+            }
+        })
+        .collect()
+}
+
+/// Paints a window on the `side` of a hull through `stations` of `[z, bottom, top, half width]`;
+/// `outline` is `[y, z]` shares.
+pub(super) fn window(
+    b: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    stations: &[[f32; 4]],
+    side: f32,
+    outline: &[[f32; 2]],
+) {
+    let z = outline.iter().map(|p| p[1]).sum::<f32>() / outline.len() as f32;
+    let x = 0.5 + side * half_width(stations, z);
+    let on = if side < 0.0 {
+        On::Left(x)
+    } else {
+        On::Right(x)
+    };
+    let ring: Vec<_> = outline.iter().map(|&[y, z]| [z, y]).collect();
+    // Far enough for the hull's taper along the window.
+    mark(b, on, 0.03, &ring, GLASS).lay(m, budget);
+}
+
+/// Paints the glass on the flat front cap of a hull: the part of `section` from the share `sill`
+/// of its height up, at the station `[z, bottom, top, half width]`, inside a thin rim.
+pub(super) fn nose_glass(
+    b: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    section: &[[f32; 2]],
+    [z, bottom, top, half]: [f32; 4],
+    sill: f32,
+) {
+    // `section`'s corners above the sill, closed along it where no corner lies there.
+    let mut corners: Vec<[f32; 2]> = section.iter().copied().filter(|p| p[1] >= sill).collect();
+    if let (Some(&first), Some(&last)) = (corners.first(), corners.last()) {
+        if first[1] > sill {
+            corners.insert(0, [1.0, sill]);
+        }
+        if last[1] > sill {
+            corners.push([-1.0, sill]);
+        }
+    }
+    let points: Vec<[f32; 2]> = corners
+        .iter()
+        .map(|&[across, up]| [0.5 + across * half, bottom + up * (top - bottom)])
+        .collect();
+    let n = points.len() as f32;
+    let [cx, cy] = points
+        .iter()
+        .fold([0.0; 2], |[x, y], p| [x + p[0] / n, y + p[1] / n]);
+    // Inset, so the mark stops short of the faces that meet the cap.
+    let ring: Vec<_> = points
+        .iter()
+        .map(|&[x, y]| [cx + 0.92 * (x - cx), cy + 0.92 * (y - cy)])
+        .collect();
+    mark(b, On::Front(z), 2e-4, &ring, GLASS).lay(m, budget);
+}
+
+/// The hull's half width at the share `z`, as a share of the box width.
+fn half_width(stations: &[[f32; 4]], z: f32) -> f32 {
+    stations
+        .windows(2)
+        .find_map(|pair| match pair {
+            &[[z0, _, _, h0], [z1, _, _, h1]] if (z0..=z1).contains(&z) => {
+                Some(h0 + (h1 - h0) * (z - z0) / (z1 - z0))
+            }
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
 /// A rotor's place, reach and blades; `hub` is in box shares, the lengths in metres.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Rotor<'a> {
@@ -161,22 +253,21 @@ fn station(b: Box3, r: Rotor<'_>, (dir, trail): Arm, at: f32, sweep: f32) -> Vec
 pub(super) fn main_rotor(b: Box3, budget: &mut Budget, m: &mut Model, r: Rotor<'_>) {
     let mut rotor = Model::new();
     for &arm in r.arms {
-        let (end, sweep) = match r.tip {
-            Some(_) => (TIP_FROM, 0.0),
-            None => (1.0, r.sweep),
-        };
-        let inner = [
-            station(b, r, arm, 0.04, 0.0),
-            station(b, r, arm, end, sweep),
-        ];
-        rotor.add(lofted(&inner, SideShading::Faceted), BLADE, Look::Flat);
-        if let Some(tip) = r.tip {
-            let outer = [
-                station(b, r, arm, TIP_FROM - 0.005, 0.0),
-                station(b, r, arm, 1.0, r.sweep),
-            ];
-            rotor.add(lofted(&outer, SideShading::Faceted), tip, Look::Flat);
+        // One loft, so the tip is paint and no length lies over another.
+        let mut rings = vec![station(b, r, arm, 0.04, 0.0)];
+        if r.tip.is_some() {
+            rings.push(station(b, r, arm, TIP_FROM, 0.0));
         }
+        rings.push(station(b, r, arm, 1.0, r.sweep));
+        let blade = lofted(&rings, SideShading::Faceted);
+        let colours = (0..blade.faces.len())
+            .map(|i| match r.tip {
+                // The second band's eight side triangles, then the end cap.
+                Some(tip) if (8..16).contains(&i) || i >= 18 => tip.0,
+                _ => BLADE.0,
+            })
+            .collect();
+        rotor.add_painted(blade, colours, Look::Flat);
     }
     let hub = b.point_at(r.hub);
     let h = b.height();

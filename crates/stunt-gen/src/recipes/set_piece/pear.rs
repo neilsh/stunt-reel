@@ -1,9 +1,9 @@
 //! The prickly pear: flat egg-shaped pads branching from one another, red fruit on the upper
-//! rims and short spines. Drawn in metres and stretched to its box.
+//! rims and short spines. Drawn in metres, then brought to its box's proportions.
 
 use super::lofted;
 use crate::prelude::*;
-use crate::solid::{cross, unit};
+use crate::solid::{Round, SideShading, cross, unit};
 
 /// The paler pads.
 const PAD: Colour = swatch::GREEN;
@@ -86,13 +86,18 @@ impl Pad {
 
 /// Builds the pear into `m`, in budget order: pads, fruit, then spines.
 pub(super) fn build(budget: &mut Budget, m: &mut Model) {
+    let mut clump = Model::new();
     for (k, p) in PADS.into_iter().enumerate() {
         let solid = lofted(&[p.ring(0.72, -1.0), p.ring(1.0, 0.0), p.ring(0.72, 1.0)]);
         let colour = if k % 2 == 0 { PAD.darker(0.15) } else { PAD };
-        m.try_add_solid(budget, solid, colour, Look::Flat);
+        clump.try_add_solid(budget, solid, colour, Look::Flat);
     }
-    fruit(budget, m);
-    spines(budget, m);
+    fruit(budget, &mut clump);
+    spines(budget, &mut clump);
+    // Drawn in metres: shrunk or grown to the box's proportions.
+    let mut clump = clump.scale([1.0 / 1.106, 1.0 / 0.95, 1.0 / 1.174]);
+    clump.seat();
+    m.push(clump);
 }
 
 /// Adds the fruit along the upper pads' rims.
@@ -107,15 +112,20 @@ fn fruit(budget: &mut Budget, m: &mut Model) {
             continue;
         };
         let c = p.point(across, along, 0.0);
-        let ring = |dy: f32, r: f32| {
-            (0..6)
-                .map(|i| {
-                    let (sin, cos) = (std::f32::consts::TAU * i as f32 / 6.0).sin_cos();
-                    [c[0] + cos * r, c[1] + dy, c[2] + sin * r]
-                })
-                .collect::<Vec<_>>()
+        let round = Round {
+            axis: Axis::Y,
+            centre: c,
+            radii: [0.0072; 2],
+            sides: 6,
+            turn: 0.0,
         };
-        let solid = lofted(&[ring(-0.008, 0.0), ring(0.001, 0.0072), ring(0.011, 0.0)]);
+        let solid = Solid::revolve(
+            round,
+            &[[-0.008, 0.0], [0.001, 1.0], [0.011, 0.0]],
+            Caps::Both,
+            SideShading::Faceted,
+        )
+        .unwrap_or_default();
         m.try_add_solid(budget, solid, FRUIT, Look::Flat);
     }
 }

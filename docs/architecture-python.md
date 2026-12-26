@@ -1,13 +1,13 @@
 # Python Routing Table
 
 Python package and script paths to the documents that govern them.
-The Rust crates, the research directories and the rules every cell follows are in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+The Rust crates, the format and `PLAYONE` research and the rules every cell follows are in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ## Module layers
 
 [`tach.toml`](../tach.toml) sorts every module of [`python/stunt_reel/`](../python/stunt_reel/) into a group and states which may import which; `mise run check-layers` checks it in the gate's Python half ([ADR 0050](adr/0050-the-python-packages-module-layers-are-checked-by-tach.md), amended by [ADR 0061](adr/0061-python-scripts-holds-clis-over-the-packages-tooling-groups.md)).
 Shared helpers, the package root among them, are open to every group; capture builds on shared, and parity on capture.
-The tooling layer holds groups (docs, worktree, formats, github, re, cloud assets, dbx), each using the modules it names and shared; only `cloud_assets` and `dbx` name capture modules.
+The tooling layer holds groups (docs, worktree, branch, formats, github, re, cloud assets, dbx), each using the modules it names and shared; only `cloud_assets` and `dbx` name capture modules.
 [`python/scripts/`](../python/scripts/) may import the package, and the package never imports a script.
 A module added to the package joins a group there; until then tach checks it as shared.
 

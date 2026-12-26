@@ -149,7 +149,16 @@ def _run_stunt(args: argparse.Namespace, plan: Plan, builds: Path, set_file: Pat
             path.open("w", encoding="utf-8", newline="\n") as out,
         ):
             rt = Runtime(image, boot.load, STUNT_DGROUP, 0)
-            result = run_plan(boot.link, rt, plan, STUNT_CLOCK, out, header=header, start=None)
+            result = run_plan(
+                boot.link,
+                rt,
+                plan,
+                STUNT_CLOCK,
+                out,
+                header=header,
+                hit_timeout=plan.hit_timeout,
+                start=None,
+            )
     except (EmulatorUnavailable, GuestTimeout, LinkError, OSError) as exc:
         print(f"debug-x: {exc}", file=sys.stderr)
         return 1
@@ -214,7 +223,14 @@ def main(argv: list[str] | None = None) -> int:
         ):
             rt = Runtime(image, boot.load, layout.dgroup_paragraph, vm)
             result = run_plan(
-                boot.link, rt, plan, layout.film_clock, out, header=header, start=boot.start
+                boot.link,
+                rt,
+                plan,
+                layout.film_clock,
+                out,
+                header=header,
+                hit_timeout=plan.hit_timeout,
+                start=boot.start,
             )
     except (EmulatorUnavailable, GuestTimeout, LinkError) as exc:
         print(f"debug-x: {exc}", file=sys.stderr)

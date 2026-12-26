@@ -1,7 +1,7 @@
 //! The modern look's post chain: one full-screen pass from the scene colour into the destination.
 //!
-//! Built only when the modern look asks for a post effect, so every other page takes no extra
-//! pass. The scene pass draws into [`PostTargets`]' scene texture instead of the destination;
+//! Built only when the modern look asks for a post effect or lamp lights (which copy the scene
+//! texture), so every other page takes no extra pass. The scene pass draws into [`PostTargets`]' scene texture instead of the destination;
 //! [`PostChain::encode`] then writes the destination from it. The plane attachment is never read
 //! or written here, so the layer, index and shape planes are untouched.
 //!
@@ -16,6 +16,8 @@
 //! - FXAA (`ModernEffects::antialias`), FXAA 3.11 quality preset 12 at its published defaults
 //!   (edge threshold 0.166, minimum 0.0833, sub-pixel 0.75), over Rec. 709 luma of the finished
 //!   colour.
+//! - Ink lines (`ModernEffects::cel`): a dark line where the main pass's depth bends, at
+//!   silhouettes and creases, fading out with distance.
 //! - The bloom's composite: the largest level times [`BLOOM_INTENSITY`] over the level count,
 //!   vignetted like the scene, added to the pixel and clamped to 1.
 //!
@@ -24,7 +26,7 @@
 
 use wgpu::util::DeviceExt as _;
 
-use super::{Look, RenderOptions};
+use super::{Look, ModernEffects, RenderOptions};
 use crate::camera::ModernUniform;
 
 /// The luma below which the bloom takes nothing.
@@ -59,12 +61,20 @@ struct PostUniform {
     view: [f32; 4],
     /// x: FXAA on (1.0) or off (0.0); y: the bloom's composite scale, 0 when off.
     flags: [f32; 4],
-    /// The vignette to undo and redo: strength (0 when off), start, end, unused.
+    /// The vignette to undo and redo: strength (0 when off), start, end; then ink lines on (1.0)
+    /// or off (0.0).
     vignette: [f32; 4],
     /// The bright pass's luma thresholds, low and high, then unused.
     bloom: [f32; 4],
     /// `1 / width`, `1 / height`, `width`, `height` of the texture the pass writes.
     target_size: [f32; 4],
+}
+
+/// Whether `look` with `effects` draws through the post chain: the modern look with a post
+/// effect, or with lamp lights, which copy the scene texture, as a window surface cannot be.
+fn wants_post(look: Look, effects: ModernEffects) -> bool {
+    look == Look::Modern
+        && (effects.antialias || effects.bloom || effects.cel || effects.lamp_lights)
 }
 
 /// The post pipeline and what each destination's [`PostTargets`] bind to it.
@@ -74,6 +84,7 @@ pub(crate) struct PostChain {
     sampler: wgpu::Sampler,
     format: wgpu::TextureFormat,
     antialias: bool,
+    ink: bool,
     vignette: bool,
     /// The bright-pass downsample, the downsample and the additive upsample, when bloom is on.
     bloom: Option<[wgpu::RenderPipeline; 3]>,
@@ -100,14 +111,14 @@ struct BloomTargets {
 
 impl PostChain {
     /// The chain for a destination of colour `format` when `options` ask the modern look for a
-    /// post effect; else `None`, and nothing is built.
+    /// post effect or for lamp lights (`wants_post`); else `None`, and nothing is built.
     pub(crate) fn open(
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         options: RenderOptions,
     ) -> Option<Self> {
         let effects = options.effects;
-        if options.look != Look::Modern || !(effects.antialias || effects.bloom) {
+        if !wants_post(options.look, effects) {
             return None;
         }
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -150,6 +161,17 @@ impl PostChain {
                     },
                     count: None,
                 },
+                // The main pass's depth, for the ink lines.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -171,6 +193,7 @@ impl PostChain {
             sampler,
             format,
             antialias: effects.antialias,
+            ink: effects.cel,
             vignette: effects.vignette,
             bloom,
         })
@@ -184,6 +207,7 @@ impl PostChain {
         width: u32,
         height: u32,
         view: [u32; 4],
+        depth: &wgpu::TextureView,
     ) -> PostTargets {
         let (width, height) = (width.max(1), height.max(1));
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -197,7 +221,10 @@ impl PostChain {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: self.format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            // The summed light pool copies it (`lamps`).
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
@@ -215,7 +242,7 @@ impl PostChain {
                 },
                 ModernUniform::VIGNETTE_START,
                 ModernUniform::VIGNETTE_END,
-                0.0,
+                f32::from(u8::from(self.ink)),
             ],
             bloom: [BLOOM_THRESHOLD_LOW, BLOOM_THRESHOLD_HIGH, 0.0, 0.0],
             target_size: texel_of(width, height),
@@ -223,7 +250,7 @@ impl PostChain {
         let bloom = self
             .bloom
             .is_some()
-            .then(|| self.bloom_targets(device, &scene_view, width, height, base));
+            .then(|| self.bloom_targets(device, &scene_view, depth, width, height, base));
         let (bloom_view, scale) = match &bloom {
             Some(bloom) => (
                 bloom.levels.first().unwrap_or(&scene_view),
@@ -235,7 +262,14 @@ impl PostChain {
             flags: [base.flags[0], scale, 0.0, 0.0],
             ..base
         };
-        let bind_group = self.bind_group(device, "stunt_post", &scene_view, bloom_view, uniform);
+        let bind_group = self.bind_group(
+            device,
+            "stunt_post",
+            &scene_view,
+            bloom_view,
+            depth,
+            uniform,
+        );
         PostTargets {
             scene_view,
             bind_group,
@@ -249,6 +283,7 @@ impl PostChain {
         &self,
         device: &wgpu::Device,
         scene_view: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
         width: u32,
         height: u32,
         base: PostUniform,
@@ -283,7 +318,7 @@ impl PostChain {
                 target_size: texel_of(target.0, target.1),
                 ..base
             };
-            self.bind_group(device, "stunt_post_bloom", source, source, uniform)
+            self.bind_group(device, "stunt_post_bloom", source, source, depth, uniform)
         };
         let mut down = Vec::with_capacity(levels.len());
         let mut up = Vec::with_capacity(levels.len());
@@ -307,6 +342,7 @@ impl PostChain {
         label: &str,
         source: &wgpu::TextureView,
         bloom: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
         uniform: PostUniform,
     ) -> wgpu::BindGroup {
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -333,6 +369,10 @@ impl PostChain {
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(bloom),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(depth),
                 },
             ],
         })
@@ -443,6 +483,24 @@ fn bloom_level_sizes(width: u32, height: u32) -> Vec<(u32, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lamp_lights_alone_open_the_modern_look_s_chain() {
+        let plain = ModernEffects {
+            antialias: false,
+            bloom: false,
+            cel: false,
+            lamp_lights: false,
+            ..ModernEffects::default()
+        };
+        let lamps = ModernEffects {
+            lamp_lights: true,
+            ..plain
+        };
+        assert!(!wants_post(Look::Modern, plain));
+        assert!(wants_post(Look::Modern, lamps));
+        assert!(!wants_post(Look::Mode13h, lamps));
+    }
 
     #[test]
     fn the_bloom_chain_stops_at_a_level_32_rows_tall() {

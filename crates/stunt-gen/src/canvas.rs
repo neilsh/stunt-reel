@@ -8,7 +8,7 @@
 //!
 //! Blank and lamp-only tiles are valid: `Canvas::blank` has an empty piece list and emits zero
 //! triangles, and lamps are emitted independently of the painted pieces. [`Canvas::overpaint`]
-//! recolours only existing painted ground and never fills blank ground.
+//! recolours only existing painted ground and never fills blank ground; [`Canvas::cut`] bares it.
 //!
 //! Corners within `VERTEX_EPS_M` may snap to a `Box3` edge without collapsing paint, so adjacent tiles
 //! sharing a `Box3` boundary meet flush along the same metre coordinate without gaps or overlap.
@@ -42,6 +42,7 @@ pub struct Canvas {
     bounds: Box3,
     pieces: Vec<(Profile, Colour)>,
     lamps: Vec<([f32; 2], u8)>,
+    min_width: f32,
 }
 
 impl Canvas {
@@ -52,6 +53,7 @@ impl Canvas {
             bounds,
             pieces: Vec::new(),
             lamps: Vec::new(),
+            min_width: 0.0,
         }
     }
 
@@ -102,6 +104,32 @@ impl Canvas {
         };
         self.subtract(&piece);
         self.pieces.push((piece, colour));
+        self
+    }
+
+    /// Leaves out of [`Self::into_model`] every triangle narrower than `metres` across its
+    /// longest side, the hairlines that cuts along nearly the same line leave behind.
+    pub fn min_width(&mut self, metres: f32) -> &mut Self {
+        self.min_width = metres;
+        self
+    }
+
+    /// Removes the ground painted under `profile`, clipped to the canvas bounds, leaving it
+    /// bare.
+    pub fn cut(&mut self, profile: &Profile) -> &mut Self {
+        let Ok(triangles) = profile.triangles() else {
+            return self;
+        };
+        let points = profile.points();
+        for [a, b, c] in triangles {
+            let (Some(&pa), Some(&pb), Some(&pc)) = (points.get(a), points.get(b), points.get(c))
+            else {
+                continue;
+            };
+            if let Some(hole) = self.clipped(&[pa, pb, pc]) {
+                self.subtract(&hole);
+            }
+        }
         self
     }
 
@@ -225,6 +253,13 @@ impl Canvas {
                 if cross.abs() * 0.5 < SLIVER_AREA_M2 {
                     continue;
                 }
+                let longest = [(pa, pb), (pb, pc), (pc, pa)]
+                    .into_iter()
+                    .map(|(p, q)| (q[0] - p[0]).hypot(q[1] - p[1]))
+                    .fold(0.0, f32::max);
+                if cross.abs() < self.min_width * longest {
+                    continue;
+                }
                 let (Some(a), Some(b), Some(c)) = (
                     u32::try_from(a).ok(),
                     u32::try_from(b).ok(),
@@ -290,20 +325,9 @@ impl Canvas {
 
     /// Removes the convex `hole` from every painted piece.
     fn subtract(&mut self, hole: &Profile) {
-        let points = hole.points();
         let mut kept = Vec::with_capacity(self.pieces.len());
         for (piece, colour) in self.pieces.drain(..) {
-            let mut rest = Some(piece);
-            for (&a, &b) in points.iter().zip(points.iter().cycle().skip(1)) {
-                let Some(current) = rest.take() else {
-                    break;
-                };
-                let (inside, outside) = split(&current, a, b);
-                if let Some(outside) = outside {
-                    kept.push((outside, colour));
-                }
-                rest = inside;
-            }
+            split_around(piece, colour, hole, &mut kept);
         }
         self.pieces = kept;
     }
@@ -313,28 +337,42 @@ impl Canvas {
         let Some(hole) = self.clipped(outline) else {
             return;
         };
-        let points = hole.points();
         let mut kept = Vec::with_capacity(self.pieces.len());
         let mut painted = Vec::new();
         for (piece, under) in self.pieces.drain(..) {
-            let mut rest = Some(piece);
-            for (&a, &b) in points.iter().zip(points.iter().cycle().skip(1)) {
-                let Some(current) = rest.take() else {
-                    break;
-                };
-                let (inside, outside) = split(&current, a, b);
-                if let Some(outside) = outside {
-                    kept.push((outside, under));
-                }
-                rest = inside;
-            }
-            if let Some(inside) = rest {
+            if let Some(inside) = split_around(piece, under, &hole, &mut kept) {
                 painted.push((inside, colour));
             }
         }
         kept.extend(painted);
         self.pieces = kept;
     }
+}
+
+/// Returns the part of `piece` inside the convex `hole` and appends the parts outside it to
+/// `kept`. A piece the hole misses is appended whole, uncut.
+fn split_around(
+    piece: Profile,
+    colour: Colour,
+    hole: &Profile,
+    kept: &mut Vec<(Profile, Colour)>,
+) -> Option<Profile> {
+    let points = hole.points();
+    let before = kept.len();
+    let mut rest = Some(piece.clone());
+    for (&a, &b) in points.iter().zip(points.iter().cycle().skip(1)) {
+        let (inside, outside) = split(&rest?, a, b);
+        if let Some(outside) = outside {
+            kept.push((outside, colour));
+        }
+        rest = inside;
+        if rest.is_none() {
+            kept.truncate(before);
+            kept.push((piece, colour));
+            return None;
+        }
+    }
+    rest
 }
 
 /// `value` snapped to `lo` or `hi` when within [`VERTEX_EPS_M`], else clamped to their range.
@@ -667,6 +705,38 @@ mod tests {
         }
         assert_no_overlap(&mesh);
         assert_flat_upward(&mesh);
+    }
+
+    #[test]
+    fn paint_beside_a_piece_leaves_it_whole() {
+        let bounds = box_xz(0.0, 0.0, 8.0, 8.0);
+        let mut canvas = Canvas::blank(bounds);
+        canvas.paint_rect([1.0, 1.0], [3.0, 3.0], BASE);
+        canvas.paint_convex(&[[5.0, 2.0], [7.0, 2.0], [7.0, 4.0], [5.0, 4.0]], MARK);
+        assert_eq!(mesh_of(canvas, bounds).triangles.len(), 4);
+    }
+
+    #[test]
+    fn overpaint_beside_a_piece_leaves_it_whole() {
+        let bounds = box_xz(0.0, 0.0, 8.0, 8.0);
+        let mut canvas = Canvas::blank(bounds);
+        canvas.paint_rect([1.0, 1.0], [3.0, 3.0], BASE);
+        let beside = Profile::rect(2.0, 2.0)
+            .expect("a valid rect")
+            .translate([6.0, 3.0]);
+        canvas.overpaint(&beside, MARK);
+        assert_eq!(mesh_of(canvas, bounds).triangles.len(), 2);
+    }
+
+    #[test]
+    fn paint_over_a_corner_keeps_the_area_without_overlap() {
+        let bounds = box_xz(0.0, 0.0, 8.0, 8.0);
+        let mut canvas = Canvas::blank(bounds);
+        canvas.paint_rect([1.0, 1.0], [5.0, 5.0], BASE);
+        canvas.paint_rect([4.0, 4.0], [7.0, 7.0], MARK);
+        let mesh = mesh_of(canvas, bounds);
+        assert!((covered_area(&mesh) - 24.0).abs() <= 1e-3);
+        assert_no_overlap(&mesh);
     }
 
     #[test]

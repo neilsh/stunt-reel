@@ -79,6 +79,21 @@ The player now keeps the fitted models between visits ([ADR 0078](../../docs/adr
 `[Bounded Observation]`, one film, four runs a build, headless Chromium on a software GPU in one cloud container.
 _Source: [The fitted models kept between visits (#3254)](../../work/2026-12/3252_load-times/journal.md#2026-12-23-the-fitted-models-kept-between-visits-3254)._
 
+On one AMD RDNA 2 laptop GPU, everything cached, the kept models brought the first moving frame of `747` from a median 1.66 to 1.20 s after navigation and of `ACCIDENT` from 3.47 to 2.42 s (four and three visits each way); `ACCIDENT`'s own load was 1.3 to 2.6 s, its WebGPU calls under 0.1 s in the three loads where they were timed (1.3 to 2.0 s).
+The laptop ran slower than for the 0.85 and 2.6 s above (one fit of `747` took 676 to 916 ms, against 446), so the two sets do not compare.
+`[Bounded Observation]`, one laptop, two films.
+_Source: [A return visit on the laptop, and what is left](../../work/2026-12/3252_load-times/journal.md#2026-12-23-a-return-visit-on-the-laptop-and-what-is-left)._
+
+A long film's own load repeated work for each placed prop that depends only on its shared mesh, and for each actor pose it had already seen (#3294).
+The world's extent and each node's bounds now take one box per shared mesh (the extent's radius still reads a node's vertices where its box reaches past the radius so far), a gated, unsnapped prop of the shared decode is no longer classified again at a height where its mesh laid no triangle flat, the outline's edge map and the scenery walk's path set no longer hash with SipHash, and an actor's lowest point poses its vertices once per distinct matrix row.
+Together these took the median first scene load plus outline plan from 1.96 to 1.16 s on `ACCIDENT` and from 1.73 to 1.27 s on `BACKSTAB` (five rounds each, release wasm under Node on one 4-core cloud container, with no graphics work; an earlier run on an older `main` gave 1.79 to 1.14 s and 1.64 to 1.22 s), and the 30 whole-film worlds compared natively were identical.
+`[Bounded Observation]`, two films timed; not measured in a browser or on a hardware GPU.
+_Source: [2026-12-24: A long film's own load cut (#3294)](../../work/2026-12/3294_long-film-load/journal.md#2026-12-24-a-long-films-own-load-cut-3294)._
+
+A film named in the address (`?film=`) downloads beside the player, with the wasm and the open models, and no other film plays before it: on a first visit at 20 Mbit/s `747` moved a median 3.3 s after navigation, against 6.9 s when it waited for the player and the demo film.
+`[Bounded Observation]`, one film, four runs a build, headless Chromium on a software GPU in one cloud container, which spends seconds on the demo film's first frame.
+_Source: [A film link downloads its film beside the player (#3255)](../../work/2026-12/3252_load-times/journal.md#2026-12-23-a-film-link-downloads-its-film-beside-the-player-3255)._
+
 On lavapipe the open models reach the page 2.1 to 5.5 s after navigation, though the worker is done after 1.1 to 1.8 s in all but one load: its start, the module's instantiation and the zip's fetch take under 0.1 s, the fit 0.86 to 1.32 s and the encode about 0.08 s, and its reply then waits 0.7 to 3.6 s for the page's thread.
 A trace of one load shows that thread blocked in synchronous calls to the GPU process (`GpuChannel::CreateCommandBuffer` at the first animation frame, and a `LayerTreeHost` teardown's `Finish`) while the GPU process builds the film's 13 render pipelines (about 1.9 s on lavapipe) and then submits its first frame (1.6 to 1.9 s).
 A message posted to the worker before it starts is forwarded by the page's thread, so the same block can also hold the worker's request, by 2.3 s in one load.
@@ -137,7 +152,7 @@ _Source: [2026-12-23: The window worker loaded without a world, and bounded (#31
 On an RTX 4070 laptop (headed Chrome 159, `ACCIDENT` and `BACKSTAB` on the open models, three contexts run cold then warm) the stream has a moving Modern picture 4.2 to 7.2 s after the Look change, against 12.2 to 16.3 s for the default and 1.7 to 1.9 s for the classic load.
 The page's wasm heap is 2.1 to 3.1 times the classic load's (default 3.6 to 3.9), and frames that swapped the world spent at most 88 ms in JavaScript.
 The one task over 100 ms, the page taking a built window from the worker (151-271 ms on `ACCIDENT`), is gone now that the copy and the two decodes are separate tasks.
-So #3158's 100 ms cap held in these runs (`BACKSTAB` measured before the split), while its load and heap bars are not met.
+So #3158's 100 ms cap held in these runs (`BACKSTAB` measured before the split), and its load and heap bars were not met in them.
 The stream's p95 frame interval was longer than the default's (12 to 25 ms against 6), for a reason not yet known; the stream played 120 s and the default 10 s, so they cover different stretches of film.
 `[Bounded Observation]`, one laptop, two films.
 _Source: [2026-12-23: The bars measured on an RTX 4070, and a window read over three tasks (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-bars-measured-on-an-rtx-4070-and-a-window-read-over-three-tasks-3158)._
@@ -164,6 +179,19 @@ Play under the stream had no task over 100 ms, but twenty seeks on `ACCIDENT` ha
 `[Bounded Observation]`, one laptop, two films.
 _Source: [2026-12-23: The preparation, the bounded worker and the window cap on an RTX 4070 (#3158, #3191, #3192)](../../work/2026-12/2129_web-player/journal.md#2026-12-23-the-preparation-the-bounded-worker-and-the-window-cap-on-an-rtx-4070-3158-3191-3192)._
 
+Most of one profiled `ACCIDENT` switch to Modern under `?detail=stream` was the wasm heap growing 64 KiB at a time: 1829 of 2352 ms.
+Reserving half the heap's size in one step before the first switch brought Modern moving from a median 2283 to 424 ms on `ACCIDENT` and 1299 to 326 ms on `BACKSTAB`, in all twelve runs within the classic load plus 10%.
+The switch is still one task of 248 to 678 ms, which #3158's 100 ms cap, counted once Modern is moving, does not cover; no `stream` run had a task over 100 ms in its 20 s of play, and of one `seeks` run a build on `ACCIDENT` the fix's had none and `main`'s had 18, of 101 to 204 ms.
+`[Bounded Observation]`, one RTX 4070 laptop, headed Chrome 159, two films, six runs a film and build.
+_Source: [2026-12-24: The switch's wait was the wasm heap growing (#3158)](../../work/2026-12/2129_web-player/journal.md#2026-12-24-the-switchs-wait-was-the-wasm-heap-growing-3158)._
+
+On the same kind of laptop and `main` 2d25ee6df (2026-12-25) the page's wasm heap under `?detail=stream` was 1.85 to 2.16 times the classic load's on `ACCIDENT`, over the bar of 2 in 5 of 6 `stream` runs, and at most 1.83 times on `BACKSTAB`.
+A 100 MiB window cap still gave up to 2.16 times on `ACCIDENT`, and its window 6 then fit at no detail.
+At 125 MiB, Modern was moving within the classic load plus 10% in every run, the switch was still one task (367 to 975 ms on `ACCIDENT`, 263 to 364 ms on `BACKSTAB`), no task after that was over 100 ms, and no window was late in 120 s of play.
+The maintainer accepted up to 2.2 times on `ACCIDENT`; the cap stays at 125 MiB and the stream stays opt-in.
+`[Bounded Observation]`, one laptop, headed Chrome 159, two films.
+_Source: [2026-12-25: The streaming bars re-measured on an RTX 4070, and ACCIDENT's heap accepted (#3158, #3192)](../../work/2026-12/2129_web-player/journal.md#2026-12-25-the-streaming-bars-re-measured-on-an-rtx-4070-and-accidents-heap-accepted-3158-3192)._
+
 ## 6. Built at load time, against decoded
 
 The 134 trees `stunt-gen`'s `tree` recipe builds from `[[recipe]]` rows (#2449) load about as fast natively, in this container, as sand3d's 134 tree GLBs decode, and faster in wasm:
@@ -185,6 +213,7 @@ _Source: [#2449 spike](../../work/2026-12/2449_rust-parts-spike/README.md), at `
 - Fitting at run time on the page's own thread within 1 s, as #2190's 0.4 s suggested: the load has grown since, and the wasm load under Node stays over the plan's 1 s ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
 - The worker's start and the wasm module's instantiation as the cause of the page's wait for the open models: together about 30 ms in Chromium ([journal](../../work/2026-12/2129_web-player/journal.md#the-open-models-33-s-wait-traced-2445)).
 - Culling a detail window's props under a pixel against the window's own cameras: each is, but a far forest of them vanishes ([journal](../../work/2026-12/2129_web-player/journal.md#2026-12-22-detail-windows-proved-natively-2494)).
+- Building the wasm with SIMD (`+simd128`) to cut a long film's own load: no gain resolved over three runs each ([journal](../../work/2026-12/3294_long-film-load/journal.md#2026-12-24-a-long-films-own-load-cut-3294)).
 - Comparing the snap's cached palette as bytes: no gain ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
 
 ## Open questions

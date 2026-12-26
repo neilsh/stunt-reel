@@ -1,6 +1,6 @@
-//! Pins the modern look's summed light pool (`--lamp-lights`, #2489): at night the world's lamps
-//! add light to the surfaces facing them, which only ever brightens them, never past a cap however
-//! many lamps overlap, and nothing else changes: not a surface turned away, a day frame, the other
+//! Pins the modern look's summed light pool (lamp light, #2489): at night the world's lamps
+//! add light to the surfaces facing them, which only ever brightens them, never past a ceiling
+//! below white however many lamps overlap, and nothing else changes: not a surface turned away, a day frame, the other
 //! looks or a scene with no lamp in reach. The facing is estimated from depth, which the
 //! stamps of a facet's outline do not disturb.
 //!
@@ -8,7 +8,9 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, push_mesh};
+use crate::draw_order::{
+    NIGHT_SKY, assert_grey, film_looking_at, push_mesh, shoot_fades, shoot_grey,
+};
 use crate::modern::{FACET_INDEX, UNSHADED, facet, pixel, tilted_facet};
 use crate::modern_lamps::{PLAIN, changed, world_dot};
 use crate::scene_renderer::world_of;
@@ -32,9 +34,10 @@ const HIDDEN: [f32; 3] = [0.0, -0.3, 0.0];
 /// into the floor changes its light.
 const GRAZING: [f32; 3] = [-5.0, -0.8, 0.0];
 
-/// The light image's gain and veil (`LAMP_GAIN`, `LAMP_VEIL` in `lamp_light.wgsl`).
-const GAIN: [f32; 3] = [2.0, 1.6, 1.0];
-const VEIL: f32 = 0.1;
+/// The brightest a lamp's light makes a channel (`LAMP_CEILING` in `lamp_light.wgsl`).
+const CEILING: f32 = 0.85;
+/// A pale blue, its blue channel at the ceiling.
+const PALE_INDEX: u8 = 63;
 
 /// Adds an `OP_DOT` lamp at each of `at` to the world mesh `ir`.
 pub(crate) fn push_dots(ir: &mut SodModelIr, at: &[[f32; 3]]) {
@@ -55,6 +58,7 @@ pub(crate) fn push_dots(ir: &mut SodModelIr, at: &[[f32; 3]]) {
 enum Surface {
     Wall,
     Floor,
+    PaleFloor,
 }
 
 /// The page's surfaces, as actors, and lamps, as the world's.
@@ -85,12 +89,11 @@ fn scene(setup: &Setup) -> FilmScene {
     let mut shapes = Vec::new();
     for (i, surface) in setup.surfaces.iter().enumerate() {
         let shape_id = u16::try_from(i + 7).expect("a few surfaces");
+        // A floor's normal is up: `x` crossed with `-z`.
+        let floor = |index| tilted_facet(6.0, index, UNSHADED, [0.0, 0.0, -1.0]);
         let (ir, at) = match surface {
-            // A floor's normal is up: `x` crossed with `-z`.
-            Surface::Floor => (
-                tilted_facet(6.0, FACET_INDEX, UNSHADED, [0.0, 0.0, -1.0]),
-                [0.0, 0.0, 0.0],
-            ),
+            Surface::Floor => (floor(FACET_INDEX), [0.0, 0.0, 0.0]),
+            Surface::PaleFloor => (floor(PALE_INDEX), [0.0, 0.0, 0.0]),
             Surface::Wall => (facet(2.0, FACET_INDEX, UNSHADED), [0.0, 1.5, -4.0]),
         };
         actors.push(ActorTransform {
@@ -216,42 +219,38 @@ fn at_dusk_lamps_brighten_the_floor_and_the_wall_and_darken_nothing() {
 }
 
 #[test]
-fn overlapping_lamps_never_pass_the_cap() {
+fn overlapping_lamps_never_burn_a_surface_out() {
     common::gpu_test(|| {
-        let floor = |count| Setup::of(Surface::Floor, &vec![HIDDEN; count]);
-        let (Some(unlit), Some(one), Some(many)) =
-            (shoot(&floor(0)), shoot(&floor(1)), shoot(&floor(48)))
-        else {
-            return;
-        };
-        // The most the light image at full makes of a colour: the gain, then the veil screened.
-        let cap = |colour: [u8; 3]| -> [f32; 3] {
-            std::array::from_fn(|c| {
-                let gained = (f32::from(colour[c]) * (1.0 + GAIN[c])).min(255.0);
-                gained + VEIL * (255.0 - gained)
-            })
-        };
-        let lit = changed(&many, &unlit);
-        assert!(lit.len() > 1000, "the lamps light the floor: {}", lit.len());
-        let mut nearest = 255.0_f32;
-        for &(x, y) in &lit {
-            let most = cap(pixel(&unlit, x, y));
-            let got = pixel(&many, x, y);
-            for (got, most) in got.iter().zip(most) {
-                // Two rounded draws multiply, so allow their rounding.
-                assert!(
-                    f32::from(*got) <= most + 2.0,
-                    "{got} past {most} at {x}, {y}"
-                );
+        for surface in [Surface::Floor, Surface::PaleFloor] {
+            let floor = |count| Setup::of(surface, &vec![HIDDEN; count]);
+            let (Some(unlit), Some(one), Some(many)) =
+                (shoot(&floor(0)), shoot(&floor(1)), shoot(&floor(48)))
+            else {
+                return;
+            };
+            let lit = changed(&many, &unlit);
+            assert!(lit.len() > 1000, "the lamps light the floor: {}", lit.len());
+            let darker = darkened(&many, &unlit);
+            assert!(darker.is_empty(), "darkened {darker:?}");
+            for &(x, y) in &lit {
+                let own = pixel(&unlit, x, y);
+                for (got, own) in pixel(&many, x, y).iter().zip(own) {
+                    let most = f32::from(own).max(CEILING * 255.0);
+                    assert!(
+                        f32::from(*got) <= most + 1.0,
+                        "{got} past {most} at {x}, {y}"
+                    );
+                }
             }
-            nearest = nearest.min(most[2] - f32::from(got[2]));
+            let sum = |page: &RenderedPage, (x, y): (usize, usize)| {
+                pixel(page, x, y).iter().map(|&c| u32::from(c)).sum::<u32>()
+            };
+            let brighter = changed(&many, &one)
+                .into_iter()
+                .filter(|&at| sum(&many, at) > sum(&one, at))
+                .count();
+            assert!(brighter > 1000, "more lamps light more: {brighter}");
         }
-        assert!(nearest <= 4.0, "48 lamps reach the cap: {nearest} short");
-        let brighter = changed(&many, &one)
-            .into_iter()
-            .filter(|&(x, y)| pixel(&many, x, y)[2] > pixel(&one, x, y)[2])
-            .count();
-        assert!(brighter > 1000, "one lamp is well under it: {brighter}");
     });
 }
 
@@ -438,5 +437,61 @@ fn a_frame_drawn_again_is_the_same_after_another_camera_s() {
         assert_eq!(pages[0].rgba(), pages[1].rgba());
         assert_ne!(pages[0].rgba(), pages[2].rgba(), "the camera moved");
         assert_eq!(pages[0].rgba(), pages[3].rgba());
+    });
+}
+
+#[test]
+fn a_films_brightness_fades_a_lamps_light() {
+    common::gpu_test(|| {
+        // The film's own night lights the lamps, so a grey film's page has no preset's colour.
+        let effects = ModernEffects {
+            lamp_lights: true,
+            ..PLAIN
+        };
+        let shot = |lamps: &[[f32; 3]]| {
+            shoot_fades(
+                &scene(&Setup::of(Surface::Floor, lamps)),
+                Offscreen::new(640, 480),
+                effects,
+                Some(NIGHT_SKY),
+            )
+        };
+        let (Some(lit), Some(unlit)) = (shot(&[HIDDEN]), shot(&[])) else {
+            return;
+        };
+        let gain = |i: usize, (x, y): (usize, usize)| {
+            let (a, b) = (pixel(&lit[i], x, y), pixel(&unlit[i], x, y));
+            a.iter()
+                .zip(b)
+                .map(|(&a, b)| i32::from(a) - i32::from(b))
+                .sum::<i32>()
+        };
+        let brightest = changed(&lit[0], &unlit[0])
+            .into_iter()
+            .max_by_key(|&at| gain(0, at))
+            .expect("a lit floor");
+        // The light multiplies the scene, which fades too, so half brightness leaves less than half.
+        let [full, half] = [0, 1].map(|i| gain(i, brightest));
+        assert!(full > 40, "no light to fade: {full}");
+        // The apply pass's gain stays warm in a colour film.
+        let (a, b) = (
+            pixel(&lit[0], brightest.0, brightest.1),
+            pixel(&unlit[0], brightest.0, brightest.1),
+        );
+        let [red, blue] = [0, 2].map(|c| i32::from(a[c]) - i32::from(b[c]));
+        assert!(red > 5 * blue, "a warm light: red {red}, blue {blue}");
+        assert!(
+            (full / 5..=full / 2).contains(&half),
+            "{full} at full brightness, {half} at half"
+        );
+        assert!(lit[2].rgba() == unlit[2].rgba(), "light on a black screen");
+        let grey = shoot_grey(
+            &scene(&Setup::of(Surface::Floor, &[HIDDEN])),
+            Offscreen::new(640, 480),
+            effects,
+            Some(NIGHT_SKY),
+        )
+        .expect("a GPU drew the first pages");
+        assert_grey("lamp light", &grey);
     });
 }

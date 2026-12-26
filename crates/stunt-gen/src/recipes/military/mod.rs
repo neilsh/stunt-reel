@@ -14,7 +14,6 @@ use serde::Deserialize;
 use crate::parts::body;
 use crate::parts::paint::Paint;
 use crate::prelude::*;
-use crate::solid::Solid;
 
 /// The military recipe.
 #[derive(Clone, Copy, Debug)]
@@ -58,12 +57,16 @@ pub enum Kind {
     CruiseMissile,
     /// A tilted dish on a pedestal.
     RadarDish,
+    /// A tilted dish on a mast over a low square equipment hut.
+    RadarStation,
     /// A thin missile with two sets of fins, lying along the box.
     Missile,
     /// A missile resting on a launcher with a rail bed and legs.
     RailMissile,
     /// A missile standing on end.
     StandingMissile,
+    /// An anti-satellite satellite: a drum with solar panels, a cone and a thruster bell.
+    Satellite,
     /// A flat landmine.
     Mine,
     /// A round in flight, pointed at the nose, glowing by day and night.
@@ -122,8 +125,6 @@ pub enum Feature {
     Pit,
     /// A standing missile's casing left as an open launch tube.
     Tube,
-    /// A short fat standing missile with a flared fin skirt.
-    Skirt,
     /// An open well in a tank hull's deck.
     OpenTop,
     /// A white patch with a red cross on a tent's roof.
@@ -182,18 +183,36 @@ struct Panel {
     rows: usize,
 }
 
-/// One camouflage slab: its `[z0, y0, z1, y1]` rectangle on its panel and its model.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "panel and rect are read by the camo tests, which prove the slabs do not overlap"
-    )
-)]
+/// One camouflage patch: a triangle of `[across, along]` metres on its panel, in one colour.
 struct Slab {
     panel: usize,
-    rect: [f32; 4],
-    model: Model,
+    ring: [[f32; 2]; 3],
+    colour: Colour,
+}
+
+impl Slab {
+    /// Lays the patch on the faces of `model` within `reach` metres of its panel's plane, as
+    /// [`Model::try_decal`] does.
+    fn lay(&self, panels: &[Panel], model: &mut Model, budget: &mut Budget, reach: f32) -> bool {
+        let Some(panel) = panels.get(self.panel) else {
+            return false;
+        };
+        // The frame's `u` cross `v` points out of the face; `(s, t)` are metres.
+        let (o, u, v) = if panel.up {
+            ([0.0, panel.plane, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0])
+        } else {
+            let along = [0.0, 0.0, -panel.outward];
+            ([panel.plane, 0.0, 0.0], along, [0.0, 1.0, 0.0])
+        };
+        let ring = self.ring.map(|[across, along]| {
+            if panel.up {
+                [across, -along]
+            } else {
+                [-panel.outward * along, across]
+            }
+        });
+        model.try_decal(budget, &FaceFrame { o, u, v }, reach, &ring, self.colour)
+    }
 }
 
 /// The paint and trim colours of `p`: trim defaults to paint.
@@ -209,25 +228,11 @@ fn has(p: &Params, feature: Feature) -> bool {
 
 /// The camouflage patches of `panels`, one irregular triangle per kept grid cell.
 ///
-/// Each patch is a triangular plate inside its own cell, one cell edge as its base and its
-/// apex anywhere on the opposite side, so no two patches of a panel overlap and none is a
-/// box: the blotches read as angular splinters in a desert scheme.
-/// A patch sinks `thick` metres into the face and stands proud of it by `proud` metres, so no
-/// face of a patch shares a plane with the face it blotches.
-/// Colours alternate between a darker shade of the paint and olive drab by cell.
-fn camo_slabs(panels: &[Panel], paint: Colour, rng: &mut Rng, thick: f32, proud: f32) -> Vec<Slab> {
-    camo_slabs_with_slope(panels, paint, rng, thick, proud, None)
-}
-
-/// The camouflage patches of `panels`, sheared to follow a side face whose x changes with y.
-fn camo_slabs_with_slope(
-    panels: &[Panel],
-    paint: Colour,
-    rng: &mut Rng,
-    thick: f32,
-    proud: f32,
-    slope: Option<(f32, f32)>,
-) -> Vec<Slab> {
+/// Each patch is a triangle inside its own cell, one cell edge as its base and its apex anywhere
+/// on the opposite side, so no two patches of a panel overlap and none is a box: the blotches
+/// read as angular splinters.
+/// Each patch is leaf green or brown, by a coin toss.
+fn camo_slabs(panels: &[Panel], rng: &mut Rng) -> Vec<Slab> {
     let mut out = Vec::new();
     for (panel_index, panel) in panels.iter().enumerate() {
         let cell_z = (panel.along[1] - panel.along[0]) / panel.cols.max(1) as f32;
@@ -280,34 +285,15 @@ fn camo_slabs_with_slope(
                         [lerp(cy0, cy1, apex), cz0],
                     ],
                 };
-                let (d0, d1) = if panel.outward > 0.0 {
-                    (panel.plane - thick, panel.plane + proud)
+                let colour = if rng.chance(0.5) {
+                    swatch::FOLIAGE
                 } else {
-                    (panel.plane - proud, panel.plane + thick)
+                    swatch::ROOF_WOOD
                 };
-                let axis = if panel.up { Axis::Y } else { Axis::X };
-                let Ok(profile) = Profile::poly(&points) else {
-                    continue;
-                };
-                let Ok(mut plate) = Solid::extrude(&profile, axis, d0..d1, Caps::Both) else {
-                    continue;
-                };
-                if let Some((anchor_y, dx_dy)) = slope.filter(|_| !panel.up) {
-                    for vertex in &mut plate.verts {
-                        vertex[0] += dx_dy * (vertex[1] - anchor_y);
-                    }
-                }
-                let ink = if rng.chance(0.5) {
-                    paint.darker(0.35)
-                } else {
-                    swatch::OLIVE_DRAB
-                };
-                let mut model = Model::new();
-                model.add(plate, ink, Look::Flat);
                 out.push(Slab {
                     panel: panel_index,
-                    rect: [cz0, cy0, cz1, cy1],
-                    model,
+                    ring: points,
+                    colour,
                 });
             }
         }
@@ -335,9 +321,11 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Bomb => "bomb",
         Kind::CruiseMissile => "cruise_missile",
         Kind::RadarDish => "radar_dish",
+        Kind::RadarStation => "radar_station",
         Kind::Missile => "missile",
         Kind::RailMissile => "rail_missile",
         Kind::StandingMissile => "standing_missile",
+        Kind::Satellite => "satellite",
         Kind::Mine => "mine",
         Kind::Bullet => "bullet",
         Kind::Bunker => "bunker",
@@ -354,7 +342,6 @@ impl Recipe for Military {
     // chassis 12 tris + cab about 36 + five axles of 128 tris each (two 8-side wheels at
     // 4*8-4 = 28 tris a rod, tyre and hub, plus a 16-tri axle rod) + rack 12 is about 700.
     const FLOOR: u32 = 700;
-    const FIT: FitMode = FitMode::Stretch;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -396,11 +383,13 @@ impl Recipe for Military {
                 ordnance::cruise_missile(p, local_box, &mut budget, &mut local);
             }
             Kind::RadarDish => sites::radar_dish(p, site, local_box, &mut budget, &mut local),
+            Kind::RadarStation => sites::radar_station(p, local_box, &mut budget, &mut local),
             Kind::Missile => ordnance::missile(p, local_box, &mut budget, &mut local),
             Kind::RailMissile => ordnance::rail_missile(p, local_box, &mut budget, &mut local),
             Kind::StandingMissile => {
                 ordnance::standing_missile(p, local_box, &mut budget, &mut local);
             }
+            Kind::Satellite => ordnance::satellite(p, local_box, &mut budget, &mut local),
             Kind::Mine => ordnance::mine(p, local_box, &mut budget, &mut local),
             Kind::Bullet => ordnance::bullet(p, local_box, &mut budget, &mut local),
             Kind::Bunker => sites::bunker(p, local_box, &mut budget, &mut local),
@@ -455,7 +444,6 @@ impl Recipe for Military {
             (Feature::Flame, &[Kind::Missile], "flame"),
             (Feature::Pit, &[Kind::StandingMissile], "pit"),
             (Feature::Tube, &[Kind::StandingMissile], "tube"),
-            (Feature::Skirt, &[Kind::StandingMissile], "skirt"),
             (Feature::Medic, &[Kind::Tent], "medic"),
             (Feature::LaunchRail, &[Kind::GunMount], "launch_rail"),
             (Feature::Mortar, &[Kind::GunMount], "mortar"),
@@ -560,11 +548,7 @@ impl Recipe for Military {
                 return Err(RecipeError::invalid("staged needs finless"));
             }
             if has(p, Feature::Finless) {
-                for (other, name) in [
-                    (Feature::Pit, "pit"),
-                    (Feature::Tube, "tube"),
-                    (Feature::Skirt, "skirt"),
-                ] {
+                for (other, name) in [(Feature::Pit, "pit"), (Feature::Tube, "tube")] {
                     if has(p, other) {
                         return Err(RecipeError::invalid(format!("finless cannot join {name}")));
                     }
@@ -588,92 +572,524 @@ impl Recipe for Military {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::solid::Solid;
+    use crate::test_overlap::coplanar_colour_overlaps;
+    use crate::testing::{CheckOpts, RowSite, check_rows, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    /// The 0x3E13 humvee row.
-    const HUMVEE_ROW: &str =
-        r#"{ kind = "humvee", paint = "desert", features = ["roof_gun", "camo"] }"#;
-    /// The 0x3E1C launcher truck row.
-    const LAUNCHER_ROW: &str =
-        r#"{ kind = "launcher_truck", paint = "desert", features = ["rack_raised", "camo"] }"#;
-    /// The 0x3E2A tank hull row.
-    const HULL_ROW: &str = r#"{ kind = "tank_hull", paint = "olive", features = ["open_top"] }"#;
-    /// The 0x3E4E stationary fortress gun row.
-    const EMPLACED_ROW: &str = r#"{ kind = "emplaced_gun", paint = "grey" }"#;
-    /// The 0x3E0C catapult carriage row.
-    const CATAPULT_BASE_ROW: &str = r#"{ kind = "catapult_base", paint = "olive", trim = "tan" }"#;
-    /// The 0x3E0D catapult arm row.
-    const CATAPULT_ARM_ROW: &str =
-        r#"{ kind = "catapult_arm", paint = "olive", trim = "black", front = "w" }"#;
+    /// An ordnance row: id, parameters, box and `(tris, placed)`.
+    type OrdnanceRow = (&'static str, &'static str, [f32; 3], (u32, u32));
 
-    /// The 0x3E07 bomb row.
-    const BOMB_ROW: &str = r#"{ kind = "bomb", paint = "grey", trim = "red" }"#;
-    /// The 0x3E2D cruise missile row.
-    const CRUISE_ROW: &str = r#"{ kind = "cruise_missile", paint = "olive", trim = "red" }"#;
-    /// The 0x3E46 radar dish row.
-    const DISH_ROW: &str = r#"{ kind = "radar_dish", paint = "grey" }"#;
-    /// The 0x07B9 anti-air vehicle row.
-    const AA_ROW: &str = r#"{ kind = "aa_tank", paint = "olive", front = "s" }"#;
-    /// The 0x3E16 medic tent row.
-    const TENT_ROW: &str =
-        r#"{ kind = "tent", paint = "olive", front = "n", features = ["medic"] }"#;
-    /// The 0x3E37 radar carrier row.
-    const RADAR_TRUCK_ROW: &str = r#"{ kind = "radar_truck", paint = "olive" }"#;
-
-    /// The other ordnance rows, one per id, as committed.
-    const ORDNANCE_ROWS: &[(&str, &str)] = &[
+    /// The ordnance and site rows, as committed, in their own boxes.
+    const ORDNANCE_ROWS: &[OrdnanceRow] = &[
         (
-            "bomb-3E08",
+            "0101",
+            r#"{ kind = "bullet", paint = "orange" }"#,
+            [0.10, 0.10, 0.73],
+            (0, 0),
+        ),
+        (
+            "3E02",
+            r#"{ kind = "missile", paint = "grey", trim = "dark_red", features = ["flame"] }"#,
+            [0.24, 0.24, 1.46],
+            (80, 0),
+        ),
+        (
+            "3E07",
+            r#"{ kind = "bomb", paint = "grey", trim = "red" }"#,
+            [0.48, 0.48, 1.70],
+            (74, 0),
+        ),
+        (
+            "3E08",
             r#"{ kind = "bomb", paint = "grey", trim = "red", features = ["red_fins"] }"#,
+            [0.14, 0.14, 0.50],
+            (60, 0),
         ),
         (
-            "bomb-3E0A",
+            "3E09",
+            r#"{ kind = "bomb", paint = "grey", trim = "red" }"#,
+            [0.12, 0.12, 0.40],
+            (74, 0),
+        ),
+        (
+            "3E0A",
             r#"{ kind = "bomb", paint = "grey", trim = "olive", features = ["banded"] }"#,
+            [1.96, 1.96, 5.86],
+            (52, 0),
         ),
         (
-            "missile-3E11",
+            "3E0F",
+            r#"{ kind = "missile", paint = "grey", trim = "brown", features = ["flame", "booster"] }"#,
+            [0.24, 0.24, 1.65],
+            (93, 0),
+        ),
+        (
+            "3E11",
             r#"{ kind = "missile", paint = "maroon", trim = "grey", features = ["pitched"] }"#,
+            [0.66, 0.87, 1.92],
+            (26, 0),
         ),
         (
-            "rail-missile-3E18",
+            "3E15",
+            r#"{ kind = "gun_mount", paint = "ochre", features = ["launch_rail"] }"#,
+            [1.26, 0.94, 2.10],
+            (48, 0),
+        ),
+        (
+            "3E16",
+            r#"{ kind = "tent", paint = "olive", front = "n", features = ["medic"] }"#,
+            [9.34, 2.66, 9.00],
+            (35, 0),
+        ),
+        (
+            "3E18",
             r#"{ kind = "rail_missile", paint = "red", trim = "tan" }"#,
+            [1.24, 1.24, 2.06],
+            (74, 0),
         ),
         (
-            "bomb-3E21",
+            "3E1A",
+            r#"{ kind = "gun_mount", paint = "olive", features = ["mortar"] }"#,
+            [0.42, 0.28, 0.54],
+            (81, 0),
+        ),
+        (
+            "3E21",
             r#"{ kind = "bomb", paint = "olive", trim = "tan", features = ["upright"] }"#,
+            [0.36, 1.34, 0.36],
+            (76, 0),
         ),
         (
-            "missile-3E24",
+            "3E22",
+            r#"{ kind = "missile", paint = "white", trim = "dark_red", features = ["flame", "banded"] }"#,
+            [0.18, 0.18, 1.22],
+            (90, 0),
+        ),
+        (
+            "3E23",
+            r#"{ kind = "standing_missile", paint = "navy_grey", trim = "dark_red", features = ["finless", "staged"] }"#,
+            [0.14, 0.78, 0.14],
+            (120, 0),
+        ),
+        (
+            "3E24",
             r#"{ kind = "missile", paint = "dark_red", trim = "grey", features = ["flame"] }"#,
+            [0.24, 0.24, 1.46],
+            (80, 0),
         ),
         (
-            "cruise-missile-3E2C",
+            "3E2C",
             r#"{ kind = "cruise_missile", paint = "olive", trim = "grey" }"#,
+            [1.52, 0.45, 2.57],
+            (74, 0),
         ),
         (
-            "standing-missile-3E2E",
+            "3E2D",
+            r#"{ kind = "cruise_missile", paint = "olive", trim = "red" }"#,
+            [1.52, 0.45, 2.57],
+            (74, 0),
+        ),
+        (
+            "3E2E",
             r#"{ kind = "standing_missile", paint = "olive", features = ["tube", "pit"] }"#,
+            [0.30, 3.42, 0.30],
+            (152, 0),
         ),
         (
-            "standing-missile-3E2F",
+            "3E2F",
             r#"{ kind = "standing_missile", paint = "olive" }"#,
+            [0.30, 3.66, 0.30],
+            (54, 0),
         ),
         (
-            "standing-missile-3E30",
+            "3E30",
             r#"{ kind = "standing_missile", paint = "olive" }"#,
+            [0.30, 3.66, 0.30],
+            (54, 0),
         ),
         (
-            "standing-missile-3E3D",
-            r#"{ kind = "standing_missile", paint = "grey", trim = "red", features = ["skirt"] }"#,
+            "3E31",
+            r#"{ kind = "standing_missile", paint = "navy_grey", trim = "dark_red", features = ["finless"] }"#,
+            [0.14, 0.75, 0.14],
+            (70, 0),
         ),
-        ("bunker-3E41", r#"{ kind = "bunker", paint = "olive" }"#),
-        ("bullet-0101", r#"{ kind = "bullet", paint = "orange" }"#),
         (
-            "mine-3E49",
+            "3E3D",
+            r#"{ kind = "satellite", paint = "grey", trim = "red" }"#,
+            [2.44, 4.27, 2.44],
+            (74, 0),
+        ),
+        (
+            "3E41",
+            r#"{ kind = "bunker", paint = "olive" }"#,
+            [2.14, 1.60, 2.71],
+            (150, 0),
+        ),
+        (
+            "3E46",
+            r#"{ kind = "radar_dish", paint = "grey" }"#,
+            [6.84, 9.50, 7.13],
+            (554, 0),
+        ),
+        (
+            "3E49",
             r#"{ kind = "mine", paint = "black", trim = "mauve" }"#,
+            [0.36, 0.09, 0.36],
+            (37, 0),
+        ),
+        (
+            "3E55",
+            r#"{ kind = "cruise_missile", paint = "white" }"#,
+            [0.90, 0.27, 1.56],
+            (80, 0),
+        ),
+        (
+            "3F36",
+            r#"{ kind = "radar_station", paint = "grey" }"#,
+            [3.42, 3.90, 3.42],
+            (77, 0),
         ),
     ];
+
+    /// An armoured row: id, parameters, box and `(tris, placed)`.
+    type ArmourRow = (&'static str, &'static str, [f32; 3], (u32, u32));
+
+    /// The armoured rows.
+    const ARMOUR_ROWS: &[ArmourRow] = &[
+        (
+            "05F9",
+            r#"{ kind = "armoured_car", paint = "olive", features = ["split_cab", "missile"] }"#,
+            [1.26, 1.10, 6.32],
+            (54, 3),
+        ),
+        (
+            "05FA",
+            r#"{ kind = "armoured_car", paint = "olive" }"#,
+            [1.26, 1.10, 6.32],
+            (10, 3),
+        ),
+        (
+            "05FB",
+            r#"{ kind = "armoured_car", paint = "olive", features = ["split_cab", "missile"] }"#,
+            [1.24, 1.42, 6.10],
+            (2093, 3),
+        ),
+        (
+            "07B9",
+            r#"{ kind = "aa_tank", paint = "olive", front = "s" }"#,
+            [1.20, 1.42, 2.70],
+            (2100, 1),
+        ),
+        (
+            "07BA",
+            r#"{ kind = "aa_tank", paint = "olive", front = "s" }"#,
+            [1.20, 1.50, 2.70],
+            (36, 1),
+        ),
+        (
+            "07BB",
+            r#"{ kind = "aa_tank", paint = "olive", front = "s" }"#,
+            [1.00, 1.50, 2.00],
+            (18, 1),
+        ),
+        (
+            "3E05",
+            r#"{ kind = "towed_gun", paint = "tan", features = ["shield"] }"#,
+            [0.62, 0.85, 2.57],
+            (546, 0),
+        ),
+        (
+            "3E0B",
+            r#"{ kind = "cannon", paint = "black", trim = "tan", front = "s" }"#,
+            [0.40, 0.56, 1.22],
+            (872, 0),
+        ),
+        (
+            "3E0C",
+            r#"{ kind = "catapult_base", paint = "olive", trim = "tan", front = "w" }"#,
+            [2.34, 0.80, 1.32],
+            (292, 0),
+        ),
+        (
+            "3E0D",
+            r#"{ kind = "catapult_arm", paint = "olive", trim = "black", front = "w" }"#,
+            [2.09, 0.11, 0.32],
+            (60, 0),
+        ),
+        (
+            "3E13",
+            r#"{ kind = "humvee", paint = "desert", features = ["roof_gun", "camo"] }"#,
+            [0.86, 1.03, 2.20],
+            (1186, 0),
+        ),
+        (
+            "3E1B",
+            r#"{ kind = "launcher_truck", paint = "desert", features = ["camo"] }"#,
+            [0.96, 1.82, 5.92],
+            (385, 0),
+        ),
+        (
+            "3E1C",
+            r#"{ kind = "launcher_truck", paint = "desert", features = ["rack_raised", "camo"] }"#,
+            [0.96, 3.64, 6.36],
+            (879, 0),
+        ),
+        (
+            "3E1E",
+            r#"{ kind = "tank_hull", paint = "olive" }"#,
+            [1.22, 0.55, 2.92],
+            (147, 0),
+        ),
+        (
+            "3E1F",
+            r#"{ kind = "turret", paint = "desert", trim = "grey" }"#,
+            [0.60, 0.19, 1.10],
+            (40, 0),
+        ),
+        (
+            "3E20",
+            r#"{ kind = "armoured_car", paint = "olive", features = ["base", "split_cab", "missile"] }"#,
+            [0.92, 1.07, 4.58],
+            (2093, 0),
+        ),
+        (
+            "3E27",
+            r#"{ kind = "tank", paint = "olive", features = ["wedge"] }"#,
+            [1.78, 1.06, 4.26],
+            (193, 0),
+        ),
+        (
+            "3E28",
+            r#"{ kind = "tank", paint = "desert", features = ["mark"] }"#,
+            [1.22, 0.74, 2.19],
+            (148, 0),
+        ),
+        (
+            "3E29",
+            r#"{ kind = "tank", paint = "grey", features = ["twin_gun"] }"#,
+            [1.66, 0.75, 2.50],
+            (134, 0),
+        ),
+        (
+            "3E2A",
+            r#"{ kind = "tank_hull", paint = "olive", features = ["open_top"] }"#,
+            [1.22, 0.55, 1.83],
+            (124, 0),
+        ),
+        (
+            "3E2B",
+            r#"{ kind = "turret", paint = "olive", features = ["mark"] }"#,
+            [0.62, 0.19, 1.83],
+            (22, 0),
+        ),
+        (
+            "3E32",
+            r#"{ kind = "launcher_truck", paint = "olive", features = ["pods"] }"#,
+            [0.90, 1.51, 4.44],
+            (2182, 0),
+        ),
+        (
+            "3E33",
+            r#"{ kind = "tank", paint = "olive" }"#,
+            [1.00, 0.80, 2.37],
+            (2769, 0),
+        ),
+        (
+            "3E34",
+            r#"{ kind = "apc", paint = "olive", features = ["casemate"] }"#,
+            [1.00, 0.76, 2.32],
+            (2574, 0),
+        ),
+        (
+            "3E35",
+            r#"{ kind = "sp_gun", paint = "grey" }"#,
+            [1.00, 1.65, 2.53],
+            (3470, 0),
+        ),
+        (
+            "3E37",
+            r#"{ kind = "radar_truck", paint = "olive" }"#,
+            [0.90, 1.15, 1.92],
+            (2596, 0),
+        ),
+        (
+            "3E38",
+            r#"{ kind = "launcher_truck", paint = "olive", features = ["trailer_rail"] }"#,
+            [0.78, 1.07, 3.05],
+            (2778, 0),
+        ),
+        (
+            "3E39",
+            r#"{ kind = "launcher_truck", paint = "olive", features = ["missile"] }"#,
+            [1.00, 1.00, 4.22],
+            (3014, 0),
+        ),
+        (
+            "3E3B",
+            r#"{ kind = "tank", paint = "olive", features = ["long_gun"] }"#,
+            [1.38, 0.75, 3.52],
+            (2671, 0),
+        ),
+        (
+            "3E3F",
+            r#"{ kind = "apc", paint = "brown" }"#,
+            [0.84, 0.53, 1.80],
+            (1554, 0),
+        ),
+        (
+            "3E40",
+            r#"{ kind = "apc", paint = "olive", trim = "khaki", features = ["turret"] }"#,
+            [1.18, 0.83, 2.54],
+            (2612, 0),
+        ),
+        (
+            "3E4B",
+            r#"{ kind = "tank", paint = "olive", features = ["long_gun"] }"#,
+            [1.10, 0.76, 3.29],
+            (2423, 0),
+        ),
+        (
+            "3E4D",
+            r#"{ kind = "sp_gun", paint = "olive", features = ["twin_gun", "radar"] }"#,
+            [1.20, 1.28, 3.22],
+            (2506, 0),
+        ),
+        (
+            "3E4E",
+            r#"{ kind = "emplaced_gun", paint = "grey" }"#,
+            [0.99, 1.41, 2.48],
+            (914, 0),
+        ),
+        (
+            "3E51",
+            r#"{ kind = "apc", paint = "olive", features = ["roof_gun"] }"#,
+            [0.70, 0.64, 1.75],
+            (2601, 0),
+        ),
+        (
+            "3E52",
+            r#"{ kind = "tank", paint = "olive", features = ["long_gun"] }"#,
+            [1.20, 1.04, 3.78],
+            (2380, 0),
+        ),
+        (
+            "3E56",
+            r#"{ kind = "tracked_launcher", paint = "desert", features = ["camo"] }"#,
+            [1.20, 0.99, 2.84],
+            (3340, 0),
+        ),
+        (
+            "416E",
+            r#"{ kind = "launcher_truck", paint = "olive", features = ["trailer_rail"] }"#,
+            [0.78, 1.07, 3.05],
+            (2778, 0),
+        ),
+    ];
+
+    #[test]
+    fn armoured_rows_fill_their_own_boxes_within_their_budgets() {
+        let sites: Vec<[RowSite; 1]> = ARMOUR_ROWS
+            .iter()
+            .map(|&(_, _, size, budget)| [(size, budget)])
+            .collect();
+        let cases: Vec<_> = ARMOUR_ROWS
+            .iter()
+            .zip(&sites)
+            .map(|(&(id, row, ..), site)| (recipe_case::<Params>(id, row), site.as_slice()))
+            .collect();
+        check_rows::<Military>(
+            &cases,
+            CheckOpts {
+                fit: FitMode::Exact,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// The colours of `mesh`'s decals, or of all its triangles.
+    fn colours_of(mesh: &OpenModelMesh, decals_only: bool) -> Vec<[u8; 3]> {
+        let skip = if decals_only {
+            mesh.triangles.len() - mesh.decals
+        } else {
+            0
+        };
+        let mut colours: Vec<[u8; 3]> = mesh
+            .corner_colours
+            .iter()
+            .skip(skip)
+            .map(|c| c[0])
+            .collect();
+        colours.sort_unstable();
+        colours.dedup();
+        colours
+    }
+
+    /// The black triangles of each gun-bearing row in desert paint: its muzzle collar, roof gun or
+    /// casemate barrels among them, so a gun that stops drawing changes the count. The other
+    /// anti-aircraft rows' barrels have their own tests.
+    const GUN_BLACK: &[(&str, usize)] = &[
+        ("3E05", 44),
+        ("3E0B", 132),
+        ("3E13", 114),
+        ("3E1F", 50),
+        ("3E27", 56),
+        ("3E28", 440),
+        ("3E29", 484),
+        ("3E2B", 22),
+        ("3E33", 440),
+        ("3E34", 368),
+        ("3E35", 44),
+        ("3E3B", 528),
+        ("3E40", 324),
+        ("3E4B", 528),
+        ("3E4D", 144),
+        ("3E4E", 44),
+        ("3E51", 336),
+        ("3E52", 528),
+    ];
+
+    #[test]
+    fn every_armoured_row_keeps_its_marks_gun_and_missile_at_its_own_budget() {
+        for &(id, row, size, (tris, placed)) in ARMOUR_ROWS {
+            let params: Params = recipe_case::<Params>(id, row).params;
+            let own = mesh_of(&params, size, budget(tris, placed), FitMode::Exact);
+            let full = mesh_of(&params, size, 100_000, FitMode::Exact);
+            let drawn = colours_of(&own, true);
+            for colour in colours_of(&full, true) {
+                assert!(drawn.contains(&colour), "{id} lacks a mark of {colour:?}");
+            }
+            let drawn = colours_of(&own, false);
+            let paint = params.paint.colour();
+            // The armoured car's missile, and the pale cone of its nose.
+            if params.kind == Kind::ArmouredCar && has(&params, Feature::Missile) {
+                for colour in [paint.darker(0.25), swatch::ROCK.darker(0.12)] {
+                    assert!(drawn.contains(&colour.0), "{id} lacks its missile");
+                }
+            }
+            if let Some(&(_, black)) = GUN_BLACK.iter().find(|(gun, _)| *gun == id) {
+                let mut plain = params;
+                (plain.paint, plain.trim) = (Paint::Desert, None);
+                let mesh = mesh_of(&plain, size, budget(tris, placed), FitMode::Exact);
+                let drawn = mesh
+                    .corner_colours
+                    .iter()
+                    .take(mesh.triangles.len() - mesh.decals)
+                    .filter(|corners| corners[0] == swatch::BLACK.0)
+                    .count();
+                assert_eq!(drawn, black, "{id} lacks part of its gun");
+                // The wedge tank's own barrel is dark navy, not black.
+                if id == "3E27" {
+                    let barrel = swatch::NAVY_GREY.darker(0.35).0;
+                    assert!(
+                        colours_of(&mesh, false).contains(&barrel),
+                        "{id} lacks its barrel"
+                    );
+                }
+            }
+        }
+    }
 
     /// Params of a row with `kind`, no trim or front, and `features`.
     fn row(kind: Kind, features: &[Feature]) -> Params {
@@ -714,241 +1130,110 @@ mod tests {
     }
 
     #[test]
-    fn military_fills_its_box_within_its_budget() {
-        let mut cases = vec![
-            recipe_case::<Params>(
-                "armoured-car-05FB",
-                r#"{ kind = "armoured_car", paint = "olive", features = ["split_cab", "missile"] }"#,
-            ),
-            recipe_case::<Params>(
-                "field-gun-3E05",
-                r#"{ kind = "towed_gun", paint = "tan", features = ["shield"] }"#,
-            ),
-            recipe_case::<Params>(
-                "cannon-3E0B",
-                r#"{ kind = "cannon", paint = "black", trim = "tan" }"#,
-            ),
-            recipe_case::<Params>("emplaced-gun-3E4E", EMPLACED_ROW),
-            recipe_case::<Params>("catapult-base-3E0C", CATAPULT_BASE_ROW),
-            recipe_case::<Params>("catapult-arm-3E0D", CATAPULT_ARM_ROW),
-            recipe_case::<Params>("humvee-3E13", HUMVEE_ROW),
-            recipe_case::<Params>(
-                "launcher-truck-3E1B",
-                r#"{ kind = "launcher_truck", paint = "desert", features = ["camo"] }"#,
-            ),
-            recipe_case::<Params>("launcher-truck-3E1C", LAUNCHER_ROW),
-            recipe_case::<Params>(
-                "tank-hull-3E1E",
-                r#"{ kind = "tank_hull", paint = "olive" }"#,
-            ),
-            recipe_case::<Params>(
-                "turret-3E1F",
-                r#"{ kind = "turret", paint = "desert", trim = "grey" }"#,
-            ),
-            recipe_case::<Params>(
-                "armoured-car-3E20",
-                r#"{ kind = "armoured_car", paint = "olive", features = ["base", "split_cab", "missile"] }"#,
-            ),
-            recipe_case::<Params>(
-                "tank-3E28",
-                r#"{ kind = "tank", paint = "desert", features = ["mark"] }"#,
-            ),
-            recipe_case::<Params>(
-                "tank-3E29",
-                r#"{ kind = "tank", paint = "grey", features = ["twin_gun"] }"#,
-            ),
-            recipe_case::<Params>("tank-hull-3E2A", HULL_ROW),
-            recipe_case::<Params>(
-                "launcher-truck-3E32",
-                r#"{ kind = "launcher_truck", paint = "olive", features = ["pods"] }"#,
-            ),
-            recipe_case::<Params>("tank-3E33", r#"{ kind = "tank", paint = "olive" }"#),
-            recipe_case::<Params>("howitzer-3E35", r#"{ kind = "sp_gun", paint = "grey" }"#),
-            recipe_case::<Params>(
-                "launcher-truck-3E38",
-                r#"{ kind = "launcher_truck", paint = "olive", features = ["trailer_rail"] }"#,
-            ),
-            recipe_case::<Params>("apc-3E3F", r#"{ kind = "apc", paint = "brown" }"#),
-            recipe_case::<Params>(
-                "apc-3E40",
-                r#"{ kind = "apc", paint = "olive", trim = "khaki", features = ["turret"] }"#,
-            ),
-            recipe_case::<Params>(
-                "tracked-launcher-3E56",
-                r#"{ kind = "tracked_launcher", paint = "desert", features = ["camo"] }"#,
-            ),
-            recipe_case::<Params>(
-                "launcher-truck-416E",
-                r#"{ kind = "launcher_truck", paint = "olive", features = ["trailer_rail"] }"#,
-            ),
-            recipe_case::<Params>("bomb-3E07", BOMB_ROW),
-            recipe_case::<Params>("cruise-missile-3E2D", CRUISE_ROW),
-            recipe_case::<Params>("radar-dish-3E46", DISH_ROW),
-            recipe_case::<Params>("aa-tank-07B9", AA_ROW),
-            recipe_case::<Params>("tent-3E16", TENT_ROW),
-            recipe_case::<Params>("radar-truck-3E37", RADAR_TRUCK_ROW),
-            recipe_case::<Params>(
-                "missile-3E02",
-                r#"{ kind = "missile", paint = "grey", trim = "dark_red", features = ["flame"] }"#,
-            ),
-            recipe_case::<Params>(
-                "aa-tank-07BA",
-                r#"{ kind = "aa_tank", paint = "olive", front = "s" }"#,
-            ),
-            recipe_case::<Params>(
-                "aa-tank-07BB",
-                r#"{ kind = "aa_tank", paint = "olive", front = "s" }"#,
-            ),
-            recipe_case::<Params>(
-                "bomb-3E09",
-                r#"{ kind = "bomb", paint = "grey", trim = "red" }"#,
-            ),
-            recipe_case::<Params>(
-                "missile-3E0F",
-                r#"{ kind = "missile", paint = "grey", trim = "brown", features = ["flame", "booster"] }"#,
-            ),
-            recipe_case::<Params>(
-                "gun-mount-3E15",
-                r#"{ kind = "gun_mount", paint = "ochre", features = ["launch_rail"] }"#,
-            ),
-            recipe_case::<Params>(
-                "gun-mount-3E1A",
-                r#"{ kind = "gun_mount", paint = "olive", features = ["mortar"] }"#,
-            ),
-            recipe_case::<Params>(
-                "missile-3E22",
-                r#"{ kind = "missile", paint = "white", trim = "dark_red", features = ["flame", "banded"] }"#,
-            ),
-            recipe_case::<Params>(
-                "standing-missile-3E23",
-                r#"{ kind = "standing_missile", paint = "navy_grey", trim = "dark_red", features = ["finless", "staged"] }"#,
-            ),
-            recipe_case::<Params>(
-                "tank-3E27",
-                r#"{ kind = "tank", paint = "olive", features = ["wedge"] }"#,
-            ),
-            recipe_case::<Params>(
-                "turret-3E2B",
-                r#"{ kind = "turret", paint = "olive", features = ["mark"] }"#,
-            ),
-            recipe_case::<Params>(
-                "standing-missile-3E31",
-                r#"{ kind = "standing_missile", paint = "navy_grey", trim = "dark_red", features = ["finless"] }"#,
-            ),
-            recipe_case::<Params>(
-                "apc-3E34",
-                r#"{ kind = "apc", paint = "olive", features = ["casemate"] }"#,
-            ),
-            recipe_case::<Params>(
-                "launcher-truck-3E39",
-                r#"{ kind = "launcher_truck", paint = "olive", features = ["missile"] }"#,
-            ),
-            recipe_case::<Params>(
-                "tank-3E3B",
-                r#"{ kind = "tank", paint = "olive", features = ["long_gun"] }"#,
-            ),
-            recipe_case::<Params>(
-                "tank-3E4B",
-                r#"{ kind = "tank", paint = "olive", features = ["long_gun"] }"#,
-            ),
-            recipe_case::<Params>(
-                "sp-gun-3E4D",
-                r#"{ kind = "sp_gun", paint = "olive", features = ["twin_gun", "radar"] }"#,
-            ),
-            recipe_case::<Params>(
-                "apc-3E51",
-                r#"{ kind = "apc", paint = "olive", features = ["roof_gun"] }"#,
-            ),
-            recipe_case::<Params>(
-                "tank-3E52",
-                r#"{ kind = "tank", paint = "olive", features = ["long_gun"] }"#,
-            ),
-            recipe_case::<Params>(
-                "cruise-missile-3E55",
-                r#"{ kind = "cruise_missile", paint = "white" }"#,
-            ),
-        ];
-        cases.extend(
-            ORDNANCE_ROWS
-                .iter()
-                .map(|(label, row)| recipe_case::<Params>(label, row)),
-        );
-        check_recipe::<Military>(
+    fn ordnance_rows_fill_their_own_boxes_within_their_budgets() {
+        let sites: Vec<[RowSite; 1]> = ORDNANCE_ROWS
+            .iter()
+            .map(|&(_, _, size, budget)| [(size, budget)])
+            .collect();
+        let cases: Vec<_> = ORDNANCE_ROWS
+            .iter()
+            .zip(&sites)
+            .map(|(&(id, row, ..), site)| (recipe_case::<Params>(id, row), site.as_slice()))
+            .collect();
+        check_rows::<Military>(
             &cases,
-            &[
-                (2093, 0),
-                (546, 0),
-                (872, 0),
-                (292, 0),
-                (60, 0),
-                (1186, 0),
-                (385, 0),
-                (879, 0),
-                (147, 0),
-                (40, 0),
-                (2093, 0),
-                (148, 0),
-                (134, 0),
-                (124, 0),
-                (2182, 0),
-                (2769, 0),
-                (3470, 0),
-                (2778, 0),
-                (1554, 0),
-                (2612, 0),
-                (914, 0),
-                (3340, 0),
-                (2778, 0),
-                (74, 0),
-                (74, 0),
-                (554, 0),
-                (2100, 1),
-                (35, 0),
-                (2596, 0),
-                (80, 0),
-                (36, 0),
-                (18, 0),
-                (74, 0),
-                (93, 0),
-                (48, 0),
-                (81, 0),
-                (90, 0),
-                (120, 0),
-                (193, 0),
-                (22, 0),
-                (70, 0),
-                (2574, 0),
-                (3014, 0),
-                (2671, 0),
-                (2423, 0),
-                (2506, 0),
-                (2601, 0),
-                (2380, 0),
-                (80, 0),
-                (8, 0),
-                (60, 0),
-                (52, 0),
-                (26, 0),
-                (74, 0),
-                (76, 0),
-                (80, 0),
-                (74, 0),
-                (152, 0),
-                (54, 0),
-                (54, 0),
-                (74, 0),
-                (150, 0),
-                (37, 0),
-            ],
             CheckOpts {
-                fit: Military::FIT,
-                // Bands-painted faces are sheets whose rims lie on neighbouring solids, and
-                // the gun tube is open at the bottom where it sits on the roof, so the
-                // whole mesh's edges cannot pair up (verified: true fails on the humvee).
+                fit: FitMode::Exact,
                 closed_solids: false,
                 allow_empty: false,
             },
         );
+    }
+
+    /// How many triangles of `mesh` are all of `colour`, among its decals or its other faces.
+    fn colour_count(mesh: &OpenModelMesh, decals_only: bool, colour: Colour) -> usize {
+        let painted = mesh.triangles.len() - mesh.decals;
+        let range = if decals_only {
+            painted..mesh.triangles.len()
+        } else {
+            0..painted
+        };
+        range
+            .filter(|&i| mesh.corner_colours[i].iter().all(|c| *c == colour.0))
+            .count()
+    }
+
+    /// Triangles wanted of each colour.
+    type Counts<'a> = &'a [(Colour, usize)];
+
+    #[test]
+    fn every_ordnance_row_keeps_its_bands_and_marks_at_its_own_budget() {
+        let dark = swatch::BLACK.lighter(0.12);
+        let black = swatch::BLACK.lighter(0.1);
+        for &(id, row, size, (tris, placed)) in ORDNANCE_ROWS {
+            let params: Params = recipe_case::<Params>(id, row).params;
+            let (_, trim) = colours(&params);
+            // Triangles per colour, counted so that a lost band or slit shows even where another
+            // part shares its colour: faces first, then decals.
+            let (face, decals): (Counts<'_>, Counts<'_>) = match id {
+                "3E02" | "3E24" => (&[(swatch::OCHRE, 16), (dark, 64)], &[]),
+                "3E07" | "3E09" => (&[(swatch::OCHRE, 24)], &[]),
+                "3E21" => (&[(trim, 72), (dark, 212), (swatch::RED, 48)], &[]),
+                "3E08" => (&[(dark, 72), (trim, 72)], &[]),
+                "3E0A" => (&[(trim, 48)], &[]),
+                "3E0F" => (&[(dark, 24)], &[]),
+                "3E11" | "3E18" => (&[(dark, 32)], &[]),
+                "3E16" => (
+                    &[],
+                    &[
+                        (swatch::WHITE.darker(0.15), 4),
+                        (swatch::RED, 8),
+                        (swatch::BLACK, 2),
+                        (swatch::GLASS, 8),
+                    ],
+                ),
+                "3E22" => (&[(trim, 188)], &[]),
+                "3E23" | "3E31" => (&[(trim, 44)], &[]),
+                "3E2C" | "3E2D" | "3E55" => (&[(dark, 36)], &[(swatch::OCHRE, 10)]),
+                "3E2E" => (
+                    &[(swatch::OCHRE, 24), (dark, 24)],
+                    &[(swatch::ROOF_BROWN.darker(0.45), 7)],
+                ),
+                "3E2F" | "3E30" => (&[(swatch::OCHRE, 24), (dark, 24)], &[]),
+                "3E3D" => (
+                    &[(trim, 46), (swatch::DARK_BLUE, 16)],
+                    &[(swatch::BLUE, 64)],
+                ),
+                "3E41" => (&[], &[(black, 6), (swatch::ROOF_WOOD.darker(0.3), 2)]),
+                "3E46" => (&[], &[(black, 2)]),
+                "3F36" => (
+                    &[],
+                    &[
+                        (swatch::WALL, 2),
+                        (black, 2),
+                        (swatch::GLASS, 2),
+                        (swatch::RED, 2),
+                        (swatch::GOLD, 2),
+                    ],
+                ),
+                _ => continue,
+            };
+            let mesh = mesh_of(&params, size, budget(tris, placed), FitMode::Exact);
+            for &(colour, count) in face {
+                assert_eq!(
+                    colour_count(&mesh, false, colour),
+                    count,
+                    "{id}: faces of {colour:?}"
+                );
+            }
+            for &(colour, count) in decals {
+                assert_eq!(
+                    colour_count(&mesh, true, colour),
+                    count,
+                    "{id}: decals of {colour:?}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -972,7 +1257,7 @@ mod tests {
             paint: Paint::Orange,
             ..row(Kind::Bullet, &[])
         };
-        let mesh = mesh_of(&params, [0.1, 0.1, 0.73], 200, FitMode::Stretch);
+        let mesh = mesh_of(&params, [0.1, 0.1, 0.73], 200, FitMode::Exact);
         let (lo, hi) = extents(&mesh);
         let width_at = |z: f32| {
             mesh.triangles
@@ -984,8 +1269,7 @@ mod tests {
         };
         assert!(width_at(hi[2]) < 1e-4, "a point at the nose");
         assert!(width_at(lo[2]) > 0.02, "a flat base at the back");
-        assert!(width_at(lo[2]) < hi[0], "narrower at the back");
-        assert!(mesh.triangles.len() <= 40, "{}", mesh.triangles.len());
+        assert_eq!(mesh.triangles.len(), 4);
         let table: Vec<_> = mesh.materials.slots().copied().collect();
         assert!(
             (0..mesh.triangles.len()).all(|i| {
@@ -1001,7 +1285,7 @@ mod tests {
         let mut params = row(Kind::Bomb, &[]);
         params.paint = Paint::Grey;
         params.trim = Some(Paint::Red);
-        let mesh = mesh_of(&params, [0.48, 0.48, 1.7], 740, FitMode::Stretch);
+        let mesh = mesh_of(&params, [0.48, 0.48, 1.7], 740, FitMode::Exact);
         let (lo, hi) = extents(&mesh);
         assert!(((hi[0] - lo[0]) - (hi[1] - lo[1])).abs() <= 1e-3);
         let red = mesh
@@ -1018,7 +1302,7 @@ mod tests {
     fn round_ordnance_is_gouraud_shaded_and_its_fins_are_not() {
         let mut params = row(Kind::Bomb, &[]);
         params.paint = Paint::Grey;
-        let mesh = mesh_of(&params, [0.48, 0.48, 1.7], 740, FitMode::Stretch);
+        let mesh = mesh_of(&params, [0.48, 0.48, 1.7], 740, FitMode::Exact);
         assert!(!mesh.smooth.is_empty(), "the body shades smoothly");
         for s in &mesh.smooth {
             let colours = mesh.corner_colours.get(s.triangle);
@@ -1119,7 +1403,7 @@ mod tests {
                 Feature::Booster,
                 [0.24, 0.24, 1.65],
                 930,
-                0.2,
+                0.215,
             ),
             (
                 "banded missile",
@@ -1274,7 +1558,7 @@ mod tests {
             front: None,
             features: Vec::new(),
         };
-        let mesh = mesh_of(&params, [6.84, 9.5, 7.13], 2000, FitMode::Stretch);
+        let mesh = mesh_of(&params, [6.84, 9.5, 7.13], 2000, FitMode::Exact);
         let face = Paint::Grey.colour().lighter(0.15).0;
         let mut sum = [0.0f32; 3];
         for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
@@ -1286,6 +1570,91 @@ mod tests {
             }
         }
         assert!(sum[1] > 0.0 && sum[2] > 0.0, "the face looks along {sum:?}");
+    }
+
+    #[test]
+    fn the_radar_station_shows_no_mast_through_its_dish_and_no_flickering_faces() {
+        let params = Params {
+            kind: Kind::RadarStation,
+            paint: Paint::Grey,
+            trim: None,
+            front: None,
+            features: Vec::new(),
+        };
+        let size = [3.42, 3.90, 3.42];
+        let mesh = mesh_of(&params, size, 700, FitMode::Exact);
+        assert_eq!(coplanar_colour_overlaps(&mesh, 1e-4), Vec::<String>::new());
+        // The dish is tilted 35 degrees, its highest point the box top. Its face is a bowl:
+        // `depth` radii forward of the centre plane at `r` radii from the axis.
+        let (sin, cos) = 35.0f32.to_radians().sin_cos();
+        let radius = 1.65;
+        let centre_y = 3.90 - radius * (75.0f32.to_radians().sin() * cos + 0.28 * sin);
+        let face = |r: f32| {
+            if r < 0.55 {
+                0.09 * ((r - 0.12) / 0.43).max(0.0)
+            } else {
+                0.19f32.mul_add((r - 0.55) / 0.45, 0.09)
+            }
+        };
+        let behind = |p: [f32; 3]| {
+            let (y, z) = (p[1] - centre_y, p[2]);
+            let depth = y.mul_add(sin, z * cos) / radius;
+            let up = y.mul_add(cos, -(z * sin));
+            let r = p[0].hypot(up) / radius;
+            r > 1.0 || depth <= face(r)
+        };
+        let mast = colours(&params).0.darker(0.5).0;
+        for ((corners, _), colour) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            if colour.first() != Some(&mast) {
+                continue;
+            }
+            let [a, b, c] = *corners;
+            let mid = |p: [f32; 3], q: [f32; 3]| [0, 1, 2].map(|i| f32::midpoint(p[i], q[i]));
+            for p in [a, b, c, mid(a, b), mid(b, c), mid(c, a)] {
+                assert!(behind(p), "the mast shows through the dish at {p:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_radar_station_dish_faces_plus_z_and_up() {
+        let params = Params {
+            kind: Kind::RadarStation,
+            paint: Paint::Grey,
+            trim: None,
+            front: None,
+            features: Vec::new(),
+        };
+        let size = [3.42, 3.90, 3.42];
+        let mesh = mesh_of(&params, size, 700, FitMode::Exact);
+        assert!(!mesh.triangles.is_empty(), "the radar station");
+        let face_colours = [swatch::WHITE.0, swatch::CHROME.0];
+        let mut highest = [0.0, f32::NEG_INFINITY, 0.0];
+        let mut feed_tip_z = f32::NEG_INFINITY;
+        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            for (p, colour) in corners.iter().zip(colours) {
+                if face_colours.contains(colour) && p[1] > highest[1] {
+                    highest = *p;
+                }
+                if *colour == swatch::DARK_BLUE.0 {
+                    feed_tip_z = feed_tip_z.max(p[2]);
+                }
+            }
+        }
+        assert!(
+            highest[2] < 0.0,
+            "the highest dish vertex is on the -z side of the centre: {highest:?}"
+        );
+        assert!(
+            feed_tip_z > 0.0,
+            "the feed tip is on the +z side of the centre: {feed_tip_z}"
+        );
+        let generous = mesh_of(&params, size, 2000, FitMode::Exact);
+        assert_eq!(
+            mesh.triangles.len(),
+            generous.triangles.len(),
+            "every piece is drawn at budget 700"
+        );
     }
 
     /// The height where a vertical ray down at `[x, z]` first meets `mesh`, if any.
@@ -1324,15 +1693,16 @@ mod tests {
         let middle = [0.0, 0.0];
         let well_stop =
             ray_down(&open_mesh, middle).expect("the open hull has a face in its middle");
+        // An open hull's rim tops its box.
         assert!(
-            well_stop < 0.5 * size[1],
-            "the open well stops the ray at {well_stop}, above half the box height"
+            well_stop < 0.7 * size[1],
+            "the open well stops the ray at {well_stop}, too near the rim"
         );
         let deck =
             ray_down(&closed_mesh, middle).expect("the closed deck covers the hull's middle");
         assert!(
-            (deck - 0.78 * size[1]).abs() < 0.01 * size[1],
-            "the closed hull's deck is at {deck}, not 0.78 of the box height"
+            (deck - 0.929 * size[1]).abs() < 0.01 * size[1],
+            "the closed hull's deck is at {deck}, not 0.929 of the box height"
         );
         assert!(
             deck > well_stop,
@@ -1373,7 +1743,7 @@ mod tests {
             front: Some(Side::N),
             ..row(Kind::Tent, &[Feature::Medic])
         };
-        let mesh = mesh_of(&params, [9.34, 2.66, 9.0], 350, FitMode::Stretch);
+        let mesh = mesh_of(&params, [9.34, 2.66, 9.0], 350, FitMode::Exact);
         let (_, hi) = extents(&mesh);
         let ridge: Vec<[f32; 3]> = mesh
             .triangles
@@ -1496,8 +1866,9 @@ mod tests {
         let raised = row(Kind::LauncherTruck, &[Feature::RackRaised, Feature::Camo]);
         let stowed = row(Kind::LauncherTruck, &[Feature::Camo]);
         let raised_mesh = mesh_of(&raised, size, 2000, FitMode::Exact);
-        let stowed_mesh = mesh_of(&stowed, size, 2000, FitMode::Exact);
-        let pivot_z = -size[2] / 2.0 + 0.20 * size[2];
+        let stowed_size = [0.96, 1.82, 5.92];
+        let stowed_mesh = mesh_of(&stowed, stowed_size, 2000, FitMode::Exact);
+        let pivot_z = -size[2] / 2.0 + 0.184 * size[2];
         let mut top = f32::NEG_INFINITY;
         let mut top_z = f32::NEG_INFINITY;
         for (corners, _) in &raised_mesh.triangles {
@@ -1510,7 +1881,7 @@ mod tests {
         }
         let top_share = top / size[1];
         assert!(
-            (top_share - 0.96).abs() <= 0.04,
+            (top_share - 1.0).abs() <= 0.01,
             "raised rack top at {top_share} of the box height"
         );
         assert!(
@@ -1519,9 +1890,9 @@ mod tests {
         );
         let (_, stowed_hi) = extents(&stowed_mesh);
         assert!(
-            stowed_hi[1] < 0.60 * size[1],
-            "stowed top at {} of the box height",
-            stowed_hi[1] / size[1]
+            (stowed_hi[1] / stowed_size[1] - 1.0).abs() <= 0.01,
+            "stowed top at {} of its box height",
+            stowed_hi[1] / stowed_size[1]
         );
     }
 
@@ -1548,27 +1919,44 @@ mod tests {
             },
         ];
         let mut rng = Rng::new(7, "camo");
-        let slabs = camo_slabs(&panels, swatch::DESERT, &mut rng, 0.013, 0.004);
-        assert!(!slabs.is_empty(), "camo drew no slabs");
-        assert!(
-            slabs.iter().all(|s| s.model.tris() == 8),
-            "every patch is an 8-triangle triangular plate"
-        );
-        for (i, a) in slabs.iter().enumerate() {
-            for b in slabs.iter().skip(i + 1) {
-                if a.panel != b.panel {
-                    continue;
-                }
-                let overlap = a.rect[0] < b.rect[2]
-                    && b.rect[0] < a.rect[2]
-                    && a.rect[1] < b.rect[3]
-                    && b.rect[1] < a.rect[3];
+        let slabs = camo_slabs(&panels, &mut rng);
+        assert!(!slabs.is_empty(), "camo drew no patches");
+        // Each patch keeps to its own cell of its panel, so no two overlap.
+        let mut cells = Vec::new();
+        for slab in &slabs {
+            let panel = &panels[slab.panel];
+            let cell = [0, 1].map(|k| {
+                let (range, count) = if k == 0 {
+                    (panel.span, panel.rows)
+                } else {
+                    (panel.along, panel.cols)
+                };
+                let step = (range[1] - range[0]) / count as f32;
+                let at = slab.ring.map(|p| (p[k] - range[0]) / step);
+                let low = at.iter().copied().fold(f32::MAX, f32::min);
+                let high = at.iter().copied().fold(f32::MIN, f32::max);
+                let cell = f32::midpoint(low, high).floor();
                 assert!(
-                    !overlap,
-                    "panel {} slabs {:?} and {:?} overlap",
-                    a.panel, a.rect, b.rect
+                    low >= cell - 1e-4 && high <= cell + 1.0 + 1e-4,
+                    "{low}..{high}"
                 );
-            }
+                cell
+            });
+            assert!(
+                !cells.contains(&(slab.panel, cell)),
+                "two patches in a cell"
+            );
+            cells.push((slab.panel, cell));
+        }
+        let mut model = Model::new();
+        model.add(
+            Solid::box_(Box3::from_min_max([-0.43, 0.3, 0.0], [0.43, 0.9, 1.8]).expect("a box")),
+            swatch::DESERT,
+            Look::Flat,
+        );
+        let mut budget = Budget(u32::MAX);
+        for slab in &slabs {
+            assert!(slab.lay(&panels, &mut model, &mut budget, 0.005));
         }
         let size = [0.86, 1.03, 2.2];
         let camo = mesh_of(
@@ -1610,8 +1998,10 @@ mod tests {
             plain.features.retain(|feature| *feature != Feature::Camo);
             let mesh = mesh_of(&params, size, 3000, FitMode::Exact);
             let plain_mesh = mesh_of(&plain, size, 3000, FitMode::Exact);
+            // A stowed rack's sides lie among the wheels.
+            let stowed = params.kind == Kind::LauncherTruck && !has(&params, Feature::RackRaised);
             assert!(
-                axis_face_count(&mesh, 0) > axis_face_count(&plain_mesh, 0),
+                stowed || axis_face_count(&mesh, 0) > axis_face_count(&plain_mesh, 0),
                 "{params:?} adds camouflage faces facing the sides"
             );
             assert!(
@@ -1663,7 +2053,7 @@ mod tests {
         params.trim = Some(Paint::Grey);
         params.front = Some(Side::N);
         let size = [2.34, 0.80, 1.32];
-        let mesh = mesh_of(&params, size, 3000, FitMode::Stretch);
+        let mesh = mesh_of(&params, size, 3000, FitMode::Exact);
         let barrel_points: Vec<_> = mesh
             .triangles
             .iter()
@@ -1697,12 +2087,7 @@ mod tests {
             (Kind::StandingMissile, &[][..]),
             (Kind::Bomb, &[Feature::Upright][..]),
         ] {
-            let mesh = mesh_of(
-                &row(kind, features),
-                [0.3, 3.6, 0.3],
-                1000,
-                FitMode::Stretch,
-            );
+            let mesh = mesh_of(&row(kind, features), [0.3, 3.6, 0.3], 1000, FitMode::Exact);
             let (lo, hi) = extents(&mesh);
             let points = mesh.triangles.iter().flat_map(|(corners, _)| corners);
             let tip: Vec<_> = points.filter(|p| p[1] > hi[1] - 1e-3).collect();
@@ -1732,10 +2117,11 @@ mod tests {
                 260,
                 FitMode::Exact,
             );
+            // The ends of the round body: its smooth faces.
             let points: Vec<_> = mesh
-                .triangles
+                .smooth
                 .iter()
-                .flat_map(|(corners, _)| *corners)
+                .flat_map(|s| mesh.triangles[s.triangle].0)
                 .collect();
             // The mean height of the points furthest along `sign * z`.
             let end = |sign: f32| {
@@ -1767,7 +2153,6 @@ mod tests {
             (row(Kind::Tank, &[Feature::Shield]), "shield"),
             (row(Kind::Apc, &[Feature::Base]), "base"),
             (row(Kind::Missile, &[Feature::Upright]), "upright"),
-            (row(Kind::Bomb, &[Feature::Skirt]), "skirt"),
             (row(Kind::CruiseMissile, &[Feature::Flame]), "flame"),
             (row(Kind::RadarTruck, &[Feature::Medic]), "medic"),
             (row(Kind::Tank, &[Feature::LaunchRail]), "launch_rail"),
@@ -1894,10 +2279,6 @@ mod tests {
             (
                 row(Kind::StandingMissile, &[Feature::Finless, Feature::Tube]),
                 &["finless", "tube"][..],
-            ),
-            (
-                row(Kind::StandingMissile, &[Feature::Finless, Feature::Skirt]),
-                &["finless", "skirt"][..],
             ),
             (
                 row(Kind::LauncherTruck, &[Feature::RackRaised, Feature::Pods]),

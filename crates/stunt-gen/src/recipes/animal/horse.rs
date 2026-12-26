@@ -2,10 +2,11 @@
 //! as the budget allows a mane, hooves, muzzle, eyes and blaze.
 
 use crate::parts::limb::{Section, frame, limb, s};
+use crate::parts::mark::rect;
 use crate::prelude::*;
 use crate::solid::SideShading;
 
-/// The bay coat, warm enough to take the island palette's wood anchors.
+/// The bay coat of a row that names none, warm enough to take the island palette's wood anchors.
 pub(super) const COAT: Colour = Colour::rgb(132, 84, 52);
 /// The dark mane and tail.
 pub(super) const HAIR: Colour = swatch::BLACK;
@@ -23,10 +24,26 @@ const HEAD: [Section; 4] = [
 /// Where the four legs stand across, and whether each is a fore leg.
 const LEGS: [(f32, bool); 4] = [(0.27, true), (0.73, true), (0.27, false), (0.73, false)];
 
-/// Builds the horse into `m`, in budget order.
-pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let body = limb(
-        b,
+/// The triangles the full barrel, legs, neck and head take; a smaller budget draws them coarse.
+const FULL_FRAME: u32 = 420;
+
+/// Builds the horse in `coat` into `m`, in budget order.
+pub(super) fn build(b: Box3, coat: Colour, budget: &mut Budget, m: &mut Model) {
+    let coarse = budget.left() < FULL_FRAME;
+    // A coarse part keeps its first, middle and last sections and has four corners round.
+    let part = |x: f32, sides: usize, sections: &[Section]| {
+        if coarse {
+            let ends = [0, sections.len() / 2, sections.len().saturating_sub(1)];
+            let kept: Vec<Section> = ends
+                .iter()
+                .filter_map(|&k| sections.get(k).copied())
+                .collect();
+            limb(b, x, 4, &kept)
+        } else {
+            limb(b, x, sides, sections)
+        }
+    };
+    let body = part(
         0.5,
         8,
         &[
@@ -39,7 +56,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             s(0.66, 0.610, 0.24, 0.080),
         ],
     );
-    m.try_add_solid(budget, body, COAT, Look::Gouraud);
+    m.try_add_solid(budget, body, coat, Look::Gouraud);
     for (x, fore) in LEGS {
         let sections = if fore {
             [
@@ -58,10 +75,9 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
                 s(0.162, 0.055, 0.075, 0.024),
             ]
         };
-        m.try_add_solid(budget, limb(b, x, 6, &sections), COAT, Look::Gouraud);
+        m.try_add_solid(budget, part(x, 6, &sections), coat, Look::Gouraud);
     }
-    let neck = limb(
-        b,
+    let neck = part(
         0.5,
         6,
         &[
@@ -71,8 +87,13 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
             s(0.805, 0.895, 0.13, 0.068),
         ],
     );
-    m.try_add_solid(budget, neck, COAT, Look::Gouraud);
-    m.try_add_solid(budget, limb(b, 0.5, 6, &HEAD), COAT, Look::Gouraud);
+    m.try_add_solid(budget, neck, coat, Look::Gouraud);
+    // The head with its blaze painted on: the mane is not in this model yet, so the
+    // blaze cannot paint it.
+    let mut head = Model::new();
+    head.add(part(0.5, 6, &HEAD), coat, Look::Gouraud);
+    blaze(b, coarse, &mut head);
+    m.try_add(budget, head);
     let mut ears = Model::new();
     let base = b.point_at([0.0, 0.925, 0.0])[1];
     for x in [0.40f32, 0.60] {
@@ -80,7 +101,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         let height = b.point_at([0.0, 1.0, 0.0])[1] - base;
         ears.add(
             Solid::cone(0.11 * b.width(), 0.0, height, 3).translate([at[0], base, at[2]]),
-            COAT,
+            coat,
             Look::Flat,
         );
     }
@@ -111,15 +132,8 @@ fn mane(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.940, 0.805],
         [0.860, 0.728],
         [0.730, 0.665],
-    ]
-    .map(|[y, z]| {
-        let p = b.point_at([0.0, y, z]);
-        [p[1], p[2]]
-    });
-    let span = b.point_at([0.46, 0.0, 0.0])[0]..b.point_at([0.54, 0.0, 0.0])[0];
-    let crest = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok());
+    ];
+    let crest = Solid::plate(b, Axis::X, &outline, [0.46, 0.54]);
     if let Some(crest) = crest {
         m.try_add_solid(budget, crest, HAIR, Look::Flat);
     }
@@ -150,7 +164,47 @@ fn hooves(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, hooves);
 }
 
-/// Adds the muzzle, the eyes and the white blaze.
+/// Paints the white blaze on the head in `m`, one strip per pair of sections.
+fn blaze(b: Box3, coarse: bool, m: &mut Model) {
+    // The sections the head was lofted through, coarse or full.
+    let kept: Vec<Section> = if coarse {
+        [0, 2, 3]
+            .iter()
+            .filter_map(|&k| HEAD.get(k).copied())
+            .collect()
+    } else {
+        HEAD.to_vec()
+    };
+    let count = if coarse { 2 } else { 3 };
+    // Follows the face from section to section; each strip is a little thinner than the one
+    // before, so the joints share no edge.
+    let along: Vec<[f32; 3]> = (0..count)
+        .filter_map(|k| {
+            let (c, normal) = frame(b, 0.5, &kept, k)?;
+            let half = kept.get(k)?.half;
+            Some([c[0], c[1] + half * normal[1], c[2] + half * normal[2]])
+        })
+        .collect();
+    for (pair, half) in along.windows(2).zip([0.013f32, 0.012]) {
+        let &[from, to] = pair else {
+            continue;
+        };
+        let frame = FaceFrame {
+            o: [from[0] - half, from[1], from[2]],
+            u: [to[0] - from[0], to[1] - from[1], to[2] - from[2]],
+            v: [2.0 * half, 0.0, 0.0],
+        };
+        m.try_decal(
+            &mut Budget(u32::MAX),
+            &frame,
+            0.025,
+            &rect([0.0, 1.0], [0.0, 1.0]),
+            swatch::WHITE,
+        );
+    }
+}
+
+/// Adds the muzzle and the eyes.
 fn face(b: Box3, budget: &mut Budget, m: &mut Model) {
     let muzzle = limb(
         b,
@@ -170,25 +224,4 @@ fn face(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
     m.try_add(budget, eyes);
-    // Follows the face from section to section; each length is a little thinner than the one
-    // before, so the joints share no edge.
-    let along: Vec<[f32; 3]> = (0..3)
-        .filter_map(|k| {
-            let (c, normal) = frame(b, 0.5, &HEAD, k)?;
-            let half = HEAD.get(k)?.half;
-            Some([c[0], c[1] + half * normal[1], c[2] + half * normal[2]])
-        })
-        .collect();
-    let mut blaze = Model::new();
-    for (pair, half) in along.windows(2).zip([0.013f32, 0.012]) {
-        let &[from, to] = pair else {
-            continue;
-        };
-        blaze.add(
-            Solid::beam(from, to, [1.0, 0.0, 0.0], half),
-            swatch::WHITE,
-            Look::Flat,
-        );
-    }
-    m.try_add(budget, blaze);
 }

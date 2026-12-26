@@ -7,7 +7,7 @@
 //!
 //! Each case reads the winning palette index at probe pixels well inside its regions, so a
 //! depth-format or bias change that flips a class at range fails here, on lavapipe, before the
-//! GPU judge runs. Far near-coplanar ties fall to 24-bit depth rounding (#637) and a decal can
+//! GPU judge runs. Far near-coplanar ties fall to depth rounding, 24-bit in the parity look (#637), and a decal can
 //! lose to its own base when backend rounding outgrows its bias (#638), so the coplanar cases
 //! tilt their plane against the camera: a tie that rounds the same at every pixel would pass
 //! with no bias at all.
@@ -27,8 +27,8 @@ use std::collections::HashMap;
 use glam::Vec4;
 use stunt_core::anchor::AnchorPoint;
 use stunt_core::contracts::{
-    ActorTransform, CameraTransform, NodeKind, PaletteControls, SCENERY_PROP, SodModelIr,
-    SodVertex, TrajectoryRecord, VisibilityCondition,
+    ActorTransform, CameraTransform, NodeKind, PaletteControls, SCENERY_PROP, ShapeSprite,
+    SodModelIr, SodVertex, TrajectoryRecord, VisibilityCondition,
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::FilmScene;
@@ -36,12 +36,15 @@ use stunt_core::sod::{
     DecodeMode, OP_COLOR, OP_ID, OP_LINECOL, OP_MOVETO, OP_POLYZ, OP_RETURN, OP_VECTORS,
     OP_ZLINETO, ShadeLight, decode_sod,
 };
+use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{LodSpan, World, WorldInputs, build_world};
-use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions};
+use stunt_render::{
+    CameraController, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage,
+};
 
 /// Every look: the parity look snaps its vertices to Mode 13h pixels, the viewer looks leave
 /// them where they project, and a tie must hold either way.
-const LOOKS: [Look; 3] = [Look::Mode13h, Look::Modern, Look::Diagnostic];
+pub(crate) const LOOKS: [Look; 3] = [Look::Mode13h, Look::Modern, Look::Diagnostic];
 
 /// Distances (metres) the eye stands from the probed surface: about 10 m, and about 2 km.
 pub(crate) const RANGES: [(&str, f32); 2] = [("near", 10.0), ("far", 2000.0)];
@@ -135,9 +138,14 @@ pub(crate) fn shoot(scene: &FilmScene) -> Option<Shot> {
 
 /// [`shoot`] in `look`, whose plane output carries the same whole palette index.
 pub(crate) fn shoot_in(scene: &FilmScene, look: Look) -> Option<Shot> {
+    shoot_at(scene, look, Offscreen::default())
+}
+
+/// [`shoot_in`] on a page of size `page`.
+pub(crate) fn shoot_at(scene: &FilmScene, look: Look, page: Offscreen) -> Option<Shot> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
-        Offscreen::default(),
+        page,
         RenderOptions {
             look,
             ..RenderOptions::default()
@@ -169,6 +177,84 @@ pub(crate) fn assert_winners(label: &str, shot: &Shot, expected: &[([f32; 3], u8
     }
 }
 
+/// A film variable 13 past the end of dusk: full night.
+pub(crate) const NIGHT_SKY: u16 = 0x6000;
+
+/// The modern pages of `scene`'s first frame at full, half and no film brightness (variable 14),
+/// with variable 13 at `sky` if given; `None` without a GPU adapter.
+pub(crate) fn shoot_fades(
+    scene: &FilmScene,
+    page: Offscreen,
+    effects: ModernEffects,
+    sky: Option<u16>,
+) -> Option<[RenderedPage; 3]> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        page,
+        RenderOptions {
+            look: Look::Modern,
+            effects,
+            ..RenderOptions::default()
+        },
+    )?;
+    Some([0x8000, 0x4000, 0].map(|brightness| {
+        let mut frame = scene.frame(0.0);
+        frame.palette.brightness = brightness;
+        if let Some(sky) = sky {
+            frame.palette.sky = sky;
+        }
+        test.draw(&frame)
+    }))
+}
+
+/// The modern page of `scene`'s first frame in a grey film (variable 15 at 0) at full
+/// brightness, with variable 13 at `sky` if given; `None` without a GPU adapter.
+pub(crate) fn shoot_grey(
+    scene: &FilmScene,
+    page: Offscreen,
+    effects: ModernEffects,
+    sky: Option<u16>,
+) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        page,
+        RenderOptions {
+            look: Look::Modern,
+            effects,
+            ..RenderOptions::default()
+        },
+    )?;
+    let mut frame = scene.frame(0.0);
+    frame.palette.brightness = 0x8000;
+    frame.palette.saturation = 0;
+    if let Some(sky) = sky {
+        frame.palette.sky = sky;
+    }
+    Some(test.draw(&frame))
+}
+
+/// Asserts that no pixel of a grey film's `page` has a colour.
+pub(crate) fn assert_grey(label: &str, page: &RenderedPage) {
+    let spread = page
+        .rgba()
+        .chunks_exact(4)
+        .filter_map(|p| p.get(..3))
+        .filter_map(|p| Some(p.iter().max()? - p.iter().min()?))
+        .max();
+    assert!(spread <= Some(8), "{label}: a colour {spread:?} from grey");
+}
+
+/// Asserts that a light's summed colour at full, half and no film brightness fades with it.
+pub(crate) fn assert_fades(label: &str, [full, half, none]: [i32; 3]) {
+    assert!(full > 40, "{label}: no light to fade: {full}");
+    let share = f64::from(half) / f64::from(full);
+    assert!(
+        (0.35..=0.65).contains(&share),
+        "{label}: {full} at full brightness, {half} at half"
+    );
+    assert_eq!(none, 0, "{label}: lit with no brightness");
+}
+
 /// A one-slice film seen from `eye` towards the origin, with `actors` in it.
 pub(crate) fn film(eye: [f32; 3], actors: Vec<ActorTransform>) -> FilmTimeline {
     film_with_sky(eye, actors, PaletteControls::default().sky)
@@ -186,6 +272,20 @@ pub(crate) fn film_looking_at(
     actors: Vec<ActorTransform>,
     sky: u16,
 ) -> FilmTimeline {
+    let palette = PaletteControls {
+        sky,
+        ..Default::default()
+    };
+    film_in_palette(eye, target, actors, palette)
+}
+
+/// [`film_looking_at`] with all three palette variables.
+pub(crate) fn film_in_palette(
+    eye: [f32; 3],
+    target: [f32; 3],
+    actors: Vec<ActorTransform>,
+    palette: PaletteControls,
+) -> FilmTimeline {
     let record = TrajectoryRecord {
         tick: 0,
         camera: CameraTransform {
@@ -198,10 +298,7 @@ pub(crate) fn film_looking_at(
         },
         actors,
         audio_cues: Vec::new(),
-        palette: PaletteControls {
-            sky,
-            ..Default::default()
-        },
+        palette,
         bank: Default::default(),
     };
     FilmTimeline::new(
@@ -363,6 +460,123 @@ fn a_decal_on_a_steep_world_prop_facet_wins_over_its_base_near_and_far() {
 fn a_decal_on_a_near_horizontal_facet_wins_over_its_base_near_and_far() {
     let n = (0.15f32 * 0.15 + 1.0 + 0.4 * 0.4).sqrt();
     assert_decal_wins_over_its_base(flat_plane, [-0.15 / n, 1.0 / n, -0.4 / n], 0);
+}
+
+/// A plane 75 degrees about the vertical, which the camera sees at a shallow angle.
+fn shallow_plane(x: f32, _y: f32) -> f32 {
+    x * 75f32.to_radians().tan()
+}
+
+/// A plane a degree or so off face-on: neighbouring pixels' depths differ by very little, so the
+/// triangulations' interpolation errors are not hidden by a large depth gradient.
+fn nearly_level(x: f32, y: f32) -> f32 {
+    0.017 * x + 0.011 * y
+}
+
+/// In the modern look's float depth, a mark whose triangles differ from its base's wins at
+/// every range, face-on and shallow. Lavapipe passes this with any constant bias, zero too: it
+/// pins the decal and pushed-back draws there, not the constant's size.
+#[test]
+fn a_modern_decal_wins_over_its_base_face_on_and_shallow() {
+    common::gpu_test(|| {
+        let level: fn(f32, f32) -> f32 = |_, _| 0.0;
+        let tilt = 75f32.to_radians();
+        let views = [
+            ("face-on", level, [0.0, 0.0, 1.0], 0.2),
+            (
+                "nearly face-on",
+                nearly_level,
+                [-0.017, -0.011, 0.9998],
+                0.2,
+            ),
+            (
+                "shallow",
+                shallow_plane,
+                [-tilt.sin(), 0.0, tilt.cos()],
+                0.1,
+            ),
+        ];
+        for d in [10.0, 100.0, 1000.0] {
+            for (view, plane, normal, scale) in views {
+                for class in [0, SCENERY_PROP] {
+                    let s = scale * d;
+                    let ir = decal_on_base(s, plane, normal, class);
+                    let film = film([0.0, 0.0, d], Vec::new());
+                    let scene = if class == 0 {
+                        FilmScene::with_single_model(film, ir)
+                    } else {
+                        FilmScene::new(film, HashMap::new(), Some(world_of(ir)))
+                    };
+                    let Some(shot) = shoot_in(&scene, Look::Modern) else {
+                        return;
+                    };
+                    let label = format!("{view} at {d} m, class {class}");
+                    // The diamond, shrunk clear of its own edges, as it lands on the page.
+                    let r = 0.55 * s;
+                    let corners = [(0.0, -r), (-r, 0.0), (0.0, r), (r, 0.0)]
+                        .map(|(x, y)| shot.screen([x, y, plane(x, y)]));
+                    let within = |(col, row): (usize, usize)| {
+                        #[expect(
+                            clippy::cast_precision_loss,
+                            reason = "a page is far smaller than 2^24 pixels across"
+                        )]
+                        let (x, y) = (col as f32 + 0.5, row as f32 + 0.5);
+                        let sides = (0..4).map(|k| {
+                            let (ax, ay) = corners[k];
+                            let (bx, by) = corners[(k + 1) % 4];
+                            (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+                        });
+                        sides.clone().all(|side| side > 0.0) || sides.clone().all(|side| side < 0.0)
+                    };
+                    let lost = shot
+                        .covering(BASE)
+                        .into_iter()
+                        .filter(|&p| within(p))
+                        .count();
+                    let won = shot
+                        .covering(DECAL)
+                        .into_iter()
+                        .filter(|&p| within(p))
+                        .count();
+                    assert!(won > 50, "{label}: the decal covers {won} pixels");
+                    assert_eq!(lost, 0, "{label}: the base shows through the decal");
+                }
+            }
+        }
+    });
+}
+
+/// Two world faces 10 cm apart at 1 km, the farther listed second, so drawn first, and keeping a
+/// depth tie:
+/// 24-bit depth holds them on one step (about 60 cm there), so only the modern look's float
+/// depth shows the nearer one (#3519).
+#[test]
+fn the_modern_look_resolves_faces_ten_centimetres_apart_at_a_kilometre() {
+    common::gpu_test(|| {
+        let mut ir = SodModelIr::new("CLOSE_FACES");
+        for (name, z, index) in [("NEAR", 0.0, DECAL), ("FAR", -0.1, BEHIND)] {
+            let first = u32::try_from(ir.vertices.len()).unwrap();
+            // Clockwise from the camera.
+            ir.vertices.extend(
+                [
+                    (-100.0, -100.0),
+                    (-100.0, 100.0),
+                    (100.0, 100.0),
+                    (100.0, -100.0),
+                ]
+                .map(|(x, y)| vertex([x, y, z], [0.0, 0.0, 1.0], index, SCENERY_PROP)),
+            );
+            let indices = [0, 1, 2, 0, 2, 3].map(|i| first + i);
+            push_mesh(&mut ir, name, 4, &indices, false);
+        }
+        let film = film([0.0, 0.0, 1000.0], Vec::new());
+        let scene = FilmScene::new(film, HashMap::new(), Some(world_of(ir)));
+        let Some(shot) = shoot_in(&scene, Look::Modern) else {
+            return;
+        };
+        let expected = [[0.0, 0.0, 0.0], [60.0, 20.0, 0.0], [-60.0, -20.0, 0.0]];
+        assert_winners("modern at 1 km", &shot, &expected.map(|p| (p, DECAL)));
+    });
 }
 
 // ---- A ZLINETO line on a coplanar facet -------------------------------------------------------
@@ -528,7 +742,7 @@ pub(crate) fn terrain_world(shape: SodModelIr) -> World {
         lod_spans: &LodSpan::path(&[], 1, 0.804),
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
-        open_hills: &[],
+        stand_ins: None,
         light: ShadeLight::default(),
     };
     let shapes = HashMap::from([(TILE_SHAPE, shape)]);
@@ -543,7 +757,7 @@ fn a_tile_within_the_lie_tolerance_wins_over_the_terrain_near_and_far() {
         for ((label, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
             // Snapped onto the ground, a tile 8 cm under it or over it (the tolerance is
             // 10 cm) is drawn after the terrain and wins; 8 cm is far under the 24-bit
-            // depth step at 2 km, so a tile left in the depth test would tie or lose.
+            // depth step at 2 km, so in the 24-bit looks a tile left in the depth test would tie or lose.
             for lift in [-0.08, 0.08] {
                 let Some(shot) = shoot_in(&tile_on_terrain(d, lift), look) else {
                     return;
@@ -594,6 +808,8 @@ fn a_tile_beyond_the_lie_tolerance_stays_under_the_terrain_near_and_far() {
 const WALL: u8 = 60;
 const ACTOR: u8 = 90;
 const ACTOR_SHAPE: u16 = 7;
+/// The sprite image of [`small_sized_shape_with_a_sprite`].
+const CEL: u16 = 0x1F00;
 
 /// A wall of half-width `0.3 d` in the plane `z = 0` and the world holding it.
 fn wall_world(d: f32) -> World {
@@ -1110,6 +1326,408 @@ fn a_painted_actors_decal_hides_an_actor_behind_it_near_and_far() {
                 return;
             };
             assert_winners(label, &shot, &[([0.0, 0.0, 0.2 * d], ACTOR)]);
+        }
+    });
+}
+
+// ---- Actors painted over each other in the scenery walk's order (ADR 0081) -------------------
+
+/// A one-slice film from `height` metres over the origin toward `+z` with zero view words, so
+/// the game's own words cull and order its `actors`.
+fn film_the_game_orders(height: f32, actors: Vec<ActorTransform>) -> FilmTimeline {
+    let record = TrajectoryRecord {
+        tick: 0,
+        camera: CameraTransform {
+            eye: [0.0, height, 0.0],
+            target: [0.0, height, 1000.0],
+            view_bam: Some([0; 3]),
+            ..CameraTransform::default()
+        },
+        actors,
+        audio_cues: Vec::new(),
+        palette: PaletteControls::default(),
+        bank: Default::default(),
+    };
+    FilmTimeline::new(
+        vec![SliceKeyframe {
+            record,
+            tick: 0,
+            tick_duration: 1,
+        }],
+        Vec::new(),
+    )
+}
+
+/// A painted square of half-width `a` in the plane `z` of its model, wound both ways.
+fn painted_square(a: f32, z: f32, index: u8) -> SodModelIr {
+    let at = |x: f32, y: f32| vertex([x, y, z], [0.0, 0.0, -1.0], index, 0);
+    let mut ir = SodModelIr::new("SQUARE");
+    ir.vertices = vec![at(-a, -a), at(-a, a), at(a, a), at(a, -a)];
+    push_mesh(&mut ir, "SQUARE", 4, &both_ways(0), false);
+    painted(ir, vec![0; 4], Vec::new())
+}
+
+/// The parity look paints the actor whose slot is nearer over the farther one, though its
+/// square lies behind the other's; the modern look keeps the nearer square. Given in either
+/// slot order.
+#[test]
+fn actors_are_painted_in_the_walks_order_not_by_their_faces_depths() {
+    common::gpu_test(|| {
+        for swap in [false, true] {
+            // The far slot's square at 70 m, the near slot's at 100 m.
+            let far_slot = (ACTOR_SHAPE, [0.0, 0.0, 100.0]);
+            let near_slot = (ACTOR_SHAPE + 1, [0.0, 0.0, 80.0]);
+            let slots = if swap {
+                [near_slot, far_slot]
+            } else {
+                [far_slot, near_slot]
+            };
+            let actors = (0u32..)
+                .zip(slots)
+                .map(|(id, (shape, at))| actor_at(id, shape, at))
+                .collect();
+            let shapes = HashMap::from([
+                (ACTOR_SHAPE, painted_square(5.0, -30.0, EARLIER)),
+                (ACTOR_SHAPE + 1, painted_square(10.0, 20.0, LATER)),
+            ]);
+            let scene = FilmScene::new(film_the_game_orders(0.0, actors), shapes, None);
+            for (look, want) in [(Look::Mode13h, LATER), (Look::Modern, EARLIER)] {
+                let Some(shot) = shoot_in(&scene, look) else {
+                    return;
+                };
+                assert_winners(
+                    &format!("swap {swap} {look:?}"),
+                    &shot,
+                    &[([0.0, 0.0, 70.0], want)],
+                );
+            }
+        }
+    });
+}
+
+/// A painted actor still loses to a nearer scenery polygon.
+#[test]
+fn an_actor_painted_in_the_walks_order_stays_behind_a_nearer_wall() {
+    common::gpu_test(|| {
+        let shapes = HashMap::from([(ACTOR_SHAPE, painted_square(5.0, 0.0, ACTOR))]);
+        let film = film_the_game_orders(0.0, vec![actor_at(0, ACTOR_SHAPE, [0.0, 0.0, 100.0])]);
+        let at = |x: f32, y: f32| vertex([x, y, 50.0], [0.0, 0.0, -1.0], WALL, SCENERY_PROP);
+        let mut wall = SodModelIr::new("WORLD_SCENERY");
+        wall.vertices = vec![
+            at(-15.0, -15.0),
+            at(-15.0, 15.0),
+            at(15.0, 15.0),
+            at(15.0, -15.0),
+        ];
+        push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
+        let scene = FilmScene::new(film, shapes, Some(world_of(wall)));
+        let Some(shot) = shoot(&scene) else {
+            return;
+        };
+        assert_winners("wall", &shot, &[([0.0, 0.0, 100.0], WALL)]);
+    });
+}
+
+/// The parity look paints an actor wholly under the ground over it, as `PLAYONE` paints the
+/// ground first; the modern look hides it.
+#[test]
+fn the_ground_never_hides_an_actor_painted_in_the_walks_order() {
+    common::gpu_test(|| {
+        let shapes = HashMap::from([(ACTOR_SHAPE, painted_square(3.0, 0.0, ACTOR))]);
+        let at = [0.0, -5.0, 100.0];
+        let film = film_the_game_orders(30.0, vec![actor_at(0, ACTOR_SHAPE, at)]);
+        let scene = FilmScene::new(film, shapes, Some(terrain_world(tile(0.5, 0.0))));
+        for (look, want) in [(Look::Mode13h, ACTOR), (Look::Modern, TERRAIN)] {
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(&format!("{look:?}"), &shot, &[(at, want)]);
+        }
+    });
+}
+
+// ---- An actor `PLAYONE` culls (image `0x1B0C`) -----------------------------------------------
+
+/// A square of half-width 20 m and no `bounding_size`, wound both ways, that draws a sprite
+/// 8 m across 25 m above its right side.
+fn small_sized_shape_with_a_sprite() -> SodModelIr {
+    let corners: [[i16; 3]; 4] = [[-20, -20, 0], [-20, 20, 0], [20, 20, 0], [20, -20, 0]];
+    let mut words: Vec<u16> = vec![OP_ID, 0, 0, 0, 0, OP_VECTORS, 4, 0];
+    words.extend(corners.iter().flatten().map(|&c| c.cast_unsigned()));
+    words.extend([OP_COLOR, u16::from(ACTOR)]);
+    words.extend([OP_POLYZ, 4, 0, 12, 24, 36, OP_POLYZ, 4, 36, 24, 12, 0]);
+    words.push(OP_RETURN);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    let mut ir = decode_sod(&bytes, "SMALL", None, DecodeMode::Strict).expect("the shape decodes");
+    ir.sprites.push(ShapeSprite {
+        anchor: [12.0, 25.0, 0.0],
+        size: 8.0,
+        selector: 0x10,
+        frames: vec![CEL],
+        visibility: VisibilityCondition::Always,
+    });
+    ir
+}
+
+/// The parity look skips the body and sprite of an actor the game culls, here one whose centre
+/// lies just off the side of the view though its square reaches into it; the modern look,
+/// which can be wider than the game's view, draws both.
+#[test]
+fn an_actor_the_game_culls_is_not_drawn_in_the_parity_look() {
+    common::gpu_test(|| {
+        let record = TrajectoryRecord {
+            tick: 0,
+            // Zero view words look toward `+z`, as the target does.
+            camera: CameraTransform {
+                eye: [0.0; 3],
+                target: [0.0, 0.0, 1000.0],
+                view_bam: Some([0; 3]),
+                ..CameraTransform::default()
+            },
+            actors: vec![actor_at(0, ACTOR_SHAPE, [-70.0, 0.0, 100.0])],
+            audio_cues: Vec::new(),
+            palette: PaletteControls::default(),
+            bank: Default::default(),
+        };
+        let timeline = FilmTimeline::new(
+            vec![SliceKeyframe {
+                record,
+                tick: 0,
+                tick_duration: 1,
+            }],
+            Vec::new(),
+        );
+        let image = SpriteImage {
+            width: 2,
+            height: 1,
+            pixels: vec![DECAL, DECAL],
+        };
+        let scene = FilmScene::new(
+            timeline,
+            HashMap::from([(ACTOR_SHAPE, small_sized_shape_with_a_sprite())]),
+            None,
+        )
+        .with_images(HashMap::from([(CEL, image)]));
+        assert!(scene.frame(0.0).actors[0].culled);
+        let (body, sprite) = ([-55.0, 0.0, 100.0], [-58.0, 25.0, 100.0]);
+        for (look, drawn) in [(Look::Mode13h, false), (Look::Modern, true)] {
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_eq!(shot.winner(body).is_some(), drawn, "body, {look:?}");
+            assert_eq!(shot.winner(sprite).is_some(), drawn, "sprite, {look:?}");
+        }
+    });
+}
+
+// ---- A decal over nothing, and one past its base's edge (ADR 0080) ----------------------------
+
+const BEHIND: u8 = 33;
+
+/// The decal of [`decal_on_base`] in the plane `z = 0` over a base of half-width `0.3 s`, or
+/// with `base` false over nothing, then a later decal of half-width `s` at `z = -behind`,
+/// facing the same way. The first decal reaches `0.6 s`, so it overhangs the base.
+fn decal_before_one_behind(s: f32, behind: f32, base: bool, class: u8) -> SodModelIr {
+    let at = |x: f32, y: f32, z: f32, index: u8| SodVertex {
+        decal_tie: u8::from(class != 0),
+        ..vertex([x, y, z], [0.0, 0.0, 1.0], index, class)
+    };
+    // Clockwise from the camera.
+    let square = |h: f32, z: f32, index: u8| {
+        [(-h, -h), (-h, h), (h, h), (h, -h)].map(|(x, y)| at(x, y, z, index))
+    };
+    let quad = |ir: &mut SodModelIr, name: &str, corners: [SodVertex; 4], is_decal: bool| {
+        let first = u32::try_from(ir.vertices.len()).unwrap();
+        ir.vertices.extend(corners);
+        let indices = [0, 1, 2, 0, 2, 3].map(|i| first + i);
+        push_mesh(ir, name, 4, &indices, is_decal);
+    };
+    let mut ir = SodModelIr::new("OVERHANG");
+    if base {
+        quad(&mut ir, "BASE", square(0.3 * s, 0.0, BASE), false);
+    }
+    let r = 0.6 * s;
+    let diamond = [(0.0, -r), (-r, 0.0), (0.0, r), (r, 0.0)].map(|(x, y)| at(x, y, 0.0, DECAL));
+    quad(&mut ir, "DECAL", diamond, true);
+    quad(&mut ir, "LATER", square(s, -behind, BEHIND), true);
+    ir
+}
+
+/// How a scene holds a shape under test.
+#[derive(Clone, Copy, Debug)]
+enum HeldAs {
+    Model,
+    WorldProp,
+    Actor,
+}
+
+/// [`decal_before_one_behind`] held each way, near and far and in every look.
+fn assert_a_decal_hides_a_later_one_behind_it(base: bool) {
+    common::gpu_test(|| {
+        let holders = [HeldAs::Model, HeldAs::WorldProp, HeldAs::Actor];
+        for (((range, d), look), held) in RANGES
+            .into_iter()
+            .flat_map(|r| LOOKS.map(|l| (r, l)))
+            .flat_map(|at| holders.map(|h| (at, h)))
+        {
+            let label = format!("{range}, {look:?}, {held:?}");
+            let s = 0.2 * d;
+            let class = match held {
+                HeldAs::WorldProp => SCENERY_PROP,
+                HeldAs::Model | HeldAs::Actor => 0,
+            };
+            let ir = decal_before_one_behind(s, 0.05 * d, base, class);
+            let eye = [0.0, 0.0, d];
+            let scene = match held {
+                HeldAs::Model => FilmScene::with_single_model(film(eye, Vec::new()), ir),
+                HeldAs::WorldProp => {
+                    FilmScene::new(film(eye, Vec::new()), HashMap::new(), Some(world_of(ir)))
+                }
+                HeldAs::Actor => FilmScene::new(
+                    film(eye, vec![actor_at(0, ACTOR_SHAPE, [0.0; 3])]),
+                    HashMap::from([(ACTOR_SHAPE, ir)]),
+                    None,
+                ),
+            };
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            let on_decal = |x: f32, y: f32| ([x * s, y * s, 0.0], DECAL);
+            // The middle, then past the base's edge at 0.3 s, then clear of the first decal.
+            assert_winners(
+                &label,
+                &shot,
+                &[
+                    on_decal(0.0, 0.0),
+                    on_decal(0.45, 0.0),
+                    on_decal(-0.45, 0.0),
+                    on_decal(0.0, 0.45),
+                    on_decal(0.0, -0.45),
+                    ([0.8 * s, 0.8 * s, 0.0], BEHIND),
+                    ([-0.8 * s, -0.8 * s, 0.0], BEHIND),
+                ],
+            );
+        }
+    });
+}
+
+#[test]
+fn a_decal_over_nothing_hides_a_later_decal_behind_it_near_and_far() {
+    assert_a_decal_hides_a_later_one_behind_it(false);
+}
+
+#[test]
+fn a_decal_that_overhangs_its_base_hides_a_later_decal_behind_it_near_and_far() {
+    assert_a_decal_hides_a_later_one_behind_it(true);
+}
+
+/// A wing almost flat to the eye: a decal of half-width `w` in the plane `y = 0`, then a later
+/// one in the same plane over all of it, from the same far edge to past its near edge, so the
+/// later fill covers the earlier outline where that runs across the screen.
+fn two_decals_on_a_flat_wing(w: f32) -> SodModelIr {
+    let mut ir = SodModelIr::new("WING");
+    for (name, half, near, index) in [
+        ("EARLIER", w, w, DECAL),
+        ("LATER", 1.6 * w, 1.6 * w, BEHIND),
+    ] {
+        let first = u32::try_from(ir.vertices.len()).unwrap();
+        // Clockwise from above.
+        ir.vertices.extend(
+            [(-half, -w), (half, -w), (half, near), (-half, near)]
+                .map(|(x, z)| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, 0)),
+        );
+        let indices = [0, 1, 2, 0, 2, 3].map(|i| first + i);
+        push_mesh(&mut ir, name, 4, &indices, true);
+    }
+    ir
+}
+
+#[test]
+fn a_later_decal_covers_an_earlier_outline_on_a_wing_almost_flat_to_the_eye() {
+    common::gpu_test(|| {
+        for ((range, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
+            for height in [0.02, 0.05] {
+                for (width, page) in [(640, 480), (1920, 1440)] {
+                    let scene = FilmScene::with_single_model(
+                        film([0.0, height * d, d], Vec::new()),
+                        two_decals_on_a_flat_wing(0.15 * d),
+                    );
+                    let Some(mut test) = common::gpu_or_skip_offscreen(
+                        &scene,
+                        Offscreen::new(width, page),
+                        RenderOptions {
+                            look,
+                            ..RenderOptions::default()
+                        },
+                    ) else {
+                        return;
+                    };
+                    let drawn = test.draw(&scene.frame(0.0));
+                    let count = |index: u8| {
+                        drawn
+                            .indices()
+                            .iter()
+                            .zip(drawn.layers())
+                            .filter(|&(&i, &layer)| i == index && layer != LAYER_NONE)
+                            .count()
+                    };
+                    let label = format!("{range}, {look:?}, eye {height} d up, {width}x{page}");
+                    assert!(count(BEHIND) > 100, "{label}: {}", count(BEHIND));
+                    assert_eq!(count(DECAL), 0, "{label}: the earlier decal shows");
+                }
+            }
+        }
+    });
+}
+
+/// A flat, level shape of half-width `h` in `index`, facing up.
+fn level_square(h: f32, index: u8, is_decal: bool) -> SodModelIr {
+    let mut ir = SodModelIr::new("LEVEL");
+    // Clockwise from above.
+    ir.vertices = [(-h, -h), (h, -h), (h, h), (-h, h)]
+        .map(|(x, z)| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, 0))
+        .to_vec();
+    push_mesh(&mut ir, "LEVEL", 4, &[0, 1, 2, 0, 2, 3], is_decal);
+    ir
+}
+
+/// A ground shadow lies over whatever is under it in the picture only by being painted: it
+/// writes no depth, so a later decal behind it, here a second actor's under the ground, still
+/// draws over it.
+#[test]
+fn a_ground_shadow_writes_no_depth() {
+    const CASTER: u16 = 21;
+    const UNDER: u16 = 22;
+    common::gpu_test(|| {
+        for look in LOOKS {
+            let shadow_pixels = |under: bool| {
+                let caster = ActorTransform {
+                    casts_shadow: true,
+                    ..actor_at(0, CASTER, [0.0, 2.0, 0.0])
+                };
+                let mut actors = vec![caster];
+                if under {
+                    actors.push(actor_at(1, UNDER, [0.0, -1.0, 0.0]));
+                }
+                let scene = FilmScene::new(
+                    film([0.0, 10.0, 10.0], actors),
+                    HashMap::from([
+                        (CASTER, level_square(1.0, ACTOR, false)),
+                        (UNDER, level_square(6.0, BEHIND, true)),
+                    ]),
+                    None,
+                );
+                let shot = shoot_in(&scene, look)?;
+                Some((shot.covering(0).len(), shot.covering(BEHIND).len()))
+            };
+            let (Some((alone, _)), Some((over, behind))) =
+                (shadow_pixels(false), shadow_pixels(true))
+            else {
+                return;
+            };
+            assert!(alone > 100, "{look:?}: no shadow to test ({alone})");
+            assert!(behind > 100, "{look:?}: the decal under is not drawn");
+            assert_eq!(over, 0, "{look:?}: the shadow hid the later decal");
         }
     });
 }

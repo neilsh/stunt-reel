@@ -1,12 +1,13 @@
 //! The models of the statue and monument landmark kinds (#2804).
 
+use crate::parts::mark::{On, mark, rect};
 use std::f32::consts::TAU;
 
 use crate::parts::cable::strut;
 use crate::prelude::*;
 use crate::solid::{Caps, SideShading, dot, facet, facing, taper_box, tube, unit};
 
-use super::figures::{add_front, add_side, add_taper, side};
+use super::figures::{add_front, add_side, add_taper};
 use super::{add, add_box, part};
 
 /// Liberty's weathered copper.
@@ -96,6 +97,13 @@ pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
     const TORCH_SIDE: f32 = 1.0;
     // The way she faces along `x`: `-1` for `-x`, as the game's statue does.
     const FACE: f32 = -1.0;
+    // The star's points reach from 0.02 to 1.0 of the length, so lengths are taken in a box that
+    // puts them on both ends.
+    let [x0, y0, z0] = b.min();
+    let [x1, y1, _] = b.max();
+    let length = b.length() / 0.98;
+    let z0 = z0 - 0.02 * length;
+    let b = Box3::from_min_max([x0, y0, z0], [x1, y1, z0 + length]).unwrap_or(b);
     let [cx, _, cz] = b.point_at([0.5, 0.0, 0.5]);
     let (w, h) = (b.width(), b.height());
     let at = |x: f32, y: f32, z: f32| b.point_at([x, y, z]);
@@ -337,7 +345,7 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.36, 0.67],
         [0.07, 0.72],
     ];
-    if let Some(solid) = side(b, &body, [0.24, 0.76]) {
+    if let Some(solid) = Solid::plate(b, Axis::X, &body, [0.24, 0.76]) {
         add(m, budget, without(solid, &[DOWN]), rock);
     }
     // The flanks slope out toward the ground, as the lion's sides do.
@@ -345,7 +353,7 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        ([0.20, 0.07, 0.04], [0.80, 0.50, 0.64]),
+        ([0.20, 0.07, 0.04], [0.80, 0.498, 0.64]),
         [0.12, 0.12, 0.0, 0.0],
         rock.darker(0.05),
         &[DOWN],
@@ -376,7 +384,7 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        ([0.74, 0.07, 0.04], [0.80, 0.30, 0.30]),
+        ([0.74, 0.07, 0.042], [0.80, 0.30, 0.30]),
         [0.3, 0.0, 0.0, 0.5],
         rock.lighter(0.06),
         &[DOWN],
@@ -456,8 +464,8 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.478, 0.662, 0.738],
-        [0.522, 0.676, 0.772],
+        [0.479, 0.662, 0.738],
+        [0.521, 0.676, 0.772],
         shade,
     );
     // The full lips with the dark line of the mouth between them, and the chin.
@@ -613,7 +621,8 @@ pub(super) fn el_castillo(b: Box3, budget: &mut Budget, m: &mut Model) {
     let step = TOP / TIERS as f32;
     // The nine tiers, each a vertical-walled box narrower than the one below it.
     for k in 0..TIERS {
-        let inset = 0.04375 * k as f32;
+        // The lowest tier stands just inside the stairs' feet, so they share no wall.
+        let inset = (0.04375 * k as f32).max(0.002);
         let colour = if k % 2 == 0 { rock } else { rock.lighter(0.08) };
         add_box(
             m,
@@ -642,12 +651,12 @@ pub(super) fn el_castillo(b: Box3, budget: &mut Budget, m: &mut Model) {
         stair,
     );
     // The serpent balustrades on the stair facing `+z`, and the serpent heads at its foot.
-    for (lo, hi) in [(0.40, 0.42), (0.58, 0.60)] {
+    for (lo, hi, head) in [(0.40, 0.42, [0.39, 0.419]), (0.58, 0.60, [0.581, 0.61])] {
         add_side(
             m,
             budget,
             b,
-            &mirror_z(rise(TOP + 0.012)),
+            &mirror_z(rise(TOP + 0.012)).map(|[y, z]| [y, z - 0.001]),
             [lo, hi],
             rock.darker(0.1),
         );
@@ -655,14 +664,14 @@ pub(super) fn el_castillo(b: Box3, budget: &mut Budget, m: &mut Model) {
             m,
             budget,
             b,
-            [lo - 0.01, 0.0, 0.95],
-            [hi + 0.01, 0.045, 1.0],
+            [head[0], 0.0, 0.95],
+            [head[1], 0.045, 1.0],
             rock.darker(0.2),
         );
     }
     // The temple on the platform, its doorways dark and its cornice a little proud.
     let (t0, t1) = (0.375, 0.625);
-    add_box(
+    let temple = add_box(
         m,
         budget,
         b,
@@ -698,38 +707,13 @@ pub(super) fn el_castillo(b: Box3, budget: &mut Budget, m: &mut Model) {
             rock.lighter(0.12),
         );
     }
-    add_box(
-        m,
-        budget,
-        b,
-        [0.455, TOP, t1 - 0.01],
-        [0.545, 0.90, t1 + 0.008],
-        dark,
-    );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.455, TOP, t0 - 0.008],
-        [0.545, 0.90, t0 + 0.01],
-        dark,
-    );
-    add_box(
-        m,
-        budget,
-        b,
-        [t0 - 0.008, TOP, 0.455],
-        [t0 + 0.01, 0.90, 0.545],
-        dark,
-    );
-    add_box(
-        m,
-        budget,
-        b,
-        [t1 - 0.01, TOP, 0.455],
-        [t1 + 0.008, 0.90, 0.545],
-        dark,
-    );
+    if temple {
+        // The doorways, painted on the temple's four walls.
+        let door = rect([0.455, 0.545], [TOP, 0.898]);
+        for side in [On::Front(t1), On::Back(t0), On::Left(t0), On::Right(t1)] {
+            mark(b, side, 0.004, &door, dark).lay(m, budget);
+        }
+    }
 }
 
 /// An original mourning angel in `b`, facing `+x`: a white figure on a

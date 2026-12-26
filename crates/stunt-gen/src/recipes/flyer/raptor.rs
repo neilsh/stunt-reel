@@ -55,16 +55,8 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.535, 0.965],
         [0.615, 0.930],
         [0.615, 0.860],
-    ]
-    .map(|[y, z]| {
-        let p = b.point_at([0.0, y, z]);
-        [p[1], p[2]]
-    });
-    let span = b.point_at([0.482, 0.0, 0.0])[0]..b.point_at([0.518, 0.0, 0.0])[0];
-    if let Some(beak) = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok())
-    {
+    ];
+    if let Some(beak) = Solid::plate(b, Axis::X, &outline, [0.482, 0.518]) {
         m.try_add_solid(budget, beak, HORN, Look::Flat);
     }
     let mut eyes = Model::new();
@@ -184,16 +176,8 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.560, 0.000],
         [0.625, 0.045],
         [0.525, 0.290],
-    ]
-    .map(|[x, z]| {
-        let p = b.point_at([x, 0.0, z]);
-        [p[0], p[2]]
-    });
-    let span = b.point_at([0.0, 0.450, 0.0])[1]..b.point_at([0.0, 0.495, 0.0])[1];
-    if let Some(fan) = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::Y, span, Caps::Both).ok())
-    {
+    ];
+    if let Some(fan) = Solid::plate(b, Axis::Y, &outline, [0.450, 0.495]) {
         m.try_add_solid(budget, fan, BODY.darker(0.2), Look::Flat);
     }
 }

@@ -1,7 +1,10 @@
 //! Special kinds of the vehicle recipe: racers, a motorcycle and cart, a circus wagon and a saucer.
 
-use super::{Cx, Feature, box_piece, night_box_piece, rod_piece, shade, tapered_piece};
+use super::{
+    Cx, Feature, box_piece, night_box_piece, painted, road, rod_piece, shade, tapered_piece,
+};
 use crate::parts::body::{Section, body};
+use crate::parts::mark::{On, rect};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::{Wheel, axle, wheel};
 use crate::prelude::*;
@@ -51,18 +54,12 @@ pub(super) fn dragster(cx: &Cx) -> Vec<Model> {
         [0.08, 0.36],
         swatch::BLACK,
     ));
-    pieces.push(axle(
-        cx.b,
-        0.18,
-        cx.wheel(0.30, 0.22, 0.35),
-        swatch::TYRE,
-        swatch::GREY,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.18, cx.wheel(0.30, 0.22, 0.35), swatch::GREY));
     let front = cx.wheel(0.16, 0.035, 0.70);
     for (x, side) in [(0.24, Side::W), (0.76, Side::E)] {
         let mut centre = cx.pt(x, 0.0, 0.86);
         centre[1] += front.drop();
-        pieces.push(wheel(centre, front, side, swatch::TYRE, swatch::CHROME));
+        pieces.push(cx.road_wheel(centre, front, side, swatch::CHROME));
     }
     let hub_height = front.drop() / cx.b.size()[1];
     pieces.push(rod_piece(
@@ -207,20 +204,8 @@ pub(super) fn formula(cx: &Cx) -> Vec<Model> {
             shade(cx.paint, 0.12),
         ),
     ];
-    pieces.push(axle(
-        cx.b,
-        0.22,
-        cx.wheel(0.20, 0.20, 0.42),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
-    pieces.push(axle(
-        cx.b,
-        0.78,
-        cx.wheel(0.15, 0.16, 0.42),
-        swatch::TYRE,
-        swatch::CHROME,
-    ));
+    pieces.push(cx.road_axle(cx.b, 0.22, cx.wheel(0.20, 0.20, 0.42), swatch::CHROME));
+    pieces.push(cx.road_axle(cx.b, 0.78, cx.wheel(0.15, 0.16, 0.42), swatch::CHROME));
     pieces.push(box_piece(
         cx,
         [0.42, 0.58],
@@ -271,16 +256,21 @@ pub(super) fn formula(cx: &Cx) -> Vec<Model> {
         [0.92, 1.0],
         cx.trim,
     ));
+    // Struts from the splitter up into the nose underside (y 0.22).
+    for x in [[0.455, 0.475], [0.525, 0.545]] {
+        pieces.push(box_piece(cx, x, [0.10, 0.24], [0.94, 0.98], cx.trim));
+    }
     let wing_y = if cx.has(Feature::HighWing) {
         [0.70, 0.74]
     } else {
         [0.50, 0.54]
     };
     for x in [0.38, 0.62] {
+        // Foot inside the tail body (z from 0.10, top y 0.34), leaning back to the wing.
         pieces.push(rod_piece(
             cx,
-            [x, 0.34, 0.05],
-            [x, wing_y[0], 0.05],
+            [x, 0.26, 0.14],
+            [x, wing_y[0], 0.06],
             0.012 * cx.b.width(),
             6,
             swatch::BLACK,
@@ -304,15 +294,17 @@ pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
     for (z_share, tyre_width) in [(0.155, 0.24), (0.85, 0.13)] {
         let spec = cx.wheel(0.22, tyre_width, 0.55);
         let centre = [centre_x, y_min + spec.drop(), z_lo + z_share * length];
-        pieces.push(wheel(centre, spec, Side::E, swatch::TYRE, swatch::CHROME));
+        pieces.push(cx.road_wheel(centre, spec, Side::E, swatch::CHROME));
         // The wheel shows both sides, so the far one gets its hub disc too.
+        let wide = road(spec);
+        cx.road_wheels.borrow_mut().push((centre, wide, Side::W));
         let mut hub = Model::new();
         let face = centre_x - tyre_width * width / 2.0;
         hub.add(
             rod(
                 [face, centre[1], centre[2]],
                 [face - 0.03 * spec.radius, centre[1], centre[2]],
-                spec.hub * spec.radius,
+                wide.hub * spec.radius,
                 spec.sides,
             ),
             swatch::CHROME,
@@ -380,7 +372,7 @@ pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
             swatch::CHROME,
         ));
         pieces.push(tube(
-            [0.5, 0.20, 0.68],
+            [0.5, 0.20, 0.63],
             [x, 0.20, 0.70],
             0.025,
             swatch::CHROME,
@@ -604,28 +596,25 @@ pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
 /// A platform cart: a thin deck on four small wheels, with a push handle at its tail.
 pub(super) fn cart(cx: &Cx) -> Vec<Model> {
     let steel = Paint::Grey.colour();
-    let mut pieces = vec![box_piece(
-        cx,
-        [0.12, 0.88],
-        [0.16, 0.20],
-        [0.05, 0.96],
-        cx.paint,
-    )];
+    let mut deck = box_piece(cx, [0.12, 0.88], [0.16, 0.20], [0.05, 0.96], cx.paint);
+    for x in [0.31, 0.50, 0.69] {
+        let seam = rect([x - 0.008, x + 0.008], [0.06, 0.95]);
+        painted(
+            &mut deck,
+            cx,
+            On::Top(0.20),
+            0.05,
+            &seam,
+            shade(cx.paint, 0.20),
+        );
+    }
+    let mut pieces = vec![deck];
     // A steel rim round the plank deck, and the seams between its planks.
     for x in [[0.08, 0.13], [0.87, 0.92]] {
         pieces.push(box_piece(cx, x, [0.13, 0.22], [0.03, 0.98], steel));
     }
     for z in [[0.03, 0.06], [0.95, 0.98]] {
         pieces.push(box_piece(cx, [0.13, 0.87], [0.13, 0.22], z, steel));
-    }
-    for x in [0.31, 0.50, 0.69] {
-        pieces.push(box_piece(
-            cx,
-            [x - 0.008, x + 0.008],
-            [0.20, 0.205],
-            [0.06, 0.95],
-            shade(cx.paint, 0.20),
-        ));
     }
     let wheel_spec = cx.wheel(0.065, 0.07, 0.45);
     for z in [0.14, 0.86] {
@@ -910,7 +899,7 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
     hull.add(
         prism(hull_prism(0.70)).fit_box(cx.at(
             [sx(0.10), sx(0.90)],
-            [0.14, 0.30],
+            [if finned { 0.15 } else { 0.13 }, 0.30],
             [sz(0.10), sz(0.90)],
         )),
         cx.paint,
@@ -1006,9 +995,10 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
     }
     if finned {
         // Stub wings with upright swept tip fins, twin guns forward and twin thrusters aft.
+        // Tip faces inset from the wing end faces (x 0 and 1.0), sharing no plane with them.
         for (wing, tip) in [
-            ([0.0, sx(0.10)], [0.0, 0.05]),
-            ([sx(0.90), 1.0], [0.95, 1.0]),
+            ([0.0, sx(0.10)], [0.008, 0.05]),
+            ([sx(0.90), 1.0], [0.95, 0.992]),
         ] {
             pieces.push(box_piece(
                 cx,
@@ -1020,7 +1010,7 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
             pieces.push(tapered_piece(
                 cx,
                 tip,
-                [0.07, 0.56],
+                [0.10, 0.56],
                 [sz(0.22), sz(0.62)],
                 [0.0, 0.0, 0.0, 0.7],
                 cx.trim,

@@ -408,12 +408,14 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
     let effects = |args: &[&str]| parse(args).expect("parses").render_options().effects;
     let finished = ModernEffects {
         grade: true,
-        vignette: true,
+        vignette: false,
+        cel: true,
         detail: true,
         antialias: true,
         bloom: true,
         sun_shadows: false,
-        lamp_lights: false,
+        ambient_occlusion: false,
+        lamp_lights: true,
         atmosphere: Atmosphere::Fade,
         clouds: false,
         smoke: Smoke::Billboards,
@@ -434,9 +436,9 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         }
     );
     assert_eq!(
-        effects(&["--look", "modern", "--no-vignette", "x.FLM"]),
+        effects(&["--look", "modern", "--no-cel", "--no-vignette", "x.FLM"]),
         ModernEffects {
-            vignette: false,
+            cel: false,
             ..finished
         }
     );
@@ -469,9 +471,11 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         ]),
         ModernEffects {
             antialias: true,
+            cel: true,
             smoke: Smoke::Billboards,
             explosions: Explosions::TexturedFacets,
             dust: true,
+            lamp_lights: true,
             sun: SunPreset::Film,
             ..ModernEffects::default()
         }
@@ -537,7 +541,7 @@ fn test_smoke_draws_billboards_in_the_modern_look_unless_it_asks_otherwise() {
 }
 
 #[test]
-fn test_lamp_lights_is_off_by_default_takes_no_value_and_needs_the_modern_look() {
+fn test_lamp_lights_is_on_in_the_modern_look_unless_turned_off() {
     let on = |args: &[&str]| {
         parse(args)
             .expect("parses")
@@ -545,14 +549,34 @@ fn test_lamp_lights_is_off_by_default_takes_no_value_and_needs_the_modern_look()
             .effects
             .lamp_lights
     };
-    assert!(!on(&["--look", "modern", "x.FLM"]));
-    assert!(on(&["--look", "modern", "--lamp-lights", "x.FLM"]));
-    parse(&["--look", "modern", "--lamp-lights=8", "x.FLM"]).expect_err("takes no value");
-    let error = parse(&["--lamp-lights", "x.FLM"]).expect_err("without --look modern");
+    assert!(on(&["--look", "modern", "x.FLM"]));
+    assert!(!on(&["--look", "modern", "--no-lamp-lights", "x.FLM"]));
+    assert!(!on(&["x.FLM"]));
+    let error = parse(&["--no-lamp-lights", "x.FLM"]).expect_err("without --look modern");
     let message = error.to_string();
     assert!(
-        message.contains("--lamp-lights") && message.contains("--look modern"),
+        message.contains("--no-lamp-lights") && message.contains("--look modern"),
         "{message}"
+    );
+}
+
+#[test]
+fn test_cel_shading_is_on_by_default_and_the_vignette_comes_back_without_it() {
+    let effects = |extra: &[&str]| {
+        let mut args = vec!["--look", "modern"];
+        args.extend_from_slice(extra);
+        args.push("x.FLM");
+        parse(&args).expect("a modern render").effects
+    };
+    let cel = effects(&[]);
+    assert!(cel.cel && !cel.vignette);
+    assert_eq!(
+        effects(&["--no-cel"]),
+        ModernEffects {
+            cel: false,
+            vignette: true,
+            ..cel
+        }
     );
 }
 
@@ -564,7 +588,9 @@ fn test_the_finish_flags_are_refused_without_the_modern_look() {
         "--no-detail",
         "--no-antialias",
         "--no-bloom",
+        "--no-cel",
         "--sun-shadows",
+        "--ambient-occlusion",
         "--smoke=particles",
         "--explosions=spheres",
         "--scenery-detail=4",
@@ -729,6 +755,26 @@ fn test_sun_shadows_are_off_by_default_and_reach_the_render_options() {
 }
 
 #[test]
+fn test_ambient_occlusion_is_off_by_default_and_reaches_the_render_options() {
+    let occlusion = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .ambient_occlusion
+    };
+    assert!(!occlusion(&["--look", "modern", "-o", "s.png", "x.FLM"]));
+    assert!(occlusion(&[
+        "--look",
+        "modern",
+        "--ambient-occlusion",
+        "-o",
+        "s.png",
+        "x.FLM"
+    ]));
+}
+
+#[test]
 fn test_clouds_are_off_by_default_and_reach_the_render_options() {
     let clouds = |args: &[&str]| parse(args).expect("parses").render_options().effects.clouds;
     assert!(!clouds(&["--look", "modern", "-o", "s.png", "x.FLM"]));
@@ -879,4 +925,20 @@ fn test_no_sound_needs_a_video() {
             .expect("a video")
             .no_sound
     );
+}
+
+#[test]
+fn test_workers_are_bounded_by_the_machine() {
+    let config = parse(&["--workers", "100000", "--out-dir", "o"]).expect("parses");
+    assert_eq!(config.workers, max_workers());
+}
+
+#[test]
+fn test_video_refuses_an_odd_size_for_h264_only() {
+    let odd = ["--width", "321", "--height", "240"];
+    let with = |video: &'static str| [&odd[..], &["--video", video]].concat();
+    let error = parse(&with("v.mp4")).unwrap_err().to_string();
+    assert!(error.contains("even --width and --height"), "{error}");
+    parse(&with("v.webm")).expect("VP9 takes an odd width");
+    parse(&odd).expect("a PNG takes any size");
 }

@@ -10,9 +10,11 @@ on:
   workflow_dispatch:
 
 # A newer push supersedes a pull request's or branch's run, but every push to main keeps
-# its own gate and coverage run (#1902).
+# its own gate and coverage run (#1902). Each main run needs its own group: GitHub keeps only
+# one pending run per group and cancels it for a newer one, whatever cancel-in-progress says
+# (#3268).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
@@ -311,8 +313,8 @@ jobs:
             target
           # v3 (2026-10-28): adds the `restore-keys` prefix below. A lockfile change misses
           # the exact key; with no prefix fallback that rebuilt the whole workspace from
-          # scratch (a cold gate run measured 10m40 against 4m19 warm). The prefix restores
-          # the newest previous cache and rebuilds only the delta. The bump forces one fresh
+          # scratch (a cold gate run measured 10m40 against 4m19 warm). On a pull request or
+          # branch the prefix restores the newest previous cache and rebuilds the delta. The bump forces one fresh
           # save, as the v2 note did for the gate's target/check and target/matrix lanes.
           # The root Cargo.toml joins the hash because its [profile] tables decide how every
           # dependency builds: on a key that still hit, a profile change rebuilt those
@@ -320,9 +322,12 @@ jobs:
           # The py lane keeps its own, smaller entry (the next step).
           # The rust-gpu lanes build only the test target, so they keep their own entry too.
           key: ${{ runner.os }}-cargo-v3-${{ matrix.cache }}-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          # #3270: main saves what it restored plus what it built, so a restore by prefix there
+          # carries an older lockfile's artifacts into each new entry. Main restores the exact
+          # key only and builds cold on a new one; pull requests and branches keep the prefix.
           restore-keys: |
-            ${{ runner.os }}-cargo-v3-${{ matrix.cache }}-
-            ${{ runner.os }}-cargo-v3-
+            ${{ github.ref != 'refs/heads/main' && format('{0}-cargo-v3-{1}-', runner.os, matrix.cache) || '' }}
+            ${{ github.ref != 'refs/heads/main' && format('{0}-cargo-v3-', runner.os) || '' }}
       - name: Restore the py lane's Cargo cache
         if: env.DOCS_ONLY != 'true' && matrix.half == 'py'
         id: cargo-cache-py
@@ -338,8 +343,9 @@ jobs:
             .cache/cargo/registry/cache
             target/debug
           key: ${{ runner.os }}-cargo-py-test-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          # As in the rust lanes (#3270).
           restore-keys: |
-            ${{ runner.os }}-cargo-py-test-v1-
+            ${{ github.ref != 'refs/heads/main' && format('{0}-cargo-py-test-v1-', runner.os) || '' }}
       - name: Name this runner's CPU for the Mesa shader cache
         if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         id: cpu
@@ -371,6 +377,7 @@ jobs:
       - name: Install Python environment
         run: uv sync --locked --all-groups
       - name: Run quality tasks
+        id: tasks
         if: env.DOCS_ONLY != 'true'
         timeout-minutes: 25
         env:
@@ -382,7 +389,7 @@ jobs:
           STUNT_GPU_PART: ${{ matrix.gpu_part }}
         run: mise run ${{ matrix.task }}
       - name: Save the Cargo cache
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'rust' }}
+        if: ${{ steps.tasks.outcome == 'success' && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'rust' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -393,7 +400,7 @@ jobs:
             target
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
       - name: Save the py lane's Cargo cache
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache-py.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'py' }}
+        if: ${{ steps.tasks.outcome == 'success' && github.ref == 'refs/heads/main' && steps.cargo-cache-py.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'py' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -476,8 +483,9 @@ jobs:
     # measures what the parts do together. Issue #1776: it runs on pushes to main and manual runs, never
     # on a pull request, so a PR's wall time is the quality job's (about 14 minutes saved).
     # Issue #1967: the Rust run is a matrix of parts as in `quality`'s GPU lanes (STUNT_GPU_PART:
-    # 0/2 the workspace tests and Python coverage, 1/2 and 2/2 half the gpu tests each); each
+    # 0/2 the workspace tests, 1/2 and 2/2 half the gpu tests each); each
     # part uploads its own lcov tracefile and `coverage-report` sums them and prints the tables.
+    # Issue #3269: the Python coverage is `coverage-py`, so part 0/2 does not wait on it.
     needs: scope
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04 # the lavapipe pin is a 24.04 package
@@ -491,11 +499,8 @@ jobs:
     env:
       # As in `quality`: install exactly the toolchain the tasks use.
       MISE_AUTO_INSTALL: "false"
-      # As in `quality`: a missing adapter fails the GPU tests instead of skipping them, and
-      # the Kaitai compiler and prek are required, so the measured tests are the gate's.
+      # As in `quality`: a missing adapter fails the GPU tests instead of skipping them.
       STUNT_REQUIRE_GPU: "1"
-      STUNT_REQUIRE_KSC: "1"
-      STUNT_REQUIRE_PREK: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -619,7 +624,6 @@ jobs:
         run: uv sync --locked --all-groups
       - name: Rust test coverage
         env:
-          # On this step only: the Python tests of test_rust.py expect it unset.
           STUNT_GPU_PART: ${{ matrix.part }}
         run: mise run cov-rust-part
       - name: Save the Cargo cache
@@ -639,14 +643,6 @@ jobs:
         with:
           path: ~/.cache/stunt-mesa-shaders
           key: ${{ steps.mesa-cache.outputs.cache-primary-key }}
-      - name: Python test coverage
-        # Also after a failed Rust step: one failure should not hide the other language.
-        # One part runs it, so the Python tests run once per push.
-        if: ${{ !cancelled() && matrix.part == '0/2' }}
-        env:
-          # The gate's `STEP_ENV` in `python/scripts/gate.py`; change both together.
-          PYTEST_ADDOPTS: "-n auto --dist loadgroup"
-        run: mise run cov-py
       - name: Keep this part's coverage files
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -658,10 +654,58 @@ jobs:
           path: target/coverage/lcov-part-${{ strategy.job-index }}.info
           if-no-files-found: warn
           retention-days: 1
+
+  coverage-py:
+    name: Test coverage (ubuntu, python)
+    # Issue #3269: beside the `coverage` parts, not after part 0/2. It runs no GPU test, so it
+    # installs no lavapipe and no llvm-cov, and builds in the `quality` py lane's Cargo cache,
+    # which it restores and never saves.
+    needs: scope
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      MISE_AUTO_INSTALL: "false"
+      # As in the gate: the Kaitai compiler and prek are required, so the measured tests are
+      # the gate's.
+      STUNT_REQUIRE_KSC: "1"
+      STUNT_REQUIRE_PREK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the ALSA headers
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends libasound2-dev ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev; }
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
+          install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek
+      - name: Restore the py lane's Cargo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/debug
+          key: ${{ runner.os }}-cargo-py-test-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-py-test-v1-
+      - name: Install Python environment
+        run: uv sync --locked --all-groups
+      - name: Python test coverage
+        env:
+          # The gate's `STEP_ENV` in `python/scripts/gate.py`; change both together.
+          PYTEST_ADDOPTS: "-n auto --dist loadgroup"
+        run: mise run cov-py
       - name: Keep the Python coverage files
-        # Their own artifact, from the one part that runs cov-py: with them in every part's
+        # Their own artifact, apart from the Rust parts': with them in every part's
         # artifact, `merge-multiple` wrote several copies over one another into a corrupt JSON.
-        if: ${{ !cancelled() && matrix.part == '0/2' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-python
@@ -675,7 +719,7 @@ jobs:
     name: Test coverage report
     # Issue #1967: sums the `coverage` parts' lcov tracefiles and prints the tables. Runs after
     # a failed part too, so a partial table still shows; cov-merge fails when any of the three parts is missing.
-    needs: coverage
+    needs: [coverage, coverage-py]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -701,6 +745,8 @@ jobs:
           name: coverage-python
           path: target/coverage
       - name: Merge the Rust parts
+        # Also when `coverage-py` left no files to download: the Rust table still shows.
+        if: ${{ !cancelled() }}
         run: mise run cov-merge
       - name: Coverage summary
         # The step fails itself when a coverage file is missing.

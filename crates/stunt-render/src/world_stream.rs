@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use stunt_core::contracts::{
     RankSphere, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index,
 };
-use stunt_core::world::{PropRun, TerrainRun, UnbakedNode, UnbakedProps, placed_position};
+use stunt_core::world::{PropRun, TerrainRun, UnbakedNode, UnbakedProps, World, placed_position};
 
 use crate::mesh::{ApexVertex, GpuMeshSlice, UnbakedSlices, apex_vertices, mark_terrain, shaped};
 use crate::outline::{Apex, own_apex, own_apexes_of};
@@ -91,6 +91,20 @@ impl StreamSource {
         }
     }
 
+    /// Copies back into `world` what [`crate::PlannedWorld::free_mesh_copy`] freed.
+    pub(crate) fn copy_mesh_to(&self, world: &mut World) {
+        world.ir.vertices.clone_from(&self.vertices);
+        world.ir.indices.clone_from(&self.indices);
+        world.ir.rank_spheres.clone_from(&self.rank_spheres);
+        world.prop_runs.clone_from(&self.prop_runs);
+        world.unbaked.clone_from(&self.unbaked);
+        // A modern plan's copy carries our parts' widths, which the world never held.
+        crate::outline::unstamp_widths(&mut world.ir.vertices);
+        for mesh in &mut world.unbaked.meshes {
+            crate::outline::unstamp_widths(&mut mesh.vertices);
+        }
+    }
+
     /// The bytes of the geometry, runs and un-baked props held.
     pub(crate) fn bytes(&self) -> usize {
         let terrain = self.terrain.iter().map(|run| size_of_val(&*run.across));
@@ -133,14 +147,17 @@ impl StreamSource {
 impl WorldSource<'_> {
     /// The un-baked node `slice` is the whole slice of, if it is one.
     pub(crate) fn unbaked_node(&self, slice: GpuMeshSlice) -> Option<&UnbakedNode> {
+        self.unbaked.nodes.get(self.unbaked_place(slice)?)
+    }
+
+    /// That node's place in [`UnbakedProps::nodes`].
+    pub(crate) fn unbaked_place(&self, slice: GpuMeshSlice) -> Option<usize> {
         let slices = &self.unbaked_slices.slices;
         let at = slices
             .binary_search_by_key(&slice.index_offset, |(planned, _)| planned.index_offset)
             .ok()?;
         let &(planned, node) = slices.get(at)?;
-        (planned == slice)
-            .then(|| self.unbaked.nodes.get(node as usize))
-            .flatten()
+        (planned == slice).then_some(node as usize)
     }
 
     /// The part `start..end` of `whole`'s index run, with its share of `whole`'s outline;
@@ -698,6 +715,8 @@ mod tests {
     static NO_SLICES: UnbakedSlices = UnbakedSlices {
         outlines: Vec::new(),
         slices: Vec::new(),
+        push_ranks: Vec::new(),
+        overtakes: Vec::new(),
     };
 
     /// A model of quads, one mesh node each: every vertex has a position of its own, each
@@ -780,7 +799,7 @@ mod tests {
     /// The planned world of `ir`: its outline list, and each node's slice, as a buffer holding
     /// the whole world would draw them.
     fn planned(ir: &SodModelIr) -> (Vec<u32>, Vec<GpuMeshSlice>) {
-        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true);
+        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true, None);
         let slices = model.nodes.iter().filter_map(|node| node.mesh).collect();
         (edges, slices)
     }
@@ -965,16 +984,19 @@ mod tests {
                 first: 8,
                 end: 12,
                 shape: 5,
+                authored: false,
             },
             PropRun {
                 first: 12,
                 end: 14,
                 shape: 6,
+                authored: false,
             },
             PropRun {
                 first: 14,
                 end: 20,
                 shape: 4,
+                authored: false,
             },
         ];
         let source = WorldSource {
@@ -1204,6 +1226,7 @@ mod tests {
             first: 12,
             end: 20,
             shape: 3,
+            authored: false,
         }];
         let owned = StreamSource::new(
             ir.vertices.clone(),
@@ -1294,10 +1317,12 @@ mod tests {
             first: 4,
             end: 8,
             shape: 0x21,
+            authored: false,
         }];
 
         let ranked = SharedMesh {
             shape: 0x21,
+            authored: false,
             vertices: vec![
                 prop_vertex([-1.0, 0.5, 0.0], 0, 1),
                 prop_vertex([1.0, 0.5, 0.0], 0, 2),
@@ -1312,6 +1337,7 @@ mod tests {
         };
         let disc = SharedMesh {
             shape: 0x22,
+            authored: false,
             vertices: vec![
                 prop_vertex([-1.0, 0.0, 0.0], 0, 0),
                 prop_vertex([1.0, 0.0, 0.0], 0, 0),
@@ -1385,8 +1411,9 @@ mod tests {
         let (baked, baked_runs) = props.expand(&ir, &runs);
         assert!(baked.vertices.len() > ir.vertices.len());
 
-        let (model, edges, unbaked_slices) = GpuModel::plan_outlined(&ir, &props, keep);
-        let (baked_model, baked_edges, none) = GpuModel::plan_outlined(&baked, &NO_PROPS, keep);
+        let (model, edges, unbaked_slices) = GpuModel::plan_outlined(&ir, &props, keep, None);
+        let (baked_model, baked_edges, none) =
+            GpuModel::plan_outlined(&baked, &NO_PROPS, keep, None);
         assert!(none.slices.is_empty());
         assert_eq!(unbaked_slices.slices.len(), 3);
         assert_eq!(model.bounds, baked_model.bounds);
@@ -1435,7 +1462,7 @@ mod tests {
     fn a_part_of_an_unbaked_slice_is_outside_the_source() {
         let (ir, runs, props) = unbaked_world();
         let (_, edges, unbaked_slices) =
-            GpuModel::plan_outlined(&ir, &props, crate::outline::outlines);
+            GpuModel::plan_outlined(&ir, &props, crate::outline::outlines, None);
         let (whole, _) = unbaked_slices.slices[1];
         let (first, _) = unbaked_slices.slices[0];
         // The first virtual slice emptied starts where both baked arenas end, so their
@@ -1509,7 +1536,7 @@ mod tests {
             vertex.scenery_class = SCENERY_PROP;
         }
         let ir = &fixture.ir;
-        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true);
+        let (model, edges, _) = GpuModel::plan_outlined(ir, &NO_PROPS, |_| true, None);
         let node = model.nodes.first().expect("a node");
         let whole = node.mesh.expect("a mesh");
         assert_eq!((whole.index_offset, whole.index_count), (0, 18));

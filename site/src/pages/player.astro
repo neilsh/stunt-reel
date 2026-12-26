@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { catalogueFile } from "../player/library/source";
 import { lazyZips, orderZips } from "../player/lazy-packs";
+import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 // Astro builds from site/; import.meta.url points into the build output, not here.
@@ -50,6 +51,8 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Stunt Reel film player</title>
+    {/* The largest download: started with the page rather than once its script has run. */}
+    <link rel="preload" href={wasmUrl} as="fetch" type="application/wasm" crossorigin="anonymous" />
     <style is:global>
       html, body { margin: 0; height: 100%; background: #111; color: #eee; font: 13px system-ui, sans-serif; }
       body { display: flex; flex-direction: column; }
@@ -70,16 +73,24 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
       #controls label { display: inline-flex; gap: 6px; align-items: center; }
       #controls label[hidden] { display: none; }
-      /* The camera previews (#2574): one button per film camera, each with its canvas. */
-      #previews-strip { flex-basis: 100%; display: flex; gap: 8px; overflow-x: auto; }
+      /* The camera previews (#2574): one button per film camera, each with its canvas. They lie
+         over the stage, so opening them never resizes the picture (#2276): along its bottom, or
+         down its left side where the stage is wider than 4:3, shrunk to fit the bar there. The
+         strip is only as large as its buttons, so the picture beside them still takes drags. */
+      #previews-strip { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; width: fit-content; max-width: 100%; margin-inline: auto; box-sizing: border-box; display: flex; gap: 6px; padding: 6px; overflow: auto; --preview-width: 120px; }
       #previews-strip[hidden] { display: none; }
-      #previews-strip button { display: flex; flex-direction: column; gap: 4px; padding: 4px; background: #222; color: #eee; border: 1px solid #556; }
-      #previews-strip canvas { display: block; width: 160px; height: 120px; }
+      #previews-strip button { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 3px; background: rgb(34 34 34 / 85%); color: #eee; border: 1px solid #556; }
+      #previews-strip canvas { display: block; width: var(--preview-width); aspect-ratio: 4 / 3; }
+      @container (min-aspect-ratio: 4 / 3) {
+        #previews-strip { right: auto; top: 0; height: fit-content; max-height: 100%; margin: auto 0; flex-direction: column; --preview-width: clamp(96px, (100cqw - 100cqh * 4 / 3) / 2 - 22px, 160px); }
+      }
       /* The seek bar with the film's events marked above it (#2245): thin grey ticks for camera
          cuts, taller orange ones for explosions and blue ones for titles. The strip is inset by
          half the range's thumb, so a mark sits over the thumb's centre at its tick. */
       #timeline { display: inline-flex; flex-direction: column; width: min(420px, 60vw); }
       #seek { width: 100%; margin: 0; }
+      /* Wide enough for any film's time, so the controls after it hold still as it counts. */
+      #time { min-width: 8ch; font-variant-numeric: tabular-nums; }
       #marks { position: relative; height: 12px; margin: 0 8px; }
       .mark { position: absolute; bottom: 0; width: 2px; margin-left: -1px; cursor: pointer; }
       .mark.cut { height: 6px; background: #888; }
@@ -97,7 +108,9 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       /* Shown while the chosen film camera's slot holds nothing, so the film's own camera stands in. */
       #camera-note { position: absolute; left: 8px; top: 8px; padding: 2px 6px; background: rgb(0 0 0 / 60%); color: #ddd; pointer-events: none; }
       #fps-readout { position: absolute; right: 8px; top: 8px; padding: 2px 6px; background: rgb(0 0 0 / 60%); color: #ddd; font: 12px monospace; pointer-events: none; }
-      /* Orbit and Free take the picture's pointer: no page scroll or zoom gestures on it. */
+      /* Taking the plane moves focus here, out of the buttons' way: no ring round the picture. */
+      #frame:focus { outline: none; }
+      /* Orbit, Free and a flight take the picture's pointer: no page scroll or zoom gestures on it. */
       #frame.steerable { touch-action: none; cursor: grab; }
       #frame.steerable.steering { cursor: grabbing; }
       /* The ?debug inspector (#2249): a dashed box round the picked object's bounding sphere and
@@ -118,9 +131,29 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #frame.inspecting.steerable { cursor: grab; }
       #frame.inspecting.steerable.steering { cursor: grabbing; }
       #stage.dragging { outline: 3px dashed #9cf; outline-offset: -6px; }
+      /* The loading screen (#3406), a film slate over the picture. It fades in late, so a short
+         load does not flash it; the animation runs on while the load call blocks the page. */
+      #loading { position: absolute; inset: 0; z-index: 2; display: flex; align-items: safe center; justify-content: center; overflow: auto; background: #0c0c12; animation: loading-in 120ms 300ms both; }
+      #loading[hidden] { display: none; }
+      @keyframes loading-in { from { opacity: 0; } }
+      #loading .slate { width: min(460px, calc(100% - 32px)); margin: 16px 0; padding: 0 18px 12px; background: #1a1c1f; border: 3px solid #e8e6df; border-radius: 6px; font-family: ui-monospace, monospace; }
+      #loading .slate::before { content: ""; display: block; height: 26px; margin: 0 -18px 14px; background: repeating-linear-gradient(115deg, #e8e6df 0 34px, #1a1c1f 34px 68px); border-bottom: 3px solid #e8e6df; }
+      #loading h2 { margin: 0; font-size: 26px; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+      #loading p { margin: 4px 0 16px; color: #aaa; }
+      #loading ol { list-style: none; margin: 0; padding: 0; }
+      #loading li { position: relative; display: grid; grid-template-columns: auto 1fr 52px; gap: 10px; padding: 6px 0 6px 26px; border-top: 1px solid #55585c; color: #777; }
+      #loading li span:nth-child(2) { color: #999; font-size: 12px; text-align: right; }
+      #loading li span:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; color: #999; }
+      #loading li.running { color: #fff; }
+      #loading li.done { color: #bbb; }
+      #loading li::before { content: ""; position: absolute; left: 3px; top: 9px; width: 10px; height: 10px; box-sizing: border-box; }
+      #loading li.done::before { content: "\2713"; top: 6px; color: #7c7; }
+      #loading li.running::before { border: 2px solid #9cf; border-right-color: transparent; border-radius: 50%; animation: loading-turn 0.8s linear infinite; }
+      @keyframes loading-turn { to { transform: rotate(1turn); } }
+      @media (prefers-reduced-motion: reduce) { #loading li.running::before { animation: none; } }
       #status { white-space: pre-wrap; margin-top: 6px; color: #bbb; }
       #status.error { color: #ffb0b0; font-weight: 600; }
-      /* Fullscreen: controls taller than the window (previews, Shape packs) scroll. In a short
+      /* Fullscreen: controls taller than the window (Shape packs) scroll. In a short
          window, such as a phone held sideways, the picture gets the title's and legend's room. */
       :is(#player:fullscreen, #player.fill) { overflow-y: auto; }
       @media (max-height: 500px) {
@@ -178,6 +211,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         <label>Look <select id="look" disabled>
           <option value="classic">Classic</option>
           <option value="modern">Modern</option>
+          <option value="smooth">Modern, no cel shading</option>
           <option value="diagnostic">Diagnostic</option>
         </select></label>
         <label>Quality <select id="quality" disabled>
@@ -185,7 +219,8 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
           <option value="standard" selected>Standard</option>
           <option value="high">High</option>
         </select></label>
-        <label id="sun-label" title="The time of day in the Modern look" hidden>Sun <select id="sun" disabled></select></label>
+        <label id="sun-label" title="The time of day in the Modern looks" hidden>Sun <select id="sun" disabled></select></label>
+        <label id="lamps-label" title="At night in the Modern looks, lamps light the surfaces facing them; off, each lays a soft pool below it" hidden><input id="lamps" type="checkbox" checked disabled /> Lamp light</label>
         <details id="packs" hidden>
           <summary>Shape packs</summary>
           <p>The open models' packs, first wins: a prop takes its model from the first kept pack that covers it. Changing this refits the models.</p>
@@ -199,8 +234,9 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
           <option value="free">Free</option>
         </select></label>
         <button type="button" id="previews" aria-pressed="false" disabled>Previews</button>
-        <div id="previews-strip" hidden></div>
         <button id="play" type="button" disabled>Pause</button>
+        <button id="fly" type="button" aria-pressed="false" aria-keyshortcuts="t" disabled>Fly the plane</button>
+        <button id="fly-again" type="button" aria-keyshortcuts="r" hidden>Start again</button>
         <button id="sound" type="button" disabled aria-pressed="false">Sound off</button>
         <label>Speed <select id="speed" disabled>
           <option value="0.25">0.25x</option>
@@ -215,13 +251,14 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         </div>
         <span id="time">0.0 s</span>
         <button id="record" type="button" disabled>Record clip</button>
+        <button id="copy-link" type="button" disabled title="Copy a link that opens this film at this moment, with these settings">Copy link</button>
         <button id="fullscreen" type="button" aria-keyshortcuts="f">Fullscreen</button>
       </div>
       <div id="legend"><i class="cut"></i>camera cut<i class="explosion"></i>explosion<i class="title"></i>title
         · <kbd>←</kbd>/<kbd>→</kbd> step a tick · <kbd>,</kbd>/<kbd>.</kbd> previous/next camera cut</div>
       <div id="status" role="status">Loading…</div>
     </header>
-    <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
+    <div id="stage"><div id="previews-strip" role="group" aria-label="Camera previews" hidden></div><div id="loading" hidden aria-hidden="true"><div class="slate"><h2></h2><p></p><ol></ol></div></div><div id="frame" tabindex="-1"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
       <h2>Picked object</h2>
       <dl>
         <dt>Shape</dt><dd id="inspect-shape"></dd>
@@ -274,14 +311,21 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       <p>Film (with cuts) plays the film's own cameras as it cuts between them; Camera 1 to 8 stay on one of them throughout, and show the film's own camera while that one is not in the film.
         Orbit circles the stunt plane: drag to turn, wheel or pinch to move in and out.
         Free flies: drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Q</kbd> and <kbd>E</kbd> go down and up, <kbd>Shift</kbd> is faster, and the wheel or a two-finger pinch moves forward and back.</p>
-      <p>In the Modern look, Sun picks the time of day: the film's own sun, or a dawn, afternoon or dusk light on the same film.
-        Sun shadows are drawn only at High quality; below it the plane's flat shadow stays straight under it, whatever the Sun.</p>
+      <p>Fly the plane, or <kbd>t</kbd>, hands you the film's plane from where it is, while the film's other objects play on.
+        <kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> pitch the nose down and up, <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> bank, and <kbd>E</kbd>/<kbd>Q</kbd> open and close the throttle; drag and the wheel look round the plane.
+        Hitting the ground hard or the water crashes it: <kbd>r</kbd> starts again, and <kbd>t</kbd> goes back to the film.
+        The handling is ours, not the game's; buildings and other objects do not stop the plane; it needs a keyboard.</p>
+      <p>The Modern look has a faint cartoon finish, with flatter tones and light ink outlines; Modern, no cel shading leaves it out. In either, Sun picks the time of day: the film's own sun, or a dawn, afternoon or dusk light on the same film.
+        Sun shadows are drawn only at High quality; below it the plane's flat shadow stays straight under it, whatever the Sun.
+        At night, lamps light the ground and objects facing them; untick Lamp light for a soft pool under each lamp instead.</p>
       <p>The marks above the seek bar show the film's camera cuts, explosions (a crash shows as one) and titles; hover for the time, click to jump there.
         The keys <kbd>←</kbd> and <kbd>→</kbd> pause and step one tick (a fiftieth of a second); <kbd>,</kbd> and <kbd>.</kbd> jump to the previous and next camera cut.</p>
       <p>Add <code>?debug</code> to the address to inspect: click an object to box it and see its shape id, archive item, role, how many times the island places it, how many catalogued films create it and which open-model row draws it; the box is its bounding sphere's, so a pick is coarse where objects overlap. The panel can also swap that one object between the game's shape and the open model, one object at a time, until you revert it, the film redraws or new open models arrive; the game's shape comes from the film's <code>.ALL</code> or your game folder.</p>
+      <p>Copy link gives an address that opens a demo or library film at the current moment, with the Look, Shapes, Camera and Sun you chose; an Orbit or Free view starts from where the film's camera is, not from where you steered it.
+        The address can be edited: <code>?film=</code> the film, <code>&amp;t=</code> seconds into it, <code>&amp;paused=1</code> to hold that frame, <code>&amp;camera=camera-2</code>, <code>orbit</code> or <code>free</code>, <code>&amp;look=modern</code>, <code>&amp;sun=dusk</code>, <code>&amp;shapes=open</code>.</p>
       <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen.</p>
       <p>Press <kbd>g</kbd> (or open the page with <code>?fps</code>) for a small frame-rate readout in the picture's corner; it is off by default and also fills <code>window.playerStats.fps</code>.</p>
-      <p>Your own files: drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the picture, or use Your files to open a folder holding your copy of the game, or films with their <code>.ALL</code>s; they stay in your browser and nothing is uploaded.
+      <p>Your own files: drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the page, or use Your files to open a folder holding your copy of the game, or films with their <code>.ALL</code>s; they stay in your browser and nothing is uploaded.
         In Chrome and Edge the page offers to reopen your game folder on your next visit: the browser keeps a pointer to the folder, never a copy of its files, until you press Forget folder or clear the site's data.
         The films join the Film menu under Your files, and Disney's own films, which this site never hosts, join the film library once your files hold them.
         A film draws its own <code>.ALL</code> when it has one; with your game folder open, any film can draw the game's shapes from its <code>RES</code> files instead; otherwise it plays on our open models: stand-ins built from free model packs (<a href={`${base}player/credits/`}>credits and licences</a>), not the original shapes, so some will look wrong.

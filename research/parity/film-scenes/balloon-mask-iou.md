@@ -17,11 +17,12 @@ The 41 fall in two runs:
   The camera looks up at the balloon, and the capture paints the sky 224, then 225 and 226 as the view comes down; our render paints it 228.
   The mask then counted only 227 to 238 as capture sky (`CAPTURE_SKY_INDICES`, section 2.0 of [`method.md`](../measurement/method.md)), so the capture's whole sky counted as geometry: IoU 0.134 on average while SSIM stays 0.889.
   `PLAYONE` writes entries 224 to 238 as one sky gradient, zenith to horizon ([`palette-fade.md`](../../playone-exe/palette-fade.md) section 3.1, a static reading matched against `CTRY` captures at entries 224, 233 and 238).
-  The same frames show the sun disc, 1,746 pixels of index 239, which our render does not draw; `0x908E` projects it from the variable-13 vector (same note, section 3.2). ([picture](../../../work/2026-11/477_vault-attribution/images/balloon-155-zenith-sky-and-sun.png))
+  The same frames show the sun disc, 1,746 pixels of index 239, which our render did not draw at the time (it does now); `0x908E` projects it from the variable-13 vector (same note, section 3.2). ([picture](../../../work/2026-11/477_vault-attribution/images/balloon-155-zenith-sky-and-sun.png))
 * **Ticks 606 to 793 (18 frames): our render draws nothing.**
   The authored camera looks straight down (eye and target share x and z; `render.json` holds that camera from tick 601 to 796, field of view 8.3 degrees).
   The capture shows the balloon from above over grass; our layer plane is empty and every pixel is sky index 238, so IoU is 0 and SSIM 0.480 on average.
   The view matrix took up `Vec3::Y`, undefined for a view parallel to it; since [#615](https://github.com/neilsh/stunt-reel/issues/615) a view along ±Y takes up `+Z` and the frames draw, turned as the capture's are (`[Bounded Observation]`, `balloon` only); the figures in this section are from before that fix. ([picture](../../../work/2026-11/477_vault-attribution/images/balloon-606-straight-down-camera.png))
+  Since [#3381](https://github.com/neilsh/stunt-reel/issues/3381) a camera with view words takes the up vector of `PLAYONE`'s view matrix where that differs, so a straight-down shot keeps its heading and `+Z` holds at heading 0.
 
 Of the seven references' cameras only `balloon`'s and `intro`'s point straight down, and `intro`'s only on frames faded to black and unscored.
 Widening the capture sky to 224..=238 raises `bomb` 0.9118 -> 0.9540 but lowers `traintnl` 0.9659 -> 0.9608, because shapes paint 224 to 226 too, so the scorer keeps 227..=238 as its index band ([`method.md`](../measurement/method.md) section 2.0).

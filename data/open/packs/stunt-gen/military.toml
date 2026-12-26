@@ -7,7 +7,7 @@ id = 0x0101
 recipe = "military"
 params = { kind = "bullet", paint = "orange" }
 
-# Far version of 0x05FB: the same row, which at its far budget keeps the hull and wheels only.
+# Far version of 0x05FB: the same row, which at its far budget draws plain tyres and no hubs.
 [[recipe]]
 id = 0x05F9
 recipe = "military"
@@ -85,13 +85,13 @@ params = { kind = "bomb", paint = "grey", trim = "olive", features = ["banded"] 
 [[recipe]]
 id = 0x3E0B
 recipe = "military"
-params = { kind = "cannon", paint = "black", trim = "tan" }
+params = { kind = "cannon", paint = "black", trim = "tan", front = "s" }
 
 # Medieval catapult carriage: an olive frame with a draw pole and side rails on two axles under a posted wooden cradle.
 [[recipe]]
 id = 0x3E0C
 recipe = "military"
-params = { kind = "catapult_base", paint = "olive", trim = "tan" }
+params = { kind = "catapult_base", paint = "olive", trim = "tan", front = "w" }
 
 # Medieval catapult throwing arm: a tapering plank with a pivot hump, an open wooden basket at its west nose and a dark counterweight at the tail.
 [[recipe]]
@@ -309,11 +309,11 @@ id = 0x3E3B
 recipe = "military"
 params = { kind = "tank", paint = "olive", features = ["long_gun"] }
 
-# Short fat grey missile with a red cone and a fin skirt.
+# Grey satellite: an eight-sided drum with solar panels, a red cone and a thruster bell.
 [[recipe]]
 id = 0x3E3D
 recipe = "military"
-params = { kind = "standing_missile", paint = "grey", trim = "red", features = ["skirt"] }
+params = { kind = "satellite", paint = "grey", trim = "red" }
 
 # Dark-brown low tracked personnel carrier.
 [[recipe]]
@@ -386,6 +386,12 @@ params = { kind = "cruise_missile", paint = "white" }
 id = 0x3E56
 recipe = "military"
 params = { kind = "tracked_launcher", paint = "desert", features = ["camo"] }
+
+# Radar station: a tilted dish on a mast over an equipment hut.
+[[recipe]]
+id = 0x3F36
+recipe = "military"
+params = { kind = "radar_station", paint = "grey" }
 
 # Same olive launcher truck and trailer erector rail as 0x3E38.
 [[recipe]]

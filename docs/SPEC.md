@@ -7,6 +7,7 @@
 [notice]: ../NOTICE.md
 [adr0054]: adr/0054-depth-is-reversed-and-infinite.md
 [adr0066]: adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md
+[adr0080]: adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md
 
 ---
 
@@ -35,14 +36,16 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
 
 ### 2.1 Explicit Scope Boundaries & Non-Goals
 
-* **No Interactive Aerodynamics:** `STUNT.EXE`'s real-time 6-DOF flight integration, lift/drag polars, stall physics and joystick loops are excluded; the engine evaluates pre-recorded keyframe trajectories and discrete timeline events only.
+* **No Game Flight Simulator:** `STUNT.EXE`'s 6-DOF flight integration, lift, drag, stall physics and joystick loops are excluded; films play from keyframe trajectories and timeline events.
+  The web player may fly a film's aircraft on our own model, which takes nothing from `STUNT.EXE` ([ADR 0079](adr/0079-the-web-player-can-fly-a-films-plane.md)).
 * **No Authoring GUI Systems & Timeline Scrubbing:** the Set Designer, Prop Placement, Sound Stage and Editing Room DOS interfaces are excluded.
   In Milestone 2, GUI chrome and timeline scrubbing are deferred; playback launches by CLI argument with Space (pause/resume), M (sound on/off) and Esc (quit).
-* **No CPU Software Rasterizer:** GPU rasterization and depth buffering replace Mode 13h span filling, Sutherland-Hodgman CPU clipping and painter/BSP sorting; depth is reversed and infinite in `Depth24Plus` ([ADR 0054][adr0054]).
+* **No CPU Software Rasterizer:** GPU rasterization and depth buffering replace Mode 13h span filling, Sutherland-Hodgman CPU clipping and painter/BSP sorting; depth is reversed and infinite, in `Depth24Plus` ([ADR 0054][adr0054]) but `Depth32Float` in the Modern look ([ADR 0082](adr/0082-the-modern-look-takes-32-bit-depth.md)).
+  Under the film's camera the parity look orders actors against each other on the CPU, as `PLAYONE`'s scenery walk does, and the GPU paints them in that order ([ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md)).
   Exceptions that follow `PLAYONE`:
   * inside a shape where at least a tenth of the display-list places are spheres, depth follows the display list, not geometry ([ADR 0056](adr/0056-sphere-shapes-are-drawn-in-list-order.md));
-  * in the parity look with a perspective camera, the CPU orders the triangles of an actor's shape ADR 0056 leaves unranked in display-list order, each `OP_SORT`'s branches as its facing flag picks; depth still orders the actor against everything else ([ADR 0066][adr0066]);
-  * inside a per-frame shape's Gouraud polygon, the fragment stage replays `PLAYONE`'s edge walk instead of interpolating a triangle ([ADR 0062](adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md));
+  * in the parity look with a perspective camera, the CPU orders the triangles of an actor's shape in display-list order, each `OP_SORT`'s branches as its facing flag picks; depth orders the actor against the world, and against other actors under cameras other than the film's ([ADR 0066][adr0066], [ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md));
+  * inside a per-frame shape's Gouraud polygon, other than on an actor of our own shape, the fragment stage replays `PLAYONE`'s edge walk instead of interpolating a triangle ([ADR 0062](adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md));
   * the Mode 13h look's world draw (ground, base and decal lists) is cut by Sutherland-Hodgman on the CPU at the eye plane and `PLAYONE`'s four side planes before its vertices snap; the GPU clips the rest ([ADR 0063](adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md)).
 
   Where the orders disagree, and the painter-imitating rules at coplanar ties: [`render-model.md`](../research/parity/drawing/render-model.md).
@@ -82,14 +85,16 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
 #### [I5] Coplanar Decal Resolution
 
   * *Decoder:* a polygon coplanar with an earlier polygon of its shape's stream (runway markings, insignias, roundels) is a decal: matched by its front normal (the side `FrontFace::Cw` keeps) against the stream's earlier polygons as decoded, flagged, and left where it lies; `SodModelIr` carries no decal offset ([ADR 0046](adr/0046-coplanar-decals-are-drawn-in-an-ordered-pass.md)).
-  * *Phase 2 (`wgpu` Engine):* decals draw after all base geometry, in stream order, with `GreaterEqual` (nearer is larger), depth bias toward the viewer (`DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 }`, [ADR 0054][adr0054]) and no depth write, so a later coplanar decal covers an earlier one.
+  * *Between placements:* the decoder rule does not reach faces of two placed shapes that tie in one plane; off the ground plane, only un-baked props are settled, against the one whose placement is out of sight, where there is one: the Modern look pushes that one back where it draws it instanced, and the other looks draw the winner first, within one draw list ([ADR 0082](adr/0082-the-modern-look-takes-32-bit-depth.md)).
+  * *Phase 2 (`wgpu` Engine):* decals draw after all base geometry, in stream order, with `GreaterEqual` (nearer is larger), depth bias toward the viewer (`DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 }`, [ADR 0054][adr0054]; the Modern look's constant is 32, [ADR 0082](adr/0082-the-modern-look-takes-32-bit-depth.md)) and no depth write, so a later coplanar decal covers an earlier one.
+    Before it, the decals' depth alone is drawn with the bias turned away from the viewer, so a decal that overhangs its base or has none hides what is drawn later behind it ([ADR 0080][adr0080]); ground shadows, painted actors, lines that bound no face and world decal outlines write none there.
     Outlines follow their fills per fan in a shape and per slice in the world; ungated world decals share one `WORLD_DECAL` node, whose outlines follow all fills of each draw slice.
     World decal outlines are a line list, which wgpu cannot bias, so they compare `GreaterEqual` unbiased and can lose pixels to a base in their plane.
     An actor's ground shadow goes through this pass, flattened 1 mm above the ground.
     With a perspective camera, the parity look paints an actor's decals at their list place in its draw, through the same biased pipeline, so the bias settles only ties with other objects ([ADR 0066][adr0066]); the Modern and Diagnostic looks keep this pass.
   * *glTF 2.0 export:* core glTF 2.0 has no depth bias or draw order, so `stunt-gltf` moves decal vertices $\epsilon = 0.001\text{ m}$ toward their front normal: $\mathbf{v}' = \mathbf{v} + 0.001\hat{\mathbf{n}}$.
     `cad-export` uses 0.2% of the largest extent.
-  * *Flat ground (`wgpu` Engine):* the ocean quad below the ground plane `y = base_y`, the `MAP.BIN` patches flat on it and the prop triangles within 0.1 m of it draw outside the depth-bias pass, first and in walk order (which follows `PLAYONE`'s painter order only in part), each slice replacing what is under it while writing depth ([ADR 0045](adr/0045-flat-ground-is-painted-in-walk-order.md)).
+  * *Flat ground (`wgpu` Engine):* the ocean quad below the ground plane `y = base_y`, the `MAP.BIN` patches flat on it and the prop triangles within 0.1 m of it draw outside the depth-bias pass, first and in walk order (which follows `PLAYONE`'s painter order only in part), each slice replacing what is under it while writing depth ([ADR 0045](adr/0045-flat-ground-is-painted-in-walk-order.md)); that depth never hides an actor painted in walk order ([ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md)).
 
 #### [I6] Visual Parity Acceptance Thresholds & VGA 1:1.2 Aspect Ratio Correction
 
@@ -116,7 +121,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
 
   * Retail binaries and data (`corpus/`) are gitignored, never committed or downloaded in CI.
     Documented exceptions: two small game-derived tables `[I3]` rendering needs, the 256-entry master palette and the 18-entry SOD scale table.
-    The clean-room open-model island's data files (`data/open/`: feature positions and sizes, actor boxes and plane kinds by shape, the pack model each shape draws as, and each `OP_TAP` hill's anchor indices and colour) are a further exception.
+    The clean-room open-model island's data files (`data/open/`: feature positions and sizes, actor boxes by shape, the pack model each shape draws as, and each `OP_TAP` hill's anchor indices and colour) are a further exception.
     Illustrative comparison images, and composite videos with at most 10 s of captured footage per clip, that a note cites are the third.
     A short, silent clip of our own render of a demo film, which a blog post cites, is the fourth.
     All are credited and not relicensed ([`NOTICE.md`][notice]).

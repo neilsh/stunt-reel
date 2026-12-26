@@ -19,6 +19,11 @@ export interface LibraryOptions {
   playOwn: (film: Film) => void;
   /** Shows a line in the page's status, as an error when *error*. */
   say: (text: string, error?: boolean) => void;
+  /** Told of each film chosen here. */
+  chosen?: () => void;
+  /** Told of each film about to be downloaded; returns what to call if the download fails, with
+   *  `failed` true once its message is up, or another film is chosen first. */
+  fetching?: (film: Film) => (failed: boolean) => void;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -37,8 +42,10 @@ export class Library {
   private cached = new Map<string, number>();
   /** The ids of the films the visitor's own files hold. */
   private own = new Set<string>();
-  /** A chosen film is on its way; a second choice is ignored until it lands. */
-  private busy = false;
+  /** Counts choices, so a download that lands after a later one does not play. */
+  private choices = 0;
+  /** What `fetching` returned for the download on its way. */
+  private calledOff: ((failed: boolean) => void) | undefined;
   /** Download all is running, which does not stop a film being chosen. */
   private bulk = false;
 
@@ -104,42 +111,61 @@ export class Library {
     return this.options.catalogue.films.find((f) => f.status === "kit" && f.name.toUpperCase() === `${name}.FLM`)?.id;
   }
 
-  /** Downloads (or reads from the cache), checks and plays film *id*. */
-  async choose(id: string): Promise<void> {
+  /** Takes note of a film chosen elsewhere: one still downloading here no longer plays. */
+  supersede(): void {
+    this.choices++;
+    this.callOff(false);
+  }
+
+  private callOff(failed: boolean) {
+    this.calledOff?.(failed);
+    this.calledOff = undefined;
+  }
+
+  /** Downloads (or reads from the cache), checks and plays film *id*, unless another is chosen
+   *  first; whether it was handed over to play. */
+  async choose(id: string): Promise<boolean> {
     const film = this.byId.get(id);
-    if (!film || this.busy) return;
+    if (!film) return false;
     const blocked = unplayable(film, this.own);
     if (blocked) {
       this.options.say(`${film.name}: ${blocked}.`);
-      return;
+      return false;
     }
     this.dialog.close();
+    this.supersede();
+    this.options.chosen?.();
+    const choice = this.choices;
     if (this.own.has(id)) {
       this.played(film);
       this.options.playOwn(film);
-      return;
+      return true;
     }
     if (film.status === "kit") {
       this.played(film);
       this.options.play(film, null, false);
-      return;
+      return true;
     }
-    this.busy = true;
     try {
       let script = await this.options.cache.get(id).catch(() => null);
       let cached = script !== null;
       if (!script) {
         this.options.say(`Downloading ${film.name} (${formatBytes(film.gz)})…`);
+        if (choice === this.choices) this.calledOff = this.options.fetching?.(film);
         script = await downloadFilm(this.options.base, id, film.sha256);
         cached = await this.keep(id, script);
       }
+      if (choice !== this.choices) return false;
+      this.calledOff = undefined; // the film goes on to play
       this.played(film);
       this.options.play(film, script, cached);
+      return true;
     } catch (error) {
+      if (choice !== this.choices) return false;
       if (error instanceof FilmUnavailable) this.options.say(`${film.name} is not available on this site.`);
       else this.options.say(`Could not get ${film.name}: ${error instanceof Error ? error.message : error}`, true);
-    } finally {
-      this.busy = false;
+      this.callOff(true);
+      return false;
     }
   }
 
@@ -249,9 +275,14 @@ export class Library {
   }
 }
 
-/** *href* with `?film=` set to *id*, or without it for null, keeping its other parameters. */
+/** *href* with `?film=` set to *id*, or without it for null, keeping its other parameters,
+ *  except that a linked moment (`t`, `paused`) goes when the film changes. */
 export function withFilm(href: string, id: string | null): string {
   const url = new URL(href);
+  if (url.searchParams.get("film") !== id) {
+    url.searchParams.delete("t");
+    url.searchParams.delete("paused");
+  }
   if (id === null) url.searchParams.delete("film");
   else url.searchParams.set("film", id);
   return url.href;

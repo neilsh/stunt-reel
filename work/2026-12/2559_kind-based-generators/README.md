@@ -2,7 +2,7 @@
 title: "Open models: building rows name a kind, the template designs the building (not copies)"
 started: 2026-12-12
 issue: 2559
-outcome: ""
+outcome: "building rows name a kind and the recipe designs the building (#2562 and later)"
 ---
 
 # Open models: building rows name a kind, the template designs the building (not copies)

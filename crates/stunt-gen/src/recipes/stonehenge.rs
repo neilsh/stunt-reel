@@ -129,11 +129,10 @@ impl Recipe for Stonehenge {
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         let [w, h, l] = site.size;
-        let plan = Plan { w, l };
         let mut budget = site.budget();
         // An arc drops its lintels before it draws nothing.
         for (rough, capped) in [(true, true), (false, true), (false, false)] {
-            let stones = match p.kind {
+            let draw = |plan: Plan| match p.kind {
                 Kind::Upright => match p.style {
                     Some(Style::Tapered) => tapered(site, plan, h, rough),
                     _ => slab(p.lie.unwrap_or(Lie::Z), site, plan, h, rough),
@@ -154,6 +153,7 @@ impl Recipe for Stonehenge {
                 Kind::Fallen => fallen(p, site, plan, h, rough),
                 Kind::Pointed => pointed(p.sides.unwrap_or(5), site, plan, h, rough),
             };
+            let stones = fill(draw, w, l);
             if m.try_add(&mut budget, stones) {
                 return;
             }
@@ -207,17 +207,50 @@ impl Recipe for Stonehenge {
     }
 }
 
+/// Draws `draw` on a plan grown and shifted until its outer stones meet the sides of a `w` by
+/// `l` box, centred on it. Only the plan is spread: what a stone is given in metres stays.
+fn fill(draw: impl Fn(Plan) -> Model, w: f32, l: f32) -> Model {
+    let mut plan = Plan {
+        w,
+        l,
+        grow: [1.0; 2],
+        shift: [0.0; 2],
+    };
+    let mut stones = draw(plan);
+    // Two passes bring every row within the size rule.
+    for _ in 0..2 {
+        let Some(b) = stones.bounds() else { break };
+        let [x0, _, z0] = b.min();
+        let [x1, _, z1] = b.max();
+        let axes = plan.grow.iter_mut().zip(plan.shift.iter_mut());
+        for ((grow, shift), (lo, hi, side)) in axes.zip([(x0, x1, w), (z0, z1, l)]) {
+            let laid = side * *grow;
+            let k = ((laid + side - (hi - lo)) / laid).max(0.5);
+            *grow *= k;
+            *shift = (*shift - f32::midpoint(lo, hi)) * k;
+        }
+        stones = draw(plan);
+    }
+    stones
+}
+
 /// The box's top view: `u` runs 0 to 1 from west to east, `v` from north to south.
 #[derive(Clone, Copy, Debug)]
 struct Plan {
     w: f32,
     l: f32,
+    /// How far each of `x` and `z` is spread about the middle, and then moved.
+    grow: [f32; 2],
+    shift: [f32; 2],
 }
 
 impl Plan {
     /// The `[x, z]` metres of `(u, v)`.
     fn at(self, u: f32, v: f32) -> [f32; 2] {
-        [(0.5 - u) * self.w, (0.5 - v) * self.l]
+        [
+            (0.5 - u) * self.w * self.grow[0] + self.shift[0],
+            (0.5 - v) * self.l * self.grow[1] + self.shift[1],
+        ]
     }
 }
 
@@ -961,7 +994,9 @@ fn pointed(sides: u8, site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
             .map(|k| {
                 let a = phase + std::f32::consts::TAU * f32::from(k) / f32::from(sides);
                 let r = radius * rng.range(0.9, 1.1);
-                [centre[0] + r * a.cos(), centre[1] + r * a.sin()]
+                // Held to the box across, which the stone is as wide as.
+                let across = (r * a.sin()).clamp(-1.02 * radius, 1.02 * radius);
+                [centre[0] + r * a.cos(), centre[1] + across]
             })
             .collect();
         let taper = Taper {
@@ -985,7 +1020,7 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+    use crate::testing::{CheckOpts, RowSite, check_rows, recipe_case, row_mesh, toml_row};
 
     /// The family's rows, as the pack ships them.
     const ROWS: &str = include_str!("../../../../data/open/packs/stunt-gen/stonehenge.toml");
@@ -1087,11 +1122,6 @@ mod tests {
         out
     }
 
-    fn mesh(toml: &str, size: [f32; 3], seed: u32, budget: u32) -> OpenModelMesh {
-        let site = Site { size, seed, budget };
-        build_row(Stonehenge::NAME, toml_row(toml), &site).unwrap()
-    }
-
     /// Every corner, split into the lintels' and the standing stones'.
     fn split(mesh: &OpenModelMesh) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
         let (mut lintels, mut stones) = (Vec::new(), Vec::new());
@@ -1162,14 +1192,21 @@ mod tests {
             ("407B", TRILITHON_X, 38, 0),
             ("407D", LINTEL_RUN_STRAIGHT, 50, 0),
         ];
+        // Each row's own box and budget: the thick stones do not fit the made-up boxes.
+        let sites: Vec<[RowSite; 1]> = table
+            .iter()
+            .map(|&(label, _, tris, placed)| {
+                let id = u32::from_str_radix(label, 16).unwrap();
+                [(row(id).site.size, (tris, placed))]
+            })
+            .collect();
         let cases: Vec<_> = table
             .iter()
-            .map(|&(label, toml, ..)| recipe_case(label, toml))
+            .zip(&sites)
+            .map(|(&(label, toml, ..), site)| (recipe_case(label, toml), &site[..]))
             .collect();
-        let budgets: Vec<_> = table.iter().map(|&(.., t, n)| (t, n)).collect();
-        check_recipe::<Stonehenge>(
+        check_rows::<Stonehenge>(
             &cases,
-            &budgets,
             CheckOpts {
                 fit: Stonehenge::FIT,
                 closed_solids: false,
@@ -1275,12 +1312,12 @@ mod tests {
         let size = [6.0, 4.0, 6.0];
         for (lie, check) in [("sw_ne", -1.0), ("nw_se", 1.0)] {
             let toml = format!(r#"{{ kind = "trilithon", lie = "{lie}" }}"#);
-            let (_, stones) = split(&mesh(&toml, size, 0, 600));
+            let (_, stones) = split(&row_mesh::<Stonehenge>(&toml, size, 0, 600));
             assert!(slant(&stones) * check > 0.5, "{lie}");
         }
         for (lie, along, across) in [("x", 0, 2), ("z", 2, 0)] {
             let toml = format!(r#"{{ kind = "trilithon", lie = "{lie}" }}"#);
-            let (_, stones) = split(&mesh(&toml, size, 0, 600));
+            let (_, stones) = split(&row_mesh::<Stonehenge>(&toml, size, 0, 600));
             // The doorway is a gap along the run; across it each upright spans the box.
             assert!(stones.iter().all(|p| p[along].abs() > 0.5), "{lie}");
             assert!(stones.iter().any(|p| p[across].abs() < 2.0), "{lie}");
@@ -1402,7 +1439,8 @@ mod tests {
     fn a_trilithon_lintel_rests_on_both_uprights() {
         let size = [2.88, 4.36, 6.0];
         for (seed, budget) in [(0, 670), (0x07DB, 300), (9, 88)] {
-            let (lintel, stones) = split(&mesh(TRILITHON_SW_NE, size, seed, budget));
+            let (lintel, stones) =
+                split(&row_mesh::<Stonehenge>(TRILITHON_SW_NE, size, seed, budget));
             let underside = least(lintel.iter().map(|p| p[1]));
             let top = most(stones.iter().map(|p| p[1]));
             assert!((underside - top).abs() < 1e-4, "{underside} on {top}");
@@ -1421,7 +1459,7 @@ mod tests {
     #[test]
     fn the_lintel_run_bends_south_at_its_east_end() {
         let size = [15.75, 3.5, 4.5];
-        let (lintels, stones) = split(&mesh(LINTEL_RUN, size, 0x07D4, 1100));
+        let (lintels, stones) = split(&row_mesh::<Stonehenge>(LINTEL_RUN, size, 0x07D4, 1100));
         let mean_z = |east: bool| {
             let zs: Vec<f32> = lintels
                 .iter()
@@ -1500,7 +1538,7 @@ mod tests {
 
     #[test]
     fn the_pointed_stones_stand_apart_at_the_ends() {
-        let mesh = mesh(POINTED, [6.0, 2.0, 1.0], 0x07D9, 230);
+        let mesh = row_mesh::<Stonehenge>(POINTED, [6.0, 2.0, 1.0], 0x07D9, 230);
         let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
         assert!(corners().all(|p| p[0].abs() > 1.5), "open ground between");
         let widest = |low: bool| {
@@ -1515,7 +1553,7 @@ mod tests {
 
     #[test]
     fn the_tapered_stone_tops_out_south_east() {
-        let mesh = mesh(TAPERED, [2.0, 4.0, 2.0], 0x07E6, 200);
+        let mesh = row_mesh::<Stonehenge>(TAPERED, [2.0, 4.0, 2.0], 0x07E6, 200);
         let top: Vec<[f32; 3]> = mesh
             .triangles
             .iter()

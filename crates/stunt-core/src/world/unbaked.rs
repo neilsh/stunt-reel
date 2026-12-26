@@ -41,6 +41,8 @@ pub fn placed_position(local: [f32; 3], pos: [f32; 3], base_y: f32) -> [f32; 3] 
 pub struct SharedMesh {
     /// Resource ID of the shape.
     pub shape: u16,
+    /// [`PropRun::authored`] of the model the mesh came from.
+    pub authored: bool,
     /// The vertices the mesh's triangles use, in the order they first use them.
     pub vertices: Vec<SodVertex>,
     /// The mesh's triangles, as indices into [`Self::vertices`].
@@ -108,14 +110,48 @@ impl UnbakedProps {
     /// has none.
     #[must_use]
     pub fn baked_extent(&self, ir: &SodModelIr) -> Option<ShapeExtent> {
-        let placed = self.nodes.iter().flat_map(|node| {
-            self.meshes
-                .get(node.mesh as usize)
-                .map_or(&[][..], |mesh| mesh.vertices.as_slice())
-                .iter()
-                .map(|v| placed_position(v.position, node.pos, node.base_y))
-        });
-        extent_of(ir.vertices.iter().map(|v| v.position).chain(placed))
+        let own: Vec<Option<ShapeExtent>> = self
+            .meshes
+            .iter()
+            .map(|mesh| extent_of(mesh.vertices.iter().map(|v| v.position)))
+            .collect();
+        let mut total = extent_of(ir.vertices.iter().map(|v| v.position));
+        for node in &self.nodes {
+            let Some(Some(local)) = own.get(node.mesh as usize) else {
+                continue;
+            };
+            // `f32` addition keeps order, so the placed box is the box of the placed vertices.
+            let min = placed_position(local.min, node.pos, node.base_y);
+            let max = placed_position(local.max, node.pos, node.base_y);
+            let all = total.get_or_insert(ShapeExtent {
+                min,
+                max,
+                radius: 0.0,
+            });
+            for ((lo, hi), (a, b)) in all
+                .min
+                .iter_mut()
+                .zip(&mut all.max)
+                .zip(min.into_iter().zip(max))
+            {
+                *lo = lo.min(a);
+                *hi = hi.max(b);
+            }
+            // No vertex is farther than the box's farthest corner, by the same rounding.
+            let ([ax, ay, az], [bx, by, bz]) = (min.map(f32::abs), max.map(f32::abs));
+            let far = distance([ax.max(bx), ay.max(by), az.max(bz)]);
+            if far <= all.radius {
+                continue;
+            }
+            if let Some(mesh) = self.meshes.get(node.mesh as usize) {
+                all.radius = mesh
+                    .vertices
+                    .iter()
+                    .map(|v| distance(placed_position(v.position, node.pos, node.base_y)))
+                    .fold(all.radius, f32::max);
+            }
+        }
+        total
     }
 
     /// `ir` and its `prop_runs` with every node's geometry spliced back in: the mesh and runs
@@ -307,7 +343,7 @@ fn expand_runs(
                 pieces.push(PropRun {
                     first: start,
                     end: start + (end - first),
-                    shape: run.shape,
+                    ..*run
                 });
             }
             first = end;
@@ -317,13 +353,18 @@ fn expand_runs(
         first: s.vertex_start,
         end: s.vertex_start + arena_index(s.mesh.vertices.len()),
         shape: s.mesh.shape,
+        authored: s.mesh.authored,
     }));
     pieces.sort_by_key(|run| run.first);
     let mut merged: Vec<PropRun> = Vec::with_capacity(pieces.len());
     for run in pieces {
-        super::mesh::record_prop_run(&mut merged, run.first, run.end, run.shape);
+        super::mesh::record_prop_run(&mut merged, run);
     }
     merged
+}
+
+fn distance([x, y, z]: [f32; 3]) -> f32 {
+    (x * x + y * y + z * z).sqrt()
 }
 
 /// The extent of `positions` as [`SodModelIr::extent`] folds its vertices.
@@ -503,16 +544,20 @@ mod tests {
             lod(0x13, [340.0, 5.0, 0.0]),
             // Its tower un-bakes, its tile stays baked in a run of the same shape.
             lod(0x14, [360.0, 0.0, 0.0]),
-            // Decoded at its placement (`OP_TAP`).
+            // The shared decode, then one decoded at its placement (`OP_TAP`) at the same
+            // height, which must not draw the first's shared mesh.
+            lod(0x15, [370.0, 5.0, 0.0]),
             lod(0x15, [380.0, 5.0, 0.0]),
-            // Snapped to the sloped terrain.
+            // Off the terrain, then snapped to the slope at the same height, which must not
+            // draw the first's shared mesh either.
+            lod(0x16, [460.0, 10.604, 20.0]),
             lod(0x16, [60.0, 10.604, 20.0]),
             lod(0x10, [400.0, ODD_Y, 0.0]),
             lod(0x17, [420.0, 0.0, 0.0]),
             // Beyond the ocean, so the expanded extent depends on the placed vertices.
             lod(0x10, [40_000.0, 5.0, 0.0]),
         ];
-        let own = HashMap::from([(12, PropModel::Own(square_prop(Some(3.0))))]);
+        let own = HashMap::from([(13, PropModel::Own(square_prop(Some(2.5))))]);
         let models = PropModels {
             shapes: &shapes,
             own,
@@ -548,10 +593,11 @@ mod tests {
         let (rest, rest_runs, rest_spans, unbaked) = fixture(Bake::Shared);
 
         // Three of shape 0x10 (and the odd and the far one) whole and two by their peak, the
-        // ranked one whole and one by its peak, the lines, the decal, the tower and the two
-        // towers: on nine shared meshes, as a placement on the ground lays its tile flat.
-        assert_eq!(unbaked.nodes.len(), 14, "{:?}", unbaked.nodes);
-        assert_eq!(unbaked.meshes.len(), 9);
+        // ranked one whole and one by its peak, the lines, the decal, the tower, the two
+        // towers and the shared 0x15 and 0x16: on eleven shared meshes, as a placement on the
+        // ground lays its tile flat.
+        assert_eq!(unbaked.nodes.len(), 16, "{:?}", unbaked.nodes);
+        assert_eq!(unbaked.meshes.len(), 11);
         let peak_only = |pos: [f32; 3]| {
             let bits = pos.map(f32::to_bits);
             let node = unbaked
@@ -603,6 +649,53 @@ mod tests {
             };
             assert_eq!(kind(&rest), kind(&baked), "{name}");
         }
+    }
+
+    /// With no vertex in the IR the extent is the placed props' own, and a node with a small
+    /// box far out sets the radius over an earlier node's larger box.
+    #[test]
+    fn a_small_box_can_hold_the_farthest_vertex() {
+        let mesh = |positions: &[[f32; 3]]| {
+            let template = square_prop(None).vertices[0];
+            SharedMesh {
+                vertices: positions
+                    .iter()
+                    .map(|&position| SodVertex {
+                        position,
+                        ..template
+                    })
+                    .collect(),
+                ..SharedMesh::default()
+            }
+        };
+        let node = |mesh| UnbakedNode {
+            node: NodeId(0),
+            mesh,
+            pos: [1.0, ODD_Y, -2.0],
+            base_y: BASE_Y,
+            rank_sphere_at: 0,
+        };
+        let unbaked = UnbakedProps {
+            meshes: vec![
+                mesh(&[[10.0, 0.0, 0.0], [0.0, 10.0, 0.0], [0.0, 0.0, 10.0]]),
+                mesh(&[[0.0, 0.0, 30.0]]),
+            ],
+            nodes: vec![node(0), node(1)],
+        };
+        let ir = SodModelIr::new("NONE");
+        let placed = unbaked.nodes.iter().flat_map(|n| {
+            unbaked.meshes[n.mesh as usize]
+                .vertices
+                .iter()
+                .map(|v| placed_position(v.position, n.pos, n.base_y))
+        });
+        let expected = extent_of(placed).expect("two nodes");
+        assert_eq!(unbaked.baked_extent(&ir), Some(expected));
+        assert!(
+            expected.radius > 28.0,
+            "the far point sets it: {expected:?}"
+        );
+        assert_eq!(UnbakedProps::default().baked_extent(&ir), None);
     }
 
     /// A placed face keeps its material slot and drops its normal, standing or on the ground

@@ -1,8 +1,9 @@
-//! Barriers: a crossing arm on its mechanism cabinet (#2870) and a banded arm on a red box
-//! (#2949), of our own designs.
+//! Barriers: a crossing arm on its mechanism cabinet (#2870), a banded arm on a red box (#2949),
+//! and a far row of the red boxes, of our own designs.
 
 use serde::Deserialize;
 
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::{SideShading, taper_box};
 
@@ -18,6 +19,8 @@ pub enum Kind {
     CrossingArm,
     /// A red box under a long arm along `z`, banded red and white.
     BoxedArm,
+    /// A far row of boxed arms along the longer side.
+    ArmRow,
 }
 
 /// What a barrier row says.
@@ -39,10 +42,45 @@ fn taper(b: Box3, x: [f32; 2], y: [f32; 2], z: [f32; 2], insets: [f32; 4]) -> Op
     Some(taper_box(insets, true).fit_box(span))
 }
 
-/// Adds `solid` in `colour` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, solid: Option<Solid>, colour: Colour, look: Look) {
-    if let Some(solid) = solid {
-        m.try_add_solid(budget, solid, colour, look);
+/// Adds `solid` in `colour` to `m` when `budget` can pay for it, and says whether it did.
+fn add(
+    m: &mut Model,
+    budget: &mut Budget,
+    solid: Option<Solid>,
+    colour: Colour,
+    look: Look,
+) -> bool {
+    solid.is_some_and(|solid| m.try_add_solid(budget, solid, colour, look))
+}
+
+/// White bands painted round the arm in `arm`, which runs along `axis`, each from and to a share
+/// of its length.
+fn paint_bands(
+    arm: Box3,
+    axis: Axis,
+    bands: impl IntoIterator<Item = [f32; 2]>,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    let [x0, y0, z0] = arm.min();
+    let [w, _, l] = arm.size();
+    let below = FaceFrame {
+        o: [x0, y0, z0],
+        u: [w, 0.0, 0.0],
+        v: [0.0, 0.0, l],
+    };
+    for band in bands {
+        let (top, sides) = if axis == Axis::X {
+            (rect(band, [0.0, 1.0]), [On::Front(1.0), On::Back(0.0)])
+        } else {
+            (rect([0.0, 1.0], band), [On::Left(0.0), On::Right(1.0)])
+        };
+        let white = swatch::WHITE;
+        mark(arm, On::Top(1.0), 1e-4, &top, white).lay(m, budget);
+        for side in sides {
+            mark(arm, side, 1e-4, &rect(band, [0.0, 1.0]), white).lay(m, budget);
+        }
+        m.try_decal(budget, &below, 1e-3, &top, white);
     }
 }
 
@@ -131,18 +169,77 @@ fn crossing_arm(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// A red box, a grey neck and a long arm over them along `z` in red and white bands.
 fn boxed_arm(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let mut part = |lo: [f32; 3], hi: [f32; 3], colour| {
-        let solid = Box3::from_min_max(b.point_at(lo), b.point_at(hi))
-            .ok()
-            .map(Solid::box_);
-        add(m, budget, solid, colour, Look::Flat);
+    let part = |lo: [f32; 3], hi: [f32; 3]| Box3::from_min_max(b.point_at(lo), b.point_at(hi)).ok();
+    let cabinet = part([0.0, 0.0, 0.43], [1.0, 0.68, 0.57]).map(Solid::box_);
+    add(m, budget, cabinet, swatch::DARK_RED, Look::Flat);
+    let neck = part([0.4, 0.68, 0.48], [0.6, 0.78, 0.52]).map(Solid::box_);
+    add(m, budget, neck, swatch::GREY, Look::Flat);
+    let Some(arm) = part([0.25, 0.78, 0.0], [0.75, 1.0, 1.0]) else {
+        return;
     };
-    part([0.0, 0.0, 0.43], [1.0, 0.68, 0.57], swatch::DARK_RED);
-    part([0.4, 0.68, 0.48], [0.6, 0.78, 0.52], swatch::GREY);
-    part([0.25, 0.78, 0.0], [0.75, 0.98, 1.0], swatch::RED);
-    for band in [1.0f32, 3.0, 5.0, 7.0] {
-        let z = [band, band + 1.0].map(|edge| edge / 9.0);
-        part([0.2, 0.77, z[0]], [0.8, 1.0, z[1]], swatch::WHITE);
+    if add(m, budget, Some(Solid::box_(arm)), swatch::RED, Look::Flat) {
+        let bands = [1.0f32, 3.0, 5.0, 7.0].map(|band| [band / 9.0, (band + 1.0) / 9.0]);
+        paint_bands(arm, Axis::Z, bands, budget, m);
+    }
+}
+
+/// A far row of boxed arms along the longer side: `round(long / 32) + 1` copies evenly spaced,
+/// the end ones flush with the box ends, each a cabinet and a banded arm across the shorter side
+/// (two white bands per copy and no neck, so four copies fit 200 triangles; a lone copy fills
+/// the whole longer side).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "a box side is a few hundred metres, in copies of tens of metres"
+)]
+fn arm_row(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let [x0, y0, z0] = b.min();
+    let [width, height, length] = b.size();
+    let across_x = width >= length;
+    let (long, short) = if across_x {
+        (width, length)
+    } else {
+        (length, width)
+    };
+    // `u` runs along the longer side, `v` across it, both in metres from the low corner.
+    let at = |u: f32, y: f32, v: f32| {
+        if across_x {
+            [x0 + u, y0 + y, z0 + v]
+        } else {
+            [x0 + v, y0 + y, z0 + u]
+        }
+    };
+    let copies = (long / 32.0).round().max(0.0) as usize + 1;
+    let footprint = if copies == 1 { long } else { long / 8.0 };
+    for i in 0..copies {
+        let start = if copies == 1 {
+            0.0
+        } else {
+            i as f32 * (long - footprint) / (copies - 1) as f32
+        };
+        let end = start + footprint;
+        let part = |lo: [f32; 3], hi: [f32; 3]| {
+            Box3::from_min_max(at(lo[0], lo[1], lo[2]), at(hi[0], hi[1], hi[2])).ok()
+        };
+        let cabinet = part(
+            [start, 0.0, 0.43 * short],
+            [end, 0.68 * height, 0.57 * short],
+        )
+        .map(Solid::box_);
+        add(m, budget, cabinet, swatch::DARK_RED, Look::Flat);
+        let Some(arm) = part(
+            [start + 0.25 * footprint, 0.78 * height, 0.0],
+            [start + 0.75 * footprint, height, short],
+        ) else {
+            continue;
+        };
+        if add(m, budget, Some(Solid::box_(arm)), swatch::RED, Look::Flat) {
+            let bands = [2.0f32, 6.0].map(|band| [band / 9.0, (band + 1.0) / 9.0]);
+            // The arm runs across the row.
+            let axis = if across_x { Axis::Z } else { Axis::X };
+            paint_bands(arm, axis, bands, budget, m);
+        }
     }
 }
 
@@ -159,6 +256,7 @@ impl Recipe for Barrier {
         match p.kind {
             Kind::CrossingArm => crossing_arm(b, &mut budget, m),
             Kind::BoxedArm => boxed_arm(b, &mut budget, m),
+            Kind::ArmRow => arm_row(b, &mut budget, m),
         }
         m.ground(GroundKind::Plain, |_| true);
     }
@@ -167,7 +265,7 @@ impl Recipe for Barrier {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case};
 
     #[test]
     fn a_crossing_arm_fills_its_box_within_budget() {
@@ -196,6 +294,48 @@ mod tests {
     }
 
     #[test]
+    fn an_arm_row_fills_its_box_within_budget() {
+        check_recipe::<Barrier>(
+            &[recipe_case("arm-row", r#"{ kind = "arm_row" }"#)],
+            &[(0, 0), (2, 0)],
+            CheckOpts {
+                fit: Barrier::FIT,
+                closed_solids: true,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// At its real box the row is four copies of 40 triangles, and loses nothing at 200.
+    #[test]
+    fn an_arm_row_at_96_metres_is_four_copies_within_200() {
+        let build = |budget: u32| {
+            let mut model = Model::new();
+            let site = Site {
+                size: [96.0, 3.0, 8.0],
+                seed: 0,
+                budget,
+            };
+            let params = Params { kind: Kind::ArmRow };
+            Barrier::build(&params, &site, &mut model);
+            model.finish_with(site.size, Barrier::FIT)
+        };
+        let at_200 = build(200);
+        assert_eq!(at_200.triangles.len(), 160);
+        assert_eq!(at_200, build(100_000), "budget dropped pieces");
+        for band in [swatch::DARK_RED, swatch::RED, swatch::WHITE] {
+            assert!(
+                corners_in(&at_200, band).iter().any(|p| p[0] < -40.0),
+                "{band:?} at the far end"
+            );
+            assert!(
+                corners_in(&at_200, band).iter().any(|p| p[0] > 40.0),
+                "{band:?} at the near end"
+            );
+        }
+    }
+
+    #[test]
     fn the_arm_runs_to_plus_x_in_red_and_white_from_a_cabinet_at_minus_x() {
         let mut model = Model::new();
         let site = Site {
@@ -208,22 +348,16 @@ mod tests {
         };
         Barrier::build(&params, &site, &mut model);
         let mesh = model.finish_with(site.size, Barrier::FIT);
-        let corners = |colour: Colour| -> Vec<[f32; 3]> {
-            mesh.corner_colours
-                .iter()
-                .zip(&mesh.triangles)
-                .flat_map(|(colours, (points, _))| colours.iter().zip(points))
-                .filter(|(c, _)| **c == colour.0)
-                .map(|(_, p)| *p)
-                .collect()
-        };
         for band in [swatch::RED, swatch::WHITE] {
-            assert!(corners(band).iter().any(|p| p[0] > 0.4), "{band:?}");
+            assert!(
+                corners_in(&mesh, band).iter().any(|p| p[0] > 0.4),
+                "{band:?}"
+            );
         }
-        let cabinet = corners(swatch::ROCK.darker(0.15));
+        let cabinet = corners_in(&mesh, swatch::ROCK.darker(0.15));
         assert!(!cabinet.is_empty());
         assert!(cabinet.iter().all(|p| p[0] < -0.4), "{cabinet:?}");
-        let lamp = corners(swatch::SIGNAL_ORANGE);
+        let lamp = corners_in(&mesh, swatch::SIGNAL_ORANGE);
         assert!(lamp.iter().any(|p| p[1] > 0.47), "{lamp:?}");
     }
 
@@ -241,14 +375,33 @@ mod tests {
         Barrier::build(&params, &site, &mut model);
         let mesh = model.finish_with(site.size, Barrier::FIT);
         let reach = |colour: Colour| {
-            mesh.corner_colours
+            corners_in(&mesh, colour)
                 .iter()
-                .zip(&mesh.triangles)
-                .flat_map(|(colours, (points, _))| colours.iter().zip(points))
-                .filter(|(c, _)| **c == colour.0)
-                .map(|(_, p)| p[2].abs())
+                .map(|p| p[2].abs())
                 .fold(0.0, f32::max)
         };
         assert!(reach(swatch::WHITE) > 2.0 * reach(swatch::DARK_RED));
+    }
+
+    /// Each painted mark a row shows is there at its own budget.
+    #[test]
+    fn the_rows_lose_no_mark_to_their_budgets() {
+        for (row, size, budget) in [
+            (r#"{ kind = "boxed_arm" }"#, [1.0, 3.0, 8.0], 340),
+            (r#"{ kind = "boxed_arm" }"#, [1.0, 3.0, 8.0], 200),
+            (r#"{ kind = "arm_row" }"#, [96.0, 3.0, 8.0], 200),
+            (r#"{ kind = "crossing_arm" }"#, [2.14, 0.48, 0.3], 240),
+        ] {
+            let drawn = |budget| {
+                crate::testing::row_mesh::<Barrier>(row, size, 0, budget)
+                    .triangles
+                    .len()
+            };
+            assert_eq!(
+                drawn(budget),
+                drawn(100_000),
+                "{row} in {size:?} at {budget}"
+            );
+        }
     }
 }

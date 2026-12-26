@@ -131,9 +131,9 @@ fn tower(out: &mut Model, p: &Placed, fine: bool) {
         [du, 1.0 - dv],
     ];
     for &t in decks {
-        // An open deck: a floor in the middle, a beam round the edge.
+        // An open deck: a floor reaching every post, a beam round the edge.
         out.add(
-            p.block([0.2, 0.8], [0.25, 0.75], [t, t + 0.02]),
+            p.block([du, 1.0 - du], [dv, 1.0 - dv], [t, t + 0.02]),
             swatch::GREY,
             Look::Flat,
         );
@@ -160,10 +160,12 @@ fn tower(out: &mut Model, p: &Placed, fine: bool) {
     if fine {
         // A stair zigzagging up the front, deck to deck.
         let mut stair = Solid::default();
-        let mut low = 0.0;
+        // Its foot clears the ground, and it stands a hair off the posts' faces.
+        let mut low = ROD / p.bounds.size()[1].max(1e-6);
+        let at = dv + inset(p, 0.002)[1];
         for (k, &t) in decks.iter().enumerate() {
             let (a, b) = if k % 2 == 0 { (0.1, 0.9) } else { (0.9, 0.1) };
-            stair.append(bar(p, [a, dv, low], [b, dv, t], ROD));
+            stair.append(bar(p, [a, at, low], [b, at, t], ROD));
             low = t;
         }
         out.add(stair, swatch::GOLD, Look::Flat);
@@ -189,7 +191,8 @@ fn bridge(out: &mut Model, p: &Placed, fine: bool) {
         swatch::NAVY_GREY,
         Look::Flat,
     );
-    let top = 1.0 - PIPE / p.bounds.size()[1].max(1e-6);
+    // The pipes rest on the walkway deck (its top is 0.8), sunk a hair into it.
+    let top = 0.79 + PIPE / p.bounds.size()[1].max(1e-6);
     let mut pipes = Solid::default();
     let lanes: &[f32] = if fine {
         &[dv + 0.15, 0.5, 0.85 - dv]
@@ -293,6 +296,60 @@ mod tests {
             // Both faces of the front and the back.
             assert!(seen / 4.0 < 0.35 * size[0] * size[1], "{fine}: {seen}");
         }
+    }
+
+    /// Every tower platform reaches its posts, and the bridge pipes rest on its deck.
+    #[test]
+    fn the_plant_platforms_touch_their_posts() {
+        let size = [9.0, 18.0, 8.0];
+        let p = Placed {
+            bounds: Box3::try_new([0.0; 3], size).unwrap(),
+            front: Side::S,
+            wall: swatch::GREY,
+            roof: swatch::GREY,
+        };
+        for fine in [false, true] {
+            let mesh = draw(Piece::Tower, &p, fine).finish_with(size, crate::model::FitMode::Exact);
+            // Grey is the platform paint: its corners must reach (within a post
+            // radius) the box faces where the corner posts stand.
+            let mut lo = [f32::MAX; 3];
+            let mut hi = [f32::MIN; 3];
+            for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+                if !colours.iter().all(|c| *c == swatch::GREY.0) {
+                    continue;
+                }
+                for c in corners {
+                    for a in 0..3 {
+                        lo[a] = lo[a].min(c[a]);
+                        hi[a] = hi[a].max(c[a]);
+                    }
+                }
+            }
+            assert!(
+                lo[0].abs() < 0.3 && hi[0] > size[0] - 0.3,
+                "{fine}: x {lo:?}..{hi:?}"
+            );
+            assert!(
+                lo[2].abs() < 0.3 && hi[2] > size[2] - 0.3,
+                "{fine}: z {lo:?}..{hi:?}"
+            );
+            assert!(hi[1] > 0.6 * size[1], "{fine}: high platforms missing");
+        }
+        // Bridge pipes: chrome underside sits on the deck block (top at 0.8).
+        let mesh = draw(Piece::Bridge, &p, true).finish_with(size, crate::model::FitMode::Exact);
+        let underside = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.iter().all(|c| *c == swatch::CHROME.0))
+            .flat_map(|((corners, _), _)| *corners)
+            .map(|c| c[1])
+            .fold(f32::MAX, f32::min);
+        assert!(
+            underside <= 0.82 * size[1],
+            "bridge pipes float at {underside} of {}",
+            size[1]
+        );
     }
 
     /// The far rows' budgets still pay for the whole works, not the fallback box.

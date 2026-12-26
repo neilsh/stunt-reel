@@ -68,10 +68,11 @@ junction = "kenney/City Kit - Roads/Models/GLB format/road-intersection.glb"
 crossroad = "kenney/City Kit - Roads/Models/GLB format/road-crossroad.glb"
 
 # No tree or plant takes a Nature Kit model: the Kit's bark and dark leaves have no island-palette
-# match (bark snaps salmon, dark leaves blue), so they draw lowpoly generators (props/; #2326, #2327).
+# match (bark snaps salmon, dark leaves blue), so they draw `stunt-gen` `tree` rows
+# (packs/stunt-gen/tree.toml; #2326, #2327, #3463).
 
 # Sand mesas and peaks (issue #2178): Nature Kit stones, and one bush in seven picks, scattered on the
-# flanks under the modern look; no cacti (Neil). `avoid = [38]` keeps clear of the asphalt roads (paint 38);
+# flanks under the modern look; no cacti (Neil). `avoid = [38, 155]` keeps clear of the roads (paints 38 and 155);
 # the tunnel mountains 0x05E2-0x05E5 are left out so no stone covers a portal's bore.
 
 [[asset]]
@@ -80,7 +81,7 @@ dress = true
 look = "modern"
 scatter = 14
 size = [0.1, 0.22]
-avoid = [38]
+avoid = [38, 155]
 tint = [220, 190, 140]
 models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
 
@@ -90,7 +91,7 @@ dress = true
 look = "modern"
 scatter = 14
 size = [0.1, 0.22]
-avoid = [38]
+avoid = [38, 155]
 tint = [220, 190, 140]
 models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
 
@@ -100,7 +101,7 @@ dress = true
 look = "modern"
 scatter = 14
 size = [0.1, 0.22]
-avoid = [38]
+avoid = [38, 155]
 tint = [220, 190, 140]
 models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
 
@@ -110,7 +111,7 @@ dress = true
 look = "modern"
 scatter = 14
 size = [0.1, 0.22]
-avoid = [38]
+avoid = [38, 155]
 tint = [220, 190, 140]
 models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
 
@@ -120,7 +121,7 @@ dress = true
 look = "modern"
 scatter = 14
 size = [0.1, 0.22]
-avoid = [38]
+avoid = [38, 155]
 tint = [220, 190, 140]
 models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
 
@@ -130,7 +131,7 @@ dress = true
 look = "modern"
 scatter = 14
 size = [0.1, 0.22]
-avoid = [38]
+avoid = [38, 155]
 tint = [220, 190, 140]
 models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
 
@@ -140,12 +141,12 @@ dress = true
 look = "modern"
 scatter = 14
 size = [0.1, 0.22]
-avoid = [38]
+avoid = [38, 155]
 tint = [220, 190, 140]
 models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
 
 # Letters (issue #2110): every letter:<token> generator draws its extruded glyph (Quantico Bold; arrows drawn) from
-# this folder (python/scripts/letter_glbs.py), keeping the block glyph where a file is missing.
+# this folder (python/scripts/letter_glbs.py), keeping the wireframe floor where a file is missing.
 
 [letters]
 dir = "quantico-letters/Models"

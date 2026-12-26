@@ -7,7 +7,7 @@
 
 use super::open_model::OpenModelMesh;
 use super::open_model_gen::{cuboid, hexahedron};
-use super::open_model_plane::Paint;
+use super::open_model_paint::Paint;
 
 /// The poses a `person:<pose>:<colour>` row may name.
 pub const PERSON_POSES: &[&str] = &[
@@ -381,21 +381,16 @@ mod tests {
         assert!(differ > 0, "some triangles change colour");
     }
 
-    /// Pins the paint of every person and animal mesh (FNV-1a over each triangle's palette index).
+    /// Pins the paint of every person mesh (FNV-1a over each triangle's palette index).
     #[test]
-    fn person_and_animal_paint_is_pinned() {
+    fn person_paint_is_pinned() {
         let mut hash = 0xCBF2_9CE4_8422_2325u64;
         let persons = PERSON_POSES.iter().flat_map(|pose| {
             PERSON_COLOURS
                 .iter()
                 .map(move |c| format!("person:{pose}:{c}"))
         });
-        let animals = crate::world::ANIMAL_KINDS.iter().flat_map(|kind| {
-            crate::world::ANIMAL_COLOURS
-                .iter()
-                .map(move |c| format!("animal:{kind}:{c}"))
-        });
-        for name in persons.chain(animals) {
+        for name in persons {
             let mesh = crate::world::generator_mesh(&name).expect(&name);
             let count = u32::try_from(mesh.triangles.len()).expect("a small mesh");
             let paints = mesh.triangles.iter().map(|&(_, p)| p);
@@ -403,7 +398,7 @@ mod tests {
                 hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01B3);
             }
         }
-        assert_eq!(hash, 0xDEEC_F007_6320_20EB, "{hash:#018X}");
+        assert_eq!(hash, 0xD721_0BC5_EB31_30C9, "{hash:#018X}");
     }
 
     #[test]

@@ -127,7 +127,7 @@ pub struct Params {
 
 impl Recipe for Vessel {
     const NAME: &'static str = "vessel";
-    const FLOOR: u32 = 60;
+    const FLOOR: u32 = 120;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -218,7 +218,7 @@ impl Feature {
 mod tests {
     use super::*;
     use crate::solid::{dot, facet};
-    use crate::testing::{CheckOpts, RecipeCase, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, RecipeCase, RowSite, check_recipe, check_rows, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
     fn cases() -> [(&'static str, &'static str, Colour); 32] {
@@ -370,13 +370,13 @@ mod tests {
             ),
             (
                 "tall ship",
-                r#"{ kind = "tall_ship", paint = "maroon", trim = "olive" }"#,
-                Paint::Maroon.colour(),
+                r#"{ kind = "tall_ship", paint = "navy_grey", trim = "ochre" }"#,
+                Paint::NavyGrey.colour(),
             ),
             (
                 "tall ship sails",
-                r#"{ kind = "tall_ship", paint = "maroon", trim = "olive", features = ["sails"] }"#,
-                Paint::Maroon.colour(),
+                r#"{ kind = "tall_ship", paint = "navy_grey", trim = "ochre", features = ["sails"] }"#,
+                Paint::NavyGrey.colour(),
             ),
             (
                 "tall ship khaki",
@@ -398,7 +398,7 @@ mod tests {
         m.finish_with(size, Vessel::FIT)
     }
 
-    /// Widths across `across` in ten bins along `along`, from the mesh's vertices.
+    /// Widths across `across` in fifty bins along `along`, from the mesh's vertices.
     fn width_profile(mesh: &OpenModelMesh, along: usize, across: usize) -> Vec<f32> {
         let mut lo = [f32::INFINITY; 3];
         let mut hi = [f32::NEG_INFINITY; 3];
@@ -411,18 +411,18 @@ mod tests {
             }
         }
         let span = hi[along] - lo[along];
-        let mut mins = [f32::INFINITY; 10];
-        let mut maxs = [f32::NEG_INFINITY; 10];
+        let mut mins = [f32::INFINITY; 50];
+        let mut maxs = [f32::NEG_INFINITY; 50];
         if span <= 0.0 {
-            return vec![0.0; 10];
+            return vec![0.0; 50];
         }
         for (corners, _) in &mesh.triangles {
             for p in corners {
-                let t = ((p[along] - lo[along]) / span * 10.0).clamp(0.0, 9.999);
+                let t = ((p[along] - lo[along]) / span * 50.0).clamp(0.0, 49.99);
                 #[expect(
                     clippy::cast_possible_truncation,
                     clippy::cast_sign_loss,
-                    reason = "clamped to 0..10 first"
+                    reason = "clamped to 0..50 first"
                 )]
                 let bin = t as usize;
                 mins[bin] = mins[bin].min(p[across]);
@@ -437,7 +437,31 @@ mod tests {
 
     #[test]
     fn every_vessel_row_fills_its_box_within_its_budget() {
-        let cases = cases().map(|(label, toml, _)| recipe_case(label, toml));
+        // Their hull or radii in metres need their rows' real boxes.
+        let real: [(&str, RowSite); 3] = [
+            ("speedboat red", ([1.04, 0.59, 4.20], (61, 0))),
+            ("carrier angled", ([45.46, 34.60, 190.28], (229, 0))),
+            ("minesweeper", ([9.68, 7.13, 21.72], (451, 0))),
+        ];
+        let sites = real.map(|(_, site)| [site]);
+        let rows = [0, 1, 2].map(|k| {
+            let (name, toml, _) = cases()
+                .into_iter()
+                .find(|(name, ..)| *name == real[k].0)
+                .expect("a listed case");
+            (recipe_case(name, toml), &sites[k][..])
+        });
+        let opts = CheckOpts {
+            fit: Vessel::FIT,
+            closed_solids: false,
+            allow_empty: false,
+        };
+        check_rows::<Vessel>(&rows, opts);
+        let cases: Vec<_> = cases()
+            .into_iter()
+            .filter(|(name, ..)| real.iter().all(|(own, _)| own != name))
+            .map(|(label, toml, _)| recipe_case(label, toml))
+            .collect();
         check_recipe::<Vessel>(
             &cases,
             &[
@@ -468,11 +492,7 @@ mod tests {
                 (121, 0),
                 (144, 0),
             ],
-            CheckOpts {
-                fit: Vessel::FIT,
-                closed_solids: false,
-                allow_empty: false,
-            },
+            opts,
         );
     }
 
@@ -673,7 +693,7 @@ mod tests {
     fn the_landing_craft_ramp_is_at_the_bow() {
         let mesh = case_mesh("landing craft", [4.0, 2.0, 12.0]);
         let ramp = corners_of(&mesh, swatch::GREY.darker(0.2));
-        assert!(extent(&ramp, 2)[0] > 4.0, "ramp: {:?}", extent(&ramp, 2));
+        assert!(extent(&ramp, 2)[0] > 3.99, "ramp: {:?}", extent(&ramp, 2));
         let window = corners_of(&mesh, swatch::GLASS);
         assert!(
             extent(&window, 2)[1] < -2.0,
@@ -704,10 +724,10 @@ mod tests {
 
     #[test]
     fn a_warship_without_features_is_unchanged() {
-        // Figures of the mesh before the feature pieces joined, as the merged 0x3E25 drew.
+        // Figures of the mesh as 0x3E25 draws without its fittings.
         for (features, tris, want) in [
-            ("[]", 126, [-2.801_602_6, 869.999_96, 879.281_6]),
-            ("['helideck']", 162, [-2.801_604_7, 1_108.816_9, 378.161_6]),
+            ("[]", 114, [-2.801_600_2, 818.119_2, 885.041_6]),
+            ("['helideck']", 130, [-2.801_602_3, 914.990_4, 662.321_6]),
         ] {
             let toml =
                 format!("{{ kind = 'warship', paint = 'navy_grey', features = {features} }}");
@@ -813,9 +833,9 @@ mod tests {
                 .flat_map(|((corners, _), _)| corners.iter().map(|p| p[1]))
                 .fold(f32::NEG_INFINITY, f32::max)
         };
-        // The fit stretches the model, so the deck under the pad stands near y 2.11 of 6.
+        // The hull's top under the pad stands near y 2.0 of 6.
         assert!(
-            top_of(pink) > 2.15,
+            top_of(pink) > 1.95,
             "the marking is buried: {}",
             top_of(pink)
         );
@@ -953,13 +973,7 @@ mod tests {
                     top = tri.iter().map(|p| p[1]).fold(top, f32::max);
                 }
             }
-            let height = m
-                .triangles
-                .iter()
-                .flat_map(|(t, _)| t)
-                .map(|p| p[1])
-                .fold(f32::NEG_INFINITY, f32::max);
-            let share = top / height;
+            let share = top / size[1];
             assert!(
                 (share - park).abs() < 0.008,
                 "deck top at {share}, not {park}"

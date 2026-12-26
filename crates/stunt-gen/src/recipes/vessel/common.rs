@@ -28,6 +28,37 @@ pub(super) const fn sec(
     }
 }
 
+/// `hull` with its top raised to `level` where it lies lower: the flat main deck that films stand
+/// props on. The sheer above `level` keeps its line.
+pub(super) fn decked(hull: &[Section], level: f32) -> Vec<Section> {
+    let raised = |s: Section| Section {
+        y1: s.y1.max(level),
+        ..s
+    };
+    let mut out = Vec::with_capacity(hull.len() + 2);
+    for (i, &a) in hull.iter().enumerate() {
+        out.push(raised(a));
+        let Some(&b) = hull.get(i + 1) else { continue };
+        let (from, to) = (a.y1 - level, b.y1 - level);
+        // A section a hair off the level needs no ring of its own.
+        if from * to < 0.0 && from.abs().min(to.abs()) > 1e-3 {
+            // Where the sheer crosses the deck.
+            let t = (level - a.y1) / (b.y1 - a.y1);
+            let mix = |from: f32, to: f32| from + t * (to - from);
+            out.push(Section {
+                at: mix(a.at, b.at),
+                y0: mix(a.y0, b.y0),
+                belt: mix(a.belt, b.belt),
+                y1: level,
+                bottom: mix(a.bottom, b.bottom),
+                shoulder: mix(a.shoulder, b.shoulder),
+                top: mix(a.top, b.top),
+            });
+        }
+    }
+    out
+}
+
 /// The point of `b` at shares `(x, y, z)`.
 pub(super) fn at(b: Box3, x: f32, y: f32, z: f32) -> [f32; 3] {
     b.point_at([x, y, z])
@@ -53,18 +84,6 @@ pub(super) fn single(solid: Solid, colour: Colour) -> Model {
     model
 }
 
-/// `solid` with a reversed-winding copy appended.
-#[must_use]
-pub(super) fn both_windings(solid: Solid) -> Solid {
-    let mut reversed = solid.clone();
-    for face in &mut reversed.faces {
-        face.v.swap(1, 2);
-    }
-    let mut out = solid;
-    out.append(reversed);
-    out
-}
-
 /// `rings` lofted closed, or open-ended and drawn from both sides, with Gouraud shading.
 #[must_use]
 pub(super) fn round_piece(rings: &[Vec<[f32; 3]>], caps: Caps, colour: Colour) -> Model {
@@ -75,7 +94,7 @@ pub(super) fn round_piece(rings: &[Vec<[f32; 3]>], caps: Caps, colour: Colour) -
     let solid = if caps == Caps::Both {
         solid
     } else {
-        both_windings(solid)
+        solid.two_sided()
     };
     model.add(solid, colour, Look::Gouraud);
     model
@@ -97,9 +116,7 @@ pub(super) fn sheet(b: Box3, corners: &[[f32; 3]], colour: Colour) -> Model {
         points.get(1).copied().unwrap_or_default(),
         points.get(2).copied().unwrap_or_default(),
     ]);
-    let mut solid = facing(&points, normal);
-    solid.append(facing(&points, normal.map(|v| -v)));
-    single(solid, colour)
+    single(facing(&points, normal).two_sided(), colour)
 }
 
 /// A rectangle in plan `[x0, x1, z0, z1]` with cut corners at share height `y`, pulled in by
@@ -240,9 +257,7 @@ pub(super) fn painted_box(b: Box3, bounds: [f32; 6], base: Colour, patches: &[Pa
 #[must_use]
 pub(super) fn triangle_sail(b: Box3, x: f32, corners: [[f32; 2]; 3], colour: Colour) -> Model {
     let points = corners.map(|[y, z]| at(b, x, y, z));
-    let mut solid = facing(&points, [1.0, 0.0, 0.0]);
-    solid.append(facing(&points, [-1.0, 0.0, 0.0]));
-    single(solid, colour)
+    single(facing(&points, [1.0, 0.0, 0.0]).two_sided(), colour)
 }
 
 /// A double-sided transverse sail with a straight head and a bowed, notched foot.
@@ -275,18 +290,25 @@ pub(super) fn transverse_sail(
         at(b, 0.5 + top_half_width, y_top, z),
         at(b, 0.5 + bottom_half_width, y_bottom, z),
     ];
-    let mut solid = facing(&left, [0.0, 0.0, 1.0]);
-    solid.append(facing(&left, [0.0, 0.0, -1.0]));
-    solid.append(facing(&right, [0.0, 0.0, 1.0]));
-    solid.append(facing(&right, [0.0, 0.0, -1.0]));
+    let mut solid = facing(&left, [0.0, 0.0, 1.0]).two_sided();
+    solid.append(facing(&right, [0.0, 0.0, 1.0]).two_sided());
     single(solid, colour)
 }
 
-/// A two-sided flat pad with a coloured border and dark centre.
+/// The frame of a sloped face of `b`, from the share points of a corner and of the ends of its
+/// `u` and `v` edges; it faces the way `u` cross `v` does.
 #[must_use]
-pub(super) fn marked_pad(b: Box3, colour: Colour, mark: Colour) -> Model {
-    let mut pad = box_piece(b, 0.22, 0.78, 0.26, 0.29, 0.12, 0.30, colour);
-    pad.push(box_piece(b, 0.25, 0.75, 0.29, 0.30, 0.15, 0.27, mark));
-    pad.push(box_piece(b, 0.30, 0.70, 0.30, 0.31, 0.18, 0.24, colour));
-    pad
+pub(super) fn face_frame(b: Box3, o: [f32; 3], u_end: [f32; 3], v_end: [f32; 3]) -> FaceFrame {
+    let [x, y, z] = o;
+    let corner = at(b, x, y, z);
+    let edge = |[x, y, z]: [f32; 3]| {
+        let [ex, ey, ez] = at(b, x, y, z);
+        let [ox, oy, oz] = corner;
+        [ex - ox, ey - oy, ez - oz]
+    };
+    FaceFrame {
+        o: corner,
+        u: edge(u_end),
+        v: edge(v_end),
+    }
 }

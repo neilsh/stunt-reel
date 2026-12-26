@@ -1,9 +1,9 @@
 //! The light scout: an egg pod with a bubble nose, a thin boom, a four-blade rotor, skids and a
-//! finned tail carrying the tail rotor, then the engine hump and door windows.
+//! finned tail carrying the tail rotor, then the engine hump and door windows; the glass is paint.
 //!
 //! Both rotors turn on the propeller word.
 
-use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, block, hull, lofted, ring, scale};
+use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, glazed, hull, lofted, ring, scale};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -31,16 +31,19 @@ const POD: [[f32; 4]; 6] = [
 ];
 /// The door windows' `[aft, fore]` ends, each between two pod stations.
 const DOORS: [[f32; 2]; 2] = [[0.565, 0.632], [0.652, 0.722]];
-/// How far a door window stands off the pod, in metres: one depth step at about 240 m.
-const PROUD: f32 = 0.035;
+/// The nose glass's lower edge at each of the pod's stations, as a share of its height there;
+/// the first three have no glass.
+const SILLS: [f32; 6] = [0.583, 0.583, 0.583, 0.583, 0.5, 0.333];
 /// A skid runner's section.
 const SQUARE: [[f32; 2]; 4] = [[1.0, 0.0], [1.0, 1.0], [-1.0, 1.0], [-1.0, 0.0]];
 
 /// Builds the scout into `m`, in budget order.
 pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     let k = scale(b, DRAWN);
-    let pod = hull(b, &OVAL, 0.5, &POD);
-    m.try_add_solid(budget, pod, BODY, Look::Gouraud);
+    let painted = pod(b, budget, m);
+    if painted {
+        parts::nose_glass(b, budget, m, &OVAL, POD[5], SILLS[5]);
+    }
 
     let radius = (b.width() / 2.0).min(0.35 * b.length());
     let rotor = Rotor {
@@ -68,26 +71,36 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
     m.try_add_solid(budget, boom, BODY, Look::Gouraud);
 
-    let glass = hull(
-        b,
-        &OVAL,
-        0.5,
-        &[
-            [0.738, 0.385, 0.655, 0.103],
-            [0.795, 0.310, 0.635, 0.101],
-            [0.850, 0.285, 0.550, 0.079],
-            [0.892, 0.290, 0.430, 0.036],
-        ],
-    );
-    // Smooth, so the canopy shows a streak and not hard triangles.
-    m.try_add_solid(budget, glass, GLASS, Look::Smooth);
-
     skids(b, budget, m, k);
     tail(b, budget, m, k);
     engine(b, budget, m, k);
-    doors(b, budget, m, k);
+    doors(b, budget, m, k, painted);
     m.ground(GroundKind::Plain, |c| c == GLASS.0)
         .sheen(Sheen::Glass, |c| c == GLASS.0);
+}
+
+/// The pod, with a corner on each flank at its sill.
+fn pod_solid(b: Box3) -> Solid {
+    let rings: Vec<_> = POD
+        .iter()
+        .zip(SILLS)
+        .map(|(&[z, bottom, top, half], sill)| {
+            let mut section = OVAL.to_vec();
+            section.insert(2, [1.0, sill]);
+            section.insert(7, [-1.0, sill]);
+            ring(b, &section, [0.5, z], [bottom, top], half)
+        })
+        .collect();
+    lofted(&rings, SideShading::Smooth)
+}
+
+/// Adds the pod, its nose glass painted on the last two bands above the sill.
+fn pod(b: Box3, budget: &mut Budget, m: &mut Model) -> bool {
+    let solid = pod_solid(b);
+    let colours = glazed(&solid, OVAL.len() + 2, 3..5, 2..7, BODY);
+    let mut pod = Model::new();
+    pod.add_painted(solid, colours, Look::Gouraud);
+    m.try_add(budget, pod)
 }
 
 /// Adds the two runners with upturned toes and their splayed struts.
@@ -151,25 +164,15 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
         SideShading::Faceted,
     );
     m.try_add_solid(budget, ventral, BODY, Look::Flat);
-    let plan = Profile::poly(
-        &[
-            [0.385, 0.092],
-            [0.500, 0.082],
-            [0.615, 0.092],
-            [0.610, 0.112],
-            [0.500, 0.135],
-            [0.390, 0.112],
-        ]
-        .map(|[x, z]| {
-            let p = b.point_at([x, 0.0, z]);
-            [p[0], p[2]]
-        }),
-    );
-    let span = b.point_at([0.0, 0.49, 0.0])[1]..b.point_at([0.0, 0.512, 0.0])[1];
-    if let Some(plate) = plan
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::Y, span, Caps::Both).ok())
-    {
+    let plan = [
+        [0.385, 0.092],
+        [0.500, 0.082],
+        [0.615, 0.092],
+        [0.610, 0.112],
+        [0.500, 0.135],
+        [0.390, 0.112],
+    ];
+    if let Some(plate) = Solid::plate(b, Axis::Y, &plan, [0.49, 0.512]) {
         m.try_add_solid(budget, plate, BODY, Look::Flat);
     }
 
@@ -181,7 +184,7 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
         [hub[0] - half[0], hub[1] - half[1], hub[2] - half[2]],
         [hub[0] + half[0], hub[1] + half[1], hub[2] + half[2]],
     ) {
-        rotor.add(block(blades, [0.0; 3], [1.0; 3]), BLADE, Look::Flat);
+        rotor.add(Solid::box_(blades), BLADE, Look::Flat);
     }
     let axle = b.point_at([0.497, 0.60, 0.060]);
     rotor.add(
@@ -215,9 +218,9 @@ fn engine(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
     m.try_add_solid(budget, exhaust, BLADE, Look::Flat);
 }
 
-/// Adds the two door windows a side and the windscreen post.
-fn doors(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
-    for side in [-1.0f32, 1.0] {
+/// Paints the two door windows a side, then adds the windscreen post.
+fn doors(b: Box3, budget: &mut Budget, m: &mut Model, k: f32, painted: bool) {
+    for side in [-1.0f32, 1.0].into_iter().filter(|_| painted) {
         for [z0, z1] in DOORS {
             let outline = [
                 [0.355, z0 + 0.010],
@@ -229,23 +232,18 @@ fn doors(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
                 [0.380, z1],
                 [0.355, z1 - 0.010],
             ];
-            let window = pane(b, side, PROUD * k, &outline);
-            // The loft lists its rim before its two sheets; a body-coloured rim hides the step.
-            let rim = 2 * outline.len();
-            let colours = (0..window.faces.len())
-                .map(|i| if i < rim { BODY.0 } else { GLASS.0 })
-                .collect();
-            let mut pane = Model::new();
-            pane.add_painted(window, colours, Look::Flat);
-            m.try_add(budget, pane);
+            parts::window(b, budget, m, &POD, side, &outline);
         }
     }
     let mut post = Model::new();
+    // Along the roof and down the nose, its axis just clear of the skin.
+    let clear = 0.015 * k;
+    let [lift, reach] = [clear / b.height(), clear / b.length()];
     let line = [
-        [0.655f32, 0.750],
-        [0.645, 0.795],
-        [0.560, 0.852],
-        [0.440, 0.893],
+        [0.630 + lift, 0.750],
+        [0.560 + lift, 0.820],
+        [0.430 + lift, 0.878 + reach],
+        [0.320, 0.878 + reach],
     ];
     // Each segment is a little thinner than the last, so the joints share no edge.
     for (pair, half) in line.windows(2).zip([0.034f32, 0.032, 0.030]) {
@@ -266,41 +264,13 @@ fn doors(b: Box3, budget: &mut Budget, m: &mut Model, k: f32) {
     m.try_add(budget, post);
 }
 
-/// A pane on the pod's `side`, `proud` metres off the skin and as far sunk into it.
-///
-/// `outline` is `[y, z]` shares on the pod's flat side, all between the same two stations.
-fn pane(b: Box3, side: f32, proud: f32, outline: &[[f32; 2]]) -> Solid {
-    let sheet = |off: f32| {
-        outline
-            .iter()
-            .map(|&[y, z]| {
-                let p = b.point_at([0.5 + side * half_width(z), y, z]);
-                [p[0] + side * off, p[1], p[2]]
-            })
-            .collect::<Vec<_>>()
-    };
-    lofted(&[sheet(-proud), sheet(proud)], SideShading::Faceted)
-}
-
-/// The pod's half width at the share `z`, as a share of the box width.
-fn half_width(z: f32) -> f32 {
-    POD.windows(2)
-        .find_map(|pair| match pair {
-            &[[z0, _, _, h0], [z1, _, _, h1]] if (z0..=z1).contains(&z) => {
-                Some(h0 + (h1 - h0) * (z - z0) / (z1 - z0))
-            }
-            _ => None,
-        })
-        .unwrap_or_default()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Every door window corner is `PROUD` off the pod's flat side or as far inside it.
+    /// Both windows on both doors are paint, flat on the pod's flank.
     #[test]
-    fn the_door_windows_lie_on_the_pod() {
+    fn the_door_windows_are_decals_on_the_pods_flanks() {
         for size in [DRAWN, [8.68, 2.28, 24.0], [4.0, 2.28, 11.9]] {
             let site = Site {
                 size,
@@ -308,35 +278,29 @@ mod tests {
                 budget: 2000,
             };
             let b = site.box3().expect("a box");
-            let k = scale(b, DRAWN);
             let mut m = Model::new();
-            doors(b, &mut Budget(u32::MAX), &mut m, k);
+            assert!(pod(b, &mut Budget(u32::MAX), &mut m));
+            doors(b, &mut Budget(u32::MAX), &mut m, scale(b, DRAWN), true);
             let mesh = m.finish_with(size, FitMode::Exact);
-            let mut corners = 0;
-            for ((triangle, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
-                if colours[0] != GLASS.0 {
-                    continue;
-                }
-                for p in triangle {
-                    let [y, z] = [p[1] / size[1], p[2] / size[2] + 0.5];
+            let decals = &mesh.triangles[mesh.triangles.len() - mesh.decals..];
+            // Corners of each window, by side and door.
+            let mut windows = [[0u32; 2]; 2];
+            for (corners, _) in decals {
+                for p in corners {
+                    let z = p[2] / size[2] + 0.5;
                     let [aft, fore] = POD
                         .array_windows::<2>()
                         .find(|[aft, fore]| aft[0] <= z && z <= fore[0])
                         .expect("a window between two stations");
                     let t = (z - aft[0]) / (fore[0] - aft[0]);
-                    let [bottom, top, half] = [1, 2, 3].map(|i| aft[i] + t * (fore[i] - aft[i]));
-                    let up = (y - bottom) / (top - bottom);
-                    assert!((0.3..=0.7).contains(&up), "off the flat side: {up}");
+                    let half = aft[3] + t * (fore[3] - aft[3]);
                     let off = p[0].abs() - half * size[0];
-                    assert!((off.abs() - PROUD * k).abs() < 1e-3, "{off} m off the skin");
-                    corners += 1;
+                    assert!(off.abs() < 0.01, "{off} m off the skin at {p:?}");
+                    let door = usize::from(z > f32::midpoint(DOORS[0][1], DOORS[1][0]));
+                    windows[usize::from(p[0] > 0.0)][door] += 1;
                 }
             }
-            assert_eq!(
-                corners,
-                4 * 12 * 3,
-                "two glass sheets on each of four panes"
-            );
+            assert!(windows.iter().flatten().all(|&n| n > 0), "{windows:?}");
         }
     }
 }

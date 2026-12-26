@@ -189,7 +189,7 @@ fn open_version(
     };
     let prop = models.lookup(shape, role).ok_or(NOT_COVERED)?;
     Ok(match role {
-        Role::Actor => scene.open_actor_shape(&prop),
+        Role::Actor => stunt_core::world::grounded_open_shape(&prop, &scene.actor_poses(prop.id)),
         Role::Scenery => open_model_shape(&prop),
     })
 }
@@ -237,7 +237,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             mesh: None,
             dressing: None,
             scatter: None,

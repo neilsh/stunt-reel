@@ -1,5 +1,73 @@
+[off_size.thin_arms]
+reason = "A crossarm is thinner than the box it sweeps."
+z = [0.44, 0.45]
+
 [[recipe]]
-id = 0x3D49                    # tapered red-and-white race pylon with a ball and flag (#3086)
+id = 0x0316                    # far version of 0x0318
+recipe = "pole"
+seed = 0x0318
+yaw = 0
+params = { kind = "smokestack" }
+
+[[recipe]]
+id = 0x0317                    # far version of 0x0316
+recipe = "pole"
+seed = 0x0318
+yaw = 0
+params = { kind = "smokestack" }
+
+[[recipe]]
+id = 0x0318                    # tall banded chimney (#3464)
+recipe = "pole"
+yaw = 0
+params = { kind = "smokestack" }
+
+[[recipe]]
+id = 0x0648                    # far version of 0x0649
+recipe = "pole"
+params = { kind = "crossbar" }
+
+[[recipe]]
+id = 0x0649                    # wooden line post with a crossbar
+recipe = "pole"
+params = { kind = "crossbar" }
+
+[[recipe]]
+id = 0x0657                    # street lamp, arm toward -z
+recipe = "pole"
+params = { kind = "arm_lamp" }
+
+[[recipe]]
+id = 0x0658                    # far version of 0x0657
+recipe = "pole"
+params = { kind = "arm_lamp" }
+
+[[recipe]]
+id = 0x0659                    # street lamp, arm toward +z
+recipe = "pole"
+yaw = 2
+params = { kind = "arm_lamp" }
+
+[[recipe]]
+id = 0x065A                    # far version of 0x0659
+recipe = "pole"
+yaw = 2
+params = { kind = "arm_lamp" }
+
+[[recipe]]
+id = 0x3D47                    # chequered pylon, white and black
+recipe = "pole"
+yaw = 2
+params = { kind = "chequered_pylon", colours = ["white", "black"] }
+
+[[recipe]]
+id = 0x3D48                    # chequered pylon on a plinth with a pyramid cap and a red pennant
+recipe = "pole"
+yaw = 2
+params = { kind = "chequered_pylon", colours = ["dark_red", "black"] }
+
+[[recipe]]
+id = 0x3D49                    # round red-and-white bollard race pylon with a lit dome on top (#3086, #3667)
 recipe = "pole"
 params = { kind = "race_pylon" }
 
@@ -50,12 +118,14 @@ id = 0x3F43                    # utility pole with two crossarms (#2341)
 recipe = "pole"
 yaw = 0
 params = { kind = "utility_pole" }
+off_size = "thin_arms"
 
 [[recipe]]
 id = 0x3F44                    # utility pole with a transformer (#2341)
 recipe = "pole"
 yaw = 0
 params = { kind = "utility_pole", features = ["transformer"] }
+off_size = "thin_arms"
 
 [[recipe]]
 id = 0x4091                    # windmill with two yellow-tipped blades, nose to +z (#2341, #3062)
@@ -64,6 +134,6 @@ yaw = 0
 params = { kind = "windmill" }
 
 [[recipe]]
-id = 0x4098                    # tall banded chimney
+id = 0x4098                    # tall octagonal banded chimney
 recipe = "pole"
-params = { kind = "smokestack" }
+params = { kind = "smokestack", style = "octagonal" }

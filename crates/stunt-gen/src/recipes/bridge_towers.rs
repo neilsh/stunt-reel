@@ -4,12 +4,11 @@
 //! `x` with their faces across `z`, so a road passes through them along `z`, and the viaduct
 //! section runs along `z`, a deck on thin posts and an arched brace along both edges.
 
-use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::parts::cable::strut;
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
-use crate::profile::Profile;
-use crate::recipes::bridge::Feature;
-use crate::solid::Caps;
+use crate::recipes::bridge::{Feature, SEAT};
+use crate::solid::taper_box;
 
 // Per-prop likeness colours, by eye; no role names them.
 
@@ -31,9 +30,23 @@ fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
     m.try_add_solid(budget, solid, colour, Look::Flat);
 }
 
-/// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it.
-fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, lo: [f32; 3], hi: [f32; 3], c: Colour) {
-    m.try_add_box(budget, b.point_at(lo), b.point_at(hi), c);
+/// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it, and says
+/// whether it did.
+fn add_box(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    lo: [f32; 3],
+    hi: [f32; 3],
+    c: Colour,
+) -> bool {
+    m.try_add_box(budget, b.point_at(lo), b.point_at(hi), c)
+}
+
+/// Paints the pale centre strip between the width shares `x` on the deck top at height share
+/// `top`, the deck's whole length.
+fn paint_lane(m: &mut Model, budget: &mut Budget, b: Box3, top: f32, x: [f32; 2]) {
+    mark(b, On::Top(top), 1e-4, &rect(x, [0.0, 1.0]), swatch::WALL).lay(m, budget);
 }
 
 /// A closed box between two level rectangles, each given as `x` and `z` shares of `b`, at the
@@ -104,9 +117,9 @@ pub(super) fn pylon_frame(b: Box3, deck: bool, stays: bool, budget: &mut Budget,
             [ROAD_X[0], DECK_BOTTOM, 0.0],
             [ROAD_X[1], ROAD_Y - 0.003, 1.0],
         );
-        add_box(m, budget, b, lo, hi, swatch::ROAD);
-        let (lo, hi) = ([0.48, ROAD_Y - 0.004, 0.0], [0.52, ROAD_Y, 1.0]);
-        add_box(m, budget, b, lo, hi, swatch::WALL);
+        if add_box(m, budget, b, lo, hi, swatch::ROAD) {
+            paint_lane(m, budget, b, ROAD_Y - 0.003, [0.48, 0.52]);
+        }
     }
     if stays {
         for x in ROAD_X {
@@ -127,109 +140,77 @@ pub(super) fn pylon_frame(b: Box3, deck: bool, stays: bool, budget: &mut Budget,
 }
 
 /// A tower wall: a solid tapered base up to the road and the road over it. `opening` shapes what
-/// stands on the base: two pointed openings between buttress piers under a dark cap, one square
-/// window between the same piers, or a tapered horn at each end of a notch closed by a top beam
-/// on a thin centre post carried down to the road, forking into two knee braces under the beam.
-/// All of them carry our own cornice blocks, a string course at deck height on their piers or
-/// horns, and cutwater ribs on the base faces where it meets the water.
-pub(super) fn tower_wall(
-    b: Box3,
-    opening: Feature,
-    detail: Detail,
-    budget: &mut Budget,
-    m: &mut Model,
-) {
+/// stands on the base: two tapered edge piers carrying pyramid pinnacles, joined by a level tie
+/// beam, with our own cornice blocks and string courses on the piers and cutwater ribs on the
+/// base faces where it meets the water. `twin_arches`, named like the other openings for the
+/// game's shape, adds a peaked pair of rafters and a king post over the tie; `window` and
+/// `notch`, the far walls, stop at the tie.
+pub(super) fn tower_wall(b: Box3, opening: Feature, budget: &mut Budget, m: &mut Model) {
     /// The road surface, level with the adjoining spans' decks.
     const ROAD_Y: f32 = 0.50;
     const BASE_TOP: f32 = 0.49;
     let foot = [[0.0, 1.0], [0.0, 1.0]];
     let shelf = [[0.03, 0.97], [0.10, 0.90]];
     add_taper(m, budget, b, [0.0, BASE_TOP], [foot, shelf], OLIVE_BASE);
-    if opening == Feature::Notch {
-        for [low, high] in [[[0.03, 0.18], [0.03, 0.07]], [[0.82, 0.97], [0.93, 0.97]]] {
-            let (low, high) = ([low, [0.14, 0.86]], [high, [0.25, 0.75]]);
-            add_taper(
-                m,
-                budget,
-                b,
-                [BASE_TOP - 0.01, 1.0],
-                [low, high],
-                OLIVE_STONE,
-            );
-        }
-        // A thin top beam joining the horn tips, on a thin centre post on the centre
-        // line carried down into the road surface (0.50), its foot tucked a hair into
-        // the road slab so the two solids overlap. The post forks under the beam into
-        // two knee braces meeting its underside either side of the centre line.
-        let (lo, hi) = ([0.02, 0.91, 0.40], [0.98, 0.98, 0.60]);
-        add_box(m, budget, b, lo, hi, OLIVE_CAP);
-        let (lo, hi) = ([0.475, BASE_TOP - 0.002, 0.44], [0.525, 0.805, 0.56]);
-        add_box(m, budget, b, lo, hi, OLIVE_CAP);
-        let fork = b.point_at([0.5, 0.79, 0.5]);
-        for x in [0.36, 0.64] {
-            let beam_end = b.point_at([x, 0.92, 0.5]);
+    // Two tapered edge piers from inside the base to about nine tenths of the height,
+    // their inner faces vertical so the road between them stays clear, then a four-sided
+    // pyramid pinnacle on each. The pinnacles' feet sit a hair inside the piers.
+    for [low, high] in [
+        [[[0.02, 0.155], [0.14, 0.86]], [[0.04, 0.155], [0.25, 0.75]]],
+        [[[0.845, 0.98], [0.14, 0.86]], [[0.845, 0.96], [0.25, 0.75]]],
+    ] {
+        add_taper(
+            m,
+            budget,
+            b,
+            [BASE_TOP - 0.01, 0.90],
+            [low, high],
+            OLIVE_STONE,
+        );
+    }
+    for [x0, x1] in [[0.04, 0.155], [0.845, 0.96]] {
+        if let Ok(pinnacle) =
+            Box3::try_new(b.point_at([x0, 0.89, 0.25]), b.point_at([x1, 1.0, 0.75]))
+        {
             add(
                 m,
                 budget,
-                Solid::beam(fork, beam_end, [0.0, 0.0, 1.0], b.width() * 0.022),
+                taper_box([0.5; 4], true).fit_box(pinnacle),
                 OLIVE_CAP,
             );
         }
-        // Our own detail on the horns, as on the opened walls' piers: a projecting
-        // cornice block under the beam ends and a string block at deck height, both
-        // proud of the horn faces yet inside the base shelf's projection.
-        for ([cx0, cx1], [sx0, sx1]) in [([0.02, 0.11], [0.02, 0.19]), ([0.89, 0.98], [0.81, 0.98])]
-        {
-            let (lo, hi) = ([cx0, 0.895, 0.18], [cx1, 0.935, 0.82]);
-            add_box(m, budget, b, lo, hi, OLIVE_CAP);
-            let (lo, hi) = ([sx0, 0.515, 0.12], [sx1, 0.555, 0.88]);
-            add_box(m, budget, b, lo, hi, OLIVE_CAP);
+    }
+    // A level tie beam across between the piers, its ends tucked inside them, above the
+    // clear road. Over it, two sloping rafters meet at the centre and a thin king post
+    // rises from the tie to their meeting; the rafters' feet are tucked inside the piers.
+    let (lo, hi) = ([0.08, 0.84, 0.32], [0.92, 0.875, 0.68]);
+    add_box(m, budget, b, lo, hi, OLIVE_STONE);
+    // The near walls roof the tie with the gable; the far one stops at the tie.
+    if opening == Feature::TwinArches {
+        let apex = b.point_at([0.5, 0.97, 0.5]);
+        for x in [0.10, 0.90] {
+            let foot = b.point_at([x, 0.86, 0.5]);
+            add(
+                m,
+                budget,
+                Solid::beam(foot, apex, [0.0, 0.0, 1.0], b.width() * 0.022),
+                OLIVE_STONE,
+            );
         }
-    } else {
-        if opening == Feature::TwinArches {
-            let spec = Arcade {
-                openings: 2,
-                opening_share: 0.88,
-                spring: 0.57,
-                head: Head::Pointed,
-                sill: 0.0,
-            };
-            // Its foot is inside the base, so the openings start below the road.
-            if let Ok(wall) = Box3::try_new(
-                b.point_at([0.12, BASE_TOP - 0.01, 0.27]),
-                b.point_at([0.88, 0.96, 0.73]),
-            ) {
-                m.try_add(budget, arcade(wall, Axis::X, spec, detail, OLIVE_STONE));
-            }
-        }
-        for [out, mid] in [[0.04, 0.142], [0.96, 0.858]] {
-            let x = [f32::min(out, mid), f32::max(out, mid)];
-            let (low, high) = ([x, [0.14, 0.86]], [x, [0.25, 0.75]]);
-            let y = [BASE_TOP - 0.01, 0.97];
-            add_taper(m, budget, b, y, [low, high], OLIVE_STONE);
-        }
-        if opening == Feature::Window {
-            // The lintel over the window, its ends inside the piers.
-            let (lo, hi) = ([0.13, 0.86, 0.27], [0.87, 0.96, 0.73]);
-            add_box(m, budget, b, lo, hi, OLIVE_STONE);
-        }
-        let (lo, hi) = ([0.02, 0.955, 0.18], [0.98, 1.0, 0.82]);
+        let (lo, hi) = ([0.487, 0.86, 0.44], [0.513, 0.96, 0.56]);
+        add_box(m, budget, b, lo, hi, OLIVE_STONE);
+        // A block closes the notch where the rafters meet.
+        let (lo, hi) = ([0.475, 0.952, 0.34], [0.525, 0.99, 0.66]);
         add_box(m, budget, b, lo, hi, OLIVE_CAP);
-        // Our own detail on the piers only, so no opening is crossed: a projecting cornice
-        // block under the cap and a string course at deck height, both proud of the pier
-        // faces in `z` yet inside the cap's and the base shelf's projections. The centre
-        // pier block is there only between the twin openings.
-        let pier_x: &[[f32; 2]] = if opening == Feature::TwinArches {
-            &[[0.03, 0.155], [0.465, 0.535], [0.845, 0.97]]
-        } else {
-            &[[0.03, 0.155], [0.845, 0.97]]
-        };
-        for &[x0, x1] in pier_x {
-            let (lo, hi) = ([x0, 0.895, 0.18], [x1, 0.935, 0.82]);
-            add_box(m, budget, b, lo, hi, OLIVE_CAP);
-            let (lo, hi) = ([x0, 0.515, 0.12], [x1, 0.555, 0.88]);
-            add_box(m, budget, b, lo, hi, OLIVE_CAP);
-        }
+    }
+    // Our own detail on the edge piers only, so the opening is not crossed: a projecting
+    // cornice block below each pinnacle and a string course at deck height, both proud
+    // of the pier faces yet inside the box.
+    for &[x0, x1] in &[[0.012, 0.163], [0.837, 0.988]] {
+        let (lo, hi) = ([x0, 0.865, 0.20], [x1, 0.905, 0.80]);
+        add_box(m, budget, b, lo, hi, OLIVE_CAP);
+        let (lo, hi) = ([x0, 0.515, 0.12], [x1, 0.555, 0.88]);
+        add_box(m, budget, b, lo, hi, OLIVE_CAP);
     }
     // Cutwater ribs on the base's two long faces, on every opening: centred tapers
     // that stand proud of the sloping face as it falls back, narrowing upward
@@ -251,9 +232,9 @@ pub(super) fn tower_wall(
         OLIVE_CAP,
     );
     let (lo, hi) = ([0.13, BASE_TOP - 0.005, 0.0], [0.87, ROAD_Y - 0.003, 1.0]);
-    add_box(m, budget, b, lo, hi, swatch::ROAD);
-    let (lo, hi) = ([0.473, ROAD_Y - 0.004, 0.0], [0.527, ROAD_Y, 1.0]);
-    add_box(m, budget, b, lo, hi, swatch::WALL);
+    if add_box(m, budget, b, lo, hi, swatch::ROAD) {
+        paint_lane(m, budget, b, ROAD_Y - 0.003, [0.473, 0.527]);
+    }
 }
 
 /// A viaduct section: a thin deck with a centre line on posts of uneven depth along both edges,
@@ -280,54 +261,49 @@ pub(super) fn viaduct(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.81, 0.390],
     ];
     let (lo, hi) = ([0.0, DECK_Y, 0.0], [1.0, DECK_TOP, 1.0]);
-    add_box(m, budget, b, lo, hi, DECK_GREY);
+    let deck = add_box(m, budget, b, lo, hi, DECK_GREY);
+    // Pieces of another colour than the deck stand a hair inside its sides, and the grey stone
+    // a hair behind the dark grey, so no two colours show in one plane.
+    let [iron, stone] = [SEAT / 2.0, SEAT].map(|d| d / b.width());
     for [z, foot] in POSTS {
         for z in [z, 1.0 - z] {
-            for x in [HALF[1], 1.0 - HALF[1]] {
+            for x in [HALF[1] + iron, 1.0 - HALF[1] - iron] {
                 let lo = [x - HALF[1], foot, z - HALF[0]];
                 let hi = [x + HALF[1], DECK_Y, z + HALF[0]];
                 add_box(m, budget, b, lo, hi, STRUT_GREY);
             }
         }
     }
-    let outline = BRACE.map(|[y, z]| {
-        let [_, y, z] = b.point_at([0.0, y, z]);
-        [y, z]
-    });
     for x in [0.008, 0.952] {
-        let from = b.point_at([x, 0.0, 0.0])[0];
-        let to = b.point_at([x + 0.040, 0.0, 0.0])[0];
-        let Ok(profile) = Profile::poly(&outline) else {
-            return;
-        };
-        if let Ok(brace) = Solid::extrude(&profile, Axis::X, from..to, Caps::Both) {
+        if let Some(brace) = Solid::plate(b, Axis::X, &BRACE, [x, x + 0.040]) {
             add(m, budget, brace, STRUT_GREY);
         }
     }
-    let (lo, hi) = ([0.48, DECK_TOP - 0.001, 0.0], [0.52, 1.0, 1.0]);
-    add_box(m, budget, b, lo, hi, swatch::WALL);
+    if deck {
+        paint_lane(m, budget, b, DECK_TOP, [0.48, 0.52]);
+    }
     // Pier caps on the longest posts (foot at the ground), wider than the post and the
     // stone band in `x`, sitting between the brace head and the deck underside.
     for z in [0.15, 0.85] {
-        for [x0, x1] in [[0.0, 0.095], [0.905, 1.0]] {
+        for [x0, x1] in [[stone, 0.095], [0.905, 1.0 - stone]] {
             let (lo, hi) = ([x0, 0.885, z - 0.06], [x1, DECK_Y + 0.005, z + 0.06]);
             add_box(m, budget, b, lo, hi, swatch::GREY);
         }
     }
     // A contrasting stone band under both deck edges, the full length. Each new piece
     // overlaps its neighbour a hair, so no two solids share an edge endpoint pair.
-    for [x0, x1] in [[0.0, 0.045], [0.955, 1.0]] {
+    for [x0, x1] in [[stone, 0.045], [0.955, 1.0 - stone]] {
         let (lo, hi) = ([x0, 0.915, 0.002], [x1, DECK_Y + 0.004, 0.998]);
         add_box(m, budget, b, lo, hi, swatch::GREY);
     }
     // A low parapet along the deck top edges: a rail flush with its top, with short
     // posts standing slightly wider at intervals; both stay inside the box.
-    for [x0, x1] in [[0.0, 0.04], [0.96, 1.0]] {
+    for [x0, x1] in [[iron, 0.04], [0.96, 1.0 - iron]] {
         let (lo, hi) = ([x0, DECK_TOP - 0.004, 0.002], [x1, 1.0, 0.998]);
         add_box(m, budget, b, lo, hi, STRUT_GREY);
     }
     for z in [0.125, 0.375, 0.625, 0.875] {
-        for [x0, x1] in [[0.0, 0.055], [0.945, 1.0]] {
+        for [x0, x1] in [[iron, 0.055], [0.945, 1.0 - iron]] {
             let (lo, hi) = ([x0, DECK_TOP - 0.004, z - 0.02], [x1, 1.0, z + 0.02]);
             add_box(m, budget, b, lo, hi, STRUT_GREY);
         }

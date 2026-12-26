@@ -1,4 +1,4 @@
-//! The bin recipe (#2576): a tan trash can, a red drum and a grey street bin.
+//! The bin recipe (#2576): a tan trash can, a red drum, a grey street bin and a green wheeled skip.
 //!
 //! The can has a domed lid, a swing flap and a crate sign; the drum a dark foot, two ribs and a gear
 //! plate on both `z` sides; the street bin a sloped hood (#2362, #3062).
@@ -6,10 +6,11 @@
 use serde::Deserialize;
 
 use crate::parts::bands;
+use crate::parts::mark::rect;
 use crate::parts::symbol::{Symbol, symbols};
 use crate::prelude::*;
 use crate::recipes::building::MASSES_FLOOR;
-use crate::solid::{SideShading, taper_box};
+use crate::solid::{Round, SideShading, taper_box};
 
 /// The bin recipe.
 #[derive(Clone, Copy, Debug)]
@@ -25,6 +26,8 @@ pub enum Kind {
     Drum,
     /// A grey street bin with a sloped hood and a dark opening facing `+z`.
     HoodedBin,
+    /// A wheeled skip with a sloped two-leaf lid.
+    Dumpster,
 }
 
 /// What a bin row says.
@@ -48,6 +51,7 @@ impl Recipe for Bin {
             Kind::TrashCan => trash_can(p.front.unwrap_or(Side::N), site, m),
             Kind::Drum => drum(site, m),
             Kind::HoodedBin => hooded_bin(site, m),
+            Kind::Dumpster => dumpster(site, m),
         }
     }
 
@@ -56,19 +60,17 @@ impl Recipe for Bin {
     }
 }
 
-/// The corners of a level `sides`-gon whose flat sides stand `r` of the half extents `half`
-/// (`[x, z]`) from the axis at height `y`, a flat side facing `+z`.
-fn ring(sides: usize, half: [f32; 2], y: f32, r: f32) -> Vec<[f32; 3]> {
-    #[expect(clippy::cast_precision_loss, reason = "a few corners")]
-    let step = std::f32::consts::TAU / sides as f32;
-    let reach = r / (step / 2.0).cos();
-    (0..sides)
-        .map(|k| {
-            #[expect(clippy::cast_precision_loss, reason = "a few corners")]
-            let (sin, cos) = (step * (k as f32 + 0.5)).sin_cos();
-            [reach * half[0] * cos, y, reach * half[1] * sin]
-        })
-        .collect()
+/// A level `sides`-gon whose flat sides at share 1 stand the half extents `half` (`[x, z]`)
+/// from the axis, a flat side facing `+z`.
+fn round(sides: usize, half: [f32; 2]) -> Round {
+    let reach = 1.0 / (std::f32::consts::PI / sides as f32).cos();
+    Round {
+        axis: Axis::Y,
+        centre: [0.0; 3],
+        radii: half.map(|h| reach * h),
+        sides,
+        turn: 0.5,
+    }
 }
 
 /// One loft of a round body: its `(y share, radius share)` rings in a box `height` tall of half
@@ -81,12 +83,27 @@ fn turned(
     caps: Caps,
     shading: SideShading,
 ) -> Option<Solid> {
-    let rings: Vec<_> = profile
-        .iter()
-        .map(|&(y, r)| ring(sides, half, y * height, r))
-        .collect();
-    Solid::loft(&rings, caps, shading).ok()
+    let stations: Vec<_> = profile.iter().map(|&(y, r)| [y * height, r]).collect();
+    Solid::revolve(round(sides, half), &stations, caps, shading).ok()
 }
+
+/// `patches` on `base` painted on the face `frame` lies on, as [`bands::paint`] would fill it.
+fn paint_on(
+    m: &mut Model,
+    budget: &mut Budget,
+    frame: &FaceFrame,
+    base: Colour,
+    patches: &[bands::Patch],
+) {
+    for ([s0, t0, s1, t1], ink, _) in bands::runs(base, patches) {
+        if let Some(ink) = ink {
+            m.try_decal(budget, frame, REACH, &rect([s0, s1], [t0, t1]), ink);
+        }
+    }
+}
+
+/// How far a mark's frame may stand from the face it paints, metres.
+const REACH: f32 = 1e-3;
 
 /// A model of the one solid `solid`, or an empty one.
 fn single(solid: Option<Solid>, colour: Colour, look: Look) -> Model {
@@ -160,7 +177,8 @@ fn drum(site: &Site, m: &mut Model) {
         let rings: Vec<Vec<[f32; 3]>> = [0.96, 0.99]
             .into_iter()
             .map(|y| {
-                ring(8, half, y * height, r)
+                round(8, half)
+                    .ring(y * height, r)
                     .into_iter()
                     .map(|p| [p[0] + x * half[0], p[1], p[2] + z * half[1]])
                     .collect()
@@ -170,8 +188,8 @@ fn drum(site: &Site, m: &mut Model) {
         m.try_add(&mut budget, single(bung, swatch::NAVY_GREY, Look::Flat));
     }
     for (face, z, proud) in [
-        (BoxFace::N, [0.88, 0.985], 0.995),
-        (BoxFace::S, [0.015, 0.12], 0.005),
+        (BoxFace::N, [0.88, 0.995], 0.995),
+        (BoxFace::S, [0.005, 0.12], 0.005),
     ] {
         let Ok(plate) = Box3::try_new(
             bounds.point_at([0.26, 0.38, z[0]]),
@@ -189,7 +207,13 @@ fn drum(site: &Site, m: &mut Model) {
             [0.0, 0.0, 1.0, 1.0],
             frame.size(),
         );
-        child.push(bands::paint(&frame, swatch::SAND, &gear));
+        paint_on(
+            &mut child,
+            &mut Budget(u32::MAX),
+            &frame,
+            swatch::SAND,
+            &gear,
+        );
         m.try_add(&mut budget, child);
     }
     // Below the body's triangles, a recognisable box still fills the site at the floor.
@@ -236,7 +260,7 @@ fn trash_can(front: Side, site: &Site, m: &mut Model) {
         Caps::Start,
         SideShading::Faceted,
     );
-    can.try_add(&mut budget, single(body, CAN_BODY, Look::Flat));
+    let walled = can.try_add(&mut budget, single(body, CAN_BODY, Look::Flat));
     let dome = turned(
         8,
         half,
@@ -245,7 +269,7 @@ fn trash_can(front: Side, site: &Site, m: &mut Model) {
         Caps::Neither,
         SideShading::Smooth,
     );
-    can.try_add(&mut budget, single(dome, CAN_DOME, Look::Gouraud));
+    let domed = can.try_add(&mut budget, single(dome, CAN_DOME, Look::Gouraud));
     let rim = turned(
         8,
         half,
@@ -255,11 +279,12 @@ fn trash_can(front: Side, site: &Site, m: &mut Model) {
         SideShading::Faceted,
     );
     can.try_add(&mut budget, single(rim, CAN_RIM, Look::Flat));
-    can.try_add(
-        &mut budget,
-        single(swing_flap(half, height), swatch::BLACK, Look::Flat),
-    );
-    can.try_add(&mut budget, crate_sign(half, height));
+    if domed {
+        swing_flap(half, height, &mut budget, &mut can);
+    }
+    if walled {
+        crate_sign(half, height, &mut budget, &mut can);
+    }
     let bar = Box3::try_new(
         [-0.24 * half[0], 0.765 * height, 0.92 * half[1]],
         [0.24 * half[0], 0.785 * height, half[1]],
@@ -284,32 +309,31 @@ fn trash_can(front: Side, site: &Site, m: &mut Model) {
     m.push(can.yaw_deg(turn));
 }
 
-/// The dark flap on the dome's `+z` facet, a slab 6 mm proud of it.
-fn swing_flap(half: [f32; 2], height: f32) -> Option<Solid> {
+/// The dark flap painted on the dome's `+z` facet.
+fn swing_flap(half: [f32; 2], height: f32, budget: &mut Budget, can: &mut Model) {
     let [(y0, r0), (y1, r1)] = CAN_FLAP;
     // The facet's half width per unit radius, inset 12% each side.
     let reach = (std::f32::consts::PI / 8.0).tan() * half[0] * 0.76;
-    let corner = |t: f32, side: f32| {
+    // The flap's foot and top, as half width, height and depth.
+    let edge = |t: f32| {
         let r = r0 + t * (r1 - r0);
-        [side * reach * r, (y0 + t * (y1 - y0)) * height, r * half[1]]
+        [reach * r, (y0 + t * (y1 - y0)) * height, r * half[1]]
     };
-    let base = [
-        corner(0.15, -1.0),
-        corner(0.15, 1.0),
-        corner(0.85, 1.0),
-        corner(0.85, -1.0),
-    ];
-    let (up, out) = ((r0 - r1) * half[1], (y1 - y0) * height);
-    let norm = up.hypot(out);
-    let lift = |[x, y, z]: [f32; 3]| [x, y + 0.006 * up / norm, z + 0.006 * out / norm];
-    let rings = [base.to_vec(), base.map(lift).to_vec()];
-    Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
+    let ([w0, low, near], [w1, high, far]) = (edge(0.15), edge(0.85));
+    let frame = FaceFrame {
+        o: [-w0, low, near],
+        u: [2.0 * w0, 0.0, 0.0],
+        v: [0.0, high - low, far - near],
+    };
+    let inset = 0.5 - 0.5 * w1 / w0;
+    let ring = [[0.0, 0.0], [1.0, 0.0], [1.0 - inset, 1.0], [inset, 1.0]];
+    can.try_decal(budget, &frame, REACH, &ring, swatch::BLACK);
 }
 
-/// The crate sign on the body's `+z` side, following its taper 2 mm proud.
-fn crate_sign(half: [f32; 2], height: f32) -> Model {
+/// The crate sign painted on the body's `+z` side, following its taper.
+fn crate_sign(half: [f32; 2], height: f32, budget: &mut Budget, can: &mut Model) {
     let [(y0, r0), (y1, r1)] = CAN_WALL;
-    let z = |y: f32| (r0 + (y - y0) / (y1 - y0) * (r1 - r0)) * half[1] + 0.002;
+    let z = |y: f32| (r0 + (y - y0) / (y1 - y0) * (r1 - r0)) * half[1];
     let (lo, hi) = (0.38, 0.605);
     let frame = FaceFrame {
         o: [-0.32 * half[0], lo * height, z(lo)],
@@ -323,7 +347,7 @@ fn crate_sign(half: [f32; 2], height: f32) -> Model {
         [0.0, 0.0, 1.0, 1.0],
         frame.size(),
     );
-    bands::paint(&frame, CAN_SIGN, &mark)
+    paint_on(can, budget, &frame, CAN_SIGN, &mark);
 }
 
 /// A grey street bin: a square body on a dark plinth under a collar and a sloped hood with a
@@ -362,7 +386,7 @@ fn hooded_bin(site: &Site, m: &mut Model) {
         model
     };
 
-    m.try_add(
+    let walled = m.try_add(
         &mut budget,
         block([-0.46, 0.05, -0.46], [0.46, 0.66, 0.46], swatch::GREY),
     );
@@ -384,17 +408,31 @@ fn hooded_bin(site: &Site, m: &mut Model) {
     let mut hood = slice([-0.48, -0.36], &outline(0.02), swatch::CHROME);
     hood.push(slice([-0.36, 0.36], &outline(0.0), swatch::CHROME));
     hood.push(slice([0.36, 0.48], &outline(0.02), swatch::CHROME));
-    m.try_add(&mut budget, hood);
-    let opening = [[0.73, 0.433], [0.87, 0.307], [0.87, 0.337], [0.73, 0.463]];
-    m.try_add(&mut budget, slice([-0.36, 0.36], &opening, swatch::BLACK));
+    if m.try_add(&mut budget, hood) {
+        // The opening, painted up the middle's slope from `y` 0.73 to 0.87.
+        let slope = |y: f32| 0.48 - (y - 0.70) * 0.9;
+        let frame = FaceFrame {
+            o: at(-0.36, 0.73, slope(0.73)),
+            u: [0.72 * size[0], 0.0, 0.0],
+            v: at(0.0, 0.87 - 0.73, slope(0.87) - slope(0.73)),
+        };
+        let whole = rect([0.0, 1.0], [0.0, 1.0]);
+        m.try_decal(&mut budget, &frame, REACH, &whole, swatch::BLACK);
+    }
     m.try_add(
         &mut budget,
         block([-0.5, 0.66, -0.5], [0.5, 0.70, 0.5], swatch::NAVY_GREY),
     );
-    m.try_add(
-        &mut budget,
-        block([-0.24, 0.30, 0.46], [0.24, 0.52, 0.48], swatch::GREEN),
-    );
+    // The green panel, painted on the body's front.
+    if walled {
+        let frame = FaceFrame {
+            o: at(-0.24, 0.30, 0.46),
+            u: [0.48 * size[0], 0.0, 0.0],
+            v: [0.0, 0.22 * size[1], 0.0],
+        };
+        let whole = rect([0.0, 1.0], [0.0, 1.0]);
+        m.try_decal(&mut budget, &frame, REACH, &whole, swatch::GREEN);
+    }
     let mut handles = block([-0.5, 0.54, -0.18], [-0.46, 0.58, 0.18], swatch::NAVY_GREY);
     handles.push(block(
         [0.46, 0.54, -0.18],
@@ -413,10 +451,181 @@ fn hooded_bin(site: &Site, m: &mut Model) {
     }
 }
 
+/// A green wheeled skip: a tapered body on castors under a rim band and a sloped two-leaf lid,
+/// higher at the back (`-z`), with front ribs, side lifting pockets and a rear push bar.
+fn dumpster(site: &Site, m: &mut Model) {
+    let Ok(b) = site.box3() else {
+        return;
+    };
+    let mut budget = site.budget();
+    let height = b.height();
+    let at = |s: [f32; 3]| b.point_at(s);
+    let body_col = swatch::GREEN.darker(0.28);
+    let dark_col = swatch::GREEN.darker(0.48);
+    let rim_col = swatch::GREEN.darker(0.12);
+    // A chamfered rectangle ring at height share `y`, corners cut by share `c`.
+    let ring = |y: f32, x0: f32, x1: f32, z0: f32, z1: f32, c: f32| {
+        [
+            [x0 + c, y, z0],
+            [x1 - c, y, z0],
+            [x1, y, z0 + c],
+            [x1, y, z1 - c],
+            [x1 - c, y, z1],
+            [x0 + c, y, z1],
+            [x0, y, z1 - c],
+            [x0, y, z0 + c],
+        ]
+        .map(at)
+        .to_vec()
+    };
+    // A chamfered-rectangle loft through `rings` of `[y, x0, x1, z0, z1]`.
+    let loft = |rings: &[[f32; 5]], c: f32| {
+        let rings: Vec<_> = rings
+            .iter()
+            .map(|&[y, x0, x1, z0, z1]| ring(y, x0, x1, z0, z1, c))
+            .collect();
+        Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
+    };
+    // An extrusion along `x` between shares `x0` and `x1` of a `[y, z]` share outline.
+    let extrude_x = |x0: f32, x1: f32, outline: &[[f32; 2]]| {
+        let points: Vec<[f32; 2]> = outline
+            .iter()
+            .map(|&[y, z]| {
+                let p = at([0.0, y, z]);
+                [p[1], p[2]]
+            })
+            .collect();
+        let profile = Profile::poly(&points).ok()?;
+        Solid::extrude(
+            &profile,
+            Axis::X,
+            at([x0, 0.0, 0.0])[0]..at([x1, 0.0, 0.0])[0],
+            Caps::Both,
+        )
+        .ok()
+    };
+    // A smooth tube along `x` at `[y, z]` shares, radius `r` metres.
+    let tube_x = |x0: f32, x1: f32, y: f32, z: f32, r: f32, sides: usize| {
+        let c = at([0.0, y, z]);
+        let rings: Vec<Vec<[f32; 3]>> = [x0, x1]
+            .iter()
+            .map(|&x| {
+                (0..sides)
+                    .map(|k| {
+                        let t = std::f32::consts::TAU * k as f32 / sides as f32;
+                        let (s, co) = t.sin_cos();
+                        [at([x, 0.0, 0.0])[0], c[1] + r * s, c[2] + r * co]
+                    })
+                    .collect()
+            })
+            .collect();
+        Solid::loft(&rings, Caps::Both, SideShading::Smooth).ok()
+    };
+    let box_at = |lo: [f32; 3], hi: [f32; 3]| Box3::try_new(at(lo), at(hi)).ok().map(Solid::box_);
+
+    // The tapered body first, so even a small budget fills the box once the rim and one
+    // castor are in: bottom inset, a mid facet break, then the top under the rim.
+    if let Some(body) = loft(
+        &[
+            [0.14, 0.14, 0.86, 0.16, 0.84],
+            [0.47, 0.09, 0.91, 0.11, 0.89],
+            [0.80, 0.04, 0.96, 0.06, 0.94],
+        ],
+        0.07,
+    ) {
+        m.try_add_solid(&mut budget, body, body_col, Look::Flat);
+    }
+    // The rim band round the top, reaching every side of the box.
+    if let Some(rim) = loft(
+        &[[0.76, 0.0, 1.0, 0.0, 1.0], [0.86, 0.0, 1.0, 0.0, 1.0]],
+        0.06,
+    ) {
+        m.try_add_solid(&mut budget, rim, rim_col, Look::Flat);
+    }
+    // The sloped lid leaves, higher at the back, with a dark gap between them.
+    let back_leaf = [[0.84, 0.02], [1.0, 0.02], [0.945, 0.48], [0.84, 0.48]];
+    if let Some(leaf) = extrude_x(0.04, 0.96, &back_leaf) {
+        m.try_add_solid(&mut budget, leaf, body_col, Look::Flat);
+    }
+    let front_leaf = [[0.84, 0.98], [0.885, 0.98], [0.940, 0.52], [0.84, 0.52]];
+    if let Some(leaf) = extrude_x(0.04, 0.96, &front_leaf) {
+        m.try_add_solid(&mut budget, leaf, body_col, Look::Flat);
+    }
+    if let Some(gap) = box_at([0.045, 0.84, 0.475], [0.955, 0.925, 0.525]) {
+        m.try_add_solid(&mut budget, gap, swatch::BLACK, Look::Flat);
+    }
+    // Four castors: a black wheel under a dark fork block that overlaps the body's foot.
+    let wheel_r = 0.075 * height;
+    for cx in [0.15, 0.85] {
+        for cz in [0.16, 0.84] {
+            let c = at([cx, 0.075, cz]);
+            let sides = 8;
+            let rings: Vec<Vec<[f32; 3]>> = [cx - 0.045, cx + 0.045]
+                .iter()
+                .map(|&x| {
+                    (0..sides)
+                        .map(|k| {
+                            let t = std::f32::consts::TAU * k as f32 / sides as f32;
+                            let (s, co) = t.sin_cos();
+                            [
+                                at([x, 0.0, 0.0])[0],
+                                c[1] + wheel_r * s,
+                                c[2] + wheel_r * co,
+                            ]
+                        })
+                        .collect()
+                })
+                .collect();
+            if let Ok(wheel) = Solid::loft(&rings, Caps::Both, SideShading::Smooth) {
+                m.try_add_solid(&mut budget, wheel, swatch::TYRE, Look::Gouraud);
+            }
+            if let Some(fork) = box_at(
+                [cx - 0.062, 0.09, cz - 0.065],
+                [cx + 0.062, 0.19, cz + 0.065],
+            ) {
+                m.try_add_solid(&mut budget, fork, swatch::NAVY_GREY, Look::Flat);
+            }
+        }
+    }
+    // Two vertical ribs on the front, following the body's taper and standing proud of it.
+    let rib = [[0.22, 0.845], [0.74, 0.915], [0.74, 0.960], [0.22, 0.890]];
+    for x in [0.26, 0.65] {
+        if let Some(rib) = extrude_x(x, x + 0.09, &rib) {
+            m.try_add_solid(&mut budget, rib, dark_col, Look::Flat);
+        }
+    }
+    // Lifting pockets on both sides: a dark slot over a protruding lip bar.
+    for side in [0.0f32, 1.0] {
+        let (inner, outer, lip): (f32, f32, f32) = if side < 0.5 {
+            (0.13, 0.085, 0.075)
+        } else {
+            (0.87, 0.915, 0.925)
+        };
+        let (lo, hi) = (inner.min(outer), inner.max(outer));
+        if let Some(slot) = box_at([lo, 0.435, 0.28], [hi, 0.495, 0.72]) {
+            m.try_add_solid(&mut budget, slot, swatch::BLACK, Look::Flat);
+        }
+        let (lo, hi) = (inner.min(lip), inner.max(lip));
+        if let Some(lip) = box_at([lo, 0.37, 0.24], [hi, 0.435, 0.76]) {
+            m.try_add_solid(&mut budget, lip, dark_col, Look::Flat);
+        }
+    }
+    // The push bar across the back, on arms running into the body's back face.
+    if let Some(bar) = tube_x(0.16, 0.84, 0.70, 0.055, 0.017, 10) {
+        m.try_add_solid(&mut budget, bar, dark_col, Look::Gouraud);
+    }
+    for x in [0.17, 0.80] {
+        if let Some(arm) = box_at([x, 0.665, 0.04], [x + 0.035, 0.735, 0.14]) {
+            m.try_add_solid(&mut budget, arm, dark_col, Look::Flat);
+        }
+    }
+    fallback(b, &mut budget, body_col, m);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::world::OpenModelMesh;
 
     #[test]
@@ -472,7 +681,7 @@ mod tests {
     fn the_drum_stands_on_a_dark_foot() {
         let size = [2.0, 2.0, 2.0];
         let mesh = drum_mesh(size);
-        let foot = painted(&mesh, swatch::NAVY_GREY);
+        let foot = corners_in(&mesh, swatch::NAVY_GREY);
         let low = foot
             .iter()
             .filter(|p| p[1] <= 0.285 * size[1] + 1e-4)
@@ -485,7 +694,7 @@ mod tests {
         assert!(bungs > 0, "the lid has bungs");
         assert_eq!(low + bungs, foot.len(), "nothing dark between foot and lid");
         assert!(
-            painted(&mesh, swatch::RED)
+            corners_in(&mesh, swatch::RED)
                 .iter()
                 .all(|p| p[1] >= 0.285 * size[1] - 1e-4)
         );
@@ -523,19 +732,10 @@ mod tests {
             &mut m,
         );
         let mesh = m.finish_with(size, Bin::FIT);
-        let corners = |colour: Colour| -> Vec<[f32; 3]> {
-            mesh.triangles
-                .iter()
-                .zip(&mesh.corner_colours)
-                .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-                .filter(|(_, c)| **c == colour.0)
-                .map(|(p, _)| *p)
-                .collect()
-        };
-        let opening = corners(swatch::BLACK);
+        let opening = corners_in(&mesh, swatch::BLACK);
         assert!(!opening.is_empty());
         assert!(opening.iter().all(|p| p[2] > 0.0 && p[1] > 0.7 * size[1]));
-        let hood = corners(swatch::CHROME);
+        let hood = corners_in(&mesh, swatch::CHROME);
         let front_top = hood
             .iter()
             .filter(|p| p[2] > 0.37 * size[2])
@@ -555,20 +755,10 @@ mod tests {
         m.finish_with(size, FitMode::Exact)
     }
 
-    fn painted(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-            .filter(|(_, c)| **c == colour.0)
-            .map(|(p, _)| *p)
-            .collect()
-    }
-
     #[test]
     fn the_drum_has_two_ribs() {
         let size = [2.0, 2.0, 2.0];
-        let red = painted(&mesh(Kind::Drum, None, size), swatch::RED);
+        let red = corners_in(&mesh(Kind::Drum, None, size), swatch::RED);
         for rib in [0.31, 0.69] {
             assert!(
                 red.iter()
@@ -580,7 +770,7 @@ mod tests {
 
     #[test]
     fn the_drum_shows_its_gear_front_and_back() {
-        let sand = painted(&mesh(Kind::Drum, None, [2.0, 2.0, 2.0]), swatch::SAND);
+        let sand = corners_in(&mesh(Kind::Drum, None, [2.0, 2.0, 2.0]), swatch::SAND);
         assert!(sand.iter().any(|p| p[2] > 0.98), "{sand:?}");
         assert!(sand.iter().any(|p| p[2] < -0.98), "{sand:?}");
     }
@@ -594,7 +784,7 @@ mod tests {
             (Side::S, 2, -1.0),
             (Side::W, 0, -1.0),
         ] {
-            let flap = painted(&mesh(Kind::TrashCan, Some(front), size), swatch::BLACK);
+            let flap = corners_in(&mesh(Kind::TrashCan, Some(front), size), swatch::BLACK);
             assert!(!flap.is_empty());
             assert!(
                 flap.iter()
@@ -605,9 +795,78 @@ mod tests {
     }
 
     #[test]
+    fn dumpster_fills_its_box_within_its_budget() {
+        let cases = [recipe_case("dumpster", r#"{ kind = "dumpster" }"#)];
+        check_recipe::<Bin>(
+            &cases,
+            &[(42, 0)],
+            CheckOpts {
+                fit: Bin::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn the_dumpster_drops_nothing_at_its_budget() {
+        let row = r#"{ kind = "dumpster" }"#;
+        let size = [0.84, 0.66, 0.66];
+        let at_budget = row_mesh::<Bin>(row, size, 0, 420);
+        let at_full = row_mesh::<Bin>(row, size, 0, 100_000);
+        assert_eq!(
+            at_budget.triangles.len(),
+            at_full.triangles.len(),
+            "nothing may be dropped at the row's budget of 420"
+        );
+        assert!(at_budget.triangles.len() <= 420);
+    }
+
+    #[test]
+    fn the_dumpster_lid_rises_to_the_back_over_castors_and_front_ribs() {
+        let size = [0.84, 0.66, 0.66];
+        let mesh = row_mesh::<Bin>(r#"{ kind = "dumpster" }"#, size, 0, 420);
+        let body = corners_in(&mesh, swatch::GREEN.darker(0.28));
+        let back_top = body
+            .iter()
+            .filter(|p| p[2] < -0.25)
+            .map(|p| p[1])
+            .fold(0.0f32, f32::max);
+        let front_top = body
+            .iter()
+            .filter(|p| p[2] > 0.25)
+            .map(|p| p[1])
+            .fold(0.0f32, f32::max);
+        assert!(
+            back_top > 0.64,
+            "the lid reaches the top at the back: {back_top}"
+        );
+        assert!(
+            front_top < 0.60,
+            "the lid slopes down to the front: {front_top}"
+        );
+        let tyres = corners_in(&mesh, swatch::TYRE);
+        assert!(
+            tyres.iter().any(|p| p[1] < 0.01),
+            "a castor touches the floor"
+        );
+        let dark = corners_in(&mesh, swatch::GREEN.darker(0.48));
+        assert!(
+            dark.iter()
+                .any(|p| p[2] > 0.27 && p[1] > 0.15 && p[1] < 0.5),
+            "a front rib stands on +z"
+        );
+        assert!(
+            dark.iter()
+                .any(|p| p[2] < -0.27 && p[1] > 0.4 && p[1] < 0.5),
+            "the push bar stands at the back"
+        );
+    }
+
+    #[test]
     fn the_trash_can_lid_is_domed() {
         let size = [2.0, 2.0, 2.0];
-        let dome = painted(&mesh(Kind::TrashCan, None, size), CAN_DOME);
+        let dome = corners_in(&mesh(Kind::TrashCan, None, size), CAN_DOME);
         let width = |y: f32| {
             dome.iter()
                 .filter(|p| (p[1] - y * size[1]).abs() < 1e-4)
@@ -615,5 +874,26 @@ mod tests {
                 .fold(0.0f32, f32::max)
         };
         assert!(width(0.75) > width(0.90) && width(0.90) > width(0.97));
+    }
+
+    /// Each painted mark a row shows is there at its own budget.
+    #[test]
+    fn the_rows_lose_no_mark_to_their_budgets() {
+        for (row, size, budget) in [
+            (r#"{ kind = "drum" }"#, [0.24, 0.48, 0.24], 2000),
+            (r#"{ kind = "hooded_bin" }"#, [0.32, 0.56, 0.32], 330),
+            (
+                r#"{ kind = "trash_can", front = "n" }"#,
+                [0.28, 0.4, 0.28],
+                500,
+            ),
+        ] {
+            let drawn = |budget| row_mesh::<Bin>(row, size, 0, budget).triangles.len();
+            assert_eq!(
+                drawn(budget),
+                drawn(100_000),
+                "{row} in {size:?} at {budget}"
+            );
+        }
     }
 }

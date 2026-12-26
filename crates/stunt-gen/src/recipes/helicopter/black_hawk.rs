@@ -1,9 +1,9 @@
 //! The Black Hawk: one fuselage-and-boom loft, a four-blade rotor, a swept fin carrying the tail
-//! rotor, wheels, then the engines and glazing detail.
+//! rotor, wheels, then the engines and glazing detail; the glass is paint.
 //!
 //! Both rotors turn on the propeller word.
 
-use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, SECTION, TIP, block, hull, lofted};
+use super::parts::{self, BLADE, CROSS, GLASS, OVAL, Rotor, SECTION, TIP, glazed, hull, lofted};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -12,25 +12,32 @@ const BODY: Colour = Colour::hex(0x44_4b_53);
 /// The engine nacelles' darker grey.
 const NACELLE: Colour = Colour::hex(0x34_39_40);
 
+/// The fuselage-and-boom stations, `[z, bottom, top, half width]` in box shares.
+const FUSELAGE: [[f32; 4]; 10] = [
+    [0.045, 0.40, 0.50, 0.008],
+    [0.12, 0.38, 0.50, 0.012],
+    [0.35, 0.31, 0.52, 0.022],
+    [0.46, 0.20, 0.58, 0.058],
+    [0.54, 0.15, 0.63, 0.088],
+    [0.68, 0.15, 0.64, 0.090],
+    // Where the windscreen starts, in line with its neighbours.
+    [0.735, 0.157, 0.599, 0.0845],
+    [0.76, 0.16, 0.58, 0.082],
+    [0.83, 0.19, 0.45, 0.055],
+    [0.86, 0.23, 0.36, 0.026],
+];
+
 /// Builds the Black Hawk into `m`, in budget order.
 pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let fuselage = hull(
-        b,
-        &SECTION,
-        0.5,
-        &[
-            [0.045, 0.40, 0.50, 0.008],
-            [0.12, 0.38, 0.50, 0.012],
-            [0.35, 0.31, 0.52, 0.022],
-            [0.46, 0.20, 0.58, 0.058],
-            [0.54, 0.15, 0.63, 0.088],
-            [0.68, 0.15, 0.64, 0.090],
-            [0.76, 0.16, 0.58, 0.082],
-            [0.83, 0.19, 0.45, 0.055],
-            [0.86, 0.23, 0.36, 0.026],
-        ],
-    );
-    m.try_add_solid(budget, fuselage, BODY, Look::Gouraud);
+    let fuselage = hull(b, &SECTION, 0.5, &FUSELAGE);
+    // The canopy is paint, above the section's shoulder from the windscreen forward.
+    let colours = glazed(&fuselage, SECTION.len(), 6..9, 2..7, BODY);
+    let mut airframe = Model::new();
+    airframe.add_painted(fuselage, colours, Look::Gouraud);
+    let painted = m.try_add(budget, airframe);
+    if painted {
+        parts::nose_glass(b, budget, m, &SECTION, FUSELAGE[9], 0.55);
+    }
 
     // The front blade tip and the side tips meet the box, unless a short box caps the reach.
     let radius = (b.width() / 2.0).min(0.35 * b.length());
@@ -48,20 +55,6 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     parts::main_rotor(b, budget, m, rotor);
     parts::mast(b, budget, m, rotor, 0.6, 0.14);
     tail(b, budget, m);
-
-    let glass = hull(
-        b,
-        &OVAL,
-        0.5,
-        &[
-            [0.735, 0.40, 0.595, 0.076],
-            [0.775, 0.38, 0.575, 0.072],
-            [0.820, 0.35, 0.495, 0.066],
-            [0.850, 0.32, 0.405, 0.040],
-        ],
-    );
-    // Smooth, so the canopy shows a streak and not hard triangles.
-    m.try_add_solid(budget, glass, GLASS, Look::Smooth);
 
     for x in [0.35f32, 0.65] {
         let root = [0.5 + (x - 0.5) * 0.5, 0.24, 0.71];
@@ -90,7 +83,7 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
 
     engines(b, budget, m);
-    details(b, budget, m);
+    details(b, budget, m, painted);
     m.ground(GroundKind::Plain, |c| c == GLASS.0)
         .sheen(Sheen::Glass, |c| c == GLASS.0);
 }
@@ -114,27 +107,24 @@ fn tail(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add_solid(budget, fin, BODY, Look::Flat);
 
     let mut rotor = Model::new();
-    rotor.add(
-        block(b, [0.468, 0.26, 0.072], [0.478, 1.0, 0.086]),
-        BLADE,
-        Look::Flat,
-    );
-    rotor.add(
-        block(b, [0.469, 0.61, 0.0], [0.477, 0.65, 0.158]),
-        BLADE,
-        Look::Flat,
-    );
+    // Each blade is three lengths, so its red tips do not lie over the black.
+    for (lo, hi, colour) in [
+        ([0.468, 0.305, 0.072], [0.478, 0.955, 0.086], BLADE),
+        ([0.466, 0.955, 0.070], [0.480, 1.0, 0.088], TIP),
+        ([0.466, 0.260, 0.070], [0.480, 0.305, 0.088], TIP),
+        ([0.469, 0.61, 0.013], [0.477, 0.65, 0.145], BLADE),
+        ([0.467, 0.607, 0.0], [0.479, 0.653, 0.013], TIP),
+        ([0.467, 0.607, 0.145], [0.479, 0.653, 0.158], TIP),
+    ] {
+        rotor.add(
+            b.part(lo, hi).map_or_else(Solid::default, Solid::box_),
+            colour,
+            Look::Flat,
+        );
+    }
     let hub = b.point_at([0.49, 0.63, 0.079]);
     let out = b.point_at([0.462, 0.63, 0.079]);
     rotor.add(rod(hub, out, 0.12, 6), BLADE, Look::Flat);
-    for (lo, hi) in [
-        ([0.466, 0.955, 0.070], [0.480, 0.998, 0.088]),
-        ([0.466, 0.262, 0.070], [0.480, 0.305, 0.088]),
-        ([0.467, 0.607, 0.001], [0.479, 0.653, 0.013]),
-        ([0.467, 0.607, 0.145], [0.479, 0.653, 0.157]),
-    ] {
-        rotor.add(block(b, lo, hi), TIP, Look::Flat);
-    }
     parts::spinner(m, budget, hub, [1.0, 0.0, 0.0], rotor);
 }
 
@@ -167,9 +157,9 @@ fn engines(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add_solid(budget, fairing, BODY, Look::Gouraud);
 }
 
-/// Adds the cabin windows, windscreen post and exhausts.
-fn details(b: Box3, budget: &mut Budget, m: &mut Model) {
-    for x in [[0.406f32, 0.414], [0.586, 0.594]] {
+/// Paints the cabin windows on a `painted` fuselage, then adds the windscreen post and exhausts.
+fn details(b: Box3, budget: &mut Budget, m: &mut Model, painted: bool) {
+    for side in [-1.0f32, 1.0].into_iter().filter(|_| painted) {
         for z in [0.565f32, 0.645] {
             let outline = [
                 [0.31, z + 0.008],
@@ -180,25 +170,15 @@ fn details(b: Box3, budget: &mut Budget, m: &mut Model) {
                 [0.395, z + 0.058],
                 [0.325, z + 0.058],
                 [0.31, z + 0.050],
-            ]
-            .map(|[y, z]| {
-                let p = b.point_at([0.0, y, z]);
-                [p[1], p[2]]
-            });
-            let span = b.point_at([x[0], 0.0, 0.0])[0]..b.point_at([x[1], 0.0, 0.0])[0];
-            let window = Profile::poly(&outline)
-                .ok()
-                .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok());
-            if let Some(window) = window {
-                m.try_add_solid(budget, window, GLASS, Look::Flat);
-            }
+            ];
+            parts::window(b, budget, m, &FUSELAGE, side, &outline);
         }
     }
     let post = [
-        [0.597f32, 0.737],
-        [0.580, 0.775],
-        [0.500, 0.820],
-        [0.412, 0.851],
+        [0.599f32, 0.735],
+        [0.580, 0.760],
+        [0.450, 0.830],
+        [0.360, 0.860],
     ];
     let mut screen = Model::new();
     // Each segment is a little thinner than the last, so the joints share no edge.

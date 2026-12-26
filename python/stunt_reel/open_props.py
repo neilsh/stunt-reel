@@ -3,7 +3,7 @@
 Each ``<group>.toml`` file opens with ``group = "<group>"`` and holds its ``[[prop]]`` rows in
 ascending id order.
 ``group_of`` is the rule for where an id lives; ``tests/test_open_props.py`` holds every
-committed row to it.
+committed row to it, bar those with a recipe row and no ``generator``.
 """
 
 import csv
@@ -41,7 +41,7 @@ GROUPS: dict[str, str] = {
     "hills": "hills and rock mounds",
     "markers": "flags, signs, pylons, totems, fingers, targets and the other MARKERS catalog shapes",
     "nature": "trees and bushes",
-    "planes": "fixed-wing planes, the rows planes.toml dresses",
+    "planes": "fixed-wing planes, drawn by the stunt-gen plane recipe",
     "structures": "bridges, ramps, fences, walls, tunnels, towers, masts, docks, signs and stands",
     "vehicles-air": "helicopters, balloons and the paraglider",
     "vehicles-military": "tanks, missiles, guns and the rest of the MILITARY catalog",
@@ -64,114 +64,44 @@ STRUCTURE_CATEGORIES = frozenset(
         "stadium and stand",
     }
 )
-ROAD_GROUND = (
-    "flat:road",
-    "flat:highway",
-    "flat:runways",
-    "flat:air",
-    "flat:plan:grey",
-    "flat:plan:apron",
-    "flat:plan:tar",
-    "flat:plan:concrete",
-    "flat:curve",
-    "flat:fill:grey",
-    "flat:triangle:grey",
-    "flat:link",
-    "flat:apron",
-    "flat:spur",
-    "flat:tile:grey",
-    "flat:tile:none:grey",
-    "flat:tile:none:moss",
-)
-WATER_GROUND = (
-    "flat:coast",
-    "flat:lake",
-    "flat:fill:water",
-    "flat:cut:water",
-    "flat:tile:water",
-    "flat:tile:field:water",
-    "flat:tile:none:water",
-)
-AIR_KINDS = frozenset({"helicopter", "balloon", "paraglider"})
-#: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
-ACTOR_SPLIT_KINDS = frozenset(
-    {
-        "building",
-        "dock",
-        "flat",
-        "ramp",
-        "rock",
-        "scenery",
-        "billboard",
-        "boat",
-        "bridge",
-        "fence",
-        "flag",
-        "plate",
-        "plate:outline",
-        "post",
-        "prop",
-        "pylon",
-        "tower",
-        "tree",
-        "wall",
-        "wires",
-    }
-)
-
-
-def _kind(generator: str) -> str:
-    """The generator's kind: ``tree`` for ``tree:round``."""
-    return generator.split(":", maxsplit=1)[0]
 
 
 def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
-    """The group file ``row`` belongs in, given its ``shapes.csv`` row, when it has one."""
+    """The group file ``row`` belongs in, given its ``shapes.csv`` row, when it has one.
+
+    The result does not bind a row with a recipe row and no ``generator``: it stays where it is.
+    """
     generator = row.get("generator") or ""
     cls = row.get("class", "other")
     category = (shape or {}).get("category", "")
     res = (shape or {}).get("res", "")
-    if "plane" in row:
-        return "planes"
-    if category == "flat piece":
-        if generator.startswith(WATER_GROUND):
-            return "ground-water"
-        return "ground-roads" if generator.startswith(ROAD_GROUND) else "ground-fill"
-    if category == "hill":
-        return "structures" if generator.startswith("tunnel") else "hills"
-    if category == "tree":
-        return "nature"
-    if generator.startswith("crater"):
-        return "hills"
-    if category == "town block" or (category == "building" and generator.startswith("lot:")):
-        return "buildings-lots"
-    if category == "building":
-        return "buildings"
+    by_category = {
+        "flat piece": "ground-fill",
+        "hill": "hills",
+        "tree": "nature",
+        "town block": "buildings-lots",
+        "building": "buildings",
+    }
+    if category in by_category:
+        return by_category[category]
     if category in STRUCTURE_CATEGORIES:
         return "structures"
-    kind = _kind(generator)
     if cls == "boat":
         return "vehicles-water"
-    if kind in AIR_KINDS or cls == "plane":
+    if cls == "plane":
         return "vehicles-air"
     if res == "MILITARY":
         return "vehicles-military"
     if res == "MARKERS":
         return "markers"
-    if kind == "hill":
-        return "hills"
-    if kind in {"tunnel", "stadium"}:
-        return "structures"
     if cls == "train":
         return "vehicles-rail"
     if cls == "car":
         return "vehicles-road"
     if cls == "building":
         return "buildings"
-    if kind == "letter":
+    if generator.startswith("letter:"):
         return "actors-letters"
-    if kind in ACTOR_SPLIT_KINDS:
-        return f"actors-{kind}"
     return "actors"
 
 

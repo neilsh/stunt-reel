@@ -1,9 +1,9 @@
 //! The movie cameras: a chamfered body under a double-hump magazine, a lens front, reel lids, a
 //! side viewfinder, a base mount, then a carry handle, crank and knobs. No tripod.
 
-use super::{block_of, lofted};
+use super::lofted;
 use crate::prelude::*;
-use crate::solid::rod;
+use crate::solid::{Round, rod};
 
 /// The lens glass.
 pub(super) const LENS: Colour = swatch::BLUE;
@@ -29,18 +29,14 @@ pub(super) enum Front {
 
 /// A ring of `sides` about the box share `at`, `r` metres round, square to `axis`.
 fn ring(b: Box3, axis: Axis, at: [f32; 3], r: f32, sides: usize) -> Vec<[f32; 3]> {
-    let c = b.point_at(at);
-    (0..sides)
-        .map(|i| {
-            let (sin, cos) = (std::f32::consts::TAU * i as f32 / sides as f32).sin_cos();
-            let (u, v) = (cos * r, sin * r);
-            match axis {
-                Axis::X => [c[0], c[1] + v, c[2] + u],
-                Axis::Y => [c[0] + u, c[1], c[2] + v],
-                Axis::Z => [c[0] + u, c[1] + v, c[2]],
-            }
-        })
-        .collect()
+    Round {
+        axis,
+        centre: b.point_at(at),
+        radii: [r; 2],
+        sides,
+        turn: 0.0,
+    }
+    .ring(0.0, 1.0)
 }
 
 /// Builds a camera with `front` into `m`, in budget order.
@@ -89,32 +85,24 @@ fn body(b: Box3, budget: &mut Budget, m: &mut Model) {
 /// Adds the magazine's two rounded humps.
 fn magazine(b: Box3, budget: &mut Budget, m: &mut Model) {
     let outline = [
-        [0.170, 0.520],
-        [0.130, 0.680],
-        [0.145, 0.840],
-        [0.210, 0.950],
-        [0.310, 1.000],
-        [0.405, 0.950],
-        [0.465, 0.850],
-        [0.495, 0.850],
-        [0.555, 0.950],
-        [0.650, 1.000],
-        [0.750, 0.950],
-        [0.815, 0.840],
-        [0.830, 0.680],
-        [0.790, 0.520],
-        [0.630, 0.500],
-        [0.330, 0.500],
-    ]
-    .map(|[z, y]| {
-        let p = b.point_at([0.0, y, z]);
-        [p[1], p[2]]
-    });
-    let span = b.point_at([0.33, 0.0, 0.0])[0]..b.point_at([0.67, 0.0, 0.0])[0];
-    if let Some(solid) = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::X, span, Caps::Both).ok())
-    {
+        [0.520, 0.170],
+        [0.680, 0.130],
+        [0.840, 0.145],
+        [0.950, 0.210],
+        [1.000, 0.310],
+        [0.950, 0.405],
+        [0.850, 0.465],
+        [0.850, 0.495],
+        [0.950, 0.555],
+        [1.000, 0.650],
+        [0.950, 0.750],
+        [0.840, 0.815],
+        [0.680, 0.830],
+        [0.520, 0.790],
+        [0.500, 0.630],
+        [0.500, 0.330],
+    ];
+    if let Some(solid) = Solid::plate(b, Axis::X, &outline, [0.33, 0.67]) {
         m.try_add_solid(budget, solid, MAGAZINE, Look::Flat);
     }
 }
@@ -147,7 +135,11 @@ fn hood(b: Box3, budget: &mut Budget, m: &mut Model) {
         ([0.170, 0.140, 0.950], [0.222, 0.460, 0.992]),
         ([0.778, 0.140, 0.950], [0.830, 0.460, 0.992]),
     ] {
-        lips.add(block_of(b, lo, hi), DARK, Look::Flat);
+        lips.add(
+            b.part(lo, hi).map_or_else(Solid::default, Solid::box_),
+            DARK,
+            Look::Flat,
+        );
     }
     m.try_add(budget, lips);
 }
@@ -184,16 +176,8 @@ fn twin(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.69, 0.700],
         [0.31, 0.700],
         [0.21, 0.630],
-    ]
-    .map(|[x, y]| {
-        let p = b.point_at([x, y, 0.0]);
-        [p[0], p[1]]
-    });
-    let span = b.point_at([0.0, 0.0, 0.795])[2]..b.point_at([0.0, 0.0, 0.845])[2];
-    if let Some(plate) = Profile::poly(&outline)
-        .ok()
-        .and_then(|p| Solid::extrude(&p, Axis::Z, span, Caps::Both).ok())
-    {
+    ];
+    if let Some(plate) = Solid::plate(b, Axis::Z, &outline, [0.795, 0.845]) {
         m.try_add_solid(budget, plate, DARK, Look::Flat);
     }
 }
@@ -240,7 +224,9 @@ fn viewfinder(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// Adds the base plate and the round mount under it.
 fn mount(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let plate = block_of(b, [0.230, 0.030, 0.220], [0.770, 0.105, 0.700]);
+    let plate = b
+        .part([0.230, 0.030, 0.220], [0.770, 0.105, 0.700])
+        .map_or_else(Solid::default, Solid::box_);
     m.try_add_solid(budget, plate, FITTING, Look::Flat);
     let r = 0.30 * b.width().min(b.length());
     let foot = lofted(&[
@@ -255,7 +241,8 @@ fn fittings(b: Box3, budget: &mut Budget, m: &mut Model) {
     let h = b.height().min(2.0 * b.width());
     m.try_add_solid(
         budget,
-        block_of(b, [0.475, 0.968, 0.305], [0.525, 0.999, 0.655]),
+        b.part([0.475, 0.968, 0.305], [0.525, 0.999, 0.655])
+            .map_or_else(Solid::default, Solid::box_),
         DARK,
         Look::Flat,
     );

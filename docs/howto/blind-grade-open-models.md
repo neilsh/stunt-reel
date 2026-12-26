@@ -5,7 +5,7 @@ The final round is always graded by a fresh Opus, and earlier rounds may be grad
 The maker judging its own labelled sheet passed rows that the #2272 audit later graded wrong, and Sonnet graded by the label and failed that audit's calibration; the [`sheet-grader`](../../.claude/agents/sheet-grader.md) agent carries the audit's rubric, and its sheets label each row only by number.
 The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose body has no `## Blind grades` section, but never grades sheets itself: it has read the diff, so it knows which generator drew each row.
 
-A new family's three-row sample ([§ Three sample rows first](../open-models/README.md#three-sample-rows-first)) takes one cheaper grade before Neil sees it ([below](#grade-a-new-familys-sample)); the final Opus round comes after his go, over every id the PR draws.
+A new family's three-row sample ([§ Three sample rows first](../open-models/README.md#three-sample-rows-first)) takes one cheaper grade and then an Opus critique before Neil sees it ([below](#grade-a-new-familys-sample)); the final Opus round comes after his go, over every id the PR draws.
 
 ## Steps
 
@@ -16,6 +16,7 @@ A new family's three-row sample ([§ Three sample rows first](../open-models/REA
    ```
 
    It writes `build/scratch/blind/blind-01.png`, `blind-02.png`, ... (10 rows each, `--rows` to change) and `key.csv`, shuffling the rows across sheets with a seed it records in the key's first line ([`blind_sheet.py`](../../python/scripts/blind_sheet.py)).
+   Each row shows the game's shape on the left and ours on the right, under column headings.
    Each row is labelled only `row NN`, and the id captions `shape-views` draws under each view are cropped off; the key maps rows back to ids, models and sources.
    It also writes a copy of each sheet under `labelled/`, every row labelled with its number and prop id, for people to read and annotate; never give a grader those.
    It needs `SUPERSET.ALL` (`mise run film:archive -- superset`), as [`mise run prop-sheet`](render-quick-stills.md#open-model-comparison-for-a-pr) does.
@@ -74,10 +75,12 @@ A new family's three-row sample ([§ Three sample rows first](../open-models/REA
 
 ## Grade a new family's sample
 
-1. Run steps 1 to 3 on the three sample ids, with Haiku at `xhigh` or dsh as the grader; Opus is allowed but not needed.
+1. Run steps 1 to 3 on the three sample ids, with Haiku at `xhigh` or dsh as the grader; an Opus grader is allowed but not needed.
 2. Redraw a row graded `too-close`, `wrong-kind` or `wrong-look` and grade it once more, or keep it and say why.
    Both cheaper graders flag rows that Opus passes, so a flag is a reason to look, not a verdict.
-3. Put the grades on the go card beside the pictures, and in the draft PR's `## Blind grades` section:
+3. Then have a fresh Opus subagent critique the sample's pictures, and fix what it finds or say on the go card why not; grade a row redrawn for it once more ([§ Three sample rows first](../open-models/README.md#three-sample-rows-first)).
+   This critique is not a blind grade, and it follows the cheaper grade whichever grader gave it.
+4. Put the grades on the go card beside the pictures, and in the draft PR's `## Blind grades` section:
 
    ```markdown
    Sample round at 0123abc, 3 ids, grader `sheet-grader (Haiku xhigh, non-final)`:

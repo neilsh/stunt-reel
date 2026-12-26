@@ -114,3 +114,13 @@ function isStoredSetting(value: unknown): value is PackSetting {
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((name) => typeof name === "string");
 }
+
+/** Which of a rebuilt pack row's `controls` takes the focus `label` had: the same one, else
+ *  another button, else any that is enabled. A button first, since a key on the box drops the pack. */
+export function refocus<T extends { label: string | null; disabled: boolean; button: boolean }>(
+  label: string | null,
+  controls: readonly T[],
+): T | undefined {
+  const enabled = controls.filter((control) => !control.disabled);
+  return enabled.find((control) => control.label === label) ?? enabled.find((control) => control.button) ?? enabled[0];
+}

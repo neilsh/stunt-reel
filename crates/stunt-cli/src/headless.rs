@@ -12,7 +12,7 @@ use stunt_core::flm::CAMERA_FORWARD;
 use stunt_core::scene::{FilmScene, RotorArm, SceneFrame, ViewCamera};
 use stunt_parity::{AdapterClass, FilmId, Geometry, RenderAdapter};
 use stunt_render::{
-    FfmpegVideoWriter, Look, Offscreen, PageSink, RenderedPage, Renderer, SinkError,
+    FfmpegVideoWriter, Look, Offscreen, PageSink, RenderError, RenderedPage, Renderer, SinkError,
 };
 
 use crate::config::CliConfig;
@@ -21,7 +21,7 @@ use crate::memory_report::MemoryReport;
 use crate::page_slot::PageSlot;
 use stunt_scene::clock::capture_tick;
 
-use crate::playback::{Playback, SampleKey, shard_samples};
+use crate::playback::{Playback, SampleKey, dropped_ticks_warning, shard_samples};
 use crate::scene::SceneTimes;
 use crate::timing_report::TimingReport;
 use crate::video_sound::SoundTrack;
@@ -194,6 +194,15 @@ fn write_landed_pages(
     Ok(())
 }
 
+/// Why the offscreen renderer did not open, naming the flags that can mend it.
+fn open_error(error: &RenderError) -> String {
+    let hint = match error {
+        RenderError::PageTooLarge { .. } => "; lower --width or --height",
+        _ => "",
+    };
+    format!("Headless renderer failed: {error}{hint}")
+}
+
 /// Executes headless rendering without window creation; a render store records `film`, the
 /// identity of the bytes `scene` was built from. The renderer takes `scene`'s world mesh
 /// ([`FilmScene::take_world_mesh`]). `scene_times` is how long `scene` took to
@@ -265,7 +274,7 @@ pub(crate) fn run_headless(
             }),
             options,
         )
-        .map_err(|e| format!("Headless renderer failed: {e}"))?;
+        .map_err(|e| open_error(&e))?;
         timing.renderer_opened(open_started.elapsed(), renderer.upload_times());
         memory.stage("renderer opened");
         if let Some(detail) = &mut detail {
@@ -297,6 +306,12 @@ pub(crate) fn run_headless(
         return Ok(());
     }
 
+    // Every worker sees the same list, so one says it.
+    if config.shard.unwrap_or(0) == 0
+        && let Some(warning) = dropped_ticks_warning(config, scene)
+    {
+        eprintln!("[stuntreel warning] {warning}");
+    }
     let samples = match config.shard {
         Some(shard) => shard_samples(playback.samples(), shard, config.workers),
         None => playback.samples(),
@@ -327,7 +342,7 @@ pub(crate) fn run_headless(
     let slot = PageSlot::default();
     let open_started = Instant::now();
     let mut renderer = Renderer::offscreen(scene, offscreen, Box::new(slot.clone()), options)
-        .map_err(|e| format!("Headless renderer failed: {e}"))?;
+        .map_err(|e| open_error(&e))?;
     timing.renderer_opened(open_started.elapsed(), renderer.upload_times());
     memory.stage("renderer opened");
     println!(
@@ -424,6 +439,17 @@ mod tests {
     use stunt_render::PageSize;
 
     use stunt_score::parity_artifacts::read_render_record;
+
+    #[test]
+    fn an_oversized_page_error_names_the_flags() {
+        let error = open_error(&RenderError::PageTooLarge {
+            width: 100_000,
+            height: 240,
+            limit: 16_384,
+        });
+        assert!(error.contains("100000x240"), "{error}");
+        assert!(error.ends_with("lower --width or --height"), "{error}");
+    }
 
     #[test]
     fn evenly_spaced_samples_are_named_by_their_index() {

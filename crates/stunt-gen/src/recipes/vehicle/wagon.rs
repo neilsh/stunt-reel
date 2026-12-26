@@ -4,8 +4,12 @@ use super::{
     Cx, Feature, box_piece, gouraud_loft, night_box_piece, rod_piece, round_piece, stack_piece,
     tapered_piece,
 };
-use crate::parts::body::{Section, body, cab};
-use crate::parts::wheel::{Wheel, axle};
+use crate::parts::body::cab;
+use stunt_core::sod::ROLL_OPERAND;
+
+use crate::model::Joint;
+use crate::parts::paint::Paint;
+use crate::parts::wheel::Wheel;
 use crate::prelude::*;
 use crate::solid::{Caps, Solid, facing, rod};
 
@@ -117,9 +121,11 @@ fn spoked_wheel(cx: &Cx, x: f32, z: f32, radius: f32) -> Model {
         ring(radius, x0),
         ring(radius, x1),
         ring(0.80 * radius, x1),
+        // Closing band: the rim's inner face, back to the first ring.
+        ring(0.80 * radius, x0),
     ];
     let mut rim = Solid::default();
-    for pair in rings.windows(2) {
+    for (band, pair) in rings.windows(2).enumerate() {
         let [near, far] = pair else {
             continue;
         };
@@ -134,9 +140,11 @@ fn spoked_wheel(cx: &Cx, x: f32, z: f32, radius: f32) -> Model {
             let [x, y, z] = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
                 [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
             });
-            // Mostly across the wheel, so the rim's two sides face apart.
+            // Mostly across the wheel, so the rim's two sides face apart; the closing
+            // inner band faces the hub instead.
             let [cx0, cy0, cz0] = c;
-            let out = [(x - cx0) * 1000.0, (y - cy0) * 0.1, (z - cz0) * 0.1];
+            let radial = if band == 3 { -0.1 } else { 0.1 };
+            let out = [(x - cx0) * 1000.0, (y - cy0) * radial, (z - cz0) * radial];
             rim.append(facing(&quad, out));
         }
     }
@@ -153,38 +161,77 @@ fn spoked_wheel(cx: &Cx, x: f32, z: f32, radius: f32) -> Model {
     }
     let mut model = Model::new();
     model.add(rim, swatch::TYRE, Look::Flat);
-    model.add(spokes, swatch::DARK_WOOD, Look::Flat);
+    turn_spokes(&mut model, c, spokes);
     model
 }
 
+/// Adds `spokes` to `wheel`, turning about its centre `c` inside the still rim, whose flat sides
+/// would make it bob. They are paler than the rim and body so that the turning shows.
+fn turn_spokes(wheel: &mut Model, c: [f32; 3], spokes: Solid) {
+    let mut turning = Model::new();
+    turning.add(spokes, swatch::WOOD, Look::Flat);
+    let joint = Joint {
+        pivot: c,
+        axis: [1.0, 0.0, 0.0],
+        operand: ROLL_OPERAND,
+    };
+    let added = wheel.add_joint(joint, turning).map(|_| ());
+    debug_assert!(added.is_ok(), "a wagon wheel's joint: {added:?}");
+}
+
 /// A thin board through `ring`, seen from both sides: `out` is the way its near face looks.
-fn board(ring: [[f32; 3]; 4], out: [f32; 3], colour: Colour) -> Model {
+///
+/// The top rim is always closed; `close_ends` also closes the two side edges, which
+/// only the ladder rails do: closing the wagon bed boards' corners too would take
+/// 0x412C over its triangle budget.
+fn board(ring: [[f32; 3]; 4], out: [f32; 3], colour: Colour, close_ends: bool) -> Model {
     let length = out.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-6);
     let back = out.map(|v| -v);
     let [dx, dy, dz] = out.map(|v| 0.012 * v / length);
     let behind = ring.map(|[x, y, z]| [x - dx, y - dy, z - dz]);
     let mut solid = facing(&ring, out);
     solid.append(facing(&behind, back));
+    // Close the top edge (ring edge 2) and, with `close_ends`, the side edges (1 and 3). The bottom stays
+    // open: closing it would duplicate the next plank's bottom edge where planks stack.
+    let centre = ring.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
+        [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
+    });
+    let [a, b, c, d] = ring;
+    let [e, f, g, h] = behind;
+    for (quad, rim) in [
+        ([b, c, g, f], close_ends),
+        ([c, d, h, g], true),
+        ([d, a, e, h], close_ends),
+    ] {
+        if !rim {
+            continue;
+        }
+        let mid = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
+            [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
+        });
+        let hint = [mid[0] - centre[0], mid[1] - centre[1], mid[2] - centre[2]];
+        solid.append(facing(&quad, hint));
+    }
     let mut model = Model::new();
     model.add(solid, colour, Look::Flat);
     model
 }
 
-/// A covered-wagon wheel: a twelve-sided rim with a dark tread, eight spokes and a hub that
+/// A covered-wagon wheel: a ten-sided rim with a dark tread, eight spokes and a hub that
 /// sticks out past the rim on the outer face, its lowest rim corners on the floor.
 fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
     let radius = radius_share * cx.b.height();
     let base = cx.pt(x, 0.0, z);
     let ctr = [
         base[0],
-        base[1] + radius * (std::f32::consts::PI / 12.0).cos(),
+        base[1] + radius * (std::f32::consts::PI / 10.0).cos(),
         base[2],
     ];
     let half = 0.065 * radius;
     let ring = |r: f32, off: f32| -> Vec<[f32; 3]> {
-        (0..12u8)
+        (0..10u8)
             .map(|k| {
-                let (s, o) = (std::f32::consts::TAU * (f32::from(k) + 0.5) / 12.0).sin_cos();
+                let (s, o) = (std::f32::consts::TAU * (f32::from(k) + 0.5) / 10.0).sin_cos();
                 [ctr[0] + off, ctr[1] + r * s, ctr[2] + r * o]
             })
             .collect()
@@ -194,6 +241,8 @@ fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
         ring(radius, -half),
         ring(radius, half),
         ring(0.80 * radius, half),
+        // Closing band: the rim's inner face, back to the first ring.
+        ring(0.80 * radius, -half),
     ];
     let edges = |ring: &[[f32; 3]]| -> Vec<([f32; 3], [f32; 3])> {
         ring.iter()
@@ -211,11 +260,13 @@ fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
             let mid = quad.iter().fold([0.0; 3], |[x, y, z], &[px, py, pz]| {
                 [x + px / 4.0, y + py / 4.0, z + pz / 4.0]
             });
-            // Mostly across the wheel, so the rim's sides face apart and its tread faces out.
+            // Mostly across the wheel, so the rim's sides face apart and its tread faces out;
+            // the closing inner band faces the hub instead.
+            let radial = if band == 3 { -0.1 } else { 0.1 };
             let out = [
                 (mid[0] - ctr[0]) * 1000.0,
-                (mid[1] - ctr[1]) * 0.1,
-                (mid[2] - ctr[2]) * 0.1,
+                (mid[1] - ctr[1]) * radial,
+                (mid[2] - ctr[2]) * radial,
             ];
             if band == 1 {
                 tread.append(facing(&quad, out));
@@ -241,7 +292,7 @@ fn covered_wheel(cx: &Cx, x: f32, z: f32, radius_share: f32) -> Model {
     let mut model = Model::new();
     model.add(tread, swatch::TYRE, Look::Flat);
     model.add(sides, dark, Look::Flat);
-    model.add(spokes, dark, Look::Flat);
+    turn_spokes(&mut model, ctr, spokes);
     model
 }
 
@@ -294,7 +345,7 @@ fn covered_wagon(cx: &Cx) -> Vec<Model> {
                 cx.pt(x1, hi, z11),
                 cx.pt(x1, hi, z10),
             ];
-            pieces.push(board(quad, [side, 0.0, 0.0], shade));
+            pieces.push(board(quad, [side, 0.0, 0.0], shade, false));
         }
     }
     // Tail and front boards, likewise raked out toward their rim.
@@ -311,7 +362,7 @@ fn covered_wagon(cx: &Cx) -> Vec<Model> {
                 cx.pt(lerp(0.86, 0.95, t1), hi, lerp(z_foot, z_rim, t1)),
                 cx.pt(lerp(0.14, 0.05, t1), hi, lerp(z_foot, z_rim, t1)),
             ];
-            pieces.push(board(quad, [0.0, 0.0, fwd], shade));
+            pieces.push(board(quad, [0.0, 0.0, fwd], shade, false));
         }
     }
     pieces.push(box_piece(
@@ -323,7 +374,7 @@ fn covered_wagon(cx: &Cx) -> Vec<Model> {
     ));
     // Axles to the wheels outside the body, the rear pair the larger.
     for (z, r_share) in [(0.13f32, 0.30f32), (0.48, 0.23)] {
-        let cy = r_share * (std::f32::consts::PI / 12.0).cos();
+        let cy = r_share * (std::f32::consts::PI / 10.0).cos();
         pieces.push(rod_piece(
             cx,
             [0.03, cy, z],
@@ -484,7 +535,7 @@ fn covered_wagon(cx: &Cx) -> Vec<Model> {
             cx.pt(x, 0.275, 0.068),
             cx.pt(x, 0.275, 0.032),
         ];
-        ladder.push(board(quad, [1.0, 0.0, 0.0], ladder_col));
+        ladder.push(board(quad, [1.0, 0.0, 0.0], ladder_col, true));
     }
     for (y, zc) in [(0.07f32, 0.026f32), (0.14, 0.034), (0.21, 0.042)] {
         ladder.push(rod_piece(
@@ -519,20 +570,21 @@ pub(super) fn horse_wagon(cx: &Cx) -> Vec<Model> {
             pieces.push(spoked_wheel(cx, x, z, radius * cx.b.height()));
         }
     }
-    // Flared side boards, then the tail and foot boards.
+    // Flared side boards, then the tail and foot boards. Their feet sit just below the
+    // floor box, so no board face meets a floor face along a shared edge line.
     for (foot, rim) in [(0.12f32, 0.03f32), (0.88, 0.97)] {
         let quad = [
-            cx.pt(foot, floor + 0.04, 0.02),
-            cx.pt(foot, floor + 0.04, 0.56),
+            cx.pt(foot, floor - 0.02, 0.02),
+            cx.pt(foot, floor - 0.02, 0.56),
             cx.pt(rim, rim_y, 0.59),
             cx.pt(rim, rim_y, 0.0),
         ];
-        pieces.push(board(quad, [(rim - foot).signum(), -0.2, 0.0], wood));
+        pieces.push(board(quad, [(rim - foot).signum(), -0.2, 0.0], wood, false));
     }
     for (foot, rim) in [(0.02f32, 0.0f32), (0.56, 0.59)] {
         let quad = [
-            cx.pt(0.12, floor + 0.04, foot),
-            cx.pt(0.88, floor + 0.04, foot),
+            cx.pt(0.12, floor - 0.02, foot),
+            cx.pt(0.88, floor - 0.02, foot),
             cx.pt(0.95, rim_y - 0.04, rim),
             cx.pt(0.05, rim_y - 0.04, rim),
         ];
@@ -540,6 +592,7 @@ pub(super) fn horse_wagon(cx: &Cx) -> Vec<Model> {
             quad,
             [0.0, 0.0, (rim - foot).signum()],
             wood.darker(0.12),
+            false,
         ));
     }
     pieces.push(box_piece(
@@ -569,120 +622,139 @@ pub(super) fn horse_wagon(cx: &Cx) -> Vec<Model> {
     pieces
 }
 
-/// A street sweeper: a hopper body, a sloped cab, a gutter brush under each side and a broom
-/// roller on two arms at the tail.
+/// A street sweeper: a round debris tank behind an upright cab, disc brooms ahead of the
+/// front corners and a broom roller between the axles.
 pub(super) fn street_sweeper(cx: &Cx) -> Vec<Model> {
     let (paint, trim) = (cx.paint, cx.trim);
-    let bristle = swatch::OLIVE_DRAB.darker(0.1);
-    let hopper = |at: f32, y: [f32; 3], half: [f32; 3]| Section {
-        at,
-        y0: y[0],
-        belt: y[1],
-        y1: y[2],
-        bottom: half[0],
-        shoulder: half[1],
-        top: half[2],
-    };
+    let bristle = swatch::DARK_WOOD;
     let mut pieces = vec![
         tapered_piece(
             cx,
-            [0.16, 0.84],
-            [0.18, 0.32],
-            [0.14, 0.98],
+            [0.18, 0.82],
+            [0.16, 0.31],
+            [0.03, 0.88],
             [0.0; 4],
             swatch::BLACK,
         ),
-        body(
-            cx.b,
+        // The tank, domed at both ends, with two hoops round it.
+        round_piece(
+            cx,
+            [0.5, 0.59],
+            [0.40, 0.30],
             &[
-                hopper(0.15, [0.28, 0.55, 0.90], [0.72, 0.80, 0.62]),
-                hopper(0.38, [0.24, 0.55, 1.0], [0.74, 0.82, 0.60]),
-                hopper(0.63, [0.24, 0.55, 0.92], [0.74, 0.82, 0.62]),
-                hopper(0.74, [0.24, 0.50, 0.78], [0.74, 0.80, 0.66]),
+                [0.0, 0.55],
+                [0.04, 0.88],
+                [0.10, 1.0],
+                [0.50, 1.0],
+                [0.56, 0.80],
             ],
+            10,
             paint,
         ),
-        cab(
-            cx.at([0.10, 0.90], [0.30, 0.82], [0.735, 0.985]),
-            0.34,
-            trim.lighter(0.1),
-            swatch::GLASS,
-        ),
-        tapered_piece(
-            cx,
-            [0.10, 0.90],
-            [0.18, 0.36],
-            [0.92, 1.0],
-            [0.04, 0.04, 0.0, 0.2],
-            trim.darker(0.1),
-        ),
     ];
-    let narrow = cx.at([0.12, 0.88], [0.0, 1.0], [0.0, 1.0]);
-    let wheel = Wheel::for_detail(0.13 * cx.b.height(), 0.12 * narrow.width(), 0.5, cx.detail);
-    for z in [0.40, 0.89] {
-        pieces.push(axle(narrow, z, wheel, swatch::TYRE, trim));
-    }
-    // The gutter brushes, their bristles flaring to the ground.
-    for (x, side) in [(0.12, 0.30), (0.88, 0.70)] {
-        pieces.push(stack_piece(
+    for z in [0.17, 0.40] {
+        pieces.push(round_piece(
             cx,
-            [x, 0.68],
-            &[[0.0, 0.119], [0.14, 0.074]],
+            [0.5, 0.59],
+            [0.42, 0.315],
+            &[[z, 1.0], [z + 0.03, 1.0]],
             10,
-            bristle,
-        ));
-        pieces.push(stack_piece(
-            cx,
-            [x, 0.68],
-            &[[0.14, 0.079], [0.20, 0.05]],
-            10,
-            swatch::OCHRE,
-        ));
-        pieces.push(rod_piece(
-            cx,
-            [x, 0.19, 0.68],
-            [side, 0.32, 0.66],
-            0.018,
-            6,
-            swatch::BLACK,
+            Paint::Slate.colour(),
         ));
     }
-    // The rear broom roller on its two arms.
+    pieces.push(cab(
+        cx.at([0.12, 0.88], [0.28, 0.91], [0.60, 0.90]),
+        0.12,
+        trim,
+        swatch::GLASS,
+    ));
+    // The exhaust fan's cowl on the tank.
+    pieces.push(tapered_piece(
+        cx,
+        [0.30, 0.70],
+        [0.84, 0.97],
+        [0.20, 0.36],
+        [0.2, 0.2, 0.15, 0.15],
+        Paint::Slate.colour(),
+    ));
+    let narrow = cx.at([0.10, 0.90], [0.0, 1.0], [0.0, 1.0]);
+    let wheel = Wheel::for_detail(0.14 * cx.b.height(), 0.12 * narrow.width(), 0.5, cx.detail);
+    for z in [0.20, 0.70] {
+        pieces.push(cx.road_axle(narrow, z, wheel, trim));
+    }
+    // The broom roller between the axles.
     let [_, height, length] = cx.b.size();
-    let radius = 0.14 * height;
+    let radius = 0.13 * height;
     let ring = |x: f32| -> Vec<[f32; 3]> {
         (0..12u8)
             .map(|k| {
                 let (s, o) = (std::f32::consts::TAU * f32::from(k) / 12.0).sin_cos();
-                cx.pt(x, 0.14 + radius * s / height, 0.07 + radius * o / length)
+                cx.pt(x, 0.13 + radius * s / height, 0.44 + radius * o / length)
             })
             .collect()
     };
-    pieces.push(gouraud_loft(&[ring(0.10), ring(0.90)], bristle));
-    for x in [0.08, 0.92] {
+    pieces.push(gouraud_loft(&[ring(0.14), ring(0.86)], bristle));
+    for x in [0.16, 0.84] {
         pieces.push(rod_piece(
             cx,
-            [x, 0.14, 0.07],
-            [x, 0.40, 0.20],
+            [x, 0.13, 0.44],
+            [x, 0.24, 0.44],
             0.02,
             6,
             swatch::OCHRE,
         ));
     }
-    pieces.push(body(
-        cx.at([0.12, 0.88], [0.0, 0.42], [0.0, 1.0]),
-        &[
-            hopper(0.03, [0.62, 0.68, 0.74], [0.9, 1.0, 0.9]),
-            hopper(0.16, [0.72, 0.86, 1.0], [0.9, 1.0, 0.9]),
-        ],
-        paint.darker(0.15),
+    // The disc brooms, each on an arm from the chassis.
+    for (x, inner) in [(0.14, 0.26), (0.86, 0.74)] {
+        pieces.push(stack_piece(
+            cx,
+            [x, 0.924],
+            &[[0.0, 0.14], [0.10, 0.085]],
+            10,
+            bristle,
+        ));
+        pieces.push(stack_piece(
+            cx,
+            [x, 0.924],
+            &[[0.10, 0.09], [0.16, 0.05]],
+            10,
+            swatch::OCHRE,
+        ));
+        pieces.push(rod_piece(
+            cx,
+            [x, 0.15, 0.924],
+            [inner, 0.24, 0.86],
+            0.018,
+            6,
+            swatch::BLACK,
+        ));
+    }
+    // The rear bumper with its tail lamps, and the head lamps on the cab front.
+    pieces.push(box_piece(
+        cx,
+        [0.16, 0.84],
+        [0.18, 0.30],
+        [0.01, 0.05],
+        swatch::BLACK,
     ));
+    for x in [[0.18, 0.30], [0.70, 0.82]] {
+        pieces.push(box_piece(cx, x, [0.21, 0.27], [0.0, 0.012], swatch::RED));
+    }
     cx.shine(&mut pieces, &[paint, trim], swatch::GLASS);
+    for x in [[0.18, 0.30], [0.70, 0.82]] {
+        pieces.push(night_box_piece(
+            cx,
+            x,
+            [0.31, 0.37],
+            [0.895, 0.91],
+            swatch::WHITE,
+        ));
+    }
     pieces.push(night_box_piece(
         cx,
         [0.40, 0.60],
-        [0.82, 0.90],
-        [0.78, 0.84],
+        [0.91, 1.0],
+        [0.68, 0.76],
         swatch::OCHRE,
     ));
     pieces

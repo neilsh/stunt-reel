@@ -103,7 +103,7 @@ _Source: [OP_DOT drawn as one pixel](../../work/2026-12/1681_op-dot-pixels/journ
 
 `[Bounded Observation]` for the colours, from one walk at rest of the patched retail build's shapes: 192 of 2,457 shapes have dots, and 64% of their dots are in entries 216-223, which keep full brightness at night ([`palette-fade.md` § 3](palette-fade.md#3-palette-build)), so most stock dots read as always-lit lamps; 218 is the commonest.
 About 5% are in 213-214, which switch to their night colours, so a few lamps light only at night; the rest are mostly in scene entries (3-205).
-Open-model lamps take 216-223 as their usual range (`LAMP_ENTRIES` in `world/open_model.rs`).
+Open-model lamps take 216-223 as their usual range (`LAMP_ENTRIES` in `world/open_model/shape.rs`).
 
 _Source: [the colours of the stock shapes' dots](../../work/2026-12/2487_open-model-lights/journal.md#2026-12-12-the-colours-of-the-stock-shapes-dots)._
 

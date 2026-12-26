@@ -4,7 +4,8 @@
 //! bytes with the names their messages quote, and what the CLI prints goes through
 //! [`AssemblyLog`]. That is what lets the web player share it (issue #2135).
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 use std::time::Duration;
 
 use glam::Mat4;
@@ -18,12 +19,15 @@ use stunt_core::flm::{
 };
 use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
 use stunt_core::scene::{
-    DetailSource, FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource,
-    WorldFrom,
+    DetailSource, FilmScene, PlacedIsland, SceneError, SceneInputs, SceneReport, ShapeNames,
+    ShapeSource, WorldFrom, WorldSource,
 };
 use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, decode_sod, decode_sod_painted};
 use stunt_core::vfs::{ResRegions, res_regions};
-use stunt_core::world::{SceneryTree, scenery_shape_ids};
+use stunt_core::world::{
+    OpenModelStandIns, PropClass, PropOpenModel, Rail, SceneryTree, build_open_model_world,
+    drop_town_roads, scenery_shape_ids,
+};
 
 use crate::island_features::{OpenModels, Role};
 
@@ -288,6 +292,54 @@ pub fn assemble(
         ),
         (None, None) => (None, Vec::new()),
     };
+    let external_models = open_models.filter(|_| kit.is_none());
+    let (world_source, world) = if let Some(open_model) = external_models {
+        if matches!(world, WorldFrom::Build | WorldFrom::Around(_)) {
+            // Lots stay clear of every point the film's cameras and actors pass through, so no
+            // open model building swallows a shot or an actor.
+            let clear: Vec<[f32; 3]> = timeline
+                .slices()
+                .iter()
+                .flat_map(|slice| {
+                    let actors = slice.record.actors.iter().map(|a| a.position_meters);
+                    std::iter::once(slice.record.camera.eye).chain(actors)
+                })
+                .collect();
+            // Cars drive on roads: each car actor's ground track becomes a road strip.
+            let mut features = open_model.features.clone();
+            drop_town_roads(&mut features);
+            features.roads.extend(car_roads(
+                &timeline,
+                actor_models.as_deref().unwrap_or_default(),
+            ));
+            let built = build_open_model_world(&features, &clear);
+            (WorldSource::External, WorldFrom::Resident(Box::new(built)))
+        } else {
+            (WorldSource::External, world)
+        }
+    } else {
+        (
+            WorldSource::Placed(PlacedIsland {
+                map,
+                scenery,
+                // The kit island keeps `PLAYONE`'s `SP_1NODE` cut, its far substitutes drawn as
+                // their catch-all boxes: near shapes at every distance took about 6 times the
+                // frame time on CTRY (work/2026-12/1928_playone-island-models/README.md).
+                scenery_detail,
+            }),
+            world,
+        )
+    };
+    let hills = kit.map_or_default(|o| o.hills.clone());
+    let stand_ins = (actor_models.is_some() || !scenery_models.is_empty() || !hills.is_empty())
+        .then(|| {
+            let arc: Arc<dyn stunt_core::world::ShapeStandIns> = Arc::new(OpenModelStandIns {
+                actors: actor_models,
+                scenery: scenery_models,
+                hills,
+            });
+            arc
+        });
     let inputs = SceneInputs {
         film: &[],
         shapes: match &shapes {
@@ -296,23 +348,15 @@ pub fn assemble(
             ShapeFiles::None | ShapeFiles::Single(_) => None,
         },
         anchors,
-        map,
-        scenery,
-        // The kit island keeps `PLAYONE`'s `SP_1NODE` cut, its far substitutes drawn as their
-        // catch-all boxes: near shapes at every distance took about 6 times the frame time on CTRY
-        // (work/2026-12/1928_playone-island-models/README.md).
-        scenery_detail,
+        world: world_source,
         paint_actors,
-        open_models: open_models.filter(|_| kit.is_none()).map(|s| &s.features),
-        open_model_props: actor_models.as_deref(),
-        open_model_scenery: &scenery_models,
-        open_hills: kit.map_or(&[], |o| o.hills.as_slice()),
+        stand_ins,
     };
 
     let (scene, report, detail) = match source_detail {
         Some(detail) => FilmScene::load_with_detail_source(timeline, &inputs, detail, world)
             .map(|(scene, report, source)| (scene, report, Some(source))),
-        None => FilmScene::load_with_timeline(timeline, &inputs)
+        None => FilmScene::load_with_world(timeline, &inputs, world)
             .map(|(scene, report)| (scene, report, None)),
     }
     .map_err(|e| describe(&shapes, e, &regions))?;
@@ -534,6 +578,83 @@ fn create_default_aircraft_ir() -> SodModelIr {
     ir
 }
 
+/// Width of the road an open-model car's ground track lays down, in `[I1]` metres.
+const CAR_ROAD_WIDTH: f32 = 3.0;
+/// Track points closer than this to the last kept one are dropped.
+const CAR_ROAD_STEP: f32 = 4.0;
+/// Highest a car may be and still count as on the ground.
+const CAR_ROAD_MAX_Y: f32 = 1.5;
+/// How far a car road runs on past each end of its track, so it doesn't stop under the car.
+const CAR_ROAD_RUN_ON: f32 = 30.0;
+
+/// A road strip along each car actor's ground track (as `Rail`s of [`CAR_ROAD_WIDTH`]), from
+/// its positions at most [`CAR_ROAD_MAX_Y`] high, thinned to [`CAR_ROAD_STEP`]; a track breaks
+/// where the car leaves the ground.
+/// Roads that close earlier come first, in time order; those still open at the end follow
+/// in actor-id order, so the result is the same on every run.
+fn car_roads(timeline: &FilmTimeline, props: &[PropOpenModel]) -> Vec<Rail> {
+    let is_car = |id: u16| {
+        props
+            .iter()
+            .any(|p| p.id == id && p.class == PropClass::Car)
+    };
+    let mut open: BTreeMap<u32, Vec<[f32; 2]>> = BTreeMap::new();
+    let mut roads = Vec::new();
+    for slice in timeline.slices() {
+        for actor in &slice.record.actors {
+            if !is_car(actor.shape_id) {
+                continue;
+            }
+            let [x, y, z] = actor.position_meters;
+            if y > CAR_ROAD_MAX_Y {
+                if let Some(points) = open.remove(&actor.actor_id) {
+                    roads.push(points);
+                }
+                continue;
+            }
+            let points = open.entry(actor.actor_id).or_default();
+            // The last point always follows the car; it is kept once the car is a step past it.
+            match points.as_mut_slice() {
+                [.., [px, pz], last] if (x - *px).hypot(z - *pz) < CAR_ROAD_STEP => {
+                    *last = [x, z];
+                }
+                _ => points.push([x, z]),
+            }
+        }
+    }
+    roads.extend(open.into_values());
+    roads
+        .into_iter()
+        .filter_map(|mut points| {
+            run_on(&mut points);
+            (points.len() >= 2).then_some(points)
+        })
+        .map(|points| Rail {
+            points,
+            width: CAR_ROAD_WIDTH,
+        })
+        .collect()
+}
+
+/// Extends both ends of a road by [`CAR_ROAD_RUN_ON`] along its end segments.
+fn run_on(points: &mut [[f32; 2]]) {
+    let extend = |end: [f32; 2], inner: [f32; 2]| {
+        let (dx, dz) = (end[0] - inner[0], end[1] - inner[1]);
+        let len = dx.hypot(dz);
+        if len < 0.01 {
+            return end;
+        }
+        let k = CAR_ROAD_RUN_ON / len;
+        [end[0] + dx * k, end[1] + dz * k]
+    };
+    if let [first, second, ..] = points {
+        *first = extend(*first, *second);
+    }
+    if let [.., inner, last] = points {
+        *last = extend(*last, *inner);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -578,5 +699,88 @@ mod tests {
             Err(AssembleError::Parse { name, .. }) if name == "MINIMAL.FLM"
         ));
         parse_film_within(&file, usize::MAX).unwrap();
+    }
+
+    /// Still-open car roads come out in actor-id order on every run, after any road that
+    /// closed earlier in time (#2848). Eight trailing cars, listed in descending actor-id
+    /// order in each slice, make the old `HashMap` drain match this order by chance about
+    /// once in 40,000 runs.
+    #[test]
+    fn car_roads_return_still_open_tracks_in_actor_id_order() {
+        use stunt_core::contracts::{ActorTransform, BankVariables, TrajectoryRecord};
+        use stunt_core::flm::SliceKeyframe;
+
+        let props = [PropOpenModel {
+            id: 1,
+            min: [0.0; 3],
+            max: [0.0; 3],
+            class: PropClass::Car,
+            solid: false,
+            pass_through: false,
+            hide_inside: None,
+            flat: false,
+            sprite: false,
+            mesh: None,
+            dressing: None,
+            scatter: None,
+            colour: None,
+        }];
+        // Actor id encoded in the lane's x range, so each road names its car.
+        let lane = |actor_id: u32| actor_id as f32 * 100.0;
+        let actor = |actor_id: u32, x: f32, y: f32| ActorTransform {
+            actor_id,
+            model_name: String::new(),
+            shape_id: 1,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [x, y, 0.0],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        // Descending actor ids in each slice; the early car (id 100) rises above
+        // `CAR_ROAD_MAX_Y` in the last slice, closing its road in time order.
+        let trailing: Vec<u32> = (0..8).rev().collect();
+        let slice = |tick: u32, step: usize, early_y: f32| SliceKeyframe {
+            record: TrajectoryRecord {
+                tick,
+                camera: CameraTransform::default(),
+                actors: std::iter::once(actor(100, lane(100) + step as f32 * 10.0, early_y))
+                    .chain(
+                        trailing
+                            .iter()
+                            .map(|&id| actor(id, lane(id) + step as f32 * 10.0, 0.0)),
+                    )
+                    .collect(),
+                audio_cues: Vec::new(),
+                palette: PaletteControls::default(),
+                bank: BankVariables::default(),
+            },
+            tick,
+            tick_duration: 10,
+        };
+        let timeline = FilmTimeline::new(
+            vec![slice(0, 0, 0.0), slice(10, 1, 0.0), slice(20, 2, 10.0)],
+            Vec::new(),
+        );
+
+        let roads = car_roads(&timeline, &props);
+        // The closed road first, then the still-open roads in ascending actor-id order;
+        // each road runs on 30 m before its first kept point.
+        let mut expected: Vec<f32> = vec![lane(100) - CAR_ROAD_RUN_ON];
+        expected.extend((0..8).map(|id| lane(id) - CAR_ROAD_RUN_ON));
+        let starts: Vec<f32> = roads.iter().map(|road| road.points[0][0]).collect();
+        assert_eq!(starts.len(), expected.len(), "one road per car: {starts:?}");
+        for (start, want) in starts.iter().zip(&expected) {
+            assert!(
+                (start - want).abs() < 1e-6,
+                "road start {start}, want {want}"
+            );
+        }
+        assert_eq!(
+            car_roads(&timeline, &props),
+            roads,
+            "the same order every run"
+        );
     }
 }

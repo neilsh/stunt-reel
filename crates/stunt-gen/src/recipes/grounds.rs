@@ -8,8 +8,10 @@
 //! 0x04D0.
 
 use serde::Deserialize;
+use stunt_core::contracts::MODE_13H_PALETTE;
 
 use crate::parts::cable::strut;
+use crate::parts::mark::{self, On, UP, mark, rect};
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::{BallTier, BottomCap, PrismSpec, SideShading, ball, prism, taper_box};
@@ -42,6 +44,8 @@ pub enum Kind {
     TunnelMouth,
     /// The closed side of a tunnel hill: the mouth's rock leaning back over two spurs.
     TunnelFlank,
+    /// A square pad with a two-storey octagonal core and cables from its top to the corners.
+    CablePad,
 }
 
 /// What a grounds row says.
@@ -59,7 +63,6 @@ pub struct Params {
 impl Recipe for Grounds {
     const NAME: &'static str = "grounds";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Stretch;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -75,6 +78,7 @@ impl Recipe for Grounds {
             Kind::PavedDeck => paved_deck(bounds, &mut budget, m),
             Kind::TunnelMouth => tunnel_mouth(bounds, &mut budget, m, p.front.unwrap_or(Side::E)),
             Kind::TunnelFlank => tunnel_flank(bounds, &mut budget, m, p.front.unwrap_or(Side::N)),
+            Kind::CablePad => cable_pad(bounds, &mut budget, m),
             // These two mark their own ground: their hall roofs are in the tarmac swatch.
             Kind::TerminalPlaza => return terminal_plaza(bounds, &mut budget, m),
             Kind::TerminalLoop => return terminal_loop(bounds, &mut budget, m),
@@ -215,7 +219,7 @@ fn x(
     p: [f32; 2],
     outline: &[[f32; 2]],
     colour: Colour,
-) {
+) -> bool {
     let points: Vec<[f32; 2]> = outline
         .iter()
         .map(|&[q, t]| {
@@ -228,19 +232,20 @@ fn x(
     if let Ok(profile) = Profile::poly(&points)
         && let Ok(solid) = Solid::extrude(&profile, Axis::X, start..end, Caps::Both)
     {
-        add(m, budget, solid, colour);
+        return add(m, budget, solid, colour);
     }
+    false
 }
 
 /// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay.
-fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
-    m.try_add_solid(budget, solid, colour, Look::Flat);
+fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) -> bool {
+    m.try_add_solid(budget, solid, colour, Look::Flat)
 }
 
 /// Adds the `e` piece to `m` when its box has volume and `budget` can pay.
-fn e(m: &mut Model, budget: &mut Budget, b: Box3, piece: Piece) {
+fn e(m: &mut Model, budget: &mut Budget, b: Box3, piece: Piece) -> bool {
     let Some(foot) = span(b, piece.p, piece.q, piece.t) else {
-        return;
+        return false;
     };
     let short = foot.width().min(foot.length());
     let share = |on: bool, axis: f32| {
@@ -261,14 +266,14 @@ fn e(m: &mut Model, budget: &mut Budget, b: Box3, piece: Piece) {
         budget,
         taper_box(insets, true).fit_box(foot),
         piece.colour,
-    );
+    )
 }
 
 /// Adds the `m` piece to `m` when it has height and radius and `budget` can pay.
-fn mound(m: &mut Model, budget: &mut Budget, b: Box3, piece: Mound) {
+fn mound(m: &mut Model, budget: &mut Budget, b: Box3, piece: Mound) -> bool {
     let height = (piece.t[1] - piece.t[0]) * b.height();
     if height <= 0.0 || piece.r <= 0.0 {
-        return;
+        return false;
     }
     let spec = PrismSpec {
         sides: piece.sides,
@@ -281,12 +286,12 @@ fn mound(m: &mut Model, budget: &mut Budget, b: Box3, piece: Mound) {
     let solid = prism(spec)
         .scale([piece.r * b.width(), height, piece.r * b.length()])
         .translate(foot);
-    add(m, budget, solid, piece.colour);
+    add(m, budget, solid, piece.colour)
 }
 
 /// A round flat-topped grassy mound inside a square hedge with a gate gap and a path.
 fn mound_round(b: Box3, budget: &mut Budget, m: &mut Model) {
-    hedged_mound(b, budget, m, 10, 0.36, 0.0);
+    hedged_mound(b, budget, m, 10, 0.346, 0.0);
 }
 
 /// A `sides`-sided two-tier mound inside the square hedge frame, with a ramp path up its front,
@@ -301,43 +306,48 @@ fn hedged_mound(b: Box3, budget: &mut Budget, m: &mut Model, sides: usize, r_top
         phase,
         colour,
     };
-    mound(
+    let lower = mound(
         m,
         budget,
         b,
-        tier(0.40, r_top, [0.0, 0.50], swatch::OLIVE_DRAB),
+        tier(0.385, r_top, [0.0, 0.50], swatch::OLIVE_DRAB),
     );
     mound(
         m,
         budget,
         b,
-        tier(0.27, 0.22, [0.50, 0.72], swatch::OLIVE_DRAB.darker(0.12)),
+        tier(0.26, 0.212, [0.50, 0.72], swatch::OLIVE_DRAB.darker(0.12)),
     );
-    // A ramp path climbs the front of the lower tier to the plateau.
+    // A ramp path climbs the front of the lower tier to the plateau, and runs on across it as
+    // paint.
     x(
         m,
         budget,
         b,
-        [0.45, 0.55],
-        &[
-            [0.0, 0.0],
-            [0.0, 0.02],
-            [0.17, 0.50],
-            [0.30, 0.52],
-            [0.30, 0.0],
-        ],
+        [0.452, 0.548],
+        &[[0.019, 0.0], [0.019, 0.02], [0.183, 0.50], [0.183, 0.0]],
         swatch::DIRT,
     );
+    if lower {
+        mark(
+            b,
+            On::Top(0.50),
+            0.01,
+            &rect([0.452, 0.548], [0.183, 0.308]),
+            swatch::DIRT,
+        )
+        .lay(m, budget);
+    }
     let near = Sides::new(Sides::Q0);
     let far = Sides::new(Sides::Q1);
     let left = Sides::new(Sides::P0);
     let right = Sides::new(Sides::P1);
     for (p, q, sides) in [
-        ([0.0, 0.44], [0.0, 0.05], near),
-        ([0.56, 1.0], [0.0, 0.05], near),
-        ([0.0, 1.0], [0.95, 1.0], far),
-        ([0.0, 0.05], [0.05, 0.95], left),
-        ([0.95, 1.0], [0.05, 0.95], right),
+        ([0.019, 0.442], [0.019, 0.067], near),
+        ([0.558, 0.981], [0.019, 0.067], near),
+        ([0.019, 0.981], [0.933, 0.981], far),
+        ([0.019, 0.067], [0.067, 0.933], left),
+        ([0.933, 0.981], [0.067, 0.933], right),
     ] {
         e(
             m,
@@ -347,7 +357,12 @@ fn hedged_mound(b: Box3, budget: &mut Budget, m: &mut Model, sides: usize, r_top
         );
     }
     // Pyramid hedge peaks stand at the four frame corners.
-    for (cp, cq) in [(0.06, 0.06), (0.94, 0.06), (0.06, 0.94), (0.94, 0.94)] {
+    for (cp, cq) in [
+        (0.077, 0.077),
+        (0.923, 0.077),
+        (0.077, 0.923),
+        (0.923, 0.923),
+    ] {
         mound(
             m,
             budget,
@@ -355,8 +370,8 @@ fn hedged_mound(b: Box3, budget: &mut Budget, m: &mut Model, sides: usize, r_top
             Mound {
                 centre: [cp, cq],
                 sides: 4,
-                r: 0.08,
-                r_top: 0.02,
+                r: 0.077,
+                r_top: 0.019,
                 t: [0.0, 0.62],
                 phase: 0.0,
                 colour: swatch::FOLIAGE,
@@ -364,7 +379,7 @@ fn hedged_mound(b: Box3, budget: &mut Budget, m: &mut Model, sides: usize, r_top
         );
     }
     // A round tree crowns the plateau.
-    if let Some(crown) = span(b, [0.40, 0.60], [0.40, 0.60], [0.70, 1.0]) {
+    if let Some(crown) = span(b, [0.404, 0.596], [0.404, 0.596], [0.70, 1.0]) {
         add(
             m,
             budget,
@@ -376,46 +391,52 @@ fn hedged_mound(b: Box3, budget: &mut Budget, m: &mut Model, sides: usize, r_top
 
 /// The `(q, t)` profile of the round-backed field.
 const FIELD_ROUND: [[f32; 2]; 8] = [
-    [0.25, 0.0],
-    [0.27, 0.45],
-    [0.33, 0.80],
-    [0.42, 1.0],
-    [0.58, 1.0],
-    [0.67, 0.80],
-    [0.73, 0.45],
-    [0.75, 0.0],
+    [0.216, 0.0],
+    [0.239, 0.45],
+    [0.307, 0.80],
+    [0.409, 1.0],
+    [0.591, 1.0],
+    [0.693, 0.80],
+    [0.761, 0.45],
+    [0.784, 0.0],
 ];
 
 /// A long field with the `(q, t)` `outline` between two hedge rows, with a gate gap and furrows.
 fn field(b: Box3, budget: &mut Budget, m: &mut Model, outline: &[[f32; 2]]) {
-    x(m, budget, b, [0.12, 0.88], outline, swatch::OLIVE_DRAB);
-    for p in [[0.02, 0.44], [0.56, 0.98]] {
+    let body = x(m, budget, b, [0.104, 0.896], outline, swatch::OLIVE_DRAB);
+    for p in [[0.0, 0.438], [0.562, 1.0]] {
         e(
             m,
             budget,
             b,
-            Piece::new(p, [0.86, 0.94], 0.45, swatch::FOLIAGE_DARK).hedge(Sides::ALL),
+            Piece::new(p, [0.909, 1.0], 0.45, swatch::FOLIAGE_DARK).hedge(Sides::ALL),
         );
     }
     e(
         m,
         budget,
         b,
-        Piece::new([0.02, 0.98], [0.06, 0.14], 0.45, swatch::FOLIAGE).hedge(Sides::ALL),
+        Piece::new([0.0, 1.0], [0.0, 0.091], 0.45, swatch::FOLIAGE).hedge(Sides::ALL),
     );
-    for centre in [0.40, 0.50, 0.60] {
-        e(
-            m,
-            budget,
-            b,
-            Piece::new(
-                [0.14, 0.86],
-                [centre - 0.0075, centre + 0.0075],
-                1.0,
-                swatch::DIRT,
-            )
-            .between([1.0, 1.02]),
-        );
+    // Furrows of bare earth painted along the top, each on the flat or the slope under it.
+    let top = |q: f32| {
+        outline
+            .windows(2)
+            .find_map(|pair| {
+                let &[[q0, t0], [q1, t1]] = pair else {
+                    return None;
+                };
+                (q0..=q1)
+                    .contains(&q)
+                    .then(|| t0 + (t1 - t0) * (q - q0) / (q1 - q0))
+            })
+            .unwrap_or_default()
+    };
+    for centre in [0.386, 0.5, 0.614].into_iter().filter(|_| body) {
+        let [near, far] = [centre - 0.009, centre + 0.009];
+        let quad = [(0.875, near), (0.125, near), (0.125, far), (0.875, far)]
+            .map(|(p, q)| at(b, p, q, top(q)));
+        mark::quad(quad, UP, 0.002 * b.height(), swatch::DIRT, budget, m);
     }
 }
 
@@ -459,12 +480,12 @@ fn berm(b: Box3, budget: &mut Budget, m: &mut Model) {
 /// round a recessed dirt yard, with a trench and two low turrets along the wall top.
 fn bunker(b: Box3, budget: &mut Budget, m: &mut Model) {
     // The back wall is flat-topped with a battered back and a short slope into the yard.
-    x(
+    let wall = x(
         m,
         budget,
         b,
         [0.0, 1.0],
-        &[[0.42, 0.0], [0.50, 0.62], [0.90, 0.62], [1.0, 0.0]],
+        &[[0.42, 0.0], [0.50, 0.689], [0.90, 0.689], [1.0, 0.0]],
         swatch::OLIVE_DRAB,
     );
     // Each leg is a flat-topped block with its open end and outer sides chamfered.
@@ -474,7 +495,7 @@ fn bunker(b: Box3, budget: &mut Budget, m: &mut Model) {
             m,
             budget,
             b,
-            Piece::new(p, [0.0, 0.50], 0.62, swatch::OLIVE_DRAB).inset(0.12, leg),
+            Piece::new(p, [0.0, 0.50], 0.689, swatch::OLIVE_DRAB).inset(0.12, leg),
         );
     }
     // The dirt yard between the legs.
@@ -482,21 +503,19 @@ fn bunker(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        Piece::new([0.26, 0.74], [0.04, 0.48], 0.04, swatch::DIRT.darker(0.3)),
+        Piece::new([0.26, 0.74], [0.04, 0.48], 0.044, swatch::DIRT.darker(0.3)),
     );
-    // A dark trench strip runs along the wall top, with two low hexagonal gun turrets in it.
-    e(
-        m,
-        budget,
-        b,
-        Piece::new(
-            [0.10, 0.90],
-            [0.70, 0.76],
-            0.62,
+    // A dark trench strip painted along the wall top, with two low hexagonal gun turrets on it.
+    if wall {
+        mark(
+            b,
+            On::Top(0.689),
+            0.01,
+            &rect([0.10, 0.90], [0.70, 0.76]),
             swatch::OLIVE_DRAB.darker(0.3),
         )
-        .between([0.62, 0.635]),
-    );
+        .lay(m, budget);
+    }
     for centre in [[0.30, 0.73], [0.70, 0.73]] {
         mound(
             m,
@@ -507,7 +526,7 @@ fn bunker(b: Box3, budget: &mut Budget, m: &mut Model) {
                 sides: 6,
                 r: 0.07,
                 r_top: 0.05,
-                t: [0.62, 0.90],
+                t: [0.689, 1.0],
                 phase: 0.0,
                 colour: swatch::OLIVE_DRAB.darker(0.2),
             },
@@ -517,7 +536,7 @@ fn bunker(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// A raised concrete deck ringed by a brown kerb with five white bay lines across it.
 fn paved_deck(b: Box3, budget: &mut Budget, m: &mut Model) {
-    e(
+    let paved = e(
         m,
         budget,
         b,
@@ -540,25 +559,25 @@ fn paved_deck(b: Box3, budget: &mut Budget, m: &mut Model) {
             Piece::new([0.0, 1.0], q, 1.0, swatch::ROOF_BROWN).between([0.88, 1.0]),
         );
     }
-    for centre in [0.2, 0.35, 0.5, 0.65, 0.8] {
-        e(
-            m,
-            budget,
+    for centre in [0.2, 0.35, 0.5, 0.65, 0.8].into_iter().filter(|_| paved) {
+        mark(
             b,
-            Piece::new(
-                [centre - 0.005, centre + 0.005],
-                [0.20, 0.80],
-                0.885,
-                swatch::WHITE,
-            )
-            .between([0.88, 0.885]),
-        );
+            On::Top(0.88),
+            0.01,
+            &rect([1.0 - centre - 0.005, 1.0 - centre + 0.005], [0.20, 0.80]),
+            swatch::WHITE,
+        )
+        .lay(m, budget);
     }
 }
 
 /// The paving of the terminal tiles: the colour of the flat `apron` tiles beside them, so the
 /// airport does not change colour as they swap in.
 const PAVING: Colour = Colour::rgb(98, 108, 122);
+
+/// The top of a terminal tile's paving and of its control pad, as height shares.
+const PAVED: f32 = 0.02;
+const PAD: f32 = 0.04;
 
 /// Marks what is ground on a terminal tile, by colour.
 fn terminal_ground(m: &mut Model) {
@@ -601,10 +620,23 @@ fn deck(b: Box3, budget: &mut Budget, m: &mut Model, p: [f32; 2], q: [f32; 2], t
     }
 }
 
-/// A flat-roofed block on the top-view shares `p` × `q`, up to the height share `top`.
-fn block(b: Box3, budget: &mut Budget, m: &mut Model, p: [f32; 2], q: [f32; 2], top: f32) {
+/// A flat-roofed block on the top-view shares `p` × `q`, from the height share `base` of what it
+/// stands on up to `top`.
+fn block(
+    b: Box3,
+    budget: &mut Budget,
+    m: &mut Model,
+    p: [f32; 2],
+    q: [f32; 2],
+    [base, top]: [f32; 2],
+) {
     let eaves = 0.85 * top;
-    e(m, budget, b, Piece::new(p, q, eaves, swatch::WOOD));
+    e(
+        m,
+        budget,
+        b,
+        Piece::new(p, q, eaves, swatch::WOOD).between([base, eaves]),
+    );
     e(
         m,
         budget,
@@ -625,7 +657,7 @@ enum Edge {
 /// A terminal hall along `p` on the `q` span, up to the height share `top`, with two stubs to
 /// its `edge` and a glass band on the side facing into the tile.
 fn terminal_hall(b: Box3, budget: &mut Budget, m: &mut Model, q: [f32; 2], edge: Edge, top: f32) {
-    block(b, budget, m, [0.0, 1.0], q, top);
+    block(b, budget, m, [0.0, 1.0], q, [PAVED, top]);
     let [q0, q1] = q;
     // A glazed monitor runs along the middle of the roof.
     let ridge = [q0 + 0.3 * (q1 - q0), q1 - 0.3 * (q1 - q0)];
@@ -651,7 +683,7 @@ fn terminal_hall(b: Box3, budget: &mut Budget, m: &mut Model, q: [f32; 2], edge:
         Piece::new([0.02, 0.98], band, top, swatch::GLASS).between([0.35 * top, 0.7 * top]),
     );
     for p in [[0.21, 0.29], [0.71, 0.79]] {
-        block(b, budget, m, p, stub, 0.75 * top);
+        block(b, budget, m, p, stub, [PAVED, 0.75 * top]);
     }
 }
 
@@ -662,7 +694,7 @@ fn terminal_plaza(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        Piece::new([0.0, 1.0], [0.0, 1.0], 0.02, PAVING),
+        Piece::new([0.0, 1.0], [0.0, 1.0], PAVED, PAVING),
     );
     for p in [[0.0, 0.25], [0.75, 1.0]] {
         for q in [[0.21, 0.46], [0.54, 0.79]] {
@@ -818,8 +850,8 @@ fn control_building(b: Box3, budget: &mut Budget, m: &mut Model) {
         b,
         Piece::new([0.125, 0.375], [0.29, 0.57], 0.04, swatch::CONCRETE).between([0.02, 0.04]),
     );
-    block(b, budget, m, [0.125, 0.25], [0.44, 0.57], 0.3);
-    block(b, budget, m, [0.29, 0.37], [0.44, 0.57], 0.22);
+    block(b, budget, m, [0.125, 0.25], [0.44, 0.57], [PAD, 0.3]);
+    block(b, budget, m, [0.29, 0.37], [0.44, 0.57], [PAD, 0.22]);
     e(
         m,
         budget,
@@ -943,13 +975,86 @@ fn tunnel_flank(b: Box3, budget: &mut Budget, m: &mut Model, front: Side) {
     }
 }
 
+/// The colour of legacy palette entry `index`, which the loader recolours as it did the legacy
+/// draw.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "a palette index is one of 256 table entries"
+)]
+const fn idx_colour(index: u8) -> Colour {
+    let (r, g, b) = MODE_13H_PALETTE[index as usize];
+    Colour::rgb(r, g, b)
+}
+
+/// The entries the legacy cable pad's faces drew: its periwinkle pad and deck, its dark post,
+/// its blue tier and its cream cables. The loader recolours the tier's blue, which the legacy
+/// draw did not, so it reads a little greyer.
+const PAD_PERIWINKLE: u8 = 158;
+const PAD_POST: u8 = 10;
+const PAD_TIER: u8 = 224;
+const PAD_CABLE: u8 = 58;
+
+/// The cable pad (0x04D9), authored at the box's true size: a periwinkle square pad, a blue
+/// octagonal tier on it, a dark post and a periwinkle deck (the two-storey core), and four
+/// cream cables from the pad's corners to a peak above the deck.
+fn cable_pad(b: Box3, budget: &mut Budget, m: &mut Model) {
+    e(
+        m,
+        budget,
+        b,
+        Piece::new([0.0, 1.0], [0.0, 1.0], 0.04, idx_colour(PAD_PERIWINKLE)),
+    );
+    let tier = |r: f32, t: [f32; 2], colour: Colour| Mound {
+        centre: [0.5, 0.5],
+        sides: 8,
+        r,
+        r_top: r,
+        t,
+        phase: core::f32::consts::PI / 8.0,
+        colour,
+    };
+    mound(m, budget, b, tier(0.3, [0.04, 0.18], idx_colour(PAD_TIER)));
+    mound(m, budget, b, tier(0.08, [0.18, 0.5], idx_colour(PAD_POST)));
+    mound(
+        m,
+        budget,
+        b,
+        tier(0.25, [0.5, 0.58], idx_colour(PAD_PERIWINKLE)),
+    );
+    for (p, q) in [(0.02, 0.02), (0.98, 0.02), (0.02, 0.98), (0.98, 0.98)] {
+        let from = at(b, p, q, 0.04);
+        let to = at(b, 0.5, 0.5, 0.994);
+        // A beam square to the vertical, as the legacy cable was drawn; its vertical half is
+        // a share of the height, as the legacy fit scaled the unit cable.
+        add(
+            m,
+            budget,
+            Solid::beam(
+                from,
+                to,
+                [0.0, b.height() / b.width().max(1e-6), 0.0],
+                0.006 * b.width(),
+            ),
+            idx_colour(PAD_CABLE),
+        );
+    }
+    // The pad and tiers are blue paint, not water: mark their level faces plain so the
+    // island palette's water ramp does not claim them.
+    m.ground(GroundKind::Plain, |c| {
+        c == idx_colour(PAD_PERIWINKLE).0
+            || c == idx_colour(PAD_TIER).0
+            || c == idx_colour(PAD_POST).0
+            || c == idx_colour(PAD_CABLE).0
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [&str; 11] = [
+    const ROWS: [&str; 12] = [
         r#"{ kind = "mound_round" }"#,
         r#"{ kind = "berm" }"#,
         r#"{ kind = "bunker" }"#,
@@ -961,6 +1066,7 @@ mod tests {
         r#"{ kind = "tunnel_mouth", front = "w" }"#,
         r#"{ kind = "tunnel_flank", front = "n" }"#,
         r#"{ kind = "tunnel_flank", front = "s" }"#,
+        r#"{ kind = "cable_pad" }"#,
     ];
 
     fn site(size: [f32; 3], budget: u32) -> Site {
@@ -999,6 +1105,7 @@ mod tests {
             recipe_case("tunnel-mouth-w", ROWS[8]),
             recipe_case("tunnel-flank-n", ROWS[9]),
             recipe_case("tunnel-flank-s", ROWS[10]),
+            recipe_case("cable-pad", ROWS[11]),
         ];
         check_recipe::<Grounds>(
             &cases,
@@ -1016,6 +1123,7 @@ mod tests {
                 (125, 0),
                 (71, 1),
                 (14, 0),
+                (110, 1),
             ],
             CheckOpts {
                 fit: Grounds::FIT,
@@ -1349,6 +1457,27 @@ mod tests {
         ] {
             assert_eq!(covered(&road, LOOP, p, q), paved, "loop at p {p}, q {q}");
         }
+    }
+
+    #[test]
+    fn the_cable_pad_draws_the_same_at_its_budget_as_at_a_huge_one() {
+        let size = [32.0, 10.0, 32.0];
+        let at_budget = mesh(Kind::CablePad, size, 1100);
+        let at_huge = mesh(Kind::CablePad, size, 100_000);
+        assert_eq!(
+            at_budget.triangles.len(),
+            at_huge.triangles.len(),
+            "the cable pad draws differently at its budget"
+        );
+        assert!(
+            at_budget.triangles.len() <= 1100,
+            "the cable pad draws {} triangles, over its budget 1100",
+            at_budget.triangles.len()
+        );
+        assert!(
+            !at_budget.triangles.is_empty(),
+            "the cable pad draws nothing"
+        );
     }
 
     #[test]

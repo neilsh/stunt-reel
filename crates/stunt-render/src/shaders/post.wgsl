@@ -11,8 +11,9 @@
 //! a local-contrast early exit, the edge's direction, a search for the edge's ends, and a
 //! sub-pixel blend. Luma is Rec. 709 over the stored, display-ready colour, the gamma-space luma
 //! FXAA expects (on a window's sRGB-only fallback surface the loads decode to linear values, so
-//! luma and the blend run in linear space there); alpha passes through. Then, with bloom on, it
-//! adds the first bloom level, vignetted like the scene.
+//! luma and the blend run in linear space there); alpha passes through. With `post.vignette.w` set
+//! it then darkens the pixel by the ink line the main pass's depth puts there. Last, with bloom on,
+//! it adds the first bloom level, vignetted like the scene.
 
 struct PostUniform {
     // 1 / width, 1 / height, width, height of the texture the pass reads, in pixels.
@@ -22,6 +23,7 @@ struct PostUniform {
     // x: FXAA on (1) or off (0); y: the bloom's composite scale, 0 when off.
     flags: vec4<f32>,
     // The vignette (`modern_finish` in mode13h.wgsl): strength (0 when off), start, end.
+    // w: ink lines on (1) or off (0).
     vignette: vec4<f32>,
     // The bright pass's luma thresholds: x where it starts, y where it takes the whole colour.
     bloom: vec4<f32>,
@@ -35,6 +37,59 @@ struct PostUniform {
 @group(0) @binding(2) var<uniform> post: PostUniform;
 // The first bloom level, which `fs_finish` adds.
 @group(0) @binding(3) var bloom_level: texture_2d<f32>;
+
+// The main pass's depth, reversed and infinite: `near / distance`, affine across a flat face.
+@group(0) @binding(4) var scene_depth: texture_depth_2d;
+
+// How much of its colour a solid line takes away: a line darkens what is there, so a faded or black
+// frame draws none.
+const INK_OPACITY: f32 = 0.3;
+// The page height each side of a line is one pixel wide at; a taller page draws it wider in
+// proportion.
+const INK_ROWS: f32 = 400.0;
+// The near clip in metres (`DEFAULT_NEAR_CLIP`), and the distances the ink fades out between, so a
+// far town does not turn black.
+const INK_NEAR: f32 = 0.1;
+const INK_FADE = vec2<f32>(350.0, 1600.0);
+// The depth's second difference, as a share of the depth, at which a line starts and is solid:
+// positive on the far side of a silhouette; negative, and inked fainter, on its near side and on a
+// convex crease.
+const INK_SILHOUETTE = vec2<f32>(0.03, 0.08);
+const INK_CREASE = vec2<f32>(0.015, 0.035);
+const INK_CREASE_STRENGTH: f32 = 0.8;
+
+fn depth_at(texel: vec2<i32>) -> f32 {
+    let lo = vec2<i32>(post.view.xy);
+    let hi = lo + vec2<i32>(post.view.zw) - vec2<i32>(1, 1);
+    return textureLoad(scene_depth, clamp(texel, lo, hi), 0);
+}
+
+// How much of a line the pixel takes: the depth's second difference is 0 across a flat face and
+// large at a silhouette or a crease.
+fn ink_at(texel: vec2<i32>) -> f32 {
+    let width = max(1, i32(round(post.view.w / INK_ROWS)));
+    let d = depth_at(texel);
+    var edge = 0.0;
+    var nearest = d;
+    var axes = array<vec2<i32>, 2>(vec2<i32>(width, 0), vec2<i32>(0, width));
+    let lo = vec2<i32>(post.view.xy);
+    let hi = lo + vec2<i32>(post.view.zw) - vec2<i32>(1, 1);
+    for (var i = 0u; i < 2u; i++) {
+        // A clamped neighbour would read a receding surface at the border as a crease.
+        if (any(texel + axes[i] > hi) || any(texel - axes[i] < lo)) {
+            continue;
+        }
+        let a = depth_at(texel + axes[i]);
+        let b = depth_at(texel - axes[i]);
+        nearest = max(nearest, max(a, b));
+        let bend = (a + b - 2.0 * d) / max(max(a, b), max(d, 1e-7));
+        let silhouette = smoothstep(INK_SILHOUETTE.x, INK_SILHOUETTE.y, bend);
+        let crease = INK_CREASE_STRENGTH * smoothstep(INK_CREASE.x, INK_CREASE.y, -bend);
+        edge = max(edge, max(silhouette, crease));
+    }
+    let distance = INK_NEAR / max(nearest, 1e-9);
+    return edge * (1.0 - smoothstep(INK_FADE.x, INK_FADE.y, distance));
+}
 
 // FXAA 3.11 quality preset 12 and the published defaults.
 const EDGE_THRESHOLD: f32 = 0.166;
@@ -95,6 +150,9 @@ fn fs_finish(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     var rgb = centre.rgb;
     if (post.flags.x != 0.0) {
         rgb = fxaa(position.xy, texel, rgb);
+    }
+    if (post.vignette.w != 0.0) {
+        rgb = rgb * (1.0 - INK_OPACITY * ink_at(texel));
     }
     if (post.flags.y != 0.0) {
         let glow = textureSampleLevel(bloom_level, scene_sampler, position.xy * post.texel.xy, 0.0);

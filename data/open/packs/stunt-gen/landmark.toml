@@ -1,5 +1,9 @@
-# Landmarks (#2802, recipes/landmark/): one kind per real place, each built in its box's own
-# orientation from closed solids.
+# Landmarks (#2802, recipes/landmark/): one kind per real place, or per kind of landmark structure
+# (#3466), each built in its box's own orientation from closed solids.
+
+[off_size.far_alcatraz]
+reason = "Drawn from afar, the island leaves out the top of the lighthouse."
+y = [0.89, 0.9]
 
 [[recipe]]
 id = 0x020E                    # Alcatraz, far twin of 0x020F
@@ -19,12 +23,36 @@ params = { kind = "alcatraz", features = ["far"] }
 [[recipe]]
 id = 0x0211                    # far twin of 0x0210: Alcatraz, a narrow slice of the same
 recipe = "landmark"
+off_size = "far_alcatraz"
 params = { kind = "alcatraz", features = ["far"] }
 
 [[recipe]]
 id = 0x0212                    # Alcatraz
 recipe = "landmark"
 params = { kind = "alcatraz" }
+
+[[recipe]]
+id = 0x02A7                    # bandstand
+recipe = "landmark"
+yaw = 2
+params = { kind = "bandstand" }
+
+[[recipe]]
+id = 0x02A8                    # far version of 0x02A7
+recipe = "landmark"
+yaw = 2
+seed = 679
+params = { kind = "bandstand" }
+
+[[recipe]]
+id = 0x035D                    # four ball plinths, far stand-in
+recipe = "landmark"
+params = { kind = "four_legs" }
+
+[[recipe]]
+id = 0x0410                    # bare hut roof, far stand-in of 0x040F
+recipe = "landmark"
+params = { kind = "hip_roof" }
 
 [[recipe]]
 id = 0x06B7                    # mourning angel statue
@@ -86,6 +114,11 @@ params = { kind = "dodger_stadium" }
 id = 0x400B                    # Big Ben
 recipe = "landmark"
 params = { kind = "big_ben" }
+
+[[recipe]]
+id = 0x400E                    # pagoda gate
+recipe = "landmark"
+params = { kind = "pagoda_gate" }
 
 [[recipe]]
 id = 0x4019                    # Chrysler Building
@@ -151,6 +184,16 @@ params = { kind = "statue_of_liberty" }
 id = 0x4049                    # El Castillo, Chichén Itzá
 recipe = "landmark"
 params = { kind = "el_castillo" }
+
+[[recipe]]
+id = 0x404D                    # domed observatory
+recipe = "landmark"
+params = { kind = "observatory" }
+
+[[recipe]]
+id = 0x404E                    # domed tower
+recipe = "landmark"
+params = { kind = "dome_tower" }
 
 [[recipe]]
 id = 0x405B                    # Parthenon

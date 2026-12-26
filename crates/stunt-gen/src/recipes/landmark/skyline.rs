@@ -12,6 +12,10 @@ type Tier = ([f32; 2], [f32; 2], [f32; 2]);
 
 /// Adds `tier` of `b` as a box with `n` vertical piers of `dark` on `light` down its four walls
 /// (none for `n == 0`), when `budget` can pay; its roof is `light` darkened.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the tier's shape and its painted foot"
+)]
 fn tier_box(
     m: &mut Model,
     budget: &mut Budget,
@@ -20,16 +24,20 @@ fn tier_box(
     light: Colour,
     dark: Colour,
     n: u8,
+    foot: Option<(f32, Colour)>,
 ) {
     let ([y0, y1], [x0, x1], [z0, z1]) = tier;
     let Some(piece) = part(b, [x0, y0, z0], [x1, y1, z1]) else {
         return;
     };
-    let patches = if n == 0 {
+    let mut patches = if n == 0 {
         Vec::new()
     } else {
         stripes(&[dark, light], n, false)
     };
+    if let Some((share, colour)) = foot {
+        patches.push(Patch::new([0.0, 0.0, 1.0, share / (y1 - y0)], colour));
+    }
     for face in [BoxFace::N, BoxFace::S, BoxFace::E, BoxFace::W] {
         m.try_add(budget, paint(&piece.face_frame(face), light, &patches));
     }
@@ -55,7 +63,9 @@ pub(super) fn empire_state(b: Box3, budget: &mut Budget, m: &mut Model) {
         (([0.78, 0.84], [0.38, 0.62], [0.42, 0.58]), 0),
     ];
     for (tier, n) in tiers {
-        tier_box(m, budget, b, tier, stone, pier, n);
+        // The dark lobby band, painted round the foot of the base.
+        let foot = (tier.0[0] == 0.0).then(|| (0.02, pier.darker(0.2)));
+        tier_box(m, budget, b, tier, stone, pier, n, foot);
     }
     // The crown's lantern, the mooring mast and the antenna.
     let r = b.width();
@@ -77,15 +87,6 @@ pub(super) fn empire_state(b: Box3, budget: &mut Budget, m: &mut Model) {
         upright(b, [0.5, 0.5], [0.94, 1.0], 0.02 * r, 0.0, 4),
         swatch::GREY.darker(0.2),
     );
-    // The dark lobby band at the foot of the base.
-    add_box(
-        m,
-        budget,
-        b,
-        [0.0, 0.0, 0.0],
-        [1.0, 0.02, 1.0],
-        pier.darker(0.2),
-    );
 }
 
 /// The Chrysler Building in `b`: the 77-storey Art Deco tower of New York (1930), a pale brick
@@ -103,7 +104,7 @@ pub(super) fn chrysler_building(b: Box3, budget: &mut Budget, m: &mut Model) {
         (([0.72, 0.76], [0.26, 0.74], [0.26, 0.74]), 0),
     ];
     for (tier, n) in tiers {
-        tier_box(m, budget, b, tier, brick, dark, n);
+        tier_box(m, budget, b, tier, brick, dark, n, None);
     }
     // The crown: terraced rings of steel, each a step narrower than the one below.
     let w = b.width();
@@ -217,12 +218,22 @@ pub(super) fn big_ben(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// The profile of the Eiffel Tower's outer leg edge: height share and its half width from the
 /// axis, in shares of the box width.
-const EIFFEL_LEG: [[f32; 2]; 5] = [
-    [0.0, 0.50],
-    [0.17, 0.33],
-    [0.35, 0.17],
-    [0.55, 0.065],
-    [0.84, 0.03],
+pub(super) const EIFFEL_LEG: [[f32; 2]; 5] = [
+    [0.007_526, 0.464],
+    [0.17, 0.306],
+    [0.35, 0.158],
+    [0.55, 0.060],
+    [0.84, 0.028],
+];
+
+/// The arches under the first platform: `(share along the face, share up)` from leg to leg.
+pub(super) const EIFFEL_ARCH: [(f32, f32); 6] = [
+    (0.073, 0.02),
+    (0.277, 0.09),
+    (0.389, 0.14),
+    (0.611, 0.14),
+    (0.723, 0.09),
+    (0.927, 0.02),
 ];
 
 /// The Eiffel Tower in `b`: the 330 m wrought-iron lattice tower of Paris (1889), four curved
@@ -231,13 +242,13 @@ const EIFFEL_LEG: [[f32; 2]; 5] = [
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn eiffel_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
     let iron = swatch::ROOF_WOOD;
-    let half = 0.03 * b.width();
+    let half = 0.028 * b.width();
     let at = |sx: f32, sz: f32, w: f32, y: f32| b.point_at([0.5 + sx * w, y, 0.5 + sz * w]);
     // The platforms.
     for (y0, y1, reach) in [
-        (0.165, 0.19, 0.33),
-        (0.345, 0.365, 0.19),
-        (0.84, 0.86, 0.055),
+        (0.165, 0.19, 0.306),
+        (0.345, 0.365, 0.176),
+        (0.84, 0.86, 0.051),
     ] {
         add_box(
             m,
@@ -251,7 +262,7 @@ pub(super) fn eiffel_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
     // The four legs, each an outer and an inner edge that merge by the second platform.
     for (sx, sz) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
         for (&[y0, w0], &[y1, w1]) in EIFFEL_LEG.iter().zip(&EIFFEL_LEG[1..]) {
-            let inner = |y: f32, w: f32| w - 0.07 * (1.0 - y / 0.45).max(0.0) - 0.012;
+            let inner = |y: f32, w: f32| w - 0.065 * (1.0 - y / 0.45).max(0.0) - 0.011;
             m.try_add(
                 budget,
                 strut(at(sx, sz, w0, y0), at(sx, sz, w1, y1), half, iron),
@@ -268,15 +279,8 @@ pub(super) fn eiffel_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
     // The arches between the legs, under the first platform, on each of the four faces.
-    let arch = [
-        (0.18, 0.02),
-        (0.26, 0.09),
-        (0.38, 0.14),
-        (0.62, 0.14),
-        (0.74, 0.09),
-        (0.82, 0.02),
-    ];
-    for (alongx, edge) in [(true, 0.04), (true, 0.96), (false, 0.04), (false, 0.96)] {
+    let arch = EIFFEL_ARCH;
+    for (alongx, edge) in [(true, 0.073), (true, 0.927), (false, 0.073), (false, 0.927)] {
         let point = |s: f32, y: f32| {
             if alongx {
                 b.point_at([s, y, edge])
@@ -292,7 +296,7 @@ pub(super) fn eiffel_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         }
         m.try_add(
             budget,
-            strut(point(0.38, 0.14), point(0.62, 0.14), 0.8 * half, iron),
+            strut(point(0.389, 0.14), point(0.611, 0.14), 0.8 * half, iron),
         );
     }
     // The cabin and the spire above the third platform.
@@ -300,14 +304,14 @@ pub(super) fn eiffel_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.44, 0.86, 0.44],
-        [0.56, 0.895, 0.56],
+        [0.444, 0.86, 0.444],
+        [0.556, 0.895, 0.556],
         iron.lighter(0.1),
     );
     add(
         m,
         budget,
-        upright(b, [0.5, 0.5], [0.895, 1.0], 0.022 * b.width(), 0.0, 4),
+        upright(b, [0.5, 0.5], [0.895, 1.0], 0.02 * b.width(), 0.0, 4),
         iron,
     );
 }
@@ -325,7 +329,7 @@ pub(super) fn la_city_hall(b: Box3, budget: &mut Budget, m: &mut Model) {
         (([0.0, 0.14], [0.26, 0.74], [0.0, 1.0]), 12),
     ];
     for (tier, n) in wings {
-        tier_box(m, budget, b, tier, wall, pier, n);
+        tier_box(m, budget, b, tier, wall, pier, n, None);
     }
     let tiers: [(Tier, u8); 4] = [
         (([0.15, 0.52], [0.32, 0.68], [0.30, 0.70]), 8),
@@ -334,7 +338,7 @@ pub(super) fn la_city_hall(b: Box3, budget: &mut Budget, m: &mut Model) {
         (([0.78, 0.82], [0.37, 0.63], [0.37, 0.63]), 0),
     ];
     for (tier, n) in tiers {
-        tier_box(m, budget, b, tier, wall, pier, n);
+        tier_box(m, budget, b, tier, wall, pier, n, None);
     }
     // The stepped pyramid roof, three steps, and the beacon.
     for (y0, y1, reach) in [(0.82, 0.86, 0.11), (0.86, 0.90, 0.08), (0.90, 0.94, 0.05)] {

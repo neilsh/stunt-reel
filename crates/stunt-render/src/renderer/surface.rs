@@ -2,7 +2,7 @@
 
 use super::credits_overlay::CreditsOverlay;
 use super::post::{PostChain, PostTargets};
-use super::{RenderError, create_depth_view, letterbox};
+use super::{Look, RenderError, create_depth_view, letterbox};
 
 /// The presented surface, its configuration, its depth view and its post targets.
 pub(super) struct SurfaceTarget {
@@ -13,8 +13,9 @@ pub(super) struct SurfaceTarget {
     pub(super) credits: Option<CreditsOverlay>,
     /// The modern post chain and its scene texture, the window's size, when the look asks for one.
     pub(super) post: Option<(PostChain, PostTargets)>,
-    /// Whether a window wider than 4:3 is filled edge to edge (Hor+), as the viewer looks fill it.
-    widescreen: bool,
+    /// The renderer's look: it sets the depth view's format and whether a window wider than 4:3
+    /// is filled edge to edge (Hor+), as the viewer looks fill it.
+    look: Look,
     max_texture_dimension_2d: u32,
 }
 
@@ -34,8 +35,9 @@ impl SurfaceTarget {
         adapter: &wgpu::Adapter,
         device: &wgpu::Device,
         post: Option<PostChain>,
-        widescreen: bool,
+        look: Look,
     ) -> Result<Self, RenderError> {
+        let widescreen = look != Look::Mode13h;
         let capabilities = surface.get_capabilities(adapter);
         let format = Self::format(&surface, adapter)?;
         let alpha_mode = capabilities.alpha_modes.first().copied().ok_or_else(|| {
@@ -56,18 +58,19 @@ impl SurfaceTarget {
             view_formats: vec![],
         };
         surface.configure(device, &config);
-        let depth_view = create_depth_view(device, 1, 1);
+        let depth_view = create_depth_view(device, look, 1, 1);
         let credits = Some(CreditsOverlay::new(device, format));
+        let depth = depth_view.clone();
         Ok(Self {
             surface,
             config,
             depth_view,
             credits,
             post: post.map(|chain| {
-                let targets = post_targets(&chain, device, widescreen, 1, 1);
+                let targets = post_targets(&chain, device, widescreen, 1, 1, &depth);
                 (chain, targets)
             }),
-            widescreen,
+            look,
             max_texture_dimension_2d,
         })
     }
@@ -76,7 +79,7 @@ impl SurfaceTarget {
     /// credits overlay; the surface must advertise `format`.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the surface, its adapter and device, format, post chain, frame mode and size"
+        reason = "the surface, its adapter and device, format, post chain, look and size"
     )]
     pub(super) fn new_inset(
         surface: wgpu::Surface<'static>,
@@ -84,10 +87,11 @@ impl SurfaceTarget {
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         post: Option<PostChain>,
-        widescreen: bool,
+        look: Look,
         width: u32,
         height: u32,
     ) -> Result<Self, RenderError> {
+        let widescreen = look != Look::Mode13h;
         let capabilities = surface.get_capabilities(adapter);
         if !capabilities.formats.contains(&format) {
             return Err(RenderError::SurfaceConfig(format!(
@@ -112,17 +116,18 @@ impl SurfaceTarget {
             view_formats: vec![],
         };
         surface.configure(device, &config);
-        let depth_view = create_depth_view(device, width, height);
+        let depth_view = create_depth_view(device, look, width, height);
+        let depth = depth_view.clone();
         Ok(Self {
             surface,
             config,
             depth_view,
             credits: None,
             post: post.map(|chain| {
-                let targets = post_targets(&chain, device, widescreen, width, height);
+                let targets = post_targets(&chain, device, widescreen, width, height, &depth);
                 (chain, targets)
             }),
-            widescreen,
+            look,
             max_texture_dimension_2d,
         })
     }
@@ -138,16 +143,21 @@ impl SurfaceTarget {
         self.config.width = width;
         self.config.height = height;
         self.surface.configure(device, &self.config);
-        self.depth_view = create_depth_view(device, width, height);
+        self.depth_view = create_depth_view(device, self.look, width, height);
+        let widescreen = self.widescreen();
         if let Some((chain, targets)) = &mut self.post {
-            *targets = post_targets(chain, device, self.widescreen, width, height);
+            *targets = post_targets(chain, device, widescreen, width, height, &self.depth_view);
         }
     }
 
+    fn widescreen(&self) -> bool {
+        self.look != Look::Mode13h
+    }
+
     /// How many times wider than the 4:3 view the window shows the world (Hor+): above 1 only
-    /// when [`widescreen`](Self::widescreen) and wider than 4:3, exactly 1 otherwise.
+    /// when the look is a viewer look and the window wider than 4:3, exactly 1 otherwise.
     pub(super) fn widening(&self) -> f32 {
-        if self.widescreen {
+        if self.widescreen() {
             letterbox::widening(self.config.width, self.config.height)
         } else {
             1.0
@@ -157,7 +167,7 @@ impl SurfaceTarget {
     /// The rectangle the scene fills in the window as now configured, `[x, y, width, height]`
     /// ([`frame`]).
     pub(super) fn frame(&self) -> [u32; 4] {
-        frame(self.widescreen, self.config.width, self.config.height)
+        frame(self.widescreen(), self.config.width, self.config.height)
     }
 }
 
@@ -178,8 +188,15 @@ fn post_targets(
     widescreen: bool,
     width: u32,
     height: u32,
+    depth: &wgpu::TextureView,
 ) -> PostTargets {
-    chain.targets(device, width, height, frame(widescreen, width, height))
+    chain.targets(
+        device,
+        width,
+        height,
+        frame(widescreen, width, height),
+        depth,
+    )
 }
 
 /// The window surface format: plain Rgba8Unorm/Bgra8Unorm when offered, else the first.

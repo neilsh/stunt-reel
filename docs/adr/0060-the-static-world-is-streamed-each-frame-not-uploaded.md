@@ -66,7 +66,7 @@ A slice that alone passes the limit is not drawn, and the run says so once.
 [#2263](https://github.com/neilsh/stunt-reel/issues/2263)'s prototype measured dense SZ3 frames 53 to 93% faster on an RTX 4070 laptop with repeated props drawn instanced ([report](https://github.com/neilsh/stunt-reel/issues/2263#issuecomment-7981731166)).
 
 * In the modern look, an un-baked prop whose shared mesh has no rank sphere and no line or disc vertex is not streamed (`world_instances.rs`).
-  These meshes are uploaded together, once, at the first frame that draws one of them, and each mesh's visible placements are drawn with one instanced draw over a per-instance buffer of `pos`, `base_y` and prop shape.
+  These meshes are uploaded together, once, at the first frame that draws one of them, and each mesh's visible placements are drawn with one instanced draw over a per-instance buffer of `pos`, `base_y`, prop shape and the push that orders ties in one plane ([ADR 0082](0082-the-modern-look-takes-32-bit-depth.md#amendment-2026-12-25-ties-between-placements-are-settled-by-a-push)).
   Props the scenery walk draws after a placed sprite are still streamed, and so are all props when the arena or a frame's instances pass a device buffer limit.
 * The shader adds in the bake's order, `(local + pos) + base_y`.
 * Instances are grouped by mesh and drawn after the streamed slices, so where an instanced prop and another face are at exactly the same depth, which one shows can differ from the streamed draw.
@@ -75,5 +75,7 @@ A slice that alone passes the limit is not drawn, and the run says so once.
 * Mode 13h, the diagnostic look and every other slice stream as before.
 * With `--sun-shadows` ([#3150](https://github.com/neilsh/stunt-reel/issues/3150)) the instanced props are also drawn into the sun maps, from the same buffers.
   Each map draws only the copies whose box touches it.
+* A copy too small on screen draws no outlines ([#3655](https://github.com/neilsh/stunt-reel/issues/3655), [the rule](../modern-look.md#geometry)).
+  Each group holds its outlined copies first, and the outline draw stops after them; the instance layout and the shader are unchanged.
 
 This replaces the rejection of "Instanced draws per shape" under Considered Options for the modern look only.

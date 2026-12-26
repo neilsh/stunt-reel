@@ -167,14 +167,22 @@ struct Options {
     /// With --look modern: keep the sun's glow and near-white surfaces from bleeding light
     #[arg(long)]
     no_bloom: bool,
+    /// With --look modern: smooth shading, no ink outlines, and the vignette, in place of the
+    /// default faint cel shading
+    #[arg(long)]
+    no_cel: bool,
     /// With --look modern: cast shadows from the film's sun (buildings, terrain and
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
     sun_shadows: bool,
-    /// With --look modern: at night the lamps light the surfaces facing them, nothing blocking
-    /// the light, in place of their ground pools; by day nothing changes
+    /// With --look modern: darken the sky's fill in corners, at the foot of walls and under
+    /// things (ambient occlusion)
     #[arg(long)]
-    lamp_lights: bool,
+    ambient_occlusion: bool,
+    /// With --look modern: at night lay a soft pool under each lamp, in place of the default
+    /// lamp light on the surfaces facing it
+    #[arg(long)]
+    no_lamp_lights: bool,
     /// With --look modern: how SMOKE.BIN's smoke columns are drawn: cels (the film's flat
     /// smoke images), particles (a stream of lit smoke spheres, kept out of solids) or
     /// billboards (the stream as soft discs blended over the scene; the default)
@@ -251,7 +259,8 @@ struct Options {
     #[arg(long = "ticks", value_name = "COUNT")]
     max_ticks: Option<usize>,
     /// Render the --out-dir store in N child processes, each a run of whole film seconds with
-    /// `LP_NUM_THREADS=1`, and join their stores into one byte-identical to a 1-worker render
+    /// `LP_NUM_THREADS=1`, and join their stores into one byte-identical to a 1-worker render;
+    /// N is bounded to one a core, at least 8
     #[arg(long, value_name = "N", default_value_t = 1, value_parser = parse_positive_usize)]
     workers: usize,
     /// Internal: render only worker K's film seconds of a --workers run, into its own store
@@ -384,9 +393,10 @@ pub(crate) struct CliConfig {
     pub software_only: bool,
     /// How the film is shaded (`--look`); only the default is ever scored or stored.
     pub look: Look,
-    /// The finish `--look modern` adds (grade, vignette, detail, bloom and antialiasing unless
-    /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias`, `--sun-shadows`,
-    /// `--lamp-lights`, `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
+    /// The finish `--look modern` adds (grade, detail, bloom, antialiasing, cel shading and lamp
+    /// light unless `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom`, `--no-antialias`,
+    /// `--no-cel` or `--no-lamp-lights`, the vignette with `--no-cel`, `--sun-shadows`,
+    /// `--ambient-occlusion`, `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
     /// `--smoke cels`);
     /// all off for any other look.
     pub effects: ModernEffects,
@@ -487,8 +497,10 @@ impl CliConfig {
             sun,
             no_antialias,
             no_bloom,
+            no_cel,
             sun_shadows,
-            lamp_lights,
+            ambient_occlusion,
+            no_lamp_lights,
             smoke,
             explosions,
             sparks,
@@ -582,6 +594,19 @@ impl CliConfig {
             ));
         }
 
+        // H.264 with 4:2:0 chroma has no odd sizes; VP9 (.webm) does.
+        if let Some(path) = &video_path
+            && !path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("webm"))
+            && (width % 2 != 0 || height % 2 != 0)
+        {
+            return Err(format!(
+                "--video {width}x{height}: H.264 needs an even --width and --height; \
+                 change them or write a .webm"
+            ));
+        }
+
         if report_memory && !headless {
             return Err(
                 "--report-memory applies to offscreen renders only; add --headless, -o, --out-dir or --video"
@@ -666,8 +691,10 @@ impl CliConfig {
             ("--sun", sun.is_some()),
             ("--no-antialias", no_antialias),
             ("--no-bloom", no_bloom),
+            ("--no-cel", no_cel),
             ("--sun-shadows", sun_shadows),
-            ("--lamp-lights", lamp_lights),
+            ("--ambient-occlusion", ambient_occlusion),
+            ("--no-lamp-lights", no_lamp_lights),
             ("--smoke", smoke.is_some()),
             ("--explosions", explosions.is_some()),
             ("--sparks", sparks.is_some()),
@@ -687,6 +714,16 @@ impl CliConfig {
                     .to_string(),
             );
         }
+
+        // Each worker is a process that loads the whole film. The store is the same at any
+        // count, and a child parses the same line, so both sides bound it alike.
+        let limit = max_workers();
+        if workers > limit && shard.is_none() {
+            eprintln!(
+                "[stuntreel warning] --workers {workers} is bounded to {limit} on this machine"
+            );
+        }
+        let workers = workers.min(limit);
 
         if workers > 1 {
             if out_dir.is_none() {
@@ -736,12 +773,14 @@ impl CliConfig {
             look: look.into(),
             effects: ModernEffects {
                 grade: look == LookArg::Modern && !no_grade,
-                vignette: look == LookArg::Modern && !no_vignette,
+                vignette: look == LookArg::Modern && !no_vignette && no_cel,
                 detail: look == LookArg::Modern && !no_detail,
                 antialias: look == LookArg::Modern && !no_antialias,
                 bloom: look == LookArg::Modern && !no_bloom,
+                cel: look == LookArg::Modern && !no_cel,
                 sun_shadows,
-                lamp_lights,
+                ambient_occlusion,
+                lamp_lights: look == LookArg::Modern && !no_lamp_lights,
                 clouds,
                 smoke: match look {
                     LookArg::Modern => smoke.map_or(Smoke::Billboards, Into::into),
@@ -918,6 +957,13 @@ fn parse_spark_width(text: &str) -> Result<u16, String> {
     Ok((scale * 100.0).round() as u16)
 }
 
+/// The most `--workers`: one a core, and at least 8 so a small machine can still ask for more.
+fn max_workers() -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .max(8)
+}
+
 /// The highest `--fps`: 20 samples per 50 Hz tick, above any display rate.
 const MAX_FPS: f32 = 1000.0;
 
@@ -933,7 +979,7 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
          M       Sound on / off (off at start)\n  \
@@ -945,6 +991,7 @@ fn after_help() -> String {
         indent(&crate::parity::usage()),
         indent(&export::usage()),
         indent(&crate::cad_export::usage()),
+        indent(&crate::model_sizes::usage()),
         indent(&shape_views::usage()),
         indent(&crate::shape_boxes::usage()),
         indent(&crate::palette_nearest::usage()),

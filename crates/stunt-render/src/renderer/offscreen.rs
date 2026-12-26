@@ -8,7 +8,7 @@ use super::post::{PostChain, PostTargets};
 use super::readback::read_back;
 use super::shadow::ShadowTarget;
 use super::{
-    COLOR_FORMAT, Offscreen, Overlay, PageSink, PageSize, RenderError, RenderedPage,
+    COLOR_FORMAT, Look, Offscreen, Overlay, PageSink, PageSize, RenderError, RenderedPage,
     create_depth_view,
 };
 
@@ -73,6 +73,7 @@ impl OffscreenTarget {
         target: Offscreen,
         sink: Box<dyn PageSink>,
         post: Option<PostChain>,
+        look: Look,
     ) -> Self {
         let size = target.size;
         let extent = wgpu::Extent3d {
@@ -106,7 +107,7 @@ impl OffscreenTarget {
         });
         let plane_view = plane_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        let depth_view = create_depth_view(device, size.width, size.height);
+        let depth_view = create_depth_view(device, look, size.width, size.height);
 
         // Texture-to-buffer copies need a 256-byte row pitch; 320 * 4 = 1280 and 320 * 8 = 2560
         // already are one.
@@ -143,6 +144,7 @@ impl OffscreenTarget {
                 size.width,
                 size.height,
                 view_pixels(frame, target.viewport_rows),
+                &depth_view,
             );
             (chain, targets)
         });

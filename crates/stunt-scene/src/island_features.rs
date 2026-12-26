@@ -15,9 +15,8 @@ use stunt_core::island_palette::IslandPalette;
 use serde::Deserialize;
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{
-    Axis, CityGrid, Coast, IslandFeatures, OpenHill, OpenModelBox, OpenModelMesh, PlaneKind,
-    PlaneSpec, PropClass, PropOpenModel, Rail, Runway, class_colour, generator_mesh,
-    open_model_sprites,
+    Axis, CityGrid, Coast, IslandFeatures, OpenHill, OpenModelBox, OpenModelMesh, PropClass,
+    PropOpenModel, Rail, Runway, class_colour, generator_mesh, open_model_sprites,
 };
 
 /// Palette index of an open-model tunnel's walls (`[I3]`).
@@ -148,7 +147,7 @@ impl OpenModels {
     }
 
     /// The open model shape `id` draws as in `role`, in lookup order: its `props/` row (a
-    /// model the row names, `prop_assets.toml`'s, `planes.toml`'s or a `generator`, else the
+    /// model the row names, `prop_assets.toml`'s or a `generator`, else the
     /// row's box), then its `shapes.csv` catch-all box in its family's colour. A `props/` box
     /// holds the shape's `shapes.csv` lift and a catch-all box does not; each is lifted for
     /// [`Role::Scenery`] only, as `PLAYONE.EXE` places scene-tree shapes but draws a film actor
@@ -184,7 +183,6 @@ impl OpenModels {
             // A box with no height (a road, a field) draws as its one quad.
             flat: max[1] - min[1] < FLAT_HEIGHT,
             sprite: false,
-            plane: None,
             mesh: None,
             colour: Some(family_colour(&row.family)),
             dressing: None,
@@ -241,7 +239,6 @@ impl OpenModels {
                     hide_inside: None,
                     flat: true,
                     sprite: false,
-                    plane: None,
                     mesh: None,
                     colour: None,
                     dressing: None,
@@ -336,7 +333,7 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
 }
 
 /// Reads `features.toml` and the props ([`load_props`]) from the open-model folder `assets`
-/// names, applying `planes.toml`'s plane specs when present.
+/// names.
 ///
 /// Each prop draws from the first of `order`'s shape packs covering it, and city grids get the
 /// models `prop_assets.toml` names ([`crate::prop_assets::apply_prop_assets`]); their colours and
@@ -361,21 +358,7 @@ pub fn load_open_models(
         .as_ref()
         .map_or(MODE_13H_PALETTE, |p| p.apply(&MODE_13H_PALETTE));
     let (mut props, rows) = load_props_sourced(assets)?;
-    let mut sources = PropSources {
-        props: rows,
-        planes: HashMap::new(),
-    };
-    if let Some(text) = optional("planes.toml")? {
-        let applied = apply_planes(&mut props, &text)
-            .map_err(|e| LoadError::at(assets.open_key("planes.toml"), e))?;
-        sources.planes = applied
-            .into_iter()
-            .map(|(id, line)| {
-                let file = "planes.toml".to_owned();
-                (id, RowRef { file, line })
-            })
-            .collect();
-    }
+    let sources = PropSources { props: rows };
     let features_key = assets.open_key("features.toml");
     let mut features = parse_island_features(&assets.required_text(&features_key)?)
         .map_err(|e| LoadError::at(features_key.clone(), e))?;
@@ -503,50 +486,6 @@ pub fn parse_hills(text: &str) -> Result<Vec<OpenHill>, LoadError> {
             })
         })
         .collect()
-}
-
-/// Replaces each prop's plane preset with its spec from `planes.toml` (issue #1884).
-///
-/// Returns each applied row's id and the line of its header, `None` when it could not be told.
-///
-/// # Errors
-/// `text` is malformed TOML, a row has an invalid spec or lacks a valid 16-bit unsigned `id`,
-/// an id appears in multiple rows, or a row's id has no prop in `props`.
-pub fn apply_planes(
-    props: &mut [PropOpenModel],
-    text: &str,
-) -> Result<Vec<(u16, Option<u32>)>, LoadError> {
-    #[derive(Deserialize)]
-    struct PlanesFile {
-        #[serde(default)]
-        plane: Vec<toml::Table>,
-    }
-    let file: PlanesFile = toml::from_str(text)?;
-    let lines = row_lines(text, "plane", file.plane.len());
-    let mut applied = Vec::with_capacity(lines.len());
-    let mut seen = std::collections::BTreeSet::new();
-    for (mut row, line) in file.plane.into_iter().zip(lines) {
-        let id = row
-            .remove("id")
-            .and_then(|v| v.as_integer())
-            .and_then(|v| u16::try_from(v).ok())
-            .ok_or_else(|| LoadError::message("a plane row needs an integer `id`"))?;
-        // `aircraft` names what the row was modelled on; it is for people, not the builder.
-        row.remove("aircraft");
-        if !seen.insert(id) {
-            return Err(LoadError::message(format!("plane {id:#06x} appears twice")));
-        }
-        let spec: PlaneSpec = row
-            .try_into()
-            .map_err(|e: toml::de::Error| LoadError::at(format!("plane {id:#06x}"), e))?;
-        let prop = props
-            .iter_mut()
-            .find(|p| p.id == id)
-            .ok_or_else(|| LoadError::message(format!("plane {id:#06x} has no prop in props/")))?;
-        prop.plane = Some(spec);
-        applied.push((id, line));
-    }
-    Ok(applied)
 }
 
 #[derive(Deserialize)]
@@ -785,8 +724,6 @@ struct PropRow {
     #[serde(default)]
     sprite: bool,
     #[serde(default)]
-    plane: Option<String>,
-    #[serde(default)]
     generator: Option<String>,
     /// Quarter turns about `+y` for the `generator`'s mesh, on top of its long-axis fit.
     #[serde(default)]
@@ -822,20 +759,12 @@ fn prop_class(word: &str) -> Result<PropClass, LoadError> {
     })
 }
 
-fn plane_kind(word: &str) -> Result<PlaneKind, LoadError> {
-    Ok(match word {
-        "prop" => PlaneKind::Prop,
-        "jet" => PlaneKind::Jet,
-        other => return Err(LoadError::message(format!("unknown plane {other:?}"))),
-    })
-}
-
 /// Parses the actor boxes, a row without `min`/`max` taking its `shapes` box (`default_box`).
 ///
 /// # Errors
-/// `text` does not match the prop tables, or a row has an unknown class, plane kind or generator,
+/// `text` does not match the prop tables, or a row has an unknown class or generator,
 /// a `yaw` without a generator, or invalid bounds.
-/// Planes need explicit bounds, and other props need either both `min` and `max` or a box in `shapes`.
+/// Each prop needs either both `min` and `max` or a box in `shapes`.
 pub fn parse_props(text: &str, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, LoadError> {
     let file: PropsFile = toml::from_str(text)?;
     props_of(file, shapes, &mut HashMap::new())
@@ -874,12 +803,6 @@ fn props_of(
         .map(|p| {
             let (min, max) = match (p.min, p.max) {
                 (Some(min), Some(max)) => (min, max),
-                (None, None) if p.plane.is_some() => {
-                    return Err(LoadError::message(format!(
-                        "prop {:#06x}: a plane row needs its own min and max",
-                        p.id
-                    )));
-                }
                 (None, None) => default_box(p.id, shapes)?,
                 _ => {
                     return Err(LoadError::message(format!(
@@ -912,12 +835,6 @@ fn props_of(
                 hide_inside: p.hide_inside.map(|b| [b.min, b.max]),
                 flat: p.flat,
                 sprite: p.sprite,
-                plane: p
-                    .plane
-                    .as_deref()
-                    .map(plane_kind)
-                    .transpose()?
-                    .map(PlaneKind::spec),
                 mesh: p
                     .generator
                     .as_deref()
@@ -1043,7 +960,7 @@ fn prop_sources(sources: &mut HashMap<u16, PropSource>, name: &str, text: &str, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{default_dir, dir_assets, read_open_models, read_props};
+    use crate::test_support::{default_dir, read_open_models, read_props};
     use stunt_core::contracts::shape::{NodeKind, SodModelIr, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE};
 
     #[test]
@@ -1162,7 +1079,7 @@ mod tests {
         for (row, words) in [
             ("[[prop]]\nid = 0x0103\n", "no shapes.csv box"),
             ("[[prop]]\nid = 0x0104\n", "no shapes.csv box"),
-            ("[[prop]]\nid = 0x0101\nplane = \"jet\"\n", "plane row"),
+            ("[[prop]]\nid = 0x0101\nplane = \"jet\"\n", "unknown field"),
             (
                 "[[prop]]\nid = 0x0101\nmin = [0, 0, 0]\n",
                 "both min and max",
@@ -1171,20 +1088,6 @@ mod tests {
             let err = parse_props(row, &shapes).unwrap_err();
             assert!(err.to_string().contains(words), "{err}");
         }
-    }
-
-    /// A rider row reads its defaults and refuses an unknown key (#2012); a rider's own rider
-    /// parses and the builder drops it (`a_rider_adds_parts_above_the_host_inside_its_box`).
-    #[test]
-    fn a_rider_parses_with_defaults_and_refuses_unknown_keys() {
-        let row = "[rider]\nalong = [0.1, 0.6]\nspan = 0.4\nheight = 0.3\n[rider.plane]\n";
-        let spec: PlaneSpec = toml::from_str(row).expect("rider parses");
-        let rider = spec.rider.expect("a rider");
-        assert_eq!((rider.gap, rider.struts), (0.0, 0));
-        assert!(rider.plane.rider.is_none());
-        let wrong = row.replace("span = 0.4", "span = 0.4\nwidth = 1");
-        let err = toml::from_str::<PlaneSpec>(&wrong).unwrap_err();
-        assert!(err.to_string().contains("width"), "{err}");
     }
 
     #[test]
@@ -1252,143 +1155,18 @@ mod tests {
     }
 
     #[test]
-    fn a_plane_kind_parses_and_an_unknown_one_is_refused() {
-        let row = |plane: &str| {
-            format!(
-                "[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"plane\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\nplane = \"{plane}\"\n"
-            )
-        };
-        let props = parse_props(&row("prop"), &[]).expect("prop parses");
-        assert_eq!(
-            props.first().and_then(|p| p.plane.clone()),
-            Some(PlaneKind::Prop.spec())
-        );
-        let err = parse_props(&row("glider"), &[]).unwrap_err();
-        assert!(err.to_string().contains("unknown plane"), "{err}");
-    }
-
-    #[test]
     fn rows_sharing_a_generator_keep_their_own_yaw() {
         let row = |id: u16, yaw: u8| {
             format!(
-                "[[prop]]\nid = {id}\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"car\"\nsolid = true\npass_through = false\nflat = false\nsprite = false\ngenerator = \"helicopter\"\nyaw = {yaw}\n"
+                "[[prop]]\nid = {id}\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"car\"\nsolid = true\npass_through = false\nflat = false\nsprite = false\ngenerator = \"wireframe\"\nyaw = {yaw}\n"
             )
         };
         let props = parse_props(&format!("{}{}", row(1, 1), row(2, 3)), &[]).expect("props parse");
-        let mut built = generator_mesh("helicopter").expect("a generator");
+        let mut built = generator_mesh("wireframe").expect("a generator");
         for (prop, yaw) in props.iter().zip([1, 3]) {
             built.yaw_quarters = yaw;
             assert_eq!(prop.mesh.as_ref(), Some(&built));
         }
-    }
-
-    #[test]
-    fn a_plane_row_replaces_its_props_preset() {
-        let row = "[[prop]]\nid = 0x7F04\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"plane\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\nplane = \"prop\"\n";
-        let mut props = parse_props(row, &[]).expect("prop parses");
-        let planes = "[[plane]]\nid = 0x7F04\naircraft = \"triplane\"\ngear = \"none\"\n[[plane.wings]]\nmount = 0.5\nalong = 0.7\nspan = 1.0\nchord = [0.2, 0.2]\n";
-        apply_planes(&mut props, planes).expect("plane row parses");
-        let spec = props[0].plane.as_ref().expect("a spec");
-        assert_eq!(spec.wings.len(), 1);
-        assert!(spec.fuselage.is_none());
-        let err = apply_planes(&mut props, "[[plane]]\nid = 9\n").unwrap_err();
-        assert!(err.to_string().contains("no prop"), "{err}");
-        let err = apply_planes(&mut props, "[[plane]]\nid = 0x7F04\nwingz = 1\n").unwrap_err();
-        assert!(err.to_string().contains("unknown field"), "{err}");
-        let err = apply_planes(
-            &mut props,
-            "[[plane]]\nid = 0x7F04\n[[plane]]\nid = 0x7F04\n",
-        )
-        .unwrap_err();
-        assert!(err.to_string().contains("twice"), "{err}");
-    }
-
-    /// The signed volume of each closed part of `shape`'s undecalled mesh, in emission order:
-    /// a part ends where every edge has been walked once each way. Wheel discs are no solid.
-    fn part_volumes(shape: &SodModelIr) -> Vec<f32> {
-        let index_count = shape
-            .nodes
-            .iter()
-            .find_map(|n| match n.kind {
-                NodeKind::Mesh {
-                    index_count,
-                    is_decal: false,
-                    ..
-                } => Some(index_count),
-                _ => None,
-            })
-            .expect("a mesh node");
-        let mut open = HashMap::new();
-        let mut volume = 0.0;
-        let mut parts = Vec::new();
-        for triangle in shape.indices[..index_count as usize].as_chunks::<3>().0 {
-            let corners = triangle.map(|i| &shape.vertices[i as usize]);
-            if corners.iter().any(|v| v.flags & VERTEX_FLAG_DISC != 0) {
-                continue;
-            }
-            let [a, b, c] = corners.map(|v| v.position);
-            let key = |p: [f32; 3]| p.map(|v| (v * 1e4).round().to_bits());
-            let [ka, kb, kc] = [a, b, c].map(key);
-            if ka == kb || kb == kc || kc == ka {
-                continue;
-            }
-            for (from, to) in [(ka, kb), (kb, kc), (kc, ka)] {
-                let (edge, step) = if from < to {
-                    ((from, to), 1)
-                } else {
-                    ((to, from), -1)
-                };
-                let walked = open.entry(edge).or_insert(0);
-                *walked += step;
-                if *walked == 0 {
-                    open.remove(&edge);
-                }
-            }
-            volume += (a[0] * (b[1] * c[2] - b[2] * c[1])
-                + a[1] * (b[2] * c[0] - b[0] * c[2])
-                + a[2] * (b[0] * c[1] - b[1] * c[0]))
-                / 6.0;
-            if open.is_empty() {
-                parts.push(volume);
-                volume = 0.0;
-            }
-        }
-        assert!(open.is_empty(), "{}: a part never closes", shape.name);
-        parts
-    }
-
-    /// The renderer keeps faces wound clockwise seen from outside, so an outward-facing part's
-    /// signed volume is negative.
-    #[test]
-    fn every_plane_part_faces_outward() {
-        let open_model = read_open_models(&default_dir()).expect("committed open models load");
-        let planes: Vec<_> = open_model
-            .props
-            .iter()
-            .filter(|p| p.plane.is_some())
-            .cloned()
-            .collect();
-        // The presets stand in for a plane with no row.
-        let presets = [PlaneKind::Prop, PlaneKind::Jet].map(|kind| {
-            let mut p = planes[0].clone();
-            p.plane = Some(kind.spec());
-            p
-        });
-        let mut parts = 0;
-        for p in planes.iter().chain(&presets) {
-            let volumes = part_volumes(&stunt_core::world::open_model_shape(p));
-            // A tail of no chord is flat and encloses nothing.
-            let inside_out = volumes.iter().filter(|&&v| v > 1e-7).count();
-            assert_eq!(
-                inside_out,
-                0,
-                "{:#06x}: {inside_out} of {} parts are inside out",
-                p.id,
-                volumes.len()
-            );
-            parts += volumes.len();
-        }
-        assert!(parts >= 400, "{parts}");
     }
 
     /// A part's edge uses, one way and the other, its signed volume and its bounds.
@@ -1485,8 +1263,9 @@ mod tests {
             })
     }
 
-    /// Hills with a closed part wound both ways, a few turned faces each.
-    const MIXED_WINDING: [u16; 2] = [0x030E, 0x030F];
+    /// Hills with a closed part wound both ways: none, since the crag turf wedges were
+    /// redrawn with every closed part facing outward.
+    const MIXED_WINDING: [u16; 0] = [];
 
     #[test]
     fn every_closed_part_of_an_open_model_faces_outward() {
@@ -1515,78 +1294,42 @@ mod tests {
     /// The olive ramp's ends snap to blue-grey and to wood brown on the island (#3199).
     #[test]
     fn every_olive_plane_face_draws_olive_on_the_island() {
+        // The entry the recipes' `OLIVE_DRAB` snaps to.
+        const OLIVE: u8 = 161;
         let open = read_open_models(&default_dir()).expect("committed open models load");
         let out = open
             .palette
             .as_ref()
             .expect("data/open/palette.toml")
             .apply(&MODE_13H_PALETTE);
-        let mut olive = 0;
-        for p in open.props.iter().filter(|p| p.plane.is_some()) {
-            let shape = stunt_core::world::open_model_shape(p);
-            // Panel lines are drawn darker on purpose, so only the parts count.
-            let parts = shape.nodes.iter().find_map(|n| match n.kind {
-                NodeKind::Mesh {
-                    vertex_offset,
-                    is_decal: true,
-                    ..
-                } => Some(vertex_offset as usize),
-                _ => None,
-            });
-            for v in shape.vertices.iter().take(parts.unwrap_or(usize::MAX)) {
-                let i = usize::from(v.palette_index);
-                if !(96..=127).contains(&i) {
-                    continue;
-                }
-                olive += 1;
-                let (r, g, b) = out[i];
-                assert!(
-                    b < g && r.abs_diff(g) <= 8,
-                    "{:#06x}: entry {i} draws {:?}",
-                    p.id,
-                    out[i]
-                );
-            }
-        }
-        assert!(olive > 0, "no olive plane");
-    }
-
-    #[test]
-    fn every_committed_plane_fits_its_box() {
-        let open_model = read_open_models(&default_dir()).expect("committed open models load");
-        let planes: Vec<_> = open_model
+        let (r, g, b) = out[usize::from(OLIVE)];
+        assert!(
+            b < g && r.abs_diff(g) <= 8,
+            "entry {OLIVE} draws {:?}",
+            (r, g, b)
+        );
+        let text = std::fs::read_to_string(
+            crate::test_support::workspace_root().join("data/open/packs/stunt-gen/plane.toml"),
+        )
+        .expect("plane.toml");
+        let file: toml::Table = toml::from_str(&text).expect("plane.toml parses");
+        let ids: Vec<u16> = file["recipe"]
+            .as_array()
+            .expect("plane.toml has [[recipe]] rows")
+            .iter()
+            .filter_map(|row| row.get("id")?.as_integer())
+            .map(|id| u16::try_from(id).expect("a plane id fits u16"))
+            .collect();
+        assert_eq!(ids.len(), 52, "plane recipe row count");
+        // The meshes the default order draws, which carry their recipe mesh.
+        let olive = open
             .props
             .iter()
-            .filter(|p| p.plane.is_some())
-            .collect();
-        assert!(planes.len() >= 45, "{}", planes.len());
-        for p in planes {
-            let shape = stunt_core::world::open_model_shape(p);
-            let decals = shape.nodes.iter().find_map(|n| match n.kind {
-                NodeKind::Mesh {
-                    vertex_offset,
-                    is_decal: true,
-                    ..
-                } => Some(vertex_offset as usize),
-                _ => None,
-            });
-            for (at, v) in shape.vertices.iter().enumerate() {
-                // Markings stand 1 cm off their part, so they may reach that far out.
-                let slack = if decals.is_some_and(|d| at >= d) {
-                    0.011
-                } else {
-                    1e-3
-                };
-                let inside = (0..3).all(|i| {
-                    p.min[i] - slack <= v.position[i] && v.position[i] <= p.max[i] + slack
-                });
-                assert!(
-                    inside,
-                    "{:#06x}: {:?} outside {:?}..{:?}",
-                    p.id, v.position, p.min, p.max
-                );
-            }
-        }
+            .filter(|p| ids.contains(&p.id))
+            .flat_map(|p| stunt_core::world::open_model_shape(p).vertices)
+            .filter(|v| v.palette_index == OLIVE)
+            .count();
+        assert!(olive > 0, "no olive plane");
     }
 
     #[test]
@@ -1596,14 +1339,16 @@ mod tests {
                 "[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"other\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\ngenerator = \"{generator}\"\n"
             )
         };
-        let props = parse_props(&row("balloon"), &[]).expect("balloon parses");
+        let props =
+            parse_props(&row("person:standing:brown"), &[]).expect("person:standing:brown parses");
         assert!(
             props.first().is_some_and(|p| p.mesh.is_some()),
-            "balloon has a mesh"
+            "person:standing:brown has a mesh"
         );
         let err = parse_props(&row("nope"), &[]).unwrap_err();
         assert!(err.to_string().contains("unknown generator"), "{err}");
-        let turned = parse_props(&format!("{}yaw = 3\n", row("hedge")), &[]).expect("yaw parses");
+        let turned = parse_props(&format!("{}yaw = 3\n", row("person:standing:brown")), &[])
+            .expect("yaw parses");
         assert_eq!(
             turned
                 .first()
@@ -1613,7 +1358,8 @@ mod tests {
             "yaw turns the generator's mesh"
         );
         let err = parse_props(
-            &row("hedge").replace("generator = \"hedge\"", "yaw = 1"),
+            &row("person:standing:brown")
+                .replace("generator = \"person:standing:brown\"", "yaw = 1"),
             &[],
         )
         .unwrap_err();
@@ -1716,7 +1462,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             mesh: Some(mesh),
             colour: None,
             dressing: None,
@@ -1975,8 +1720,11 @@ mod tests {
             }
         }
         assert!(
-            models.origins.iter().any(|(_, o)| o.via.is_some()),
-            "a composite or plane leads on"
+            models
+                .origins
+                .iter()
+                .any(|(_, o)| o.pack == "stunt-gen" && o.draws == "recipe plane"),
+            "a plane recipe row leads on"
         );
     }
 
@@ -1994,50 +1742,5 @@ mod tests {
             );
             assert!(origin.row.line.is_some(), "{id:#06X}");
         }
-    }
-
-    #[test]
-    fn every_paved_row_is_marked() {
-        use stunt_core::contracts::shape::GroundKind;
-
-        let (source, open) = dir_assets(&default_dir());
-        let (props, sources) = load_props_sourced(&OpenAssets {
-            source: &source,
-            open: open.into(),
-            packs: "assets/packs/".into(),
-        })
-        .expect("committed props");
-        let (mut paved_rows, mut plain_rows) = (0, 0);
-        for prop in &props {
-            let generator = sources.get(&prop.id).and_then(|s| s.generator.as_deref());
-            let (Some(name), Some(mesh)) = (generator, &prop.mesh) else {
-                continue;
-            };
-            let flat = name.starts_with("flat:") && !name.starts_with("flat:footprint:");
-            let mut marked = false;
-            for (i, &(_, colour)) in mesh.triangles.iter().enumerate() {
-                let slot = usize::from(mesh.material_slot(i));
-                let ground = mesh.materials.slots().nth(slot).expect("a slot").ground;
-                let expected = if flat && [38, 39, 43, 46].contains(&colour) {
-                    GroundKind::Tarmac
-                } else {
-                    GroundKind::ByColour
-                };
-                assert_eq!(
-                    ground, expected,
-                    "{:#06X} {name}: palette {colour}",
-                    prop.id
-                );
-                marked |= ground == GroundKind::Tarmac;
-            }
-            if marked {
-                assert!(mesh.materials.is_empty(), "{:#06X} {name}", prop.id);
-                paved_rows += 1;
-            } else if flat {
-                plain_rows += 1;
-            }
-        }
-        println!("flat: rows marked {paved_rows}, plain {plain_rows}");
-        assert!(paved_rows > 0);
     }
 }

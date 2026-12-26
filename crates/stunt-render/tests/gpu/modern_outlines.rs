@@ -1,0 +1,518 @@
+//! Pins the modern look's outlines of our own world props (#3518): a part wider than about a
+//! pixel loses them, a thinner one keeps them, however the world draws it, and the other looks
+//! are untouched.
+//!
+//! Skips when no GPU adapter is available (see common); fails instead of skipping under
+//! `STUNT_REQUIRE_GPU=1` (ADR 0006).
+
+use std::collections::HashMap;
+
+use crate::common;
+use crate::draw_order::{film_looking_at, shoot_at};
+use crate::scene_renderer::world_of;
+
+use stunt_core::contracts::{
+    CameraTransform, NodeKind, PaletteControls, SCENERY_PROP, SodModelIr, SodVertex,
+    VisibilityCondition,
+};
+use stunt_core::scene::FilmScene;
+use stunt_core::sod::{DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, decode_sod};
+use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps, World};
+use stunt_render::{LAYER_NONE, Look, Offscreen, PlannedWorld, RenderOptions, RenderedPage};
+
+/// How a test world holds its two props.
+#[derive(Clone, Copy, PartialEq)]
+enum Held {
+    Baked,
+    Shared,
+}
+
+/// A world of two upright props `width` m wide and 2 m tall, either side of the eye, the
+/// left one `ours` and the right one the game's.
+fn props(width: f32, ours: bool, held: Held) -> World {
+    let vertex = |x: f32, y: f32| SodVertex {
+        position: [x, y, 0.0],
+        normal: [0.0, 0.0, 1.0],
+        palette_index: 40,
+        flags: 4,
+        scenery_class: SCENERY_PROP,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    };
+    let half = 0.5 * width;
+    let mesh = |authored| SharedMesh {
+        shape: 0x31,
+        authored,
+        vertices: vec![
+            vertex(-half, -1.0),
+            vertex(-half, 1.0),
+            vertex(half, 1.0),
+            vertex(half, -1.0),
+        ],
+        // Clockwise, as the pipeline culls back faces.
+        indices: vec![0, 1, 2, 0, 2, 3],
+        rank_sphere: None,
+    };
+    let mut ir = SodModelIr::new("WORLD");
+    let empty = NodeKind::Mesh {
+        vertex_offset: 0,
+        vertex_count: 0,
+        index_offset: 0,
+        index_count: 0,
+        is_decal: false,
+    };
+    let identity = glam::Mat4::IDENTITY.to_cols_array();
+    let nodes = [-1.5, 1.5].map(|x| {
+        let node = ir.allocate_node(
+            "WORLD_PROP",
+            None,
+            identity,
+            VisibilityCondition::Always,
+            empty.clone(),
+        );
+        ir.root_nodes.push(node);
+        (node, x)
+    });
+    let unbaked = UnbakedProps {
+        meshes: vec![mesh(ours), mesh(false)],
+        nodes: (0..)
+            .zip(nodes)
+            .map(|(mesh, (node, x))| UnbakedNode {
+                node,
+                mesh,
+                pos: [x, 0.0, 0.0],
+                base_y: 0.0,
+                rank_sphere_at: 0,
+            })
+            .collect(),
+    };
+    let mut world = world_of(ir);
+    world.bounds = unbaked.baked_extent(&world.ir).expect("two props");
+    world.unbaked = unbaked;
+    if held == Held::Baked {
+        let (ir, prop_runs) = world.baked();
+        world.ir = ir;
+        world.prop_runs = prop_runs;
+        world.unbaked = UnbakedProps::default();
+    }
+    world
+}
+
+fn scene(world: World) -> FilmScene {
+    let film = film_looking_at(
+        [0.0, 0.0, 8.0],
+        [0.0; 3],
+        Vec::new(),
+        PaletteControls::default().sky,
+    );
+    FilmScene::new(film, HashMap::new(), Some(world))
+}
+
+fn options(look: Look) -> RenderOptions {
+    RenderOptions {
+        look,
+        ..RenderOptions::default()
+    }
+}
+
+/// `world`'s page in `look`; `None` without a GPU.
+fn shoot(world: World, look: Look) -> Option<RenderedPage> {
+    let scene = scene(world);
+    let mut test = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options(look))?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// `world`'s page in `look` once swapped in for another.
+fn swapped(mut world: World, look: Look) -> Option<RenderedPage> {
+    let mut scene = scene(props(0.5, false, Held::Baked));
+    let mut test = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options(look))?;
+    let planned = PlannedWorld::take_from(&mut world, look);
+    scene.swap_world(world).expect("the first world");
+    test.renderer.swap_world(&scene, planned).expect("its plan");
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// The pixels of props drawn left and right of the page's middle.
+fn halves(page: &RenderedPage) -> [usize; 2] {
+    let w = page.width() as usize;
+    let mut drawn = [0; 2];
+    for (n, &word) in page.shapes().iter().enumerate() {
+        if word != 0 {
+            drawn[usize::from(n % w >= w / 2)] += 1;
+        }
+    }
+    drawn
+}
+
+#[test]
+fn a_wide_part_of_ours_loses_its_outline_in_the_modern_look() {
+    common::gpu_test(|| {
+        for held in [Held::Baked, Held::Shared] {
+            for draw in [shoot, swapped] {
+                let Some(page) = draw(props(1.0, true, held), Look::Modern) else {
+                    return;
+                };
+                let [ours, game] = halves(&page);
+                assert!(ours > 100, "{ours} {game}");
+                // The game's keeps a line down each side of its 2 m.
+                assert!(game > ours + 50, "ours {ours}, game {game}");
+            }
+        }
+    });
+}
+
+#[test]
+fn a_part_of_ours_under_a_pixel_wide_keeps_its_outline() {
+    common::gpu_test(|| {
+        for held in [Held::Baked, Held::Shared] {
+            let Some(page) = shoot(props(0.003, true, held), Look::Modern) else {
+                return;
+            };
+            let [ours, game] = halves(&page);
+            // Both slivers, a tenth of a pixel wide, draw their 2 m of rows.
+            assert!(
+                ours > 50 && ours.abs_diff(game) * 10 < game,
+                "{ours} {game}"
+            );
+        }
+    });
+}
+
+#[test]
+fn the_other_looks_draw_our_props_as_the_games() {
+    common::gpu_test(|| {
+        for look in [Look::Mode13h, Look::Diagnostic] {
+            for held in [Held::Baked, Held::Shared] {
+                let Some(ours) = shoot(props(1.0, true, held), look) else {
+                    return;
+                };
+                let game = shoot(props(1.0, false, held), look).expect("adapter");
+                assert!(ours.rgba() == game.rgba(), "{look:?}");
+            }
+        }
+    });
+}
+
+/// A flat quad from `x0` to `x1` and `far` to `near` along `z` at `y = 0`, facing up.
+fn slab(x0: f32, x1: f32, far: f32, near: f32) -> Vec<[f32; 3]> {
+    vec![
+        [x0, 0.0, near],
+        [x0, 0.0, far],
+        [x1, 0.0, far],
+        [x1, 0.0, near],
+    ]
+}
+
+/// A film looking level down `-z` from 2 m up.
+fn level_film() -> stunt_core::flm::FilmTimeline {
+    film_looking_at(
+        [0.0, 2.0, 0.0],
+        [0.0, 2.0, -10.0],
+        Vec::new(),
+        PaletteControls::default().sky,
+    )
+}
+
+fn flat_vertex(position: [f32; 3], scenery_class: u8) -> SodVertex {
+    SodVertex {
+        position,
+        normal: [0.0, 1.0, 0.0],
+        palette_index: 40,
+        flags: 4,
+        scenery_class,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    }
+}
+
+/// The 1280x960 page of `level_film` with one flat placed prop, ours or the game's. `None`
+/// without a GPU.
+fn placed_slab(corners: Vec<[f32; 3]>, ours: bool) -> Option<RenderedPage> {
+    placed_page(corners, vec![0, 1, 2, 0, 2, 3], ours)
+}
+
+/// [`placed_slab`] with its triangles given.
+fn placed_page(corners: Vec<[f32; 3]>, indices: Vec<u32>, ours: bool) -> Option<RenderedPage> {
+    let mesh = SharedMesh {
+        shape: 0x31,
+        authored: ours,
+        vertices: corners
+            .into_iter()
+            .map(|p| flat_vertex(p, SCENERY_PROP))
+            .collect(),
+        indices,
+        rank_sphere: None,
+    };
+    let mut ir = SodModelIr::new("WORLD");
+    let identity = glam::Mat4::IDENTITY.to_cols_array();
+    let node = ir.allocate_node(
+        "WORLD_PROP",
+        None,
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 0,
+            index_offset: 0,
+            index_count: 0,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes.push(node);
+    let mut world = world_of(ir);
+    world.unbaked = UnbakedProps {
+        meshes: vec![mesh],
+        nodes: vec![UnbakedNode {
+            node,
+            mesh: 0,
+            pos: [0.0; 3],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        }],
+    };
+    world.bounds = world.unbaked.baked_extent(&world.ir).expect("a prop");
+    let scene = FilmScene::new(level_film(), HashMap::new(), Some(world));
+    let mut test =
+        common::gpu_or_skip_offscreen(&scene, Offscreen::new(1280, 960), options(Look::Modern))?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// A strip 0.6 m wide running away from the eye is foreshortened along its length, not across
+/// it: where it is 8 page pixels wide it has no outline of ours, as a placed prop.
+#[test]
+fn a_receding_part_of_ours_loses_its_outline_while_still_wide() {
+    common::gpu_test(|| {
+        let strip = || slab(-0.3, 0.3, -200.0, -4.0);
+        let Some(ours) = placed_slab(strip(), true) else {
+            return;
+        };
+        let game = placed_slab(strip(), false).expect("adapter");
+        // 33 rows below the horizon the strip is about 70 m off.
+        let width = |page: &RenderedPage| {
+            let w = page.width() as usize;
+            page.shapes()[513 * w..514 * w]
+                .iter()
+                .filter(|&&word| word != 0)
+                .count()
+        };
+        let (ours, game) = (width(&ours), width(&game));
+        assert!(ours > 4 && game >= ours + 2, "ours {ours}, game {game}");
+    });
+}
+
+/// A strip 0.6 m wide across the view, 40 m off and 2 m below the eye, is seen nearly edge-on,
+/// under a page pixel tall: it keeps its outline, as the game's does.
+#[test]
+fn a_part_of_ours_seen_edge_on_keeps_its_outline() {
+    common::gpu_test(|| {
+        let strip = || slab(-5.0, 5.0, -40.3, -39.7);
+        let Some(ours) = placed_slab(strip(), true) else {
+            return;
+        };
+        let game = placed_slab(strip(), false).expect("adapter");
+        assert!(ours.shapes().iter().any(|&word| word != 0), "nothing drawn");
+        assert!(ours.rgba() == game.rgba(), "the outline");
+    });
+}
+
+/// A wide actor part of ours that reaches behind the eye has no outline along its far edge: it
+/// draws from the same row as the part that stops short of the eye.
+#[test]
+fn a_wide_actor_part_reaching_behind_the_eye_loses_its_outline() {
+    common::gpu_test(|| {
+        let top_row = |near: f32| {
+            // One winding, facing up at the eye above it.
+            let page = actor_page(slab(-3.0, 3.0, -20.0, near), vec![0, 1, 2, 0, 2, 3])?;
+            let w = page.width() as usize;
+            let first = page.layers().iter().position(|&l| l != LAYER_NONE)?;
+            Some(first / w)
+        };
+        let Some(front) = top_row(-4.0) else {
+            return;
+        };
+        let behind = top_row(10.0).expect("adapter");
+        assert_eq!(behind, front, "the far edge");
+    });
+}
+
+/// The sides of a box of no height, or of little height, are no thin part, so they leave no
+/// outline round its wide top, as a placed prop and as an actor.
+#[test]
+fn the_sides_of_a_thin_slab_of_ours_leave_no_outline() {
+    common::gpu_test(|| {
+        // A square slab, and a long one with its short end to the eye, the end its top's
+        // triangles meet by under half their longest edge.
+        let slabs = [(1.0, -8.0), (0.5, -10.0)];
+        for ((half, far), height, actor) in slabs.into_iter().flat_map(|shape| {
+            [(0.0, false), (0.0, true), (0.005, false), (0.005, true)]
+                .map(|(height, actor)| (shape, height, actor))
+        }) {
+            // The top, then the near side below its near edge.
+            let mut corners = slab(-half, half, far, -6.0);
+            corners.extend([
+                [-half, -height, -6.0],
+                [half, -height, -6.0],
+                [half, 0.0, -6.0],
+                [-half, 0.0, -6.0],
+            ]);
+            let indices = vec![0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6];
+            let top: Vec<u32> = indices[..6].to_vec();
+            let draw = |indices: Vec<u32>| {
+                if actor {
+                    actor_page(corners.clone(), indices)
+                } else {
+                    placed_page(corners.clone(), indices, true)
+                }
+            };
+            let Some(boxed) = draw(indices) else {
+                return;
+            };
+            let bare = draw(top).expect("adapter");
+            // The side's fill is under a row of the page; an outline of it is a column wide,
+            // over the top too.
+            let changed = boxed
+                .rgba()
+                .chunks_exact(4)
+                .zip(bare.rgba().chunks_exact(4))
+                .filter(|(a, b)| a != b)
+                .count();
+            assert!(
+                changed < 400,
+                "{half} {height} {actor}: {changed} pixels differ"
+            );
+        }
+    });
+}
+
+/// The 1280x960 page of `level_film` with one actor of ours. `None` without a GPU.
+fn actor_page(corners: Vec<[f32; 3]>, indices: Vec<u32>) -> Option<RenderedPage> {
+    let mut ir = SodModelIr::new("DECK");
+    ir.vertices = corners.into_iter().map(|p| flat_vertex(p, 0)).collect();
+    let (vertex_count, index_count) = (ir.vertices.len() as u32, indices.len() as u32);
+    ir.indices = indices;
+    let node = ir.allocate_node(
+        "DECK",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count,
+            index_offset: 0,
+            index_count,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes.push(node);
+    let scene = FilmScene::with_single_model(level_film(), ir);
+    let mut test =
+        common::gpu_or_skip_offscreen(&scene, Offscreen::new(1280, 960), options(Look::Modern))?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+const LEFT: u8 = 40;
+const RIGHT: u8 = 15;
+
+/// A shape of two facets of different colours that share the slanted edge from vertex 0 to
+/// vertex 1, the left one folded well back from the right.
+fn two_facets() -> SodModelIr {
+    let vertices: [[i16; 3]; 6] = [
+        [-60, -300, 70],
+        [60, 300, -70],
+        [-210, -300, -190],
+        [-90, 300, -330],
+        [240, -300, 20],
+        [360, 300, -120],
+    ];
+    let mut words: Vec<u16> = vec![OP_ID, 0, 0, 0, 0, OP_VECTORS, 6, 0];
+    words.extend(vertices.iter().flatten().map(|&c| c.cast_unsigned()));
+    // A register is 12 bytes: vertex `n` sits at `12 n`. Both wound clockwise from +z, so the
+    // two cross the shared edge in opposite directions.
+    for (colour, polygon) in [(LEFT, [2, 3, 1, 0]), (RIGHT, [0, 1, 5, 4])] {
+        words.extend([OP_COLOR, u16::from(colour), OP_POLYZ, 4]);
+        words.extend(polygon.map(|n: u16| n * 12));
+    }
+    words.push(OP_RETURN);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    decode_sod(&bytes, "TWOFACET", None, DecodeMode::Strict).expect("the facets decode")
+}
+
+/// The outlines of two faces along the edge they share show one colour along it, away from its
+/// ends, in poses that show both faces, near edge-on and face-on ones included (#3573).
+#[test]
+fn a_shared_edges_outline_has_one_colour_in_the_modern_look() {
+    common::gpu_test(|| {
+        let ir = two_facets();
+        let at = |n: usize| glam::Vec3::from_array(ir.vertices[n].position);
+        // The shared edge's ends: the left facet's third and fourth corners.
+        let (e0, e1) = (at(3), at(2));
+        let size = e0.distance(e1);
+        let (mut drawn, mut faults) = (0, Vec::new());
+        let around = (-15..=15).flat_map(|yaw| {
+            let (sin, cos) = (yaw as f32 * 6.0).to_radians().sin_cos();
+            [(-0.45, 2.0), (-0.1, 3.0), (0.25, 4.5), (0.6, 2.5)]
+                .map(|(rise, reach)| glam::Vec3::new(sin, rise, cos) * size * reach)
+        });
+        // Straight down the right facet's normal, where its fill lies as deep as its outline.
+        let face_on = [2.0, 2.5, 3.0, 3.5, 4.5]
+            .map(|reach| -glam::Vec3::from_array(ir.vertices[4].normal) * size * reach);
+        for eye in around.chain(face_on) {
+            // Both facets must face the eye, so that both outline the shared edge.
+            let facing = |v: &SodVertex| {
+                -glam::Vec3::from_array(v.normal)
+                    .dot((eye - glam::Vec3::from_array(v.position)).normalize())
+            };
+            if facing(&ir.vertices[0]).min(facing(&ir.vertices[4])) < 0.03 {
+                continue;
+            }
+            drawn += 1;
+            let film = film_looking_at(
+                eye.to_array(),
+                [0.0; 3],
+                Vec::new(),
+                PaletteControls::default().sky,
+            );
+            let scene = FilmScene::with_single_model(film, ir.clone());
+            let Some(shot) = shoot_at(&scene, Look::Modern, Offscreen::new(960, 720)) else {
+                return;
+            };
+            let [a, b] = [e0, e1].map(|e| {
+                let (x, y) = shot.screen(e.to_array());
+                glam::Vec2::new(x, y)
+            });
+            let along = b - a;
+            // Across the edge: along its minor screen axis.
+            let across = if along.x.abs() >= along.y.abs() {
+                glam::Vec2::Y
+            } else {
+                glam::Vec2::X
+            };
+            let steps = along.length() as usize;
+            // Each side of the edge on its own, a pixel off it: a face that comes toward the
+            // eye covers its side of the strip, all the way along.
+            for side in [-0.7, 0.7] {
+                let seen: Vec<Option<u8>> = (16..steps.saturating_sub(16))
+                    .map(|k| {
+                        let p = a + along * (k as f32 / steps as f32) + across * side;
+                        shot.at((p.x as usize, p.y as usize))
+                    })
+                    .collect();
+                assert!(seen.len() > 100, "the edge is {steps} pixels from {eye}");
+                let count = |i: u8| seen.iter().filter(|&&s| s == Some(i)).count();
+                let most = count(LEFT).max(count(RIGHT));
+                // One pixel may sample across the colour boundary where the edge steps.
+                if seen.len() - most > 1 {
+                    faults.push((eye, side, seen.len() - most, seen.len()));
+                }
+            }
+        }
+        assert!(drawn >= 20, "{drawn} poses show both facets");
+        assert!(faults.is_empty(), "(eye, side, other, of): {faults:?}");
+    });
+}

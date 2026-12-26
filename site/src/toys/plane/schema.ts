@@ -1,9 +1,9 @@
-// Every PlaneSpec field (crates/stunt-core/src/world/open_model_plane/spec.rs) the editor shows:
+// Every PlaneSpec field (crates/stunt-gen/src/recipes/plane/spec.rs) the editor shows:
 // shares of the prop box (x across with 0.5 on the centreline, y up, z tail 0 to nose 1), with
-// the canopy, wings, tail and engines placed on the fuselage or a wing (#1905). A row's `dome`,
-// `markings`, `rider` (a second plane on struts, #1926), `pilot` and a wing's `pattern` (#2349)
-// the tail's `along`, `fin_spread` and `fin_lean`, and an engine's `nacelle` are not shown and are
-// kept as read.
+// the canopy, wings, tail and engines placed on the fuselage or a wing (#1905). A row's `aircraft`,
+// `dome`, `markings`, `rider` (a second plane on struts, #1926), `pilot` and a wing's `pattern` (#2349)
+// the tail's `along`, `fin_spread` and `fin_lean`, `hulls` (#3408), and an engine's `nacelle`,
+// `paint` and `spike` are not shown and are kept as read.
 export const RAMPS = ["white", "grey", "black", "red", "yellow", "olive", "green", "blue", "glass"];
 export const PROFILES = ["fighter", "tube", "slim"];
 export const NOSES = ["cowl", "point", "round"];

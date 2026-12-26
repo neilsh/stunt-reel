@@ -35,6 +35,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 10,
@@ -50,6 +51,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0]],
         palette_index: 10,
@@ -65,6 +67,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, -2.0, 0.0]],
         palette_index: 20,
@@ -80,6 +83,7 @@ fn test_challenge_i1_vertex_welding_full_attribute_tuple_oracle() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 2.0], [2.0, 0.0, 0.0]],
         palette_index: 10,
@@ -121,6 +125,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [-10.0, -10.0, 0.0],
@@ -141,6 +146,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 15,
@@ -156,6 +162,7 @@ fn test_challenge_i5_decal_edge_sharing_and_welding() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[2.0, 0.0, 0.0], [2.0, 2.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 15,
@@ -202,6 +209,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
@@ -215,6 +223,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [0.00004, 0.0, 0.0],
@@ -241,6 +250,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
@@ -254,6 +264,7 @@ fn test_challenge_i1_welding_distance_threshold_oracle() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0003, 0.0, 0.0], [1.0003, 0.0, 0.0], [0.0, 1.0003, 0.0]],
         palette_index: 10,
@@ -279,6 +290,7 @@ fn test_attribute_preserving_vertex_welding() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
@@ -296,6 +308,7 @@ fn test_attribute_preserving_vertex_welding() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 10,
@@ -311,6 +324,7 @@ fn test_attribute_preserving_vertex_welding() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index: 25,
@@ -472,6 +486,7 @@ fn test_decal_stream_order_survives_visibility_batches() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         palette_index,
@@ -514,6 +529,7 @@ fn a_tied_polygon_keeps_its_own_vertices() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![
             [x0, 1.0, 0.0],
@@ -543,6 +559,7 @@ fn ranked_face(y: f32, palette: u8, sphere: bool) -> RawPolygon {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, y, 0.0], [2.0, y, 0.0], [0.0, y, 2.0]],
         palette_index: palette,
@@ -710,6 +727,7 @@ fn a_gouraud_polygon_is_listed_with_its_corners_shades_and_fan() {
         vertex_shade: Vec::new(),
         vertex_normal: Vec::new(),
         ramp: None,
+        flat: None,
         floor_bias: Vec::new(),
         vertices: vec![[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
         palette_index: 10,
@@ -794,7 +812,8 @@ fn a_painted_line_takes_its_place() {
     assert_eq!(paint.places.len(), ir.indices.len() / 3);
 }
 
-/// A shape ADR 0056 ranks keeps its ranks and takes no paint, painted or not.
+/// A shape ADR 0056 ranks keeps its ranks, and painted also takes its places, for the draws
+/// that paint it as an actor.
 #[test]
 fn a_sphere_ranked_shape_decoded_painted_keeps_its_ranks() {
     let polygons = vec![
@@ -803,8 +822,8 @@ fn a_sphere_ranked_shape_decoded_painted_keeps_its_ranks() {
         sphere([1.0, 3.0, 1.0], 0.5),
         ranked_face(0.0, 3, false),
     ];
-    let ir = build_painted(&polygons, true);
-    assert_eq!(ir.paint, None);
+    let mut ir = build_painted(&polygons, true);
+    assert!(ir.paint.take().is_some());
     assert_eq!(ir, build_painted(&polygons, false));
     assert_eq!(ir.rank_spheres.len(), 1);
 }
@@ -817,6 +836,7 @@ fn a_paint_ramp_welds_as_no_ramp_does() {
             vertex_shade: Vec::new(),
             vertex_normal: Vec::new(),
             ramp,
+            flat: None,
             floor_bias: Vec::new(),
             vertices: vec![
                 [x0, 1.0, 0.0],

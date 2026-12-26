@@ -50,7 +50,7 @@ fn line_shape(from: [i16; 3], to: [i16; 3]) -> SodModelIr {
 fn covered(ir: SodModelIr, distance: f32) -> Option<Vec<(usize, usize)>> {
     covered_by(&FilmScene::with_single_model(
         common::still_timeline(camera_at(distance)),
-        ir,
+        common::as_decoded(ir),
     ))
 }
 

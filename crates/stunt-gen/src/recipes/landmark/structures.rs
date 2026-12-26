@@ -1,9 +1,10 @@
 //! The models of the structure landmark kinds (#2804): arch, gate, pyramids and a donut shop.
 
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use crate::parts::mark::{On, mark, rect};
+use std::f32::consts::{PI, TAU};
 
 use crate::prelude::*;
-use crate::solid::Face;
+use crate::solid::{Ends, SideShading, circle};
 
 use super::figures::{add_front, add_taper};
 use super::monuments::add_square_tier;
@@ -24,87 +25,6 @@ const BLOCK: Colour = Colour::hex(0xc4_ac_78);
 /// The dark red granite casing at the foot of Menkaure's pyramid.
 const GRANITE: Colour = swatch::ROOF_BROWN;
 
-/// A solid through `rings` of `n` corners each, in order: a closed loop when `closed`, else
-/// capped at both ends by a fan to the ring's centre. Faces are wound outward.
-fn loft(rings: &[Vec<[f32; 3]>], closed: bool) -> Solid {
-    let n = rings.first().map_or(0, Vec::len);
-    let index = |ring: usize, k: usize| u32::try_from(ring * n + k % n).unwrap_or(0);
-    let mut verts: Vec<[f32; 3]> = rings.iter().flatten().copied().collect();
-    let mut faces = Vec::new();
-    let mut quad = |a: u32, b: u32, c: u32, d: u32| {
-        faces.push(Face {
-            v: [a, b, c],
-            smooth: false,
-        });
-        faces.push(Face {
-            v: [a, c, d],
-            smooth: false,
-        });
-    };
-    let spans = if closed {
-        rings.len()
-    } else {
-        rings.len().saturating_sub(1)
-    };
-    for ring in 0..spans {
-        let next = (ring + 1) % rings.len();
-        for k in 0..n {
-            quad(
-                index(ring, k),
-                index(ring, k + 1),
-                index(next, k + 1),
-                index(next, k),
-            );
-        }
-    }
-    if !closed {
-        for (ring, flip) in [(0, true), (rings.len().saturating_sub(1), false)] {
-            let Some(corners) = rings.get(ring) else {
-                continue;
-            };
-            let mut centre = [0.0f32; 3];
-            for corner in corners {
-                for (sum, value) in centre.iter_mut().zip(corner) {
-                    *sum += value / n.max(1) as f32;
-                }
-            }
-            let hub = u32::try_from(verts.len()).unwrap_or(0);
-            verts.push(centre);
-            for k in 0..n {
-                let (a, b) = (index(ring, k), index(ring, k + 1));
-                faces.push(Face {
-                    v: if flip { [hub, b, a] } else { [hub, a, b] },
-                    smooth: false,
-                });
-            }
-        }
-    }
-    let mut solid = Solid { verts, faces };
-    if volume(&solid) < 0.0 {
-        for face in &mut solid.faces {
-            face.v.swap(1, 2);
-        }
-    }
-    solid
-}
-
-/// The signed volume of `solid`: positive when its faces are wound outward.
-fn volume(solid: &Solid) -> f32 {
-    solid
-        .faces
-        .iter()
-        .map(|&face| {
-            let [a, b, c] = solid.corners(face);
-            let cross = [
-                b[1] * c[2] - b[2] * c[1],
-                b[2] * c[0] - b[0] * c[2],
-                b[0] * c[1] - b[1] * c[0],
-            ];
-            (a[0] * cross[0] + a[1] * cross[1] + a[2] * cross[2]) / 6.0
-        })
-        .sum()
-}
-
 /// The Gateway Arch in `b`, spanning its width in `x` with its legs along the river axis `z`:
 /// the weighted catenary (`y = 693.86 - 68.77 cosh(0.01003 x)` feet) of an equilateral triangular
 /// stainless-steel section that tapers from 54 feet a side at the foot to 17 at the top.
@@ -117,30 +37,24 @@ pub(super) fn gateway_arch(b: Box3, budget: &mut Budget, m: &mut Model) {
     const FOOT: f32 = 9.5;
     const TOP: f32 = 3.0;
     let crown = SCALE * (3.0f32.cosh() - 1.0);
-    let rings: Vec<Vec<[f32; 3]>> = (0..=STEPS)
+    let path: Vec<_> = (0..=STEPS)
         .map(|i| {
-            #[expect(clippy::cast_precision_loss, reason = "a few dozen steps")]
             let s = -1.0 + 2.0 * i as f32 / STEPS as f32;
             let y = SCALE * (3.0f32.cosh() - (3.0 * s).cosh());
-            let slope = -SCALE * 3.0 * (3.0 * s).sinh();
-            let len = HALF_SPAN.hypot(slope);
-            // The normal to the centre line in the plane of the arch.
-            let normal = [-slope / len, HALF_SPAN / len];
             let radius = FOOT + (TOP - FOOT) * (y / crown).clamp(0.0, 1.0);
-            (0..3)
-                .map(|k| {
-                    let angle = FRAC_PI_2 + TAU * k as f32 / 3.0;
-                    let (across, along_z) = (radius * angle.cos(), radius * angle.sin());
-                    [
-                        HALF_SPAN * s + across * normal[0],
-                        (y + across * normal[1]).max(0.0),
-                        along_z,
-                    ]
-                })
-                .collect()
+            ([HALF_SPAN * s, y, 0.0], radius)
         })
         .collect();
-    add(m, budget, loft(&rings, false).fit_box(b), STEEL);
+    let arch = Solid::sweep(
+        &circle(1.0, 3, 0.75),
+        &path,
+        [0.0, 0.0, 1.0],
+        Ends::Open,
+        SideShading::Faceted,
+    )
+    .unwrap_or_default()
+    .map(|[x, y, z]| [x, y.max(0.0), z]);
+    add(m, budget, arch.fit_box(b), STEEL);
 }
 
 /// The Arc de Triomphe in `b`, its great arch open along `z` (the Champs-Élysées axis) and the
@@ -153,7 +67,15 @@ pub(super) fn arc_de_triomphe(b: Box3, budget: &mut Budget, m: &mut Model) {
     let depth = 0.97 * b.length();
     let height = b.height();
     // Paving, then the piers with a lower arch through each.
-    add_box(m, budget, b, [0.0; 3], [1.0, 0.012, 1.0], swatch::GREY);
+    // The paving stops just inside the piers' outer walls, so no two share a plane.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.001, 0.0, 0.0],
+        [0.999, 0.012, 1.0],
+        swatch::GREY,
+    );
     m.ground(GroundKind::Tarmac, |c| c == swatch::GREY.0);
     for centre in [PIER / 2.0, 1.0 - PIER / 2.0] {
         if let Ok(pier) = Solid::arch_opening(
@@ -291,20 +213,20 @@ pub(super) fn giza_pyramid(b: Box3, cap: bool, granite: bool, budget: &mut Budge
 pub(super) fn randys_donuts(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(m, budget, b, [0.0; 3], [1.0, 0.02, 1.0], swatch::ASPHALT);
     m.ground(GroundKind::Tarmac, |c| c == swatch::ASPHALT.0);
-    add_box(
+    let walls = add_box(
         m,
         budget,
         b,
         [0.06, 0.02, 0.14],
-        [0.94, 0.40, 0.86],
+        [0.94, 0.408, 0.86],
         swatch::WALL,
     );
     add_box(
         m,
         budget,
         b,
-        [0.05, 0.40, 0.13],
-        [0.95, 0.43, 0.87],
+        [0.05, 0.408, 0.13],
+        [0.95, 0.439, 0.87],
         swatch::ROOF_WOOD,
     );
     // The donut, a torus in the x-y plane on a stub of a post.
@@ -312,63 +234,50 @@ pub(super) fn randys_donuts(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.47, 0.43, 0.46],
-        [0.53, 0.50, 0.54],
+        [0.47, 0.439, 0.46],
+        [0.53, 0.51, 0.54],
         swatch::ROOF_WOOD,
     );
-    if let Some(piece) = part(b, [0.28, 0.46, 0.427], [0.72, 0.98, 0.573]) {
-        let (r_big, r_small) = (1.0, 0.5);
-        let rings: Vec<Vec<[f32; 3]>> = (0..16u8)
+    if let Some(piece) = part(b, [0.28, 0.469, 0.427], [0.72, 1.0, 0.573]) {
+        let path: Vec<_> = (0..16u8)
             .map(|u| {
-                let phi = TAU * f32::from(u) / 16.0;
-                let (c, s) = (phi.cos(), phi.sin());
-                (0..6u8)
-                    .map(|k| {
-                        let theta = FRAC_PI_2 / 3.0 + TAU * f32::from(k) / 6.0;
-                        let out = r_big + r_small * theta.cos();
-                        [out * c, out * s, r_small * theta.sin()]
-                    })
-                    .collect()
+                let (s, c) = (TAU * f32::from(u) / 16.0).sin_cos();
+                ([c, s, 0.0], 1.0)
             })
             .collect();
-        add(m, budget, loft(&rings, true).fit_box(piece), swatch::WOOD);
+        let dough = circle(0.5, 6, 0.5);
+        let donut = Solid::sweep(
+            &dough,
+            &path,
+            [0.0, 0.0, 1.0],
+            Ends::Closed,
+            SideShading::Faceted,
+        )
+        .unwrap_or_default();
+        add(m, budget, donut.fit_box(piece), swatch::WOOD);
     }
-    // The glazed front under its awning, mullions and a door.
-    add_box(
-        m,
-        budget,
-        b,
-        [0.10, 0.06, 0.86],
-        [0.90, 0.30, 0.875],
-        swatch::GLASS,
-    );
-    for k in 0..5u8 {
-        let x = 0.10 + 0.2 * f32::from(k);
-        add_box(
-            m,
-            budget,
-            b,
-            [x - 0.008, 0.06, 0.875],
-            [x + 0.008, 0.30, 0.885],
-            swatch::WALL,
-        );
+    if walls {
+        // The glazed front under its awning, its mullions painted over the glass.
+        let front = rect([0.10, 0.90], [0.061, 0.306]);
+        mark(b, On::Front(0.86), 0.004, &front, swatch::GLASS).lay(m, budget);
+        for k in 0..5u8 {
+            let x = 0.10 + 0.2 * f32::from(k);
+            let mullion = rect([x - 0.008, x + 0.008], [0.061, 0.306]);
+            mark(b, On::Front(0.86), 0.004, &mullion, swatch::WALL).lay(m, budget);
+        }
     }
     add_taper(
         m,
         budget,
         b,
-        [0.04, 0.30, 0.86],
-        [0.96, 0.37, 0.99],
+        [0.04, 0.306, 0.86],
+        [0.96, 0.378, 0.99],
         [0.0, 0.0, 0.0, 0.92],
         swatch::ROOF_WOOD,
     );
-    // The takeaway window on the left side.
-    add_box(
-        m,
-        budget,
-        b,
-        [0.94, 0.12, 0.38],
-        [0.955, 0.28, 0.62],
-        swatch::GLASS,
-    );
+    if walls {
+        // The takeaway window on the right side.
+        let window = rect([0.38, 0.62], [0.122, 0.286]);
+        mark(b, On::Right(0.94), 0.004, &window, swatch::GLASS).lay(m, budget);
+    }
 }

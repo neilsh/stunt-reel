@@ -2,10 +2,11 @@
 
 use super::Params;
 use super::common::{
-    at, box_piece, cut_ring, knob, lofted, rods_piece, sec, share_box, sheet, taper_piece,
+    at, box_piece, cut_ring, face_frame, knob, lofted, rods_piece, sec, share_box, taper_piece,
     together, trim_colour,
 };
 use crate::parts::body::{self, Section};
+use crate::parts::mark::{On, mark, rect};
 use crate::parts::truss::{self, Pattern};
 use crate::prelude::*;
 use crate::solid::{dot, facet, facing};
@@ -16,7 +17,7 @@ pub(super) fn minesweeper(p: &Params, b: Box3, budget: &mut Budget, built: &mut 
     let grey = p.paint.colour();
     let blue = trim_colour(p, swatch::BLUE);
     // The hull keeps to port; the boom swings out to starboard.
-    let (x0, x1) = (0.42, 1.0);
+    let (x0, x1) = (0.412, 1.0);
     let Some(ship) = share_box(b, x0, x1, 0.0, 1.0, 0.0, 1.0) else {
         return;
     };
@@ -24,107 +25,89 @@ pub(super) fn minesweeper(p: &Params, b: Box3, budget: &mut Budget, built: &mut 
     let hull = |y0: f32, belt: f32, y1: f32, w: f32| -> [Section; 5] {
         [
             sec(0.0, y0, belt, y1, 0.70 * w, 0.88 * w, 0.92 * w),
-            sec(0.10, y0, belt, y1, 0.80 * w, 0.96 * w, w),
-            sec(0.60, y0, belt, y1, 0.74 * w, 0.96 * w, w),
-            sec(0.84, y0, belt, y1 + 0.02, 0.34 * w, 0.56 * w, 0.66 * w),
-            sec(0.96, y1 - 0.01, y1, y1 + 0.03, 0.0, 0.02, 0.04),
+            sec(0.104, y0, belt, y1, 0.80 * w, 0.96 * w, w),
+            sec(0.625, y0, belt, y1, 0.74 * w, 0.96 * w, w),
+            sec(0.875, y0, belt, y1 + 0.02, 0.34 * w, 0.56 * w, 0.66 * w),
+            sec(1.0, y1 - 0.01, y1, y1 + 0.03, 0.0, 0.02, 0.04),
         ]
     };
     built.try_add(
         budget,
         body::body(ship, &hull(0.0, 0.07, 0.13, 0.90), swatch::BLACK),
     );
-    built.try_add(budget, body::body(ship, &hull(0.13, 0.22, 0.29, 1.0), grey));
+    let mut upper = body::body(ship, &hull(0.13, 0.22, 0.29, 1.0), grey);
+    // The blue transom, painted on the stern cap.
+    let transom = [
+        [across(0.14), 0.15],
+        [across(0.86), 0.15],
+        [across(0.88), 0.27],
+        [across(0.12), 0.27],
+    ];
+    mark(b, On::Back(0.0), 0.002, &transom, blue).lay(&mut upper, &mut Budget(u32::MAX));
+    built.try_add(budget, upper);
     let block = |[a0, a1]: [f32; 2], [y0, y1]: [f32; 2], [z0, z1]: [f32; 2], insets, colour| {
         taper_piece(b, across(a0), across(a1), y0, y1, z0, z1, insets, colour)
     };
-    built.try_add(
-        budget,
-        together([
-            block(
-                [0.14, 0.86],
-                [0.28, 0.42],
-                [0.18, 0.44],
-                [0.08, 0.08, 0.06, 0.0],
-                grey.darker(0.12),
-            ),
-            block(
-                [0.10, 0.90],
-                [0.28, 0.46],
-                [0.40, 0.66],
-                [0.06, 0.06, 0.0, 0.18],
-                grey,
-            ),
-            block(
-                [0.16, 0.84],
-                [0.46, 0.52],
-                [0.41, 0.60],
-                [0.0; 4],
-                swatch::GLASS,
-            ),
-            block(
-                [0.12, 0.88],
-                [0.52, 0.58],
-                [0.39, 0.62],
-                [0.10, 0.10, 0.08, 0.08],
-                grey.lighter(0.25),
-            ),
-        ]),
-    );
-    // The blue transom and the stripe under the roof, on upright faces only.
-    let stripe = |x: f32| {
-        sheet(
-            b,
-            &[
-                [x, 0.46, 0.41],
-                [x, 0.46, 0.60],
-                [x, 0.50, 0.60],
-                [x, 0.50, 0.41],
-            ],
-            blue,
-        )
-    };
-    built.try_add(
-        budget,
-        together([
-            sheet(
-                b,
-                &[
-                    [across(0.14), 0.15, -0.002],
-                    [across(0.86), 0.15, -0.002],
-                    [across(0.88), 0.27, -0.002],
-                    [across(0.12), 0.27, -0.002],
-                ],
-                blue,
-            ),
-            stripe(across(0.155)),
-            stripe(across(0.845)),
-        ]),
-    );
+    let mut house = together([
+        block(
+            [0.14, 0.86],
+            [0.28, 0.42],
+            [0.188, 0.458],
+            [0.08, 0.08, 0.06, 0.0],
+            grey.darker(0.12),
+        ),
+        block(
+            [0.10, 0.90],
+            [0.28, 0.46],
+            [0.417, 0.688],
+            [0.06, 0.06, 0.0, 0.18],
+            grey,
+        ),
+        block(
+            [0.16, 0.84],
+            [0.46, 0.52],
+            [0.427, 0.625],
+            [0.0; 4],
+            swatch::GLASS,
+        ),
+        block(
+            [0.12, 0.88],
+            [0.52, 0.58],
+            [0.406, 0.646],
+            [0.10, 0.10, 0.08, 0.08],
+            grey.lighter(0.25),
+        ),
+    ]);
+    // The stripe under the roof, painted along the bridge glass.
+    for side in [On::Left(across(0.16)), On::Right(across(0.84))] {
+        let stripe = rect([0.427, 0.625], [0.46, 0.50]);
+        mark(b, side, 0.002, &stripe, blue).lay(&mut house, &mut Budget(u32::MAX));
+    }
+    built.try_add(budget, house);
     let steel = swatch::NAVY_GREY;
     let mid = across(0.5);
-    if let Some(mast) = share_box(b, mid - 0.07, mid + 0.07, 0.56, 0.90, 0.41, 0.49) {
+    if let Some(mast) = share_box(b, mid - 0.071, mid + 0.071, 0.56, 0.90, 0.427, 0.51) {
         built.try_add(
             budget,
-            truss::lattice_tower(mast, 0.35, 2, Pattern::Cross, 0.009 * b.width(), steel),
+            truss::lattice_tower(mast, 0.35, 2, Pattern::Cross, 0.00912 * b.width(), steel),
         );
     }
     built.try_add(
         budget,
         together([
             rods_piece(
-                &[(at(b, mid, 0.88, 0.45), at(b, mid, 1.0, 0.45))],
-                0.08,
+                &[(at(b, mid, 0.88, 0.469), at(b, mid, 1.0, 0.469))],
+                0.0811,
                 steel,
             ),
             box_piece(
                 b,
-                mid - 0.10,
-                mid + 0.10,
+                mid - 0.101,
+                mid + 0.101,
                 0.91,
                 0.94,
-                0.44,
-                0.46,
+                0.458,
+                0.479,
                 steel.darker(0.3),
             ),
         ]),
@@ -137,33 +120,33 @@ pub(super) fn minesweeper(p: &Params, b: Box3, budget: &mut Budget, built: &mut 
         together([
             taper_piece(
                 b,
-                foot - 0.07,
-                foot + 0.07,
+                foot - 0.071,
+                foot + 0.071,
                 0.29,
                 0.44,
-                0.06,
-                0.12,
+                0.063,
+                0.125,
                 [0.3; 4],
                 steel,
             ),
             rods_piece(
                 &[
-                    (at(b, foot, 0.42, 0.09), at(b, 0.32, 0.70, 0.09)),
-                    (at(b, 0.32, 0.70, 0.09), at(b, 0.07, 0.72, 0.09)),
+                    (at(b, foot, 0.42, 0.094), at(b, 0.311, 0.70, 0.094)),
+                    (at(b, 0.311, 0.70, 0.094), at(b, 0.057, 0.72, 0.094)),
                 ],
-                0.18,
+                0.182,
                 arm,
             ),
             rods_piece(
-                &[(at(b, 0.07, 0.72, 0.09), at(b, 0.07, 0.34, 0.09))],
-                0.05,
+                &[(at(b, 0.057, 0.72, 0.094), at(b, 0.057, 0.34, 0.094))],
+                0.0507,
                 swatch::BLACK,
             ),
         ]),
     );
-    built.try_add(budget, knob(b, [0.075, 0.31, 0.09], 0.7, swatch::BLACK));
+    built.try_add(budget, knob(b, [0.062, 0.31, 0.094], 0.71, swatch::BLACK));
     // A gun tub on the foredeck.
-    let tub = [across(0.32), across(0.68), 0.70, 0.80];
+    let tub = [across(0.32), across(0.68), 0.729, 0.833];
     built.try_add(
         budget,
         lofted(
@@ -204,6 +187,10 @@ pub(super) fn landing_craft(p: &Params, b: Box3, budget: &mut Budget, built: &mu
     let well = [[0.14, 0.05], [0.86, 0.05], [0.86, 0.93], [0.14, 0.93]];
     let p3 = |[x, z]: [f32; 2], y: f32| [x, y, z];
     let middle = [0.5, 0.33, 0.45];
+    // The raked bow's line, in plan z at a given height.
+    let slope = |y: f32| 0.864 + (0.99 - 0.864) * y / rail;
+    // The bow panel's own line, a hair inboard: nothing in the well reaches past it.
+    let hull_bow = |y: f32| 0.859 + (0.984 - 0.859) * y / rail;
     let mut shell = Model::new();
     let mut inside = Model::new();
     let next = |ring: [[f32; 2]; 4], i: usize| ring.get((i + 1) % 4).copied().unwrap_or_default();
@@ -222,70 +209,125 @@ pub(super) fn landing_craft(p: &Params, b: Box3, budget: &mut Budget, built: &mu
             middle,
             paint.lighter(0.1),
         ));
-        // The well's walls face inward, away from a point outboard of them.
-        let outboard = [w0[0] + w1[0] - 0.5, 0.4, w0[1] + w1[1] - 0.49];
-        inside.push(panel(
-            b,
-            [p3(w0, 0.16), p3(w1, 0.16), p3(w1, rail), p3(w0, rail)],
-            outboard,
-            paint.darker(0.3),
-        ));
+        // The well's walls face inward, away from a point outboard of them. The bow
+        // wall (i == 2) is skipped: the ramp slab's inner face closes the well
+        // there, and the flat wall would poke through the raked bow. The side
+        // walls' bow ends and the floor are trimmed to the bow's slope for the same reason.
+        if i != 2 {
+            let outboard = [w0[0] + w1[0] - 0.5, 0.4, w0[1] + w1[1] - 0.49];
+            let bow_end = |w: [f32; 2], y: f32| {
+                if w[1] > 0.9 && i != 0 {
+                    [w[0], y, hull_bow(y)]
+                } else {
+                    p3(w, y)
+                }
+            };
+            inside.push(panel(
+                b,
+                [
+                    bow_end(w0, 0.16),
+                    bow_end(w1, 0.16),
+                    bow_end(w1, rail),
+                    bow_end(w0, rail),
+                ],
+                outboard,
+                paint.darker(0.3),
+            ));
+        }
     }
     shell.push(panel(b, keel.map(|k| p3(k, 0.0)), middle, swatch::BLACK));
     inside.push(panel(
         b,
-        well.map(|w| p3(w, 0.16)),
+        well.map(|[x, z]| [x, 0.16, z.min(hull_bow(0.16))]),
         [0.5, 0.0, 0.5],
         paint.darker(0.45),
     ));
+    // A red boot painted along each side.
+    let side = |y: f32| 0.075 - (0.075 - 0.02) * y / rail;
+    for (x, out) in [(0.0, -1.0), (1.0, 1.0)] {
+        let x = |y: f32| (x - side(y)).abs();
+        // Along the side, running so that the frame faces out of it.
+        let (from, along) = if out < 0.0 {
+            (0.0, 0.89)
+        } else {
+            (0.89, -0.89)
+        };
+        let frame = face_frame(
+            b,
+            [x(0.0), 0.0, from],
+            [x(0.0), 0.0, from + along],
+            [x(0.17), 0.17, from],
+        );
+        // The boot is longer at its head, as the bow rakes forward.
+        let share = |z: f32| (z - from) / along;
+        let ring = [
+            [share(0.0), 0.0],
+            [share(0.86), 0.0],
+            [share(0.89), 1.0],
+            [share(0.0), 1.0],
+        ];
+        shell.try_decal(&mut Budget(u32::MAX), &frame, 0.01, &ring, swatch::DARK_RED);
+    }
     built.try_add(budget, shell);
     built.try_add(budget, inside);
-    // The ramp lies on the raked bow, its ribs across it.
-    let slope = |y: f32| 0.864 + (0.99 - 0.864) * y / rail;
-    let plate = |y0: f32, y1: f32, x0: f32, x1: f32, proud: f32, colour: Colour| {
-        sheet(
-            b,
-            &[
-                [x0, y0, slope(y0) + proud],
-                [x1, y0, slope(y0) + proud],
-                [x1, y1, slope(y1) + proud],
-                [x0, y1, slope(y1) + proud],
-            ],
-            colour,
-        )
+    // The ramp lies on the raked bow, black bars painted across it.
+    // A closed slab on the raked bow, not a flat plate: its outer face is the same
+    // plate a hair proud of the shell, and its inner face stands well inboard of
+    // the shell, so from the well and from above the face that shows is the ramp's
+    // own, facing in, never the shell's outward face behind it.
+    // A hair into the well's side walls and just below the gunwale, so no gap shows
+    // beside it and no edge face shares a plane with a wall or the gunwale panel.
+    let (x0, x1, y0, y1) = (0.139, 0.861, 0.10, rail - 0.01);
+    let outer = [
+        [x0, y0, slope(y0) + 0.004],
+        [x1, y0, slope(y0) + 0.004],
+        [x1, y1, slope(y1) + 0.004],
+        [x0, y1, slope(y1) + 0.004],
+    ];
+    let inner = outer.map(|[x, y, z]| [x, y, z - 0.054]);
+    let mut ramp = Model::new();
+    let mut quad = |corners: [[f32; 3]; 4], out: [f32; 3]| {
+        let points = corners.map(|[x, y, z]| at(b, x, y, z));
+        ramp.add(facing(&points, out), paint.darker(0.2), Look::Flat);
     };
-    let mut ramp = plate(0.10, rail, 0.14, 0.86, 0.004, paint.darker(0.2));
+    quad(outer, [0.0, -1.0, 1.0]);
+    quad(inner, [0.0, 1.0, -1.0]);
+    quad([outer[0], outer[1], inner[1], inner[0]], [0.0, -1.0, 0.0]);
+    quad([outer[2], outer[3], inner[3], inner[2]], [0.0, 1.0, 0.0]);
+    quad([outer[3], outer[0], inner[0], inner[3]], [-1.0, 0.0, 0.0]);
+    quad([outer[1], outer[2], inner[2], inner[1]], [1.0, 0.0, 0.0]);
     for y in [0.18, 0.30, 0.42, 0.54] {
-        ramp.push(plate(y, y + 0.035, 0.16, 0.84, 0.009, swatch::BLACK));
+        let frame = face_frame(
+            b,
+            [0.0, y, slope(y) + 0.004],
+            [1.0, y, slope(y) + 0.004],
+            [0.0, y + 0.035, slope(y + 0.035) + 0.004],
+        );
+        let bar = rect([0.16, 0.84], [0.0, 1.0]);
+        ramp.try_decal(&mut Budget(u32::MAX), &frame, 0.002, &bar, swatch::BLACK);
     }
     built.try_add(budget, ramp);
-    built.try_add(
-        budget,
-        taper_piece(
-            b,
-            0.02,
-            0.48,
-            rail,
-            0.90,
-            0.02,
-            0.28,
-            [0.12, 0.12, 0.08, 0.3],
-            paint.lighter(0.1),
-        ),
+    let mut cabin = taper_piece(
+        b,
+        0.02,
+        0.48,
+        rail,
+        0.90,
+        0.02,
+        0.28,
+        [0.12, 0.12, 0.08, 0.3],
+        paint.lighter(0.1),
     );
-    built.try_add(
-        budget,
-        sheet(
-            b,
-            &[
-                [0.12, 0.73, 0.261],
-                [0.38, 0.73, 0.261],
-                [0.38, 0.84, 0.225],
-                [0.12, 0.84, 0.225],
-            ],
-            swatch::GLASS,
-        ),
+    // The window, painted on the cabin's sloped front.
+    let frame = face_frame(
+        b,
+        [0.12, 0.73, 0.2573],
+        [0.38, 0.73, 0.2573],
+        [0.12, 0.84, 0.2215],
     );
+    let pane = rect([0.0, 1.0], [0.0, 1.0]);
+    cabin.try_decal(&mut Budget(u32::MAX), &frame, 0.01, &pane, swatch::GLASS);
+    built.try_add(budget, cabin);
     built.try_add(
         budget,
         together(
@@ -293,22 +335,7 @@ pub(super) fn landing_craft(p: &Params, b: Box3, budget: &mut Budget, built: &mu
                 .map(|[x0, x1]| box_piece(b, x0, x1, 0.52, 0.62, 0.02, 0.90, swatch::BLACK)),
         ),
     );
-    // A red boot along each side and tyre fenders under the strake.
-    let side = |y: f32| 0.075 - (0.075 - 0.02) * y / rail - 0.004;
-    let boot = [0.0, 1.0].map(|mirror: f32| {
-        let x = |y: f32| (mirror - side(y)).abs();
-        sheet(
-            b,
-            &[
-                [x(0.0), 0.0, 0.0],
-                [x(0.0), 0.0, 0.86],
-                [x(0.17), 0.17, 0.89],
-                [x(0.17), 0.17, 0.0],
-            ],
-            swatch::DARK_RED,
-        )
-    });
-    built.try_add(budget, together(boot));
+    // Tyre fenders under the strake.
     let tyres = [0.06, 0.94].into_iter().flat_map(|x| {
         [0.16, 0.34, 0.52, 0.70].map(|z| knob(b, [x, 0.40, z], 0.06 * b.width(), swatch::TYRE))
     });

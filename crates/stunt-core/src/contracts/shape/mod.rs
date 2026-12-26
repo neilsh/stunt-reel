@@ -34,6 +34,10 @@ pub const VERTEX_FLAG_LINE: u8 = 0x08;
 pub const VERTEX_FLAG_LINE_SIDE: u8 = 0x10;
 /// `SodVertex::flags` bit of a line vertex at the segment's second endpoint.
 pub const VERTEX_FLAG_LINE_END: u8 = 0x20;
+/// `SodVertex::flags` bit of a filled polygon's corner that takes no outline
+/// ([`EmissiveMaterial::crisp`]): [`VERTEX_FLAG_LINE_END`]'s bit, with neither
+/// [`VERTEX_FLAG_LINE`] nor [`VERTEX_FLAG_DISC`].
+pub const VERTEX_FLAG_NO_OUTLINE: u8 = VERTEX_FLAG_LINE_END;
 /// `SodVertex::flags` bit of an `OP_PERFDISK` disc's rim vertex, whose `normal` is the vector
 /// from the vertex to the disc's centre.
 ///
@@ -116,7 +120,8 @@ pub struct SodVertex {
     ///   [`VERTEX_FLAG_LINE_END`])
     /// - Bit 6: `OP_PERFDISK` rim vertex ([`VERTEX_FLAG_DISC`]); with bit 4, an `OP_SPHERE`
     ///   corner ([`VERTEX_FLAG_SPHERE`]); with bits 4 and 5, an `OP_BLOCK` corner
-    ///   ([`VERTEX_FLAG_BLOCK`]), whose bit 5 is a line end only under bit 3
+    ///   ([`VERTEX_FLAG_BLOCK`]), whose bit 5 is a line end only under bit 3; bit 5 with
+    ///   neither bit 3 nor bit 6 is a polygon corner with no outline ([`VERTEX_FLAG_NO_OUTLINE`])
     /// - Bit 7: Palette index already lit on the CPU ([`VERTEX_FLAG_PRESHADED`])
     pub flags: u8,
     /// Scenery class of a world vertex (`SCENERY_OCEAN`, `SCENERY_TERRAIN`, `SCENERY_PROP`),
@@ -127,6 +132,10 @@ pub struct SodVertex {
     /// vertex with it slides in its facet's plane where any other world-mesh vertex slides
     /// horizontally, so the decal keeps its tie on a steep facet
     /// (`research/playone-exe/sod-vm-spans.md#projected-points-are-truncated-toward-the-centre`).
+    ///
+    /// Bit 0 alone is that flag: in the copy it uploads for the modern look, the renderer keeps
+    /// the width of a part of ours in bits 1..=6, and in bit 7 that [`Self::smooth_normal`] holds
+    /// the part's long axis (`stamp_widths` in `stunt-render`'s `outline.rs`).
     pub decal_tie: u8,
     /// The vertex's polygon's place in its shape's display list, from 1, when the shape
     /// is drawn in list order ([`SodModelIr::rank_spheres`]); 0, depth-tested by its own
@@ -328,7 +337,8 @@ pub enum NodeKind {
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct JointTurn {
-    /// The bank operand whose word is the angle, `0x10` to `0x1A` (`0x14` spins propellers).
+    /// The bank operand whose word is the angle: `0x10` to `0x1A` (`0x14` spins propellers), or
+    /// [`crate::sod::ROLL_OPERAND`], which rolls wheels.
     pub operand: u16,
     /// The point the part turns about, in model metres (`[I1]`).
     pub pivot: [f32; 3],
@@ -626,6 +636,10 @@ pub struct GouraudPolygon {
     /// normal; empty when a decode wrote none.
     /// Only the modern look reads it, to relight the polygon and for its highlight (`[I3]` exempt).
     pub normals: Vec<[f32; 3]>,
+    /// The palette index `PLAYONE` fills the whole polygon with when a corner is clipped
+    /// (`research/playone-exe/terrain-shade.md` section 5); `None` for a polygon without the
+    /// rule, which keeps its fan.
+    pub flat: Option<u8>,
     /// The polygon's triangle fan, as a range of [`SodModelIr::indices`].
     pub indices: std::ops::Range<u32>,
 }

@@ -5,12 +5,13 @@ Usage::
     uv run python python/scripts/prop_sheet.py [--sidata DIR] --out build/scratch/prop-sheet/sheet.png
 
 ``data/open/packs/<name>`` maps a prop id to a model under ``assets/packs/``; the built-in
-``generated`` pack covers a prop whose row sets ``generator``, ``plane``, ``sprite`` or ``flat``;
+``generated`` pack covers a prop whose row sets ``generator``, ``sprite`` or ``flat``;
 ``data/open/props/`` lists the props. The packs are tried in ``--packs`` order, first covering
 pack wins (default ``stunt-gen,people,picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``.
 For each prop the sheet runs ``stuntreel shape-views`` twice with that shape id: once with
 ``--open-models`` for the stand-in the kit draws, and once without it for the original game
-shape. The two renders sit side by side in one cell, under a label naming the prop id, model
+shape. The two renders sit side by side in one cell, the original on the left and ours on the
+right, under a label naming the prop id, model
 path, family and where the model came from. ``--group`` and ``--ids`` keep only the props of
 those group files and ids.
 
@@ -31,6 +32,7 @@ from PIL import Image, ImageDraw
 
 from stunt_reel import open_props, parity_pipeline
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.images import ORIGINAL_LABEL, OURS_LABEL
 from stunt_reel.link import binary_locked, binary_path
 from stunt_reel.open_packs import pack_files
 
@@ -41,7 +43,7 @@ if TYPE_CHECKING:
 SUPERSET = Path("target") / "linked" / "superset" / "SUPERSET.ALL"
 #: The default pack order (ADR 0069): stunt-gen, people and picks, the built-in generated pack, then kenney.
 DEFAULT_PACKS = ("stunt-gen", "people", "picks", "generated", "kenney")
-#: The built-in pack covering a prop's own generator, plane, sprite or flat shape.
+#: The built-in pack covering a prop's own generator, sprite or flat shape.
 GENERATED = "generated"
 #: The open model folder whose ``props/`` group files (or one ``props.toml``) list the props.
 OPEN = Path("data") / "open"
@@ -78,7 +80,6 @@ class Prop:
     id: int
     family: str
     generator: str | None
-    plane: str | None
     group: str
     sprite: bool = False
     flat: bool = False
@@ -182,16 +183,12 @@ def _prop_row(value: object, path: Path, number: int, group: str) -> Prop:
     generator = row.get("generator")
     if generator is not None and not isinstance(generator, str):
         raise ValueError(f"{what}: generator must be a string")
-    plane = row.get("plane")
-    if plane is not None and not isinstance(plane, str):
-        raise ValueError(f"{what}: plane must be a string")
     sprite = _flag(row.get("sprite", False), what, "sprite")
     flat = _flag(row.get("flat", False), what, "flat")
     return Prop(
         id=_prop_id(row.get("id"), what),
         family=_class_name(row.get("class", "other"), what),
         generator=generator or None,
-        plane=plane or None,
         group=group,
         sprite=sprite,
         flat=flat,
@@ -254,8 +251,6 @@ def _generated_cell(prop: Prop) -> Cell:
     """The cell the built-in ``generated`` pack gives ``prop``."""
     if prop.generator is not None:
         return _cell(prop, prop.generator, f"generator:{prop.generator}")
-    if prop.plane is not None:
-        return _cell(prop, prop.plane, f"plane:{prop.plane}")
     return _cell(prop, "box", "box")
 
 
@@ -263,7 +258,7 @@ def mapped_cells(packs: list[tuple[str, list[AssetRow]]], props: list[Prop]) -> 
     """Every prop's cell, ascending by id.
 
     The first pack that covers a prop draws it. ``generated`` covers a prop with a
-    ``generator``, ``plane``, ``sprite`` or ``flat``; a table pack covers a prop whose id its
+    ``generator``, ``sprite`` or ``flat``; a table pack covers a prop whose id its
     first such row names, picking ``prop.id % len(models)``. A prop no pack covers draws a wireframe of its box, labelled ``box``.
     """
     by_id: dict[int, Prop] = {}
@@ -275,7 +270,7 @@ def mapped_cells(packs: list[tuple[str, list[AssetRow]]], props: list[Prop]) -> 
     for prop in by_id.values():
         for name, rows in packs:
             if name == GENERATED:
-                if prop.generator is not None or prop.plane is not None or prop.sprite or prop.flat:
+                if prop.generator is not None or prop.sprite or prop.flat:
                     cells.append(_generated_cell(prop))
                     break
                 continue
@@ -443,7 +438,7 @@ def _panel_size(
 def draw_sheet(
     rendered: list[RenderedCell], out: Path, labels: Sequence[str] | None = None
 ) -> None:
-    """Writes every cell as a row: its label, then the stand-in and the original side by side.
+    """Writes every cell as a row: its label, then the original on the left and ours on the right.
 
     ``labels[i]``, when given, replaces row ``i``'s :meth:`Cell.label`.
     """
@@ -458,13 +453,13 @@ def draw_sheet(
     sheet = Image.new("RGB", (width, height), BACKGROUND)
     draw = ImageDraw.Draw(sheet)
     draw.fontmode = "1"
-    draw.text((MARGIN, 1), "stand-in model", fill=TEXT)
-    draw.text((MARGIN + panel_width + GAP, 1), "original shape", fill=TEXT)
+    draw.text((MARGIN, 1), ORIGINAL_LABEL, fill=TEXT)
+    draw.text((MARGIN + panel_width + GAP, 1), OURS_LABEL, fill=TEXT)
     top = TITLE_HEIGHT
     for row, label in zip(rendered, labels, strict=True):
         draw.text((MARGIN, top), label, fill=TEXT)
         image_top = top + LABEL_HEIGHT
-        for column, path in enumerate((row.standin, row.original)):
+        for column, path in enumerate((row.original, row.standin)):
             left = MARGIN + column * (panel_width + GAP)
             image = _load_rgb(path)
             if image is None:

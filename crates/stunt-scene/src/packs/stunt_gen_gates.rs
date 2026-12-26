@@ -1,15 +1,16 @@
 //! Gates on the committed stunt-gen pack (`data/open/packs/stunt-gen/`, #2449): each row's model as
-//! the loader builds it fills its prop's box at stretch one, stands on the ground, keeps within
+//! the loader builds it is its prop's box's size at stretch one, or the share its row declares,
+//! stands on the ground, keeps within
 //! its `shapes.csv` triangle budget and near the island palette, and builds the same twice.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::prop_assets::{PackFile, build_recipe, shape_budgets, snap_distance, snap_index};
 use crate::test_support::{read_props, repo_assets, repo_source, workspace_root};
-use stunt_core::contracts::palette::{PALETTE_CONTROL_FULL, PaletteControls};
 use stunt_core::contracts::{GroundKind, MODE_13H_PALETTE, Sheen, WindowMode};
 use stunt_core::island_palette::{GREY_CHROMA, IslandPalette, oklab};
 use stunt_core::world::{NIGHT_FACE_ENTRIES, OpenModelMesh, PropOpenModel};
+use stunt_gen::fit::{SizeFault, SizeRule, size_faults};
 
 /// The colours of the trial programs whose sheets the owner saw (the sand3d-eval trial's
 /// `fitted.py`, `hard.py`, `buildings.py`, `camera_truck.py`, `heli_edit.py`, `rv_edit.py` and
@@ -125,20 +126,7 @@ fn budget_inputs() -> HashMap<u16, (u32, u32)> {
     shape_budgets(&repo_assets(&repo_source())).expect("the shape tables read")
 }
 
-/// The least and greatest corner over every triangle corner of `mesh`.
-fn extent(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
-    let mut lo = [f32::INFINITY; 3];
-    let mut hi = [f32::NEG_INFINITY; 3];
-    for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
-        for ((l, h), v) in lo.iter_mut().zip(hi.iter_mut()).zip(corner) {
-            *l = l.min(*v);
-            *h = h.max(*v);
-        }
-    }
-    (lo, hi)
-}
-
-/// How far a stunt-gen model may stray outside its local box, in metres.
+/// How far a flat tile's lamp may stray from its place, in metres.
 const SLOP: f32 = 1e-3;
 /// How high above the floor a flat ground tile's lamps stand, in metres.
 const FLAT_LAMP_HEIGHT: f32 = 0.3;
@@ -176,7 +164,7 @@ fn flat_lamp_failures(prop: &PropOpenModel, mesh: &OpenModelMesh) -> Vec<String>
     failures
 }
 
-fn stunt_gen_pack() -> PackFile {
+pub(crate) fn stunt_gen_pack() -> PackFile {
     let source = repo_source();
     super::read_pack(&repo_assets(&source), "stunt-gen")
         .expect("the stunt-gen pack parses")
@@ -184,7 +172,7 @@ fn stunt_gen_pack() -> PackFile {
 }
 
 /// Each recipe row's prop, budget and model as the loader builds it, unrecoloured.
-fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
+pub(super) fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
     let pack = stunt_gen_pack();
     assert!(
         pack.pack.keep_orientation,
@@ -218,12 +206,142 @@ fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
     models
 }
 
+/// Every tower, tent and gravestone row draws its painted marks whole at its own budget: the
+/// decal triangles and the area they cover, in square metres.
 #[test]
-fn every_stunt_gen_model_fills_its_box_on_the_ground_within_budget() {
-    for (prop, budget, mesh) in stunt_gen_models() {
-        let failures = stunt_gen_gate_failures(&prop, budget, &mesh);
-        assert!(failures.is_empty(), "{}", failures.join("\n"));
+fn tower_tent_and_gravestone_rows_draw_every_mark_at_their_budgets() {
+    const MARKS: &[(u16, usize, f32)] = &[
+        (0x3F32, 4, 0.0111),
+        (0x3F47, 2, 0.0046),
+        (0x3F48, 10, 0.0314),
+        (0x3F49, 2, 0.0021),
+        (0x0471, 1, 0.7680),
+        (0x0472, 1, 0.7920),
+        (0x3F0E, 1, 0.2174),
+        (0x4011, 7, 0.0597),
+        (0x4012, 7, 0.0597),
+        (0x4013, 7, 0.0597),
+        (0x401D, 3, 4.9400),
+        (0x4083, 1, 0.1482),
+        (0x03E3, 24, 21.9858),
+        (0x0409, 14, 12.0634),
+        (0x04C1, 88, 64.1022),
+        (0x0578, 50, 13.5426),
+        (0x0579, 22, 8.2820),
+        (0x0664, 8, 2.5323),
+        (0x0744, 34, 24.2880),
+        (0x07B8, 8, 3.0937),
+        (0x4050, 50, 13.5426),
+        (0x4060, 34, 0.2741),
+        (0x408D, 8, 1.2535),
+        (0x4092, 2, 0.1470),
+    ];
+    let pack = stunt_gen_pack();
+    let mut drawn = Vec::new();
+    for (row, (_, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
+        if !["tower", "tent", "gravestone"].contains(&row.recipe.as_str()) || mesh.decals == 0 {
+            continue;
+        }
+        let area: f32 = mesh
+            .triangles
+            .iter()
+            .skip(mesh.triangles.len() - mesh.decals)
+            .map(|&(corners, _)| triangle_area(corners))
+            .sum();
+        drawn.push((row.id, mesh.decals, area));
     }
+    let same = drawn.len() == MARKS.len()
+        && drawn
+            .iter()
+            .zip(MARKS)
+            .all(|(a, b)| a.0 == b.0 && a.1 == b.1 && (a.2 - b.2).abs() <= 0.02 * b.2);
+    assert!(same, "marks changed: {drawn:04X?}");
+}
+
+fn triangle_area([a, b, c]: [[f32; 3]; 3]) -> f32 {
+    let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt()
+}
+
+/// Only the far flag rows the `flag.toml` header lists lose pieces to their own budget.
+#[test]
+fn only_the_listed_flag_rows_lose_pieces_to_their_budget() {
+    let pack = stunt_gen_pack();
+    let props = read_props(&workspace_root().join("data/open")).expect("the open props read");
+    let budgets = budget_inputs();
+    let lose: Vec<u16> = pack
+        .recipe
+        .iter()
+        .filter(|row| row.recipe == "flag")
+        .filter(|row| {
+            let prop = props.iter().find(|p| p.id == row.id).expect("a prop");
+            let &(tris, placed) = budgets.get(&row.id).expect("tris");
+            let drawn = |budget| {
+                build_recipe(row, prop, budget, &MODE_13H_PALETTE, None)
+                    .unwrap_or_else(|e| panic!("{e}"))
+                    .triangles
+                    .len()
+            };
+            drawn(stunt_gen::budget(tris, placed)) < drawn(100_000)
+        })
+        .map(|row| row.id)
+        .collect();
+    assert_eq!(
+        lose,
+        [0x0706, 0x0707, 0x070C, 0x0717, 0x072E, 0x072F, 0x0732],
+        "{lose:04X?}"
+    );
+}
+
+#[test]
+fn every_stunt_gen_model_keeps_its_size_and_budget() {
+    let pack = stunt_gen_pack();
+    let mut failures = Vec::new();
+    for (row, (prop, budget, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
+        failures.extend(stunt_gen_gate_failures(
+            &prop,
+            budget,
+            &mesh,
+            &row.size_rule(&prop),
+        ));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Every axis a row's `off_size` table declares is one the row's model misses its box on under
+/// the undeclared rule, so a fixed model drops its excuse.
+#[test]
+fn every_off_size_is_needed() {
+    let pack = stunt_gen_pack();
+    let mut stale = Vec::new();
+    for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
+        let Some(name) = &row.off_size else { continue };
+        let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
+        let undeclared = SizeRule {
+            off: [None; 3],
+            ..row.size_rule(&prop)
+        };
+        let faults = size_faults(&mesh, size, &undeclared);
+        for axis in (0..3).filter(|&axis| row.off[axis].is_some()) {
+            let missed = faults.iter().any(|fault| {
+                matches!(fault, SizeFault::Size { axis: a, .. } | SizeFault::Reach { axis: a, .. } if *a == axis)
+            });
+            if !missed {
+                stale.push(format!(
+                    "prop {:#06X} does not need off_size {name:?} along {}",
+                    row.id,
+                    ["x", "y", "z"][axis]
+                ));
+            }
+        }
+    }
+    assert!(stale.is_empty(), "{}", stale.join("\n"));
 }
 
 /// Why `mesh`, built for `prop` within `budget`, fails the stunt-gen pack placement, grounding,
@@ -232,66 +350,16 @@ pub(crate) fn stunt_gen_gate_failures(
     prop: &PropOpenModel,
     budget: u32,
     mesh: &OpenModelMesh,
+    rule: &SizeRule,
 ) -> Vec<String> {
     let id = prop.id;
     let mut failures = Vec::new();
-    let (lo, hi) = extent(mesh);
-    if mesh.exact_bounds {
-        let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
-        let [width, height, length] = size;
-        // `build_recipe` hands back unplaced local floor-centred metres; an odd yaw swaps
-        // the local horizontal extents in the destination box.
-        let turns = mesh.yaw_quarters % 4;
-        let (local_width, local_length) = if turns % 2 == 1 {
-            (length, width)
-        } else {
-            (width, length)
-        };
-        for (tri, _) in &mesh.triangles {
-            for p in tri {
-                if !p.iter().all(|v| v.is_finite()) {
-                    failures.push(format!(
-                        "prop {id:#06X}: vertex {p:?} has non-finite coordinates"
-                    ));
-                    continue;
-                }
-                if p[0].abs() > local_width * 0.5 + SLOP || p[2].abs() > local_length * 0.5 + SLOP {
-                    failures.push(format!(
-                        "prop {id:#06X}: vertex {p:?} outside exact local box {local_width} x {local_length}"
-                    ));
-                }
-                if p[1] < -SLOP || p[1] > height + SLOP {
-                    failures.push(format!(
-                        "prop {id:#06X}: vertex {p:?} outside exact height 0..{height}"
-                    ));
-                }
-            }
-        }
-    } else {
-        for axis in 0..3 {
-            let want = prop.max[axis] - prop.min[axis];
-            if axis == 1 && prop.flat && want == 0.0 {
-                if (hi[1] - lo[1]).abs() > SLOP {
-                    failures.push(format!(
-                        "prop {id:#06X}: flat mesh has y extent {}",
-                        hi[1] - lo[1]
-                    ));
-                }
-                continue;
-            }
-            let own = hi[axis] - lo[axis];
-            if (own - want).abs() > want * 0.01 {
-                failures.push(format!(
-                    "prop {id:#06X} axis {axis}: mesh size {own} vs box size {want}"
-                ));
-            }
-        }
+    let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
+    for fault in size_faults(mesh, size, rule) {
+        failures.push(format!("prop {id:#06X} in a box of {size:?}: {fault:?}"));
     }
     if prop.flat {
         failures.extend(flat_lamp_failures(prop, mesh));
-    }
-    if lo[1].abs() > 0.001 {
-        failures.push(format!("prop {id:#06X} has least y {}", lo[1]));
     }
     let count = u32::try_from(mesh.triangles.len()).unwrap_or(u32::MAX);
     if count > budget {
@@ -409,35 +477,23 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     assert!(snapped_blue.is_empty(), "{}", snapped_blue.join("\n"));
 }
 
-/// The scene brightness, in 64ths, of the darkest dusk in a film that draws a canyon tile
-/// (`RETURN.FLM`).
-const DUSK: u16 = 41;
 /// The `OKLab` hues, in degrees, of tan, brown and olive: red lies below them, green above.
 const ROCK_HUES: std::ops::RangeInclusive<f32> = 45.0..=115.0;
 
-/// The brightness, in 64ths, at which palette entry `index` first draws off [`ROCK_HUES`] as a
-/// film darkens from full light to [`DUSK`]; `None` when it stays rock-coloured throughout.
-fn leaves_rock_hue(index: usize) -> Option<u16> {
-    let island = island_palette();
-    (DUSK..=64).rev().find(|&level| {
-        let film = PaletteControls {
-            brightness: level * (PALETTE_CONTROL_FULL / 64),
-            ..PaletteControls::default()
-        };
-        let (r, g, b) = island.apply(&film.film_palette())[index];
-        let [_, a, b] = oklab([r, g, b].map(f32::from));
-        a.hypot(b) <= GREY_CHROMA || !ROCK_HUES.contains(&b.atan2(a).to_degrees())
-    })
+/// Whether palette entry `index` draws off [`ROCK_HUES`], or as a grey, by day.
+fn off_rock_hue(index: usize) -> bool {
+    let (r, g, b) = island_snap()[index];
+    let [_, a, b] = oklab([r, g, b].map(f32::from));
+    a.hypot(b) <= GREY_CHROMA || !ROCK_HUES.contains(&b.atan2(a).to_degrees())
 }
 
-/// A film draws a scenery face by its palette entry and takes the island's hue after darkening
-/// it, so an entry can change hue as the light falls: every canyon colour, the bridge's
-/// included, stays tan, brown or olive down to dusk.
+/// Every canyon colour but water, road and dam concrete, the bridge's included, is tan, brown or olive by day; the film's fades
+/// apply to the recoloured entry, so this hue is the one a darkening film fades.
 #[test]
-fn canyon_rock_keeps_its_hue_as_a_film_darkens() {
-    // A slate, the two rusts that are brown in full light, and a blue-grey.
-    for index in [64, 134, 135, 157] {
-        assert!(leaves_rock_hue(index).is_some(), "entry {index} passes");
+fn canyon_rock_takes_a_rock_hue_by_day() {
+    // A slate and a blue-grey.
+    for index in [64, 157] {
+        assert!(off_rock_hue(index), "entry {index} passes");
     }
     let snap = island_snap();
     let pack = stunt_gen_pack();
@@ -445,6 +501,10 @@ fn canyon_rock_keeps_its_hue_as_a_film_darkens() {
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         if row.recipe == "canyon" {
             for corner in mesh.corner_colours.iter().flatten() {
+                use stunt_gen::colour::swatch::{CONCRETE, ROAD, WATER};
+                if [WATER, ROAD, CONCRETE].iter().any(|c| c.0 == *corner) {
+                    continue;
+                }
                 entries.insert(snap_index(corner.map(f32::from), &snap), prop.id);
             }
         }
@@ -452,11 +512,8 @@ fn canyon_rock_keeps_its_hue_as_a_film_darkens() {
     assert!(!entries.is_empty(), "no canyon colours");
     let failures: Vec<String> = entries
         .iter()
-        .filter_map(|(&index, id)| {
-            leaves_rock_hue(index).map(|level| {
-                format!("prop {id:#06X}: entry {index} leaves the rock hues at {level}/64 light")
-            })
-        })
+        .filter(|&(&index, _)| off_rock_hue(index))
+        .map(|(&index, id)| format!("prop {id:#06X}: entry {index} is off the rock hues"))
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
@@ -549,7 +606,6 @@ fn flat_pack_gates_check_lamps_and_exact_vertices() {
         hide_inside: None,
         flat: true,
         sprite: false,
-        plane: None,
         mesh: None,
         colour: None,
         dressing: None,
@@ -585,9 +641,17 @@ fn flat_pack_gates_check_lamps_and_exact_vertices() {
         let mut bad_vertex = mesh(true, [1.0, 0.3, 0.5]);
         bad_vertex.triangles[0].0[0][axis] = f32::NAN;
         assert!(
-            stunt_gen_gate_failures(&prop, 2, &bad_vertex)
-                .iter()
-                .any(|message| message.contains("vertex") && message.contains("non-finite")),
+            stunt_gen_gate_failures(
+                &prop,
+                2,
+                &bad_vertex,
+                &SizeRule {
+                    flat: true,
+                    ..SizeRule::default()
+                }
+            )
+            .iter()
+            .any(|message| message.contains("NonFinite")),
             "a NaN vertex coordinate on axis {axis} must fail"
         );
     }
@@ -642,12 +706,60 @@ fn stunt_gen_island_models() -> Vec<(PropOpenModel, OpenModelMesh)> {
         .collect()
 }
 
+/// The harbour tile `0x02AA` lays water under the piers that stand on it (#3638): without it the
+/// grey city ground shows there. Points are metres from the tile's placement, chosen beside the
+/// piers and in the open basin, with one on the spit.
+#[test]
+fn the_harbour_tile_lays_water_under_its_piers() {
+    use stunt_gen::colour::swatch::{GRASS, SEA};
+    let models = stunt_gen_island_models();
+    let (prop, mesh) = models
+        .iter()
+        .find(|(prop, _)| prop.id == 0x02AA)
+        .expect("the harbour tile has a stunt-gen row");
+    let colour_at = |x: f32, z: f32| {
+        mesh.triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .find(|((corners, _), _)| {
+                let side = |a: [f32; 3], b: [f32; 3]| {
+                    (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0])
+                };
+                let [a, b, c] = *corners;
+                let sides = [side(a, b), side(b, c), side(c, a)];
+                sides.iter().all(|&s| s > 0.0) || sides.iter().all(|&s| s < 0.0)
+            })
+            .map(|(_, colours)| colours[0])
+    };
+    for [x, z] in [
+        [-320.0, -190.0],
+        [-300.0, -140.0],
+        [-250.0, -140.0],
+        [-160.0, -180.0],
+        [-110.0, -230.0],
+        [-50.0, -250.0],
+        [-100.0, 0.0],
+    ] {
+        assert_eq!(
+            colour_at(x, z),
+            Some(SEA.0),
+            "{:#06X} at ({x}, {z})",
+            prop.id
+        );
+    }
+    assert_eq!(colour_at(330.0, -200.0), Some(GRASS.0), "the spit");
+}
+
 /// No level face of a stunt-gen model draws as rippling water in the modern look unless its
 /// recipe marks it `Water`: a blue (or other) colour that snaps into the water ramp stays on
-/// walls, slopes and faces of another ground kind. Only `swatch::WATER` faces are marked.
+/// walls, slopes and faces of another ground kind. Only `swatch::WATER` and `swatch::SEA` faces
+/// are marked.
 #[test]
 fn no_level_stunt_gen_face_draws_as_water_unmarked() {
-    let water = stunt_gen::colour::swatch::WATER.0;
+    let waters = [
+        stunt_gen::colour::swatch::WATER.0,
+        stunt_gen::colour::swatch::SEA.0,
+    ];
     let mut offending: Vec<String> = Vec::new();
     let mut marked = 0;
     for (prop, mesh) in stunt_gen_island_models() {
@@ -660,8 +772,8 @@ fn no_level_stunt_gen_face_draws_as_water_unmarked() {
                 assert!(
                     mesh.corner_colours
                         .get(i)
-                        .is_some_and(|corners| corners.iter().all(|c| *c == water)),
-                    "{:#06X}: face {i} is marked water but not painted swatch::WATER",
+                        .is_some_and(|corners| corners.iter().all(|c| waters.contains(c))),
+                    "{:#06X}: face {i} is marked water but painted neither WATER nor SEA",
                     prop.id
                 );
             }
@@ -683,24 +795,66 @@ fn no_level_stunt_gen_face_draws_as_water_unmarked() {
     assert!(marked > 0, "no face is marked water");
 }
 
+/// No flat tile keeps a hairline, the sliver under a millimetre wide that cuts along nearly
+/// the same line leave behind and that draws as a crack.
+#[test]
+fn no_flat_tile_keeps_a_hairline() {
+    let mut offending: Vec<String> = Vec::new();
+    for (row, (prop, _, mesh)) in stunt_gen_pack().recipe.iter().zip(stunt_gen_models()) {
+        if row.recipe != "flat_tile" {
+            continue;
+        }
+        let hairline = mesh.triangles.iter().any(|(tri, _)| {
+            let longest = (0..3)
+                .map(|i| {
+                    let (a, b) = (tri[i], tri[(i + 1) % 3]);
+                    (0..3).map(|k| (b[k] - a[k]).powi(2)).sum::<f32>().sqrt()
+                })
+                .fold(0.0, f32::max);
+            let twice_area = stunt_gen::solid::facet(*tri)
+                .iter()
+                .map(|n| n * n)
+                .sum::<f32>()
+                .sqrt();
+            twice_area / longest < 0.001
+        });
+        if hairline {
+            offending.push(format!("{:#06X}", prop.id));
+        }
+    }
+    assert!(
+        offending.is_empty(),
+        "hairline triangles in props {}: paint them with `Canvas::min_width`",
+        offending.join(", ")
+    );
+}
+
 /// The ground kinds each recipe's rows carry between them (#2936); a recipe with no line marks
 /// no grass, sand or tarmac.
 const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
     use GroundKind::{Grass, Sand, Tarmac};
     &[
-        ("bridge", &[Tarmac]),
+        ("bridge", &[Grass, Tarmac]),
         ("building", &[Grass, Sand, Tarmac]),
         ("canal", &[Grass, Sand, Tarmac]),
-        ("canyon", &[Sand]),
+        ("canyon", &[Sand, Tarmac]),
         ("channel", &[Grass]),
+        ("crag", &[Grass]),
         ("flat_tile", &[Grass, Sand, Tarmac]),
         ("grounds", &[Grass, Sand, Tarmac]),
+        ("hill", &[Grass, Sand, Tarmac]),
         ("interchange", &[Grass, Tarmac]),
         ("islet", &[Grass]),
         ("landmark", &[Grass, Sand, Tarmac]),
+        ("playground", &[Grass, Sand]),
         ("ramp", &[Grass, Sand, Tarmac]),
-        ("stadium", &[Grass, Sand]),
+        ("set_piece", &[Tarmac]),
+        ("signboard", &[Grass]),
+        ("stadium", &[Grass, Sand, Tarmac]),
         ("suspension_bridge", &[Tarmac]),
+        ("tower", &[Tarmac]),
+        ("town_block", &[Grass, Tarmac]),
+        ("tree", &[Grass, Sand]),
         ("wall", &[Grass, Sand]),
     ]
 };
@@ -775,7 +929,8 @@ fn only_upright_building_faces_ask_for_windows() {
 }
 
 /// The kinds that name a sheen (#3208), with every sheen their civilian rows name between them.
-/// Farm and wooden vehicles, olive (military) rows, freight cars and coaches stay matt.
+/// Farm and wooden vehicles, olive (military) rows, freight cars and coaches stay matt; a
+/// plane's canopy glass is sheened whatever its paint.
 const SHEEN_KINDS: &[(&str, &[Sheen])] = {
     const GLASS: &[Sheen] = &[Sheen::Glass];
     const ALL: &[Sheen] = &[Sheen::Metal, Sheen::Glass, Sheen::Paint];
@@ -783,6 +938,7 @@ const SHEEN_KINDS: &[(&str, &[Sheen])] = {
         ("helicopter/black_hawk", GLASS),
         ("helicopter/scout", GLASS),
         ("helicopter/tandem", GLASS),
+        ("plane/", GLASS),
         ("vehicle/bus", ALL),
         ("vehicle/dragster", ALL),
         ("vehicle/food_truck", ALL),
@@ -806,7 +962,8 @@ const SHEEN_KINDS: &[(&str, &[Sheen])] = {
     ]
 };
 
-/// Sheen is opt-in (#3152): only the listed kinds name one, an olive (military) row names none,
+/// Sheen is opt-in (#3152): only the listed kinds name one, an olive (military) row names none
+/// (planes aside, whose glass is sheened),
 /// and no night-lit face has one.
 #[test]
 fn only_the_listed_kinds_name_a_sheen() {
@@ -974,4 +1131,80 @@ fn print_stunt_gen_pack_digests() {
             });
         println!("{:#06X} {hash:016x}", prop.id);
     }
+}
+
+/// `(id, x share, z share, height)` of a bare point on each ship's main deck or pad, in metres above the
+/// lowest point of its box.
+const MAIN_DECKS: [(u16, f32, f32, f32); 36] = [
+    // The two helicopter pads.
+    (0x3E25, 0.488, 0.205, 1.59),
+    (0x3E44, 0.488, 0.205, 4.23),
+    (0x3E03, 0.613, 0.465, 15.57),
+    (0x3E04, 0.463, 0.485, 12.02),
+    (0x3E06, 0.513, 0.195, 4.56),
+    (0x3E0E, 0.488, 0.245, 2.26),
+    (0x3E19, 0.488, 0.415, 1.07),
+    (0x3E25, 0.488, 0.425, 1.38),
+    (0x3E26, 0.488, 0.435, 1.05),
+    (0x3E3C, 0.488, 0.495, 0.92),
+    (0x3E42, 0.513, 0.245, 3.64),
+    (0x3E43, 0.513, 0.245, 3.64),
+    (0x3E44, 0.513, 0.095, 3.75),
+    (0x3E45, 0.588, 0.315, 0.24),
+    (0x3E48, 0.738, 0.165, 2.07),
+    (0x3E4A, 0.488, 0.405, 1.15),
+    (0x3E4C, 0.488, 0.245, 1.79),
+    (0x3E50, 0.538, 0.485, 10.27),
+    (0x3E53, 0.488, 0.245, 3.32),
+    (0x3E54, 0.488, 0.245, 3.32),
+    (0x4114, 0.488, 0.485, 5.01),
+    (0x4115, 0.488, 0.485, 5.01),
+    (0x4116, 0.488, 0.415, 5.01),
+    (0x4117, 0.488, 0.485, 5.01),
+    (0x4132, 0.488, 0.535, 0.51),
+    (0x413B, 0.488, 0.855, 11.41),
+    (0x413C, 0.563, 0.465, 6.76),
+    (0x413E, 0.138, 0.505, 0.65),
+    (0x4141, 0.513, 0.495, 5.57),
+    (0x414C, 0.488, 0.455, 0.29),
+    (0x414D, 0.513, 0.525, 0.32),
+    (0x414E, 0.488, 0.485, 0.39),
+    (0x4153, 0.488, 0.525, 0.70),
+    (0x4154, 0.488, 0.595, 0.39),
+    (0x415F, 0.488, 0.445, 0.61),
+    (0x4162, 0.488, 0.405, 0.55),
+];
+
+/// Films stand aircraft, people and cargo on ships, so a deck that moves leaves them floating or
+/// sunk.
+#[test]
+fn ship_decks_keep_the_heights_films_stand_props_on() {
+    let models = stunt_gen_models();
+    let mut moved = Vec::new();
+    for (id, x, z, want) in MAIN_DECKS {
+        let (prop, _, mesh) = models.iter().find(|m| m.0.id == id).expect("the ship");
+        let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
+        let point = [(x - 0.5) * size[0], (z - 0.5) * size[2]];
+        let deck = mesh
+            .triangles
+            .iter()
+            .filter_map(|&(corners, _)| height_at(corners, point))
+            .fold(f32::NEG_INFINITY, f32::max);
+        if (deck - want).abs() > 0.015 {
+            moved.push(format!("{id:#06X}: deck at {deck:.3} m, not {want:.2} m"));
+        }
+    }
+    assert!(moved.is_empty(), "{}", moved.join("\n"));
+}
+
+/// The height of the triangle over the ground point `[x, z]`, if it covers it.
+fn height_at([a, b, c]: [[f32; 3]; 3], [x, z]: [f32; 2]) -> Option<f32> {
+    let area = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    if area.abs() < 1e-9 {
+        return None;
+    }
+    let u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / area;
+    let v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / area;
+    let w = 1.0 - u - v;
+    (u >= 0.0 && v >= 0.0 && w >= 0.0).then_some(u * a[1] + v * b[1] + w * c[1])
 }

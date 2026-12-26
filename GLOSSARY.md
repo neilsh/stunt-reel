@@ -74,6 +74,9 @@ _Avoid_: universal archive, full archive, SUPERSET (the file, for the concept)
 One shape may be bound to several slots.
 _Avoid_: sprite, object
 
+**Decal**: A flat marking laid on a face of a model, such as a stripe or a painted window, drawn in the ordered decal pass (`[I5]`) rather than built as a raised part.
+_Avoid_: mark, which in `stunt-gen` means a face's material
+
 **Mesh slice**: A contiguous run of one shape's or the world's polygons that the renderer draws and orders as one unit.
 _Avoid_: slice (alone; a **Slice** is a timeline record), draw range
 
@@ -184,7 +187,7 @@ _Avoid_: parts pack (the old name of `stunt-gen`), template pack
 
 **Recipe**: A registered whole-prop builder in `stunt-gen` that takes a `Site` and typed `Params` and fills a `Model` that `build_row` finishes into an `OpenModelMesh`; a pack's `[[recipe]]` row names one with `recipe = "..."`, `seed`, `yaw` and `params`.
 The trait is `stunt_gen::Recipe`; unregistered helpers live in `crates/stunt-gen/src/parts/`.
-_Avoid_: template (for a `stunt-gen` builder), assembly, generator (the legacy `open_model_gen`), family (a prop cohort)
+_Avoid_: template (for a `stunt-gen` builder), assembly, generator (an `open_model_gen` name), family (a prop cohort)
 
 **Part**: A reusable, unregistered sub-builder in `crates/stunt-gen/src/parts/` over `Box3`, `FaceFrame` and `Colour`, returning a `Model`, `RoofModel`, patches or face frames.
 It is not a placed solid inside a `Model`, a moving span of an `OpenModelMesh`, a composite placement or a pack-credit entry.

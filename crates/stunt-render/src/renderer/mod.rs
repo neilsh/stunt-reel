@@ -29,7 +29,7 @@ use std::time::Duration;
 
 use stunt_core::font::PFont;
 use stunt_core::scene::{FilmScene, SceneFrame};
-use stunt_core::world::WorldMesh;
+use stunt_core::world::{World, WorldMesh};
 
 use crate::camera::{
     CameraController, CameraGpuResources, edge_brush_instances, material_buffer, raster_columns,
@@ -37,7 +37,8 @@ use crate::camera::{
 use crate::palette::PaletteLut;
 use crate::pick::{self, Pick, PickedObject, ViewMapping};
 use crate::pipeline::{
-    PLANE_FORMAT, PipelineKey, RenderPipelines, SunDepthPipelines, sun_depth_pipelines,
+    OcclusionPipelines, PLANE_FORMAT, PipelineKey, RenderPipelines, SunDepthPipelines,
+    occlusion_pipelines, sun_depth_pipelines,
 };
 use crate::prewarm::Prewarm;
 use crate::scene_renderer::{PlannedWorld, SceneRenderer};
@@ -49,10 +50,12 @@ mod credits_overlay;
 mod labels;
 mod lamps;
 mod letterbox;
+mod occlusion;
 mod offscreen;
 mod post;
 mod readback;
 mod shadow;
+pub(crate) use shadow::ShadowTarget;
 mod surface;
 
 pub use adapter::AdapterIdentity;
@@ -67,9 +70,10 @@ pub use adapter::{REQUIRED_FEATURES, acquire_async, required_limits};
 use adapter::{acquire_window, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
+pub(crate) use occlusion::{OcclusionTargets, occlusion_views};
 use offscreen::OffscreenTarget;
 pub(crate) use post::PostChain;
-use shadow::{ShadowMask, ShadowTarget};
+use shadow::ShadowMask;
 use surface::SurfaceTarget;
 
 pub use stunt_core::frame::{ASPECT_CORRECTED_HEIGHT, MODE13H_HEIGHT, MODE13H_WIDTH};
@@ -87,10 +91,16 @@ pub const DEFAULT_CLEAR_PALETTE_INDEX: u8 = 180;
 /// Colour format of the offscreen readback target.
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-/// Depth format of the offscreen and surface passes. Depth is reversed (nearer is larger) in a
-/// 24-bit fixed-point buffer: with `Depth32Float` the GPU and lavapipe disagreed on more pixels
-/// (`docs/adr/0054-depth-is-reversed-and-infinite.md`).
-pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24Plus;
+/// The depth format of `look`'s offscreen and surface passes. Depth is reversed (nearer is
+/// larger). The modern look takes 32-bit float, which tells close surfaces apart far away; the
+/// other looks keep 24 bits, where the GPU and lavapipe agree on more pixels
+/// (`docs/adr/0082-the-modern-look-takes-32-bit-depth.md`).
+pub(crate) const fn depth_format(look: Look) -> wgpu::TextureFormat {
+    match look {
+        Look::Modern => wgpu::TextureFormat::Depth32Float,
+        Look::Mode13h | Look::Diagnostic => wgpu::TextureFormat::Depth24Plus,
+    }
+}
 
 /// The depth a pass clears to: 0, the far plane under reversed depth.
 const DEPTH_CLEAR: f32 = 0.0;
@@ -253,15 +263,16 @@ pub enum Atmosphere {
 }
 
 /// The optional finishes `--look modern` puts on its colours, each off in `Default`.
-/// `stuntreel --look modern` turns on `grade`, `vignette`, `detail`, `antialias` and `bloom`;
-/// each `stuntreel --no-<name>` turns one off.
+///
+/// `stuntreel --look modern` turns on `grade`, `detail`, `antialias`, `bloom`, `cel`, `dust` and
+/// `lamp_lights` (`vignette` too with `--no-cel`); `--no-<name>` turns off each but `dust`.
 ///
 /// `atmosphere` is the one switch on in `Default`: see [`Atmosphere`].
 ///
 /// None changes any other look, and with all off the page is byte-identical to one rendered
 /// without them. `atmosphere` `Off` is the exception: it is a look change for a shape sheet, not a
-/// finish. `grade` and `vignette` finish each fragment; `bloom` and `antialias` then run as
-/// post passes over the finished colour and leave the planes untouched.
+/// finish. `grade` and `vignette` finish each fragment; `bloom`, `antialias` and `cel`'s ink lines
+/// then run as post passes over the finished colour and leave the planes untouched.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is an independent switch, one per CLI flag"
@@ -279,9 +290,15 @@ pub struct ModernEffects {
     pub antialias: bool,
     /// Bloom: the sun's glow and near-white surfaces bleed light past their edges.
     pub bloom: bool,
+    /// Cel shading, `stuntreel --look modern`'s default (`--no-cel` leaves it out), kept faint: light leaned toward flat bands,
+    /// weaker ground patterns, a hard-edged sun highlight, and light ink lines along the silhouettes and creases the depth shows.
+    pub cel: bool,
     /// Sun-cast shadows: depth maps from the film's sun shadow every lit facet, and the actors'
     /// flat ground shadows are not darkened (`camera::SunShadows`).
     pub sun_shadows: bool,
+    /// Ambient occlusion: facets take less of the sky's fill where nearby geometry hides the
+    /// sky from them (`renderer::occlusion`). `stuntreel --ambient-occlusion` turns it on.
+    pub ambient_occlusion: bool,
     /// Clouds: a drifting cumulus layer in the sky, and their shadows on lit facets.
     pub clouds: bool,
     /// How `SMOKE.BIN`'s smoke columns are drawn. Their cels in `Default`; `stuntreel --look modern`
@@ -298,7 +315,8 @@ pub struct ModernEffects {
     pub dust: bool,
     /// The time of day: [`SunPreset::Film`] keeps the film's own sun.
     pub sun: SunPreset,
-    /// The summed light pool (`stuntreel --lamp-lights`): at night the world's lamps light the
+    /// The summed light pool, on in `stuntreel --look modern` and the web player unless turned
+    /// off (`--no-lamp-lights`): at night the world's lamps light the
     /// surfaces facing them in place of their ground pools.
     pub lamp_lights: bool,
     /// Distance fog and aerial haze ([`Atmosphere`]); `Fade` in `Default`, as the look draws them.
@@ -676,6 +694,16 @@ pub enum RenderError {
     /// The rendered pixels or plane could not be read back.
     #[error("failed to read the rendered page back: {0}")]
     Readback(String),
+    /// The offscreen page is wider or taller than the adapter's largest texture.
+    #[error("a {width}x{height} page is larger than this GPU's limit of {limit} pixels a side")]
+    PageTooLarge {
+        /// The page's width in pixels.
+        width: u32,
+        /// The page's height in pixels.
+        height: u32,
+        /// The adapter's largest texture side in pixels.
+        limit: u32,
+    },
     /// The page sink rejected a page; a sink failure is terminal.
     #[error(transparent)]
     Sink(#[from] SinkError),
@@ -710,10 +738,13 @@ pub struct Renderer {
     labels: Option<LabelPass>,
     /// The modern look's shadow masks, made at the first frame with a shadow.
     shadow_mask: Option<ShadowMask>,
-    /// The summed light pool's light image (`--lamp-lights`), made at the first night frame.
+    /// The summed light pool's light image and scene copy, made at the first
+    /// night frame.
     lamp_image: Option<lamps::LampImage>,
     /// The sun shadow maps' depth pipelines, when the camera has sun maps (`--sun-shadows`).
     sun_depth: Option<SunDepthPipelines>,
+    /// The ambient occlusion passes (`--ambient-occlusion`), which the insets share.
+    occlusion: Option<OcclusionPipelines>,
     /// The colour format the scene pipelines were built for.
     color_format: wgpu::TextureFormat,
     /// The options the renderer was opened with, its time of day as [`Self::set_sun`] last set
@@ -828,7 +859,7 @@ impl GpuContext {
         let pipelines = Arc::new(RenderPipelines::new_with_plane(
             &self.device,
             COLOR_FORMAT,
-            DEPTH_FORMAT,
+            depth_format(look),
             camera_layout,
             palette_layout,
             key,
@@ -851,6 +882,7 @@ impl Renderer {
     /// # Errors
     /// - [`RenderError::NoGpuAdapter`] if no adapter can be acquired.
     /// - [`RenderError::DeviceRequest`] if the adapter refuses to create a device.
+    /// - [`RenderError::PageTooLarge`] if *target* is larger than the adapter's textures.
     pub fn offscreen(
         scene: &mut FilmScene,
         target: Offscreen,
@@ -858,6 +890,14 @@ impl Renderer {
         options: RenderOptions,
     ) -> Result<Self, RenderError> {
         let context = GpuContext::offscreen(options)?;
+        let limit = context.device.limits().max_texture_dimension_2d;
+        if target.size.width > limit || target.size.height > limit {
+            return Err(RenderError::PageTooLarge {
+                width: target.size.width,
+                height: target.size.height,
+                limit,
+            });
+        }
         let taken = scene.take_world_mesh();
         Ok(Self::open_offscreen(
             &context, scene, taken, target, sink, options,
@@ -909,8 +949,15 @@ impl Renderer {
             options.look,
             options.effects,
         );
-        let mut scene_pass =
-            SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
+        let mut scene_pass = SceneRenderer::new(
+            &device,
+            &queue,
+            &pipelines,
+            scene,
+            taken,
+            options.look,
+            &options.effects,
+        );
         scene_pass.cap_stream_buffers(options.stream_buffer_cap);
         let sun_depth = camera_resources
             .sun
@@ -930,8 +977,22 @@ impl Renderer {
             scene_pass.enable_labels(scene, labels.columns, labels.rows);
         }
         let post = PostChain::open(&device, COLOR_FORMAT, options);
-        let destination =
-            Destination::Offscreen(Box::new(OffscreenTarget::new(&device, target, sink, post)));
+        let destination = Destination::Offscreen(Box::new(OffscreenTarget::new(
+            &device,
+            target,
+            sink,
+            post,
+            options.look,
+        )));
+        let occlusion =
+            (options.look == Look::Modern && options.effects.ambient_occlusion).then(|| {
+                occlusion_pipelines(
+                    &device,
+                    &camera_resources.bind_group_layout,
+                    &palette_lut.bind_group_layout,
+                    &pipelines,
+                )
+            });
         Self {
             adapter: AdapterIdentity::of(&context.adapter),
             device,
@@ -947,6 +1008,7 @@ impl Renderer {
             shadow_mask: None,
             lamp_image: None,
             sun_depth,
+            occlusion,
             color_format: COLOR_FORMAT,
             options,
             insets: Vec::new(),
@@ -1021,28 +1083,38 @@ impl Renderer {
         );
         let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
         let post = PostChain::open(&device, SurfaceTarget::format(&surface, adapter)?, options);
-        let surface_target = SurfaceTarget::new(
-            surface,
-            adapter,
-            &device,
-            post,
-            options.look != Look::Mode13h,
-        )?;
+        let surface_target = SurfaceTarget::new(surface, adapter, &device, post, options.look)?;
         let pipelines = Arc::new(RenderPipelines::new(
             &device,
             surface_target.config.format,
-            DEPTH_FORMAT,
+            depth_format(options.look),
             &camera_resources.bind_group_layout,
             &palette_lut.bind_group_layout,
             PipelineKey::new(options.look, options.effects),
         ));
-        let mut scene_pass =
-            SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
+        let mut scene_pass = SceneRenderer::new(
+            &device,
+            &queue,
+            &pipelines,
+            scene,
+            taken,
+            options.look,
+            &options.effects,
+        );
         scene_pass.cap_stream_buffers(options.stream_buffer_cap);
         let sun_depth = camera_resources
             .sun
             .as_ref()
             .map(|sun| sun_depth_pipelines(&device, &sun.layout, &pipelines));
+        let occlusion =
+            (options.look == Look::Modern && options.effects.ambient_occlusion).then(|| {
+                occlusion_pipelines(
+                    &device,
+                    &camera_resources.bind_group_layout,
+                    &palette_lut.bind_group_layout,
+                    &pipelines,
+                )
+            });
         let labels = LabelPass::open(
             &device,
             surface_target.config.format,
@@ -1071,6 +1143,7 @@ impl Renderer {
             shadow_mask: None,
             lamp_image: None,
             sun_depth,
+            occlusion,
             options,
             insets: Vec::new(),
             next_inset_id: InsetId(0),
@@ -1103,7 +1176,7 @@ impl Renderer {
             &self.device,
             format,
             post,
-            self.options.look != Look::Mode13h,
+            self.options.look,
             width,
             height,
         )?;
@@ -1122,7 +1195,7 @@ impl Renderer {
         };
         let page_height = target.size.height;
         let post = PostChain::open(&self.device, self.color_format, self.options);
-        let target = OffscreenTarget::new(&self.device, target, sink, post);
+        let target = OffscreenTarget::new(&self.device, target, sink, post, self.options.look);
         self.push_inset(InsetTarget::Offscreen(Box::new(target)), page_height)
     }
 
@@ -1177,6 +1250,12 @@ impl Renderer {
         self.scene_pass.stream_bytes()
     }
 
+    /// The look this renderer draws, which a [`PlannedWorld`] swapped in is planned for.
+    #[must_use]
+    pub const fn look(&self) -> Look {
+        self.options.look
+    }
+
     /// The adapter this renderer draws on, chosen at open.
     #[must_use]
     pub fn adapter(&self) -> &AdapterIdentity {
@@ -1201,6 +1280,12 @@ impl Renderer {
     pub fn swap_world(&mut self, scene: &FilmScene, next: PlannedWorld) -> Option<PlannedWorld> {
         self.scene_pass
             .swap_world(&self.device, &self.queue, scene, next)
+    }
+
+    /// Copies into `world` the mesh arrays of the world this draws, undoing
+    /// [`PlannedWorld::free_mesh_copy`]; nothing without a world.
+    pub fn restore_mesh_copy(&self, world: &mut World) {
+        self.scene_pass.restore_mesh_copy(world);
     }
 
     /// Changes the modern look's time of day from the next frame, on the main view and every
@@ -1309,6 +1394,7 @@ impl Renderer {
             shadow_mask,
             lamp_image,
             sun_depth: _,
+            occlusion,
             color_format: _,
             options: _,
             insets,
@@ -1335,6 +1421,19 @@ impl Renderer {
                     camera_resources,
                     sun_depth.as_ref(),
                     scene_pass,
+                );
+                let [x, y, width, height] = target.frame();
+                let view = [x as f32, y as f32, width as f32, height as f32];
+                camera_resources.upload_view(queue, view);
+                occlusion::encode(
+                    device,
+                    queue,
+                    camera_resources,
+                    occlusion.as_ref(),
+                    pipelines,
+                    scene_pass,
+                    palette_lut,
+                    view,
                 );
                 let surface_texture = match target.surface.get_current_texture() {
                     wgpu::CurrentSurfaceTexture::Success(texture)
@@ -1437,6 +1536,13 @@ impl Renderer {
                     camera_resources,
                     palette_lut,
                 );
+                scene_pass.encode_ink_depth(
+                    &mut encoder,
+                    pipelines,
+                    &shadow_target,
+                    camera_resources,
+                    palette_lut,
+                );
                 if let Some((chain, targets)) = chain {
                     chain.encode(
                         &mut encoder,
@@ -1474,6 +1580,16 @@ impl Renderer {
                 );
                 let view = target.view_rect();
                 camera_resources.upload_view(queue, view);
+                occlusion::encode(
+                    device,
+                    queue,
+                    camera_resources,
+                    occlusion.as_ref(),
+                    pipelines,
+                    scene_pass,
+                    palette_lut,
+                    view,
+                );
                 let edge_instances = edge_brush_instances(view[2], raster_columns(target.widen));
                 let queued = target.submit(
                     device,
@@ -1511,6 +1627,13 @@ impl Renderer {
                             lamp_image,
                             shadow_target,
                             scene_pass,
+                            camera_resources,
+                            palette_lut,
+                        );
+                        scene_pass.encode_ink_depth(
+                            encoder,
+                            pipelines,
+                            shadow_target,
                             camera_resources,
                             palette_lut,
                         );
@@ -1648,6 +1771,7 @@ impl Renderer {
             shadow_mask,
             lamp_image,
             sun_depth,
+            occlusion,
             color_format: _,
             options: _,
             insets: _,
@@ -1681,6 +1805,16 @@ impl Renderer {
         );
         let view = target.view_rect();
         camera_resources.upload_view(queue, view);
+        occlusion::encode(
+            device,
+            queue,
+            camera_resources,
+            occlusion.as_ref(),
+            pipelines,
+            scene_pass,
+            palette_lut,
+            view,
+        );
         let edge_instances = edge_brush_instances(view[2], raster_columns(target.widen));
         if let Some(labels) = labels {
             labels.upload(queue, scene_pass.label_candidates());
@@ -1744,6 +1878,13 @@ impl Renderer {
                     camera_resources,
                     palette_lut,
                 );
+                scene_pass.encode_ink_depth(
+                    encoder,
+                    pipelines,
+                    shadow_target,
+                    camera_resources,
+                    palette_lut,
+                );
             },
             credits,
         )
@@ -1765,6 +1906,7 @@ impl Renderer {
             shadow_mask,
             lamp_image,
             sun_depth,
+            occlusion,
             color_format: _,
             options: _,
             insets: _,
@@ -1797,6 +1939,19 @@ impl Renderer {
             camera_resources,
             sun_depth.as_ref(),
             scene_pass,
+        );
+        let [x, y, width, height] = scene_frame;
+        let view_rect = [x as f32, y as f32, width as f32, height as f32];
+        camera_resources.upload_view(queue, view_rect);
+        occlusion::encode(
+            device,
+            queue,
+            camera_resources,
+            occlusion.as_ref(),
+            pipelines,
+            scene_pass,
+            palette_lut,
+            view_rect,
         );
 
         let surface_texture = match target.surface.get_current_texture() {
@@ -1917,6 +2072,13 @@ impl Renderer {
             camera_resources,
             palette_lut,
         );
+        scene_pass.encode_ink_depth(
+            &mut encoder,
+            pipelines,
+            &shadow_target,
+            camera_resources,
+            palette_lut,
+        );
 
         if let Some((chain, targets)) = chain {
             chain.encode(&mut encoder, targets, &view, frame, wgpu::Color::BLACK);
@@ -1986,7 +2148,12 @@ enum Destination {
 }
 
 /// The depth attachment of one page or surface configuration.
-fn create_depth_view(device: &wgpu::Device, width: u32, height: u32) -> wgpu::TextureView {
+fn create_depth_view(
+    device: &wgpu::Device,
+    look: Look,
+    width: u32,
+    height: u32,
+) -> wgpu::TextureView {
     device
         .create_texture(&wgpu::TextureDescriptor {
             label: Some("stunt_renderer_depth_texture"),
@@ -1998,7 +2165,7 @@ fn create_depth_view(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Te
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: DEPTH_FORMAT,
+            format: depth_format(look),
             // The modern look's lamp glow reads it (`lamps`).
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],

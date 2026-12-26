@@ -6,15 +6,15 @@
 // scene colour. Each pass binds its input mask at `shadow_mask`.
 // Viewer-only: never scored or stored (docs/SPEC.md [I3]).
 
-// camera.rs `CameraUniform` up to `line_half_ndc`, half a Mode 13h pixel in NDC.
+// camera/controller.rs `CameraUniform` up to `line_half_ndc`, half a Mode 13h pixel in NDC.
 struct CameraLine {
     rotation_proj: mat4x4<f32>,
     line_half_ndc: vec2<f32>,
 };
 
-// camera.rs `ModernUniform`: forty-seven vec4 fields, then the view rectangle `x, y, width, height`.
+// camera/modern.rs `ModernUniform`: forty-eight vec4 fields, then the view rectangle `x, y, width, height`.
 struct ModernView {
-    before_view: array<vec4<f32>, 47>,
+    before_view: array<vec4<f32>, 48>,
     view: vec4<f32>,
 };
 

@@ -40,7 +40,6 @@ pub struct Params {
 impl Recipe for Helicopter {
     const NAME: &'static str = "helicopter";
     const FLOOR: u32 = 760;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -63,7 +62,7 @@ impl Recipe for Helicopter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, check_recipe, corners_in, recipe_case, row_mesh};
     use stunt_core::contracts::Sheen;
     use stunt_core::world::{OpenModelMesh, PROPELLER_OPERAND};
 
@@ -73,28 +72,7 @@ mod tests {
     const SIZE: [f32; 3] = [8.8, 2.7, 12.7];
 
     fn built(budget: u32) -> OpenModelMesh {
-        built_row(BLACK_HAWK_ROW, SIZE, budget)
-    }
-
-    fn built_row(row: &str, size: [f32; 3], budget: u32) -> OpenModelMesh {
-        let doc: toml::Value = toml::from_str(&format!("p = {row}")).expect("TOML row");
-        let row = doc.get("p").cloned().expect("row value");
-        let site = Site {
-            size,
-            seed: 0,
-            budget,
-        };
-        build_row(Helicopter::NAME, row, &site).expect("helicopter builds")
-    }
-
-    fn corners_with(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-            .filter(|(_, rgb)| **rgb == colour.0)
-            .map(|(corner, _)| *corner)
-            .collect()
+        row_mesh::<Helicopter>(BLACK_HAWK_ROW, SIZE, 0, budget)
     }
 
     #[test]
@@ -117,10 +95,10 @@ mod tests {
     #[test]
     fn the_glass_leads_and_the_tail_rotor_trails_on_minus_x() {
         let mesh = built(2000);
-        let glass = corners_with(&mesh, parts::GLASS);
+        let glass = corners_in(&mesh, parts::GLASS);
         assert!(!glass.is_empty(), "glass corners");
         assert!(glass.iter().all(|p| p[2] > 0.0), "glass in the +z half");
-        let red = corners_with(&mesh, parts::TIP);
+        let red = corners_in(&mesh, parts::TIP);
         for (label, hit) in [
             ("+x", red.iter().any(|p| p[0] > 0.45 * SIZE[0])),
             ("-x", red.iter().any(|p| p[0] < -0.45 * SIZE[0])),
@@ -128,7 +106,7 @@ mod tests {
         ] {
             assert!(hit, "a red main blade tip at {label}");
         }
-        let tail = corners_with(&mesh, parts::BLADE)
+        let tail = corners_in(&mesh, parts::BLADE)
             .into_iter()
             .filter(|p| p[2] < -0.4 * SIZE[2])
             .collect::<Vec<_>>();
@@ -164,13 +142,13 @@ mod tests {
             ("glass", parts::GLASS),
             ("wheels", swatch::TYRE),
         ] {
-            assert!(!corners_with(&mesh, colour).is_empty(), "{label}");
+            assert!(!corners_in(&mesh, colour).is_empty(), "{label}");
         }
     }
 
     #[test]
     fn the_scout_turns_two_rotors_and_the_tandem_two_main_rotors() {
-        let scout = built_row(SCOUT_ROW, [8.68, 2.28, 11.9], Helicopter::FLOOR);
+        let scout = row_mesh::<Helicopter>(SCOUT_ROW, [8.68, 2.28, 11.9], 0, Helicopter::FLOOR);
         let [main, tail] = scout.joints.as_slice() else {
             panic!("two rotors, got {:?}", scout.joints);
         };
@@ -180,7 +158,7 @@ mod tests {
             main.pivot[2] > tail.pivot[2] && tail.pivot[0] < 0.0,
             "tail on -x, aft"
         );
-        let tandem = built_row(TANDEM_ROW, [2.94, 1.92, 4.0], Helicopter::FLOOR);
+        let tandem = row_mesh::<Helicopter>(TANDEM_ROW, [2.94, 1.92, 4.0], 0, Helicopter::FLOOR);
         let [aft, fore] = tandem.joints.as_slice() else {
             panic!("two rotors, got {:?}", tandem.joints);
         };
@@ -201,14 +179,14 @@ mod tests {
             (SCOUT_ROW, [8.68, 2.28, 11.9], parts::BLADE),
             (TANDEM_ROW, [2.94, 1.92, 4.0], swatch::TYRE),
         ] {
-            let mesh = built_row(row, size, Helicopter::FLOOR);
-            let glass = corners_with(&mesh, parts::GLASS);
+            let mesh = row_mesh::<Helicopter>(row, size, 0, Helicopter::FLOOR);
+            let glass = corners_in(&mesh, parts::GLASS);
             assert!(
                 glass.iter().any(|p| p[2] > 0.35 * size[2]),
                 "{row}: nose glass"
             );
             assert!(
-                corners_with(&mesh, gear).iter().any(|p| p[1] < 1e-3),
+                corners_in(&mesh, gear).iter().any(|p| p[1] < 1e-3),
                 "{row}: stands on its gear"
             );
         }
@@ -221,7 +199,7 @@ mod tests {
             (SCOUT_ROW, [8.68, 2.28, 11.9]),
             (TANDEM_ROW, [2.94, 1.92, 4.0]),
         ] {
-            let mesh = built_row(row, size, 2000);
+            let mesh = row_mesh::<Helicopter>(row, size, 0, 2000);
             let slots: Vec<Sheen> = mesh.materials.slots().map(|m| m.sheen).collect();
             let mut curved = false;
             for (i, (colours, normals)) in mesh
@@ -239,5 +217,26 @@ mod tests {
             }
             assert!(curved, "{row}: smooth canopy normals");
         }
+    }
+
+    #[test]
+    fn the_tandem_portholes_are_decals_on_the_skin() {
+        let size = [2.94, 1.92, 4.0];
+        let mesh = row_mesh::<Helicopter>(TANDEM_ROW, size, 0, 2000);
+        let base = mesh.triangles.len() - mesh.decals;
+        let mut corners = 0;
+        for (i, (triangle, _)) in mesh.triangles.iter().enumerate() {
+            // The canopy starts forward of the last window.
+            let aft = triangle.iter().all(|p| p[2] / size[2] + 0.5 < 0.75);
+            if aft && mesh.corner_colours[i][0] == parts::GLASS.0 {
+                assert!(i >= base, "triangle {i} stands off the skin");
+                for p in triangle {
+                    let off = p[0].abs() / size[0];
+                    assert!((0.14..0.172).contains(&off), "{off} of the width out");
+                    corners += 1;
+                }
+            }
+        }
+        assert!(corners >= 6 * 4 * 3, "six windows: {corners}");
     }
 }

@@ -1,15 +1,14 @@
-//! Pinned meshes for the tree prism callers, a building and a core generator.
+//! Pinned meshes for the tree prism callers and buildings.
 //!
 //! The digest covers every field of `OpenModelMesh` in order. Positions and normals are
 //! rounded to 0.0001 for these fixtures. Discrete fields are exact.
 
 #![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "the inputs are fixed and a bad one should fail the test"
 )]
 
-use stunt_core::world::{OpenModelMesh, generator_mesh};
+use stunt_core::world::OpenModelMesh;
 use stunt_gen::building::{Building, BuildingParams, Kind, KindParams, build_masses, check_masses};
 use stunt_gen::model::Model;
 use stunt_gen::recipe::Recipe as _;
@@ -52,10 +51,6 @@ fn cases() -> Vec<(&'static str, OpenModelMesh)> {
         ("palm:pot-and-trunk", tree(palm, size, SEED, 980)),
         ("palm:pot-and-trunk:542", tree(palm, size, OTHER_SEED, 980)),
         ("building:saloon", masses_saloon(building)),
-        (
-            "core:helicopter",
-            generator_mesh("helicopter").expect("a known generator"),
-        ),
     ]
 }
 
@@ -149,21 +144,21 @@ fn digest(mesh: &OpenModelMesh) -> String {
     )
 }
 
-/// The pinned digests, captured on Windows and Linux at `a961d833` before the migration.
-const PINNED: [(&str, &str); 10] = [
-    ("round:faceted-trunk", "b38a7f394d7e7a71480bd1eac15c1414"),
+/// The pinned digests: the building's captured at `a961d833` before the migration, the trees'
+/// re-pinned when they moved to exact sizing (#3548).
+const PINNED: [(&str, &str); 9] = [
+    ("round:faceted-trunk", "415db2ec203de28b5986031cdf5c94a4"),
     (
         "round:faceted-trunk:542",
-        "8daa5b4adf0d18d2323b2f03c9dab69b",
+        "c0d264c8d8b1653727c1a829f3b339c8",
     ),
-    ("round:smooth-trunk", "8178e109e23c9394e775b7503c7c22c5"),
-    ("round:smooth-trunk:542", "bdacbe5f89036345d30f2b3b35a4e4e8"),
-    ("pine:capped-apex", "345f540fa48b963a7599042377eced67"),
-    ("pine:capped-apex:542", "8be9d18e010a83f2ab07271b65868b73"),
-    ("palm:pot-and-trunk", "fdda70993cecd026b16c54b84224ed67"),
-    ("palm:pot-and-trunk:542", "84fe33afb02dbcfdf563244383f56d2c"),
+    ("round:smooth-trunk", "34ba0191ae268de2cfc2928997dcadf5"),
+    ("round:smooth-trunk:542", "4582c13fa5aa045aa9ec486b23d8a355"),
+    ("pine:capped-apex", "8992119499304641bfef6e44c7976452"),
+    ("pine:capped-apex:542", "c8d3074bc4de35e923b2e58d839ef2b6"),
+    ("palm:pot-and-trunk", "b037e9d94d8748b89fdf7d11cff868db"),
+    ("palm:pot-and-trunk:542", "106f013f6a2c110bd4c41f2a74af325c"),
     ("building:saloon", "7241ade8d955d5b0e962453d37045f29"),
-    ("core:helicopter", "d8194f084c799a61deafedb82974f4c0"),
 ];
 
 #[test]
@@ -176,28 +171,9 @@ fn baseline_meshes_are_pinned() {
     }
 }
 
-/// The generators and building kinds the shared geometry serves, at fixed seeds.
+/// The building kinds the shared geometry serves, at fixed seeds.
 fn generated_cases() -> Vec<(String, OpenModelMesh)> {
     let mut cases = Vec::new();
-    for name in [
-        "ship:deck:narrow",
-        "ship:bow:thin",
-        "bridge:deck",
-        "bridge:arch",
-        "bridge:cable",
-        "bridge:hangers",
-        "bridge:truss",
-        "ramp",
-        "hill:pass:sand",
-        "hill:shelf:sand",
-        "hill:mesa:ramp",
-        "hill:mesa:ramp2",
-        "flat:road",
-        "flat:highway",
-        "flat:link:centre:12-36:108-132",
-    ] {
-        cases.push((name.to_owned(), generator_mesh(name).expect(name)));
-    }
     for kind in [Kind::Pier, Kind::StiltHuts] {
         for seed in 0..3 {
             let p = KindParams {
@@ -219,33 +195,15 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
     cases
 }
 
-/// The pinned digests of [`generated_cases`], captured at `0115f731` before the migration;
-/// the three `flat:` rows again with the softer road dashes (#2886).
-const PINNED_GENERATED: [(&str, &str); 21] = [
-    ("ship:deck:narrow", "1a6c4e67eaae0a15b754006f43bf9d84"),
-    ("ship:bow:thin", "7aa4d81e9f64ab050ac25f84b8401580"),
-    ("bridge:deck", "75918ef0f757af5d5f7a44647e07e490"),
-    ("bridge:arch", "10670ba650a71eb6d54464176f002f77"),
-    ("bridge:cable", "57a457e267f5121964ef3a191bf4fabc"),
-    ("bridge:hangers", "b57def9be6946be5411202278771f2fc"),
-    ("bridge:truss", "1f388ad386cbb0a300acc180eff4499e"),
-    ("ramp", "5a3eba1ed131284215203f92dc6b2d13"),
-    ("hill:pass:sand", "21a1135de1c7102ffe188443341179ba"),
-    ("hill:shelf:sand", "31c0107831a8329f8d1a8d135496cd2e"),
-    ("hill:mesa:ramp", "7e3c0ba8b214a58a20db88a1a9b6a02b"),
-    ("hill:mesa:ramp2", "ad0d893e733360d231782397555805cb"),
-    ("flat:road", "00ecf7b7694dcf1bac051895cf7a4a0e"),
-    ("flat:highway", "7829baca380f8d450ab91bc7d243c364"),
-    (
-        "flat:link:centre:12-36:108-132",
-        "bfd48f10815fe10fe9098b56b1faac2a",
-    ),
-    ("Pier:0", "ba1ea940575421a9f0a163a82bb687d4"),
-    ("Pier:1", "6c16b6dd7f3ec52b3391f7835613e53e"),
-    ("Pier:2", "0c533a700a6960657adb3d57d1655e58"),
-    ("StiltHuts:0", "49e2aeee70956c1899d312fc95a919b1"),
-    ("StiltHuts:1", "de9951f0ded30d4cc52f0d67e1aca5dd"),
-    ("StiltHuts:2", "986226733eb6739cca99bf53f5dac695"),
+/// The pinned digests of [`generated_cases`], captured at `0115f731` before the migration; the pier and stilt
+/// huts again when they filled their boxes (#3587).
+const PINNED_GENERATED: [(&str, &str); 6] = [
+    ("Pier:0", "9038fc1124a7e08236be8affd866b43f"),
+    ("Pier:1", "7bc5734d62221f9cf721eb80ea3114a9"),
+    ("Pier:2", "c8f5c3538e94470a3d612f6723ce6bcf"),
+    ("StiltHuts:0", "bf06c6993bedf71a406392d01c69ad97"),
+    ("StiltHuts:1", "0e4e70fc7b57d61a2e7661b5b0fa2337"),
+    ("StiltHuts:2", "2043fa5e1cb93072c6d37de7c38442f7"),
 ];
 
 #[test]
@@ -261,10 +219,9 @@ fn generated_meshes_are_pinned() {
 #[test]
 fn digest_covers_exact_bounds() {
     let (_, mut mesh) = cases().into_iter().next().expect("a case");
-    assert!(!mesh.exact_bounds, "pinned meshes are stretched");
-    let stretched = digest(&mesh);
-    mesh.exact_bounds = true;
-    assert_ne!(digest(&mesh), stretched);
+    let pinned = digest(&mesh);
+    mesh.exact_bounds = !mesh.exact_bounds;
+    assert_ne!(digest(&mesh), pinned);
 }
 
 /// The saloon masses design built through the public masses entry point: the same mesh the
@@ -320,6 +277,7 @@ fn building_compat_aliases_remain() {
         front: Side::S,
         masses: vec![mass],
         open_under: false,
+        fine_plan: false,
     };
     check_masses(&params, 4).unwrap();
     let site = Site {

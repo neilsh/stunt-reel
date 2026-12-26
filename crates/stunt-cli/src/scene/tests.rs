@@ -518,6 +518,7 @@ fn the_world_lines_count_the_mesh_as_baked_and_the_props_kept_out() {
     let unbaked = UnbakedProps {
         meshes: vec![SharedMesh {
             shape: 0x21,
+            authored: false,
             vertices: vec![vertex; 3],
             indices: vec![0, 1, 2],
             rank_sphere: None,
@@ -563,4 +564,15 @@ fn open_models_draw_in_their_island_palette_even_with_an_archive() {
     };
     let (scene, _) = build_identified_scene(&src).expect("scene");
     assert!(scene.island_palette().is_some());
+}
+
+#[test]
+fn a_named_directory_must_exist() {
+    let t = TempTree::new();
+    let file = t.file("film/MOVIE.ALL", "");
+    let dir = file.parent().expect("a parent");
+    assert_eq!(existing_dir(dir), Ok(dir.to_path_buf()));
+    let error = existing_dir(&file).unwrap_err();
+    assert!(error.ends_with("not a directory"), "{error}");
+    existing_dir(&t.0.join("no_such_dir")).unwrap_err();
 }

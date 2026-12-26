@@ -9,6 +9,9 @@
 
 pub mod canvas;
 pub mod colour;
+pub mod curve;
+mod decal;
+pub mod fit;
 pub mod model;
 pub mod parts;
 pub mod prelude;
@@ -18,18 +21,23 @@ pub mod recipes;
 pub mod rng;
 pub mod solid;
 pub mod space;
+#[cfg(test)]
+mod test_overlap;
 
 #[cfg(test)]
 pub(crate) mod testing;
 
 pub use canvas::{Canvas, LAMP_HEIGHT_M};
 pub use colour::{Colour, swatch};
+pub use curve::{CurvePoint, cubic, quadratic};
 pub use model::{Canopy, FitMode, Joint, JointError, Look, Model};
 pub use profile::{Profile, ProfileError};
-pub use recipe::{Budget, RECIPES, Recipe, RecipeError, Site, budget, build_row, check_row};
+pub use recipe::{
+    Budget, RECIPES, Recipe, RecipeError, Site, budget, build_params, build_row, check_row,
+};
 pub use recipes::{building, tree};
 pub use rng::{Rng, mix};
-pub use solid::{BallTier, Caps, ExtrudeError, LoftError, SlopeAxis, Solid};
+pub use solid::{BallTier, Caps, Ends, ExtrudeError, LoftError, Round, SlopeAxis, Solid};
 pub use space::{
     Axis, Box3, BoxError, BoxFace, Detail, DetailTier, FaceFrame, Frame, Layout, Path, PathSample,
     Side,

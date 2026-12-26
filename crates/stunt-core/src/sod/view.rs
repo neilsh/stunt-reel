@@ -6,23 +6,17 @@
 use super::light::sin_q15;
 use crate::contracts::trajectory::lens_words;
 
-/// `PLAYONE`'s zoomed view matrix at `work:0x80C0` for view words `[roll, pitch, yaw]`.
+/// The rotation `Ry(-yaw) · Rx(pitch) · Rz(roll)` the builder `0x8725` forms from angle words
+/// `[roll, pitch, yaw]`, row-major in `DOS` axes at 1.0 = 32767.
 ///
-/// The words are the view slot's `+0x10`, `+0x12`, `+0x14`; `lens` is its lens word. The rows
-/// are in `DOS` axes, screen right, screen down and depth, at 1.0 = 32767.
-///
-/// The builder `0x8725` forms `Ry(-yaw) · Rx(pitch) · Rz(roll)` from the 4096-step tables,
-/// each Q15 product floored as `imul; shl ax, 1; rcl dx, 1` does; `0x0681` transposes it;
-/// `0x12DC` multiplies the two screen rows by the lens mantissa `0x229C` as a Q15 factor,
-/// floored, and shifts the depth row right by the lens shift `0x229E`.
-/// This is the forward view (`work:0x2285 = 0`); the other view modes turn the words first
-/// (`0x126F..0x12A3`), which no reference film is known to use.
+/// Each word indexes the 4096-step tables by its top 12 bits, and each Q15 product is floored
+/// as `imul; shl ax, 1; rcl dx, 1` does, so an angle of zero gives 32766, not 32767.
 #[must_use]
 #[expect(
     clippy::arithmetic_side_effects,
-    reason = "table words are within ±32767, so each product and two-product sum fits in i32, and a mantissa below 0x8000 keeps the zoomed word in i32"
+    reason = "table words are within ±32767, so each product and two-product sum fits in i32"
 )]
-pub fn view_matrix(words: [u16; 3], lens: u16) -> [[i16; 3]; 3] {
+pub(super) fn rotation_matrix(words: [u16; 3]) -> [[i32; 3]; 3] {
     let [a, b, c] = words.map(|w| w >> 4);
     let sin = |i: u16| i32::from(sin_q15(i));
     let cos = |i: u16| i32::from(sin_q15(i.wrapping_add(1024)));
@@ -30,8 +24,7 @@ pub fn view_matrix(words: [u16; 3], lens: u16) -> [[i16; 3]; 3] {
     let q15 = |p: i32| p >> 15;
     let sin_yaw_sin_pitch = q15(sin(c) * sin(b));
     let cos_yaw_sin_pitch = q15(cos(c) * sin(b));
-    // `0x8725`'s nine words, rows of the rotation `R`.
-    let [[r00, r01, r02], [r10, r11, r12], [r20, r21, r22]] = [
+    [
         [
             q15(cos(a) * cos(c) - sin(a) * sin_yaw_sin_pitch),
             -q15(cos(a) * sin_yaw_sin_pitch + sin(a) * cos(c)),
@@ -43,7 +36,26 @@ pub fn view_matrix(words: [u16; 3], lens: u16) -> [[i16; 3]; 3] {
             q15(cos(a) * cos_yaw_sin_pitch - sin(a) * sin(c)),
             q15(cos(c) * cos(b)),
         ],
-    ];
+    ]
+}
+
+/// `PLAYONE`'s zoomed view matrix at `work:0x80C0` for view words `[roll, pitch, yaw]`.
+///
+/// The words are the view slot's `+0x10`, `+0x12`, `+0x14`; `lens` is its lens word. The rows
+/// are in `DOS` axes, screen right, screen down and depth, at 1.0 = 32767.
+///
+/// `0x0681` transposes `rotation_matrix`; `0x12DC` multiplies the two screen rows by the
+/// lens mantissa `0x229C` as a Q15 factor, floored, and shifts the depth row right by the
+/// lens shift `0x229E`.
+/// This is the forward view (`work:0x2285 = 0`); the other view modes turn the words first
+/// (`0x126F..0x12A3`), which no reference film is known to use.
+#[must_use]
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "a mantissa below 0x8000 keeps the zoomed word in i32"
+)]
+pub fn view_matrix(words: [u16; 3], lens: u16) -> [[i16; 3]; 3] {
+    let [[r00, r01, r02], [r10, r11, r12], [r20, r21, r22]] = rotation_matrix(words);
     let (mantissa, shift) = lens_words(lens);
     let shift = u32::from(shift);
     #[expect(

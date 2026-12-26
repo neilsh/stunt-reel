@@ -97,7 +97,8 @@ pub const GROUND_NODE: &str = "WORLD_GROUND";
 /// visibility gate shows by camera depth (`super::ground_split`).
 const SPLIT_NODE: &str = "WORLD_SPLIT";
 
-/// A run of a world's vertices that placements of one prop shape appended, one after another.
+/// A run of a world's vertices that placements of one prop shape appended, one after another,
+/// all from models that are [`Self::authored`] or all decoded.
 ///
 /// Each placed prop mesh appends its own vertices, so every prop vertex of the world mesh lies
 /// in exactly one run and no other vertex lies in any (`World::prop_runs`).
@@ -110,18 +111,26 @@ pub struct PropRun {
     pub end: u32,
     /// Resource ID of the shape those placements draw.
     pub shape: u16,
+    /// Whether those placements draw an authored model ([`SodModelIr::decode`] is `None`),
+    /// not the game's shape.
+    pub authored: bool,
 }
 
 /// Appends vertices `first..end` of shape `shape` to `runs`, which are in vertex order,
 /// extending the last run when it ends at `first` with the same shape; an empty range adds
 /// nothing.
-pub(super) fn record_prop_run(runs: &mut Vec<PropRun>, first: u32, end: u32, shape: u16) {
-    if end <= first {
+pub(super) fn record_prop_run(runs: &mut Vec<PropRun>, run: PropRun) {
+    if run.end <= run.first {
         return;
     }
     match runs.last_mut() {
-        Some(last) if last.end == first && last.shape == shape => last.end = end,
-        _ => runs.push(PropRun { first, end, shape }),
+        Some(last)
+            if last.end == run.first
+                && (last.shape, last.authored) == (run.shape, run.authored) =>
+        {
+            last.end = run.end;
+        }
+        _ => runs.push(run),
     }
 }
 
@@ -422,6 +431,7 @@ fn shared_mesh(
 ) -> SharedMesh {
     let mut shared = SharedMesh {
         shape: placed.shape,
+        authored: placed.authored,
         rank_sphere: placed.rank_sphere.map(|s| (s.centre, s.radius)),
         ..SharedMesh::default()
     };
@@ -557,6 +567,7 @@ fn push_props(
                 ground: ground.as_deref(),
                 base_y,
                 shape: shape_id,
+                authored: model.decode().is_none(),
                 rank_sphere: model.rank_spheres.first(),
             };
             scratch.classify(&mesh, placed);
@@ -605,6 +616,9 @@ fn push_gated_props(
     // `lod_parent`'s answer by chain id, once a placement behind that chain has asked.
     let mut parents: Vec<Option<NodeId>> = vec![None; ir_models.chains.len()];
     let mut scratch = Scratch::default();
+    // The shared mesh of each shape, mesh ordinal and height (its bits) at which the shared
+    // decode lays no triangle flat: the next such placement draws it unclassified.
+    let mut standing: HashMap<(u16, usize, u32), u32> = HashMap::new();
     for (
         index,
         (
@@ -650,6 +664,7 @@ fn push_gated_props(
             ground: ground.as_deref(),
             base_y,
             shape: shape_id,
+            authored: model.decode().is_none(),
             rank_sphere: model.rank_spheres.first(),
         };
         let first_node = arena_index(ir.nodes.len());
@@ -684,6 +699,18 @@ fn push_gated_props(
                 other => other,
             };
 
+            let gated = gated_by_lod || mesh.node.visibility != VisibilityCondition::Always;
+            let is_decal = ground.is_some() || mesh.is_decal();
+            let stands_at = (shape_id, ordinal, pos[1].to_bits());
+            if gated
+                && shared_decode
+                && let Some(sharing) = sharing.as_deref_mut()
+                && let Some(&shared) = standing.get(&stands_at)
+            {
+                let props = &mut sharing.props;
+                push_unbaked_node(ir, props, parent, visibility, is_decal, shared, placed);
+                continue;
+            }
             // One node per run, all over the mesh's appended vertices, so a run's outline
             // is drawn before the run after it.
             scratch.classify(&mesh, placed);
@@ -706,34 +733,18 @@ fn push_gated_props(
                 );
             }
 
-            if !gated_by_lod && mesh.node.visibility == VisibilityCondition::Always {
+            if !gated {
                 continue;
             }
-            let is_decal = ground.is_some() || mesh.is_decal();
             if shared_decode
                 && let Some(sharing) = sharing.as_deref_mut()
                 && let Some(shared) = sharing.share(&mesh, &scratch.triangles, ordinal, placed)
             {
-                let node = ir.allocate_node(
-                    "WORLD_GATED",
-                    Some(parent),
-                    IDENTITY_MATRIX,
-                    visibility,
-                    NodeKind::Mesh {
-                        vertex_offset: arena_index(ir.vertices.len()),
-                        vertex_count: 0,
-                        index_offset: arena_index(ir.indices.len()),
-                        index_count: 0,
-                        is_decal,
-                    },
-                );
-                sharing.props.nodes.push(UnbakedNode {
-                    node,
-                    mesh: shared,
-                    pos,
-                    base_y,
-                    rank_sphere_at: arena_index(ir.rank_spheres.len()),
-                });
+                if scratch.triangles.iter().flatten().all(|t| !t.flat) {
+                    standing.insert(stands_at, shared);
+                }
+                let props = &mut sharing.props;
+                push_unbaked_node(ir, props, parent, visibility, is_decal, shared, placed);
                 continue;
             }
             push_mesh_node(ir, "WORLD_GATED", parent, visibility, is_decal, |ir| {
@@ -748,6 +759,39 @@ fn push_gated_props(
         }
     }
     runs_of
+}
+
+/// Appends a `WORLD_GATED` node with no geometry of its own, which `props` records as drawing
+/// its shared mesh `mesh` at `placed`.
+fn push_unbaked_node(
+    ir: &mut SodModelIr,
+    props: &mut UnbakedProps,
+    parent: NodeId,
+    visibility: VisibilityCondition,
+    is_decal: bool,
+    mesh: u32,
+    placed: Placed<'_>,
+) {
+    let node = ir.allocate_node(
+        "WORLD_GATED",
+        Some(parent),
+        IDENTITY_MATRIX,
+        visibility,
+        NodeKind::Mesh {
+            vertex_offset: arena_index(ir.vertices.len()),
+            vertex_count: 0,
+            index_offset: arena_index(ir.indices.len()),
+            index_count: 0,
+            is_decal,
+        },
+    );
+    props.nodes.push(UnbakedNode {
+        node,
+        mesh,
+        pos: placed.pos,
+        base_y: placed.base_y,
+        rank_sphere_at: arena_index(ir.rank_spheres.len()),
+    });
 }
 
 /// The node a placement behind gate chain `chain` hangs under: `root` for the empty chain,
@@ -820,6 +864,8 @@ struct Placed<'a> {
     ground: Option<&'a [[f32; 3]]>,
     base_y: f32,
     shape: u16,
+    /// [`PropRun::authored`] of the model placed.
+    authored: bool,
     /// The shape's [`RankSphere`] when it is drawn in list order.
     rank_sphere: Option<&'a RankSphere>,
 }
@@ -978,13 +1024,22 @@ fn push_prop_mesh(
             radius: sphere.radius,
         });
     }
-    record_prop_run(prop_runs, first_vertex, end_vertex, placed.shape);
+    record_prop_run(
+        prop_runs,
+        PropRun {
+            first: first_vertex,
+            end: end_vertex,
+            shape: placed.shape,
+            authored: placed.authored,
+        },
+    );
     runs.into_iter().map(|(_, run)| run).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::test_support::{level_terrain, sloped_terrain, square_prop};
+    use super::super::{MeshJoint, OpenModelMesh, PropClass, PropOpenModel, open_model_shape};
     use super::*;
     use crate::contracts::{VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE};
     use crate::sod::{DECAL_FLAG_BIT, EPSILON_DISPLACEMENT};
@@ -1210,7 +1265,12 @@ mod tests {
 
         // A run that ends where an empty range starts is left alone.
         let mut kept = runs.clone();
-        record_prop_run(&mut kept, runs[2].end, runs[2].end, 7);
+        let empty = PropRun {
+            first: runs[2].end,
+            shape: 7,
+            ..runs[2]
+        };
+        record_prop_run(&mut kept, empty);
         assert_eq!(kept, runs);
     }
 
@@ -1307,6 +1367,74 @@ mod tests {
         let ir = world_with(square_prop(Some(5.0)), [60.0, 10.604, 20.0]);
         assert_eq!(prop_vertices(&ir, "WORLD_BASE").len(), 5);
         assert!(prop_vertices(&ir, "WORLD_DECAL").is_empty());
+    }
+
+    /// A placed prop's mesh decals go in the decal batch, still in their tie, and its base,
+    /// turning part and lamp stay in the base batch.
+    #[test]
+    fn a_placed_props_mesh_decals_go_in_the_decal_batch() {
+        let square = |x: f32, colour: u8| {
+            let [a, b, c, d] =
+                [[x, 0.0], [x, 1.0], [x + 1.0, 1.0], [x + 1.0, 0.0]].map(|[x, z]| [x, 0.5 * z, z]);
+            [([a, b, c], colour), ([a, c, d], colour)]
+        };
+        let prop = PropOpenModel {
+            id: 0x0391,
+            min: [0.0, 0.0, 0.0],
+            max: [2.0, 1.0, 1.0],
+            class: PropClass::Building,
+            solid: false,
+            pass_through: false,
+            hide_inside: None,
+            flat: false,
+            sprite: false,
+            mesh: Some(OpenModelMesh {
+                triangles: [
+                    square(0.0, 10),
+                    square(1.0, 11),
+                    square(0.0, 20),
+                    square(1.0, 21),
+                ]
+                .concat(),
+                decals: 4,
+                under_decals: vec![0, 1, 2, 3],
+                joints: [2..4, 6..8]
+                    .map(|triangles| MeshJoint {
+                        triangles,
+                        pivot: [1.0, 0.0, 0.0],
+                        axis: [0.0, 0.0, 1.0],
+                        operand: 0x14,
+                    })
+                    .to_vec(),
+                lamps: vec![([1.0, 1.0, 0.5], 219)],
+                keep_orientation: true,
+                ..OpenModelMesh::default()
+            }),
+            colour: None,
+            dressing: None,
+            scatter: None,
+        };
+        let ir = world_with(open_model_shape(&prop), [60.0, 20.0, 20.0]);
+        let drawn = |node: &str| {
+            let Some(&NodeKind::Mesh {
+                index_offset,
+                index_count,
+                ..
+            }) = ir.nodes.iter().find(|n| n.name == node).map(|n| &n.kind)
+            else {
+                return std::collections::BTreeSet::new();
+            };
+            ir.indices
+                .iter()
+                .skip(index_offset as usize)
+                .take(index_count as usize)
+                .map(|&i| &ir.vertices[i as usize])
+                .filter(|v| v.scenery_class == SCENERY_PROP)
+                .map(|v| (v.palette_index, v.decal_tie))
+                .collect()
+        };
+        assert_eq!(drawn("WORLD_DECAL"), [(20, 1), (21, 1)].into());
+        assert_eq!(drawn("WORLD_BASE"), [(10, 1), (11, 1), (219, 0)].into());
     }
 
     /// A list-ranked prop keeps its vertices' ranks, and its rank sphere moves with it.
@@ -1695,7 +1823,15 @@ mod tests {
                 radius: sphere.radius,
             });
         }
-        record_prop_run(prop_runs, first_vertex, end_vertex, placed.shape);
+        record_prop_run(
+            prop_runs,
+            PropRun {
+                first: first_vertex,
+                end: end_vertex,
+                shape: placed.shape,
+                authored: placed.authored,
+            },
+        );
         runs.into_iter().map(|(_, run)| run).collect()
     }
 
@@ -1715,6 +1851,7 @@ mod tests {
         }
         let mut shared = SharedMesh {
             shape: placed.shape,
+            authored: placed.authored,
             rank_sphere: placed.rank_sphere.map(|s| (s.centre, s.radius)),
             ..SharedMesh::default()
         };
@@ -1778,6 +1915,7 @@ mod tests {
                     ground,
                     base_y: 10.0,
                     shape,
+                    authored: true,
                     rank_sphere,
                 };
                 for (ordinal, mesh) in model.meshes().enumerate() {

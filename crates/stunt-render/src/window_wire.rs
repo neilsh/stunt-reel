@@ -165,6 +165,7 @@ impl WindowDecode {
         } = tables.model;
         let planned = PlannedWorld {
             model: GpuModel {
+                authored: false,
                 buffers: None,
                 vertex_count,
                 index_count,
@@ -268,16 +269,36 @@ mod tests {
             lod_spans: &LodSpan::path(&eyes, 1, 0.804),
             scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
-            open_hills: &[],
+            stand_ins: None,
             light: ShadeLight::default(),
         };
         build_world(&inputs, &HashMap::from([(SHAPE, shape)])).expect("world")
     }
 
     #[test]
+    fn a_freed_mesh_copy_comes_back_from_the_plan() {
+        let mut world = world();
+        world.ir.rank_spheres.push(RankSphere {
+            vertices: 0..3,
+            centre: [1.0, 2.0, 3.0],
+            radius: 4.0,
+        });
+        let planned = PlannedWorld::take_from(&mut world.clone(), crate::renderer::Look::Modern);
+        assert!(!world.unbaked.nodes.is_empty(), "a prop is un-baked");
+        assert!(!world.ir.vertices.is_empty(), "a prop is in the mesh");
+        let mut freed = world.clone();
+        planned.free_mesh_copy(&mut freed);
+        assert!(freed.ir.vertices.is_empty() && freed.ir.indices.is_empty());
+        assert!(freed.ir.rank_spheres.is_empty() && freed.unbaked.nodes.is_empty());
+        assert_eq!(freed.ir.nodes.len(), world.ir.nodes.len());
+        planned.source.copy_mesh_to(&mut freed);
+        assert_eq!(format!("{freed:?}"), format!("{world:?}"));
+    }
+
+    #[test]
     fn a_window_reads_back_as_the_world_and_plan_written() {
         let mut world = world();
-        let mut planned = PlannedWorld::take_from(&mut world);
+        let mut planned = PlannedWorld::take_from(&mut world, crate::renderer::Look::Mode13h);
         // The build has neither; a dropped field must still show.
         planned.source.terrain.push(TerrainRun {
             first_vertex: 1,
@@ -294,6 +315,8 @@ mod tests {
             "a prop is un-baked"
         );
         assert!(!planned.source.vertices.is_empty(), "a prop is in the mesh");
+        planned.source.unbaked_slices.push_ranks.push(2);
+        planned.source.unbaked_slices.overtakes.push((1, 0));
         // The mesh's name stays behind with it.
         world.ir = SodModelIr::new("");
         let expected = format!("{world:?}{planned:?}");

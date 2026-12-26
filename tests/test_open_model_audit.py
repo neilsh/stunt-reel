@@ -250,6 +250,12 @@ def test_a_composite_edit_selects_the_row_that_draws_it(repo: Repo, tmp_path: Pa
     assert selected(select(repo, edits, tmp_path)) == {0x1105: ["row"]}
 
 
+def test_declaring_a_rows_off_size_selects_nothing(repo: Repo, tmp_path: Path) -> None:
+    table = '[off_size.thin]\nreason = "Thin."\nx = [0.5, 0.6]\n\n'
+    edited = f'{table}{TREE_TOML}off_size = "thin"\n'
+    assert selected(select(repo, {f"{STUNT_GEN}/tree.toml": edited}, tmp_path)) == {}
+
+
 def test_a_pack_table_edit_selects_every_id_the_pack_wins(repo: Repo, tmp_path: Path) -> None:
     edits = {f"{STUNT_GEN}/pack.toml": "[pack]\nkeep_orientation = false\n"}
     manifest = select(repo, edits, tmp_path)
@@ -417,14 +423,10 @@ def test_a_row_texture_edit_selects_its_row(repo: Repo, tmp_path: Path) -> None:
     assert selected(manifest) == {0x1104: ["source"]}
 
 
-def test_a_generator_code_edit_selects_generated_and_split_winners(
-    repo: Repo, tmp_path: Path
-) -> None:
-    split = KENNEY_TOML.replace("ids = [0x1104]", "split = true\nids = [0x1104]")
-    repo.commit({KENNEY: split})
+def test_a_generator_code_edit_selects_generated_winners(repo: Repo, tmp_path: Path) -> None:
     manifest = select(repo, {GEN_CODE: "// generator 2\n"}, tmp_path)
-    assert selected(manifest) == {0x1104: ["source"], 0x1106: ["source"]}
-    assert manifest["conservative"] == {"source": 2}
+    assert selected(manifest) == {0x1106: ["source"]}
+    assert manifest["conservative"] == {"source": 1}
 
 
 def test_a_letter_glyph_edit_selects_the_letter_props(repo: Repo, tmp_path: Path) -> None:
@@ -486,7 +488,7 @@ def test_renderer_and_assembly_edits_are_listed_out_of_scope(repo: Repo, tmp_pat
 
 
 def test_assembly_code_beside_the_generator_is_also_listed(repo: Repo, tmp_path: Path) -> None:
-    assembly = "crates/stunt-core/src/world/open_model.rs"
+    assembly = "crates/stunt-core/src/world/open_model/shape.rs"
     manifest = select(repo, {assembly: "// assembly\n", GEN_CODE: "// generator 2\n"}, tmp_path)
     assert selected(manifest) == {0x1106: ["source"]}
     assert manifest["out_of_scope"] == [assembly]

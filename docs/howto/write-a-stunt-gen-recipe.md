@@ -7,16 +7,16 @@ The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) a
 
 ## 1. Where new geometry goes
 
-Any new or changed model shape for an open-model row is a `stunt-gen` recipe, never code in the legacy [`open_model_gen`](../../crates/stunt-core/src/world/open_model_gen/mod.rs) or `open_model_person.rs` ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
-`open_model_gen` keeps only three kinds of change:
+Any new or changed model shape for an open-model row is a `stunt-gen` recipe, never code in [`open_model_gen`](../../crates/stunt-core/src/world/open_model_gen/mod.rs) or `open_model_person.rs` ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)).
+Those two keep only four kinds of change:
 
 - **Rebinding** a `data/open/props/` row, as data alone, to an existing generator.
 - **A narrow defect fix** that leaves the generator's other users unchanged; check its other rows.
 - **A ground mark** (`GroundKind`) on painted faces, moving no geometry, colour or row.
+- **A night-gated glow** (`EmissiveMaterial::night`) on painted faces, moving no geometry, colour, row or day frame.
 
 A fix that redraws a shape (new pieces, new proportions, a new look) is a recipe, even for an id the old generator draws.
 [ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md) records this rule and its dates.
-It supersedes the #2514 D2 note that the other 20 audit-fix families (the "rest" issues in #2514's plan) are fixed in their existing Rust generators.
 
 ## 2. Use the current names
 
@@ -31,7 +31,6 @@ It supersedes the #2514 D2 note that the other 20 audit-fix families (the "rest"
 | `src/parts/`: reusable sub-builders only | `src/parts/` as the home of whole-prop builders |
 
 A plan or issue text that still carries an old name is stale: rewrite it before planning.
-The Legacy Deletion checklist in the consolidation work folder (`work/2026-12/2627_stunt-gen-consolidation/plan.md`) still says `[[template]]`, `parts.toml` and `parts`; the version in § 10 is current.
 
 ## 3. Look first
 
@@ -64,7 +63,6 @@ Run these checks first; in the 2026-12-19 review of the uncertain game shapes, s
    `open-compare` prints "not on screen in catalogued films" for a shape no film draws.
 
 `--views` defaults to `top,side,front`.
-`back` (from `-z`) and `iso` (from `+x, +y, +z`) are available now, so items 2 and 3 can use them.
 `stuntreel shape-views --archive <SUPERSET.ALL> --shapes <ids> --out <dir> --views front,back,iso` draws them.
 `mise run prop-sheet -- --ids <ids> --views front,back,iso` draws them for each prop beside its original shape.
 
@@ -79,10 +77,11 @@ recipe = "bridge"
 params = { kind = "footbridge" }
 ```
 
-- `id`, `recipe`, `params` are required; `seed` defaults to the id; `yaw` is 0 or 2 ([`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs) rejects odd turns).
+- `id`, `recipe`, `params` are required; `seed` defaults to the id; `yaw` is 0 or 2 ([`prop_assets/rows.rs`](../../crates/stunt-scene/src/prop_assets/rows.rs) rejects odd turns).
 - A new family's `params` uses `kind` (a snake_case enum of the family) and may add family-specific fields such as `front`, `style`, `features`, `paint` and `trim`, named and chosen by eye; `seed` stays a row field.
   The older `tree` recipe predates this and takes `species`, `lobes` and colours instead.
   A row never gives a piece's size or place.
+  A `plane` row may give sizes and places, as shares of its box or of a host part, chosen by eye ([for now](https://github.com/neilsh/stunt-reel/issues/3621#issuecomment-8080330272), 2026-12-25).
 - Colours, counts and boxes are chosen by eye from the prop sheet, never read from the game shape.
   A value read off a game shape's faces or vertices (a face dump, a copied face colour, a fraction measured off faces) needs Neil's recorded approval (asked on a decision card, linked in the PR body) and a line in `NOTICE.md` § Game-derived data before it merges ([provenance](../open-models/provenance.md), #2507).
 - Colours land in the island palette, where the only yellow anchor is school-bus yellow (entry 95) and some dark browns snap blue ([colour](../open-models/README.md#colour)); check each on the sheet.
@@ -95,44 +94,128 @@ params = { kind = "footbridge" }
 
 ## 5. Write the recipe
 
-1. Add `crates/stunt-gen/src/recipes/<family>.rs` implementing `Recipe { NAME, FLOOR, FIT, Params, build, check }`, and add the module to [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs).
+1. Add `crates/stunt-gen/src/recipes/<family>.rs` implementing `Recipe { NAME, FLOOR, Params, build, check }` (and `FIT` or `fit` only when opting out of `FitMode::Exact`), and add the module to [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs).
 2. Add the type to the `register_recipes!` list in [`recipe.rs`](../../crates/stunt-gen/src/recipe.rs); it generates `RECIPES`, `build_row` and `check_row`.
 3. Write the recipe's tests with `testing::check_recipe`, one `RecipeCase { label, params, toml, flat }` per row ([`testing.rs`](../../crates/stunt-gen/src/testing.rs)), plus focused tests for what is unique to the family.
+   `Recipe::FIT` defaults to `FitMode::Exact`, so a recipe omits `FIT` and builds its model in the box's own metres ([size rule](#size-rule)).
+   A recipe whose rows differ in fit overrides `fit(params)` with a `match` on its `kind`; `check_recipe` then takes one call per fit.
+   A kind whose pieces do not centre themselves or stand on the floor calls `Model::seat` once everything, lamps and decals included, is in the model.
+   Seating never scales: it is for a model built off-centre, not a cure for a wrong size.
+   A kind that cannot pass `check_recipe`'s made-up boxes (4 × 6 × 4 m and two long ones) is tested with `testing::check_rows` instead, giving each case its committed rows' boxes and `(tris, placed)`.
+   An `Exact` mesh there is checked as `check_recipe` checks it: a standing model that is short, or off-centre without reaching more than 5% past a side, passes and is left to the pack gates, which know the row's `off_size`.
 4. Spend the triangle budget with `Model::try_add`; a recipe reads its budget from `site.budget()`, which the loader computes with `stunt_gen::budget(tris, placed)`, where `tris` is the row's in `shapes.csv` and `placed` its `near` there plus its `placed` in `far-shapes.csv`.
    `check_recipe`'s `row_budgets` pairs are those `(tris, placed)` values.
+
+### Size rule
+
+The pack gates hold each row's model to its prop's box ([`fit.rs`](../../crates/stunt-gen/src/fit.rs)).
+
+- Width, height and length are each within 5% of the box's, no side reaches more than 5% past it, and the middle is within 5% of the box's in `x` and `z`.
+- The floor is the box's, to 1 mm.
+- A `flat_tile` row or zero-height prop meets the box's sides to 1 mm and is either flat or as high as its box, to 5%.
+- A row further off names a table at the top of its file with `off_size = "cable"`, shared by rows alike:
+
+  ```toml
+  [off_size.cable]
+  reason = "A main cable is thinner than its box."
+  x = [0.25, 0.4]
+  ```
+
+  The pair is the least and greatest share of the box's side; a share above 1.05 also widens the reach.
+  Nothing excuses the floor, the middle or a flat tile, and a row that no longer needs an axis fails.
+
+A piece that meets a neighbour needs its own seam test when its size changes.
+
+#### See which rows miss their box
+
+`mise run open-model:sizes` builds each row as its recipe does and again at `FitMode::Exact`, and prints a line per recipe.
+Its counts put each row in one of `exact` (built that way already), `fit`, `seat` (fits once centred and stood on the floor) or `off`.
+All committed recipes inherit `FitMode::Exact`, so these steps apply when checking a new or changed recipe's rows, or one that opts out to `FitMode::Stretch`:
+
+1. `mise run open-model:sizes -- --recipe tree` lists the rows, the furthest moved first; `--kind pine,palm` narrows it.
+   Fix or seat what faults.
+   A row marked `seat` loses a floor, middle or reach fault once centred and grounded, and may still be the wrong size.
+2. `-- --recipe tree --draft` prints `[off_size.<name>]` tables for sizes that are deliberate: write each one's reason.
+   Paste a draft only in the change that moves its rows to `Exact`, since a row that still stretches does not need its table and fails the gate.
+3. Draw the listed rows, if `--ids` lists any: `mise run prop-sheet -- --ids "$(mise run open-model:sizes -- --recipe tree --ids | tail -n 1)"`.
+   The list holds each row with a fault or with a corner that moves over 1% of its box's longest side.
+
+The move compares the row's current fit with `FitMode::Exact` for the code as it stands, so the ids a redraw changes come from `mise run open-model-audit -- select --since <rev> --out <dir>`.
+It is measured before any seating.
 
 ### Build in the final orientation
 
 Build the model in its box's orientation, at `yaw` 0 or 2, with a strict long axis.
 [`data/open/rules/square-meshes.toml`](../../data/open/rules/square-meshes.toml) lists only generated-pack generators and may only shrink, and a recipe row is never listed there.
+A pack gate fails on a new or larger visible overlap of two faces of different colours in one plane: [`stunt_gen_overlaps.rs`](../../crates/stunt-scene/src/packs/stunt_gen_overlaps.rs) states the rule and what it cannot find.
+[`data/open/rules/coplanar-overlaps.toml`](../../data/open/rules/coplanar-overlaps.toml) lists the rows that did when the gate was added, and may only shrink: a redraw that fixes a listed row takes its line off.
 A recipe mesh whose horizontal sides tie (within 0.05% of the longer, in a box at least 1.5:1) passes both axis gates, so its long axis is checked on the sheet alone: give it a strict long axis ([orientation](../open-models/orientation.md)).
 Check one id on the sheet before writing the others.
+
+### A decal or a raised part
+
+For each piece that lies on another, choose one:
+
+1. **Painted on**: a stripe, a window or windscreen flush with its wall, a badge, a grille, camouflage, a sign's symbol, a lane line, an arrow slit, a dark doorway painted on a wall.
+   Make it flat.
+2. **Really stands out**: a sill, frame, keystone, rib, kerb, lamp, light bar, wheel hub, roof rack, handrail, plank.
+   Keep it a solid of its own.
+3. **Two solids in one plane**: cut or move one.
+   They flicker, and a decal does not cure it.
+
+Never stand a thin slab or a floating quad off a face to fake paint: it looks raised close up and flickers far away.
+
+There are two ways to make a mark flat:
+
+- **A decal**, the usual one, on any face already in the model.
+  `Model::try_decal(budget, frame, reach, ring, colour)` lays a convex `ring`, in `frame`'s `(s, t)` coordinates, on the faces that face the frame's way (within 60°) and lie within `reach` metres of its plane.
+  [`parts::mark`](../../crates/stunt-gen/src/parts/mark.rs) places a ring by the shares of a box, and says how a mark and its piece are paid for together.
+  Keep `reach` just over the real gap, or the mark also lands on a solid inside the wall.
+- **Painting the wall itself** with [`parts::bands::paint`](../../crates/stunt-gen/src/parts/bands.rs), for rectangles on a wall the recipe builds as a rectangle.
+  Use it for rows the island repeats many times, `town_block` above all: the modern look draws repeated models instanced, but not their decals.
+
+[`recipes/vehicle/car.rs`](../../crates/stunt-gen/src/recipes/vehicle/car.rs) (the race sedan's stripes) is the worked example.
+
+A redraw runs the tool that lists raised faces on its rows and reads each recipe it touches:
+
+```bash
+RAISED_RECIPES=vehicle,windmill cargo test -p stunt-scene --lib print_raised_faces -- --ignored --nocapture
+```
+
+Without `RAISED_RECIPES` it prints every row.
+It only says where to start: a sill and a stripe look the same to it, and it [misses some marks](../../crates/stunt-scene/src/packs/stunt_gen_overlaps.rs).
+
+Lay decals after the faces they mark are in the model, and after any `warp`; a later decal draws over an earlier one.
+A decal takes the look, corner normals and material of the face under it, or `try_decal_as` names another look.
+It takes that face's sheen too, so lay glass before the recipe's `Model::sheen` calls, which then mark it by its own colour, or call one for the glass after laying it.
+It joins the turning part it lies on, and a ring across two parts is refused.
+All of it is added or, when the budget cannot pay, none; a ring that touches no face fails the recipe's test.
 
 ### Delegate the code
 
 Once each kind's pieces are chosen, write them as a table of solids, box shares and colours, one row per piece in budget order, and hand the code, rows and tests to the `light` model through [opencode](../harness/opencode.md#delegating) ([models](../harness/models.md)).
-When the brief also retires an `open_model_gen` generator, list every touched crate's `cargo clippy -p <crate> --all-targets` in its checks: in #2802 a delegate ran the listed ones and left a `stunt-core` lint ([models](../harness/models.md#notes)).
-The trial behind this is in [models](../harness/models.md#notes).
+When the brief also touches another crate, list every touched crate's `cargo clippy -p <crate> --all-targets` in its checks: in #2802 a delegate ran the listed ones and left a `stunt-core` lint ([models](../harness/models.md#notes)).
 The table, the pictures, the grade and the review stay with the lead.
 
 ## 6. Reuse parts, add shared ones
 
-Reuse what `crates/stunt-gen/` already holds before writing geometry in the recipe: `Profile`, `Box3`, `Frame`, `Layout`, `Path`, `Canvas`, `Joint`, `Look::NightLit` (amber at night), `Look::Emissive` (any colour), `Look::Windows` (the modern look's windows), the `solid::{ball, prism, tube, strip, taper_box}` constructors, and the parts under `src/parts/` (`bands`, `front`, `roof`, `wall`, `ramp`, `stilts`, `tiers`, `sawtooth`, `symbol`, `text`, `curved_band`, and the structural `post`, `planks`, `railing`, `truss`, `cable` and `arcade`).
+Reuse what `crates/stunt-gen/` already holds before writing geometry in the recipe: `Profile`, `Box3`, `Frame`, `Layout`, `Path`, the Bezier `quadratic` and `cubic`, `Canvas`, `Joint`, `Look::NightLit` (amber at night), `Look::Emissive` (any colour), `Look::Windows` (the modern look's windows), the `solid::{ball, prism, tube, strip, taper_box}` constructors, and the parts under `src/parts/` (`bands`, `front`, `roof`, `wall`, `ramp`, `stilts`, `tiers`, `sawtooth`, `symbol`, `text`, `curved_band`, and the structural `post`, `planks`, `railing`, `truss`, `cable` and `arcade`).
 Read the README's [module table](../../crates/stunt-gen/README.md#current-public-surface-cratesstunt-gensrc) at the current head; it is the list.
 
 A shape that two or more recipes use goes in `src/parts/`, in the first port that needs it.
 A part that is not on main yet (hull, lot, open shell) is added by the family's PR or by the shared-parts issue it names; the plan says which.
-Caller-driven `loft`, `revolve` and `sweep` are deferred to #2634: start balloons, hulls and domes from `ball`, `extrude` and `Profile`.
+Spin a shape round one axis with `Solid::revolve`; `Solid::loft` other rings, round ones from `Round::ring`.
+Bend a tube along a curve with `Solid::sweep` (note its limits), not loose beams.
 
 ## 7. Bind the rows
 
-`stunt-gen` is first in `PackOrder::DEFAULT` (then `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins without editing `data/open/props/`.
-Keep the `generated` row as the fallback until the legacy deletion in § 10.
+`stunt-gen` is first in `PackOrder::DEFAULT` (then `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins.
+In the same PR, drop `generator` and `yaw` from its `data/open/props/` row.
 A pull request that ports or redraws a near shape binds its far versions too, in every chain below it.
-A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed (a legacy far row, the `generator` and, where the sheet needs it, the `yaw`).
+A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed.
 `tests/test_far_shapes.py` fails until [`far-twins/`](../../data/open/rules/far-twins/README.md) lists exactly the ids that do not match, so remove the lines you fix; the failure names the family file each id belongs in.
 The per-pack counts are derived, not pinned (#2781): `cargo test -p stunt-scene --lib print_default_order_pack_counts -- --ignored --nocapture` prints them for the PR body.
-A row you add or change under `data/open/props/` must sit in the file `group_of` ([`open_props.py`](../../python/stunt_reel/open_props.py)) names for it; `tests/test_open_props.py` fails otherwise.
+A `data/open/props/` row with a `generator`, or with no recipe row, must sit in the file `group_of` ([`open_props.py`](../../python/stunt_reel/open_props.py)) names; `tests/test_open_props.py` checks it.
 
 ### Files a family PR touches
 
@@ -144,9 +227,7 @@ A family PR's rows and code sit in files of its own, so parallel family PRs meet
 
 It also adds one line each to `register_recipes!` (`recipe.rs`) and `recipes/mod.rs`, which stay one entry per line in name order.
 A change to a shared part, gate or the loader lands first in its own small PR.
-The loader refuses a row in another recipe's file, ids out of order, and an id in two files (`parse_pack_dir` in [`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs)).
-A branch made before #2782 that still edits `data/open/packs/stunt-gen.toml` crosses over once: `git merge origin/main`, then, since git may merge the old file's rows into a shard by rename detection, take main's shards and the branch's old file (`git checkout MERGE_HEAD -- data/open/packs/stunt-gen/` and `git checkout HEAD -- data/open/packs/stunt-gen.toml`) and run `mise exec -- uv run python/scripts/shard_stunt_gen.py`.
-The script applies only the branch's own row changes since its fork point (added, edited and deleted rows) and refuses a row both sides changed or one main deleted that the branch edited.
+The loader refuses a row in another recipe's file, ids out of order, and an id in two files (`parse_pack_dir` in [`prop_assets/rows.rs`](../../crates/stunt-scene/src/prop_assets/rows.rs)).
 
 ## 8. Show three sample rows first
 
@@ -157,7 +238,7 @@ mise run open-compare -- --ids <three ids> --out build/scratch/F-sample
 ```
 
 Attach the PNGs to the issue and in the project thread; a row no film draws is listed as "not on screen in catalogued films".
-Blind-grade the three rows with a cheaper grader before posting them, and put the grades on the go card and in the PR body ([how-to](blind-grade-open-models.md#grade-a-new-familys-sample)).
+Blind-grade the three rows with a cheaper grader and get a fresh Opus critique before posting them, and put the grades on the go card and in the PR body ([how-to](blind-grade-open-models.md#grade-a-new-familys-sample)).
 An approved row whose drawing changes later is shown to Neil again.
 A change request is answered with a new sample of the same three rows.
 
@@ -173,7 +254,7 @@ Attach as PNGs in the project thread, and link or embed the prop sheet in the PR
 - `mise run open-model-stills`, each film's game render beside ours;
 - game-versus-ours film frames, same frame, for films that show the shape (`mise run open-compare`).
 
-## 10. Pass the budget gate, then delete the legacy family
+## 10. Pass the budget gate
 
 `--wasm` needs `mise run wasm-player` first.
 A deliberate growth past the gate is waived in the PR body, which the gate reads with `--body-file`.
@@ -184,18 +265,6 @@ mise run open-model-budget -- --wasm --baseline build/open-model-budget/main.jso
 ```
 
 Report load and bytes in the PR body; [budget](../open-models/budget.md) says what gates.
-
-Delete a legacy generator only in the family-sized PR that replaces its last consumer, after this checklist for the affected ids and pack orders:
-
-- [ ] Author the replacement `[[recipe]]` rows in `data/open/packs/stunt-gen/<recipe>.toml` in final box orientation (`yaw` 0 or 2), never relying on odd legacy `yaw` values.
-- [ ] Verify `dress` and `split` behaviour both when `stunt-gen` wins and when `generated` wins, including scene shapes that stand on a mesh face.
-- [ ] Verify the default order, `stunt-gen` alone, `generated` alone and every affected alternate order (`kenney` before `generated` where `split` rows are involved).
-- [ ] Run the pack gates (`stunt_gen_gates`, `axis_gates`), the open-model shape tests and the affected `data/open/props/*.toml`, `data/open/rules/*.toml` and `data/open/rules/far-twins/*.toml` checks.
-- [ ] Check odd `yaw` rows and orientation-sensitive props against the replacement rows in final orientation.
-- [ ] Remove the dispatcher entry, the name from `GENERATORS` and the other generator-name tables (`LETTER_NAMES`, `ANIMAL_KINDS`), its `square-meshes.toml` line and any tie-gate allowlist row in the same PR; leave no dead entry.
-- [ ] Generate the prop sheet, the open-model stills and film frames, and record the per-row blind grades and waivers.
-- [ ] Run the budget gate above.
-- [ ] Delete the family only when the replacement rows cover every affected id.
 
 ## 11. What a plan must contain
 
@@ -208,15 +277,14 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 ## Consolidation
 
 - **Recipe:** <new or existing recipe name>; kinds: <kind values this family adds or uses>.
-- **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked | open_model_gen ground mark>.
+- **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked | open_model_gen ground mark | open_model_gen night glow>.
 - **Row contract:** <the params a row gives>; no sizes or places; every value chosen by eye, or <value> with Neil's recorded approval linked in the PR body and its NOTICE.md line.
 - **Far versions:** <the far ids that replace these rows, from `data/open/far-shapes.csv`, and how each is bound or waived, or none>.
 - **Orientation:** built at yaw 0 or 2 with a strict long axis, checked on the sheet.
-- **Sample ids:** <common id>, <mid id>, <unusual id>; drawn with `mise run open-compare -- --ids ...`; blind-graded by a cheaper grader first; PR is a draft with its `Sample round` until Neil's go.
+- **Sample ids:** <common id>, <mid id>, <unusual id>; drawn with `mise run open-compare -- --ids ...`; blind-graded by a cheaper grader, then Opus-critiqued; PR is a draft with its `Sample round` until Neil's go.
 - **Parts reused:** <existing parts>. **Parts added:** <new `src/parts/` items and which recipe also uses them, or none>; added by this PR or by issue #<n>.
 - **Tests:** `testing::check_recipe` with one `RecipeCase` per row, plus focused tests for what is unique to the family.
-- **Binding:** <pack order effect; `data/open/props/` rows touched and their `group_of` file; `generated` row kept as fallback; per-pack counts from `print_default_order_pack_counts` in the PR body>.
-- **Legacy retired:** <generator names, dispatcher entries, tie lines and `GENERATORS` entries removed, with the checklist of § 10 run, or none>.
+- **Binding:** <pack order effect; `data/open/props/` rows touched and their `group_of` file; `generator` dropped; per-pack counts from `print_default_order_pack_counts` in the PR body>.
 - **Grade:** final round fresh Opus `sheet-grader` over every changed id; earlier rounds <Haiku xhigh | dsh | none>.
 - **Evidence:** prop sheet, `open-model-stills` and game-vs-ours film frames attached as PNGs.
 - **Budget:** `mise run wasm-player` first; `mise run open-model-budget -- --wasm --baseline build/open-model-budget/main.json --gate`.
@@ -230,4 +298,4 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 - **Sample rows and row contract:** #2740, #2559, #2507.
 - **Grading:** #2509 and #2739.
 - **Budget:** #2510.
-- **Deletion checklist:** the #2627 consolidation plan; this page restates it with current names so the pages agree with the code; the plan's own copy still carries the old ones.
+- **Deletion checklist:** the #2627 consolidation plan, restated with current names.

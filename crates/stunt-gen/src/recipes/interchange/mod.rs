@@ -68,19 +68,24 @@ type Point = (f32, f32, f32);
 ///
 /// The open ends line up with the game shape's, placed by eye from its prop sheet (the
 /// roads meeting other pieces' roads there): the slip road enters across `x` share
-/// 0.805 and leaves on the `z` share 0.30 line, with the branch and the local road.
-const P0: Point = (0.805, 0.895, 0.03);
-const P1: Point = (0.70, 0.895, 0.25);
-const P2: Point = (0.59, 0.86, 0.50);
-const P3: Point = (0.48, 0.78, 0.75);
-const P4: Point = (0.36, 0.66, 0.75);
-const P5: Point = (0.28, 0.52, 0.50);
-const P6: Point = (0.207, 0.40, 0.25);
-const P7: Point = (0.207, 0.30, 0.03);
+/// 0.805 and leaves on the `z` share 0.296 line, with the branch and the local road.
+///
+/// Every `z` share here (and in the flat roads below) is the old share remapped by
+/// `(old - 0.007047) / 0.990786`, the model's former `z` extents in shares
+/// (`0.007047..0.997833`), so the quadrant now fills the short side of its box;
+/// the plan widths in `slip_quadrant` are scaled by the same `1 / 0.990786`.
+const P0: Point = (0.805, 0.896, 0.03);
+const P1: Point = (0.70, 0.896, 0.25);
+const P2: Point = (0.59, 0.861, 0.50);
+const P3: Point = (0.48, 0.780, 0.75);
+const P4: Point = (0.36, 0.659, 0.75);
+const P5: Point = (0.28, 0.518, 0.50);
+const P6: Point = (0.207, 0.397, 0.25);
+const P7: Point = (0.207, 0.296, 0.03);
 /// The branch peeling away from `P4` to its own open end on the same line.
-const B1: Point = (0.33, 0.50, 0.50);
-const B2: Point = (0.305, 0.40, 0.25);
-const B3: Point = (0.305, 0.30, 0.03);
+const B1: Point = (0.33, 0.498, 0.50);
+const B2: Point = (0.305, 0.397, 0.25);
+const B3: Point = (0.305, 0.296, 0.03);
 
 /// The slip road's stations, `P0` through `P7`.
 const SLIP: [Point; 8] = [P0, P1, P2, P3, P4, P5, P6, P7];
@@ -177,7 +182,6 @@ impl Frame {
 impl Recipe for Interchange {
     const NAME: &'static str = "interchange";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Stretch;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -257,9 +261,9 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     // The bank: a 0.05 S half top, its foot spreading 0.07 S beyond the top at the
     // plateau height, both flanks sloping with no knee.
     let spec = Bank {
-        half_top: 0.05 * s,
+        half_top: 0.05046 * s,
         // A lean bank runs straight past the bend, closer to the local road, so it spreads less.
-        run: if lean { 0.06 } else { 0.07 } * s / (PLATEAU * h),
+        run: if lean { 0.06056 } else { 0.07065 } * s / (PLATEAU * h),
         knee: 0.0,
         knee_run: 0.0,
         flanks: Flanks::Both,
@@ -276,8 +280,8 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     // 3. The branch bank, peeling away from `P4`: narrower than the slip bank, so its
     // flank stays clear of the local road beside it.
     let narrow = Bank {
-        half_top: 0.045 * s,
-        run: 0.05 * s / (PLATEAU * h),
+        half_top: 0.04542 * s,
+        run: 0.05046 * s / (PLATEAU * h),
         ..spec
     };
     if !lean {
@@ -289,7 +293,7 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
 
     // The slip road's underside sits on the bank tops, so its surface is the bank top
     // plus the lift; the marks take that surface.
-    let slip_half = 0.04 * s;
+    let slip_half = 0.04037 * s;
     let slip_under: Vec<Station> = slip.iter().map(|&p| frame.station(p, p.2)).collect();
     let slip_surface: Vec<Station> = slip
         .iter()
@@ -311,9 +315,9 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     // 6-8. The flat roads on the ground, each ending square: the highway along `+z`
     // (jogging in from the `+x` edge) into the local road, the highway along `-x`
     // (jogging to the corner), and the local road passing under the bridge span down to
-    // the `z` share 0.30 line where the slip road and branch also end. They are built
+    // the `z` share 0.296 line where the slip road and branch also end. They are built
     // here but added after the parapets, which reserve their cost first.
-    let highway_half = 0.02 * s;
+    let highway_half = 0.02019 * s;
     let flat_thick = FLAT_THICK * h;
     let flat = |points: &[(f32, f32)], half: f32| {
         let path: Vec<Station> = points
@@ -322,24 +326,30 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
             .collect();
         mitred_road(&path, half, flat_thick, swatch::ROAD)
     };
+    // The flat roads' `z` shares are remapped as the slip points are (see `P0`);
+    // the extremes are carried past three decimals so their corners land on the
+    // box sides within a millimetre instead.
     let flats = [
         flat(
             &[
-                (1.0, 0.935),
-                (0.95, 0.935),
-                (0.915, 0.975),
-                (LOCAL_X, 0.975),
+                (1.0, 0.936_583),
+                (0.95, 0.936_583),
+                (0.915, 0.976_93),
+                (LOCAL_X, 0.976_93),
             ],
             highway_half,
         ),
-        flat(&[(0.05, 0.935), (0.05, 0.10), (0.01, 0.02)], highway_half),
-        flat(&[(LOCAL_X, 0.975), (LOCAL_X, 0.30)], 0.03 * s),
+        flat(
+            &[(0.05, 0.936_583), (0.05, 0.093_817), (0.01, 0.013_01)],
+            highway_half,
+        ),
+        flat(&[(LOCAL_X, 0.976_93), (LOCAL_X, 0.295_677)], 0.03028 * s),
     ];
     let flats_cost: u32 = flats.iter().map(Model::tris).sum();
 
     // 9. Parapets on both edges of the bridge span `P3` to `P4`, standing on the road
     // surface (0.80 H) so their tops reach the box top (1.0 H): the tallest piece, which
-    // the stretch fit needs. The fullest railing that fits is chosen, leaving the flat
+    // the exact fit needs to fill the box. The fullest railing that fits is chosen, leaving the flat
     // roads' cost: posts a third of the span apart with two rails, else corner posts
     // with one rail, else corner posts alone. Both edges are budgeted together.
     let (a, b) = (frame.plan(P3.0, P3.1), frame.plan(P4.0, P4.1));
@@ -394,10 +404,10 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     let marks = Marks {
         edge: swatch::WHITE,
         centre: swatch::ROAD_DASH,
-        inset: 0.006 * s,
-        width: 0.003 * s,
-        dash: 0.05 * s,
-        gap: 0.05 * s,
+        inset: 0.00606 * s,
+        width: 0.00303 * s,
+        dash: 0.05046 * s,
+        gap: 0.05046 * s,
         proud: 0.01,
     };
     m.try_add(
@@ -613,7 +623,7 @@ mod tests {
 
     #[test]
     fn the_roads_end_square_on_one_line_to_meet_their_neighbours() {
-        // The slip road, the branch and the local road all end on the `z` share 0.30
+        // The slip road, the branch and the local road all end on the `z` share 0.296
         // line, each with its end edge square to the line and centred where the game
         // shape's open end is, so the pieces beside it connect.
         let size = X_LONG;
@@ -627,7 +637,7 @@ mod tests {
                 continue;
             }
             for p in corners {
-                if (fraction(*p, size, 2) - 0.30).abs() < 0.004 && p[1] / size[1] < 0.12 {
+                if (fraction(*p, size, 2) - 0.296).abs() < 0.004 && p[1] / size[1] < 0.12 {
                     ends.push(fraction(*p, size, 0));
                 }
             }
@@ -653,6 +663,84 @@ mod tests {
         mesh.corner_colours
             .get(index)
             .is_some_and(|colours| colours.contains(&colour.0))
+    }
+
+    /// The mesh of `params` built at `size` with `budget`, unstretched.
+    fn built_mesh(params: Params, size: [f32; 3], budget: u32) -> OpenModelMesh {
+        let mut m = Model::new();
+        Interchange::build(&params, &site(size, budget), &mut m);
+        m.finish_with(size, FitMode::Exact)
+    }
+
+    #[test]
+    fn roads_reach_the_box_sides_their_neighbours_continue_them_at() {
+        // Where a neighbouring piece continues a road across a box side, the model
+        // reaches that side within a millimetre (shortfall at most 1 mm).
+        let slip = Params {
+            kind: Kind::SlipQuadrant,
+            high_road: false,
+        };
+        for (size, axis) in [(X_LONG, 2usize), (Z_LONG, 0usize)] {
+            let mesh = built_mesh(slip, size, 2000);
+            let half = size[axis] / 2.0;
+            let pts: Vec<f32> = mesh
+                .triangles
+                .iter()
+                .flat_map(|(corners, _)| corners.iter())
+                .map(|p| p[axis])
+                .collect();
+            let (lo, hi) = (
+                pts.iter().copied().fold(f32::MAX, f32::min),
+                pts.iter().copied().fold(f32::MIN, f32::max),
+            );
+            assert!(
+                lo <= -half + 0.001 && hi >= half - 0.001,
+                "slip quadrant in {size:?}: axis {axis} span {lo}..{hi} against +/-{half}"
+            );
+        }
+        // The crossing's highway meets its neighbours at both `z` ends and its slip
+        // roads at both `x` sides, high road or not.
+        for high_road in [false, true] {
+            let size = if high_road {
+                [128.0, 12.0, 128.0]
+            } else {
+                [128.0, 16.0, 128.0]
+            };
+            let params = Params {
+                kind: Kind::Crossing,
+                high_road,
+            };
+            let mesh = built_mesh(params, size, 2000);
+            let road: Vec<[f32; 3]> = mesh
+                .triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.contains(&swatch::ROAD.0))
+                .flat_map(|((corners, _), _)| corners.iter().copied())
+                .collect();
+            for axis in [0usize, 2] {
+                let half = size[axis] / 2.0;
+                // The high road's slip roads are gone, so only its widened hill feet
+                // reach the `x` sides; the road itself meets its neighbours at `z`.
+                let pts: Vec<[f32; 3]> = if high_road && axis == 0 {
+                    mesh.triangles
+                        .iter()
+                        .flat_map(|(corners, _)| corners.iter().copied())
+                        .collect()
+                } else {
+                    road.clone()
+                };
+                let (lo, hi) = (
+                    pts.iter().map(|p| p[axis]).fold(f32::MAX, f32::min),
+                    pts.iter().map(|p| p[axis]).fold(f32::MIN, f32::max),
+                );
+                assert!(
+                    lo <= -half + 0.001 && hi >= half - 0.001,
+                    "crossing high_road={high_road}: axis {axis} span {lo}..{hi} \
+                     against +/-{half}"
+                );
+            }
+        }
     }
 
     #[test]

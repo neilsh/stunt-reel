@@ -6,6 +6,8 @@ accepted 2026-11-20 for [#637](https://github.com/neilsh/stunt-reel/issues/637).
 #637 proposed reversed depth in `Depth32Float`; this ADR departs from that proposal and keeps `Depth24Plus` (Considered Options), and the owner signed off on the departure on 2026-11-22, after its re-measurement; [#966](https://github.com/neilsh/stunt-reel/issues/966) re-measured `Depth32Float` once it had fixed the castle moat's tie, and the choice stands (Considered Options).
 Amends the compare functions and the sign of the depth bias of [ADR 0046](0046-coplanar-decals-are-drawn-in-an-ordered-pass.md) (`LessEqual`, `constant: -2, slope_scale: -2.0`); its other decisions stand.
 Amended 2026-11-21 for [#922](https://github.com/neilsh/stunt-reel/issues/922): the outline line lists are clipped to a band around the view, and the device requires clip distances (the last two Decision bullets, and the Considered Options and Consequences marked #922).
+Amended 2026-12-26 for [#3650](https://github.com/neilsh/stunt-reel/issues/3650): the sky is drawn after the ground and tests depth (the Compare directions bullet).
+Amended 2026-12-25 by [ADR 0082](0082-the-modern-look-takes-32-bit-depth.md): the modern look takes `Depth32Float` and its own decal constant; the depth format and constant here are those of the Mode 13h and diagnostic looks.
 
 ## Context
 
@@ -30,7 +32,8 @@ Moving the near plane from 0.5 m to 0.1 m (#904) put those ends five times farth
   The buffer stays fixed-point (see Considered Options for `Depth32Float`).
 * **Compare directions.**
   The base pass compares `Greater`, the decal pass and the decal outlines `GreaterEqual`.
-  The ground pass (`Always`, depth write, ADR 0045), the sky and the bars ignore depth.
+  The ground pass (`Always`, depth write, ADR 0045) and the bars ignore depth.
+  The sky follows the ground and draws at depth 0 with `Equal` and no depth write, so it fills only what is still clear (#3650).
 * **The decal bias.**
   The `[I5]` bias is `constant: 2, slope_scale: 2.0`, ADR 0046's magnitudes with the sign flipped: toward the viewer is now positive, because nearer is larger.
   In a fixed-point buffer the constant's unit is one step of the buffer, as before, and the slope term is still two pixels of the decal's own depth gradient.

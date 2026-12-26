@@ -2,14 +2,15 @@
 
 use super::rail::bogies;
 use super::{
-    Cx, Feature, box_piece, night_box_piece, rod_piece, round_piece, shade, stack_piece,
-    tapered_piece,
+    Cx, Feature, box_piece, night_box_piece, painted, painted_sides, rod_piece, round_piece, shade,
+    stack_piece, tapered_piece,
 };
 use crate::parts::body::{Section, body};
+use crate::parts::mark::{On, on_points, rect};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{Wheel, axle, bogie};
+use crate::parts::wheel::Wheel;
 use crate::prelude::*;
-use crate::solid::{Caps, SideShading, Solid, facing, rod};
+use crate::solid::{Caps, SideShading, Solid, rod};
 
 /// A section with the given bottom, belt and top half-widths about the centre line.
 fn section(at: f32, y: [f32; 2], belt: f32, widths: [f32; 3]) -> Section {
@@ -74,17 +75,17 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
     // The cab: a body with chamfered sides, open side windows and a curved five-facet roof.
     let shell = cx.at([0.10, 0.90], [0.22, 0.86], [0.37, 0.55]);
     let widths = [0.86, 1.0, 0.90];
-    pieces.push(body(
+    let mut windows = body(
         shell,
         &[
             section(0.0, [0.0, 1.0], 0.53, widths),
             section(1.0, [0.0, 1.0], 0.53, widths),
         ],
         paint,
-    ));
-    let mut windows = Model::new();
-    // Each side pane lies just proud of the leaning upper side, in a slightly larger red frame
-    // that sits between the pane and the cab side so a red border shows round the glass.
+    );
+    let r = 0.01 * width;
+    // Each side pane is painted on the leaning upper side, over a slightly larger red frame, so
+    // that a red border shows round the glass.
     for side in [-1.0f32, 1.0] {
         let lean = |rise: f32, z: f32, proud: f32| {
             let half = 0.40 * (1.0 - 0.10 * rise);
@@ -97,14 +98,15 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
                 lean(0.91, far + 0.010, 0.002),
                 lean(0.91, near - 0.010, 0.002),
             ];
-            windows.add(facing(&frame, [side, 0.1, 0.0]), trim, Look::Flat);
+            on_points(&frame, [side, 0.1, 0.0], r, trim).lay(&mut windows, &mut Budget(u32::MAX));
             let quad = [
                 lean(0.12, near, 0.004),
                 lean(0.12, far, 0.004),
                 lean(0.86, far, 0.004),
                 lean(0.86, near, 0.004),
             ];
-            windows.add(facing(&quad, [side, 0.1, 0.0]), swatch::GLASS, Look::Flat);
+            on_points(&quad, [side, 0.1, 0.0], r, swatch::GLASS)
+                .lay(&mut windows, &mut Budget(u32::MAX));
         }
     }
     for (z, out) in [(0.369, -1.0f32), (0.551, 1.0)] {
@@ -114,14 +116,15 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
             cx.pt(0.76, 0.82, z - out * 0.0005),
             cx.pt(0.24, 0.82, z - out * 0.0005),
         ];
-        windows.add(facing(&frame, [0.0, 0.0, out]), trim, Look::Flat);
+        on_points(&frame, [0.0, 0.0, out], r, trim).lay(&mut windows, &mut Budget(u32::MAX));
         let quad = [
             cx.pt(0.26, 0.61, z),
             cx.pt(0.74, 0.61, z),
             cx.pt(0.74, 0.80, z),
             cx.pt(0.26, 0.80, z),
         ];
-        windows.add(facing(&quad, [0.0, 0.0, out]), swatch::GLASS, Look::Flat);
+        on_points(&quad, [0.0, 0.0, out], r, swatch::GLASS)
+            .lay(&mut windows, &mut Budget(u32::MAX));
     }
     pieces.push(windows);
     let mut roof = Model::new();
@@ -182,23 +185,17 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
 
     let inner = cx.narrowed([0.08, 0.92]);
     let driver = inner.wheel(0.15, 0.10, 0.45);
-    for z in [0.60, 0.68, 0.76] {
-        pieces.push(axle(inner.b, z, driver, swatch::TYRE, hub));
+    for z in [0.585, 0.677, 0.769] {
+        pieces.push(cx.road_axle(inner.b, z, driver, hub));
     }
     let small = cx.narrowed([0.12, 0.88]);
     let pony = small.wheel(0.08, 0.10, 0.45);
     for z in [0.45, 0.87] {
-        pieces.push(axle(small.b, z, pony, swatch::TYRE, hub));
+        pieces.push(cx.road_axle(small.b, z, pony, hub));
     }
     for z in [[0.02, 0.14], [0.18, 0.30]] {
         let under = cx.at([0.14, 0.86], [0.0, 0.22], z);
-        pieces.push(bogie(
-            under,
-            cx.wheel(0.08, 0.10, 0.45),
-            swatch::BLACK,
-            swatch::TYRE,
-            hub,
-        ));
+        pieces.push(cx.road_bogie(under, cx.wheel(0.08, 0.10, 0.45), swatch::BLACK, hub));
     }
 
     // Running board, pilot wedge and the frame under the boiler.
@@ -209,11 +206,26 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         [0.53, 0.93],
         swatch::BLACK.lighter(0.15),
     ));
+    // Frame and skirts down to the wheel tops, so no wheel hangs in open air below its body.
     pieces.push(box_piece(
         cx,
-        [0.30, 0.70],
-        [0.20, 0.42],
+        [0.18, 0.82],
+        [0.15, 0.42],
         [0.53, 0.90],
+        swatch::BLACK,
+    ));
+    pieces.push(box_piece(
+        cx,
+        [0.17, 0.83],
+        [0.13, 0.26],
+        [0.36, 0.55],
+        swatch::BLACK,
+    ));
+    pieces.push(box_piece(
+        cx,
+        [0.18, 0.82],
+        [0.11, 0.26],
+        [0.01, 0.31],
         swatch::BLACK,
     ));
     pieces.push(body(
@@ -270,7 +282,7 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
             paint,
         ));
     }
-    for x in [0.06, 0.94] {
+    for x in [0.07, 0.93] {
         pieces.push(rod_piece(
             cx,
             [x, 0.15, 0.58],
@@ -338,38 +350,62 @@ pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
             swatch::BLACK.lighter(0.1),
         )
     };
-    let mut pieces = vec![
-        ends(cx.at([0.02, 0.98], [0.16, 0.78], [0.004, 0.996]), cx.paint),
-        roof,
-        ends(cx.at([0.012, 0.988], [0.16, 0.22], [0.0, 1.0]), cx.trim),
-        ends(cx.at([0.012, 0.988], [0.37, 0.40], [0.0, 1.0]), cx.trim),
-    ];
-    let wheel = cx.wheel(0.09, 0.14, 0.4);
-    for z in [[0.10, 0.34], [0.66, 0.90]] {
-        pieces.push(bogie(
-            cx.at([0.12, 0.88], [0.0, 0.20], z),
-            wheel,
-            swatch::BLACK,
-            swatch::TYRE,
-            swatch::CHROME,
-        ));
+    let mut shell = ends(cx.at([0.02, 0.98], [0.16, 0.78], [0.004, 0.996]), cx.paint);
+    // Skirt and waist bands: two sides, two ends and four angled corners each.
+    // Body rings: half .55 of .48 at the ends, whole from a tenth in.
+    let (z0, z1) = (0.004f32, 0.996f32);
+    let c = |x: f32, y: f32, z: f32| cx.pt(x, y, z);
+    for y in [[0.16, 0.22], [0.37, 0.40]] {
+        painted_sides(
+            &mut shell,
+            cx,
+            [0.02, 0.98],
+            [z0 + 0.0992, z1 - 0.0992],
+            y,
+            cx.trim,
+        );
+        for on in [On::Front(z1), On::Back(z0)] {
+            painted(&mut shell, cx, on, 0.002, &rect([0.236, 0.764], y), cx.trim);
+        }
+        for side in [-1.0f32, 1.0] {
+            for (end, out) in [(z1, 1.0f32), (z0, -1.0)] {
+                let q = [
+                    (0.264, 0.0, y[0]),
+                    (0.48, 0.0992, y[0]),
+                    (0.48, 0.0992, y[1]),
+                    (0.264, 0.0, y[1]),
+                ]
+                .map(|(h, back, level)| c(0.5 + side * h, level, end - out * back));
+                on_points(&q, [side, 0.0, out], 0.005 * cx.b.width(), cx.trim)
+                    .lay(&mut shell, &mut Budget(u32::MAX));
+            }
+        }
     }
     for z in [0.17, 0.31, 0.45, 0.59, 0.73] {
-        for x in [[0.012, 0.02], [0.98, 0.988]] {
-            pieces.push(box_piece(cx, x, [0.45, 0.68], [z, z + 0.10], swatch::GLASS));
-        }
+        painted_sides(
+            &mut shell,
+            cx,
+            [0.02, 0.98],
+            [z, z + 0.10],
+            [0.45, 0.68],
+            swatch::GLASS,
+        );
     }
     // A wide window on each end, with a narrow one on each angled corner beside it.
     for (end, out) in [(0.996f32, 1.0f32), (0.004, -1.0)] {
-        let z = [end, end + out * 0.004];
-        pieces.push(box_piece(
+        let on = if out > 0.0 {
+            On::Front(end)
+        } else {
+            On::Back(end)
+        };
+        painted(
+            &mut shell,
             cx,
-            [0.36, 0.64],
-            [0.45, 0.70],
-            [z[0].min(z[1]), z[0].max(z[1])],
+            on,
+            0.002,
+            &rect([0.36, 0.64], [0.45, 0.70]),
             swatch::GLASS,
-        ));
-        let mut windows = Model::new();
+        );
         for side in [-1.0f32, 1.0] {
             // `u` runs from the end face's edge to the body side.
             let at = |u: f32, y: f32| {
@@ -380,9 +416,19 @@ pub(super) fn streetcar(cx: &Cx) -> Vec<Model> {
                 )
             };
             let ring = [at(0.2, 0.45), at(0.8, 0.45), at(0.8, 0.70), at(0.2, 0.70)];
-            windows.add(facing(&ring, [side, 0.0, out]), swatch::GLASS, Look::Flat);
+            on_points(&ring, [side, 0.0, out], 0.01 * cx.b.width(), swatch::GLASS)
+                .lay(&mut shell, &mut Budget(u32::MAX));
         }
-        pieces.push(windows);
+    }
+    let mut pieces = vec![shell, roof];
+    let wheel = cx.wheel(0.09, 0.14, 0.4);
+    for z in [[0.10, 0.34], [0.66, 0.90]] {
+        pieces.push(cx.road_bogie(
+            cx.at([0.12, 0.88], [0.0, 0.20], z),
+            wheel,
+            swatch::BLACK,
+            swatch::CHROME,
+        ));
     }
     let mut lamp = Model::new();
     lamp.add(
@@ -441,7 +487,7 @@ pub(super) fn tank_car(cx: &Cx) -> Vec<Model> {
         1.0,
         cx.paint,
     )];
-    // The bed spans the box, so fitting the model leaves the tank round.
+    // The bed spans the box, so the drawing box does not grow round the tank and it stays round.
     pieces.push(tapered_piece(
         cx,
         [0.0, 1.0],
@@ -451,6 +497,13 @@ pub(super) fn tank_car(cx: &Cx) -> Vec<Model> {
         swatch::GREY.darker(0.35),
     ));
     pieces.extend(bogies(cx));
+    pieces.push(box_piece(
+        cx,
+        [0.40, 0.60],
+        [0.12, 0.21],
+        [0.04, 0.96],
+        swatch::BLACK,
+    ));
     for z in [0.20, 0.50, 0.80] {
         pieces.push(tank(
             &[[z, 1.0], [z + 0.015, 1.0]],
@@ -540,34 +593,35 @@ pub(super) fn flat_car(cx: &Cx) -> Vec<Model> {
         ],
         cx.paint,
     )];
-    pieces.push(tapered_piece(
+    let mut deck = tapered_piece(
         cx,
         [0.0, 1.0],
-        [top, deck_top - 0.01],
+        [top, deck_top],
         [0.0, 1.0],
-        [0.03, 0.03, 0.03, 0.03],
+        [0.03; 4],
         cx.trim,
-    ));
-    let [width, height, _] = cx.b.size();
-    let wheel = Wheel::for_detail(radius * height, 0.10 * width, 0.4, cx.detail);
-    for z in [[0.04, 0.30], [0.70, 0.96]] {
-        pieces.push(bogie(
-            cx.at([0.08, 0.92], [0.0, 2.6 * radius], z),
-            wheel,
-            swatch::BLACK,
-            swatch::TYRE,
-            swatch::CHROME,
-        ));
-    }
+    );
     // Six plank lines along a bare deck; logs would hide them.
     for k in (1..=6).filter(|_| !logs) {
         let x = k as f32 / 7.0;
-        pieces.push(box_piece(
+        painted(
+            &mut deck,
             cx,
-            [x - 0.006, x + 0.006],
-            [deck_top - 0.01, deck_top],
-            [0.04, 0.96],
-            cx.trim.darker(0.3),
+            On::Top(deck_top),
+            0.02,
+            &rect([x - 0.011, x + 0.011], [0.04, 0.96]),
+            cx.trim.darker(0.45),
+        );
+    }
+    pieces.push(deck);
+    let [width, height, _] = cx.b.size();
+    let wheel = Wheel::for_detail(radius * height, 0.10 * width, 0.4, cx.detail);
+    for z in [[0.04, 0.30], [0.70, 0.96]] {
+        pieces.push(cx.road_bogie(
+            cx.at([0.08, 0.92], [0.0, 2.6 * radius], z),
+            wheel,
+            swatch::BLACK,
+            swatch::CHROME,
         ));
     }
     if logs {
@@ -577,7 +631,8 @@ pub(super) fn flat_car(cx: &Cx) -> Vec<Model> {
             .into_iter()
             .cycle();
         for (row, count) in [5u8, 4, 3].into_iter().enumerate() {
-            let y = deck_top + r * (1.0 + 3f32.sqrt() * row as f32) / height;
+            let y = deck_top
+                + r * ((std::f32::consts::PI / 8.0).cos() + 3f32.sqrt() * row as f32) / height;
             for k in 0..count {
                 let x = 0.5 + (f32::from(k) - f32::from(count - 1) / 2.0) * 2.0 * r / width;
                 pieces.push(round_piece(
@@ -603,6 +658,13 @@ pub(super) fn flat_car(cx: &Cx) -> Vec<Model> {
 pub(super) fn gondola_car(cx: &Cx) -> Vec<Model> {
     let dark = shade(cx.paint, 0.2);
     let mut pieces = bogies(cx);
+    pieces.push(box_piece(
+        cx,
+        [0.40, 0.60],
+        [0.12, 0.23],
+        [0.04, 0.96],
+        swatch::BLACK,
+    ));
     pieces.push(box_piece(
         cx,
         [0.16, 0.84],

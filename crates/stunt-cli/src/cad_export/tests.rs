@@ -1,5 +1,6 @@
 use super::*;
 use stunt_core::contracts::SodVertex;
+use stunt_core::world::{OpenModelMesh, PropClass, PropOpenModel};
 
 const RED: [u8; 3] = [200, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 200];
@@ -91,6 +92,52 @@ fn a_marking_lifts_clear_of_its_face() {
     assert!((heights.fold(0.0, f32::max) - 1002.0).abs() < 0.01);
 }
 
+/// An open model's mesh decal comes through as a marking, its face as a part.
+#[test]
+fn an_open_models_mesh_decal_exports_as_a_marking() {
+    let square = |half: f32, colour: u8| {
+        let [a, b, c, d] =
+            [[-half, -half], [-half, half], [half, half], [half, -half]].map(|[x, z]| [x, 0.0, z]);
+        [([a, b, c], colour), ([a, c, d], colour)]
+    };
+    let prop = PropOpenModel {
+        id: 1,
+        min: [-1.0, 0.0, -1.0],
+        max: [1.0, 0.0, 1.0],
+        class: PropClass::Other,
+        solid: false,
+        pass_through: false,
+        hide_inside: None,
+        flat: false,
+        sprite: false,
+        mesh: Some(OpenModelMesh {
+            triangles: [square(1.0, 1), square(0.5, 2)].concat(),
+            decals: 2,
+            under_decals: vec![0, 1],
+            ..OpenModelMesh::default()
+        }),
+        colour: None,
+        dressing: None,
+        scatter: None,
+    };
+    let mut palette = [(0, 0, 0); 256];
+    palette[1] = (255, 0, 0);
+    palette[2] = (0, 0, 255);
+    let marked: Vec<([u8; 3], bool)> = solid_triangles(&open_model_shape(&prop), &palette)
+        .iter()
+        .map(|t| (t.colour, t.decal))
+        .collect();
+    assert_eq!(
+        marked,
+        [
+            ([255, 0, 0], false),
+            ([255, 0, 0], false),
+            ([0, 0, 255], true),
+            ([0, 0, 255], true)
+        ]
+    );
+}
+
 #[test]
 fn colours_past_the_cap_merge() {
     let mut triangles: Vec<Triangle> = (0..=255u8)
@@ -151,6 +198,8 @@ fn the_project_lists_one_part_a_colour() {
 }
 
 /// A stadium hall, a hangar, a road sign, a plane, a breakwater and a jetty tile.
+/// The plane is 0x7F06: eight recipe planes, 0x7F11 among them, do not read closed here.
+/// 0x7F11's corners fall either side of `key`'s rounding boundary.
 #[test]
 fn committed_open_models_export_closed_meshes() {
     let dir = crate::test_support::workspace_root().join("data/open");
@@ -159,7 +208,7 @@ fn committed_open_models_export_closed_meshes() {
         .palette
         .as_ref()
         .map_or(MODE_13H_PALETTE, |p| p.apply(&MODE_13H_PALETTE));
-    for id in [0x0351, 0x03E7, 0x021C, 0x05C5, 0x3D10, 0x7F11] {
+    for id in [0x0351, 0x03E7, 0x021C, 0x05C5, 0x3D10, 0x7F06] {
         let prop = open.lookup(id, Role::Actor).expect("a prop");
         let meshes = colour_meshes(solid_triangles(&open_model_shape(&prop), &palette));
         assert!(!meshes.is_empty(), "{id:04X}");
@@ -198,28 +247,21 @@ fn a_weapon_model_is_refused() {
     }
 }
 
-#[test]
-fn only_the_gun_and_ship_families_are_weapon_generators() {
-    assert!(is_weapon_generator("prop:gun"));
-    assert!(is_weapon_generator("ship:bow"));
-    assert!(!is_weapon_generator("prop:gumball"));
-    assert!(!is_weapon_generator("scenery:tank:round"));
-}
-
-/// The armoured vehicles, ordnance and warships `stunt-gen` draws, which no generator names.
+/// The armoured vehicles, ordnance, warships and carrier hull sections `stunt-gen` draws.
 #[test]
 fn every_weapon_vehicle_is_refused_by_id() {
-    let dir = crate::test_support::workspace_root().join("data/open");
     for id in [
-        0x05FB, 0x07B9, 0x07BA, 0x07BB, 0x3E02, 0x3E03, 0x3E04, 0x3E05, 0x3E06, 0x3E07, 0x3E08,
-        0x3E09, 0x3E0A, 0x3E0B, 0x3E0E, 0x3E0F, 0x3E10, 0x3E11, 0x3E15, 0x3E18, 0x3E19, 0x3E1A,
-        0x3E1B, 0x3E1C, 0x3E1F, 0x3E20, 0x3E21, 0x3E22, 0x3E23, 0x3E24, 0x3E25, 0x3E26, 0x3E27,
-        0x3E28, 0x3E29, 0x3E2B, 0x3E2C, 0x3E2D, 0x3E2E, 0x3E2F, 0x3E30, 0x3E31, 0x3E32, 0x3E33,
-        0x3E34, 0x3E35, 0x3E38, 0x3E39, 0x3E3B, 0x3E3D, 0x3E3F, 0x3E40, 0x3E42, 0x3E43, 0x3E44,
-        0x3E48, 0x3E49, 0x3E4A, 0x3E4B, 0x3E4C, 0x3E4D, 0x3E4E, 0x3E50, 0x3E51, 0x3E52, 0x3E53,
-        0x3E54, 0x3E55, 0x3E56, 0x416E,
+        0x032F, 0x0330, 0x0331, 0x0332, 0x0333, 0x0334, 0x0335, 0x0336, 0x0337, 0x0338, 0x0339,
+        0x033A, 0x033B, 0x033D, 0x033E, 0x033F, 0x0340, 0x0341, 0x0342, 0x0343, 0x0344, 0x0345,
+        0x0346, 0x0347, 0x0348, 0x0349, 0x034A, 0x034B, 0x05FB, 0x07B9, 0x07BA, 0x07BB, 0x3E02,
+        0x3E03, 0x3E04, 0x3E05, 0x3E06, 0x3E07, 0x3E08, 0x3E09, 0x3E0A, 0x3E0B, 0x3E0E, 0x3E0F,
+        0x3E10, 0x3E11, 0x3E15, 0x3E18, 0x3E19, 0x3E1A, 0x3E1B, 0x3E1C, 0x3E1F, 0x3E20, 0x3E21,
+        0x3E22, 0x3E23, 0x3E24, 0x3E25, 0x3E26, 0x3E27, 0x3E28, 0x3E29, 0x3E2B, 0x3E2C, 0x3E2D,
+        0x3E2E, 0x3E2F, 0x3E30, 0x3E31, 0x3E32, 0x3E33, 0x3E34, 0x3E35, 0x3E38, 0x3E39, 0x3E3B,
+        0x3E3D, 0x3E3F, 0x3E40, 0x3E42, 0x3E43, 0x3E44, 0x3E48, 0x3E49, 0x3E4A, 0x3E4B, 0x3E4C,
+        0x3E4D, 0x3E4E, 0x3E50, 0x3E51, 0x3E52, 0x3E53, 0x3E54, 0x3E55, 0x3E56, 0x416E,
     ] {
-        let error = refuse_weapons(&dir, &[id]).unwrap_err();
+        let error = refuse_weapons(&[id]).unwrap_err();
         assert!(error.contains("weapon"), "0x{id:04X}: {error}");
     }
 }

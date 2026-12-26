@@ -4,8 +4,6 @@ group = "actors-dock"
 
 [[prop]]
 id = 0x0326
-generator = "dock:basin"
 
 [[prop]]
 id = 0x0327
-generator = "dock:basin"

@@ -6,7 +6,7 @@ The project overview is in the [README](../README.md); contributor and agent rul
 ## Requirements
 
 - **[mise](https://mise.jdx.dev/)** (recommended environment and tool manager)
-- **[Rust](https://www.rust-lang.org/)** 2024 edition (MSRV 1.100; the pinned toolchain is 1.100.0), managed via `mise` or `rustup`
+- **[Rust](https://www.rust-lang.org/)** 2024 edition (MSRV 1.100; the pinned toolchain is 1.100.1), managed via `mise` or `rustup`
 - **[uv](https://docs.astral.sh/uv/)** (installed by `mise`, which pins the exact version; `required-version` in [`pyproject.toml`](../pyproject.toml) refuses a standalone uv older than that pin) and **Python ≥ 3.15** (mise installs the pinned interpreter; under `mise`, `[tool.uv] python-preference` keeps uv on it instead of downloading a newer one the floor allows)
 - **ALSA headers, on Linux** (`sudo apt install libasound2-dev pkg-config`): `stuntreel`'s sound builds against them; `mise run ensure` prints this line when they are missing, and `cargo build -p stunt-cli --no-default-features` builds without them
 - **[ffmpeg](https://ffmpeg.org/)** on `PATH` (for `--video` export, `composite-video`, `video-derive` and `stream-encode`)
@@ -76,7 +76,7 @@ The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an
 | `crates/stunt-audio/` | Our version of the game's AdLib music driver on the `oplon` chip emulator: a song and the `VDATA.BIN` timbres to PCM; reads no file ([ADR 0074](adr/0074-the-music-synth-is-our-driver-on-oplon.md)) |
 | `crates/stunt-render/` | `wgpu` pipelines, Mode 13h palette LUT, headless renderer |
 | `crates/stunt-parity/` | Parity artifact port: typed, versioned, validated render, capture, video and report documents, and their committed JSON Schemas in `schema/`, which the Python adapter is tested against ([ADR 0048](adr/0048-the-python-parity-adapter-is-checked-against-a-generated-schema.md)); the [crate docs](../crates/stunt-parity/src/lib.rs) say how to regenerate them |
-| `crates/stunt-cli/` | `stuntreel` binary: interactive/headless presentation plus the `parity`, `export-gltf`, `map-contacts`, `shape-views`, `sod-trace`, `film-slots`, `film-shapes`, `film-catalogue`, `xmidi-catalogue`, `sound-catalogue`, `music-wav`, `palette-nearest`, `cad-export` and `set` subcommands |
+| `crates/stunt-cli/` | `stuntreel` binary: interactive/headless presentation plus the `parity`, `export-gltf`, `map-contacts`, `shape-views`, `sod-trace`, `film-slots`, `film-shapes`, `film-catalogue`, `xmidi-catalogue`, `sound-catalogue`, `music-wav`, `palette-nearest`, `cad-export`, `model-sizes` and `set` subcommands |
 | `crates/stunt-score/` | The parity engine as a library, with no GPU dependency: SSIM/IoU scoring, the render store, the render and capture documents' reader and writer; `stuntreel parity` calls it |
 | `python/stunt_reel/tac/` | dosbox-automation harness: Lua generator, REST client, capture plans, staging, MAKEONE driver — [`research/playone-exe/dosbox-x-legacy.md`](../research/playone-exe/dosbox-x-legacy.md) |
 | `crates/stunt-gltf/` | glTF 2.0 (`.glb`) exporter for shapes, single scene frames and animated films, driven by `stunt-cli export-gltf` |
@@ -132,7 +132,7 @@ One task per file in [`docs/howto/`](howto/):
 
 ## Development & Quality Assurance
 
-The gate script, its step list, the pre-commit hook, its lanes and CI are in [quality gate](quality-gate.md).
+The gate script, its step list, the pre-commit hook and its lanes are in [quality gate](quality-gate.md), and CI in [CI](ci.md).
 
 A quick map of the common tasks (the gate and its halves, formatting, lint, typecheck, coverage, the capture and parity tools) is [`tasks.md`](tasks.md); `mise run help` lists the tasks by group (`-- --group parity` for one group, `-- --hidden` adds the hidden ones), and `mise tasks` lists them flat.
 

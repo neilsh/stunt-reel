@@ -52,7 +52,7 @@ struct Args {
     #[arg(long, value_name = "DIR")]
     game: PathBuf,
     /// Directory searched first for ANCHORPT.DAT, MAP.BIN and SCENERY.scn
-    #[arg(long, value_name = "DIR")]
+    #[arg(long, value_name = "DIR", value_parser = crate::scene::parse_existing_dir)]
     sidata: Option<PathBuf>,
     /// Film to survey; repeat for each film
     #[arg(long = "film", value_name = "X.FLM")]
@@ -229,7 +229,7 @@ fn load_island(args: &Args) -> Result<Island, String> {
             lod_spans: &LodSpan::path(&[], 0, 1.0),
             scenery_detail: 1,
             anchored_shapes: &decoded.anchored,
-            open_hills: &[],
+            stand_ins: None,
             light: ShadeLight::default(),
         },
         &decoded.shapes,

@@ -6,22 +6,27 @@ recipe = "gravestone"
 params = { kind = "graveyard" }
 
 [[recipe]]
+id = 0x3F32                    # open grave (#3460)
+recipe = "gravestone"
+params = { kind = "open_grave" }
+
+[[recipe]]
 id = 0x3F45                    # squat dark cross
 recipe = "gravestone"
 params = { kind = "cross", stone = "dark" }
 
 [[recipe]]
-id = 0x3F46                    # ringed cross on a pillar
+id = 0x3F46                    # notched ringed cross on an octagonal collared shaft
 recipe = "gravestone"
 params = { kind = "cross", features = ["ring"] }
 
 [[recipe]]
-id = 0x3F47                    # dark shield slab
+id = 0x3F47                    # dark gothic-arch slab with bolsters and ribbon bar
 recipe = "gravestone"
-params = { kind = "shield" }
+params = { kind = "shield", style = "arch" }
 
 [[recipe]]
-id = 0x3F48                    # dark grey slant marker with a brass plaque
+id = 0x3F48                    # dark grey barrel-arched slant marker with a brass plaque
 recipe = "gravestone"
 params = { kind = "slant" }
 

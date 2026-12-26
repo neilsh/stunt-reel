@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -127,8 +127,7 @@ class = "other"
 solid = false
 pass_through = false
 flat = false
-sprite = false
-plane = "jet"
+sprite = true
 
 [[prop]]
 id = 0x1140
@@ -149,7 +148,7 @@ EXPECTED_LABELS = [
     "0x1110 | kenney/city/building-a.glb | building | kenney",
     "0x1111 | kenney/city/building-a.glb | building | kenney",
     "0x1120 | vehicle:locomotive:olive | train | generator:vehicle:locomotive:olive",
-    "0x1130 | jet | other | plane:jet",
+    "0x1130 | box | other | box",
     "0x1140 | box | other | box",
 ]
 
@@ -191,8 +190,8 @@ def test_mapped_cells_labels_every_prop_and_expands_an_ids_row(tmp_path: Path) -
         next(cell for cell in cells if cell.prop_id == 0x1120).source
         == "generator:vehicle:locomotive:olive"
     )
-    # A prop with no pack still gets its own plane shape, or the box fallback.
-    assert next(cell for cell in cells if cell.prop_id == 0x1130).source == "plane:jet"
+    # A prop with no pack gets the box fallback.
+    assert next(cell for cell in cells if cell.prop_id == 0x1130).source == "box"
     assert next(cell for cell in cells if cell.prop_id == 0x1140).source == "box"
     assert all("district" not in cell.model for cell in cells)
 
@@ -487,6 +486,32 @@ def test_main_a_group_with_no_props_exits_one(
     assert "prop_sheet: no props" in capsys.readouterr().err
 
 
+def test_draw_sheet_puts_the_original_left_of_ours(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    columns: dict[str, int] = {}
+
+    def record_text(
+        _self: object, xy: tuple[int, int], text: str, *_args: object, **_kwargs: object
+    ) -> None:
+        columns[text] = xy[0]
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", record_text)
+    ours, original = tmp_path / "ours.png", tmp_path / "original.png"
+    Image.new("RGB", (12, 8), (200, 0, 0)).save(ours)
+    Image.new("RGB", (12, 8), (0, 0, 200)).save(original)
+    cell = prop_sheet.Cell(0x1100, "car", "picks", "model.glb")
+    out = tmp_path / "sheet.png"
+    prop_sheet.draw_sheet([prop_sheet.RenderedCell(cell, ours, original)], out)
+
+    top = prop_sheet.TITLE_HEIGHT + prop_sheet.LABEL_HEIGHT
+    with Image.open(out) as sheet:
+        assert sheet.getpixel((prop_sheet.MARGIN, top)) == (0, 0, 200)
+        assert sheet.getpixel((prop_sheet.MARGIN + 12 + prop_sheet.GAP, top)) == (200, 0, 0)
+    assert columns["original game"] == prop_sheet.MARGIN
+    assert columns["ours"] == prop_sheet.MARGIN + 12 + prop_sheet.GAP
+
+
 def test_draw_sheet_marks_a_missing_render(tmp_path: Path) -> None:
     cell = prop_sheet.Cell(0x1100, "car", "picks", "kenney/Car Kit/Models/GLB format/police.glb")
     out = tmp_path / "sheet.png"
@@ -513,9 +538,7 @@ def test_a_dress_row_is_not_a_mapping(tmp_path: Path) -> None:
 
 def test_an_ids_row_maps_each_of_its_props(tmp_path: Path) -> None:
     path = tmp_path / "prop_assets.toml"
-    path.write_text(
-        '[[asset]]\nids = [0x1100, 0x1101]\nsplit = true\nmodels = ["a.glb"]\n', encoding="utf-8"
-    )
+    path.write_text('[[asset]]\nids = [0x1100, 0x1101]\nmodels = ["a.glb"]\n', encoding="utf-8")
     rows = prop_sheet.read_assets(path)
     assert [(r.prop_id, r.models) for r in rows] == [(0x1100, ("a.glb",)), (0x1101, ("a.glb",))]
 

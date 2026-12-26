@@ -11,9 +11,9 @@
 //! from [`RawPolygon::normal`], which shades and follows two conventions.
 
 use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::contracts::shape::{VERTEX_FLAG_LINE, is_sphere_corner};
+use crate::hash::FxBuild;
 use crate::sod::vm::{RawPolygon, compute_polygon_normal};
 
 /// Bit 0 in [`crate::contracts::shape::SodVertex::flags`] indicates a coplanar decal face.
@@ -260,32 +260,6 @@ enum PlaneCell {
     Bounds(Box<BoundsIndex>),
 }
 
-/// A fixed multiply-rotate hasher (`FxHash`'s mix) with a fixed seed, so no run differs from
-/// another; for hot maps nothing iterates (the grids here, the tessellator's weld map), where
-/// the hasher changes no result.
-#[derive(Default)]
-pub(crate) struct FxHasher(u64);
-
-const FX_SEED: u64 = 0x517c_c1b7_2722_0a95;
-
-impl Hasher for FxHasher {
-    fn write(&mut self, bytes: &[u8]) {
-        for chunk in bytes.chunks(8) {
-            let mut word = [0u8; 8];
-            for (slot, &byte) in word.iter_mut().zip(chunk) {
-                *slot = byte;
-            }
-            self.0 = (self.0.rotate_left(5) ^ u64::from_le_bytes(word)).wrapping_mul(FX_SEED);
-        }
-    }
-
-    fn finish(&self) -> u64 {
-        self.0
-    }
-}
-
-pub(crate) type FxBuild = BuildHasherDefault<FxHasher>;
-
 /// Boxes of at most this many members are scanned in turn; a larger set gets a grid.
 const GRID_MIN: usize = 64;
 
@@ -503,12 +477,19 @@ pub(crate) fn mark_decal(poly: &RawPolygon) -> RawPolygon {
     }
 }
 
+/// Candidate comparisons each decal pass makes before it stops looking. Polygons that all
+/// overlap in one plane, as a looping stream emits, would otherwise cost the square of their
+/// count. The most counted over the 3,664 distinct models of the cloud data root, in Lenient
+/// mode, is 43,488, so this leaves a margin of over 90x.
+const DECAL_COMPARISONS: usize = 1 << 22;
+
 /// Scans the polygon stream in draw order, flagging coplanar decals per `[I5]`.
 ///
 /// A polygon is a decal when it is coplanar with an earlier polygon in the stream and their
 /// bounds meet. A [`VERTEX_FLAG_LINE`] segment is a decal when it lies on an earlier decal, so
 /// it draws after that decal as `PLAYONE` draws it (`research/parity/drawing/render-model.md` section
-/// 3). No polygon moves: the renderer's decal pass draws decals in stream order.
+/// 3). No polygon moves: the renderer's decal pass draws decals in stream order. Polygons past
+/// [`DECAL_COMPARISONS`] are left as the input flags them.
 #[must_use]
 pub(crate) fn identify_coplanar_decals(
     polygons: &[RawPolygon],
@@ -520,9 +501,12 @@ pub(crate) fn identify_coplanar_decals(
     let mut index = PlaneIndex::new(normal_tol, plane_tol);
     let mut decal_boxes = BoundsIndex::new(plane_tol);
     let mut candidates = Vec::new();
+    let mut comparisons = DECAL_COMPARISONS;
     for curr in polygons {
         let facet = Facet::of(curr);
-        let is_decal = if curr.flags & VERTEX_FLAG_LINE != 0 {
+        let is_decal = if comparisons == 0 {
+            false
+        } else if curr.flags & VERTEX_FLAG_LINE != 0 {
             decal_boxes.candidates(&facet.min, &facet.max, &mut candidates);
             candidates.iter().any(|&prev| {
                 facets
@@ -537,6 +521,8 @@ pub(crate) fn identify_coplanar_decals(
                     .is_some_and(|base| coplanar(&facet, base, normal_tol, plane_tol))
             })
         };
+        comparisons = comparisons.saturating_sub(candidates.len());
+        candidates.clear();
         let at = out.len();
         let polygon = if is_decal {
             mark_decal(curr)
@@ -557,7 +543,7 @@ pub(crate) fn identify_coplanar_decals(
 /// Which polygons of `polygons` (stream order, decals flagged by
 /// [`identify_coplanar_decals`]) are in a decal tie: a filled decal that overlaps an earlier
 /// coplanar filled polygon within their plane, and each such earlier polygon. A decal whose
-/// bounds only touch its base's is in none.
+/// bounds only touch its base's is in none. Decals past [`DECAL_COMPARISONS`] tie nothing.
 #[must_use]
 pub(crate) fn decal_ties(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f32) -> Vec<bool> {
     let filled = |p: &RawPolygon| p.flags & VERTEX_FLAG_LINE == 0;
@@ -565,10 +551,12 @@ pub(crate) fn decal_ties(polygons: &[RawPolygon], normal_tol: f32, plane_tol: f3
     let mut facets: Vec<Facet> = Vec::with_capacity(polygons.len());
     let mut index = PlaneIndex::new(normal_tol, plane_tol);
     let mut candidates = Vec::new();
+    let mut comparisons = DECAL_COMPARISONS;
     for (at, decal) in polygons.iter().enumerate() {
         let facet = Facet::of(decal);
-        if decal.is_decal && filled(decal) {
+        if decal.is_decal && filled(decal) && comparisons > 0 {
             index.candidates(&facet, &mut candidates);
+            comparisons = comparisons.saturating_sub(candidates.len());
             let axis = normal_axis(facet.normal);
             let mut tied = false;
             for &base in &candidates {

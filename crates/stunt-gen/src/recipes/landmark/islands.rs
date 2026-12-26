@@ -1,6 +1,9 @@
 //! The island landmarks: Alcatraz.
 
+use crate::colour::LIGHTHOUSE_SHAFT_GLOW;
+use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
+use stunt_core::contracts::EmissiveMaterial;
 
 use super::{add, add_box, add_outline_tier, ellipse, upright};
 
@@ -65,11 +68,11 @@ fn lighthouse(b: Box3, at: [f32; 2], foot: f32, budget: &mut Budget, m: &mut Mod
     let r = 0.03 * b.width();
     let span = 1.0 - foot;
     let shaft = foot + 0.72 * span;
-    add(
-        m,
+    m.try_add_solid(
         budget,
         upright(b, at, [foot, shaft], r, 0.72, 8),
         swatch::WHITE,
+        Look::Emissive(EmissiveMaterial::night(LIGHTHOUSE_SHAFT_GLOW)),
     );
     let deck = shaft + 0.07 * span;
     add(
@@ -106,6 +109,15 @@ fn lighthouse(b: Box3, at: [f32; 2], foot: f32, budget: &mut Budget, m: &mut Mod
 /// A `far` one keeps only the rock, the cell house and the lighthouse.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
+    // The far outline's widest corner stands at 0.96, so a far island's widths are taken in a
+    // box that much wider, and its outline reaches the box's `+x` side.
+    let [x0, y0, z0] = b.min();
+    let [_, y1, z1] = b.max();
+    let b = if far {
+        Box3::from_min_max([x0, y0, z0], [x0 + b.width() / 0.96, y1, z1]).unwrap_or(b)
+    } else {
+        b
+    };
     // A far island's outline has every other corner, so the rock leaves room for the light.
     let outline: Vec<[f32; 2]> = OUTLINE
         .iter()
@@ -237,7 +249,7 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.14, CLIFF_TOP, 0.30],
-        [0.30, CLIFF_TOP + 0.20, 0.56],
+        [0.30, CLIFF_TOP + 0.202, 0.56],
         CONCRETE,
     );
     // The dock at the waterline, the apartment block above it and the roofless Warden's house
@@ -255,10 +267,10 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.76, 0.02, 0.74],
-        [0.94, 0.22, 0.88],
+        [0.94, 0.222, 0.88],
         CONCRETE,
     );
-    add_box(
+    let warden = add_box(
         m,
         budget,
         b,
@@ -266,14 +278,11 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         [0.76, PLATEAU + 0.06, 0.76],
         CONCRETE,
     );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.70, PLATEAU + 0.06, 0.70],
-        [0.74, PLATEAU + 0.065, 0.74],
-        swatch::GLASS,
-    );
+    if warden {
+        // Its open top, painted dark.
+        let open = rect([0.70, 0.74], [0.70, 0.74]);
+        mark(b, On::Top(PLATEAU + 0.06), 0.004, &open, swatch::GLASS).lay(m, budget);
+    }
     // The parade-ground gardens: three green terraces climbing the south-east slope.
     for (k, x) in [0.74f32, 0.70, 0.66].into_iter().enumerate() {
         let rise = 0.03 * (k + 1) as f32;

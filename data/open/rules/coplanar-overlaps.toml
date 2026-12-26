@@ -1,0 +1,5 @@
+# stunt-gen rows with faces of two colours in the same place when the gate was added (#3522),
+# each with the visible overlapping area in square metres.
+# `crates/stunt-scene/src/packs/stunt_gen_overlaps.rs` fails on a row missing here, on a row
+# over its area and on a listed row with no overlap left, so the list only shrinks:
+# fix the recipe instead of adding a line or raising an area.

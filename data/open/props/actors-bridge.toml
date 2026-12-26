@@ -5,420 +5,338 @@ group = "actors-bridge"
 [[prop]]
 id = 0x0216
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0218
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0228
 solid = true
-generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x0229
 solid = true
-generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x022B
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x022C
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x022E
 solid = true
-generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x022F
 solid = true
-generator = "bridge:cable:fall"
 
 [[prop]]
 id = 0x0231
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x0232
 solid = true
-generator = "bridge:cable"
 
 [[prop]]
 id = 0x023C
 min = [-4.0, 7.5, -4.0]
 max = [4.0, 8.5, 4.0]
 solid = true
-generator = "bridge:truss"
-yaw = 1
 
 [[prop]]
 id = 0x023F
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0240
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x024C
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x024D
 solid = true
-generator = "bridge:truss"
 
 [[prop]]
 id = 0x0252
 min = [-16.0, 3.8, -2.0]
 max = [16.0, 12.0, -1.8]
 solid = true
-generator = "bridge:arch:half"
 
 [[prop]]
 id = 0x0254
 min = [-16.0, 3.8, -2.0]
 max = [16.0, 12.0, -1.8]
 solid = true
-generator = "bridge:arch:half"
-yaw = 2
 
 [[prop]]
 id = 0x0256
 min = [-16.0, 3.8, 1.8]
 max = [16.0, 12.0, 2.0]
 solid = true
-generator = "bridge:arch:half"
 
 [[prop]]
 id = 0x0258
 min = [-16.0, 3.8, 1.8]
 max = [16.0, 12.0, 2.0]
 solid = true
-generator = "bridge:arch:half"
-yaw = 2
 
 [[prop]]
 id = 0x0272
 min = [-1.0, 20.0, -92.0]
 max = [2.0, 79.0, 92.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x0273
 min = [-2.0, 20.0, -92.0]
 max = [1.0, 79.0, 92.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x0274
 min = [-2.0, 20.0, -92.0]
 max = [1.0, 79.0, 92.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x0275
 min = [-1.0, 20.0, -92.0]
 max = [2.0, 79.0, 92.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x0276
 min = [-1.0, 19.8, -32.0]
 max = [2.0, 78.6, 32.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x0277
 min = [-2.0, 20.0, -32.0]
 max = [1.0, 78.6, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x0278
 min = [-2.0, 19.8, -32.0]
 max = [1.0, 78.6, 32.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x0279
 min = [-1.0, 20.0, -32.0]
 max = [2.0, 78.6, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x027A
 min = [-1.0, 20.0, -32.0]
 max = [2.0, 50.6, 32.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x027B
 min = [-2.0, 20.0, -32.0]
 max = [1.0, 50.6, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x027C
 min = [-2.0, 20.0, -32.0]
 max = [1.0, 50.6, 32.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x027D
 min = [-1.0, 20.0, -32.0]
 max = [2.0, 50.6, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x027E
 min = [-1.1, 20.0, -32.0]
 max = [2.0, 32.5, 32.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x027F
 min = [-2.0, 20.0, -32.0]
 max = [1.0, 32.5, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x0280
 min = [-2.0, 20.0, -32.0]
 max = [1.1, 32.5, 32.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x0281
 min = [-1.1, 20.0, -32.0]
 max = [2.0, 32.5, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x0292
 min = [-6.9, 18.5, -192.0]
 max = [6.9, 22.2, 192.0]
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0293
 min = [-6.9, 18.5, -92.0]
 max = [6.9, 22.2, 92.0]
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x0294
 min = [-6.9, 18.5, -92.0]
 max = [6.9, 22.2, 92.0]
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x02E8
 min = [-1.0, 20.0, -92.0]
 max = [2.0, 79.0, 92.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x02E9
 min = [-2.0, 20.0, -92.0]
 max = [1.0, 79.0, 92.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x02EA
 min = [-2.0, 20.0, -92.0]
 max = [1.0, 79.0, 92.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x02EB
 min = [-1.0, 20.0, -92.0]
 max = [2.0, 79.0, 92.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x02EC
 min = [-1.0, 19.8, -32.0]
 max = [2.0, 78.6, 32.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x02ED
 min = [-2.0, 20.0, -32.0]
 max = [1.0, 78.6, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x02EE
 min = [-2.0, 19.8, -32.0]
 max = [1.0, 78.6, 32.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x02EF
 min = [-1.0, 20.0, -32.0]
 max = [2.0, 78.6, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x02F0
 min = [-1.0, 20.0, -32.0]
 max = [2.0, 50.6, 32.0]
 solid = true
-generator = "bridge:hangers:up"
 
 [[prop]]
 id = 0x02F1
 min = [-2.0, 20.0, -32.0]
 max = [1.0, 50.6, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x02F2
 min = [-2.0, 20.0, -32.0]
 max = [1.0, 50.6, 32.0]
 solid = true
-generator = "bridge:hangers:up"
 
 [[prop]]
 id = 0x02F3
 min = [-1.0, 20.0, -32.0]
 max = [2.0, 50.6, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x02F4
 min = [-1.1, 20.0, -32.0]
 max = [2.0, 32.5, 32.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x02F5
 min = [-2.0, 20.0, -32.0]
 max = [1.0, 32.5, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x02F6
 min = [-2.0, 20.0, -32.0]
 max = [1.1, 32.5, 32.0]
 solid = true
-generator = "bridge:hangers"
-yaw = 2
 
 [[prop]]
 id = 0x02F7
 min = [-1.1, 20.0, -32.0]
 max = [2.0, 32.5, 32.0]
 solid = true
-generator = "bridge:hangers"
 
 [[prop]]
 id = 0x034C
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x034D
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x03D1
 solid = true
-generator = "bridge:overpass"
 
 [[prop]]
 id = 0x03D2
 solid = true
-generator = "bridge:overpass"
 
 [[prop]]
 id = 0x044C
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x044E
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x044F
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x058B
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x4034
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x4035
 solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x406A
 solid = true
-generator = "bridge:deck"

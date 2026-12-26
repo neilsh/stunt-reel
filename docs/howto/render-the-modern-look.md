@@ -12,7 +12,8 @@ stuntreel --look modern --headless <film and flags> --video film.mp4
 stuntreel --look modern --headless <film and flags> -o still.png
 stuntreel --look modern --no-grade --no-vignette --no-bloom --no-detail <film and flags>
 stuntreel --look modern --sun-shadows <film and flags>
-stuntreel --look modern --sun dusk --lamp-lights <film and flags>
+stuntreel --look modern --no-cel <film and flags>
+stuntreel --look modern --sun dusk --no-lamp-lights <film and flags>
 stuntreel --look modern --sun afternoon --sun-shadows <film and flags>
 stuntreel --look modern --no-antialias <film and flags>
 stuntreel --look modern --smoke cels <film and flags>
@@ -23,14 +24,16 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | Flag | Default | What it does |
 |---|---|---|
 | [`--no-grade`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | grade: more saturation and contrast, a warm shift |
-| [`--no-vignette`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | vignette: darker corners |
+| [`--no-vignette`](../modern-look-finishes.md#grade-vignette-and-bloom) | with `--no-cel` | vignette: darker corners |
 | [`--no-bloom`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | bloom: the sun's glow and near-white surfaces bleed light |
 | [`--no-detail`](../modern-look-finishes.md#surface-detail) | on | detail: ground materials by colour family or the kind an open model names; ripples, a sun glint and a sky reflection on water; glass and window grids on the building walls that ask for them |
 | [`--clouds`](../modern-look-sky.md#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
 | [`--sun`](../modern-look-sky.md#time-of-day) | `film` | the time of day: the film's own sun, an `afternoon` sun 40 degrees up, or a low `dawn` or `dusk` sun with a re-tinted sky, and lit windows and night lights at dusk |
 | [`--sun-shadows`](../modern-look-finishes.md#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun, or the `--sun` preset's |
-| [`--lamp-lights`](../modern-look-sky.md#lamps) | off | at night the lamps light the surfaces facing them, in place of their ground pools |
+| [`--ambient-occlusion`](../modern-look-finishes.md#ambient-occlusion) | off | corners, the feet of walls and the ground under things take less of the sky's fill |
+| [`--no-lamp-lights`](../modern-look-sky.md#lamps) | lit | at night lays a soft pool under each lamp, in place of the lamps lighting the surfaces facing them |
 | [`--no-antialias`](../modern-look-finishes.md#antialiasing) | antialiased | leaves polygon edges jagged |
+| [`--no-cel`](../modern-look-finishes.md#cel-shading) | cel-shaded | leaves out the faint cel shading (flatter tones and light ink outlines) and draws the vignette |
 | [`--smoke`](../modern-look-particles.md#smoke-columns) | `billboards` | how `SMOKE.BIN`'s smoke column draws: the film's `cels`, or a stream of smoke as `particles` or `billboards` |
 | [`--explosions`](../modern-look-particles.md#explosions) | `textured-facets` | how explosions draw: `textured-facets`, `spheres` or `faceted` particles, or the film's `cels` |
 | [`--sparks`](../modern-look-particles.md#explosions) | `hot` | how a particle explosion's sparks blend: `hot`, `added`, `over` or `halo` |
