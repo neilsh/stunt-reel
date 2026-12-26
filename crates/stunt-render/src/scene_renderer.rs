@@ -88,7 +88,7 @@ use crate::rotors::{Rotors, leave_out, rotor_spin};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
-use crate::world_instances::WorldInstances;
+use crate::world_instances::{OutlineCut, WorldInstances};
 use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 use stunt_core::hash::FxBuild;
@@ -1759,7 +1759,14 @@ impl SceneRenderer {
                 Mat4::from_cols_array(&eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array()));
             sun.clips().map(|clip| clip * world)
         });
-        self.stream_world(device, queue, eye_clip, sun_clips);
+        let outline_cut = (controller.projection == Projection::Perspective).then(|| {
+            OutlineCut::new(
+                eye,
+                &rotation_proj,
+                controller.build_uniform().line_half_ndc[1],
+            )
+        });
+        self.stream_world(device, queue, eye_clip, sun_clips, outline_cut);
         self.uniforms.upload(device, queue, &self.model_layout);
         self.paint.upload(device, queue);
     }
@@ -1783,6 +1790,7 @@ impl SceneRenderer {
         queue: &wgpu::Queue,
         eye_clip: Option<EyeClip>,
         sun_clips: Option<[Mat4; SUN_CASCADES]>,
+        outline_cut: Option<OutlineCut>,
     ) {
         let Some(streamed) = &mut self.world else {
             return;
@@ -1798,6 +1806,7 @@ impl SceneRenderer {
                         queue,
                         &streamed.source.source(),
                         &mut draw.base,
+                        outline_cut,
                         sun_clips.as_ref(),
                     );
                 }
