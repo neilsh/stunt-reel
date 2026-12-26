@@ -46,6 +46,9 @@ const PLANE_PUSH: f32 = 1.0 / 262_144.0;
 /// columns span a 4:3 picture, and a widened view adds columns of the same size.
 const COLUMNS_PER_HALF_HEIGHT: f32 = 120.0;
 
+/// Half a Mode 13h row in NDC, the camera uniform's `line_half_ndc[1]`, of an unsqueezed view.
+const HALF_ROW_NDC: f32 = 0.005;
+
 /// Which copies are too small on screen to draw their outlines ([#3655]): those whose box's
 /// sphere projects to a radius, down the picture, under one outline width.
 ///
@@ -59,9 +62,10 @@ pub(crate) struct OutlineCut {
 
 impl OutlineCut {
     /// The cut for a perspective view from `eye`, `rotation_proj` taking eye-relative points
-    /// to clip space.
-    pub(crate) fn new(eye: Vec3, rotation_proj: &Mat4) -> Self {
-        let scale = rotation_proj.row(1).truncate().length();
+    /// to clip space and `half_row` the camera uniform's `line_half_ndc[1]`, which carries the
+    /// vertical squeeze of `--viewport-rows`.
+    pub(crate) fn new(eye: Vec3, rotation_proj: &Mat4, half_row: f32) -> Self {
+        let scale = rotation_proj.row(1).truncate().length() * (HALF_ROW_NDC / half_row);
         Self {
             eye,
             reach: 1.0 + scale * COLUMNS_PER_HALF_HEIGHT,
@@ -855,7 +859,7 @@ mod tests {
         let bounds = vec![Some(unit); marks.len()];
         let drawn = |lens: f32| {
             let projection = Mat4::from_scale(Vec3::new(lens, lens, 1.0));
-            let cut = OutlineCut::new(Vec3::new(5.0, 5.2, 0.0), &projection);
+            let cut = OutlineCut::new(Vec3::new(5.0, 5.2, 0.0), &projection, HALF_ROW_NDC);
             let mut base: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
             let mut batches = PropBatches::default();
             batches.partition(&source, &marks, &bounds, Some(cut), usize::MAX, &mut base);
@@ -872,6 +876,36 @@ mod tests {
         );
         // The copy round the eye keeps its outline however short the lens.
         assert_eq!(drawn(0.0).2, 2);
+    }
+
+    #[test]
+    fn a_squeezed_view_cuts_where_the_whole_one_does() {
+        let cut = |squeeze: f32| {
+            let projection = Mat4::from_scale(Vec3::new(1.6, 2.56 * squeeze, 1.0));
+            OutlineCut::new(Vec3::ZERO, &projection, HALF_ROW_NDC * squeeze)
+        };
+        assert!((cut(200.0 / 185.0).reach - cut(1.0).reach).abs() < 1e-3);
+    }
+
+    #[test]
+    fn copies_without_outlines_still_cast() {
+        let (props, slices) = world(&[0; 6], None);
+        let source = source(&props, &slices);
+        let marks = eligibility(&props.meshes);
+        let unit = NodeBounds {
+            min: Vec3::splat(-1.0),
+            max: Vec3::splat(1.0),
+        };
+        let bounds = vec![Some(unit); marks.len()];
+        let eye = Vec3::new(5.0, 5.2, 0.0);
+        let cut = OutlineCut::new(eye, &Mat4::ZERO, HALF_ROW_NDC);
+        let mut base: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
+        let mut batches = PropBatches::default();
+        batches.partition(&source, &marks, &bounds, Some(cut), usize::MAX, &mut base);
+        assert_eq!(batches.groups[0].outlined, 2);
+        batches.cull_casters(&bounds, &[slab(100.0); SUN_CASCADES]);
+        let cast: u32 = batches.casters[0].iter().map(|run| run.count).sum();
+        assert_eq!(cast, 6);
     }
 
     #[test]

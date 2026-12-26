@@ -1759,8 +1759,13 @@ impl SceneRenderer {
                 Mat4::from_cols_array(&eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array()));
             sun.clips().map(|clip| clip * world)
         });
-        let outline_cut = (controller.projection == Projection::Perspective)
-            .then(|| OutlineCut::new(eye, &rotation_proj));
+        let outline_cut = (controller.projection == Projection::Perspective).then(|| {
+            OutlineCut::new(
+                eye,
+                &rotation_proj,
+                controller.build_uniform().line_half_ndc[1],
+            )
+        });
         self.stream_world(device, queue, eye_clip, sun_clips, outline_cut);
         self.uniforms.upload(device, queue, &self.model_layout);
         self.paint.upload(device, queue);

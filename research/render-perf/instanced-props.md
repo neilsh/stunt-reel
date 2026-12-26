@@ -119,7 +119,34 @@ No GPU has been timed.
 
 ### Sizing the cut by screen area
 
-Cuts by the area of the box's screen rectangle, or by a quarter of its surface area over its squared distance, traded speed for picture about as the sphere did in a lavapipe trial of the same films; the rectangle may be slightly ahead on LOCATION, so the simpler sphere was kept ([figures](https://github.com/neilsh/stunt-reel/issues/3655#issuecomment-8084654324)).
+Cuts by the area of the box's screen rectangle, or by a quarter of its surface area over its squared distance, traded speed for picture about as the sphere did in a lavapipe trial of the same films; the rectangle may be slightly ahead on LOCATION; the threshold matters far more than the measure, so the sphere was kept ([figures](https://github.com/neilsh/stunt-reel/issues/3655#issuecomment-8084654324)).
+
+### A fog cull of far nodes
+
+Planned on [#3105](https://github.com/neilsh/stunt-reel/issues/3105#issuecomment-7986754154) and not built: an estimated, not GPU-timed, saving of at most about 1.3 ms a frame at 1280x720, on 6 of 89 frames.
+
+The rule skipped a node when every point of its box is at least 8,000 m from the eye and the box's top is no higher than the sky's horizon line, testing in `VisibleWalk::walk`:
+
+    let near = eye.clamp(bounds.min, bounds.max) - eye;
+    near.length() >= ModernUniform::FOG_END
+        && bounds.max.y - eye.y <= SKY_HORIZON_TAN * near.x.hypot(near.z)
+
+`SKY_HORIZON_TAN` is 0.017857.
+`GROUND_NODE` nodes and every group holding one have to stay: skipping ground changed up to 529 pixels.
+It would be off with the atmosphere off, for an orthographic camera, and while the viewer swaps a placement.
+
+What the cull changes, counted over 89 stills at 320x240, open models, `--scenery-detail 32`, at `f4ec8f55`:
+
+| film | bytes streamed, instancing off | instances | instanced triangles | instanced triangles with #3077 | bytes still streamed |
+|---|--:|--:|--:|--:|--:|
+| SZ3 | -26.5% | -10.1% | -27.3% | -15.2% | -15.1% |
+| LOCATION | -24.8% | -21.2% | -26.0% | -19.8% | -5.3% |
+| INTRO | -17.3% | -6.5% | -18.8% | -8.0% | -0.1% |
+| BACKSTAB | -37.5% | -19.5% | -39.0% | -21.2% | -14.2% |
+| ACCIDENT | -9.2% | -23.3% | -9.1% | -7.9% | -13.0% |
+| all | -24.6% | -17.5% | -25.5% | -15.5% | -11.6% |
+
+9 of the 89 stills changed, by at most 164 pixels at the horizon; with prop outlines off none did.
 
 ## Open questions
 
