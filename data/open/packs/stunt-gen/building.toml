@@ -766,7 +766,7 @@ seed = 1637
 params = { kind = "lodge" }
 
 [[recipe]]
-id = 0x0670                    # pale church, corner tower with octagonal copper-green spire, on a lawn (#3458)
+id = 0x0670                    # pale church, red-roofed nave, corner tower with pale octagonal spire, on a lawn (#3458, #3685)
 recipe = "building"
 seed = 97
 params = { kind = "church", front = "s", features = ["corner_spire", "lawn"] }

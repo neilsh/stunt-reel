@@ -371,8 +371,8 @@ pub enum Feature {
     /// A plain block whose thin end wall is a hardware-store shop front
     /// instead of a pub front; other kinds draw it as before (#3458 batch D).
     Hardware,
-    /// A church tower at a front corner under an octagonal spire, its roofs
-    /// copper-green; other kinds draw it as before (#3458).
+    /// A church tower at a front corner under a pale octagonal spire, beside a red-roofed
+    /// nave; other kinds draw it as before (#3458).
     CornerSpire,
     /// A firehouse as three wide pale engine-bay doors under gables, a low
     /// grey-green roof and a short bell cupola; other kinds draw it as before
@@ -2775,9 +2775,10 @@ mod tests {
     }
 
     /// The #3458 flagged rows' own designs: the church's tower stands at a
-    /// front corner under a copper-green octagonal spire with a round window
-    /// over its door, and the firehouse fronts three pale engine-bay doors
-    /// under a short cupola. Other church and firehouse rows keep theirs.
+    /// front corner under a pale octagonal spire with a round window over its
+    /// door beside a red-roofed nave, and the firehouse fronts three pale
+    /// engine-bay doors under a short cupola. Other church and firehouse rows
+    /// keep theirs.
     #[test]
     fn corner_spire_church_and_engine_bay_firehouse_designs() {
         // Without `lawn`, the tower stands at the box's own front corner;
@@ -2793,9 +2794,8 @@ mod tests {
         };
         let d = design(&church, &site);
         let f = Frame { front: Side::S };
-        let copper = Colour::rgb(74, 124, 108);
         assert_eq!(d.wall, WHITE.darker(0.08), "a pale church");
-        assert_eq!(d.roof_colour, Some(copper), "copper-green roofs");
+        assert_eq!(d.roof_colour, Some(DARK_RED), "red roofs");
         let tower = d
             .masses
             .iter()
@@ -2803,7 +2803,7 @@ mod tests {
             .expect("the tower carries the door");
         let [tu0, tv0, tu1, tv1] = f.uv(tower.rect);
         assert!(
-            tu0 < 1e-4 && tv0 < 1e-4 && tu1 <= 0.3 && tv1 <= 0.3,
+            tu0 >= 0.7 && tv0 < 1e-4 && tu1 > 1.0 - 1e-4 && tv1 <= 0.3,
             "tower at a front corner: {tu0} {tv0} {tu1} {tv1}"
         );
         assert!(
@@ -2822,7 +2822,7 @@ mod tests {
             .find(|m| m.plan == crate::parts::wall::Plan::Octagon)
             .expect("an octagonal spire");
         assert_eq!(spire.roof, Roof::Cone);
-        assert_eq!(spire.roof_colour, Some(copper));
+        assert_eq!(spire.roof_colour, Some(WHITE), "a pale spire");
         assert_eq!(spire.rect, tower.rect, "the spire stands on the tower");
         let plain: KindParams =
             toml_row(r#"{ kind = "church", front = "s", features = ["spire"] }"#)
