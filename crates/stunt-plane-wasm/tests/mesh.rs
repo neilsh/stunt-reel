@@ -15,8 +15,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use stunt_core::world::{PROPELLER_OPERAND, PlaneSpec};
+use stunt_core::world::PROPELLER_OPERAND;
 use stunt_gen::Site;
+use stunt_gen::recipes::plane::PlaneSpec;
 use stunt_plane_wasm::mesh::{parse_row, plane_mesh};
 
 /// Reads a committed island data file.

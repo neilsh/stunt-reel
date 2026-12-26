@@ -16,11 +16,9 @@ def _prop(prop_id: int, **extra: Any) -> dict[str, Any]:
     return {"id": prop_id, "class": "other", **extra}
 
 
-def test_generator_and_plane_rows_are_models() -> None:
-    status = open_coverage.coverage_from(
-        [_prop(1, generator="hill:peak"), _prop(2, plane="plane:x"), _prop(3)], [], []
-    )
-    assert status == {1: "model", 2: "model", 3: "box"}
+def test_generator_rows_are_models() -> None:
+    status = open_coverage.coverage_from([_prop(1, generator="hill:peak"), _prop(2)], [], [])
+    assert status == {1: "model", 2: "box"}
 
 
 def test_id_and_class_rows_map_their_props() -> None:

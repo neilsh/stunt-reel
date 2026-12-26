@@ -23,7 +23,7 @@ mod scenery_misc;
 mod scenery_ship;
 
 use super::open_model::{OpenModelMesh, crease_normals};
-use super::open_model_plane::{Paint, shade};
+use super::open_model_paint::{Paint, shade};
 pub use flat_plan::{GLYPHS, Glyph};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;

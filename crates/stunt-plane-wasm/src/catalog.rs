@@ -1,6 +1,6 @@
 //! The committed plane rows with their prop boxes, and a row written back as a `[[recipe]]` entry.
 
-use stunt_core::world::{PlaneSpec, Ramp};
+use stunt_gen::recipes::plane::{PlaneSpec, Ramp};
 
 /// `data/open/packs/stunt-gen/plane.toml`, compiled in so the page needs no second fetch.
 const PLANES_TOML: &str = include_str!("../../../data/open/packs/stunt-gen/plane.toml");
