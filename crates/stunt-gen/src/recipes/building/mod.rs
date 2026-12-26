@@ -2334,8 +2334,9 @@ mod tests {
 
     /// Every distinct `params` of the hangar, barn and church rows (#2522); its three samples have
     /// their own test above.
-    const BUILDING_PORT_ROWS: [&str; 26] = [
+    const BUILDING_PORT_ROWS: [&str; 27] = [
         r#"{ kind = "barn", front = "w" }"#,
+        r#"{ kind = "barn", front = "e", features = ["lawn"] }"#,
         r#"{ kind = "barn", front = "e" }"#,
         r#"{ kind = "barn", front = "n" }"#,
         r#"{ kind = "barn", front = "s" }"#,
