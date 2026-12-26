@@ -597,7 +597,14 @@ impl RenderPipelines {
             bias: wgpu::DepthBiasState::default(),
             ..decal_depth_stencil.clone()
         };
-        // The bars and the sky ignore depth entirely; both must still match the pass's format.
+        // The sky draws at the cleared depth, only where nothing has written it since.
+        let sky_depth_stencil = depth_stencil(
+            depth_format,
+            false,
+            wgpu::CompareFunction::Equal,
+            wgpu::DepthBiasState::default(),
+        );
+        // The bars ignore depth entirely, but must still match the pass's format.
         let overlay_depth_stencil = depth_stencil(
             depth_format,
             false,
@@ -930,7 +937,8 @@ impl RenderPipelines {
                 )
             });
 
-            // Sky: first draw of the pass, ignores and never writes depth. It needs no model matrix.
+            // Sky: drawn after the flat ground, where that left the depth clear, and never writing
+            // it. It needs no model matrix.
             let sky_pipeline = spawn(scope, || {
                 create_pipeline(
                     device,
@@ -939,7 +947,7 @@ impl RenderPipelines {
                     vertex_state(&shader_module, "vs_sky", &[]),
                     fragment_state(&shader_module, sky_fragment_entry, &targets),
                     primitive,
-                    overlay_depth_stencil.clone(),
+                    sky_depth_stencil.clone(),
                 )
             });
 
