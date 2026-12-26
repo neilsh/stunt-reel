@@ -38,3 +38,14 @@ Rendered on the release binary (`--look modern --no-vignette --no-build --game c
 
 - **A missing or misdrawn `stunt-gen` water tile as the cause of #3656**: the difference persists when rendering the game's own shapes with `--sidata` vs `--player`, and live `PLAYONE.EXE` draws patch `131` (`0x060E`) at `LOCATION.FLM` tick `3776`.
 - **Synthetic top-down `hold1.flm` / `hold1_s.flm` as a live DOSBox check**: both rendered up to `59,038` pixels of index `208` (`59,032..59,038` on `hold1` ticks 1–6; `59,033..59,038` on `hold1_s` ticks 1–3), `92` of index `198` down column `160` (`y = 0..91`) and `1` pixel of index `15` at `(160, 92)` in `dosbox-automation`, so they did not frame `(3779, 49)` in `PLAYONE.EXE`.
+
+## 2026-12-26: the pinned captures show patch 131
+
+`[Bounded Observation]`, lavapipe, `crates/` at `2882850`, captures archive `v2/captures-a172b8ea8ad2cdfa`, `playone-dist/PLAYONE.EXE` as above.
+This replaces the crop-mismatched mask of the live check above as the evidence: it compares Mode 13h renders, which have the capture's geometry.
+
+- Ran `mise run parity -- --software-only` as is, then again with `parity_pipeline.py`'s `--sidata <FreeFlight SIDATA>` temporarily replaced by `--player <data root>/playone-dist/PLAYONE.EXE` (not committed).
+- SSIM, `--sidata` to `--player`: CTRY `0.9766` to `0.9763`, INTRO `0.9702` to `0.9702`, LAND `0.9750` to `0.9750`, BALLOON `0.9640` to `0.9641`, TRAINTNL `0.9681` to `0.9681`, BOMB `0.9710` to `0.9710`, LOCATION `0.9536` to `0.9545`.
+- Per pixel, rows `0..185`, each captured page against both renders of its `render_tick`, over pixels where the two renders differ (capture equals `SIDATA` / equals `--player` / neither): CTRY `794` / `873` / `1,525`; INTRO `1,359` / `740` / `4,032`; LAND `1,797` / `696` / `588`; BALLOON `55` / `123` / `5`; TRAINTNL `0` / `11` / `0`; BOMB `142` / `38` / `1,426`; LOCATION `3,855` / `36,571` / `3,009`.
+- LOCATION, pixels where `SIDATA` renders `208` and `--player` renders `14`: `29,186`; the capture holds `14` on `28,116` and `208` on `73`.
+  Tick `6700` has the most (`2,496`, of which the capture holds `14` on `2,486`): grey ground runs along the channel's waterfront as in the `--player` render.

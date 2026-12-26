@@ -64,11 +64,12 @@ FreeFlight's `simap.cpp` makes the same inversion of $X$ and $Y$ when it submits
 ### 3.2 Sentinel anchors
 
 Built from the unpatched image's tree and table (`stuntreel --player`), CTRY and INTRO have the same 158 terrain areas and prop counts as with FreeFlight's `SIDATA`; of 16 evenly sampled frames each, 26 of 32 are identical and 6 differ by 3 to 274 of 76,800 pixels, along patch 131, which the image's anchors let the world draw (`[Bounded Observation]`, 2026-12-07, #1920).
-Patch 131 was one of the five patches `[BK-MAP-08]` drew together, so how this island scores against the references is unmeasured.
+Patch 131 was one of the five patches `[BK-MAP-08]` drew together.
 
-Live in `PLAYONE.EXE` (`dosbox-automation`, unpatched build), `LOCATION.FLM` tick 3776 draws patch 131 (`0x060E`, colour `14`): across the `695` pixels (`y < 185`) where a `320×200` `modern` render with `SIDATA` shows ocean and `--player` does not, the captured frame holds `0` pixels of index `208` (ocean), `218` of index `14` (grey ground) and `477` of building indices (seven near-neutral greys `58`, `47`, `50`, `53`, `43`, `49`, `54`, plus `18` px of warm tan `147`).
-Because `modern` (`320×200`) and Mode 13h (`320×185` above the bar) differ slightly in vertical crop, that raw mask mixes the ground strip with adjacent buildings; visually in the capture, the colour-`14` shoreline wraps past the left waterfront buildings to match `--player` (`[Bounded Observation]`, 2026-12-26, #3656).
-_Source: [2026-12-26: patch 131 draws in `PLAYONE.EXE`, and `island-mosaic` used FreeFlight's anchors](../../../work/2026-12/3656_city-channel-ground/journal.md#2026-12-26-patch-131-draws-in-playoneexe-and-island-mosaic-used-freeflights-anchors)._
+`PLAYONE.EXE` draws patch 131 (`0x060E`, colour `14`).
+In the pinned `LOCATION.FLM` capture, over the `29,186` pixels (rows above the bar, captured pages each against the render of its own tick) where the `SIDATA` render shows ocean (`208`) and the `--player` render shows index `14`, the capture holds `14` on `28,116` and `208` on `73` (`[Bounded Observation]`, 2026-12-26, #3656).
+Scored against the seven reference films with `--player` in place of `--sidata` (lavapipe), SSIM moves by `+0.0009` on LOCATION and by at most `0.0003` either way on the other six, inside the `0.002` noise floor.
+_Source: [2026-12-26: the pinned captures show patch 131](../../../work/2026-12/3656_city-channel-ground/journal.md#2026-12-26-the-pinned-captures-show-patch-131)._
 
 The image's own table holds 29 anchors with `y = -32768`, so the sentinel is authored data.
 FreeFlight's copy adds five more, anchors 19, 22, 51, 68 and 71 (`[BK-MAP-08]`). 19 and 22 are corners of `MAP.BIN` patches the game never draws, and 51, 68 and 71 are corners of patch 131, which it draws ([`map.md`](map.md) section 3.2).
@@ -80,17 +81,18 @@ FreeFlight's copy adds five more, anchors 19, 22, 51, 68 and 71 (`[BK-MAP-08]`).
 | Item ID | Topic | Description | Evidentiary Tier |
 | :--- | :--- | :--- | :--- |
 | `[BK-MAP-01]` | `f[11]` | The eleven words are cache, not authored data (section 2.1). How `PLAYONE` fills them per frame is in [`sod-vm-tap.md`](../../playone-exe/sod-vm-tap.md#anchor-record-layout); nothing reads them from the file. | `[Supported Inference]` |
-| `[BK-MAP-08]` | Sentinel anchors in FreeFlight's copy | Anchors 19, 22, 51, 68 and 71 have `y = 0` in all four game images and in `SITools/ANCHORPT.DAT`, but `y = -32768` in FreeFlight's copy, so only that save carries them. Drawing all five patches 52, 62, 64, 65 and 131 together at `y = 0` (including the four unlinked patches the game never draws) left `CTRY.FLM` flat (0.7733 to 0.7732) and lowered `INTRO.FLM` from 0.6856 to 0.6822, past the 0.003 bound (2026-10-23 at `911211a`, [parity log](../../../work/2026-10/parity-log/log.md)). Patch 131 itself draws live in `PLAYONE.EXE` (section 3.2). No instruction in `PLAYONE`'s code segment stores the immediate `0x8000` into an anchor record. | `[Bounded Observation]` |
+| `[BK-MAP-08]` | Sentinel anchors in FreeFlight's copy | Anchors 19, 22, 51, 68 and 71 have `y = 0` in all four game images and in `SITools/ANCHORPT.DAT`, but `y = -32768` in FreeFlight's copy, so only that save carries them. Drawing all five patches 52, 62, 64, 65 and 131 together at `y = 0` (including the four unlinked patches the game never draws) left `CTRY.FLM` flat (0.7733 to 0.7732) and lowered `INTRO.FLM` from 0.6856 to 0.6822, past the 0.003 bound (2026-10-23 at `911211a`, [parity log](../../../work/2026-10/parity-log/log.md)). Patch 131 itself draws in `PLAYONE.EXE` (section 3.2). No instruction in `PLAYONE`'s code segment stores the immediate `0x8000` into an anchor record. | `[Bounded Observation]` |
 
 ### 4.1 Ruled out
 
 - **`f[11]` as authored data** (section 2.1, 2026-11-06): the two corpus saves disagree in 165 of 231 records, and every game image has the words zero.
-- **All five sentinels drawn together as land at sea level** (`[BK-MAP-08]`): drawing patches 52, 62, 64, 65 and 131 together at `y = 0` lowered `INTRO.FLM` past the bound (patch 131 alone draws live in `PLAYONE.EXE`, section 3.2; scoring it alone against the references is unmeasured).
+- **All five sentinels drawn together as land at sea level** (`[BK-MAP-08]`): drawing patches 52, 62, 64, 65 and 131 together at `y = 0` lowered `INTRO.FLM` past the bound (patch 131 draws in `PLAYONE.EXE`, section 3.2).
 
 ### 4.2 Open questions
 
 1. **Who wrote `-32768` into the five anchors of FreeFlight's copy** (`[BK-MAP-08]`).
    `SD.EXE`'s height prompt, `Anchor point height (ft) :` (load image `0xBA8D`), is one candidate.
+2. **Why the INTRO and LAND captures side with `SIDATA` where the two renders differ** (section 3.2): of those pixels the capture equals the `SIDATA` render on `1,359` and `1,797`, the `--player` render on `740` and `696` (#3656).
 
 ---
 
