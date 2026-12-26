@@ -23,7 +23,7 @@ pub enum Piece {
     BigBox,
     /// A tall gabled bay with a porch, balcony and hat sign, beside a lower wing.
     Saloon,
-    /// A gabled hall with a porch and a longhorn head mounted on its gable.
+    /// A hall with a porch and a longhorn head mounted on its stepped parapet.
     Roadhouse,
     /// A fast-food restaurant: gabled hall, flat kitchen, pylon sign and umbrella tables.
     FastFood,
@@ -51,9 +51,14 @@ pub(super) fn saloon(f: Frame) -> BuildingParams {
     whole(f, Piece::Saloon, swatch::WOOD, swatch::DARK_WOOD)
 }
 
-/// A roadhouse: a brown gabled hall with a longhorn head on its gable.
+/// A roadhouse: a pale clapboard hall with a stepped western parapet and a longhorn head.
 pub(super) fn roadhouse(f: Frame) -> BuildingParams {
-    whole(f, Piece::Roadhouse, swatch::WOOD, swatch::DARK_WOOD)
+    whole(
+        f,
+        Piece::Roadhouse,
+        swatch::WALL.darker(0.08),
+        swatch::ROOF_BROWN,
+    )
 }
 
 /// An arrow store: a courtyard of olive-roofed masses around a paved court, a tall tower at
@@ -815,62 +820,140 @@ fn saloon_front(out: &mut Model, p: &Placed, fine: bool) {
 }
 
 /// How far back the roadhouse's front stands, behind its porch posts.
-const SET_BACK: f32 = 0.08;
+const SET_BACK: f32 = 0.10;
 
 fn roadhouse_hall(out: &mut Model, p: &Placed, fine: bool) {
     let (wall, roof) = (p.wall, p.roof);
-    let body = [[0.0, 1.0], [SET_BACK, 1.0], [0.0, 0.57]];
-    let shade = wall.darker(0.28);
-    let grey = swatch::GREY.darker(0.4);
+    let body = [[0.06, 0.94], [SET_BACK, 0.98], [0.0, 0.55]];
+    let shade = wall.darker(0.32);
+    let trim = swatch::DARK_WOOD;
+    let grey = swatch::GREY.darker(0.42);
     let mut front = vec![
-        // The recess and its double door.
-        Patch::new([0.25, 0.0, 0.75, 0.75], shade),
-        Patch::new([0.38, 0.0, 0.62, 0.65], grey),
+        // Dark recess and double saloon doors.
+        Patch::new([0.26, 0.0, 0.74, 0.74], shade),
+        Patch::new([0.38, 0.0, 0.62, 0.64], grey),
     ];
     if fine {
-        front.push(Patch::new([0.495, 0.0, 0.505, 0.65], shade));
-        front.push(window([0.06, 0.04, 0.19, 0.5]));
-        front.push(window([0.81, 0.04, 0.94, 0.5]));
+        front.push(Patch::new([0.495, 0.0, 0.505, 0.64], shade));
+        front.push(window([0.07, 0.08, 0.21, 0.52]));
+        front.push(window([0.79, 0.08, 0.93, 0.52]));
     }
     painted(out, p, body, Face::Front, wall, &front);
-    let slots = [0.08, 0.4, 0.72].map(|u| window([u, 0.45, u + 0.2, 0.65]));
+    let slots = [0.10, 0.42, 0.74].map(|u| window([u, 0.42, u + 0.18, 0.64]));
     for side in [Face::Low, Face::High] {
-        painted(out, p, body, side, wall.darker(0.1), &slots);
+        painted(out, p, body, side, wall.darker(0.10), &slots);
     }
-    let back = [Patch::new([0.25, 0.0, 0.75, 0.8], shade)];
-    painted(out, p, body, Face::Back, wall.darker(0.16), &back);
+    let back = [Patch::new([0.28, 0.0, 0.72, 0.78], shade)];
+    painted(out, p, body, Face::Back, wall.darker(0.18), &back);
     gable(
         out,
         p,
-        [[0.0, 1.0], [SET_BACK, 1.0], [0.57, 0.71]],
+        [[0.06, 0.94], [SET_BACK + 0.05, 0.98], [0.55, 0.70]],
         false,
         roof,
         wall,
     );
-    // The flat cap along the ridge.
-    solid_block(out, p, [0.4, 0.6], [SET_BACK, 1.0], [0.685, 0.725], wall);
 
-    // A timber porch over the door, on two posts, with a star board standing on it.
-    solid_block(out, p, [0.14, 0.86], [0.0, SET_BACK], [0.4, 0.43], roof);
-    for u in [0.15, 0.82] {
-        solid_block(out, p, [u, u + 0.03], [0.0, 0.015], [0.0, 0.4], roof);
-    }
-    if let Some(face) = wall_face(p, [0.2, 0.8], [0.01, 0.03], [0.43, 0.54], Face::Front) {
-        let size = face.size();
-        let star = symbols(Symbol::Star, 3, swatch::BLACK, [0.0, 0.0, 1.0, 1.0], size);
-        out.push(paint(&face, swatch::SIGNAL_ORANGE, &star));
-    }
-    // A brick chimney near the back of the roof.
+    // Three-tier western false-front parapet facade rising above the gabled hall.
     solid_block(
         out,
         p,
-        [0.72, 0.84],
-        [0.72, 0.82],
-        [0.57, 1.0],
-        swatch::BRICK,
+        [0.06, 0.94],
+        [SET_BACK, SET_BACK + 0.05],
+        [0.55, 0.69],
+        wall,
+    );
+    solid_block(
+        out,
+        p,
+        [0.18, 0.82],
+        [SET_BACK, SET_BACK + 0.05],
+        [0.69, 0.77],
+        wall,
+    );
+    solid_block(
+        out,
+        p,
+        [0.30, 0.70],
+        [SET_BACK, SET_BACK + 0.05],
+        [0.77, 0.83],
+        trim,
+    );
+    // Coping caps along the parapet steps.
+    solid_block(
+        out,
+        p,
+        [0.05, 0.95],
+        [SET_BACK - 0.01, SET_BACK + 0.06],
+        [0.68, 0.705],
+        trim,
+    );
+    solid_block(
+        out,
+        p,
+        [0.17, 0.83],
+        [SET_BACK - 0.01, SET_BACK + 0.06],
+        [0.76, 0.785],
+        trim,
     );
 
-    // Our own bull's head, mounted on the gable: a block, a snout and two long pale horns.
+    // Deeper sloped shed-roof porch across the full hall width on four posts with low side rails.
+    shed_roof(
+        out,
+        p,
+        [[0.04, 0.96], [0.0, SET_BACK], [0.38, 0.48]],
+        p.front,
+        roof,
+        trim,
+    );
+    for u in [0.06, 0.28, 0.69, 0.91] {
+        solid_block(out, p, [u, u + 0.03], [0.0, 0.025], [0.0, 0.39], trim);
+    }
+    for [u0, u1] in [[0.09, 0.28], [0.72, 0.91]] {
+        solid_block(out, p, [u0, u1], [0.0, 0.02], [0.16, 0.19], trim);
+    }
+
+    // Tall vertical projecting blade sign on the front-low corner in deep blue with a star emblem.
+    solid_block(
+        out,
+        p,
+        [0.0, 0.06],
+        [0.02, 0.12],
+        [0.46, 0.82],
+        swatch::DARK_BLUE,
+    );
+    if let Some(face) = wall_face(p, [0.0, 0.06], [0.015, 0.025], [0.47, 0.81], Face::Front) {
+        let size = face.size();
+        let star = symbols(
+            Symbol::Star,
+            1,
+            swatch::YELLOW,
+            [0.08, 0.25, 0.92, 0.75],
+            size,
+        );
+        out.push(paint(&face, swatch::DARK_BLUE, &star));
+    }
+
+    // Tapered exterior brick chimney rising up the opposite (+u / High) side wall to the box top.
+    solid_block(
+        out,
+        p,
+        [0.94, 1.0],
+        [0.54, 0.72],
+        [0.0, 0.46],
+        swatch::BRICK,
+    );
+    solid_block(
+        out,
+        p,
+        [0.94, 0.99],
+        [0.57, 0.69],
+        [0.46, 0.96],
+        swatch::BRICK,
+    );
+    solid_block(out, p, [0.93, 1.0], [0.555, 0.705], [0.96, 1.0], trim);
+
+    // Our own bull's head, mounted boldly on the stepped parapet with wide pale horns.
     let hide = swatch::DARK_WOOD.darker(0.2);
     let face = SET_BACK - 0.035;
     solid_block(out, p, [0.43, 0.57], [face, SET_BACK], [0.59, 0.69], hide);
@@ -882,7 +965,7 @@ fn roadhouse_hall(out: &mut Model, p: &Placed, fine: bool) {
         [0.56, 0.62],
         roof.lighter(0.4),
     );
-    for (inner, tip) in [(0.43, 0.2), (0.57, 0.8)] {
+    for (inner, tip) in [(0.43, 0.16), (0.57, 0.84)] {
         let horn = [[inner, 0.645], [tip, 0.735], [inner, 0.685]];
         upright(out, p, &horn, face, false, swatch::WHITE);
     }
@@ -2427,10 +2510,10 @@ mod tests {
 
     #[test]
     fn the_roadhouse_horns_spread_wider_than_its_door() {
-        // Level with the horn tips, above the eaves.
+        // The horns alone are white and stand proud of the front; the parapet coping is not.
         let horns: Vec<_> = tris("0x4010")
             .into_iter()
-            .filter(|t| t.0[2] > 0.9 && t.0[1] > 0.6 && t.1[1] < 0.75)
+            .filter(|t| t.2 == swatch::WHITE.0 && t.0[2] > 0.9 && t.0[1] > 0.6)
             .collect();
         let lo = horns.iter().map(|t| t.0[0]).fold(1.0, f32::min);
         let hi = horns.iter().map(|t| t.1[0]).fold(0.0, f32::max);

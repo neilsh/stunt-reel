@@ -31,7 +31,7 @@ pub enum Kind {
     Flat,
     /// A small stage with a floor, painted back wall, wing flats and footlights.
     MuralStage,
-    /// A roofless gabled house shell with open windows and doorways and a floor.
+    /// A roofless house shell with open windows and doorways and a floor.
     RuinShell,
     /// A ruined wall with a round-headed doorway and a stepped return.
     RuinArch,
@@ -204,7 +204,7 @@ impl Recipe for Wall {
             Kind::PortalHouse => {
                 let mut spare = budget;
                 if !portal_house(bounds, 0.965, &mut spare, m) {
-                    // A far row cannot buy the cap, so its back wall reaches the top instead.
+                    // Without the budget for the cap, the back wall reaches the top instead.
                     *m = Model::new();
                     portal_house(bounds, 1.0, &mut budget, m);
                 }
@@ -493,20 +493,185 @@ fn shell_frame(b: Box3, lawn: bool) -> Box3 {
     Box3::from_min_max([x0 - px, y0, z0 - pz], [x1 + px, y0 + h / 0.95, z1 + pz]).unwrap_or(b)
 }
 
-/// Builds a roofless gabled house shell with a floor, open windows and doorways, and an optional lawn.
+/// Builds a roofless house shell with a floor, open windows and doorways, and an optional lawn.
+/// The lawn rows (`0x406E`, `0x406F`) draw an asymmetric collapsed-corner ruin so their outline
+/// diverges from the game's symmetric gabled shell while leaving the bare rows untouched.
 fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &mut Model) {
     let wall = match style {
         Style::Brown => RUIN_BROWN,
         Style::Dark => RUIN_DARK,
         Style::Olive | Style::Brick | Style::Grey => RUIN_GREY,
     };
-    let base = if lawn {
+    if lawn {
         add_box(m, budget, bounds, [0.0, 0.0, 0.0], [1.0, 0.02, 1.0], LAWN);
         m.ground(GroundKind::Grass, |c| c == LAWN.0);
-        0.02
-    } else {
-        0.0
-    };
+        let base = 0.02;
+        // Floor slab inside the footprint.
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.14, base, 0.16],
+            [0.80, base + 0.02, 0.84],
+            RUIN_FLOOR,
+        );
+        // Standing -x long wall pierced by two narrow tall slot windows (distinct from one broad
+        // centred window).
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.10, base, 0.12],
+            [0.14, 0.64, 0.28],
+            wall,
+        );
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.10, base, 0.28],
+            [0.14, 0.24, 0.40],
+            wall,
+        );
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.10, 0.56, 0.28],
+            [0.14, 0.64, 0.40],
+            wall,
+        );
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.10, base, 0.40],
+            [0.14, 0.64, 0.56],
+            wall,
+        );
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.10, base, 0.56],
+            [0.14, 0.24, 0.68],
+            wall,
+        );
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.10, 0.56, 0.56],
+            [0.14, 0.64, 0.68],
+            wall,
+        );
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.10, base, 0.68],
+            [0.14, 0.64, 0.88],
+            wall,
+        );
+        // Collapsed +x long wall stepped down to knee-height rubble, opening the corner.
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.78, base, 0.12],
+            [0.82, 0.34, 0.36],
+            wall,
+        );
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.78, base, 0.36],
+            [0.82, 0.18, 0.62],
+            wall,
+        );
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.78, base, 0.62],
+            [0.82, 0.11, 0.88],
+            wall,
+        );
+        // Asymmetric broken half-gable front wall with an off-centre tall doorway peaking at 0.95.
+        let front = [
+            [0.10, base],
+            [0.24, base],
+            [0.24, 0.54],
+            [0.46, 0.54],
+            [0.46, base],
+            [0.82, base],
+            [0.82, 0.22],
+            [0.68, 0.30],
+            [0.62, 0.46],
+            [0.54, 0.62],
+            [0.44, 0.78],
+            [0.32, 0.95],
+            [0.19, 0.79],
+            [0.10, 0.64],
+        ];
+        add_gable(m, budget, bounds, &front, 0.84, 0.88, wall);
+        // Jagged stepped back wall with an off-centre breach instead of a centred doorway.
+        let back = [
+            [0.10, base],
+            [0.44, base],
+            [0.44, 0.40],
+            [0.60, 0.40],
+            [0.60, base],
+            [0.82, base],
+            [0.82, 0.34],
+            [0.66, 0.38],
+            [0.58, 0.49],
+            [0.40, 0.54],
+            [0.26, 0.61],
+            [0.10, 0.64],
+        ];
+        add_gable(m, budget, bounds, &back, 0.12, 0.16, wall);
+        // Stub corner chimney rising outside the -x, -z corner.
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.06, base, 0.04],
+            [0.22, 0.78, 0.12],
+            RUIN_DARK,
+        );
+        // Interior low partition wall stub dividing the floor.
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.14, base + 0.02, 0.46],
+            [0.50, 0.28, 0.50],
+            wall,
+        );
+        // Rubble scatter spilled across the collapsed +x corner.
+        for (lo, hi) in [
+            ([0.82, base, 0.20], [0.95, base + 0.06, 0.34]),
+            ([0.83, base, 0.42], [0.96, base + 0.05, 0.55]),
+            ([0.82, base, 0.62], [0.97, base + 0.08, 0.76]),
+            ([0.84, base, 0.78], [0.96, base + 0.05, 0.92]),
+            ([0.66, base + 0.02, 0.66], [0.78, base + 0.09, 0.79]),
+            ([0.85, base + 0.06, 0.66], [0.93, base + 0.13, 0.74]),
+        ] {
+            add_box(m, budget, bounds, lo, hi, wall);
+        }
+        // Climbing ivy patches on the tall -x outer wall clear of both slot windows.
+        for (lo, hi) in [
+            ([0.08, 0.14, 0.14], [0.10, 0.46, 0.26]),
+            ([0.08, 0.18, 0.42], [0.10, 0.56, 0.54]),
+            ([0.08, 0.26, 0.70], [0.10, 0.60, 0.84]),
+        ] {
+            add_box(m, budget, bounds, lo, hi, IVY);
+        }
+        return;
+    }
+    let base = 0.0;
     // The floor lies inside the walls, so no face of it lies in one of theirs.
     add_box(
         m,
@@ -558,28 +723,6 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
         [0.20, 0.72],
     ];
     add_gable(m, budget, bounds, &back, 0.12, 0.16, wall);
-    if lawn {
-        // Fallen blocks outside the `+x` long wall near the front corner, clear of the
-        // window (z 0.37..0.63) and of both doorways.
-        for (lo, hi) in [
-            ([0.82, base, 0.69], [0.94, base + 0.05, 0.80]),
-            ([0.83, base, 0.82], [0.97, base + 0.04, 0.93]),
-            ([0.81, base + 0.04, 0.76], [0.90, base + 0.10, 0.87]),
-            ([0.90, base, 0.88], [0.98, base + 0.07, 0.97]),
-            ([0.86, base + 0.05, 0.70], [0.93, base + 0.11, 0.79]),
-        ] {
-            add_box(m, budget, bounds, lo, hi, wall);
-        }
-        // Ivy on the outer face of the `-x` wall's back pier (z 0.12..0.37), clear of
-        // the window (z 0.37..0.63): three thin overlapping patches of different heights.
-        for (lo, hi) in [
-            ([0.18, 0.18, 0.15], [0.20, 0.38, 0.22]),
-            ([0.18, 0.24, 0.18], [0.20, 0.52, 0.28]),
-            ([0.18, 0.30, 0.24], [0.20, 0.58, 0.33]),
-        ] {
-            add_box(m, budget, bounds, lo, hi, IVY);
-        }
-    }
 }
 
 /// An L of rust-brown wall stepping down from the `+x -z` corner, with fallen blocks.
@@ -642,12 +785,12 @@ fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 /// The ruin wall's floor slabs, a dark flagstone no swatch role names.
 const FLAGSTONE: Colour = Colour::hex(0x6a_62_62);
 
-/// The portal house's stone, on the warm grey anchor, since both ruin greys snap blue-grey.
-const PORTAL_STONE: Colour = Colour::rgb(138, 118, 108);
-/// The portal house's dressed stone, warm because `swatch::WALL` draws pale blue when lit.
-const PORTAL_TRIM: Colour = Colour::rgb(188, 160, 146);
-/// The portal house's cap, shoulder copings and plinth: a dark stone no swatch role names.
-const PORTAL_CAP: Colour = Colour::rgb(112, 90, 80);
+/// The portal house's stone, shifted to a cool slate-grey distinct from the game's warm stone.
+const PORTAL_STONE: Colour = Colour::rgb(112, 118, 130);
+/// The portal house's dressed stone trim, pale warm limestone for crisp arch and pilaster contrast.
+const PORTAL_TRIM: Colour = Colour::rgb(190, 186, 178);
+/// The portal house's pitched cap, shoulder copings and plinth: dark slate grey.
+const PORTAL_CAP: Colour = Colour::rgb(72, 76, 86);
 /// The mouth's lining from its front to its back, darkening inward; a ramp no swatch role names.
 const LINING: [Colour; 3] = [Colour::hex(0x5a_5a_5a), Colour::hex(0x3a_3a_3a), HOLE];
 /// The mouth's back wall, darker than `swatch::BLACK` so that the lining reads against it.
@@ -668,9 +811,9 @@ fn mouth_outline(half: f32, spring: f32, rise: f32, grow: f32) -> Vec<[f32; 2]> 
     out
 }
 
-/// Builds a stone portal house: a tapered foot and, on its rear half, a block with a deep dark
-/// round-headed mouth, its back wall up to `back_top` of the box's height. Whether `budget` paid
-/// for the cap.
+/// Builds a battered stone portal house: a tapered foot, projecting corner pilasters flanking a
+/// deep dark round-headed mouth, side wing copings, and a pitched slate gable cap reaching the top
+/// of the box (with the back wall rising to `back_top` when the budget cannot afford the cap).
 fn portal_house(b: Box3, back_top: f32, budget: &mut Budget, m: &mut Model) -> bool {
     let [w, h, _] = b.size();
     let z_at = |f: f32| b.point_at([0.0, 0.0, f])[2];
@@ -689,7 +832,7 @@ fn portal_house(b: Box3, back_top: f32, budget: &mut Budget, m: &mut Model) -> b
     let (half, spring, rise) = (0.254 * w, 0.24 * h, 0.12 * h);
     if let Ok(block) = Solid::arch_opening(
         0.86 * w,
-        0.475 * h,
+        0.415 * h,
         2.0 * half,
         spring + rise,
         spring,
@@ -704,7 +847,15 @@ fn portal_house(b: Box3, back_top: f32, budget: &mut Budget, m: &mut Model) -> b
         budget,
         b,
         [0.07, 0.485, 0.04],
-        [0.93, back_top, 0.08],
+        [
+            0.93,
+            if back_top >= 1.0 {
+                1.0
+            } else {
+                back_top.min(0.905)
+            },
+            0.08,
+        ],
         PORTAL_STONE,
     );
     // The lining and back wall, painted a little inside the opening, one child so that the mouth
@@ -750,6 +901,20 @@ fn portal_house(b: Box3, back_top: f32, budget: &mut Budget, m: &mut Model) -> b
             add_solid(m, budget, wedge, PORTAL_STONE);
         }
     }
+    // Pitched slate gable cap peaking at y = 1.0 (8 tris), bought before the trim frame so that
+    // the coarsest far row (0x0643, budget 200) keeps its pitched silhouette too.
+    let capped = {
+        let p = |y: f32, z: f32| {
+            let q = b.point_at([0.0, y, z]);
+            [q[1], q[2]]
+        };
+        let x0 = b.point_at([0.02, 0.0, 0.0])[0];
+        let x1 = b.point_at([0.98, 0.0, 0.0])[0];
+        Profile::poly(&[p(0.895, 0.01), p(1.0, 0.33), p(0.895, 0.65)])
+            .ok()
+            .and_then(|prof| Solid::extrude(&prof, Axis::X, x0..x1, Caps::Both).ok())
+            .is_some_and(|gable| m.try_add_solid(budget, gable, PORTAL_CAP, Look::Flat))
+    };
     let mut frame = mouth_outline(half, spring, rise, 0.035 * w);
     frame.extend(
         mouth_outline(half, spring, rise, -0.006 * w)
@@ -762,22 +927,34 @@ fn portal_house(b: Box3, back_top: f32, budget: &mut Budget, m: &mut Model) -> b
     {
         add_solid(m, budget, solid, PORTAL_TRIM);
     }
+    // Projecting rectangular corner pilasters flanking the portal block (stopping before z = 0.67
+    // so the shoulder wing slopes remain clear). Caps sit below the gable soffit and proud of z.
+    for [x0, x1] in [[0.01, 0.14], [0.86, 0.99]] {
+        add_box(
+            m,
+            budget,
+            b,
+            [x0, 0.49, 0.05],
+            [x1, 0.865, 0.58],
+            PORTAL_STONE,
+        );
+        add_box(
+            m,
+            budget,
+            b,
+            [x0 - 0.01, 0.865, 0.02],
+            [x1 + 0.01, 0.892, 0.62],
+            PORTAL_TRIM,
+        );
+    }
     add_box(
         m,
         budget,
         b,
-        [0.025, 0.462, 0.0],
-        [0.975, 0.496, 0.97],
+        [0.02, 0.462, 0.0],
+        [0.98, 0.496, 0.97],
         PORTAL_TRIM,
     );
-    let capped = Box3::from_min_max(
-        b.point_at([0.03, 0.945, 0.01]),
-        b.point_at([0.97, 1.0, 0.62]),
-    )
-    .is_ok_and(|cap| {
-        let solid = taper_box([0.05, 0.05, 0.06, 0.06], true).fit_box(cap);
-        m.try_add_solid(budget, solid, PORTAL_CAP, Look::Flat)
-    });
     for x in [[0.06f32, 0.22], [0.78, 0.94]] {
         let xs = x.map(|f| b.point_at([f, 0.0, 0.0])[0]);
         let ys = [0.835f32, 0.515].map(|f| b.point_at([0.0, f, 0.0])[1]);
@@ -2365,8 +2542,9 @@ mod tests {
 
     #[test]
     fn the_shell_is_open_at_its_windows_and_doors() {
-        // Z-long and x-long (turned) boxes, with and without a lawn; no beams, which may
-        // cross a ray.
+        // Z-long and x-long (turned) boxes, with and without a lawn (the lawn shell's openings
+        // are checked on the z-long box, the shape of both its rows); no beams, which may cross
+        // a ray.
         for size in [[6.0, 4.0, 10.0], [10.0, 4.0, 6.0]] {
             let z_long = size[2] > size[0];
             for features in [Vec::new(), vec![Feature::Lawn]] {
@@ -2378,6 +2556,35 @@ mod tests {
                         .any(|(t, _)| ray_triangle(origin, dir, *t).is_some())
                 };
                 let centre = bounds.point_at([0.5, 1.0 / 3.0, 0.5]);
+                if features.contains(&Feature::Lawn) {
+                    if z_long {
+                        assert!(
+                            !hits(centre, [1.0, 0.0, 0.0]),
+                            "{size:?}: +x collapsed side is open"
+                        );
+                        assert!(
+                            !hits(bounds.point_at([0.5, 1.0 / 3.0, 0.34]), [-1.0, 0.0, 0.0]),
+                            "{size:?}: first slot window"
+                        );
+                        assert!(
+                            !hits(bounds.point_at([0.5, 1.0 / 3.0, 0.62]), [-1.0, 0.0, 0.0]),
+                            "{size:?}: second slot window"
+                        );
+                        assert!(
+                            !hits(bounds.point_at([0.35, 1.0 / 3.0, 0.5]), [0.0, 0.0, 1.0]),
+                            "{size:?}: off-centre front door"
+                        );
+                        assert!(
+                            !hits(bounds.point_at([0.52, 1.0 / 3.0, 0.5]), [0.0, 0.0, -1.0]),
+                            "{size:?}: back breach"
+                        );
+                        assert!(
+                            hits(bounds.point_at([0.5, 1.0 / 3.0, 0.48]), [-1.0, 0.0, 0.0]),
+                            "{size:?}: pier between slots"
+                        );
+                    }
+                    continue;
+                }
                 for dir in [
                     [1.0, 0.0, 0.0],
                     [-1.0, 0.0, 0.0],
@@ -2421,6 +2628,15 @@ mod tests {
                     seed: 0,
                     budget,
                 },
+            );
+            // Every budget, the coarsest far row's included, buys the pitched cap.
+            assert!(
+                mesh.triangles
+                    .iter()
+                    .zip(&mesh.corner_colours)
+                    .filter(|(_, c)| c.contains(&PORTAL_CAP.0))
+                    .any(|((t, _), _)| t.iter().any(|p| (p[1] - size[1]).abs() < 1e-3)),
+                "budget {budget}: no pitched cap at the top"
             );
             // The nearest triangle along `dir`: its distance, colour and facet.
             let hit = |origin: [f32; 3], dir: [f32; 3]| {
