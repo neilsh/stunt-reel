@@ -17,7 +17,7 @@ Verdicts on `print_raised_faces`' candidates, 29 rows before the change and 28 a
 | locomotive (wedge cab) | red side and nose stripes, windscreens, side windows, louvres; on the streamlined cab also the blue panels, stripe and portholes | painted |
 | locomotive (wedge cab) | lamps, roof grille, fans, pilot, tank | raised: real parts |
 | steam_locomotive | cab window frames and panes | painted |
-| steam_locomotive | boiler bands, number disc, cab roof line and tender line (both pass their wall's edge), pilot slats, chimney rim, domes, side rods, lamp | raised |
+| steam_locomotive | boiler bands, number disc, cab roof line and tender line (both pass their wall's edge), pilot slats, chimney rim, domes, side rods, lamp | raised: real parts |
 | streetcar | skirt and waist bands, windows | painted |
 | streetcar | head lamp, roof, pole and its base | raised: real parts |
 | flat_car | plank lines, on a deck taken up to the top of the box | painted |

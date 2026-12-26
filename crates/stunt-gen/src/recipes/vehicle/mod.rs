@@ -1243,7 +1243,7 @@ mod tests {
         }
     }
 
-    /// Every row case of a kind with wheels.
+    /// Every vehicle row case.
     fn row_cases() -> Vec<RecipeCase<'static, Params>> {
         vec![
             recipe_case(
@@ -2831,20 +2831,19 @@ mod tests {
         check(
             "row-0x4167",
             &|[w, h, l]| {
-                // The screens on the slope, and the front stripe bent over the shoulder.
+                // The screens on the slope, the cab panel and both steps of the side stripe.
                 let screen = 0.26 * w * (0.08 * l).hypot(0.144 * h);
-                let shoulder = (0.06 * h).hypot(0.6 * 0.0912 * w);
                 vec![
                     (
                         Paint::Blue.colour(),
                         2.0 * (0.14 * l * 0.1 * h
                             + 0.66 * l * 0.1 * h
                             + screen
-                            + 0.24 * l * (0.04 * h + shoulder)),
+                            + 0.20 * l * 0.08 * h),
                     ),
                     // Ten ten-sided portholes, laid as octagons.
                     (swatch::GLASS, 10.0 * 3.313 * (0.07 * h).powi(2)),
-                    (swatch::RED, 0.6 * w * 0.03 * h),
+                    (swatch::RED, 0.6 * w * 0.06 * h),
                 ]
             },
             [0.8, 0.94, 0.98],

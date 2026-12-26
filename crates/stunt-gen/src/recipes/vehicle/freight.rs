@@ -84,8 +84,8 @@ pub(super) fn steam_locomotive(cx: &Cx) -> Vec<Model> {
         paint,
     );
     let r = 0.01 * width;
-    // Each side pane lies just proud of the leaning upper side, in a slightly larger red frame
-    // that sits between the pane and the cab side so a red border shows round the glass.
+    // Each side pane is painted on the leaning upper side, over a slightly larger red frame, so
+    // that a red border shows round the glass.
     for side in [-1.0f32, 1.0] {
         let lean = |rise: f32, z: f32, proud: f32| {
             let half = 0.40 * (1.0 - 0.10 * rise);
@@ -616,8 +616,8 @@ pub(super) fn flat_car(cx: &Cx) -> Vec<Model> {
             cx,
             On::Top(deck_top),
             0.02,
-            &rect([x - 0.006, x + 0.006], [0.04, 0.96]),
-            cx.trim.darker(0.3),
+            &rect([x - 0.011, x + 0.011], [0.04, 0.96]),
+            cx.trim.darker(0.45),
         );
     }
     pieces.push(deck);
