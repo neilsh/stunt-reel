@@ -6,7 +6,7 @@
 
 use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
-use crate::parts::bands::{Patch, paint};
+use crate::parts::bands::Patch;
 use crate::parts::symbol::{Symbol, symbols};
 use crate::solid::{Solid, facing, strip};
 use stunt_core::contracts::GroundKind;
@@ -922,16 +922,19 @@ fn roadhouse_hall(out: &mut Model, p: &Placed, fine: bool) {
         [0.46, 0.82],
         swatch::DARK_BLUE,
     );
-    if let Some(face) = wall_face(p, [0.0, 0.06], [0.015, 0.025], [0.47, 0.81], Face::Front) {
+    if let Some(face) = wall_face(p, [0.0, 0.06], [0.02, 0.12], [0.46, 0.82], Face::Front) {
         let size = face.size();
-        let star = symbols(
+        for patch in symbols(
             Symbol::Star,
             1,
             swatch::YELLOW,
             [0.08, 0.25, 0.92, 0.75],
             size,
-        );
-        out.push(paint(&face, swatch::DARK_BLUE, &star));
+        ) {
+            if let Some(ink) = patch.ink {
+                face_rect(out, &face, patch.rect, ink);
+            }
+        }
     }
 
     // Tapered exterior brick chimney rising up the opposite (+u / High) side wall to the box top.

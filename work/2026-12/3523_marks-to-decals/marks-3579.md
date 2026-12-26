@@ -5,8 +5,9 @@ title: "Marks: the last check"
 # Marks: the last check (#3579)
 
 `print_raised_faces` was run on every row on `main` at de7f12d: 2,086 lines.
+It was run again at 1a3c021, which had redrawn some rows, and the lines that changed were read the same way.
 Every raised face was drawn highlighted on one to three rows of each recipe and kind that the tool lists, and compared with the batch records.
-Two marks had been missed, both in `building`.
+Four marks were still raised.
 The overlap list, `data/open/rules/coplanar-overlaps.toml`, is empty.
 
 ## Missed marks, now flat
@@ -15,6 +16,8 @@ The overlap list, `data/open/rules/coplanar-overlaps.toml`, is empty.
 |---|---|---|
 | building `farm_complex` | centre dashes of the road, 15 mm over it | painted |
 | building `portable_toilet` | door, handle and two louvres, about 6 mm and more off the cabin | painted |
+| building `roadhouse` | star on the blade sign, 34 mm | painted |
+| pole `smokestack`, octagonal | cleanout panels on the pedestal, 80 mm | painted |
 
 ## Candidates and recipes with no line in a batch record
 
@@ -31,6 +34,9 @@ The overlap list, `data/open/rules/coplanar-overlaps.toml`, is empty.
 | building `phone_booth`, `portable_toilet` | roof caps and vent collar | raised: structure |
 | building `plain_block` | hoop round the barrel | raised: a hoop |
 | building `spired_hall` | ledge under the spires | raised: a ledge |
+| building `roadhouse` | parapet ledges | raised: ledges |
+| gravestone `cross`, `slant` | carved pieces on the stone | raised: carving |
+| pole `race_pylon` | collar under the globe | raised: a collar |
 | bridge `pier_wall` | the deck's end, 1 mm over the pier cap | raised: the deck slab rests on the pier |
 | pole `utility_pole` | box on the pole | raised: a fitting |
 | vehicle `tow_truck`, `pickup` | flat deck | raised: the deck itself |

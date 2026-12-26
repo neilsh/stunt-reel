@@ -2,7 +2,7 @@
 title: "Most stunt-gen recipes still build their marks as raised slabs"
 started: 2026-12-25
 issue: 3523
-outcome: "Every raised face the tool lists was read; the two marks still raised, on the farm road and the portable toilet door, are flat (#3579). The overlap list is empty."
+outcome: "Every raised face the tool lists was read; the four marks still raised, on the farm road, the portable toilet door, the roadhouse sign and a smokestack pedestal, are flat (#3579). The overlap list is empty."
 ---
 
 # Most stunt-gen recipes still build their marks as raised slabs
