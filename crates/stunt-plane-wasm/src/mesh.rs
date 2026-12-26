@@ -225,7 +225,9 @@ fn face_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
 
 #[cfg(test)]
 mod tests {
-    use super::decal_layers;
+    use stunt_core::world::OpenModelMesh;
+
+    use super::{decal_layers, upload};
 
     #[test]
     fn paint_of_another_colour_takes_the_next_layer() {
@@ -236,5 +238,20 @@ mod tests {
             [0, 0, 1, 1, 2]
         );
         assert!(decal_layers(&[]).is_empty());
+    }
+
+    #[test]
+    fn paint_laid_later_is_lifted_over_the_paint_under_it() {
+        let face = [[0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]];
+        let mesh = OpenModelMesh {
+            triangles: vec![(face, 0); 3],
+            corner_colours: vec![[[0; 3]; 3], [[0, 0, 200]; 3], [[255; 3]; 3]],
+            corner_normals: vec![[[0.0, 1.0, 0.0]; 3]; 3],
+            decals: 2,
+            ..OpenModelMesh::default()
+        };
+        let built = upload(&mesh, [0.0; 3], 0.01, true);
+        let heights: Vec<f32> = built.positions.iter().skip(1).step_by(9).copied().collect();
+        assert_eq!(heights, [0.0, 0.01, 0.02]);
     }
 }
