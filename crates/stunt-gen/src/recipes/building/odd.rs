@@ -1,4 +1,4 @@
-//! Odd small buildings and lots (#3458, batch C): a framed-glass phone
+//! Odd small buildings and lots (#3458, batch C): a red framed-glass phone
 //! booth, a blue portable toilet, a parking-gate booth with a barrier arm, a
 //! drive-in cinema lot and a hall beside a walled water basin. Each is our
 //! own massing in shares of its box (`u` along the front, `v` back from it,
@@ -20,7 +20,8 @@ use super::{BuildingParams, Frame, Mass, Trim};
 /// One piece of the batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Piece {
-    /// Framed glass on all sides under a coloured header band and a stepped cap.
+    /// Red framed glass on all sides, on a plinth under a handset header
+    /// band and a stepped domed cap.
     PhoneBooth,
     /// A blue tapered cabin with a door, a pale roof and a vent pipe.
     PortableToilet,
@@ -46,12 +47,7 @@ fn whole(f: Frame, piece: Piece, wall: Colour, roof: Colour) -> BuildingParams {
 
 /// A phone booth: one mass filling its box.
 pub(super) fn phone_booth(f: Frame) -> BuildingParams {
-    whole(
-        f,
-        Piece::PhoneBooth,
-        swatch::NAVY_GREY.darker(0.25),
-        swatch::NAVY_GREY.darker(0.45),
-    )
+    whole(f, Piece::PhoneBooth, swatch::RED, swatch::DARK_RED)
 }
 
 /// A portable toilet: one mass filling its box.
@@ -117,57 +113,93 @@ fn disc(s: f32, t: f32, rs: f32, rt: f32) -> [[f32; 2]; 8] {
     ]
 }
 
-/// The phone booth: dark framed glass walls to the header band, a door in
-/// the front face, a blue header on all sides (a white disc pictogram on
-/// the front in the fine form), and a stepped cap reaching the box's top.
+/// The phone booth: a red booth on a plinth filling its box, its
+/// walls a narrow grid of four rows of panes (two columns, three on the
+/// fine form's sides away from the door) over a dark kick plate, a door
+/// handle by the front's centre stile in the fine form, a darker red
+/// header band carrying a white handset pictogram front and back, and a
+/// shallow stepped cap — an overhanging eave, then two shrinking tiers —
+/// reaching the box's top.
 fn phone(out: &mut Model, p: &Placed, fine: bool) {
     let frame = p.wall;
-    let shell = [[0.0, 1.0], [0.0, 1.0], [0.0, 0.80]];
+    // The plinth: one full-width dark step under the inset walls.
+    solid_block(
+        out,
+        p,
+        [0.0, 1.0],
+        [0.0, 1.0],
+        [0.0, 0.08],
+        swatch::NAVY_GREY.darker(0.30),
+    );
+    // The glazed walls, inset from the plinth's edge.
+    let shell = [[0.06, 0.94], [0.06, 0.94], [0.08, 0.76]];
+    let rows: [[f32; 2]; 4] = [
+        [0.14, 0.306],
+        [0.351, 0.517],
+        [0.562, 0.728],
+        [0.773, 0.939],
+    ];
     for side in [Face::Front, Face::Back, Face::Low, Face::High] {
-        let mut patches = vec![
-            Patch::new([0.0, 0.0, 1.0, 0.10], frame.darker(0.25)),
-            window([0.13, 0.16, 0.87, 0.84]),
-        ];
-        if fine {
-            // Mullions: one horizontal rail and, on the front door face, a
-            // centre stile.
-            patches.push(Patch::new([0.13, 0.47, 0.87, 0.53], frame.darker(0.1)));
-            if matches!(side, Face::Front) {
-                patches.push(Patch::new([0.47, 0.16, 0.53, 0.84], frame.darker(0.1)));
+        // Three columns on the fine form's plain faces; the front door and
+        // the coarse form keep two. The gaps between panes are the red frame.
+        let cols: &[[f32; 2]] = if fine && !matches!(side, Face::Front) {
+            &[[0.18, 0.367], [0.407, 0.593], [0.633, 0.82]]
+        } else {
+            &[[0.18, 0.48], [0.52, 0.82]]
+        };
+        let mut patches = vec![Patch::new([0.0, 0.0, 1.0, 0.10], frame.darker(0.25))];
+        for t in rows {
+            for c in cols {
+                patches.push(window([c[0], t[0], c[1], t[1]]));
             }
         }
         painted(out, p, shell, side, frame, &patches);
     }
     if fine {
-        // The door's handle, a decal beside the centre stile.
+        // The door's handle, a decal beside the front's centre stile.
         if let Some(face) = wall_face(p, shell[0], shell[1], shell[2], Face::Front) {
-            face_rect(out, &face, [0.555, 0.42, 0.585, 0.52], swatch::CHROME);
+            face_rect(out, &face, [0.505, 0.42, 0.535, 0.52], swatch::CHROME);
         }
     }
-    // The coloured header band round all sides.
-    let band = [[0.0, 1.0], [0.0, 1.0], [0.80, 0.90]];
-    let header = swatch::BLUE.darker(0.35);
+    // The darker red header band round all sides, inset like the walls.
+    let band = [[0.06, 0.94], [0.06, 0.94], [0.76, 0.88]];
+    let header = frame.darker(0.18);
     for side in [Face::Front, Face::Back, Face::Low, Face::High] {
         painted(out, p, band, side, header, &[]);
     }
-    if fine && let Some(face) = wall_face(p, band[0], band[1], band[2], Face::Front) {
-        out.try_decal(
-            &mut Budget(u32::MAX),
-            &face,
-            0.01,
-            &disc(0.5, 0.5, 0.07, 0.34),
-            swatch::WHITE,
-        );
+    // A white handset pictogram centred on the header, front and back: a
+    // top bar, two drops and two wider feet, rects that touch, never overlap.
+    for side in [Face::Front, Face::Back] {
+        if let Some(face) = wall_face(p, band[0], band[1], band[2], side) {
+            for rect in [
+                [0.37, 0.64, 0.63, 0.83],
+                [0.37, 0.40, 0.45, 0.64],
+                [0.55, 0.40, 0.63, 0.64],
+                [0.32, 0.18, 0.46, 0.40],
+                [0.54, 0.18, 0.68, 0.40],
+            ] {
+                face_rect(out, &face, rect, swatch::WHITE);
+            }
+        }
     }
-    // The stepped cap: a full slab, then a smaller one to the box's top.
-    solid_block(out, p, [0.0, 1.0], [0.0, 1.0], [0.90, 0.96], p.roof);
+    // The shallow stepped cap: a full-width eave slab overhanging the
+    // walls, then two shrinking tiers to the box's top.
+    solid_block(out, p, [0.0, 1.0], [0.0, 1.0], [0.88, 0.92], p.roof);
     solid_block(
         out,
         p,
-        [0.20, 0.80],
-        [0.20, 0.80],
+        [0.10, 0.90],
+        [0.10, 0.90],
+        [0.92, 0.96],
+        p.roof.darker(0.10),
+    );
+    solid_block(
+        out,
+        p,
+        [0.24, 0.76],
+        [0.24, 0.76],
         [0.96, 1.0],
-        p.roof.darker(0.12),
+        p.roof.darker(0.20),
     );
 }
 
@@ -643,8 +675,8 @@ mod tests {
                 r#"{ kind = "phone_booth", front = "n" }"#,
                 [0.4, 0.8, 0.4],
                 (34, 0),
-                swatch::NAVY_GREY.darker(0.25),
-                swatch::NAVY_GREY.darker(0.45),
+                swatch::RED,
+                swatch::DARK_RED,
             ),
             (
                 Piece::PortableToilet,
