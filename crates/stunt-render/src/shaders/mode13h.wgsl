@@ -1859,8 +1859,8 @@ fn fs_sky_plane(in: SkyVertexOutput) -> PlaneOutput {
 // scored or stored (docs/SPEC.md [I3]). It reuses `vertex_output`, so the culling is the parity
 // look's, but its vertices stay where they project (`unsnapped`), not on Mode 13h pixels; lines,
 // outlines, `is_back_facing`'s threshold and a block's square keep Mode 13h sizes as a style, but
-// an OP_DOT is a glowing disc (`lamp_clip`). The plane output keeps `fragment_index`'s
-// whole index.
+// an OP_DOT is a glowing disc (`lamp_clip`). The plane output holds a whole index, `modern_shade`
+// rounded.
 // Its sky (`fs_sky_modern`) is a smooth gradient reusing `vs_sky`. Both end in `modern_finish`, the
 // optional colour grade and vignette (the grade and vignette fields); the letterbox bars have their own
 // pipeline and take neither.
