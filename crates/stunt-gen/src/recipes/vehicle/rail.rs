@@ -254,7 +254,7 @@ pub(super) fn caboose(cx: &Cx) -> Vec<Model> {
         ),
     ];
     pieces.extend(bogies(cx));
-    // Green window frames with a pane proud of each, under a small awning.
+    // Green window frames with a pane painted on each, under a small awning.
     for z in [0.20, 0.34, 0.66, 0.80] {
         for (frame, pane, awning) in [
             ([0.128, 0.14], [0.122, 0.128], [0.09, 0.14]),
@@ -679,7 +679,7 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
             cx,
             [0.12, 0.88],
             [0.03, 0.90],
-            [0.27, 0.30],
+            [0.255, 0.315],
             swatch::RED,
         );
     }
@@ -688,7 +688,7 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
         cx,
         On::Front(0.985),
         0.002,
-        &rect([0.20, 0.80], [0.27, 0.30]),
+        &rect([0.20, 0.80], [0.255, 0.315]),
         swatch::RED,
     );
     // Two windscreens lying on the cab slope: glass, or trim on the streamlined cab.
@@ -712,15 +712,9 @@ fn wedge_cab_diesel(cx: &Cx) -> Vec<Model> {
     if streamlined {
         painted_sides(&mut upper, cx, sides, [0.68, 0.82], [0.64, 0.74], cx.trim);
         painted_sides(&mut lower, cx, sides, [0.04, 0.70], [0.32, 0.42], cx.trim);
+        // The stripe narrows toward the nose, and stays on the upright wall.
+        painted_sides(&mut lower, cx, sides, [0.70, 0.90], [0.34, 0.42], cx.trim);
         for on in [On::Left(0.12), On::Right(0.88)] {
-            painted(
-                &mut lower,
-                cx,
-                on,
-                0.09,
-                &rect([0.70, 0.94], [0.38, 0.48]),
-                cx.trim,
-            );
             for z in [0.10, 0.21, 0.32, 0.43, 0.54] {
                 let half = [0.07 * cx.b.height() / cx.b.length(), 0.07];
                 painted(
