@@ -92,7 +92,7 @@ FreeFlight's copy adds five more, anchors 19, 22, 51, 68 and 71 (`[BK-MAP-08]`).
 
 1. **Who wrote `-32768` into the five anchors of FreeFlight's copy** (`[BK-MAP-08]`).
    `SD.EXE`'s height prompt, `Anchor point height (ft) :` (load image `0xBA8D`), is one candidate.
-2. **Why the INTRO and LAND captures side with `SIDATA` where the two renders differ** (section 3.2): of those pixels the capture equals the `SIDATA` render on `1,359` and `1,797`, the `--player` render on `740` and `696` (#3656).
+2. **Why the INTRO, LAND and BOMB captures side with `SIDATA` where the two renders differ** (section 3.2): of those pixels the capture equals the `SIDATA` render on `1,359`, `1,797` and `142`, the `--player` render on `740`, `696` and `38`, and neither on `4,032`, `588` and `1,426` (#3656).
 
 ---
 

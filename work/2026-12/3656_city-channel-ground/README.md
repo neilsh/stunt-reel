@@ -13,4 +13,4 @@ No open-model recipe is at fault: `island_mosaic.py`'s `game` panel used `FreeFl
 The pinned `LOCATION.FLM` capture shows that ground ([journal](journal.md#2026-12-26-the-pinned-captures-show-patch-131)).
 
 `python/scripts/island_mosaic.py` now defaults to `--player <data root>/playone-dist/PLAYONE.EXE` (matching `open_compare.py` and `open_model_stills.py`), with `--sidata` kept as an explicit override.
-Left open: the parity pipeline still reads FreeFlight's `SIDATA`; with `--player` every reference film stays inside the noise floor, and the INTRO and LAND per-pixel difference is untraced (`research/formats/auxiliary/anchorpt.md` § 4.2).
+Left open: the parity pipeline still reads FreeFlight's `SIDATA`; with `--player` every reference film stays inside the noise floor, and the INTRO, LAND and BOMB per-pixel difference is untraced (`research/formats/auxiliary/anchorpt.md` § 4.2).
