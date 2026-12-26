@@ -2720,6 +2720,7 @@ mod tests {
             },
         );
         // Nothing is dropped at a row's budget: its model there is the full one.
+        #[expect(clippy::type_complexity, reason = "a test table")]
         let rows: [(&str, &str, [f32; 3], (u32, u32), u32); 4] = [
             ("0x0670", CHURCH, [16.0, 8.0, 16.0], (72, 2), 97),
             ("0x0671", CHURCH, [16.0, 8.0, 16.0], (24, 1), 97),

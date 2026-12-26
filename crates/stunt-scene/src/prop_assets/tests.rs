@@ -370,6 +370,54 @@ fn a_letter_prop_takes_its_glyph_and_keeps_the_floor_without_one() {
 pub(super) const MAX_STRETCH: f32 = 1.5;
 
 /// A car prop with `mesh`, id `id`.
+/// A small closed box mesh, distinct from the `wireframe` floor mesh.
+pub(super) fn box_mesh() -> OpenModelMesh {
+    let faces: [[[f32; 3]; 4]; 6] = [
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 1.0, 1.0],
+            [0.0, 1.0, 0.0],
+        ],
+        [
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [1.0, 1.0, 1.0],
+            [1.0, 0.0, 1.0],
+        ],
+        [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 0.0, 1.0],
+            [0.0, 0.0, 1.0],
+        ],
+        [
+            [0.0, 1.0, 0.0],
+            [0.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [1.0, 1.0, 0.0],
+        ],
+        [
+            [0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [1.0, 0.0, 0.0],
+        ],
+        [
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [0.0, 1.0, 1.0],
+        ],
+    ];
+    let mut mesh = OpenModelMesh::default();
+    for [a, b, c, d] in faces {
+        mesh.triangles.push(([a, b, c], 0));
+        mesh.triangles.push(([a, c, d], 0));
+    }
+    mesh
+}
+
 pub(super) fn car(id: u16, mesh: Option<OpenModelMesh>) -> PropOpenModel {
     PropOpenModel {
         id,
@@ -402,7 +450,7 @@ fn the_first_pack_covering_a_prop_draws_its_model() {
             "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
         ],
     );
-    let generated = generator_mesh("building:flat:grey");
+    let generated = Some(box_mesh());
     let props = || vec![car(0x0102, generated.clone())];
     let after = applied(&source, "generated,kenney", props()).expect("applies");
     assert_eq!(after[0].mesh, generated, "the generator draws first");
@@ -453,7 +501,7 @@ fn a_split_row_reads_the_generator_mesh_in_any_order() {
             "kenney/City Kit - Industrial/Models/GLB format/Textures/colormap.png",
         ],
     );
-    let generator = generator_mesh("building:flat:grey");
+    let generator = Some(box_mesh());
     let mut prop = car(0x0102, generator.clone());
     prop.max = [20.0, 6.0, 20.0];
     for order in ["kenney", "kenney,generated"] {
@@ -491,7 +539,7 @@ fn a_prop_no_pack_covers_draws_its_box_as_a_wireframe() {
         (prop.min, prop.max, prop.solid, prop.class),
         "box, solidity and class stay"
     );
-    let mut generated = car(0x0103, generator_mesh("building:flat:grey"));
+    let mut generated = car(0x0103, Some(box_mesh()));
     generated.plane = Some(stunt_core::world::PlaneKind::Jet.spec());
     let left_out = applied(&source, "generated", vec![generated.clone()]).expect("applies");
     assert_eq!(left_out[0].mesh, generated.mesh, "generated draws it");

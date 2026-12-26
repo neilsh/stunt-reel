@@ -48,7 +48,8 @@ pub(super) fn plain_block(f: Frame, red_brown: bool) -> BuildingParams {
         ..Mass::default()
     };
     let (wall, roof) = if red_brown {
-        (swatch::WOOD.darker(0.22), swatch::ROCK.darker(0.25))
+        let wall = swatch::WOOD.darker(0.22);
+        (wall, wall.darker(0.18))
     } else {
         (swatch::OLIVE_DRAB, swatch::SAND.darker(0.18))
     };

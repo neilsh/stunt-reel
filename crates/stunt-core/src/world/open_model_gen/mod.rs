@@ -11,15 +11,9 @@
 //! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
 //! Checklist across default, `stunt-gen`, `generated`, and affected alternate pack orders.
 
-mod billboards;
-mod buildings;
 mod flat_plan;
 mod geometry;
 mod letters;
-mod props;
-mod scenery;
-mod scenery_ground;
-mod scenery_misc;
 mod scenery_ship;
 
 use super::open_model::{OpenModelMesh, crease_normals};
@@ -31,23 +25,6 @@ pub use letters::LETTER_NAMES;
 /// Generator names [`generator_mesh`] knows, besides the `person:<pose>:<colour>` family and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "wireframe",
-    "building:flat:grey",
-    "building:flat:tan",
-    "building:flat:brick",
-    "building:gable:grey",
-    "building:gable:tan",
-    "lot:church",
-    "lot:fire_hall",
-    "building:compound:three",
-    "scenery:plant:basin",
-    "scenery:blocks:scattered",
-    "scenery:complex:2",
-    "prop:booth",
-    "prop:toilet",
-    "prop:bar:bull",
-    "prop:gate",
-    "scenery:blocks:scatter",
-    "scenery:blocks:scatter:z",
     "ship:stern:0",
     "ship:deck:narrow",
     "ship:deck:taper",
@@ -73,23 +50,7 @@ pub const GENERATORS: &[&str] = &[
     "ship:hull:boat:z",
     "ship:island:0:z",
     "ship:stern:0:z",
-    "scenery:block:brick",
-    "scenery:block:olive",
-    "prop:drive-in",
 ];
-
-/// The navy at index 208, unshaded: its ramp's brighter steps leave the island palette.
-const NAVY: Paint = Paint {
-    base: 208,
-    dim: 0,
-    bright: 0,
-};
-/// The light stripe: the grey ramp's bright end.
-const CREAM: Paint = Paint {
-    base: 32,
-    dim: 20,
-    bright: 31,
-};
 
 /// A plain building's walls: the grey ramp.
 const WALL_GREY: Paint = Paint {
@@ -105,27 +66,6 @@ const WALL_WHITE: Paint = Paint {
     bright: 15,
 };
 
-/// A house's walls: the tan ramp.
-const WALL_TAN: Paint = Paint {
-    base: 64,
-    dim: 12,
-    bright: 26,
-};
-
-/// A brick building's walls: the brick ramp.
-const WALL_BRICK: Paint = Paint {
-    base: 144,
-    dim: 0,
-    bright: 6,
-};
-
-/// A red roof: the red ramp's dark levels.
-const ROOF_RED: Paint = Paint {
-    base: 16,
-    dim: 2,
-    bright: 9,
-};
-
 /// A dark roof: the shadow ramp.
 const ROOF_DARK: Paint = Paint {
     base: 0,
@@ -133,25 +73,11 @@ const ROOF_DARK: Paint = Paint {
     bright: 11,
 };
 
-/// Bridge and sign steel: the red ramp's middle levels.
-const STEEL_RED: Paint = Paint {
-    base: 16,
-    dim: 4,
-    bright: 12,
-};
-
 /// The olive ramp's middle levels.
 const HANGAR_OLIVE: Paint = Paint {
     base: 96,
     dim: 6,
     bright: 16,
-};
-
-/// A house lot's lawn: the green ramp.
-const GRASS: Paint = Paint {
-    base: 192,
-    dim: 1,
-    bright: 7,
 };
 
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
@@ -173,21 +99,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
     }
     match name {
         "wireframe" => Some(wireframe()),
-        "building:flat:grey" => Some(flat_building(WALL_GREY)),
-        "building:flat:tan" => Some(flat_building(WALL_TAN)),
-        "building:flat:brick" => Some(flat_building(WALL_BRICK)),
-        "building:gable:grey" => Some(gable_building(WALL_GREY, ROOF_DARK)),
-        "building:gable:tan" => Some(gable_building(WALL_TAN, ROOF_RED)),
-        "lot:church" => Some(lot_church()),
-        "lot:fire_hall" => Some(lot_fire_hall()),
-        _ => scenery::mesh(name)
-            .or_else(|| scenery_ground::mesh(name))
-            .or_else(|| scenery_ship::mesh(name))
-            .or_else(|| scenery_misc::mesh(name))
-            .or_else(|| props::mesh(name))
-            .or_else(|| buildings::mesh(name))
-            .or_else(|| billboards::mesh(name))
-            .or_else(|| super::open_model_person::person_mesh(name)),
+        _ => scenery_ship::mesh(name).or_else(|| super::open_model_person::person_mesh(name)),
     }
 }
 
@@ -207,210 +119,6 @@ fn wireframe() -> OpenModelMesh {
             cuboid(&mut mesh, [a, b, 0.0], [a1, b1, 1.0], WALL_WHITE);
         }
     }
-    mesh
-}
-
-/// The flat-roofed building with `wall` paint, in a unit box.
-fn flat_building(wall: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.95, 1.0], wall);
-    cuboid(&mut mesh, [0.04, 0.95, 0.04], [0.96, 1.0, 0.96], ROOF_DARK);
-    mesh
-}
-
-/// The gable-roofed building with `wall` and `roof` paint, in a unit box.
-fn gable_building(wall: Paint, roof: Paint) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.6, 1.0], wall);
-    gable_roof(&mut mesh, [0.0, 0.6, 0.0], [1.0, 1.0, 1.0], roof);
-    mesh
-}
-
-/// Appends a closed gable roof over `min..max`, its ridge at `max`'s height and mid-depth.
-pub(super) fn gable_roof(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
-    let [x0, base, z0] = min;
-    let [x1, ridge, z1] = max;
-    let ridge_z = z0.midpoint(z1);
-    let a0 = [x0, base, z0];
-    let a1 = [x1, base, z0];
-    let b0 = [x0, base, z1];
-    let b1 = [x1, base, z1];
-    let c0 = [x0, ridge, ridge_z];
-    let c1 = [x1, ridge, ridge_z];
-    quad(mesh, [a0, c0, c1, a1], paint);
-    quad(mesh, [c0, b0, b1, c1], paint);
-    quad(mesh, [a0, a1, b1, b0], paint);
-    tri(mesh, a0, b0, c0, paint);
-    tri(mesh, a1, c1, b1, paint);
-}
-
-/// A church on its lawn lot, as the game's 0x0670 lays it out, in a unit box.
-///
-/// The nave runs along `z` with its ridge along `z`, and the tower and spire stand at its `-z`
-/// end; a pale path crosses the lawn along `z`, on the `-x` side of the nave. The x coordinates
-/// are mirrored from the game's top view, which the sheet draws mirrored in `x`.
-fn lot_church() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
-    cuboid(&mut mesh, [0.31, 0.04, 0.0], [0.38, 0.045, 1.0], WALL_GREY);
-    cuboid(
-        &mut mesh,
-        [0.38, 0.04, 0.25],
-        [0.63, 0.25, 0.63],
-        WALL_WHITE,
-    );
-    // The roof: two slopes meeting on a ridge along z, with a gable end at each z face and a
-    // closing base, as `gable_roof` draws its own.
-    let ridge = [0.505, 0.38];
-    quad(
-        &mut mesh,
-        [
-            [0.38, 0.25, 0.25],
-            [0.63, 0.25, 0.25],
-            [0.63, 0.25, 0.63],
-            [0.38, 0.25, 0.63],
-        ],
-        ROOF_RED,
-    );
-    quad(
-        &mut mesh,
-        [
-            [0.38, 0.25, 0.25],
-            [0.38, 0.25, 0.63],
-            [ridge[0], ridge[1], 0.63],
-            [ridge[0], ridge[1], 0.25],
-        ],
-        ROOF_RED,
-    );
-    quad(
-        &mut mesh,
-        [
-            [0.63, 0.25, 0.25],
-            [ridge[0], ridge[1], 0.25],
-            [ridge[0], ridge[1], 0.63],
-            [0.63, 0.25, 0.63],
-        ],
-        ROOF_RED,
-    );
-    tri(
-        &mut mesh,
-        [0.38, 0.25, 0.25],
-        [ridge[0], ridge[1], 0.25],
-        [0.63, 0.25, 0.25],
-        WALL_WHITE,
-    );
-    tri(
-        &mut mesh,
-        [0.38, 0.25, 0.63],
-        [0.63, 0.25, 0.63],
-        [ridge[0], ridge[1], 0.63],
-        WALL_WHITE,
-    );
-    // The tower, then a four-sided spire to the top of the box.
-    cuboid(
-        &mut mesh,
-        [0.44, 0.04, 0.12],
-        [0.56, 0.63, 0.25],
-        WALL_WHITE,
-    );
-    let apex = [0.5, 1.0, 0.185];
-    let [a, b, c, d] = [
-        [0.44, 0.63, 0.12],
-        [0.56, 0.63, 0.12],
-        [0.56, 0.63, 0.25],
-        [0.44, 0.63, 0.25],
-    ];
-    quad(&mut mesh, [a, b, c, d], ROOF_RED);
-    tri(&mut mesh, a, apex, b, ROOF_RED);
-    tri(&mut mesh, b, apex, c, ROOF_RED);
-    tri(&mut mesh, c, apex, d, ROOF_RED);
-    tri(&mut mesh, d, apex, a, ROOF_RED);
-    mesh
-}
-
-/// A fire hall on its lot, as the game's 0x0672 lays it out, in a unit box.
-///
-/// The hall stands on the `-x` half of the lot, across the middle along `z`: maroon sides under
-/// a flat dark roof, a white front on the lot's `-x` edge whose three maroon doors face out,
-/// and a hose tower with a white spire just behind the front. The `+x` half is paved, a pale
-/// path runs along the hall's `+z` side, and lawn fills the rest. The x coordinates are mirrored
-/// from the game's top view, which the sheet draws mirrored in `x`.
-fn lot_fire_hall() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
-    cuboid(&mut mesh, [0.5, 0.04, 0.0], [1.0, 0.045, 1.0], WALL_GREY);
-    cuboid(&mut mesh, [0.06, 0.04, 0.76], [0.5, 0.045, 0.92], WALL_GREY);
-    cuboid(&mut mesh, [0.06, 0.04, 0.25], [0.5, 0.42, 0.75], ROOF_RED);
-    cuboid(&mut mesh, [0.06, 0.42, 0.24], [0.5, 0.47, 0.76], ROOF_DARK);
-    // The white front and its three doors.
-    cuboid(
-        &mut mesh,
-        [0.005, 0.04, 0.24],
-        [0.06, 0.5, 0.76],
-        WALL_WHITE,
-    );
-    // The front's gable: a closed prism on its top.
-    tri(
-        &mut mesh,
-        [0.005, 0.5, 0.76],
-        [0.005, 0.57, 0.5],
-        [0.005, 0.5, 0.24],
-        WALL_WHITE,
-    );
-    tri(
-        &mut mesh,
-        [0.06, 0.5, 0.24],
-        [0.06, 0.57, 0.5],
-        [0.06, 0.5, 0.76],
-        WALL_WHITE,
-    );
-    quad(
-        &mut mesh,
-        [
-            [0.005, 0.57, 0.5],
-            [0.06, 0.57, 0.5],
-            [0.06, 0.5, 0.24],
-            [0.005, 0.5, 0.24],
-        ],
-        WALL_WHITE,
-    );
-    quad(
-        &mut mesh,
-        [
-            [0.005, 0.5, 0.76],
-            [0.06, 0.5, 0.76],
-            [0.06, 0.57, 0.5],
-            [0.005, 0.57, 0.5],
-        ],
-        WALL_WHITE,
-    );
-    quad(
-        &mut mesh,
-        [
-            [0.06, 0.5, 0.24],
-            [0.06, 0.5, 0.76],
-            [0.005, 0.5, 0.76],
-            [0.005, 0.5, 0.24],
-        ],
-        WALL_WHITE,
-    );
-    for (z0, z1) in [(0.27, 0.37), (0.41, 0.59), (0.63, 0.73)] {
-        cuboid(&mut mesh, [0.0, 0.04, z0], [0.005, 0.42, z1], ROOF_RED);
-    }
-    // The hose tower and its four-sided white spire to the top of the box.
-    cuboid(&mut mesh, [0.06, 0.47, 0.44], [0.18, 0.75, 0.56], ROOF_RED);
-    let apex = [0.12, 1.0, 0.5];
-    let [a, b, c, d] = [
-        [0.06, 0.75, 0.44],
-        [0.18, 0.75, 0.44],
-        [0.18, 0.75, 0.56],
-        [0.06, 0.75, 0.56],
-    ];
-    quad(&mut mesh, [a, b, c, d], WALL_WHITE);
-    tri(&mut mesh, a, apex, b, WALL_WHITE);
-    tri(&mut mesh, b, apex, c, WALL_WHITE);
-    tri(&mut mesh, c, apex, d, WALL_WHITE);
-    tri(&mut mesh, d, apex, a, WALL_WHITE);
     mesh
 }
 
@@ -493,74 +201,6 @@ mod tests {
     #[test]
     fn an_unknown_generator_has_no_mesh() {
         assert!(generator_mesh("nope").is_none());
-    }
-
-    #[test]
-    fn building_generators_fill_the_unit_box() {
-        let names = [
-            "building:flat:grey",
-            "building:flat:tan",
-            "building:flat:brick",
-            "building:gable:grey",
-            "building:gable:tan",
-            "lot:church",
-            "lot:fire_hall",
-        ];
-        for name in names {
-            let mesh = generator_mesh(name).expect("a known building has a mesh");
-            let mut min = [f32::INFINITY; 3];
-            let mut max = [f32::NEG_INFINITY; 3];
-            for (corners, _) in &mesh.triangles {
-                for corner in corners {
-                    for (axis, &value) in corner.iter().enumerate() {
-                        min[axis] = min[axis].min(value);
-                        max[axis] = max[axis].max(value);
-                    }
-                }
-            }
-            for (&lo, &hi) in min.iter().zip(&max) {
-                assert!(lo.abs() <= 1e-5, "{name}: min {lo} is zero");
-                assert!((hi - 1.0).abs() <= 1e-5, "{name}: max {hi} is one");
-            }
-        }
-    }
-
-    #[test]
-    fn the_church_lot_has_a_spire_and_a_full_lawn() {
-        let mesh = generator_mesh("lot:church").expect("the church lot has a mesh");
-        let corners = || {
-            mesh.triangles
-                .iter()
-                .flat_map(|(corners, _)| corners.iter())
-        };
-        assert!(
-            corners().any(|c| c[1] >= 0.99),
-            "the spire reaches the box top"
-        );
-        for (x, z) in [(0.0, 0.0), (0.0, 1.0), (1.0, 0.0), (1.0, 1.0)] {
-            assert!(
-                corners().any(|c| (c[0] - x).abs() < 1e-6 && (c[2] - z).abs() < 1e-6),
-                "the lawn reaches the corner ({x}, {z})"
-            );
-        }
-    }
-
-    #[test]
-    fn the_fire_hall_doors_face_the_lots_minus_x_edge_under_a_spire() {
-        let mesh = generator_mesh("lot:fire_hall").expect("the fire hall has a mesh");
-        let corners = || {
-            mesh.triangles
-                .iter()
-                .flat_map(|(corners, _)| corners.iter())
-        };
-        assert!(
-            corners().any(|c| c[1] >= 0.99 && c[0] < 0.5),
-            "the spire reaches the box top on the hall's half"
-        );
-        assert!(
-            corners().filter(|c| c[0] == 0.0 && c[1] > 0.3).count() >= 3 * 4,
-            "three doors stand on the -x edge"
-        );
     }
 
     #[test]
