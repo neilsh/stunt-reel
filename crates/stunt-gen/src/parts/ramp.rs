@@ -488,7 +488,7 @@ fn mark_strips(path: &[Station], half: f32, marks: &Marks) -> (Vec<OnSlab>, Vec<
 /// `path`'s tops are the road's top surface, so the caller adds its road's `thick`.
 /// There are two continuous edge lines `inset` in from each road edge, `width` wide, one per segment.
 /// Centre dashes are `dash` long every `dash + gap` along the whole path, and one that runs past its segment's end stops there.
-/// Each mark is a decal ([`Model::try_decal`]) of its segment's slab, costing two triangles.
+/// Each mark is a decal ([`Model::try_decal`]) of its segment's slab, costing two triangles, or more where the slab's own faces split it.
 /// The edge lines are laid all or none; dashes follow in path order while `budget` can pay.
 /// A zero-length segment is skipped.
 pub fn road_marks(
