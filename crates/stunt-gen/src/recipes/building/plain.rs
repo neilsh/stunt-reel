@@ -84,9 +84,9 @@ const HOUSE_V: [f32; 2] = [0.035, 0.75];
 /// ridge stops short of the top so the chimney stands clearly above it.
 const HOUSE_EAVE: f32 = 0.52;
 /// The walkway from the yard door to the gate: its span along `v`, and its
-/// pale paving.
+/// grey paving.
 const WALK_V: [f32; 2] = [0.355, 0.425];
-const WALK: Colour = swatch::SAND;
+const WALK: Colour = swatch::ROCK;
 const HOUSE_RIDGE: f32 = 0.92;
 
 /// A plain block: one mass filling its box, drawn by [`Piece`]. With its
