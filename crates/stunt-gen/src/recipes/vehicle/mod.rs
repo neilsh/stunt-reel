@@ -19,7 +19,7 @@ use std::rc::Rc;
 use crate::parts::body;
 use crate::parts::mark::{On, mark, rect};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{ROAD_HUB, Wheel, axle, axle_ends, hole_face, hub_holes, wheel};
+use crate::parts::wheel::{ROAD_HUB, Wheel, axle, axle_ends, bogie, hole_face, hub_holes, wheel};
 use crate::prelude::*;
 use crate::solid::{Caps, Round, SideShading, Solid, rod, taper_box};
 
@@ -379,6 +379,18 @@ impl Cx {
         let w = road(w);
         self.road_wheels.borrow_mut().push((centre, w, outer));
         wheel(centre, w, outer, swatch::TYRE, hub)
+    }
+
+    /// [`bogie`] in `b` with wide hubs, whose holes turn as the vehicle drives.
+    #[must_use]
+    pub(super) fn road_bogie(&self, b: Box3, w: Wheel, frame: Colour, hub: Colour) -> Model {
+        let w = road(w);
+        for z in [0.25, 0.75] {
+            self.road_wheels
+                .borrow_mut()
+                .extend(axle_ends(b, z, w).map(|(centre, side)| (centre, w, side)));
+        }
+        bogie(b, w, frame, swatch::TYRE, hub)
     }
 
     /// `got` widened to hold the holes of the road wheels drawn so far, which stand proud of
@@ -1005,8 +1017,24 @@ mod tests {
         }
     }
 
-    /// The wheels of a `case` that turn. `None` for a rail kind, which this does not cover.
-    fn turning_wheels(params: &Params) -> Option<usize> {
+    /// Whether `kind` is a rail or freight car.
+    fn is_rail(kind: Kind) -> bool {
+        matches!(
+            kind,
+            Kind::Locomotive
+                | Kind::Coach
+                | Kind::BoxCar
+                | Kind::Caboose
+                | Kind::SteamLocomotive
+                | Kind::Streetcar
+                | Kind::TankCar
+                | Kind::FlatCar
+                | Kind::GondolaCar
+        )
+    }
+
+    /// The wheels of a `case` that turn.
+    fn turning_wheels(params: &Params) -> usize {
         let has = |f| params.features.contains(&f);
         let truck_axles = if has(Feature::Lowboy) {
             4
@@ -1015,46 +1043,61 @@ mod tests {
         } else {
             2
         };
-        Some(match params.kind {
-            Kind::Locomotive
-            | Kind::Coach
-            | Kind::BoxCar
-            | Kind::Caboose
-            | Kind::SteamLocomotive
-            | Kind::Streetcar
-            | Kind::TankCar
-            | Kind::FlatCar
-            | Kind::GondolaCar => return None,
+        match params.kind {
             // No wheels, or tracks, or wheels too small or too many-spoked to turn.
             Kind::Airship | Kind::Saucer | Kind::Dozer | Kind::Cart | Kind::CageWagon => 0,
             Kind::Motorcycle => 2,
             Kind::Truck => 2 * truck_axles,
             Kind::GarbageTruck => 6,
-            Kind::Semi => 8,
+            Kind::Semi
+            | Kind::Locomotive
+            | Kind::Coach
+            | Kind::BoxCar
+            | Kind::Caboose
+            | Kind::Streetcar
+            | Kind::TankCar
+            | Kind::FlatCar
+            | Kind::GondolaCar => 8,
+            Kind::SteamLocomotive => 18,
             _ => 4,
-        })
+        }
     }
 
     #[test]
     fn every_road_wheel_turns_about_one_axis_inside_a_still_tyre() {
         for case in row_cases() {
-            let Some(wheels) = turning_wheels(&case.params) else {
-                continue;
-            };
+            let wheels = turning_wheels(&case.params);
             // The budget a row placed once gets, not the game shape's own count.
             for &(size, (tris, _)) in row_site(case.label) {
                 let mesh = mesh_for(&case.params, size, budget(tris, 0));
+                // A row longer in x with no explicit front is turned 90° by `body::heading`.
+                let (want_axis, flat_dim) = if size[0] > size[2] && case.params.front.is_none() {
+                    ([0.0, 0.0, -1.0], 2)
+                } else {
+                    ([1.0, 0.0, 0.0], 0)
+                };
                 let mut marks = std::collections::BTreeMap::new();
                 for joint in &mesh.joints {
                     assert_eq!(joint.operand, ROLL_OPERAND, "{}", case.label);
-                    assert_eq!(joint.axis, [1.0, 0.0, 0.0], "{}", case.label);
+                    assert!(
+                        joint
+                            .axis
+                            .iter()
+                            .zip(want_axis)
+                            .all(|(a, b)| (a - b).abs() < 1e-5),
+                        "{}: axis {:?} != {want_axis:?}",
+                        case.label,
+                        joint.axis
+                    );
                     *marks.entry(joint.pivot.map(f32::to_bits)).or_insert(0) +=
                         joint.triangles.len();
                     // A wagon turns its spokes; any other wheel only the flat holes on its
                     // hub, so neither the tyre nor the hub turns.
                     for i in joint.triangles.clone() {
                         let ((corners, _), colour) = (mesh.triangles[i], mesh.corner_colours[i][0]);
-                        let flat = corners.iter().all(|p| (p[0] - corners[0][0]).abs() < 1e-4);
+                        let flat = corners
+                            .iter()
+                            .all(|p| (p[flat_dim] - corners[0][flat_dim]).abs() < 1e-4);
                         assert!(
                             if case.params.kind == Kind::HorseWagon {
                                 colour == swatch::WOOD.0
@@ -1105,7 +1148,13 @@ mod tests {
                 }
             }
         }
-        for kind in [Kind::Sedan, Kind::Truck, Kind::Motorcycle] {
+        for kind in [
+            Kind::Sedan,
+            Kind::Truck,
+            Kind::Motorcycle,
+            Kind::BoxCar,
+            Kind::SteamLocomotive,
+        ] {
             assert!(checked.contains(&kind), "no {kind:?} row checked");
         }
     }
@@ -2703,10 +2752,7 @@ mod tests {
     #[test]
     fn every_rail_row_reaches_both_ends_of_its_box() {
         let mut rows = 0;
-        for case in row_cases()
-            .iter()
-            .filter(|c| turning_wheels(&c.params).is_none())
-        {
+        for case in row_cases().iter().filter(|c| is_rail(c.params.kind)) {
             for &(size, (budget, _)) in row_site(case.label) {
                 let mesh = mesh_for(&case.params, size, budget);
                 // A decal stands off its face, so it does not count.
