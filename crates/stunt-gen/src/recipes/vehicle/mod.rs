@@ -2831,7 +2831,7 @@ mod tests {
         check(
             "row-0x4167",
             &|[w, h, l]| {
-                // The screens on the slope, the cab panel and both steps of the side stripe.
+                // The screens on the slope, the cab panel and both parts of the side stripe.
                 let screen = 0.26 * w * (0.08 * l).hypot(0.144 * h);
                 vec![
                     (
