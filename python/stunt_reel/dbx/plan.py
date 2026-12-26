@@ -25,7 +25,7 @@ Arm = Literal["dialog"] | int
 
 SEGMENTS = frozenset({"CS", "DS", "ES", "SS"})
 REGISTERS = frozenset({"AX", "BX", "CX", "DX", "SI", "DI", "BP", "SP"})
-RUN_KEYS = frozenset({"cycles", "stop_tick"})
+RUN_KEYS = frozenset({"cycles", "stop_tick", "hit_timeout"})
 PROBE_KEYS = frozenset(
     {"name", "kind", "at", "patched_at", "cs", "mem", "linear", "size", "int", "ah", "arm", "hits", "capture"}
 )  # fmt: skip
@@ -78,6 +78,8 @@ class Plan:
     stop_tick: int | None
     probes: tuple[Probe, ...]
     sha256: str
+    #: Seconds without a counted stop before the run ends ``timeout``.
+    hit_timeout: int = 120
 
 
 def _int(value: object) -> int | None:
@@ -205,6 +207,10 @@ def parse_plan(text: str, name: str) -> Plan:
     if cycles is None or cycles < 1 or (stop_tick is not None and _int(stop_tick) is None):
         msg = f"plan {name}: cycles and stop_tick must be ints"
         raise PlanError(msg)
+    hit_timeout = _int(run.get("hit_timeout", 120))
+    if hit_timeout is None or hit_timeout < 1:
+        msg = f"plan {name}: hit_timeout must be a positive int"
+        raise PlanError(msg)
     probes = tuple(_probe(raw) for raw in doc.get("probe", []))
     if not probes:
         msg = f"plan {name}: no probes"
@@ -214,7 +220,8 @@ def parse_plan(text: str, name: str) -> Plan:
     if duplicates:
         msg = f"plan {name}: duplicate probe names {duplicates}"
         raise PlanError(msg)
-    return Plan(name, cycles, _int(stop_tick), probes, hashlib.sha256(text.encode()).hexdigest())
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    return Plan(name, cycles, _int(stop_tick), probes, digest, hit_timeout)
 
 
 def load_plan(path: Path) -> Plan:
