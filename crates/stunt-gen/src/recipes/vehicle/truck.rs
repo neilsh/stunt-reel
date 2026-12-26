@@ -9,7 +9,7 @@ use crate::parts::mark::{On, rect};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::Wheel;
 use crate::prelude::*;
-use crate::solid::{SideShading, Solid, dot, facet, facing, unit};
+use crate::solid::{SideShading, Solid, dot};
 use crate::space::FaceFrame;
 
 /// Paints a red cross on a white ambulance panel on both sides of `body`, whose walls stand at the
@@ -853,39 +853,6 @@ fn cab_ring(cx: &Cx, y: f32, x: f32, front: f32) -> Vec<[f32; 3]> {
     .iter()
     .map(|&(across, along)| cx.pt(across, y, along))
     .collect()
-}
-
-/// A window on the planar quad `quad` (bottom-left, bottom-right, top-right, top-left), covering
-/// the `u` (across) and `v` (up) shares and standing just proud of it toward `hint`.
-pub(super) fn pane(
-    quad: [[f32; 3]; 4],
-    u: [f32; 2],
-    v: [f32; 2],
-    hint: [f32; 3],
-    proud: f32,
-) -> Solid {
-    let mix = |a: [f32; 3], b: [f32; 3], t: f32| {
-        let [ax, ay, az] = a;
-        let [bx, by, bz] = b;
-        [ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t]
-    };
-    let [bl, br, tr, tl] = quad;
-    let at = |u: f32, v: f32| mix(mix(bl, br, u), mix(tl, tr, u), v);
-    let mut normal = unit(facet([bl, br, tr]));
-    if dot(normal, hint) < 0.0 {
-        normal = normal.map(|c| -c);
-    }
-    let ring = [
-        at(u[0], v[0]),
-        at(u[1], v[0]),
-        at(u[1], v[1]),
-        at(u[0], v[1]),
-    ]
-    .map(|[x, y, z]| {
-        let [nx, ny, nz] = normal;
-        [x + nx * proud, y + ny * proud, z + nz * proud]
-    });
-    facing(&ring, normal)
 }
 
 /// Paints the four-cornered window on `quad` (bottom-left, bottom-right, top-right, top-left of a

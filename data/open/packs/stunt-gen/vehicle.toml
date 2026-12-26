@@ -150,7 +150,7 @@ recipe = "vehicle"
 params = { kind = "step_van", paint = "brown" }
 
 [[recipe]]
-id = 0x411D                    # green freight hood diesel, yellow sill and nose
+id = 0x411D                    # green streamlined cab diesel, yellow band and nose V
 recipe = "vehicle"
 params = { kind = "locomotive", paint = "green", trim = "yellow" }
 
