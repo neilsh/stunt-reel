@@ -7,7 +7,9 @@ title: "Marks: the last check"
 `print_raised_faces` was run on every row on `main` at de7f12d: 2,086 lines.
 It was run again at 1a3c021, which had redrawn some rows, and the lines that changed were read the same way.
 Every raised face was drawn highlighted on one to three rows of each recipe and kind that the tool lists, and compared with the batch records.
-Four marks were still raised.
+The batches had missed four marks.
+Faces on rows not drawn were matched by recipe, kind and colour.
+Marks that a batch record leaves raised on purpose, such as the carrier deck lines, stay so.
 The overlap list, `data/open/rules/coplanar-overlaps.toml`, is empty.
 
 ## Missed marks, now flat
