@@ -968,51 +968,68 @@ fn cab_marks(cab: &mut Model, rings: &[Vec<[f32; 3]>; 4]) {
     );
 }
 
-/// A rear-loading garbage truck: a cab in the trim colour, a hooped eight-sided compactor body
-/// and a bulging tailgate over a dark open hopper.
+/// A rear-loading garbage truck: a tall squared cab-over cab, an angular chamfered refuse body
+/// with horizontal stiffener ribs, a clamshell tailgate with external hydraulic rams over a dark
+/// hopper, and twin chrome exhaust stacks directly behind the cab.
 pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
     let paint = cx.paint;
     let trim = cx.trim;
-    let dark = paint.darker(0.20);
+    let dark = paint.darker(0.22);
+    // Tall squared cab-over-engine (COE) cab.
     let cab = [
-        cab_ring(cx, 0.20, 0.10, 0.97),
-        cab_ring(cx, 0.45, 0.09, 0.985),
-        cab_ring(cx, 0.71, 0.13, 0.925),
-        cab_ring(cx, 0.77, 0.18, 0.885),
+        cab_ring(cx, 0.22, 0.085, 0.985),
+        cab_ring(cx, 0.50, 0.085, 0.985),
+        cab_ring(cx, 0.77, 0.10, 0.96),
+        cab_ring(cx, 0.83, 0.135, 0.935),
     ];
-    // The body keeps its outline to z .615, then shrinks about (.5, .62) toward the cab.
-    let front = body_ring(cx, 0.035, 0.965, 0.30, 0.68);
-    let centre = cx.pt(0.5, 0.62, 0.68);
-    let [cx0, cy0, _] = centre;
-    let front: Vec<[f32; 3]> = front
-        .iter()
-        .map(|&[x, y, z]| [cx0 + (x - cx0) * 0.86, cy0 + (y - cy0) * 0.86, z])
-        .collect();
-    let mut tailgate = side_prism(
-        cx,
-        [0.06, 0.94],
+    let mut glazed_cab = lofted(&cab, trim);
+    cab_marks(&mut glazed_cab, &cab);
+
+    // Angular chamfered refuse body running straight back at full height (no front taper).
+    let mut body = lofted(
         &[
-            (0.20, 0.18),
-            (0.075, 0.18),
-            // Just ahead of the side cheeks' tail faces at z 0.012.
-            (0.014, 0.27),
-            (0.014, 0.38),
-            (0.03, 0.38),
-            (0.10, 0.30),
-            (0.20, 0.30),
+            body_ring(cx, 0.04, 0.955, 0.30, 0.22),
+            body_ring(cx, 0.04, 0.955, 0.30, 0.675),
+        ],
+        paint,
+    );
+    // Yellow safety stripe near the lower vertical side of the body.
+    for side in [On::Left(0.04), On::Right(0.96)] {
+        painted(
+            &mut body,
+            cx,
+            side,
+            0.005,
+            &[[0.23, 0.425], [0.665, 0.425], [0.665, 0.455], [0.23, 0.455]],
+            swatch::YELLOW,
+        );
+    }
+
+    // Lower loading sill / apron carrying the yellow chevron hazard stripes, and raised
+    // clamshell upper tailgate overhanging the dark open hopper mouth. Both sit cleanly between
+    // the clamshell cheek plates so no two colours share a rear plane.
+    let mut apron = side_prism(
+        cx,
+        [0.085, 0.915],
+        &[
+            (0.22, 0.18),
+            (0.07, 0.18),
+            (0.014, 0.28),
+            (0.014, 0.43),
+            (0.22, 0.43),
         ],
         dark,
     );
     for stripe in 0..6u8 {
-        let x = 0.09 + 0.142 * f32::from(stripe);
+        let x = 0.105 + 0.132 * f32::from(stripe);
         let ring = [
-            [x, 0.285],
-            [x + 0.065, 0.285],
-            [x + 0.11, 0.375],
-            [x + 0.045, 0.375],
+            [x, 0.29],
+            [x + 0.06, 0.29],
+            [x + 0.098, 0.415],
+            [x + 0.038, 0.415],
         ];
         painted(
-            &mut tailgate,
+            &mut apron,
             cx,
             On::Back(0.014),
             0.005,
@@ -1020,58 +1037,83 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
             swatch::YELLOW,
         );
     }
-    let mut glazed_cab = lofted(&cab, trim);
-    cab_marks(&mut glazed_cab, &cab);
+    let tailgate = side_prism(
+        cx,
+        [0.085, 0.915],
+        &[(0.22, 0.64), (0.065, 0.66), (0.115, 0.84), (0.22, 0.945)],
+        dark,
+    );
+
     let mut pieces = vec![
-        box_piece(cx, [0.22, 0.78], [0.13, 0.31], [0.10, 0.93], swatch::BLACK),
-        lofted(
-            &[
-                body_ring(cx, 0.035, 0.965, 0.30, 0.20),
-                body_ring(cx, 0.035, 0.965, 0.30, 0.615),
-                front,
-            ],
-            paint,
-        ),
-        glazed_cab,
+        // Chassis rail.
         box_piece(
             cx,
-            [0.09, 0.91],
-            [0.30, 0.70],
-            [0.125, 0.205],
+            [0.21, 0.79],
+            [0.13, 0.305],
+            [0.09, 0.925],
             swatch::BLACK,
         ),
+        // Front bulkhead / hydraulic guard between cab and refuse body.
+        box_piece(cx, [0.13, 0.87], [0.28, 0.85], [0.675, 0.70], dark),
+        body,
+        glazed_cab,
+        // Dark open hopper cavity visible between the loading apron and clamshell tailgate.
+        box_piece(
+            cx,
+            [0.088, 0.912],
+            [0.43, 0.64],
+            [0.10, 0.215],
+            swatch::BLACK,
+        ),
+        apron,
+        tailgate,
+        // Raised top hydraulic hatch along the flat roof.
+        box_piece(cx, [0.24, 0.76], [0.955, 1.0], [0.30, 0.60], dark),
+        // Sloped front deflector shroud from body top toward the cab roof.
         side_prism(
             cx,
-            [0.06, 0.94],
-            &[
-                (0.215, 0.95),
-                (0.215, 0.67),
-                (0.05, 0.67),
-                (0.02, 0.72),
-                (0.085, 0.90),
-            ],
+            [0.16, 0.84],
+            &[(0.675, 0.83), (0.76, 0.83), (0.675, 0.95)],
             dark,
         ),
-        tailgate,
     ];
-    for x in [[0.02, 0.09], [0.91, 0.98]] {
+
+    // Clamshell cheek plates framing the hopper mouth and riding steps.
+    for x in [[0.025, 0.085], [0.915, 0.975]] {
         pieces.push(side_prism(
             cx,
             x,
             &[
-                (0.215, 0.24),
-                (0.055, 0.24),
+                (0.22, 0.20),
+                (0.03, 0.20),
                 (0.012, 0.30),
-                (0.012, 0.40),
-                (0.12, 0.50),
-                (0.12, 0.58),
-                (0.03, 0.69),
-                (0.085, 0.88),
-                (0.215, 0.93),
+                (0.012, 0.45),
+                (0.06, 0.67),
+                (0.11, 0.86),
+                (0.22, 0.95),
             ],
             paint,
         ));
     }
+
+    // Three horizontal stiffener ribs along both sides of the refuse body.
+    for x in [[0.006, 0.04], [0.96, 0.994]] {
+        for [y0, y1] in [[0.47, 0.51], [0.63, 0.67], [0.78, 0.82]] {
+            pieces.push(box_piece(cx, x, [y0, y1], [0.225, 0.67], dark));
+        }
+    }
+
+    // Side fuel/hydraulic tanks tucked between front and tandem rear wheels.
+    for x in [[0.08, 0.21], [0.79, 0.92]] {
+        pieces.push(box_piece(
+            cx,
+            x,
+            [0.16, 0.27],
+            [0.60, 0.72],
+            swatch::NAVY_GREY,
+        ));
+    }
+
     let radius = 0.155 * cx.b.height();
     let tyre = Wheel {
         radius,
@@ -1080,90 +1122,148 @@ pub(super) fn garbage_truck(cx: &Cx) -> Vec<Model> {
         sides: 8,
     };
     let axle_height = tyre.drop() / cx.b.height();
-    for z in [0.305, 0.525, 0.83] {
+    for z in [0.29, 0.505, 0.84] {
         for (x, outer) in [(0.09, Side::W), (0.91, Side::E)] {
             pieces.push(cx.road_wheel(cx.pt(x, axle_height, z), tyre, outer, swatch::CHROME));
         }
     }
-    for z in [0.225, 0.33, 0.435, 0.54] {
-        pieces.push(lofted(
-            &[
-                body_ring(cx, 0.0, 1.0, 0.285, z),
-                body_ring(cx, 0.0, 1.0, 0.285, z + 0.028),
-            ],
-            dark,
-        ));
-    }
-    for x in [[0.0, 0.17], [0.83, 1.0]] {
-        let c = 0.83;
+
+    // Front wheel arches wrapping the tall cab-over axle.
+    for x in [[0.0, 0.16], [0.84, 1.0]] {
+        let c = 0.84;
         pieces.push(side_prism(
             cx,
             x,
             &[
-                (c - 0.155, 0.24),
-                (c - 0.09, 0.38),
-                (c + 0.09, 0.38),
-                (c + 0.145, 0.26),
-                (c + 0.11, 0.26),
-                (c + 0.07, 0.335),
-                (c - 0.07, 0.335),
-                (c - 0.12, 0.24),
+                (c - 0.145, 0.22),
+                (c - 0.08, 0.36),
+                (c + 0.08, 0.36),
+                (c + 0.135, 0.24),
+                (c + 0.10, 0.24),
+                (c + 0.065, 0.32),
+                (c - 0.065, 0.32),
+                (c - 0.11, 0.22),
             ],
             dark,
         ));
     }
+
+    // Heavy front bumper and cab-over sun visor brow.
     pieces.push(tapered_piece(
         cx,
-        [0.05, 0.95],
+        [0.04, 0.96],
         [0.13, 0.235],
-        [0.92, 1.0],
-        [0.04, 0.04, 0.0, 0.25],
+        [0.925, 1.0],
+        [0.03, 0.03, 0.0, 0.18],
         swatch::NAVY_GREY,
     ));
     pieces.push(side_prism(
         cx,
         [0.10, 0.90],
-        &[(0.055, 0.68), (0.085, 0.68), (0.125, 0.575), (0.10, 0.56)],
+        &[(0.96, 0.775), (0.995, 0.76), (0.995, 0.785), (0.955, 0.805)],
         swatch::GREY,
     ));
+
+    // Side mirrors mounted on the cab doors.
+    for (mx, ax) in [
+        ([0.005, 0.04], [0.04, 0.095]),
+        ([0.96, 0.995], [0.905, 0.96]),
+    ] {
+        pieces.push(box_piece(
+            cx,
+            mx,
+            [0.57, 0.70],
+            [0.90, 0.935],
+            swatch::BLACK,
+        ));
+        pieces.push(box_piece(
+            cx,
+            ax,
+            [0.68, 0.695],
+            [0.905, 0.93],
+            swatch::GREY,
+        ));
+    }
+
     cx.shine(&mut pieces, &[paint, trim], swatch::GLASS);
-    for x in [[0.24, 0.34], [0.66, 0.76]] {
+
+    // White night-lit headlamps in the cab-over fascia (z > 1.1).
+    for x in [[0.18, 0.30], [0.70, 0.82]] {
         pieces.push(night_box_piece(
             cx,
             x,
-            [0.30, 0.37],
-            [0.955, 0.992],
+            [0.26, 0.33],
+            [0.965, 0.995],
             swatch::WHITE,
         ));
     }
+
+    // Red tail lamps low on the rear corners (z < -1.0).
     for x in [[0.09, 0.21], [0.79, 0.91]] {
-        pieces.push(box_piece(cx, x, [0.20, 0.265], [0.0, 0.07], swatch::RED));
+        pieces.push(box_piece(cx, x, [0.20, 0.265], [0.0, 0.065], swatch::RED));
     }
+
+    // Rear bumper bar and side grab handles for the crew step.
     pieces.push(box_piece(
         cx,
-        [0.24, 0.76],
-        [0.13, 0.16],
-        [0.0, 0.12],
+        [0.22, 0.78],
+        [0.13, 0.165],
+        [0.0, 0.10],
         swatch::NAVY_GREY,
     ));
-    pieces.push(tapered_piece(
-        cx,
-        [0.40, 0.60],
-        [0.76, 0.83],
-        [0.76, 0.81],
-        [0.15, 0.15, 0.2, 0.2],
-        swatch::YELLOW,
-    ));
-    for x in [0.02, 0.98] {
+    for x in [0.025, 0.975] {
         pieces.push(rod_piece(
             cx,
-            [x, 0.86, 0.17],
-            [x, 0.44, 0.155],
+            [x, 0.26, 0.02],
+            [x, 0.56, 0.055],
+            0.01 * cx.b.height(),
+            4,
+            swatch::CHROME,
+        ));
+    }
+
+    // Angled external hydraulic rams actuating the clamshell tailgate.
+    for x in [0.016, 0.984] {
+        pieces.push(rod_piece(
+            cx,
+            [x, 0.72, 0.28],
+            [x, 0.45, 0.08],
+            0.016 * cx.b.height(),
+            4,
+            swatch::GREY,
+        ));
+    }
+
+    // Roof amber beacon bar.
+    pieces.push(tapered_piece(
+        cx,
+        [0.34, 0.66],
+        [0.83, 0.89],
+        [0.80, 0.86],
+        [0.12, 0.12, 0.15, 0.15],
+        swatch::YELLOW,
+    ));
+
+    // Vertical chrome exhaust stacks tucked directly behind the cab, with bent-back tips.
+    for x in [0.05, 0.95] {
+        pieces.push(rod_piece(
+            cx,
+            [x, 0.28, 0.688],
+            [x, 0.93, 0.688],
+            0.018 * cx.b.height(),
+            4,
+            swatch::CHROME,
+        ));
+        pieces.push(rod_piece(
+            cx,
+            [x, 0.92, 0.688],
+            [x, 0.96, 0.64],
             0.014 * cx.b.height(),
             4,
             swatch::CHROME,
         ));
     }
+
     pieces
 }
 

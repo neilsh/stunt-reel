@@ -218,9 +218,11 @@ fn blunt_nose(p: &Params, b: Box3, axle: Axle, budget: &mut Budget, m: &mut Mode
     }
 }
 
-/// The bomb standing nose up: a slim casing on four trim fins, built along `+y`.
+/// The bomb standing nose up: a plump teardrop casing with a blunt ogive nose, a fuze pin and
+/// arming vane, flank suspension lugs, and swept cruciform tail fins braced by a shroud ring.
 fn upright_bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
+    let dark = swatch::BLACK.lighter(0.12);
     let [cx, _, cz] = b.point_at([0.5, 0.0, 0.5]);
     let [w, _, d] = b.size();
     let radius = [w / 2.0, d / 2.0];
@@ -233,26 +235,73 @@ fn upright_bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
         Solid::loft(&rings, caps, SideShading::Smooth).ok()
     };
 
-    // 1. The casing, with the collar under the nose painted into it, and its pointed nose.
-    let bands: Vec<([f32; 2], Colour)> = vec![([0.70, 0.73], swatch::OCHRE)];
-    let stations = with_bands(&[[0.02, 0.50], [0.09, 0.66], [0.74, 0.66]], &bands);
+    // 1. Plump teardrop/barrel body swelling near mid-height, with two painted bands.
+    let bands: Vec<([f32; 2], Colour)> = vec![([0.48, 0.52], trim), ([0.66, 0.70], dark)];
+    let stations = with_bands(
+        &[
+            [0.05, 0.28],
+            [0.16, 0.54],
+            [0.30, 0.76],
+            [0.46, 0.88],
+            [0.62, 0.86],
+            [0.75, 0.72],
+        ],
+        &bands,
+    );
     if let Some(casing) = loft(&stations, Caps::Both) {
         let colours = band_colours(&casing, &|p| share_of(b, 1, p[1]), paint, &bands);
         add_painted_round(m, budget, casing, colours);
     }
-    if let Some(nose) = loft(&[[0.74, 0.66], [0.88, 0.40], [1.0, 0.0]], Caps::Both) {
+
+    // 2. Blunter ogive nose, stepped fuze collar, narrow pin reaching y = 1.0, and arming vane.
+    if let Some(nose) = loft(
+        &[[0.75, 0.72], [0.84, 0.56], [0.91, 0.34], [0.945, 0.16]],
+        Caps::Both,
+    ) {
         add_round(m, budget, nose, paint.darker(0.15));
     }
-    // 3. Four fins it stands on.
+    if let Some(collar) = loft(&[[0.94, 0.19], [0.968, 0.19], [0.972, 0.11]], Caps::Both) {
+        add_round(m, budget, collar, dark);
+    }
+    if let Some(pin) = loft(&[[0.972, 0.08], [1.0, 0.05]], Caps::Both) {
+        add(m, budget, pin, swatch::BLACK);
+    }
+    for angle in [0.0f32, 90.0, 180.0, 270.0] {
+        let vane = [
+            [0.06, y(0.972)],
+            [0.22, y(0.976)],
+            [0.22, y(0.988)],
+            [0.06, y(0.986)],
+        ];
+        if let Some(blade) = radial_fin(&vane, [cx, cz], radius, angle, 0.03 * w) {
+            add(m, budget, blade, swatch::RED);
+        }
+    }
+
+    // 3. Tall swept cruciform tail fins braced by an outer cylindrical shroud ring.
     for angle in [0.0f32, 90.0, 180.0, 270.0] {
         let points = [
-            [0.55, y(0.0)],
-            [1.0, y(0.0)],
-            [1.0, y(0.05)],
-            [0.55, y(0.19)],
+            [0.24, y(0.0)],
+            [0.95, y(0.0)],
+            [0.95, y(0.15)],
+            [0.54, y(0.32)],
         ];
-        if let Some(solid) = radial_fin(&points, [cx, cz], radius, angle, 0.08 * w) {
+        if let Some(solid) = radial_fin(&points, [cx, cz], radius, angle, 0.06 * w) {
             add(m, budget, solid, trim);
+        }
+    }
+    let shroud = [
+        level_ring([cx, cz], radius, y(0.015), 0.98, ROUND_SIDES),
+        level_ring([cx, cz], radius, y(0.14), 0.98, ROUND_SIDES),
+    ];
+    if let Ok(ring) = Solid::loft(&shroud, Caps::Neither, SideShading::Smooth) {
+        add_round(m, budget, ring.two_sided(), dark);
+    }
+
+    // 4. Two suspension lugs on the +x flank near the widest section.
+    for [y0, y1] in [[0.43, 0.46], [0.60, 0.63]] {
+        if let Some(lug) = b.part([0.90, y0, 0.44], [0.98, y1, 0.56]) {
+            add_box(m, budget, lug, dark);
         }
     }
 }
