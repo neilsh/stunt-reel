@@ -1,6 +1,6 @@
 // The plane toy: a lil-gui editor over one plane recipe row, built by the stunt-plane-wasm
-// generator and drawn with three.js. "Modern" lights the generator's smooth palette colours with a
-// sun and sky fill, as the modern look does; "Mode 13h" shows the flat palette colours as built.
+// generator and drawn with three.js. Both looks light the recipe's colours with a sun and sky
+// fill, as the modern look does: "modern" with its smooth normals, "faceted" with one per face.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
@@ -56,10 +56,9 @@ scene.add(grid);
 const boxHelper = new THREE.Box3Helper(new THREE.Box3(), 0xffffff);
 scene.add(boxHelper);
 
-// Modern: the shade the generator lit each corner with, plus the modern look's sun gain, sky fill
-// and a soft highlight; the sun is above, ahead and to the right.
+// The recipe's colours under the modern look's sun gain, sky fill and a soft highlight; the sun is above, ahead and to the right.
 const SUN = new THREE.Vector3(0.45, 0.8, 0.4).normalize();
-const modernMaterial = new THREE.ShaderMaterial({
+const material = new THREE.ShaderMaterial({
   vertexColors: true,
   side: THREE.DoubleSide,
   uniforms: { sun: { value: SUN } },
@@ -85,9 +84,8 @@ const modernMaterial = new THREE.ShaderMaterial({
       gl_FragColor = vec4(pow(lit + spec, vec3(1.0 / 2.2)), 1.0);
     }`,
 });
-const flatMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
-const plane = new THREE.Mesh(new THREE.BufferGeometry(), modernMaterial);
+const plane = new THREE.Mesh(new THREE.BufferGeometry(), material);
 scene.add(plane);
 let rest = new Float32Array();
 let joints = new Float32Array();
@@ -111,15 +109,12 @@ function rebuild() {
     rest = g.positions();
     geometry.setAttribute("position", new THREE.BufferAttribute(rest.slice(), 3));
     geometry.setAttribute("color", new THREE.BufferAttribute(Float32Array.from(g.colors(), (c) => c / 255), 3));
-    const normals = g.normals();
-    if (normals.length) geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
-    else geometry.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(rest.length), 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(g.normals(), 3));
     geometry.setIndex(new THREE.BufferAttribute(g.indices(), 1));
     joints = g.joints();
     g.free();
     plane.geometry.dispose();
     plane.geometry = geometry;
-    plane.material = smooth ? modernMaterial : flatMaterial;
     boxHelper.box.set(new THREE.Vector3(...state.min), new THREE.Vector3(...state.max));
     status.textContent = `${hex(state.id)} ${state.aircraft} · ${geometry.index!.count / 3} triangles`;
     status.className = "";
@@ -214,7 +209,7 @@ function buildGui() {
   gui?.destroy();
   gui = new GUI({ title: "Plane", container: guiHost });
   gui.add(state, "pick", Object.fromEntries(planes.map((p, i) => [`${hex(p.id)} ${p.aircraft}`, i]))).name("committed plane").onChange(load);
-  gui.add(state, "look", ["modern", "mode13h"]).onChange(rebuild);
+  gui.add(state, "look", ["modern", "faceted"]).onChange(rebuild);
   gui.add(state, "spin").name("spin propellers");
   gui.add(controls, "autoRotate").name("orbit camera");
   gui.add({ copy }, "copy").name("Copy as TOML");
@@ -356,8 +351,6 @@ async function glb() {
   try {
     const geometry = plane.geometry.clone();
     geometry.setAttribute("position", new THREE.BufferAttribute(rest.slice(), 3));
-    // The flat look builds no normals (zeros here); give the file real ones.
-    if (state.look !== "modern") geometry.computeVertexNormals();
     const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     mesh.name = `${hex(state.id)} ${state.aircraft}`;
     const data = (await new GLTFExporter().parseAsync(mesh, { binary: true })) as ArrayBuffer;

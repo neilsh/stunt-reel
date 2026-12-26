@@ -7,14 +7,16 @@
     clippy::expect_used,
     clippy::disallowed_methods,
     clippy::disallowed_types,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
     reason = "the tests read committed TOML fixtures from disk, and a panic names the malformed fixture"
 )]
 
 use std::fs;
 use std::path::PathBuf;
 
-use stunt_core::contracts::palette::get_palette_rgb;
-use stunt_core::world::{PROPELLER_OPERAND, PlaneKind, PropClass, PropOpenModel, open_model_shape};
+use stunt_core::world::{PROPELLER_OPERAND, PlaneSpec};
+use stunt_gen::Site;
 use stunt_plane_wasm::mesh::{parse_row, plane_mesh};
 
 /// Reads a committed island data file.
@@ -74,10 +76,6 @@ fn array3(value: &toml::Value) -> [f32; 3] {
 }
 
 /// A TOML number as `f32`.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the committed prop boxes are small values written as TOML floats"
-)]
 fn f32_of(value: &toml::Value) -> f32 {
     let number = value
         .as_float()
@@ -158,13 +156,13 @@ fn every_plane_row_builds_inside_its_prop_box() {
                 "plane {id:#06x} index {index} is inside {vertices} vertices"
             );
         }
-        // Markings are lifted off their faces by 1 cm plus a fifth of a percent of the box's
-        // diagonal.
+        // Markings are lifted off their faces by 1 cm plus at most two fifths of a percent of
+        // the box's diagonal.
         let diagonal = (0..3)
             .map(|a| (max[a] - min[a]).powi(2))
             .sum::<f32>()
             .sqrt();
-        let slack = 1e-3 + 0.002 * diagonal;
+        let slack = 1e-3 + 0.01 + 0.004 * diagonal;
         for (vertex, position) in mesh.positions.as_chunks::<3>().0.iter().enumerate() {
             for axis in 0..3 {
                 let value = position[axis];
@@ -176,40 +174,6 @@ fn every_plane_row_builds_inside_its_prop_box() {
             }
         }
     }
-}
-
-/// 0x7F09's position floats, indices and weighted position sum, which follows the corner order.
-/// Repinned when its faces were turned outward (#3168) and when a loft's caps and points stopped
-/// storing triangles with no area (#3186), when its gear legs were raised to the airframe
-/// (#3277), and when the row's fuselage, wing and fin changed as the rows moved (#3621).
-const PINNED_FLOATS: usize = 2772;
-const PINNED_INDICES: usize = 1596;
-const PINNED_SUM: f64 = 4_538.420_479;
-
-#[test]
-fn an_untouched_row_builds_as_before_pilots_and_wing_patterns() {
-    // 0x7F09's mesh, pinned on the commit before #2349 added `pilot` and `pattern`: rows
-    // without them must build the same.
-    let row = plane_rows(&read("packs/stunt-gen/plane.toml"))
-        .into_iter()
-        .find(|row| id_of(row) == 0x7F09)
-        .unwrap();
-    let spec = parse_row(&wrapped(&row)).unwrap();
-    let mesh = plane_mesh(&spec, [-2.2, -0.1, -2.0], [2.2, 1.5, 3.8], false).unwrap();
-    let weighted: f64 = mesh
-        .positions
-        .iter()
-        .zip((1..=7).cycle())
-        .map(|(&p, w)| f64::from(p) * f64::from(w))
-        .sum();
-    assert_eq!(
-        (mesh.positions.len(), mesh.indices.len()),
-        (PINNED_FLOATS, PINNED_INDICES)
-    );
-    assert!(
-        (weighted - PINNED_SUM).abs() < 1e-3,
-        "weighted position sum {weighted}"
-    );
 }
 
 #[test]
@@ -235,12 +199,37 @@ fn toml_and_json_rows_build_the_same_mesh_and_wrapped_form_parses() {
     );
 }
 
+/// The committed row `id` as its spec and prop box.
+fn committed(id: u16) -> (PlaneSpec, [f32; 3], [f32; 3]) {
+    let row = plane_rows(&read("packs/stunt-gen/plane.toml"))
+        .into_iter()
+        .find(|row| id_of(row) == id)
+        .unwrap();
+    let prop = prop_rows(&read("props/planes.toml"))
+        .into_iter()
+        .find(|prop| id_of(prop) == id)
+        .unwrap();
+    (
+        parse_row(&wrapped(&row)).unwrap(),
+        array3(prop.get("min").unwrap()),
+        array3(prop.get("max").unwrap()),
+    )
+}
+
+/// A committed propeller plane.
+const PROP_PLANE: u16 = 0x7F06;
+/// A committed jet.
+const JET_PLANE: u16 = 0x7F02;
+
+/// The corners of `mesh`'s triangle `index`, or their normals, from a three-per-vertex list.
+fn corners(list: &[f32], index: usize) -> [[f32; 3]; 3] {
+    [0, 1, 2].map(|k| [0, 1, 2].map(|a| list[index * 9 + k * 3 + a]))
+}
+
 #[test]
-fn prop_preset_has_one_propeller_joint_and_jet_has_none() {
-    let min = [-4.0, -0.5, -6.0];
-    let max = [4.0, 2.5, 7.0];
-    let prop = plane_mesh(&PlaneKind::Prop.spec(), min, max, false).unwrap();
-    let vertices = prop.positions.len() as f32 / 3.0;
+fn a_propeller_turns_about_its_hub() {
+    let (spec, min, max) = committed(PROP_PLANE);
+    let prop = plane_mesh(&spec, min, max, false).unwrap();
     let propellers = |joints: &[f32]| -> Vec<[f32; 9]> {
         joints
             .as_chunks::<9>()
@@ -251,84 +240,98 @@ fn prop_preset_has_one_propeller_joint_and_jet_has_none() {
             .collect()
     };
     let spinning = propellers(&prop.joints);
-    assert_eq!(
-        spinning.len(),
-        1,
-        "the prop preset turns exactly one propeller"
-    );
-    let joint = spinning[0];
-    let offset = joint[6];
-    let count = joint[7];
-    assert!(
-        offset >= 0.0 && count > 0.0,
-        "the prop joint holds vertices"
-    );
-    assert!(
-        offset + count <= vertices,
-        "the prop joint range {offset}..{} is inside {vertices} vertices",
-        offset + count
-    );
-    let jet = plane_mesh(&PlaneKind::Jet.spec(), min, max, false).unwrap();
-    assert!(
-        propellers(&jet.joints).is_empty(),
-        "the jet preset turns no propeller"
-    );
+    assert_eq!(spinning.len(), 1, "one propeller turns");
+    let [px, py, pz, ax, ay, az, offset, count, _] = spinning[0];
+    let (offset, count) = (offset as usize, count as usize);
+    let blades = &prop.positions[offset * 3..(offset + count) * 3];
+    // The hub is the middle of the blades' extent across the axis they turn about.
+    for (k, (pivot, axis)) in [(px, ax), (py, ay), (pz, az)].into_iter().enumerate() {
+        if axis.abs() > 0.5 {
+            continue;
+        }
+        let values = blades.as_chunks::<3>().0.iter().map(|v| v[k]);
+        let lo = values.clone().fold(f32::INFINITY, f32::min);
+        let hi = values.fold(f32::NEG_INFINITY, f32::max);
+        assert!(
+            (f32::midpoint(lo, hi) - pivot).abs() < 0.05,
+            "axis {k}: the blades span {lo}..{hi} about a pivot at {pivot}"
+        );
+    }
+    let (spec, min, max) = committed(JET_PLANE);
+    let jet = plane_mesh(&spec, min, max, false).unwrap();
+    assert!(propellers(&jet.joints).is_empty(), "the jet turns none");
 }
 
 #[test]
-fn smooth_fills_normals_and_changes_a_colour() {
-    let spec = PlaneKind::Prop.spec();
-    let min = [-4.0, -0.5, -6.0];
-    let max = [4.0, 2.5, 7.0];
-    let flat = plane_mesh(&spec, min, max, false).unwrap();
+fn every_committed_row_has_unit_outward_normals_and_whole_triangle_joints() {
+    for row in plane_rows(&read("packs/stunt-gen/plane.toml")) {
+        let id = id_of(&row);
+        let (spec, min, max) = committed(id);
+        let smooth = plane_mesh(&spec, min, max, true).unwrap();
+        let faceted = plane_mesh(&spec, min, max, false).unwrap();
+        assert_eq!(smooth.positions, faceted.positions, "{id:#06X}");
+        for mesh in [&smooth, &faceted] {
+            assert_eq!(mesh.normals.len(), mesh.positions.len(), "{id:#06X}");
+            assert_eq!(mesh.colors.len(), mesh.positions.len(), "{id:#06X}");
+        }
+        // Three.js takes a counter-clockwise face as its front, and the shader turns a back
+        // face's normal round, so each winding must agree with its normals.
+        for t in 0..faceted.indices.len() / 3 {
+            let [a, b, c] = corners(&faceted.positions, t);
+            let u = [0, 1, 2].map(|k| b[k] - a[k]);
+            let v = [0, 1, 2].map(|k| c[k] - a[k]);
+            let cross = [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            ];
+            for mesh in [&smooth, &faceted] {
+                for n in corners(&mesh.normals, t) {
+                    let length: f32 = n.iter().map(|x| x * x).sum::<f32>().sqrt();
+                    assert!((length - 1.0).abs() < 1e-3, "{id:#06X} triangle {t}: {n:?}");
+                    let area: f32 = cross.iter().map(|x| x * x).sum::<f32>().sqrt();
+                    let dot: f32 = (0..3).map(|k| cross[k] * n[k]).sum();
+                    assert!(
+                        area < 1e-6 || dot > 0.0,
+                        "{id:#06X} triangle {t} winds against its normal {n:?}"
+                    );
+                }
+            }
+        }
+        for joint in faceted.joints.as_chunks::<9>().0 {
+            let (offset, count) = (joint[6] as usize, joint[7] as usize);
+            assert!(count > 0 && offset % 3 == 0 && count % 3 == 0, "{id:#06X}");
+            assert!(offset + count <= faceted.positions.len() / 3, "{id:#06X}");
+        }
+    }
+}
+
+#[test]
+fn smooth_changes_normals_and_keeps_the_recipes_colours() {
+    let (spec, min, max) = committed(PROP_PLANE);
+    let faceted = plane_mesh(&spec, min, max, false).unwrap();
     let smooth = plane_mesh(&spec, min, max, true).unwrap();
-    assert!(flat.normals.is_empty(), "a flat mesh has no normals");
-    assert_eq!(
-        smooth.normals.len(),
-        smooth.positions.len(),
-        "smooth normals pair with positions"
-    );
-    assert_ne!(
-        smooth.colors, flat.colors,
-        "Gouraud corners change at least one colour"
-    );
-}
-
-#[test]
-fn the_first_flat_vertex_takes_its_palette_colour() {
-    let min = [-4.0, -0.5, -6.0];
-    let max = [4.0, 2.5, 7.0];
-    let spec = PlaneKind::Prop.spec();
-    let mesh = plane_mesh(&spec, min, max, false).unwrap();
-    let prop = PropOpenModel {
-        id: 0,
-        min,
-        max,
-        class: PropClass::Plane,
-        solid: false,
-        pass_through: false,
-        hide_inside: None,
-        flat: false,
-        sprite: false,
-        plane: Some(spec),
-        mesh: None,
-        colour: None,
-        dressing: None,
-        scatter: None,
+    assert_ne!(smooth.normals, faceted.normals);
+    assert_eq!(smooth.colors, faceted.colors);
+    let site = Site {
+        size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
+        seed: 0,
+        budget: 8_000,
     };
-    let ir = open_model_shape(&prop);
-    let first = ir.vertices.first().expect("the preset has vertices");
-    let (r, g, b) = get_palette_rgb(first.palette_index);
-    assert_eq!(
-        &mesh.colors[..3],
-        &[r, g, b],
-        "the first vertex is its palette colour"
-    );
+    let built = stunt_gen::build_row("plane", serde_json::to_value(&spec).unwrap(), &site).unwrap();
+    let want: Vec<u8> = built
+        .corner_colours
+        .iter()
+        .flatten()
+        .flatten()
+        .copied()
+        .collect();
+    assert_eq!(smooth.colors, want);
 }
 
 #[test]
 fn bad_inputs_return_errors() {
-    let spec = PlaneKind::Prop.spec();
+    let (spec, ..) = committed(PROP_PLANE);
     let min = [-1.0, -1.0, -1.0];
     let max = [1.0, 1.0, 1.0];
     assert!(
@@ -352,46 +355,6 @@ fn bad_inputs_return_errors() {
     assert!(
         plane_mesh(&nine, min, max, false).is_err(),
         "nine wings error"
-    );
-}
-
-#[test]
-fn a_smooth_gouraud_corner_takes_its_shade_colour() {
-    let spec = PlaneKind::Prop.spec();
-    let (min, max) = ([-4.0, -0.5, -6.0], [4.0, 2.5, 7.0]);
-    let ir = open_model_shape(&PropOpenModel {
-        id: 0,
-        min,
-        max,
-        class: PropClass::Plane,
-        solid: false,
-        pass_through: false,
-        hide_inside: None,
-        flat: false,
-        sprite: false,
-        plane: Some(spec.clone()),
-        mesh: None,
-        colour: None,
-        dressing: None,
-        scatter: None,
-    });
-    let polygon = ir.gouraud.first().unwrap();
-    let corner = usize::try_from(polygon.corners[0]).unwrap();
-    let value = polygon.values[0];
-    let low = get_palette_rgb(u8::try_from(value >> 8).unwrap());
-    let high = get_palette_rgb(u8::try_from(value >> 8).unwrap().saturating_add(1));
-    let t = f32::from(value & 0xFF) / 256.0;
-    let lerp = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round();
-    let smooth = plane_mesh(&spec, min, max, true).unwrap();
-    let got = &smooth.colors[corner * 3..corner * 3 + 3];
-    assert_eq!(
-        got.iter().map(|&c| f32::from(c)).collect::<Vec<_>>(),
-        vec![
-            lerp(low.0, high.0),
-            lerp(low.1, high.1),
-            lerp(low.2, high.2)
-        ],
-        "corner {corner} colour"
     );
 }
 

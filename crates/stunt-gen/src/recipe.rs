@@ -411,9 +411,24 @@ where
     D::Error: Display,
 {
     let p = parse::<T, D>(params)?;
+    Ok(finish::<T>(&p, site, fit))
+}
+
+/// The model of `p` built at `site` and settled as `fit` says, or as the recipe does.
+fn finish<T: Recipe>(p: &T::Params, site: &Site, fit: Option<FitMode>) -> OpenModelMesh {
     let mut m = Model::new();
-    T::build(&p, site, &mut m);
-    Ok(m.finish_with(site.size, fit.unwrap_or_else(|| T::fit(&p))))
+    T::build(p, site, &mut m);
+    m.finish_with(site.size, fit.unwrap_or_else(|| T::fit(p)))
+}
+
+/// As [`build_row`] for a caller that names recipe `T` and holds its parameters: only `T`
+/// is linked into the caller's binary, not every recipe.
+///
+/// # Errors
+/// Parameters `T` does not take.
+pub fn build_params<T: Recipe>(p: &T::Params, site: &Site) -> Result<OpenModelMesh, RecipeError> {
+    T::check(p).map_err(|e| e.named(T::NAME))?;
+    Ok(finish::<T>(p, site, None))
 }
 
 /// The triangle budget of a shape of `tris` triangles that the island places `placed` times.
