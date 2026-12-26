@@ -309,11 +309,11 @@ id = 0x3E3B
 recipe = "military"
 params = { kind = "tank", paint = "olive", features = ["long_gun"] }
 
-# Short fat grey missile with a red cone and a fin skirt.
+# Grey satellite: an eight-sided drum with solar panels, a red cone and a thruster bell.
 [[recipe]]
 id = 0x3E3D
 recipe = "military"
-params = { kind = "standing_missile", paint = "grey", trim = "red", features = ["skirt"] }
+params = { kind = "satellite", paint = "grey", trim = "red" }
 
 # Dark-brown low tracked personnel carrier.
 [[recipe]]
