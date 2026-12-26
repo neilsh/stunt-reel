@@ -166,6 +166,7 @@
 ## research
 
 - [`handbook.md`](handbook.md): Source card for the retail handbook and its OCR text: how to cite it, why it is reliable for structure but not for numbers or units, its [Hypothesis] ceiling, and where each finding went.
+- [`quirks.md`](quirks.md): Index of surprising behaviour in the original Stunt Island programs, one line each, linking to the note that holds the evidence.
 
 ## sd-exe
 
