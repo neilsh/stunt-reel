@@ -364,6 +364,8 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
     // Round in plan: one radius in `x` and `z`, about 0.80 of the box depth across.
     let post_r = 0.40 * w.min(l);
     let neck_r = 1.08 * post_r;
+    // The lamp is narrower than the post, so the neck ring shows round it.
+    let lamp_r = 0.65 * post_r;
     // A thin, flat, low dark base plate filling the full footprint.
     let base_top = 0.06f32;
     add_box(
@@ -375,7 +377,7 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
     // One continuous parallel-sided round post in five alternating horizontal bands,
     // red at the bottom and top, each band flat-shaded in colour on smooth sides.
-    let bands_top = 0.78f32;
+    let bands_top = 0.86f32;
     let bands = 5usize;
     let mut shaft = Model::new();
     for k in 0..bands {
@@ -401,7 +403,7 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     m.try_add(budget, shaft);
     // A short dark neck ring on top of the post.
-    let neck_top = 0.84f32;
+    let neck_top = 0.91f32;
     let neck_rings = [
         ring(12, [cx, y(bands_top), cz], neck_r, Axis::Y),
         ring(12, [cx, y(neck_top), cz], neck_r, Axis::Y),
@@ -414,8 +416,8 @@ fn race_pylon(b: Box3, budget: &mut Budget, m: &mut Model) {
     let lamp_centre = neck_top;
     let lamp_lo = y(2.0 * lamp_centre - 1.0);
     if let Ok(lamp_box) = Box3::try_new(
-        [cx - post_r, lamp_lo, cz - post_r],
-        [cx + post_r, y(1.0), cz + post_r],
+        [cx - lamp_r, lamp_lo, cz - lamp_r],
+        [cx + lamp_r, y(1.0), cz + lamp_r],
     ) {
         m.try_add_solid(
             budget,
@@ -1726,7 +1728,7 @@ mod tests {
             );
         }
         let white = Paint::White.colour();
-        let (base_top, bands_top) = (0.06f32, 0.78f32);
+        let (base_top, bands_top) = (0.06f32, 0.86f32);
         // Every band's colour, bottom to top, and no triangle of the other colour in it.
         for k in 0..5 {
             let want = if k % 2 == 0 { swatch::RED } else { white };
