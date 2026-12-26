@@ -80,9 +80,13 @@ fn assert_sky(page: &RenderedPage, bare: &RenderedPage, x: usize, y: usize, what
     );
 }
 
-fn assert_ground(page: &RenderedPage, x: usize, y: usize, what: &str) {
+/// Asserts that pixel `(x, y)` of `page` is the ground, not the sky `bare` shows there.
+fn assert_ground(page: &RenderedPage, bare: &RenderedPage, x: usize, y: usize, what: &str) {
     let i = y * page.size().width as usize + x;
-    assert_eq!(at(page, i).2, LAYER_TERRAIN, "{what} ({x}, {y})");
+    let (rgba, index, layer) = at(page, i);
+    assert_eq!(layer, LAYER_TERRAIN, "{what} ({x}, {y}) layer");
+    assert_eq!(index, green_index(), "{what} ({x}, {y}) index");
+    assert_ne!(rgba, at(bare, i).0, "{what} ({x}, {y}) colour");
 }
 
 #[test]
@@ -98,9 +102,9 @@ fn the_sky_shows_above_the_horizon_and_the_ground_covers_it_below() {
             };
             let what = format!("{look:?}");
             assert_sky(&main, &bare, WIDTH / 2, 20, &what);
-            assert_ground(&main, WIDTH / 2, 220, &what);
+            assert_ground(&main, &bare, WIDTH / 2, 220, &what);
             assert_sky(&inset, &bare_inset, 80, 10, &what);
-            assert_ground(&inset, 80, 110, &what);
+            assert_ground(&inset, &bare_inset, 80, 110, &what);
         }
     });
 }
@@ -118,7 +122,7 @@ fn an_orthographic_view_shows_the_sky_around_the_ground() {
             };
             let what = format!("{look:?} orthographic");
             assert_sky(&main, &bare, 10, 10, &what);
-            assert_ground(&main, WIDTH / 2, 120, &what);
+            assert_ground(&main, &bare, WIDTH / 2, 120, &what);
         }
     });
 }

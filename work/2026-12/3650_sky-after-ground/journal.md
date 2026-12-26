@@ -1,4 +1,4 @@
-# Journal: draw the modern look's sky after the flat ground
+# Journal: draw the sky after the flat ground
 
 ## 2026-12-26: the sky where the ground left the depth clear (#3650)
 
