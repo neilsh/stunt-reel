@@ -1,5 +1,5 @@
 ---
-summary: "How our renderer puts each vertex on the pixel `PLAYONE`'s projectors truncate it to: where they differ, slide planes, the eye-plane cut of the world and close actors, decal ties, terrain and the viewer looks."
+summary: "How our renderer draws vertices on `PLAYONE`'s truncated pixels: the differences, slide planes, the eye-plane cut of world and actors, decal ties, terrain and viewer looks."
 sidebar_label: "Truncated vertices"
 ---
 
@@ -36,9 +36,8 @@ It cuts at the GPU's near plane and at `PLAYONE`'s side planes, `x' = ±z'` and 
 With the near plane alone, crossings a tenth of a metre ahead of the eye left `intro` 2432's grass edge alternating between rows 77 and 78 where the capture draws 77, still at 1 m and one row at 10 m (`[Supported Inference]` that each cut triangle's edge tilts a little differently; the mechanism is untested), and cutting only the triangles crossing it opened one-pixel cracks where an uncut neighbour keeps an edge whole.
 `[Bounded Observation]`, lavapipe: the shore then lies within one row of the capture's at those ticks; class-2 base triangles cross the eye plane on 65% (`bomb`) to 100% (`balloon`) of frames and no class-2 decal triangle does, and cutting both lists leaves each film mean within the ±0.002 noise floor; the side planes make `intro` 2432's edge one row, raise six film means (`land` by 0.0009) and lower `traintnl` by 0.0002, with 7 frames down more than 0.005; on `intro` 3103, the one inspected, a hill's ridge edge lies a row off along its length.
 
-An actor's shape takes the same cut under the film's camera once any of its vertices lies behind the near plane (`cut_actor` in `eye_clip.rs`), since its walls turn the same way: in `egalloc-egalloc5` the camera stands inside a tunnel (shape `0x7E14`) whose walls reach behind it.
-`[Bounded Observation]`, lavapipe: at tick 7316 the share of equal palette indices goes from 0.720 to 0.978, and over the 70 pages of ticks 7150-7920 from 0.856 to 0.938.
-The shadow is drawn from the uncut shape, and a shape of our own, which is not snapped (§ 3), is not cut.
+An actor's shape takes the same cut under the film's camera once a vertex of it lies behind the near plane (`cut_actor` in `eye_clip.rs`); its shadow is drawn uncut, and a shape of our own (§ 3) is not cut.
+`[Bounded Observation]`, lavapipe: inside `egalloc-egalloc5`'s tunnel (`0x7E14`), ticks 7150-7920 go from 0.856 to 0.938 equal palette indices.
 
 _Source: [the spike](../../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-spike-which-vertex-moves-the-shore), [the cut](../../../work/2026-12/1496_ground-eye-plane-clip/journal.md#2026-12-01-clip-the-ground-at-the-eye-plane-before-the-snap), [the crossings counted](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-count-the-base-and-decal-triangles-crossing-the-eye-plane), [the base and decals cut](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-the-worlds-base-and-decals-at-the-eye-plane-too), [the ragged edge](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-the-cut-draws-a-ragged-edge-on-intro-2432), [the side planes](../../../work/2026-12/1531_raised-terrain-eye-plane-clip/journal.md#2026-12-01-cut-at-playones-side-planes-as-well), [the figures as they stood](../../../work/2026-12/distill-truncated-vertices/journal.md#2026-12-01-the-eye-plane-cuts-figures-as-section-2-held-them), [the cut as section 2 held it](../../../work/2026-12/distill-truncated-vertices-2/journal.md#2026-12-01-the-eye-plane-cut-as-section-2-held-it), [close actors cut](../../../work/2026-12/3693_actor-eye-cut/journal.md#2026-12-26-cut-a-close-actor-at-the-eye-before-the-snap)._
 
