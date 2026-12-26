@@ -22,7 +22,7 @@ use super::{BuildingParams, Frame, Mass, Trim};
 /// One piece of the street batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Piece {
-    /// A gabled bar: a longhorn head on the ridge at its `+x` gable end,
+    /// A gabled bar: a bull's head on the ridge at its `+x` gable end,
     /// a sign band over the double door on that end.
     BullBar,
     /// A long lodge in stepped hipped sections, veranda round it.
@@ -365,13 +365,6 @@ fn lodge(out: &mut Model, p: &Placed, fine: bool) {
             hip_roof(out, p, su, v_roof, [eave, top], roof_c, wall);
         } else {
             hip_roof(out, p, su, v_roof, [eave, top], roof_c.lighter(0.08), wall);
-        }
-        // The wall band up to this section's eave, behind the ceiling line.
-        if eave > 0.66 {
-            // (painted band on front/back handled by a thin block is avoided;
-            // the hip's own gable triangles close the gap visually is false,
-            // so add a plain band block under the eave.)
-            solid_block(out, p, su, b_v, [0.66, eave], wall);
         }
     }
 

@@ -22,7 +22,7 @@ seed = 522
 params = { kind = "warehouse", front = "n", style = "industrial" }
 
 [[recipe]]
-id = 0x0260                    # gabled bull bar, longhorn on the ridge at its door end (#3458 batch B)
+id = 0x0260                    # gabled bull bar, bull's head on the ridge at its door end (#3458 batch B)
 recipe = "building"
 params = { kind = "bull_bar", front = "s" }
 
@@ -1850,7 +1850,7 @@ seed = 2
 params = { kind = "bank", front = "n" }
 
 [[recipe]]
-id = 0x4094                    # plain block with a shop-front end wall (#3458)
+id = 0x4094                    # plain block with a pub front end wall (#3458)
 recipe = "building"
 params = { kind = "plain_block", front = "s", features = ["end_wall"] }
 

@@ -320,11 +320,6 @@ models = ["kenney/City Kit - Industrial/Models/GLB format/building-h.glb"]
 id = 0x4097
 models = ["kenney/City Kit - Industrial/Models/GLB format/building-s.glb"]
 
-# Generator-copied city tiles (issue #2164): a `split = true` row keeps each prop's
-# generator mesh but draws each of its building masses as the one of `models` whose proportions fit
-# it best, a wide mass first cut into up to 4 x 4 lots; the ground and plazas stay. City tiles take
-# any of the three kits.
-
 # Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
 # draw `stunt-gen` rows or their props/ generator.
 

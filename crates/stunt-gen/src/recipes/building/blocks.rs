@@ -244,7 +244,7 @@ fn hardware_front(out: &mut Model, p: &Placed, fine: bool) {
 mod tests {
     use super::super::Building;
     use super::*;
-    use crate::model::FitMode;
+    use crate::model::{FitMode, Model};
     use crate::recipe::budget;
     use crate::space::{Box3, Side};
     use crate::testing::{CheckOpts, RecipeCase, check_rows, toml_row};
@@ -351,5 +351,38 @@ mod tests {
                 model.tris()
             );
         }
+    }
+
+    /// The heights of the upward faces over the middle of a box `len` deep.
+    fn middle_tops(model: &Model, len: f32) -> Vec<f32> {
+        model
+            .solids
+            .iter()
+            .flat_map(|s| s.solid.faces.iter().map(|f| s.solid.corners(*f)))
+            .filter(|c| {
+                let z = (c[0][2] + c[1][2] + c[2][2]) / 3.0;
+                crate::solid::unit(crate::solid::facet(*c))[1] > 0.99 && z.abs() < 0.25 * len
+            })
+            .flat_map(|c| c.map(|p| p[1]))
+            .collect()
+    }
+
+    #[test]
+    fn plain_blocks_are_level_at_their_box_height() {
+        for size in [OLIVE_SIZE, RED_SIZE] {
+            let placed = placed(size, Side::S, swatch::OLIVE_DRAB, swatch::SAND);
+            let tops = middle_tops(&draw(Piece::Plain, &placed, true), size[2]);
+            assert!(!tops.is_empty());
+            assert!(tops.iter().all(|y| (y - size[1]).abs() < 1e-3), "{tops:?}");
+        }
+    }
+
+    #[test]
+    fn hardware_store_has_a_level_roof_below_its_end_wall() {
+        let placed = placed(HARDWARE_SIZE, Side::S, swatch::ROCK, swatch::NAVY_GREY);
+        let tops = middle_tops(&draw(Piece::Hardware, &placed, true), HARDWARE_SIZE[2]);
+        let roof = ROOF_T * HARDWARE_SIZE[1];
+        assert!(!tops.is_empty());
+        assert!(tops.iter().all(|y| (y - roof).abs() < 1e-3), "{tops:?}");
     }
 }

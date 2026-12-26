@@ -52,14 +52,14 @@ pub const GENERATORS: &[&str] = &[
     "ship:stern:0:z",
 ];
 
-/// A plain building's walls: the grey ramp.
+/// The grey ramp.
 const WALL_GREY: Paint = Paint {
     base: 32,
     dim: 6,
     bright: 24,
 };
 
-/// A church's walls: the light end of the grey ramp.
+/// The light end of the grey ramp.
 const WALL_WHITE: Paint = Paint {
     base: 48,
     dim: 4,

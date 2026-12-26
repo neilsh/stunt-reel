@@ -879,7 +879,7 @@ fn fenced(out: &mut Model, p: &Placed, fine: bool) {
 mod tests {
     use super::super::Building;
     use super::*;
-    use crate::model::FitMode;
+    use crate::model::{FitMode, Model};
     use crate::recipe::budget;
     use crate::space::{Box3, Side};
     use crate::testing::{CheckOpts, RecipeCase, check_rows, toml_row};
@@ -1013,5 +1013,28 @@ mod tests {
             "coarse form {} over far budget {far}",
             coarse.tris()
         );
+    }
+
+    /// The heights of the upward faces over the middle of a box `len` deep.
+    fn middle_tops(model: &Model, len: f32) -> Vec<f32> {
+        model
+            .solids
+            .iter()
+            .flat_map(|s| s.solid.faces.iter().map(|f| s.solid.corners(*f)))
+            .filter(|c| {
+                let z = (c[0][2] + c[1][2] + c[2][2]) / 3.0;
+                crate::solid::unit(crate::solid::facet(*c))[1] > 0.99 && z.abs() < 0.25 * len
+            })
+            .flat_map(|c| c.map(|p| p[1]))
+            .collect()
+    }
+
+    #[test]
+    fn pub_block_has_a_level_roof_below_its_end_wall() {
+        let placed = placed(SIZE, Side::S, swatch::BRICK, swatch::SAND);
+        let tops = middle_tops(&draw(Piece::EndWall, &placed, true), SIZE[2]);
+        let roof = *tops.first().expect("a roof");
+        assert!(roof < SIZE[1], "{roof} is not below the end wall");
+        assert!(tops.iter().all(|y| (y - roof).abs() < 1e-3), "{tops:?}");
     }
 }

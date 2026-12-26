@@ -369,7 +369,6 @@ fn a_letter_prop_takes_its_glyph_and_keeps_the_floor_without_one() {
 /// most this factor between any two axes, the horizontal axes compared long to long.
 pub(super) const MAX_STRETCH: f32 = 1.5;
 
-/// A car prop with `mesh`, id `id`.
 /// A small closed box mesh, distinct from the `wireframe` floor mesh.
 pub(super) fn box_mesh() -> OpenModelMesh {
     let faces: [[[f32; 3]; 4]; 6] = [
@@ -418,6 +417,7 @@ pub(super) fn box_mesh() -> OpenModelMesh {
     mesh
 }
 
+/// A car prop with `mesh`, id `id`.
 pub(super) fn car(id: u16, mesh: Option<OpenModelMesh>) -> PropOpenModel {
     PropOpenModel {
         id,
@@ -538,7 +538,7 @@ fn a_prop_no_pack_covers_draws_its_box_as_a_wireframe() {
         (prop.min, prop.max, prop.solid, prop.class),
         "box, solidity and class stay"
     );
-    let generated = car(0x0103, generator_mesh("ship:bow:1"));
+    let generated = car(0x0103, Some(box_mesh()));
     let left_out = applied(&source, "generated", vec![generated.clone()]).expect("applies");
     assert_eq!(left_out[0].mesh, generated.mesh, "generated draws it");
     let source = mem_source(&[("open/packs/picks.toml", "")], &[]);

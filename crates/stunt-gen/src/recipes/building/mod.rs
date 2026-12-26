@@ -247,7 +247,7 @@ pub enum Kind {
     /// over the door (#3458).
     CornerShop,
     /// A phone booth: framed glass on all sides under a coloured header
-    /// band and a flat cap (#3458 batch C).
+    /// band and a stepped cap (#3458 batch C).
     PhoneBooth,
     /// A portable toilet: a blue tapered cabin with a door, a pale roof and
     /// a vent pipe (#3458 batch C).
@@ -261,7 +261,7 @@ pub enum Kind {
     /// A hall behind a wall beside a water basin with two jetties
     /// (#3458 batch C).
     BasinHall,
-    /// A gabled bar with a longhorn head on its ridge at one gable end and
+    /// A gabled bar with a bull's head on its ridge at one gable end and
     /// a sign band over the double door on that end (#3458 batch B).
     BullBar,
     /// A long lodge with a stepped hipped roof and a railed veranda round it

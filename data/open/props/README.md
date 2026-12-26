@@ -8,7 +8,7 @@ Where a note below gives such a row a generator or `yaw`, it records what the ro
 ## Provenance
 
 Game-derived functional data ([NOTICE.md](../../../NOTICE.md)): each row is a film's shape reference and, where it sets `min`/`max`, the extent of its decoded shape in [I1] metres about the shape origin, otherwise taken from `shapes.csv`; class, flags, generators and groups are ours, except the edge spans of the flat ground tiles (#2306, in `flat_tile` rows), where each tile's colours meet its sides, rounded to 48ths of a side, as are the edges of the `flat_tile` layouts' pieces where they meet a side (#2298-#2303).
-Street furniture (`actors-prop.toml`, #2290): `prop:` slab-table generators read from each original's prop-sheet views.
+Street furniture (`actors-prop.toml`, #2290): once `prop:` slab-table generators read from each original's prop-sheet views, now `stunt-gen` rows.
 Beyond each shape's bounding box and those flat tiles' edge spans, no names, shape geometry or bytes of a game file.
 
 - Vault actors (issue #1846): boxes rounded to 0.1 m.
@@ -35,10 +35,10 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Stadium stands (issue #2215): the football stadium's stands, 0x0378-0x037B and their far versions 0x0380-0x0385, now come from the `side_stand` and `end_stand` kinds of the `stadium` stunt-gen recipe (#2689).
 - Standing stones (issue #2769): 0x07C7-0x07EF are the Stonehenge site and draw from the `stonehenge` recipe.
 - Unplaced flags, wires, bridges, fences, signs and vehicles (issue #2112): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
-- One-off scenery (issues #2121 and #2149): `scenery:` generators drawn from a picture of each original, boxes from shapes.csv.
+- One-off scenery (issues #2121 and #2149): once `scenery:` generators drawn from a picture of each original, now `stunt-gen` rows; boxes from shapes.csv.
 - Unplaced buildings (issue #2113): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - Town blocks (issue #3457): boxes from `shapes.csv`; every row is a [`town_block` recipe](../packs/stunt-gen/town_block.toml), `quilt` (touching blocks round open courts) or `sparse` (scattered houses and trees), and names no `generator`.
-- Flagged flat footprints and building masses (issue #2162): boxes from `shapes.csv`; `building:*` mass generators drawn by mass from a picture of each shape, the `:z` and `:t` suffixes turning them to the box; the flat footprints are `flat_tile` rows (#3453) and are not solid.
+- Flagged flat footprints and building masses (issue #2162): boxes from `shapes.csv`; once `building:*` mass generators, now `stunt-gen` rows; the flat footprints are `flat_tile` rows (#3453) and are not solid.
 - Unplaced trees, tree rows and hedges (issue #2114): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - Distinct hills (issues #2328, #2329 and #2407): the olive road hills, corner slopes and rock faces, the army camp's mounds 0x0465-0x0468 and the park square 0x4005 are `hill` recipe rows of the `stunt-gen` pack (#3456). The canyon rocks are `canyon` recipe rows of the `stunt-gen` pack (#3455). The other crags, the boulders, the tunnel mountains and the distant camp 0x0464 are `crag` recipe rows of the `stunt-gen` pack (#3454).
 - Flat ground plans (issues #2298-#2306): once drawn by the legacy `flat:` families, now all `stunt-gen` recipe rows (`flat_tile`; the last of them by #3451 and #3453).
