@@ -840,7 +840,7 @@ fn octagonal_smokestack(b: Box3, budget: &mut Budget, m: &mut Model) {
                 m.try_add_solid(budget, solid, colour, Look::Flat);
             }
         };
-    // 1. Stepped square boiler pedestal (0.0..0.24) with blind arched cleanout panels.
+    // 1. Stepped square boiler pedestal (0.0..0.24) with dark cleanout panels.
     add_box(
         m,
         budget,
@@ -1478,6 +1478,31 @@ mod tests {
     }
 
     #[test]
+    fn the_octagonal_smokestack_is_banded_low_and_reaches_the_top() {
+        let size = [4.0, 30.0, 4.0];
+        let row = r#"{ kind = "smokestack", style = "octagonal" }"#;
+        check_recipe::<Pole>(
+            &[recipe_case("smokestack-octagonal", row)],
+            &[(84, 0)],
+            CheckOpts {
+                fit: Pole::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+        let mesh = build_row(Pole::NAME, toml_row(row), &site(size, 840)).expect("it builds");
+        assert!(mesh.triangles.len() <= 840);
+        let (lo, hi) = mesh_bounds(&mesh);
+        assert!(lo[1].abs() < 1e-3 && (hi[1] - size[1]).abs() < 1e-3);
+        let band = corners_in(&mesh, swatch::OCHRE);
+        assert!(!band.is_empty());
+        assert!(
+            band.iter().all(|p| p[1] < 0.5 * size[1]),
+            "the band sits low"
+        );
+    }
+
+    #[test]
     fn a_smokestack_fills_its_box_within_budget_and_is_banded() {
         let size = [4.0, 30.0, 4.0];
         let mesh = build_row(
@@ -1502,6 +1527,7 @@ mod tests {
     #[test]
     fn a_feature_its_kind_does_not_draw_is_rejected() {
         for bad in [
+            r#"{ kind = "windmill", style = "octagonal" }"#,
             r#"{ kind = "windmill", features = ["transformer"] }"#,
             r#"{ kind = "globe_lamp", features = ["flared_foot"] }"#,
             r#"{ kind = "traffic_light", features = ["guys"] }"#,

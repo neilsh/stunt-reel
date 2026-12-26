@@ -2510,10 +2510,10 @@ mod tests {
 
     #[test]
     fn the_roadhouse_horns_spread_wider_than_its_door() {
-        // Level with the horn tips, above the eaves.
+        // The horns alone are white and stand proud of the front; the parapet coping is not.
         let horns: Vec<_> = tris("0x4010")
             .into_iter()
-            .filter(|t| t.0[2] > 0.9 && t.0[1] > 0.6 && t.1[1] < 0.75)
+            .filter(|t| t.2 == swatch::WHITE.0 && t.0[2] > 0.9 && t.0[1] > 0.6)
             .collect();
         let lo = horns.iter().map(|t| t.0[0]).fold(1.0, f32::min);
         let hi = horns.iter().map(|t| t.1[0]).fold(0.0, f32::max);

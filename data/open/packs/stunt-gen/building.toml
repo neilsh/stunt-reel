@@ -1490,7 +1490,7 @@ recipe = "building"
 params = { kind = "strip_block", front = "s" }
 
 [[recipe]]
-id = 0x0745                    # gabled hangar with blue-grey walls and blue door leaves (#2522)
+id = 0x0745                    # open hangar with sand walls, dark-red monitor roof and charcoal leaves (#3668)
 recipe = "building"
 seed = 8
 params = { kind = "hangar", front = "e", features = ["open_front"] }
@@ -1558,7 +1558,7 @@ seed = 16396
 params = { kind = "theatre", front = "n", style = "art_deco", features = ["blade_sign", "marquee", "mast"] }
 
 [[recipe]]
-id = 0x4010                    # roadhouse with a longhorn head on its gable (#2941)
+id = 0x4010                    # roadhouse with a longhorn head on its parapet (#3668)
 recipe = "building"
 seed = 16400
 params = { kind = "roadhouse", front = "n" }

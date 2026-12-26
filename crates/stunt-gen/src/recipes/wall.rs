@@ -204,7 +204,7 @@ impl Recipe for Wall {
             Kind::PortalHouse => {
                 let mut spare = budget;
                 if !portal_house(bounds, 0.965, &mut spare, m) {
-                    // A far row cannot buy the cap, so its back wall reaches the top instead.
+                    // Without the budget for the cap, the back wall reaches the top instead.
                     *m = Model::new();
                     portal_house(bounds, 1.0, &mut budget, m);
                 }
@@ -901,19 +901,7 @@ fn portal_house(b: Box3, back_top: f32, budget: &mut Budget, m: &mut Model) -> b
             add_solid(m, budget, wedge, PORTAL_STONE);
         }
     }
-    let mut frame = mouth_outline(half, spring, rise, 0.035 * w);
-    frame.extend(
-        mouth_outline(half, spring, rise, -0.006 * w)
-            .into_iter()
-            .rev(),
-    );
-    let frame: Vec<_> = frame.into_iter().map(|[x, y]| [cx + x, base + y]).collect();
-    if let Ok(profile) = Profile::poly(&frame)
-        && let Ok(solid) = Solid::extrude(&profile, Axis::Z, z_at(0.55)..z_at(0.60), Caps::End)
-    {
-        add_solid(m, budget, solid, PORTAL_TRIM);
-    }
-    // Pitched slate gable cap peaking at y = 1.0 (8 tris), drawn before the optional pilasters so
+    // Pitched slate gable cap peaking at y = 1.0 (8 tris), bought before the trim frame so that
     // the coarsest far row (0x0643, budget 200) keeps its pitched silhouette too.
     let capped = {
         let p = |y: f32, z: f32| {
@@ -927,6 +915,18 @@ fn portal_house(b: Box3, back_top: f32, budget: &mut Budget, m: &mut Model) -> b
             .and_then(|prof| Solid::extrude(&prof, Axis::X, x0..x1, Caps::Both).ok())
             .is_some_and(|gable| m.try_add_solid(budget, gable, PORTAL_CAP, Look::Flat))
     };
+    let mut frame = mouth_outline(half, spring, rise, 0.035 * w);
+    frame.extend(
+        mouth_outline(half, spring, rise, -0.006 * w)
+            .into_iter()
+            .rev(),
+    );
+    let frame: Vec<_> = frame.into_iter().map(|[x, y]| [cx + x, base + y]).collect();
+    if let Ok(profile) = Profile::poly(&frame)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::Z, z_at(0.55)..z_at(0.60), Caps::End)
+    {
+        add_solid(m, budget, solid, PORTAL_TRIM);
+    }
     // Projecting rectangular corner pilasters flanking the portal block (stopping before z = 0.67
     // so the shoulder wing slopes remain clear). Caps sit below the gable soffit and proud of z.
     for [x0, x1] in [[0.01, 0.14], [0.86, 0.99]] {
@@ -2542,8 +2542,9 @@ mod tests {
 
     #[test]
     fn the_shell_is_open_at_its_windows_and_doors() {
-        // Z-long and x-long (turned) boxes, with and without a lawn; no beams, which may
-        // cross a ray.
+        // Z-long and x-long (turned) boxes, with and without a lawn (the lawn shell's openings
+        // are checked on the z-long box, the shape of both its rows); no beams, which may cross
+        // a ray.
         for size in [[6.0, 4.0, 10.0], [10.0, 4.0, 6.0]] {
             let z_long = size[2] > size[0];
             for features in [Vec::new(), vec![Feature::Lawn]] {
@@ -2627,6 +2628,15 @@ mod tests {
                     seed: 0,
                     budget,
                 },
+            );
+            // Every budget, the coarsest far row's included, buys the pitched cap.
+            assert!(
+                mesh.triangles
+                    .iter()
+                    .zip(&mesh.corner_colours)
+                    .filter(|(_, c)| c.contains(&PORTAL_CAP.0))
+                    .any(|((t, _), _)| t.iter().any(|p| (p[1] - size[1]).abs() < 1e-3)),
+                "budget {budget}: no pitched cap at the top"
             );
             // The nearest triangle along `dir`: its distance, colour and facet.
             let hit = |origin: [f32; 3], dir: [f32; 3]| {
