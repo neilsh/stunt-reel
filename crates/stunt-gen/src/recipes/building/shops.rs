@@ -23,7 +23,7 @@ pub enum Piece {
     BigBox,
     /// A tall gabled bay with a porch, balcony and hat sign, beside a lower wing.
     Saloon,
-    /// A gabled hall with a porch and a longhorn head mounted on its gable.
+    /// A hall with a porch and a longhorn head mounted on its stepped parapet.
     Roadhouse,
     /// A fast-food restaurant: gabled hall, flat kitchen, pylon sign and umbrella tables.
     FastFood,

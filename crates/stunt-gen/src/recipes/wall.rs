@@ -31,7 +31,7 @@ pub enum Kind {
     Flat,
     /// A small stage with a floor, painted back wall, wing flats and footlights.
     MuralStage,
-    /// A roofless gabled house shell with open windows and doorways and a floor.
+    /// A roofless house shell with open windows and doorways and a floor.
     RuinShell,
     /// A ruined wall with a round-headed doorway and a stepped return.
     RuinArch,
