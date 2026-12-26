@@ -1097,3 +1097,29 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 - **Verdict**: Modern moving within the classic load plus 10% is met in these runs; the switch is still one task over 100 ms, now spread over building the scene (147 ms) and opening the renderer (163 ms).
 - **Not covered**: the reservation runs once a page, so a small film switched first leaves less for a larger one; the default player, without `?detail`, is unchanged.
 - **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5, `crates/stunt-player-wasm/src/web/detail.rs`.
+
+## 2026-12-25: The streaming bars re-measured on an RTX 4070, and ACCIDENT's heap accepted (#3158, #3192)
+
+- **Question**: does `?detail=stream` meet #3158's and #3192's bars on current `main`, and does a tighter window cap meet the heap bar?
+- **Method**: one RTX 4070 laptop, headed Chrome 159.0.8154.113, open models, `main` 2d25ee6df, `ACCIDENT` and `BACKSTAB`: [`detail-stream.cjs`](browser-bench/detail-stream.cjs) `stream` with 120 s of play and `seeks` twice a film.
+  `ACCIDENT` was run again with `WINDOW_MAX_BYTES` at 100 MiB in place of 125.
+  The laptop slept during one of the six 100 MiB `stream` runs, and that run is left out.
+  Raw results are on the maintainer's machine, under `stunt-reel.data\bench\3192-stream-20261225`.
+- **Page wasm heap** over the same run's classic load, bar at most 2:
+
+  | | `ACCIDENT` 125 MiB | `ACCIDENT` 100 MiB | `BACKSTAB` 125 MiB |
+  |---|---|---|---|
+  | `stream` | 1.85-2.16, over in 5 of 6 (836-958 of 411-451 MiB) | up to 2.16 | 1.54-1.74 |
+  | `seeks` | 1.98, 2.08 (816 and 858 of 412 MiB) | 1.85 | 1.83, 1.76 |
+  | Growth from seek 11 to 20, MiB (bar 64) | 0, 42 | 0 | 0 |
+
+- **Speed**: Modern moving, median, 514 ms (428-1064) against a 1057 ms classic load on `ACCIDENT` and 348 ms (337-466) against 992 on `BACKSTAB`, every run within the load plus 10%.
+  No task was over 100 ms once Modern was moving; the switch was one task of 367-975 ms (`ACCIDENT`) and 263-364 ms (`BACKSTAB`).
+- **Windows**, at 125 MiB: none late in the 120 s of play, and all 20 seeks were in within 25 s in every run.
+  At 100 MiB `ACCIDENT` window 6 did not fit at any detail and stayed classic.
+  Detail picked for the windows over 125 MiB, as window:detail: `ACCIDENT` 6:2, 9:8, 13:16, 25:16, 26:8, 27:16, 30:8; `BACKSTAB` 1:8, 4:8, 8:8, 63:16, 64:16, 71:8, 72:16.
+- **Memory outside the page's heap**: GPU process dedicated memory, start/peak/end MiB, `ACCIDENT` 202/686/664 (`stream`), 201/671/640 and 174/660/637 (`seeks`); `BACKSTAB` 174/488/434, 176/396/372 and 176/396/350.
+  Worker heap after the last reply: 497 MiB (`stream`) and 673 MiB (`seeks`, with a peak of 1256 and two worker starts) on `ACCIDENT`, and 485 and 693 MiB (one start in `seeks`) on `BACKSTAB`, against #3191's bar of 768, which `ACCIDENT` holds only by the restart.
+- **Verdict**: at 125 MiB, Modern's moving time, the 100 ms cap once it moves, late windows, seeks, seek-to-seek growth and the page heap on `BACKSTAB` met their bars in these runs; the page heap on `ACCIDENT` did not, and the tighter cap does not meet it in `stream`.
+  The maintainer accepted up to 2.2 times classic's on `ACCIDENT` (2026-12-25, decision card); the cap stays at 125 MiB and the stream stays opt-in.
+- **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
