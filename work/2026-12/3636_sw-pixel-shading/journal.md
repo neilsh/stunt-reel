@@ -27,3 +27,20 @@
 - **Result**: `f32::from(byte) * (1.0 / 255.0)` matched at every texel; `unpack4x8unorm` missed at 49%; the packed buffer was as fast as the `vec4` array and changed 1 pixel by 1.
 - **Verdict**: decode on the CPU by multiplication; both shader decodes are ruled out.
 - **Lives in**: [`research/render-perf/lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
+
+## 2026-12-26: the change on an RTX 4070 (#3649)
+
+- **Question**: is the change no slower on a real GPU, and what does it move in the picture there?
+- **Method**: `49af2752` (base) against `a7767645` (head), median loop ms.
+  Not `mise run ab`, which cannot render the modern look: an alternating script on `modern-bench`'s code, `stuntreel --headless --at-ticks ... --report-timing`, 300 frames, 6 rounds, on `CTRY`, `LAND` and `LOCATION`, base and head alternating, run by another session on the owner's RTX 4070.
+  The raw figures are on that machine under `<data root>/bench/job1-20261226`; the medians below are as that session reported them.
+  Each modern frame saves a PNG inside the timed loop, so a small shader change can be hidden in it.
+- **Result**: The GPU's frames are not byte-identical: in each timed case 139 to 300 of the 300 differ, each in at most 0.008% of its pixels, channel differences up to 21, and 5 pixels in all above 16.
+
+  | Look and size | `CTRY` | `LAND` | `LOCATION` |
+  |---|---|---|---|
+  | modern 320x200 | 923 to 912 | 882 to 887 | 3399 to 3430 |
+  | modern 1280x960 | 7323 to 7301 | 6807 to 6814 | 10248 to 10198 |
+
+- **Verdict**: no case is measurably slower, and no speed-up is visible on this GPU with this method.
+- **Lives in**: [`research/render-perf/lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
