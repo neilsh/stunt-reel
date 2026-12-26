@@ -19,17 +19,9 @@ const WALL: u16 = 12;
 const SIDE: i16 = 5;
 const HEIGHT: i16 = 4;
 
-/// A game shape: a wall on the plane x = -[`SIDE`], from 400 m behind an eye at the origin
-/// looking along -z to 500 m ahead of it, drawn in both windings. A decoded shape's x and y are
-/// its stream's negated.
-fn wall_stream() -> Vec<u8> {
+/// The game shape whose corners are `points`, one two-sided quad of them in order.
+fn quad_stream(points: [[i16; 3]; 4]) -> Vec<u8> {
     let mut words = vec![OP_ID, 10, 0, 0, 0];
-    let points: [[i16; 3]; 4] = [
-        [SIDE, HEIGHT, 400],
-        [SIDE, HEIGHT, -500],
-        [SIDE, -HEIGHT, -500],
-        [SIDE, -HEIGHT, 400],
-    ];
     words.extend([OP_VECTORS, 4, 0]);
     #[expect(
         clippy::cast_sign_loss,
@@ -42,8 +34,36 @@ fn wall_stream() -> Vec<u8> {
     words.iter().flat_map(|w| w.to_le_bytes()).collect()
 }
 
+/// A wall on the plane x = -[`SIDE`], from 400 m behind an eye at the origin looking along -z to
+/// 500 m ahead of it. A decoded shape's x and y are its stream's negated.
+fn wall_stream() -> Vec<u8> {
+    quad_stream([
+        [SIDE, HEIGHT, 400],
+        [SIDE, HEIGHT, -500],
+        [SIDE, -HEIGHT, -500],
+        [SIDE, -HEIGHT, 400],
+    ])
+}
+
+/// A level roof 100 m up, over the eye's head and far out of its view, from 400 m behind it to
+/// 500 m ahead.
+fn roof_stream() -> Vec<u8> {
+    quad_stream([
+        [20, -100, 400],
+        [20, -100, -500],
+        [-20, -100, -500],
+        [-20, -100, 400],
+    ])
+}
+
 /// The eye at the origin at tick 0, and 10 m back at tick 1, where the whole wall is ahead.
 fn scene() -> FilmScene {
+    scene_of(wall_stream(), 0.0, false)
+}
+
+/// The shape `stream` as an actor at the origin, the eye `up` metres over it, at `z` = 0 at tick
+/// 0 and 10 m back at tick 1; it casts a shadow when `casts_shadow`.
+fn scene_of(stream: Vec<u8>, up: f32, casts_shadow: bool) -> FilmScene {
     let slices = [0.0, 10.0]
         .into_iter()
         .zip(0u16..)
@@ -51,8 +71,8 @@ fn scene() -> FilmScene {
             record: TrajectoryRecord {
                 tick: u32::from(tick),
                 camera: CameraTransform {
-                    eye: [0.0, 0.0, z],
-                    target: [0.0, 0.0, z - 1.0],
+                    eye: [0.0, up, z],
+                    target: [0.0, up, z - 1.0],
                     fov_degrees: 45.0,
                     cut_from_previous: true,
                     ..Default::default()
@@ -64,7 +84,7 @@ fn scene() -> FilmScene {
                     rotation_quat: [0.0, 0.0, 0.0, 1.0],
                     position_meters: [0.0; 3],
                     state_mask: 0,
-                    casts_shadow: false,
+                    casts_shadow,
                     view: false,
                     joint_angles_bam: Vec::new(),
                 }],
@@ -77,7 +97,6 @@ fn scene() -> FilmScene {
         })
         .collect();
     let world = ShadeLight::WORLD_0X2D;
-    let stream = wall_stream();
     let shape =
         decode_sod_lit(&stream, "WALL", None, DecodeMode::Lenient, world).expect("decode the wall");
     let streams = HashMap::from([(WALL, ("WALL".to_string(), stream))]);
@@ -138,9 +157,9 @@ fn a_wall_reaching_behind_the_eye_keeps_its_foot_on_the_line() {
                 continue;
             }
             let drawn = foot(&page, col).expect("the wall covers the column");
-            let off = drawn as f32 + 1.0 - y;
+            let off = drawn as f32 + 0.5 - y;
             assert!(
-                off.abs() <= 2.0 * row,
+                off.abs() <= row,
                 "column {col}: the foot is at row {drawn}, {off} rows from the line at {y}"
             );
             seen += 1;
@@ -169,5 +188,39 @@ fn a_cut_actor_draws_whole_once_it_is_ahead_again() {
         };
         let after_cut = shoot(&[0.0, 1.0]).expect("a GPU drew one page");
         assert_eq!(after_cut, alone);
+    });
+}
+
+#[test]
+fn a_cut_actor_keeps_its_whole_shadow() {
+    common::gpu_test(|| {
+        // The roof is far above the view, so the cut takes all of it that is near; only its
+        // shadow, on the ground below, is on the page.
+        let scene = scene_of(roof_stream(), 2.0, true);
+        let Some(mut test) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())
+        else {
+            return;
+        };
+        let frame = scene.frame(0.0);
+        let page = test.draw(&frame);
+        let mut controller = CameraController::default();
+        controller.set_authored_transform(frame.view);
+        let clip = controller.world_view_proj() * glam::Vec4::new(0.0, 0.0, -10.0, 1.0);
+        #[expect(
+            clippy::cast_precision_loss,
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the point projects inside a small page"
+        )]
+        let (col, row) = (
+            (f32::midpoint(clip.x / clip.w, 1.0) * page.width() as f32) as usize,
+            (f32::midpoint(1.0, -clip.y / clip.w) * page.height() as f32) as usize,
+        );
+        assert_ne!(
+            page.layers().get(row * page.width() as usize + col),
+            Some(&LAYER_NONE),
+            "the ground 10 m ahead is shaded at ({col}, {row})"
+        );
     });
 }
