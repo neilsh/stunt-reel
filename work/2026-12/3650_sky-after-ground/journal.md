@@ -36,5 +36,5 @@
   | Mode 13h 320x200 | 438 to 429 | 328 to 331 | 438 to 435 |
   | Mode 13h 1280x960 | 4606 to 4609 | 4428 to 4398 | 4548 to 4574 |
 
-- **Verdict**: no case is measurably slower, and no speed-up is visible on this GPU with this method.
+- **Verdict**: medians moved -2.1% to +1.0%; the spread between rounds is not recorded here, and the session that ran it judged no case measurably slower and saw no speed-up.
 - **Lives in**: [`research/render-perf/lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
