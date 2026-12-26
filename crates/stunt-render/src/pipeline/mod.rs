@@ -64,7 +64,8 @@ pub(crate) struct ModelUniform {
     /// The modern look's cel cross-fade ([`stunt_core::scene::CelBlend`]): the first word is
     /// 1 + the neighbouring cel's slot in the sprite atlas (0 for no fade), the second the
     /// neighbour's weight as `f32` bits; the third is nonzero for a shape the modern look draws
-    /// without fog or haze ([`Self::airless`]); the last is 0.
+    /// without fog or haze ([`Self::airless`]); bits 8 to 15 of the last are 1 + the scale
+    /// index of an actor's shape in the parity look ([`Self::register_scale`]), 0 for none.
     pub(crate) cel_blend: [u32; 4],
 }
 
@@ -121,6 +122,14 @@ impl ModelUniform {
     #[must_use]
     pub(crate) fn airless(mut self) -> Self {
         self.cel_blend[2] = 1;
+        self
+    }
+
+    /// This uniform drawing an actor of a game shape in the parity look, whose register unit
+    /// is no finer than the shape's own, `2^(1 - scale_index)` m.
+    #[must_use]
+    pub(crate) fn register_scale(mut self, scale_index: u8) -> Self {
+        self.cel_blend[3] |= (u32::from(scale_index) + 1) << 8;
         self
     }
 

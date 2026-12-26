@@ -1564,6 +1564,7 @@ impl SceneRenderer {
             let caster_box = caster_box(model, &model_matrix);
             let casts = shadow.is_some();
             let authored = model.authored;
+            let scale_index = model.register_tape.scale_index;
             if let Some((relative, meshes)) = shadow {
                 let uniform = ModelUniform::shadow(relative, layer);
                 self.push_draw(target, &uniform, (Vec::new(), meshes));
@@ -1597,6 +1598,10 @@ impl SceneRenderer {
             // Per draw: a view-facing prop shares the upload but keeps `PLAYONE`'s pixels.
             if authored && self.look == Look::Mode13h {
                 uniform = uniform.unplaced();
+            }
+            // A shape with no `.SOD` header has scale index 0, which names no unit.
+            if !authored && scale_index != 0 && self.look == Look::Mode13h {
+                uniform = uniform.register_scale(scale_index);
             }
             if self.backdrops.contains(&shape_id) {
                 uniform = uniform.airless();
