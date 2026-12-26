@@ -36,11 +36,12 @@
   The raw figures are on that machine under `<data root>/bench/job1-20261226`; the medians below are as that session reported them.
   Each modern frame saves a PNG inside the timed loop, so a small shader change can be hidden in it.
 - **Result**: The GPU's frames differ in one `LOCATION` frame by 1 level at 320x200, and at 1280x960 in one `CTRY` frame by 1 level and 60 `LOCATION` frames by up to 5.
+  No base-against-base comparison is recorded, so these differences are not shown to come from the change.
 
   | Look and size | `CTRY` | `LAND` | `LOCATION` |
   |---|---|---|---|
   | modern 320x200 | 954 to 951 | 899 to 919, ranges overlapping | 3487 to 3488 |
   | modern 1280x960 | 7497 to 7475 | 6942 to 6992 | 10664 to 10641 |
 
-- **Verdict**: no case is measurably slower, and no speed-up is visible on this GPU with this method.
+- **Verdict**: medians moved -0.3% to +2.2%; the spread between rounds is not recorded here, and the session that ran it judged no case measurably slower and saw no speed-up.
 - **Lives in**: [`research/render-perf/lavapipe-render-time.md`](../../../research/render-perf/lavapipe-render-time.md).
