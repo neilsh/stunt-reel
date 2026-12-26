@@ -18,9 +18,10 @@ Painted marks are decals, or paint in the body where a band wraps it; raised par
 | `bullet` | the round itself | raised: solid part; nothing is painted |
 | `standing_missile` | bands round a finned casing | painted into the casing |
 | `standing_missile` | finless trim band | left: a slice of the casing already |
-| `standing_missile` | exhaust throat on the skirted missile | painted as a decal on the nozzle's underside |
 | `standing_missile` | scorch in the pit | painted as a decal on the pit floor |
-| `standing_missile` | tube rim and mouth, raceway, grid fins, skirt, fins, flared nozzle | raised: solid parts |
+| `standing_missile` | tube rim and mouth, raceway, grid fins, fins, flared nozzle | raised: solid parts |
+| `satellite` | solar wing cell lines on both faces of each wing | painted as decals on the wing faces |
+| `satellite` | drum, solar wings (dark blue faces, frame edges) and their booms, red cone, thruster bell, front dish, feed spike and back whip antenna | raised: solid parts |
 | `radar_dish` | cabinet door | painted as a decal on the cabinet front |
 | `radar_dish` | pad, pedestal, yoke, dish, feed, struts | raised: solid parts |
 | `radar_station` | door frame, door, rear window, red and gold side panels | painted as decals on the hut walls, the frame first |

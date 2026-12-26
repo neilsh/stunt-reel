@@ -908,8 +908,7 @@ pub(super) fn rail_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Mod
 /// and a flared nozzle.
 ///
 /// `pit` stands it over a black octagonal pit; `tube` leaves it an open launch tube without the
-/// cap and grid fins; `skirt` makes it short and fat, with four fins and a flared skirt under a
-/// trim cone.
+/// cap and grid fins.
 pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
     let [cx, _, cz] = b.point_at([0.5, 0.0, 0.5]);
@@ -924,23 +923,18 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             .collect();
         Solid::loft(&rings, caps, SideShading::Smooth).ok()
     };
-    let skirt = has(p, Feature::Skirt);
     let pit = has(p, Feature::Pit);
     let tube = has(p, Feature::Tube);
     let finless = has(p, Feature::Finless);
     let staged = has(p, Feature::Staged);
-    let casing = if skirt {
-        0.94
-    } else if pit {
+    let casing = if pit {
         0.55
     } else if finless {
         1.0
     } else {
         0.68
     };
-    let (foot, shoulder) = if skirt {
-        (0.19, 0.70)
-    } else if tube {
+    let (foot, shoulder) = if tube {
         (0.035, 0.97)
     } else if staged {
         (0.04, 0.93)
@@ -1012,57 +1006,19 @@ pub(super) fn standing_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut
             add_round(m, budget, tip, shade);
         }
     } else {
-        let (nose, ink): (&[[f32; 2]], Colour) = if skirt {
-            (&[[0.70, 0.62], [0.86, 0.34], [1.0, 0.0]], trim)
-        } else {
-            (
-                &[[0.91, casing], [0.97, casing * 0.82], [1.0, casing * 0.38]],
-                paint.darker(0.25),
-            )
-        };
-        if let Some(nose) = loft(nose, Caps::Both, 12) {
-            add_round(m, budget, nose, ink);
+        let nose = [[0.91, casing], [0.97, casing * 0.82], [1.0, casing * 0.38]];
+        if let Some(nose) = loft(&nose, Caps::Both, 12) {
+            add_round(m, budget, nose, paint.darker(0.25));
         }
     }
     // The bands round a finned casing are painted into it above; a finless missile's one trim
     // band is a slice of its casing already.
     // 4. The nozzle under it, flared.
-    let flare = if skirt { 0.62 } else { casing * 0.95 };
-    if let Some(nozzle) = loft(&[[0.0, flare], [foot, casing * 0.6]], Caps::Both, 8) {
-        if skirt {
-            // The exhaust throat is painted on the nozzle's underside, in its own piece.
-            let mut piece = Model::new();
-            let free = &mut Budget(u32::MAX);
-            add_round(&mut piece, free, nozzle, paint.darker(0.35));
-            crate::parts::mark::on_points(
-                &level_ring([cx, cz], radius, y(0.0), 0.26, 8),
-                [0.0, -1.0, 0.0],
-                0.005,
-                swatch::OCHRE,
-            )
-            .lay(&mut piece, free);
-            m.try_add(budget, piece);
-        } else {
-            add_round(m, budget, nozzle, paint.darker(0.35));
-        }
+    if let Some(nozzle) = loft(&[[0.0, casing * 0.95], [foot, casing * 0.6]], Caps::Both, 8) {
+        add_round(m, budget, nozzle, paint.darker(0.35));
     }
-    // 5. The fat missile's fins and skirt, or a cable raceway and grid fins.
-    if skirt {
-        for angle in [0.0f32, 90.0, 180.0, 270.0] {
-            let points = [
-                [casing * 0.8, y(0.0)],
-                [1.0, y(0.0)],
-                [1.0, y(0.12)],
-                [casing * 0.8, y(0.34)],
-            ];
-            if let Some(solid) = radial_fin(&points, [cx, cz], radius, angle, 0.07 * w) {
-                add(m, budget, solid, paint.darker(0.2));
-            }
-        }
-        if let Some(flare) = loft(&[[0.05, 1.0], [0.19, casing]], Caps::Neither, 12) {
-            add_round(m, budget, flare.two_sided(), paint.darker(0.2));
-        }
-    } else if !finless {
+    // 5. A cable raceway and grid fins.
+    if !finless {
         let spine = [
             [casing * 0.9, y(foot + 0.06)],
             [casing * 1.18, y(foot + 0.06)],
@@ -1128,27 +1084,218 @@ fn grid_fins(
     }
 }
 
-/// The bullet: a six-sided round, narrower at the back and pointed at the nose, glowing by day
+/// The satellite: a slim eight-sided drum about half the box width, two big flat solar wings
+/// on short booms reaching the box sides along x, a small red cone narrower than the drum on
+/// top, a thruster bell underneath, a dish on the front pointing +z reaching the box front,
+/// and a whip antenna at the back reaching the box back.
+pub(super) fn satellite(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, trim) = colours(p);
+    let [cx, _, cz] = b.point_at([0.5, 0.0, 0.5]);
+    let [w, _, d] = b.size();
+    let radius = [w / 2.0, d / 2.0];
+    let y = |share: f32| at(b, 1, share);
+    let loft = |stations: &[[f32; 2]]| {
+        let rings: Vec<_> = stations
+            .iter()
+            .map(|&[at, share]| level_ring([cx, cz], radius, y(at), share, 8))
+            .collect();
+        Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
+    };
+    // The drum's circumradius share: half the box width across.
+    let drum = 0.54;
+    let cos8 = (std::f32::consts::PI / 8.0).cos();
+    let apothem = drum * radius[0] * cos8;
+
+    // 1. The drum body.
+    if let Some(body) = loft(&[[0.14, drum], [0.70, drum]]) {
+        add(m, budget, body, paint);
+    }
+
+    // 2. The two solar wings, one each side along x reaching the box sides: thin slabs whose
+    // large faces look along z, dark blue with a grey frame edge, each with lighter cell
+    // lines painted on both faces, in their own piece.
+    let (wy0, wy1) = (0.17, 0.65);
+    let (wz0, wz1) = (0.475, 0.525);
+    let frame = paint.darker(0.45);
+    for &(x0s, x1s) in &[(0.0f32, 0.185f32), (0.815, 1.0)] {
+        let (x0, x1) = (at(b, 0, x0s), at(b, 0, x1s));
+        let (yy0, yy1) = (y(wy0), y(wy1));
+        let profile = Profile::poly(&[[x0, yy0], [x1, yy0], [x1, yy1], [x0, yy1]]);
+        let Ok(profile) = profile else { continue };
+        let Ok(wing) = Solid::extrude(&profile, Axis::Z, at(b, 2, wz0)..at(b, 2, wz1), Caps::Both)
+        else {
+            continue;
+        };
+        let mut piece = Model::new();
+        let free = &mut Budget(u32::MAX);
+        let colours: Vec<[u8; 3]> = wing
+            .faces
+            .iter()
+            .map(|&face| {
+                let corners = wing.corners(face);
+                let ink = if corners.len() >= 3 {
+                    solid::unit(solid::facet([corners[0], corners[1], corners[2]]))
+                } else {
+                    [0.0, 0.0, 0.0]
+                };
+                // The large faces and the upright edges are cell blue; the level top and
+                // bottom edges take the frame colour.
+                if ink[2].abs() > 0.9 || ink[0].abs() > 0.9 {
+                    swatch::DARK_BLUE.0
+                } else {
+                    frame.0
+                }
+            })
+            .collect();
+        piece.add_painted(wing, colours, Look::Flat);
+        // Cell lines on both faces: two lines along y, and a line along x at each third,
+        // cut where it would cross them.
+        let half = 0.015;
+        let margin = 0.05;
+        let vlines = [x0 + (x1 - x0) / 3.0, x0 + 2.0 * (x1 - x0) / 3.0];
+        let hlines = [yy0 + (yy1 - yy0) / 3.0, yy0 + 2.0 * (yy1 - yy0) / 3.0];
+        let hsegs = [
+            [x0 + margin, vlines[0] - half],
+            [vlines[0] + half, vlines[1] - half],
+            [vlines[1] + half, x1 - margin],
+        ];
+        for &(zf, out) in &[
+            (at(b, 2, wz1), [0.0, 0.0, 1.0]),
+            (at(b, 2, wz0), [0.0, 0.0, -1.0]),
+        ] {
+            for &lx in &vlines {
+                let cell = [
+                    [lx - half, yy0 + margin, zf],
+                    [lx + half, yy0 + margin, zf],
+                    [lx + half, yy1 - margin, zf],
+                    [lx - half, yy1 - margin, zf],
+                ];
+                crate::parts::mark::quad(cell, out, 0.004, swatch::BLUE, free, &mut piece);
+            }
+            for &ly in &hlines {
+                for &[sx0, sx1] in &hsegs {
+                    let cell = [
+                        [sx0, ly - half, zf],
+                        [sx1, ly - half, zf],
+                        [sx1, ly + half, zf],
+                        [sx0, ly + half, zf],
+                    ];
+                    crate::parts::mark::quad(cell, out, 0.004, swatch::BLUE, free, &mut piece);
+                }
+            }
+        }
+        m.try_add(budget, piece);
+    }
+
+    // 3. Two short booms into each wing, from inside the drum into the wing's inner edge.
+    for &(x_from, x_to) in &[(0.40f32, 0.12f32), (0.60, 0.88)] {
+        for wy in [0.29, 0.53] {
+            add(
+                m,
+                budget,
+                solid::rod(
+                    b.point_at([x_from, wy, 0.5]),
+                    b.point_at([x_to, wy, 0.5]),
+                    0.014 * w,
+                    6,
+                ),
+                swatch::BLACK.lighter(0.1),
+            );
+        }
+    }
+
+    // 4. The red cone on top, narrower than the drum, its foot buried in the drum and its
+    // point at the box top.
+    let cone = drum * 0.62;
+    if let Some(top) = loft(&[[0.62, cone], [0.73, cone], [0.88, cone * 0.45], [1.0, 0.0]]) {
+        add(m, budget, top, trim);
+    }
+
+    // 5. The thruster bell under the drum, its rim on the floor and its neck inside the drum.
+    if let Some(bell) = loft(&[[0.0, 0.44], [0.03, 0.40], [0.09, 0.26], [0.20, 0.22]]) {
+        add(m, budget, bell, paint.darker(0.35));
+    }
+
+    // 6. The dish on the front face, pointing +z: a stalk from the drum's centre out through
+    // the face into the dish, the dish itself, and a feed spike whose tip reaches the box
+    // front.
+    let cy = y(0.42);
+    let back = [cx, cy, cz + apothem + 0.24];
+    add(
+        m,
+        budget,
+        solid::rod([cx, cy, cz], [cx, cy, back[2] + 0.10], 0.018 * w, 6),
+        swatch::BLACK.lighter(0.1),
+    );
+    let dish_point = |depth: f32, r: f32, angle: f32| {
+        let (sin, cos) = angle.sin_cos();
+        [back[0] + r * cos, cy + r * sin, back[2] + depth]
+    };
+    let rings: Vec<_> = [(0.0, 0.03), (0.06, 0.20), (0.16, 0.36), (0.32, 0.48)]
+        .iter()
+        .map(|&(depth, r)| {
+            (0..12)
+                .map(|k| {
+                    dish_point(
+                        depth,
+                        r,
+                        std::f32::consts::TAU * k as f32 / 12.0 + std::f32::consts::PI / 12.0,
+                    )
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    if let Ok(dish) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+        add(m, budget, dish, swatch::WHITE);
+    }
+    add(
+        m,
+        budget,
+        solid::rod([cx, cy, back[2] - 0.05], [cx, cy, b.max()[2]], 0.010 * w, 4),
+        swatch::BLACK.lighter(0.1),
+    );
+
+    // 7. The whip antenna at the back, on a short mount from inside the drum, reaching the
+    // box back.
+    let ay = y(0.58);
+    add(
+        m,
+        budget,
+        solid::rod([cx, ay, cz], [cx, ay, cz - apothem - 0.19], 0.020 * w, 6),
+        swatch::BLACK.lighter(0.1),
+    );
+    add(
+        m,
+        budget,
+        solid::rod(
+            [cx, ay, cz - apothem - 0.14],
+            [cx, ay, b.min()[2]],
+            0.008 * w,
+            4,
+        ),
+        swatch::BLACK.lighter(0.1),
+    );
+}
+
+/// The bullet: a four-triangle dart, flat at the back and pointed at the nose, glowing by day
 /// and night.
+///
+/// Films fly many at once, so it is the smallest closed solid.
 pub(super) fn bullet(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, _) = colours(p);
-    let [cx, cy, _] = b.point_at([0.5, 0.5, 0.0]);
-    let [w, h, _] = b.size();
-    let axle = Axle {
-        centre: [cx, cy],
-        radius: [0.577 * w, h / 2.0],
-    };
-    let rings: Vec<_> = [[0.0, 0.7], [0.15, 1.0], [0.6, 1.0], [1.0, 0.0]]
-        .iter()
-        .map(|&[z, share]| ring(axle, at(b, 2, z), share, 6))
-        .collect();
+    let tail = [[0.0, 0.0], [1.0, 0.0], [0.5, 1.0]].map(|[x, y]| b.point_at([x, y, 0.0]));
+    let nose = [b.point_at([0.5, 0.5, 1.0]); 3];
     // Half strength: at full, the added green turns the orange amber.
     let glow = EmissiveMaterial {
         strength: 0.5,
         activation: Activation::Always,
         ..EmissiveMaterial::night(paint.0)
     };
-    if let Ok(round) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+    if let Ok(round) = Solid::loft(
+        &[tail.to_vec(), nose.to_vec()],
+        Caps::Both,
+        SideShading::Faceted,
+    ) {
         m.try_add_solid(budget, round, paint, Look::Emissive(glow));
     }
 }

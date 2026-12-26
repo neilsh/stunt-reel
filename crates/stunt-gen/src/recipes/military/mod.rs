@@ -65,6 +65,8 @@ pub enum Kind {
     RailMissile,
     /// A missile standing on end.
     StandingMissile,
+    /// An anti-satellite satellite: a drum with solar panels, a cone and a thruster bell.
+    Satellite,
     /// A flat landmine.
     Mine,
     /// A round in flight, pointed at the nose, glowing by day and night.
@@ -123,8 +125,6 @@ pub enum Feature {
     Pit,
     /// A standing missile's casing left as an open launch tube.
     Tube,
-    /// A short fat standing missile with a flared fin skirt.
-    Skirt,
     /// An open well in a tank hull's deck.
     OpenTop,
     /// A white patch with a red cross on a tent's roof.
@@ -325,6 +325,7 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Missile => "missile",
         Kind::RailMissile => "rail_missile",
         Kind::StandingMissile => "standing_missile",
+        Kind::Satellite => "satellite",
         Kind::Mine => "mine",
         Kind::Bullet => "bullet",
         Kind::Bunker => "bunker",
@@ -389,6 +390,7 @@ impl Recipe for Military {
             Kind::StandingMissile => {
                 ordnance::standing_missile(p, local_box, &mut budget, &mut local);
             }
+            Kind::Satellite => ordnance::satellite(p, local_box, &mut budget, &mut local),
             Kind::Mine => ordnance::mine(p, local_box, &mut budget, &mut local),
             Kind::Bullet => ordnance::bullet(p, local_box, &mut budget, &mut local),
             Kind::Bunker => sites::bunker(p, local_box, &mut budget, &mut local),
@@ -443,7 +445,6 @@ impl Recipe for Military {
             (Feature::Flame, &[Kind::Missile], "flame"),
             (Feature::Pit, &[Kind::StandingMissile], "pit"),
             (Feature::Tube, &[Kind::StandingMissile], "tube"),
-            (Feature::Skirt, &[Kind::StandingMissile], "skirt"),
             (Feature::Medic, &[Kind::Tent], "medic"),
             (Feature::LaunchRail, &[Kind::GunMount], "launch_rail"),
             (Feature::Mortar, &[Kind::GunMount], "mortar"),
@@ -548,11 +549,7 @@ impl Recipe for Military {
                 return Err(RecipeError::invalid("staged needs finless"));
             }
             if has(p, Feature::Finless) {
-                for (other, name) in [
-                    (Feature::Pit, "pit"),
-                    (Feature::Tube, "tube"),
-                    (Feature::Skirt, "skirt"),
-                ] {
+                for (other, name) in [(Feature::Pit, "pit"), (Feature::Tube, "tube")] {
                     if has(p, other) {
                         return Err(RecipeError::invalid(format!("finless cannot join {name}")));
                     }
@@ -720,7 +717,7 @@ mod tests {
         ),
         (
             "3E3D",
-            r#"{ kind = "standing_missile", paint = "grey", trim = "red", features = ["skirt"] }"#,
+            r#"{ kind = "satellite", paint = "grey", trim = "red" }"#,
             [2.44, 4.27, 2.44],
             (74, 0),
         ),
@@ -1203,7 +1200,10 @@ mod tests {
                     &[(swatch::ROOF_BROWN.darker(0.45), 7)],
                 ),
                 "3E2F" | "3E30" => (&[(swatch::OCHRE, 24), (dark, 24)], &[]),
-                "3E3D" => (&[(swatch::OCHRE, 24), (dark, 24)], &[(swatch::OCHRE, 7)]),
+                "3E3D" => (
+                    &[(trim, 46), (swatch::DARK_BLUE, 16)],
+                    &[(swatch::BLUE, 64)],
+                ),
                 "3E41" => (&[], &[(black, 6), (swatch::ROOF_WOOD.darker(0.3), 2)]),
                 "3E46" => (&[], &[(black, 2)]),
                 "3F36" => (
@@ -1269,8 +1269,7 @@ mod tests {
         };
         assert!(width_at(hi[2]) < 1e-4, "a point at the nose");
         assert!(width_at(lo[2]) > 0.02, "a flat base at the back");
-        assert!(width_at(lo[2]) < hi[0], "narrower at the back");
-        assert!(mesh.triangles.len() <= 40, "{}", mesh.triangles.len());
+        assert_eq!(mesh.triangles.len(), 4);
         let table: Vec<_> = mesh.materials.slots().copied().collect();
         assert!(
             (0..mesh.triangles.len()).all(|i| {
@@ -2154,7 +2153,6 @@ mod tests {
             (row(Kind::Tank, &[Feature::Shield]), "shield"),
             (row(Kind::Apc, &[Feature::Base]), "base"),
             (row(Kind::Missile, &[Feature::Upright]), "upright"),
-            (row(Kind::Bomb, &[Feature::Skirt]), "skirt"),
             (row(Kind::CruiseMissile, &[Feature::Flame]), "flame"),
             (row(Kind::RadarTruck, &[Feature::Medic]), "medic"),
             (row(Kind::Tank, &[Feature::LaunchRail]), "launch_rail"),
@@ -2281,10 +2279,6 @@ mod tests {
             (
                 row(Kind::StandingMissile, &[Feature::Finless, Feature::Tube]),
                 &["finless", "tube"][..],
-            ),
-            (
-                row(Kind::StandingMissile, &[Feature::Finless, Feature::Skirt]),
-                &["finless", "skirt"][..],
             ),
             (
                 row(Kind::LauncherTruck, &[Feature::RackRaised, Feature::Pods]),
