@@ -1,15 +1,14 @@
-//! Pinned meshes for the tree prism callers, a building and core generators.
+//! Pinned meshes for the tree prism callers and buildings.
 //!
 //! The digest covers every field of `OpenModelMesh` in order. Positions and normals are
 //! rounded to 0.0001 for these fixtures. Discrete fields are exact.
 
 #![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "the inputs are fixed and a bad one should fail the test"
 )]
 
-use stunt_core::world::{OpenModelMesh, generator_mesh};
+use stunt_core::world::OpenModelMesh;
 use stunt_gen::building::{Building, BuildingParams, Kind, KindParams, build_masses, check_masses};
 use stunt_gen::model::Model;
 use stunt_gen::recipe::Recipe as _;
@@ -172,12 +171,9 @@ fn baseline_meshes_are_pinned() {
     }
 }
 
-/// The generators and building kinds the shared geometry serves, at fixed seeds.
+/// The building kinds the shared geometry serves, at fixed seeds.
 fn generated_cases() -> Vec<(String, OpenModelMesh)> {
     let mut cases = Vec::new();
-    for name in ["ship:deck:narrow", "ship:bow:thin"] {
-        cases.push((name.to_owned(), generator_mesh(name).expect(name)));
-    }
     for kind in [Kind::Pier, Kind::StiltHuts] {
         for seed in 0..3 {
             let p = KindParams {
@@ -201,9 +197,7 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
 
 /// The pinned digests of [`generated_cases`], captured at `0115f731` before the migration; the pier and stilt
 /// huts again when they filled their boxes (#3587).
-const PINNED_GENERATED: [(&str, &str); 8] = [
-    ("ship:deck:narrow", "1a6c4e67eaae0a15b754006f43bf9d84"),
-    ("ship:bow:thin", "7aa4d81e9f64ab050ac25f84b8401580"),
+const PINNED_GENERATED: [(&str, &str); 6] = [
     ("Pier:0", "9038fc1124a7e08236be8affd866b43f"),
     ("Pier:1", "7bc5734d62221f9cf721eb80ea3114a9"),
     ("Pier:2", "c8f5c3538e94470a3d612f6723ce6bcf"),

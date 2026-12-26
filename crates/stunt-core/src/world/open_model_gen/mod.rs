@@ -1,20 +1,12 @@
-//! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
+//! The open-model meshes drawn by generator name, in a unit box: the wireframe floor, the letter
+//! names (`letters.rs`) and the posed people (`open_model_person.rs`); no game geometry.
+//! Also holds the runway glyphs the `flat_tile` recipe paints (`flat_plan/`).
 //!
-//! **Soft-frozen** (ADR 0072): only a data-only rebinding to an existing generator or a narrow
-//! defect fix that leaves its other users unchanged is allowed, plus a ground mark
-//! ([`GroundKind`](crate::contracts::shape::GroundKind)) or a night-gated glow
-//! ([`EmissiveMaterial::night`](crate::contracts::shape::EmissiveMaterial::night)) on faces a
-//! generator already paints; neither changes geometry, colour or row, and the glow changes no day
-//! frame. Add no new generators, families or changed shapes here.
-//! All new procedural generators and reusable parts go in `crates/stunt-gen/`
-//! (`data/open/packs/stunt-gen/`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
-//! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
-//! Checklist across default, `stunt-gen`, `generated`, and affected alternate pack orders.
+//! Every other procedural model is a `crates/stunt-gen/` recipe (ADR 0072).
 
 mod flat_plan;
 mod geometry;
 mod letters;
-mod scenery_ship;
 
 use super::open_model::{OpenModelMesh, crease_normals};
 use super::open_model_paint::{Paint, shade};
@@ -23,61 +15,13 @@ pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
 
 /// Generator names [`generator_mesh`] knows, besides the `person:<pose>:<colour>` family and [`LETTER_NAMES`] (`PERSON_POSES`, `PERSON_COLOURS`).
-pub const GENERATORS: &[&str] = &[
-    "wireframe",
-    "ship:stern:0",
-    "ship:deck:narrow",
-    "ship:deck:taper",
-    "ship:bow:thin",
-    "ship:stern:thin",
-    "ship:bow:1",
-    "ship:deck:flare",
-    "ship:deck:wide",
-    "ship:deck:end",
-    "ship:island:0",
-    "ship:island:wedge",
-    "ship:island:tall",
-    "ship:island:block",
-    "ship:hull:boat",
-    "ship:bow:thin:z",
-    "ship:deck:end:t",
-    "ship:deck:taper:z",
-    "ship:island:block:t",
-    "ship:island:tall:t",
-    "ship:island:wedge:t",
-    "ship:stern:thin:z",
-    "ship:deck:narrow:z",
-    "ship:hull:boat:z",
-    "ship:island:0:z",
-    "ship:stern:0:z",
-];
-
-/// The grey ramp.
-const WALL_GREY: Paint = Paint {
-    base: 32,
-    dim: 6,
-    bright: 24,
-};
+pub const GENERATORS: &[&str] = &["wireframe"];
 
 /// The light end of the grey ramp.
 const WALL_WHITE: Paint = Paint {
     base: 48,
     dim: 4,
     bright: 15,
-};
-
-/// A dark roof: the shadow ramp.
-const ROOF_DARK: Paint = Paint {
-    base: 0,
-    dim: 5,
-    bright: 11,
-};
-
-/// The olive ramp's middle levels.
-const HANGAR_OLIVE: Paint = Paint {
-    base: 96,
-    dim: 6,
-    bright: 16,
 };
 
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
@@ -99,7 +43,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
     }
     match name {
         "wireframe" => Some(wireframe()),
-        _ => scenery_ship::mesh(name).or_else(|| super::open_model_person::person_mesh(name)),
+        _ => super::open_model_person::person_mesh(name),
     }
 }
 

@@ -30,7 +30,6 @@ mod mesh;
 mod open_hill;
 mod open_model;
 mod open_model_gen;
-mod open_model_masses;
 mod open_model_paint;
 mod open_model_person;
 mod open_model_sprites;
@@ -61,7 +60,6 @@ pub use open_model::{
     grid_streets, grounded_open_shape, is_night_face, open_model_shape, strip_quad,
 };
 pub use open_model_gen::{GENERATORS, GLYPHS, Glyph, LETTER_NAMES, generator_mesh};
-pub use open_model_masses::{Masses, building_masses};
 pub use open_model_paint::{GEAR_MIRROR_OPERAND, GEAR_OPERAND, PROPELLER_OPERAND};
 pub use open_model_person::{PERSON_COLOURS, PERSON_POSES};
 pub use open_model_sprites::{
