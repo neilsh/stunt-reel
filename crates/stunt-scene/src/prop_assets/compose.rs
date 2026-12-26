@@ -419,7 +419,7 @@ mod tests {
                 }
             }
         }
-        assert!(checked >= 6, "only {checked} split props checked");
+        assert_eq!(checked, 0, "split rows returned; restore the checked guard");
     }
 
     /// Two placements placed side by side give one mesh over the union of their boxes.

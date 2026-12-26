@@ -170,7 +170,7 @@ fn panel_patches(wall: Colour, fine: bool, seams: bool) -> Vec<Patch> {
 /// The main body behind (or without) the end wall: painted side and back
 /// walls from `v0` to the box's back, up to `top`, a level roof there, and
 /// the front wall when `front` says the body itself closes the front.
-fn body(out: &mut Model, p: &Placed, fine: bool, v0: f32, top: f32, front: bool) {
+pub(super) fn body(out: &mut Model, p: &Placed, fine: bool, v0: f32, top: f32, front: bool) {
     let shell = [[0.0, 1.0], [v0, 1.0], [0.0, top]];
     for side in [Face::Low, Face::High] {
         painted(

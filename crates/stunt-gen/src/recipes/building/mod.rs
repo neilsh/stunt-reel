@@ -9,6 +9,7 @@
 use serde::Deserialize;
 
 mod block;
+mod blocks;
 mod civic;
 mod civic_works;
 mod facade;
@@ -18,22 +19,29 @@ mod landmark;
 mod lots;
 mod marks;
 mod masses;
+mod odd;
 mod plain;
 mod shops;
 mod smalls;
+mod street;
 mod trim;
 mod works;
+mod yards;
 
 pub use crate::space::Axis;
+pub use blocks::Piece as BlockPiece;
 pub use civic::Piece as CivicPiece;
 pub use lots::Piece;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
+pub use odd::Piece as OddPiece;
 pub use plain::Piece as PlainPiece;
 pub use shops::Piece as ShopPiece;
 pub use smalls::Piece as SmallPiece;
+pub use street::Piece as StreetPiece;
 pub use trim::Trim;
 pub use works::Piece as WorksPiece;
+pub use yards::Piece as YardPiece;
 
 use crate::colour::Colour;
 use crate::colour::swatch::{
@@ -238,6 +246,47 @@ pub enum Kind {
     /// down its sides, a loading door at the back, and a tall red blade sign
     /// over the door (#3458).
     CornerShop,
+    /// A phone booth: framed glass on all sides under a coloured header
+    /// band and a flat cap (#3458 batch C).
+    PhoneBooth,
+    /// A portable toilet: a blue tapered cabin with a door, a pale roof and
+    /// a vent pipe (#3458 batch C).
+    PortableToilet,
+    /// A parking gate: a pale booth with a car pictogram on a plinth, its
+    /// striped barrier arm resting on its post (#3458 batch C).
+    ParkGate,
+    /// A drive-in cinema lot: a tall screen over a fenced paved field with
+    /// speaker posts and a ticket booth (#3458 batch C).
+    DriveIn,
+    /// A hall behind a wall beside a water basin with two jetties
+    /// (#3458 batch C).
+    BasinHall,
+    /// A gabled bar with a longhorn head on its ridge at one gable end and
+    /// a sign band over the double door on that end (#3458 batch B).
+    BullBar,
+    /// A long lodge with a stepped hipped roof and a railed veranda round it
+    /// (#3458 batch B).
+    LongLodge,
+    /// Small shops on a paved lot: a taller sage gabled shop, low shops and
+    /// a small yellow kiosk (#3458 batch B).
+    PavedShops,
+    /// A long low two-storey pavilion: pale ground floor, a dark window band,
+    /// a dark flat roof with a small raised roof box (#3458 batch B).
+    PavilionBlock,
+    /// A very long low strip block with a slightly pitched roof in two
+    /// sections and a door on its `+z` end (#3458 batch B).
+    StripBlock,
+    /// About eight small gabled cottages scattered on open ground; its far
+    /// stand-in draws a few thin slivers (#3458 batch A).
+    CottageScatter,
+    /// A farm-like complex: a paved road strip along one end, gabled sheds
+    /// of unlike roof colours round an open yard (#3458 batch A).
+    FarmComplex,
+    /// A far cluster of small coloured blocks and sheds (#3458 batch A).
+    ScatteredBlocks,
+    /// Three separate flat-roofed blocks on a lot with thin red antenna
+    /// masts rising among them (#3458 batch A).
+    MastCompound,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -316,6 +365,12 @@ pub enum Feature {
     /// A white-walled house under a dark green gable in a yard hedged round
     /// its edge; other kinds draw it as before (#3458).
     Fenced,
+    /// A plain block in reddish brown rather than olive-brown; other kinds
+    /// draw it as before (#3458 batch D).
+    RedBrown,
+    /// A plain block whose thin end wall is a hardware-store shop front
+    /// instead of a pub front; other kinds draw it as before (#3458 batch D).
+    Hardware,
 }
 
 /// What a kind-based row says.
@@ -554,11 +609,27 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::IndustrialBlock => lots::industrial_block(f),
         Kind::RampHall => lots::ramp_hall(f),
         Kind::TowerYard => lots::tower_yard(f),
+        Kind::PlainBlock if p.features.contains(&Feature::Hardware) => blocks::hardware_store(f),
+        Kind::PlainBlock if p.features.contains(&Feature::EndWall) => plain::plain_block(f, true),
         Kind::PlainBlock => {
-            let end_wall = p.features.contains(&Feature::EndWall);
-            plain::plain_block(f, end_wall)
+            let red_brown = p.features.contains(&Feature::RedBrown);
+            blocks::plain_block(f, red_brown)
         }
         Kind::CornerShop => plain::corner_shop(f),
+        Kind::PhoneBooth => odd::phone_booth(f),
+        Kind::PortableToilet => odd::portable_toilet(f),
+        Kind::ParkGate => odd::park_gate(f),
+        Kind::DriveIn => odd::drive_in(f),
+        Kind::BasinHall => odd::basin_hall(f),
+        Kind::BullBar => street::bull_bar(f),
+        Kind::LongLodge => street::long_lodge(f),
+        Kind::PavedShops => street::paved_shops(f),
+        Kind::PavilionBlock => street::pavilion_block(f),
+        Kind::StripBlock => street::strip_block(f),
+        Kind::CottageScatter => yards::cottage_scatter(f),
+        Kind::FarmComplex => yards::farm_complex(f),
+        Kind::ScatteredBlocks => yards::scattered_blocks(f),
+        Kind::MastCompound => yards::mast_compound(f),
         Kind::Depot => block::depot(f, site, &mut r),
         Kind::Soundstage => facade::soundstage(f, site, &mut r),
         Kind::PoliceStation => facade::police_station(f, site, &mut r),
@@ -813,6 +884,8 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::ThreeBays
         | Feature::DeepEaves
         | Feature::EndWall
+        | Feature::RedBrown
+        | Feature::Hardware
         | Feature::Fenced => 0.0,
     }
 }
@@ -2612,6 +2685,69 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    /// Batch E (#3458): the church and firehouse lots, at their rows' real boxes and
+    /// `(tris, placed)` budgets (`placed` is `near` plus the far twin's `placed`).
+    #[test]
+    fn batch_e_lots_fill_their_rows_boxes_within_budget_and_drop_nothing() {
+        const CHURCH: &str = r#"{ kind = "church", front = "s", style = "classical", features = ["spire", "lawn"] }"#;
+        const FIREHOUSE: &str =
+            r#"{ kind = "firehouse", front = "w", features = ["lawn", "plaza"] }"#;
+        check_rows::<Building>(
+            &[
+                (
+                    recipe_case("0x0670", CHURCH),
+                    &[([16.0, 8.0, 16.0], (72, 2))],
+                ),
+                (
+                    recipe_case("0x0671", CHURCH),
+                    &[([16.0, 8.0, 16.0], (24, 1))],
+                ),
+                (
+                    recipe_case("0x0672", FIREHOUSE),
+                    &[([12.0, 5.81, 12.0], (96, 2))],
+                ),
+                (
+                    recipe_case("0x0673", FIREHOUSE),
+                    &[([12.0, 6.0, 12.0], (36, 1))],
+                ),
+            ],
+            CheckOpts {
+                fit: FitMode::Exact,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+        // Nothing is dropped at a row's budget: its model there is the full one.
+        let rows: [(&str, &str, [f32; 3], (u32, u32), u32); 4] = [
+            ("0x0670", CHURCH, [16.0, 8.0, 16.0], (72, 2), 97),
+            ("0x0671", CHURCH, [16.0, 8.0, 16.0], (24, 1), 97),
+            ("0x0672", FIREHOUSE, [12.0, 5.81, 12.0], (96, 2), 1),
+            ("0x0673", FIREHOUSE, [12.0, 6.0, 12.0], (36, 1), 1),
+        ];
+        for (label, text, size, pair, seed) in rows {
+            let p: KindParams = toml_row(text).try_into().unwrap();
+            let build = |budget: u32| {
+                let site = Site { size, seed, budget };
+                let d = design(&p, &site);
+                check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("{label}: {e}"));
+                let mut m = Model::new();
+                Building::build(&p, &site, &mut m);
+                m.tris()
+            };
+            let budget = crate::recipe::budget(pair.0, pair.1);
+            // The far church's 240-tri budget pays for the barest detail level
+            // (no panes), by the masses design; every mass still draws.
+            if label != "0x0671" {
+                assert_eq!(
+                    build(budget),
+                    build(100_000),
+                    "{label}: pieces dropped at the row budget"
+                );
+            }
+            assert!(build(budget) <= budget, "{label}: over row budget");
+        }
     }
 
     #[test]

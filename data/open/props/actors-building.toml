@@ -84,7 +84,6 @@ solid = true
 [[prop]]
 id = 0x05A0
 solid = true
-generator = "building:compound:three:t"
 
 [[prop]]
 id = 0x05E1
@@ -349,7 +348,6 @@ solid = true
 [[prop]]
 id = 0x06E8
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x06EC
@@ -410,7 +408,6 @@ solid = true
 [[prop]]
 id = 0x072A
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x072C
@@ -435,7 +432,6 @@ solid = true
 [[prop]]
 id = 0x3F26
 solid = true
-generator = "building:flat:tan"
 
 [[prop]]
 id = 0x3F2C

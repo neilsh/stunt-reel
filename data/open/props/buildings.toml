@@ -25,7 +25,6 @@ id = 0x0260
 min = [-1.1, 0.0, -2.1]
 max = [6.5, 4.7, 2.1]
 solid = true
-generator = "prop:bar:bull"
 
 [[prop]]
 id = 0x0262
@@ -80,7 +79,6 @@ solid = true
 [[prop]]
 id = 0x03FB
 solid = true
-generator = "scenery:complex:2"
 
 [[prop]]
 id = 0x03FD
@@ -177,7 +175,6 @@ id = 0x05BF
 min = [-2.6, 0.0, -1.0]
 max = [1.6, 1.6, 1.0]
 solid = true
-generator = "building:gable:tan"
 
 [[prop]]
 id = 0x05C5
@@ -388,7 +385,6 @@ solid = true
 [[prop]]
 id = 0x06E7
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x06E9
@@ -447,7 +443,6 @@ solid = true
 [[prop]]
 id = 0x0737
 solid = true
-generator = "building:flat:grey"
 
 [[prop]]
 id = 0x0745
@@ -769,7 +764,6 @@ solid = true
 id = 0x4096
 class = "building"
 solid = true
-generator = "building:flat:brick"
 
 [[prop]]
 id = 0x4097
