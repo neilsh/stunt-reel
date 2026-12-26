@@ -204,8 +204,7 @@ multiple_crate_versions = "allow" # its 3 duplicates come in through dependencie
 #   rc_buffer               shared caches
 #   float_arithmetic        thousands
 #   non_ascii_literal       10; CLI output uses real Unicode typography and a stunt-gen test exercises a non-ASCII colour input
-#   cognitive_complexity    5; overlaps `too_many_lines = allow` for decoders and
-#                           soft-frozen `open_model_gen`
+#   cognitive_complexity    5; overlaps `too_many_lines = allow` for decoders
 #   multiple_inherent_impl  5; conflicts with `#[cfg(test)]` impl splits
 
 # Rejected (#162): `clippy::arithmetic_side_effects` stays off in stunt-scene (137),

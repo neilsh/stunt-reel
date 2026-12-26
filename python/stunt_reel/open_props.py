@@ -64,35 +64,6 @@ STRUCTURE_CATEGORIES = frozenset(
         "stadium and stand",
     }
 )
-AIR_KINDS = frozenset({"helicopter", "balloon", "paraglider"})
-#: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
-ACTOR_SPLIT_KINDS = frozenset(
-    {
-        "building",
-        "dock",
-        "flat",
-        "ramp",
-        "rock",
-        "scenery",
-        "billboard",
-        "boat",
-        "bridge",
-        "fence",
-        "flag",
-        "post",
-        "prop",
-        "pylon",
-        "tower",
-        "tree",
-        "wall",
-        "wires",
-    }
-)
-
-
-def _kind(generator: str) -> str:
-    """The generator's kind: ``tree`` for ``tree:round``."""
-    return generator.split(":", maxsplit=1)[0]
 
 
 def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
@@ -104,41 +75,33 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
     cls = row.get("class", "other")
     category = (shape or {}).get("category", "")
     res = (shape or {}).get("res", "")
-    if category == "flat piece":
-        return "ground-fill"
-    if category == "hill":
-        return "structures" if generator.startswith("tunnel") else "hills"
-    if category == "tree":
-        return "nature"
-    if category == "town block" or (category == "building" and generator.startswith("lot:")):
-        return "buildings-lots"
-    if category == "building":
-        return "buildings"
+    by_category = {
+        "flat piece": "ground-fill",
+        "hill": "hills",
+        "tree": "nature",
+        "town block": "buildings-lots",
+        "building": "buildings",
+    }
+    if category in by_category:
+        return by_category[category]
     if category in STRUCTURE_CATEGORIES:
         return "structures"
-    kind = _kind(generator)
     if cls == "boat":
         return "vehicles-water"
-    if kind in AIR_KINDS or cls == "plane":
+    if cls == "plane":
         return "vehicles-air"
     if res == "MILITARY":
         return "vehicles-military"
     if res == "MARKERS":
         return "markers"
-    if kind == "hill":
-        return "hills"
-    if kind in {"tunnel", "stadium"}:
-        return "structures"
     if cls == "train":
         return "vehicles-rail"
     if cls == "car":
         return "vehicles-road"
     if cls == "building":
         return "buildings"
-    if kind == "letter":
+    if generator.startswith("letter:"):
         return "actors-letters"
-    if kind in ACTOR_SPLIT_KINDS:
-        return f"actors-{kind}"
     return "actors"
 
 

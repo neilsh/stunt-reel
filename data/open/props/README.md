@@ -2,7 +2,7 @@
 
 Each `[[prop]]` row gives one shape id the open model draws in place of a game shape the game files do not supply: its class and flags, what draws in its box, and the box itself only where it differs from the shape's `shapes.csv` box (#1907).
 stunt-cli's `island_features` module reads every `*.toml` file here, in name order.
-A row whose id has a `stunt-gen` recipe row names no `generator`, unless a `split` row in [`kenney.toml`](../packs/kenney.toml) needs it (#3341).
+A row whose id has a `stunt-gen` recipe row names no `generator` (#3341).
 Where a note below gives such a row a generator or `yaw`, it records what the row held before.
 
 ## Provenance
@@ -15,7 +15,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Scenery buildings, town blocks, ground pieces, trees, fences, walls, tunnels and bridges (issue #1928 step 7): boxes from `shapes.csv`, now mostly left to the default (#1907), with the lift included, a zero-thickness axis widened to 0.1 m; each draws a `generator` or a Kenney model (a `kenney` pack row in [`../packs/`](../packs/kenney.toml), behind the generator since ADR 0069), picked from pictures of the shape.
 - Leftover military and vehicle actors (issue #2095): four ids still carry a `min`/`max` sized by hand from a similar shape, listed in `BOX_EXCEPTIONS`; each draws a `stunt-gen` recipe.
 - Stock letters and symbols (issue #2092): 44 ids absent from `shapes.csv`, boxes sized by hand (the block-letter box, lifted to 15.62 m tall, 2-D variants 0.1 m thick), listed in `BOX_EXCEPTIONS`.
-- Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m, now mostly left to the default (#1907); each draws a `stunt-gen` recipe or a Kenney model, except boats on `ship:` generators.
+- Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m, now mostly left to the default (#1907); each draws a `stunt-gen` recipe or a Kenney model, the carrier and warship sections among them (#3387).
 - Crew and stunt figures (issue #2047): boxes from `shapes.csv` by default; each draws a `person:<pose>:<colour>` generator, the pose and colour from a picture of the shape (the six figures Kenney Blocky Characters cover are mapped to Kenney models instead).
 - Infrastructure actors (issue #2053): boxes from `shapes.csv`, the hangar doors' zero-thickness axis widened to 0.1 m; the ferris wheel `0x4031` now draws the `playground` recipe and `bridge:draw` the `bridge` recipe (#2331), the rest older generators (no Kenney model fits these boxes within the 1.5x stretch guard); the hangar id is left to the Kenney survey (PR 2064).
 - Animal actors (issue #2057): boxes from `shapes.csv` by default; each draws an `animal` recipe row, the kind from the box and the coat chosen by eye (#2869, #3467).
@@ -148,7 +148,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 | `min`, `max` | the shape's `shapes.csv` box, raised by its `lift`, a zero-thickness axis widened by 0.05 m each side | The box, in [I1] metres; both or neither, set only to override `shapes.csv`. A row for a shape with no `shapes.csv` box must set them. |
 | `class` | `"other"` | `plane`, `car`, `train`, `boat`, `building`, `ramp`, `person`, `tile` or `other`: the fallback colour of its box, flat quad or sprite. |
 | `solid`, `pass_through`, `flat`, `sprite` | `false` | The collision and drawing flags. |
-| `generator` | none | A named procedural mesh from stunt-core's `open_model_gen` (issue #1863). |
+| `generator` | none | A mesh from stunt-core's `open_model_gen`: `wireframe`, `letter:<token>` or `person:<pose>:<colour>`. |
 | `yaw` | 0 | Quarter turns about `+y` for the generator's mesh; needs a `generator`. |
 | `hide_inside` | none | `{ min, max }`, a box in the shape's own metres: an actor's body is not drawn, nor casts a sun shadow, while the eye that draws is in it; its flat shadow stays. For a shape whose own parts would fill a film's view from inside (issue #3175); keep the box small, since a free camera sees the prop vanish in it. Only an open model takes it. |
 
@@ -161,12 +161,13 @@ Each file opens with `group = "<file stem>"` and holds its rows in ascending id 
 A row with no `generator` whose id has a `stunt-gen` recipe row is exempt: it stays in the file it is in.
 For the other rows, in order:
 
-1. A shape with a `shapes.csv` category goes by it: `flat piece` to `ground-fill` (the recipe rows already in `ground-roads` stay, being exempt); `hill` to `hills` (a tunnel generator to `structures`); `tree` to `nature`; `town block` and `building` lots to `buildings-lots`; other `building` to `buildings`; bridges, fences, walls, tunnels, towers and masts, water and docks, signs and small props, and stadiums to `structures`.
-2. Any other row goes by class and generator: `boat` to `vehicles-water`; helicopters, balloons, the paraglider and class `plane` to `vehicles-air`; the MILITARY catalog to `vehicles-military`; `train` to `vehicles-rail`; `car` to `vehicles-road`; `hill:` generators to `hills` and `tunnel:` and `stadium:` generators to `structures`; class `building` to `buildings`; `letter:` generators to `actors-letters`; `building:`, `dock:`, `flat:` and `scenery:` generators to `actors-building`, `actors-dock`, `actors-flat` and `actors-scenery`; the rest to `actors`.
+1. A shape with a `shapes.csv` category goes by it: `flat piece` to `ground-fill` (the recipe rows already in `ground-roads` stay, being exempt); `hill` to `hills`; `tree` to `nature`; `town block` to `buildings-lots`; `building` to `buildings`; bridges, fences, walls, tunnels, towers and masts, water and docks, signs and small props, and stadiums to `structures`.
+2. Any other row goes by class, catalog and generator: `boat` to `vehicles-water`; `plane` to `vehicles-air`; the MILITARY catalog to `vehicles-military` and MARKERS to `markers`; `train` to `vehicles-rail`; `car` to `vehicles-road`; class `building` to `buildings`; `letter:` generators to `actors-letters`; the rest to `actors`.
 
 Find an id with `rg 'id = 0x3E57' data/open/props/`.
 The loader refuses an id in two files, a file whose `group` is not its name, and rows out of id order.
-A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:`, `dock:`, `flat:`, `ramp:`, `rock:` and `scenery:` rows in `actors-building.toml`, `actors-dock.toml`, `actors-flat.toml`, `actors-ramp.toml`, `actors-rock.toml` and `actors-scenery.toml`.
+A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split.
+The `actors-<kind>.toml` files were split so and hold recipe rows, which `group_of` does not move.
 
 Look rows from #2289: 0x3F02-0x3F06 (towels), 0x3F09-0x3F0B (boulders) and 0x3F15 (hedge) were set from the game's shape pictures, colours and layout only, no geometry.
 0x03F2, 0x03F5, 0x3F15 and 0x3F28 are drawn by the `stunt-gen` `hedge` recipe ([`hedge.toml`](../packs/stunt-gen/hedge.toml), #3136), which stands the arms of 0x3F15 on the game's sides.

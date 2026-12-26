@@ -35,11 +35,7 @@ const PLATE_SHARE: f32 = 0.002;
 /// The clear space between two models side by side, as a share of the wider one.
 const GAP_SHARE: f32 = 0.25;
 
-/// Generator families this command does not export: a gun, and every `ship:` section, those
-/// being the generators made for carrier and warship hulls (#2154).
-const WEAPON_GENERATORS: [&str; 2] = ["prop:gun", "ship"];
-
-/// Weapon models whose row's generator does not say so: armoured vehicles, guns, missiles, bombs,
+/// Weapon models, which this command does not export: armoured vehicles, guns, missiles, bombs,
 /// warships, carriers and submarines, a gun-pit bunker and its far twin, a rocket, a guyed spire,
 /// a car with a roof gun, two catapult parts, a tank monument, and the combat aircraft of
 /// `data/open/packs/stunt-gen/plane.toml`.
@@ -102,7 +98,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     let options = Options::try_parse_from(argv).unwrap_or_else(|e| e.exit());
     let dir = options.open_models.clone().unwrap_or_else(default_dir);
     // Refused before the open models load, which takes seconds.
-    refuse_weapons(&dir, &options.ids)?;
+    refuse_weapons(&options.ids)?;
     let open = read_open_models(&dir, &options.packs.clone().unwrap_or_default())?;
     let palette = open
         .palette
@@ -130,46 +126,14 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     Ok(())
 }
 
-fn is_weapon_generator(generator: &str) -> bool {
-    WEAPON_GENERATORS.iter().any(|family| {
-        generator
-            .strip_prefix(family)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with(':'))
-    })
-}
-
-/// Errors if one of `ids` is a weapon model by [`WEAPON_IDS`] or its `props/` row under `dir`.
-fn refuse_weapons(dir: &Path, ids: &[u16]) -> Result<(), String> {
-    let refuse = |id: u16| {
-        Err(format!(
+/// Errors if one of `ids` is a weapon model by [`WEAPON_IDS`].
+fn refuse_weapons(ids: &[u16]) -> Result<(), String> {
+    match ids.iter().find(|id| WEAPON_IDS.contains(id)) {
+        Some(id) => Err(format!(
             "0x{id:04X} is a weapon model, which is not exported"
-        ))
-    };
-    if let Some(&id) = ids.iter().find(|id| WEAPON_IDS.contains(id)) {
-        return refuse(id);
+        )),
+        None => Ok(()),
     }
-    let props = dir.join("props");
-    let fail = |e: &dyn std::fmt::Display| format!("{}: {e}", props.display());
-    for entry in fs::read_dir(&props).map_err(|e| fail(&e))? {
-        let path = entry.map_err(|e| fail(&e))?.path();
-        if path.extension().is_none_or(|ext| ext != "toml") {
-            continue;
-        }
-        let text = fs::read_to_string(&path).map_err(|e| fail(&e))?;
-        let table: toml::Table = toml::from_str(&text).map_err(|e| fail(&e))?;
-        let rows = table.get("prop").and_then(toml::Value::as_array);
-        for row in rows.into_iter().flatten() {
-            let id = row.get("id").and_then(toml::Value::as_integer);
-            let weapon = row
-                .get("generator")
-                .and_then(toml::Value::as_str)
-                .is_some_and(is_weapon_generator);
-            if weapon && let Some(&id) = ids.iter().find(|&&i| id == Some(i64::from(i))) {
-                return refuse(id);
-            }
-        }
-    }
-    Ok(())
 }
 
 /// One triangle in millimetres, `z` up, with its colour.

@@ -538,9 +538,7 @@ def test_a_dress_row_is_not_a_mapping(tmp_path: Path) -> None:
 
 def test_an_ids_row_maps_each_of_its_props(tmp_path: Path) -> None:
     path = tmp_path / "prop_assets.toml"
-    path.write_text(
-        '[[asset]]\nids = [0x1100, 0x1101]\nsplit = true\nmodels = ["a.glb"]\n', encoding="utf-8"
-    )
+    path.write_text('[[asset]]\nids = [0x1100, 0x1101]\nmodels = ["a.glb"]\n', encoding="utf-8")
     rows = prop_sheet.read_assets(path)
     assert [(r.prop_id, r.models) for r in rows] == [(0x1100, ("a.glb",)), (0x1101, ("a.glb",))]
 

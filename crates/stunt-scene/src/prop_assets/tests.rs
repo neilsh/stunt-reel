@@ -130,7 +130,6 @@ pub(super) fn applied(
     Ok(props)
 }
 
-use super::compose::extent;
 use super::*;
 use crate::packs::{axis_gates, stunt_gen_gates};
 use stunt_core::contracts::MODE_13H_PALETTE;
@@ -490,41 +489,6 @@ fn a_kept_orientation_pack_marks_its_meshes() {
 }
 
 #[test]
-fn a_split_row_reads_the_generator_mesh_in_any_order() {
-    let shed = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb";
-    let row = format!("[[asset]]\nid = 0x0102\nsplit = true\nmodels = [\"{shed}\"]\n");
-    let source = mem_source(
-        &[("open/packs/kenney.toml", &row)],
-        &[
-            shed,
-            "kenney/City Kit - Industrial/Models/GLB format/Textures/colormap.png",
-        ],
-    );
-    let generator = Some(box_mesh());
-    let mut prop = car(0x0102, generator.clone());
-    prop.max = [20.0, 6.0, 20.0];
-    for order in ["kenney", "kenney,generated"] {
-        let after = applied(&source, order, vec![prop.clone()]).expect("applies");
-        let mesh = after[0].mesh.as_ref().expect("a split mesh");
-        assert_ne!(
-            Some(mesh),
-            generator.as_ref(),
-            "{order}: the lots replace masses"
-        );
-        assert!(!mesh.triangles.is_empty(), "{order}");
-    }
-    let unsplit = applied(&source, "generated,kenney", vec![prop]).expect("applies");
-    assert_eq!(
-        unsplit[0].mesh, generator,
-        "generated first keeps the generator"
-    );
-    let Err(error) = applied(&source, "kenney", vec![car(0x0102, None)]) else {
-        panic!("a split row needs a generator mesh");
-    };
-    assert!(error.to_string().contains("split"), "{error}");
-}
-
-#[test]
 fn a_prop_no_pack_covers_draws_its_box_as_a_wireframe() {
     let source = mem_source(&[], &[]);
     let mut prop = car(0x0101, None);
@@ -793,7 +757,7 @@ fn print_default_order_pack_counts() {
 }
 
 /// The #2637 pilot rows resolve by pack order, keep their final box origin and have no
-/// dress, split or scatter rows. Neither names a generator, so an order without `stunt-gen`
+/// dress or scatter rows. Neither names a generator, so an order without `stunt-gen`
 /// leaves them to the floor.
 #[test]
 fn pilot_arched_bridges_resolve_by_pack_order_and_have_no_generated_fallback() {
@@ -1211,9 +1175,6 @@ fn every_id_mapping_stretches_its_model_within_the_guard() {
     let mut checked = 0;
     for (_, pack) in &packs {
         for row in &pack.asset {
-            if row.split {
-                continue;
-            }
             for id in row.id.into_iter().chain(row.ids.iter().copied()) {
                 if FORMER_CLASS_ROW.contains(&id) {
                     continue;
@@ -1245,6 +1206,11 @@ fn every_id_mapping_stretches_its_model_within_the_guard() {
         }
     }
     assert!(checked >= 29, "only {checked} id mappings checked");
+}
+
+/// The box from `lo` to `hi`'s size on each axis.
+pub(super) fn extent([lx, ly, lz]: [f32; 3], [hx, hy, hz]: [f32; 3]) -> [f32; 3] {
+    [hx - lx, hy - ly, hz - lz]
 }
 
 /// The size of `mesh`'s bounding box.

@@ -110,7 +110,7 @@ Do not add an `area:` label for incidental updates to cross-cutting index or rou
 | `area:audio` | Music and sound effects: sound and XMIDI decoding (`crates/stunt-core/src/sound.rs`, `xmidi.rs`), synthesis, playback in the web player and native app, `research/formats/audio/` and `research/playone-exe/sound.md` |
 | `area:class-agreement` | A flag in the lavapipe-versus-GPU class agreement (#908), applied by [`parity_agreement.py`](../../python/scripts/parity_agreement.py) |
 
-The older off-catalog `area:open-models` label is retired in favor of `area:stunt-gen` and the existing subsystem areas: new procedural recipes and parts use `area:stunt-gen`, legacy `open_model_gen` in `crates/stunt-core/` stays `area:core`, `docs/open-models/` stays `area:docs`, and open-model audit scripts and workflow use `area:tooling` and `area:agents`.
+The older off-catalog `area:open-models` label is retired in favor of `area:stunt-gen` and the existing subsystem areas: new procedural recipes and parts use `area:stunt-gen`, `open_model_gen` in `crates/stunt-core/` stays `area:core`, `docs/open-models/` stays `area:docs`, and open-model audit scripts and workflow use `area:tooling` and `area:agents`.
 
 ## Model roles
 

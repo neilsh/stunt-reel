@@ -12,7 +12,7 @@ mod rows;
 mod sizes;
 mod snap;
 
-use self::compose::{MAX_LOTS, compose_masses, compose_placements, pave_kerbs};
+use self::compose::{compose_placements, pave_kerbs};
 use self::glb::{GlbPaint, ImageCache, load_glb_cached};
 use self::rows::{
     AssetsFile, COMPOSITE_PREFIX, CompositeRow, EmissiveRow, check_feature_rows, letter_file,
@@ -181,8 +181,7 @@ fn table_origin(
 
 /// Gives each of `props` the model of the first pack of `order` covering it ([`crate::packs`]).
 ///
-/// That is a table pack's row model, its `split` row's lots over the prop's generator mesh,
-/// or the prop's own generator mesh, sprite or flat quad under `generated`; a prop no
+/// That is a table pack's row model, or the prop's own generator mesh, sprite or flat quad under `generated`; a prop no
 /// pack covers draws a wireframe of its box.
 /// Then `prop_assets.toml`, when present, gives a `generated` prop its `[letters]` glyph and
 /// its dress model, any prop with a mesh its scatter, and each city grid a `district` row
@@ -270,32 +269,6 @@ pub fn apply_prop_assets(
                     via: None,
                     draws,
                 }
-            }
-            Resolved::Table {
-                name,
-                file: pack,
-                row,
-            } if row.split => {
-                let Some(generator) = p.mesh.clone() else {
-                    return Err(LoadError::message(format!(
-                        "{}: prop {:#06X} has a split row but no generator mesh to split",
-                        assets.open_key(&format!("packs/{name}.toml")),
-                        p.id
-                    )));
-                };
-                let models = row
-                    .models
-                    .iter()
-                    .map(|model| loader.row_model(model, row, &pack.composite, name))
-                    .collect::<Result<Vec<_>, _>>()?;
-                p.mesh = Some(compose_masses(
-                    p,
-                    &generator,
-                    &models,
-                    row.lots.unwrap_or(MAX_LOTS),
-                    snap,
-                )?);
-                table_origin(name, pack, row, &row.models, row.models.join(", "))
             }
             Resolved::Table {
                 name,
