@@ -1,0 +1,173 @@
+//! An actor that reaches behind the eye is cut there before the parity look snaps it
+//! (`research/parity/drawing/truncated-vertices.md` section 2).
+
+use crate::common;
+
+use std::collections::HashMap;
+
+use stunt_core::contracts::{ActorTransform, CameraTransform, TrajectoryRecord};
+use stunt_core::flm::{FilmTimeline, SliceKeyframe};
+use stunt_core::scene::{FilmScene, RelitShapes};
+use stunt_core::sod::{
+    DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, ShadeLight, decode_sod_lit,
+};
+use stunt_render::{CameraController, LAYER_NONE, Offscreen, RenderOptions, RenderedPage};
+
+const WALL: u16 = 12;
+
+/// The wall's distance to the eye's left and its foot and head, in metres.
+const SIDE: i16 = 5;
+const HEIGHT: i16 = 4;
+
+/// A game shape: a wall on the plane x = -[`SIDE`], from 400 m behind an eye at the origin
+/// looking along -z to 500 m ahead of it, drawn in both windings. A decoded shape's x and y are
+/// its stream's negated.
+fn wall_stream() -> Vec<u8> {
+    let mut words = vec![OP_ID, 10, 0, 0, 0];
+    let points: [[i16; 3]; 4] = [
+        [SIDE, HEIGHT, 400],
+        [SIDE, HEIGHT, -500],
+        [SIDE, -HEIGHT, -500],
+        [SIDE, -HEIGHT, 400],
+    ];
+    words.extend([OP_VECTORS, 4, 0]);
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "a word holds the raw coordinate's bits"
+    )]
+    words.extend(points.iter().flatten().map(|&c| c as u16));
+    words.extend([OP_COLOR, 15, OP_POLYZ, 4, 0, 12, 24, 36]);
+    words.extend([OP_COLOR, 15, OP_POLYZ, 4, 0, 36, 24, 12]);
+    words.push(OP_RETURN);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// The eye at the origin at tick 0, and 10 m back at tick 1, where the whole wall is ahead.
+fn scene() -> FilmScene {
+    let slices = [0.0, 10.0]
+        .into_iter()
+        .zip(0u16..)
+        .map(|(z, tick)| SliceKeyframe {
+            record: TrajectoryRecord {
+                tick: u32::from(tick),
+                camera: CameraTransform {
+                    eye: [0.0, 0.0, z],
+                    target: [0.0, 0.0, z - 1.0],
+                    fov_degrees: 45.0,
+                    cut_from_previous: true,
+                    ..Default::default()
+                },
+                actors: vec![ActorTransform {
+                    actor_id: 1,
+                    model_name: "WALL".to_string(),
+                    shape_id: WALL,
+                    rotation_quat: [0.0, 0.0, 0.0, 1.0],
+                    position_meters: [0.0; 3],
+                    state_mask: 0,
+                    casts_shadow: false,
+                    view: false,
+                    joint_angles_bam: Vec::new(),
+                }],
+                audio_cues: Vec::new(),
+                palette: Default::default(),
+                bank: Default::default(),
+            },
+            tick: u32::from(tick),
+            tick_duration: 1,
+        })
+        .collect();
+    let world = ShadeLight::WORLD_0X2D;
+    let stream = wall_stream();
+    let shape =
+        decode_sod_lit(&stream, "WALL", None, DecodeMode::Lenient, world).expect("decode the wall");
+    let streams = HashMap::from([(WALL, ("WALL".to_string(), stream))]);
+    FilmScene::new(
+        FilmTimeline::new(slices, Vec::new()),
+        HashMap::from([(WALL, shape)]),
+        None,
+    )
+    .with_relit_shapes(RelitShapes::new(streams, world))
+}
+
+/// The lowest drawn row of `page`'s column `col`.
+fn foot(page: &RenderedPage, col: usize) -> Option<usize> {
+    let (width, height) = (page.width() as usize, page.height() as usize);
+    (0..height)
+        .rev()
+        .find(|&row| page.layers().get(row * width + col) != Some(&LAYER_NONE))
+}
+
+#[test]
+#[expect(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "page coordinates are small"
+)]
+fn a_wall_reaching_behind_the_eye_keeps_its_foot_on_the_line() {
+    common::gpu_test(|| {
+        let scene = scene();
+        let Some(mut test) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())
+        else {
+            return;
+        };
+        let frame = scene.frame(0.0);
+        let page = test.draw(&frame);
+        let mut controller = CameraController::default();
+        controller.set_authored_transform(frame.view);
+        let (width, height) = (page.width() as f32, page.height() as f32);
+        let on_page = |z: f32| {
+            let clip = controller.world_view_proj()
+                * glam::Vec4::new(-f32::from(SIDE), -f32::from(HEIGHT), z, 1.0);
+            (
+                f32::midpoint(clip.x / clip.w, 1.0) * width,
+                f32::midpoint(1.0, -clip.y / clip.w) * height,
+            )
+        };
+        // The exact line of the foot, through two points ahead of the eye.
+        let ((x0, y0), (x1, y1)) = (on_page(-10.0), on_page(-40.0));
+        let slope = (y1 - y0) / (x1 - x0);
+        // A row of the 200 the game draws.
+        let row = height / 200.0;
+        let mut seen = 0;
+        for share in [0.02, 0.1, 0.2, 0.3] {
+            let col = (width * share) as usize;
+            let y = y0 + slope * (col as f32 + 0.5 - x0);
+            if y >= height - row {
+                continue;
+            }
+            let drawn = foot(&page, col).expect("the wall covers the column");
+            let off = drawn as f32 + 1.0 - y;
+            assert!(
+                off.abs() <= 2.0 * row,
+                "column {col}: the foot is at row {drawn}, {off} rows from the line at {y}"
+            );
+            seen += 1;
+        }
+        assert!(seen >= 2, "the line leaves the page too soon to test");
+    });
+}
+
+#[test]
+fn a_cut_actor_draws_whole_once_it_is_ahead_again() {
+    common::gpu_test(|| {
+        let scene = scene();
+        let shoot = |ticks: &[f32]| {
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::default(),
+                RenderOptions::default(),
+            )?;
+            ticks
+                .iter()
+                .map(|&t| test.draw(&scene.frame(t)).indices().to_vec())
+                .next_back()
+        };
+        let Some(alone) = shoot(&[1.0]) else {
+            return;
+        };
+        let after_cut = shoot(&[0.0, 1.0]).expect("a GPU drew one page");
+        assert_eq!(after_cut, alone);
+    });
+}

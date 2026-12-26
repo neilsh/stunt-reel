@@ -12,6 +12,7 @@
 
 use std::ops::Range;
 
+use crate::eye_clip::EyeClip;
 use crate::gouraud::GpuCorner;
 use crate::outline::{Apex, Outlined, own_apexes};
 use glam::{Mat4, Vec3};
@@ -589,6 +590,23 @@ impl GpuModel {
                 size_of_val(&*self.nodes).saturating_add(size_of_val(&*self.root_nodes)),
                 usize::saturating_add,
             )
+    }
+
+    /// Whether the model's box, taken through `matrix` to `clip`'s coordinates, reaches behind
+    /// the eye plane; false for a model with no mesh.
+    pub(crate) fn reaches_behind(&self, clip: &EyeClip, matrix: Mat4) -> bool {
+        self.bounds.is_some_and(|b| {
+            (0..8u8).any(|corner| {
+                let pick = |bit: u8, min: f32, max: f32| if corner & bit == 0 { min } else { max };
+                let at = Vec3::new(
+                    pick(1, b.min.x, b.max.x),
+                    pick(2, b.min.y, b.max.y),
+                    pick(4, b.min.z, b.max.z),
+                );
+                // The first plane is the eye's.
+                clip.sides(matrix.transform_point3(at).to_array())[0] < 0.0
+            })
+        })
     }
 
     /// Whether any vertex the model can draw may land inside `view_proj`'s view frustum, by

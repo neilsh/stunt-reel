@@ -67,14 +67,15 @@ use crate::camera::{
     CameraController, CameraGpuResources, CameraMode, Projection, SUN_CASCADES,
     eye_relative_matrix, terrain_ranks,
 };
-use crate::gouraud::{GpuCorner, outlined_shape};
+use crate::eye_clip::{EyeClip, SIDE_PIXELS, cut_actor};
+use crate::gouraud::{GpuCorner, outlined_shape, walked};
 use crate::labels::Candidate;
 use crate::mesh::{
     GpuMeshSlice, GpuModel, NodeBounds, OurProps, TaggedSlices, WorldSlices, frustum_keeps,
     is_our_prop,
 };
-use crate::outline::Outlined;
 use crate::outline::outlines_all;
+use crate::outline::{Outlined, outlined_cut};
 use crate::paint::PaintRun;
 use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
@@ -89,7 +90,7 @@ use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
 use crate::world_instances::{OutlineCut, WorldInstances};
-use crate::world_stream::{EyeClip, SIDE_PIXELS, StreamSource, WorldStream};
+use crate::world_stream::{StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 use stunt_core::hash::FxBuild;
 use stunt_core::island_palette::IslandPalette;
@@ -219,6 +220,9 @@ enum Target {
     /// The actor with this index in the frame, drawn from its shape decoded under its own
     /// light through the per-draw uniform with this index.
     Lit { actor: usize, uniform: usize },
+    /// The actor with this index in the frame, drawn from its shape cut at the eye for this
+    /// draw through the per-draw uniform with this index.
+    Cut { actor: usize, uniform: usize },
     /// A sprite's image drawn through the per-draw uniform with this index.
     Image { image_id: u16, uniform: usize },
 }
@@ -832,6 +836,8 @@ pub(crate) struct SceneRenderer {
     /// Each actor's shape decoded under its own light and bank, by actor index in the frame;
     /// `None` for an actor drawn under the scene's light at rest.
     lit: Vec<Option<LitShape>>,
+    /// Each actor slot's shape cut at the eye for this frame's draw ([`Self::cut_at_eye`]).
+    cut: Vec<Option<GpuModel>>,
     /// The relit decodes, outlined, by shape and pose (`None` for a decode that failed), so a
     /// pose seen before is not decoded again; cleared past [`DECODE_CACHE_MAX`] entries.
     decodes: HashMap<(u16, Pose), Option<Rc<LitDecode>>>,
@@ -1012,6 +1018,7 @@ impl SceneRenderer {
             stream_cap: None,
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
+            cut: Vec::new(),
             decodes: HashMap::new(),
             rotors: pipelines.particles.is_some().then(Rotors::default),
             uniforms: DrawUniforms::new(device),
@@ -1462,6 +1469,17 @@ impl SceneRenderer {
             places
         });
         let place_of = |slot: usize| places.as_ref()?.get(slot).copied().flatten();
+        // Each actor cut at the eye is uploaded for this frame's draw alone.
+        self.cut.clear();
+        self.cut.resize_with(frame.actors.len(), || None);
+        let actor_clip = game_cull.then(|| {
+            EyeClip::new(
+                [0.0; 3],
+                &rotation_proj,
+                controller.near_clip,
+                camera_uniform.line_half_ndc,
+            )
+        });
         let mut painted: Vec<(u32, PreparedDraw)> = Vec::new();
         for (slot, actor) in frame.actors.iter().enumerate() {
             // A spinning rotor leaves the opaque draw for the blended one (`Rotors::blur`).
@@ -1481,6 +1499,15 @@ impl SceneRenderer {
                     actor.shape_id,
                     (actor.light, actor.bank, blur),
                 );
+            // An actor that reaches behind the eye is drawn cut there, though its shadow,
+            // whose part behind the eye the ground still takes, is not.
+            let cut = actor_clip
+                .filter(|_| !actor.shadow_only && !actor.culled)
+                .is_some_and(|clip| {
+                    let matrix =
+                        Mat4::from_cols_array(&eye_relative_matrix(eye, &actor.world_matrix));
+                    self.cut_at_eye(device, queue, slot, actor, lit, blur, (&clip, matrix))
+                });
             let model = if lit {
                 self.lit
                     .get(slot)
@@ -1492,6 +1519,7 @@ impl SceneRenderer {
             let Some(model) = model else {
                 continue;
             };
+            let body = self.cut.get(slot).and_then(Option::as_ref).unwrap_or(model);
             let to_model = Mat4::from_cols_array(&actor.world_matrix).inverse();
             let local_eye = to_model.transform_point3(eye);
             let hidden = model.hidden_from(local_eye);
@@ -1505,7 +1533,7 @@ impl SceneRenderer {
                     .draw_words(frame.lens, &actor.world_matrix, &model.register_tape)
                     .map_or_else(Vec::new, |words| model.register_tape.replay(&words))
             };
-            let (base, decals) = model.collect_visible_meshes(
+            let (base, decals) = body.collect_visible_meshes(
                 actor.state_mask,
                 actor.distance,
                 local_eye,
@@ -1515,7 +1543,7 @@ impl SceneRenderer {
             );
             // The parity look paints an actor's shape in list order under a perspective
             // camera (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
-            let paint_runs = model
+            let paint_runs = body
                 .paint
                 .as_ref()
                 .filter(|_| {
@@ -1612,7 +1640,17 @@ impl SceneRenderer {
             if self.backdrops.contains(&shape_id) {
                 uniform = uniform.airless();
             }
-            let mut draw = self.stage(target, &uniform, (base, decals));
+            let body_target = |uniform| {
+                if cut {
+                    Target::Cut {
+                        actor: slot,
+                        uniform,
+                    }
+                } else {
+                    target(uniform)
+                }
+            };
+            let mut draw = self.stage(body_target, &uniform, (base, decals));
             draw.body = casts;
             draw.caster_box = caster_box;
             draw.paint_runs = paint_runs;
@@ -1742,16 +1780,13 @@ impl SceneRenderer {
         // before the shader snaps it (`EyeClip`); the viewer looks snap nothing, so they draw the world as it is.
         let eye_clip = (camera_resources.look() == Look::Mode13h
             && controller.projection == Projection::Perspective)
-            .then(|| EyeClip {
-                eye: eye.to_array().map(f64::from),
-                w_row: rotation_proj.row(3).to_array().map(f64::from),
-                near: f64::from(controller.near_clip),
-                x_row: rotation_proj.row(0).to_array().map(f64::from),
-                y_row: rotation_proj.row(1).to_array().map(f64::from),
-                side: controller
-                    .build_uniform()
-                    .line_half_ndc
-                    .map(|half| f64::from(half) * 2.0 * SIDE_PIXELS),
+            .then(|| {
+                EyeClip::new(
+                    eye.to_array().map(f64::from),
+                    &rotation_proj,
+                    controller.near_clip,
+                    controller.build_uniform().line_half_ndc,
+                )
             });
         // Each sun map's matrix from the world's space, when the frame draws the maps.
         let sun_clips = camera_resources.casting_sun().map(|sun| {
@@ -2049,6 +2084,66 @@ impl SceneRenderer {
         true
     }
 
+    /// Whether actor `slot` of the frame reaches behind the eye plane, its shape then cut at
+    /// `clip`'s planes into `self.cut` (`crate::eye_clip::cut_actor`); `lit` says its shape is
+    /// `self.lit`'s. `matrix` takes its vertices to `clip`'s coordinates. Only a game's shape
+    /// is cut.
+    #[expect(clippy::too_many_arguments, reason = "one actor's draw")]
+    fn cut_at_eye(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        slot: usize,
+        actor: &stunt_core::scene::ActorDraw,
+        lit: bool,
+        blur: bool,
+        (clip, matrix): (&EyeClip, Mat4),
+    ) -> bool {
+        let model = if lit {
+            self.lit
+                .get(slot)
+                .and_then(Option::as_ref)
+                .map(|l| &l.model)
+        } else {
+            self.shapes.get(&actor.shape_id)
+        };
+        if !model.is_some_and(|m| !m.authored && m.reaches_behind(clip, matrix)) {
+            return false;
+        }
+        // Only a game's shape has a decode record.
+        let Some(ir) = self
+            .relit
+            .decode(actor.shape_id, actor.light, actor.bank)
+            .filter(|ir| ir.decode().is_some())
+        else {
+            return false;
+        };
+        let mut shape = walked(&ir);
+        if blur && let Some(rotors) = &mut self.rotors {
+            for spinner in rotors
+                .posed(&self.relit, actor.shape_id, actor.light, actor.bank)
+                .iter()
+            {
+                leave_out(&mut shape.ir.indices, &spinner.triangles);
+            }
+        }
+        let Some(on) = cut_actor(&mut shape, clip, matrix) else {
+            return false;
+        };
+        let outlined = outlined_cut(&shape.ir, &shape.word, self.look, &on);
+        let Some(entry) = self.cut.get_mut(slot) else {
+            return false;
+        };
+        *entry = Some(
+            GpuModel::from_outlined(device, queue, &outlined).with_corners(
+                device,
+                &self.corner_layout,
+                &shape.corners,
+            ),
+        );
+        true
+    }
+
     /// Shape `shape_id` decoded under `pose` and outlined, from [`Self::decodes`] when it holds
     /// the pair; `None` when the scene keeps no stream for the shape or it fails to decode.
     fn decode(&mut self, shape_id: u16, pose: Pose) -> Option<Rc<LitDecode>> {
@@ -2070,7 +2165,7 @@ impl SceneRenderer {
                     };
                     // The Gouraud walk lays each polygon's fan down again in place, so the
                     // spinners leave its fans afterwards.
-                    let mut w = crate::gouraud::walked(&ir);
+                    let mut w = walked(&ir);
                     for spinner in spinners.iter() {
                         leave_out(&mut w.ir.indices, &spinner.triangles);
                     }
@@ -2582,7 +2677,7 @@ impl SceneRenderer {
             !draw.shadow
                 && match draw.target {
                     Target::World { .. } => true,
-                    Target::Shape { .. } | Target::Lit { .. } => !world_only,
+                    Target::Shape { .. } | Target::Lit { .. } | Target::Cut { .. } => !world_only,
                     Target::Image { .. } => false,
                 }
         };
@@ -2643,6 +2738,9 @@ impl SceneRenderer {
                 Drawable::Model(&self.lit.get(actor)?.as_ref()?.model),
                 uniform,
             ),
+            Target::Cut { actor, uniform } => {
+                (Drawable::Model(self.cut.get(actor)?.as_ref()?), uniform)
+            }
             Target::Image { image_id, uniform } => {
                 (Drawable::Model(self.images.get(&image_id)?), uniform)
             }

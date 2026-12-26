@@ -439,6 +439,14 @@ pub(crate) fn shared_corners(
 /// outline is culled with it as `PLAYONE` culls it.
 #[must_use]
 pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32], look: Look) -> Outlined {
+    outlined_cut(ir, word, look, &[])
+}
+
+/// [`outlined_with_words`] of a shape cut at the eye (`crate::eye_clip::cut_actor`), whose
+/// vertices lie on the planes `on` gives, one bit each: an edge whose ends share a plane is the
+/// cut's own, and gets no outline.
+#[must_use]
+pub(crate) fn outlined_cut(ir: &SodModelIr, word: &[u32], look: Look, on: &[u8]) -> Outlined {
     let authored = ir.decode().is_none();
     let all = outlines_all(look, authored);
     let triangles: HashMap<_, &[u32]> = ir.meshes().map(|m| (m.node.id, m.indices)).collect();
@@ -492,14 +500,14 @@ pub(crate) fn outlined_with_words(ir: &SodModelIr, word: &[u32], look: Look) -> 
             source.to_vec()
         };
         if *is_decal && all {
-            append_decal_fans(&mut sink, &ir.vertices, source, &counted, place);
+            append_decal_fans(&mut sink, &ir.vertices, source, &counted, on, place);
         } else {
             sink.indices.extend_from_slice(source);
             if let Some(p) = sink.places.as_deref_mut() {
                 p.extend((0..source.len() / 3).map(place));
             }
             if !*is_decal {
-                append_outline(&mut sink, &ir.vertices, source, &counted, !all, place);
+                append_outline(&mut sink, &ir.vertices, source, &counted, !all, on, place);
             }
         }
         *index_offset = start;
@@ -537,6 +545,12 @@ impl Sink<'_> {
     }
 }
 
+/// Whether the edge from `p` to `q` lies along a plane its shape was cut at ([`outlined_cut`]).
+fn cut_edge(on: &[u8], [p, q, _]: [u32; 3]) -> bool {
+    let planes = |i: u32| on.get(i as usize).copied().unwrap_or(0);
+    planes(p) & planes(q) != 0
+}
+
 /// Appends a decal node's `triangles` (indices into `source`) fan by fan, each fan (a run of
 /// triangles sharing their first corner, one decoded polygon) followed by its share of the
 /// node's outline, so a later decal covers an earlier one's outline as it covers its fill:
@@ -547,6 +561,7 @@ fn append_decal_fans(
     source: &[SodVertex],
     triangles: &[u32],
     counted: &[u32],
+    on: &[u8],
     place: impl Fn(usize) -> u32,
 ) {
     let filled = |i: u32| source.get(i as usize).is_some_and(outlines);
@@ -555,6 +570,7 @@ fn append_decal_fans(
     let mut pending: HashMap<(u32, u32), [u32; 3]> =
         numbered_boundary_edges_with_apex(triangles, counted, filled)
             .into_iter()
+            .filter(|&(edge, _)| !cut_edge(on, edge))
             .filter_map(|(edge, number)| {
                 let t = triangles.as_chunks::<3>().0.get(number)?;
                 let k = keys.get(number)?;
@@ -589,6 +605,7 @@ fn append_outline(
     triangles: &[u32],
     counted: &[u32],
     sized: bool,
+    on: &[u8],
     place: impl Fn(usize) -> u32,
 ) {
     let filled = |i: u32| source.get(i as usize).is_some_and(outlines);
@@ -605,7 +622,7 @@ fn append_outline(
             .filter(|_| sized)
             .and_then(|t| width_code(source, t))
             .map(|(code, _)| code);
-        if skip.get(number) == Some(&true) {
+        if skip.get(number) == Some(&true) || cut_edge(on, edge) {
             continue;
         }
         let first = sink.vertices.len();

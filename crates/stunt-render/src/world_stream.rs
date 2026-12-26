@@ -10,11 +10,10 @@
 
 use std::collections::HashMap;
 
-use stunt_core::contracts::{
-    RankSphere, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index,
-};
+use stunt_core::contracts::{RankSphere, SodVertex, VERTEX_FLAG_LINE, arena_index};
 use stunt_core::world::{PropRun, TerrainRun, UnbakedNode, UnbakedProps, World, placed_position};
 
+use crate::eye_clip::{Cutting, EyeClip, PLANES, between, cut_triangle};
 use crate::mesh::{ApexVertex, GpuMeshSlice, UnbakedSlices, apex_vertices, mark_terrain, shaped};
 use crate::outline::{Apex, own_apex, own_apexes_of};
 
@@ -345,28 +344,14 @@ impl WorldStream {
                 self.indices.extend([a, b, c]);
                 continue;
             }
-            // Sutherland-Hodgman against each plane in turn: each corner inside, then each
-            // crossing, in winding order, so the fan from the first keeps the winding.
-            let mut polygon = vec![a, b, c];
-            for plane in 0..PLANES {
-                let mut next = Vec::with_capacity(polygon.len().saturating_add(1));
-                for (at, &p) in polygon.iter().enumerate() {
-                    // at < polygon.len(), so at + 1 is at most the length.
-                    let q = polygon
-                        .get(at + 1)
-                        .or_else(|| polygon.first())
-                        .copied()
-                        .unwrap_or(p);
-                    let (dp, dq) = (self.side(clip, plane, p), self.side(clip, plane, q));
-                    if dp >= 0.0 {
-                        next.push(p);
-                    }
-                    if (dp >= 0.0) != (dq >= 0.0) {
-                        next.push(self.crossing(&mut crossings, plane, (p, dp), (q, dq)));
-                    }
-                }
-                polygon = next;
-            }
+            let polygon = cut_triangle(
+                &mut StreamCut {
+                    stream: self,
+                    crossings: &mut crossings,
+                },
+                clip,
+                [a, b, c],
+            );
             if let [first, rest @ ..] = polygon.as_slice() {
                 for pair in rest.windows(2) {
                     if let &[b, c] = pair {
@@ -453,14 +438,7 @@ impl WorldStream {
         ) else {
             return inside;
         };
-        let s = d_in / (d_in - d_out);
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a world position is an f32"
-        )]
-        let lerp = |p: f32, q: f32| (f64::from(p) + s * (f64::from(q) - f64::from(p))) as f32;
-        let ([px, py, pz], [qx, qy, qz]) = (front.position, behind.position);
-        let position = [lerp(px, qx), lerp(py, qy), lerp(pz, qz)];
+        let position = between(front.position, behind.position, d_in / (d_in - d_out));
         // A list-ranked vertex's apex is its rank sphere's, which the crossing shares; any
         // other vertex's is its own position (`own_apex`).
         let mut apex = self.apex.get(inside as usize).copied().unwrap_or_default();
@@ -620,75 +598,19 @@ impl WorldStream {
     }
 }
 
-/// The planes [`WorldStream::restage`] cuts the world at on the CPU before the shader snaps
-/// its vertices to their pixels, for the world's own vertices (world coordinates): the GPU's
-/// own near plane, `w = near` in clip space, and `PLAYONE`'s four side planes.
-///
-/// The GPU would clip a snapped vertex's edge to a vertex behind the eye: a far vertex's
-/// sub-pixel snap is metres sideways, which turns the near part of the edge by many rows
-/// (`research/parity/drawing/truncated-vertices.md` section 2). Cut first, the snap moves only vertices
-/// in front of the eye, by under a pixel. The side planes keep most crossings off the eye:
-/// crossings on the near plane, a tenth of a metre ahead, drew a ragged edge on `intro` 2432
-/// (`research/parity/drawing/truncated-vertices.md` section 2; the mechanism is inferred), and one on a
-/// side plane lies off the view, where `PLAYONE`'s own do.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct EyeClip {
-    /// The eye, in world coordinates.
-    pub eye: [f64; 3],
-    /// The projection's `w` row over eye-relative coordinates (`rotation_proj`'s fourth row).
-    pub w_row: [f64; 4],
-    /// The near plane's `w` (`CameraController::near_clip`).
-    pub near: f64,
-    /// The projection's `x` row over eye-relative coordinates (`rotation_proj`'s first row).
-    pub x_row: [f64; 4],
-    /// The projection's `y` row over eye-relative coordinates (`rotation_proj`'s second row).
-    pub y_row: [f64; 4],
-    /// Where the side planes lie, as `x / w` and `y / w` ([`SIDE_PIXELS`] from the centre).
-    pub side: [f64; 2],
+/// A [`WorldStream`] as [`cut_triangle`] cuts it.
+struct StreamCut<'a> {
+    stream: &'a mut WorldStream,
+    crossings: &'a mut HashMap<(u32, u32, usize), u32>,
 }
 
-/// How far `PLAYONE`'s side planes, `x' = ±z'` and `y' = ±z'`, lie from the projection
-/// centre in pixels: its projector draws a view point at `x' · 256 / z'`
-/// (`research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane`).
-pub(crate) const SIDE_PIXELS: f64 = 256.0;
-
-/// How many planes [`EyeClip::sides`] gives.
-const PLANES: usize = 5;
-
-impl EyeClip {
-    /// The clip coordinate `row` gives world point `position`.
-    fn row(&self, row: [f64; 4], position: [f32; 3]) -> f64 {
-        let [a, b, c, d] = row;
-        let [x, y, z] = position.map(f64::from);
-        a * (x - self.eye[0]) + b * (y - self.eye[1]) + c * (z - self.eye[2]) + d
+impl Cutting for StreamCut<'_> {
+    fn side(&self, clip: &EyeClip, plane: usize, at: u32) -> f64 {
+        self.stream.side(clip, plane, at)
     }
 
-    /// Where world point `position` lies against each plane the cut takes, inside at 0 or
-    /// above: first the eye plane, `w = near`, then `PLAYONE`'s four side planes (`side`).
-    fn sides(&self, position: [f32; 3]) -> [f64; PLANES] {
-        let w = self.row(self.w_row, position);
-        let x = self.row(self.x_row, position);
-        let y = self.row(self.y_row, position);
-        let [gx, gy] = self.side;
-        [
-            w - self.near,
-            gx * w - x,
-            gx * w + x,
-            gy * w - y,
-            gy * w + y,
-        ]
-    }
-
-    /// Whether world point `position` lies inside every plane [`Self::sides`] gives.
-    fn inside(&self, position: [f32; 3]) -> bool {
-        self.sides(position).iter().all(|&d| d >= 0.0)
-    }
-
-    /// Whether a triangle or edge with vertex `v` may be cut: not a screen-space line corner
-    /// or disc, whose vertices place one another.
-    #[must_use]
-    fn cuts(v: &SodVertex) -> bool {
-        v.flags & (VERTEX_FLAG_LINE | VERTEX_FLAG_DISC) == 0
+    fn crossing(&mut self, plane: usize, a: (u32, f64), b: (u32, f64)) -> u32 {
+        self.stream.crossing(self.crossings, plane, a, b)
     }
 }
 

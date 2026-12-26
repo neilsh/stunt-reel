@@ -16,6 +16,7 @@ mod common;
 mod diagnostic;
 mod disc;
 mod draw_order;
+mod eye_clip;
 mod fragment_index;
 mod gouraud_walk;
 mod inset;
