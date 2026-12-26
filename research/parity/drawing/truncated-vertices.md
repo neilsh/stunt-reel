@@ -67,7 +67,11 @@ Discs, spheres, blocks and outline widths on such an actor keep the Mode 13h pix
 View-facing props of ours keep their walk and corners, but their outline quads, like those of our actors' shadows, are indexed in the new order, which can change a depth tie (no view-facing prop's frame compared).
 World props of ours were not looked at.
 
-_Source: [our actors leave the 320x200 grid](../../../work/2026-12/3619_actor-marks-classic/journal.md#2026-12-25-our-actors-leave-the-320x200-grid-in-the-classic-look)._
+In the modern and diagnostic looks our actors and view-facing props shade Gouraud faces in perspective too (`ModelUniform::perspective_shade`, #3633), while the game's own shapes keep the screen-linear shade.
+Screen-linear shading leaves its corners' range on a face reaching behind the eye, and in `ATA.FLM` it drew a reddish band on a plane's nose, with the plane data of `ae31d19` (`[Bounded Observation]`, lavapipe at 640x480).
+Those looks still walk and place our shapes' faces as before, and no frame or test covers a view-facing prop's face behind the eye.
+
+_Source: [our actors leave the 320x200 grid](../../../work/2026-12/3619_actor-marks-classic/journal.md#2026-12-25-our-actors-leave-the-320x200-grid-in-the-classic-look), [our actors shade in perspective in the viewer looks](../../../work/2026-12/3633_modern-behind-eye-shade/journal.md#2026-12-26-our-actors-shade-in-perspective-in-the-viewer-looks)._
 
 ## 4. Terrain
 
