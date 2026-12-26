@@ -840,13 +840,16 @@ fn octagonal_smokestack(b: Box3, budget: &mut Budget, m: &mut Model) {
         at(b, [1.0, 0.05, 1.0]),
         soot,
     );
-    add_box(
-        m,
-        budget,
-        at(b, [0.06, 0.05, 0.06]),
-        at(b, [0.94, 0.19, 0.94]),
-        stone,
-    );
+    // The panels are paint, on the four walls of the pedestal's middle step.
+    if let Ok(step) = Box3::try_new(at(b, [0.06, 0.05, 0.06]), at(b, [0.94, 0.19, 0.94]))
+        && m.try_add_solid(budget, Solid::box_(step), stone, Look::Flat)
+    {
+        // x 0.34 to 0.66 and y 0.06 to 0.16 of the box, in shares of the step.
+        let panel = rect([7.0 / 22.0, 15.0 / 22.0], [1.0 / 14.0, 11.0 / 14.0]);
+        for side in [On::Front(1.0), On::Back(0.0), On::Left(0.0), On::Right(1.0)] {
+            mark(step, side, 0.01, &panel, iron).lay(m, budget);
+        }
+    }
     add_box(
         m,
         budget,
@@ -854,14 +857,6 @@ fn octagonal_smokestack(b: Box3, budget: &mut Budget, m: &mut Model) {
         at(b, [0.88, 0.23, 0.88]),
         soot,
     );
-    for (lo, hi) in [
-        ([0.34, 0.06, 0.04], [0.66, 0.16, 0.06]),
-        ([0.34, 0.06, 0.94], [0.66, 0.16, 0.96]),
-        ([0.04, 0.06, 0.34], [0.06, 0.16, 0.66]),
-        ([0.94, 0.06, 0.34], [0.96, 0.16, 0.66]),
-    ] {
-        add_box(m, budget, at(b, lo), at(b, hi), iron);
-    }
     // 2. Faceted octagonal tapered brick shaft with bold lower ochre band, corbelled mid-collar,
     // iron tension hoops, and soot-darkened upper quarter.
     for (lo, hi, colour) in [

@@ -12,9 +12,11 @@ use stunt_core::contracts::{GroundKind, WindowMode};
 use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
 use crate::parts::bands::Patch;
+use crate::parts::mark;
+use crate::recipe::Budget;
 use crate::solid::facing;
 
-use super::lots::{Face, gable, level, painted, solid_block, window};
+use super::lots::{Face, gable, painted, solid_block, window};
 use super::trim::Placed;
 use super::{BuildingParams, Frame, Mass, Trim};
 
@@ -302,13 +304,16 @@ fn farm(out: &mut Model, p: &Placed, fine: bool) {
     // Centre dashes down the road.
     for k in 0..6u8 {
         let u0 = 0.04 + 0.16 * f32::from(k);
-        level(
-            out,
-            p,
-            [u0, u0 + 0.08],
-            [0.062, 0.088],
-            ROAD_T + 0.006,
+        let (u1, [v0, v1]) = (u0 + 0.08, [0.062, 0.088]);
+        let corners = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        // The farm's own budget counts these when the piece is added.
+        mark::quad(
+            corners.map(|[u, v]| p.at(u, v, ROAD_T)),
+            mark::UP,
+            0.005,
             swatch::WHITE,
+            &mut Budget(u32::MAX),
+            out,
         );
     }
     // The big shed at the back-left, red-brown roof.

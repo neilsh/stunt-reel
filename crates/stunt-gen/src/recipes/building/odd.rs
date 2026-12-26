@@ -9,6 +9,7 @@ use stunt_core::contracts::GroundKind;
 use crate::colour::{Colour, swatch};
 use crate::model::{Look, Model};
 use crate::parts::bands::Patch;
+use crate::parts::mark;
 use crate::recipe::Budget;
 use crate::solid::{Solid, facing, taper_box};
 
@@ -224,35 +225,27 @@ fn toilet(out: &mut Model, p: &Placed, fine: bool) {
         cabin,
         Look::Flat,
     );
-    // The door, a quad on the front slant (the `v` share moves back as `t`
-    // rises by the taper), stepped just proud of the cabin's face.
-    let door_v = |t: f32| 0.04 - 0.008 + 0.12 * 0.92 * ((t - 0.03) / 0.77);
-    let quad = |u: [f32; 2], t: [f32; 2], proud: f32| {
-        [
-            p.at(u[0], door_v(t[0]) - proud, t[0]),
-            p.at(u[1], door_v(t[0]) - proud, t[0]),
-            p.at(u[1], door_v(t[1]) - proud, t[1]),
-            p.at(u[0], door_v(t[1]) - proud, t[1]),
-        ]
-    };
+    // The door, its handle and two louvres, painted on the front slant (whose `v` share moves
+    // back as `t` rises by the taper).
+    let face_v = |t: f32| 0.04 + 0.12 * 0.92 * ((t - 0.03) / 0.77);
     let way = p.toward([0.5, 0.2, 0.3], [0.5, -0.8, 0.45]);
-    out.add(
-        facing(&quad([0.34, 0.66], [0.07, 0.66], 0.0), way),
-        cabin.lighter(0.18),
-        Look::Flat,
-    );
-    out.add(
-        facing(&quad([0.60, 0.645], [0.30, 0.36], 0.012), way),
-        swatch::CHROME,
-        Look::Flat,
-    );
+    let paint = |out: &mut Model, u: [f32; 2], t: [f32; 2], colour: Colour| {
+        let corners = [[u[0], t[0]], [u[1], t[0]], [u[1], t[1]], [u[0], t[1]]];
+        // The cabin's own budget counts these when the piece is added.
+        mark::quad(
+            corners.map(|[u, t]| p.at(u, face_v(t), t)),
+            way,
+            0.005,
+            colour,
+            &mut Budget(u32::MAX),
+            out,
+        );
+    };
+    paint(out, [0.34, 0.66], [0.07, 0.66], cabin.lighter(0.18));
+    paint(out, [0.60, 0.645], [0.30, 0.36], swatch::CHROME);
     if fine {
         for t in [[0.50, 0.54], [0.57, 0.61]] {
-            out.add(
-                facing(&quad([0.40, 0.60], t, 0.006), way),
-                cabin.darker(0.3),
-                Look::Flat,
-            );
+            paint(out, [0.40, 0.60], t, cabin.darker(0.3));
         }
     }
     // The pale roof slab over the taper's top, its underside inside the

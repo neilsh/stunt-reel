@@ -2,7 +2,7 @@
 title: "Most stunt-gen recipes still build their marks as raised slabs"
 started: 2026-12-25
 issue: 3523
-outcome: ""
+outcome: "Every raised face the tool lists was read, on one to three rows of each recipe and kind and matched by colour on the rest; four marks the batches had missed are flat (#3579), and the ones a record leaves raised stay so. The overlap list is empty."
 ---
 
 # Most stunt-gen recipes still build their marks as raised slabs
