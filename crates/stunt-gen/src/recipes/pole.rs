@@ -1083,7 +1083,7 @@ fn windmill(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 }
 
 /// Builds the street lamp into `m`: the pole stands at one corner and its arm runs diagonally to
-/// the opposite one, so the model fills the box it is stretched to.
+/// the opposite one, so the model fills its box.
 fn street_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, length] = bounds.size();
     let min_side = width.min(length);

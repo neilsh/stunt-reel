@@ -1,7 +1,7 @@
 //! Film-set and yard pieces (#2869, #3460), from movie cameras and a gallows to a mailbox, a
 //! sluice box and a satellite; [`Kind`] lists them.
 //!
-//! Each kind builds in the final box orientation and is stretched to its box.
+//! Each kind builds in the final box orientation, in the box's own metres.
 
 use serde::Deserialize;
 

@@ -2398,7 +2398,7 @@ mod tests {
                 .map(|p| p[1])
                 .fold(0.0f32, f32::max)
         };
-        // The fixed airbox (top share .68) sets the stretched height, under the high wing
+        // The fixed airbox (top share .68) sets the model's height, under the high wing
         // and over the plain wing, so the trim tops stay comparable.
         assert!(top_trim(vec![Feature::HighWing]) > top_trim(Vec::new()));
     }
