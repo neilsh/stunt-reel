@@ -1,9 +1,7 @@
-//! The fuselage loft and the bubble canopy: the six stations of today's builder
-//! (`open_model_plane::build`), drawn with stunt-gen shapes from the same rings.
+//! The fuselage loft and the bubble canopy: drawn with stunt-gen shapes from six
+//! stations' rings.
 
-use stunt_core::world::{
-    Fuselage, PlacedCanopy, PlacedDome, RING_SIDES, Ramp, Ring, fuselage_rings,
-};
+use super::{Fuselage, PlacedCanopy, PlacedDome, RING_SIDES, Ramp, Ring, fuselage_rings};
 
 use crate::model::{Look, Model};
 use crate::prelude::*;
@@ -66,7 +64,7 @@ pub(super) fn ring_points(ring: Ring, b: Box3, centre_x: f32) -> Vec<[f32; 3]> {
         .collect()
 }
 
-/// The fuselage: a smooth Gouraud loft through `f`'s rings, its tail cap dark as today.
+/// The fuselage: a smooth Gouraud loft through `f`'s rings, its tail cap dark.
 #[must_use]
 pub(super) fn fuselage_model(f: &Fuselage, b: Box3) -> Model {
     let rings: Vec<Vec<[f32; 3]>> = rings(f)
@@ -96,7 +94,7 @@ pub(super) fn fuselage_model(f: &Fuselage, b: Box3) -> Model {
     model
 }
 
-/// The bubble canopy: a four-ring loft over the fuselage, glass-sheened as today.
+/// The bubble canopy: a four-ring loft over the fuselage, glass-sheened.
 #[must_use]
 pub(super) fn canopy_model(f: &Fuselage, c: &PlacedCanopy, b: Box3) -> Model {
     let centre = f.y + f.half_height * 0.85;
@@ -119,7 +117,7 @@ pub(super) fn canopy_model(f: &Fuselage, c: &PlacedCanopy, b: Box3) -> Model {
 }
 
 /// The radar dome: a lens-shaped disc revolved about `y`, and a pylon from the fuselage's
-/// top up to it, as today. `radius` is a share of the box's depth.
+/// top up to it. `radius` is a share of the box's depth.
 #[must_use]
 pub(super) fn dome_model(f: &Fuselage, d: &PlacedDome, b: Box3) -> Model {
     let [cx, cy, cz] = b.point_at([0.5, d.y, d.z]);

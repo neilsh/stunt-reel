@@ -720,7 +720,6 @@ mod tests {
             hide_inside: None,
             flat: false,
             sprite: false,
-            plane: None,
             mesh: None,
             dressing: None,
             scatter: None,

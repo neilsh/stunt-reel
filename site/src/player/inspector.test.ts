@@ -42,10 +42,10 @@ test("a shape nothing covers has no row", () => {
 });
 
 test("a row and what it leads to link to their lines at the build's commit", () => {
-  const open = { ...row, file: "packs/stunt-gen/tree.toml", viaFile: "planes.toml", viaLine: 3 };
+  const open = { ...row, file: "packs/stunt-gen/tree.toml", viaFile: "packs/picks.toml", viaLine: 3 };
   const panel = inspectorPanel(picked({ openModel: open }), false, sha);
   expect(panel.row).toEqual({ text: "data/open/packs/stunt-gen/tree.toml:12", href: `${blob}/packs/stunt-gen/tree.toml#L12` });
-  expect(panel.via).toEqual({ text: "data/open/planes.toml:3", href: `${blob}/planes.toml#L3` });
+  expect(panel.via).toEqual({ text: "data/open/packs/picks.toml:3", href: `${blob}/packs/picks.toml#L3` });
 });
 
 test("an unknown line links to the file alone", () => {

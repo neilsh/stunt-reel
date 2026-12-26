@@ -606,7 +606,6 @@ fn flat_pack_gates_check_lamps_and_exact_vertices() {
         hide_inside: None,
         flat: true,
         sprite: false,
-        plane: None,
         mesh: None,
         colour: None,
         dressing: None,
