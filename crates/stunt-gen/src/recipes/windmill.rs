@@ -48,8 +48,6 @@ impl Recipe for Windmill {
     const NAME: &'static str = "windmill";
     /// The base, the tower, the cap and the four lattices.
     const FLOOR: u32 = 450;
-    /// Stretching to the box would widen the model and skew the sails off right angles.
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

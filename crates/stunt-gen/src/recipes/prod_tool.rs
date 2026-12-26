@@ -35,7 +35,6 @@ const BAR_MAX: f32 = 0.05;
 impl Recipe for ProdTool {
     const NAME: &'static str = "prod_tool";
     const FLOOR: u32 = 168;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

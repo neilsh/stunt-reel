@@ -198,7 +198,6 @@ impl Span {
 impl Recipe for SuspensionBridge {
     const NAME: &'static str = "suspension_bridge";
     const FLOOR: u32 = 200;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

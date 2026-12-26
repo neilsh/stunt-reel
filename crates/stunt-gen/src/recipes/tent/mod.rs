@@ -590,7 +590,6 @@ fn tipi(cx: Cx, budget: &mut Budget, m: &mut Model) {
 
 impl Recipe for Tent {
     const NAME: &'static str = "tent";
-    const FIT: FitMode = FitMode::Exact;
     const FLOOR: u32 = 200;
     type Params = Params;
 

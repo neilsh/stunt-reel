@@ -179,8 +179,6 @@ impl Params {
 impl Recipe for Ramp {
     const NAME: &'static str = "ramp";
     const FLOOR: u32 = 200;
-    /// Kept in metres, so each road end stays where its row puts it on the face.
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {

@@ -294,8 +294,7 @@ fn a_style_of_another_kind_or_none_is_rejected() {
     }
 }
 
-/// The stretch must have nothing to do: each row is authored to its box, so a later switch to
-/// [`FitMode::Exact`] moves no corner.
+/// Each row is authored to its box, so under [`FitMode::Exact`] it draws at its true size.
 #[test]
 fn every_marker_row_is_authored_at_its_true_size() {
     for &(id, row, size, tris, near) in ROWS {

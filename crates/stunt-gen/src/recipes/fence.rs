@@ -66,7 +66,6 @@ impl Recipe for Fence {
     const NAME: &'static str = "fence";
     /// The panel, coping, posts and arms alone.
     const FLOOR: u32 = 120;
-    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
