@@ -1142,8 +1142,9 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
     let w = out.clip_position.w;
     out.shade_w = out.shade * w;
     out.w = w;
-    // An actor of our own shape shades a Gouraud face in perspective, as a face reaching
-    // behind the eye needs: there `shade_w / w` is `shade` itself, interpolated by depth.
+    // A draw of our own shape (an actor, or in the viewer looks a view-facing prop) shades a
+    // Gouraud face in perspective, as a face reaching behind the eye needs: there `shade_w / w`
+    // is `shade` itself, interpolated by depth.
     if (out.gouraud != 0u && (model.layer.w != 0u || (model.cel_blend.w & 1u) != 0u)) {
         out.shade_w = out.shade;
         out.w = 1.0;

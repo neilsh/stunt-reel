@@ -51,7 +51,8 @@ _Source: [the repro, its replay and the issue draft](../../../work/2026-11/lavap
 The draft's suggested `interp()` change (choose the axis by the screen-space difference, and keep the 3D `t` when no axis gives a finite weight) stops it on this repro (`[Bounded Observation]`, 2026-11-18, `91ad1d3`): lavapipe built from `mesa-25.2.8` with LLVM 20.1.2 drew 1,077 and 442 NaN pixels unpatched, as Ubuntu 24.04's package did, and 1.0 on every covered pixel with the change; the repro's varying is the same at every vertex, so values of one that varies were not checked.
 _Source: [stock and patched lavapipe builds](../../../work/2026-11/702_mesa-interp-fix-build/journal.md#2026-11-18-stock-and-patched-lavapipe-builds-of-mesa-2528)._
 
-The clipper can also give a `noperspective` varying a finite wrong value, which the non-finite guard passes (`[Bounded Observation]`, `ae31d19`): on `ATA.FLM` tick 725, a face of ours reaching behind the eye read shade indices up to 108 where the exact screen-linear ratio read at most 93, and drew a black and yellow wedge.
+The clipper can also give a `noperspective` varying a finite wrong value, which the non-finite guard passes (`[Bounded Observation]`, `ae31d19`): on `ATA.FLM` tick 725, the 300x80 pixels over a wedge on a plane of ours read lavapipe's `linear` shade up to index 108 where the exact screen-linear ratio read at most 93.
+That the clipper is the source is a `[Supported Inference]` from section 2.
 _Source: [our actors shade in perspective in the viewer looks](../../../work/2026-12/3633_modern-behind-eye-shade/journal.md#2026-12-26-our-actors-shade-in-perspective-in-the-viewer-looks)._
 
 ## 3. The fix: a guard, then the screen-linear ratio

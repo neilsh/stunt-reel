@@ -15,4 +15,5 @@
   `ATA` with `ae31d19`'s planes: ticks 664, 725 and 740 change 19,410, 16,282 and 18,360 pixels by over 8 levels.
   Before, tick 725 has the black and yellow wedge and all three have a reddish band on the lower-left sand face; after, none has either ([picture](images/ata-664-725-740-before-after-49af275.png), before left, after right).
 - **Why the wedge is lavapipe's** (from the planning trial at `ae31d19`, a scratch shader writing each version of the shade to the page, lower-left 300x80 pixels): at tick 725 the perspective shade gave indices 85 to 93, the exact ratio `shade_w / w` 82 to 93, and lavapipe's `linear` value 82 to 108, finite, so the non-finite guard passes it.
+  Drawing tick 725 with the exact ratio removed the wedge and kept the reddish band, which the perspective shade removed.
 - **Not checked**: a real GPU.
