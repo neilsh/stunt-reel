@@ -35,7 +35,7 @@ pub(crate) use budgets::shape_budgets;
 pub(crate) use glb::load_glb;
 pub(crate) use rows::{AssetRow, PackFile, RecipeRow, parse_pack, parse_pack_dir};
 pub use sizes::{RowSize, draft_off_sizes, row_sizes};
-pub use snap::{SNAP_ENTRIES, nearest_index, nearest_index_from};
+pub use snap::{SNAP_ENTRIES, nearest_index, nearest_index_from, nearest_scene_index};
 #[cfg(test)]
 pub(crate) use snap::{snap_distance, snap_index};
 
