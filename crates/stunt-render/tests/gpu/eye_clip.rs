@@ -315,8 +315,8 @@ fn facing_panel_stream(scale_index: u16, metre: i16) -> Vec<u8> {
 /// the register unit is 1/8 m, and a level view's draw matrix, a little short of 1, floors
 /// the corners of a panel 16 units from the eye to 8 units left of the axis, 7 right of it
 /// and 15 deep: the panel is drawn a thirtieth of its width to the left of where a fine
-/// shape keeps it. The view looks straight along an axis, where no entry of a matrix rounded
-/// from floats fits its word.
+/// shape keeps it. The view looks straight along an axis, where a matrix
+/// rounded from floats holds an entry of 1.0, which no 16-bit word holds.
 #[test]
 fn a_close_coarse_actor_is_drawn_on_whole_number_corners() {
     common::gpu_test(|| {

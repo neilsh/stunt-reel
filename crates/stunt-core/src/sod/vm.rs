@@ -1527,8 +1527,14 @@ impl<'a> Vm<'a> {
         if let [a, b] = poly_verts[..] {
             // PLAYONE draws two vertices as a thin line, not an error
             // (`research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices`).
-            self.polygons
-                .extend(line_polygons(a, b, self.cur_color, self.current_visibility));
+            self.polygons.extend(
+                line_polygons(a, b, self.cur_color, self.current_visibility).map(|line| {
+                    RawPolygon {
+                        tape_corners,
+                        ..line
+                    }
+                }),
+            );
         } else {
             let norm = compute_polygon_normal(&poly_verts);
             self.polygons.push(RawPolygon {
@@ -1623,8 +1629,14 @@ impl<'a> Vm<'a> {
         if let [a, b] = poly_verts[..] {
             // Two vertices are a thin line in PLAYONE (`0x75DB` spans are inclusive);
             // one colour, the mean level, stands for its shade.
-            self.polygons
-                .extend(line_polygons(a, b, palette_index, self.current_visibility));
+            self.polygons.extend(
+                line_polygons(a, b, palette_index, self.current_visibility).map(|line| {
+                    RawPolygon {
+                        tape_corners,
+                        ..line
+                    }
+                }),
+            );
         } else {
             self.polygons.push(RawPolygon {
                 vertex_shade,

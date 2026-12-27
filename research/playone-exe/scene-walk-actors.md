@@ -157,9 +157,9 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
 A negative gap (§ 1) means the distance would give a finer register unit than the shape's own, `2^(1 − scale_index)` m, and `PLAYONE` keeps the shape's (`[Established]`, static, for `0x1B15..0x1B21`).
 That is an actor whose largest coordinate from the eye is under 1,024 m at `scale_index` 4, or 512 m at 5.
 The renderer takes the facing verdicts of an actor of a game shape in that unit in every look under the film's camera.
-In the parity look it draws such an actor's corners where `PLAYONE`'s registers put them: it replays the shape's register tape, the program the facing verdicts already run, with `PLAYONE`'s own draw matrix and draws each corner's register plus origin, then cuts at the eye as for any actor.
+In the parity look it draws such an actor's corners where `PLAYONE`'s registers put them: it replays the shape's register tape, the program the facing verdicts already run, with `PLAYONE`'s own draw matrix and draws each polygon's or line's corner at its register plus origin, then cuts at the eye as for any actor.
 The draw matrix is `V · R`, `V` the zoomed view matrix from the view slot's angle words and lens ([`lod.md` § 2.2](lod.md#22-how-the-lens-scales-the-projection)) and `R` the actor's from its own ([`light.md` § 1.3](light.md#13-a-rotated-actor-is-lit-by-r--l)); the origin is turned by `V`.
-A matrix rounded from floats instead cannot be used where the camera looks straight along an axis: an entry is then exactly 1.0, or 32768, which no 16-bit word holds, while `PLAYONE`'s sines stop at 32767 and its products floor.
+A matrix rounded from floats instead cannot be used where the camera looks straight along an axis: an entry is then 1.0, or 32768, which no 16-bit word holds, while `PLAYONE`'s sines stop at 32767 and its products floor.
 A corner the tape does not model (an `OP_TAP`, quad or `ROT*` point), a disc, and a draw no slot turns or no view slot's words drive keep the expected floors of [`sod-vm.md`](sod-vm.md#vector-accumulator).
 
 `PLAYONE` queues a world object through the same `0x1B0C` (§ 2); the renderer leaves world props on the distance's unit, a known departure.
@@ -181,7 +181,7 @@ Cutting the actor at the eye before it is snapped then takes those ticks to 0.93
 `PLAYONE` also clips in whole numbers, which the renderer does not.
 Pages outside the faults move both ways: every community film measured rose in mean SSIM, but 212 of `twars2-b`'s 1,312 scored pages lose over 0.01.
 Under the expected floors, a black seam one row high and about 39 pixels long opened between ground sheets on tick 892 (ticks 1717 and 2718 look alike, not scored): each vertex was moved by an average, so neighbouring sheets need not meet.
-On whole-number corners it closes: `[Bounded Observation]`, lavapipe, tick 892 goes from 0.982 to 0.997 of equal palette indices, the 43 pages of the fault from 0.9682 to 0.9710, and `egalloc5`'s ticks 7150 to 7920 from 0.970 to 0.976, 46 pages up and 19 down by more than 0.001; no reference film's SSIM falls.
+On whole-number corners it closes: `[Bounded Observation]`, lavapipe, tick 892 goes from 0.982 to 0.997 of equal palette indices, the 43 pages of the fault from 0.9682 to 0.9710, and `egalloc5`'s ticks 7150 to 7920 from 0.970 (`main` at `f8dd37b`, the eye cut and later changes included) to 0.976, 46 pages up and 19 down by more than 0.001; no reference film's SSIM falls.
 _Source: [close actors drawn in their shape's unit](../../work/2026-12/3639_actor-register-unit/journal.md#2026-12-26-close-actors-drawn-in-their-shapes-unit), [on whole-number corners](../../work/2026-12/3694_actor-whole-corners/journal.md#2026-12-27-close-coarse-actors-drawn-on-whole-number-corners)._
 
 ## Ruled out

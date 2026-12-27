@@ -51,7 +51,7 @@ use glam::{Mat4, Vec3};
 
 use stunt_core::contracts::{
     CameraTransform, ListPaint, NodeKind, SCENERY_OCEAN, ShapeExtent, SodModelIr, SodVertex,
-    VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::{
     ActiveOverride, FilmScene, OverrideTarget, RelitShapes, SceneFrame, SpriteDraw,
@@ -710,8 +710,9 @@ struct LitShape {
 }
 
 impl LitShape {
-    /// Takes the `SORT` gates of `paint`, a new pose's decode of the same layout: a flag face
-    /// in a part the bank rotates moves with the pose though the layout does not.
+    /// Takes the register tape and `SORT` gates of `ir`, a new pose's decode of the same
+    /// layout: a flag face in a part the bank rotates moves with the pose though the layout
+    /// does not.
     fn take_gates(&mut self, ir: &SodModelIr) {
         let paint = ir.paint.clone();
         self.model.register_tape.clone_from(&ir.register_tape);
@@ -2237,7 +2238,8 @@ impl SceneRenderer {
                 leave_out(&mut shape.ir.indices, &spinner.triangles);
             }
         }
-        let on = behind
+        // A moved corner can lie behind the eye where the shape's box does not.
+        let on = (behind || corners.is_some())
             .then(|| cut_actor(&mut shape, clip, matrix))
             .flatten();
         let outlined = match on {
@@ -3365,12 +3367,43 @@ fn caster_box(model: &GpuModel, matrix: &[f32; 16]) -> Option<(Mat4, NodeBounds)
 }
 
 /// Moves each vertex of `ir` the register tape models to its point of `corners`
-/// ([`CameraController::whole_number_corners`]), where no floor is left to expect.
+/// ([`CameraController::whole_number_corners`]), where no floor is left to expect. A line's
+/// vector to its other end follows that end.
 fn place_corners(ir: &mut SodModelIr, corners: &[[f32; 3]]) {
+    let old: Vec<[f32; 3]> = ir.vertices.iter().map(|v| v.position).collect();
     for (vertex, &corner) in ir.vertices.iter_mut().zip(&ir.register_corners) {
         if let Some(&at) = corners.get(corner as usize) {
             vertex.position = at;
             vertex.floor_bias = 0.0;
+        }
+    }
+    // Each line vertex that has a moved end, with its vector to the moved other end.
+    let lines: Vec<usize> = (0..old.len())
+        .filter(|&at| {
+            ir.vertices
+                .get(at)
+                .is_some_and(|v| v.flags & VERTEX_FLAG_LINE != 0)
+        })
+        .collect();
+    let turned: Vec<(usize, [f32; 3])> = lines
+        .iter()
+        .filter_map(|&at| {
+            let (vertex, &from) = (ir.vertices.get(at)?, old.get(at)?);
+            let to: [f32; 3] = std::array::from_fn(|axis| from[axis] + vertex.normal[axis]);
+            let other = lines.iter().copied().find(|&other| {
+                old.get(other)
+                    .is_some_and(|p| p.iter().zip(to).all(|(a, b)| (a - b).abs() < 1e-3))
+            })?;
+            let end = ir.vertices.get(other)?.position;
+            Some((
+                at,
+                std::array::from_fn(|axis| end[axis] - vertex.position[axis]),
+            ))
+        })
+        .collect();
+    for (at, normal) in turned {
+        if let Some(vertex) = ir.vertices.get_mut(at) {
+            vertex.normal = normal;
         }
     }
 }
@@ -3969,6 +4002,39 @@ mod tests {
                 "{zero:?}"
             );
         }
+    }
+
+    /// A line vertex's normal is its vector to the other end, so it follows an end the
+    /// register corners move.
+    #[test]
+    fn a_line_follows_the_end_its_register_corner_moves() {
+        use super::place_corners;
+        use stunt_core::contracts::{NO_CORNER, VERTEX_FLAG_LINE};
+
+        let end = |x: f32, to: f32| SodVertex {
+            position: [x, 0.0, 0.0],
+            normal: [to, 0.0, 0.0],
+            palette_index: 7,
+            flags: VERTEX_FLAG_LINE,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.5,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        };
+        let mut ir = SodModelIr::new("LINE");
+        ir.vertices = vec![end(1.0, 2.0), end(3.0, -2.0)];
+        ir.register_corners = vec![0, NO_CORNER];
+        place_corners(&mut ir, &[[0.5, 0.0, 0.0]]);
+        let got: Vec<_> = ir.vertices.iter().map(|v| (v.position, v.normal)).collect();
+        assert_eq!(
+            got,
+            [
+                ([0.5, 0.0, 0.0], [2.5, 0.0, 0.0]),
+                ([3.0, 0.0, 0.0], [-2.5, 0.0, 0.0]),
+            ]
+        );
     }
 
     /// Two props placed by `SP_LEAF` under no `SP_1NODE` bake into one `WORLD_BASE` slice; a
