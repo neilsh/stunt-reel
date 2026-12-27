@@ -20,7 +20,7 @@ The rest outline is looked up under one light, since our shapes carry none and a
 
 | `HIGHWAY` ticks 100 to 499, 1280×960, ms a frame, 6 rounds | Median | Range |
 |---|--:|--:|
-| `da7ce6b2d` | 12.91 | 12.64 to 13.20 |
+| `da7ce6b2d` | 12.89 | 12.63 to 13.15 |
 | with the turned outline | 10.69 | 10.36 to 11.30 |
 
 The two builds' stills of the 57 of those ticks that divide by 7 were identical in every pixel.
