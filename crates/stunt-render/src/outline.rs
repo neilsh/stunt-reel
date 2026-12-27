@@ -115,7 +115,7 @@ pub(crate) struct Outlined {
     pub word: Vec<u32>,
     /// For each vertex of `ir`, the source vertex it copies and the source vertex its apex
     /// comes from, so that [`turned`] can move it with its part.
-    from: Vec<[u32; 2]>,
+    pub from: Vec<[u32; 2]>,
 }
 
 /// `rest`, an outline of an authored shape whose wheels are at rest, with them turned by
