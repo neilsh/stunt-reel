@@ -1,0 +1,27 @@
+== police
+page frame callback: mean 25.00 median 25.00
+ bytes written: mean 2.79 median 1.60 MB; passes 9
+ calls setBindGroup: mean 83.00 median 83.00
+ calls setPipeline: mean 2621.60 median 2621.00
+ calls setVertexBuffer: mean 5249.20 median 5248.00
+ calls setIndexBuffer: mean 2626.60 median 2626.00
+ calls drawIndexed: mean 5300.90 median 5300.00
+ calls draw: mean 6.00 median 6.00
+== loc
+page frame callback: mean 30.71 median 29.80
+ bytes written: mean 6.68 median 8.34 MB; passes 8
+ calls setBindGroup: mean 82.00 median 82.00
+ calls setPipeline: mean 2809.75 median 2809.00
+ calls setVertexBuffer: mean 5622.50 median 5621.00
+ calls setIndexBuffer: mean 2812.75 median 2812.00
+ calls drawIndexed: mean 5931.50 median 5930.00
+ calls draw: mean 6.00 median 6.00
+== sz
+page frame callback: mean 28.04 median 25.50
+ bytes written: mean 6.19 median 5.65 MB; passes 10
+ calls setBindGroup: mean 397.75 median 400.00
+ calls setPipeline: mean 2059.13 median 1614.00
+ calls setVertexBuffer: mean 4352.75 median 3464.00
+ calls setIndexBuffer: mean 2178.38 median 1734.00
+ calls drawIndexed: mean 5253.63 median 4129.00
+ calls draw: mean 6.00 median 6.00

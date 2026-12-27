@@ -33,6 +33,13 @@ pub enum ShapeSource<'a> {
     /// The game's `RES` files, split, read as [`decode_res_shapes`] reads them; files without
     /// shapes are ignored.
     Res(&'a [ResRegions<'a>]),
+    /// The shapes of a `.ALL` archive whose ids `ids` holds; stand-ins draw every other one.
+    Custom {
+        /// The archive's bytes.
+        archive: &'a [u8],
+        /// The shape ids to decode.
+        ids: &'a HashSet<u16>,
+    },
 }
 
 /// A `MODEL_*.SOD` chunk that could not be decoded at all.
@@ -198,9 +205,25 @@ pub fn decode_archive_shapes_painted(
     light: ShadeLight,
     painted: impl Fn(u16) -> bool,
 ) -> Result<ArchiveShapes, VfsError> {
+    decode_archive_shapes_among(archive, anchors, light, |_| true, painted)
+}
+
+/// [`decode_archive_shapes_painted`], decoding only the shapes whose ids `keep` picks.
+///
+/// # Errors
+/// As [`decode_archive_shapes`].
+pub(super) fn decode_archive_shapes_among(
+    archive: &[u8],
+    anchors: &[AnchorPoint],
+    light: ShadeLight,
+    keep: impl Fn(u16) -> bool,
+    painted: impl Fn(u16) -> bool,
+) -> Result<ArchiveShapes, VfsError> {
     let archive = crate::vfs::parse_all(archive)?;
     let chunks = archive.entries.values().filter_map(|entry| {
-        model_shape_id(&entry.name).map(|id| (id, entry.name.clone(), entry.data.as_slice()))
+        model_shape_id(&entry.name)
+            .filter(|&id| keep(id))
+            .map(|id| (id, entry.name.clone(), entry.data.as_slice()))
     });
     let mut decoded = decode_chunks(chunks, anchors, light, painted);
     let payloads: HashMap<u16, &[u8]> = archive

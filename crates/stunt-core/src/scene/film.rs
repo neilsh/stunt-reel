@@ -29,8 +29,8 @@ use super::impact::{ImpactMotions, Impacts};
 use super::projection::{lifted, transform_point};
 use super::shape_override::{ActiveOverride, FIRST_SPARE_ID, OverrideTarget};
 use super::shapes::{
-    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_painted,
-    decode_res_shapes_among,
+    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_among,
+    decode_archive_shapes_painted, decode_res_shapes_among,
 };
 use super::wheel_roll::WheelRolls;
 
@@ -682,6 +682,14 @@ impl FilmScene {
                 decode_archive_shapes_painted(bytes, &anchors, light, painted)
                     .map_err(SceneError::Archive)?
             }
+            Some(ShapeSource::Custom { archive, ids }) => decode_archive_shapes_among(
+                archive,
+                &anchors,
+                light,
+                |id| ids.contains(&id),
+                painted,
+            )
+            .map_err(SceneError::Archive)?,
             Some(ShapeSource::Res(files)) => {
                 let wanted = |present: &HashSet<u16>| {
                     let walk_started = Instant::now();
@@ -711,7 +719,7 @@ impl FilmScene {
             None => ArchiveShapes::default(),
         };
 
-        if inputs.shapes.is_none()
+        if matches!(inputs.shapes, None | Some(ShapeSource::Custom { .. }))
             && let Some(scenery) = island.scenery
             && let Some(stand_ins) = &inputs.stand_ins
         {

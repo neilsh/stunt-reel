@@ -98,6 +98,7 @@ pub struct Player {
     game: GameFiles,
     /// The loaded film's actor shapes drawn as plain boxes, sorted.
     boxed: Vec<u16>,
+    custom: Vec<u16>,
     /// The credits the last frame showed, and whether the page has yet to redraw them.
     credits: Option<CreditLines>,
     credits_changed: bool,
@@ -231,6 +232,7 @@ impl Player {
             open_models: None,
             game: GameFiles::default(),
             boxed: Vec::new(),
+            custom: Vec::new(),
             credits: None,
             credits_changed: false,
             look: PlayerLook::Classic,
@@ -408,6 +410,12 @@ impl Player {
     #[must_use]
     pub fn boxed_shapes(&self) -> Vec<u16> {
         self.boxed.clone()
+    }
+
+    /// The loaded film's custom actor shapes drawn on the open models from its `.ALL`.
+    #[must_use]
+    pub fn custom_shapes(&self) -> Vec<u16> {
+        self.custom.clone()
     }
 
     /// Whether the loaded film draws on the open models.
@@ -1033,9 +1041,10 @@ impl Player {
                 } else {
                     (self.kit.scene(&film.flm, shapes, look)?, None)
                 };
-                Ok((shapes.boxed(scene.timeline())?, scene, source))
+                let boxed = shapes.boxed(scene.timeline())?;
+                Ok((boxed, shapes.custom(scene.timeline()), scene, source))
             });
-        let (boxed, scene, source) = match built {
+        let (boxed, custom, scene, source) = match built {
             Ok(built) => built,
             Err(error) => {
                 self.film = self.film.take().or(Some(film));
@@ -1069,6 +1078,7 @@ impl Player {
                 self.renderer = Some(renderer);
                 self.film = Some(film);
                 self.boxed = boxed;
+                self.custom = custom;
                 self.world_stale = false;
                 self.look = look;
                 self.credits = None;
@@ -1222,7 +1232,7 @@ impl Player {
             .active_override()
             .is_some_and(|o| Some(o.target) == target && o.shape == pick.shape);
         let swap = Swap {
-            shows: shown(film, &self.game, pick.shape).name(),
+            shows: shown(film, &self.game, self.open_models.as_ref(), pick.shape).name(),
             swapped,
             refusal: other.as_ref().err().map_or("", |reason| *reason),
         };
