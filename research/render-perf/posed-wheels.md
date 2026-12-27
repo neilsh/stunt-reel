@@ -10,22 +10,22 @@ sidebar_label: "Turning wheels"
 
 ## 1. Where the time went
 
-A wheel that rolls changes its vehicle's angle bank, so the scene renderer relit and uploaded the vehicle on every frame it moved.
+A wheel that rolls changes its vehicle's angle bank, so the scene renderer decoded, outlined and uploaded the vehicle again on each frame its pose changed.
 With timers around the decode on `HIGHWAY` ticks 100 to 499, posing the joints took about 8 µs a call and outlining the posed shape about 515 µs; five vehicles missed the decode cache on all 400 frames.
 
 ## 2. The change
 
-A wheel's turn is rigid, so the renderer outlines the vehicle with its wheels at rest once and turns that outline's wheel vertices and apexes ([`outline::turned`](../../crates/stunt-render/src/outline.rs)).
+A wheel's turn is rigid, so the renderer keeps the outline of the vehicle with its wheels at rest in its decode cache and turns that outline's wheel vertices and apexes ([`outline::turned`](../../crates/stunt-render/src/outline.rs)).
 
 | `HIGHWAY` ticks 100 to 499, 1280×960, ms a frame, 6 rounds | Median | Range |
 |---|--:|--:|
 | `da7ce6b2d` | 12.91 | 12.64 to 13.20 |
 | with the turned outline | 10.40 | 10.27 to 10.56 |
 
-The two builds' stills of every 7th of those ticks (57) were identical in every pixel.
+The two builds' stills of the 57 of those ticks that divide by 7 were identical in every pixel.
 
 **Method**: release `stuntreel --headless --force-open-models --look modern --width 1280 --height 960 --report-timing --no-sound`, the timing loop over 400, with PNG writing skipped by a local probe and the two builds' order alternating.
 
 ## Open questions
 
-1. What else the rolling costs: `#3684` measured 8.87 ms a frame with the wheel angle forced to 0, at an older commit that this session did not re-run.
+1. What else the rolling costs: with the wheel angle forced to 0, `#3684` measured 8.87 ms a frame at `940b05b2b` and 9.41 ms at `3ed1ab975`, neither of which this session re-ran.

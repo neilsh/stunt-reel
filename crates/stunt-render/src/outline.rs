@@ -119,8 +119,10 @@ pub(crate) struct Outlined {
 }
 
 /// `rest`, an outline of an authored shape whose wheels are at rest, with them turned by
-/// `bank`'s [`ROLL_OPERAND`] word: what outlining the posed shape gives, without outlining it
-/// again. `None` when the shape has no wheel, or a wheel shares vertices with another joint.
+/// `bank`'s [`ROLL_OPERAND`] word, without outlining the posed shape again. Edges are matched,
+/// and each line quad's diagonal chosen, as at rest, so a turned part whose corners meet a
+/// still part's in one pose and not another can differ from outlining that pose.
+/// `None` when the shape has no wheel, or a wheel shares vertices with another joint.
 #[must_use]
 pub(crate) fn turned(rest: &Outlined, bank: AngleBank) -> Option<Outlined> {
     let range = |t: &JointTurn| t.vertex_offset..t.vertex_offset.saturating_add(t.vertex_count);
