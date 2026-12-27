@@ -19,10 +19,11 @@ use std::hash::{BuildHasherDefault, Hasher};
 use glam::Vec3;
 
 use stunt_core::contracts::{
-    NodeKind, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END,
-    VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_NO_OUTLINE, arena_index,
+    JointTurn, NodeKind, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE,
+    VERTEX_FLAG_LINE_END, VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_NO_OUTLINE, arena_index,
 };
 use stunt_core::hash::FxBuild;
+use stunt_core::sod::{AngleBank, ROLL_OPERAND, TurnedJoint};
 
 use crate::renderer::Look;
 
@@ -99,7 +100,7 @@ pub(crate) fn own_apexes_of<'a>(
 }
 
 /// A shape with its outlines, and each vertex's apex.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Outlined {
     /// The shape with each mesh node's outline drawn after its triangles ([`outlined`]).
     pub ir: SodModelIr,
@@ -112,6 +113,56 @@ pub(crate) struct Outlined {
     /// end's ([`crate::gouraud::Walked::word`]); 0 throughout for a shape outlined by
     /// [`outlined`].
     pub word: Vec<u32>,
+    /// For each vertex of `ir`, the source vertex it copies and the source vertex its apex
+    /// comes from, so that [`turned`] can move it with its part.
+    pub from: Vec<[u32; 2]>,
+}
+
+/// `rest`, an outline of an authored shape whose wheels are at rest, with them turned by
+/// `bank`'s [`ROLL_OPERAND`] word, without outlining the posed shape again. Edges are matched,
+/// and each line quad's diagonal chosen, as at rest, so a turned part whose corners meet a
+/// still part's in one pose and not another can differ from outlining that pose.
+/// `None` when the shape has no wheel, or a wheel shares vertices with a joint that is not a wheel.
+#[must_use]
+pub(crate) fn turned(rest: &Outlined, bank: AngleBank) -> Option<Outlined> {
+    let range = |t: &JointTurn| t.vertex_offset..t.vertex_offset.saturating_add(t.vertex_count);
+    let (wheels, others): (Vec<&JointTurn>, Vec<&JointTurn>) = rest
+        .ir
+        .joint_turns()
+        .partition(|t| t.operand == ROLL_OPERAND);
+    let shared = |w: &&JointTurn| {
+        others
+            .iter()
+            .any(|o| range(o).start < range(w).end && range(w).start < range(o).end)
+    };
+    if wheels.is_empty() || wheels.iter().any(shared) {
+        return None;
+    }
+    let mut out = rest.clone();
+    let angle = bank.word(ROLL_OPERAND);
+    for wheel in wheels {
+        let (part, turn) = (range(wheel), TurnedJoint::new(wheel, angle));
+        for ((v, apex), &[source, third]) in out
+            .ir
+            .vertices
+            .iter_mut()
+            .zip(&mut out.apex)
+            .zip(&rest.from)
+        {
+            if part.contains(&source) {
+                // A line corner's `normal` is the vector to its other end, which turns too.
+                v.position = turn.point(v.position);
+                v.normal = turn.direction(v.normal);
+                v.smooth_normal = turn.smooth_normal(v.smooth_normal);
+            }
+            if part.contains(&third) {
+                let [x, y, z, radius] = *apex;
+                let [x, y, z] = turn.point([x, y, z]);
+                *apex = [x, y, z, radius];
+            }
+        }
+    }
+    Some(out)
 }
 
 /// [`outlined_with_words`] with no shape words, every word 0.
@@ -476,6 +527,9 @@ pub(crate) fn outlined_cut(ir: &SodModelIr, word: &[u32], look: Look, on: &[u8])
     let mut words: Vec<u32> = (0..ir.vertices.len())
         .map(|v| word.get(v).copied().unwrap_or(0))
         .collect();
+    let mut from: Vec<[u32; 2]> = (0..arena_index(ir.vertices.len()))
+        .map(|v| [v, v])
+        .collect();
     out.indices = Vec::with_capacity(ir.indices.len().saturating_mul(3));
     let source_places = ir.paint.as_ref().map(|p| p.places.as_slice());
     let mut places = source_places.map(|_| Vec::new());
@@ -508,6 +562,7 @@ pub(crate) fn outlined_cut(ir: &SodModelIr, word: &[u32], look: Look, on: &[u8])
             indices: &mut out.indices,
             apex: &mut apex,
             word: &mut words,
+            from: &mut from,
             places: places.as_mut(),
             // Our own actors' outlines in the parity look lie at their own depths too.
             aligned: look == Look::Modern || (authored && look == Look::Mode13h),
@@ -539,6 +594,7 @@ pub(crate) fn outlined_cut(ir: &SodModelIr, word: &[u32], look: Look, on: &[u8])
         ir: out,
         apex,
         word: words,
+        from,
     }
 }
 
@@ -549,6 +605,8 @@ struct Sink<'a> {
     apex: &'a mut Vec<Apex>,
     /// One shape word per vertex of `vertices`.
     word: &'a mut Vec<u32>,
+    /// [`Outlined::from`], one entry per vertex of `vertices`.
+    from: &'a mut Vec<[u32; 2]>,
     /// A painted shape's place per triangle of `indices`; `None` for any other shape.
     places: Option<&'a mut Vec<u32>>,
     /// Whether an edge's quad is laid out the same way from either face ([`push_segment`]).
@@ -685,6 +743,7 @@ fn push_edge(
         let end_word = |i: u32| sink.word.get(i as usize).copied().unwrap_or(0);
         let (wp, wq) = (end_word(p), end_word(q));
         sink.word.extend([wp, wp, wq, wq]);
+        sink.from.extend([[p, r], [p, r], [q, r], [q, r]]);
     }
 }
 
@@ -836,6 +895,76 @@ mod tests {
             },
         );
         ir
+    }
+
+    /// A still quad and a wheel's quad beside it, turning about `x`.
+    fn wheeled() -> SodModelIr {
+        let mut ir = quad();
+        for v in quad().vertices {
+            let [x, y, z] = v.position;
+            ir.vertices.push(vertex([x + 2.0, y, z], v.palette_index));
+        }
+        ir.indices.extend(quad().indices.iter().map(|i| i + 4));
+        ir.allocate_node(
+            "WHEEL",
+            None,
+            [0.0; 16],
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: 4,
+                vertex_count: 4,
+                index_offset: 6,
+                index_count: 6,
+                is_decal: true,
+            },
+        );
+        ir.allocate_node(
+            "HUB",
+            None,
+            [0.0; 16],
+            VisibilityCondition::Always,
+            NodeKind::ArticulatedJoint {
+                joint_tag: String::new(),
+                rest_matrix: [0.0; 16],
+                turn: Some(JointTurn {
+                    operand: ROLL_OPERAND,
+                    pivot: [2.5, 0.5, 0.0],
+                    axis: [1.0, 0.0, 0.0],
+                    vertex_offset: 4,
+                    vertex_count: 4,
+                }),
+            },
+        );
+        ir
+    }
+
+    /// Turning the outline at rest gives the outline of the turned shape.
+    #[test]
+    fn a_turned_outline_is_the_outline_of_the_turned_shape() {
+        let ir = wheeled();
+        let bank = AngleBank::REST.with(ROLL_OPERAND, 0x2000);
+        let posed = stunt_core::sod::pose_joints(&ir, bank).expect("posable");
+        for look in [Look::Mode13h, Look::Modern] {
+            let want = outlined_with_words(&posed, &[], look);
+            let got = turned(&outlined_with_words(&ir, &[], look), bank).expect("a wheel");
+            assert_eq!(got.ir.indices, want.ir.indices);
+            assert_eq!(got.ir.vertices.len(), want.ir.vertices.len());
+            let near = |a: &[f32], b: &[f32]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-5);
+            for (g, w) in got.ir.vertices.iter().zip(&want.ir.vertices) {
+                assert!(near(&g.position, &w.position), "{g:?} {w:?}");
+                assert!(near(&g.normal, &w.normal), "{g:?} {w:?}");
+                assert_eq!((g.flags, g.decal_tie), (w.flags, w.decal_tie));
+                let off = g.smooth_normal.iter().zip(w.smooth_normal);
+                assert!(
+                    off.map(|(&g, w)| g.abs_diff(w)).all(|d| d <= 1),
+                    "{g:?} {w:?}"
+                );
+            }
+            for (g, w) in got.apex.iter().zip(&want.apex) {
+                assert!(near(g, w), "{g:?} {w:?}");
+            }
+        }
+        assert!(turned(&outlined(&quad()), bank).is_none(), "no wheel");
     }
 
     /// A ranked filled vertex's apex is its rank sphere; a ranked line corner's, an unranked
