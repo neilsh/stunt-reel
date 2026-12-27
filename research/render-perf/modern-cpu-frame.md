@@ -54,7 +54,7 @@ The lowest and highest of the five rounds, in ms, `prepare` at both qualities an
 | pack, compare, write | 1.56–1.92 | 3.35–3.71 | 4.74–5.64 | 1.35–1.53 | 0.49–0.59 | 2.54–2.93 |
 | `scene_frame` | 1.16–1.28 | 1.56–1.69 | 1.34–1.61 | 4.73–5.59 | 1.43–1.83 | 1.63–1.93 |
 
-At High the walk led where it did at Standard, and on both LOCATION spans restage and stream write stayed level within the rounds' spread; High adds sun-map encoding (0.77–1.66 ms, 4–7%, on the spans with sun), occlusion encoding (0.15–0.31 ms) and `cull_casters` (up to 0.28 ms).
+At High the walk led where it did at Standard, and on both LOCATION spans restage and stream write were level within the rounds' spread; High adds sun-map encoding (0.77–1.66 ms, 4–7%, on the spans with sun), occlusion encoding (0.15–0.31 ms) and `cull_casters` (up to 0.28 ms).
 
 * **The walk** runs twice a frame, backward for the base slices and forward for ground and decals; on LOCATION 1300 each pass visits 53,059 nodes and rejects 445 by frustum and 16,433 by level of detail, and takes 7.6 and 5.1 ms.
 * **The stream** is mostly ground: 80–99% of the 1.6–12.5 MB staged a frame.
