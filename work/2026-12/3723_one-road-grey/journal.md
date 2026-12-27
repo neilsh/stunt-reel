@@ -8,5 +8,7 @@
   - [Bridge chain from above](images/island-above-bridge-chain.png)
   - [LOCATION tick 6690, truss deck](images/location-6690-truss-deck.png)
   - [LOCATION tick 1460, red bridge](images/location-1460-red-bridge.png)
-- **Verdict**: pending Neil's look before merge.
+  - [LOCATION tick 6480, bridge approach](images/location-6480-approach.png)
+  - [LOCATION tick 6535, diagonal highway](images/location-6535-diagonal-highway.png)
+- **Verdict**: adopted, on Neil's approval of the pictures on 2026-12-26.
 - **Lives in**: the doc comments of `swatch::ROAD` and `swatch::ASPHALT` in `crates/stunt-gen/src/colour.rs`.
