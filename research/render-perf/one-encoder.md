@@ -5,7 +5,7 @@ summary: "One command encoder a frame (#3740): no slowdown on an RTX 4070 with s
 # One command encoder a frame
 
 The sun maps and the occlusion passes are recorded on the frame's own command encoder, so a frame submits once (#3740).
-It was merged because it is less code and was not slower `[Bounded Observation]`.
+It was merged because it was not slower on that GPU `[Bounded Observation]`.
 
 ## Method
 
@@ -31,8 +31,8 @@ A window of the branch build drew, resized, and drew again after being minimised
 
 ## Ruled out
 
-* **That one submit is slower because the GPU starts the sun maps later:** not seen on the RTX 4070 in these two spans.
-  On lavapipe at 320x200 the plan's trial read `LOCATION` 37.0 to 38.1 ms and `INTRO` 30.7 and 32.7 to 33.0 ms.
+* **That one submit is slower on an RTX 4070:** not seen in the headless runs of these two spans.
+  Lavapipe is not settled: the plan's trial at 320x200 read `LOCATION` 37.0 ms on both `main` runs and 38.1 with one encoder, and `INTRO` 30.7 and 32.7 on `main` and 33.0 with one encoder.
 
 ## Open questions
 
