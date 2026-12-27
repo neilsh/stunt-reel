@@ -65,14 +65,23 @@ pub fn replace_open_models(
     true
 }
 
-/// The version `film`, as loaded, draws shape `shape` in: the game's on its own `.ALL`, the
-/// open model on [`Drawn::Open`], and on [`Drawn::Game`] the game's where `game`'s files hold
-/// the id.
+/// The version `film`, as loaded, draws shape `shape` in.
+///
+/// The game's on its own `.ALL`; on [`Drawn::Open`] the open model, or the game's for a custom
+/// shape (one `models` does not name) that the film's `.ALL` holds; and on [`Drawn::Game`] the
+/// game's where `game`'s files hold the id.
 #[must_use]
-pub fn shown(film: &FilmBytes, game: &GameFiles, shape: u16) -> Version {
+pub fn shown(
+    film: &FilmBytes,
+    game: &GameFiles,
+    models: Option<&OpenModels>,
+    shape: u16,
+) -> Version {
     let open = match film.drawn {
         Drawn::Own => false,
-        Drawn::Open => true,
+        Drawn::Open => {
+            !(models.is_some_and(|models| !models.names(shape)) && archive_holds(film, shape))
+        }
         Drawn::Game => in_game_files(game, shape).is_none(),
     };
     if open { Version::Open } else { Version::Game }
@@ -99,7 +108,7 @@ pub fn alternate(
     let light = scene.relit_shapes().light();
     let from_game = game_version(film, game, light, painted, shape);
     let from_open = open_version(models, scene, target, shape);
-    let (ir, stream, current) = match shown(film, game, shape) {
+    let (ir, stream, current) = match shown(film, game, models, shape) {
         Version::Game => {
             if from_game.as_ref().err() == Some(&ANCHORED) {
                 return Err(ANCHORED);
@@ -123,6 +132,14 @@ pub fn alternate(
         ir,
         stream,
     })
+}
+
+/// Whether `film`'s own `.ALL` parses and holds shape `shape`.
+fn archive_holds(film: &FilmBytes, shape: u16) -> bool {
+    film.all
+        .as_deref()
+        .and_then(|all| parse_all(all).ok())
+        .is_some_and(|archive| archive.entries.contains_key(&model_name(shape)))
 }
 
 /// The bytes of shape `shape` in `game`'s files.
@@ -301,7 +318,7 @@ mod tests {
     fn a_film_on_its_own_shapes_swaps_to_the_open_model() {
         let film = film(Some(MINIMAL_ALL), Drawn::Own);
         let game = GameFiles::default();
-        assert_eq!(shown(&film, &game, 1), Version::Game);
+        assert_eq!(shown(&film, &game, None, 1), Version::Game);
         let to = alternate(
             &film,
             &game,
@@ -324,7 +341,7 @@ mod tests {
         let none = GameFiles::default();
         for (all, files) in [(Some(MINIMAL_ALL), &none), (None, &folder)] {
             let film = film(all, Drawn::Open);
-            assert_eq!(shown(&film, files, 1), Version::Open);
+            assert_eq!(shown(&film, files, None, 1), Version::Open);
             let to = alternate(
                 &film,
                 files,
@@ -344,11 +361,23 @@ mod tests {
     }
 
     #[test]
+    fn a_custom_shape_of_a_film_on_the_open_models_shows_the_games_and_swaps_to_none() {
+        let film = film(Some(MINIMAL_ALL), Drawn::Open);
+        let game = GameFiles::default();
+        let stock = models(&[1]);
+        let others = models(&[2]);
+        assert_eq!(shown(&film, &game, Some(&stock), 1), Version::Open);
+        assert_eq!(shown(&film, &game, Some(&others), 1), Version::Game);
+        assert_eq!(shown(&film, &game, Some(&others), 3), Version::Open);
+        assert_eq!(refusal(&film, &game, Some(&others), 1), NOT_COVERED);
+    }
+
+    #[test]
     fn a_film_on_the_game_folder_shows_the_game_shape_only_where_the_folder_holds_it() {
         let film = film(None, Drawn::Game);
         let folder = game(MINIMAL_SOD);
-        assert_eq!(shown(&film, &folder, 1), Version::Game);
-        assert_eq!(shown(&film, &folder, 2), Version::Open);
+        assert_eq!(shown(&film, &folder, None, 1), Version::Game);
+        assert_eq!(shown(&film, &folder, None, 2), Version::Open);
         let models = models(&[1, 2]);
         assert_eq!(refusal(&film, &folder, Some(&models), 2), NOT_HELD);
     }

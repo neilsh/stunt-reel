@@ -23,6 +23,7 @@ use stunt_scene::assemble::{
     synthetic_orbit,
 };
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -37,7 +38,7 @@ use stunt_core::gtl::TimbreBank;
 use stunt_core::island::PlayerIsland;
 use stunt_core::scene::{FilmScene, SceneReport, WorldFrom, WorldStats};
 use stunt_core::sod::SodStop;
-use stunt_core::vfs::res_regions;
+use stunt_core::vfs::{parse_all, res_regions};
 use stunt_core::world::UnbakedProps;
 use stunt_parity::FilmId;
 
@@ -232,10 +233,11 @@ pub(crate) struct SceneSources<'a> {
     /// The clean-room open-model island (`--open-models`): the world is built from it, never
     /// from the scenery files, and its boxes fill in for missing actor shapes.
     pub(crate) open_models: Option<&'a OpenModels>,
-    /// With `open_models` and no archive or game tree: build the world from `player`'s island
-    /// (the playone-dist kit's) with every shape, scenery and actor, drawn as its open model
-    /// ([`OpenModels::lookup`]), rather than from `features.toml` (issue #1928). No `.ALL` is
-    /// read.
+    /// With `open_models` and no game tree: build the world from `player`'s island (the
+    /// playone-dist kit's) with scenery and actors drawn as their open models
+    /// ([`OpenModels::lookup`]), rather than from `features.toml` (issue #1928). `all`, when
+    /// given, supplies the actor shapes the open models do not name (issue #3730), and the
+    /// film's sound.
     pub(crate) kit_layout: bool,
 }
 
@@ -504,6 +506,54 @@ fn game_sounds(tree: &Path, timeline: &FilmTimeline, has_bank: bool) -> (SoundBa
     )
 }
 
+/// The warning naming the film's custom shapes that draw as boxes, those neither the open
+/// models name nor the archive holds; `None` when there are none.
+fn boxed_custom_warning(
+    timeline: &FilmTimeline,
+    shapes: &ShapeFiles,
+    models: &OpenModels,
+) -> Option<String> {
+    let held = match shapes {
+        ShapeFiles::Custom(file) => Some(parse_all(&file.bytes).ok()),
+        _ => None,
+    };
+    let boxed: BTreeSet<u16> = timeline
+        .slices()
+        .iter()
+        .flat_map(|slice| &slice.record.actors)
+        .map(|actor| actor.shape_id)
+        .filter(|&id| id != 0 && !models.names(id))
+        .filter(|id| {
+            !held
+                .iter()
+                .flatten()
+                .any(|a| a.entries.contains_key(&format!("MODEL_{id:04X}.SOD")))
+        })
+        .collect();
+    if boxed.is_empty() {
+        return None;
+    }
+    let ids: Vec<String> = boxed
+        .iter()
+        .take(4)
+        .map(|id| format!("0x{id:04X}"))
+        .collect();
+    let more = if boxed.len() > 4 { ", …" } else { "" };
+    let hint = if held.is_none() {
+        "; name the film's .ALL with --all"
+    } else {
+        ""
+    };
+    let count = match boxed.len() {
+        1 => "1 custom shape draws as a box".to_owned(),
+        n => format!("{n} custom shapes draw as boxes"),
+    };
+    Some(format!(
+        "[stuntreel warning] {count} ({}{more}){hint}",
+        ids.join(", ")
+    ))
+}
+
 /// Reads and parses a `PFONT.BIN`.
 fn load_font(path: &Path) -> Result<PFont, String> {
     let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
@@ -526,6 +576,9 @@ fn build_film_scene(
     // Scenery is searched for from the archive, or from the film when the shapes come from a
     // game tree, as `PLAYONE`'s own files sit beside `VAULT`.
     let (shapes, base) = match (src.all, src.game) {
+        (Some(all), _) if src.kit_layout => {
+            (ShapeFiles::Custom(named_file(all)?), all.to_path_buf())
+        }
         (Some(all), _) => (ShapeFiles::Archive(named_file(all)?), all.to_path_buf()),
         (None, Some(tree)) => (
             read_res_tree(tree)?,
@@ -538,7 +591,7 @@ fn build_film_scene(
 
     let kit = src
         .open_models
-        .filter(|_| src.kit_layout && matches!(shapes, ShapeFiles::None));
+        .filter(|_| src.kit_layout && matches!(shapes, ShapeFiles::None | ShapeFiles::Custom(_)));
     let island = if matches!(shapes, ShapeFiles::Single(_)) {
         Island::default()
     } else if let Some(open_model) = kit {
@@ -566,7 +619,11 @@ fn build_film_scene(
     } else {
         read_island(src, &base)?
     };
+    if let Some(warning) = kit.and_then(|models| boxed_custom_warning(&timeline, &shapes, models)) {
+        eprintln!("{warning}");
+    }
     let archive = match &shapes {
+        // Custom shapes alone do not make the render one of the film's own archive.
         ShapeFiles::Archive(file) => Some(file.bytes.as_slice()),
         _ => None,
     };
