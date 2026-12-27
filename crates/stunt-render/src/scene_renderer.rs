@@ -56,7 +56,7 @@ use stunt_core::contracts::{
 use stunt_core::scene::{
     ActiveOverride, FilmScene, OverrideTarget, RelitShapes, SceneFrame, SpriteDraw,
 };
-use stunt_core::sod::{AngleBank, ShadeLight};
+use stunt_core::sod::{AngleBank, ROLL_OPERAND, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{
     ArenaSpan, MeshSpans, PlacementRecords, PropRun, UnbakedProps, World, WorldMesh,
@@ -75,7 +75,7 @@ use crate::mesh::{
     is_our_prop,
 };
 use crate::outline::outlines_all;
-use crate::outline::{Outlined, outlined_cut};
+use crate::outline::{Outlined, outlined_cut, turned};
 use crate::paint::PaintRun;
 use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
@@ -2212,6 +2212,17 @@ impl SceneRenderer {
     fn decode(&mut self, shape_id: u16, pose: Pose) -> Option<Rc<LitDecode>> {
         if self.decodes.len() >= DECODE_CACHE_MAX && !self.decodes.contains_key(&(shape_id, pose)) {
             self.decodes.clear();
+        }
+        // Our wheels turn every frame on a moving vehicle, so their outline is turned from the
+        // one at rest, not built again (#3684). Not kept: an angle seldom comes back in time.
+        let (light, bank, blur) = pose;
+        if bank.word(ROLL_OPERAND) != 0
+            && self.shapes.get(&shape_id).is_some_and(|m| m.authored)
+            && let Some(rest) = self.decode(shape_id, (light, bank.with(ROLL_OPERAND, 0), blur))
+            && rest.1.is_empty()
+            && let Some(outline) = turned(&rest.0, bank)
+        {
+            return Some(Rc::new((outline, Vec::new())));
         }
         let spinners = self
             .rotors
