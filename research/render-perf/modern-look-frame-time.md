@@ -62,6 +62,8 @@ Unlike § 1, these runs did not wait for the machine to be at most 10% busy; the
 
 On the kit island (`--force-open-models --player PLAYONE.EXE`), the `[roads]` table changes nothing: the world and a still at tick 4100 came out identical with and without it (24,310,147 vertices both times), so that path draws none of the pieces.
 
+Where a frame's CPU time goes, part by part, is in [`modern-cpu-frame.md`](modern-cpu-frame.md) (#3739).
+
 ## Ruled out
 
 1. The kit island as a place to time the road pieces: it draws none of them (§ 4).

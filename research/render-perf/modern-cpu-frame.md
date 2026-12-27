@@ -1,0 +1,123 @@
+---
+summary: "Modern-look CPU frame time (#3739): the scenery walk, the world stream and, in the browser, its chunk comparison lead; instancing is a few percent."
+sidebar_label: "Modern-look CPU frame"
+---
+# Render Perf: CPU Time of a Modern-Look Frame
+
+* **Scope**: where the CPU time of preparing and encoding a modern-look frame goes on `POLICE`, `LOCATION` and `SZ3`, on the open models at 1280x960 natively and in the web player.
+* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b`; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
+* **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for that tree and machine.
+
+## 1. Method and limits
+
+The native build carries scratch timers, and the web player is profiled by sampling; the commands are in the journal entry below.
+A native part's share is its median of five interleaved rounds over the sum of `scene_frame`, `prepare`, the encoding passes, `finish` and `submit`.
+A web share is over the page's frame callback.
+
+* The noop backend leaves out the driver, and the native build leaves out JavaScript bindings.
+* The cost of `writeBuffer` on a real GPU is not judged here; [#3738](https://github.com/neilsh/stunt-reel/issues/3738) measures it.
+* The web canvas is 96x72, which changes the pixels drawn and the outline brush stamps but not the level-of-detail or outline cuts; compare shares between the two builds, not totals.
+* No decision here rests on the software renderer's drawing time.
+* These shares are of a cloud CPU; a laptop profile from #3738 wins where it ranks the parts differently.
+
+_Source: [CPU time of a modern-look frame](../../work/2026-12/3739_modern-cpu-frame-prep/journal.md#2026-12-27-cpu-time-of-a-modern-look-frame-native-and-in-the-web-player)._
+
+## 2. Native, ms a frame (share)
+
+Standard quality. POLICE ticks 0–499 every 10th, LOCATION 1300–1399 and 2350–2449 and SZ3 5500–5599, 6180–6279 and 400–499 every 4th.
+The tree predates [#3684](https://github.com/neilsh/stunt-reel/issues/3684)'s fix, which lowers the actor figures (section 4).
+
+| Part | POLICE | LOC 1300 | LOC 2350 | SZ3 5500 | SZ3 6180 | SZ3 400 |
+|---|--:|--:|--:|--:|--:|--:|
+| total | 13.9 | 29.1 | 25.2 | 18.5 | 5.6 | 29.1 |
+| `prepare` | 10.9 | 24.5 | 19.4 | 11.9 | 3.3 | 24.4 |
+| scenery walk | 4.37 (32%) | 12.68 (44%) | 7.29 (29%) | 7.20 (39%) | 0.71 (13%) | 9.20 (32%) |
+| actors and sprites | 2.08 (15%) | 3.13 (11%) | 0.01 | 0.04 | 1.10 (20%) | 7.73 (27%) |
+| restage the stream | 2.04 (15%) | 3.81 (13%) | 5.59 (22%) | 2.40 (13%) | 0.71 (13%) | 3.67 (13%) |
+| pack, compare, write | 1.70 (12%) | 3.44 (12%) | 5.49 (22%) | 1.42 (8%) | 0.50 (9%) | 2.83 (10%) |
+| `scene_frame` | 1.22 (9%) | 1.63 (6%) | 1.57 (6%) | 5.16 (28%) | 1.61 (29%) | 1.84 (6%) |
+| instance partition | 0.55 (4%) | 1.15 (4%) | 0.71 (3%) | 0.65 (4%) | 0.08 (1%) | 0.75 (3%) |
+| instance upload | 0.04 | 0.10 | 0.07 | 0.06 | 0.03 | 0.07 |
+| main pass encoding | 0.35 (2%) | 0.60 (2%) | 0.99 (4%) | 0.47 (3%) | 0.17 (3%) | 0.62 (2%) |
+| `finish` | 0.53 (4%) | 0.93 (3%) | 1.41 (6%) | 0.74 (4%) | 0.30 (5%) | 1.07 (4%) |
+| `submit` | 0.74 (5%) | 1.39 (5%) | 1.66 (7%) | 0.08 | 0.20 (3%) | 0.97 (3%) |
+
+`prepare` ranged by up to 3.1 ms across the rounds of one Standard span.
+At High the walk led where it did at Standard, and on both LOCATION spans stream write edged past restage; High adds sun-map encoding (0.77–1.66 ms, 4–7%, on the spans with sun), occlusion encoding (0.15–0.31 ms) and `cull_casters` (up to 0.28 ms).
+
+* **The walk** runs twice a frame, backward for the base slices and forward for ground and decals; on LOCATION 1300 each pass visits 53,059 nodes and rejects 445 by frustum and 16,433 by level of detail, and takes 7.6 and 5.1 ms.
+* **The stream** is mostly ground: 80–99% of the 1.6–12.5 MB staged a frame.
+  Written bytes are 0.004–11.9 MB a frame at the steps above; stepping every tick wrote less on POLICE (1.55 against 3.46 MB).
+* **A frame where nothing moves** (one tick drawn 30 times) still cost 5.9–26.9 ms of `prepare` with 0 bytes written (five of the six spans; SZ3 6180 was not held).
+* **Instances**: 19–390 KB a frame.
+* **Steadiness**: LOCATION is steady from tick to tick; POLICE is uneven (median 7.0, mean 11.6, maximum 26.2 ms of `prepare`); SZ3 5500–5599 is two spans in one, about 20 ms or more a frame to tick 5547 and about 0.4 ms after it, so its column is a mix.
+
+_Source: [CPU time of a modern-look frame](../../work/2026-12/3739_modern-cpu-frame-prep/journal.md#2026-12-27-cpu-time-of-a-modern-look-frame-native-and-in-the-web-player)._
+
+## 3. Web player, ms a frame (share of the frame callback)
+
+Standard quality, three runs each on the first three columns (median), one on the last two.
+`dirty_runs` comes from the runs that stop it being inlined; the two SZ3 columns on the right ran only that way.
+
+| Part | POLICE 10–29 | LOC 1300–1307 | SZ3 400–407 | SZ3 5500–5507 | SZ3 6180–6187 |
+|---|--:|--:|--:|--:|--:|
+| frame callback | 26.3 | 32.3 | 26.7 | 38.3 | 12.7 |
+| scenery walk | 7.20 (27%) | 11.17 (35%) | 4.68 (18%) | 13.12 (34%) | 4.91 (39%) |
+| pack, compare, write | 7.75 (29%) | 6.50 (20%) | 4.90 (18%) | 11.61 (30%) | 1.49 (12%) |
+| of which `dirty_runs` | 6.16 (23%) | 3.75 (12%) | 3.44 (13%) | 9.26 (24%) | 0.09 (1%) |
+| restage the stream | 4.56 (17%) | 5.12 (16%) | 3.05 (11%) | 6.27 (16%) | 1.57 (12%) |
+| outlining decoded actors | 0.01 | 0.00 | 5.54 (21%) | 0.00 | 0.00 |
+| `scene_frame` | 1.58 (6%) | 2.57 (8%) | 2.37 (9%) | 1.91 (5%) | 2.17 (17%) |
+| of which ground ranks | 1.42 (5%) | 2.42 (7%) | 2.11 (8%) | 1.73 (5%) | 1.87 (15%) |
+| instance partition | 1.24 (5%) | 1.69 (5%) | 0.67 (3%) | 2.01 (5%) | 0.71 (6%) |
+| recording the draws | 1.14 (4%) | 1.44 (4%) | 1.01 (4%) | 1.72 (5%) | 0.68 (5%) |
+| `writeBuffer` | 1.03 (4%) | 2.13 (7%) | 2.17 (8%) | 0.45 (1%) | 0.92 (7%) |
+
+`dirty_runs` shares are over that run's own callback (27.1, 30.4, 25.7, 38.3 and 12.7 ms).
+On the first three spans a frame made 1,600–2,800 `setPipeline` calls (median per span) and about twice as many `setVertexBuffer` calls; `finish` and `submit` took 0.12 ms or less in every run.
+
+_Source: [CPU time of a modern-look frame](../../work/2026-12/3739_modern-cpu-frame-prep/journal.md#2026-12-27-cpu-time-of-a-modern-look-frame-native-and-in-the-web-player)._
+
+## 4. Verdicts
+
+A part taking 10% or more of a film's frame, with a change that could halve it, has an issue.
+
+| Part | Issue |
+|---|---|
+| comparing the stream in wasm | [#3744](https://github.com/neilsh/stunt-reel/issues/3744) |
+| restaging the ground | [#3745](https://github.com/neilsh/stunt-reel/issues/3745) |
+| walking the tree, and redoing it on still frames | [#3746](https://github.com/neilsh/stunt-reel/issues/3746) |
+| ranking the ground patches, on SZ3 | [#3747](https://github.com/neilsh/stunt-reel/issues/3747) |
+
+The figures in sections 2 and 3 are without that fix. Outlining actors whose wheels turn was [#3684](https://github.com/neilsh/stunt-reel/issues/3684): with its fix applied, SZ3 400 spent 0.13 instead of 4.79 ms a frame outlining.
+
+## 5. Memory the instanced outlines read
+
+The open-shape world's segment buffer is 40,428,872 bytes.
+A frame's drawn groups name 0.9–4.5 MB of distinct segments, while its quads times 88 bytes, if each quad read its segment once, come to 2.8–42 MB.
+Copies of a mesh share segments, so the memory touched is nearer the first.
+What that read costs the GPU cannot be timed on a CPU and is left to #3738.
+
+_Source: [CPU time of a modern-look frame](../../work/2026-12/3739_modern-cpu-frame-prep/journal.md#2026-12-27-cpu-time-of-a-modern-look-frame-native-and-in-the-web-player)._
+
+## Ruled out
+
+### Instance upload and caster culling
+
+Uploading instances took a median 0.11 ms a frame or less and `cull_casters` a median 0.28 ms or less, about 1% of a frame ([journal](../../work/2026-12/3739_modern-cpu-frame-prep/journal.md#2026-12-27-cpu-time-of-a-modern-look-frame-native-and-in-the-web-player)).
+
+### Encoding the ground and world decals
+
+`paint_ground` took a median 0.82 ms or less (3%) and the world decal loop 0.02 ms or less natively, and recording all draws in the web player 4–5% ([journal](../../work/2026-12/3739_modern-cpu-frame-prep/journal.md#2026-12-27-cpu-time-of-a-modern-look-frame-native-and-in-the-web-player)).
+
+## Open questions
+
+1. **Batching modern fills, then outlines.**
+   It is not promoted: the page records the draws in 4–5% of its callback.
+   It is not ruled out either, since Chrome checks the same 1,600–2,800 pipeline changes again in its GPU process, which #3738 measures.
+2. **The rest of the actor work** (natively 1.4–3.8 ms a frame on the four spans timed with #3684's fix): no change that would halve it was identified.
+3. **`partition`, and GPU-side culling with `draw_indexed_indirect` and persistent instance records**: `partition` is 1–4% natively and 3–6% in the web player, on either side of the 5% line.
+   With upload and caster culling, those ideas would remove at most about 7% of a measured frame's CPU time, under the 10% an issue takes, so none is filed.
+4. **`finish`, `submit` and `writeBuffer`**: up to 6%, 7% and 13% natively on the noop backend, but `finish` and `submit` take 0.12 ms or less in the page; #3738 measures them on real GPUs.
+5. **Sun-map encoding at High**: 4–7% natively; the web player was not profiled at High.
+6. **Compact segment storage** for instanced outlines waits for #3738's measurement of section 5's read.
