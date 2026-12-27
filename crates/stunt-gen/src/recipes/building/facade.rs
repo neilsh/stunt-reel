@@ -2,8 +2,8 @@
 
 use super::{
     ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT,
-    Emblem, Frame, GOLD, GREEN, Mass, ORANGE, RED, ROAD, ROCK, Rng, Roof, SAND, Site, Streams,
-    Symbol, Trim, WHITE, WOOD, grid, mass, params, pick, snap, storeys,
+    Emblem, Frame, GOLD, GRASS, GREEN, Mass, ORANGE, RED, ROAD, ROCK, Rng, Roof, SAND, Site,
+    Streams, Symbol, Trim, WHITE, WOOD, grid, mass, params, pick, snap, storeys,
 };
 use crate::colour::Colour;
 use crate::parts::front::Shape;
@@ -619,8 +619,59 @@ pub(super) fn cafe(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     p
 }
 
+/// A stone manor castle for a `corner_spire` row: a grass ground slab, a stone hall and a low
+/// annex under red pitched roofs, and one square tower at the back's `u = 1` corner under a
+/// red cone, the only mass reaching above 0.6 of the box.
+fn manor_castle(f: Frame) -> BuildingParams {
+    let mut ground = mass(f, [0.0, 0.0, 1.0, 1.0], 0.03);
+    ground.wall = Some(GRASS);
+    ground.roof_colour = Some(GRASS);
+    ground.storeys = Some(0);
+    ground.open_ground = true;
+    let mut hall = mass(f, [0.2, 0.15, 0.85, 0.8], 0.52);
+    hall.y0 = 0.03;
+    hall.roof = Roof::Hip;
+    hall.ridge = Some(f.ridge(true));
+    hall.pitch = Some(0.3);
+    hall.roof_colour = Some(DARK_RED);
+    hall.windows = Some(ASPHALT);
+    hall.storeys = Some(1);
+    hall.door = Some(DARK_WOOD);
+    hall.door_at = Some([0.42, 0.58, 0.72]);
+    let mut annex = mass(f, [0.0, 0.4, 0.2, 0.75], 0.32);
+    annex.y0 = 0.03;
+    annex.roof = Roof::Hip;
+    annex.ridge = Some(f.ridge(false));
+    annex.pitch = Some(0.3);
+    annex.wall = Some(ROCK.darker(0.08));
+    annex.roof_colour = Some(DARK_RED);
+    annex.windows = Some(ASPHALT);
+    annex.storeys = Some(1);
+    let mut tower = mass(f, [0.6, 0.6, 0.85, 0.85], 0.97);
+    tower.y0 = 0.03;
+    tower.roof = Roof::Cone;
+    tower.pitch = Some(0.22);
+    tower.wall = Some(ROCK.darker(0.12));
+    tower.roof_colour = Some(DARK_RED);
+    tower.windows = Some(ASPHALT);
+    tower.storeys = Some(2);
+    let mut p = params(
+        ROCK,
+        DARK_RED,
+        Some(ASPHALT),
+        vec![ground, hall, annex, tower],
+    );
+    // The 0.03 ground slab and the heights standing on it sit between 0.05 grid steps.
+    p.fine_plan = true;
+    p
+}
+
 /// A castle: a centred keep with back towers, a back keep with gate towers, or a corner keep.
-pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+/// A `corner_spire` row takes the manor castle instead, and draws nothing here.
+pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams, manor: bool) -> BuildingParams {
+    if manor {
+        return manor_castle(f);
+    }
     let (wall, roof) = pick(
         &mut r.tone,
         &[
@@ -922,6 +973,7 @@ mod tests {
             front: None,
             style: Some(Style::Industrial),
             features: Vec::new(),
+            at: None,
         };
         let site = Site {
             size,
@@ -997,6 +1049,7 @@ mod tests {
                 front: None,
                 style: Some(Style::Industrial),
                 features: Vec::new(),
+                at: None,
             };
             let site = Site {
                 size,
@@ -1098,6 +1151,7 @@ mod tests {
                 front: None,
                 style: None,
                 features: Vec::new(),
+                at: None,
             };
             let site = Site {
                 size: [6.0, 4.5, 6.0],
@@ -1122,6 +1176,7 @@ mod tests {
                 front: Some(Side::N),
                 style: None,
                 features: Vec::new(),
+                at: None,
             };
             let site = Site {
                 size: [7.32, 3.66, 1.83],
@@ -1153,6 +1208,7 @@ mod tests {
                 front: Some(Side::S),
                 style: None,
                 features: Vec::new(),
+                at: None,
             };
             let site = Site {
                 size: [12.0, 7.0, 9.0],
@@ -1176,6 +1232,7 @@ mod tests {
                     front: None,
                     style: None,
                     features: Vec::new(),
+                    at: None,
                 };
                 let site = Site {
                     size: [12.0, 7.0, 9.0],

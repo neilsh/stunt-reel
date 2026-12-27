@@ -90,6 +90,10 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
   `ROUNDABOUT_LINES` in `flat_tile/mod.rs` takes where the five arms of 0x0543 meet the box sides from the game shape's lines (`stuntreel export-gltf`), rounded to 48ths; where the arms end inside the box is our own.
   The owner approved reading them (2026-12-24).
 
+  `data/open/packs/stunt-gen/building.toml` (#3701), its `at` values: which corner, side or middle of its lot a house stands against, one of nine words chosen by eye from rendered top views of the game shapes; the owner asked for this (2026-12-26).
+  The one tower of the `0x4015` manor castle (`building/facade.rs`) stands at the corner the game shape's tower does, placed by eye from rendered views and one film shot, so the parachutist in that shot still passes it; the owner agreed to this (2026-12-26).
+  The rows hold no coordinates or faces.
+
 Which values an open-model row may read from a game shape, and how a new one is approved and listed here, is the [provenance rule](docs/open-models/provenance.md) (#2507).
 
 ## Archive manifests

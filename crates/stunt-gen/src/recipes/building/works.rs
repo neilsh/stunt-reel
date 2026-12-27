@@ -360,6 +360,7 @@ mod tests {
             front: None,
             style: None,
             features: Vec::new(),
+            at: None,
         };
         for budget in [220, 300, 1120] {
             let site = Site {

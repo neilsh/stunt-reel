@@ -737,6 +737,7 @@ mod tests {
                     front: None,
                     style: None,
                     features: Vec::new(),
+                    at: None,
                 };
                 let site = Site {
                     size: [12.0, 7.0, 9.0],
@@ -768,6 +769,7 @@ mod tests {
                         front: None,
                         style: None,
                         features,
+                        at: None,
                     };
                     let plain = design(&row(Vec::new()), &site);
                     check_up_to(&plain, DESIGN_MASSES)
@@ -805,6 +807,7 @@ mod tests {
                         front,
                         style: None,
                         features: Vec::new(),
+                        at: None,
                     };
                     let site = Site {
                         size,
@@ -959,6 +962,7 @@ mod tests {
                     front: Some(front),
                     style: None,
                     features: vec![Feature::Tower],
+                    at: None,
                 };
                 let d = design(&p, &site);
                 let (tower, bodies) = d.masses.split_last().expect("the tower is last");
@@ -1004,6 +1008,7 @@ mod tests {
                     front: Some(front),
                     style: None,
                     features: vec![Feature::Street],
+                    at: None,
                 };
                 let site = Site {
                     size,
@@ -1079,6 +1084,7 @@ mod tests {
             front: Some(Side::S),
             style: None,
             features,
+            at: None,
         };
         let plain = design(&row(Vec::new()), &site);
         let featured = design(&row(vec![Feature::Tower]), &site);
@@ -1163,6 +1169,7 @@ mod tests {
             front: Some(Side::S),
             style: None,
             features,
+            at: None,
         };
         let mut checked = false;
         for seed in 0..40u32 {
@@ -1230,6 +1237,7 @@ mod tests {
             front: Some(Side::S),
             style: None,
             features,
+            at: None,
         };
         let within = |inner: [f32; 4], outer: [f32; 4]| {
             inner[0] >= outer[0] - 1e-4
