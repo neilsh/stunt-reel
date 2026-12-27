@@ -1,5 +1,5 @@
 ---
-summary: "Turning wheels (#3684): outlining each posed vehicle again took about 0.5 ms; turning the outline built at rest cut HIGHWAY from 12.9 to 10.4 ms a frame on an RTX 4070."
+summary: "Turning wheels (#3684): outlining each posed vehicle again took about 0.5 ms; turning the outline built at rest cut HIGHWAY from 12.9 to 10.7 ms a frame on an RTX 4070."
 sidebar_label: "Turning wheels"
 ---
 # Render Perf: Outlines of Turning Wheels
@@ -16,11 +16,12 @@ With timers around the decode on `HIGHWAY` ticks 100 to 499, posing the joints t
 ## 2. The change
 
 A wheel's turn is rigid, so the renderer keeps the outline of the vehicle with its wheels at rest in its decode cache and turns that outline's wheel vertices and apexes ([`outline::turned`](../../crates/stunt-render/src/outline.rs)).
+The rest outline is looked up under one light, since our shapes carry none and an actor's light turns with it.
 
 | `HIGHWAY` ticks 100 to 499, 1280×960, ms a frame, 6 rounds | Median | Range |
 |---|--:|--:|
 | `da7ce6b2d` | 12.91 | 12.64 to 13.20 |
-| with the turned outline | 10.40 | 10.27 to 10.56 |
+| with the turned outline | 10.69 | 10.36 to 11.30 |
 
 The two builds' stills of the 57 of those ticks that divide by 7 were identical in every pixel.
 

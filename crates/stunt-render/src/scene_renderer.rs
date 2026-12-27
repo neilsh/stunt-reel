@@ -2213,10 +2213,15 @@ impl SceneRenderer {
     fn decode(&mut self, shape_id: u16, pose: Pose) -> Option<Rc<LitDecode>> {
         // Our wheels turn every frame on a moving vehicle, so their outline is turned from the
         // one at rest, not built again (#3684). Not kept: an angle seldom comes back in time.
-        let (light, bank, blur) = pose;
+        // The rest outline is looked up under one light, since ours carry none and an actor's
+        // light turns with it.
+        let (_, bank, blur) = pose;
         if bank.word(ROLL_OPERAND) != 0
             && self.shapes.get(&shape_id).is_some_and(|m| m.authored)
-            && let Some(rest) = self.decode(shape_id, (light, bank.with(ROLL_OPERAND, 0), blur))
+            && let Some(rest) = self.decode(
+                shape_id,
+                (self.relit.light(), bank.with(ROLL_OPERAND, 0), blur),
+            )
             && rest.1.is_empty()
             && let Some(outline) = turned(&rest.0, bank)
         {
