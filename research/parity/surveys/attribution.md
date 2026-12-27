@@ -107,6 +107,9 @@ Earlier runs, each on its own `main`, established:
 * **Props loss is not the `SHADES` light**: shading scenery alone with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) scores the same as the old stand-in to four decimals.
   The world light and per-vertex `GVPOLY` interpolation of #221 moved props CTRY 0.0793 -> 0.0794 and INTRO 0.0806 -> 0.0770, and actors 0.0133 -> 0.0135 and 0.0431 -> 0.0308; the INTRO props drop is most likely SSIM windows shared with the aircraft (`[Supported Inference]`).
   _Source: [the world light and GVPOLY interpolation](../../../work/2026-11/distill-attribution/journal.md#2026-11-05-the-world-light-and-gvpoly-interpolation)._
+* **`LOCATION`'s scenery is not mislit by its changing variable 13** (`[Bounded Observation]`, `LOCATION.ALL` only): only shapes 1015, 1402 and 15959 run `SHADES`, and decoding every shape under other lights changed no scored figure.
+  This says little about scenery in other films that change the time of day.
+  _Source: [scenery does not explain the props loss](../../../work/2026-12/3706_per-tick-actor-light/journal.md#2026-12-27-scenery-does-not-explain-locations-props-loss)._
 * **Actors are lit by `R · L`**, their rotation times the world light ([`light.md` § 1.3](../../playone-exe/light.md#13-a-rotated-actor-is-lit-by-r--l)), not by the unturned world light.
   It raised `INTRO` and moved no other film by more than 0.0002; the object-frame `Rᵀ · L` gains about half as much on `INTRO`.
   _Source: [lighting actors by R · L](../../../work/2026-11/474_actor-light/journal.md#2026-11-16-lighting-actors-by-r--l), [the frames R · L lowers](../../../work/2026-11/474_actor-light/journal.md#2026-11-16-the-frames-r--l-lowers)._
