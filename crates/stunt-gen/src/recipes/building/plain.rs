@@ -146,6 +146,13 @@ pub(super) fn hedged_house(f: Frame) -> BuildingParams {
     const HOUSE_V: f32 = 0.75;
     const PATH: [f32; 2] = [0.45, 0.55];
     const GAP: [f32; 2] = [0.4, 0.6];
+    // Two windows each side of the door.
+    const WINDOWS: [[f32; 4]; 4] = [
+        [0.07, 0.3, 0.19, 0.65],
+        [0.25, 0.3, 0.37, 0.65],
+        [0.63, 0.3, 0.75, 0.65],
+        [0.81, 0.3, 0.93, 0.65],
+    ];
     let flat = |uv: [f32; 4], h: f32, colour: Colour| Mass {
         rect: f.rect(uv),
         h,
@@ -166,7 +173,9 @@ pub(super) fn hedged_house(f: Frame) -> BuildingParams {
         roof: Roof::Gable,
         ridge: Some(f.ridge(true)),
         pitch: Some(0.3),
-        storeys: Some(1),
+        storeys: Some(0),
+        blank: true,
+        openings: &WINDOWS,
         door: Some(swatch::DARK_WOOD.darker(0.3)),
         door_at: Some([0.45, 0.55, 0.65]),
         ..Mass::default()
@@ -183,7 +192,11 @@ pub(super) fn hedged_house(f: Frame) -> BuildingParams {
             0.02,
             swatch::GREEN,
         ),
-        ground([PATH[0], 0.0, PATH[1], HOUSE_V], 0.03, swatch::SAND),
+        ground(
+            [PATH[0], 0.0, PATH[1], HOUSE_V],
+            0.03,
+            swatch::WHITE.darker(0.2),
+        ),
     ];
     let mut p = BuildingParams::authored(swatch::DARK_WOOD, f.front, masses)
         .with_roof_colour(swatch::GREY.darker(0.18));
