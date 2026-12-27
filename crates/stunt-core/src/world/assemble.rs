@@ -352,11 +352,7 @@ pub(crate) fn build_world_placed(
                 .flatten()
         })
         .collect();
-    let ground_order = GroundOrder::new(
-        placements.steps.clone(),
-        &placements.ground_leaves,
-        &map_areas,
-    );
+    let ground_order = GroundOrder::new(&placements.steps, &placements.ground_leaves, &map_areas);
     let mut records = PlacementRecords::new(
         &placements.props,
         std::mem::take(&mut placements.steps),
