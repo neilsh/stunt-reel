@@ -181,7 +181,7 @@ Cutting the actor at the eye before it is snapped then takes those ticks to 0.93
 `PLAYONE` also clips in whole numbers, which the renderer does not.
 Pages outside the faults move both ways: every community film measured rose in mean SSIM, but 212 of `twars2-b`'s 1,312 scored pages lose over 0.01.
 Under the expected floors, a black seam one row high and about 39 pixels long opened between ground sheets on tick 892 (ticks 1717 and 2718 look alike, not scored): each vertex was moved by an average, so neighbouring sheets need not meet.
-On whole-number corners it closes: `[Bounded Observation]`, lavapipe, tick 892 goes from 0.982 to 0.997 of equal palette indices, the 43 pages of the fault from 0.9682 to 0.9710, and `egalloc5`'s ticks 7150 to 7920 from 0.970 (`main` at `f8dd37b`, the eye cut and later changes included) to 0.976, 46 pages up and 19 down by more than 0.001; no reference film's SSIM falls.
+On whole-number corners it closes: `[Bounded Observation]`, lavapipe, tick 892 goes from 0.982 to 0.997 of equal palette indices, the 43 pages of the fault from 0.9682 to 0.9710, and `egalloc5`'s ticks 7150 to 7920 from 0.970 (`main` at `f8dd37b`, the eye cut and later changes included) to 0.976, 46 pages up and 19 down by more than 0.001; no reference film's SSIM falls below its pin.
 _Source: [close actors drawn in their shape's unit](../../work/2026-12/3639_actor-register-unit/journal.md#2026-12-26-close-actors-drawn-in-their-shapes-unit), [on whole-number corners](../../work/2026-12/3694_actor-whole-corners/journal.md#2026-12-27-close-coarse-actors-drawn-on-whole-number-corners)._
 
 ## Ruled out
