@@ -178,6 +178,7 @@ fn draw(source: u32, shape_id: u16, position: [f32; 3]) -> ActorDraw {
         source: DrawSource::Actor(source),
         shape_id,
         world_matrix,
+        rotation: None,
         position,
         state_mask: 0,
         distance: 0.0,

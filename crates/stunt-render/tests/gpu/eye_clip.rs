@@ -293,3 +293,62 @@ fn a_close_actor_turned_inside_the_default_near_plane_is_drawn() {
         assert_drawn_at_centre(panel_stream(164, -7373), 0.5, half_turn);
     });
 }
+
+/// A panel 2 m square facing the eye, at scale index `scale_index`, `metre` raw units to the
+/// metre.
+fn facing_panel_stream(scale_index: u16, metre: i16) -> Vec<u8> {
+    let mut words = vec![OP_ID, 10, 0, scale_index, 0, OP_VECTORS, 4, 0];
+    for [x, y] in [[-1, -1], [1, -1], [1, 1], [-1, 1]] {
+        #[expect(
+            clippy::cast_sign_loss,
+            reason = "a word holds the raw coordinate's bits"
+        )]
+        words.extend([(x * metre) as u16, (y * metre) as u16, 0]);
+    }
+    words.extend([OP_COLOR, 15, OP_POLYZ, 4, 0, 12, 24, 36]);
+    words.extend([OP_COLOR, 15, OP_POLYZ, 4, 0, 36, 24, 12]);
+    words.push(OP_RETURN);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// A close actor of a coarse shape is drawn on `PLAYONE`'s whole-number corners. At scale 4
+/// the register unit is 1/8 m, and a level view's draw matrix, a little short of 1, floors
+/// the corners of a panel 16 units from the eye to 8 units left of the axis, 7 right of it
+/// and 15 deep: the panel is drawn a thirtieth of its width to the left of where a fine
+/// shape keeps it. The view looks straight along an axis, where no entry of a matrix rounded
+/// from floats fits its word.
+#[test]
+fn a_close_coarse_actor_is_drawn_on_whole_number_corners() {
+    common::gpu_test(|| {
+        let columns = |scale_index: u16, metre: i16| {
+            let stream = facing_panel_stream(scale_index, metre);
+            let scene = scene_of(stream, 0.0, false);
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::default(),
+                RenderOptions::default(),
+            )?;
+            let mut frame = scene.frame(0.0);
+            frame.view.view_matrix = Some(stunt_core::sod::view_matrix([0, 0, 0x8000], 8192));
+            for actor in &mut frame.actors {
+                if let Some(z) = actor.world_matrix.get_mut(14) {
+                    *z = -2.0;
+                }
+            }
+            let page = test.draw(&frame);
+            let (wide, row) = (page.width() as usize, page.height() as usize / 2);
+            let drawn: Vec<usize> = (0..wide)
+                .filter(|col| page.layers().get(row * wide + col) != Some(&LAYER_NONE))
+                .collect();
+            Some((*drawn.first()?, *drawn.last()?))
+        };
+        let (Some(coarse), Some(fine)) = (columns(4, 16), columns(14, 16384)) else {
+            return;
+        };
+        let shift = (fine.1 - fine.0) / 30;
+        assert!(
+            (fine.0 - coarse.0).abs_diff(shift) <= 1 && (fine.1 - coarse.1).abs_diff(shift) <= 1,
+            "coarse {coarse:?}, fine {fine:?}, shift {shift}"
+        );
+    });
+}

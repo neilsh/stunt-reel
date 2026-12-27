@@ -570,6 +570,10 @@ pub struct SodModelIr {
     /// with a `replay` per draw. A shape's decode fills it; a world built from shapes leaves
     /// it empty, and the renderer reads it only for shapes it places per frame.
     pub register_tape: RegisterTape,
+    /// Each vertex's place among [`Self::register_tape`]'s corners
+    /// ([`RegisterTape::corners`]), [`NO_CORNER`] for a vertex the tape does not model; it may
+    /// be shorter than [`Self::vertices`], the rest having none. A shape's decode fills it.
+    pub register_corners: Vec<u32>,
     /// How the renderer paints the shape in display-list order: `Some` for a shape decoded
     /// painted (`crate::sod::decode_sod_painted`), `None` for one drawn by depth.
     pub paint: Option<ListPaint>,
@@ -670,6 +674,7 @@ impl SodModelIr {
             rank_spheres: Vec::new(),
             gouraud: Vec::new(),
             register_tape: RegisterTape::default(),
+            register_corners: Vec::new(),
             paint: None,
             materials: MaterialTable::default(),
             hide_inside: None,

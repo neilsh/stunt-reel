@@ -156,8 +156,15 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
 
 A negative gap (§ 1) means the distance would give a finer register unit than the shape's own, `2^(1 − scale_index)` m, and `PLAYONE` keeps the shape's (`[Established]`, static, for `0x1B15..0x1B21`).
 That is an actor whose largest coordinate from the eye is under 1,024 m at `scale_index` 4, or 512 m at 5.
-The renderer takes the facing verdicts of an actor of a game shape in that unit in every look under the film's camera, and floors its vertices in it in the parity look.
-`PLAYONE` queues a world object through the same `0x1B0C` (§ 2); the renderer leaves world props on the distance's unit, a known departure ([#3662](https://github.com/neilsh/stunt-reel/issues/3662)).
+The renderer takes the facing verdicts of an actor of a game shape in that unit in every look under the film's camera.
+In the parity look it draws such an actor's corners where `PLAYONE`'s registers put them: it replays the shape's register tape, the program the facing verdicts already run, with `PLAYONE`'s own draw matrix and draws each corner's register plus origin, then cuts at the eye as for any actor.
+The draw matrix is `V · R`, `V` the zoomed view matrix from the view slot's angle words and lens ([`lod.md` § 2.2](lod.md#22-how-the-lens-scales-the-projection)) and `R` the actor's from its own ([`light.md` § 1.3](light.md#13-a-rotated-actor-is-lit-by-r--l)); the origin is turned by `V`.
+A matrix rounded from floats instead cannot be used where the camera looks straight along an axis: an entry is then exactly 1.0, or 32768, which no 16-bit word holds, while `PLAYONE`'s sines stop at 32767 and its products floor.
+A corner the tape does not model (an `OP_TAP`, quad or `ROT*` point), a disc, and a draw no slot turns or no view slot's words drive keep the expected floors of [`sod-vm.md`](sod-vm.md#vector-accumulator).
+
+`PLAYONE` queues a world object through the same `0x1B0C` (§ 2); the renderer leaves world props on the distance's unit, a known departure.
+A close prop's error from that is about `2^(8 − scale_index) / d` pixels at `d` metres (worked out, not measured).
+`[Bounded Observation]`, lavapipe, the trial that planned this ([#3662](https://github.com/neilsh/stunt-reel/issues/3662)): holding world props to their shape's unit moved no film mean of `land`, `ctry`, `bomb` or `intro` by more than 0.0001 SSIM, and 4 frames fell by over 0.005 (`ctry` 1003, 914 and 881, `land` 749).
 
 `[Bounded Observation]`, `egalloc`'s `EGALLOC5.FLM`, DOSBox-X, Patch #3, plan `actor-registers`, film ticks 7290 to 7343, the two copies of the tunnel `0x7E14` (scale index 5) at slots 7 and 8, 18 draws:
 
@@ -171,15 +178,18 @@ The two faults [#3639](https://github.com/neilsh/stunt-reel/issues/3639) recorde
 `twars2-b`'s ground sheet `0x5F7B` (scale index 4, unit 12.5 cm, the eye about 20 cm above it; `[Supported Inference]`, read from the code, not traced) ended 8 to 10 rows from the capture's far edge; in its unit the 43 pages of the fault go from 0.9424 to 0.9682 of equal palette indices, none worse.
 The unit alone fixed `egalloc5`'s tunnel only partly: ticks 7150 to 7920 went from 0.8377 to 0.8560, 47 pages up and 23 down by more than 0.001.
 Cutting the actor at the eye before it is snapped then takes those ticks to 0.938 ([`truncated-vertices.md` § 2](../parity/drawing/truncated-vertices.md#2-the-slide-plane)).
-The renderer moves vertices by their expected floors, where `PLAYONE` floors each and clips in whole numbers, so rounding may still decide which wall shows on some pages ([#3662](https://github.com/neilsh/stunt-reel/issues/3662)).
+`PLAYONE` also clips in whole numbers, which the renderer does not.
 Pages outside the faults move both ways: every community film measured rose in mean SSIM, but 212 of `twars2-b`'s 1,312 scored pages lose over 0.01.
-On ticks 892, 1717 and 2718 a black seam one row high and about 39 pixels long opens between ground sheets; expected floors moving neighbouring sheets apart is a guess, not diagnosed.
-_Source: [close actors drawn in their shape's unit](../../work/2026-12/3639_actor-register-unit/journal.md#2026-12-26-close-actors-drawn-in-their-shapes-unit)._
+Under the expected floors, a black seam one row high and about 39 pixels long opened between ground sheets on tick 892 (ticks 1717 and 2718 look alike, not scored): each vertex was moved by an average, so neighbouring sheets need not meet.
+On whole-number corners it closes: `[Bounded Observation]`, lavapipe, tick 892 goes from 0.982 to 0.997 of equal palette indices, the 43 pages of the fault from 0.9682 to 0.9710, and `egalloc5`'s ticks 7150 to 7920 from 0.970 to 0.976, 46 pages up and 19 down by more than 0.001; no reference film's SSIM falls.
+_Source: [close actors drawn in their shape's unit](../../work/2026-12/3639_actor-register-unit/journal.md#2026-12-26-close-actors-drawn-in-their-shapes-unit), [on whole-number corners](../../work/2026-12/3694_actor-whole-corners/journal.md#2026-12-27-close-coarse-actors-drawn-on-whole-number-corners)._
 
 ## Ruled out
 
 * **The actor queue inserts into a `DGROUP:0x2346` head** (the lead of [`sod-animate.md` § Open questions](sod-animate.md#open-questions)): it pushes onto `0x4F00`; an entry reaches a head only at the `SP_LEAF` its probe recorded (§ 1, § 3) ([the static read](../../work/2026-11/680_actor-buckets/journal.md#2026-11-18-where-the-actor-queues-entries-go-read-statically)).
 * **A world prop painted over a 3D actor at `TRAINTNL` 1189 because the renderer depth-tests actors against props** ([#1691](https://github.com/neilsh/stunt-reel/issues/1691)): `mise run exe:scene -- walk` draws the tunnel portal `0x05F2` three steps before the biplane, and no actor fragment on that frame loses the depth test to a world prop; the portal shows only where our biplane draws no fragment, so walking actors against props would not change those pixels ([journal](../../work/2026-12/1691_traintnl-prop-over-plane/journal.md#2026-12-03-the-prop-shows-where-our-plane-draws-nothing-not-over-a-nearer-fragment)).
+
+* **Whole-number registers lose `land` 0.030 of SSIM** (an earlier trial): it replayed the at-rest shape's tape for corners decoded in the actor's pose, shuffling them; a corner is now replayed by the tape of its own decode ([plan](https://github.com/neilsh/stunt-reel/issues/3662#issuecomment-8099964527)).
 
 ## Open questions
 

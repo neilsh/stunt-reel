@@ -46,6 +46,8 @@ pub enum TapeStep {
     PopCentre,
     /// `OP_MOVECENTRE`: a register added to the origin.
     MoveCentre(u16),
+    /// A polygon corner: a register plus the origin, the view-space point `PLAYONE` draws.
+    Corner(u16),
     /// One `REJ` face (`0x9567`): its verdict is whether `(a − b) × (c − b)` points at the eye.
     Face {
         /// The registers of `a`, `b` and `c`.
@@ -57,6 +59,10 @@ pub enum TapeStep {
         of: u16,
     },
 }
+
+/// The [`SodModelIr::register_corners`](crate::contracts::SodModelIr::register_corners) of a
+/// vertex no tape corner places.
+pub const NO_CORNER: u32 = u32::MAX;
 
 /// The integer words one draw of a shape runs with: `PLAYONE`'s draw matrix, register shift
 /// and object origin.
@@ -71,7 +77,7 @@ pub struct DrawWords {
     pub origin: [i16; 3],
 }
 
-/// A shape's register program up to its last `REJ`, in decode order, and the faces whose
+/// A shape's register program up to its last `REJ` or corner, in decode order, and the faces whose
 /// gates it decides ([`crate::contracts::VisibilityCondition::FacesEye`]'s `replay`).
 ///
 /// A face whose registers or origin came from a load the tape cannot model (`OP_TAP`, a
@@ -181,7 +187,10 @@ impl RegisterTape {
     /// Whether the tape decides no gate.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.steps.is_empty()
+        !self
+            .steps
+            .iter()
+            .any(|step| matches!(step, TapeStep::Face { .. } | TapeStep::Away { .. }))
     }
 
     /// How many verdicts [`Self::replay`] returns: one per [`TapeStep::Face`] and
@@ -197,12 +206,24 @@ impl RegisterTape {
     /// Runs the tape on 16-bit registers with one draw's words and returns, per face in tape
     /// order, whether `PLAYONE`'s `REJ` sets its flag: whether the face is drawn.
     #[must_use]
+    pub fn replay(&self, words: &DrawWords) -> Vec<bool> {
+        self.run(words).0
+    }
+
+    /// Runs the tape like [`Self::replay`] and returns, per [`TapeStep::Corner`] in tape order,
+    /// its point in view space, in register units.
+    #[must_use]
+    pub fn corners(&self, words: &DrawWords) -> Vec<[i16; 3]> {
+        self.run(words).1
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a midpoint of two 16-bit words fits 16 bits, and a shift is truncated to the \
                   register's 16 bits as the 16-bit `shl` does"
     )]
-    pub fn replay(&self, words: &DrawWords) -> Vec<bool> {
+    fn run(&self, words: &DrawWords) -> (Vec<bool>, Vec<[i16; 3]>) {
+        let mut corners = Vec::new();
         let mut bank = Bank {
             regs: Box::new([[0; 3]; 1024]),
             cur: [0; 3],
@@ -244,6 +265,7 @@ impl RegisterTape {
                     }
                 }
                 TapeStep::MoveCentre(reg) => bank.origin = add(bank.origin, bank.reg(reg)),
+                TapeStep::Corner(reg) => corners.push(add(bank.reg(reg), bank.origin)),
                 TapeStep::Face { corners: [a, b, c] } => verdicts.push(faces_eye(
                     bank.reg(a),
                     bank.reg(b),
@@ -256,6 +278,6 @@ impl RegisterTape {
                 }
             }
         }
-        verdicts
+        (verdicts, corners)
     }
 }

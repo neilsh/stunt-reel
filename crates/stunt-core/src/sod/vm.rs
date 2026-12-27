@@ -335,6 +335,10 @@ pub(crate) struct RawPolygon {
     /// units ([`SodVertex::floor_bias`](crate::contracts::SodVertex::floor_bias)); empty
     /// for none.
     pub floor_bias: Vec<f32>,
+    /// Each vertex's place among the register tape's corners
+    /// ([`SodModelIr::register_corners`](crate::contracts::SodModelIr::register_corners));
+    /// empty for none.
+    pub tape_corners: Vec<u32>,
     /// The palette ramp `[lo, hi]` a filled pre-shaded polygon's paint runs along, its baked
     /// light being the place on it; `None` for any other. Only the modern look reads it.
     pub ramp: Option<[u8; 2]>,
@@ -394,6 +398,7 @@ pub(crate) fn sphere_polygon(
         ramp: None,
         flat: None,
         floor_bias: Vec::new(),
+        tape_corners: Vec::new(),
         vertices,
         palette_index,
         normal: [0.0; 3],
@@ -513,6 +518,7 @@ fn disc_polygons(
             ramp: None,
             flat: None,
             floor_bias: Vec::new(),
+            tape_corners: Vec::new(),
             vertices,
             palette_index,
             normal,
@@ -545,6 +551,7 @@ fn line_polygons(
         ramp: None,
         flat: None,
         floor_bias: Vec::new(),
+        tape_corners: Vec::new(),
         vertices: vec![a, b],
         palette_index,
         normal: [0.0; 3],
@@ -566,6 +573,7 @@ fn dot_polygon(c: [f32; 3], palette_index: u8, visibility: VisibilityCondition) 
         ramp: None,
         flat: None,
         floor_bias: Vec::new(),
+        tape_corners: Vec::new(),
         vertices: vec![c, c],
         palette_index,
         normal: [0.0; 3],
@@ -1507,11 +1515,13 @@ impl<'a> Vm<'a> {
 
         let mut poly_verts = Vec::with_capacity(count as usize);
         let mut floor_bias = Vec::with_capacity(count as usize);
+        let mut tape_corners = Vec::with_capacity(count as usize);
         for _ in 0..count {
             let reg_idx = self.read_reg_index()?;
             // Convert to metric coordinates per Invariant [I1]
             poly_verts.push(self.metric_vertex(reg_idx));
             floor_bias.push(self.point_floor(reg_idx));
+            tape_corners.push(self.tape.corner(reg_idx));
         }
 
         if let [a, b] = poly_verts[..] {
@@ -1527,6 +1537,7 @@ impl<'a> Vm<'a> {
                 ramp: None,
                 flat: None,
                 floor_bias,
+                tape_corners,
                 vertices: poly_verts,
                 palette_index: self.cur_color,
                 normal: norm,
@@ -1571,6 +1582,7 @@ impl<'a> Vm<'a> {
             poly_verts.push(self.metric_vertex(r_idx));
         }
         let floor_bias = reg_indices.iter().map(|&r| self.point_floor(r)).collect();
+        let tape_corners = reg_indices.iter().map(|&r| self.tape.corner(r)).collect();
 
         // Each vertex gets its own 8.8 shade, index and fraction, which the renderer
         // interpolates in screen space as the filler `0x75DB` does (`research/playone-exe/
@@ -1622,6 +1634,7 @@ impl<'a> Vm<'a> {
                     gouraud_level(if sixteen { 0x1FFF } else { 0x3FFF }),
                 )),
                 floor_bias,
+                tape_corners,
                 flat,
                 normal: compute_polygon_normal(&poly_verts),
                 vertices: poly_verts,
