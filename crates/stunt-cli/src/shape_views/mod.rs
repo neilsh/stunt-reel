@@ -587,6 +587,7 @@ fn draw_shapes(
                         source: DrawSource::Origin,
                         shape_id: id,
                         world_matrix: glam::Mat4::IDENTITY.to_cols_array(),
+                        rotation: None,
                         position: [0.0; 3],
                         state_mask: 0,
                         distance: 0.0,

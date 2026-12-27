@@ -207,6 +207,7 @@ impl FilmScene {
             source: DrawSource::Origin,
             shape_id: drawn,
             world_matrix: self.override_matrix(heading, position),
+            rotation: None,
             position,
             state_mask: 0,
             distance: distance(eye, position),

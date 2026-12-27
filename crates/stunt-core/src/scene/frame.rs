@@ -64,6 +64,10 @@ pub struct ActorDraw {
     pub shape_id: u16,
     /// Column-major model-to-world matrix in `[I1]`.
     pub world_matrix: [f32; 16],
+    /// The slot's own `[I1]` rotation, from which `PLAYONE` builds the actor's integer draw
+    /// matrix ([`crate::sod::draw_matrix`]); `None` for a draw no slot turns, such as a
+    /// view-facing one.
+    pub rotation: Option<[f32; 4]>,
     /// The slot's position in world `[I1]` metres, where `PLAYONE` queues the actor's
     /// pending-list entry (image `0x1A90`); [`Self::world_matrix`]'s origin lies off it by
     /// the shape's ground offset.
@@ -386,6 +390,7 @@ impl FilmScene {
                     source: DrawSource::Actor(a.actor_id),
                     shape_id,
                     world_matrix,
+                    rotation: (!faces).then_some(a.rotation_quat),
                     position: a.position_meters,
                     state_mask: a.state_mask,
                     distance: distance(eye, a.position_meters),
@@ -459,6 +464,7 @@ impl FilmScene {
                     } else {
                         self.override_matrix(heading, p.position)
                     },
+                    rotation: None,
                     position: p.position,
                     state_mask: 0,
                     distance: distance(eye, p.position),
@@ -478,6 +484,7 @@ impl FilmScene {
                 source: DrawSource::Origin,
                 shape_id,
                 world_matrix: IDENTITY_MATRIX,
+                rotation: None,
                 position: [0.0; 3],
                 state_mask: 0,
                 distance: distance(eye, [0.0; 3]),

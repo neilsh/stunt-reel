@@ -2,7 +2,7 @@
 //! faces read, so a facing gate can be decided per draw on `PLAYONE`'s integer registers
 //! (`research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis`).
 
-use crate::contracts::shape::{RegisterTape, SodHeader, TapeStep};
+use crate::contracts::shape::{NO_CORNER, RegisterTape, SodHeader, TapeStep};
 
 /// The tape under construction, with which registers it models.
 ///
@@ -18,8 +18,9 @@ pub(crate) struct TapeRecorder {
     centre: bool,
     centres: Vec<bool>,
     verdicts: u16,
-    /// The tape's length at its last verdict: the steps after it decide nothing.
+    /// The tape's length at its last verdict or corner: the steps after it give nothing.
     decided: usize,
+    corners: u32,
 }
 
 impl Default for TapeRecorder {
@@ -32,6 +33,7 @@ impl Default for TapeRecorder {
             centres: Vec::new(),
             verdicts: 0,
             decided: 0,
+            corners: 0,
         }
     }
 }
@@ -130,6 +132,18 @@ impl TapeRecorder {
         self.steps.push(TapeStep::MoveCentre(tape_reg(reg)));
     }
 
+    /// A corner of a polygon, pen line or dot at `reg`: its place among the tape's corners, or
+    /// [`NO_CORNER`](crate::contracts::NO_CORNER) when the tape does not model it.
+    pub(crate) fn corner(&mut self, reg: usize) -> u32 {
+        let next = self.corners.checked_add(1);
+        let (true, Some(next)) = (self.centre && self.is_modelled(reg), next) else {
+            return NO_CORNER;
+        };
+        self.steps.push(TapeStep::Corner(tape_reg(reg)));
+        self.decided = self.steps.len();
+        std::mem::replace(&mut self.corners, next)
+    }
+
     /// One `REJ` face on registers `a`, `b` and `c`: the index of its verdict, or `None` when
     /// the tape does not model them.
     pub(crate) fn face(&mut self, [a, b, c]: [usize; 3]) -> Option<u16> {
@@ -161,7 +175,7 @@ impl TapeRecorder {
         Some(index)
     }
 
-    /// The tape of a shape with `header`, without the steps after its last verdict.
+    /// The tape of a shape with `header`, without the steps after its last verdict or corner.
     pub(crate) fn finish(mut self, header: &SodHeader) -> RegisterTape {
         self.steps.truncate(self.decided);
         RegisterTape {

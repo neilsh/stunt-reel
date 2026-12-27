@@ -235,6 +235,7 @@ fn shape_bytes(shape: &SodModelIr) -> usize {
             size_of_val(&*shape.sprites),
             size_of_val(&*shape.rank_spheres),
             size_of_val(&*shape.register_tape.steps),
+            size_of_val(&*shape.register_corners),
         ])
         .fold(0, usize::saturating_add)
 }

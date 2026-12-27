@@ -398,6 +398,7 @@ pub fn as_decoded(ir: stunt_core::contracts::SodModelIr) -> stunt_core::contract
     out.rank_spheres = ir.rank_spheres;
     out.gouraud = ir.gouraud;
     out.register_tape = ir.register_tape;
+    out.register_corners = ir.register_corners;
     out.paint = ir.paint;
     out.materials = ir.materials;
     out.hide_inside = ir.hide_inside;
