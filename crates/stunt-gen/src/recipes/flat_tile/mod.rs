@@ -1678,7 +1678,7 @@ mod tests {
         }
     }
 
-    /// The road loop and the diagonal highway join other roads, so are their grey (#3723).
+    /// The road loop and the diagonal highway are through roads, so take their grey (#3723).
     #[test]
     fn the_road_loop_and_diagonal_highway_are_road_grey_tarmac() {
         for &(kind, id, size, budget) in ROWS

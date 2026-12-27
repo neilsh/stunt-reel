@@ -111,13 +111,13 @@ pub mod swatch {
     pub const DIRT: Colour = Colour::rgb(210, 180, 130);
     /// Grey rock ground.
     pub const ROCK: Colour = Colour::rgb(150, 160, 180);
-    /// Every road that joins another.
+    /// Paved through roads: the grey a road takes so that it matches the next piece.
     pub const ROAD: Colour = Colour::rgb(110, 118, 140);
     /// Alias of GREY.
     pub const CONCRETE: Colour = GREY;
     /// Warm pale sand.
     pub const SAND: Colour = Colour::hex(0xe6_d4_a0);
-    /// Dark paving that is no through road: yards, car parks and the like.
+    /// Dark paving: yards, car parks, the farm's road strip and the like.
     pub const ASPHALT: Colour = Colour::hex(0x51_55_66);
     /// Blue-green water.
     pub const WATER: Colour = Colour::hex(0x3c_6e_a0);

@@ -2,7 +2,7 @@
 title: "stunt-gen: paint connecting roads one consistent grey"
 started: 2026-12-27
 issue: 3723
-outcome: "Every driving surface that joins another road is swatch::ROAD; yards and runways keep their own greys."
+outcome: "The bridge, highway, canal-crossing, road-loop and far-town roads are now swatch::ROAD, like the ramps and interchanges; airfields, yards and the farm's road strip keep their greys."
 ---
 
 # stunt-gen: paint connecting roads one consistent grey

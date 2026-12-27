@@ -611,7 +611,7 @@ mod tests {
         }
     }
 
-    /// The crossing's road is the grey of the roads it joins (#3723).
+    /// The crossing's road is the through-road grey (#3723).
     #[test]
     fn the_crossings_road_is_road_grey_tarmac() {
         for kind in [Kind::Crossing, Kind::PoolCrossing] {
