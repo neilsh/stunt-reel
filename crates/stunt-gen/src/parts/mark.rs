@@ -207,19 +207,12 @@ pub fn together(model: &mut Model, budget: &mut Budget, lay: impl FnOnce(&mut Mo
 /// Straight up, the way a level face looks.
 pub const UP: [f32; 3] = [0.0, 1.0, 0.0];
 
-/// Lays the flat convex quad `corners` on the faces that look `out`'s way.
-///
-/// The corners go in order round the quad, and faces within `reach` metres of its plane take the
-/// mark, as in [`Model::try_decal`]. It is for a face that is not a side of a box, such as a slope
-/// or a ring's facet.
-pub fn quad(
+/// The frame of the flat convex quad `corners` facing `out`, and the corners in it, or `None`
+/// when it has no area.
+pub(crate) fn quad_frame(
     corners: [[f32; 3]; 4],
     out: [f32; 3],
-    reach: f32,
-    colour: Colour,
-    budget: &mut Budget,
-    model: &mut Model,
-) -> bool {
+) -> Option<(FaceFrame, [[f32; 2]; 4])> {
     let [o, b, c, d] = corners;
     // Wound so that the frame's `u` cross `v` points `out`.
     let (b, d) = if dot(facet([o, b, d]), out) < 0.0 {
@@ -240,13 +233,32 @@ pub fn quad(
     );
     let det = uu * vv - uv * uv;
     if det <= 0.0 {
-        return false;
+        return None;
     }
     let ring = [o, b, c, d].map(|p| {
         let q = from_o(p);
         let (qu, qv) = (dot(q, frame.u), dot(q, frame.v));
         [(qu * vv - qv * uv) / det, (qv * uu - qu * uv) / det]
     });
+    Some((frame, ring))
+}
+
+/// Lays the flat convex quad `corners` on the faces that look `out`'s way.
+///
+/// The corners go in order round the quad, and faces within `reach` metres of its plane take the
+/// mark, as in [`Model::try_decal`]. It is for a face that is not a side of a box, such as a slope
+/// or a ring's facet.
+pub fn quad(
+    corners: [[f32; 3]; 4],
+    out: [f32; 3],
+    reach: f32,
+    colour: Colour,
+    budget: &mut Budget,
+    model: &mut Model,
+) -> bool {
+    let Some((frame, ring)) = quad_frame(corners, out) else {
+        return false;
+    };
     model.try_decal(budget, &frame, reach, &ring, colour)
 }
 

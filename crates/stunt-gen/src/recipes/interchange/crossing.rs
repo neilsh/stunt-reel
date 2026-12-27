@@ -15,7 +15,7 @@
 use super::diagonal::{BANK, CROWN, FLANK, INNER, KNOLL, OUTER};
 use super::{Frame, mitred_road};
 use crate::parts::cable::strut;
-use crate::parts::ramp::{Bank, Flanks, Marks, Station, bank, road, road_marks};
+use crate::parts::ramp::{Bank, Flanks, Marks, Station, bank, road, road_line, road_marks};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
@@ -81,7 +81,7 @@ const PEAKS: [([[f32; 2]; 4], [f32; 2], f32); 2] = [
     (
         [[0.36, 0.25], [0.50, 0.08], [0.64, 0.25], [0.50, 0.40]],
         [0.50, 0.25],
-        0.95,
+        0.96,
     ),
     (
         [[0.36, 0.75], [0.50, 0.62], [0.64, 0.75], [0.50, 0.88]],
@@ -91,7 +91,7 @@ const PEAKS: [([[f32; 2]; 4], [f32; 2], f32); 2] = [
 ];
 /// The high road's stations `(w, underside)`: up to one summit, over the gap to the other,
 /// then down to the far end.
-const HIGH: [[f32; 2]; 4] = [[0.0, 0.64], [0.25, 0.95], [0.75, 0.72], [1.0, 0.55]];
+const HIGH: [[f32; 2]; 4] = [[0.0, 0.64], [0.25, 0.96], [0.75, 0.72], [1.0, 0.55]];
 
 /// Half the road's width and half a slip road's, shares of the box width.
 const ROAD_HALF: f32 = 0.032;
@@ -289,27 +289,25 @@ fn high_slabs(frame: &Frame, lift: f32, half: f32, thick: f32, colour: Colour) -
 /// The high road, its piers and its centre line.
 fn high_road(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     let thick = SURFACE - SHOULDER;
-    m.try_add(
-        budget,
-        high_slabs(
-            frame,
-            0.0,
-            ROAD_HALF * frame.width,
-            thick * frame.height,
-            swatch::ROAD,
-        ),
+    let slabs = high_slabs(
+        frame,
+        0.0,
+        ROAD_HALF * frame.width,
+        thick * frame.height,
+        swatch::ROAD,
     );
+    let roaded = m.try_add(budget, slabs.clone());
     m.try_add(budget, piers(frame, high_under));
-    m.try_add(
-        budget,
-        high_slabs(
-            frame,
-            thick,
+    if roaded {
+        road_line(
+            m,
+            budget,
+            &slabs,
+            &HIGH.map(|[w, under]| station(frame, 0.5, w, under + thick)),
             0.002 * frame.width,
-            0.01 * frame.height,
             swatch::WHITE,
-        ),
-    );
+        );
+    }
 }
 
 /// A splayed pair of legs under each end of the span, up to `under` the road there.
@@ -408,21 +406,13 @@ fn kerbs(frame: &Frame) -> Model {
     model
 }
 
-/// The road's centre line.
-fn centre_line(frame: &Frame) -> Model {
-    road(
-        &[
-            station(frame, 0.5, 0.0, SURFACE),
-            station(frame, 0.5, 1.0, SURFACE),
-        ],
-        0.002 * frame.width,
-        0.01 * frame.height,
-        swatch::WHITE,
-    )
+/// The road's surface from end to end.
+fn surface(frame: &Frame) -> [Station; 2] {
+    [0.0, 1.0].map(|w| station(frame, 0.5, w, SURFACE))
 }
 
-/// The road's two edge lines, or nothing when `max_tris` cannot pay for both.
-fn marks(frame: &Frame, max_tris: u32) -> Model {
+/// Lays the road's two edge lines, or nothing when `budget` cannot pay for both.
+fn marks(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     let width = frame.width;
     let marks = Marks {
         edge: swatch::WHITE,
@@ -431,17 +421,15 @@ fn marks(frame: &Frame, max_tris: u32) -> Model {
         width: 0.002 * width,
         dash: 0.0,
         gap: 0.05 * width,
-        proud: 0.01,
     };
     road_marks(
-        &[
-            station(frame, 0.5, 0.0, SURFACE),
-            station(frame, 0.5, 1.0, SURFACE),
-        ],
+        m,
+        budget,
+        &highway(frame),
+        &surface(frame),
         ROAD_HALF * width,
         marks,
-        max_tris,
-    )
+    );
 }
 
 /// Draws the crossing into `m`, spending from `budget`: hills, road, piers, the slip roads,
@@ -455,12 +443,21 @@ pub(super) fn draw(frame: &Frame, high: bool, budget: &mut Budget, m: &mut Model
         high_road(frame, budget, m);
         return;
     }
-    m.try_add(budget, highway(frame));
+    let roaded = m.try_add(budget, highway(frame));
     m.try_add(budget, piers(frame, |_| SHOULDER - 0.06));
     m.try_add(budget, slips(frame));
     m.try_add(budget, kerbs(frame));
-    m.try_add(budget, centre_line(frame));
-    m.try_add(budget, marks(frame, budget.left()));
+    if roaded {
+        road_line(
+            m,
+            budget,
+            &highway(frame),
+            &surface(frame),
+            0.002 * frame.width,
+            swatch::WHITE,
+        );
+        marks(frame, budget, m);
+    }
 }
 
 #[cfg(test)]

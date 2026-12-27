@@ -13,7 +13,7 @@
 use super::{Frame, Kind, mitred_road};
 use crate::parts::cable::{cable, strut};
 use crate::parts::post::post;
-use crate::parts::ramp::{Bank, Flanks, Marks, Station, bank, road, road_marks};
+use crate::parts::ramp::{Bank, Flanks, Marks, Station, bank, road, road_line, road_marks};
 use crate::parts::truss::{Pattern, truss};
 use crate::prelude::*;
 use crate::solid::SideShading;
@@ -180,6 +180,17 @@ fn span_stations(frame: &Frame, v: f32) -> [Station; 2] {
     [near.station(START, START, v), far.station(START, START, v)]
 }
 
+/// The raised road's surfaced slab.
+fn carriageway(frame: &Frame) -> Model {
+    let under = SHOULDER - SEAT;
+    road(
+        &span_stations(frame, under),
+        ROAD_HALF * frame.short,
+        (SURFACE - under) * frame.height,
+        swatch::ROAD,
+    )
+}
+
 /// The raised road: a concrete girder, the carriageway and its centre strip.
 fn deck(frame: &Frame) -> Model {
     let s = frame.short;
@@ -191,18 +202,16 @@ fn deck(frame: &Frame) -> Model {
         (0.06 - SEAT) * h,
         swatch::CONCRETE,
     );
-    model.push(road(
-        &span_stations(frame, under),
-        ROAD_HALF * s,
-        (SURFACE - under) * h,
-        swatch::ROAD,
-    ));
-    model.push(road(
+    let surfaced = carriageway(frame);
+    model.push(surfaced.clone());
+    road_line(
+        &mut model,
+        &mut Budget(u32::MAX),
+        &surfaced,
         &span_stations(frame, SURFACE),
         0.003 * s,
-        0.004 * h,
         swatch::WHITE,
-    ));
+    );
     model
 }
 
@@ -339,8 +348,8 @@ fn slung(frame: &Frame, budget: u32) -> Model {
     model
 }
 
-/// The raised road's two edge lines, or nothing when `max_tris` cannot pay for both.
-fn marks(frame: &Frame, max_tris: u32) -> Model {
+/// Lays the raised road's two edge lines, or nothing when `budget` cannot pay for both.
+fn marks(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     let s = frame.short;
     let marks = Marks {
         edge: swatch::WHITE,
@@ -349,14 +358,15 @@ fn marks(frame: &Frame, max_tris: u32) -> Model {
         width: 0.003 * s,
         dash: 0.0,
         gap: 0.05 * s,
-        proud: 0.01,
     };
     road_marks(
+        m,
+        budget,
+        &carriageway(frame),
         &span_stations(frame, SURFACE),
         ROAD_HALF * s,
         marks,
-        max_tris,
-    )
+    );
 }
 
 /// Draws `kind` into `m`, spending from `budget`: the hills first, then what joins them.
@@ -368,14 +378,16 @@ pub(super) fn draw(kind: Kind, frame: &Frame, budget: &mut Budget, m: &mut Model
             m.try_add(budget, slung(frame, detail));
         }
         Kind::Road | Kind::TrussRoad => {
-            m.try_add(budget, deck(frame));
+            let decked = m.try_add(budget, deck(frame));
             m.try_add(budget, onramps(frame));
             m.try_add(budget, trestles(frame));
             if kind == Kind::Road {
                 m.try_add(budget, kerbs(frame));
             } else {
                 m.try_add(budget, lattice(frame));
-                m.try_add(budget, marks(frame, budget.left()));
+                if decked {
+                    marks(frame, budget, m);
+                }
             }
         }
         // The slip quadrant is the parent module's, the crossing `crossing`'s.
@@ -448,10 +460,10 @@ mod tests {
         // 044D (312 game tris, near 1), 044E (42, far only), 044F (8, far only) and 044C
         // (292, far only).
         for (kind, size, tris, near, full) in [
-            (Kind::TrussRoad, TRUSS_BOX, 312, 1, 1044),
-            (Kind::Road, BOX, 42, 0, 396),
+            (Kind::TrussRoad, TRUSS_BOX, 312, 1, 1014),
+            (Kind::Road, BOX, 42, 0, 386),
             (Kind::Cable, BOX, 8, 0, 120),
-            (Kind::Road, BOX, 292, 0, 396),
+            (Kind::Road, BOX, 292, 0, 386),
         ] {
             let built = mesh(kind, size, budget(tris, near));
             assert_eq!(built.triangles.len(), full, "{kind:?}");
