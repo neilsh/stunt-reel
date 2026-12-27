@@ -89,8 +89,9 @@ pub struct ActorDraw {
     /// the current tick's [`ShadeLight::world`] from film variable 13, turned by the actor's
     /// rotation ([`ShadeLight::for_actor`]) unless view-facing; for the origin shape, the
     /// current tick's world light; for view-facing props and swapped placements, the opening
-    /// decode light ([`RelitShapes::light`](super::RelitShapes::light)). A renderer decodes the shape again under it
-    /// ([`FilmScene::relit_shapes`]) when it differs from the light the scene decoded under.
+    /// decode light ([`RelitShapes::light`](super::RelitShapes::light)).
+    /// A renderer decodes the shape again under it ([`FilmScene::relit_shapes`]) when it
+    /// differs from the light the scene decoded under.
     pub light: ShadeLight,
     /// The angle-bank words the shape's `OP_ROTX`, `OP_ROTY` and `OP_ROTZ` read at this tick,
     /// every other word 0 ([`AngleBank::only`]). A renderer decodes the shape again in this
