@@ -9,6 +9,10 @@
 //! flank pair and the gap face each have their own green. A knoll near the outer corner
 //! reaches the top of the box, and two onramps fork from the road's end, each on its own
 //! bank: one running down beside the box's `z` edge and a shorter one beside its `x` edge.
+//!
+//! The road kinds give the `(+x, -z)` corner an approach instead of its knoll: a concrete
+//! block at the height of the bridge deck that meets the box there, with a road on top from
+//! the box's `-z` edge down to the raised road's end.
 
 use super::{Frame, Kind, mitred_road};
 use crate::parts::cable::{cable, strut};
@@ -85,6 +89,18 @@ const RAMPS: [[[f32; 3]; 3]; 2] = [
     ],
 ];
 
+/// The approach road's surface, metres: the top of the bridge deck that meets the box.
+const LANDING: f32 = 7.77;
+/// The approach block's foot and top, far corners in corner shares: battered on the two
+/// faces inside the box, flush with the other two.
+const ABUTMENT_FOOT: [f32; 2] = [0.150, 0.215];
+const ABUTMENT_TOP: [f32; 2] = [0.127, 0.190];
+/// How far the approach stays inside the box's edges, a corner share (13 mm), so it shares no
+/// edge with the hill's foot.
+const FLUSH: f32 = 0.0002;
+/// The approach road: its middle in from the `x` edge, and where it turns, from the `z` edge.
+const APPROACH: [f32; 2] = [0.0625, 0.13];
+
 /// The road's half width and the parapets' span along the diagonal, shares.
 const ROAD_HALF: f32 = 0.06;
 const SPAN: [f32; 2] = [0.25, 0.75];
@@ -157,11 +173,14 @@ fn mound(model: &mut Model, hill: Hill<'_>) {
     }
 }
 
-/// Both faceted hills and their knolls.
-fn hills(frame: &Frame) -> Model {
+/// Both faceted hills and their knolls; with `approach`, the `(+x, -z)` hill has none.
+fn hills(frame: &Frame, approach: bool) -> Model {
     let mut model = Model::new();
     for hill in both(frame) {
         mound(&mut model, hill);
+        if approach && hill.turn < 0.0 {
+            continue;
+        }
         let [a, b] = SUMMIT;
         let knoll = [
             hill.ring(&KNOLL_RING, SHOULDER - SEAT),
@@ -171,6 +190,42 @@ fn hills(frame: &Frame) -> Model {
             model.add(solid, KNOLL, Look::Flat);
         }
     }
+    model
+}
+
+/// The approach block and its road, from the box's edge to the raised road's end.
+fn approach(frame: &Frame) -> Model {
+    let [_, hill] = both(frame);
+    let h = frame.height;
+    let under = SHOULDER - SEAT;
+    let thick = (SURFACE - under) * h;
+    let landing = LANDING.min(h) - thick;
+    let ring = |[a, b]: [f32; 2], y: f32| {
+        [[FLUSH, FLUSH], [a, FLUSH], [a, b], [FLUSH, b]]
+            .map(|[a, b]| hill.at(a, b, y / h))
+            .to_vec()
+    };
+    let mut model = Model::new();
+    let rings = [
+        ring(ABUTMENT_FOOT, 0.0),
+        ring(ABUTMENT_TOP, landing - SEAT * h),
+    ];
+    if let Ok(solid) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) {
+        model.add(solid, swatch::CONCRETE, Look::Flat);
+    }
+    let [a, b] = APPROACH;
+    let path = [
+        hill.station(a, FLUSH, landing / h),
+        hill.station(a, b, landing / h),
+        // A centimetre under the raised road, so their tops do not lie in one plane.
+        hill.station(START, START, under - 0.01 / h),
+    ];
+    model.push(mitred_road(
+        &path,
+        ROAD_HALF * frame.short,
+        thick,
+        swatch::ROAD,
+    ));
     model
 }
 
@@ -371,13 +426,14 @@ fn marks(frame: &Frame, budget: &mut Budget, m: &mut Model) {
 
 /// Draws `kind` into `m`, spending from `budget`: the hills first, then what joins them.
 pub(super) fn draw(kind: Kind, frame: &Frame, budget: &mut Budget, m: &mut Model) {
-    m.try_add(budget, hills(frame));
+    m.try_add(budget, hills(frame, kind != Kind::Cable));
     match kind {
         Kind::Cable => {
             let detail = budget.left();
             m.try_add(budget, slung(frame, detail));
         }
         Kind::Road | Kind::TrussRoad => {
+            m.try_add(budget, approach(frame));
             let decked = m.try_add(budget, deck(frame));
             m.try_add(budget, onramps(frame));
             m.try_add(budget, trestles(frame));
@@ -460,10 +516,10 @@ mod tests {
         // 044D (312 game tris, near 1), 044E (42, far only), 044F (8, far only) and 044C
         // (292, far only).
         for (kind, size, tris, near, full) in [
-            (Kind::TrussRoad, TRUSS_BOX, 312, 1, 1014),
-            (Kind::Road, BOX, 42, 0, 386),
+            (Kind::TrussRoad, TRUSS_BOX, 312, 1, 1042),
+            (Kind::Road, BOX, 42, 0, 414),
             (Kind::Cable, BOX, 8, 0, 120),
-            (Kind::Road, BOX, 292, 0, 386),
+            (Kind::Road, BOX, 292, 0, 414),
         ] {
             let built = mesh(kind, size, budget(tris, near));
             assert_eq!(built.triangles.len(), full, "{kind:?}");
@@ -514,7 +570,9 @@ mod tests {
                     .all(|p| p[0] * p[2] <= 0.0 || p[0].abs() > 30.0)
             );
             assert!(grass.iter().any(|p| p[0] < -20.0 && p[2] > 20.0));
-            assert!(grass.iter().any(|p| p[0] > 20.0 && p[2] < -20.0));
+            // The approach takes the other knoll's place on the road kinds.
+            let second = grass.iter().any(|p| p[0] > 20.0 && p[2] < -20.0);
+            assert_eq!(second, kind == Kind::Cable, "{kind:?}");
             assert!(!grass.iter().any(|p| p[0] > 20.0 && p[2] > 20.0));
         }
     }
@@ -542,10 +600,35 @@ mod tests {
             (reach + end[0]).abs() < 0.5,
             "the road ends at x {reach}, not over a shoulder"
         );
-        let road = corners(&mesh, swatch::ROAD);
+        // Clear of the approach's corner, which climbs higher.
+        let road: Vec<[f32; 3]> = corners(&mesh, swatch::ROAD)
+            .into_iter()
+            .filter(|p| p[0] < 18.0 || p[2] > -18.0)
+            .collect();
         let top = road.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
         assert!((top - surface).abs() < 0.01, "road surface at {top}");
         assert!(surface > SHOULDER * BOX[1]);
+    }
+
+    #[test]
+    fn the_approach_road_meets_the_box_edge_where_the_deck_arrives() {
+        for (kind, size) in [(Kind::TrussRoad, TRUSS_BOX), (Kind::Road, BOX)] {
+            let mesh = mesh(kind, size, 2000);
+            let edge: Vec<[f32; 3]> = corners(&mesh, swatch::ROAD)
+                .into_iter()
+                .filter(|p| p[0] > 20.0 && p[2] < -31.9 && (p[1] - LANDING).abs() < 0.01)
+                .collect();
+            // The 7.8 m deck spans x 24.1 to 31.9 here.
+            let reach = |from: f32| edge.iter().any(|p| (p[0] - from).abs() < 0.2);
+            assert!(reach(24.1) && reach(31.9), "{kind:?}: {edge:?}");
+            let block = corners(&mesh, swatch::CONCRETE);
+            assert!(
+                block
+                    .iter()
+                    .any(|p| p[0] > 31.9 && p[2] < -31.9 && p[1] < 0.1),
+                "{kind:?}: the block does not stand on the ground"
+            );
+        }
     }
 
     #[test]
