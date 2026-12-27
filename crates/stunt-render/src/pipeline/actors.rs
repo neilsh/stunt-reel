@@ -76,7 +76,7 @@ pub(super) fn particle_pipelines(
         color: add,
         alpha: add,
     });
-    // Premultiplied over; the target's alpha kept.
+    // Premultiplied over; the target's alpha, the bloom mask, kept.
     let over = blended(wgpu::BlendState {
         color: wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::One,
@@ -89,6 +89,8 @@ pub(super) fn particle_pipelines(
             operation: wgpu::BlendOperation::Add,
         },
     });
+    // Premultiplied over, alpha included: an `over` spark's white core adds itself to the mask.
+    let over_emitter = blended(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
     let sphere_buffers = [
         Some(wgpu::VertexBufferLayout {
             array_stride: size_of::<crate::particles::SphereVertex>() as u64,
@@ -152,7 +154,7 @@ pub(super) fn particle_pipelines(
             "stunt_modern_particle_spark_over_pipeline",
             "vs_modern_spark",
             "fs_modern_spark_over",
-            &over,
+            &over_emitter,
         )],
         Some(SparkBlend::Halo) => vec![
             spark(
@@ -171,13 +173,6 @@ pub(super) fn particle_pipelines(
         )],
         None => Vec::new(),
     };
-    let mut card_over = targets.to_vec();
-    if let Some(Some(colour)) = card_over.first_mut() {
-        colour.blend = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
-    }
-    if let Some(Some(plane)) = card_over.get_mut(1) {
-        plane.write_mask = wgpu::ColorWrites::empty();
-    }
     let card_buffers = [Some(wgpu::VertexBufferLayout {
         array_stride: size_of::<crate::particles::SphereInstance>() as u64,
         step_mode: wgpu::VertexStepMode::Instance,
@@ -192,7 +187,7 @@ pub(super) fn particle_pipelines(
             fragment_state(
                 shader,
                 pick("fs_modern_smoke_card", "fs_modern_smoke_card_plane"),
-                &card_over,
+                &over,
             ),
             primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
             wgpu::DepthStencilState {
@@ -214,7 +209,7 @@ pub(super) fn particle_pipelines(
         fragment_state(
             shader,
             pick("fs_modern_rotor", "fs_modern_rotor_plane"),
-            &card_over,
+            &over,
         ),
         primitive_state(wgpu::PrimitiveTopology::TriangleList),
         wgpu::DepthStencilState {

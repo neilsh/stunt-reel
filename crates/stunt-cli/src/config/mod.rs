@@ -164,7 +164,7 @@ struct Options {
     /// With --look modern: leave polygon edges jagged (no FXAA pass)
     #[arg(long)]
     no_antialias: bool,
-    /// With --look modern: keep the sun's glow and near-white surfaces from bleeding light
+    /// With --look modern: keep the sun, lamps, fire and other bright lights from bleeding light past their edges
     #[arg(long)]
     no_bloom: bool,
     /// With --look modern: smooth shading, no ink outlines, and the vignette, in place of the

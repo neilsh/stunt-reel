@@ -158,7 +158,7 @@ fn fs_finish(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
         let glow = textureSampleLevel(bloom_level, scene_sampler, position.xy * post.texel.xy, 0.0);
         rgb = min(rgb + post.flags.y * vignette_at(position.xy) * glow.rgb, vec3<f32>(1.0));
     }
-    return vec4<f32>(rgb, centre.a);
+    return vec4<f32>(rgb, 1.0);
 }
 
 // Bloom.
@@ -168,9 +168,9 @@ fn fs_finish(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 // 0 at or below the lower one.
 fn bright_at(p: vec2<f32>) -> vec3<f32> {
     let q = in_view(p);
-    let sampled = textureSampleLevel(scene, scene_sampler, q * post.texel.xy, 0.0).rgb;
-    let rgb = min(sampled / vignette_at(q), vec3<f32>(1.0));
-    return rgb * smoothstep(post.bloom.x, post.bloom.y, luma(rgb));
+    let sampled = textureSampleLevel(scene, scene_sampler, q * post.texel.xy, 0.0);
+    let rgb = min(sampled.rgb / vignette_at(q), vec3<f32>(1.0));
+    return rgb * sampled.a * smoothstep(post.bloom.x, post.bloom.y, luma(rgb));
 }
 
 // The read texture's pixel position under the written pixel at `position`.

@@ -25,7 +25,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 |---|---|---|
 | [`--no-grade`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | grade: more saturation and contrast, a warm shift |
 | [`--no-vignette`](../modern-look-finishes.md#grade-vignette-and-bloom) | with `--no-cel` | vignette: darker corners |
-| [`--no-bloom`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | bloom: the sun's glow and near-white surfaces bleed light |
+| [`--no-bloom`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | bloom: the sun, lamps, fire and other lights bleed light; white paint does not |
 | [`--no-detail`](../modern-look-finishes.md#surface-detail) | on | detail: ground materials by colour family or the kind an open model names; ripples, a sun glint and a sky reflection on water; glass and window grids on the building walls that ask for them |
 | [`--clouds`](../modern-look-sky.md#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
 | [`--sun`](../modern-look-sky.md#time-of-day) | `film` | the time of day: the film's own sun, an `afternoon` sun 40 degrees up, or a low `dawn` or `dusk` sun with a re-tinted sky, and lit windows and night lights at dusk |
