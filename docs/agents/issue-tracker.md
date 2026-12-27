@@ -6,7 +6,7 @@ A cloud session's proxy refuses GraphQL, so `gh issue`, `gh repo view` and `gh p
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --title "..." --body-file build/scratch/<name>.md` (cloud: `gh api -X POST repos/{owner}/{repo}/issues -F title="..." -F body=@build/scratch/<name>.md`).
+- **Create an issue** (title it as [Organizing issues](#organizing-issues) says): `gh issue create --title "..." --body-file build/scratch/<name>.md` (cloud: `gh api -X POST repos/{owner}/{repo}/issues -F title="..." -F body=@build/scratch/<name>.md`).
   Write every multi-line body to `build/scratch/<name>.md`; never a heredoc.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments` (cloud: `gh api repos/{owner}/{repo}/issues/<number>`, and `.../issues/<number>/comments` for its comments; labels are `.labels[].name`).
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
@@ -72,9 +72,14 @@ Clearing a batch of `status:plan-review` issues follows [plan-review-clearance.m
 - **A prototype lives on a branch.**
   Push a prototype or spike diff to a branch and name the branch and commit in the body.
   A diff pasted into the body goes stale as `main` moves, cannot be rebased, and makes every read of the issue tens of KB.
-- **Title the problem, not the fix.**
-  State the observed problem or the open question in present tense: "Props shade with a guessed light, not PLAYONE's world light", "Which 20 active MAP.BIN polygons have no ground leaf in PLAYONE's image?".
-  The fix goes in the body.
+- **Title it like a commit: `type(scope): text`.**
+  `type` is one a commit subject takes ([`check_commit_msg.py`](../../python/scripts/check_commit_msg.py)), and `scope` one the history already uses, such as `render`, `stunt-gen`, `parity` or `tooling`.
+  A bug (`fix`) states the symptom and where it shows: `fix(render): distant fence in LOCATION breaks into patches`.
+  A feature (`feat`) names what to add: `feat(web): play a sound in exported videos`.
+  Other work is an imperative: `refactor(stunt-gen): remove the old plane builder`.
+  A question to settle stays a question: `docs(research): which active MAP.BIN polygons have no ground leaf in PLAYONE's image?`.
+  A title takes no issue number, unlike a PR's ([Commit messages](../development.md#commit-messages)), and the fix for a bug goes in the body.
+  Titles a tool looks up keep their own form: Renovate's "Dependency Dashboard", and "Class agreement batch" and "Agreement: …" from [`parity_agreement.py`](../../python/scripts/parity_agreement.py).
 - **Search before filing.**
   Before `gh issue create`, run `gh issue list --state open --search "<key terms>"` (cloud: `gh api 'search/issues?q=repo:{owner}/{repo}+type:issue+<terms>'`) with the symptom's distinctive words (the error, the file, the film).
   On a clear match, add the new sighting as a comment there instead of filing a duplicate.
