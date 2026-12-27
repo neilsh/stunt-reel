@@ -31,6 +31,7 @@
   Pixels changed by `quads` in the stills: open shapes 0 to 0.259%, game shapes POLICE 0.014 to 0.052% and LOCATION (ticks 3700, 3850) 0.724 and 1.489%.
   The outline segment buffer is 40,395,608 bytes on the open-shape world and 5,066,160 on the game-shape world.
   Against streaming every prop, the GPU tests' instanced frames differ on at most 30 of 921,600 pixels at 1280x720 and none at 320 wide.
+  Without the depth extrapolation the far of two tied props showed through, by 50 pixels in `tied_props_show_the_visible_one_from_every_eye`.
 - **Verdict**: `quads` adopted: the saving on open shapes, which the web player draws, at a picture close to main's.
   `dilate` set aside for changing the picture, `cull` and `early` for saving less than `quads`.
   No GPU was timed.

@@ -2309,8 +2309,21 @@ fn segment_vertex(at: u32) -> SharedVertexInput {
     return v;
 }
 
+// `end` moved fraction `t` of the way to `other`: its position and what is interpolated from
+// it; the flat values stay.
+fn toward(end: ModernVertexOutput, other: ModernVertexOutput, t: f32) -> ModernVertexOutput {
+    var out = end;
+    out.clip_position = mix(end.clip_position, other.clip_position, t);
+    out.shade = mix(end.shade, other.shade, t);
+    out.shade_w = mix(end.shade_w, other.shade_w, t);
+    out.w = mix(end.w, other.w, t);
+    out.eye_pos = mix(end.eye_pos, other.eye_pos, t);
+    out.gloss = mix(end.gloss, other.gloss, t);
+    return out;
+}
+
 // Each outline segment as one quad, `edge_brush`'s footprint: `s` pixels thick across the
-// segment's minor screen axis, and reaching `(s - 1) / 2` pixels past each end along the major
+// segment's minor screen axis, and reaching `s / 2` pixels past each end along the major
 // one. Corners 0 and 1 are the first end's, 2 and 3 the second's; both triangles start at one of
 // the first end's (`Arena::new`), so the flat values are its, as a line's are.
 @vertex
@@ -2322,23 +2335,25 @@ fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance
     let p = prop_instances[copy];
     let first = placed_input(segment_vertex(segment * 2u), p);
     let second = placed_input(segment_vertex(segment * 2u + 1u), p);
-    let a = modern_vertex(first);
-    let b = modern_vertex(second);
+    var a = modern_vertex(first);
+    var b = modern_vertex(second);
+    // An end behind the eye is moved along the segment to just in front of it: offsets scaled
+    // by a negative `w` would fan the quad across the page once clipped.
+    let wa = a.clip_position.w;
+    let wb = b.clip_position.w;
+    if (wa < NEAR_W && wb >= NEAR_W) {
+        a = toward(a, b, (NEAR_W - wa) / (wb - wa));
+    } else if (wb < NEAR_W && wa >= NEAR_W) {
+        b = toward(b, a, (NEAR_W - wb) / (wa - wb));
+    }
     var in = first;
     var v = a;
     if (at_second) {
         in = second;
         v = b;
     }
-    // An end behind the eye is moved along the segment to just in front of it: offsets scaled
-    // by a negative `w` would fan the quad across the page once clipped.
-    var ca = a.clip_position;
-    var cb = b.clip_position;
-    if (ca.w < NEAR_W && cb.w >= NEAR_W) {
-        ca = mix(ca, cb, (NEAR_W - ca.w) / (cb.w - ca.w));
-    } else if (cb.w < NEAR_W && ca.w >= NEAR_W) {
-        cb = mix(cb, ca, (NEAR_W - cb.w) / (ca.w - cb.w));
-    }
+    let ca = a.clip_position;
+    let cb = b.clip_position;
     // The screen direction from the first end to the second, valid with an end behind the eye.
     let along = (cb.xy * ca.w - ca.xy * cb.w) * modern.view.zw;
     let s = max(floor(modern.view.z / raster_columns() + 0.5), 1.0);
@@ -2347,10 +2362,7 @@ fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance
     let minor = select(vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0), shallow);
     let end = select(-1.0, 1.0, at_second);
     let offset_px = minor * (side * 0.5 * s) + major * (end * 0.5 * s);
-    var c = ca;
-    if (at_second) {
-        c = cb;
-    }
+    let c = v.clip_position;
     // The depth runs on along the line past its ends, as it is linear in screen space.
     var z = c.z;
     if (ca.w > 0.0 && cb.w > 0.0) {

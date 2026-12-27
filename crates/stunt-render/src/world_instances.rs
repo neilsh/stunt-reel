@@ -89,9 +89,7 @@ struct ArenaMesh {
     base_vertex: i32,
     /// Its triangle indices.
     indices: Range<u32>,
-    /// Its outline indices.
-    edges: Range<u32>,
-    /// Its outline segments in the segment buffer, filled at upload.
+    /// Its outline segments in the segment buffer.
     segments: Range<u32>,
 }
 
@@ -100,8 +98,10 @@ struct ArenaMesh {
 struct ArenaLayout {
     /// The vertices' count; the indices follow them in the buffer.
     vertices: u32,
-    /// The indices' count: each mesh's triangles, then its outlines.
+    /// The triangle indices' count.
     indices: u32,
+    /// The outline segments' count, each two vertices in the segment buffer.
+    segments: u32,
     /// One entry per shared mesh; `None` for a mesh that stays on the stream.
     meshes: Vec<Option<ArenaMesh>>,
 }
@@ -128,16 +128,16 @@ impl ArenaLayout {
                     .filter(|_| eligible.get(at) == Some(&true))
                     .map(|base_vertex| {
                         let start = layout.indices;
-                        let edges = start.saturating_add(arena_index(mesh.indices.len()));
-                        layout.indices = edges.saturating_add(arena_index(outline.len()));
+                        layout.indices = start.saturating_add(arena_index(mesh.indices.len()));
+                        let first = layout.segments;
+                        layout.segments = first.saturating_add(arena_index(outline.len() / 2));
                         layout.vertices = layout
                             .vertices
                             .saturating_add(arena_index(mesh.vertices.len()));
                         ArenaMesh {
                             base_vertex,
-                            indices: start..edges,
-                            edges: edges..layout.indices,
-                            segments: 0..0,
+                            indices: start..layout.indices,
+                            segments: first..layout.segments,
                         }
                     });
             layout.meshes.push(entry);
@@ -148,6 +148,11 @@ impl ArenaLayout {
     /// The bytes the indices start at.
     fn index_offset(&self) -> u64 {
         u64::from(self.vertices).saturating_mul(size_of::<SodVertex>() as u64)
+    }
+
+    /// The bytes its segment buffer takes.
+    fn segment_bytes(&self) -> u64 {
+        u64::from(self.segments).saturating_mul(2 * size_of::<SodVertex>() as u64)
     }
 
     /// The bytes its buffer takes.
@@ -376,27 +381,22 @@ impl Arena {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         source: &WorldSource<'_>,
-        mut layout: ArenaLayout,
+        layout: ArenaLayout,
     ) -> Self {
         let mut ends: Vec<SodVertex> = Vec::new();
         let mut most = 1u32;
-        for ((mesh, entry), outline) in source
-            .unbaked
-            .meshes
-            .iter()
-            .zip(&mut layout.meshes)
-            .zip(&source.unbaked_slices.outlines)
-        {
+        let meshes = source.unbaked.meshes.iter().zip(&layout.meshes);
+        for ((mesh, entry), outline) in meshes.zip(&source.unbaked_slices.outlines) {
             let Some(entry) = entry else {
                 continue;
             };
-            let start = arena_index(ends.len() / 2);
-            ends.extend(
-                outline
-                    .iter()
-                    .filter_map(|&i| mesh.vertices.get(i as usize).copied()),
-            );
-            entry.segments = start..arena_index(ends.len() / 2);
+            let paired = outline.len() / 2 * 2;
+            ends.extend(outline.iter().take(paired).map(|&i| {
+                mesh.vertices
+                    .get(i as usize)
+                    .copied()
+                    .unwrap_or_else(bytemuck::Zeroable::zeroed)
+            }));
             most = most.max(entry.segments.end - entry.segments.start);
         }
         if ends.is_empty() {
@@ -438,7 +438,7 @@ impl Arena {
             index_offset.saturating_add(u64::from(index).saturating_mul(size_of::<u32>() as u64))
         };
         let meshes = source.unbaked.meshes.iter().zip(&layout.meshes);
-        for ((mesh, entry), outline) in meshes.zip(&source.unbaked_slices.outlines) {
+        for (mesh, entry) in meshes {
             let Some(entry) = entry else {
                 continue;
             };
@@ -450,11 +450,6 @@ impl Arena {
                 &buffer,
                 index_at(entry.indices.start),
                 bytemuck::cast_slice(&mesh.indices),
-            );
-            queue.write_buffer(
-                &buffer,
-                index_at(entry.edges.start),
-                bytemuck::cast_slice(outline),
             );
         }
         let no_corner = device.create_buffer(&wgpu::BufferDescriptor {
@@ -533,7 +528,7 @@ impl WorldInstances {
 
     /// Takes the eligible props out of `base` and writes their instances, replacing the last
     /// frame's. `base` is left whole when they pass the device's storage binding limit, or when
-    /// the arena passes its buffer limit, which is reported once and turns instancing off.
+    /// the arena or its segments pass theirs, which is reported once and turns instancing off.
     /// `sun` is each sun map's clip matrix from the instances' space when the frame casts.
     #[expect(
         clippy::print_stderr,
@@ -565,6 +560,16 @@ impl WorldInstances {
                     "[stuntreel] the {} B prop arena passes the device's {max} B buffer limit; \
                      instancing is off",
                     layout.bytes()
+                );
+                self.eligible.fill(false);
+                return;
+            }
+            if layout.segment_bytes() > self.limit {
+                eprintln!(
+                    "[stuntreel] the {} B of prop outline segments pass the device's {} B \
+                     storage limit; instancing is off",
+                    layout.segment_bytes(),
+                    self.limit
                 );
                 self.eligible.fill(false);
                 return;
@@ -645,7 +650,7 @@ impl WorldInstances {
 
     /// Draws the outlines of each group's outlined copies ([`OutlineCut`]), one quad a segment.
     pub(crate) fn draw_edges(&self, rpass: &mut wgpu::RenderPass<'_>) {
-        let Some((arena, _)) = self.bind(rpass) else {
+        let Some(arena) = self.bind(rpass) else {
             return;
         };
         rpass.set_index_buffer(arena.quads.slice(..), wgpu::IndexFormat::Uint32);
@@ -669,7 +674,7 @@ impl WorldInstances {
         let Some(runs) = self.batches.casters.get(map) else {
             return;
         };
-        let Some((arena, _)) = self.bind(rpass) else {
+        let Some(arena) = self.bind(rpass) else {
             return;
         };
         for run in runs {
@@ -681,21 +686,20 @@ impl WorldInstances {
         }
     }
 
-    /// Sets group 3 and the arena's buffers, giving the arena and the instances the buffer
-    /// holds; `None`, setting nothing, when the frame draws no instance.
-    fn bind(&self, rpass: &mut wgpu::RenderPass<'_>) -> Option<(&Arena, u32)> {
+    /// Sets group 3 and the arena's buffers, giving the arena; `None`, setting nothing, when
+    /// the frame draws no instance.
+    fn bind(&self, rpass: &mut wgpu::RenderPass<'_>) -> Option<&Arena> {
         let (false, Some(arena), Some(instances)) = (self.is_empty(), &self.arena, &self.instances)
         else {
             return None;
         };
-        let len = u32::try_from(instances.buffer.size() / STRIDE).unwrap_or(u32::MAX);
         rpass.set_bind_group(3, &instances.bind_group, &[]);
         rpass.set_vertex_buffer(0, arena.buffer.slice(..arena.index_offset));
         rpass.set_index_buffer(
             arena.buffer.slice(arena.index_offset..),
             wgpu::IndexFormat::Uint32,
         );
-        Some((arena, len))
+        Some(arena)
     }
 
     fn draw(
@@ -704,7 +708,7 @@ impl WorldInstances {
         range: impl Fn(&ArenaMesh) -> Range<u32>,
         copies: impl Fn(&PropGroup) -> u32,
     ) {
-        let Some((arena, _)) = self.bind(rpass) else {
+        let Some(arena) = self.bind(rpass) else {
             return;
         };
         for group in &self.batches.groups {
@@ -828,14 +832,16 @@ mod tests {
         let marks = eligibility(&props.meshes);
         assert_eq!(marks, [true, true, false, false, false]);
         let layout = ArenaLayout::new(&props.meshes, &slices.outlines, &marks);
-        assert_eq!((layout.vertices, layout.indices), (6, 18));
+        assert_eq!(
+            (layout.vertices, layout.indices, layout.segments),
+            (6, 6, 6)
+        );
         assert_eq!(
             layout.meshes[1],
             Some(ArenaMesh {
                 base_vertex: 3,
-                indices: 9..12,
-                edges: 12..18,
-                segments: 0..0,
+                indices: 3..6,
+                segments: 3..6,
             })
         );
         assert!(layout.meshes[2..].iter().all(Option::is_none));

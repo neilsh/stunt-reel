@@ -4,7 +4,8 @@ use super::{RenderPipelines, create_pipeline, fragment_state, gouraud_corner_ent
 
 /// The pipelines for the shared props (`crate::world_instances`): the world's
 /// base fill and outline, with their depth and primitive state and fragment entries, over a
-/// vertex buffer of `SodVertex`es alone. Their own pipeline layout, whose `@group(3)` is
+/// vertex buffer of `SodVertex`es alone, which the outline does without: it pulls its segments
+/// from storage. Their own pipeline layout, whose `@group(3)` is
 /// [`Self::layout`].
 #[derive(Debug)]
 pub(crate) struct InstancedPipelines {
@@ -12,7 +13,8 @@ pub(crate) struct InstancedPipelines {
     pub(crate) fill: wgpu::RenderPipeline,
     /// [`RenderPipelines::edge_pipeline`] through `vs_modern_edge_instanced`.
     pub(crate) edge: wgpu::RenderPipeline,
-    /// `@group(3)`: binding 0 `gouraud_corners` (one zeroed corner), 5 the frame's instances.
+    /// `@group(3)`: binding 0 `gouraud_corners` (one zeroed corner), 5 the frame's instances,
+    /// 6 the outline segments.
     pub(crate) layout: wgpu::BindGroupLayout,
 }
 

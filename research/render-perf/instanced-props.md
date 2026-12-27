@@ -119,7 +119,7 @@ No GPU has been timed.
 
 A shared mesh's outline segment draws as one quad covering what `edge_brush`'s stamps of it cover ([#3600](https://github.com/neilsh/stunt-reel/issues/3600), `vs_modern_edge_instanced` in `mode13h.wgsl`).
 Each stamp ran the full outline shader, and a 1280-wide page takes eight stamps a segment.
-An end behind the near plane is pulled up to it, and each end's depth carries on along the segment over the half stamp past it, or the far of two tied props shows through.
+An end behind the near plane is pulled up to it, and each end's depth carries on along the segment over the half stamp past it; without that the far of two tied props showed through in a GPU test.
 
 Headless `stuntreel` on lavapipe in a cloud container, modern look, `--software-only`, 1280x960, main `a2541c8` against the change, median of 3 alternated rounds.
 
@@ -128,9 +128,9 @@ Headless `stuntreel` on lavapipe in a cloud container, modern look, `--software-
 | our open shapes on the kit island | 455 → 315 | 285 → 204 | 121 → 115 |
 | the game's shapes | 380 → 363 | 157 → 162 | 82 → 75 |
 
-The game-shape changes are within the run-to-run spread of about 10%.
+The game-shape changes, and BALLOON's on the open shapes, are within the rounds' spread of up to 15%.
 The segments are a storage buffer of 40 MB on the open-shape world and 5 MB on the game-shape world.
-At most 0.26% of an open-shape still's pixels and 1.5% of a game-shape still's changed by more than 16.
+At most 0.26% of an open-shape still's pixels and 1.5% of a POLICE or LOCATION game-shape still's changed by more than 16.
 No GPU has been timed.
 Outlines of the streamed ground and world still stamp.
 _Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-27-cheaper-outlines-in-software-rendering)._
@@ -139,7 +139,7 @@ _Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-o
 
 ### Cheaper outlines that keep the stamps, or drop them
 
-On lavapipe, dropping a to-be-discarded outline in the vertex shader saved at most 23% and testing the width before lighting at most 14%, both less than the quad did on the open shapes of POLICE and LOCATION; widening dark pixels in a post pass instead of drawing outlines saved up to 60% but changed up to 2.4% of pixels.
+On lavapipe, dropping a to-be-discarded outline in the vertex shader saved at most 23% and testing the width before lighting at most 14%, against the quad's 28% and 24% on the open shapes of POLICE and LOCATION in the same runs, with `cull` and the quad level on LOCATION; widening dark pixels in a post pass instead of drawing outlines saved up to 60% but changed up to 2.4% of pixels.
 _Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-27-cheaper-outlines-in-software-rendering)._
 
 ### Sizing the cut by screen area
