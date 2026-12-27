@@ -1072,13 +1072,13 @@ params = { kind = "house", features = ["fenced"] }
 [[recipe]]
 id = 0x06A5                    # house on a lawn
 recipe = "building"
-seed = 15
+seed = 4
 params = { kind = "house", features = ["lawn"], at = "ne" }
 
 [[recipe]]
 id = 0x06A6                    # far version of 0x06A5
 recipe = "building"
-seed = 15
+seed = 4
 params = { kind = "house", features = ["lawn"], at = "ne" }
 
 [[recipe]]
