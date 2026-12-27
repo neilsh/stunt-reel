@@ -25,6 +25,8 @@ pub enum Drawing {
     FarTownGrid,
     /// A railway bed: ballast, two rails and the sleepers between them only.
     RailBed,
+    /// A far railway bed: ballast and two rails, without sleepers.
+    FarRailBed,
     /// Concrete with two pale bays (#3453).
     ConcreteBays,
     /// A grey square cut by a triangle, with edge and mark lines (#3453).
@@ -140,6 +142,7 @@ fn line(
 pub(super) fn paint(bounds: Box3, drawing: Option<Drawing>, footprint: Option<Footprint>) -> Model {
     match (drawing, footprint) {
         (Some(Drawing::RailBed), _) => rail_bed(bounds),
+        (Some(Drawing::FarRailBed), _) => far_rail_bed(bounds),
         (Some(Drawing::TownGrid), _) => town_grid(bounds),
         (Some(Drawing::FarTownGrid), _) => far_town_grid(bounds),
         (Some(drawing), _) => pieces::paint(bounds, drawing),
@@ -149,9 +152,10 @@ pub(super) fn paint(bounds: Box3, drawing: Option<Drawing>, footprint: Option<Fo
     }
 }
 
-/// The rail bed: ballast over the whole box, with rails at `b` 0.26 and 0.74 and twelve
-/// sleepers, each half a pitch wide, kept between them, all laid as decals.
-fn rail_bed(bounds: Box3) -> Model {
+/// The rail bed: ballast over the whole box, with rails at `b` 0.26 and 0.74 and, when
+/// `sleepers` is set, twelve sleepers, each half a pitch wide, kept between them, all laid as
+/// decals.
+fn rail_bed_model(bounds: Box3, sleepers: bool) -> Model {
     let mut c = Paving::new(bounds);
     rect(&mut c, bounds, 0.0, 0.0, 1.0, 1.0, BALLAST);
     let mut m = c.into_model();
@@ -162,12 +166,24 @@ fn rail_bed(bounds: Box3) -> Model {
     // Rails 0.05 wide in `b`.
     mark(0.0, 0.235, 1.0, 0.285, swatch::CHROME);
     mark(0.0, 0.715, 1.0, 0.765, swatch::CHROME);
-    for k in 0..12u8 {
-        let centre = (f32::from(k) + 0.5) / 12.0;
-        let (a0, a1) = (centre - 1.0 / 48.0, centre + 1.0 / 48.0);
-        mark(a0, 0.285, a1, 0.715, swatch::DARK_WOOD);
+    if sleepers {
+        for k in 0..12u8 {
+            let centre = (f32::from(k) + 0.5) / 12.0;
+            let (a0, a1) = (centre - 1.0 / 48.0, centre + 1.0 / 48.0);
+            mark(a0, 0.285, a1, 0.715, swatch::DARK_WOOD);
+        }
     }
     m
+}
+
+/// The near rail bed: ballast, two rails and twelve sleepers.
+fn rail_bed(bounds: Box3) -> Model {
+    rail_bed_model(bounds, true)
+}
+
+/// The far rail bed: ballast and two rails without sleepers, so long boxes do not stretch them.
+fn far_rail_bed(bounds: Box3) -> Model {
+    rail_bed_model(bounds, false)
 }
 
 /// Horizontal streets as `(b, a from, a to)`.
@@ -681,8 +697,9 @@ mod tests {
     #[test]
     fn each_drawing_stays_within_its_triangle_limit() {
         type Case = (fn(Box3) -> Model, [f32; 3], usize);
-        let cases: [Case; 3] = [
+        let cases: [Case; 4] = [
             (rail_bed, [4.0, 0.0, 1.0], 60),
+            (far_rail_bed, [16.0, 0.0, 1.0], 12),
             (town_grid, [416.0, 0.0, 336.0], 200),
             (pool_steps, [336.0, 0.0, 588.0], 200),
         ];
@@ -694,5 +711,32 @@ mod tests {
                 .len();
             assert!(tris <= limit, "{tris} > {limit}");
         }
+    }
+
+    #[test]
+    fn far_rail_bed_keeps_ballast_and_rails_without_sleepers() {
+        let count_colour = |model: fn(Box3) -> Model, size: [f32; 3], colour: Colour| {
+            let bounds = Box3::from_size(size).unwrap_or_else(|e| panic!("{e}"));
+            let mesh = model(bounds).finish_with(size, FitMode::Exact);
+            mesh.corner_colours
+                .iter()
+                .filter(|tri| tri.iter().all(|c| *c == colour.0))
+                .count()
+        };
+        assert_eq!(count_colour(far_rail_bed, [16.0, 0.0, 1.0], BALLAST), 2);
+        assert_eq!(
+            count_colour(far_rail_bed, [16.0, 0.0, 1.0], swatch::CHROME),
+            4
+        );
+        assert_eq!(
+            count_colour(far_rail_bed, [16.0, 0.0, 1.0], swatch::DARK_WOOD),
+            0
+        );
+        assert_eq!(count_colour(rail_bed, [4.0, 0.0, 1.0], BALLAST), 2);
+        assert_eq!(count_colour(rail_bed, [4.0, 0.0, 1.0], swatch::CHROME), 4);
+        assert_eq!(
+            count_colour(rail_bed, [4.0, 0.0, 1.0], swatch::DARK_WOOD),
+            24
+        );
     }
 }
