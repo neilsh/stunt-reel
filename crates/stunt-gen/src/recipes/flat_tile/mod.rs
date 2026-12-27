@@ -312,8 +312,8 @@ impl Recipe for FlatTile {
             .ground(GroundKind::Water, |c| {
                 c == swatch::WATER.0 || c == swatch::SEA.0
             })
-            // The legacy road grey.
-            .ground(GroundKind::Tarmac, |c| c == LEGACY_ROAD.0)
+            // The airfield ends' runways and taxiways.
+            .ground(GroundKind::Tarmac, |c| c == airfield::ASPHALT.0)
             .ground(GroundKind::Tarmac, |c| c == swatch::ROAD_DASH.0)
             // The plans' and footprints' concrete and paving.
             .ground(GroundKind::Tarmac, |c| {
@@ -549,7 +549,7 @@ fn roundabout_lines(bounds: Box3) -> Model {
     c.into_model()
 }
 
-/// Paints asphalt, with yellow edge lines and grey centre dashes on a short box. The long far
+/// Paints the road, with yellow edge lines and grey centre dashes on a short box. The long far
 /// boxes stay plain, since thin lines turn a distant road bright.
 fn highway_diagonal(bounds: Box3) -> Model {
     let [sx, _, sz] = bounds.size();
@@ -568,7 +568,7 @@ fn highway_diagonal(bounds: Box3) -> Model {
     };
     let mut c = road::Paving::new(bounds);
     if sz > MARKED_UP_TO_M {
-        c.quad(stripe(0.0, width, 0.0, 1.0), swatch::ASPHALT);
+        c.quad(stripe(0.0, width, 0.0, 1.0), swatch::ROAD);
         return c.into_model();
     }
     // The stripes lie side by side, so that no piece lies on another.
@@ -579,12 +579,12 @@ fn highway_diagonal(bounds: Box3) -> Model {
         c.quad(stripe(from, to - from, z0 / sz, z1 / sz), colour);
     };
     for (lane, colour) in [
-        ([0.0, left - line], swatch::ASPHALT),
+        ([0.0, left - line], swatch::ROAD),
         ([left - line, left + line], swatch::YELLOW),
-        ([left + line, middle - line], swatch::ASPHALT),
-        ([middle + line, right - line], swatch::ASPHALT),
+        ([left + line, middle - line], swatch::ROAD),
+        ([middle + line, right - line], swatch::ROAD),
         ([right - line, right + line], swatch::YELLOW),
-        ([right + line, width], swatch::ASPHALT),
+        ([right + line, width], swatch::ROAD),
     ] {
         lay(lane, [0.0, sz], colour);
     }
@@ -593,11 +593,11 @@ fn highway_diagonal(bounds: Box3) -> Model {
     let starts = (0..u8::MAX).map(|k| DASH_M * (0.5 + 2.0 * f32::from(k)));
     let mut bare = 0.0;
     for start in starts.take_while(|start| start + DASH_M <= sz) {
-        lay(centre, [bare, start], swatch::ASPHALT);
+        lay(centre, [bare, start], swatch::ROAD);
         bare = start + DASH_M;
         lay(centre, [start, bare], swatch::ROAD_DASH);
     }
-    lay(centre, [bare, sz], swatch::ASPHALT);
+    lay(centre, [bare, sz], swatch::ROAD);
     c.into_model()
 }
 
@@ -684,10 +684,6 @@ fn farmland(bounds: Box3, m: &mut Model) {
     m.push(c.into_model());
 }
 
-/// The legacy flat tiles' plain grey, which no swatch matches: the road loop and the airfield
-/// ends take it.
-const LEGACY_ROAD: Colour = Colour::rgb(92, 102, 115);
-
 /// Paints the road loop, open at `+x`, over the shares `v` of `bounds`' z side.
 ///
 /// Its roads are a twelfth of that span wide, the pair of lanes leaving at `-x` half that.
@@ -700,7 +696,7 @@ fn road_loop(c: &mut Canvas, bounds: Box3, v: (f32, f32)) {
     let p = |u: f32, w: f32| at(bounds, u, v.0 + (v.1 - v.0) * w);
     for flip in [false, true] {
         let q = |u: f32, w: f32| p(u, if flip { 1.0 - w } else { w });
-        c.paint_rect(q(BEND_U, 0.0), q(1.0, ROAD), LEGACY_ROAD);
+        c.paint_rect(q(BEND_U, 0.0), q(1.0, ROAD), swatch::ROAD);
         c.paint_convex(
             &[
                 q(BEND_U, 0.0),
@@ -708,15 +704,15 @@ fn road_loop(c: &mut Canvas, bounds: Box3, v: (f32, f32)) {
                 q(CROSS.1, BEND),
                 q(CROSS.0, BEND),
             ],
-            LEGACY_ROAD,
+            swatch::ROAD,
         );
         c.paint_rect(
             q(0.0, 0.5 - 0.75 * ROAD),
             q(CROSS.0, 0.5 - 0.25 * ROAD),
-            LEGACY_ROAD,
+            swatch::ROAD,
         );
     }
-    c.paint_rect(p(CROSS.0, BEND), p(CROSS.1, 1.0 - BEND), LEGACY_ROAD);
+    c.paint_rect(p(CROSS.0, BEND), p(CROSS.1, 1.0 - BEND), swatch::ROAD);
 }
 
 /// Paints the ends of the airfields either side of the loop: two runways and their taxiways at
@@ -739,13 +735,13 @@ fn airfield_ends(c: &mut Canvas, bounds: Box3) {
     ];
     let p = |u: f32, v: f32| at(bounds, u / 48.0, v / 48.0);
     for [left, top, right, bottom] in STRIPS {
-        c.paint_rect(p(left, top), p(right, bottom), LEGACY_ROAD);
+        c.paint_rect(p(left, top), p(right, bottom), airfield::ASPHALT);
     }
     // The crossed taxiways between the two runways.
     for (a, b) in [(4.0, 6.0), (6.0, 4.0)] {
         c.paint_convex(
             &[p(9.0, a), p(11.0, a), p(18.0, b), p(16.0, b)],
-            LEGACY_ROAD,
+            airfield::ASPHALT,
         );
     }
 }
@@ -1679,6 +1675,32 @@ mod tests {
             for share in bare {
                 assert!(!covered(&mesh, point(share)), "{kind:?} paves {share:?}");
             }
+        }
+    }
+
+    /// The road loop and the diagonal highway join other roads, so are their grey (#3723).
+    #[test]
+    fn the_road_loop_and_diagonal_highway_are_road_grey_tarmac() {
+        for &(kind, id, size, budget) in ROWS
+            .iter()
+            .filter(|row| matches!(row.0, Kind::RoadLoop | Kind::HighwayDiagonal))
+        {
+            let mesh = mesh(kind, size, u32::from(id), budget);
+            let slots: Vec<GroundKind> = mesh.materials.slots().map(|m| m.ground).collect();
+            let mut greys = 0;
+            for i in 0..mesh.triangles.len() {
+                let colour = mesh.corner_colours[i][0];
+                if colour == swatch::YELLOW.0 || colour == swatch::ROAD_DASH.0 {
+                    continue;
+                }
+                assert_eq!(colour, swatch::ROAD.0, "{id:#06X}");
+                assert_eq!(
+                    slots[usize::from(mesh.material_slot(i))],
+                    GroundKind::Tarmac
+                );
+                greys += 1;
+            }
+            assert!(greys > 0, "{id:#06X} has no road");
         }
     }
 
