@@ -99,15 +99,21 @@ const SLIP_HALF: f32 = 0.020;
 /// The `w` shares where the bridge deck starts and ends, and where its piers stand.
 const DECK: [f32; 2] = [0.43, 0.57];
 const PIERS: [f32; 2] = [0.470, 0.530];
-/// One slip road's stations in the `-x`, `-z` quarter, `(u, w, bank top)`, from the road
-/// down to the box edge beside the gap. The other three mirror it. The last segment runs
-/// square to that edge, so both corners of the road's end and its bank's lie on it.
+/// The slip roads' slab, a height share: thin, so their ends lie on the ground.
+const SLIP_THICK: f32 = 0.006;
+/// The bank's height under a slip road where it leaves the highway and at the box edge.
+const SLIP_TOP: f32 = SURFACE - SEAT - SLIP_THICK;
+const SLIP_END: f32 = 0.003;
+/// One slip road's stations in the `-x`, `-z` quarter, `(u, w, bank top)`, from the highway
+/// down to the box edge, where it runs into the ground road through the gap. The other three
+/// mirror it. The last segment runs square to that edge, so both corners of the road's end
+/// and its bank's lie on it.
 const SLIP: [[f32; 3]; 5] = [
-    [0.50, 0.33, SHOULDER - SEAT],
-    [0.31, 0.405, SHOULDER - SEAT],
-    [0.17, 0.435, 0.24],
-    [0.07, 0.446, 0.09],
-    [0.0, 0.446, 0.02],
+    [0.50, 0.33, SLIP_TOP],
+    [0.31, 0.415, SLIP_TOP],
+    [0.17, 0.452, 0.274],
+    [0.07, 0.47, 0.124],
+    [0.0, 0.47, SLIP_END],
 ];
 
 /// The plan position of box shares `(u, w)`.
@@ -355,12 +361,12 @@ fn slip_paths(frame: &Frame) -> [Vec<Station>; 4] {
 fn slips(frame: &Frame) -> Model {
     let h = frame.height;
     let spec = Bank {
-        half_top: (SLIP_HALF + 0.004) * frame.width,
+        half_top: (SLIP_HALF + 0.001) * frame.width,
         run: (0.01 * frame.width / (SHOULDER * h).max(f32::EPSILON)).min(0.5),
         knee: 0.0,
         knee_run: 0.0,
         flanks: Flanks::Both,
-        lip: 0.02 * h,
+        lip: 0.002 * h,
     };
     let mut model = Model::new();
     for path in slip_paths(frame) {
@@ -385,7 +391,7 @@ fn slips(frame: &Frame) -> Model {
         model.push(mitred_road(
             &road_path,
             SLIP_HALF * frame.width,
-            (SURFACE - SHOULDER) * h,
+            SLIP_THICK * h,
             swatch::ROAD,
         ));
     }
@@ -570,6 +576,30 @@ mod tests {
                     .iter()
                     .any(|p| (p[0] - x * 64.0).abs() < 0.5 && p[2] * z > 0.0 && p[2].abs() < 12.0);
                 assert_eq!(reaches, drawn, "quarter ({x}, {z}) at {budget}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_slip_road_end_runs_into_the_ground_road() {
+        // The island's road through the gap is two 4 m lanes either side of z = 0.
+        const GROUND_HALF: f32 = 4.0;
+        for budget in [900, 590] {
+            let road = corners(&mesh(BOX, budget), swatch::ROAD);
+            for (x, z) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+                let end: Vec<_> = road
+                    .iter()
+                    .filter(|p| (p[0] - x * BOX[0] / 2.0).abs() < 1e-3 && p[2] * z > 0.0)
+                    .collect();
+                assert!(!end.is_empty(), "no slip end ({x}, {z}) at {budget}");
+                assert!(
+                    end.iter().any(|p| p[2] * z < GROUND_HALF - 1.0),
+                    "slip end ({x}, {z}) beside the ground road: {end:?}"
+                );
+                assert!(
+                    end.iter().all(|p| p[1] < 0.25),
+                    "slip end ({x}, {z}) stands over the ground road: {end:?}"
+                );
             }
         }
     }
