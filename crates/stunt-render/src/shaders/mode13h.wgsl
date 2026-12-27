@@ -3564,7 +3564,8 @@ fn modern_sheen(
 // space backdrop (`model.cel_blend.z`), and `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
 // the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet nor
-// ramp take none.
+// ramp take none. An actor's face in `EXHAUST_INDEX` drops all of the light above for its palette
+// colour.
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
