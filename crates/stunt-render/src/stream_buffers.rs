@@ -108,6 +108,39 @@ pub(crate) fn grown_capacity(current: u64, needed: u64, limit: u64) -> Option<u6
 /// (research/render-perf/lavapipe-render-time.md section 3).
 const WRITE_CHUNK: usize = 4096;
 
+/// Whether `a` and `b` hold the same bytes, comparing 16-byte words instead of `slice::eq`.
+///
+/// On `wasm32-unknown-unknown`, `slice::eq` (on `&[u8]` and on `&[u64]` alike) lowers to
+/// `compiler_builtins::memcmp`, which reads one byte per iteration (`i32.load8_u`); reading
+/// 16-byte chunks with `u128::from_le_bytes` lowers to paired `i64.load` instructions with one
+/// branch per 16 bytes.
+#[cfg(any(target_arch = "wasm32", test))]
+fn chunks_eq_words(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let (a_words, a_rest) = a.as_chunks::<16>();
+    let (b_words, b_rest) = b.as_chunks::<16>();
+    for (x, y) in a_words.iter().zip(b_words) {
+        if u128::from_le_bytes(*x) != u128::from_le_bytes(*y) {
+            return false;
+        }
+    }
+    a_rest.is_empty() || a_rest == b_rest
+}
+
+/// Whether two stream chunks hold the same bytes.
+#[cfg(target_arch = "wasm32")]
+fn chunks_eq(a: &[u8], b: &[u8]) -> bool {
+    chunks_eq_words(a, b)
+}
+
+/// Whether two stream chunks hold the same bytes (native builds use libc's vectorized `memcmp`).
+#[cfg(not(target_arch = "wasm32"))]
+fn chunks_eq(a: &[u8], b: &[u8]) -> bool {
+    a == b
+}
+
 /// The byte ranges of `new` that differ from `old`, in [`WRITE_CHUNK`] steps from the start with
 /// adjacent ones merged; `new` past `old`'s end differs.
 fn dirty_runs(new: &[u8], old: &[u8]) -> Vec<Range<usize>> {
@@ -119,7 +152,10 @@ fn dirty_runs(new: &[u8], old: &[u8]) -> Vec<Range<usize>> {
         let Some(end) = start.checked_add(piece.len()) else {
             break;
         };
-        if old.get(start..end) == Some(piece) {
+        if old
+            .get(start..end)
+            .is_some_and(|prev| chunks_eq(prev, piece))
+        {
             continue;
         }
         match runs.last_mut() {
@@ -587,6 +623,107 @@ mod tests {
             "a shorter prefix is held"
         );
         assert_eq!(runs(&old, &[]), [(0, 5 * c)], "nothing held");
+    }
+
+    /// Reference byte-wise `dirty_runs` to compare against the word-wise implementation.
+    fn bytewise_runs(new: &[u8], old: &[u8]) -> Vec<(usize, usize)> {
+        let mut out: Vec<(usize, usize)> = Vec::new();
+        for (i, piece) in new.chunks(WRITE_CHUNK).enumerate() {
+            let start = i * WRITE_CHUNK;
+            let end = start + piece.len();
+            if old.get(start..end) == Some(piece) {
+                continue;
+            }
+            match out.last_mut() {
+                Some((_, run_end)) if *run_end == start => *run_end = end,
+                _ => out.push((start, end)),
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn chunks_eq_words_matches_slice_eq_across_lengths_alignments_and_diff_positions() {
+        assert!(chunks_eq_words(&[], &[]));
+        assert!(!chunks_eq_words(&[], &[0]));
+        assert!(!chunks_eq_words(&[0u8; 16], &[0u8; 17]));
+        assert!(!chunks_eq_words(
+            &[0u8; WRITE_CHUNK],
+            &[0u8; WRITE_CHUNK - 1]
+        ));
+
+        for len in 0..=65 {
+            let a: Vec<u8> = (0..len).map(|i| (i * 13 + 7) as u8).collect();
+            let b = a.clone();
+            assert!(chunks_eq_words(&a, &b), "equal len={len}");
+            for flip in 0..len {
+                let mut diff = a.clone();
+                diff[flip] ^= 0x01;
+                assert!(!chunks_eq_words(&a, &diff), "diff len={len} at {flip}");
+            }
+        }
+
+        let base: Vec<u8> = (0..WRITE_CHUNK + 32)
+            .map(|i| ((i * 31 + 11) & 0xff) as u8)
+            .collect();
+        for offset in [1usize, 3, 7] {
+            let a = &base[offset..offset + WRITE_CHUNK];
+            let mut b_buf = base.clone();
+            assert!(chunks_eq_words(a, &b_buf[offset..offset + WRITE_CHUNK]));
+            for pos in [0usize, 7, 8, 15, 16, 2047, WRITE_CHUNK - 1] {
+                b_buf[offset + pos] ^= 0x80;
+                assert!(
+                    !chunks_eq_words(a, &b_buf[offset..offset + WRITE_CHUNK]),
+                    "unaligned offset={offset} pos={pos}"
+                );
+                b_buf[offset + pos] ^= 0x80;
+            }
+        }
+    }
+
+    #[test]
+    fn dirty_runs_matches_bytewise_on_unaligned_and_partial_chunks() {
+        let mut old_buf = vec![0x5au8; 3 * WRITE_CHUNK + 32];
+        for (i, b) in old_buf.iter_mut().enumerate() {
+            *b = ((i * 17 + 3) & 0xff) as u8;
+        }
+        let new_buf = old_buf.clone();
+
+        for new_len in [
+            0usize,
+            1,
+            15,
+            16,
+            17,
+            WRITE_CHUNK,
+            WRITE_CHUNK + 1,
+            WRITE_CHUNK + 17,
+        ] {
+            let new = &new_buf[1..1 + new_len];
+            let old = &old_buf[3..3 + new_len];
+            assert_eq!(runs(new, old), bytewise_runs(new, old), "len={new_len}");
+            if new_len > 0 {
+                let mut changed = new.to_vec();
+                let tail = new_len - 1;
+                changed[tail] ^= 1;
+                assert_eq!(
+                    runs(&changed, old),
+                    bytewise_runs(&changed, old),
+                    "tail diff len={new_len}"
+                );
+            }
+        }
+
+        let mut multi = old_buf[..2 * WRITE_CHUNK + 17].to_vec();
+        let old = &old_buf[..2 * WRITE_CHUNK + 17];
+        multi[15] ^= 0x01;
+        multi[WRITE_CHUNK + 16] ^= 0x02;
+        multi[2 * WRITE_CHUNK + 16] ^= 0x04;
+        assert_eq!(runs(&multi, old), bytewise_runs(&multi, old));
+        assert_eq!(
+            runs(&multi[1..], &old[3..]),
+            bytewise_runs(&multi[1..], &old[3..])
+        );
     }
 
     #[test]

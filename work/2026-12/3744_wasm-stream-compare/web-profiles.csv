@@ -1,0 +1,4 @@
+variant,span,run,frames,frame_callback_ms,stream_write_ms,dirty_runs_ms,write_buffer_ms,bytes_written_mb
+base-noinline,police 10:30:1,1,60,29.939,8.443,6.366,1.121,2.790
+cand-a-noinline,police 10:30:1,1,60,25.363,3.991,1.955,1.145,2.790
+cand-a-noinline,police 10:30:1,2,60,25.545,3.965,1.948,1.063,2.790
