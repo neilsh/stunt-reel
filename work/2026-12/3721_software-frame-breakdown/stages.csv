@@ -1,0 +1,108 @@
+run,film,frames,wall_ms_per_frame,stage,cpu_ms_per_frame
+traced-1,police,20,518.5,ffmpeg (not the renderer),8.2
+traced-1,police,20,518.5,"geometry thread: draw module (vertex fetch, assembly, emit)",71.6
+traced-1,police,20,518.5,"geometry thread: libc, kernel",39.0
+traced-1,police,20,518.5,geometry thread: line setup and binning,178.6
+traced-1,police,20,518.5,"geometry thread: other driver work (state, commands)",15.7
+traced-1,police,20,518.5,geometry thread: triangle setup and binning,51.2
+traced-1,police,20,518.5,geometry thread: vertex + setup shaders (JIT),98.7
+traced-1,police,20,518.5,main: our app + wgpu (CPU frame preparation),51.2
+traced-1,police,20,518.5,raster threads: pixel shaders (incl. texture sampling),591.8
+traced-1,police,20,518.5,"raster threads: rasterizing (coverage, fills)",157.1
+traced-1,police,20,518.5,raster threads: sync and kernel,14.2
+traced-1,location,24,306.7,ffmpeg (not the renderer),9.5
+traced-1,location,24,306.7,"geometry thread: draw module (vertex fetch, assembly, emit)",24.4
+traced-1,location,24,306.7,"geometry thread: libc, kernel",24.7
+traced-1,location,24,306.7,geometry thread: line setup and binning,70.9
+traced-1,location,24,306.7,"geometry thread: other driver work (state, commands)",10.1
+traced-1,location,24,306.7,geometry thread: triangle setup and binning,22.9
+traced-1,location,24,306.7,geometry thread: vertex + setup shaders (JIT),38.4
+traced-1,location,24,306.7,main: our app + wgpu (CPU frame preparation),30.5
+traced-1,location,24,306.7,raster threads: pixel shaders (incl. texture sampling),625.6
+traced-1,location,24,306.7,"raster threads: rasterizing (coverage, fills)",114.3
+traced-1,location,24,306.7,raster threads: sync and kernel,7.6
+traced-1,balloon,24,137.5,ffmpeg (not the renderer),9.1
+traced-1,balloon,24,137.5,"geometry thread: draw module (vertex fetch, assembly, emit)",7.0
+traced-1,balloon,24,137.5,"geometry thread: libc, kernel",19.8
+traced-1,balloon,24,137.5,geometry thread: line setup and binning,21.2
+traced-1,balloon,24,137.5,"geometry thread: other driver work (state, commands)",8.2
+traced-1,balloon,24,137.5,geometry thread: triangle setup and binning,6.2
+traced-1,balloon,24,137.5,geometry thread: vertex + setup shaders (JIT),14.3
+traced-1,balloon,24,137.5,main: our app + wgpu (CPU frame preparation),32.2
+traced-1,balloon,24,137.5,raster threads: pixel shaders (incl. texture sampling),221.0
+traced-1,balloon,24,137.5,"raster threads: rasterizing (coverage, fills)",31.9
+traced-1,balloon,24,137.5,raster threads: sync and kernel,8.2
+traced-1,m13-location,300,18.6,ffmpeg (not the renderer),0.0
+traced-1,m13-location,300,18.6,"geometry thread: draw module (vertex fetch, assembly, emit)",1.0
+traced-1,m13-location,300,18.6,"geometry thread: libc, kernel",7.1
+traced-1,m13-location,300,18.6,geometry thread: line setup and binning,1.7
+traced-1,m13-location,300,18.6,"geometry thread: other driver work (state, commands)",0.8
+traced-1,m13-location,300,18.6,geometry thread: triangle setup and binning,1.1
+traced-1,m13-location,300,18.6,geometry thread: vertex + setup shaders (JIT),2.7
+traced-1,m13-location,300,18.6,main: our app + wgpu (CPU frame preparation),5.2
+traced-1,m13-location,300,18.6,raster threads: pixel shaders (incl. texture sampling),8.5
+traced-1,m13-location,300,18.6,"raster threads: rasterizing (coverage, fills)",3.1
+traced-1,m13-location,300,18.6,raster threads: sync and kernel,0.4
+traced-2,police,20,461.0,ffmpeg (not the renderer),8.7
+traced-2,police,20,461.0,"geometry thread: draw module (vertex fetch, assembly, emit)",61.3
+traced-2,police,20,461.0,"geometry thread: libc, kernel",40.2
+traced-2,police,20,461.0,geometry thread: line setup and binning,152.9
+traced-2,police,20,461.0,"geometry thread: other driver work (state, commands)",15.3
+traced-2,police,20,461.0,geometry thread: triangle setup and binning,46.0
+traced-2,police,20,461.0,geometry thread: vertex + setup shaders (JIT),85.5
+traced-2,police,20,461.0,main: our app + wgpu (CPU frame preparation),47.8
+traced-2,police,20,461.0,raster threads: pixel shaders (incl. texture sampling),576.5
+traced-2,police,20,461.0,"raster threads: rasterizing (coverage, fills)",152.8
+traced-2,police,20,461.0,raster threads: sync and kernel,13.4
+traced-2,location,24,280.0,ffmpeg (not the renderer),8.5
+traced-2,location,24,280.0,"geometry thread: draw module (vertex fetch, assembly, emit)",24.9
+traced-2,location,24,280.0,"geometry thread: libc, kernel",20.8
+traced-2,location,24,280.0,geometry thread: line setup and binning,62.5
+traced-2,location,24,280.0,"geometry thread: other driver work (state, commands)",8.5
+traced-2,location,24,280.0,geometry thread: triangle setup and binning,21.9
+traced-2,location,24,280.0,geometry thread: vertex + setup shaders (JIT),37.7
+traced-2,location,24,280.0,main: our app + wgpu (CPU frame preparation),25.5
+traced-2,location,24,280.0,raster threads: pixel shaders (incl. texture sampling),570.9
+traced-2,location,24,280.0,"raster threads: rasterizing (coverage, fills)",100.6
+traced-2,location,24,280.0,raster threads: sync and kernel,6.5
+traced-2,balloon,24,152.1,ffmpeg (not the renderer),9.2
+traced-2,balloon,24,152.1,"geometry thread: draw module (vertex fetch, assembly, emit)",8.9
+traced-2,balloon,24,152.1,"geometry thread: libc, kernel",18.3
+traced-2,balloon,24,152.1,geometry thread: line setup and binning,26.9
+traced-2,balloon,24,152.1,"geometry thread: other driver work (state, commands)",9.2
+traced-2,balloon,24,152.1,geometry thread: triangle setup and binning,8.3
+traced-2,balloon,24,152.1,geometry thread: vertex + setup shaders (JIT),20.5
+traced-2,balloon,24,152.1,main: our app + wgpu (CPU frame preparation),30.2
+traced-2,balloon,24,152.1,raster threads: pixel shaders (incl. texture sampling),220.4
+traced-2,balloon,24,152.1,"raster threads: rasterizing (coverage, fills)",31.3
+traced-2,balloon,24,152.1,raster threads: sync and kernel,6.6
+no-outlines,police,20,199.0,ffmpeg (not the renderer),10.5
+no-outlines,police,20,199.0,"geometry thread: draw module (vertex fetch, assembly, emit)",18.4
+no-outlines,police,20,199.0,"geometry thread: libc, kernel",19.9
+no-outlines,police,20,199.0,"geometry thread: other driver work (state, commands)",9.8
+no-outlines,police,20,199.0,geometry thread: triangle setup and binning,15.8
+no-outlines,police,20,199.0,geometry thread: vertex + setup shaders (JIT),37.3
+no-outlines,police,20,199.0,main: our app + wgpu (CPU frame preparation),50.0
+no-outlines,police,20,199.0,raster threads: pixel shaders (incl. texture sampling),365.0
+no-outlines,police,20,199.0,"raster threads: rasterizing (coverage, fills)",37.7
+no-outlines,police,20,199.0,raster threads: sync and kernel,8.5
+no-outlines,location,24,147.9,ffmpeg (not the renderer),9.2
+no-outlines,location,24,147.9,"geometry thread: draw module (vertex fetch, assembly, emit)",8.5
+no-outlines,location,24,147.9,"geometry thread: libc, kernel",12.3
+no-outlines,location,24,147.9,"geometry thread: other driver work (state, commands)",5.3
+no-outlines,location,24,147.9,geometry thread: triangle setup and binning,8.9
+no-outlines,location,24,147.9,geometry thread: vertex + setup shaders (JIT),18.1
+no-outlines,location,24,147.9,main: our app + wgpu (CPU frame preparation),24.6
+no-outlines,location,24,147.9,raster threads: pixel shaders (incl. texture sampling),352.2
+no-outlines,location,24,147.9,"raster threads: rasterizing (coverage, fills)",20.9
+no-outlines,location,24,147.9,raster threads: sync and kernel,5.1
+no-outlines,balloon,24,92.1,ffmpeg (not the renderer),8.4
+no-outlines,balloon,24,92.1,"geometry thread: draw module (vertex fetch, assembly, emit)",3.0
+no-outlines,balloon,24,92.1,"geometry thread: libc, kernel",11.7
+no-outlines,balloon,24,92.1,"geometry thread: other driver work (state, commands)",5.8
+no-outlines,balloon,24,92.1,geometry thread: triangle setup and binning,2.3
+no-outlines,balloon,24,92.1,geometry thread: vertex + setup shaders (JIT),7.7
+no-outlines,balloon,24,92.1,main: our app + wgpu (CPU frame preparation),28.8
+no-outlines,balloon,24,92.1,raster threads: pixel shaders (incl. texture sampling),179.5
+no-outlines,balloon,24,92.1,"raster threads: rasterizing (coverage, fills)",16.5
+no-outlines,balloon,24,92.1,raster threads: sync and kernel,6.3
