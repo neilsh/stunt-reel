@@ -27,6 +27,7 @@ mod modern_cel;
 mod modern_colour;
 mod modern_disc;
 mod modern_dust;
+mod modern_exhaust;
 mod modern_facets;
 mod modern_grade;
 mod modern_ground;
