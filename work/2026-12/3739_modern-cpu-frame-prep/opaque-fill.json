@@ -1,0 +1,6 @@
+[
+ [
+  "fn fs_modern_terrain(in: TerrainVertexOutput) -> TerrainOutput {\n    let m = modern_terrain_input(in);\n    var out: TerrainOutput;\n    out.color = modern_colour(m, modern_shade(m));\n    out.depth = terrain_depth(in);\n    if (modern_outside_sphere(in.disc, in.palette_index)) {\n        discard;\n    }\n    return out;\n}\n",
+  "fn fs_modern_terrain(in: TerrainVertexOutput) -> @location(0) vec4<f32> {\n    let m = modern_terrain_input(in);\n    return modern_colour(m, modern_shade(m));\n}\n"
+ ]
+]

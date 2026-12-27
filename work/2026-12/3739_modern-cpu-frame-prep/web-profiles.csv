@@ -1,0 +1,211 @@
+span,profile,frames,function,ms_a_frame
+police 10:30:1,police1,60,frame_callback,26.468
+police 10:30:1,police1,60,walk,7.292
+police 10:30:1,police1,60,stream_write,7.685
+police 10:30:1,police1,60,dirty_runs,0.000
+police 10:30:1,police1,60,restage,4.572
+police 10:30:1,police1,60,partition,1.242
+police 10:30:1,police1,60,scene_frame,1.571
+police 10:30:1,police1,60,ground_ranks,1.435
+police 10:30:1,police1,60,writeBuffer,1.003
+police 10:30:1,police1,60,record_draws,1.130
+police 10:30:1,police1,60,decode,0.006
+police 10:30:1,police1,60,rewrite_vertices,0.814
+police 10:30:1,police1,60,finish,0.000
+police 10:30:1,police1,60,submit,0.121
+police 10:30:1,police2,60,frame_callback,26.313
+police 10:30:1,police2,60,walk,7.201
+police 10:30:1,police2,60,stream_write,7.745
+police 10:30:1,police2,60,dirty_runs,0.000
+police 10:30:1,police2,60,restage,4.482
+police 10:30:1,police2,60,partition,1.229
+police 10:30:1,police2,60,scene_frame,1.595
+police 10:30:1,police2,60,ground_ranks,1.416
+police 10:30:1,police2,60,writeBuffer,1.029
+police 10:30:1,police2,60,record_draws,1.135
+police 10:30:1,police2,60,decode,0.013
+police 10:30:1,police2,60,rewrite_vertices,0.829
+police 10:30:1,police2,60,finish,0.000
+police 10:30:1,police2,60,submit,0.059
+police 10:30:1,police3,60,frame_callback,26.320
+police 10:30:1,police3,60,walk,7.015
+police 10:30:1,police3,60,stream_write,7.753
+police 10:30:1,police3,60,dirty_runs,0.000
+police 10:30:1,police3,60,restage,4.563
+police 10:30:1,police3,60,partition,1.277
+police 10:30:1,police3,60,scene_frame,1.576
+police 10:30:1,police3,60,ground_ranks,1.419
+police 10:30:1,police3,60,writeBuffer,1.030
+police 10:30:1,police3,60,record_draws,1.180
+police 10:30:1,police3,60,decode,0.000
+police 10:30:1,police3,60,rewrite_vertices,0.857
+police 10:30:1,police3,60,finish,0.016
+police 10:30:1,police3,60,submit,0.028
+loc 1300:1308:1,loc1,16,frame_callback,32.343
+loc 1300:1308:1,loc1,16,walk,11.144
+loc 1300:1308:1,loc1,16,stream_write,6.504
+loc 1300:1308:1,loc1,16,dirty_runs,0.000
+loc 1300:1308:1,loc1,16,restage,5.306
+loc 1300:1308:1,loc1,16,partition,1.741
+loc 1300:1308:1,loc1,16,scene_frame,2.639
+loc 1300:1308:1,loc1,16,ground_ranks,2.516
+loc 1300:1308:1,loc1,16,writeBuffer,2.072
+loc 1300:1308:1,loc1,16,record_draws,1.440
+loc 1300:1308:1,loc1,16,decode,0.000
+loc 1300:1308:1,loc1,16,rewrite_vertices,0.589
+loc 1300:1308:1,loc1,16,finish,0.000
+loc 1300:1308:1,loc1,16,submit,0.096
+loc 1300:1308:1,loc2,16,frame_callback,32.729
+loc 1300:1308:1,loc2,16,walk,11.831
+loc 1300:1308:1,loc2,16,stream_write,6.538
+loc 1300:1308:1,loc2,16,dirty_runs,0.000
+loc 1300:1308:1,loc2,16,restage,5.122
+loc 1300:1308:1,loc2,16,partition,1.678
+loc 1300:1308:1,loc2,16,scene_frame,2.516
+loc 1300:1308:1,loc2,16,ground_ranks,2.329
+loc 1300:1308:1,loc2,16,writeBuffer,2.189
+loc 1300:1308:1,loc2,16,record_draws,1.306
+loc 1300:1308:1,loc2,16,decode,0.000
+loc 1300:1308:1,loc2,16,rewrite_vertices,0.554
+loc 1300:1308:1,loc2,16,finish,0.000
+loc 1300:1308:1,loc2,16,submit,0.059
+loc 1300:1308:1,loc3,16,frame_callback,31.338
+loc 1300:1308:1,loc3,16,walk,11.167
+loc 1300:1308:1,loc3,16,stream_write,6.122
+loc 1300:1308:1,loc3,16,dirty_runs,0.000
+loc 1300:1308:1,loc3,16,restage,4.881
+loc 1300:1308:1,loc3,16,partition,1.694
+loc 1300:1308:1,loc3,16,scene_frame,2.573
+loc 1300:1308:1,loc3,16,ground_ranks,2.418
+loc 1300:1308:1,loc3,16,writeBuffer,2.132
+loc 1300:1308:1,loc3,16,record_draws,1.552
+loc 1300:1308:1,loc3,16,decode,0.017
+loc 1300:1308:1,loc3,16,rewrite_vertices,0.542
+loc 1300:1308:1,loc3,16,finish,0.000
+loc 1300:1308:1,loc3,16,submit,0.043
+sz 400:408:1,sz1,16,frame_callback,27.753
+sz 400:408:1,sz1,16,walk,4.677
+sz 400:408:1,sz1,16,stream_write,5.235
+sz 400:408:1,sz1,16,dirty_runs,0.000
+sz 400:408:1,sz1,16,restage,3.077
+sz 400:408:1,sz1,16,partition,0.748
+sz 400:408:1,sz1,16,scene_frame,2.373
+sz 400:408:1,sz1,16,ground_ranks,2.156
+sz 400:408:1,sz1,16,writeBuffer,2.268
+sz 400:408:1,sz1,16,record_draws,1.077
+sz 400:408:1,sz1,16,decode,5.688
+sz 400:408:1,sz1,16,rewrite_vertices,2.147
+sz 400:408:1,sz1,16,finish,0.000
+sz 400:408:1,sz1,16,submit,0.022
+sz 400:408:1,sz2,16,frame_callback,26.201
+sz 400:408:1,sz2,16,walk,4.308
+sz 400:408:1,sz2,16,stream_write,4.869
+sz 400:408:1,sz2,16,dirty_runs,0.000
+sz 400:408:1,sz2,16,restage,2.904
+sz 400:408:1,sz2,16,partition,0.653
+sz 400:408:1,sz2,16,scene_frame,2.496
+sz 400:408:1,sz2,16,ground_ranks,2.114
+sz 400:408:1,sz2,16,writeBuffer,1.998
+sz 400:408:1,sz2,16,record_draws,1.014
+sz 400:408:1,sz2,16,decode,5.209
+sz 400:408:1,sz2,16,rewrite_vertices,1.934
+sz 400:408:1,sz2,16,finish,0.000
+sz 400:408:1,sz2,16,submit,0.036
+sz 400:408:1,sz3,16,frame_callback,26.711
+sz 400:408:1,sz3,16,walk,5.004
+sz 400:408:1,sz3,16,stream_write,4.903
+sz 400:408:1,sz3,16,dirty_runs,0.000
+sz 400:408:1,sz3,16,restage,3.050
+sz 400:408:1,sz3,16,partition,0.669
+sz 400:408:1,sz3,16,scene_frame,2.067
+sz 400:408:1,sz3,16,ground_ranks,1.792
+sz 400:408:1,sz3,16,writeBuffer,2.175
+sz 400:408:1,sz3,16,record_draws,0.951
+sz 400:408:1,sz3,16,decode,5.538
+sz 400:408:1,sz3,16,rewrite_vertices,2.090
+sz 400:408:1,sz3,16,finish,0.000
+sz 400:408:1,sz3,16,submit,0.034
+loc 1300:1320:1,loc_long,60,frame_callback,30.772
+loc 1300:1320:1,loc_long,60,walk,11.040
+loc 1300:1320:1,loc_long,60,stream_write,6.260
+loc 1300:1320:1,loc_long,60,dirty_runs,0.000
+loc 1300:1320:1,loc_long,60,restage,4.809
+loc 1300:1320:1,loc_long,60,partition,1.692
+loc 1300:1320:1,loc_long,60,scene_frame,2.185
+loc 1300:1320:1,loc_long,60,ground_ranks,2.070
+loc 1300:1320:1,loc_long,60,writeBuffer,1.806
+loc 1300:1320:1,loc_long,60,record_draws,1.203
+loc 1300:1320:1,loc_long,60,decode,0.004
+loc 1300:1320:1,loc_long,60,rewrite_vertices,0.515
+loc 1300:1320:1,loc_long,60,finish,0.000
+loc 1300:1320:1,loc_long,60,submit,0.059
+police 10:30:1 noinline,noinline,60,frame_callback,27.081
+police 10:30:1 noinline,noinline,60,walk,7.276
+police 10:30:1 noinline,noinline,60,stream_write,8.031
+police 10:30:1 noinline,noinline,60,dirty_runs,6.164
+police 10:30:1 noinline,noinline,60,restage,4.770
+police 10:30:1 noinline,noinline,60,partition,1.238
+police 10:30:1 noinline,noinline,60,scene_frame,1.744
+police 10:30:1 noinline,noinline,60,ground_ranks,1.571
+police 10:30:1 noinline,noinline,60,writeBuffer,0.939
+police 10:30:1 noinline,noinline,60,record_draws,1.176
+police 10:30:1 noinline,noinline,60,decode,0.005
+police 10:30:1 noinline,noinline,60,rewrite_vertices,0.749
+police 10:30:1 noinline,noinline,60,finish,0.010
+police 10:30:1 noinline,noinline,60,submit,0.043
+loc 1300:1308:1 noinline,loc_noinline,16,frame_callback,30.346
+loc 1300:1308:1 noinline,loc_noinline,16,walk,10.868
+loc 1300:1308:1 noinline,loc_noinline,16,stream_write,6.021
+loc 1300:1308:1 noinline,loc_noinline,16,dirty_runs,3.752
+loc 1300:1308:1 noinline,loc_noinline,16,restage,4.889
+loc 1300:1308:1 noinline,loc_noinline,16,partition,1.767
+loc 1300:1308:1 noinline,loc_noinline,16,scene_frame,2.433
+loc 1300:1308:1 noinline,loc_noinline,16,ground_ranks,2.256
+loc 1300:1308:1 noinline,loc_noinline,16,writeBuffer,1.831
+loc 1300:1308:1 noinline,loc_noinline,16,record_draws,1.159
+loc 1300:1308:1 noinline,loc_noinline,16,decode,0.000
+loc 1300:1308:1 noinline,loc_noinline,16,rewrite_vertices,0.549
+loc 1300:1308:1 noinline,loc_noinline,16,finish,0.025
+loc 1300:1308:1 noinline,loc_noinline,16,submit,0.053
+sz 400:408:1 noinline,sz_noinline,16,frame_callback,25.691
+sz 400:408:1 noinline,sz_noinline,16,walk,4.257
+sz 400:408:1 noinline,sz_noinline,16,stream_write,4.912
+sz 400:408:1 noinline,sz_noinline,16,dirty_runs,3.442
+sz 400:408:1 noinline,sz_noinline,16,restage,2.909
+sz 400:408:1 noinline,sz_noinline,16,partition,0.699
+sz 400:408:1 noinline,sz_noinline,16,scene_frame,2.149
+sz 400:408:1 noinline,sz_noinline,16,ground_ranks,1.895
+sz 400:408:1 noinline,sz_noinline,16,writeBuffer,2.083
+sz 400:408:1 noinline,sz_noinline,16,record_draws,0.940
+sz 400:408:1 noinline,sz_noinline,16,decode,5.290
+sz 400:408:1 noinline,sz_noinline,16,rewrite_vertices,2.068
+sz 400:408:1 noinline,sz_noinline,16,finish,0.000
+sz 400:408:1 noinline,sz_noinline,16,submit,0.076
+sz 5500:5508:1 noinline,sz5500,16,frame_callback,38.264
+sz 5500:5508:1 noinline,sz5500,16,walk,13.124
+sz 5500:5508:1 noinline,sz5500,16,stream_write,11.609
+sz 5500:5508:1 noinline,sz5500,16,dirty_runs,9.262
+sz 5500:5508:1 noinline,sz5500,16,restage,6.266
+sz 5500:5508:1 noinline,sz5500,16,partition,2.007
+sz 5500:5508:1 noinline,sz5500,16,scene_frame,1.909
+sz 5500:5508:1 noinline,sz5500,16,ground_ranks,1.726
+sz 5500:5508:1 noinline,sz5500,16,writeBuffer,0.453
+sz 5500:5508:1 noinline,sz5500,16,record_draws,1.723
+sz 5500:5508:1 noinline,sz5500,16,decode,0.000
+sz 5500:5508:1 noinline,sz5500,16,rewrite_vertices,0.000
+sz 5500:5508:1 noinline,sz5500,16,finish,0.000
+sz 5500:5508:1 noinline,sz5500,16,submit,0.036
+sz 6180:6188:1 noinline,sz6180,16,frame_callback,12.683
+sz 6180:6188:1 noinline,sz6180,16,walk,4.912
+sz 6180:6188:1 noinline,sz6180,16,stream_write,1.486
+sz 6180:6188:1 noinline,sz6180,16,dirty_runs,0.091
+sz 6180:6188:1 noinline,sz6180,16,restage,1.566
+sz 6180:6188:1 noinline,sz6180,16,partition,0.709
+sz 6180:6188:1 noinline,sz6180,16,scene_frame,2.168
+sz 6180:6188:1 noinline,sz6180,16,ground_ranks,1.871
+sz 6180:6188:1 noinline,sz6180,16,writeBuffer,0.921
+sz 6180:6188:1 noinline,sz6180,16,record_draws,0.681
+sz 6180:6188:1 noinline,sz6180,16,decode,0.000
+sz 6180:6188:1 noinline,sz6180,16,rewrite_vertices,0.000
+sz 6180:6188:1 noinline,sz6180,16,finish,0.000
+sz 6180:6188:1 noinline,sz6180,16,submit,0.059
