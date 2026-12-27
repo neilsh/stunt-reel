@@ -176,7 +176,8 @@ impl OffscreenTarget {
         view_pixels(self.frame, self.viewport_rows).map(|v| v as f32)
     }
 
-    /// Clears both targets, runs the draw inside the pass (into the post chain's scene texture
+    /// On `encoder`, which may already hold the frame's sun map and occlusion passes: clears both
+    /// targets, runs the draw inside the pass (into the post chain's scene texture
     /// when there is one, which then writes the colour target), then `after` on the same encoder
     /// (for passes over the main pass's colour and depth, before the post chain reads it),
     /// copies the page into a readback buffer and submits it, then retires the oldest page once
@@ -190,6 +191,7 @@ impl OffscreenTarget {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        mut encoder: wgpu::CommandEncoder,
         clear_color: wgpu::Color,
         clear_palette_index: u8,
         draw: impl FnOnce(&mut wgpu::RenderPass<'_>),
@@ -198,10 +200,6 @@ impl OffscreenTarget {
     ) -> Result<(), RenderError> {
         let readback = self.next_readback;
         self.next_readback = readback.saturating_add(1) % FRAMES_IN_FLIGHT;
-
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("stunt_renderer_encoder"),
-        });
 
         let chain = self.post.as_ref();
         let scene_view = chain.map_or(&self.color_view, |(_, targets)| &targets.scene_view);
