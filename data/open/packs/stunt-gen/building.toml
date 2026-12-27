@@ -1148,15 +1148,16 @@ seed = 1714
 params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
-id = 0x06B4                    # house on a lawn
+id = 0x06B4                    # red gabled barn with grey roof and driveway on a lawn (#3709)
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+seed = 30123
+params = { kind = "barn", front = "e", features = ["lawn"] }
 
 [[recipe]]
-id = 0x06B5                    # far version of 0x06B4
+id = 0x06B5                    # far version of 0x06B4 (#3709)
 recipe = "building"
-seed = 1716
-params = { kind = "house", features = ["lawn"] }
+seed = 30123
+params = { kind = "barn", front = "e", features = ["lawn"] }
 
 [[recipe]]
 id = 0x06B9                    # court office round a court (#3059)
