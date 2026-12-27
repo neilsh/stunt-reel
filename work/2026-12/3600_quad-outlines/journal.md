@@ -10,7 +10,7 @@
   A frame's time is the timing loop's total over its frames; variants alternate order between rounds, after one warm-up still each.
   `quads` draws each instanced prop outline segment as one quad.
   The other variants were probe builds: `cull` drops an outline corner the width test will discard in the vertex shader, `early` tests the width before lighting in the fragment shader, `dilate` draws no outlines and widens dark pixels in a post pass, `noedges` draws no outlines.
-  Stills: clean build against `quads`, POLICE, LOCATION and BALLOON ticks, a pixel counted when some channel differs by more than 16.
+  Stills: clean build against `quads`, open shapes on all three films, game shapes on POLICE and LOCATION only (BALLOON's were not rendered), a pixel counted when some channel differs by more than 16.
 - **Result**: [`quads.csv`](quads.csv), three rounds with the final code; medians:
 
   | ms a frame | POLICE | LOCATION | BALLOON |
@@ -33,6 +33,6 @@
   Against streaming every prop, counting a pixel whose shape differs or whose colour differs by more than 16, the GPU tests' instanced frames differ on at most 192 of 921,600 pixels at 1280x720 (the outline reaching behind the eye; 30 in the others), 4 of 64,000 at 320x200 and 6 of 76,800 in the occlusion test.
   Without the depth extrapolation the far of two tied props showed through, by 50 pixels in `tied_props_show_the_visible_one_from_every_eye`.
 - **Verdict**: `quads` adopted: the saving on open shapes, which the web player draws, at a picture close to main's.
-  `dilate` set aside for changing the picture, `cull` and `early` for saving less than `quads`.
+  `dilate` set aside for changing the picture, `cull` and `early` for saving less than `quads` on POLICE and BALLOON's open shapes (`cull` was level with it on LOCATION's).
   No GPU was timed.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md).

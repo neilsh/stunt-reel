@@ -139,7 +139,7 @@ _Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-o
 
 ### Cheaper outlines that keep the stamps, or drop them
 
-On lavapipe, dropping a to-be-discarded outline in the vertex shader saved at most 23% and testing the width before lighting at most 14%, against the quad's 28% and 24% on the open shapes of POLICE and LOCATION in the same runs, with `cull` and the quad level on LOCATION; widening dark pixels in a post pass instead of drawing outlines saved up to 60% but changed up to 2.4% of pixels.
+On lavapipe, dropping a to-be-discarded outline in the vertex shader saved at most 23% and testing the width before lighting at most 14%, against the quad's 28% and 24% on the open shapes of POLICE and LOCATION in the same runs, with `cull` and the quad level on LOCATION; widening dark pixels in a post pass instead of drawing outlines saved up to 60% but changed up to 2.4% of pixels; these runs compared against the quad before its near-eye clamp and depth extrapolation.
 _Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-27-cheaper-outlines-in-software-rendering)._
 
 ### Sizing the cut by screen area
