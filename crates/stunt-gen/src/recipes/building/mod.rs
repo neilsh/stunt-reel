@@ -2931,7 +2931,7 @@ mod tests {
                 );
                 let what = format!("{front:?} seed {seed}");
                 assert_eq!(d.wall, ROCK, "{what}: stone walls");
-                assert_eq!(d.roof_colour, Some(DARK_RED), "{what}: red roofs");
+                assert_eq!(d.roof_colour, Some(DARK_RED), "{what}: a red spire");
                 assert_eq!(d.masses.len(), 4, "{what}: slab, hall, annex and tower");
                 let ground = d
                     .masses
@@ -2983,10 +2983,7 @@ mod tests {
                     "{what}: hall {huv:?}"
                 );
                 assert!(hall.y0 + hall.h <= 0.55 + 1e-4, "{what}: hall under 0.55");
-                assert!(
-                    matches!(hall.roof, Roof::Hip | Roof::Gable),
-                    "{what}: a pitched hall roof"
-                );
+                assert!(hall.crenel, "{what}: battlements, not a pitched roof");
                 assert_eq!(hall.door, Some(DARK_WOOD), "{what}: a dark wooden door");
                 assert_eq!(
                     hall.windows,
@@ -3008,7 +3005,7 @@ mod tests {
                     (annex.y0 + annex.h - 0.35).abs() < 1e-4,
                     "{what}: about 0.35 high"
                 );
-                assert_eq!(annex.roof_colour, Some(DARK_RED), "{what}");
+                assert!(annex.crenel, "{what}");
                 let mut m = Model::new();
                 let p = KindParams {
                     kind: Kind::Castle,
@@ -3049,7 +3046,11 @@ mod tests {
         assert_eq!(ground.wall, Some(GRASS), "the slab stays grass");
         assert_eq!(ground.roof_colour, Some(GRASS), "the slab stays grass");
         for m in d.masses.iter().filter(|m| !m.open_ground) {
-            assert_eq!(m.roof_colour, Some(DARK_RED), "every roof stays red: {m:?}");
+            assert_eq!(
+                m.roof_colour == Some(DARK_RED),
+                m.roof == Roof::Cone,
+                "only the spire is red: {m:?}"
+            );
             assert_ne!(m.windows, Some(BLUE), "no big blue windows: {m:?}");
             assert_ne!(m.windows, Some(DARK_BLUE), "no blue windows: {m:?}");
         }

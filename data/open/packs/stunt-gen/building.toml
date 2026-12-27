@@ -1571,7 +1571,7 @@ seed = 16404
 params = { kind = "car_wash", front = "n" }
 
 [[recipe]]
-id = 0x4015                    # stone manor castle, one corner tower (#3701)
+id = 0x4015                    # battlemented stone castle, one corner tower (#3701)
 recipe = "building"
 params = { kind = "castle", style = "classical", front = "n", features = ["corner_spire"] }
 

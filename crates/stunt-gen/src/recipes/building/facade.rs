@@ -620,7 +620,7 @@ pub(super) fn cafe(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 }
 
 /// A stone manor castle for a `corner_spire` row: a grass ground slab, a stone hall and a low
-/// annex under red pitched roofs, and one square tower at the back's `u = 1` corner under a
+/// battlemented annex, and one eight-sided tower at the back's `u = 1` corner under a
 /// red cone, the only mass reaching above 0.6 of the box.
 fn manor_castle(f: Frame) -> BuildingParams {
     let mut ground = mass(f, [0.0, 0.0, 1.0, 1.0], 0.03);
@@ -630,25 +630,24 @@ fn manor_castle(f: Frame) -> BuildingParams {
     ground.open_ground = true;
     let mut hall = mass(f, [0.2, 0.15, 0.85, 0.8], 0.52);
     hall.y0 = 0.03;
-    hall.roof = Roof::Hip;
-    hall.ridge = Some(f.ridge(true));
-    hall.pitch = Some(0.3);
-    hall.roof_colour = Some(DARK_RED);
+    hall.roof = Roof::Flat;
+    hall.crenel = true;
+    hall.roof_colour = Some(ROCK.darker(0.2));
     hall.windows = Some(ASPHALT);
     hall.storeys = Some(1);
     hall.door = Some(DARK_WOOD);
     hall.door_at = Some([0.42, 0.58, 0.72]);
     let mut annex = mass(f, [0.0, 0.4, 0.2, 0.75], 0.32);
     annex.y0 = 0.03;
-    annex.roof = Roof::Hip;
-    annex.ridge = Some(f.ridge(false));
-    annex.pitch = Some(0.3);
+    annex.roof = Roof::Flat;
+    annex.crenel = true;
     annex.wall = Some(ROCK.darker(0.08));
-    annex.roof_colour = Some(DARK_RED);
+    annex.roof_colour = Some(ROCK.darker(0.25));
     annex.windows = Some(ASPHALT);
     annex.storeys = Some(1);
     let mut tower = mass(f, [0.6, 0.6, 0.85, 0.85], 0.97);
     tower.y0 = 0.03;
+    tower.plan = Plan::Octagon;
     tower.roof = Roof::Cone;
     tower.pitch = Some(0.22);
     tower.wall = Some(ROCK.darker(0.12));
