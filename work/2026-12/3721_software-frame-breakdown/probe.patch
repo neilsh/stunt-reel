@@ -1,0 +1,114 @@
+diff --git a/crates/stunt-cli/src/headless.rs b/crates/stunt-cli/src/headless.rs
+index 1f1f444..3ebdce3 100644
+--- a/crates/stunt-cli/src/headless.rs
++++ b/crates/stunt-cli/src/headless.rs
+@@ -353,6 +353,8 @@ pub(crate) fn run_headless(
+     // The renderer keeps two frames in flight: submitting a frame retires the page of the one
+     // before it, so each page lands here one submission after its frame.
+     let mut pending: VecDeque<(SampleKey, FrameFacts)> = VecDeque::new();
++    let up = || std::fs::read_to_string("/proc/uptime").unwrap_or_default();
++    eprintln!("LOOPSTART {}", up());
+     let loop_started = Instant::now();
+     for (key, tick) in samples {
+         let (bank_span, arm) = match key {
+@@ -385,6 +387,7 @@ pub(crate) fn run_headless(
+         .finish()
+         .map_err(|e| format!("finish the last frame: {e}"))?;
+     write_landed_pages(&slot, &mut pending, &mut sink)?;
++    eprintln!("LOOPEND {}", up());
+     timing.looped(loop_started.elapsed());
+     timing.streamed(renderer.stream_bytes());
+     if !pending.is_empty() {
+diff --git a/crates/stunt-render/src/renderer/offscreen.rs b/crates/stunt-render/src/renderer/offscreen.rs
+index 34baf5e..2090db6 100644
+--- a/crates/stunt-render/src/renderer/offscreen.rs
++++ b/crates/stunt-render/src/renderer/offscreen.rs
+@@ -261,7 +261,7 @@ impl OffscreenTarget {
+                 scissor: view,
+             },
+         );
+-        if let Some((chain, targets)) = chain {
++        if let Some((chain, targets)) = chain.filter(|_| !crate::scene_renderer::skip("post")) {
+             // Outside the view the scene pass left the clear colour, and so does this pass.
+             chain.encode(&mut encoder, targets, &self.color_view, view, clear_color);
+         }
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index 497f770..eafddb3 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -2231,8 +2231,8 @@ impl SceneRenderer {
+         for slice in slices {
+             let slices = std::slice::from_ref(slice);
+             rpass.set_pipeline(&pipelines.ground_pipeline);
+-            model.draw_slices(rpass, slices);
+-            if slice.edge_count > 0 {
++            if !skip("ground_fill") { model.draw_slices(rpass, slices); }
++            if slice.edge_count > 0 && !skip("ground_edge") {
+                 rpass.set_pipeline(&pipelines.ground_edge_pipeline);
+                 model.draw_edges(rpass, slices, edge_instances);
+             }
+@@ -2286,7 +2286,7 @@ impl SceneRenderer {
+         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+         rpass.set_bind_group(1, &palette.bind_group, &[]);
+         rpass.set_pipeline(&pipelines.sky_pipeline);
+-        rpass.draw(0..3, 0..1);
++        if !skip("sky") { rpass.draw(0..3, 0..1); }
+         // The modern look draws its unplaced sprites last, blended (`Self::draw_modern_sprites`).
+         let modern_sprites = self.atlas.as_ref().zip(pipelines.sprites.as_ref());
+         for decal_pass in [false, true] {
+@@ -2652,7 +2652,7 @@ impl SceneRenderer {
+         {
+             rpass.set_pipeline(pipeline);
+             rpass.set_bind_group(2, bind_group, &[offset]);
+-            instanced.draw_fills(rpass);
++            if !skip("inst_fill") { instanced.draw_fills(rpass); }
+         }
+     }
+ 
+@@ -2888,8 +2888,8 @@ impl SceneRenderer {
+                 for slice in meshes {
+                     let slices = std::slice::from_ref(slice);
+                     rpass.set_pipeline(&pipelines.decal_pipeline);
+-                    model.draw_slices(rpass, slices);
+-                    if slice.edge_count > 0 {
++                    if !skip("decal_fill") { model.draw_slices(rpass, slices); }
++                    if slice.edge_count > 0 && !skip("decal_edge") {
+                         rpass.set_pipeline(&pipelines.edge_decal_pipeline);
+                         model.draw_edges(rpass, slices, edge_instances);
+                     }
+@@ -2906,20 +2906,22 @@ impl SceneRenderer {
+             return;
+         }
+         rpass.set_pipeline(base);
+-        model.draw_slices(rpass, meshes);
++        if !skip(if matches!(draw.target, Target::World { .. }) { "world_fill" } else { "shape_fill" }) {
++            model.draw_slices(rpass, meshes);
++        }
+         if let Some((instanced, twins)) = instanced {
+             rpass.set_pipeline(&twins.fill);
+-            instanced.draw_fills(rpass);
++            if !skip("inst_fill") { instanced.draw_fills(rpass); }
+             rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+         }
+         // Only the world has an outline list.
+         if world {
+             rpass.set_pipeline(&pipelines.edge_pipeline);
+-            model.draw_edges(rpass, meshes, edge_instances);
++            if !skip("world_edge") { model.draw_edges(rpass, meshes, edge_instances); }
+         }
+         if let Some((instanced, twins)) = instanced {
+             rpass.set_pipeline(&twins.edge);
+-            instanced.draw_edges(rpass, edge_instances);
++            if !skip("inst_edge") { instanced.draw_edges(rpass, edge_instances); }
+         }
+     }
+ }
+@@ -4010,3 +4012,8 @@ mod tests {
+         );
+     }
+ }
++
++pub(crate) fn skip(k: &str) -> bool {
++    static S: std::sync::OnceLock<String> = std::sync::OnceLock::new();
++    S.get_or_init(|| std::env::var("STUNT_SKIP").unwrap_or_default()).split(',').any(|x| x == k)
++}
