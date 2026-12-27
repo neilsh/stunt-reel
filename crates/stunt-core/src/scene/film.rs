@@ -645,9 +645,9 @@ impl FilmScene {
         let anchors = inputs.anchors.map_or_default(parse_anchor_table);
         let island = inputs.placed();
 
-        // `PLAYONE` lights every object from film variable 13 (`0x196C`); the light the
-        // first slice sets is the film's. Shapes decode under it; an actor's own light,
-        // turned by its rotation, is set per frame (`ActorDraw::light`).
+        // `PLAYONE` lights every object from film variable 13 (`0x196C`); slice 0's value sets
+        // the decode light stored in `RelitShapes` for shapes and scenery, while each frame
+        // computes each actor's light from the current tick's variable 13 (`ActorDraw::light`).
         let light = ShadeLight::world(
             timeline
                 .slices()
