@@ -35,6 +35,9 @@ Faces in palette entries 213 and 214, which `PLAYONE` switches from greys to nig
 Under the film's own sun or `dawn`, a film whose night term stays 0 draws byte-identical to before this rule; LOCATION, whose night term reaches `0x160b` (variable 13 up to `0x360b`), draws them about three quarters lit there, where `PLAYONE` still shows grey.
 Neil chose the smooth fade and the dusk lights on 2026-12-12. _Source: [#2484](https://github.com/neilsh/stunt-reel/issues/2484)_
 
+An actor's face in palette entry 218, a bright yellow, takes that palette colour with no light or shadow from the sun, sky or explosions and no highlight, still fogged and graded ([#3702](https://github.com/neilsh/stunt-reel/issues/3702), `EXHAUST_INDEX`), as it is the exhaust of the INTRO and LAND jet; the same entry on the world's scenery, and an open model's own colour, are lit as any other.
+In before-and-after pictures of the F16C, the Sparrow missile, five stock cars and trucks and the UFO, the faces that changed are the jet exhaust, the missile's flame, vehicle lamps and the UFO's lights; the Silver Falcon, community films' own shapes and scenery shapes placed as actors were not checked.
+
 The film's brightness and saturation variables fade the lights as they fade `PLAYONE`'s entries 213 and 214, without the night darkening ([#3499](https://github.com/neilsh/stunt-reel/issues/3499), `film_light` in `mode13h.wgsl`): night-lit faces, material glows, lit window panes, lamp cores, lamp pools and `--lamp-lights`, and the highlights on actors and discs take the brightness, so a film faded to black shows none of them.
 `--lamp-lights` multiplies the surface it lights, which fades too, so its light fades faster than the rest of the picture.
 The clouds' own colours and the unlit window glass's tint darken as the palette's scene entries do, night included.
