@@ -194,8 +194,9 @@ def test_new_without_a_branch_leaves_it_out_of_the_body(
     [
         ("expected-scores-layout", ["expected-score-layout"]),
         ("Streamline Docs!", ["other-slug", "--title", "streamline doc"]),
+        ("docs(work): streamline docs", ["streamline-docs"]),
     ],
-    ids=["plural-slug", "title"],
+    ids=["plural-slug", "title", "prefixed-title"],
 )
 def test_new_refuses_a_duplicate_of_an_open_issue(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], title: str, argv: list[str]
