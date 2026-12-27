@@ -8,7 +8,8 @@
 //! Effects, in the order they run:
 //! - bloom (`ModernEffects::bloom`): the dual-filter chain of Jimenez, "Next Generation Post
 //!   Processing in Call of Duty: Advanced Warfare" (SIGGRAPH 2014). A bright pass keeps the
-//!   finished colour whose Rec. 709 luma, with the vignette undone, lies above
+//!   finished colour, times the bloom mask in its alpha (`bloom_mask` in `shaders/mode13h.wgsl`:
+//!   only what gives light), whose Rec. 709 luma, with the vignette undone, lies above
 //!   [`BLOOM_THRESHOLD_LOW`], weighted up to [`BLOOM_THRESHOLD_HIGH`]; 13-tap downsamples take
 //!   it to a quarter of the scene ([`BLOOM_FIRST_DIVISOR`]), then halve it, into [`BLOOM_FORMAT`]
 //!   levels until one is at most [`BLOOM_LEVEL_ROWS`] rows tall (a Karis

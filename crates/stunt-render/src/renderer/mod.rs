@@ -288,7 +288,8 @@ pub struct ModernEffects {
     /// FXAA over the finished colour: polygon edges smoothed. `stuntreel --look modern` turns it
     /// on unless `--no-antialias`.
     pub antialias: bool,
-    /// Bloom: the sun's glow and near-white surfaces bleed light past their edges.
+    /// Bloom: bright light sources (the sun's glow, lamps, lit windows, fire, sparks) bleed light
+    /// past their edges; white paint does not.
     pub bloom: bool,
     /// Cel shading, `stuntreel --look modern`'s default (`--no-cel` leaves it out), kept faint: light leaned toward flat bands,
     /// weaker ground patterns, a hard-edged sun highlight, and light ink lines along the silhouettes and creases the depth shows.

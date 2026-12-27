@@ -8,9 +8,7 @@
 const LAMP_GAIN: vec3<f32> = vec3<f32>(2.0, 1.6, 1.0);
 const LAMP_VEIL: f32 = 0.1;
 // The light raises a pixel's brightest channel in full up to `LAMP_KNEE` and ever less past it,
-// never past `LAMP_CEILING`, chosen under the bloom's threshold. A channel already past it stays,
-// so a pale pixel can still cross the threshold, as can one the vignette's undoing lifts
-// (`fs_bloom_first` in `post.wgsl`).
+// never past `LAMP_CEILING`. A channel already past it stays.
 const LAMP_KNEE: f32 = 0.6;
 const LAMP_CEILING: f32 = 0.85;
 
@@ -25,7 +23,8 @@ fn vs_lamp_apply(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> 
 }
 
 // The lit scene, written over the target. The shoulder scales all channels alike, and no channel
-// ends below the scene's own, so no light leaves a pixel as it was.
+// ends below the scene's own, so no light leaves a pixel as it was. The scene's alpha, the bloom
+// mask, passes through: lamp-lit paint does not bloom.
 @fragment
 fn fs_lamp_apply(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     let p = vec2<i32>(at.xy);
