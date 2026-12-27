@@ -1324,7 +1324,7 @@ fn build_sparse(p: &Params, site: &Site, m: &mut Model) {
 
     let mut budget = site.budget();
     if road {
-        let road_colour = swatch::ASPHALT;
+        let road_colour = swatch::ROAD;
         let mut model = Model::new();
         let x0 = road_rect[0];
         let x1 = road_rect[2];

@@ -15,8 +15,6 @@ const PIER: Colour = Colour::rgb(165, 130, 115);
 const PIER_DARK: Colour = Colour::rgb(148, 112, 100);
 /// Girder dark red.
 const GIRDER: Colour = Colour::rgb(110, 20, 35);
-/// Road slab grey; gets the tarmac ground mark.
-const TARMAC: Colour = Colour::rgb(124, 124, 124);
 /// Lane marking white.
 const MARKING: Colour = Colour::rgb(210, 210, 200);
 /// Parapet rail steel grey.
@@ -152,9 +150,9 @@ pub(super) fn overpass(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         z0..z1,
     );
     if let Some(solid) = slab
-        && m.try_add_solid(budget, solid, TARMAC, Look::Flat)
+        && m.try_add_solid(budget, solid, swatch::ROAD, Look::Flat)
     {
-        m.ground(GroundKind::Tarmac, |c| c == TARMAC.0);
+        m.ground(GroundKind::Tarmac, |c| c == swatch::ROAD.0);
         paint_lanes(bounds, budget, m);
     }
 

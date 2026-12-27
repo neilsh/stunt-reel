@@ -38,8 +38,8 @@ const fn paint_idx(index: u8) -> Colour {
 /// The legacy painter's white marking (63), yellow line (84) and designator paint (52).
 const MARKING: Colour = paint_idx(63);
 const YELLOW: Colour = paint_idx(84);
-/// The legacy road grey (38) the strips and runways are laid in.
-const ASPHALT: Colour = paint_idx(38);
+/// The airfield grey (38) the strips and runways are laid in, and the airfield ends' too.
+pub(super) const ASPHALT: Colour = paint_idx(38);
 
 /// Which airfield layout a tile draws.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

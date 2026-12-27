@@ -28,8 +28,6 @@ const GAP: f32 = 0.001;
 const GIRDER: Colour = Colour::rgb(166, 130, 118);
 /// White of the edge lines and the dashes.
 const WHITE_LINE: Colour = Colour::rgb(205, 205, 195);
-/// Asphalt of the lanes and the plain centre strip; gets the tarmac ground mark.
-const ASPHALT: Colour = Colour::rgb(124, 124, 124);
 /// Darker tan-pink of the pier head and the brace.
 const HEAD_DARK: Colour = Colour::rgb(150, 108, 100);
 
@@ -172,7 +170,7 @@ fn deck_half(
     for (pair, colour) in t0
         .windows(2)
         .zip(t1.windows(2))
-        .zip([GIRDER, WHITE_LINE, ASPHALT])
+        .zip([GIRDER, WHITE_LINE, swatch::ROAD])
     {
         if let (&[a0, a1], &[b0, b1]) = pair {
             push_quad(
@@ -204,7 +202,7 @@ fn deck_half(
         &mut colours,
         [b0[3], b0[4], b1[4], b1[3]],
         [0.0, -1.0, 0.0],
-        ASPHALT,
+        swatch::ROAD,
     );
     // The step between girder and slab undersides, the outer side, and the groove wall.
     push_quad(
@@ -226,7 +224,7 @@ fn deck_half(
         &mut colours,
         [b0[4], t0[3], t1[3], b1[4]],
         [dir, 0.0, 0.0],
-        ASPHALT,
+        swatch::ROAD,
     );
     // End caps at both z ends, one polygon per strip (the girder's carries its step point).
     for (t, b, out) in [(t0, b0, [0.0, 0.0, -1.0]), (t1, b1, [0.0, 0.0, 1.0])] {
@@ -249,7 +247,7 @@ fn deck_half(
             &mut colours,
             &[t[2], t[3], b[4], b[3]],
             out,
-            ASPHALT,
+            swatch::ROAD,
         );
     }
     (solid, colours)
@@ -475,7 +473,7 @@ pub(super) fn approach(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             zb - GAP
         };
         // Segments alternate white and asphalt, starting and ending with asphalt.
-        let colour = if k % 2 == 1 { WHITE_LINE } else { ASPHALT };
+        let colour = if k % 2 == 1 { WHITE_LINE } else { swatch::ROAD };
         dashed.push(centre_piece(
             [centre_xl, centre_xr],
             ymin,
@@ -487,7 +485,7 @@ pub(super) fn approach(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [centre_xl, centre_xr],
         ymin,
         [[zmin, top_low], [zmax, ymax]],
-        ASPHALT,
+        swatch::ROAD,
     );
     let later_tris: u32 = legs.iter().map(Solid::tris).sum::<u32>()
         + head.as_ref().map_or(0, Solid::tris)
@@ -635,7 +633,7 @@ mod tests {
             let asphalt = mesh
                 .corner_colours
                 .get(i)
-                .is_some_and(|cs| cs.iter().all(|c| *c == ASPHALT.0));
+                .is_some_and(|cs| cs.iter().all(|c| *c == swatch::ROAD.0));
             if asphalt {
                 asphalt_seen = true;
                 assert!(

@@ -74,7 +74,7 @@ const ORANGE: Colour = Colour::rgb(192, 54, 44);
 /// The paint in recesses and on the folds' shaded sides.
 const SHADE: Colour = Colour::rgb(144, 40, 33);
 /// The road.
-const ROAD: Colour = swatch::ASPHALT;
+const ROAD: Colour = swatch::ROAD;
 /// The walkways, the real ones' warm pale concrete: every grey role draws blue on the island.
 const WALK: Colour = Colour::rgb(204, 172, 168);
 /// The piers' concrete, the walkways' in a paler shade.

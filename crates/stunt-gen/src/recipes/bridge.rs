@@ -136,8 +136,6 @@ pub struct Params {
     pub features: Vec<Feature>,
 }
 
-/// The truss deck's grey road slab.
-const DECK: Colour = Colour::rgb(126, 108, 108);
 /// The truss deck's light centre lane strip.
 const LANE: Colour = Colour::rgb(200, 200, 190);
 /// The truss deck's ochre lattice trusses.
@@ -206,8 +204,6 @@ const ROPE_BOARD_LENGTH: f32 = 0.60;
 const ROPE_CABLE_SAG: f32 = 0.197;
 const ROPE_CABLE_HALF: f32 = 0.02;
 
-/// The new deck and stone colours.
-const ROAD_GREY: Colour = Colour::rgb(124, 124, 124);
 /// The blue of the grey bridge's arches and rails.
 const STEEL_BLUE: Colour = Colour::rgb(60, 90, 170);
 const STRIPE: Colour = Colour::rgb(205, 205, 195);
@@ -430,8 +426,8 @@ impl Recipe for Bridge {
             Kind::MoundSpan => bridge_mound_span::mound_span(bounds, &mut budget, m),
             Kind::LongTruss => bridge_long_truss::long_truss(bounds, &mut budget, m),
         }
-        // Each piece in these greys is a road deck, or the slab one rests on.
-        m.ground(GroundKind::Tarmac, |c| c == ROAD_GREY.0 || c == DECK.0);
+        // Each piece in the road grey is a road deck, or the slab one rests on.
+        m.ground(GroundKind::Tarmac, |c| c == swatch::ROAD.0);
         // Level faces of the blue steelwork are paint, not water.
         m.ground(GroundKind::Plain, |c| c == STEEL_BLUE.0);
     }
@@ -555,7 +551,7 @@ fn add_ramp_deck(
 /// Builds the truss deck: slab, the two side truss panels, then the optional lane strip.
 fn truss_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let (lo, hi) = sub_box(bounds, [DECK_X0, DECK_X1], [0.0, DECK_TOP], [0.0, 1.0]);
-    let slab = m.try_add_box(budget, lo, hi, DECK);
+    let slab = m.try_add_box(budget, lo, hi, swatch::ROAD);
 
     let [width, height, _] = bounds.size();
     let min = bounds.min();
@@ -743,7 +739,7 @@ fn ramp_deck(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let width = bounds.width();
     if !m.try_add(
         budget,
-        ramp(points.base_from, points.base_to, width, ROAD_GREY),
+        ramp(points.base_from, points.base_to, width, swatch::ROAD),
     ) {
         return;
     }
@@ -788,7 +784,7 @@ fn braced_span(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
         [SPAN_DECK_BOTTOM, SPAN_DECK_TOP],
         [0.0, 1.0],
     );
-    if !m.try_add_box(budget, lo, hi, ROAD_GREY) {
+    if !m.try_add_box(budget, lo, hi, swatch::ROAD) {
         return;
     }
     let z0 = min[2] + length * SPAN_LEG_Z0;
@@ -872,7 +868,7 @@ fn pier_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         DECK_ROAD_P,
         [0.0, 1.0],
         road_t,
-        ROAD_GREY,
+        swatch::ROAD,
     );
     for p in mirrored(DECK_BEAM_P) {
         add_e(
@@ -972,7 +968,7 @@ fn pier_block(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add_box(budget, lo, hi, PINK_BROWN_CAP);
     let deck_x = [BLOCK_DECK_INSET, 1.0 - BLOCK_DECK_INSET];
     let (lo, hi) = sub_box(bounds, deck_x, [BLOCK_CAP_TOP, 1.0], deck_x);
-    m.try_add_box(budget, lo, hi, ROAD_GREY);
+    m.try_add_box(budget, lo, hi, swatch::ROAD);
 }
 
 /// Builds the gate pier: the battered pier, the pointed gate over it, its gabled roof, the road
@@ -1033,7 +1029,7 @@ fn abutment(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.25, 0.75],
         [0.0, 1.0],
         road_t,
-        ROAD_GREY,
+        swatch::ROAD,
     );
     for p in [[0.07, 0.25], [0.75, 0.93]] {
         let kerb = [GATE_ROAD_T - 0.004, GATE_ROAD_T + 0.04];
@@ -1106,7 +1102,14 @@ fn portal(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
 
 /// Builds the post ramp: the full-width ramp deck, then four pairs of posts under it.
 fn post_ramp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    if !add_ramp_deck(m, budget, bounds, 1.0, [0.0, POST_RAMP_DECK_T], DECK) {
+    if !add_ramp_deck(
+        m,
+        budget,
+        bounds,
+        1.0,
+        [0.0, POST_RAMP_DECK_T],
+        swatch::ROAD,
+    ) {
         return;
     }
     let [width, height, _] = bounds.size();
@@ -1139,7 +1142,7 @@ fn pier_ramp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         bounds,
         PIER_RAMP_DECK_WIDTH,
         [0.0, PIER_RAMP_DECK_T],
-        DECK,
+        swatch::ROAD,
     ) {
         return;
     }
@@ -1195,7 +1198,7 @@ fn trestle_ramp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         bounds,
         TRESTLE_RAMP_DECK_WIDTH,
         [TRESTLE_RAMP_FOOT_T, TRESTLE_RAMP_DECK_T],
-        DECK,
+        swatch::ROAD,
     ) {
         return;
     }
@@ -1266,7 +1269,7 @@ fn bowstring(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.0, 1.0],
         BOWSTRING_DECK_Q,
         BOWSTRING_DECK_T,
-        DECK,
+        swatch::ROAD,
     ) {
         return;
     }
@@ -1326,7 +1329,7 @@ fn cable_span(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         [0.0, 1.0],
         CABLE_SPAN_DECK_Q,
         CABLE_SPAN_DECK_T,
-        DECK,
+        swatch::ROAD,
     ) {
         return;
     }
@@ -1755,6 +1758,26 @@ mod tests {
             .all(|end| at.iter().any(|p| (p[axis] - end * size).abs() <= 1e-3))
     }
 
+    #[test]
+    fn the_pylon_and_tower_wall_decks_are_tarmac() {
+        for (row, size, (tris, placed)) in [
+            (PYLON_DECK_ROW, [16.0, 19.0, 8.0], (18, 1)),
+            (TOWER_WALL_ROW, [12.0, 16.0, 2.0], (112, 2)),
+        ] {
+            let tris_budget = budget(tris, placed);
+            let mesh = build_row(Bridge::NAME, toml_row(row), &site(size, tris_budget))
+                .expect("row builds");
+            let slots: Vec<GroundKind> = mesh.materials.slots().map(|m| m.ground).collect();
+            assert!(
+                (0..mesh.triangles.len()).any(|i| {
+                    slots[usize::from(mesh.material_slot(i))] == GroundKind::Tarmac
+                        && mesh.corner_colours[i] == [swatch::ROAD.0; 3]
+                }),
+                "{row} has no road tarmac"
+            );
+        }
+    }
+
     /// A row, its box, its `(tris, placed)`, the axis its road runs along and the road's colour.
     type Case = (&'static str, [f32; 3], (u32, u32), usize, Colour);
 
@@ -1765,34 +1788,40 @@ mod tests {
         const Z: usize = 2;
         let viaduct_deck = Colour::hex(0x56_50_50);
         let cases: [Case; 22] = [
-            (TRUSS_DECK_ROW, [8.0, 1.0, 8.0], (10, 40), Z, DECK),
-            (RAMP_DECK_ROW, [8.0, 8.0, 32.0], (4, 4), Z, ROAD_GREY),
-            (APPROACH_ROW, [8.0, 2.0, 30.0], (30, 2), Z, ROAD_GREY),
-            (APPROACH_ROW, [9.0, 8.0, 30.0], (34, 2), Z, ROAD_GREY),
-            (BRACED_SPAN_ROW, [8.0, 8.0, 64.0], (4, 1), Z, ROAD_GREY),
-            (PIER_WALL_ROW, [16.0, 22.5, 48.0], (36, 1), Z, ROAD_GREY),
+            (TRUSS_DECK_ROW, [8.0, 1.0, 8.0], (10, 40), Z, swatch::ROAD),
+            (RAMP_DECK_ROW, [8.0, 8.0, 32.0], (4, 4), Z, swatch::ROAD),
+            (APPROACH_ROW, [8.0, 2.0, 30.0], (30, 2), Z, swatch::ROAD),
+            (APPROACH_ROW, [9.0, 8.0, 30.0], (34, 2), Z, swatch::ROAD),
+            (BRACED_SPAN_ROW, [8.0, 8.0, 64.0], (4, 1), Z, swatch::ROAD),
+            (PIER_WALL_ROW, [16.0, 22.5, 48.0], (36, 1), Z, swatch::ROAD),
+            (OVERPASS_ROW, [16.0, 32.5, 64.0], (650, 1), Z, swatch::ROAD),
+            (POST_RAMP_ROW, [8.0, 8.0, 120.0], (36, 2), Z, swatch::ROAD),
+            (PIER_RAMP_ROW, [8.0, 16.0, 132.0], (12, 1), Z, swatch::ROAD),
             (
-                OVERPASS_ROW,
-                [16.0, 32.5, 64.0],
-                (650, 1),
+                TRESTLE_RAMP_ROW,
+                [16.0, 16.0, 144.0],
+                (12, 1),
                 Z,
-                Colour::rgb(124, 124, 124),
+                swatch::ROAD,
             ),
-            (POST_RAMP_ROW, [8.0, 8.0, 120.0], (36, 2), Z, DECK),
-            (PIER_RAMP_ROW, [8.0, 16.0, 132.0], (12, 1), Z, DECK),
-            (TRESTLE_RAMP_ROW, [16.0, 16.0, 144.0], (12, 1), Z, DECK),
-            (BOWSTRING_ROW, [64.0, 12.0, 8.0], (20, 1), X, DECK),
-            (CABLE_SPAN_ROW, [128.0, 12.0, 8.0], (0, 1), X, DECK),
+            (BOWSTRING_ROW, [64.0, 12.0, 8.0], (20, 1), X, swatch::ROAD),
+            (CABLE_SPAN_ROW, [128.0, 12.0, 8.0], (0, 1), X, swatch::ROAD),
             (PYLON_DECK_ROW, [16.0, 19.0, 8.0], (18, 1), Z, swatch::ROAD),
             (TOWER_WALL_ROW, [12.0, 16.0, 2.0], (112, 2), Z, swatch::ROAD),
             (VIADUCT_ROW, [4.02, 6.9, 17.24], (92, 0), Z, viaduct_deck),
-            (ROAD_SPAN_ROW, [8.0, 1.0, 8.0], (10, 8), X, ROAD_GREY),
-            (ROAD_SPAN_ROW, [32.0, 0.1, 8.0], (6, 2), X, ROAD_GREY),
-            (ABUTMENT_ROW, [16.0, 31.9, 8.0], (64, 1), Z, ROAD_GREY),
+            (ROAD_SPAN_ROW, [8.0, 1.0, 8.0], (10, 8), X, swatch::ROAD),
+            (ROAD_SPAN_ROW, [32.0, 0.1, 8.0], (6, 2), X, swatch::ROAD),
+            (ABUTMENT_ROW, [16.0, 31.9, 8.0], (64, 1), Z, swatch::ROAD),
             (FOOTBRIDGE_ROW, [1.0, 2.0, 10.0], (16, 1), Z, FOOTBRIDGE),
             (PLANK_DECK_ROW, [8.0, 0.38, 16.0], (12, 0), Z, PLANK),
             (CABLE_ROW, [0.1, 8.1, 32.0], (32, 4), Z, swatch::CHROME),
-            (MOUND_SPAN_ROW, [128.0, 12.0, 32.0], (22, 1), X, ROAD_GREY),
+            (
+                MOUND_SPAN_ROW,
+                [128.0, 12.0, 32.0],
+                (22, 1),
+                X,
+                swatch::ROAD,
+            ),
         ];
         for (row, size, (tris, placed), axis, colour) in cases {
             let tris_budget = budget(tris, placed);
@@ -2054,7 +2083,7 @@ mod tests {
         ] {
             let mesh = build_row(Bridge::NAME, toml_row(text), &site(size, 2000))
                 .unwrap_or_else(|err| panic!("{label}: {err}"));
-            let deck_colour = DECK.0;
+            let deck_colour = swatch::ROAD.0;
             let mut points = Vec::new();
             for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
                 if mesh.corner_colours.get(index) == Some(&[deck_colour; 3]) {
@@ -2095,7 +2124,7 @@ mod tests {
             .expect("bowstring builds");
         assert!(mesh.triangles.len() <= 200, "within its budget");
         let truss_colour = BOWSTRING_TRUSS.0;
-        let deck_colour = DECK.0;
+        let deck_colour = swatch::ROAD.0;
         let half_width = size[0] / 2.0;
         let mut truss = Vec::new();
         let mut deck = Vec::new();

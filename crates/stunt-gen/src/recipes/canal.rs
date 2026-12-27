@@ -106,7 +106,7 @@ const LAMP_INDEX: u8 = 218;
 const ROAD_Z: [f32; 2] = [0.40, 0.60];
 /// The box length the road's shares are set for, metres: a longer box keeps that road.
 const ROAD_BOX: f32 = 16.0;
-/// The top of the deck and of the asphalt on it, height shares.
+/// The top of the deck and of the road on it, height shares.
 const DECK_TOP: f32 = 0.935;
 const ROAD_TOP: f32 = 0.945;
 
@@ -240,7 +240,7 @@ fn coping(b: Shares, stations: &[(f32, Section)]) -> Model {
     model
 }
 
-/// The deck: a slab laid on the shelves, haunched down over the water, with asphalt on it.
+/// The deck: a slab laid on the shelves, haunched down over the water, with the road on it.
 fn deck(b: Shares) -> Model {
     let [s0, s1] = ROAD_Z.map(|s| b.road(s));
     let mut model = Model::new();
@@ -266,7 +266,7 @@ fn deck(b: Shares) -> Model {
     }
     let [a0, a1] = [ROAD_Z[0] + 0.012, ROAD_Z[1] - 0.012].map(|s| b.road(s));
     if let Ok(top) = Box3::try_new(b.at(0.0, DECK_TOP, a0), b.at(1.0, ROAD_TOP, a1)) {
-        model.add(Solid::box_(top), swatch::ASPHALT, Look::Flat);
+        model.add(Solid::box_(top), swatch::ROAD, Look::Flat);
     }
     model
 }
@@ -311,7 +311,7 @@ fn rails(b: Shares) -> Model {
     model
 }
 
-/// Lane dashes painted along the road, on the asphalt.
+/// Lane dashes painted along the road.
 fn dashes(b: Shares, budget: &mut Budget, m: &mut Model) {
     let Ok(bounds) = Box3::from_size([b.w, b.h, b.l]) else {
         return;
@@ -595,8 +595,8 @@ mod tests {
     fn a_longer_box_keeps_the_road_in_metres() {
         let width = |size: [f32; 3]| {
             let built = mesh(Kind::Crossing, size, 2000);
-            [swatch::ASPHALT, swatch::CONCRETE].map(|colour| {
-                // The deck and its asphalt: the corners at the road's height.
+            [swatch::ROAD, swatch::CONCRETE].map(|colour| {
+                // The deck and its road: the corners at the road's height.
                 let top: Vec<[f32; 3]> = corners(&built, colour, size)
                     .into_iter()
                     .filter(|p| (p[1] - DECK_TOP).abs() < 0.001)
@@ -608,6 +608,20 @@ mod tests {
         let (short, long) = (width(BOX), width(LONG));
         for (a, b) in short.into_iter().zip(long) {
             assert!(a > 2.0 && (a - b).abs() < 1e-3, "road {a} m, long {b} m");
+        }
+    }
+
+    /// The crossing's road is the through-road grey (#3723).
+    #[test]
+    fn the_crossings_road_is_road_grey_tarmac() {
+        for kind in [Kind::Crossing, Kind::PoolCrossing] {
+            let built = mesh(kind, BOX, 2000);
+            let slots: Vec<GroundKind> = built.materials.slots().map(|m| m.ground).collect();
+            let road = (0..built.triangles.len()).any(|i| {
+                slots[usize::from(built.material_slot(i))] == GroundKind::Tarmac
+                    && built.corner_colours[i] == [swatch::ROAD.0; 3]
+            });
+            assert!(road, "{kind:?} has no road tarmac");
         }
     }
 
@@ -623,7 +637,7 @@ mod tests {
                 if kind == Kind::Cut {
                     continue;
                 }
-                let road = corners(&built, swatch::ASPHALT, size);
+                let road = corners(&built, swatch::ROAD, size);
                 let (x0, x1) = extent(&road, 0);
                 assert!(x0.abs() * size[0] < 1e-3 && (x1 - 1.0).abs() * size[0] < 1e-3);
             }
@@ -634,7 +648,7 @@ mod tests {
     fn the_road_spans_the_box_across_the_water() {
         for kind in [Kind::Crossing, Kind::PoolCrossing] {
             let built = mesh(kind, BOX, 2000);
-            let road = corners(&built, swatch::ASPHALT, BOX);
+            let road = corners(&built, swatch::ROAD, BOX);
             let (x0, x1) = extent(&road, 0);
             assert!(x0 < 0.001 && x1 > 0.999, "road spans x {x0}..{x1}");
             let (z0, z1) = extent(&road, 2);

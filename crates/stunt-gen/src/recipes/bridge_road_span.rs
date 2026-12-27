@@ -10,8 +10,6 @@ use crate::parts::mark::{On, mark, rect};
 use crate::prelude::*;
 use crate::solid::SideShading;
 
-/// Tarmac grey of the deck slab; the `bridge` recipe marks this exact colour as tarmac.
-const ASPHALT: Colour = Colour::rgb(124, 124, 124);
 /// Blue of the side rails.
 const RAIL_BLUE: Colour = Colour::rgb(60, 90, 170);
 /// White of the dashed centre line.
@@ -161,7 +159,7 @@ pub(super) fn road_span(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             .ok()
             .map(Solid::box_)
     });
-    let deck = deck.is_some_and(|deck| m.try_add_solid(budget, deck, ASPHALT, Look::Flat));
+    let deck = deck.is_some_and(|deck| m.try_add_solid(budget, deck, swatch::ROAD, Look::Flat));
 
     let band_t = RAIL_BAND.min(width_z * 0.12);
     let top_h = if flat {
@@ -296,7 +294,7 @@ mod tests {
             mesh.corner_colours
                 .iter()
                 .flatten()
-                .any(|c| *c == ASPHALT.0),
+                .any(|c| *c == swatch::ROAD.0),
             "tarmac deck on the tall span"
         );
         let bounds = flat_box();
@@ -313,7 +311,7 @@ mod tests {
             mesh.corner_colours
                 .iter()
                 .flatten()
-                .any(|c| *c == ASPHALT.0),
+                .any(|c| *c == swatch::ROAD.0),
             "tarmac deck on the flat span"
         );
     }

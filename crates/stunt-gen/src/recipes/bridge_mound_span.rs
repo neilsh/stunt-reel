@@ -38,8 +38,6 @@ const HANGER_U: [f32; 3] = [0.25, 0.5, 0.75];
 /// Pier positions along the deck span.
 const PIER_U: [f32; 2] = [0.35, 0.65];
 
-/// The grey of the road; it takes the tarmac ground mark.
-const ROAD_COLOUR: Colour = Colour::rgb(124, 124, 124);
 /// Steel blue of the bows and their hangers.
 const STEEL: Colour = Colour::rgb(60, 90, 170);
 /// Concrete of the piers.
@@ -157,7 +155,7 @@ pub(super) fn mound_span(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         })
         .collect();
     if let Ok(road) = Solid::loft(&road_rings, Caps::Both, SideShading::Faceted) {
-        m.try_add_solid(budget, road, ROAD_COLOUR, Look::Flat);
+        m.try_add_solid(budget, road, swatch::ROAD, Look::Flat);
     }
 
     // The bows last of the essentials: they reach the box top.
@@ -214,7 +212,7 @@ pub(super) fn mound_span(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
     m.try_add(budget, hangers);
 
-    m.ground(GroundKind::Tarmac, |c| c == ROAD_COLOUR.0);
+    m.ground(GroundKind::Tarmac, |c| c == swatch::ROAD.0);
     m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
 }
 
