@@ -9,6 +9,7 @@ use glam::{Mat4, Vec3};
 
 use stunt_core::contracts::{NodeKind, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index};
 
+use crate::camera::MIN_CLOSE_NEAR_CLIP;
 use crate::gouraud::Walked;
 
 /// The planes the parity look cuts the world's lists and close actors at on the CPU before the
@@ -309,6 +310,90 @@ pub(crate) fn cut_actor(walked: &mut Walked, clip: &EyeClip, matrix: Mat4) -> Op
     Some(cut.on)
 }
 
+/// Share of a close vertex's depth kept as the frame's near plane, so the plane sits just in
+/// front of the vertex rather than touching it.
+const CLOSE_NEAR_MARGIN: f64 = 0.9;
+
+/// The smallest `w` in `(0, clip.near)` over the parts of the triangles of `vertices` and
+/// `indices` that lie inside `clip`'s four side planes, once `matrix` takes them to `clip`'s
+/// coordinates; `None` when no part is that close. A triangle may cover the view with every
+/// corner outside it, so each is cut at the side planes first.
+pub(crate) fn closest_inside_near(
+    clip: &EyeClip,
+    matrix: Mat4,
+    vertices: &[SodVertex],
+    indices: &[u32],
+) -> Option<f64> {
+    let sides = |at: u32| {
+        let v = vertices.get(at as usize)?;
+        let p = matrix.transform_point3(Vec3::from_array(v.position));
+        Some(clip.sides(p.to_array()))
+    };
+    let mut best: Option<f64> = None;
+    for &corners in indices.as_chunks::<3>().0 {
+        let [Some(a), Some(b), Some(c)] = corners.map(sides) else {
+            continue;
+        };
+        // Only a triangle with a corner nearer than the plane has a part nearer than it.
+        if [a, b, c].iter().all(|s| s[0] >= 0.0) {
+            continue;
+        }
+        let mut polygon = vec![a, b, c];
+        for plane in 1..PLANES {
+            polygon = inside_of(&polygon, plane);
+        }
+        for s in polygon {
+            let w = s[0] + clip.near;
+            if w > 0.0 && w < clip.near {
+                best = Some(best.map_or(w, |b| b.min(w)));
+            }
+        }
+    }
+    best
+}
+
+/// The part of `polygon`, its corners as [`EyeClip::sides`] gives them, inside plane `plane`.
+fn inside_of(polygon: &[[f64; PLANES]], plane: usize) -> Vec<[f64; PLANES]> {
+    let mut kept = Vec::with_capacity(polygon.len() + 1);
+    let next = polygon.iter().cycle().skip(1);
+    for (a, b) in polygon.iter().zip(next) {
+        let d_a = a.get(plane).copied().unwrap_or(0.0);
+        let d_b = b.get(plane).copied().unwrap_or(0.0);
+        if d_a >= 0.0 {
+            kept.push(*a);
+        }
+        if (d_a >= 0.0) != (d_b >= 0.0) {
+            // Every side is linear over the segment.
+            let t = d_a / (d_a - d_b);
+            let mut crossing = *a;
+            for (at, to) in crossing.iter_mut().zip(b) {
+                *at += (to - *at) * t;
+            }
+            kept.push(crossing);
+        }
+    }
+    kept
+}
+
+/// The near plane for a frame whose closest actor part in view is at `closest_w`:
+/// `base_near` when there is none, else `closest_w` with margin, clamped to
+/// `[MIN_CLOSE_NEAR_CLIP, base_near]`.
+#[must_use]
+pub(crate) fn close_near(base_near: f32, closest_w: Option<f64>) -> f32 {
+    let Some(w) = closest_w else {
+        return base_near;
+    };
+    let ceiling = f64::from(base_near);
+    let floor = f64::from(MIN_CLOSE_NEAR_CLIP).min(ceiling);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "clamped between MIN_CLOSE_NEAR_CLIP and base_near"
+    )]
+    {
+        (w * CLOSE_NEAR_MARGIN).clamp(floor, ceiling) as f32
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -432,5 +517,72 @@ mod tests {
         walked.word = vec![1, 2, 3];
         cut_actor(&mut walked, &AHEAD_Z, Mat4::IDENTITY).expect("a corner is behind");
         assert_eq!(walked.ir.indices, [0, 1, 2]);
+    }
+
+    #[test]
+    fn close_near_ignores_behind_and_outside_vertices_and_clamps_inside_ones() {
+        let clip = EyeClip {
+            eye: [0.0; 3],
+            w_row: [0.0, 0.0, 1.0, 0.0],
+            near: 0.1,
+            x_row: [1.0, 0.0, 0.0, 0.0],
+            y_row: [0.0, 1.0, 0.0, 0.0],
+            side: [1.0; 2],
+        };
+        let v = |position: [f32; 3]| SodVertex {
+            position,
+            normal: [0.0, 0.0, 1.0],
+            palette_index: 1,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        };
+        // Behind the eye (w <= 0), wholly outside the side planes (x > w) or far: ignored.
+        let ignored = [
+            v([0.0, 0.0, -0.05]),
+            v([0.01, 0.0, -0.05]),
+            v([0.0, 0.01, -0.05]),
+            v([0.2, 0.0, 0.05]),
+            v([0.3, 0.0, 0.05]),
+            v([0.2, 0.1, 0.05]),
+            v([0.0, 0.0, 0.2]),
+            v([0.1, 0.0, 0.2]),
+            v([0.0, 0.1, 0.2]),
+        ];
+        assert_eq!(
+            closest_inside_near(
+                &clip,
+                Mat4::IDENTITY,
+                &ignored,
+                &[0, 1, 2, 3, 4, 5, 6, 7, 8]
+            ),
+            None
+        );
+        assert_eq!(close_near(0.1, None), 0.1);
+
+        // Inside the side planes and closer than 0.1 m: lowered with margin.
+        let cap = [v([0.0, 0.0, 0.04]), v([0.0, 0.0, 0.2]), v([0.01, 0.0, 0.2])];
+        let w = closest_inside_near(&clip, Mat4::IDENTITY, &cap, &[0, 1, 2]);
+        assert_eq!(w, Some(f64::from(0.04f32)));
+        assert!((close_near(0.1, w) - 0.036).abs() < 1e-6);
+
+        // Every corner outside the side planes, the middle covering the view.
+        let cover = [
+            v([-1.0, -1.0, 0.05]),
+            v([3.0, -1.0, 0.05]),
+            v([-1.0, 3.0, 0.05]),
+        ];
+        let w = closest_inside_near(&clip, Mat4::IDENTITY, &cover, &[0, 1, 2]);
+        assert!(w.is_some_and(|w| (w - f64::from(0.05f32)).abs() < 1e-9));
+
+        // Closer than MIN_CLOSE_NEAR_CLIP: clamped to the floor.
+        assert_eq!(
+            close_near(0.1, Some(0.005)).to_bits(),
+            MIN_CLOSE_NEAR_CLIP.to_bits()
+        );
     }
 }

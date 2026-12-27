@@ -773,7 +773,8 @@ fn floor_moved(bias: f32, eye_pos: vec4<f32>, origin: vec3<f32>) -> vec4<f32> {
 // The depth one place in a display list adds: eight steps of a 24-bit depth buffer (the same
 // amount in the modern look's 32-bit float, ADR 0082). Depth
 // is near / distance, so a step spans a distance growing with its square (about 5 cm at
-// 100 m, 5 m at 1 km).
+// 100 m, 5 m at 1 km at the 0.1 m near plane, up to five times that on a frame a close actor
+// lowers it).
 const RANK_STEP: f32 = 4.8e-7;
 
 // The clip z of a list-ranked vertex (`VertexInput::list_rank`) of a perspective, unshadowed

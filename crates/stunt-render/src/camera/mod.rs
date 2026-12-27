@@ -39,6 +39,10 @@ pub const DEFAULT_FOV_DEGREES: f32 = PLAYONE_FOV_Y_DEGREES;
 /// drawn, not a value read from PLAYONE (`research/parity/surveys/attribution.md`).
 pub const DEFAULT_NEAR_CLIP: f32 = 0.1;
 
+/// Least near plane distance in meters the parity look lowers a frame's camera to when a visible
+/// game actor has vertices in front of the eye closer than [`DEFAULT_NEAR_CLIP`].
+pub const MIN_CLOSE_NEAR_CLIP: f32 = 0.02;
+
 /// Far clipping plane distance in meters, for the orthographic projection only: the perspective
 /// projection has no far plane.
 pub const DEFAULT_FAR_CLIP: f32 = 25_000.0;

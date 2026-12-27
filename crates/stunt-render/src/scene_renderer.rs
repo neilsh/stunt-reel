@@ -67,7 +67,7 @@ use crate::camera::{
     CameraController, CameraGpuResources, CameraMode, Projection, SUN_CASCADES,
     eye_relative_matrix, terrain_ranks,
 };
-use crate::eye_clip::{EyeClip, SIDE_PIXELS, cut_actor};
+use crate::eye_clip::{EyeClip, SIDE_PIXELS, close_near, closest_inside_near, cut_actor};
 use crate::gouraud::{GpuCorner, outlined_shape, walked};
 use crate::labels::Candidate;
 use crate::mesh::{
@@ -1246,11 +1246,41 @@ impl SceneRenderer {
             authored
         });
         controller.widen = widen;
-        let controller = &controller;
+        // The parity look under the film's own camera skips what `PLAYONE`'s cull drops
+        // ([`ActorDraw::culled`]) and paints actors in its order
+        // ([`SceneFrame::paint_order`]); a wider or detached view is not the game's.
+        let game_cull = camera_resources.look() == Look::Mode13h
+            && controller.projection == Projection::Perspective
+            && controller.mode == CameraMode::Authored
+            && controller.authored == frame.view;
+        // Each actor's place in the order the game paints them, when it paints any.
+        let places = (game_cull && !frame.paint_order.is_empty()).then(|| {
+            let mut places = vec![None; frame.actors.len()];
+            for (place, &actor) in (0u32..).zip(&frame.paint_order) {
+                if let Some(slot) = places.get_mut(actor as usize) {
+                    *slot = Some(place);
+                }
+            }
+            places
+        });
+        let eye = controller.eye_position();
         let mut camera_uniform = controller.build_uniform_with_sky(frame.palette.sky);
+        if game_cull {
+            let base_clip = EyeClip::new(
+                [0.0; 3],
+                &Mat4::from_cols_array(&camera_uniform.rotation_proj),
+                controller.near_clip,
+                camera_uniform.line_half_ndc,
+            );
+            let near = self.close_actor_near(frame, eye, places.as_deref(), &base_clip);
+            if near < controller.near_clip {
+                controller.near_clip = near;
+                camera_uniform = controller.build_uniform_with_sky(frame.palette.sky);
+            }
+        }
+        let controller = &controller;
         camera_uniform.terrain_ranks = terrain_ranks(&frame.terrain_ranks);
         camera_resources.upload(queue, &camera_uniform);
-        let eye = controller.eye_position();
         let palette = self.island.as_ref().map_or_else(
             || frame.palette.film_palette(),
             |i| i.film_palette(frame.palette),
@@ -1451,23 +1481,6 @@ impl SceneRenderer {
         if let Some(rotors) = &mut self.rotors {
             rotors.clear();
         }
-        // The parity look under the film's own camera skips what `PLAYONE`'s cull drops
-        // ([`ActorDraw::culled`]) and paints actors in its order
-        // ([`SceneFrame::paint_order`]); a wider or detached view is not the game's.
-        let game_cull = camera_resources.look() == Look::Mode13h
-            && controller.projection == Projection::Perspective
-            && controller.mode == CameraMode::Authored
-            && controller.authored == frame.view;
-        // Each actor's place in the order the game paints them, when it paints any.
-        let places = (game_cull && !frame.paint_order.is_empty()).then(|| {
-            let mut places = vec![None; frame.actors.len()];
-            for (place, &actor) in (0u32..).zip(&frame.paint_order) {
-                if let Some(slot) = places.get_mut(actor as usize) {
-                    *slot = Some(place);
-                }
-            }
-            places
-        });
         let place_of = |slot: usize| places.as_ref()?.get(slot).copied().flatten();
         // Each actor cut at the eye is uploaded for this frame's draw alone.
         self.cut.clear();
@@ -2082,6 +2095,56 @@ impl SceneRenderer {
             (shape, corners),
         ));
         true
+    }
+
+    /// The near plane distance for a parity-look frame: `clip.near` unless part of a visible game
+    /// actor lies in front of the eye, inside `clip`'s side planes, closer than `clip.near`
+    /// (`research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane`).
+    fn close_actor_near(
+        &mut self,
+        frame: &SceneFrame,
+        eye: Vec3,
+        places: Option<&[Option<u32>]>,
+        clip: &EyeClip,
+    ) -> f32 {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "EyeClip::near is stored from CameraController::near_clip (f32)"
+        )]
+        let base_near = clip.near as f32;
+        let mut closest: Option<f64> = None;
+        for (slot, actor) in frame.actors.iter().enumerate() {
+            if actor.shadow_only
+                || actor.culled
+                || places.is_some_and(|p| p.get(slot).copied().flatten().is_none())
+            {
+                continue;
+            }
+            let Some(model) = self.shapes.get(&actor.shape_id) else {
+                continue;
+            };
+            if model.authored {
+                continue;
+            }
+            let to_model = Mat4::from_cols_array(&actor.world_matrix).inverse();
+            if model.hidden_from(to_model.transform_point3(eye)) {
+                continue;
+            }
+            let matrix = Mat4::from_cols_array(&eye_relative_matrix(eye, &actor.world_matrix));
+            // The box is the rest pose's, so it says nothing of a turned part.
+            if actor.bank == AngleBank::REST && !model.reaches_behind(clip, matrix) {
+                continue;
+            }
+            let Some(decoded) = self.decode(actor.shape_id, (actor.light, actor.bank, false))
+            else {
+                continue;
+            };
+            let ir = &decoded.0.ir;
+            if let Some(w) = closest_inside_near(clip, matrix, &ir.vertices, &ir.indices) {
+                closest = Some(closest.map_or(w, |b| b.min(w)));
+            }
+        }
+        close_near(base_near, closest)
     }
 
     /// Whether actor `slot` of the frame reaches behind the eye plane, its shape then cut at
