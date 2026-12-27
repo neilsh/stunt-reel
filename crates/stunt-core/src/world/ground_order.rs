@@ -484,7 +484,7 @@ mod tests {
         ];
         for ex in values {
             for ez in values {
-                for ey in [5.0, -0.5] {
+                for ey in [5.0, 40.5, -0.5] {
                     let eye = [ex, ey, ez];
                     assert_eq!(
                         order.ranks(eye),
@@ -496,6 +496,7 @@ mod tests {
         }
     }
 
+    /// Interning never makes such a path; it must not panic.
     #[test]
     fn leaves_naming_unknown_steps_keep_walk_order() {
         let plane = Split::XPlane {

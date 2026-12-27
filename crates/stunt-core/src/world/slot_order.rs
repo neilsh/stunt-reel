@@ -208,9 +208,9 @@ pub(super) fn slope_greater(
 
 /// The child the scenery walk visits first at a plane or slope splitting on `split`, from an
 /// eye whose floored coordinates are `eye_hi` and floored negated ones `eye_neg` (DOS axes,
-/// metres): the far side, child 1 (the lesser side) when the eye
-/// lies on the greater side; `None` for a node whose order takes no eye (`SP_2NODE`,
-/// `SP_GROUND`, `SP_LIST`), which visits its children in index order.
+/// metres): the far side, child 1 (the lesser side) when the eye lies on the greater side;
+/// `None` for a node whose order takes no eye (`SP_2NODE`, `SP_GROUND`, `SP_LIST`), which
+/// visits its children in index order.
 pub(super) fn far_child(split: Split, eye_hi: [i64; 3], eye_neg: [i64; 3]) -> Option<u16> {
     let eye_greater = match split {
         Split::XPlane { origin, sortvalue } => word(plane_sum(eye_neg, 0, origin, sortvalue)) < 0,
