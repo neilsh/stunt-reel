@@ -37,7 +37,7 @@ id = 0x044E
 recipe = "interchange"
 params = { kind = "road" }
 
-# the same hills joined only by a thin cable
+# two corner hills, each with its knoll, joined only by a thin cable
 [[recipe]]
 id = 0x044F
 recipe = "interchange"
