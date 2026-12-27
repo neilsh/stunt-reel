@@ -132,7 +132,7 @@ impl TapeRecorder {
         self.steps.push(TapeStep::MoveCentre(tape_reg(reg)));
     }
 
-    /// A polygon corner at `reg`: its place among the tape's corners, or
+    /// A corner of a polygon, pen line or dot at `reg`: its place among the tape's corners, or
     /// [`NO_CORNER`](crate::contracts::NO_CORNER) when the tape does not model it.
     pub(crate) fn corner(&mut self, reg: usize) -> u32 {
         let next = self.corners.checked_add(1);

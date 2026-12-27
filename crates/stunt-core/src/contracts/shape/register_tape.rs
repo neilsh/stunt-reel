@@ -46,7 +46,7 @@ pub enum TapeStep {
     PopCentre,
     /// `OP_MOVECENTRE`: a register added to the origin.
     MoveCentre(u16),
-    /// A polygon corner: a register plus the origin, the view-space point `PLAYONE` draws.
+    /// A corner of a polygon, pen line or dot: a register plus the origin, the view-space point `PLAYONE` draws.
     Corner(u16),
     /// One `REJ` face (`0x9567`): its verdict is whether `(a − b) × (c − b)` points at the eye.
     Face {

@@ -9,8 +9,8 @@ use stunt_core::contracts::{ActorTransform, CameraTransform, TrajectoryRecord};
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{FilmScene, RelitShapes};
 use stunt_core::sod::{
-    AngleBank, DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_POPRELMAT, OP_PUSHRELMAT, OP_RETURN,
-    OP_ROTY, OP_VECTORS, ShadeLight, decode_sod_lit,
+    AngleBank, DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_POPRELMAT, OP_PUSHRELMAT, OP_REJ,
+    OP_RETURN, OP_ROTY, OP_SORT, OP_VECTORS, ShadeLight, decode_sod_lit,
 };
 use stunt_render::{CameraController, LAYER_NONE, Offscreen, RenderOptions, RenderedPage};
 
@@ -411,5 +411,83 @@ fn a_posed_coarse_actor_takes_its_corners_from_its_own_tape() {
         let rest = row(AngleBank::REST);
         assert!(rest.iter().any(|&lit| lit), "the fixed panel is on the row");
         assert_eq!(row(AngleBank::new([0, 0, 0x8000, 0, 0, 0])), rest);
+    });
+}
+
+/// At scale index 10: a 1 m square in a part bank word `0x14` turns, never drawn, and two
+/// fixed ones 200 raw units apart in depth. A `REJ` face on the turned part's registers steers
+/// only a `SORT` of the fixed squares, colour 15 in its inline branch and 14 in the other.
+fn steered_sort_stream() -> Vec<u8> {
+    let mut words = vec![OP_ID, 10, 0, 10, 0];
+    let square = |words: &mut Vec<u16>, z: i16, first: u16| {
+        words.extend([OP_VECTORS, 4, first]);
+        for [x, y] in [[-1, -1], [1, -1], [1, 1], [-1, 1]] {
+            #[expect(
+                clippy::cast_sign_loss,
+                reason = "a word holds the raw coordinate's bits"
+            )]
+            words.extend([(x * 512) as u16, (y * 512) as u16, z as u16]);
+        }
+    };
+    words.extend([OP_PUSHRELMAT, OP_ROTY, 0x14]);
+    square(&mut words, 0, 48);
+    words.push(OP_POPRELMAT);
+    square(&mut words, 0, 0);
+    square(&mut words, 200, 96);
+    words.extend([OP_REJ, 1, 2, 48, 60, 72, 24, 12, 0]);
+    words.extend([OP_SORT, 74, 38, 2]);
+    for (colour, first) in [(15, 0), (14, 96)] {
+        let [a, b, c, d] = [0, 1, 2, 3].map(|corner| first + 12 * corner);
+        words.extend([OP_COLOR, colour, OP_POLYZ, 4, a, b, c, d]);
+        words.extend([OP_COLOR, colour, OP_POLYZ, 4, d, c, b, a]);
+        words.push(OP_RETURN);
+    }
+    words.push(OP_RETURN);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// A lit model kept for a new pose of the same layout takes that pose's register tape: a face
+/// on a turned part leaves the tape, and with it the `SORT` it steers, though no node changes.
+#[test]
+fn a_new_pose_of_the_same_layout_takes_its_own_register_tape() {
+    common::gpu_test(|| {
+        let stream = steered_sort_stream();
+        let world = ShadeLight::WORLD_0X2D;
+        let shape = decode_sod_lit(&stream, "STEER", None, DecodeMode::Lenient, world)
+            .expect("decode the squares");
+        let streams = HashMap::from([(WALL, ("STEER".to_string(), stream))]);
+        let timeline = scene().timeline().clone();
+        let scene = FilmScene::new(timeline, HashMap::from([(WALL, shape)]), None)
+            .with_relit_shapes(RelitShapes::new(streams, world).with_paint(true));
+        // The palette index at the page's centre under each bank of `banks` in turn.
+        let centre = |banks: &[AngleBank]| {
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::default(),
+                RenderOptions::default(),
+            )?;
+            let mut last = None;
+            for &bank in banks {
+                let mut frame = scene.frame(0.0);
+                frame.view.view_matrix = Some(stunt_core::sod::view_matrix([0, 0, 0x8000], 8192));
+                for actor in &mut frame.actors {
+                    actor.bank = bank;
+                    if let Some(z) = actor.world_matrix.get_mut(14) {
+                        *z = -4.0;
+                    }
+                }
+                let page = test.draw(&frame);
+                let at =
+                    page.height() as usize / 2 * page.width() as usize + page.width() as usize / 2;
+                last = page.indices().get(at).copied();
+            }
+            last
+        };
+        let slight = AngleBank::new([0, 0, 0, 0, 0, 0x1000]);
+        let turned = AngleBank::new([0, 0, 0x8000, 0, 0, 0]);
+        let (Some(alone), Some(after)) = (centre(&[turned]), centre(&[slight, turned])) else {
+            return;
+        };
+        assert_eq!(after, alone);
     });
 }
