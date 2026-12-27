@@ -26,6 +26,10 @@ The two builds' stills of the 57 of those ticks that divide by 7 were identical 
 
 **Method**: release `stuntreel --headless --force-open-models --look modern --width 1280 --height 960 --report-timing --no-sound`, the timing loop over 400, with PNG writing skipped by a local probe and the two builds' order alternating.
 
+## Ruled out
+
+1. Posing the joints as the main cost: about 8 µs a call, against about 515 µs for outlining the posed shape (§ 1).
+
 ## Open questions
 
 1. What else the rolling costs: with the wheel angle forced to 0, `#3684` measured 8.87 ms a frame at `940b05b2b` and 9.41 ms at `3ed1ab975`, neither of which this session re-ran.
