@@ -3406,16 +3406,14 @@ fn place_corners(ir: &mut SodModelIr, corners: &[[f32; 3]]) {
         .iter()
         .filter_map(|&at| {
             let (vertex, &from) = (ir.vertices.get(at)?, old.get(at)?);
-            let to: [f32; 3] = std::array::from_fn(|axis| from[axis] + vertex.normal[axis]);
+            let to = (Vec3::from_array(from) + Vec3::from_array(vertex.normal)).to_array();
             let other = lines.iter().copied().find(|&other| {
                 old.get(other)
                     .is_some_and(|p| p.iter().zip(to).all(|(a, b)| (a - b).abs() < 1e-3))
             })?;
             let end = ir.vertices.get(other)?.position;
-            Some((
-                at,
-                std::array::from_fn(|axis| end[axis] - vertex.position[axis]),
-            ))
+            let normal = Vec3::from_array(end) - Vec3::from_array(vertex.position);
+            Some((at, normal.to_array()))
         })
         .collect();
     for (at, normal) in turned {

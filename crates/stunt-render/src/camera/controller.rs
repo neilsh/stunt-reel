@@ -626,22 +626,21 @@ impl CameraController {
             .checked_add(s)?
             .checked_sub(16)?;
         let view_words = self.authored.view_matrix.zip(rotation);
-        let matrix = match view_words {
-            Some((view, quat)) => stunt_core::sod::draw_matrix(view, quat),
-            None => {
-                // The model frame is the raw frame turned half a turn about z.
-                let turn = glam::Mat3::from_diagonal(Vec3::new(-1.0, -1.0, 1.0));
-                let raw = lensed * turned * turn;
-                let word = |v: f32| whole_word(v.round());
-                let row = |r: Vec3| {
-                    Some([
-                        word(r.x * 32768.0)?,
-                        word(r.y * 32768.0)?,
-                        word(r.z * 32768.0)?,
-                    ])
-                };
-                [row(raw.row(0))?, row(raw.row(1))?, row(raw.row(2))?]
-            }
+        let matrix = if let Some((view, quat)) = view_words {
+            stunt_core::sod::draw_matrix(view, quat)
+        } else {
+            // The model frame is the raw frame turned half a turn about z.
+            let turn = glam::Mat3::from_diagonal(Vec3::new(-1.0, -1.0, 1.0));
+            let raw = lensed * turned * turn;
+            let word = |v: f32| whole_word(v.round());
+            let row = |r: Vec3| {
+                Some([
+                    word(r.x * 32768.0)?,
+                    word(r.y * 32768.0)?,
+                    word(r.z * 32768.0)?,
+                ])
+            };
+            [row(raw.row(0))?, row(raw.row(1))?, row(raw.row(2))?]
         };
         let unit = (s as f32 - 15.0).exp2();
         let lift = turned
