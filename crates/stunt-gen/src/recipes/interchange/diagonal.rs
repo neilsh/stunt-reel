@@ -194,7 +194,8 @@ fn hills(frame: &Frame, approach: bool) -> Model {
     model
 }
 
-/// The approach block, its top the level road, and the road from there the box's edge to the raised road's end.
+/// The approach block, its top the level road from the box's edge, and the road from there
+/// down to the raised road's end.
 fn approach(frame: &Frame) -> Model {
     let [_, hill] = both(frame);
     let h = frame.height;
@@ -236,12 +237,10 @@ fn approach(frame: &Frame) -> Model {
         hill.station(APPROACH, START, low),
         hill.station(START, START, low),
     ];
-    model.push(mitred_road(
-        &path,
-        ROAD_HALF * frame.short,
-        thick,
-        swatch::ROAD,
-    ));
+    // Not mitred: at the square turn a mitre would run the slope on into the air.
+    for pair in path.windows(2) {
+        model.push(road(pair, ROAD_HALF * frame.short, thick, swatch::ROAD));
+    }
     model
 }
 
