@@ -893,6 +893,34 @@ fn each_recipe_marks_the_ground_it_paints_and_no_other_recipe_marks_any() {
     assert_eq!(found, want);
 }
 
+/// Roads that join one another are one grey (#3723): every tarmac face of these recipes' rows,
+/// decal markings aside, is [`swatch::ROAD`](stunt_gen::colour::swatch::ROAD). It sees only
+/// faces already marked as tarmac, so a road left unmarked passes.
+#[test]
+fn joining_roads_share_one_grey() {
+    const RECIPES: [&str; 4] = ["bridge", "interchange", "ramp", "suspension_bridge"];
+    let road = stunt_gen::colour::swatch::ROAD.0;
+    let mut checked = BTreeSet::new();
+    let mut odd = BTreeSet::new();
+    for (row, (prop, _, mesh)) in stunt_gen_pack().recipe.iter().zip(stunt_gen_models()) {
+        let Some(&recipe) = RECIPES.iter().find(|&&r| r == row.recipe) else {
+            continue;
+        };
+        let slots: Vec<GroundKind> = mesh.materials.slots().map(|m| m.ground).collect();
+        for i in 0..mesh.triangles.len() - mesh.decals {
+            if slots[usize::from(mesh.material_slot(i))] != GroundKind::Tarmac {
+                continue;
+            }
+            checked.insert(recipe);
+            if mesh.corner_colours.get(i) != Some(&[road; 3]) {
+                odd.insert((prop.id, mesh.corner_colours.get(i).copied()));
+            }
+        }
+    }
+    assert_eq!(checked, BTreeSet::from(RECIPES));
+    assert!(odd.is_empty(), "tarmac in another colour: {odd:04X?}");
+}
+
 /// Windows are opt-in (#2857): only the `building` recipe marks faces for them, and only upright
 /// ones, which are all the modern look draws them on.
 #[test]
