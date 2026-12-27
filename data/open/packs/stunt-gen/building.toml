@@ -955,16 +955,16 @@ seed = 1679
 params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
-id = 0x0691                    # dark house on a grass strip
+id = 0x0691                    # dark house at the end of a hedged lot
 recipe = "building"
 seed = 13
-params = { kind = "house", front = "w", features = ["lawn"], at = "e" }
+params = { kind = "house", front = "w", features = ["hedged_walk"] }
 
 [[recipe]]
 id = 0x0692                    # far twin of 0x0691 (#2522)
 recipe = "building"
 seed = 13
-params = { kind = "house", front = "w", features = ["lawn"], at = "e" }
+params = { kind = "house", front = "w", features = ["hedged_walk"] }
 
 [[recipe]]
 id = 0x0693                    # house on a lawn

@@ -136,6 +136,62 @@ pub(super) fn fenced_house(f: Frame) -> BuildingParams {
         .with_roof_colour(swatch::NAVY_GREY.darker(0.08))
 }
 
+/// A dark gabled house filling the back end of its lot, its door facing a
+/// lawn hedged round the other three sides, with a walkway from the door out
+/// through a gap in the hedge (#3737).
+pub(super) fn hedged_house(f: Frame) -> BuildingParams {
+    // The hedge is half as thick along `v`, the lot's long way, as along `u`.
+    const HEDGE_U: f32 = 0.05;
+    const HEDGE_V: f32 = 0.025;
+    const HOUSE_V: f32 = 0.75;
+    const PATH: [f32; 2] = [0.45, 0.55];
+    const GAP: [f32; 2] = [0.4, 0.6];
+    let flat = |uv: [f32; 4], h: f32, colour: Colour| Mass {
+        rect: f.rect(uv),
+        h,
+        wall: Some(colour),
+        roof_colour: Some(colour),
+        storeys: Some(0),
+        blank: true,
+        ..Mass::default()
+    };
+    let hedge = |uv: [f32; 4]| flat(uv, 0.25, swatch::GREEN.darker(0.45));
+    let ground = |uv: [f32; 4], h: f32, colour: Colour| Mass {
+        open_ground: true,
+        ..flat(uv, h, colour)
+    };
+    let house = Mass {
+        rect: f.rect([0.0, HOUSE_V, 1.0, 1.0]),
+        h: 1.0,
+        roof: Roof::Gable,
+        ridge: Some(f.ridge(true)),
+        pitch: Some(0.3),
+        storeys: Some(1),
+        door: Some(swatch::DARK_WOOD.darker(0.3)),
+        door_at: Some([0.45, 0.55, 0.65]),
+        ..Mass::default()
+    };
+    let masses = vec![
+        house,
+        hedge([0.0, 0.0, GAP[0], HEDGE_V]),
+        hedge([GAP[1], 0.0, 1.0, HEDGE_V]),
+        hedge([0.0, HEDGE_V, HEDGE_U, HOUSE_V]),
+        hedge([1.0 - HEDGE_U, HEDGE_V, 1.0, HOUSE_V]),
+        ground([HEDGE_U, HEDGE_V, PATH[0], HOUSE_V], 0.02, swatch::GREEN),
+        ground(
+            [PATH[1], HEDGE_V, 1.0 - HEDGE_U, HOUSE_V],
+            0.02,
+            swatch::GREEN,
+        ),
+        ground([PATH[0], 0.0, PATH[1], HOUSE_V], 0.03, swatch::SAND),
+    ];
+    let mut p = BuildingParams::authored(swatch::DARK_WOOD, f.front, masses)
+        .with_roof_colour(swatch::GREY.darker(0.18));
+    p.windows = Some(swatch::NAVY_GREY);
+    p.fine_plan = true;
+    p
+}
+
 /// The model of `piece` at `p`, in shares of its box (`u` along the front,
 /// `v` back from it, `t` up).
 pub(super) fn draw(piece: Piece, p: &Placed, fine: bool) -> Model {

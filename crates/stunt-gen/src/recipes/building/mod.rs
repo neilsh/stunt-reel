@@ -383,6 +383,10 @@ pub enum Feature {
     /// A cafe's patio umbrellas are wide canopies raised on thin poles; other
     /// kinds draw it as before (#3737).
     Parasols,
+    /// A house filling one end of a lot hedged round the rest, with a walkway
+    /// from its door out through the hedge; other kinds draw it as before
+    /// (#3737).
+    HedgedWalk,
 }
 
 /// Where on its lot the building stands, by box side (`n` is `+z`, `e` is `+x`): a side
@@ -611,6 +615,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::StorefrontRow => facade::storefront_row(f, &mut r),
         Kind::Church => facade::church(f, end_tower, &mut r),
         Kind::House if p.features.contains(&Feature::Fenced) => plain::fenced_house(f),
+        Kind::House if p.features.contains(&Feature::HedgedWalk) => plain::hedged_house(f),
         Kind::House => {
             let deep_eaves = p.features.contains(&Feature::DeepEaves);
             gabled::house(f, deep_eaves, site, &mut r)
@@ -943,6 +948,7 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::CornerSpire
         | Feature::EngineBays
         | Feature::Parasols
+        | Feature::HedgedWalk
         | Feature::Fenced => 0.0,
     }
 }
@@ -2106,7 +2112,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 23] = [
+    const FEATURES: [Feature; 24] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -2130,6 +2136,7 @@ mod tests {
         Feature::CornerSpire,
         Feature::EngineBays,
         Feature::Parasols,
+        Feature::HedgedWalk,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.
