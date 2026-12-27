@@ -97,7 +97,7 @@ impl ShadeLight {
 ///
 /// `R` is in DOS axes, the shape's raw model frame, so the quaternion is taken back through
 /// the 180 degree `Z` conjugation first.
-fn angle_words(rotation_quat: [f32; 4]) -> [u16; 3] {
+pub(super) fn angle_words(rotation_quat: [f32; 4]) -> [u16; 3] {
     let q = dos_to_i1_actor_quat(rotation_quat);
     // `R`'s columns.
     let [[m00, m10, _], [m01, m11, _], [m02, m12, m22]] =

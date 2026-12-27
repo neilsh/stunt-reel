@@ -288,6 +288,28 @@ fn authored_up(forward: Vec3) -> Vec3 {
     }
 }
 
+/// One actor draw's words, with the register unit in metres and the float view they are of.
+struct ActorWords {
+    words: DrawWords,
+    /// Whether the shape's own unit is coarser than the distance's.
+    coarse: bool,
+    unit: f32,
+    /// World offsets from the eye to view space: the screen rows zoomed and the depth row
+    /// shifted as the lens words do.
+    lensed: glam::Mat3,
+}
+
+/// `v`, a whole number, as a 16-bit word, `None` where it does not fit.
+fn whole_word(v: f32) -> Option<i16> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the range check keeps the value inside i16"
+    )]
+    (f32::from(i16::MIN)..=f32::from(i16::MAX))
+        .contains(&v)
+        .then_some(v as i16)
+}
+
 impl CameraController {
     /// Draws through the authored camera: the mode returns to
     /// [`CameraMode::Authored`], leaving the free camera's state untouched for a
@@ -484,7 +506,9 @@ impl CameraController {
     /// the loaders' shift `work:0x806F` and the object's origin `work:0x8084..0x8088`;
     /// `None` for a parallel view or the free camera, or where a word does not fit.
     ///
-    /// The view rows are `PLAYONE`'s right, down and forward, the screen rows scaled by the
+    /// The matrix is [`stunt_core::sod::draw_matrix`] of the camera's view matrix and the
+    /// actor's `rotation`. Without either (a camera no slot drives, a draw no slot turns) it
+    /// is rounded from the float view and `world`, and then the view rows are `PLAYONE`'s right, down and forward, the screen rows scaled by the
     /// lens's Q15 factor and the depth row shifted right by its shift (`0x12DC`), taken back
     /// to the shape's raw frame, half a turn about z from the model's
     /// (`research/playone-exe/sod-vm-generators.md`). `0x31CF` shifts the eye-relative
@@ -502,8 +526,80 @@ impl CameraController {
         &self,
         lens: u16,
         world: &[f32; 16],
+        rotation: Option<[f32; 4]>,
         tape: &RegisterTape,
     ) -> Option<DrawWords> {
+        self.actor_words(lens, world, rotation, tape)
+            .map(|actor| actor.words)
+    }
+
+    /// The bit count `s` of the register unit `2^(s − 15)` m a shape of `scale_index` at
+    /// `world` is drawn in, and whether that is the shape's own unit, coarser than the one
+    /// its distance gives.
+    pub(crate) fn register_unit(&self, world: &[f32; 16], scale_index: u8) -> (u32, bool) {
+        let offset = Mat4::from_cols_array(world).w_axis.truncate() - self.eye_position();
+        let largest = offset.abs().max_element().clamp(0.0, 65535.0);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "clamped to 0..=65535 first, PLAYONE's 16-bit high word"
+        )]
+        let high = largest as u16;
+        // A u16 has at most 16 leading zeros, so this is 1..=17.
+        let s = 17 - high.leading_zeros();
+        // The unit is no finer than the shape's own (`0x1B15..0x1B21`). A shape with no `.SOD`
+        // header carries scale index 0, which names no unit, as in the vertex shader.
+        let own = 16u32.saturating_sub(u32::from(scale_index));
+        if scale_index == 0 || own <= s {
+            (s, false)
+        } else {
+            (own, true)
+        }
+    }
+
+    /// Where `PLAYONE` puts each of `tape`'s corners on this draw, in the model space of
+    /// `world`: `None` unless the shape's own unit is coarser than the one its distance gives
+    /// (`research/playone-exe/scene-walk-actors.md` § 7), for a camera no slot drives, a draw
+    /// no slot turns (`rotation`), and where [`Self::draw_words`] is.
+    ///
+    /// Each point is the corner's register plus origin, taken back through this camera's
+    /// lensed view, so that the projection puts it where `PLAYONE`'s does.
+    #[must_use]
+    pub(crate) fn whole_number_corners(
+        &self,
+        lens: u16,
+        world: &[f32; 16],
+        rotation: Option<[f32; 4]>,
+        tape: &RegisterTape,
+    ) -> Option<Vec<[f32; 3]>> {
+        // Words rounded from floats are not `PLAYONE`'s.
+        self.authored.view_matrix.zip(rotation)?;
+        let actor = self.actor_words(lens, world, rotation, tape)?;
+        if !actor.coarse {
+            return None;
+        }
+        let back = actor.lensed.inverse();
+        let to_model = Mat4::from_cols_array(world).inverse();
+        let eye = self.eye_position();
+        Some(
+            tape.corners(&actor.words)
+                .into_iter()
+                .map(|point| {
+                    let view = Vec3::from_array(point.map(f32::from)) * actor.unit;
+                    to_model.transform_point3(back * view + eye).to_array()
+                })
+                .collect(),
+        )
+    }
+
+    /// [`Self::draw_words`] with what [`Self::whole_number_corners`] needs beside them.
+    fn actor_words(
+        &self,
+        lens: u16,
+        world: &[f32; 16],
+        rotation: Option<[f32; 4]>,
+        tape: &RegisterTape,
+    ) -> Option<ActorWords> {
         if !matches!(
             (self.projection, self.mode),
             (Projection::Perspective, CameraMode::Authored)
@@ -526,61 +622,56 @@ impl CameraController {
         )
         .transpose();
         let world = Mat4::from_cols_array(world);
-        let rotation = glam::Mat3::from_mat4(world);
+        let turned = glam::Mat3::from_mat4(world);
         let offset = world.w_axis.truncate() - self.eye_position();
-        let largest = offset.abs().max_element().clamp(0.0, 65535.0);
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "clamped to 0..=65535 first, PLAYONE's 16-bit high word"
-        )]
-        let high = largest as u16;
-        // A u16 has at most 16 leading zeros, so this is 1..=17.
-        let s = 17 - high.leading_zeros();
-        // The unit is no finer than the shape's own (`0x1B15..0x1B21`). A shape with no `.SOD`
-        // header carries scale index 0, which names no unit, as in the vertex shader.
-        let s = if tape.scale_index == 0 {
-            s
-        } else {
-            s.max(16u32.saturating_sub(u32::from(tape.scale_index)))
-        };
+        let (s, coarse) = self.register_unit(&world.to_cols_array(), tape.scale_index);
         let shift = u32::from(tape.scale_index)
             .checked_add(s)?
             .checked_sub(16)?;
-        // The model frame is the raw frame turned half a turn about z.
-        let turn = glam::Mat3::from_diagonal(Vec3::new(-1.0, -1.0, 1.0));
-        let raw = lensed * rotation * turn;
-        let word = |v: f32| -> Option<i16> {
-            let v = v.round();
-            #[expect(
-                clippy::cast_possible_truncation,
-                reason = "the range check keeps the value inside i16"
-            )]
-            (f32::from(i16::MIN)..=f32::from(i16::MAX))
-                .contains(&v)
-                .then_some(v as i16)
+        let view_words = self.authored.view_matrix.zip(rotation);
+        let matrix = if let Some((view, quat)) = view_words {
+            stunt_core::sod::draw_matrix(view, quat)
+        } else {
+            // The model frame is the raw frame turned half a turn about z.
+            let turn = glam::Mat3::from_diagonal(Vec3::new(-1.0, -1.0, 1.0));
+            let raw = lensed * turned * turn;
+            let word = |v: f32| whole_word(v.round());
+            let row = |r: Vec3| {
+                Some([
+                    word(r.x * 32768.0)?,
+                    word(r.y * 32768.0)?,
+                    word(r.z * 32768.0)?,
+                ])
+            };
+            [row(raw.row(0))?, row(raw.row(1))?, row(raw.row(2))?]
         };
-        let row = |r: Vec3| {
-            Some([
-                word(r.x * 32768.0)?,
-                word(r.y * 32768.0)?,
-                word(r.z * 32768.0)?,
-            ])
-        };
-        let matrix = [row(raw.row(0))?, row(raw.row(1))?, row(raw.row(2))?];
         let unit = (s as f32 - 15.0).exp2();
-        let lift = rotation
+        let lift = turned
             * Vec3::new(
                 0.0,
                 f32::from(tape.ground_y_offset) * (-f32::from(tape.scale_index)).exp2(),
                 0.0,
             );
-        let origin = lensed * (offset + lift) / unit;
-        let floor = |v: f32| word(v.floor());
-        Some(DrawWords {
-            matrix,
-            shift: u8::try_from(shift).ok().filter(|&s| s < 16)?,
-            origin: [floor(origin.x)?, floor(origin.y)?, floor(origin.z)?],
+        // The origin is turned by the view matrix the draw matrix is built from (`0x1AC4`).
+        let origin = match view_words {
+            Some((view, _)) => {
+                // `DOS` axes: `x` and `y` of `[I1]` negated.
+                let at = (offset + lift) / unit * Vec3::new(-1.0, -1.0, 1.0);
+                Vec3::from_array(view.map(|row| Vec3::from_array(row.map(f32::from)).dot(at)))
+                    / 32768.0
+            }
+            None => lensed * (offset + lift) / unit,
+        };
+        let floor = |v: f32| whole_word(v.floor());
+        Some(ActorWords {
+            words: DrawWords {
+                matrix,
+                shift: u8::try_from(shift).ok().filter(|&s| s < 16)?,
+                origin: [floor(origin.x)?, floor(origin.y)?, floor(origin.z)?],
+            },
+            coarse,
+            unit,
+            lensed,
         })
     }
 
@@ -748,7 +839,7 @@ mod tests {
             let at = controller.eye_position() + forward * metres + aside;
             let world = Mat4::from_translation(at).to_cols_array();
             controller
-                .draw_words(lens, &world, &tape)
+                .draw_words(lens, &world, None, &tape)
                 .expect("a perspective authored view")
         };
         // The unit stays 2^(1 - 4) m where the distance alone would make it finer: at 1 m,

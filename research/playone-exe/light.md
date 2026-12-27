@@ -70,6 +70,10 @@ It is entered with `var 13 = 0x002D` on `CTRY.FLM` on both builds (first at tick
 `DS:0x49EC` held that value at every sample: ticks 59, 160-587 (`light-work`), 204 and 462.
 The memory watch `light-writers` saw no changing write, but both of its runs ended on the 120 s timeout soon after tick 75, so it does not cover the film; `light-world-series` below does.
 
+The renderer follows variable 13 for actors: each frame computes their light from that tick's value (`FilmScene::frame_with`), while scenery, view-facing props and load-time meshes keep the first slice's (`RelitShapes::light`).
+`LOCATION.FLM` takes variable 13 from 45 to 13835, and there the change brings our pages closer to the captures, the helicopter's side window at tick 7712 among them: `[Supported Inference]` that `PLAYONE`'s actor light follows a changing variable 13, not a live read.
+_Source: [actors follow variable 13 per tick](../../work/2026-12/3706_per-tick-actor-light/journal.md#2026-12-27-actors-follow-variable-13-per-tick)._
+
 So every object set up through `0x9100` without a rotation is lit by the world light, a function of variable 13 alone, and a rotated object by that light in its own frame.
 The ground takes no light: its leaves are drawn flat and never pass through `0x9100` ([`world-scene.md`](world-scene.md) section 2).
 The per-shot tilts of § 2 are the light of rotated objects and sub-models, sampled at `work:0x8072` after the last object of the frame was set up.

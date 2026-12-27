@@ -12,8 +12,8 @@ use crate::anchor::AnchorPoint;
 use std::collections::HashMap;
 
 use crate::contracts::shape::{
-    DecodeMode, DecodeRecord, GouraudPolygon, ListPaint, NodeId, NodeKind, RankSphere, SodModelIr,
-    SodVertex, SortBranches, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END,
+    DecodeMode, DecodeRecord, GouraudPolygon, ListPaint, NO_CORNER, NodeId, NodeKind, RankSphere,
+    SodModelIr, SodVertex, SortBranches, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_LINE_END,
     VERTEX_FLAG_LINE_SIDE, VERTEX_FLAG_PRESHADED, VisibilityCondition, arena_index,
     is_sphere_corner,
 };
@@ -371,6 +371,10 @@ fn push_polygon(
             poly_indices.push(existing_idx);
         } else {
             let new_idx = arena_index(ir.vertices.len());
+            if let Some(&at) = poly.tape_corners.get(corner) {
+                ir.register_corners.resize(ir.vertices.len(), NO_CORNER);
+                ir.register_corners.push(at);
+            }
             ir.vertices.push(SodVertex {
                 position: *v_pos,
                 normal,
@@ -474,7 +478,13 @@ fn push_line(ir: &mut SodModelIr, poly: &RawPolygon, weld_map: &mut WeldMap, wel
         return;
     };
     let mut quad = [0u32; 4];
-    for (slot, (position, to_other, flags)) in quad.iter_mut().zip(line_corners(a, b, poly.flags)) {
+    // `line_corners` lays two corners at each endpoint.
+    let ends = [0, 0, 1, 1];
+    for ((slot, end), (position, to_other, flags)) in quad
+        .iter_mut()
+        .zip(ends)
+        .zip(line_corners(a, b, poly.flags))
+    {
         let key = (
             quantize_weld_key(&position, &to_other, poly.palette_index, flags),
             false,
@@ -482,6 +492,10 @@ fn push_line(ir: &mut SodModelIr, poly: &RawPolygon, weld_map: &mut WeldMap, wel
         );
         *slot = *weld_map.entry(key).or_insert_with(|| {
             let index = arena_index(ir.vertices.len());
+            if let Some(&at) = poly.tape_corners.get(end) {
+                ir.register_corners.resize(ir.vertices.len(), NO_CORNER);
+                ir.register_corners.push(at);
+            }
             ir.vertices
                 .push(line_vertex(position, to_other, poly.palette_index, flags));
             index

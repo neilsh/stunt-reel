@@ -1,0 +1,414 @@
+diff --git a/crates/stunt-cli/src/headless.rs b/crates/stunt-cli/src/headless.rs
+index 1f1f444..097544c 100644
+--- a/crates/stunt-cli/src/headless.rs
++++ b/crates/stunt-cli/src/headless.rs
+@@ -353,6 +353,7 @@ pub(crate) fn run_headless(
+     // The renderer keeps two frames in flight: submitting a frame retires the page of the one
+     // before it, so each page lands here one submission after its frame.
+     let mut pending: VecDeque<(SampleKey, FrameFacts)> = VecDeque::new();
++    eprintln!("SIZES {:?}", scene.ground_sizes());
+     let loop_started = Instant::now();
+     for (key, tick) in samples {
+         let (bank_span, arm) = match key {
+@@ -370,7 +371,10 @@ pub(crate) fn run_headless(
+         if let Some(detail) = &mut detail {
+             detail.install(scene, &mut renderer, capture_tick(tick))?;
+         }
+-        let frame = scene.frame_spanned(capture_tick(tick), bank_span, arm);
++        let _ = stunt_core::world::timers::take();
++        let frame = stunt_core::world::timers::timed("scene_frame", || scene.frame_spanned(capture_tick(tick), bank_span, arm));
++        for (name, ns) in stunt_core::world::timers::take() { eprintln!("ROW,{key},{name},{ns}"); }
++        if std::env::var_os("SCENE_ONLY").is_some() { continue; }
+         renderer
+             .submit(&frame, None)
+             .map_err(|e| format!("render {key}: {e}"))?;
+diff --git a/crates/stunt-core/src/scene/frame.rs b/crates/stunt-core/src/scene/frame.rs
+index 15974a6..67193a3 100644
+--- a/crates/stunt-core/src/scene/frame.rs
++++ b/crates/stunt-core/src/scene/frame.rs
+@@ -303,6 +303,10 @@ impl FilmScene {
+         }
+     }
+ 
++    /// Sizes.
++    #[must_use]
++    pub fn ground_sizes(&self) -> Option<[usize; 4]> { self.world.as_ref().map(|w| w.ground_order.sizes()) }
++
+     fn frame_with(
+         &self,
+         tick: f32,
+@@ -356,6 +360,7 @@ impl FilmScene {
+             });
+         let cull = ActorCull::new(camera);
+         let mut queued = Vec::new();
++        let t_actors = std::time::Instant::now();
+         let mut actors: Vec<ActorDraw> = record
+             .actors
+             .iter()
+@@ -426,10 +431,15 @@ impl FilmScene {
+                 }
+             })
+             .collect();
++        crate::world::timers::timed("skip", || ());
++        crate::world::timers::push("actors", t_actors);
++        let t_paint = std::time::Instant::now();
+         let paint_order = cull.map_or_else(Vec::new, |cull| match &self.world {
+             Some(world) => world.placements.walk.paint_order(camera, &cull, &queued),
+             None => ActorWalk::default().paint_order(camera, &cull, &queued),
+         });
++        crate::world::timers::push("paint_order", t_paint);
++        let t_face = std::time::Instant::now();
+         let gate_view = GateView::new(camera);
+         let open = self.world.as_ref().map_or_else(OpenGates::default, |w| {
+             OpenGates::new(&gate_view, &w.gate_nodes)
+@@ -484,8 +494,8 @@ impl FilmScene {
+                 bank: AngleBank::REST,
+             });
+         }
+-        let (mut sprites, mut found, puffs) =
+-            self.sprite_draws(tick, camera, &record.actors, &actors, banks);
++        crate::world::timers::push("view_facing", t_face);
++        let (mut sprites, mut found, puffs) = crate::world::timers::timed("sprite_draws", || self.sprite_draws(tick, camera, &record.actors, &actors, banks));
+         if let Some(flown) = flown
+             && let Some(blast) = flown.blast
+         {
+@@ -500,9 +510,21 @@ impl FilmScene {
+         let terrain_ranks = self
+             .world
+             .as_ref()
+-            .map_or_default(|w| w.ground_order.ranks(dos_axes(camera.eye)));
+-        let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks);
+-        let smoke = self.smoke(&puffs, &actors, &view_facing, &moving);
++            .map_or_default(|w| {
++                use crate::world::timers::timed;
++                let at = dos_axes(camera.eye);
++                let g = &w.ground_order;
++                let old_first = std::env::var_os("OLD_FIRST").is_some();
++                let mut old = Vec::new();
++                if old_first { old = timed("ranks_old", || g.old.ranks(at)); }
++                let new = timed("ranks_new", || g.ranks(at));
++                if !old_first { old = timed("ranks_old", || g.old.ranks(at)); }
++                assert_eq!(old, new, "ranks differ at tick {tick}");
++                new
++            });
++        let blasts = crate::world::timers::timed("blasts", || self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks));
++        let smoke = crate::world::timers::timed("smoke", || self.smoke(&puffs, &actors, &view_facing, &moving));
++        let t_imp = std::time::Instant::now();
+         let mut impacts = self.impact_draws(
+             tick,
+             &actors,
+@@ -510,6 +532,7 @@ impl FilmScene {
+             previous_actors.as_deref(),
+             &terrain_ranks,
+         );
++        crate::world::timers::push("impact_draws", t_imp);
+         let mut palette = record.palette;
+         if let Some(flown) = flown {
+             impacts.retain(|draw| draw.impact.slot != flown.now.actor_id);
+@@ -825,14 +848,14 @@ impl FilmScene {
+                     source: DrawSource::Actor(impact.slot),
+                     impact,
+                     age,
+-                    ground: self.ground_round(impact.at, IMPACT_DUST_SIZE),
+-                    solids: blast_solids(
++                    ground: crate::world::timers::timed("impact_ground", || self.ground_round(impact.at, IMPACT_DUST_SIZE)),
++                    solids: crate::world::timers::timed("impact_solids", || blast_solids(
+                         &site,
+                         |id| cache.extents.get(&id).copied(),
+                         self.world.as_ref().map(|w| &w.placements),
+                         facing,
+-                    ),
+-                    colour: self.ground_colour([x, y, z], ranks),
++                    )),
++                    colour: crate::world::timers::timed("impact_colour", || self.ground_colour([x, y, z], ranks)),
+                 }
+             })
+             .collect()
+diff --git a/crates/stunt-core/src/world/ground_order.rs b/crates/stunt-core/src/world/ground_order.rs
+index 19e4403..478a10f 100644
+--- a/crates/stunt-core/src/world/ground_order.rs
++++ b/crates/stunt-core/src/world/ground_order.rs
+@@ -30,6 +30,8 @@ pub struct GroundOrder {
+     leaves: Vec<OrderedLeaf>,
+     /// The number of areas the ranks cover.
+     areas: usize,
++    /// Old.
++    pub old: super::ground_order_old::GroundOrder,
+ }
+ 
+ /// One Ground polygon of a [`GroundOrder`].
+@@ -143,9 +145,16 @@ impl GroundOrder {
+             splits: interner.splits,
+             leaves: matched,
+             areas: areas.len(),
++            old: super::ground_order_old::GroundOrder::new(steps.to_vec(), leaves, areas),
+         }
+     }
+ 
++    /// Sizes.
++    #[must_use]
++    pub fn sizes(&self) -> [usize; 4] {
++        [self.old.step_count(), self.steps.len(), self.splits.len(), self.leaves.len()]
++    }
++
+     /// Each area's place in the walk from an eye at `eye` (DOS axes, metres), one entry per
+     /// area: 1 for the first polygon painted, counting up, and 0 for an area no polygon of the
+     /// walk matched or whose polygon faces away from the eye.
+diff --git a/crates/stunt-core/src/world/ground_order_old.rs b/crates/stunt-core/src/world/ground_order_old.rs
+new file mode 100644
+index 0000000..d3aec7c
+--- /dev/null
++++ b/crates/stunt-core/src/world/ground_order_old.rs
+@@ -0,0 +1,182 @@
++//! The order `PLAYONE`'s scenery walk paints the terrain's Ground polygons in, from an eye.
++//!
++//! `PLAYONE` has no depth buffer: each Ground polygon is filled when the walk reaches it, so a
++//! polygon painted later covers the row its neighbour's inclusive spans share with it
++//! (`research/playone-exe/world-scene-ground-pass.md` section 6.11). The walk paints an
++//! `SP_GLEAF` and then follows its chain (`0x23F6`, `0x23FC`), an `SP_2NODE`'s `ptr` before
++//! its `next` (`0x1EC0`), an `SP_GROUND`'s finer patches before its chain (`0x23A8`, `0x23AD`),
++//! and a plane's or slope's far side before the eye's side. So two polygons' order is that of
++//! the node where their paths from the root part, or their order along one chain when one path
++//! holds the other.
++
++use std::cmp::Ordering;
++use std::collections::HashMap;
++
++use super::map_bin::MapArea;
++use super::scenery::{GroundLeaf, PartitionStep};
++use super::slot_order::{far_child_old as far_child, high};
++
++/// The walk's Ground polygons matched to the world's `MAP.BIN` areas, and the partition
++/// steps their paths are made of.
++#[derive(Clone, Debug, Default, PartialEq, Eq)]
++#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
++pub struct GroundOrder {
++    /// The scenery walk's partition steps, which the paths index.
++    steps: Vec<PartitionStep>,
++    /// Each matched polygon, in walk order.
++    leaves: Vec<OrderedLeaf>,
++    /// The number of areas the ranks cover.
++    areas: usize,
++}
++
++/// One Ground polygon of a [`GroundOrder`].
++#[derive(Clone, Debug, PartialEq, Eq)]
++#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
++struct OrderedLeaf {
++    /// Its steps from the root, as indices into [`GroundOrder::steps`].
++    path: Vec<u32>,
++    /// The area it draws.
++    area: usize,
++    /// Its plane ([`GroundLeaf::plane`]).
++    plane: ([i32; 3], i32),
++}
++
++impl GroundOrder {
++    /// The order of `leaves` (the walk's, in walk order, whose paths index `steps`), each
++    /// matched to the area of `areas` with its anchors and colour, else to one with its
++    /// anchors alone; a polygon no area matches, and a second polygon matching an area,
++    /// are left out.
++    pub(super) fn new(steps: Vec<PartitionStep>, leaves: &[GroundLeaf], areas: &[MapArea]) -> Self {
++        let key = |anchors: &[usize]| {
++            let mut sorted = anchors.to_vec();
++            sorted.sort_unstable();
++            sorted
++        };
++        let mut exact: HashMap<(Vec<usize>, u8), usize> = HashMap::new();
++        let mut loose: HashMap<Vec<usize>, Vec<usize>> = HashMap::new();
++        for (index, area) in areas.iter().enumerate() {
++            exact.entry((key(&area.verts), area.color)).or_insert(index);
++            loose.entry(key(&area.verts)).or_default().push(index);
++        }
++        let mut taken = vec![false; areas.len()];
++        let mut matched = Vec::new();
++        for leaf in leaves {
++            let anchors = key(&leaf.anchors);
++            let area = exact
++                .get(&(anchors.clone(), leaf.colour))
++                .copied()
++                .filter(|&a| !taken.get(a).copied().unwrap_or(true))
++                .or_else(|| {
++                    loose
++                        .get(&anchors)?
++                        .iter()
++                        .copied()
++                        .find(|&a| !taken.get(a).copied().unwrap_or(true))
++                });
++            let Some(area) = area else { continue };
++            if let Some(t) = taken.get_mut(area) {
++                *t = true;
++            }
++            matched.push(OrderedLeaf {
++                path: root_path(&steps, leaf.path),
++                area,
++                plane: leaf.plane,
++            });
++        }
++        Self {
++            steps,
++            leaves: matched,
++            areas: areas.len(),
++        }
++    }
++
++    /// Count.
++    #[must_use]
++    pub fn step_count(&self) -> usize { self.steps.len() }
++
++    /// Each area's place in the walk from an eye at `eye` (DOS axes, metres), one entry per
++    /// area: 1 for the first polygon painted, counting up, and 0 for an area no polygon of the
++    /// walk matched or whose polygon faces away from the eye.
++    #[must_use]
++    pub fn ranks(&self, eye: [f32; 3]) -> Vec<u16> {
++        let far: Vec<Option<u16>> = self
++            .steps
++            .iter()
++            .map(|step| far_child(step.split, eye))
++            .collect();
++        let mut order: Vec<usize> = (0..self.leaves.len()).collect();
++        order.sort_by(|&a, &b| self.compare(&far, a, b));
++        let floor = eye.map(high);
++        let mut ranks = vec![0u16; self.areas];
++        for (place, &leaf) in order.iter().enumerate() {
++            if let Some(OrderedLeaf {
++                area,
++                plane: (normal, distance),
++                ..
++            }) = self.leaves.get(leaf)
++                && faces(*normal, *distance, floor)
++                && let Some(rank) = ranks.get_mut(*area)
++            {
++                *rank = u16::try_from(place.saturating_add(1)).unwrap_or(u16::MAX);
++            }
++        }
++        ranks
++    }
++
++    /// The walk order of leaves `a` and `b`, given each step's far child (`far`): at the
++    /// first step where their paths part, a plane's or slope's far side first; otherwise, and
++    /// when one path holds the other, the order they were reached in (each node's children in
++    /// index order, and a chain in its order).
++    fn compare(&self, far: &[Option<u16>], a: usize, b: usize) -> Ordering {
++        let (Some(leaf_a), Some(leaf_b)) = (self.leaves.get(a), self.leaves.get(b)) else {
++            return a.cmp(&b);
++        };
++        let (path_a, path_b) = (&leaf_a.path, &leaf_b.path);
++        let parted = path_a
++            .iter()
++            .zip(path_b)
++            .find(|(x, y)| x != y)
++            .and_then(|(&x, &y)| {
++                let (sx, sy) = (self.steps.get(x as usize)?, self.steps.get(y as usize)?);
++                let first = far.get(x as usize).copied().flatten()?;
++                (sx.node == sy.node).then_some((sx.child == first, sy.child == first))
++            });
++        match parted {
++            Some((true, false)) => Ordering::Less,
++            Some((false, true)) => Ordering::Greater,
++            _ => a.cmp(&b),
++        }
++    }
++}
++
++/// Whether `PLAYONE` draws a Ground polygon with plane `normal`, `distance` from an eye whose
++/// floored coordinates are `eye`: the sum of products less the distance is negative, as 32-bit
++/// arithmetic keeps it (`0x23C5..0x23EC`, `jns` skipping the draw).
++#[expect(
++    clippy::cast_possible_truncation,
++    reason = "the handler keeps a 32-bit sum: the truncation is the wrap it does"
++)]
++fn faces(normal: [i32; 3], distance: i32, eye: [i64; 3]) -> bool {
++    let sum = normal.iter().zip(eye).fold(0i64, |acc, (&n, e)| {
++        acc.wrapping_add(i64::from(n).wrapping_mul(e))
++    });
++    let wrapped = sum.wrapping_sub(i64::from(distance)) as i32;
++    wrapped < 0
++}
++
++/// The steps from the root to the step at `last`, root first, following each step's parent.
++fn root_path(steps: &[PartitionStep], last: Option<u32>) -> Vec<u32> {
++    let mut path = Vec::new();
++    let mut at = last;
++    while let Some(index) = at {
++        if path.len() > steps.len() {
++            // A parent chain longer than the steps holds a cycle, which interning never makes.
++            break;
++        }
++        path.push(index);
++        at = steps.get(index as usize).and_then(|s| s.parent);
++    }
++    path.reverse();
++    path
++}
++
+diff --git a/crates/stunt-core/src/world/mod.rs b/crates/stunt-core/src/world/mod.rs
+index c3cffab..7ceeab5 100644
+--- a/crates/stunt-core/src/world/mod.rs
++++ b/crates/stunt-core/src/world/mod.rs
+@@ -24,6 +24,9 @@ mod actor_cull;
+ mod actor_walk;
+ mod assemble;
+ mod ground_order;
++mod ground_order_old;
++/// Probe.
++pub mod timers;
+ mod ground_split;
+ mod map_bin;
+ mod mesh;
+@@ -49,6 +52,7 @@ pub use assemble::{
+     FacingProp, GateNode, World, WorldInputs, WorldMesh, build_world, build_world_as,
+ };
+ pub use ground_order::GroundOrder;
++pub use ground_order_old::GroundOrder as OldGroundOrder;
+ pub use mesh::{Bake, GROUND_NODE, PropRun};
+ pub(crate) use mesh::{as_placed_prop, face_lies_flat, on_plane};
+ pub use open_hill::OpenHill;
+diff --git a/crates/stunt-core/src/world/slot_order.rs b/crates/stunt-core/src/world/slot_order.rs
+index c60110e..32cc195 100644
+--- a/crates/stunt-core/src/world/slot_order.rs
++++ b/crates/stunt-core/src/world/slot_order.rs
+@@ -222,6 +222,20 @@ pub(super) fn far_child(split: Split, eye_hi: [i64; 3], eye_neg: [i64; 3]) -> Op
+     Some(u16::from(eye_greater))
+ }
+ 
++/// Old.
++pub(super) fn far_child_old(split: Split, eye: [f32; 3]) -> Option<u16> {
++    let eye_hi = eye.map(high);
++    let eye_neg = eye.map(|c| high(-c));
++    let eye_greater = match split {
++        Split::XPlane { origin, sortvalue } => word(plane_sum(eye_neg, 0, origin, sortvalue)) < 0,
++        Split::ZPlane { origin, sortvalue } => word(plane_sum(eye_neg, 2, origin, sortvalue)) < 0,
++        Split::HSlope { slope, coord } => slope_greater(eye_hi, 0, 2, slope, coord),
++        Split::VSlope { slope, coord } => slope_greater(eye_hi, 2, 0, slope, coord),
++        Split::Pair | Split::Ground | Split::List => return None,
++    };
++    Some(u16::from(eye_greater))
++}
++
+ /// The child an entry on the greater side goes to, and the child walked first: the side
+ /// away from an eye on the greater side when `eye_greater`.
+ fn sides(greater: bool, eye_greater: bool) -> (u16, u16) {
+diff --git a/crates/stunt-core/src/world/timers.rs b/crates/stunt-core/src/world/timers.rs
+new file mode 100644
+index 0000000..5204610
+--- /dev/null
++++ b/crates/stunt-core/src/world/timers.rs
+@@ -0,0 +1,17 @@
++//! Probe timers.
++use std::cell::RefCell;
++use std::time::Instant;
++thread_local!(static ROWS: RefCell<Vec<(&'static str, u128)>> = const { RefCell::new(Vec::new()) });
++/// Time `f` as `name`.
++pub fn timed<T>(name: &'static str, f: impl FnOnce() -> T) -> T {
++    let t = Instant::now();
++    let out = f();
++    let ns = t.elapsed().as_nanos();
++    ROWS.with_borrow_mut(|r| r.push((name, ns)));
++    out
++}
++/// Take the rows.
++#[must_use]
++pub fn take() -> Vec<(&'static str, u128)> { ROWS.take() }
++/// Record the time since `t`.
++pub fn push(name: &'static str, t: Instant) { let ns = t.elapsed().as_nanos(); ROWS.with_borrow_mut(|r| r.push((name, ns))); }
