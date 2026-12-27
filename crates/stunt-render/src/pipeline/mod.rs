@@ -220,6 +220,9 @@ pub(crate) struct RenderPipelines {
     /// Line-list pipeline for the outlines of the world's flat-ground slices, compared like
     /// [`Self::ground_pipeline`].
     pub(crate) ground_edge_pipeline: wgpu::RenderPipeline,
+    /// The modern look's depth of the ground outlines, drawn before any ground; `None` in the
+    /// other looks, whose `ground_edge_pipeline` writes it.
+    pub(crate) ground_edge_depth_pipeline: Option<wgpu::RenderPipeline>,
     /// Base mesh pipeline with zero depth bias and `Greater` depth compare (depth is reversed:
     /// nearer is larger).
     pub(crate) base_pipeline: wgpu::RenderPipeline,
@@ -810,12 +813,38 @@ impl RenderPipelines {
                 })
             });
 
+            // In the modern look a ground outline gives depth only where no ground covers it, so
+            // that the sky stays off it: the outlines' depth is drawn first
+            // (`ground_edge_depth_pipeline`), and the fills, which always pass, overwrite it. A
+            // brush stamp keeps its line's depth where it is shifted to, which over a fill would
+            // leave a crease for the cel ink (#3705).
             let ground_edge_pipeline = spawn(scope, || {
                 scene_pipeline(
                     "stunt_ground_edge_pipeline",
                     edge_primitive,
-                    ground_depth_stencil.clone(),
+                    wgpu::DepthStencilState {
+                        depth_write_enabled: Some(look != Look::Modern),
+                        ..ground_depth_stencil.clone()
+                    },
                 )
+            });
+            // The colour targets are masked: the draw writes depth alone, in the main pass.
+            let ground_edge_depth_pipeline = spawn(scope, || {
+                (look == Look::Modern).then(|| {
+                    let mut targets = targets.clone();
+                    for target in targets.iter_mut().flatten() {
+                        target.write_mask = wgpu::ColorWrites::empty();
+                    }
+                    create_pipeline(
+                        device,
+                        "stunt_ground_edge_depth_pipeline",
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, scene_edge_vertex, &vertex_buffers),
+                        fragment_state(&shader_module, scene_fragment, &targets),
+                        edge_primitive,
+                        ground_depth_stencil.clone(),
+                    )
+                })
             });
             // The parity look's world outlines write each terrain line's depth from its patch's
             // plane (`fs_edge`), so the line widens the patch only over what lies behind it.
@@ -981,6 +1010,7 @@ impl RenderPipelines {
             Self {
                 ground_pipeline: join(ground_pipeline),
                 ground_edge_pipeline: join(ground_edge_pipeline),
+                ground_edge_depth_pipeline: join(ground_edge_depth_pipeline),
                 base_pipeline: join(base_pipeline),
                 terrain_pipeline: join(terrain_pipeline),
                 sprite_pipeline: join(sprite_pipeline),
