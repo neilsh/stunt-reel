@@ -56,7 +56,7 @@ use stunt_core::contracts::{
 use stunt_core::scene::{
     ActiveOverride, FilmScene, OverrideTarget, RelitShapes, SceneFrame, SpriteDraw,
 };
-use stunt_core::sod::{AngleBank, ShadeLight};
+use stunt_core::sod::{AngleBank, ROLL_OPERAND, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{
     ArenaSpan, MeshSpans, PlacementRecords, PropRun, UnbakedProps, World, WorldMesh,
@@ -75,7 +75,7 @@ use crate::mesh::{
     is_our_prop,
 };
 use crate::outline::outlines_all;
-use crate::outline::{Outlined, outlined_cut};
+use crate::outline::{Outlined, outlined_cut, turned};
 use crate::paint::PaintRun;
 use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
@@ -839,7 +839,8 @@ pub(crate) struct SceneRenderer {
     /// Each actor slot's shape cut at the eye for this frame's draw ([`Self::cut_at_eye`]).
     cut: Vec<Option<GpuModel>>,
     /// The relit decodes, outlined, by shape and pose (`None` for a decode that failed), so a
-    /// pose seen before is not decoded again; cleared past [`DECODE_CACHE_MAX`] entries.
+    /// pose seen before is not decoded again (a turned wheel's pose is not kept); cleared past
+    /// [`DECODE_CACHE_MAX`] entries.
     decodes: HashMap<(u16, Pose), Option<Rc<LitDecode>>>,
     /// The modern look's blurred rotors and propellers; `None` in every other look.
     rotors: Option<Rotors>,
@@ -2210,6 +2211,22 @@ impl SceneRenderer {
     /// Shape `shape_id` decoded under `pose` and outlined, from [`Self::decodes`] when it holds
     /// the pair; `None` when the scene keeps no stream for the shape or it fails to decode.
     fn decode(&mut self, shape_id: u16, pose: Pose) -> Option<Rc<LitDecode>> {
+        // Our wheels turn every frame on a moving vehicle, so their outline is turned from the
+        // one at rest, not built again (#3684). Not kept: an angle seldom comes back in time.
+        // The rest outline is looked up under one light, since ours carry none and an actor's
+        // light turns with it.
+        let (_, bank, blur) = pose;
+        if bank.word(ROLL_OPERAND) != 0
+            && self.shapes.get(&shape_id).is_some_and(|m| m.authored)
+            && let Some(rest) = self.decode(
+                shape_id,
+                (self.relit.light(), bank.with(ROLL_OPERAND, 0), blur),
+            )
+            && rest.1.is_empty()
+            && let Some(outline) = turned(&rest.0, bank)
+        {
+            return Some(Rc::new((outline, Vec::new())));
+        }
         if self.decodes.len() >= DECODE_CACHE_MAX && !self.decodes.contains_key(&(shape_id, pose)) {
             self.decodes.clear();
         }
