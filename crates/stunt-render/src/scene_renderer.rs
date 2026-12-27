@@ -2302,6 +2302,24 @@ impl SceneRenderer {
         }
     }
 
+    /// The outlines of `slices`, flat ground of `draw`, through the depth pipeline set on
+    /// `rpass`.
+    fn outline_ground_depth(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &RenderPipelines,
+        draw: &PreparedDraw,
+        slices: &[GpuMeshSlice],
+        edge_instances: u32,
+    ) {
+        let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
+            return;
+        };
+        rpass.set_bind_group(2, bind_group, &[offset]);
+        rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+        model.draw_edges(rpass, slices, edge_instances);
+    }
+
     /// Encodes the draws chosen by the last [`Self::prepare`] into `rpass`, the world's outlines
     /// in `edge_instances` brush stamps (`camera::edge_brush_instances` of the view's width).
     ///
@@ -2340,12 +2358,19 @@ impl SceneRenderer {
             stand_in.map(|draw| (draw, draw.ground.as_slice())),
             world.map(|draw| (draw, over)),
         ];
+        if let Some(depth) = &pipelines.ground_edge_depth_pipeline {
+            rpass.set_pipeline(depth);
+            for (draw, slices) in runs.into_iter().flatten() {
+                self.outline_ground_depth(rpass, pipelines, draw, slices, edge_instances);
+            }
+        }
         for (draw, slices) in runs.into_iter().flatten() {
             self.paint_ground(rpass, pipelines, draw, slices, edge_instances);
         }
 
-        // The sky, only where the ground left the depth clear, so it is not shaded under it. It
-        // must precede every draw that writes no depth, or it would paint over that draw.
+        // The sky, only where the ground and its outlines left the depth clear, so it is not
+        // shaded under them. It must precede every draw that writes no depth, or it would paint
+        // over that draw.
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
         rpass.set_bind_group(1, &palette.bind_group, &[]);
         rpass.set_pipeline(&pipelines.sky_pipeline);

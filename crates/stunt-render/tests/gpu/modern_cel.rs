@@ -6,10 +6,15 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::modern::{FACET_INDEX, pixel, preshaded, shoot_page};
+use crate::draw_order::{film_looking_at, vertex};
+use crate::modern::{FACET_INDEX, flat_world, green_index, pixel, preshaded, shoot_page};
+use crate::scene_renderer::world_of;
 
-use stunt_core::contracts::NodeKind;
-use stunt_render::{Look, ModernEffects, Offscreen, RenderedPage};
+use std::collections::HashMap;
+use stunt_core::contracts::{NodeKind, SCENERY_PROP, VisibilityCondition};
+use stunt_core::scene::FilmScene;
+use stunt_core::world::{GROUND_NODE, PropRun};
+use stunt_render::{LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
 
 /// The sum of a pixel's channels.
 fn brightness(rgb: [u8; 3]) -> u32 {
@@ -108,6 +113,113 @@ fn the_other_looks_ignore_cel_shading() {
                 return;
             };
             assert!(plain.rgba() == with.rgba(), "{look:?} changed");
+        }
+    });
+}
+
+/// Flat ground of the game's own props 600 m wide, a tile between each pair of `edges` (z, near
+/// to far), under a camera 12 m up looking 80 m ahead. Not terrain, whose outlines the viewer
+/// looks drop.
+fn tiled_ground(edges: &[[f32; 2]]) -> FilmScene {
+    let index = green_index();
+    let corners =
+        |[near, far]: [f32; 2]| [[-300.0, far], [300.0, far], [300.0, near], [-300.0, near]];
+    let mut ir = flat_world(corners(edges[0]), index, SCENERY_PROP);
+    let root = ir.root_nodes[0];
+    for &edge in &edges[1..] {
+        let vertex_offset = u32::try_from(ir.vertices.len()).unwrap();
+        let index_offset = u32::try_from(ir.indices.len()).unwrap();
+        ir.vertices.extend(
+            corners(edge).map(|[x, z]| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, SCENERY_PROP)),
+        );
+        ir.indices
+            .extend([0, 1, 2, 0, 2, 3].map(|i| i + vertex_offset));
+        ir.allocate_node(
+            GROUND_NODE,
+            Some(root),
+            glam::Mat4::IDENTITY.to_cols_array(),
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset,
+                vertex_count: 4,
+                index_offset,
+                index_count: 6,
+                is_decal: false,
+            },
+        );
+    }
+    let film = film_looking_at([0.0, 12.0, 0.0], [0.0, 0.0, -80.0], Vec::new(), 0x002D);
+    // The game's own shapes, whose outlines the modern look keeps whole.
+    let mut world = world_of(ir);
+    world.prop_runs = vec![PropRun {
+        first: 0,
+        end: u32::try_from(world.ir.vertices.len()).unwrap(),
+        shape: 4,
+        authored: false,
+    }];
+    FilmScene::new(film, HashMap::new(), Some(world))
+}
+
+/// `scene` in the modern look on a 640x480 page, where a ground outline has four brush stamps.
+fn shoot_ground(scene: &FilmScene, cel: bool) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::new(640, 480),
+        RenderOptions {
+            look: Look::Modern,
+            effects: ModernEffects {
+                cel,
+                ..ModernEffects::default()
+            },
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+#[test]
+fn cel_shading_leaves_the_seams_between_ground_tiles() {
+    common::gpu_test(|| {
+        let scene = tiled_ground(&[
+            [300.0, -60.0],
+            [-60.0, -130.0],
+            [-130.0, -180.0],
+            [-180.0, -250.0],
+            [-250.0, -2000.0],
+        ]);
+        let (Some(plain), Some(inked)) = (shoot_ground(&scene, false), shoot_ground(&scene, true))
+        else {
+            return;
+        };
+        let (width, height) = (plain.width() as usize, plain.height() as usize);
+        let horizon = (0..height)
+            .find(|&y| plain.layers()[y * width + width / 2] != LAYER_NONE)
+            .expect("ground");
+        // Below the far edge's own line.
+        for y in horizon + 8..height {
+            let (a, b) = (pixel(&plain, width / 2, y), pixel(&inked, width / 2, y));
+            assert!(
+                brightness(b) * 50 >= brightness(a) * 49,
+                "row {y} went from {a:?} to {b:?}"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_ground_outline_wider_than_its_tile_shows_over_the_sky() {
+    common::gpu_test(|| {
+        // 20 cm of ground 120 m off covers a tenth of a row: its outline is what shows.
+        let scene = tiled_ground(&[[-120.0, -120.2]]);
+        let Some(page) = shoot_ground(&scene, false) else {
+            return;
+        };
+        let (width, height) = (page.width() as usize, page.height() as usize);
+        for x in [width / 4, width / 2, 3 * width / 4] {
+            assert!(
+                (0..height).any(|y| page.layers()[y * width + x] != LAYER_NONE),
+                "column {x} is all sky"
+            );
         }
     });
 }
