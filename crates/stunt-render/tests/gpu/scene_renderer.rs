@@ -1521,7 +1521,15 @@ fn a_rotated_actor_draws_in_the_colours_of_its_own_light() {
             .map(|(&rotation_quat, n)| {
                 let mut actor = actor_at(0.0, 0);
                 actor.rotation_quat = rotation_quat;
-                let mut slice = timeline(vec![actor]).slices()[0].clone();
+                let mut slice = timeline_with_palette(
+                    vec![actor],
+                    PaletteControls {
+                        sky: 0x002D,
+                        ..PaletteControls::default()
+                    },
+                )
+                .slices()[0]
+                    .clone();
                 slice.tick = n * 10;
                 slice.record.tick = n * 10;
                 slice.tick_duration = 10;
@@ -1568,6 +1576,93 @@ fn a_rotated_actor_draws_in_the_colours_of_its_own_light() {
         }
         seen.dedup();
         assert_eq!(seen.len(), 3, "each turn shades differently: {seen:?}");
+    });
+}
+
+/// An unmoving, unrotated actor re-decodes and redraws in the colours of the current tick's
+/// variable 13 (`palette.sky`), and returns to its original palette index when variable 13 does.
+#[test]
+fn an_actor_relights_when_variable_13_changes() {
+    use stunt_core::scene::RelitShapes;
+    use stunt_core::sod::{DecodeMode, ShadeLight, decode_sod_lit};
+
+    common::gpu_test(|| {
+        let stream = shaded_triangle_stream();
+        let decode = |light: ShadeLight| {
+            decode_sod_lit(&stream, "SHADED", None, DecodeMode::Lenient, light)
+                .expect("decode the shaded triangle")
+        };
+        let world = ShadeLight::WORLD_0X2D;
+        let skies = [0x002Du16, 13835, 0x002D];
+        let keyframes = skies
+            .iter()
+            .zip(0u32..)
+            .map(|(&sky, n)| {
+                let actor = actor_at(0.0, 0);
+                let mut slice = timeline_with_palette(
+                    vec![actor],
+                    PaletteControls {
+                        sky,
+                        ..PaletteControls::default()
+                    },
+                )
+                .slices()[0]
+                    .clone();
+                slice.tick = n * 10;
+                slice.record.tick = n * 10;
+                slice.tick_duration = 10;
+                slice
+            })
+            .collect();
+        let shapes = HashMap::from([(SHAPE_ID, decode(world))]);
+        let streams = HashMap::from([(SHAPE_ID, ("SHADED".to_string(), stream.clone()))]);
+        let scene = FilmScene::new(FilmTimeline::new(keyframes, Vec::new()), shapes, None)
+            .with_relit_shapes(RelitShapes::new(streams, world));
+        let Some(mut test) = common::gpu_or_skip(&scene) else {
+            return;
+        };
+        let mut seen = Vec::new();
+        for (n, &sky) in (0u8..).zip(&skies) {
+            let frame = scene.frame(f32::from(n) * 10.0);
+            let [actor] = frame.actors.as_slice() else {
+                panic!("one actor draw at keyframe {n}");
+            };
+            assert_eq!(
+                actor.light,
+                ShadeLight::world(sky).for_actor([0.0, 0.0, 0.0, 1.0])
+            );
+            let expected = decode(actor.light).vertices[0].palette_index;
+            let page = test.draw(&frame);
+            let drawn: Vec<u8> = page
+                .indices()
+                .iter()
+                .zip(page.layers())
+                .filter(|&(_, &layer)| layer == LAYER_FIRST_ACTOR)
+                .map(|(&index, _)| index)
+                .collect();
+            assert!(
+                drawn.len() > 50,
+                "keyframe {n}: the actor covers {} pixels",
+                drawn.len()
+            );
+            assert!(
+                drawn.iter().all(|&index| index == expected),
+                "keyframe {n}: expected index {expected} everywhere, drew {:?}",
+                drawn
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>()
+            );
+            seen.push(expected);
+        }
+        assert_ne!(
+            seen[1], seen[0],
+            "sky change must relight the actor: {seen:?}"
+        );
+        assert_eq!(
+            seen[2], seen[0],
+            "returning to sky 0x002D must restore the original colour: {seen:?}"
+        );
     });
 }
 

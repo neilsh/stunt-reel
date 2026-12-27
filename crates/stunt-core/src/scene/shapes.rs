@@ -152,7 +152,8 @@ impl RelitShapes {
         self.posable.remove(&shape_id);
     }
 
-    /// The world light the scene's own shapes were decoded under.
+    /// The opening-slice decode light the scene's load-time shapes were decoded under, not
+    /// the current tick's light.
     #[must_use]
     pub const fn light(&self) -> ShadeLight {
         self.light
