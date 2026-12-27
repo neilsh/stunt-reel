@@ -5,7 +5,7 @@ sidebar_label: "Modern-look CPU frame"
 # Render Perf: CPU Time of a Modern-Look Frame
 
 * **Scope**: where the CPU time of preparing and encoding a modern-look frame goes on `POLICE`, `LOCATION` and `SZ3`, on the open models at 1280x960 natively and in the web player.
-* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b` except section 4's ground ranks, which name their own builds; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
+* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b` except section 4's ground ranks, which name their own builds and size; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
 * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for that tree and machine.
 
 ## 1. Method and limits
@@ -107,7 +107,7 @@ The figures in sections 2 and 3 are without the fixes below. Outlining actors wh
 Keeping those steps, and each of their 52 eye-dependent splits once, took it from 0.76–1.16 to 0.008–0.026 ms a frame natively, with the same ranks on all 200 ticks timed.
 The old ranking was 94–98% of `scene_frame` on POLICE 0–499, LOCATION 1300–1399 and SZ3 5501–5547 and 6180–6279.
 It was 22% on SZ3 5549–5599, where impact dust, on screen from tick 5548, took 4.0 ms a frame, 2.7 of it finding the ground's colour (filed as [#3759](https://github.com/neilsh/stunt-reel/issues/3759)).
-These figures are of `6e3e3ec` against the fix with timers, in the same kind of container, with no frame drawn.
+These figures are of `6e3e3ec` against the fix with timers, in the same kind of container, at 320x240 on the software renderer, with no frame drawn.
 The web player has not been timed again.
 
 _Source: [ground ranks from the steps they use](../../work/2026-12/3747_ground-order-ranks/journal.md#2026-12-27-ground-ranks-from-the-steps-they-use)._

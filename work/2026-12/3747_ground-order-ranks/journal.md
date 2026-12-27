@@ -3,7 +3,7 @@
 ## 2026-12-27: ground ranks from the steps they use
 
 - **Question**: how much of `scene_frame` is `GroundOrder::ranks`, and does keeping only the steps the ground patches use at least halve it with the same ranks (#3747).
-- **Method**: `599809e` (the first commit of this issue's pull request) with [`probe.patch`](probe.patch), release build, 4-vCPU cloud container, modern look, open models.
+- **Method**: `599809e` (the first commit of this issue's pull request) with [`probe.patch`](probe.patch), release build, 4-vCPU cloud container, modern look, open models, 320x240 on the software renderer.
   The probe build holds the old `GroundOrder` of `6e3e3ec` beside the new one, calls both from `scene_frame` with the same eye, and stops if their ranks differ; no frame is drawn.
   [`ranks.py`](ranks.py) ran five rounds, the old one first in rounds 1 and 3, over POLICE `0:500:10`, LOCATION `1300:1400:4`, SZ3 `5500:5600:1` and `6180:6280:4`.
   The first tick of each run fills caches and is left out of the table.
