@@ -329,7 +329,10 @@ mod tests {
             "read in two parts"
         );
         let (read, plan) = decode.step().expect("decodes").expect("both");
-        assert!(plan.model.walk_plan.is_some(), "decoded world has a walk plan");
+        assert!(
+            plan.model.walk_plan.is_some(),
+            "decoded world has a walk plan"
+        );
         assert_eq!(format!("{read:?}{plan:?}"), expected);
         assert_eq!(plan.into_window(&read).expect("encodes"), bytes);
     }

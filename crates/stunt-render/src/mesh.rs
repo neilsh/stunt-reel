@@ -2685,7 +2685,14 @@ mod tests {
             max: Vec3::new(60.0, 10.0, 10.0),
         });
         let nodes = [
-            make(0, "root", &[1, 2, 3, 4], false, VisibilityCondition::Always, b_all),
+            make(
+                0,
+                "root",
+                &[1, 2, 3, 4],
+                false,
+                VisibilityCondition::Always,
+                b_all,
+            ),
             make(
                 1,
                 GROUND_NODE,
@@ -2736,7 +2743,14 @@ mod tests {
                 VisibilityCondition::ModernLook,
                 b_in,
             ),
-            make(6, "decal_leaf", &[], true, VisibilityCondition::Always, b_in),
+            make(
+                6,
+                "decal_leaf",
+                &[],
+                true,
+                VisibilityCondition::Always,
+                b_in,
+            ),
             make(
                 7,
                 "scale_in",
@@ -2759,7 +2773,14 @@ mod tests {
                 },
                 b_in,
             ),
-            make(9, "under_culled", &[], false, VisibilityCondition::Always, b_out),
+            make(
+                9,
+                "under_culled",
+                &[],
+                false,
+                VisibilityCondition::Always,
+                b_out,
+            ),
             make(
                 10,
                 "root2_face",
@@ -2772,7 +2793,14 @@ mod tests {
                 },
                 b_in,
             ),
-            make(11, GROUND_NODE, &[], false, VisibilityCondition::Always, b_in),
+            make(
+                11,
+                GROUND_NODE,
+                &[],
+                false,
+                VisibilityCondition::Always,
+                b_in,
+            ),
         ];
         let roots = [NodeId(0), NodeId(10)];
         let plan = WalkPlan::build(&nodes, &roots);
@@ -2841,8 +2869,13 @@ mod tests {
         let mut child = node(1, &[], false);
         child.bounds = outside;
         let nodes_adj = [parent, child];
-        let got_adj =
-            WalkPlan::build(&nodes_adj, &[NodeId(0)]).collect_world(Vec3::ZERO, None, vp, 1.0, false);
+        let got_adj = WalkPlan::build(&nodes_adj, &[NodeId(0)]).collect_world(
+            Vec3::ZERO,
+            None,
+            vp,
+            1.0,
+            false,
+        );
         assert_eq!(got_adj.tagged.base.len(), 1);
         // Skipped-level case: grandparent inside, parent None, child outside.
         let mut gp = node(0, &[1], false);
@@ -2852,8 +2885,13 @@ mod tests {
         let mut leaf = node(2, &[], false);
         leaf.bounds = outside;
         let nodes_skip = [gp, mid, leaf];
-        let got_skip = WalkPlan::build(&nodes_skip, &[NodeId(0)])
-            .collect_world(Vec3::ZERO, None, vp, 1.0, false);
+        let got_skip = WalkPlan::build(&nodes_skip, &[NodeId(0)]).collect_world(
+            Vec3::ZERO,
+            None,
+            vp,
+            1.0,
+            false,
+        );
         assert_eq!(got_skip.tagged.base.len(), 2);
     }
 }
