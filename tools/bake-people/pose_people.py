@@ -210,6 +210,115 @@ def _rod(bm, a: Vector, b: Vector, r: float, segs: int = 6) -> None:
     bmesh.ops.translate(bm, vec=(a + b) / 2, verts=g["verts"])
 
 
+def _baseball_cap(
+    bm: bmesh.types.BMesh,
+    *,
+    rx: float = 0.124,
+    ry: float = 0.138,
+    rz: float = 0.120,
+    tilt_deg: float = 4.0,
+    segs: int = 16,
+    rings: int = 4,
+    bill_len: float = 0.092,
+    bill_drop: float = 0.016,
+    bill_thick: float = 0.010,
+) -> None:
+    """A low-poly domed baseball cap with a top button and curved visor, front along -Y."""
+    rings_v = []
+    for ri in range(rings):
+        phi = (ri / rings) * (math.pi / 2)
+        prof = math.cos(phi) ** 0.85
+        z = rz * math.sin(phi)
+        rings_v.append(
+            [
+                bm.verts.new(
+                    (
+                        rx * prof * math.sin(2 * math.pi * si / segs),
+                        -ry * prof * math.cos(2 * math.pi * si / segs),
+                        z,
+                    )
+                )
+                for si in range(segs)
+            ]
+        )
+    apex = bm.verts.new((0.0, 0.0, rz))
+    base_c = bm.verts.new((0.0, 0.0, 0.0))
+    for ri in range(rings - 1):
+        a, b = rings_v[ri], rings_v[ri + 1]
+        for si in range(segs):
+            sj = (si + 1) % segs
+            bm.faces.new((a[si], a[sj], b[sj], b[si]))
+    top_r = rings_v[-1]
+    for si in range(segs):
+        sj = (si + 1) % segs
+        bm.faces.new((top_r[si], top_r[sj], apex))
+        bm.faces.new((rings_v[0][sj], rings_v[0][si], base_c))
+
+    # Top button, seated slightly inside the dome apex.
+    br, bh, bsegs = 0.012, 0.008, 8
+    bbot = [
+        bm.verts.new(
+            (
+                br * math.sin(2 * math.pi * i / bsegs),
+                -br * math.cos(2 * math.pi * i / bsegs),
+                rz - 0.003,
+            )
+        )
+        for i in range(bsegs)
+    ]
+    btop = [
+        bm.verts.new(
+            (
+                br * 0.85 * math.sin(2 * math.pi * i / bsegs),
+                -br * 0.85 * math.cos(2 * math.pi * i / bsegs),
+                rz + bh,
+            )
+        )
+        for i in range(bsegs)
+    ]
+    btc = bm.verts.new((0.0, 0.0, rz + bh))
+    bbc = bm.verts.new((0.0, 0.0, rz - 0.003))
+    for i in range(bsegs):
+        j = (i + 1) % bsegs
+        bm.faces.new((bbot[i], bbot[j], btop[j], btop[i]))
+        bm.faces.new((btop[i], btop[j], btc))
+        bm.faces.new((bbot[j], bbot[i], bbc))
+
+    # Curved visor extending forward (-Y), rooted just inside the crown rim so no seam shows.
+    bcols, brows, half_arc = 6, 2, R(60)
+
+    def bill_pt(u: float, v: float, *, top: bool) -> tuple[float, float, float]:
+        th = u * half_arc
+        taper = 1.0 - 0.22 * (v**1.5)
+        x = rx * 0.96 * math.sin(th) * (1.0 + 0.03 * v) * taper
+        y = -(ry * 0.96 * math.cos(th) + bill_len * v * (0.65 + 0.35 * math.cos(th)))
+        arch = -0.014 * (u * u) * (0.35 + 0.65 * v)
+        z = 0.004 + arch - bill_drop * v + (bill_thick if top else 0.0)
+        return (x, y, z)
+
+    top_g = [
+        [bm.verts.new(bill_pt(-1 + 2 * i / bcols, j / brows, top=True)) for i in range(bcols + 1)]
+        for j in range(brows + 1)
+    ]
+    bot_g = [
+        [bm.verts.new(bill_pt(-1 + 2 * i / bcols, j / brows, top=False)) for i in range(bcols + 1)]
+        for j in range(brows + 1)
+    ]
+    for j in range(brows):
+        for i in range(bcols):
+            bm.faces.new((top_g[j][i], top_g[j][i + 1], top_g[j + 1][i + 1], top_g[j + 1][i]))
+            bm.faces.new((bot_g[j][i], bot_g[j + 1][i], bot_g[j + 1][i + 1], bot_g[j][i + 1]))
+    for i in range(bcols):
+        bm.faces.new((bot_g[brows][i], top_g[brows][i], top_g[brows][i + 1], bot_g[brows][i + 1]))
+        bm.faces.new((bot_g[0][i + 1], top_g[0][i + 1], top_g[0][i], bot_g[0][i]))
+    for j in range(brows):
+        bm.faces.new((bot_g[j][0], bot_g[j + 1][0], top_g[j + 1][0], top_g[j][0]))
+        bm.faces.new((bot_g[j][bcols], top_g[j][bcols], top_g[j + 1][bcols], bot_g[j + 1][bcols]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bmesh.ops.rotate(bm, matrix=Matrix.Rotation(R(tilt_deg), 3, "X"), verts=list(bm.verts))
+
+
 def build_prop(kind: str, size: float, colours: dict, span: float = 0.0) -> list[bpy.types.Object]:
     """Prop parts, front along -Y, in the frame `place` puts them in; `span` is the hook bar's
     gap between the hands."""
@@ -272,11 +381,7 @@ def build_prop(kind: str, size: float, colours: dict, span: float = 0.0) -> list
         parts.append(_obj("boom_mic", bm, dark))
     elif kind == "cap":
         bm = bmesh.new()
-        g = bmesh.ops.create_cone(  # crown: a short tapered drum
-            bm, cap_ends=True, segments=12, radius1=0.11, radius2=0.08, depth=0.08
-        )
-        bmesh.ops.translate(bm, vec=(0, 0, 0.04), verts=g["verts"])
-        _cyl(bm, 0.075, 0.012, (0, -0.1, 0.0), segs=10)  # peak
+        _baseball_cap(bm)
         parts.append(_obj("cap", bm, colours["cap"]))
     elif kind == "hook":  # pickup bar in both hands, a line up to the hook a plane snags
         bm = bmesh.new()
@@ -402,7 +507,7 @@ def place(arm: bpy.types.Object, kind: str, parts: list, p: dict, colours: dict)
         at = mw @ bones["Wrist.L"].tail
         bone = "Wrist.L"
     elif kind == "cap":
-        at = head + Vector((0, 0, p.get("cap_z", 0.2)))
+        at = head + Vector((0, -0.009, p.get("cap_z", 0.165)))
         bone = "Head"
     else:  # hook: the bar through both palms, a hand's length past the wrists
         hand = [
