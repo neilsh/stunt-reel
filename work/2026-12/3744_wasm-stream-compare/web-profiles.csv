@@ -1,4 +1,27 @@
-variant,span,run,frames,frame_callback_ms,stream_write_ms,dirty_runs_ms,write_buffer_ms,bytes_written_mb
-base-noinline,police 10:30:1,1,60,29.939,8.443,6.366,1.121,2.790
-cand-a-noinline,police 10:30:1,1,60,25.363,3.991,1.955,1.145,2.790
-cand-a-noinline,police 10:30:1,2,60,25.545,3.965,1.948,1.063,2.790
+run,frames,frame_callback_ms,stream_write_ms,dirty_runs_ms,dirty_runs_pct,writebuffer_ms,mb_written
+base-noinline-loc1300,16,32.59,6.878,4.438,13.6,1.91,6.68
+base-noinline-police-r1,60,26.76,8.123,6.324,23.6,0.92,2.79
+base-noinline-police-r2,60,28.57,8.719,6.855,24.0,1.04,2.79
+base-noinline-police-r3,60,25.97,8.011,6.224,24.0,0.9,2.79
+base-noinline-sz400,16,21.89,5.065,3.682,16.8,2.05,6.19
+base-noinline-sz5500,16,43.77,12.992,10.675,24.4,0.29,0.47
+base-noinline-sz6180-r2,16,13.55,1.364,0.088,0.7,1.01,3.07
+base-noinline-sz6180-r3,16,11.62,1.326,0.054,0.5,0.95,3.07
+base-noinline-sz6180,16,11.82,1.312,0.063,0.5,0.91,3.07
+base-shipped-police-r1,60,28.19,8.511,0.0,0.0,0.99,2.79
+base-shipped-police-r2,60,28.38,8.427,0.0,0.0,1.05,2.79
+base-shipped-police-r3,60,26.39,7.804,0.0,0.0,0.98,2.79
+base-shipped-sz5500,16,39.68,12.584,0.0,0.0,0.29,0.47
+cand-noinline-loc1300,16,26.39,3.049,0.906,3.4,1.77,6.68
+cand-noinline-police-r1,60,23.75,3.576,1.763,7.4,1.02,2.79
+cand-noinline-police-r2,60,23.17,3.497,1.745,7.5,1.0,2.79
+cand-noinline-police-r3,60,23.78,3.654,1.837,7.7,1.03,2.79
+cand-noinline-sz400,16,19.59,2.126,0.798,4.1,2.06,6.19
+cand-noinline-sz5500,16,28.66,4.192,2.051,7.2,0.26,0.47
+cand-noinline-sz6180-r2,16,11.41,1.285,0.115,1.0,0.95,3.07
+cand-noinline-sz6180-r3,16,11.76,1.278,0.0,0.0,0.89,3.07
+cand-noinline-sz6180,16,13.86,1.438,0.049,0.4,1.03,3.07
+cand-shipped-police-r1,60,24.3,3.673,0.0,0.0,0.99,2.79
+cand-shipped-police-r2,60,23.78,3.719,0.0,0.0,1.01,2.79
+cand-shipped-police-r3,60,21.57,3.354,0.0,0.0,0.93,2.79
+cand-shipped-sz5500,16,33.58,4.722,0.0,0.0,0.27,0.47

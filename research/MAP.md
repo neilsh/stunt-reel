@@ -166,6 +166,7 @@
 - [`render-perf/open-model-load.md`](render-perf/open-model-load.md): Open-model load time natively, in wasm, in a browser: cheap fixes (#2190, #2135), a bake (#2369), the page's wait (#2445), people zip (#2491), built trees (#2449), window worlds (#2494).
 - [`render-perf/posed-wheels.md`](render-perf/posed-wheels.md): Turning wheels (#3684): outlining each posed vehicle again took about 0.5 ms; turning the outline built at rest cut HIGHWAY from 12.9 to 10.7 ms a frame on an RTX 4070.
 - [`render-perf/song-render-time.md`](render-perf/song-render-time.md): Time the web player's worker takes to render a song in wasm (#2920): 234 to 245 ms for songs of 27 to 32 s at 48 kHz, in headless Chromium on a 4-core cloud container.
+- [`render-perf/wasm-stream-compare.md`](render-perf/wasm-stream-compare.md): In wasm `slice::eq` compares a byte at a time; 16-byte words cut the web player's world-stream comparison to under a third of its share (#3744).
 
 ## research
 
