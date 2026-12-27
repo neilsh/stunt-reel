@@ -36,7 +36,9 @@ _Source: [comparing the world stream by 16-byte words](../../work/2026-12/3744_w
 
 ## Ruled out
 
-Nothing was tested and rejected.
+### Comparing `u64` or `u128` slices with `==`
+
+`==` on `&[u64]` or `&[u128]` calls the same byte-loop `memcmp`, so casting the stream to wider elements is not enough ([journal](../../work/2026-12/3744_wasm-stream-compare/journal.md#2026-12-27-comparing-the-world-stream-by-16-byte-words-on-wasm)).
 
 ## Open questions
 
