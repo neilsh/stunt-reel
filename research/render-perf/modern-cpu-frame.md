@@ -25,7 +25,7 @@ _Source: [CPU time of a modern-look frame](../../work/2026-12/3739_modern-cpu-fr
 ## 2. Native, ms a frame (share)
 
 Standard quality. POLICE ticks 0–499 every 10th, LOCATION 1300–1399 and 2350–2449 and SZ3 5500–5599, 6180–6279 and 400–499 every 4th.
-The tree predates [#3684](https://github.com/neilsh/stunt-reel/issues/3684)'s fix, which lowers the actor figures (section 4).
+The tree predates [#3684](https://github.com/neilsh/stunt-reel/issues/3684)'s fix, which lowers SZ3 400's actor figure (section 4).
 
 | Part | POLICE | LOC 1300 | LOC 2350 | SZ3 5500 | SZ3 6180 | SZ3 400 |
 |---|--:|--:|--:|--:|--:|--:|
@@ -42,15 +42,21 @@ The tree predates [#3684](https://github.com/neilsh/stunt-reel/issues/3684)'s fi
 | `finish` | 0.53 (4%) | 0.93 (3%) | 1.41 (6%) | 0.74 (4%) | 0.30 (5%) | 1.07 (4%) |
 | `submit` | 0.74 (5%) | 1.39 (5%) | 1.66 (7%) | 0.08 | 0.20 (3%) | 0.97 (3%) |
 
-`prepare` ranged by up to 3.1 ms across the rounds of one Standard span.
+The lowest and highest of the five rounds of `prepare`, in ms:
+
+| Quality | POLICE | LOC 1300 | LOC 2350 | SZ3 5500 | SZ3 6180 | SZ3 400 |
+|---|--:|--:|--:|--:|--:|--:|
+| Standard | 9.9–11.8 | 23.8–25.9 | 17.2–20.0 | 11.1–12.7 | 2.9–3.6 | 23.0–26.1 |
+| High | 9.1–10.7 | 22.7–30.1 | 16.6–18.2 | 11.8–12.7 | 3.2–3.6 | 22.8–35.2 |
 At High the walk led where it did at Standard, and on both LOCATION spans stream write edged past restage; High adds sun-map encoding (0.77–1.66 ms, 4–7%, on the spans with sun), occlusion encoding (0.15–0.31 ms) and `cull_casters` (up to 0.28 ms).
 
 * **The walk** runs twice a frame, backward for the base slices and forward for ground and decals; on LOCATION 1300 each pass visits 53,059 nodes and rejects 445 by frustum and 16,433 by level of detail, and takes 7.6 and 5.1 ms.
 * **The stream** is mostly ground: 80–99% of the 1.6–12.5 MB staged a frame.
-  Written bytes are 0.004–11.9 MB a frame at the steps above; stepping every tick wrote less on POLICE (1.55 against 3.46 MB).
+  Stepping every tick, which is nearer what a player does, wrote 0.0009–10.0 MB a frame, less on every span than the steps above (0.004–11.9 MB).
 * **A frame where nothing moves** (one tick drawn 30 times) still cost 5.9–26.9 ms of `prepare` with 0 bytes written (five of the six spans; SZ3 6180 was not held).
 * **Instances**: 19–390 KB a frame.
-* **Steadiness**: LOCATION is steady from tick to tick; POLICE is uneven (median 7.0, mean 11.6, maximum 26.2 ms of `prepare`); SZ3 5500–5599 is two spans in one, about 20 ms or more a frame to tick 5547 and about 0.4 ms after it, so its column is a mix.
+* **Steadiness**: LOCATION is steady from tick to tick; POLICE is uneven (median 7.0, mean 11.6, maximum 26.2 ms of `prepare`); SZ3 5500–5599 is two spans in one, so its column is a mix: stepping every tick, ticks to 5547 took a mean 25.5 ms of `prepare` and 1.7 ms of `scene_frame` a frame, and from 5548 0.3 and 7.8 ms.
+  Its `scene_frame` share comes from the second half, which the web runs (ticks 5500–5507) did not cover.
 
 _Source: [CPU time of a modern-look frame](../../work/2026-12/3739_modern-cpu-frame-prep/journal.md#2026-12-27-cpu-time-of-a-modern-look-frame-native-and-in-the-web-player)._
 
@@ -87,7 +93,7 @@ A part taking 10% or more of a film's frame, with a change that could halve it, 
 | comparing the stream in wasm | [#3744](https://github.com/neilsh/stunt-reel/issues/3744) |
 | restaging the ground | [#3745](https://github.com/neilsh/stunt-reel/issues/3745) |
 | walking the tree, and redoing it on still frames | [#3746](https://github.com/neilsh/stunt-reel/issues/3746) |
-| ranking the ground patches, on SZ3 | [#3747](https://github.com/neilsh/stunt-reel/issues/3747) |
+| building the scene on SZ3, where the web player spent 15% ranking the ground patches on ticks 6180–6187 | [#3747](https://github.com/neilsh/stunt-reel/issues/3747) |
 
 The figures in sections 2 and 3 are without that fix. Outlining actors whose wheels turn was [#3684](https://github.com/neilsh/stunt-reel/issues/3684): with its fix applied, SZ3 400 spent 0.13 instead of 4.79 ms a frame outlining.
 
@@ -119,5 +125,8 @@ Uploading instances took a median 0.11 ms a frame or less and `cull_casters` a m
 3. **`partition`, and GPU-side culling with `draw_indexed_indirect` and persistent instance records**: `partition` is 1–4% natively and 3–6% in the web player, on either side of the 5% line.
    With upload and caster culling, those ideas would remove at most about 7% of a measured frame's CPU time, under the 10% an issue takes, so none is filed.
 4. **`finish`, `submit` and `writeBuffer`**: up to 6%, 7% and 13% natively on the noop backend, but `finish` and `submit` take 0.12 ms or less in the page; #3738 measures them on real GPUs.
-5. **Sun-map encoding at High**: 4–7% natively; the web player was not profiled at High.
-6. **Compact segment storage** for instanced outlines waits for #3738's measurement of section 5's read.
+5. **Comparing the stream (`dirty_runs`)**: 12–24% of the callback on four of five web spans, but 0.6–3.2% natively.
+   #3744 takes the web cost; the native side needs nothing on these figures.
+6. **`rewrite_vertices`**: 7–8% of the callback on web SZ3 400, about 2–3% on POLICE and LOCATION.
+7. **Sun-map encoding at High**: 4–7% natively; the web player was not profiled at High.
+8. **Compact segment storage** for instanced outlines waits for #3738's measurement of section 5's read.
