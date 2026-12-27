@@ -409,7 +409,7 @@ pub(crate) struct CliConfig {
     /// `--open-models`'s directory; `data/open`, the default, is searched for upward.
     pub open_models: Option<PathBuf>,
     /// `--force-open-models`: the film's `.ALL` is not looked up beside it; one named gives
-    /// only its custom shapes.
+    /// its custom shapes and its sound.
     pub force_open_models: bool,
     /// `--packs`: the open models' pack order, if not the default.
     pub packs: Option<stunt_scene::PackOrder>,

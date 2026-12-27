@@ -617,8 +617,9 @@ pub enum FilmShapes<'a> {
         /// The models drawn for actor shapes `game` lacks.
         models: &'a OpenModels,
     },
-    /// The open models, for a film without its `.ALL` or by choice (D12): every shape, the
-    /// island's included, draws as its stand-in, in the open models' palette.
+    /// The open models, for a film without its `.ALL` or by choice (D12): shapes, the island's
+    /// included, draw as their stand-ins, in the open models' palette, but for the custom
+    /// shapes `all` holds.
     Open {
         /// The models.
         models: &'a OpenModels,

@@ -233,10 +233,11 @@ pub(crate) struct SceneSources<'a> {
     /// The clean-room open-model island (`--open-models`): the world is built from it, never
     /// from the scenery files, and its boxes fill in for missing actor shapes.
     pub(crate) open_models: Option<&'a OpenModels>,
-    /// With `open_models` and no archive or game tree: build the world from `player`'s island
-    /// (the playone-dist kit's) with every shape, scenery and actor, drawn as its open model
-    /// ([`OpenModels::lookup`]), rather than from `features.toml` (issue #1928). Of `all`,
-    /// when given, only the shapes the open models do not name are read (issue #3730).
+    /// With `open_models` and no game tree: build the world from `player`'s island (the
+    /// playone-dist kit's) with scenery and actors drawn as their open models
+    /// ([`OpenModels::lookup`]), rather than from `features.toml` (issue #1928). `all`, when
+    /// given, supplies the actor shapes the open models do not name (issue #3730), and the
+    /// film's sound.
     pub(crate) kit_layout: bool,
 }
 

@@ -96,7 +96,8 @@ pub struct SceneFiles<'a> {
     pub island: Island,
     /// The clean-room open models, as `SceneSources::open_models`.
     pub open_models: Option<&'a OpenModels>,
-    /// Whether every shape draws as its open model on `island`, the kit's (issue #1928).
+    /// Whether shapes draw as their open models on `island`, the kit's (issue #1928), but for
+    /// the custom shapes a [`ShapeFiles::Custom`] archive holds.
     pub kit: bool,
     /// The scenery detail level.
     pub scenery_detail: u8,
@@ -372,8 +373,8 @@ pub fn assemble(
             .map(|(scene, report)| (scene, report, None)),
     }
     .map_err(|e| describe(&shapes, e, &regions))?;
-    // Without shape files no image chunk is read, so the open models' explosion and smoke
-    // shapes draw the pack's cels.
+    // The open models' explosion and smoke shapes draw the pack's cels: the only images without
+    // shape files, and over any of the same id from a custom shapes' archive.
     let scene = match (&shapes, open_models) {
         (ShapeFiles::None, Some(open_model)) => scene.with_images(open_model.cels.clone()),
         (ShapeFiles::Custom(_), Some(open_model)) => {
