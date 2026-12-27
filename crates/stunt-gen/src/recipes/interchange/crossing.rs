@@ -2,8 +2,8 @@
 //!
 //! Two faceted grass hills stand either side of an open gap along `x`, a road runs along `z`
 //! over their crests and bridges the gap on two pairs of piers, and four slip roads leave it
-//! on their own banks to the box's `x` edges beside the gap. A knoll on one hill reaches the
-//! top of the box and a lower one stands on the other.
+//! on their own banks to the box's `x` edges, where they run into the ground road through the
+//! gap. A knoll on one hill reaches the top of the box and a lower one stands on the other.
 //!
 //! With `high_road` the knolls stand under the road and it runs from one summit to the other,
 //! high over the gap, with no slip roads: the farthest view, where only that line shows.
