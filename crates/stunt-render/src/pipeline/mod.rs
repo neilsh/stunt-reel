@@ -816,7 +816,7 @@ impl RenderPipelines {
             // In the modern look a ground outline gives depth only where no ground covers it, so
             // that the sky stays off it: the outlines' depth is drawn first
             // (`ground_edge_depth_pipeline`), and the fills, which always pass, overwrite it. A
-            // brush stamp keeps its line's depth where it is shifted to, which over a fill would
+            // line's depth is its own, not the fill's at that pixel, which over a fill would
             // leave a crease for the cel ink (#3705).
             let ground_edge_pipeline = spawn(scope, || {
                 scene_pipeline(

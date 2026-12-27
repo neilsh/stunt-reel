@@ -160,7 +160,7 @@ fn tiled_ground(edges: &[[f32; 2]]) -> FilmScene {
     FilmScene::new(film, HashMap::new(), Some(world))
 }
 
-/// `scene` in the modern look on a 640x480 page, where a ground outline has two brush stamps.
+/// `scene` in the modern look on a 640x480 page, where a ground outline has four brush stamps.
 fn shoot_ground(scene: &FilmScene, cel: bool) -> Option<RenderedPage> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
