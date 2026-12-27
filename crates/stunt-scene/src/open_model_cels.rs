@@ -15,7 +15,7 @@ use stunt_core::scene::SMOKE_CELS;
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::EXPLOSION_CELS;
 
-use crate::prop_assets::nearest_index_from;
+use crate::prop_assets::{nearest_index_from, nearest_scene_index};
 
 /// Side of each cel in pixels; the renderer stretches a cel to its sprite's square anyway.
 const CEL_SIDE: u32 = 64;
@@ -136,9 +136,14 @@ fn cel(rgba: &image::RgbaImage, fill: f32, tint: bool, snap: &[(u8, u8, u8); 256
         } else {
             [r, g, b]
         };
-        let index = *cache
-            .entry(rgb)
-            .or_insert_with(|| nearest_index_from(rgb.map(f32::from), snap, 1));
+        let index = *cache.entry(rgb).or_insert_with(|| {
+            if tint {
+                nearest_index_from(rgb.map(f32::from), snap, 1)
+            } else {
+                // Keep untinted smoke off night-light, effect and interface entries (#3707).
+                nearest_scene_index(rgb.map(f32::from), snap)
+            }
+        });
         if let Some(pixel) = pixels.get_mut(((y + offset) * CEL_SIDE + x + offset) as usize) {
             *pixel = index;
         }
@@ -257,6 +262,28 @@ mod tests {
             let rgba = image::open(pack().join(file)).unwrap().to_rgba8();
             let expected = cel(&rgba, fill, false, &palette);
             assert_eq!(cels[&id].pixels, expected.pixels, "cel {id:#X} ({file})");
+        }
+    }
+
+    #[test]
+    fn untinted_smoke_cels_stay_in_scene_ramps_under_the_island_palette() {
+        let path = crate::test_support::workspace_root().join("data/open/palette.toml");
+        let text = std::fs::read_to_string(path).unwrap();
+        let island = crate::island_features::parse_palette(&text)
+            .unwrap()
+            .unwrap();
+        let snap = island.apply(&stunt_core::contracts::MODE_13H_PALETTE);
+        let cels = read_pack_cels(&snap).unwrap();
+        for &id in SMOKE_CELS.iter().chain(&[0x1F0B, 0x1F0C]) {
+            for &pixel in &cels[&id].pixels {
+                if pixel == 0 {
+                    continue;
+                }
+                assert!(
+                    (1..crate::prop_assets::SNAP_ENTRIES).contains(&usize::from(pixel)),
+                    "cel {id:#X} snapped an opaque pixel to palette entry {pixel}"
+                );
+            }
         }
     }
 }

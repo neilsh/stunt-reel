@@ -170,6 +170,15 @@ pub fn nearest_index_from(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: u
     nearest_index_in(rgb, palette, first, palette.len())
 }
 
+/// The index of `palette` in `1..SNAP_ENTRIES` nearest `rgb` (0-255 sRGB per channel).
+///
+/// Leaves out transparent index 0 and the effect, sky and interface entries from
+/// [`SNAP_ENTRIES`] on.
+#[must_use]
+pub fn nearest_scene_index(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> u8 {
+    nearest_index_in(rgb, palette, 1, SNAP_ENTRIES)
+}
+
 /// The index of `palette` nearest `rgb` among the entries `first..end`, memoised per thread
 /// with each palette entry's `OKLab`: converting every entry for every snapped triangle was nine
 /// tenths of the open-model load, and most triangles repeat a colour (issue #2135).
