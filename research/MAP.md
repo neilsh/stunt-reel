@@ -161,7 +161,9 @@
 - [`render-perf/lavapipe-timing-noise.md`](render-perf/lavapipe-timing-noise.md): Run-to-run spread of one binary as both variants of mise run ab or run back to back on Span B lavapipe: 32.2% over 8 runs, other load slowing the loop up to 75.2%, and 9.6% on a quiet machine.
 - [`render-perf/lavapipe-world-draws.md`](render-perf/lavapipe-world-draws.md): What the world's draws cost a headless render on lavapipe: about half of LOCATION's loop (#920), where #1002's profile puts it, the frame-streamed world's size, and the no-go options.
 - [`render-perf/modern-look-frame-time.md`](render-perf/modern-look-frame-time.md): Modern-look ms/frame per reference film on cloud lavapipe with each effect switched (#1881): sun shadows cost 16% to 44% outside LAND; road pieces sit within run spread (#2015).
+- [`render-perf/one-encoder.md`](render-perf/one-encoder.md): One command encoder a frame (#3740): no slowdown on an RTX 4070 with sun shadows and ambient occlusion, pages unchanged.
 - [`render-perf/open-model-load.md`](render-perf/open-model-load.md): Open-model load time natively, in wasm, in a browser: cheap fixes (#2190, #2135), a bake (#2369), the page's wait (#2445), people zip (#2491), built trees (#2449), window worlds (#2494).
+- [`render-perf/posed-wheels.md`](render-perf/posed-wheels.md): Turning wheels (#3684): outlining each posed vehicle again took about 0.5 ms; turning the outline built at rest cut HIGHWAY from 12.9 to 10.7 ms a frame on an RTX 4070.
 - [`render-perf/song-render-time.md`](render-perf/song-render-time.md): Time the web player's worker takes to render a song in wasm (#2920): 234 to 245 ms for songs of 27 to 32 s at 48 kHz, in headless Chromium on a 4-core cloud container.
 
 ## research
