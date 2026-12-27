@@ -55,6 +55,6 @@
   - The earlier GPU test put the scale index in header word 4, not 3, so it drew a 328 m square 820 m ahead and passed without the fix.
   - `closest_inside_near` now cuts each triangle at the side planes, and a banked actor skips the rest-pose box test.
   - Reference film scores are unchanged. Six films' stores are byte-identical; 8 of `location`'s 8,252 ticks (716 to 757, none captured) differ, by at most 89 pixels on edges.
-  - `egalloc5`: 10 of 1,040 pages differ (ticks 1376 to 1717), mean equal palette indices unchanged at 0.98216; ticks 7150 to 7920 are unchanged.
+  - `egalloc5`: 10 of 1,040 pages differ (ticks 1376 to 1717), the report's `mean_index_agreement_scored` (overlay pixels left out) unchanged at 0.98216; ticks 7150 to 7920 are unchanged.
 - **Verdict**: adopted.
 - **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane).
