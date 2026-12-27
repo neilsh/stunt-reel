@@ -101,7 +101,7 @@ fn prepare(device: &wgpu::Device, camera: &mut CameraGpuResources, view: [f32; 4
     });
 }
 
-/// Draws the occlusion passes of the view rectangle `view` and submits them ahead of the
+/// Draws the occlusion passes of the view rectangle `view` on `encoder`, ahead of the
 /// frame's own passes, when `camera` takes occlusion ([`CameraGpuResources::occluding`]);
 /// otherwise does nothing.
 #[expect(
@@ -109,8 +109,8 @@ fn prepare(device: &wgpu::Device, camera: &mut CameraGpuResources, view: [f32; 4
     reason = "the passes read every resource the main pass draws with"
 )]
 pub(super) fn encode(
+    encoder: &mut wgpu::CommandEncoder,
     device: &wgpu::Device,
-    queue: &wgpu::Queue,
     camera: &mut CameraGpuResources,
     pipelines: Option<&OcclusionPipelines>,
     scene_pipelines: &RenderPipelines,
@@ -125,9 +125,6 @@ pub(super) fn encode(
     let Some(targets) = &camera.occlusion else {
         return;
     };
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("stunt_occlusion_encoder"),
-    });
     let [x, y, width, height] = view.map(|edge| edge / SCALE);
     {
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -185,7 +182,6 @@ pub(super) fn encode(
         rpass.set_bind_group(0, bind_group, &[]);
         rpass.draw(0..3, 0..1);
     }
-    queue.submit(std::iter::once(encoder.finish()));
 }
 
 /// A colour attachment on `view` cleared to `colour` and kept.
