@@ -147,7 +147,7 @@ fn run() -> ExitCode {
     // A film with no archive, game tree or model plays on the kit island with open models
     // (issue #1928): `--player`'s, else the kit's found in the data root.
     let kit_player = (config.flm_path.is_some()
-        && config.all_path.is_none()
+        && (config.all_path.is_none() || config.force_open_models)
         && config.game_dir.is_none()
         && config.sod_path.is_none())
     .then(|| {

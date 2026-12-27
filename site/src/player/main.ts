@@ -760,7 +760,8 @@ function shapesNote() {
     ? ""
     : ` ${boxed.length === 1 ? "One shape" : `${boxed.length} shapes`} (${ids}) ${boxed.length === 1 ? "has no model here and draws as a plain box" : "have no model here and draw as plain boxes"}; a film's own custom shapes are only in its .ALL.`;
   const shapes = player.shapes();
-  if (shapes === "open") return ` Drawn with stand-in models, not the original shapes.${boxes}`;
+  const own = player.custom_shapes().length === 0 ? "" : " Its own custom shapes come from its .ALL.";
+  if (shapes === "open") return ` Drawn with stand-in models, not the original shapes.${own}${boxes}`;
   if (shapes === "game") return ` Drawn with your game's shapes.${boxes}`;
   return boxes;
 }

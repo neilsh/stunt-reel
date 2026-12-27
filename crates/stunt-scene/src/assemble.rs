@@ -81,6 +81,8 @@ pub enum ShapeFiles {
     /// No archive, tree or open models: one loose model (`--sod`), or the synthetic aircraft
     /// when `None`, is bound to the film's first actor.
     Single(Option<LooseModel>),
+    /// Open models, and the film's own custom shapes from its `.ALL`.
+    Custom(NamedBytes),
 }
 
 /// Everything a scene is assembled from.
@@ -253,7 +255,8 @@ pub fn assemble(
             detail: None,
         });
     }
-    let kit = open_models.filter(|_| kit && matches!(shapes, ShapeFiles::None));
+    let kit =
+        open_models.filter(|_| kit && matches!(shapes, ShapeFiles::None | ShapeFiles::Custom(_)));
     let (anchors, map) = (island.anchors.as_deref(), island.map.as_deref());
     let scenery = match (&island.scenery, island.from_player) {
         (Some(bytes), true) => Some(SceneryTree::Image(bytes)),
@@ -292,6 +295,11 @@ pub fn assemble(
         ),
         (None, None) => (None, Vec::new()),
     };
+    let custom: HashSet<u16> = in_film
+        .iter()
+        .copied()
+        .filter(|&id| id != 0 && !open_models.is_some_and(|o| o.names(id)))
+        .collect();
     let external_models = open_models.filter(|_| kit.is_none());
     let (world_source, world) = if let Some(open_model) = external_models {
         if matches!(world, WorldFrom::Build | WorldFrom::Around(_)) {
@@ -344,6 +352,10 @@ pub fn assemble(
         film: &[],
         shapes: match &shapes {
             ShapeFiles::Archive(file) => Some(ShapeSource::Archive(&file.bytes)),
+            ShapeFiles::Custom(file) => Some(ShapeSource::Custom {
+                archive: &file.bytes,
+                ids: &custom,
+            }),
             ShapeFiles::Res { .. } => Some(ShapeSource::Res(&regions)),
             ShapeFiles::None | ShapeFiles::Single(_) => None,
         },
@@ -364,6 +376,14 @@ pub fn assemble(
     // shapes draw the pack's cels.
     let scene = match (&shapes, open_models) {
         (ShapeFiles::None, Some(open_model)) => scene.with_images(open_model.cels.clone()),
+        (ShapeFiles::Custom(_), Some(open_model)) => {
+            let mut images: std::collections::HashMap<_, _> = scene
+                .images()
+                .map(|(id, image)| (id, image.clone()))
+                .collect();
+            images.extend(open_model.cels.clone());
+            scene.with_images(images)
+        }
         _ => scene,
     };
     // Whenever open models draw, the island draws in their palette, which their colours were
@@ -428,7 +448,7 @@ fn split<'a>(
 fn describe(shapes: &ShapeFiles, error: SceneError, regions: &[ResRegions<'_>]) -> AssembleError {
     let ShapeFiles::Res { dir, files } = shapes else {
         let archive = match shapes {
-            ShapeFiles::Archive(file) => file.name.as_str(),
+            ShapeFiles::Archive(file) | ShapeFiles::Custom(file) => file.name.as_str(),
             _ => "",
         };
         return AssembleError::Archive {
@@ -658,6 +678,9 @@ fn run_on(points: &mut [[f32; 2]]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::island_features::ShapeRow;
+    use stunt_core::island_palette::IslandPalette;
+    use stunt_core::sprite::SpriteImage;
 
     /// A log that says nothing.
     struct Quiet;
@@ -686,6 +709,111 @@ mod tests {
         };
         assert!(kept(Some(32)));
         assert!(!kept(None));
+    }
+
+    /// One actor, drawing shape `0x0001` (`tests/fixtures/README.md`).
+    const TIMELINE_FLM: &[u8] = include_bytes!("../../../tests/fixtures/synthetic_timeline.flm");
+    /// Holds shape `0x0001`.
+    const MINIMAL_ALL: &[u8] = include_bytes!("../../../tests/fixtures/synthetic_minimal.all");
+    const MINIMAL_SOD: &[u8] = include_bytes!("../../../tests/fixtures/synthetic_minimal.sod");
+
+    /// A `shapes.csv` box for each of `ids`, and one cel, image `0x0900`.
+    fn open_models(ids: &[u16]) -> OpenModels {
+        let cel = SpriteImage {
+            width: 1,
+            height: 1,
+            pixels: vec![1],
+        };
+        OpenModels {
+            features: crate::island_features::parse_island_features(
+                "[coast]\ncentre = [0, 0]\nradius = 10\n",
+            )
+            .unwrap(),
+            props: Vec::new(),
+            shapes: ids
+                .iter()
+                .map(|&id| ShapeRow {
+                    id,
+                    bounds: Some(([-1.0; 3], [1.0; 3])),
+                    lift: 0.0,
+                    family: String::new(),
+                    tris: None,
+                    near: 0,
+                    films_create: None,
+                    line: 2,
+                })
+                .collect(),
+            hills: Vec::new(),
+            cels: std::iter::once((0x0900, cel)).collect(),
+            palette: IslandPalette::new(&[(90, 140, 60)]),
+            origins: Vec::new(),
+        }
+    }
+
+    /// The scene of the timeline fixture with the custom shapes of `archive` and `models`, on
+    /// a kit island whose scenery tree is `tree`.
+    fn custom_scene(archive: &[u8], models: &OpenModels, tree: Vec<u8>) -> FilmScene {
+        let file = |name: &str, bytes: &[u8]| NamedBytes {
+            name: name.to_owned(),
+            bytes: bytes.to_vec(),
+        };
+        let files = SceneFiles {
+            timeline: parse_film(&file("T.FLM", TIMELINE_FLM)).unwrap(),
+            shapes: ShapeFiles::Custom(file("T.ALL", archive)),
+            island: Island {
+                anchors: Some(Vec::new()),
+                map: None,
+                scenery: Some(tree),
+                from_player: true,
+            },
+            open_models: Some(models),
+            kit: true,
+            scenery_detail: 1,
+            paint_actors: false,
+            source_detail: None,
+            world: WorldFrom::Build,
+        };
+        assemble(files, &mut Quiet).unwrap().scene
+    }
+
+    fn name_of(scene: &FilmScene, id: u16) -> Option<&str> {
+        scene
+            .shapes()
+            .find(|(i, _)| *i == id)
+            .map(|(_, ir)| ir.name.as_str())
+    }
+
+    #[test]
+    fn a_custom_shape_draws_from_the_archive_and_a_named_one_from_its_open_model() {
+        let custom = custom_scene(MINIMAL_ALL, &open_models(&[2]), Vec::new());
+        assert_eq!(name_of(&custom, 1), Some("MODEL_0001.SOD"));
+        assert!(custom.images().any(|(id, _)| id == 0x0900), "the cels stay");
+
+        let stock = custom_scene(MINIMAL_ALL, &open_models(&[1]), Vec::new());
+        assert_eq!(name_of(&stock, 1), Some("OPEN_MODEL_0001"));
+
+        let lacking = stunt_core::vfs::write_all(&[(2, MINIMAL_SOD)]).unwrap();
+        let boxed = custom_scene(&lacking, &open_models(&[2]), Vec::new());
+        assert_ne!(name_of(&boxed, 1), Some("MODEL_0001.SOD"));
+    }
+
+    #[test]
+    fn scenery_keeps_its_open_model_beside_custom_shapes() {
+        // `SP_LIST` over an `SP_POS`, an `SP_1NODE` and an `SP_LIST` of the shapes `0x0101`
+        // and `0x0102`, in the 16-bit words `PLAYONE`'s tree holds.
+        let tree = [
+            20u16, 6, 0, 0, 0, 0, 0, 16, 2, 0x0103, 10, 105, 26, 20, 34, 38, 0, 10, 0x0101, 10,
+            0x0102,
+        ];
+        let tree = tree
+            .iter()
+            .flat_map(|word| word.to_le_bytes())
+            .collect::<Vec<u8>>();
+        let scene = custom_scene(MINIMAL_ALL, &open_models(&[0x0101, 0x0102, 0x0103]), tree);
+        let world = scene.world().expect("a kit island");
+        assert!(world.placements.records.iter().any(|r| r.shape == 0x0101));
+        assert_eq!(name_of(&scene, 1), Some("MODEL_0001.SOD"));
+        assert!(scene.images().any(|(id, _)| id == 0x0900));
     }
 
     #[test]
