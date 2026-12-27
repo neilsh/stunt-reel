@@ -89,10 +89,13 @@ pub struct ActorDraw {
     /// its shadow, which has its own cull. False for a camera no slot drives and for a shape
     /// with no header.
     pub culled: bool,
-    /// The light `OP_SHADES` shades the shape's normals against for this draw: the world
-    /// light turned by the actor's rotation ([`ShadeLight::for_actor`]), the world light for
-    /// a view-facing draw. A renderer decodes the shape again under it
-    /// ([`FilmScene::relit_shapes`]) when it differs from the light the scene decoded under.
+    /// The light `OP_SHADES` shades the shape's normals against for this draw: for actors,
+    /// the current tick's [`ShadeLight::world`] from film variable 13, turned by the actor's
+    /// rotation ([`ShadeLight::for_actor`]) unless view-facing; for the origin shape, the
+    /// current tick's world light; for view-facing props and swapped placements, the opening
+    /// decode light ([`RelitShapes::light`](super::RelitShapes::light)).
+    /// A renderer decodes the shape again under it ([`FilmScene::relit_shapes`]) when it
+    /// differs from the light the scene decoded under.
     pub light: ShadeLight,
     /// The angle-bank words the shape's `OP_ROTX`, `OP_ROTY` and `OP_ROTZ` read at this tick,
     /// every other word 0 ([`AngleBank::only`]). A renderer decodes the shape again in this
@@ -358,6 +361,7 @@ impl FilmScene {
                 }
                 actors
             });
+        let world_light = ShadeLight::world(record.palette.sky);
         let cull = ActorCull::new(camera);
         let mut queued = Vec::new();
         let mut actors: Vec<ActorDraw> = record
@@ -378,9 +382,9 @@ impl FilmScene {
                     lifted(own, shape)
                 };
                 let light = if faces {
-                    self.relit.light()
+                    world_light
                 } else {
-                    self.relit.light().for_actor(a.rotation_quat)
+                    world_light.for_actor(a.rotation_quat)
                 };
                 ActorDraw {
                     source: DrawSource::Actor(a.actor_id),
@@ -487,7 +491,7 @@ impl FilmScene {
                 shadow_matrix: None,
                 shadow_only: false,
                 culled: false,
-                light: self.relit.light(),
+                light: world_light,
                 bank: AngleBank::REST,
             });
         }
@@ -1158,7 +1162,10 @@ mod tests {
             },
             actors: vec![actor.clone()],
             audio_cues: Vec::new(),
-            palette: PaletteControls::default(),
+            palette: PaletteControls {
+                sky: 0x002D,
+                ..PaletteControls::default()
+            },
             bank: BankVariables::default(),
         };
         let timeline = FilmTimeline::new(
@@ -1276,7 +1283,10 @@ mod tests {
             camera: CameraTransform::default(),
             actors: vec![actor(0, pitched), actor(1, [0.0, 0.0, 0.0, 1.0])],
             audio_cues: Vec::new(),
-            palette: PaletteControls::default(),
+            palette: PaletteControls {
+                sky: 0x002D,
+                ..PaletteControls::default()
+            },
             bank: BankVariables::default(),
         };
         let timeline = FilmTimeline::new(
@@ -1307,6 +1317,111 @@ mod tests {
             relit.decode(10, ShadeLight::WORLD_0X2D, AngleBank::REST),
             None
         );
+    }
+
+    /// Actors follow the current tick's film variable 13 across keyframes and mid-slice samples,
+    /// while `RelitShapes::light()` stays the opening-slice decode light.
+    #[test]
+    fn actors_follow_variable_13_across_ticks() {
+        use crate::contracts::{ActorTransform, TrajectoryRecord};
+        use crate::flm::SliceKeyframe;
+        use crate::sod::{OP_ID, OP_IPG, OP_POLYZ, OP_RETURN, decode_sod};
+
+        let box_words = [
+            OP_ID, 100, 0, 0, 0, OP_IPG, 8, 100, 50, 0, OP_POLYZ, 3, 0, 12, 24, OP_RETURN,
+        ];
+        let box_bytes: Vec<u8> = box_words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let box_shape =
+            decode_sod(&box_bytes, "BOX", None, DecodeMode::Strict).expect("decode box");
+        assert!(!faces_view(&box_shape));
+
+        let tree_words = [
+            OP_ID, 100, 0, 0x0100, 0, OP_IPG, 8, 100, 50, 0, OP_POLYZ, 3, 0, 12, 24, OP_RETURN,
+        ];
+        let tree_bytes: Vec<u8> = tree_words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let tree_shape =
+            decode_sod(&tree_bytes, "TREE", None, DecodeMode::Strict).expect("decode tree");
+        assert!(faces_view(&tree_shape));
+
+        let half = std::f32::consts::FRAC_1_SQRT_2;
+        let pitched = [half, 0.0, 0.0, half];
+        let actors = vec![
+            ActorTransform {
+                actor_id: 0,
+                model_name: "BOX".to_string(),
+                shape_id: 9,
+                rotation_quat: pitched,
+                position_meters: [0.0; 3],
+                state_mask: 0,
+                casts_shadow: false,
+                view: false,
+                joint_angles_bam: Vec::new(),
+            },
+            ActorTransform {
+                actor_id: 1,
+                model_name: "TREE".to_string(),
+                shape_id: 10,
+                rotation_quat: [0.0, 0.0, 0.0, 1.0],
+                position_meters: [2.0, 0.0, 0.0],
+                state_mask: 0,
+                casts_shadow: false,
+                view: false,
+                joint_angles_bam: Vec::new(),
+            },
+        ];
+        let slice = |tick, sky| SliceKeyframe {
+            record: TrajectoryRecord {
+                tick,
+                camera: CameraTransform::default(),
+                actors: actors.clone(),
+                audio_cues: Vec::new(),
+                palette: PaletteControls {
+                    sky,
+                    ..PaletteControls::default()
+                },
+                bank: BankVariables::default(),
+            },
+            tick,
+            tick_duration: 10,
+        };
+        let timeline = FilmTimeline::new(vec![slice(0, 0x002D), slice(10, 13835)], Vec::new());
+        let shapes = HashMap::from([(9, box_shape), (10, tree_shape)]);
+        let streams = HashMap::from([
+            (9, ("BOX".to_string(), box_bytes)),
+            (10, ("TREE".to_string(), tree_bytes)),
+        ]);
+        let scene = FilmScene::new(timeline, shapes, None)
+            .with_relit_shapes(RelitShapes::new(streams, ShadeLight::WORLD_0X2D));
+
+        assert_eq!(scene.relit_shapes().light(), ShadeLight::WORLD_0X2D);
+
+        let frame_0 = scene.frame(0.0);
+        let [turned_0, facing_0] = frame_0.actors.as_slice() else {
+            panic!("two actor draws at tick 0, got {}", frame_0.actors.len());
+        };
+        assert_eq!(turned_0.light, ShadeLight::world(0x002D).for_actor(pitched));
+        assert_eq!(facing_0.light, ShadeLight::WORLD_0X2D);
+
+        let frame_mid = scene.frame(5.0);
+        let mid_sky = frame_mid.palette.sky;
+        assert!(mid_sky != 0x002D && mid_sky != 13835);
+        let [turned_mid, facing_mid] = frame_mid.actors.as_slice() else {
+            panic!("two actor draws at tick 5, got {}", frame_mid.actors.len());
+        };
+        assert_eq!(
+            turned_mid.light,
+            ShadeLight::world(mid_sky).for_actor(pitched)
+        );
+        assert_eq!(facing_mid.light, ShadeLight::world(mid_sky));
+
+        let frame_10 = scene.frame(10.0);
+        let [turned_10, facing_10] = frame_10.actors.as_slice() else {
+            panic!("two actor draws at tick 10, got {}", frame_10.actors.len());
+        };
+        assert_eq!(turned_10.light, ShadeLight::world(13835).for_actor(pitched));
+        assert_eq!(facing_10.light, ShadeLight::world(13835));
+        assert_ne!(turned_10.light, turned_0.light);
+        assert_ne!(facing_10.light, ShadeLight::WORLD_0X2D);
     }
 
     /// An actor's draw carries the bank words its shape's `ROT*` read, from film variable 10

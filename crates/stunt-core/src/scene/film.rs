@@ -29,8 +29,8 @@ use super::impact::{ImpactMotions, Impacts};
 use super::projection::{lifted, transform_point};
 use super::shape_override::{ActiveOverride, FIRST_SPARE_ID, OverrideTarget};
 use super::shapes::{
-    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_painted,
-    decode_res_shapes_among,
+    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_among,
+    decode_archive_shapes_painted, decode_res_shapes_among,
 };
 use super::wheel_roll::WheelRolls;
 
@@ -645,9 +645,9 @@ impl FilmScene {
         let anchors = inputs.anchors.map_or_default(parse_anchor_table);
         let island = inputs.placed();
 
-        // `PLAYONE` lights every object from film variable 13 (`0x196C`); the light the
-        // first slice sets is the film's. Shapes decode under it; an actor's own light,
-        // turned by its rotation, is set per frame (`ActorDraw::light`).
+        // `PLAYONE` lights every object from film variable 13 (`0x196C`); slice 0's value sets
+        // the decode light stored in `RelitShapes` for shapes and scenery, while each frame
+        // computes each actor's light from the current tick's variable 13 (`ActorDraw::light`).
         let light = ShadeLight::world(
             timeline
                 .slices()
@@ -682,6 +682,14 @@ impl FilmScene {
                 decode_archive_shapes_painted(bytes, &anchors, light, painted)
                     .map_err(SceneError::Archive)?
             }
+            Some(ShapeSource::Custom { archive, ids }) => decode_archive_shapes_among(
+                archive,
+                &anchors,
+                light,
+                |id| ids.contains(&id),
+                painted,
+            )
+            .map_err(SceneError::Archive)?,
             Some(ShapeSource::Res(files)) => {
                 let wanted = |present: &HashSet<u16>| {
                     let walk_started = Instant::now();
@@ -711,7 +719,7 @@ impl FilmScene {
             None => ArchiveShapes::default(),
         };
 
-        if inputs.shapes.is_none()
+        if matches!(inputs.shapes, None | Some(ShapeSource::Custom { .. }))
             && let Some(scenery) = island.scenery
             && let Some(stand_ins) = &inputs.stand_ins
         {
