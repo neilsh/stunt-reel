@@ -2289,9 +2289,6 @@ fn vs_modern_edge_decal(in: VertexInput, @builtin(instance_index) instance: u32)
     return out;
 }
 
-// `vs_modern_edge` for a shared mesh's vertex. Brush stamp `k` of copy `n` is instance
-// `k * len + n`, `len` the instances the buffer holds, so the shader takes the CPU's stamp
-// count without recomputing it.
 // The outline segments of the instanced props' shared meshes: two vertices a segment, each a
 // `SodVertex` as eleven words.
 @group(3) @binding(6) var<storage, read> prop_segments: array<u32>;
@@ -2314,7 +2311,8 @@ fn segment_vertex(at: u32) -> SharedVertexInput {
 
 // Each outline segment as one quad, `edge_brush`'s footprint: `s` pixels thick across the
 // segment's minor screen axis, and reaching `(s - 1) / 2` pixels past each end along the major
-// one. Corners 0 and 1 are the first end's, 2 and 3 the second's.
+// one. Corners 0 and 1 are the first end's, 2 and 3 the second's; both triangles start at one of
+// the first end's (`Arena::new`), so the flat values are its, as a line's are.
 @vertex
 fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> ModernEdgeVertexOutput {
     let segment = index / 4u;
@@ -2331,10 +2329,16 @@ fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance
     if (at_second) {
         in = second;
         v = b;
-        // The flat values stay the first end's, the provoking vertex of every triangle.
     }
-    let ca = a.clip_position;
-    let cb = b.clip_position;
+    // An end behind the eye is moved along the segment to just in front of it: offsets scaled
+    // by a negative `w` would fan the quad across the page once clipped.
+    var ca = a.clip_position;
+    var cb = b.clip_position;
+    if (ca.w < NEAR_W && cb.w >= NEAR_W) {
+        ca = mix(ca, cb, (NEAR_W - ca.w) / (cb.w - ca.w));
+    } else if (cb.w < NEAR_W && ca.w >= NEAR_W) {
+        cb = mix(cb, ca, (NEAR_W - cb.w) / (ca.w - cb.w));
+    }
     // The screen direction from the first end to the second, valid with an end behind the eye.
     let along = (cb.xy * ca.w - ca.xy * cb.w) * modern.view.zw;
     let s = max(floor(modern.view.z / raster_columns() + 0.5), 1.0);
@@ -2343,8 +2347,18 @@ fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance
     let minor = select(vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0), shallow);
     let end = select(-1.0, 1.0, at_second);
     let offset_px = minor * (side * 0.5 * s) + major * (end * 0.5 * s);
-    let c = v.clip_position;
-    let clip = vec4<f32>(c.xy + offset_px * 2.0 / modern.view.zw * c.w, c.zw);
+    var c = ca;
+    if (at_second) {
+        c = cb;
+    }
+    // The depth runs on along the line past its ends, as it is linear in screen space.
+    var z = c.z;
+    if (ca.w > 0.0 && cb.w > 0.0) {
+        let span = (cb.xy / cb.w - ca.xy / ca.w) * modern.view.zw * 0.5;
+        let major_px = max(abs(dot(span, major)), 1.0);
+        z += end * (cb.z / cb.w - ca.z / ca.w) * (0.5 * s / major_px) * c.w;
+    }
+    let clip = vec4<f32>(c.xy + offset_px * 2.0 / modern.view.zw * c.w, z, c.w);
     var out = modern_edge_output(in, v, clip);
     out.clip_position.z *= 1.0 - p.push;
     return out;

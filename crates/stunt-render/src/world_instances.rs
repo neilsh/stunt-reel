@@ -367,7 +367,7 @@ struct Arena {
     no_corner: wgpu::Buffer,
     /// Each outline segment's two vertices (`prop_segments`).
     segments: wgpu::Buffer,
-    /// The quads' indices, `0 1 2 2 1 3` for as many segments as the largest mesh has.
+    /// The quads' indices, `0 1 2 1 3 2` for as many segments as the largest mesh has.
     quads: wgpu::Buffer,
 }
 
@@ -418,7 +418,7 @@ impl Arena {
             wgpu::BufferUsages::STORAGE,
         );
         let quads: Vec<u32> = (0..most)
-            .flat_map(|q| [0u32, 1, 2, 2, 1, 3].map(|i| q * 4 + i))
+            .flat_map(|q| [0u32, 1, 2, 1, 3, 2].map(|i| q * 4 + i))
             .collect();
         let quads = init(
             "stunt_prop_quads",

@@ -7,6 +7,8 @@ summary: "Where a whole lavapipe frame goes by stage and by what is drawn (#3721
   Which renderer changes cut render time is in [`lavapipe-render-time.md`](lavapipe-render-time.md), and what the world's draws cost in [`lavapipe-world-draws.md`](lavapipe-world-draws.md).
 * **Sources**: `perf` samples and timed renders of `9ca0ae3` on a 4-vCPU cloud container, Mesa 25.2.8, the modern look at 1280x960 and Mode 13h at 320x200 (185 view rows).
   * **Evidence tier**: `[Bounded Observation]`; each figure holds for this tree, machine and span, and says nothing about a GPU.
+* **Shapes**: the films were rendered without `--game`, so these are our open shapes on the kit island, as the web player draws them; with the game's shapes, skipping outlines saves much less.
+  _Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-27-cheaper-outlines-in-software-rendering)._
 * **Spans**: `POLICE` `0..=475` (20 frames), `LOCATION` `3680..=3979` (24 frames in the modern look, 300 in Mode 13h), `BALLOON` `0..=299` (24 frames).
 
 ## 1. By stage

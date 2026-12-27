@@ -115,7 +115,32 @@ The most changed still of each film had 0.131%, 0.656% and 1.465%.
 Mode 13h stores of POLICE and LOCATION ticks 200 to 500, and diagnostic stills (POLICE and LOCATION ticks 300, 900 and 1500, BALLOON 300 and 900), were byte-identical.
 No GPU has been timed.
 
+## 5. An outline segment as one quad
+
+A shared mesh's outline segment draws as one quad covering what `edge_brush`'s stamps of it cover ([#3600](https://github.com/neilsh/stunt-reel/issues/3600), `vs_modern_edge_instanced` in `mode13h.wgsl`).
+Each stamp ran the full outline shader, and a 1280-wide page takes eight stamps a segment.
+An end behind the near plane is pulled up to it, and each end's depth carries on along the segment over the half stamp past it, or the far of two tied props shows through.
+
+Headless `stuntreel` on lavapipe in a cloud container, modern look, `--software-only`, 1280x960, main `a2541c8` against the change, median of 3 alternated rounds.
+
+| ms a frame | POLICE | LOCATION | BALLOON |
+|---|---|---|---|
+| our open shapes on the kit island | 455 → 315 | 285 → 204 | 121 → 115 |
+| the game's shapes | 380 → 363 | 157 → 162 | 82 → 75 |
+
+The game-shape changes are within the run-to-run spread of about 10%.
+The segments are a storage buffer of 40 MB on the open-shape world and 5 MB on the game-shape world.
+At most 0.26% of an open-shape still's pixels and 1.5% of a game-shape still's changed by more than 16.
+No GPU has been timed.
+Outlines of the streamed ground and world still stamp.
+_Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-27-cheaper-outlines-in-software-rendering)._
+
 ## Ruled out
+
+### Cheaper outlines that keep the stamps, or drop them
+
+On lavapipe, dropping a to-be-discarded outline in the vertex shader saved at most 23% and testing the width before lighting at most 14%, both less than the quad did on the open shapes of POLICE and LOCATION; widening dark pixels in a post pass instead of drawing outlines saved up to 60% but changed up to 2.4% of pixels.
+_Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-27-cheaper-outlines-in-software-rendering)._
 
 ### Sizing the cut by screen area
 
@@ -150,7 +175,7 @@ What the cull changes, counted over 89 stills at 320x240, open models, `--scener
 
 ## Open questions
 
-* What the outline cut saves on a GPU.
+* What the outline cut and the one-quad outlines save on a GPU.
 * Whether outlines snapping on shows in a fast pass over forest: none was seen in clips of BALLOON ticks 800 to 1080 and LOCATION 3820 to 4120, where few trees cross the size.
 * Why peak RSS read 33 MiB higher on tick 4300, where nothing is instanced (without sun shadows, `f4ec8f55`; with them on the #3150 change it did not rise).
 * A far prop's outline covers pixels of the horizon row that are otherwise drawn too clear: `modern_surface_point` measures fog where the pixel's ray meets the facet's plane, which can be far nearer than the pixel's interpolated position.
