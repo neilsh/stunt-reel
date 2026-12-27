@@ -1,5 +1,5 @@
 ---
-summary: "Modern-look CPU frame time (#3739): the scenery walk, the world stream and, in the browser, its chunk comparison lead; instancing is a few percent."
+summary: "Modern-look CPU frame time (#3739): the scenery walk and the world stream lead, in the browser its chunk comparison until #3744; instancing is a few percent."
 sidebar_label: "Modern-look CPU frame"
 ---
 # Render Perf: CPU Time of a Modern-Look Frame
@@ -141,7 +141,7 @@ Uploading instances took a median 0.11 ms a frame or less and `cull_casters` a m
    With upload and caster culling, those ideas would remove at most about 7% of a measured frame's CPU time, under the 10% an issue takes, so none is filed.
 4. **`finish`, `submit` and `writeBuffer`**: up to 6%, 7% and 13% natively on the noop backend, but `finish` and `submit` take 0.12 ms or less in the page; #3738 measures them on real GPUs.
 5. **Comparing the stream (`dirty_runs`)**: 12–24% of the callback on four of five web spans, but 0.6–3.2% natively.
-   #3744 takes the web cost; the native side needs nothing on these figures.
+   #3744 cut the web cost ([`wasm-stream-compare.md`](wasm-stream-compare.md)), so section 3's frame callbacks, its `dirty_runs` and stream write figures and every share of those callbacks predate it; the native side needs nothing on these figures.
 6. **`rewrite_vertices`**: 7–8% of the callback on web SZ3 400, about 2–3% on POLICE and LOCATION.
 7. **Sun-map encoding at High**: 4–7% natively; the web player was not profiled at High.
 8. **Compact segment storage** for instanced outlines waits for #3738's measurement of section 5's read.
