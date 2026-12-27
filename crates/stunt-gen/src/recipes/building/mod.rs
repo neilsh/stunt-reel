@@ -380,6 +380,9 @@ pub enum Feature {
     /// grey-green roof and a short bell cupola; other kinds draw it as before
     /// (#3458).
     EngineBays,
+    /// A cafe's patio umbrellas are wide canopies raised on thin poles; other
+    /// kinds draw it as before (#3737).
+    Parasols,
 }
 
 /// Where on its lot the building stands, by box side (`n` is `+z`, `e` is `+x`): a side
@@ -620,7 +623,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         // `open_front` makes a shopfront a news-stand (#2819).
         Kind::Shopfront if p.features.contains(&Feature::OpenFront) => lots::newsstand(f),
         Kind::Shopfront => facade::shopfront(f, site, &mut r),
-        Kind::Cafe => facade::cafe(f, site, &mut r),
+        Kind::Cafe => facade::cafe(f, site, p.features.contains(&Feature::Parasols), &mut r),
         Kind::Castle => facade::castle(f, site, &mut r, manor_castle),
         Kind::FastFood => shops::fast_food(f),
         Kind::BigBox => shops::big_box(f),
@@ -939,6 +942,7 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::Hardware
         | Feature::CornerSpire
         | Feature::EngineBays
+        | Feature::Parasols
         | Feature::Fenced => 0.0,
     }
 }
@@ -2102,7 +2106,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 22] = [
+    const FEATURES: [Feature; 23] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -2125,6 +2129,7 @@ mod tests {
         Feature::DeepEaves,
         Feature::CornerSpire,
         Feature::EngineBays,
+        Feature::Parasols,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.

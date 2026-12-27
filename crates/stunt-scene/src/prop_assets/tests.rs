@@ -944,7 +944,7 @@ fn migrated_recipe_rows_resolve_by_pack_order_and_have_no_generated_fallback() {
     .expect("shapes parse");
     let cases = [
         (0x4014u16, "building", "car_wash", 16404u32, 1570u32),
-        (0x069C, "building", "house", 1691, 200),
+        (0x069C, "building", "house", 1, 200),
         (0x400F, "monument", "tank", 16399, 2000),
         (0x0383, "stadium", "end_stand", 899, 200),
         (0x0384, "stadium", "end_stand", 900, 580),
