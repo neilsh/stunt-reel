@@ -2161,6 +2161,47 @@ fn casting_world(far: bool) -> World {
     world
 }
 
+/// Asserts that `got`, with instanced outlines drawn as quads, is `want`, streamed with outlines
+/// drawn as stamps of lines, but for the odd edge pixel, which the two rasterise apart: at most
+/// `share` pixels in 10,000 differ in their shape, or by more than 16 in a colour channel, and
+/// each differing shape lies within a pixel of where the other page has it.
+fn assert_as_streamed(
+    got: &stunt_render::RenderedPage,
+    want: &stunt_render::RenderedPage,
+    share: usize,
+    case: &str,
+) {
+    let width = want.width() as usize;
+    let near = |page: &stunt_render::RenderedPage, at: usize, shape: u32| {
+        let (x, y) = (at % width, at / width);
+        (y.saturating_sub(1)..=y + 1).any(|y| {
+            (x.saturating_sub(1)..=(x + 1).min(width - 1))
+                .any(|x| page.shapes().get(y * width + x) == Some(&shape))
+        })
+    };
+    let mut differ = 0;
+    let colours = got.rgba().chunks(4).zip(want.rgba().chunks(4));
+    for (at, ((a, b), (&s, &t))) in colours
+        .zip(got.shapes().iter().zip(want.shapes()))
+        .enumerate()
+    {
+        if s != t {
+            assert!(
+                near(want, at, s) && near(got, at, t),
+                "{case}: pixel {at} has shape {s}, streamed {t}, further than a pixel off"
+            );
+        }
+        if s != t || a.iter().zip(b).any(|(x, y)| x.abs_diff(*y) > 16) {
+            differ += 1;
+        }
+    }
+    let pixels = want.shapes().len();
+    assert!(
+        differ * 10_000 <= pixels * share,
+        "{case}: {differ} of {pixels} pixels differ"
+    );
+}
+
 /// With sun shadows the instanced props cast what the same world baked casts, at 320 and 1280
 /// wide, in the near map and beyond it; under a sun too low to cast they still instance.
 #[test]
@@ -2205,12 +2246,46 @@ fn instanced_props_cast_as_streamed_ones() {
                     };
                     let case = format!("far copy {far}, sun {sun:#x}, {width} wide");
                     assert!(rest < all, "{case}: the props stay off the stream");
-                    assert!(got == want, "{case}: instancing draws another page");
+                    assert_as_streamed(&got, &want, 1, &case);
                     assert_eq!(got != unshadowed, casts, "{case}: the shadows");
                 }
             }
         }
     })
+}
+
+/// An instanced outline of one palette index, running from in front of the eye to behind it,
+/// draws nearly as streamed. One whose ends differ in index shades differently.
+#[test]
+fn an_instanced_outline_reaching_behind_the_eye_draws_as_streamed() {
+    common::gpu_test(|| {
+        let drawn = |world: World| {
+            let film = crate::draw_order::film_looking_at(
+                [1.55, 0.85, 0.0],
+                [1.55, 0.85, -6.0],
+                Vec::new(),
+                0x2000,
+            );
+            let scene = FilmScene::new(film, HashMap::new(), Some(world));
+            let options = RenderOptions {
+                look: Look::Modern,
+                ..RenderOptions::default()
+            };
+            let offscreen = Offscreen::new(1280, 720);
+            let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
+            Some(test.draw(&scene.frame(0.0)))
+        };
+        // The quad under the eye, its side edges passing it.
+        let mut world = casting_world(false);
+        for node in &mut world.unbaked.nodes {
+            node.pos[1] = 0.8;
+        }
+        world.bounds = world.unbaked.baked_extent(&world.ir).unwrap();
+        let (Some(want), Some(got)) = (drawn(baked_world(&world)), drawn(world)) else {
+            return;
+        };
+        assert_as_streamed(&got, &want, 5, "behind the eye");
+    });
 }
 
 /// With ambient occlusion the instanced props occlude as the same world baked does.
@@ -2249,13 +2324,13 @@ fn instanced_props_occlude_as_streamed_ones() {
             return;
         };
         assert!(rest < all, "the props stay off the stream");
-        assert!(got == want, "instancing draws another page");
+        assert_as_streamed(&got, &want, 1, "occluding");
         assert!(got != plain, "the quad occludes the ground");
     });
 }
 
-/// The modern look draws shared props instanced, giving the page and planes of the same world
-/// baked, at 320 wide and at 1280 wide, where the outlines take brush stamps; a swapped world
+/// The modern look draws shared props instanced, giving nearly the page and shapes of the same world
+/// baked, at 320 wide and at 1280 wide, where the streamed outlines take brush stamps; a swapped world
 /// draws its own meshes.
 #[test]
 fn instanced_props_draw_as_streamed_ones() {
@@ -2295,7 +2370,7 @@ fn instanced_props_draw_as_streamed_ones() {
                     "{case}: the props draw"
                 );
                 assert!(rest < all, "{case}: the props stay off the stream");
-                assert!(got == want, "{case}: instancing draws another page");
+                assert_as_streamed(&got, &want, 1, &case);
             }
         }
 
@@ -2317,7 +2392,7 @@ fn instanced_props_draw_as_streamed_ones() {
         let (Some(want), Some(got)) = (swapped(baked_world(&next)), swapped(next)) else {
             return;
         };
-        assert!(got == want, "the swapped world draws its own props");
+        assert_as_streamed(&got, &want, 1, "the swapped world");
     });
 }
 

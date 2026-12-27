@@ -3,16 +3,19 @@
 use super::{RenderPipelines, create_pipeline, fragment_state, gouraud_corner_entry, vertex_state};
 
 /// The pipelines for the shared props (`crate::world_instances`): the world's
-/// base fill and outline, with their depth and primitive state and fragment entries, over a
-/// vertex buffer of `SodVertex`es alone. Their own pipeline layout, whose `@group(3)` is
+/// base fill and outline, with their depth state and fragment entries, the fill over a
+/// vertex buffer of `SodVertex`es alone, which the outline does without: it pulls its segments
+/// from storage. Their own pipeline layout, whose `@group(3)` is
 /// [`Self::layout`].
 #[derive(Debug)]
 pub(crate) struct InstancedPipelines {
     /// [`RenderPipelines::terrain_pipeline`] through `vs_terrain_instanced`.
     pub(crate) fill: wgpu::RenderPipeline,
-    /// [`RenderPipelines::edge_pipeline`] through `vs_modern_edge_instanced`.
+    /// [`RenderPipelines::edge_pipeline`]'s twin through `vs_modern_edge_instanced`, a triangle
+    /// list of one quad a segment.
     pub(crate) edge: wgpu::RenderPipeline,
-    /// `@group(3)`: binding 0 `gouraud_corners` (one zeroed corner), 5 the frame's instances.
+    /// `@group(3)`: binding 0 `gouraud_corners` (one zeroed corner), 5 the frame's instances,
+    /// 6 the outline segments.
     pub(crate) layout: wgpu::BindGroupLayout,
 }
 
@@ -40,6 +43,16 @@ pub(super) fn instanced_pipelines(
                     min_binding_size: wgpu::BufferSize::new(size_of::<
                         crate::world_instances::PropInstance,
                     >() as u64),
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 6,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
                 },
                 count: None,
             },
@@ -72,11 +85,18 @@ pub(super) fn instanced_pipelines(
             fill_fragment,
             fill_primitive,
         ),
-        edge: make(
+        edge: create_pipeline(
+            device,
             "stunt_instanced_edge_pipeline",
-            "vs_modern_edge_instanced",
-            edge_fragment,
-            edge_primitive,
+            Some(&pipeline_layout),
+            vertex_state(shader, "vs_modern_edge_instanced", &[]),
+            fragment_state(shader, edge_fragment, targets),
+            wgpu::PrimitiveState {
+                cull_mode: None,
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                ..edge_primitive
+            },
+            depth.clone(),
         ),
         layout,
     }
