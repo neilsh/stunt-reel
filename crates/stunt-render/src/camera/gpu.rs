@@ -515,7 +515,7 @@ impl CameraGpuResources {
     /// Uploads the view rectangle `[x, y, width, height]` in target pixels that the frame about
     /// to be drawn fills, for the modern vignette to centre on and the outline brush to scale by
     /// (`edge_brush` in `mode13h.wgsl`, [`edge_brush_instances`]).
-    /// Call it wherever the pass's viewport is set, after [`Self::upload_look`].
+    /// Call it once a frame, after [`Self::upload_look`] and before the frame's submit.
     pub(crate) fn upload_view(&self, queue: &wgpu::Queue, view: [f32; 4]) {
         queue.write_buffer(
             &self.modern_buffer,
