@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use stunt_core::contracts::{NodeId, RankSphere, RegisterTape, SodVertex};
 use stunt_core::world::{PropRun, TerrainRun, UnbakedProps, World};
 
-use crate::mesh::{GpuModel, GpuNode, NodeBounds, UnbakedSlices};
+use crate::mesh::{GpuModel, GpuNode, NodeBounds, UnbakedSlices, WalkPlan};
 use crate::scene_renderer::{PlannedWorld, WorldPlacements};
 use crate::world_stream::StreamSource;
 
@@ -163,6 +163,7 @@ impl WindowDecode {
             bounds,
             discs,
         } = tables.model;
+        let walk_plan = Some(WalkPlan::build(&nodes, &root_nodes));
         let planned = PlannedWorld {
             model: GpuModel {
                 authored: false,
@@ -177,6 +178,7 @@ impl WindowDecode {
                 register_tape: RegisterTape::default(),
                 paint: None,
                 hide_inside: None,
+                walk_plan,
             },
             source: StreamSource {
                 vertices,
@@ -327,6 +329,7 @@ mod tests {
             "read in two parts"
         );
         let (read, plan) = decode.step().expect("decodes").expect("both");
+        assert!(plan.model.walk_plan.is_some(), "decoded world has a walk plan");
         assert_eq!(format!("{read:?}{plan:?}"), expected);
         assert_eq!(plan.into_window(&read).expect("encodes"), bytes);
     }
