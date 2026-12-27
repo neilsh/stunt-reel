@@ -3385,17 +3385,18 @@ fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
 // `colour` with the light of the fragment `in`'s own material (#2500), added as linear light and
 // capped at white: all of it for one that always glows, else the frame's night share
 // (`modern.fill.w`), under the film's saturation and brightness. With none to add the colour is returned as it came.
-fn modern_glow(colour: vec3<f32>, in: ModernVertexOutput) -> vec3<f32> {
+// Alpha is 1 where there is light to add, a face already at white included, else 0.
+fn modern_glow(colour: vec3<f32>, in: ModernVertexOutput) -> vec4<f32> {
     let slot = in.light_level >> MATERIAL_SHIFT;
     if (slot == 0u) {
-        return colour;
+        return vec4<f32>(colour, 0.0);
     }
     let material = face_materials[slot];
     let light = film_fade(material.light.rgb, modern.film.w) * max(modern.fill.w, material.mode.x);
     if (all(light <= vec3<f32>(0.0))) {
-        return colour;
+        return vec4<f32>(colour, 0.0);
     }
-    return linear_to_srgb(min(srgb_to_linear(colour) + light, vec3<f32>(1.0)));
+    return vec4<f32>(linear_to_srgb(min(srgb_to_linear(colour) + light, vec3<f32>(1.0))), 1.0);
 }
 
 // The highlight on an actor's Gouraud polygon (#1476): Blinn-Phong against the sun about the
@@ -3807,9 +3808,9 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
     }
     // After the windows, so a glowing face shines through the panes drawn on it.
-    let unglowing = base;
-    base = modern_glow(base, in);
-    if (any(base > unglowing)) { emits = 1.0; }
+    let glow = modern_glow(base, in);
+    base = glow.rgb;
+    emits = max(emits, glow.a);
     let fog = modern_palette(FOG_INDEX);
     let rim = block_rim_fog(in.disc, in.palette_index);
     let seen = select(modern_atmosphere(base, surface), base, airless);
@@ -4473,7 +4474,8 @@ fn particle_fire(h: f32) -> vec3<f32> {
     return mix(vec3<f32>(1.0, 0.88, 0.45), vec3<f32>(1.0, 1.0, 0.95), (x - 0.8) / 0.2);
 }
 
-// A sphere fragment's finished colour, multiplied by its opacity, and the opacity.
+// A sphere fragment's finished colour, multiplied by its opacity, then the bloom mask: 1 for fire,
+// 0 for smoke (spheres do not blend).
 fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
     let n = normalize(in.normal);
     let seed = in.info.x;

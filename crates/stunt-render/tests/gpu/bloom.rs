@@ -338,6 +338,24 @@ fn a_glowing_face_blooms_and_the_paint_beside_it_does_not() {
 }
 
 #[test]
+fn a_glowing_face_already_white_still_blooms() {
+    common::gpu_test(|| {
+        let mut ir = glowing_facet(2.0);
+        for v in &mut ir.vertices {
+            v.true_colour = [255; 4];
+        }
+        let page = Offscreen::new(640, 480);
+        let (Some(plain), Some(bloomed)) = (
+            shoot_page(ir.clone(), 30.0, ModernEffects::default(), page),
+            shoot_page(ir, 30.0, BLOOM, page),
+        ) else {
+            return;
+        };
+        assert!(plain.rgba() != bloomed.rgba(), "no halo");
+    });
+}
+
+#[test]
 fn landing_dust_over_near_white_ground_gains_nothing() {
     common::gpu_test(|| {
         let ground = flat_world(
