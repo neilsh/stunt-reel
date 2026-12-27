@@ -155,6 +155,19 @@ impl ArenaLayout {
         u64::from(self.segments).saturating_mul(2 * size_of::<SodVertex>() as u64)
     }
 
+    /// Why a device of these limits cannot hold the arena or its outline segments, if it
+    /// cannot.
+    fn passes(&self, max_buffer: u64, max_binding: u64) -> Option<(&'static str, u64, u64)> {
+        let segments = max_buffer.min(max_binding);
+        if self.bytes() > max_buffer {
+            Some(("prop arena", self.bytes(), max_buffer))
+        } else if self.segment_bytes() > segments {
+            Some(("prop outline segments", self.segment_bytes(), segments))
+        } else {
+            None
+        }
+    }
+
     /// The bytes its buffer takes.
     fn bytes(&self) -> u64 {
         self.index_offset()
@@ -554,22 +567,15 @@ impl WorldInstances {
                 &source.unbaked_slices.outlines,
                 &self.eligible,
             );
-            let max = device.limits().max_buffer_size;
-            if layout.bytes() > max {
+            let limits = device.limits();
+            let passed = layout.passes(
+                limits.max_buffer_size,
+                limits.max_storage_buffer_binding_size,
+            );
+            if let Some((what, bytes, max)) = passed {
                 eprintln!(
-                    "[stuntreel] the {} B prop arena passes the device's {max} B buffer limit; \
-                     instancing is off",
-                    layout.bytes()
-                );
-                self.eligible.fill(false);
-                return;
-            }
-            if layout.segment_bytes() > self.limit {
-                eprintln!(
-                    "[stuntreel] the {} B of prop outline segments pass the device's {} B \
-                     storage limit; instancing is off",
-                    layout.segment_bytes(),
-                    self.limit
+                    "[stuntreel] the {bytes} B of {what} pass the device's {max} B limit; \
+                     instancing is off"
                 );
                 self.eligible.fill(false);
                 return;
@@ -845,9 +851,17 @@ mod tests {
             })
         );
         assert!(layout.meshes[2..].iter().all(Option::is_none));
+        let (arena, segments) = (layout.bytes(), 6 * 2 * size_of::<SodVertex>() as u64);
+        assert_eq!(layout.segment_bytes(), segments);
+        assert!(arena < segments);
+        assert_eq!(layout.passes(segments, segments), None);
         assert_eq!(
-            layout.segment_bytes(),
-            6 * 2 * size_of::<SodVertex>() as u64
+            layout.passes(segments, segments - 1),
+            Some(("prop outline segments", segments, segments - 1))
+        );
+        assert_eq!(
+            layout.passes(arena - 1, segments),
+            Some(("prop arena", arena, arena - 1))
         );
     }
 

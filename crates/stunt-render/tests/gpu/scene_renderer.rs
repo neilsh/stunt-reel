@@ -2254,7 +2254,8 @@ fn instanced_props_cast_as_streamed_ones() {
     })
 }
 
-/// An instanced outline running from in front of the eye to behind it draws as streamed.
+/// An instanced outline of one palette index, running from in front of the eye to behind it,
+/// draws nearly as streamed. One whose ends differ in index shades differently.
 #[test]
 fn an_instanced_outline_reaching_behind_the_eye_draws_as_streamed() {
     common::gpu_test(|| {
