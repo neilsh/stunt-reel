@@ -26,6 +26,7 @@
 - **Result**: the override changed no scored figure of any frame.
   The control moved through the actors: the same override without the per-tick light took the film to 0.9507.
   Only shapes 1015, 1402 and 15959 of `LOCATION.ALL` run `SHADES`.
+  `LOCATION.FLM` creates only shapes 14886, 15959 and 16486 (`created_shape_ids`), so 15959 is an actor; 1015 and 1402 are not, and each has a scored loss in the report (2.44e-06 and 2.26e-06 in `mean_loss_by_shape_scored`).
 - **Verdict**: control; scenery is left on the decode light.
   It says little about scenery in other films.
 - **Lives in**: [attribution.md](../../../research/parity/surveys/attribution.md).
