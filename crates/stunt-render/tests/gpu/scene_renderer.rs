@@ -2329,7 +2329,7 @@ fn instanced_props_occlude_as_streamed_ones() {
 }
 
 /// The modern look draws shared props instanced, giving the page and planes of the same world
-/// baked, at 320 wide and at 1280 wide, where the outlines take brush stamps; a swapped world
+/// baked, at 320 wide and at 1280 wide, where the streamed outlines take brush stamps; a swapped world
 /// draws its own meshes.
 #[test]
 fn instanced_props_draw_as_streamed_ones() {

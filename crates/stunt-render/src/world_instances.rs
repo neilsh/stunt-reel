@@ -845,6 +845,10 @@ mod tests {
             })
         );
         assert!(layout.meshes[2..].iter().all(Option::is_none));
+        assert_eq!(
+            layout.segment_bytes(),
+            6 * 2 * size_of::<SodVertex>() as u64
+        );
     }
 
     #[test]

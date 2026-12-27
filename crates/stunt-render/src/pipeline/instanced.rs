@@ -3,7 +3,7 @@
 use super::{RenderPipelines, create_pipeline, fragment_state, gouraud_corner_entry, vertex_state};
 
 /// The pipelines for the shared props (`crate::world_instances`): the world's
-/// base fill and outline, with their depth and primitive state and fragment entries, over a
+/// base fill and outline, with their depth state and fragment entries, the fill over a
 /// vertex buffer of `SodVertex`es alone, which the outline does without: it pulls its segments
 /// from storage. Their own pipeline layout, whose `@group(3)` is
 /// [`Self::layout`].
@@ -11,7 +11,8 @@ use super::{RenderPipelines, create_pipeline, fragment_state, gouraud_corner_ent
 pub(crate) struct InstancedPipelines {
     /// [`RenderPipelines::terrain_pipeline`] through `vs_terrain_instanced`.
     pub(crate) fill: wgpu::RenderPipeline,
-    /// [`RenderPipelines::edge_pipeline`] through `vs_modern_edge_instanced`.
+    /// [`RenderPipelines::edge_pipeline`]'s twin through `vs_modern_edge_instanced`, a triangle
+    /// list of one quad a segment.
     pub(crate) edge: wgpu::RenderPipeline,
     /// `@group(3)`: binding 0 `gouraud_corners` (one zeroed corner), 5 the frame's instances,
     /// 6 the outline segments.
