@@ -5,7 +5,7 @@ sidebar_label: "Modern-look CPU frame"
 # Render Perf: CPU Time of a Modern-Look Frame
 
 * **Scope**: where the CPU time of preparing and encoding a modern-look frame goes on `POLICE`, `LOCATION` and `SZ3`, on the open models at 1280x960 natively and in the web player.
-* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b`; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
+* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b` except section 4's ground ranks, which name their own builds; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
 * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for that tree and machine.
 
 ## 1. Method and limits
@@ -101,7 +101,16 @@ A part taking 10% or more of a film's frame, with a change that could halve it, 
 | walking the tree, and redoing it on still frames | [#3746](https://github.com/neilsh/stunt-reel/issues/3746) |
 | building the scene on SZ3, where the web player spent 15% ranking the ground patches on ticks 6180–6187 | [#3747](https://github.com/neilsh/stunt-reel/issues/3747) |
 
-The figures in sections 2 and 3 are without that fix. Outlining actors whose wheels turn was [#3684](https://github.com/neilsh/stunt-reel/issues/3684): with its fix applied, SZ3 400 spent 0.13 instead of 4.79 ms a frame outlining.
+The figures in sections 2 and 3 are without the fixes below. Outlining actors whose wheels turn was [#3684](https://github.com/neilsh/stunt-reel/issues/3684): with its fix applied, SZ3 400 spent 0.13 instead of 4.79 ms a frame outlining.
+
+**Ranking the ground patches** ([#3747](https://github.com/neilsh/stunt-reel/issues/3747)) visited every step of the scenery walk each frame, 83,501 on POLICE and about 124,000 on LOCATION and SZ3, to sort 158 patches whose paths use 159 of them.
+Keeping those steps, and each of their 52 eye-dependent splits once, took it from 0.76–1.16 to 0.008–0.026 ms a frame natively, with the same ranks on all 200 ticks timed.
+The old ranking was 94–98% of `scene_frame` on POLICE 0–499, LOCATION 1300–1399 and SZ3 5501–5547 and 6180–6279.
+It was 22% on SZ3 5549–5599, where impact dust, on screen from tick 5548, took 4.0 ms a frame, 2.7 of it finding the ground's colour (filed as [#3759](https://github.com/neilsh/stunt-reel/issues/3759)).
+These figures are of `6e3e3ec` against the fix with timers, in the same kind of container, with no frame drawn.
+The web player has not been timed again.
+
+_Source: [ground ranks from the steps they use](../../work/2026-12/3747_ground-order-ranks/journal.md#2026-12-27-ground-ranks-from-the-steps-they-use)._
 
 ## 5. Memory the instanced outlines read
 
