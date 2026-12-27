@@ -560,9 +560,14 @@ fn under_sprites_a_nearer_sprite_covers_the_sparks() {
             return;
         };
         let w = WIDTH as usize;
+        // Exclude the sprite's feathered fringe (`SPRITE_FEATHER`), which blends over what lies
+        // behind it while the plane still writes `orange()`.
+        let interior = pixel(&cels, WIDTH as usize / 2, HEIGHT as usize / 2);
         let covered: Vec<_> = (0..HEIGHT as usize)
             .flat_map(|y| (0..w).map(move |x| (x, y)))
-            .filter(|&(x, y)| cels.indices()[y * w + x] == orange())
+            .filter(|&(x, y)| {
+                cels.indices()[y * w + x] == orange() && pixel(&cels, x, y) == interior
+            })
             .collect();
         assert!(covered.len() > 500, "the sprite covers the middle");
         // The sprite's pixels that the sparks' blend changes: none where no spark shows.

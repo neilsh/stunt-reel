@@ -33,7 +33,7 @@ pub const BLAST_OWN_ACTOR_METRES: f32 = 0.5;
 /// The share of the sprite's side an actor's box at rest is grown by to engulf the anchor.
 ///
 /// Such an actor is what blows up, or lies where it did: the blast engulfs it. The share is
-/// the emitter's lift, so the fireball's start is never inside such a box.
+/// no less than the emitter's lift, so the fireball's start is never inside such a box.
 pub const BLAST_ENGULF_SHARE: f32 = 0.25;
 
 /// An actor that moved less than this many metres over the tick before is at rest.
