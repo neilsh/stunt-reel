@@ -1,6 +1,6 @@
 //! The hill spur: one broken rock surface with two tops, a gully and a level bench.
 
-use super::{TOP, rock};
+use super::{TOP, WALL, rock};
 use crate::prelude::*;
 use crate::solid::{dot, facet, facing};
 
@@ -58,7 +58,7 @@ pub(super) fn spur(bounds: Box3, rng: &mut Rng) -> Model {
         if level {
             model.add(facing(&corners, normal), TOP, Look::Flat);
         } else {
-            rock(corners, normal, 0.0, rng, &mut model);
+            rock(corners, normal, 0.0, &WALL, rng, &mut model);
         }
     }
     model.ground(GroundKind::Plain, |colour| colour == TOP.0);

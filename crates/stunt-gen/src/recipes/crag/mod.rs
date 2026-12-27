@@ -169,8 +169,9 @@ pub struct Params {
     pub features: Vec<Feature>,
 }
 
-/// Brown stone: no swatch is rock brown, so the hex is picked by eye.
-pub(super) const BROWN_STONE: Colour = Colour::hex(0x9c_7e_58);
+/// Brown stone shares the tunnel mouth's olive-brown rock so flanking spires match the hill
+/// and every shade snaps to the island palette's dark-olive anchor.
+pub(super) const BROWN_STONE: Colour = super::grounds::MOUTH_ROCK;
 
 /// The base colour of `stone`.
 pub(super) fn base_colour(stone: Stone) -> Colour {

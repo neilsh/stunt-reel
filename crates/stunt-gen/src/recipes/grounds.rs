@@ -872,7 +872,7 @@ fn control_building(b: Box3, budget: &mut Budget, m: &mut Model) {
 }
 
 /// The rock of the tunnel mouths and flanks, the olive brown of their tunnel hill.
-const MOUTH_ROCK: Colour = Colour::rgb(112, 102, 58);
+pub(super) const MOUTH_ROCK: Colour = Colour::rgb(112, 102, 58);
 /// The stone of the arch.
 const MOUTH_STONE: Colour = Colour::rgb(170, 150, 132);
 /// The arch wall's share of the width, from each side.
