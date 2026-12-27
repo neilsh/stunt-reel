@@ -44,3 +44,17 @@
   - `eye_clip` unit tests 4/4 passed; GPU tests 4/4 passed (including `a_close_actor_inside_the_default_near_plane_is_drawn`).
 - **Verdict**: adopted; restores `egalloc5`'s cap without lowering `Depth24Plus` precision on the 46 non-cap `egalloc5` pages or any of the 1,875 pinned reference frames.
 - **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane) and [`sod-vm-spans.md`](../../../research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane).
+
+## 2026-12-26: Review: cut triangles at the side planes, and read the posed actor
+
+- **Question**: does the vertex test of the entry above miss close actor parts the view holds?
+- **Method**: PR 3718's review drew synthetic actors through the renderer on lavapipe; the fix is pinned by three GPU tests in `tests/gpu/eye_clip.rs`, each failing with the near plane left at 0.1 m.
+  `mise run parity -- --software-only` and `mise run parity-residue` against the entry above's code, and `batch-parity --films egalloc-egalloc5`.
+- **Result**:
+  - A 40 cm square 5 cm ahead, every corner outside the side planes, drew nothing; an actor whose turned part was 5 cm ahead but whose rest box was not close drew nothing.
+  - The earlier GPU test put the scale index in header word 4, not 3, so it drew a 328 m square 820 m ahead and passed without the fix.
+  - `closest_inside_near` now cuts each triangle at the side planes, and a banked actor skips the rest-pose box test.
+  - Reference film scores are unchanged. Six films' stores are byte-identical; 8 of `location`'s 8,252 ticks (716 to 757, none captured) differ, by at most 89 pixels on edges.
+  - `egalloc5`: 10 of 1,040 pages differ (ticks 1376 to 1717), mean equal palette indices unchanged at 0.98216; ticks 7150 to 7920 are unchanged.
+- **Verdict**: adopted.
+- **Lives in**: [`truncated-vertices.md` § 2](../../../research/parity/drawing/truncated-vertices.md#2-the-slide-plane).

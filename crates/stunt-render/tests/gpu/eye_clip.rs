@@ -9,7 +9,8 @@ use stunt_core::contracts::{ActorTransform, CameraTransform, TrajectoryRecord};
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{FilmScene, RelitShapes};
 use stunt_core::sod::{
-    DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, ShadeLight, decode_sod_lit,
+    AngleBank, DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_POPRELMAT, OP_PUSHRELMAT, OP_RETURN,
+    OP_ROTY, OP_VECTORS, ShadeLight, decode_sod_lit,
 };
 use stunt_render::{CameraController, LAYER_NONE, Offscreen, RenderOptions, RenderedPage};
 
@@ -225,38 +226,70 @@ fn a_cut_actor_keeps_its_whole_shadow() {
     });
 }
 
+/// A square `half` raw units to each side of the shape's axis at raw `z`, drawn in both
+/// windings, at scale index 14 (1/16384 m/unit); turned about raw y by bank word `0x14`.
+fn panel_stream(half: i16, z: i16) -> Vec<u8> {
+    let mut words = vec![OP_ID, 10, 0, 14, 0, OP_PUSHRELMAT, OP_ROTY, 0x14];
+    words.extend([OP_VECTORS, 4, 0]);
+    for [x, y] in [[-half, -half], [half, -half], [half, half], [-half, half]] {
+        #[expect(
+            clippy::cast_sign_loss,
+            reason = "a word holds the raw coordinate's bits"
+        )]
+        words.extend([x as u16, y as u16, z as u16]);
+    }
+    words.extend([OP_COLOR, 15, OP_POLYZ, 4, 0, 12, 24, 36]);
+    words.extend([OP_COLOR, 15, OP_POLYZ, 4, 0, 36, 24, 12]);
+    words.extend([OP_POPRELMAT, OP_RETURN]);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// Draws `stream` as an actor `ahead` metres in front of the eye under bank `bank`, and requires
+/// it at the page's centre.
+fn assert_drawn_at_centre(stream: Vec<u8>, ahead: f32, bank: AngleBank) {
+    let scene = scene_of(stream, 0.0, false);
+    let Some(mut test) =
+        common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())
+    else {
+        return;
+    };
+    let mut frame = scene.frame(0.0);
+    for actor in &mut frame.actors {
+        actor.bank = bank;
+        if let Some(z) = actor.world_matrix.get_mut(14) {
+            *z = -ahead;
+        }
+    }
+    let page = test.draw(&frame);
+    let (col, row) = (page.width() as usize / 2, page.height() as usize / 2);
+    assert_ne!(
+        page.layers().get(row * page.width() as usize + col),
+        Some(&LAYER_NONE),
+        "the panel 5 cm ahead draws at the centre ({col}, {row})"
+    );
+}
+
 #[test]
 fn a_close_actor_inside_the_default_near_plane_is_drawn() {
     common::gpu_test(|| {
-        // Scale index 14 (1/16384 m/unit): a 2 cm square centred 5 cm ahead of the eye, wholly
-        // closer than DEFAULT_NEAR_CLIP (0.1 m) and inside the view.
-        let mut words = vec![OP_ID, 10, 0, 0, 14];
-        words.extend([OP_VECTORS, 4, 0]);
-        let half = 164i16;
-        let z = -820i16;
-        for [x, y] in [[-half, -half], [half, -half], [half, half], [-half, half]] {
-            #[expect(
-                clippy::cast_sign_loss,
-                reason = "a word holds the raw coordinate's bits"
-            )]
-            words.extend([x as u16, y as u16, z as u16]);
-        }
-        words.extend([OP_COLOR, 15, OP_POLYZ, 4, 0, 12, 24, 36]);
-        words.extend([OP_COLOR, 15, OP_POLYZ, 4, 0, 36, 24, 12]);
-        words.push(OP_RETURN);
-        let stream: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
-        let scene = scene_of(stream, 0.0, false);
-        let Some(mut test) =
-            common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())
-        else {
-            return;
-        };
-        let page = test.draw(&scene.frame(0.0));
-        let (col, row) = (page.width() as usize / 2, page.height() as usize / 2);
-        assert_ne!(
-            page.layers().get(row * page.width() as usize + col),
-            Some(&LAYER_NONE),
-            "the quad 5 cm ahead draws at the centre ({col}, {row})"
-        );
+        // A 2 cm square 5 cm ahead, wholly closer than DEFAULT_NEAR_CLIP (0.1 m).
+        assert_drawn_at_centre(panel_stream(164, -820), 0.0, AngleBank::REST);
+    });
+}
+
+#[test]
+fn a_close_actor_covering_the_view_is_drawn() {
+    common::gpu_test(|| {
+        // A 40 cm square 5 cm ahead, every corner outside the view.
+        assert_drawn_at_centre(panel_stream(3277, -820), 0.0, AngleBank::REST);
+    });
+}
+
+#[test]
+fn a_close_actor_turned_inside_the_default_near_plane_is_drawn() {
+    common::gpu_test(|| {
+        // The actor 50 cm ahead, its panel 95 cm ahead at rest and 5 cm once half turned.
+        let half_turn = AngleBank::new([0, 0, 0x8000, 0, 0, 0]);
+        assert_drawn_at_centre(panel_stream(164, -7373), 0.5, half_turn);
     });
 }

@@ -2097,9 +2097,9 @@ impl SceneRenderer {
         true
     }
 
-    /// The near plane distance for a parity-look frame: `clip.near` unless a visible game actor
-    /// has a referenced vertex in front of the eye, inside `clip`'s side planes, closer than
-    /// `clip.near` (`research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane`).
+    /// The near plane distance for a parity-look frame: `clip.near` unless part of a visible game
+    /// actor lies in front of the eye, inside `clip`'s side planes, closer than `clip.near`
+    /// (`research/playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane`).
     fn close_actor_near(
         &mut self,
         frame: &SceneFrame,
@@ -2131,12 +2131,15 @@ impl SceneRenderer {
                 continue;
             }
             let matrix = Mat4::from_cols_array(&eye_relative_matrix(eye, &actor.world_matrix));
-            if !model.reaches_behind(clip, matrix) {
+            // The box is the rest pose's, so it says nothing of a turned part.
+            if actor.bank == AngleBank::REST && !model.reaches_behind(clip, matrix) {
                 continue;
             }
-            let Some(ir) = self.relit.decode(actor.shape_id, actor.light, actor.bank) else {
+            let Some(decoded) = self.decode(actor.shape_id, (actor.light, actor.bank, false))
+            else {
                 continue;
             };
+            let ir = &decoded.0.ir;
             if let Some(w) = closest_inside_near(clip, matrix, &ir.vertices, &ir.indices) {
                 closest = Some(closest.map_or(w, |b| b.min(w)));
             }

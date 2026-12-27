@@ -314,39 +314,68 @@ pub(crate) fn cut_actor(walked: &mut Walked, clip: &EyeClip, matrix: Mat4) -> Op
 /// front of the vertex rather than touching it.
 const CLOSE_NEAR_MARGIN: f64 = 0.9;
 
-/// The smallest `w` among vertices of `vertices` referenced by `indices` that lie in front of
-/// the eye (`w > 0`), inside `clip`'s four side planes, and closer than `clip.near`, once
-/// `matrix` takes them to `clip`'s coordinates.
+/// The smallest `w` in `(0, clip.near)` over the parts of the triangles of `vertices` and
+/// `indices` that lie inside `clip`'s four side planes, once `matrix` takes them to `clip`'s
+/// coordinates; `None` when no part is that close. A triangle may cover the view with every
+/// corner outside it, so each is cut at the side planes first.
 pub(crate) fn closest_inside_near(
     clip: &EyeClip,
     matrix: Mat4,
     vertices: &[SodVertex],
     indices: &[u32],
 ) -> Option<f64> {
+    let sides = |at: u32| {
+        let v = vertices.get(at as usize)?;
+        let p = matrix.transform_point3(Vec3::from_array(v.position));
+        Some(clip.sides(p.to_array()))
+    };
     let mut best: Option<f64> = None;
-    for &at in indices {
-        let Some(v) = vertices.get(at as usize) else {
+    for &corners in indices.as_chunks::<3>().0 {
+        let [Some(a), Some(b), Some(c)] = corners.map(sides) else {
             continue;
         };
-        let p = matrix
-            .transform_point3(Vec3::from_array(v.position))
-            .to_array();
-        let sides = clip.sides(p);
-        let w = sides[0] + clip.near;
-        if w > 0.0
-            && w < clip.near
-            && sides[1] >= 0.0
-            && sides[2] >= 0.0
-            && sides[3] >= 0.0
-            && sides[4] >= 0.0
-        {
-            best = Some(best.map_or(w, |b| b.min(w)));
+        // Only a triangle with a corner nearer than the plane has a part nearer than it.
+        if [a, b, c].iter().all(|s| s[0] >= 0.0) {
+            continue;
+        }
+        let mut polygon = vec![a, b, c];
+        for plane in 1..PLANES {
+            polygon = inside_of(&polygon, plane);
+        }
+        for s in polygon {
+            let w = s[0] + clip.near;
+            if w > 0.0 && w < clip.near {
+                best = Some(best.map_or(w, |b| b.min(w)));
+            }
         }
     }
     best
 }
 
-/// The near plane for a frame whose closest visible in-band actor vertex is at `closest_w`:
+/// The part of `polygon`, its corners as [`EyeClip::sides`] gives them, inside plane `plane`.
+fn inside_of(polygon: &[[f64; PLANES]], plane: usize) -> Vec<[f64; PLANES]> {
+    let mut kept = Vec::with_capacity(polygon.len() + 1);
+    let next = polygon.iter().cycle().skip(1);
+    for (a, b) in polygon.iter().zip(next) {
+        let d_a = a.get(plane).copied().unwrap_or(0.0);
+        let d_b = b.get(plane).copied().unwrap_or(0.0);
+        if d_a >= 0.0 {
+            kept.push(*a);
+        }
+        if (d_a >= 0.0) != (d_b >= 0.0) {
+            // Every side is linear over the segment.
+            let t = d_a / (d_a - d_b);
+            let mut crossing = *a;
+            for (at, to) in crossing.iter_mut().zip(b) {
+                *at += (to - *at) * t;
+            }
+            kept.push(crossing);
+        }
+    }
+    kept
+}
+
+/// The near plane for a frame whose closest actor part in view is at `closest_w`:
 /// `base_near` when there is none, else `closest_w` with margin, clamped to
 /// `[MIN_CLOSE_NEAR_CLIP, base_near]`.
 #[must_use]
@@ -512,23 +541,43 @@ mod tests {
             true_colour: [0; 4],
             smooth_normal: [0; 4],
         };
-        // Behind the eye (w <= 0) or outside the side planes (|x| > w): ignored.
+        // Behind the eye (w <= 0), wholly outside the side planes (x > w) or far: ignored.
         let ignored = [
             v([0.0, 0.0, -0.05]),
+            v([0.01, 0.0, -0.05]),
+            v([0.0, 0.01, -0.05]),
             v([0.2, 0.0, 0.05]),
+            v([0.3, 0.0, 0.05]),
+            v([0.2, 0.1, 0.05]),
             v([0.0, 0.0, 0.2]),
+            v([0.1, 0.0, 0.2]),
+            v([0.0, 0.1, 0.2]),
         ];
         assert_eq!(
-            closest_inside_near(&clip, Mat4::IDENTITY, &ignored, &[0, 1, 2]),
+            closest_inside_near(
+                &clip,
+                Mat4::IDENTITY,
+                &ignored,
+                &[0, 1, 2, 3, 4, 5, 6, 7, 8]
+            ),
             None
         );
         assert_eq!(close_near(0.1, None), 0.1);
 
         // Inside the side planes and closer than 0.1 m: lowered with margin.
-        let cap = [v([0.0, 0.0, 0.04]), v([0.0, 0.0, 0.2])];
-        let w = closest_inside_near(&clip, Mat4::IDENTITY, &cap, &[0, 1]);
+        let cap = [v([0.0, 0.0, 0.04]), v([0.0, 0.0, 0.2]), v([0.01, 0.0, 0.2])];
+        let w = closest_inside_near(&clip, Mat4::IDENTITY, &cap, &[0, 1, 2]);
         assert_eq!(w, Some(f64::from(0.04f32)));
         assert!((close_near(0.1, w) - 0.036).abs() < 1e-6);
+
+        // Every corner outside the side planes, the middle covering the view.
+        let cover = [
+            v([-1.0, -1.0, 0.05]),
+            v([3.0, -1.0, 0.05]),
+            v([-1.0, 3.0, 0.05]),
+        ];
+        let w = closest_inside_near(&clip, Mat4::IDENTITY, &cover, &[0, 1, 2]);
+        assert!(w.is_some_and(|w| (w - f64::from(0.05f32)).abs() < 1e-9));
 
         // Closer than MIN_CLOSE_NEAR_CLIP: clamped to the floor.
         assert_eq!(

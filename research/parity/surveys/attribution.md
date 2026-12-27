@@ -84,7 +84,7 @@ Every placed shape is attributed (section 1), so no reference film has an `unatt
   So most of it lies in windows it shares with the hero aircraft and shadows ([`hero-aircraft-placement.md`](../aircraft/hero-aircraft-placement.md), [`hero-shadow.md`](../aircraft/hero-shadow.md)).
 * **`bomb` 1756 was the street under a missing car.**
   On ticks 1915 to 2048, 47% of its loss, the old 0.5 m near plane cut away the police car's door; the 0.1 m default since [#904](https://github.com/neilsh/stunt-reel/issues/904) draws it, leaving 1756 at 0.0084.
-  `PLAYONE`'s polygon clipper has no near plane ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane)), but no nearer plane scored clearly better (Ruled out); lowering it against `Depth24Plus`'s precision is [#955](https://github.com/neilsh/stunt-reel/issues/955).
+  `PLAYONE`'s polygon clipper has no near plane ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane)), but no nearer plane scored clearly better (Ruled out); [#955](https://github.com/neilsh/stunt-reel/issues/955) closed keeping it, and since [#3695](https://github.com/neilsh/stunt-reel/issues/3695) only a frame with a close actor lowers it.
   Another 3% was tick 3302's camera cut, which the tag pairing of that run scored against the next shot (open question 7).
 
 _Source: [why the two worst shapes lose, as first written](../../../work/2026-11/distill-attribution/journal.md#2026-11-22-why-the-two-worst-shapes-lose-as-first-written)._

@@ -120,7 +120,7 @@ Rejected ways to win the tie:
 Both are in [`world-scene-residuals.md`](../../playone-exe/world-scene-residuals.md) section 6.3.
 
 **Precision.**
-In the scored look, depth `0.1 m / w` in `Depth24Plus` resolves about z² / (0.1 × 2²⁴): 5 cm at 300 m, 60 cm at 1 km, five times coarser than the 0.5 m near plane before it ([ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md)).
+In the scored look, depth `0.1 m / w` (the near plane over `w`; less than 0.1 m on a frame a close actor lowers, [`truncated-vertices.md` § 2](truncated-vertices.md#2-the-slide-plane)) in `Depth24Plus` resolves about z² / (0.1 × 2²⁴): 5 cm at 300 m, 60 cm at 1 km, five times coarser than the 0.5 m near plane before it ([ADR 0054](../../../docs/adr/0054-depth-is-reversed-and-infinite.md)).
 The decal rules do not depend on it, because they make the surfaces coplanar and let the bias decide; a fixed geometric offset would (ruled out below).
 Renderer tests hold a snapped tile at 8 km.
 
