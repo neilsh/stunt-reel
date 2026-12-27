@@ -1,6 +1,8 @@
 # Buildings (#2519, #2559): drafted by eye from the prop sheet; nothing is read from game faces or
-# sand3d piece lists. A `building` row names only a kind, a style and notable features, chosen by
-# eye, and the recipe designs the building. The #2576 named recipes replace the former masses
+# sand3d piece lists. A `building` row names only a kind, a style, a `front` side and notable
+# features, chosen by eye, and the recipe designs the building. A row's `at` is an exception: the
+# building's place on its lot, read from the game's top views with the owner's approval (#3701,
+# `NOTICE.md`). The #2576 named recipes replace the former masses
 # rows: the channel, monument, ramp, bin and wall recipes own their authored geometry.
 
 # Houses and lots (#2520): drafted by eye from the prop sheet; `lawn` and `plaza` stand the
@@ -118,18 +120,18 @@ params = { kind = "scattered_blocks", front = "s" }
 id = 0x0372                    # house on a lawn (#2520)
 recipe = "building"
 seed = 882
-params = { kind = "house", style = "rustic", features = ["lawn"] }
+params = { kind = "house", style = "rustic", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x0373                    # house on a lawn, rustic (#3108)
 recipe = "building"
 seed = 882
-params = { kind = "house", style = "rustic", features = ["lawn"] }
+params = { kind = "house", style = "rustic", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x0387                    # house on paving
 recipe = "building"
-params = { kind = "house", features = ["plaza"] }
+params = { kind = "house", features = ["plaza"], at = "n" }
 
 [[recipe]]
 id = 0x03CA                    # house (kind-based, #2565)
@@ -815,7 +817,7 @@ params = { kind = "town_hall", features = ["tower", "plaza"] }
 [[recipe]]
 id = 0x0678                    # house on a lawn (C2)
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x0679                    # house on a lawn
@@ -831,13 +833,13 @@ params = { kind = "house", features = ["lawn"] }
 [[recipe]]
 id = 0x067B                    # house on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "w" }
 
 [[recipe]]
 id = 0x067C                    # far version of 0x067B
 recipe = "building"
 seed = 1659
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "w" }
 
 [[recipe]]
 id = 0x067D                    # house on a lawn, near (#3108)
@@ -855,13 +857,13 @@ params = { kind = "house", features = ["lawn"] }
 id = 0x067F                    # house on a lawn (#3059)
 recipe = "building"
 seed = 15
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "w" }
 
 [[recipe]]
 id = 0x0680                    # far version of 0x067F
 recipe = "building"
 seed = 15
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "w" }
 
 [[recipe]]
 id = 0x0681                    # house on a lawn (C2)
@@ -900,24 +902,24 @@ params = { kind = "house_pair" }
 [[recipe]]
 id = 0x0687                    # house on a lawn (C2)
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x0688                    # far version of 0x0687
 recipe = "building"
 seed = 1671
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x0689                    # house on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "nw" }
 
 [[recipe]]
 id = 0x068A                    # far version of 0x0689
 recipe = "building"
 seed = 1673
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "nw" }
 
 [[recipe]]
 id = 0x068B                    # house on a lawn (C2)
@@ -934,7 +936,7 @@ params = { kind = "house", features = ["lawn"] }
 id = 0x068D                    # far version of 0x0678
 recipe = "building"
 seed = 1656
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x068E                    # dark shed on a lot
@@ -944,113 +946,113 @@ params = { kind = "barn", features = ["lawn"] }
 [[recipe]]
 id = 0x068F                    # house on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x0690                    # far version of 0x068F
 recipe = "building"
 seed = 1679
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x0691                    # small house on a grass strip
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "e" }
 
 [[recipe]]
 id = 0x0692                    # far twin of 0x0691 (#2522)
 recipe = "building"
 seed = 1681
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "e" }
 
 [[recipe]]
 id = 0x0693                    # house on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "nw" }
 
 [[recipe]]
 id = 0x0694                    # far version of 0x0693
 recipe = "building"
 seed = 1683
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "nw" }
 
 [[recipe]]
 id = 0x0695                    # house on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x0696                    # far version of 0x0695
 recipe = "building"
 seed = 1685
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x0697                    # house on a lawn (#3059)
 recipe = "building"
 seed = 22
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "ne" }
 
 [[recipe]]
 id = 0x0698                    # far version of 0x0697
 recipe = "building"
 seed = 22
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "ne" }
 
 [[recipe]]
 id = 0x0699                    # house on a lawn (C2)
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x069A                    # far version of 0x0699
 recipe = "building"
 seed = 1689
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x069B                    # house on a paved lot
 recipe = "building"
-params = { kind = "house", features = ["plaza"] }
+params = { kind = "house", features = ["plaza"], at = "se" }
 
 [[recipe]]
 id = 0x069C                    # far version of 0x069B
 recipe = "building"
 seed = 1691
-params = { kind = "house", features = ["plaza"] }
+params = { kind = "house", features = ["plaza"], at = "se" }
 
 [[recipe]]
 id = 0x069D                    # house on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "se" }
 
 [[recipe]]
 id = 0x069E                    # far version of 0x069D
 recipe = "building"
 seed = 1693
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "se" }
 
 [[recipe]]
 id = 0x069F                    # house on a lawn (#3059)
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x06A0                    # far version of 0x069F
 recipe = "building"
 seed = 1695
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x06A1                    # house on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "se" }
 
 [[recipe]]
 id = 0x06A2                    # far version of 0x06A1
 recipe = "building"
 seed = 1697
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "se" }
 
 [[recipe]]
 id = 0x06A3                    # far version of 0x068E
@@ -1067,13 +1069,13 @@ params = { kind = "house", features = ["fenced"] }
 [[recipe]]
 id = 0x06A5                    # house on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "ne" }
 
 [[recipe]]
 id = 0x06A6                    # far version of 0x06A5
 recipe = "building"
 seed = 1701
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "ne" }
 
 [[recipe]]
 id = 0x06A7                    # far stand-in for 0x06A4 (#3458)
@@ -1106,13 +1108,13 @@ params = { kind = "cottages", features = ["lawn"] }
 [[recipe]]
 id = 0x06AC                    # house on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "se" }
 
 [[recipe]]
 id = 0x06AD                    # far version of 0x06AC
 recipe = "building"
 seed = 1708
-params = { kind = "house", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"], at = "se" }
 
 [[recipe]]
 id = 0x06AE                    # barn on a lawn
@@ -1128,13 +1130,13 @@ params = { kind = "barn", features = ["lawn"] }
 [[recipe]]
 id = 0x06B0                    # low building on a lawn
 recipe = "building"
-params = { kind = "low_block", features = ["lawn"] }
+params = { kind = "low_block", features = ["lawn"], at = "ne" }
 
 [[recipe]]
 id = 0x06B1                    # far version of 0x06B0
 recipe = "building"
 seed = 1712
-params = { kind = "low_block", features = ["lawn"] }
+params = { kind = "low_block", features = ["lawn"], at = "ne" }
 
 [[recipe]]
 id = 0x06B2                    # small house with a drive on a lawn
@@ -1571,9 +1573,9 @@ seed = 16404
 params = { kind = "car_wash", front = "n" }
 
 [[recipe]]
-id = 0x4015                    # castle on a lawn (landmark, #2334)
+id = 0x4015                    # battlemented stone castle, one corner tower (#3701)
 recipe = "building"
-params = { kind = "castle", style = "classical", features = ["lawn"] }
+params = { kind = "castle", style = "classical", front = "n", features = ["corner_spire"] }
 
 [[recipe]]
 id = 0x4017                    # twin-spired church sample (#2522)

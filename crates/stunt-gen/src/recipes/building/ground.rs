@@ -1,12 +1,14 @@
 //! The ground features (#2520): the building stands on part of its box and a low lawn or
 //! paving fills the rest.
 //!
-//! [`apply`] runs last in the design, after the style and the other features: it picks, from
-//! its own `ground` stream, where on the box the building stands, moves every mass into that
+//! [`apply`] runs last in the design, after the style and the other features: it takes the
+//! row's `at` or picks, from its own `ground` stream, where on the box the building stands, moves every mass into that
 //! rectangle, lowers them onto a ground slab spanning the whole box and may lay a drive or a
 //! dirt patch on a lawn. A design without `lawn` or `plaza` is left as it was.
 
-use super::{ASPHALT, BuildingParams, DIRT, Frame, MASSES_MAX, Mass, ROAD, ROCK, grid, pick, snap};
+use super::{
+    ASPHALT, BuildingParams, DIRT, Frame, MASSES_MAX, Mass, Placement, ROAD, ROCK, grid, pick, snap,
+};
 use crate::colour::{Colour, swatch};
 use crate::parts::roof::Roof;
 use crate::rng::Rng;
@@ -34,18 +36,46 @@ pub(super) enum Ground {
 
 /// Stands the building `b` on part of its box, on a ground of `ground`, drawn from `r`.
 ///
-/// Does nothing when the design has no room for the slab under [`MASSES_MAX`].
-pub(super) fn apply(b: &mut BuildingParams, ground: Ground, f: Frame, r: &mut Rng) {
+/// At `at`, when given, the building stands at that place instead of the drawn one;
+/// widening a squeezed lot never pulls it off that place. Does nothing when the design
+/// has no room for the slab under [`MASSES_MAX`].
+pub(super) fn apply(
+    b: &mut BuildingParams,
+    ground: Ground,
+    f: Frame,
+    at: Option<Placement>,
+    r: &mut Rng,
+) {
     if b.masses.len() >= MASSES_MAX {
         return;
     }
-    let [mut u0, v0, mut u1, v1] = f.uv(place(f, r));
+    let [mut u0, v0, mut u1, v1] = f.uv(place(f, at, r));
+    // The end of `u` the place pins, if any; widening grows away from a pinned end and
+    // alternates ends about a centred one, a step at a time as without a place.
+    let pin = at.map(|at| {
+        let (px, pz) = pins(at);
+        match f.front {
+            Side::S | Side::N => px,
+            Side::E | Side::W => pz,
+        }
+    });
+    let mut hi_next = true;
     while u1 - u0 < 1.0 - 1e-4 && squeezed(&b.masses, f.rect([u0, v0, u1, v1])) {
-        if u1 + STEP <= 1.0 + 1e-4 {
+        let grow_hi = match pin {
+            None | Some(Pin::Lo) => u1 + STEP <= 1.0 + 1e-4,
+            Some(Pin::Hi) => false,
+            Some(Pin::Centre) => hi_next && u1 + STEP <= 1.0 + 1e-4,
+        };
+        if grow_hi {
+            u1 = snap(u1 + STEP, 0.0, 1.0);
+        } else if u0 - STEP >= -1e-4 {
+            u0 = snap(u0 - STEP, 0.0, 1.0);
+        } else if u1 + STEP <= 1.0 + 1e-4 {
             u1 = snap(u1 + STEP, 0.0, 1.0);
         } else {
-            u0 = snap(u0 - STEP, 0.0, 1.0);
+            break;
         }
+        hi_next = !hi_next;
     }
     let lot = f.rect([u0, v0, u1, v1]);
     for m in &mut b.masses {
@@ -142,14 +172,53 @@ fn squeezed(masses: &[Mass], lot: [f32; 4]) -> bool {
     false
 }
 
+/// Which end of an axis a [`Placement`] pins: the low edge, the high edge, or the centre.
+#[derive(Clone, Copy)]
+enum Pin {
+    Lo,
+    Hi,
+    Centre,
+}
+
+/// The pins of `at` along `x` and `z`, by box side.
+const fn pins(at: Placement) -> (Pin, Pin) {
+    let x = match at {
+        Placement::W | Placement::Nw | Placement::Sw => Pin::Lo,
+        Placement::E | Placement::Ne | Placement::Se => Pin::Hi,
+        Placement::N | Placement::S | Placement::Middle => Pin::Centre,
+    };
+    let z = match at {
+        Placement::S | Placement::Se | Placement::Sw => Pin::Lo,
+        Placement::N | Placement::Ne | Placement::Nw => Pin::Hi,
+        Placement::E | Placement::W | Placement::Middle => Pin::Centre,
+    };
+    (x, z)
+}
+
 /// The plan rectangle the building stands in: a share of each side, at a corner, an edge or
 /// the middle, set back from the front more often than not.
-fn place(f: Frame, r: &mut Rng) -> [f32; 4] {
+///
+/// At `at`, when given, the same rectangle stands at that place instead: the size and the
+/// draws are the seeded ones either way, only the position moves, onto the grid.
+fn place(f: Frame, at: Option<Placement>, r: &mut Rng) -> [f32; 4] {
     let su = grid(r, 0.3, 0.6);
     let sv = grid(r, 0.3, 0.6);
     let u0 = snap((1.0 - su) * pick(r, &[0.0, 0.5, 1.0]), 0.0, 1.0 - su);
     let v0 = snap((1.0 - sv) * pick(r, &[0.5, 1.0, 1.0]), 0.0, 1.0 - sv);
-    f.rect([u0, v0, u0 + su, v0 + sv])
+    let rect = f.rect([u0, v0, u0 + su, v0 + sv]);
+    let Some(at) = at else {
+        return rect;
+    };
+    let (px, pz) = pins(at);
+    let (sx, sz) = (rect[2] - rect[0], rect[3] - rect[1]);
+    let start = |pin: Pin, size: f32| match pin {
+        Pin::Lo => 0.0,
+        Pin::Hi => 1.0 - size,
+        Pin::Centre => (1.0 - size) / 2.0,
+    };
+    let nx0 = snap(start(px, sx), 0.0, 1.0 - sx);
+    let nz0 = snap(start(pz, sz), 0.0, 1.0 - sz);
+    [nx0, nz0, nx0 + sx, nz0 + sz]
 }
 
 /// Moves `m` into `lot` and onto the slab, keeping every edge on the grid; a side at least two
@@ -209,13 +278,17 @@ fn ground_mass(rect: [f32; 4], h: f32, colour: Colour) -> Mass {
 #[cfg(test)]
 mod tests {
     use super::super::{
-        DARK_RED, DESIGN_MASSES, Feature, GREEN, Kind, KindParams, SAND, check_up_to, design,
+        DARK_RED, DESIGN_MASSES, Feature, GREEN, Kind, KindParams, Placement, SAND, check_up_to,
+        design,
     };
-    use super::{ASPHALT, BuildingParams, Frame, Ground, Mass, ROAD, ROCK, apply, ground_mass};
+    use super::{
+        ASPHALT, BuildingParams, Frame, Ground, Mass, ROAD, ROCK, apply, ground_mass, place,
+    };
     use crate::model::{FitMode, Model};
     use crate::recipe::Site;
     use crate::rng::Rng;
     use crate::space::Side;
+    use crate::testing::toml_row;
     use stunt_core::contracts::GroundKind;
 
     fn site(seed: u32) -> Site {
@@ -227,12 +300,89 @@ mod tests {
     }
 
     fn row(kind: Kind, features: Vec<Feature>) -> KindParams {
+        row_at(kind, None, features, None)
+    }
+
+    fn row_at(
+        kind: Kind,
+        front: Option<Side>,
+        features: Vec<Feature>,
+        at: Option<Placement>,
+    ) -> KindParams {
         KindParams {
             kind,
-            front: None,
+            front,
             style: None,
             features,
+            at,
         }
+    }
+
+    const PLACEMENTS: [Placement; 9] = [
+        Placement::N,
+        Placement::S,
+        Placement::E,
+        Placement::W,
+        Placement::Ne,
+        Placement::Nw,
+        Placement::Se,
+        Placement::Sw,
+        Placement::Middle,
+    ];
+
+    /// Whether `rect` stands against the sides `at` names, centred on the other axis.
+    ///
+    /// A centre may be one grid step off: it is snapped to the grid, and widening a squeezed
+    /// lot may shift it a further step.
+    fn assert_placed(rect: [f32; 4], at: Placement) {
+        let [x0, z0, x1, z1] = rect;
+        let edge = |v: f32, want: f32| (v - want).abs() < 1e-3;
+        let centred = |a: f32, b: f32| (f32::midpoint(a, b) - 0.5).abs() < 0.055;
+        match at {
+            Placement::N => {
+                assert!(edge(z1, 1.0) && centred(x0, x1), "{at:?} {rect:?}");
+            }
+            Placement::S => {
+                assert!(edge(z0, 0.0) && centred(x0, x1), "{at:?} {rect:?}");
+            }
+            Placement::E => {
+                assert!(edge(x1, 1.0) && centred(z0, z1), "{at:?} {rect:?}");
+            }
+            Placement::W => {
+                assert!(edge(x0, 0.0) && centred(z0, z1), "{at:?} {rect:?}");
+            }
+            Placement::Ne => {
+                assert!(edge(x1, 1.0) && edge(z1, 1.0), "{at:?} {rect:?}");
+            }
+            Placement::Nw => {
+                assert!(edge(x0, 0.0) && edge(z1, 1.0), "{at:?} {rect:?}");
+            }
+            Placement::Se => {
+                assert!(edge(x1, 1.0) && edge(z0, 0.0), "{at:?} {rect:?}");
+            }
+            Placement::Sw => {
+                assert!(edge(x0, 0.0) && edge(z0, 0.0), "{at:?} {rect:?}");
+            }
+            Placement::Middle => {
+                assert!(centred(x0, x1) && centred(z0, z1), "{at:?} {rect:?}");
+            }
+        }
+    }
+
+    /// The rectangle the bodies (all but the ground slab) stand in.
+    fn bodies_rect(d: &BuildingParams) -> [f32; 4] {
+        d.masses
+            .iter()
+            .skip(1)
+            .filter(|m| !m.on_slab)
+            .fold([1.0, 1.0, 0.0, 0.0], |r, m| {
+                [
+                    r[0].min(m.rect[0]),
+                    r[1].min(m.rect[1]),
+                    r[2].max(m.rect[2]),
+                    r[3].max(m.rect[3]),
+                ]
+            })
     }
 
     #[test]
@@ -358,14 +508,133 @@ mod tests {
     }
 
     #[test]
+    fn at_places_the_bodies_against_the_named_sides_for_every_front() {
+        // Seeds 0x0685 and 0x0686 squeeze a cottages lot, so widening runs here too.
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for at in PLACEMENTS {
+                for seed in (0..20).chain([0x0685, 0x0686]) {
+                    let got = design(
+                        &row_at(Kind::Cottages, Some(front), vec![Feature::Lawn], Some(at)),
+                        &site(seed),
+                    );
+                    assert_placed(bodies_rect(&got), at);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn at_moves_the_seeded_rectangle_without_resizing_it() {
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for at in PLACEMENTS {
+                for seed in [1u32, 7, 42, 0x0685] {
+                    let f = Frame { front };
+                    let got = place(f, Some(at), &mut Rng::new(seed, "ground"));
+                    let want = place(f, None, &mut Rng::new(seed, "ground"));
+                    assert!(
+                        ((got[2] - got[0]) - (want[2] - want[0])).abs() < 1e-4
+                            && ((got[3] - got[1]) - (want[3] - want[1])).abs() < 1e-4,
+                        "{front:?} {at:?} seed {seed}: size {got:?} beside {want:?}"
+                    );
+                    for v in got {
+                        assert!(
+                            ((v * 20.0).round() - v * 20.0).abs() < 1e-3,
+                            "{front:?} {at:?} seed {seed}: {got:?} off the grid"
+                        );
+                    }
+                    assert_placed(got, at);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_absent_at_keeps_the_seeded_place() {
+        // The places `place` picked before `at` existed, for the same seeds.
+        let cases: [(Side, u32, [f32; 4]); 12] = [
+            (Side::S, 1, [0.3, 0.55, 0.7, 1.0]),
+            (Side::S, 7, [0.0, 0.3, 0.5, 0.7]),
+            (Side::S, 42, [0.3, 0.3, 0.65, 0.7]),
+            (Side::N, 1, [0.3, 0.0, 0.7, 0.45]),
+            (Side::N, 7, [0.0, 0.3, 0.5, 0.7]),
+            (Side::N, 42, [0.3, 0.3, 0.65, 0.7]),
+            (Side::E, 1, [0.0, 0.3, 0.45, 0.7]),
+            (Side::E, 7, [0.3, 0.0, 0.7, 0.5]),
+            (Side::E, 42, [0.3, 0.3, 0.7, 0.65]),
+            (Side::W, 1, [0.55, 0.3, 1.0, 0.7]),
+            (Side::W, 7, [0.3, 0.0, 0.7, 0.5]),
+            (Side::W, 42, [0.3, 0.3, 0.7, 0.65]),
+        ];
+        for (front, seed, want) in cases {
+            let got = place(Frame { front }, None, &mut Rng::new(seed, "ground"));
+            for (a, b) in got.iter().zip(want) {
+                assert!((a - b).abs() < 1e-4, "{front:?} seed {seed}: {got:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn at_without_lawn_or_plaza_does_nothing() {
+        // `at` only moves the building within its ground; with neither feature there is
+        // no ground, so the design is the one without `at`.
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for at in PLACEMENTS {
+                let got = design(
+                    &row_at(Kind::House, Some(front), Vec::new(), Some(at)),
+                    &site(3),
+                );
+                let plain = design(
+                    &row_at(Kind::House, Some(front), Vec::new(), None),
+                    &site(3),
+                );
+                assert_eq!(got, plain, "{front:?} {at:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn at_reads_from_the_row() {
+        for (text, want) in [
+            ("n", Placement::N),
+            ("s", Placement::S),
+            ("e", Placement::E),
+            ("w", Placement::W),
+            ("ne", Placement::Ne),
+            ("nw", Placement::Nw),
+            ("se", Placement::Se),
+            ("sw", Placement::Sw),
+            ("middle", Placement::Middle),
+        ] {
+            let row: KindParams = toml_row(&format!(r#"{{ kind = "house", at = "{text}" }}"#))
+                .try_into()
+                .unwrap();
+            assert_eq!(row.at, Some(want), "{text}");
+        }
+        let row: KindParams = toml_row(r#"{ kind = "house" }"#).try_into().unwrap();
+        assert_eq!(row.at, None);
+    }
+
+    #[test]
     fn a_full_design_skips_the_ground() {
         let frame = Frame { front: Side::S };
         let mut full = masses(DESIGN_MASSES);
         let before = full.clone();
-        apply(&mut full, Ground::Lawn, frame, &mut Rng::new(1, "ground"));
+        apply(
+            &mut full,
+            Ground::Lawn,
+            frame,
+            None,
+            &mut Rng::new(1, "ground"),
+        );
         assert_eq!(full, before);
         let mut room = masses(DESIGN_MASSES - 2);
-        apply(&mut room, Ground::Lawn, frame, &mut Rng::new(1, "ground"));
+        apply(
+            &mut room,
+            Ground::Lawn,
+            frame,
+            None,
+            &mut Rng::new(1, "ground"),
+        );
         assert!((DESIGN_MASSES - 1..=DESIGN_MASSES).contains(&room.masses.len()));
         assert_eq!(room.masses[0].rect, [0.0, 0.0, 1.0, 1.0]);
     }

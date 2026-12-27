@@ -45,8 +45,8 @@ pub use yards::Piece as YardPiece;
 
 use crate::colour::Colour;
 use crate::colour::swatch::{
-    ASPHALT, BLUE, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, GOLD, GREEN, RED, ROAD, ROCK, SAND, WHITE,
-    WOOD,
+    ASPHALT, BLUE, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, GOLD, GRASS, GREEN, RED, ROAD, ROCK, SAND,
+    WHITE, WOOD,
 };
 use crate::model::Model;
 use crate::parts::front::Shape;
@@ -163,7 +163,8 @@ pub enum Kind {
     Outhouse,
     /// A low cream salon with a striped awning, a scissors board and a barber pole.
     Salon,
-    /// A castle: a walled keep with battlements and corner towers.
+    /// A castle: a walled keep with battlements and corner towers, or with
+    /// [`Feature::CornerSpire`] a battlemented hall with one tower.
     Castle,
     /// A fast-food restaurant: a gabled dining hall and flat drive-through kitchen, a round cup
     /// sign on a corner pylon, and umbrella tables outside (#2941).
@@ -372,12 +373,38 @@ pub enum Feature {
     /// instead of a pub front; other kinds draw it as before (#3458 batch D).
     Hardware,
     /// A church tower at a front corner under a pale octagonal spire, beside a red-roofed
-    /// nave; other kinds draw it as before (#3458).
+    /// nave; on a castle, a battlemented hall with one tower under a red cone (#3701).
+    /// Other kinds draw it as before (#3458).
     CornerSpire,
     /// A firehouse as three wide pale engine-bay doors under gables, a low
     /// grey-green roof and a short bell cupola; other kinds draw it as before
     /// (#3458).
     EngineBays,
+}
+
+/// Where on its lot the building stands, by box side (`n` is `+z`, `e` is `+x`): a side
+/// against that side and centred on the other axis, a corner in both, or the middle.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Placement {
+    /// Against the `+z` side.
+    N,
+    /// Against the `-z` side.
+    S,
+    /// Against the `+x` side.
+    E,
+    /// Against the `-x` side.
+    W,
+    /// Against the `+z` and `+x` sides.
+    Ne,
+    /// Against the `+z` and `-x` sides.
+    Nw,
+    /// Against the `-z` and `+x` sides.
+    Se,
+    /// Against the `-z` and `-x` sides.
+    Sw,
+    /// Centred on both axes.
+    Middle,
 }
 
 /// What a kind-based row says.
@@ -395,6 +422,9 @@ pub struct KindParams {
     /// Its notable details.
     #[serde(default)]
     pub features: Vec<Feature>,
+    /// Where on its lot it stands; only with `lawn` or `plaza`, ignored without either.
+    #[serde(default)]
+    pub at: Option<Placement>,
 }
 
 impl Recipe for Building {
@@ -533,6 +563,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         sign: Rng::new(site.seed, "sign"),
     };
     let end_tower = church_tower(p);
+    let manor_castle = p.kind == Kind::Castle && p.features.contains(&Feature::CornerSpire);
     let mut b = match p.kind {
         Kind::Warehouse => {
             let three_bays = p.features.contains(&Feature::ThreeBays);
@@ -590,7 +621,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Shopfront if p.features.contains(&Feature::OpenFront) => lots::newsstand(f),
         Kind::Shopfront => facade::shopfront(f, site, &mut r),
         Kind::Cafe => facade::cafe(f, site, &mut r),
-        Kind::Castle => facade::castle(f, site, &mut r),
+        Kind::Castle => facade::castle(f, site, &mut r, manor_castle),
         Kind::FastFood => shops::fast_food(f),
         Kind::BigBox => shops::big_box(f),
         Kind::Saloon => shops::saloon(f),
@@ -648,17 +679,23 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
     };
     b.front = front;
     reach_top(&mut b);
-    if let Some(style) = p.style {
+    // A manor castle keeps its stone walls and red roofs under any style.
+    if let Some(style) = p.style
+        && !manor_castle
+    {
         apply_style(&mut b, style, f, &mut Rng::new(site.seed, "style"));
     }
-    // A church's own design has drawn its end tower already.
+    // A church's own design has drawn its end tower already, and a manor castle its corner
+    // tower, so neither takes the generic feature again.
     let features: Vec<Feature> = p
         .features
         .iter()
         .copied()
         .filter(|x| {
-            end_tower.is_none()
-                || !matches!(x, Feature::Tower | Feature::Spire | Feature::CornerSpire)
+            let drawn_by_kind = (end_tower.is_some()
+                && matches!(x, Feature::Tower | Feature::Spire | Feature::CornerSpire))
+                || (manor_castle && *x == Feature::CornerSpire);
+            !drawn_by_kind
         })
         .collect();
     apply_features(
@@ -678,7 +715,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         (false, false) => None,
     };
     if let Some(g) = ground {
-        ground::apply(&mut b, g, f, &mut Rng::new(site.seed, "ground"));
+        ground::apply(&mut b, g, f, p.at, &mut Rng::new(site.seed, "ground"));
     }
     reach_top(&mut b);
     b
@@ -2277,6 +2314,7 @@ mod tests {
                     front: None,
                     style: None,
                     features: Vec::new(),
+                    at: None,
                 };
                 let site = Site {
                     size,
@@ -2396,6 +2434,7 @@ mod tests {
             front: Some(front),
             style: None,
             features: features.to_vec(),
+            at: None,
         };
         let site = Site {
             size,
@@ -2880,6 +2919,252 @@ mod tests {
     }
 
     #[test]
+    fn a_corner_spire_castle_is_a_manor_with_one_tower_over_the_hall() {
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for seed in [0, 7] {
+                let f = Frame { front };
+                // No style here: the classical row's colours are pinned in the next test.
+                let d = plan(
+                    Kind::Castle,
+                    front,
+                    &[Feature::CornerSpire],
+                    [12.0, 7.0, 9.0],
+                    seed,
+                );
+                let what = format!("{front:?} seed {seed}");
+                assert_eq!(d.wall, ROCK, "{what}: stone walls");
+                assert_eq!(d.roof_colour, Some(DARK_RED), "{what}: a red spire");
+                assert_eq!(d.masses.len(), 4, "{what}: slab, hall, annex and tower");
+                let ground = d
+                    .masses
+                    .iter()
+                    .find(|m| m.open_ground)
+                    .expect("a grass ground slab");
+                assert_eq!(ground.rect, [0.0, 0.0, 1.0, 1.0], "{what}");
+                assert_eq!((ground.y0, ground.h), (0.0, 0.03), "{what}");
+                assert_eq!(ground.wall, Some(GRASS), "{what}");
+                assert_eq!(ground.roof_colour, Some(GRASS), "{what}");
+                assert_eq!(ground.storeys, Some(0), "{what}");
+                for m in d.masses.iter().filter(|m| !m.open_ground) {
+                    assert_eq!(m.y0, 0.03, "{what}: stands on the slab");
+                }
+                // Only the tower rises above 0.6 of the height, to the top of the box.
+                let above: Vec<_> = d
+                    .masses
+                    .iter()
+                    .filter(|m| m.y0 + m.h > 0.6 + 1e-4)
+                    .collect();
+                assert_eq!(above.len(), 1, "{what}: one mass above 0.6");
+                let tower = above[0];
+                assert_eq!(tower.roof, Roof::Cone, "{what}");
+                assert_eq!(tower.roof_colour, Some(DARK_RED), "{what}");
+                assert_eq!(tower.windows, Some(ASPHALT), "{what}: narrow dark windows");
+                assert!(
+                    (tower.y0 + tower.h - 1.0).abs() < 1e-4,
+                    "{what}: reaches the top"
+                );
+                let tuv = f.uv(tower.rect);
+                assert!(
+                    (tuv[0] - 0.6).abs() < 1e-4
+                        && (tuv[1] - 0.6).abs() < 1e-4
+                        && (tuv[2] - 0.85).abs() < 1e-4
+                        && (tuv[3] - 0.85).abs() < 1e-4,
+                    "{what}: tower at the {{u=1}} back corner, {tuv:?}"
+                );
+                let hall = d
+                    .masses
+                    .iter()
+                    .find(|m| m.door.is_some())
+                    .expect("the hall carries the door");
+                let huv = f.uv(hall.rect);
+                assert!(
+                    (huv[0] - 0.2).abs() < 1e-4
+                        && (huv[1] - 0.15).abs() < 1e-4
+                        && (huv[2] - 0.85).abs() < 1e-4
+                        && (huv[3] - 0.8).abs() < 1e-4,
+                    "{what}: hall {huv:?}"
+                );
+                assert!(hall.y0 + hall.h <= 0.55 + 1e-4, "{what}: hall under 0.55");
+                assert!(hall.crenel, "{what}: battlements, not a pitched roof");
+                assert_eq!(hall.door, Some(DARK_WOOD), "{what}: a dark wooden door");
+                assert_eq!(
+                    hall.windows,
+                    Some(ASPHALT),
+                    "{what}: dark windows, not blue"
+                );
+                let annex = d
+                    .masses
+                    .iter()
+                    .find(|m| {
+                        let uv = f.uv(m.rect);
+                        (uv[0] - 0.0).abs() < 1e-4
+                            && (uv[1] - 0.4).abs() < 1e-4
+                            && (uv[2] - 0.2).abs() < 1e-4
+                            && (uv[3] - 0.75).abs() < 1e-4
+                    })
+                    .expect("the annex");
+                assert!(
+                    (annex.y0 + annex.h - 0.35).abs() < 1e-4,
+                    "{what}: about 0.35 high"
+                );
+                assert!(annex.crenel, "{what}");
+                let mut m = Model::new();
+                let p = KindParams {
+                    kind: Kind::Castle,
+                    front: Some(front),
+                    style: None,
+                    features: vec![Feature::CornerSpire],
+                    at: None,
+                };
+                let site = Site {
+                    size: [12.0, 7.0, 9.0],
+                    seed,
+                    budget: 2000,
+                };
+                Building::build(&p, &site, &mut m);
+                assert!(m.tris() > 0 && m.tris() <= 2000, "{what}: within budget");
+            }
+        }
+    }
+
+    #[test]
+    fn a_corner_spire_castles_style_keeps_stone_walls_and_red_roofs() {
+        let p: KindParams = toml_row(
+            r#"{ kind = "castle", style = "classical", front = "s", features = ["corner_spire"] }"#,
+        )
+        .try_into()
+        .unwrap();
+        let site = Site {
+            size: [12.0, 7.0, 9.0],
+            seed: 0,
+            budget: 2000,
+        };
+        let d = design(&p, &site);
+        check_up_to(&d, DESIGN_MASSES).unwrap();
+        assert_eq!(d.masses.len(), 4, "no style tier or generic spire is added");
+        assert_eq!(d.wall, ROCK, "stone, not the style's wall");
+        assert_eq!(d.roof_colour, Some(DARK_RED), "red, not the style's roof");
+        let ground = d.masses.iter().find(|m| m.open_ground).expect("the slab");
+        assert_eq!(ground.wall, Some(GRASS), "the slab stays grass");
+        assert_eq!(ground.roof_colour, Some(GRASS), "the slab stays grass");
+        for m in d.masses.iter().filter(|m| !m.open_ground) {
+            assert_eq!(
+                m.roof_colour == Some(DARK_RED),
+                m.roof == Roof::Cone,
+                "only the spire is red: {m:?}"
+            );
+            assert_ne!(m.windows, Some(BLUE), "no big blue windows: {m:?}");
+            assert_ne!(m.windows, Some(DARK_BLUE), "no blue windows: {m:?}");
+        }
+        let tower = d
+            .masses
+            .iter()
+            .find(|m| m.roof == Roof::Cone)
+            .expect("the tower cone");
+        assert!(
+            (tower.y0 + tower.h - 1.0).abs() < 1e-4,
+            "the cone reaches the top"
+        );
+    }
+
+    #[test]
+    fn a_castle_without_corner_spire_is_unchanged() {
+        type MassSummary = (
+            [f32; 4],
+            f32,
+            f32,
+            Roof,
+            Option<Colour>,
+            Option<u8>,
+            bool,
+            Option<Colour>,
+        );
+        // Pinned before the manor castle existed: seed 0 in a 12x7x9 box facing south.
+        let p = KindParams {
+            kind: Kind::Castle,
+            front: Some(Side::S),
+            style: None,
+            features: Vec::new(),
+            at: None,
+        };
+        let site = Site {
+            size: [12.0, 7.0, 9.0],
+            seed: 0,
+            budget: 2000,
+        };
+        let d = design(&p, &site);
+        assert_eq!(d.wall, ROAD);
+        assert_eq!(d.roof_colour, Some(ASPHALT));
+        assert_eq!(d.windows, Some(ASPHALT));
+        assert_eq!(d.storeys, 1);
+        assert_eq!(d.front, Side::S);
+        assert!(!d.fine_plan, "the ordinary castle keeps the 0.05 grid");
+        assert!(d.masses.iter().all(|m| !m.open_ground), "no ground slab");
+        let got: Vec<MassSummary> = d
+            .masses
+            .iter()
+            .map(|m| {
+                (
+                    m.rect, m.y0, m.h, m.roof, m.wall, m.storeys, m.crenel, m.door,
+                )
+            })
+            .collect();
+        let want = vec![
+            (
+                [0.0, 0.0, 1.0, 1.0],
+                0.0,
+                0.4,
+                Roof::Flat,
+                None,
+                Some(0),
+                true,
+                Some(ROAD.darker(0.5)),
+            ),
+            (
+                [0.0, 0.65, 0.4, 1.0],
+                0.4,
+                0.6,
+                Roof::Flat,
+                Some(ROAD.darker(0.08)),
+                Some(2),
+                true,
+                None,
+            ),
+            (
+                [0.8, 0.0, 1.0, 0.2],
+                0.4,
+                0.5,
+                Roof::Flat,
+                Some(ROAD.darker(0.2)),
+                Some(0),
+                true,
+                None,
+            ),
+            (
+                [0.0, 0.0, 0.2, 0.2],
+                0.4,
+                0.5,
+                Roof::Flat,
+                Some(ROAD.darker(0.2)),
+                Some(0),
+                true,
+                None,
+            ),
+            (
+                [0.8, 0.8, 1.0, 1.0],
+                0.4,
+                0.5,
+                Roof::Flat,
+                Some(ROAD.darker(0.2)),
+                Some(0),
+                true,
+                None,
+            ),
+        ];
+        assert_eq!(got, want);
+    }
+
+    #[test]
     fn every_kind_designs_a_valid_building_for_many_seeds_and_boxes() {
         for &kind in KINDS {
             for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
@@ -2895,6 +3180,7 @@ mod tests {
                                 front,
                                 style,
                                 features: features.clone(),
+                                at: None,
                             };
                             let site = Site {
                                 size,
@@ -2928,6 +3214,7 @@ mod tests {
                                     front,
                                     style,
                                     features: features.clone(),
+                                    at: None,
                                 };
                                 let site = Site {
                                     size,
@@ -2958,6 +3245,7 @@ mod tests {
                 front: None,
                 style: None,
                 features: Vec::new(),
+                at: None,
             };
             let first = design(&p, &site(0));
             check_up_to(&first, DESIGN_MASSES).unwrap();
@@ -2975,6 +3263,7 @@ mod tests {
             front: None,
             style: Some(Style::ArtDeco),
             features: vec![Feature::TwinTowers, Feature::Statue],
+            at: None,
         };
         let site = Site {
             size: [12.0, 7.0, 9.0],
@@ -3013,6 +3302,7 @@ mod tests {
                 front: None,
                 style: None,
                 features: Vec::new(),
+                at: None,
             };
             let designs: Vec<_> = (0..8).map(|s| design(&p, &site(s)).masses).collect();
             let unique = designs
@@ -3041,6 +3331,7 @@ mod tests {
             front: None,
             style: None,
             features: Vec::new(),
+            at: None,
         };
         for seed in 0..64 {
             let site = Site {
@@ -3060,6 +3351,7 @@ mod tests {
             front: None,
             style: None,
             features: vec![Feature::ThreeBays],
+            at: None,
         };
         let site = |seed| Site {
             size: [12.0, 7.0, 9.0],
@@ -3094,6 +3386,7 @@ mod tests {
             front: Some(Side::S),
             style: Some(Style::Industrial),
             features: vec![Feature::ThreeBays],
+            at: None,
         };
         let site = Site {
             size: [12.0, 7.0, 9.0],
@@ -3277,6 +3570,7 @@ mod tests {
                     front: Some(front),
                     style: Some(Style::ArtDeco),
                     features: vec![Feature::TwinTowers, Feature::Mast],
+                    at: None,
                 };
                 let site = Site {
                     size: [14.0, 9.0, 8.0],
@@ -3320,6 +3614,7 @@ mod tests {
             front: Some(Side::N),
             style: Some(Style::ArtDeco),
             features: vec![Feature::TwinTowers, Feature::Mast],
+            at: None,
         };
         let site = Site {
             size: [14.64, 16.48, 7.32],
@@ -3352,6 +3647,7 @@ mod tests {
                         front,
                         style: Some(Style::Industrial),
                         features: vec![Feature::ThreeBays],
+                        at: None,
                     };
                     let site = Site {
                         size,
