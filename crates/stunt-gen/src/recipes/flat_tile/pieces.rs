@@ -88,7 +88,7 @@ fn text(plan: Drawing) -> &'static str {
              tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:\
              tar@2-22,32-38"
         }
-        Drawing::RailBed | Drawing::TownGrid | Drawing::FarTownGrid => "",
+        Drawing::RailBed | Drawing::FarRailBed | Drawing::TownGrid | Drawing::FarTownGrid => "",
     }
 }
 

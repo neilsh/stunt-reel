@@ -1871,16 +1871,16 @@ yaw = 0
 params = { kind = "drawn", drawing = "rail_bed" }
 
 [[recipe]]
-id = 0x06CE
+id = 0x06CE                    # far rail bed without sleepers (#3728)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "scene", scene = "rail_bed" }
+params = { kind = "drawn", drawing = "far_rail_bed" }
 
 [[recipe]]
-id = 0x06CF
+id = 0x06CF                    # far rail bed without sleepers (#3728)
 recipe = "flat_tile"
 yaw = 0
-params = { kind = "scene", scene = "rail_bed" }
+params = { kind = "drawn", drawing = "far_rail_bed" }
 
 [[recipe]]
 id = 0x06D1                    # rail bed (#3453)
