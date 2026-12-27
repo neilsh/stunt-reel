@@ -1,0 +1,410 @@
+diff --git a/crates/stunt-cli/src/headless.rs b/crates/stunt-cli/src/headless.rs
+index 1f1f444..6fb0100 100644
+--- a/crates/stunt-cli/src/headless.rs
++++ b/crates/stunt-cli/src/headless.rs
+@@ -353,6 +353,7 @@ pub(crate) fn run_headless(
+     // The renderer keeps two frames in flight: submitting a frame retires the page of the one
+     // before it, so each page lands here one submission after its frame.
+     let mut pending: VecDeque<(SampleKey, FrameFacts)> = VecDeque::new();
++    let (mut done, warm) = (0, std::env::var("STUNT_WARM").ok().and_then(|v| v.parse().ok()).unwrap_or(1));
+     let loop_started = Instant::now();
+     for (key, tick) in samples {
+         let (bank_span, arm) = match key {
+@@ -370,10 +371,15 @@ pub(crate) fn run_headless(
+         if let Some(detail) = &mut detail {
+             detail.install(scene, &mut renderer, capture_tick(tick))?;
+         }
++        let p = stunt_render::probe::span("scene_frame");
+         let frame = scene.frame_spanned(capture_tick(tick), bank_span, arm);
++        drop(p);
+         renderer
+             .submit(&frame, None)
+             .map_err(|e| format!("render {key}: {e}"))?;
++        done += 1;
++        if std::env::var_os("STUNT_EACH").is_some() { eprintln!("PROBETICK {key}"); stunt_render::probe::report(); stunt_render::probe::reset(); }
++        if done == warm { stunt_render::probe::reset(); }
+         let bank = TickBank {
+             span: bank_span,
+             arm: arm.map(recorded_arm),
+@@ -385,6 +391,7 @@ pub(crate) fn run_headless(
+         .finish()
+         .map_err(|e| format!("finish the last frame: {e}"))?;
+     write_landed_pages(&slot, &mut pending, &mut sink)?;
++    stunt_render::probe::report();
+     timing.looped(loop_started.elapsed());
+     timing.streamed(renderer.stream_bytes());
+     if !pending.is_empty() {
+diff --git a/crates/stunt-render/Cargo.toml b/crates/stunt-render/Cargo.toml
+index decd70f..ca5e56d 100644
+--- a/crates/stunt-render/Cargo.toml
++++ b/crates/stunt-render/Cargo.toml
+@@ -8,13 +8,11 @@ description.workspace = true
+ repository.workspace = true
+ publish.workspace = true
+ 
+-[lints]
+-workspace = true
+ 
+ [dependencies]
+ thiserror.workspace = true
+ stunt-core = { path = "../stunt-core", features = ["bytemuck", "serde"] }
+-wgpu = "31.0"
++wgpu = { version = "31.0", features = ["noop"] }
+ bytemuck = { workspace = true, features = ["derive"] }
+ glam = { workspace = true, features = ["serde"] }
+ postcard = { version = "1.1", default-features = false, features = ["use-std"] }
+diff --git a/crates/stunt-render/src/lib.rs b/crates/stunt-render/src/lib.rs
+index a479a78..2f3f29a 100644
+--- a/crates/stunt-render/src/lib.rs
++++ b/crates/stunt-render/src/lib.rs
+@@ -30,6 +30,7 @@ mod paint;
+ mod palette;
+ mod particles;
+ mod pipeline;
++pub mod probe;
+ mod prewarm;
+ mod rotors;
+ mod scene_renderer;
+diff --git a/crates/stunt-render/src/mesh.rs b/crates/stunt-render/src/mesh.rs
+index 018e70b..4be1da6 100644
+--- a/crates/stunt-render/src/mesh.rs
++++ b/crates/stunt-render/src/mesh.rs
+@@ -1263,10 +1263,12 @@ impl VisibleWalk<'_> {
+         } else {
+             stack.extend(self.roots);
+         }
++        let mut visited = 0u64;
+         while let Some(node_id) = stack.pop() {
+             let Some(node) = self.nodes.get(node_id.0 as usize) else {
+                 continue;
+             };
++            visited += 1;
+             // Off-screen geometry draws no pixels, and skipping it keeps the survivors' order.
+             if let Some(view_proj) = self.view_proj
+                 && let Some(bounds) = node.bounds
+@@ -1287,6 +1289,7 @@ impl VisibleWalk<'_> {
+                 stack.extend(&node.children);
+             }
+         }
++        crate::probe::add("count/nodes_visited", 0.0, visited);
+     }
+ 
+     fn is_visible(&self, visibility: &VisibilityCondition, gates: Option<&GateView>) -> bool {
+diff --git a/crates/stunt-render/src/probe.rs b/crates/stunt-render/src/probe.rs
+new file mode 100644
+index 0000000..703fdff
+--- /dev/null
++++ b/crates/stunt-render/src/probe.rs
+@@ -0,0 +1,49 @@
++//! Throwaway frame timers (#3739): inclusive wall time and calls per named span.
++use std::{cell::RefCell, collections::BTreeMap};
++
++thread_local!(static SPANS: RefCell<BTreeMap<&'static str, (f64, u64)>> = const { RefCell::new(BTreeMap::new()) });
++
++#[cfg(not(target_arch = "wasm32"))]
++fn now_ms() -> f64 {
++    static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
++    T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1e3
++}
++
++/// Adds `ms` and `n` to `name`.
++pub fn add(name: &'static str, ms: f64, n: u64) {
++    SPANS.with_borrow_mut(|s| {
++        let e = s.entry(name).or_default();
++        e.0 += ms;
++        e.1 += n;
++    });
++}
++
++/// A span ending when dropped.
++#[derive(Debug)]
++pub struct Span(&'static str, f64);
++
++/// Starts `name`.
++#[must_use]
++pub fn span(name: &'static str) -> Span {
++    Span(name, now_ms())
++}
++
++impl Drop for Span {
++    fn drop(&mut self) {
++        add(self.0, now_ms() - self.1, 1);
++    }
++}
++
++/// Forgets everything so far.
++pub fn reset() {
++    SPANS.with_borrow_mut(BTreeMap::clear);
++}
++
++/// Prints one `PROBE name ms n` line a span, the totals since the last reset.
++pub fn report() {
++    SPANS.with_borrow(|s| {
++        for (name, (ms, n)) in s {
++            eprintln!("PROBE {name} {ms:.4} {n}");
++        }
++    });
++}
+diff --git a/crates/stunt-render/src/renderer/adapter.rs b/crates/stunt-render/src/renderer/adapter.rs
+index 6e1b9c9..cc359ad 100644
+--- a/crates/stunt-render/src/renderer/adapter.rs
++++ b/crates/stunt-render/src/renderer/adapter.rs
+@@ -294,6 +294,13 @@ pub async fn acquire_async(
+ 
+ /// A renderer instance over *backends*.
+ pub(super) fn create_instance(backends: wgpu::Backends) -> wgpu::Instance {
++    if std::env::var_os("STUNT_NOOP").is_some() {
++        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
++        desc.backends = wgpu::Backends::NOOP;
++        desc.backend_options.noop.enable = true;
++        desc.backend_options.noop.device_type = Some(wgpu::DeviceType::Cpu);
++        return wgpu::Instance::new(desc);
++    }
+     wgpu::Instance::new(wgpu::InstanceDescriptor {
+         backends,
+         ..wgpu::InstanceDescriptor::new_without_display_handle()
+diff --git a/crates/stunt-render/src/renderer/mod.rs b/crates/stunt-render/src/renderer/mod.rs
+index 1b83614..3a6e9cf 100644
+--- a/crates/stunt-render/src/renderer/mod.rs
++++ b/crates/stunt-render/src/renderer/mod.rs
+@@ -1788,6 +1788,7 @@ impl Renderer {
+             controller.projection_y_scale = target.frame[3] as f32 / target.view_rect()[3].max(1.0);
+             controller
+         });
++        let p = crate::probe::span("prepare");
+         scene_pass.prepare(
+             device,
+             queue,
+@@ -1796,6 +1797,8 @@ impl Renderer {
+             camera.or(squeezed.as_ref()),
+             target.widen,
+         );
++        drop(p);
++        let p = crate::probe::span("encode/sun_map");
+         encode_sun_map(
+             device,
+             queue,
+@@ -1805,6 +1808,8 @@ impl Renderer {
+         );
+         let view = target.view_rect();
+         camera_resources.upload_view(queue, view);
++        drop(p);
++        let p = crate::probe::span("encode/occlusion");
+         occlusion::encode(
+             device,
+             queue,
+@@ -1815,6 +1820,7 @@ impl Renderer {
+             palette_lut,
+             view,
+         );
++        drop(p);
+         let edge_instances = edge_brush_instances(view[2], raster_columns(target.widen));
+         if let Some(labels) = labels {
+             labels.upload(queue, scene_pass.label_candidates());
+@@ -1854,6 +1860,7 @@ impl Renderer {
+                 }
+             },
+             |encoder, shadow_target| {
++                let p = crate::probe::span("encode/shadow");
+                 shadow::encode(
+                     encoder,
+                     device,
+@@ -1868,6 +1875,8 @@ impl Renderer {
+                     camera_resources,
+                     palette_lut,
+                 );
++                drop(p);
++                let p = crate::probe::span("encode/lamps");
+                 lamps::encode(
+                     encoder,
+                     device,
+@@ -1878,6 +1887,8 @@ impl Renderer {
+                     camera_resources,
+                     palette_lut,
+                 );
++                drop(p);
++                let _p = crate::probe::span("encode/ink_depth");
+                 scene_pass.encode_ink_depth(
+                     encoder,
+                     pipelines,
+diff --git a/crates/stunt-render/src/renderer/offscreen.rs b/crates/stunt-render/src/renderer/offscreen.rs
+index 34baf5e..68ff766 100644
+--- a/crates/stunt-render/src/renderer/offscreen.rs
++++ b/crates/stunt-render/src/renderer/offscreen.rs
+@@ -203,6 +203,7 @@ impl OffscreenTarget {
+             label: Some("stunt_renderer_encoder"),
+         });
+ 
++        let p_main = crate::probe::span("encode/main_pass");
+         let chain = self.post.as_ref();
+         let scene_view = chain.map_or(&self.color_view, |(_, targets)| &targets.scene_view);
+         {
+@@ -250,6 +251,7 @@ impl OffscreenTarget {
+             rpass.set_viewport(x, y, width, height, 0.0, 1.0);
+             draw(&mut rpass);
+         }
++        drop(p_main);
+         let view = view_pixels(self.frame, self.viewport_rows);
+         after(
+             &mut encoder,
+@@ -262,6 +264,7 @@ impl OffscreenTarget {
+             },
+         );
+         if let Some((chain, targets)) = chain {
++            let _p = crate::probe::span("encode/post");
+             // Outside the view the scene pass left the clear colour, and so does this pass.
+             chain.encode(&mut encoder, targets, &self.color_view, view, clear_color);
+         }
+@@ -303,7 +306,12 @@ impl OffscreenTarget {
+             );
+         }
+ 
+-        let submission = queue.submit(Some(encoder.finish()));
++        let p = crate::probe::span("finish");
++        let commands = encoder.finish();
++        drop(p);
++        let p = crate::probe::span("submit");
++        let submission = queue.submit(Some(commands));
++        drop(p);
+         self.in_flight.push_back(InFlight {
+             readback,
+             submission,
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index 7092f70..1338441 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -1349,6 +1349,7 @@ impl SceneRenderer {
+             // space by, in the shader's order: the cull sees what the draw would.
+             let world_matrix = eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array());
+             let view_proj = rotation_proj * Mat4::from_cols_array(&world_matrix);
++            let p_walk = crate::probe::span("prepare/walk");
+             let WorldSlices { ground, tagged } = world.collect_world_meshes(
+                 eye,
+                 Some(&lod_view),
+@@ -1356,6 +1357,7 @@ impl SceneRenderer {
+                 camera_uniform.disc_depth_scale,
+                 camera_resources.look() == Look::Modern,
+             );
++            drop(p_walk);
+             let mut ground = ground;
+             if (candidates && self.labels.is_some()) || hidden.is_some() {
+                 // Before a swapped record's slices leave the draw, so it still counts as drawn.
+@@ -1385,6 +1387,7 @@ impl SceneRenderer {
+             world_slices = Some((self.prepared.len() - 1, TaggedSlices { base, decals }));
+         }
+ 
++        let p_props = crate::probe::span("prepare/facing_actors_sprites");
+         for prop in &frame.view_facing {
+             // A placement's replacement draws only where the walk draws the placement itself,
+             // so the scenery's level of detail holds.
+@@ -1814,7 +1817,9 @@ impl SceneRenderer {
+                 controller.build_uniform().line_half_ndc[1],
+             )
+         });
++        drop(p_props);
+         self.stream_world(device, queue, eye_clip, sun_clips, outline_cut);
++        let _u = crate::probe::span("prepare/uniforms_upload");
+         self.uniforms.upload(device, queue, &self.model_layout);
+         self.paint.upload(device, queue);
+     }
+@@ -1849,6 +1854,7 @@ impl SceneRenderer {
+             instanced.clear();
+             for draw in &mut self.prepared {
+                 if matches!(draw.target, Target::World { .. }) {
++                    let _p = crate::probe::span("prepare/instances");
+                     instanced.partition(
+                         device,
+                         queue,
+@@ -1885,7 +1891,11 @@ impl SceneRenderer {
+             lists.extend([&mut step.props.base, &mut step.props.decals]);
+         }
+         let source = streamed.source.source();
+-        if streamed.stream.restage(&source, &mut lists, &clips).is_ok() {
++        let p_re = crate::probe::span("prepare/restage");
++        let staged = streamed.stream.restage(&source, &mut lists, &clips).is_ok();
++        drop(p_re);
++        if staged {
++            let _p = crate::probe::span("prepare/stream_write");
+             streamed.buffers.write(device, queue, &streamed.stream);
+             return;
+         }
+diff --git a/crates/stunt-render/src/stream_buffers.rs b/crates/stunt-render/src/stream_buffers.rs
+index f55a8b9..223749f 100644
+--- a/crates/stunt-render/src/stream_buffers.rs
++++ b/crates/stunt-render/src/stream_buffers.rs
+@@ -366,6 +366,7 @@ impl StreamBuffers {
+                 continue;
+             };
+             if fits {
++                let p1 = crate::probe::span("prepare/stream_write/pack");
+                 self.staging.clear();
+                 pack(stream, &chunk.span, |bytes| {
+                     self.staging.extend_from_slice(bytes);
+@@ -375,8 +376,14 @@ impl StreamBuffers {
+                     chunk.layout.len(),
+                     "the packed sections fill the layout"
+                 );
++                drop(p1);
++                let p2 = crate::probe::span("prepare/stream_write/dirty_runs");
+                 let runs = dirty_runs(&self.staging, &chunk.resident);
++                drop(p2);
++                let _p3 = crate::probe::span("prepare/stream_write/write_buffer");
+                 self.bytes.add_frame(chunk.layout.len(), &runs);
++                crate::probe::add("count/written_bytes", 0.0, runs.iter().map(|r| r.len() as u64).sum());
++                crate::probe::add("count/streamed_bytes", 0.0, chunk.layout.len());
+                 for run in runs {
+                     let offset = run.start as u64;
+                     if let Some(bytes) = self.staging.get(run) {
+@@ -436,6 +443,7 @@ impl StreamBuffers {
+             ) else {
+                 continue;
+             };
++            crate::probe::add("count/stream_draws", 0.0, 1);
+             rpass.draw_indexed(start..start.saturating_add(mesh.index_count), 0, 0..1);
+         }
+     }
+@@ -459,6 +467,7 @@ impl StreamBuffers {
+             ) else {
+                 continue;
+             };
++            crate::probe::add("count/stream_edge_draws", 0.0, 1);
+             rpass.draw_indexed(
+                 start..start.saturating_add(mesh.edge_count),
+                 0,
+diff --git a/crates/stunt-render/src/world_instances.rs b/crates/stunt-render/src/world_instances.rs
+index 562df66..ae11e15 100644
+--- a/crates/stunt-render/src/world_instances.rs
++++ b/crates/stunt-render/src/world_instances.rs
+@@ -583,11 +583,15 @@ impl WorldInstances {
+             self.arena = Some(Arena::upload(device, queue, source, layout));
+         }
+         let most = usize::try_from(self.limit / STRIDE).unwrap_or(usize::MAX);
++        let p1 = crate::probe::span("prepare/instances/partition");
+         self.batches
+             .partition(source, &self.eligible, &self.bounds, cut, most, base);
++        drop(p1);
+         if let Some(matrices) = sun {
++            let _p = crate::probe::span("prepare/instances/cull_casters");
+             self.batches.cull_casters(&self.bounds, matrices);
+         }
++        let _p2 = crate::probe::span("prepare/instances/upload");
+         self.upload_instances(device, queue);
+     }
+ 
+@@ -634,6 +638,8 @@ impl WorldInstances {
+             self.instances = Some(InstanceBuffer { buffer, bind_group });
+         }
+         if let Some(instances) = &self.instances {
++            crate::probe::add("count/instances", 0.0, self.batches.instances.len() as u64);
++            crate::probe::add("count/groups", 0.0, self.batches.groups.len() as u64);
+             queue.write_buffer(&instances.buffer, 0, bytes);
+         }
+     }
+@@ -670,6 +676,7 @@ impl WorldInstances {
+             }
+             let base = i32::try_from(mesh.segments.start * 4).unwrap_or(i32::MAX);
+             let end = group.first.saturating_add(group.outlined);
++            crate::probe::add("count/outline_quads", 0.0, u64::from(count) * u64::from(group.outlined));
+             rpass.draw_indexed(0..count * 6, base, group.first..end);
+         }
+     }
