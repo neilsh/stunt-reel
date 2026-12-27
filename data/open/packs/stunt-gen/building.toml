@@ -1,6 +1,7 @@
 # Buildings (#2519, #2559): drafted by eye from the prop sheet; nothing is read from game faces or
 # sand3d piece lists. A `building` row names only a kind, a style and notable features, chosen by
-# eye, and the recipe designs the building. The #2576 named recipes replace the former masses
+# eye, and the recipe designs the building. The one exception is `at`, the building's place on its
+# lot, read from the game's top views with the owner's approval (#3701, `NOTICE.md`). The #2576 named recipes replace the former masses
 # rows: the channel, monument, ramp, bin and wall recipes own their authored geometry.
 
 # Houses and lots (#2520): drafted by eye from the prop sheet; `lawn` and `plaza` stand the
@@ -1006,7 +1007,7 @@ params = { kind = "house", features = ["lawn"], at = "sw" }
 id = 0x069A                    # far version of 0x0699
 recipe = "building"
 seed = 1689
-params = { kind = "house", features = ["lawn"], at = "s" }
+params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
 id = 0x069B                    # house on a paved lot

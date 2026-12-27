@@ -163,7 +163,8 @@ pub enum Kind {
     Outhouse,
     /// A low cream salon with a striped awning, a scissors board and a barber pole.
     Salon,
-    /// A castle: a walled keep with battlements and corner towers.
+    /// A castle: a walled keep with battlements and corner towers, or with
+    /// [`Feature::CornerSpire`] a battlemented hall with one tower.
     Castle,
     /// A fast-food restaurant: a gabled dining hall and flat drive-through kitchen, a round cup
     /// sign on a corner pylon, and umbrella tables outside (#2941).
@@ -372,7 +373,8 @@ pub enum Feature {
     /// instead of a pub front; other kinds draw it as before (#3458 batch D).
     Hardware,
     /// A church tower at a front corner under a pale octagonal spire, beside a red-roofed
-    /// nave; other kinds draw it as before (#3458).
+    /// nave; on a castle, a battlemented hall with one tower under a red cone (#3701).
+    /// Other kinds draw it as before (#3458).
     CornerSpire,
     /// A firehouse as three wide pale engine-bay doors under gables, a low
     /// grey-green roof and a short bell cupola; other kinds draw it as before

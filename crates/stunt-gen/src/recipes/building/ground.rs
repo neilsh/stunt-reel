@@ -1,8 +1,8 @@
 //! The ground features (#2520): the building stands on part of its box and a low lawn or
 //! paving fills the rest.
 //!
-//! [`apply`] runs last in the design, after the style and the other features: it picks, from
-//! its own `ground` stream, where on the box the building stands, moves every mass into that
+//! [`apply`] runs last in the design, after the style and the other features: it takes the
+//! row's `at` or picks, from its own `ground` stream, where on the box the building stands, moves every mass into that
 //! rectangle, lowers them onto a ground slab spanning the whole box and may lay a drive or a
 //! dirt patch on a lawn. A design without `lawn` or `plaza` is left as it was.
 
