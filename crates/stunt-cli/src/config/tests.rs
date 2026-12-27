@@ -1,4 +1,5 @@
 use super::*;
+use std::path::Path;
 
 fn parse(args: &[&str]) -> Result<CliConfig, clap::Error> {
     CliConfig::parse_from(args.iter().map(|a| (*a).to_string()))
@@ -857,9 +858,14 @@ fn test_force_open_models_never_looks_up_the_films_archive() {
     assert!(cfg.force_open_models);
     assert_eq!(cfg.all_path, None, "the companion .ALL is not looked up");
     assert!(!cfg.clear_index_named);
-    for refused in [
+    for named in [
         vec![flm, "--force-open-models", "--all", "film.all"],
         vec![flm, "film.all", "--force-open-models"],
+    ] {
+        let cfg = parse(&named).expect("parse succeeds");
+        assert_eq!(cfg.all_path.as_deref(), Some(Path::new("film.all")));
+    }
+    for refused in [
         vec![flm, "--force-open-models", "--game", "game"],
         vec!["--force-open-models"],
     ] {
