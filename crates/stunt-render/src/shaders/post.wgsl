@@ -11,7 +11,8 @@
 //! a local-contrast early exit, the edge's direction, a search for the edge's ends, and a
 //! sub-pixel blend. Luma is Rec. 709 over the stored, display-ready colour, the gamma-space luma
 //! FXAA expects (on a window's sRGB-only fallback surface the loads decode to linear values, so
-//! luma and the blend run in linear space there); alpha passes through. With `post.vignette.w` set
+//! luma and the blend run in linear space there). The page's alpha is 1, the scene's being the bloom
+//! mask. With `post.vignette.w` set
 //! it then darkens the pixel by the ink line the main pass's depth puts there. Last, with bloom on,
 //! it adds the first bloom level, vignetted like the scene.
 
@@ -158,19 +159,20 @@ fn fs_finish(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
         let glow = textureSampleLevel(bloom_level, scene_sampler, position.xy * post.texel.xy, 0.0);
         rgb = min(rgb + post.flags.y * vignette_at(position.xy) * glow.rgb, vec3<f32>(1.0));
     }
-    return vec4<f32>(rgb, centre.a);
+    return vec4<f32>(rgb, 1.0);
 }
 
 // Bloom.
 
 // The bright part of the scene's colour at pixel position `p` (kept inside the view): the colour
-// with the vignette undone, weighted by `smoothstep` of its luma between the thresholds. Exactly
-// 0 at or below the lower one.
+// with the vignette undone, weighted by `smoothstep` of its luma between the thresholds, times
+// the bloom mask in the scene's alpha. Exactly 0 at or below the lower threshold or where the mask
+// is 0.
 fn bright_at(p: vec2<f32>) -> vec3<f32> {
     let q = in_view(p);
-    let sampled = textureSampleLevel(scene, scene_sampler, q * post.texel.xy, 0.0).rgb;
-    let rgb = min(sampled / vignette_at(q), vec3<f32>(1.0));
-    return rgb * smoothstep(post.bloom.x, post.bloom.y, luma(rgb));
+    let sampled = textureSampleLevel(scene, scene_sampler, q * post.texel.xy, 0.0);
+    let rgb = min(sampled.rgb / vignette_at(q), vec3<f32>(1.0));
+    return rgb * sampled.a * smoothstep(post.bloom.x, post.bloom.y, luma(rgb));
 }
 
 // The read texture's pixel position under the written pixel at `position`.

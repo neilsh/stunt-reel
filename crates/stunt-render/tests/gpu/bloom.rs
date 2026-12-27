@@ -1,16 +1,23 @@
-//! Pins the modern look's opt-in bloom (`ModernEffects::bloom`): the sun's glow and a near-white
-//! facet gain a halo past their edges, a mid-grey facet and the sky gain nothing (byte-identical),
-//! a near-white facet in a vignetted corner still blooms, the planes and the page outside the
-//! view are untouched, and the other looks ignore it.
+//! Pins the modern look's opt-in bloom (`ModernEffects::bloom`): the sun's glow and a glowing face
+//! gain a halo past their edges, paint (near-white facets and ground under landing dust too), a
+//! mid-grey facet and the sky gain nothing (byte-identical), a cloud over the sun takes its glow, a
+//! glowing face in a vignetted corner still blooms, the planes and the page outside the view are
+//! untouched, and the other looks ignore it.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::film_looking_at;
-use crate::modern::{FACET_INDEX, facet, pixel, preshaded, shoot_page, shoot_sky_with};
+use crate::draw_order::{film_looking_at, push_mesh};
+use crate::modern::{
+    FACET_INDEX, facet, flat_world, pixel, preshaded, shoot_page, shoot_scene_at, shoot_sky_with,
+};
+use crate::modern_dust::{LANDS, landing_on};
 
-use stunt_core::contracts::{PaletteControls, SodModelIr, VERTEX_FLAG_PRESHADED};
+use stunt_core::contracts::{
+    Activation, EmissiveMaterial, MaterialTable, PaletteControls, SCENERY_PROP, SodModelIr,
+    VERTEX_FLAG_PRESHADED,
+};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
 use stunt_render::{
@@ -61,6 +68,27 @@ fn whitest_index() -> u8 {
         })
         .map(|(i, _)| i)
         .expect("a palette entry")
+}
+
+/// `ir` with its vertices `range` glowing by day in the grey `level`.
+fn glowing(mut ir: SodModelIr, range: std::ops::Range<usize>, level: u8) -> SodModelIr {
+    let mut table = MaterialTable::default();
+    let slot = table
+        .intern(EmissiveMaterial {
+            activation: Activation::Always,
+            ..EmissiveMaterial::night([level; 3])
+        })
+        .expect("a free slot");
+    for v in ir.vertices.get_mut(range).expect("the face's vertices") {
+        v.set_surface(slot);
+    }
+    ir.materials = table;
+    ir
+}
+
+/// A near-white face of half-width `s` that gives a faint light, so it looks as the paint does.
+fn glowing_facet(s: f32) -> SodModelIr {
+    glowing(facet(s, whitest_index(), VERTEX_FLAG_PRESHADED), 0..4, 24)
 }
 
 /// The Rec. 709 luma of an 8-bit colour, `0..=1`.
@@ -211,15 +239,19 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     sun: stunt_render::SunPreset::Film,
 };
 
+/// A film variable 13 with the sun between 30 and 50 degrees up, in the palette darkening least.
+fn glow_sky() -> u16 {
+    let night = |sky: u16| (i32::from(sky.cast_signed()).abs() - 0x2000).clamp(0, 0x4000);
+    (0..=u16::MAX)
+        .filter(|&sky| (0.5..=0.75).contains(&ShadeLight::world(sky).sun_direction()[1]))
+        .min_by_key(|&sky| night(sky))
+        .expect("some sun lies 30 to 50 degrees up")
+}
+
 #[test]
 fn the_suns_glow_blooms_and_the_sky_beyond_its_reach_does_not_change() {
     common::gpu_test(|| {
-        // The sun between 30 and 50 degrees up, in the palette darkening least, at the centre.
-        let night = |sky: u16| (i32::from(sky.cast_signed()).abs() - 0x2000).clamp(0, 0x4000);
-        let sky = (0..=u16::MAX)
-            .filter(|&sky| (0.5..=0.75).contains(&ShadeLight::world(sky).sun_direction()[1]))
-            .min_by_key(|&sky| night(sky))
-            .expect("some sun lies 30 to 50 degrees up");
+        let sky = glow_sky();
         let sun = ShadeLight::world(sky).sun_direction().map(|c| c * 100.0);
         let page = Offscreen::new(640, 480);
         let (Some(plain), Some(bloomed)) = (
@@ -246,27 +278,156 @@ fn the_suns_glow_blooms_and_the_sky_beyond_its_reach_does_not_change() {
 }
 
 #[test]
-fn a_near_white_facet_gains_a_halo() {
+fn a_near_white_facet_gains_nothing() {
     common::gpu_test(|| {
         let page = Offscreen::new(640, 480);
         let index = whitest_index();
+        for base in [ModernEffects::default(), ANTIALIAS] {
+            let (Some(plain), Some(bloomed)) = (
+                shoot_page(preshaded(index), 30.0, base, page),
+                shoot_page(preshaded(index), 30.0, with_bloom(base), page),
+            ) else {
+                return;
+            };
+            assert!(bright_box(&plain).is_some(), "the facet is bright");
+            assert!(
+                plain.rgba() == bloomed.rgba(),
+                "the paint bloomed with {base:?}"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_glowing_face_blooms_and_the_paint_beside_it_does_not() {
+    common::gpu_test(|| {
+        // Two near-white squares 2 m wide, 6 m apart; only the right one glows.
+        let index = whitest_index();
+        let mut ir = facet(1.0, index, VERTEX_FLAG_PRESHADED);
+        let mut right = ir.vertices.clone();
+        for v in &mut ir.vertices {
+            v.position[0] -= 4.0;
+        }
+        for v in &mut right {
+            v.position[0] += 4.0;
+        }
+        ir.vertices.append(&mut right);
+        push_mesh(&mut ir, "RIGHT", 4, &[4, 5, 6, 4, 6, 7], false);
+        let ir = glowing(ir, 4..8, 24);
+        let page = Offscreen::new(640, 480);
         let (Some(plain), Some(bloomed)) = (
-            shoot_page(preshaded(index), 30.0, ModernEffects::default(), page),
-            shoot_page(preshaded(index), 30.0, BLOOM, page),
+            shoot_page(ir.clone(), 20.0, ModernEffects::default(), page),
+            shoot_page(ir, 20.0, BLOOM, page),
         ) else {
             return;
         };
-        let bright = bright_box(&plain).expect("the facet is bright");
-        let [x0, y0, x1, y1] = bright;
-        let my = usize::midpoint(y0, y1);
-        for x in [x1 + 3, x0 - 3] {
-            assert!(
-                brightness(pixel(&bloomed, x, my)) > brightness(pixel(&plain, x, my)),
-                "({x}, {my}) beside the facet {bright:?}"
-            );
+        let changed: Vec<usize> = (0..480)
+            .flat_map(|y| (0..640).map(move |x| (x, y)))
+            .filter(|&(x, y)| pixel(&plain, x, y) != pixel(&bloomed, x, y))
+            .map(|(x, _)| x)
+            .collect();
+        assert!(!changed.is_empty(), "the glowing face gains a halo");
+        assert!(
+            changed.iter().all(|&x| x > 320),
+            "the paint gained light: column {:?}",
+            changed.iter().min()
+        );
+        let [x0, ..] = bright_box(&plain).expect("both faces are bright");
+        assert!(x0 < 320, "the left square is bright too: {x0}");
+    });
+}
+
+#[test]
+fn a_glowing_face_already_white_still_blooms() {
+    common::gpu_test(|| {
+        let mut ir = glowing_facet(2.0);
+        for v in &mut ir.vertices {
+            v.true_colour = [255; 4];
         }
-        assert!(unchanged_beyond_reach(&plain, &bloomed, bright) > 10_000);
-        same_planes(&plain, &bloomed);
+        let page = Offscreen::new(640, 480);
+        let (Some(plain), Some(bloomed)) = (
+            shoot_page(ir.clone(), 30.0, ModernEffects::default(), page),
+            shoot_page(ir, 30.0, BLOOM, page),
+        ) else {
+            return;
+        };
+        assert!(plain.rgba() != bloomed.rgba(), "no halo");
+    });
+}
+
+#[test]
+fn landing_dust_over_near_white_ground_gains_nothing() {
+    common::gpu_test(|| {
+        let ground = flat_world(
+            [[-40.0, -40.0], [40.0, -40.0], [40.0, 40.0], [-40.0, 40.0]],
+            whitest_index(),
+            SCENERY_PROP,
+        );
+        let scene = landing_on(Some(ground));
+        #[expect(clippy::cast_precision_loss, reason = "a small tick")]
+        let landed = LANDS as f32 + 15.0;
+        let dust = ModernEffects {
+            dust: true,
+            ..ModernEffects::default()
+        };
+        let shoot = |effects| shoot_scene_at(&scene, Look::Modern, effects, landed);
+        let (Some(bare), Some(plain), Some(bloomed)) = (
+            shoot(ModernEffects::default()),
+            shoot(dust),
+            shoot(with_bloom(dust)),
+        ) else {
+            return;
+        };
+        let (w, h) = (plain.width() as usize, plain.height() as usize);
+        assert!(
+            (0..h)
+                .flat_map(|y| (0..w).map(move |x| (x, y)))
+                .any(|(x, y)| pixel(&plain, x, y) != pixel(&bare, x, y)
+                    && luma(pixel(&plain, x, y)) >= BLOOM_THRESHOLD_LOW),
+            "no dust pixel is bright enough to test"
+        );
+        assert!(plain.rgba() == bloomed.rgba(), "the dust or ground bloomed");
+    });
+}
+
+#[test]
+fn a_cloud_over_the_sun_takes_its_glow() {
+    common::gpu_test(|| {
+        let sky = glow_sky();
+        let sun = ShadeLight::world(sky).sun_direction().map(|c| c * 100.0);
+        let clouds = ModernEffects {
+            clouds: true,
+            ..ModernEffects::default()
+        };
+        // The light bloom adds over the whole page, seen from `x`, `z` metres.
+        let added = |effects: ModernEffects, [x, z]: [f32; 2]| {
+            let scene = FilmScene::with_single_model(
+                film_looking_at(
+                    [x, 0.0, z],
+                    [x + sun[0], sun[1], z + sun[2]],
+                    Vec::new(),
+                    sky,
+                ),
+                SodModelIr::new("NOTHING"),
+            );
+            let mut on = effects;
+            on.bloom = true;
+            let plain = shoot_scene_at(&scene, Look::Modern, effects, 0.0)?;
+            let bloomed = shoot_scene_at(&scene, Look::Modern, on, 0.0)?;
+            let sum = |page: &RenderedPage| page.rgba().iter().map(|&c| u64::from(c)).sum::<u64>();
+            Some(sum(&bloomed).saturating_sub(sum(&plain)))
+        };
+        let Some(clear) = added(ModernEffects::default(), [0.0; 2]) else {
+            return;
+        };
+        assert!(clear > 0, "the sun blooms");
+        // Each viewpoint sees the sun through another stretch of the layer; some is thick.
+        #[expect(clippy::cast_precision_loss, reason = "small steps")]
+        let covered = (0..64).any(|i| {
+            let at = [900.0 * (i % 8) as f32, 900.0 * (i / 8) as f32];
+            added(clouds, at).is_some_and(|under| 2 * under < clear)
+        });
+        assert!(covered, "no cloud took the sun's glow");
     });
 }
 
@@ -287,7 +448,7 @@ fn facet_right_edge(plain: &RenderedPage, index: u8) -> (usize, usize) {
 }
 
 #[test]
-fn a_near_white_facet_in_a_vignetted_corner_still_blooms() {
+fn a_glowing_face_in_a_vignetted_corner_still_blooms() {
     common::gpu_test(|| {
         // Aimed at the facet, and down and to the right of it so it sits near the top-left
         // corner, where the vignette darkens it below the threshold; the bright pass undoes that.
@@ -299,7 +460,7 @@ fn a_near_white_facet_in_a_vignetted_corner_still_blooms() {
         let index = whitest_index();
         let shoot = |target, effects| {
             shoot_at(
-                facet(1.0, index, VERTEX_FLAG_PRESHADED),
+                glowing_facet(1.0),
                 [0.0, 0.0, 30.0],
                 target,
                 Look::Modern,
@@ -349,7 +510,7 @@ fn a_near_white_facet_in_a_vignetted_corner_still_blooms() {
 fn bloom_leaves_the_page_outside_the_view_at_the_clear_colour() {
     common::gpu_test(|| {
         // A tall page (bars above and below; the viewer looks fill a wide one) and a page with a button-bar strip below the view; the
-        // near-white facet fills the frame's edges, so the halo meets the frame's border.
+        // glowing face fills the frame's edges, so the halo meets the frame's border.
         for (page, view) in [
             (Offscreen::new(320, 300), [0, 30, 320, 240]),
             (
@@ -358,18 +519,8 @@ fn bloom_leaves_the_page_outside_the_view_at_the_clear_colour() {
             ),
         ] {
             let (Some(plain), Some(bloomed)) = (
-                shoot_page(
-                    facet(6.0, whitest_index(), VERTEX_FLAG_PRESHADED),
-                    10.0,
-                    ModernEffects::default(),
-                    page,
-                ),
-                shoot_page(
-                    facet(6.0, whitest_index(), VERTEX_FLAG_PRESHADED),
-                    10.0,
-                    BLOOM,
-                    page,
-                ),
+                shoot_page(glowing_facet(6.0), 10.0, ModernEffects::default(), page),
+                shoot_page(glowing_facet(6.0), 10.0, BLOOM, page),
             ) else {
                 return;
             };

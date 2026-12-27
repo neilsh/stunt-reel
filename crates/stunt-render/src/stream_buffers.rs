@@ -108,6 +108,35 @@ pub(crate) fn grown_capacity(current: u64, needed: u64, limit: u64) -> Option<u6
 /// (research/render-perf/lavapipe-render-time.md section 3).
 const WRITE_CHUNK: usize = 4096;
 
+/// Whether `a` and `b` hold the same bytes, by 16-byte words: `slice::eq` reads a byte at a time on
+/// wasm (research/render-perf/wasm-stream-compare.md).
+#[cfg(any(target_arch = "wasm32", test))]
+fn chunks_eq_words(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let (a_words, a_rest) = a.as_chunks::<16>();
+    let (b_words, b_rest) = b.as_chunks::<16>();
+    for (x, y) in a_words.iter().zip(b_words) {
+        if u128::from_le_bytes(*x) != u128::from_le_bytes(*y) {
+            return false;
+        }
+    }
+    a_rest.is_empty() || a_rest == b_rest
+}
+
+/// Whether two stream chunks hold the same bytes.
+#[cfg(target_arch = "wasm32")]
+fn chunks_eq(a: &[u8], b: &[u8]) -> bool {
+    chunks_eq_words(a, b)
+}
+
+/// Whether two stream chunks hold the same bytes.
+#[cfg(not(target_arch = "wasm32"))]
+fn chunks_eq(a: &[u8], b: &[u8]) -> bool {
+    a == b
+}
+
 /// The byte ranges of `new` that differ from `old`, in [`WRITE_CHUNK`] steps from the start with
 /// adjacent ones merged; `new` past `old`'s end differs.
 fn dirty_runs(new: &[u8], old: &[u8]) -> Vec<Range<usize>> {
@@ -119,7 +148,10 @@ fn dirty_runs(new: &[u8], old: &[u8]) -> Vec<Range<usize>> {
         let Some(end) = start.checked_add(piece.len()) else {
             break;
         };
-        if old.get(start..end) == Some(piece) {
+        if old
+            .get(start..end)
+            .is_some_and(|prev| chunks_eq(prev, piece))
+        {
             continue;
         }
         match runs.last_mut() {
@@ -587,6 +619,24 @@ mod tests {
             "a shorter prefix is held"
         );
         assert_eq!(runs(&old, &[]), [(0, 5 * c)], "nothing held");
+    }
+
+    #[test]
+    fn chunks_eq_words_sees_any_one_byte_and_a_length_difference() {
+        assert!(chunks_eq_words(&[], &[]));
+        assert!(!chunks_eq_words(&[0; 16], &[0; 17]));
+        let base: Vec<u8> = (0..80).map(|i| i * 3).collect();
+        // Lengths either side of each word boundary, at two alignments.
+        for (from, len) in (0..2).flat_map(|from| (0..=49).map(move |len| (from, len))) {
+            let a = &base[from..from + len];
+            let mut b = a.to_vec();
+            assert!(chunks_eq_words(a, &b), "equal, len={len} from={from}");
+            for at in 0..len {
+                b[at] ^= 0x80;
+                assert!(!chunks_eq_words(a, &b), "len={len} from={from} at={at}");
+                b[at] ^= 0x80;
+            }
+        }
     }
 
     #[test]

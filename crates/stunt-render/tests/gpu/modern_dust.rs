@@ -8,9 +8,10 @@ use std::collections::HashMap;
 
 use crate::common;
 use crate::modern::{FACET_INDEX, UNSHADED, facet, pixel};
+use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
-    ActorTransform, BankVariables, CameraTransform, PaletteControls, TrajectoryRecord,
+    ActorTransform, BankVariables, CameraTransform, PaletteControls, SodModelIr, TrajectoryRecord,
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::FilmScene;
@@ -23,7 +24,7 @@ const BLOCK: u16 = 11;
 const HALF: f32 = 1.5;
 
 /// The tick the block lands.
-const LANDS: u32 = 50;
+pub(crate) const LANDS: u32 = 50;
 
 /// A film one slice a tick from 0 to 150, seen from in front, slot 1 a 3 m block falling at
 /// 10 m/s that lands on level ground at [`LANDS`] and stays.
@@ -65,8 +66,13 @@ fn drop_film() -> FilmTimeline {
 }
 
 fn scene() -> FilmScene {
+    landing_on(None)
+}
+
+/// [`scene`] over `ground`, a world's geometry.
+pub(crate) fn landing_on(ground: Option<SodModelIr>) -> FilmScene {
     let shapes = HashMap::from([(BLOCK, facet(HALF, FACET_INDEX, UNSHADED))]);
-    FilmScene::new(drop_film(), shapes, None).with_impacts()
+    FilmScene::new(drop_film(), shapes, ground.map(world_of)).with_impacts()
 }
 
 /// `scene`'s `tick` in `look` with dust on or off, every other effect off; `None` without a GPU.

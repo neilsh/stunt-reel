@@ -85,8 +85,6 @@ pub enum Scene {
     SlantField,
     /// A triangle of turf crossed by a path.
     PathTriangle,
-    /// A bed of bare earth with two rails.
-    RailBed,
     /// A lawn scattered with shrubs.
     Shrubs,
     /// Patchwork squares in greens and tan.
@@ -323,11 +321,6 @@ impl Scene {
             Self::PathTriangle => flat(&[
                 "lawn 0,0 1,1 0,1",
                 "stone 0,0.93 0.45,0.48 0.51,0.51 0.03,1 0,1",
-            ]),
-            Self::RailBed => flat(&[
-                "earth 0,0 1,0 1,1 0,1",
-                "stone 0,0.18 1,0.18 1,0.32 0,0.32",
-                "stone 0,0.68 1,0.68 1,0.82 0,0.82",
             ]),
             Self::Shrubs => Layers {
                 paint: &["lawn 0,0 1,0 1,1 0,1"],
@@ -779,8 +772,8 @@ pub(super) fn paint(bounds: Box3, scene: Scene) -> Model {
     if scene.is_towel() {
         m.push(tassels(bounds));
     }
-    // A towel is cloth and a rail bed is not paving: neither takes a ground pattern.
-    if scene.is_towel() || scene == Scene::RailBed {
+    // A towel is cloth, not paving: it takes no ground pattern.
+    if scene.is_towel() {
         m.ground(GroundKind::Plain, |_| true);
     } else {
         mark(&mut m);

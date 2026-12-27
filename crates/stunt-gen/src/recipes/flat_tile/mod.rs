@@ -958,8 +958,7 @@ mod tests {
         found.unwrap_or_else(|| panic!("no triangle covers {p:?}"))
     }
 
-    /// The `field`, `slab` and `scene` kinds keep the recipe's rules, the rail bed at the lean
-    /// budget `0x06CE` may spend.
+    /// The `field`, `slab` and `scene` kinds keep the recipe's rules.
     #[test]
     fn fields_slabs_and_scenes_fill_their_boxes() {
         let ground = |kind, colour| Params {
@@ -987,12 +986,6 @@ mod tests {
                 flat: true,
             },
             RecipeCase {
-                label: "rail-bed",
-                params: scene(Scene::RailBed),
-                toml: r#"{ kind = "scene", scene = "rail_bed" }"#,
-                flat: true,
-            },
-            RecipeCase {
                 label: "harbour-spit",
                 params: scene(Scene::HarbourSpit),
                 toml: r#"{ kind = "scene", scene = "harbour_spit" }"#,
@@ -1007,8 +1000,7 @@ mod tests {
         ];
         check_recipe::<FlatTile>(
             &cases,
-            // `0x06CE`'s (tris, placed), then an ordinary row's.
-            &[(12, 833), (20, 1)],
+            &[(20, 1)],
             CheckOpts {
                 fit: FitMode::Exact,
                 closed_solids: false,
@@ -1454,6 +1446,15 @@ mod tests {
                 flat: true,
             },
             RecipeCase {
+                label: "lean-far-rail-bed",
+                params: Params {
+                    drawing: Some(Drawing::FarRailBed),
+                    ..of(Kind::Drawn)
+                },
+                toml: r#"{ kind = "drawn", drawing = "far_rail_bed" }"#,
+                flat: true,
+            },
+            RecipeCase {
                 label: "lean-highway-diagonal",
                 params: of(Kind::HighwayDiagonal),
                 toml: r#"{ kind = "highway_diagonal" }"#,
@@ -1462,7 +1463,8 @@ mod tests {
         ];
         check_recipe::<FlatTile>(
             &lean,
-            &[(38, 3312), (14, 2989)],
+            // `0x06CE`'s (tris, placed) covers `far_rail_bed`.
+            &[(38, 3312), (12, 833), (14, 2989)],
             CheckOpts {
                 fit: FitMode::Exact,
                 closed_solids: false,

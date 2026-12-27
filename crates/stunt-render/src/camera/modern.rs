@@ -42,8 +42,9 @@ pub struct ModernUniform {
     /// [`VIGNETTE_START`](Self::VIGNETTE_START) and [`VIGNETTE_END`](Self::VIGNETTE_END), then
     /// 1 when cel shading is on and 0 when it is off.
     pub vignette: [f32; 4],
-    /// The eye's world position `x, y, z` (`[I1]` axes), then padding: the diagnostic grid adds
-    /// it to an eye-relative position.
+    /// The eye's world position `x, y, z` (`[I1]` axes), then 1 when bloom is on, which makes
+    /// the shaders write its mask to the scene's alpha; the diagnostic grid adds the position to an
+    /// eye-relative one.
     pub eye: [f32; 4],
     /// The surface detail: 1 when it is on and 0 when it is off, where the shader skips it, then
     /// the amplitude scale ([`DETAIL_SCALE`](Self::DETAIL_SCALE)), then the frame's film tick
@@ -455,7 +456,7 @@ impl ModernUniform {
         uniform.raster[0] = 1.0;
         uniform.raster[1] = raster_columns(camera.widen);
         let eye = camera.eye_position();
-        uniform.eye = [eye.x, eye.y, eye.z, 0.0];
+        uniform.eye = [eye.x, eye.y, eye.z, f32::from(u8::from(effects.bloom))];
         if let Some(sky) = camera.sky_camera() {
             let [cx, cy] = sky.centre;
             let [fx, fy] = sky.focal;
