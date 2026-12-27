@@ -16,5 +16,6 @@
   SZ3 6180, three runs each, spent 0.05–0.09 ms in it before and 0.00–0.12 after, in frame callbacks of 11.6–13.6 and 11.4–13.9 ms.
   Bytes written a frame were the same in both builds on every span.
   Eleven stills over the three films were byte-identical between the builds.
+  The committed comparison is the measured one: with `dirty_runs` marked, its disassembly matches the measured build's, and only comments differ.
 - **Verdict**: adopted: the share fell below half of its baseline on the four spans where it was large, and the stills are unchanged.
 - **Lives in**: [`wasm-stream-compare.md`](../../../research/render-perf/wasm-stream-compare.md).

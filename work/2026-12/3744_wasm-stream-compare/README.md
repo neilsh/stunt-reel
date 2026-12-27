@@ -2,7 +2,7 @@
 title: "perf(stunt-render): make the world stream's chunk comparison cheap in wasm"
 started: 2026-12-27
 issue: 3744
-outcome: "Wasm builds compare the stream by 16-byte words, under a third of the old share; research/render-perf/wasm-stream-compare.md records it."
+outcome: "Wasm builds compare the stream by 16-byte words, under a third of the old share on four of five spans; research/render-perf/wasm-stream-compare.md records it."
 ---
 
 # perf(stunt-render): make the world stream's chunk comparison cheap in wasm

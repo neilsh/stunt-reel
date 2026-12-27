@@ -1,5 +1,5 @@
 ---
-summary: "In wasm `slice::eq` compares a byte at a time; 16-byte words cut the web player's world-stream comparison to under a third of its share (#3744)."
+summary: "In wasm `slice::eq` compares a byte at a time; 16-byte words cut the web player's stream comparison to under a third of its share on four of five spans (#3744)."
 sidebar_label: "Wasm stream compare"
 ---
 # Render Perf: Comparing the World Stream in Wasm
@@ -33,6 +33,10 @@ In the builds as shipped, POLICE's frame callback took 26.4–28.4 ms before and
 Stills at 320x200 were byte-identical between the two builds.
 
 _Source: [comparing the world stream by 16-byte words](../../work/2026-12/3744_wasm-stream-compare/journal.md#2026-12-27-comparing-the-world-stream-by-16-byte-words-on-wasm)._
+
+## Ruled out
+
+Nothing was tested and rejected.
 
 ## Open questions
 
