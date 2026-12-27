@@ -352,3 +352,64 @@ fn a_close_coarse_actor_is_drawn_on_whole_number_corners() {
         );
     });
 }
+
+/// At scale index 4, a 1 m panel 1.5 m up in a part bank word `0x14` turns, and a second one
+/// 1.5 m aside in no part, both facing the eye.
+fn posed_panels_stream() -> Vec<u8> {
+    let mut words = vec![OP_ID, 10, 0, 4, 0];
+    let panel = |words: &mut Vec<u16>, [across, up]: [i16; 2], first: u16| {
+        words.extend([OP_VECTORS, 4, first]);
+        for [x, y] in [[-8, -8], [8, -8], [8, 8], [-8, 8]] {
+            #[expect(
+                clippy::cast_sign_loss,
+                reason = "a word holds the raw coordinate's bits"
+            )]
+            words.extend([(across + x) as u16, (up + y) as u16, 0]);
+        }
+        let [a, b, c, d] = [0, 1, 2, 3].map(|corner| first + 12 * corner);
+        words.extend([OP_COLOR, 15, OP_POLYZ, 4, a, b, c, d]);
+        words.extend([OP_COLOR, 15, OP_POLYZ, 4, d, c, b, a]);
+    };
+    words.extend([OP_PUSHRELMAT, OP_ROTY, 0x14]);
+    panel(&mut words, [0, -24], 0);
+    words.push(OP_POPRELMAT);
+    panel(&mut words, [24, 0], 48);
+    words.push(OP_RETURN);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// A turned part's points are not on the register tape, so a posed shape's tape holds fewer
+/// corners than the one at rest, and each vertex's corner is its place on the tape of its own
+/// decode: the part that does not turn draws as at rest.
+#[test]
+fn a_posed_coarse_actor_takes_its_corners_from_its_own_tape() {
+    common::gpu_test(|| {
+        let scene = scene_of(posed_panels_stream(), 0.0, false);
+        let Some(mut test) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())
+        else {
+            return;
+        };
+        let mut row = |bank: AngleBank| {
+            let mut frame = scene.frame(0.0);
+            frame.view.view_matrix = Some(stunt_core::sod::view_matrix([0, 0, 0x8000], 8192));
+            for actor in &mut frame.actors {
+                actor.bank = bank;
+                if let Some(z) = actor.world_matrix.get_mut(14) {
+                    *z = -4.0;
+                }
+            }
+            let page = test.draw(&frame);
+            let (wide, high) = (page.width() as usize, page.height() as usize);
+            page.layers()
+                .iter()
+                .skip(high / 2 * wide)
+                .take(wide)
+                .map(|&layer| layer != LAYER_NONE)
+                .collect::<Vec<bool>>()
+        };
+        let rest = row(AngleBank::REST);
+        assert!(rest.iter().any(|&lit| lit), "the fixed panel is on the row");
+        assert_eq!(row(AngleBank::new([0, 0, 0x8000, 0, 0, 0])), rest);
+    });
+}

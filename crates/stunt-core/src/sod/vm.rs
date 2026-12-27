@@ -9,9 +9,9 @@
 
 use crate::anchor::AnchorPoint;
 use crate::contracts::shape::{
-    RegisterTape, ShapeSprite, SodHeader, SodStop, SodStopReason, TapeStep, VERTEX_FLAG_BLOCK,
-    VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, VERTEX_FLAG_SPHERE,
-    VisibilityCondition,
+    NO_CORNER, RegisterTape, ShapeSprite, SodHeader, SodStop, SodStopReason, TapeStep,
+    VERTEX_FLAG_BLOCK, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED,
+    VERTEX_FLAG_SPHERE, VisibilityCondition,
 };
 use crate::reader::ByteReader;
 use crate::sod::bank::{AngleBank, Mat3, RotAxis, apply3, mul3, rotation, rotz_light};
@@ -859,6 +859,8 @@ struct Vm<'a> {
     line_color: Option<u8>,
     // Pen position in metres for `OP_MOVETO` / `OP_ZLINETO`.
     pen: [f32; 3],
+    /// The pen's place among the register tape's corners.
+    pen_corner: u32,
     polygons: Vec<RawPolygon>,
     stepped_over: Vec<SodStop>,
     returned_at: Option<usize>,
@@ -970,6 +972,7 @@ impl<'a> Vm<'a> {
             shade_normals: WrapTable([[0i16; 3]; 2048]),
             line_color: None,
             pen: [0.0f32; 3],
+            pen_corner: NO_CORNER,
             polygons: Vec::new(),
             stepped_over: Vec::new(),
             returned_at: None,
@@ -1486,16 +1489,25 @@ impl<'a> Vm<'a> {
         let reg_idx = self.read_reg_index()?;
         let p = self.metric_vertex(reg_idx);
         let color = self.line_color.unwrap_or(self.cur_color);
+        let corner = self.tape.corner(reg_idx);
         match opcode {
             OP_ZLINETO => {
-                self.polygons
-                    .extend(line_polygons(self.pen, p, color, self.current_visibility));
-                self.pen = p;
+                let tape_corners = vec![self.pen_corner, corner];
+                self.polygons.extend(
+                    line_polygons(self.pen, p, color, self.current_visibility).map(|line| {
+                        RawPolygon {
+                            tape_corners,
+                            ..line
+                        }
+                    }),
+                );
+                (self.pen, self.pen_corner) = (p, corner);
             }
-            OP_DOT => self
-                .polygons
-                .push(dot_polygon(p, color, self.current_visibility)),
-            _ => self.pen = p,
+            OP_DOT => self.polygons.push(RawPolygon {
+                tape_corners: vec![corner; 2],
+                ..dot_polygon(p, color, self.current_visibility)
+            }),
+            _ => (self.pen, self.pen_corner) = (p, corner),
         }
         Ok(())
     }

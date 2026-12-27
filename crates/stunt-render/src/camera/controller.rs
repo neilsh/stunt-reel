@@ -559,7 +559,8 @@ impl CameraController {
 
     /// Where `PLAYONE` puts each of `tape`'s corners on this draw, in the model space of
     /// `world`: `None` unless the shape's own unit is coarser than the one its distance gives
-    /// (`research/playone-exe/scene-walk-actors.md` § 7), and where [`Self::draw_words`] is.
+    /// (`research/playone-exe/scene-walk-actors.md` § 7), for a camera no slot drives, a draw
+    /// no slot turns (`rotation`), and where [`Self::draw_words`] is.
     ///
     /// Each point is the corner's register plus origin, taken back through this camera's
     /// lensed view, so that the projection puts it where `PLAYONE`'s does.
@@ -571,6 +572,8 @@ impl CameraController {
         rotation: Option<[f32; 4]>,
         tape: &RegisterTape,
     ) -> Option<Vec<[f32; 3]>> {
+        // Words rounded from floats are not `PLAYONE`'s.
+        self.authored.view_matrix.zip(rotation)?;
         let actor = self.actor_words(lens, world, rotation, tape)?;
         if !actor.coarse {
             return None;
