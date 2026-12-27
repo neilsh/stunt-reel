@@ -42,13 +42,19 @@ The tree predates [#3684](https://github.com/neilsh/stunt-reel/issues/3684)'s fi
 | `finish` | 0.53 (4%) | 0.93 (3%) | 1.41 (6%) | 0.74 (4%) | 0.30 (5%) | 1.07 (4%) |
 | `submit` | 0.74 (5%) | 1.39 (5%) | 1.66 (7%) | 0.08 | 0.20 (3%) | 0.97 (3%) |
 
-The lowest and highest of the five rounds of `prepare`, in ms:
+The lowest and highest of the five rounds, in ms, `prepare` at both qualities and the parts at Standard:
 
-| Quality | POLICE | LOC 1300 | LOC 2350 | SZ3 5500 | SZ3 6180 | SZ3 400 |
+| `prepare` or part | POLICE | LOC 1300 | LOC 2350 | SZ3 5500 | SZ3 6180 | SZ3 400 |
 |---|--:|--:|--:|--:|--:|--:|
-| Standard | 9.9–11.8 | 23.8–25.9 | 17.2–20.0 | 11.1–12.7 | 2.9–3.6 | 23.0–26.1 |
-| High | 9.1–10.7 | 22.7–30.1 | 16.6–18.2 | 11.8–12.7 | 3.2–3.6 | 22.8–35.2 |
-At High the walk led where it did at Standard, and on both LOCATION spans stream write edged past restage; High adds sun-map encoding (0.77–1.66 ms, 4–7%, on the spans with sun), occlusion encoding (0.15–0.31 ms) and `cull_casters` (up to 0.28 ms).
+| `prepare`, Standard | 9.9–11.8 | 23.8–25.9 | 17.2–20.0 | 11.1–12.7 | 2.9–3.6 | 23.0–26.1 |
+| `prepare`, High | 9.1–10.7 | 22.7–30.1 | 16.6–18.2 | 11.8–12.7 | 3.2–3.6 | 22.8–35.2 |
+| scenery walk | 3.81–4.86 | 12.09–13.58 | 6.52–7.57 | 6.66–7.53 | 0.65–0.88 | 8.88–9.88 |
+| actors and sprites | 1.89–2.21 | 3.06–3.25 | 0.01–0.01 | 0.04–0.04 | 0.97–1.22 | 7.38–8.30 |
+| restage the stream | 1.88–2.29 | 3.78–3.94 | 5.06–5.76 | 2.27–2.65 | 0.61–0.78 | 3.29–3.95 |
+| pack, compare, write | 1.56–1.92 | 3.35–3.71 | 4.74–5.64 | 1.35–1.53 | 0.49–0.59 | 2.54–2.93 |
+| `scene_frame` | 1.16–1.28 | 1.56–1.69 | 1.34–1.61 | 4.73–5.59 | 1.43–1.83 | 1.63–1.93 |
+
+At High the walk led where it did at Standard, and on both LOCATION spans restage and stream write stayed level within the rounds' spread; High adds sun-map encoding (0.77–1.66 ms, 4–7%, on the spans with sun), occlusion encoding (0.15–0.31 ms) and `cull_casters` (up to 0.28 ms).
 
 * **The walk** runs twice a frame, backward for the base slices and forward for ground and decals; on LOCATION 1300 each pass visits 53,059 nodes and rejects 445 by frustum and 16,433 by level of detail, and takes 7.6 and 5.1 ms.
 * **The stream** is mostly ground: 80–99% of the 1.6–12.5 MB staged a frame.
