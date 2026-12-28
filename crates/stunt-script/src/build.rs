@@ -23,10 +23,10 @@ const LONGEST: f64 = 3600.0;
 /// Metres a second.
 const BULLET_SPEED: f64 = 92.8;
 /// Ticks a bullet lives at most.
-const BULLET_LIFE: i64 = 100;
+pub(crate) const BULLET_LIFE: i64 = 100;
 /// The shape before the first of the eight explosions.
 const EXPLOSION_SHAPE: u16 = 0x104;
-const EXPLOSION_LIFE: i64 = 32;
+pub(crate) const EXPLOSION_LIFE: i64 = 32;
 
 /// Why a script did not build.
 #[derive(Debug, thiserror::Error)]

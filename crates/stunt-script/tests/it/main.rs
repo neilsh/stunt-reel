@@ -9,7 +9,10 @@
 mod build_props;
 mod build_test;
 mod check_test;
+mod export_corpus_test;
+mod export_test;
 mod load_test;
+mod write_test;
 
 use std::collections::BTreeMap;
 

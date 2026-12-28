@@ -16,3 +16,4 @@ outcome: ""
   For #3813: no rule limits a scene's `length`, so the compiler has to refuse one too long to write.
 - [#3813](https://github.com/neilsh/stunt-reel/issues/3813): the compiler and `stuntreel script build`; [`journal.md`](journal.md) records the `interp` word order it settled.
   Calls made while building, beyond the spec: a film is refused past one hour; `bank` on a watching camera that is `on` an actor stays relative to that actor.
+- [#3814](https://github.com/neilsh/stunt-reel/issues/3814): the exporter and `stuntreel script export`; [the format page](../../../docs/film-script.md#exporting) holds its rules and [`journal.md`](journal.md) what the corpus showed.

@@ -109,4 +109,4 @@ run = "uv run pytest -m docs"
 description = "Run the Rust tests that read the game files"
 tags = ["test"]
 extends = "rust-build"
-run = "uv run python python/scripts/run_with_corpus.py cargo test --locked -p stunt-core -p stunt-audio -- --ignored"
+run = "uv run python python/scripts/run_with_corpus.py cargo test --locked -p stunt-core -p stunt-audio -p stunt-script -- --ignored"
