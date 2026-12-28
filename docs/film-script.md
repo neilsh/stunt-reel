@@ -3,6 +3,7 @@
 A film script is a TOML file that describes a film: scenes, their cameras and actors, and what happens when.
 This page holds the rules of format version 1, under [ADR 0084](adr/0084-films-can-be-written-as-toml-scripts.md).
 `stuntreel script check`, `build`, `export` and `list` read and write it.
+[Write a film script](howto/write-a-film-script.md) walks through making one, and [a JSON Schema](../crates/stunt-script/schema/film-script.schema.json), generated from the script types, lets an editor complete and check the fields.
 The words script, script scene, mark and place are defined in [the glossary](../GLOSSARY.md#film-scripts).
 
 ## Example

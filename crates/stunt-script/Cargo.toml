@@ -14,6 +14,7 @@ workspace = true
 # Takes text and returns a film; reads no file, environment or clock (ADR 0084).
 [dependencies]
 glam.workspace = true
+schemars = "1.2"
 serde.workspace = true
 stunt-core = { path = "../stunt-core" }
 thiserror.workspace = true

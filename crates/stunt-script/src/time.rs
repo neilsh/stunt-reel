@@ -1,7 +1,9 @@
 //! Times, and values that change with time.
 
+use std::borrow::Cow;
 use std::fmt;
 
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::{Deserialize, Deserializer, Error, SeqAccess, Visitor};
 
 /// Seconds or a mark's name.
@@ -29,6 +31,48 @@ pub enum Heading {
     Path,
     /// Degrees, as a number or rows.
     Value(Value),
+}
+
+impl JsonSchema for Time {
+    fn schema_name() -> Cow<'static, str> {
+        "Time".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "Seconds from the start of the scene, or a mark's name.",
+            "type": ["number", "string"],
+        })
+    }
+}
+
+impl JsonSchema for Value {
+    fn schema_name() -> Cow<'static, str> {
+        "Value".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "A number, or rows of [time, value].",
+            "anyOf": [
+                { "type": "number" },
+                { "type": "array", "items": generator.subschema_for::<(Time, f64)>() },
+            ],
+        })
+    }
+}
+
+impl JsonSchema for Heading {
+    fn schema_name() -> Cow<'static, str> {
+        "Heading".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "Degrees, rows of [time, degrees] or \"path\".",
+            "anyOf": [generator.subschema_for::<Value>(), { "const": "path" }],
+        })
+    }
 }
 
 /// A TOML integer as the number it stands for.
