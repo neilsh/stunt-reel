@@ -160,12 +160,21 @@ def parse_claims(text: str, ticks: Sequence[int], width: int, height: int) -> li
     return claims
 
 
+def area(box: Box) -> int:
+    """A box's pixel count."""
+    return (box[2] - box[0]) * (box[3] - box[1])
+
+
 def overlap(a: Box, b: Box) -> float:
     """The boxes' shared area over the smaller box's area."""
     across = max(0, min(a[2], b[2]) - max(a[0], b[0]))
     down = max(0, min(a[3], b[3]) - max(a[1], b[1]))
-    smaller = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
-    return across * down / smaller
+    return across * down / min(area(a), area(b))
+
+
+def same_place(a: Box, b: Box) -> bool:
+    """Whether two boxes are of a like size and mostly shared, so one fault seen twice."""
+    return overlap(a, b) > 0.5 and max(area(a), area(b)) <= 4 * min(area(a), area(b))
 
 
 def merge(claims: Sequence[Claim]) -> list[Claim]:
@@ -173,7 +182,7 @@ def merge(claims: Sequence[Claim]) -> list[Claim]:
     kept: list[Claim] = []
     for claim in sorted(claims, key=lambda c: (c.tick, c.box)):
         same = next(
-            (k for k in kept if k.tick == claim.tick and overlap(k.box, claim.box) > 0.5), None
+            (k for k in kept if k.tick == claim.tick and same_place(k.box, claim.box)), None
         )
         if same is None:
             kept.append(claim)
@@ -262,9 +271,13 @@ def ask_ember(prompt: str, images: Sequence[Path], *, tries: int = 3) -> str:
                 copy = Path(empty) / image.name
                 shutil.copy(image, copy)
                 argv += ["-f", copy.name]
-            run = subprocess.run(  # noqa: S603 -- our own wrapper and prompt
-                argv, cwd=empty, capture_output=True, text=True, timeout=900, check=False
-            )
+            try:
+                run = subprocess.run(  # noqa: S603 -- our own wrapper and prompt
+                    argv, cwd=empty, capture_output=True, text=True, timeout=900, check=False
+                )
+            except subprocess.TimeoutExpired as err:
+                failure = str(err)[-500:]
+                continue
         answer = headless_text(run.stdout)
         if run.returncode == 0 and answer:
             return answer
@@ -283,7 +296,10 @@ def find(stills: dict[int, Path], passes: int, width: int, height: int, ask: Ask
 
     def look(ticks: Sequence[int]) -> list[Claim]:
         answer = ask(FIND_PROMPT, [stills[tick] for tick in ticks])
-        return parse_claims(answer, ticks, width, height)
+        claims = parse_claims(answer, ticks, width, height)
+        if not claims and "NONE" not in answer:
+            print(f"film_audit: unread answer for ticks {list(ticks)}:\n{answer}", file=sys.stderr)
+        return claims
 
     with ThreadPoolExecutor(max_workers=BATCH) as pool:
         return merge([claim for found in pool.map(look, calls) for claim in found])
@@ -316,6 +332,13 @@ def report(film: str, claims: Sequence[Claim]) -> str:
         for c in claims
     ]
     return "\n".join(lines) + "\n"
+
+
+def write_claims(out: Path, film: str, claims: Sequence[Claim]) -> None:
+    """Writes ``claims.json`` and ``claims.md``."""
+    rows = [asdict(claim) for claim in claims]
+    (out / "claims.json").write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
+    (out / "claims.md").write_text(report(film, claims), encoding="utf-8")
 
 
 def render(
@@ -357,7 +380,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--passes", type=int, default=2, help="looks at each frame (default 2)")
     parser.add_argument("--software-only", action="store_true", help="render on lavapipe")
     parser.add_argument("--no-build", action="store_true", help="reuse the release binary")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.count < 1 or args.passes < 1:
+        parser.error("--count and --passes are at least 1")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -395,11 +421,10 @@ def main(argv: list[str] | None = None) -> int:
     for claim in claims:
         crops[claim.id] = out / "crops" / f"{claim.id:03d}.png"
         crop_sheet(claim, pictures[claim.tick]).save(crops[claim.id])
+    # Written before the second look too, so a failed call there leaves the list.
+    write_claims(out, args.film, claims)
     recheck(claims, crops, ask_ember)
-    (out / "claims.json").write_text(
-        json.dumps([asdict(claim) for claim in claims], indent=1) + "\n", encoding="utf-8"
-    )
-    (out / "claims.md").write_text(report(args.film, claims), encoding="utf-8")
+    write_claims(out, args.film, claims)
     print(out / "claims.md")
     return 0
 

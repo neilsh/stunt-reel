@@ -48,6 +48,11 @@ def test_merge_joins_one_place_seen_twice() -> None:
     assert [(c.id, c.tick, c.passes) for c in merged] == [(1, 7, 2), (2, 9, 1)]
 
 
+def test_merge_keeps_a_small_fault_inside_a_large_one() -> None:
+    merged = film_audit.merge([Claim(7, (0, 0, 40, 40), "smoke"), Claim(7, (5, 5, 9, 9), "hole")])
+    assert [c.what for c in merged] == ["smoke", "hole"]
+
+
 def test_the_second_look_sets_the_verdict() -> None:
     claims = [Claim(1, (0, 0, 1, 1), "x", id=n) for n in (1, 2, 3, 4)]
     film_audit.apply_checks(
