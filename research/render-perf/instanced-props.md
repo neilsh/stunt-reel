@@ -132,7 +132,7 @@ The game-shape changes, and BALLOON's on the open shapes, are within the rounds'
 The segments are a storage buffer of 40 MB on the open-shape world and 5 MB on the game-shape world.
 At most 0.43% of an open-shape still's pixels and 1.7% of a POLICE or LOCATION game-shape still's changed by more than 16 in some channel.
 In the web player on `POLICE` at 1280x960, two runs each, the quads took a Radeon 610M frame from 73.5 and 74.1 ms to 68.4 and 69.2 ms; on an RTX 4070 the frame-time difference was within the runs' spread ([figures](https://github.com/neilsh/stunt-reel/issues/3600#issuecomment-8113916787)).
-Outlines of the streamed ground and world still stamp.
+Outlines of the ground (streamed or, since [#3745](https://github.com/neilsh/stunt-reel/issues/3745), kept on the device) and of the streamed world still stamp.
 _Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-27-cheaper-outlines-in-software-rendering)._
 
 ## 6. The ground outlines' depth draw

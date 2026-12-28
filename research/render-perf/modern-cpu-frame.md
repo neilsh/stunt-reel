@@ -5,7 +5,7 @@ sidebar_label: "Modern-look CPU frame"
 # Render Perf: CPU Time of a Modern-Look Frame
 
 * **Scope**: where the CPU time of preparing and encoding a modern-look frame goes on `POLICE`, `LOCATION` and `SZ3`, on the open models at 1280x960 natively and in the web player.
-* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b` except section 4's ground ranks and impact dust, which name their own builds and size; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
+* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b` except section 4's ground ranks, impact dust, walk and ground cache, which name their own builds; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
 * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for that tree and machine.
 
 ## 1. Method and limits
@@ -57,7 +57,7 @@ The lowest and highest of the five rounds, in ms, `prepare` at both qualities an
 At High the walk led where it did at Standard, and on both LOCATION spans restage and stream write were level within the rounds' spread; High adds sun-map encoding (0.77–1.66 ms, 4–7%, on the spans with sun), occlusion encoding (0.15–0.31 ms) and `cull_casters` (up to 0.28 ms).
 
 * **The walk** runs twice a frame, backward for the base slices and forward for ground and decals; on LOCATION 1300 each pass visits 53,059 nodes and rejects 445 by frustum and 16,433 by level of detail, and takes 7.6 and 5.1 ms.
-* **The stream** is mostly ground: 80–99% of the 1.6–12.5 MB staged a frame.
+* **The stream** was mostly ground before [#3745](https://github.com/neilsh/stunt-reel/issues/3745) (section 4): 80–99% of the 1.6–12.5 MB staged a frame.
   Stepping every tick, which is nearer what a player does, wrote 0.0009–10.0 MB a frame, less on every span than the steps above (0.004–11.9 MB).
 * **A frame where nothing moves** (one tick drawn 30 times) still cost 5.9–26.9 ms of `prepare` with 0 bytes written (five of the six spans; SZ3 6180 was not held).
 * **Instances**: 19–390 KB a frame.
@@ -129,6 +129,14 @@ In the Mode 13h `icount` spans the four store hashes matched `a9eb5af`'s.
 The web player has not been timed again.
 
 _Source: [all the spans, five rounds](../../work/2026-12/3746_single-scenery-walk/journal.md#2026-12-28-all-of-3739s-spans-five-rounds-against-current-main-3746) and, for the store hashes, [single-pass WalkPlan and unchanged-frame world cache](../../work/2026-12/3746_single-scenery-walk/journal.md#2026-12-27-single-pass-walkplan-and-unchanged-frame-world-cache-3746)._
+
+**Keeping the ground on the device** ([#3745](https://github.com/neilsh/stunt-reel/issues/3745)) copies a ground slice there the first time a frame draws it, and later frames draw it from there ([ADR 0060](../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md)).
+Against `main` at `f9eea69` (five interleaved rounds, noop backend, 1280x960, open models, Standard), restage plus stream write, per restaged frame, fell from 3.63 to 0.42 ms on `POLICE` 0–499, 7.67 to 0.93 on `LOCATION` 1300–1399, 11.50 to 0.52 on `LOCATION` 2350–2449 and 1.29 to 0.16 on `SZ3` 6180–6279, and from 0.14 to 0.05 and 20.75 to 4.84 on `SZ3` 5500–5599 and 400–499, each of which restaged only one frame a round after its first.
+The cache holds at most 64 MiB; played tick by tick, `LOCATION` 0–6500 filled it and emptied it once, and `SZ3` 0–9800 reached 60.9 MB.
+Whole-frame time on lavapipe on `POLICE` did not move beyond the runs' spread.
+The web player and a real GPU have not been timed.
+
+_Source: [the ground kept on the device](../../work/2026-12/3745_cache-ground/journal.md#2026-12-28-the-ground-kept-on-the-device-3745)._
 
 ## 5. Memory the instanced outlines read
 

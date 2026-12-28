@@ -354,7 +354,7 @@ fn squeezes_discs(discs: bool, disc_depth_scale: f32) -> bool {
 
 /// Polygonal geometry slice of a model's index buffer, whose indices address its whole vertex
 /// buffer, or of the world stream's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub(crate) struct GpuMeshSlice {
     /// First index of the slice within the consolidated index buffer.
     pub(crate) index_offset: u32,

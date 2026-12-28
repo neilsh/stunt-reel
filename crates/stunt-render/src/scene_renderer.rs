@@ -69,6 +69,7 @@ use crate::camera::{
 };
 use crate::eye_clip::{EyeClip, SIDE_PIXELS, close_near, closest_inside_near, cut_actor};
 use crate::gouraud::{GpuCorner, outlined_shape, walked};
+use crate::ground_cache::{GroundCache, GroundCacheStats};
 use crate::labels::Candidate;
 use crate::mesh::{
     GpuMeshSlice, GpuModel, NodeBounds, OurProps, TaggedSlices, WorldSlices, frustum_keeps,
@@ -94,12 +95,14 @@ use crate::world_stream::{StreamSource, WorldStream};
 use stunt_core::contracts::{NodeId, SodNode, arena_index};
 use stunt_core::hash::FxBuild;
 use stunt_core::island_palette::IslandPalette;
+use stunt_core::world::GROUND_NODE;
 
 /// What a draw reads its geometry from: an uploaded shape's buffers, or the world stream's.
 #[derive(Clone, Copy, Debug)]
 enum Drawable<'a> {
     Model(&'a GpuModel),
     Stream(&'a StreamBuffers),
+    Ground(&'a GroundCache),
 }
 
 impl<'a> Drawable<'a> {
@@ -107,7 +110,7 @@ impl<'a> Drawable<'a> {
     fn corner_group(&self, shared: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
         match self {
             Self::Model(model) => model.corner_group(shared),
-            Self::Stream(_) => shared,
+            Self::Stream(_) | Self::Ground(_) => shared,
         }
     }
 
@@ -115,6 +118,7 @@ impl<'a> Drawable<'a> {
         match self {
             Self::Model(model) => model.draw_slices(rpass, meshes),
             Self::Stream(buffers) => buffers.draw_slices(rpass, meshes),
+            Self::Ground(cache) => cache.draw_slices(rpass, meshes),
         }
     }
 
@@ -129,6 +133,7 @@ impl<'a> Drawable<'a> {
         match self {
             Self::Model(_) => {}
             Self::Stream(buffers) => buffers.draw_edges(rpass, meshes, instances),
+            Self::Ground(cache) => cache.draw_edges(rpass, meshes, instances),
         }
     }
 }
@@ -210,6 +215,10 @@ struct StreamedWorld {
     source: StreamSource,
     stream: WorldStream,
     buffers: StreamBuffers,
+    /// The ground kept on the device; `None` outside the modern look.
+    ground: Option<GroundCache>,
+    /// Whether the last streamed frame's world ground slices address `ground`, not `buffers`.
+    ground_cached: bool,
     /// The instanced props; `None` outside the modern look, or when no shared mesh can be
     /// instanced.
     instanced: Option<WorldInstances>,
@@ -223,12 +232,14 @@ struct StreamedWorld {
 
 impl StreamedWorld {
     /// A planned world with no stream yet.
-    fn new(model: GpuModel, source: StreamSource) -> Self {
+    fn new(model: GpuModel, source: StreamSource, look: Look) -> Self {
         Self {
             model,
             source,
             stream: WorldStream::default(),
             buffers: StreamBuffers::default(),
+            ground: (look == Look::Modern).then(GroundCache::default),
+            ground_cached: false,
             instanced: None,
             world_gen: 0,
             cached_stream: None,
@@ -921,6 +932,8 @@ pub(crate) struct SceneRenderer {
     prop_layout: Option<wgpu::BindGroupLayout>,
     /// The cap on each world stream buffer, for a world installed later.
     stream_cap: Option<u64>,
+    /// [`crate::RenderOptions::ground_cache_budget`].
+    ground_budget: Option<u64>,
     /// The actors' shape streams, decoded again under each actor's own light and bank.
     relit: RelitShapes,
     /// Each actor's shape decoded under its own light and bank, by actor index in the frame;
@@ -1013,6 +1026,16 @@ impl SceneRenderer {
         }
     }
 
+    /// [`crate::RenderOptions::ground_cache_budget`], set before the first frame.
+    pub(crate) fn set_ground_cache_budget(&mut self, budget: Option<u64>) {
+        self.ground_budget = budget;
+    }
+
+    /// [`crate::Renderer::ground_cache_stats`].
+    pub(crate) fn ground_cache_stats(&self) -> Option<GroundCacheStats> {
+        self.world.as_ref()?.ground.as_ref().map(GroundCache::stats)
+    }
+
     /// Uploads every shape of `scene`, and plans its world for the stream from `taken`, the
     /// world mesh the caller took from `scene`, or from a copy of `scene`'s when `None`.
     #[must_use]
@@ -1081,7 +1104,7 @@ impl SceneRenderer {
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
             let (model, source, placements) = plan_stream(w, taken, look);
-            let mut world = StreamedWorld::new(model, source);
+            let mut world = StreamedWorld::new(model, source, look);
             world.instanced = prop_layout
                 .as_ref()
                 .and_then(|layout| WorldInstances::new(device, &world.source.source(), layout));
@@ -1107,6 +1130,7 @@ impl SceneRenderer {
             world,
             prop_layout,
             stream_cap: None,
+            ground_budget: None,
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
             cut: Vec::new(),
@@ -1167,7 +1191,9 @@ impl SceneRenderer {
             world.reported = false;
             world.world_gen = world.world_gen.wrapping_add(1);
             world.invalidate_cache();
-            // The arena is the old world's meshes.
+            // The cached ground and the arena are the old world's meshes.
+            world.ground = world.ground.as_ref().map(|_| GroundCache::default());
+            world.ground_cached = false;
             world.instanced = self
                 .prop_layout
                 .as_ref()
@@ -1178,7 +1204,7 @@ impl SceneRenderer {
                 placements,
             })
         } else {
-            let mut world = StreamedWorld::new(model, source);
+            let mut world = StreamedWorld::new(model, source, self.look);
             world.buffers.set_cap(self.stream_cap);
             world.instanced = self
                 .prop_layout
@@ -2152,12 +2178,39 @@ impl SceneRenderer {
                 overtake(list, overtakes, |slice| source.unbaked_place(slice));
             }
         }
+        // The ground stays on the device where nothing cuts it, so it leaves the stream.
+        streamed.ground_cached = false;
         let mut lists: Vec<&mut Vec<GpuMeshSlice>> = Vec::new();
         let mut clips = Vec::new();
+        let mut cached_ground = Vec::new();
         for draw in &mut self.prepared {
             if matches!(draw.target, Target::World { .. }) {
-                lists.extend([&mut draw.ground, &mut draw.base, &mut draw.decals]);
-                clips.extend([eye_clip; 3]);
+                if eye_clip.is_none()
+                    && let Some(cache) = &mut streamed.ground
+                {
+                    let whole = streamed
+                        .model
+                        .nodes
+                        .iter()
+                        .filter(|node| node.name == GROUND_NODE)
+                        .filter_map(|node| node.mesh);
+                    streamed.ground_cached = cache.place(
+                        device,
+                        queue,
+                        &streamed.source.source(),
+                        whole,
+                        self.ground_budget,
+                        &mut draw.ground,
+                    );
+                }
+                if streamed.ground_cached {
+                    cached_ground.push(&mut draw.ground);
+                } else {
+                    lists.push(&mut draw.ground);
+                    clips.push(eye_clip);
+                }
+                lists.extend([&mut draw.base, &mut draw.decals]);
+                clips.extend([eye_clip; 2]);
             }
         }
         for step in &mut self.steps {
@@ -2168,7 +2221,7 @@ impl SceneRenderer {
             streamed.buffers.write(device, queue, &streamed.stream);
             return true;
         }
-        for list in lists {
+        for list in lists.into_iter().chain(cached_ground) {
             list.clear();
         }
         if let Some(instanced) = &mut streamed.instanced {
@@ -2630,7 +2683,7 @@ impl SceneRenderer {
         if slices.is_empty() {
             return;
         }
-        let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
+        let Some((model, bind_group, offset)) = self.resolve_ground(draw.target) else {
             return;
         };
         rpass.set_bind_group(2, bind_group, &[offset]);
@@ -2656,7 +2709,7 @@ impl SceneRenderer {
         slices: &[GpuMeshSlice],
         edge_instances: u32,
     ) {
-        let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
+        let Some((model, bind_group, offset)) = self.resolve_ground(draw.target) else {
             return;
         };
         rpass.set_bind_group(2, bind_group, &[offset]);
@@ -3066,7 +3119,7 @@ impl SceneRenderer {
             |draw: &&PreparedDraw| !draw.shadow && !matches!(draw.target, Target::Image { .. });
         rpass.set_pipeline(&pipelines.ground);
         for draw in self.prepared.iter().filter(solid) {
-            self.encode_slices(rpass, draw, &draw.ground);
+            self.encode_ground(rpass, draw);
         }
         rpass.set_pipeline(&pipelines.streamed);
         for draw in self.prepared.iter().chain(steps()).filter(solid) {
@@ -3118,10 +3171,23 @@ impl SceneRenderer {
             .iter()
             .flat_map(|step| std::iter::once(&step.props).chain(&step.actors));
         for draw in self.prepared.iter().chain(steps).filter(glows) {
-            for meshes in [&draw.ground, &draw.base, &draw.decals] {
+            self.encode_ground(rpass, draw);
+            for meshes in [&draw.base, &draw.decals] {
                 self.encode_slices(rpass, draw, meshes);
             }
         }
+    }
+
+    /// Encodes `draw`'s flat ground through the pipeline `rpass` has set.
+    fn encode_ground(&self, rpass: &mut wgpu::RenderPass<'_>, draw: &PreparedDraw) {
+        if draw.ground.is_empty() {
+            return;
+        }
+        let Some((model, bind_group, offset)) = self.resolve_ground(draw.target) else {
+            return;
+        };
+        rpass.set_bind_group(2, bind_group, &[offset]);
+        model.draw_slices(rpass, &draw.ground);
     }
 
     /// Encodes `meshes` of `draw` through the pipeline `rpass` has set.
@@ -3156,6 +3222,18 @@ impl SceneRenderer {
         self.world
             .as_ref()
             .map(|world| Drawable::Stream(&world.buffers))
+    }
+
+    /// [`Self::resolve`] for `target`'s flat ground, which the world's may draw from the
+    /// ground cache instead of the stream.
+    fn resolve_ground(&self, target: Target) -> Option<(Drawable<'_>, &wgpu::BindGroup, u32)> {
+        let (model, bind_group, offset) = self.resolve(target)?;
+        let cache = self
+            .world
+            .as_ref()
+            .filter(|world| matches!(target, Target::World { .. }) && world.ground_cached)
+            .and_then(|world| world.ground.as_ref());
+        Some((cache.map_or(model, Drawable::Ground), bind_group, offset))
     }
 
     /// The geometry, bind group and dynamic offset `target` draws through; `None` when the
