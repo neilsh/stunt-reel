@@ -1,5 +1,5 @@
-//! `stuntreel script`: check a TOML film script, and list the models and sounds one can name
-//! (`docs/film-script.md`).
+//! `stuntreel script`: check a TOML film script, build it into a film, and list the models and
+//! sounds one can name (`docs/film-script.md`).
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{CommandFactory as _, Parser, Subcommand, ValueEnum};
+use stunt_core::flm::FilmTimeline;
 use stunt_scene::model_names::{ModelInfo, model_list};
-use stunt_script::{Names, Severity, check, load};
+use stunt_script::{BuildError, Names, Script, Severity, build, check, load};
 
 use crate::island_features::default_dir;
 
@@ -20,7 +21,7 @@ const SOUNDS_CSV: &str = include_str!("../../../research/formats/audio/sounds.cs
 #[derive(Debug, Parser)]
 #[command(
     bin_name = "stuntreel script",
-    about = "Check a film script, or list the models and sounds it can name"
+    about = "Check or build a film script, or list the models and sounds it can name"
 )]
 struct Options {
     #[command(subcommand)]
@@ -38,6 +39,15 @@ enum Action {
         /// The script to check
         #[arg(value_name = "FILM.TOML")]
         input: PathBuf,
+    },
+    /// Check a script, then write it as a film
+    Build {
+        /// The script to build
+        #[arg(value_name = "FILM.TOML")]
+        input: PathBuf,
+        /// The film to write
+        #[arg(short, long, value_name = "FILM.FLM")]
+        output: PathBuf,
     },
     /// Print the ids and names a script can use
     List {
@@ -67,7 +77,8 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let options = Options::try_parse_from(argv).unwrap_or_else(|e| e.exit());
     let dir = options.open_models.unwrap_or_else(default_dir);
     let result = match options.action {
-        Action::Check { input } => check_cmd(&input, &dir),
+        Action::Check { input } => compile(&input, &dir).map(|film| exit(film.is_some())),
+        Action::Build { input, output } => build_cmd(&input, &output, &dir),
         Action::List { what } => list_cmd(what, &dir).map(|()| ExitCode::SUCCESS),
     };
     result.unwrap_or_else(|e| {
@@ -107,13 +118,23 @@ fn sounds() -> BTreeMap<u16, String> {
         .collect()
 }
 
-fn check_cmd(input: &Path, open_models: &Path) -> Result<ExitCode, String> {
+fn exit(ok: bool) -> ExitCode {
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// The film `input` builds into, after printing every problem found: `None` when one is an
+/// error.
+fn compile(input: &Path, open_models: &Path) -> Result<Option<Vec<u8>>, String> {
     let text = fs::read_to_string(input).map_err(|e| format!("read {}: {e}", input.display()))?;
     let script = match load(&text) {
         Ok(script) => script,
         Err(e) => {
             eprintln!("error: {e}");
-            return Ok(ExitCode::FAILURE);
+            return Ok(None);
         }
     };
     let names = Names {
@@ -127,11 +148,57 @@ fn check_cmd(input: &Path, open_models: &Path) -> Result<ExitCode, String> {
     for problem in &problems {
         eprintln!("{problem}");
     }
-    Ok(if problems.iter().any(|p| p.severity == Severity::Error) {
-        ExitCode::FAILURE
-    } else {
-        ExitCode::SUCCESS
-    })
+    if problems.iter().any(|p| p.severity == Severity::Error) {
+        return Ok(None);
+    }
+    film(&script)
+}
+
+/// Builds a script that checks, and reads the film back as the player will.
+fn film(script: &Script) -> Result<Option<Vec<u8>>, String> {
+    let bytes = match build(script) {
+        Ok(film) => film
+            .to_bytes()
+            .map_err(|e| format!("write the film: {e}"))?,
+        Err(BuildError::Problems(problems)) => {
+            for problem in problems {
+                eprintln!("{problem}");
+            }
+            return Ok(None);
+        }
+        Err(e) => return Err(e.to_string()),
+    };
+    let played =
+        FilmTimeline::from_bytes(&bytes).map_err(|e| format!("read the film back: {e}"))?;
+    if let Some(reason) = played.stop_reason() {
+        return Err(format!(
+            "the player cannot hold this film ({reason}); make it shorter or put less in it"
+        ));
+    }
+    if let Some(warning) = played.warnings().first() {
+        return Err(format!("read the film back: {warning}"));
+    }
+    Ok(Some(bytes))
+}
+
+fn build_cmd(input: &Path, output: &Path, open_models: &Path) -> Result<ExitCode, String> {
+    let Some(bytes) = compile(input, open_models)? else {
+        return Ok(ExitCode::FAILURE);
+    };
+    write_whole(output, &bytes).map_err(|e| format!("write {}: {e}", output.display()))?;
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Writes `output` through a file beside it, so a failure leaves what was there.
+fn write_whole(output: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut name = output.file_name().unwrap_or_default().to_owned();
+    name.push(format!(".{}.tmp", std::process::id()));
+    let scratch = output.with_file_name(name);
+    let written = fs::write(&scratch, bytes).and_then(|()| fs::rename(&scratch, output));
+    if written.is_err() {
+        drop(fs::remove_file(&scratch));
+    }
+    written
 }
 
 /// `v` metres to a tenth, without a trailing `.0`.

@@ -2,7 +2,7 @@
 
 A film script is a TOML file that describes a film: scenes, their cameras and actors, and what happens when.
 This page holds the rules of format version 1, under [ADR 0084](adr/0084-films-can-be-written-as-toml-scripts.md).
-`stuntreel script check` and `script list` exist; `build` ([#3813](https://github.com/neilsh/stunt-reel/issues/3813)) and `export` ([#3814](https://github.com/neilsh/stunt-reel/issues/3814)) are still to come.
+`stuntreel script check`, `script build` and `script list` exist; `export` ([#3814](https://github.com/neilsh/stunt-reel/issues/3814)) is still to come.
 The words script, script scene, mark and place are defined in [the glossary](../GLOSSARY.md#film-scripts).
 
 ## Example
@@ -125,7 +125,7 @@ Angle rows are taken as written, so 350 to 370 turns 20 degrees and 350 to 10 tu
 
 `on`, `follow`, `watch` and a gun's `from` name actors of the same scene.
 
-Cameras add `watch = "actor"`, which aims at the actor's origin and so excludes `heading` and `pitch`; `zoom`, a number or rows, from 0.05 to 7.99, default 1; and `inside = true`, which needs `on`, looks out of that actor, takes no offsets, angles or `watch`, and needs that actor in the scene for every shot the camera has.
+Cameras add `watch = "actor"`, which aims at the actor's origin and so excludes `heading` and `pitch` (`bank` keeps its meaning above); `zoom`, a number or rows, from 0.05 to 7.99, default 1; and `inside = true`, which needs `on`, looks out of that actor, takes no offsets, angles or `watch`, and needs that actor in the scene for every shot the camera has.
 
 Actors add `enter` and `leave`, by default the start and end of the scene; `enter` is before `leave`.
 Before it enters, an actor's position is where its script puts it at that time.
@@ -137,21 +137,27 @@ The same curve serves paths, angles, zoom and the scene values.
 
 ## Limits
 
+- A film lasts at most an hour, and the player must be able to hold it: a long film with much in it is refused.
 - Every number is finite, and every position, computed ones such as a rider's included, is within 32,767 m of the middle of the island on each axis.
 - A film holds 62 things at once beside its cameras: actors, bullets and explosions.
   It holds fewer when an actor with a camera inside enters late.
 - It holds 6 actors with a camera inside at once, or fewer when shots go from one to another.
 
-## Checking
+## Building and checking
 
 | Command | What it does |
 | --- | --- |
-| `stuntreel script check film.toml` | Reports every problem found, and writes nothing; see below for what only a build can tell |
+| `stuntreel script check film.toml` | Reports every problem found, and writes nothing |
+| `stuntreel script build film.toml -o film.flm` | Checks, then writes the film |
 | `stuntreel script list models`, `list sounds` | Prints ids, names and, for models, width, height and length |
 
-Computed positions, such as a rider's, and the two counts of things at once under [Limits](#limits) are not checked until `build` exists ([#3813](https://github.com/neilsh/stunt-reel/issues/3813)).
-Errors and warnings go to stderr, one per line, as `error: scene attack, camera wide, watch: no actor called "cammel"`.
-Any error gives exit status 1; warnings alone give 0.
+What is wrong with a script goes to stderr, one line each, as `error: scene attack, camera wide, watch: no actor called "cammel"`.
+Any error gives exit status 1 and leaves the output file as it was; warnings alone give 0.
 A TOML or field error is reported alone, with its line.
 A model or sound id in neither list is a warning, because community films bring their own.
-Both commands take `--open-models DIR` for an open-model folder other than `data/open`.
+What only building can tell, such as a rider's position past the limit or too many things at once, is reported once the rest passes.
+All three commands take `--open-models DIR` for an open-model folder other than `data/open`.
+
+Building needs no game files.
+Preview the film with the stills and video options `stuntreel` has, such as `stuntreel film.flm --open-models --look modern --at-ticks 100,200 --out-dir stills`, or open it in the web player.
+A tick is 1/50 s.

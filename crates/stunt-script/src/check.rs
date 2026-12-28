@@ -16,9 +16,9 @@ pub struct Names {
 }
 
 /// The film's ticks a second.
-const RATE: f64 = 50.0;
+pub(crate) const RATE: f64 = 50.0;
 /// The farthest a position may be from the middle of the island on each axis, in metres.
-const LIMIT: f64 = 32_767.0;
+pub(crate) const LIMIT: f64 = 32_767.0;
 
 /// Reports every problem in `script`: the top-level ones, then each scene's by name.
 #[must_use]
@@ -89,7 +89,7 @@ impl Report {
 }
 
 /// `v` without trailing zeros, as TOML spells it.
-fn number(v: f64) -> String {
+pub(crate) fn number(v: f64) -> String {
     if v.is_nan() {
         "nan".to_owned()
     } else {
@@ -98,7 +98,7 @@ fn number(v: f64) -> String {
 }
 
 /// The film tick `seconds` rounds to.
-fn tick(seconds: f64) -> f64 {
+pub(crate) fn tick(seconds: f64) -> f64 {
     // Adding 0 makes -0, which a time just before 0 rounds to, equal to 0.
     (seconds * RATE).round() + 0.0
 }
