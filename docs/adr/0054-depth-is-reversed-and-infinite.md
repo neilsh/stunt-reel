@@ -8,6 +8,7 @@ Amends the compare functions and the sign of the depth bias of [ADR 0046](0046-c
 Amended 2026-11-21 for [#922](https://github.com/neilsh/stunt-reel/issues/922): the outline line lists are clipped to a band around the view, and the device requires clip distances (the last two Decision bullets, and the Considered Options and Consequences marked #922).
 Amended 2026-12-26 for [#3650](https://github.com/neilsh/stunt-reel/issues/3650): the sky is drawn after the ground and tests depth (the Compare directions bullet).
 Amended 2026-12-25 by [ADR 0082](0082-the-modern-look-takes-32-bit-depth.md): the modern look takes `Depth32Float` and its own decal constant; the depth format and constant here are those of the Mode 13h and diagnostic looks.
+Amended 2026-12-28 by [ADR 0082](0082-the-modern-look-takes-32-bit-depth.md): the modern look's perspective near plane is 0.0125 m; the 0.1 m here is the other looks' default.
 
 ## Context
 
