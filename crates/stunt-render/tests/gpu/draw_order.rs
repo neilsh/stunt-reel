@@ -1083,6 +1083,57 @@ fn a_raised_world_prop_in_front_of_a_farther_face_is_not_slid_behind_it() {
     });
 }
 
+// ---- A steep world prop face with its foot on the ground, seen from just above it (ADR 0065) ----
+
+/// The distances of [`towers_before_roofs`]' towers, spread so that the feet, which project 1 to
+/// 3 rows below the horizon from 0.2 m up, fall at several places within a pixel.
+const TOWER_DISTANCES: [f32; 8] = [18.0, 20.5, 23.0, 26.0, 29.5, 33.0, 37.0, 42.0];
+
+/// A world holding, for each of [`TOWER_DISTANCES`], a tower face standing on the ground that
+/// far from the eye and, a tenth farther, a roof wholly more than 1 m up and well inside the
+/// tower's outline, as BOMB's church nave stands behind its tower (#3766). Every face is wound
+/// both ways, so either side faces the eye.
+fn towers_before_roofs() -> World {
+    let toward = [0.0, 0.0, -1.0];
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    for (i, d) in (0u8..).zip(TOWER_DISTANCES) {
+        let across = -0.35 + 0.1 * f32::from(i);
+        let mut face = |half: f32, y0: f32, y1: f32, z: f32, index: u8| {
+            let (x0, x1) = ((across - half) * z, (across + half) * z);
+            let at = |x: f32, y: f32| vertex([x, y, z], toward, index, SCENERY_PROP);
+            let b = u32::try_from(ir.vertices.len()).unwrap();
+            ir.vertices
+                .extend([at(x0, y0), at(x0, y1), at(x1, y1), at(x1, y0)]);
+            push_mesh(&mut ir, "FACE", 4, &both_ways(b), false);
+        };
+        face(0.04, 0.0, 0.3 * d, d, TOWER);
+        face(0.02, 1.1, 0.15 * d, 1.1 * d, ROOF);
+    }
+    world_of(ir)
+}
+
+/// From 0.2 m up, the snapped ray to a tower's foot grazes the ground, and the slide would push
+/// the foot far off, leaning the face back behind its roof. The foot of a steep face keeps its
+/// own depth, and the tower hides the roof as in true depth.
+#[test]
+fn a_steep_world_prop_face_seen_from_near_the_ground_is_not_leant_back() {
+    common::gpu_test(|| {
+        let film = film_looking_at(
+            [0.0, 0.2, 0.0],
+            [0.0, 0.2, 100.0],
+            Vec::new(),
+            PaletteControls::default().sky,
+        );
+        let scene = FilmScene::new(film, HashMap::new(), Some(towers_before_roofs()));
+        let Some(shot) = shoot(&scene) else {
+            return;
+        };
+        let shown = shot.covering(ROOF);
+        assert!(shown.is_empty(), "roofs drawn over the towers at {shown:?}");
+        assert!(!shot.covering(TOWER).is_empty(), "no tower drawn");
+    });
+}
+
 // ---- An actor painted in list order in the parity look (ADR 0066) ------------------------------
 
 /// `ir` painted with each triangle at `places` and `sorts` (`start, mid, end` and gate).
