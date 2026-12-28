@@ -1670,10 +1670,6 @@ fn a_painted_actor_casts_into_the_sun_map() {
     });
 }
 
-// ---- An actor `PLAYONE` culls (image `0x1B0C`) -----------------------------------------------
-
-/// A square of half-width 20 m and no `bounding_size`, wound both ways, that draws a sprite
-/// 8 m across 25 m above its right side.
 /// A painted actor darkens the ground at its foot under the modern look's ambient occlusion.
 #[test]
 fn a_painted_actor_occludes_the_ground_at_its_foot() {
@@ -1751,6 +1747,10 @@ fn a_painted_actors_lamp_takes_a_glow() {
     });
 }
 
+// ---- An actor `PLAYONE` culls (image `0x1B0C`) -----------------------------------------------
+
+/// A square of half-width 20 m and no `bounding_size`, wound both ways, that draws a sprite
+/// 8 m across 25 m above its right side.
 fn small_sized_shape_with_a_sprite() -> SodModelIr {
     let corners: [[i16; 3]; 4] = [[-20, -20, 0], [-20, 20, 0], [20, 20, 0], [20, -20, 0]];
     let mut words: Vec<u16> = vec![OP_ID, 0, 0, 0, 0, OP_VECTORS, 4, 0];
