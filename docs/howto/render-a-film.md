@@ -33,7 +33,7 @@ cargo run -p stunt-cli -- "<data root>/playone-dist/VAULT/CTRY.FLM" --all "<data
 The playone-dist kit ([ADR 0067](../adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)) holds no `SIDATA` files, so the world is built from the scenery tree and anchor table in its `PLAYONE.EXE`, found where the scenery files are searched for, and its credits font is the kit's `PFONT.BIN`.
 The ground is the tree's own Ground polygons rather than `MAP.BIN`'s records.
 `--player <PLAYONE.EXE>` names one explicitly, the unpatched or the Patch #3 build, and wins over the scenery files.
-It differs from the `SIDATA` island parity renders are built on: it draws patch 131, whose anchors 51, 68 and 71 are sentinels in FreeFlight's `ANCHORPT.DAT` ([`anchorpt.md`](../../research/formats/auxiliary/anchorpt.md) section 3.2).
+It can differ from the `SIDATA` island parity renders are built on; both draw patch 131 ([`anchorpt.md`](../../research/formats/auxiliary/anchorpt.md) section 3.2).
 
 ## Watch a film with no `.ALL` on the kit island
 
