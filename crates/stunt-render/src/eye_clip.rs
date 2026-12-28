@@ -5,10 +5,11 @@
 
 use std::collections::HashMap;
 
-use glam::{Mat4, Vec3};
+use glam::{DMat3, DVec3, Mat4, Vec3};
 
 use stunt_core::contracts::{NodeKind, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index};
 
+use crate::back_face;
 use crate::camera::MIN_CLOSE_NEAR_CLIP;
 use crate::gouraud::Walked;
 
@@ -177,23 +178,108 @@ impl ActorCut<'_> {
         )
     }
 
-    /// Whether the triangle `corners` is cut: flat-coloured, with no line corner, disc or
-    /// Gouraud corner (which the GPU clips), and a corner outside a plane.
-    fn cuts(&self, clip: &EyeClip, corners: [u32; 3]) -> bool {
+    /// Whether the triangle `corners` is flat-coloured, with no line corner, disc or Gouraud
+    /// corner (which the GPU clips).
+    fn flat(&self, corners: [u32; 3]) -> bool {
         let [Some(a), Some(b), Some(c)] =
             corners.map(|at| self.walked.ir.vertices.get(at as usize))
         else {
             return false;
         };
-        let flat = |at: u32| self.walked.word.get(at as usize).is_none_or(|&w| w == 0);
+        let unwalked = |at: u32| self.walked.word.get(at as usize).is_none_or(|&w| w == 0);
         [a, b, c].into_iter().all(EyeClip::cuts)
-            && corners.into_iter().all(flat)
+            && corners.into_iter().all(unwalked)
             && a.palette_index == b.palette_index
             && a.palette_index == c.palette_index
+    }
+
+    /// Whether the triangle `corners` is cut: flat, with a corner outside a plane.
+    fn cuts(&self, clip: &EyeClip, corners: [u32; 3]) -> bool {
+        self.flat(corners)
             && !corners
                 .into_iter()
                 .all(|at| self.placed(at).is_some_and(|p| clip.inside(p)))
     }
+
+    /// The triangles `PLAYONE` fills beside its cut of the polygon `triangles` where that faces
+    /// away (`crate::back_face::back_fill`), facing the eye, on new vertices marked as lying on a cut;
+    /// empty for any other polygon, and for one that is not a flat fan.
+    fn back_face(&mut self, clip: &EyeClip, triangles: &[[u32; 3]]) -> Vec<u32> {
+        if !triangles.iter().all(|&t| self.flat(t))
+            || !triangles.iter().any(|&t| self.cuts(clip, t))
+        {
+            return Vec::new();
+        }
+        let Some(ring) = ring(triangles) else {
+            return Vec::new();
+        };
+        // The view as `back_face` has it: the side planes at `|x|, |y| = depth`, y down.
+        let [across, down] = clip.side;
+        let view: Option<Vec<[f64; 3]>> = ring
+            .iter()
+            .map(|&at| {
+                let p = self.placed(at)?;
+                Some([
+                    clip.row(clip.x_row, p) / across,
+                    -clip.row(clip.y_row, p) / down,
+                    clip.row(clip.w_row, p),
+                ])
+            })
+            .collect();
+        let Some(fill) = view.and_then(|ring| back_face::back_fill(&ring, -1.0 / down)) else {
+            return Vec::new();
+        };
+        let rows = [clip.x_row, clip.y_row, clip.w_row];
+        let [r0, r1, r2] = rows.map(|[a, b, c, _]| DVec3::new(a, b, c));
+        let linear = DMat3::from_cols(r0, r1, r2).transpose().inverse();
+        let offset = DVec3::from_array(rows.map(|[.., d]| d));
+        let to_model = self.matrix.inverse();
+        let Some(&like) = ring
+            .first()
+            .and_then(|&at| self.walked.ir.vertices.get(at as usize))
+        else {
+            return Vec::new();
+        };
+        let mut made = Vec::with_capacity(fill.quads.len() * 6);
+        for quad in fill.quads {
+            let at = quad.map(|[x, y]| {
+                let target = DVec3::new(x * across, -y * down, 1.0) * fill.depth;
+                let p = linear * (target - offset) + DVec3::from_array(clip.eye);
+                let vertices = &mut self.walked.ir.vertices;
+                let at = arena_index(vertices.len());
+                vertices.push(SodVertex {
+                    position: to_model.transform_point3(p.as_vec3()).to_array(),
+                    ..like
+                });
+                self.on.resize(at as usize, 0);
+                self.on.push(u8::MAX);
+                at
+            });
+            let [a, b, c, d] = at;
+            made.extend([a, b, c, a, c, d]);
+        }
+        made
+    }
+}
+
+/// Whether the triangle `next` carries on the fan `last` is of.
+fn fans(last: [u32; 3], next: [u32; 3]) -> bool {
+    next[0] == last[0] && next[1] == last[2]
+}
+
+/// The corners of the polygon `triangles` fan from, in order; `None` when they are not one fan.
+fn ring(triangles: &[[u32; 3]]) -> Option<Vec<u32>> {
+    let (&first, rest) = triangles.split_first()?;
+    let mut ring = first.to_vec();
+    let mut last = first;
+    for &next in rest {
+        if !fans(last, next) {
+            return None;
+        }
+        ring.push(next[2]);
+        last = next;
+    }
+    Some(ring)
 }
 
 impl Cutting for ActorCut<'_> {
@@ -238,8 +324,11 @@ impl Cutting for ActorCut<'_> {
 /// that no node or place of the order empties. Gouraud polygons, lines and discs are left to
 /// the GPU. A crossing on a list-ranked vertex keeps its rank sphere.
 ///
+/// A back face that leaves the view by one side and returns by another also gets the triangles
+/// `PLAYONE` fills of it, at its own place (`crate::back_face`).
+///
 /// Returns the planes each vertex was cut on, one bit each: an edge whose ends share a bit is
-/// the cut's own, which no outline follows.
+/// the cut's own, which no outline follows. A back face's added vertices have every bit set.
 pub(crate) fn cut_actor(walked: &mut Walked, clip: &EyeClip, matrix: Mat4) -> Option<Vec<u8>> {
     let mut cut = ActorCut {
         walked,
@@ -258,7 +347,19 @@ pub(crate) fn cut_actor(walked: &mut Walked, clip: &EyeClip, matrix: Mat4) -> Op
     let mut places = Vec::new();
     // Where each old triangle's replacement starts, then where the last one ends.
     let mut starts = Vec::with_capacity(old.len() / 3 + 1);
-    for (t, &corners) in old.as_chunks::<3>().0.iter().enumerate() {
+    let triangles = old.as_chunks::<3>().0;
+    // A polygon is the triangles of one list place, or without places one run of a fan.
+    let ends_at = |t: usize| {
+        let Some((&this, &next)) = triangles.get(t).zip(triangles.get(t + 1)) else {
+            return true;
+        };
+        match &old_places {
+            Some(places) => places.get(t) != places.get(t + 1),
+            None => !fans(this, next),
+        }
+    };
+    let mut first = 0;
+    for (t, &corners) in triangles.iter().enumerate() {
         starts.push(arena_index(indices.len()));
         let from = indices.len();
         if cut.cuts(clip, corners) {
@@ -275,6 +376,11 @@ pub(crate) fn cut_actor(walked: &mut Walked, clip: &EyeClip, matrix: Mat4) -> Op
             }
         } else {
             indices.extend(corners);
+        }
+        if ends_at(t) {
+            let polygon = triangles.get(first..=t).unwrap_or_default();
+            indices.extend(cut.back_face(clip, polygon));
+            first = t + 1;
         }
         if let Some(&place) = old_places.as_ref().and_then(|p| p.get(t)) {
             places.extend(std::iter::repeat_n(place, (indices.len() - from) / 3));
@@ -584,5 +690,166 @@ mod tests {
             close_near(0.1, Some(0.005)).to_bits(),
             MIN_CLOSE_NEAR_CLIP.to_bits()
         );
+    }
+
+    /// The planes of `PLAYONE`'s view for an eye at the origin looking along `+z`, `+y` up:
+    /// `x = ±z` and `y = ±z`.
+    const VIEW: EyeClip = EyeClip {
+        side: [1.0; 2],
+        ..AHEAD_Z
+    };
+
+    /// Squares as fans of two triangles each, a mesh node and paint place per square.
+    fn squares_of(squares: &[[[f32; 3]; 4]]) -> Walked {
+        let halves: Vec<[[f32; 3]; 3]> = squares
+            .iter()
+            .flat_map(|&[a, b, c, d]| [[a, b, c], [a, c, d]])
+            .collect();
+        let mut walked = walked_of(&halves);
+        for (t, corners) in (0u32..).zip(walked.ir.indices.as_chunks_mut::<3>().0) {
+            let first = 6 * (t / 2);
+            let fan = if t % 2 == 0 { [0, 1, 2] } else { [0, 2, 5] };
+            corners.copy_from_slice(&fan.map(|at| first + at));
+        }
+        if let Some(paint) = &mut walked.ir.paint {
+            paint.places = (0..arena_index(halves.len())).map(|t| t / 2).collect();
+        }
+        walked
+    }
+
+    /// Whether the page pixel (`col`, `row`) of `PLAYONE`'s 320-column view, its centre at
+    /// (160, 92), lies in a triangle of `walked` that faces the eye under [`VIEW`]: one wound
+    /// clockwise on the page, which the GPU draws.
+    fn filled(walked: &Walked, col: f64, row: f64) -> bool {
+        let at = [(col - 160.0) / 256.0, (row - 92.0) / 256.0];
+        walked.ir.indices.as_chunks::<3>().0.iter().any(|t| {
+            let page = t.map(|i| {
+                let p = walked
+                    .ir
+                    .vertices
+                    .get(i as usize)
+                    .expect("a vertex")
+                    .position;
+                let [x, y, z] = p.map(f64::from);
+                (z >= 0.999).then(|| [x / z, -y / z])
+            });
+            let [Some(a), Some(b), Some(c)] = page else {
+                return false;
+            };
+            [(a, b), (b, c), (c, a)]
+                .into_iter()
+                .all(|(p, q)| (q[0] - p[0]) * (at[1] - p[1]) - (q[1] - p[1]) * (at[0] - p[0]) > 0.0)
+        })
+    }
+
+    /// A square turned about the view axis, through the eye's height, seen all but edge-on:
+    /// its front face is the lower left of the page and reaches behind the eye.
+    const ROLLED: [[f32; 3]; 4] = [
+        [-10000.0, 2400.0, 10000.0],
+        [10000.0, -2600.0, 10000.0],
+        [10000.0, -2600.0, -10000.0],
+        [-10000.0, 2400.0, -10000.0],
+    ];
+
+    fn reversed([a, b, c, d]: [[f32; 3]; 4]) -> [[f32; 3]; 4] {
+        [d, c, b, a]
+    }
+
+    /// Each sample (col, row) and whether `walked` fills it.
+    fn assert_fills(walked: &Walked, samples: &[(f64, f64, bool)]) {
+        for &(col, row, expected) in samples {
+            assert_eq!(filled(walked, col, row), expected, "col {col}, row {row}");
+        }
+    }
+
+    // The rows below are `PLAYONE`'s, from `work/2026-11/1278_nonplanar-quads/span_model.py`
+    // on ROLLED's corners as view integers: the front face's rows 31 to 184 run from column
+    // -96 to -94, 59, 216, 369, 416; the back face's rows 0 to 158 run from -96, -66, 95, 256,
+    // 414 to column 416.
+
+    #[test]
+    fn a_front_face_cut_at_the_eye_fills_its_own_side() {
+        let mut walked = squares_of(&[ROLLED]);
+        cut_actor(&mut walked, &VIEW, Mat4::IDENTITY).expect("corners are behind");
+        assert_fills(
+            &walked,
+            &[
+                (30.0, 69.0, true),
+                (90.0, 69.0, false),
+                (200.0, 108.0, true),
+                (240.0, 108.0, false),
+                (10.0, 10.0, false),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_back_face_left_and_entered_by_two_sides_fills_the_other_side() {
+        let mut walked = squares_of(&[reversed(ROLLED)]);
+        cut_actor(&mut walked, &VIEW, Mat4::IDENTITY).expect("corners are behind");
+        assert_fills(
+            &walked,
+            &[
+                (10.0, 10.0, true),
+                (310.0, 10.0, true),
+                (-90.0, 39.0, false),
+                (-40.0, 39.0, true),
+                (150.0, 108.0, false),
+                (260.0, 108.0, true),
+                (310.0, 170.0, false),
+            ],
+        );
+    }
+
+    #[test]
+    fn a_two_sided_square_seen_edge_on_fills_the_view() {
+        for painted in [true, false] {
+            let mut walked = squares_of(&[ROLLED, reversed(ROLLED)]);
+            if !painted {
+                walked.ir.paint = None;
+            }
+            cut_actor(&mut walked, &VIEW, Mat4::IDENTITY).expect("corners are behind");
+            for row in [1.0, 40.0, 92.0, 140.0, 183.0] {
+                for col in [1.0, 80.0, 161.0, 240.0, 318.0] {
+                    assert!(filled(&walked, col, row), "col {col}, row {row}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_back_face_left_and_entered_by_one_side_is_not_filled() {
+        // A floor under the eye, narrow enough to leave the view by its bottom side alone.
+        let floor = [
+            [-10.0, -100.0, 300.0],
+            [10.0, -100.0, 300.0],
+            [10.0, -100.0, -50.0],
+            [-10.0, -100.0, -50.0],
+        ];
+        let mut walked = squares_of(&[reversed(floor)]);
+        cut_actor(&mut walked, &VIEW, Mat4::IDENTITY).expect("corners are behind");
+        assert!(
+            walked
+                .ir
+                .vertices
+                .iter()
+                .all(|v| (v.position[1] + 100.0).abs() < 1e-3),
+            "no corner off the floor is added"
+        );
+        assert_fills(&walked, &[(160.0, 150.0, false), (160.0, 40.0, false)]);
+    }
+
+    #[test]
+    fn only_the_added_strips_lie_on_the_cut() {
+        let mut walked = squares_of(&[reversed(ROLLED)]);
+        let on = cut_actor(&mut walked, &VIEW, Mat4::IDENTITY).expect("corners are behind");
+        // The square's own corners keep their outlines.
+        assert!(on.iter().take(6).all(|&planes| planes == 0), "{on:?}");
+        assert_eq!(on.len(), walked.ir.vertices.len());
+        assert!(on.contains(&0xff));
+        // The strips are the square's own place's.
+        let places = &walked.ir.paint.as_ref().expect("painted").places;
+        assert!(places.iter().all(|&place| place == 0));
+        assert_eq!(places.len() * 3, walked.ir.indices.len());
     }
 }

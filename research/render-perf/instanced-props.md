@@ -166,6 +166,7 @@ The rule skipped a node when every point of its box is at least 8,000 m from the
         && bounds.max.y - eye.y <= SKY_HORIZON_TAN * near.x.hypot(near.z)
 
 `SKY_HORIZON_TAN` is 0.017857.
+Since [#3796](https://github.com/neilsh/stunt-reel/issues/3796) an eye above 2,000 m sees past `FOG_END`, so the rule as written would skip nodes that show from up there; the figures here were taken with the fog ending at 8,000 m for every eye.
 `GROUND_NODE` nodes and every group holding one have to stay: skipping ground changed up to 529 pixels.
 It would be off with the atmosphere off, for an orthographic camera, and while the viewer swaps a placement.
 

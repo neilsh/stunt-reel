@@ -441,26 +441,30 @@ fn a_grey_or_preshaded_block_is_a_rounded_square_with_a_fogged_rim_in_the_modern
 #[test]
 fn a_block_256_pixels_off_centre_draws_nothing() {
     common::gpu_test(|| {
-        // At 24 m the 10 m block's half-side is 100 px; its centre 25 m to the side lies 251 px
-        // right of the projection centre and 26 m 261 px: the first draws, the second does not.
-        let distance = 24.0;
-        let near = (25.0 * focal() / distance).trunc();
-        let far = (26.0 * focal() / distance).trunc();
+        // At 20 m the 10 m block's half-side is 120 px; its centre 21 m to the side lies 253 px
+        // right of the projection centre and 22 m 265 px: both squares reach the view's right
+        // edge at column 319, and only the first draws.
+        let distance = 20.0;
+        let near = (21.0 * focal() / distance).trunc();
+        let far = (22.0 * focal() / distance).trunc();
         assert!(near < 256.0 && far >= 256.0, "{near} {far}");
-        let Some(inside) = draw(25, distance) else {
-            return;
-        };
-        assert!(
-            !pixels_of(&inside, BLOCK_INDEX).is_empty(),
-            "a block {near} px off centre draws"
-        );
-        let Some(outside) = draw(26, distance) else {
-            return;
-        };
-        assert!(
-            pixels_of(&outside, BLOCK_INDEX).is_empty(),
-            "a block {far} px off centre draws nothing"
-        );
+        for look in [Look::Mode13h, Look::Modern] {
+            let at = |x| draw_in(block_shape(x), [0.0, 0.0, distance], look);
+            let Some(inside) = at(21) else {
+                return;
+            };
+            assert!(
+                !pixels_of(&inside, BLOCK_INDEX).is_empty(),
+                "{look:?}: a block {near} px off centre draws"
+            );
+            let Some(outside) = at(22) else {
+                return;
+            };
+            assert!(
+                pixels_of(&outside, BLOCK_INDEX).is_empty(),
+                "{look:?}: a block {far} px off centre draws nothing"
+            );
+        }
     });
 }
 

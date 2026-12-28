@@ -513,3 +513,31 @@ fn the_modern_look_draws_an_actor_two_centimetres_ahead() {
         );
     });
 }
+
+/// A level two-sided square 1 m under the eye, reaching far past it on every side. `PLAYONE`
+/// fills its back face over the sky (`crates/stunt-render/src/back_face.rs`).
+#[test]
+fn a_two_sided_square_seen_all_but_edge_on_fills_the_page() {
+    common::gpu_test(|| {
+        let square = quad_stream([
+            [-5000, 1, 5000],
+            [5000, 1, 5000],
+            [5000, 1, -5000],
+            [-5000, 1, -5000],
+        ]);
+        let scene = scene_of(square, 0.0, false);
+        let Some(mut test) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())
+        else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        let width = page.width() as usize;
+        let open = page.layers().iter().position(|&layer| layer == LAYER_NONE);
+        assert_eq!(
+            open.map(|at| (at % width, at / width)),
+            None,
+            "the first pixel nothing is drawn on"
+        );
+    });
+}
