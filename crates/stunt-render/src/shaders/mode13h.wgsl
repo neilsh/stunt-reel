@@ -770,16 +770,30 @@ fn floor_moved(bias: f32, eye_pos: vec4<f32>, origin: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(eye_pos.xyz + shift, eye_pos.w);
 }
 
-// The depth one place in a display list adds: eight steps of a 24-bit depth buffer (the same
-// amount in the modern look's 32-bit float, ADR 0082). Depth
+// The depth one place in a display list adds: eight steps of a 24-bit depth buffer (an eighth
+// of that in the modern look, `rank_step`). Depth
 // is near / distance, so a step spans a distance growing with its square (about 5 cm at
 // 100 m, 5 m at 1 km at the 0.1 m near plane, up to five times that on a frame a close actor
 // lowers it).
 const RANK_STEP: f32 = 4.8e-7;
 
+// A viewer look's near plane over the 0.1 m `RANK_STEP` and `SPHERE_FLOOR` are written for, 1 in
+// the Mode 13h look. Scaled by it, a step spans the same distance at any near plane, and the floor
+// stays inside it.
+fn near_scale() -> f32 {
+    return select(1.0, camera.rotation_proj[3].z / 0.1, unsnapped());
+}
+
+fn rank_step() -> f32 {
+    return RANK_STEP * near_scale();
+}
+
+// The nearest, in metres, a rank sphere's or disc's point nearest the eye is brought.
+const SPHERE_FLOOR: f32 = 0.05;
+
 // The clip z of a list-ranked vertex (`VertexInput::list_rank`) of a perspective, unshadowed
 // draw: the depth of its apex point moved toward the eye by the apex radius (for a filled
-// vertex, its rank sphere's point nearest the eye, no nearer than 5 cm), one RANK_STEP nearer
+// vertex, its rank sphere's point nearest the eye, no nearer than `SPHERE_FLOOR`), one RANK_STEP nearer
 // per rank, so the shape's polygons cover each other in list order as PLAYONE paints them and
 // still depth-test against other shapes (docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md).
 // Any other vertex keeps `clip`'s z.
@@ -791,13 +805,13 @@ fn list_order_depth(in: VertexInput, clip: vec4<f32>) -> f32 {
     var origin = (model.model_matrix * vec4<f32>(in.apex.xyz, 1.0)).xyz;
     let dist = length(origin);
     if (dist > 0.0) {
-        origin = origin * (max(dist - in.apex.w, 0.05) / dist);
+        origin = origin * (max(dist - in.apex.w, SPHERE_FLOOR * near_scale()) / dist);
     }
     let o = camera.rotation_proj * vec4<f32>(origin, 1.0);
     if (o.w <= 0.0) {
         return clip.z;
     }
-    return min(o.z / o.w + f32(in.list_rank) * RANK_STEP, 1.0) * clip.w;
+    return min(o.z / o.w + f32(in.list_rank) * rank_step(), 1.0) * clip.w;
 }
 
 // World up, the plane normal of a vertex with no facet of its own (`slide_normal`).
@@ -883,7 +897,7 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     var z = list_order_depth(in, centre);
     if (in.list_rank == 0u && !shadow && !ortho) {
         let dist = length(centre_eye.xyz);
-        let near = centre_eye.xyz * (max(dist - radius, 0.05) / dist);
+        let near = centre_eye.xyz * (max(dist - radius, SPHERE_FLOOR * near_scale()) / dist);
         let n = camera.rotation_proj * vec4<f32>(near, 1.0);
         if (n.w > 0.0) {
             z = clamp(n.z / n.w, 0.0, 1.0) * centre.w;
@@ -970,7 +984,7 @@ const THIN_PART_PX: f32 = 1.5;
 const OUTLINE_SIZED: f32 = -0.75;
 const OUTLINE_DROP: f32 = -0.65;
 // The clip `w`, in metres of depth, `wide_on_page` brings an apex behind the eye to.
-const NEAR_W: f32 = 0.1;
+const NEAR_W: f32 = 0.0125;
 
 // `SodVertex::decal_tie`'s width code of a part of ours, 0 for none, and whether
 // `smooth_normal` holds the part's long axis instead of a corner normal (outline.rs `set_axis`).
@@ -2149,10 +2163,10 @@ const LAMP_GLOW_REACH: f32 = 0.1;
 // that of the surface the lamp sits on, should a later ground slice paint over it.
 const LAMP_CORE_PULL: f32 = 0.01;
 // How far, as a share of the core's depth, the depth at a lamp's centre may lie from it with the
-// core still taken to show (`fs_modern_lamp_glow`), and the least such distance: about two steps
-// of a 24-bit depth buffer (kept as the floor in the modern look's 32-bit float, ADR 0082).
+// core still taken to show (`fs_modern_lamp_glow`), and the least such distance: a quarter step
+// of a 24-bit depth buffer, about two at the 0.1 m near plane (ADR 0082, modern look only).
 const LAMP_SEEN_SLACK: f32 = 0.003;
-const LAMP_SEEN_FLOOR: f32 = 1.2e-7;
+const LAMP_SEEN_FLOOR: f32 = 1.5e-8;
 // The flicker: the share of `LAMP_CORE` it takes away at its deepest, and its rate in cycles a
 // second of film time (50 ticks a second, [I4]).
 const LAMP_FLICKER: f32 = 0.1;
@@ -4039,11 +4053,11 @@ const LIGHT_FACING: f32 = 0.4;
 const LIGHT_FACING_NEAR: f32 = 150.0;
 const LIGHT_FACING_FAR: f32 = 400.0;
 // A neighbouring texel lies on the same flat facet when the depth extrapolated through it misses
-// by no more than this share of the depth, or than this many steps of a 24-bit depth buffer (kept
-// as the floor in the modern look's 32-bit float, ADR 0082); and
+// by no more than this share of the depth, or than this many steps of a 24-bit depth buffer, an
+// eighth of the 4 the 0.1 m near plane took (ADR 0082, modern look only); and
 // past this share of the depth a pixel, a difference is a step between surfaces, not a slope.
 const LIGHT_FLAT: f32 = 1e-4;
-const LIGHT_FLAT_STEPS: f32 = 4.0 / 16777216.0;
+const LIGHT_FLAT_STEPS: f32 = 0.5 / 16777216.0;
 const LIGHT_EDGE: f32 = 0.05;
 
 @vertex
