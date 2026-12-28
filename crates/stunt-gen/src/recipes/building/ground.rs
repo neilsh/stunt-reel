@@ -4,10 +4,10 @@
 //! [`apply`] runs last in the design, after the style and the other features: it takes the
 //! row's `at` or picks, from its own `ground` stream, where on the box the building stands, moves every mass into that
 //! rectangle, lowers them onto a ground slab spanning the whole box and may lay a drive or a
-//! dirt patch on a lawn. A design without `lawn` or `plaza` is left as it was.
+//! pair of bushes on a lawn. A design without `lawn` or `plaza` is left as it was.
 
 use super::{
-    ASPHALT, BuildingParams, DIRT, Frame, MASSES_MAX, Mass, Placement, ROAD, ROCK, grid, pick, snap,
+    ASPHALT, BuildingParams, Frame, MASSES_MAX, Mass, Placement, ROAD, ROCK, grid, pick, snap,
 };
 use crate::colour::{Colour, swatch};
 use crate::parts::roof::Roof;
@@ -18,8 +18,10 @@ use super::Bands;
 
 /// The ground slab's height, as a share of the box's.
 const SLAB: f32 = 0.05;
-/// A drive or a dirt patch stands this much proud of the lawn, so the two never share a plane.
+/// A drive stands this much proud of the lawn, so the two never share a plane.
 const PROUD: f32 = 0.05;
+/// A bush's height above the slab, as a share of the box's.
+const BUSH: f32 = 0.15;
 /// The grid step of a masses design.
 const STEP: f32 = 0.05;
 
@@ -126,7 +128,7 @@ pub(super) fn apply(
                     pick(r, &[ROAD, ASPHALT]),
                 ));
             }
-            // A dirt patch on the side away from the building, when that side has room.
+            // Two short bushes on the side away from the building, when that side has room.
             1 => {
                 let pw = grid(r, 0.15, 0.25);
                 let (left, right) = (u0, 1.0 - u1);
@@ -136,9 +138,10 @@ pub(super) fn apply(
                     snap((left - pw) / 2.0, 0.0, 1.0 - pw)
                 };
                 let pv = grid(r, 0.1, 0.9 - pw);
-                if left.max(right) >= pw + 2.0 * STEP {
-                    b.masses
-                        .push(raised_mass(f.rect([pu, pv, pu + pw, pv + pw]), DIRT));
+                if left.max(right) >= pw + 2.0 * STEP && b.masses.len() + 2 <= MASSES_MAX {
+                    for v in [pv, snap(pv + pw - STEP, 0.0, 1.0 - STEP)] {
+                        b.masses.push(bush(f.rect([pu, v, pu + pw, v + STEP])));
+                    }
                 }
             }
             _ => {}
@@ -252,12 +255,22 @@ pub(super) fn fit_plan(m: &mut Mass, [x0, z0, x1, z1]: [f32; 4]) {
     m.rect = [nx0, nz0, nx1, nz1];
 }
 
-/// A drive or a dirt patch over `rect`, lying on the slab so their sides never share a place.
+/// A drive over `rect`, lying on the slab so their sides never share a place.
 fn raised_mass(rect: [f32; 4], colour: Colour) -> Mass {
     Mass {
         y0: SLAB,
         on_slab: true,
         ..ground_mass(rect, PROUD, colour)
+    }
+}
+
+/// A short dark bush over `rect`, standing on the slab.
+fn bush(rect: [f32; 4]) -> Mass {
+    Mass {
+        open_ground: false,
+        blank: true,
+        h: BUSH,
+        ..raised_mass(rect, swatch::GREEN.darker(0.3))
     }
 }
 
