@@ -37,6 +37,7 @@ pub use self::blast::{
     BLAST_AGE_TICKS, BLAST_ENGULF_SHARE, BLAST_GROUND_CELLS, BLAST_OWN_ACTOR_METRES,
     BLAST_REST_METRES, BLAST_SELECTOR, BLAST_SOLID_REACH, BlastDraw, BlastGround, BlastSite,
     BlastSlot, BlastSolid, BlastWords, blast_age, blast_solids, collision_solids, is_blast,
+    placement_bounds,
 };
 pub use self::detail::{DetailSource, DetailWindow, DetailWorld, detail_windows, window_at};
 pub use self::film::{

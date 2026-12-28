@@ -201,6 +201,11 @@ impl World {
         self.terrain.cover_near(x, z, y)
     }
 
+    /// Builds the index [`Self::cover_colour`] searches now rather than on its first call.
+    pub(crate) fn index_cover(&self) {
+        self.terrain.prepare_cover();
+    }
+
     /// [`Self::ir`] and [`Self::prop_runs`] with [`Self::unbaked`] spliced back in: the mesh
     /// as the bake builds it with every prop's geometry in it.
     #[must_use]

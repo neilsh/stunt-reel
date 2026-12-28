@@ -348,11 +348,100 @@ fn a_placement_without_collision_lists_stands_as_its_extent_unless_it_holds_the_
         actors: &[],
         moving: &[],
     };
-    let solids = blast_solids(&site, extents, Some(&records), &[]);
+    let bounds = placement_bounds(&records, extents);
+    let solids = blast_solids(&site, extents, Some((&records, &bounds)), &[]);
     assert_eq!(
         solids,
         vec![BlastSolid::aligned([2.0, 0.0, -1.0], [4.0, 2.0, 1.0])]
     );
+}
+
+/// The placements' part of [`blast_solids`] as it was before the bounds: every record read.
+fn every_record_solids(site: &BlastSite<'_>, records: &PlacementRecords) -> Vec<BlastSolid> {
+    let reach = BLAST_SOLID_REACH * site.size;
+    let near = |solid: &BlastSolid| solid.distance(site.centre) <= reach;
+    let mut solids = Vec::new();
+    for record in records.records.iter().filter(|r| !r.stand_in) {
+        let at = record.position;
+        let bound = extents(record.shape).map(|e| 2.0f32.mul_add(e.radius, 1.0));
+        if bound.is_some_and(|bound| length(sub(at, site.centre)) > reach + bound) {
+            continue;
+        }
+        let listed = records.collision(record).zip(
+            record
+                .collision
+                .and_then(|i| records.collision_scales.get(i as usize)),
+        );
+        let listed = listed.map_or_else(Vec::new, |(collision, &scale)| {
+            collision_solids(collision, scale)
+        });
+        if !listed.is_empty() {
+            solids.extend(
+                (listed.into_iter())
+                    .map(|(min, max)| BlastSolid::aligned(add(min, at), add(max, at)))
+                    .filter(near),
+            );
+            continue;
+        }
+        let Some(box_) =
+            extents(record.shape).map(|e| BlastSolid::aligned(add(e.min, at), add(e.max, at)))
+        else {
+            continue;
+        };
+        if near(&box_) && !box_.holds(site.centre) {
+            solids.push(box_);
+        }
+    }
+    solids
+}
+
+#[test]
+fn the_bounds_leave_out_no_placement_that_gives_a_solid() {
+    let collision = ShapeCollision {
+        lists: vec![CollisionList {
+            offset: 0,
+            records: vec![CollisionRecord::Cube(CollisionCube {
+                centre: [2, 0, 0],
+                half_size: 1,
+                nested: None,
+            })],
+        }],
+        stop: None,
+    };
+    // Shapes 1 and 2 have an extent, 9 none; 40 m is past every bound but 9's.
+    let mut shapes = Vec::new();
+    for x in [0.5, 3.0, 9.0, 13.0, 15.0, 17.0, 19.0, 40.0, f32::NAN] {
+        for shape in [1, 2, 9] {
+            for listed in [false, true] {
+                shapes.push((shape, [x, 0.0, 0.0], listed));
+            }
+        }
+    }
+    let mut records = placements(collision, &shapes);
+    for record in records.records.iter_mut().step_by(5) {
+        record.stand_in = true;
+    }
+    let bounds = placement_bounds(&records, extents);
+    for centre in [[0.0; 3], [20.0, 0.0, 0.0], [52.0, 0.0, 3.0]] {
+        for size in [1.0, 8.0] {
+            let site = BlastSite {
+                centre,
+                size,
+                own: None,
+                actors: &[],
+                moving: &[],
+            };
+            // By their text, so that a solid at a position that is not a number equals itself.
+            assert_eq!(
+                format!(
+                    "{:?}",
+                    blast_solids(&site, extents, Some((&records, &bounds)), &[])
+                ),
+                format!("{:?}", every_record_solids(&site, &records)),
+                "{centre:?} {size}"
+            );
+        }
+    }
 }
 
 #[test]
