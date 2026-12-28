@@ -5,7 +5,7 @@ sidebar_label: "Modern-look CPU frame"
 # Render Perf: CPU Time of a Modern-Look Frame
 
 * **Scope**: where the CPU time of preparing and encoding a modern-look frame goes on `POLICE`, `LOCATION` and `SZ3`, on the open models at 1280x960 natively and in the web player.
-* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b` except section 4's ground ranks, which name their own builds and size; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
+* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b` except section 4's ground ranks and impact dust, which name their own builds and size; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
 * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for that tree and machine.
 
 ## 1. Method and limits
@@ -112,9 +112,10 @@ The web player has not been timed again.
 
 _Source: [ground ranks from the steps they use](../../work/2026-12/3747_ground-order-ranks/journal.md#2026-12-27-ground-ranks-from-the-steps-they-use)._
 
-**Impact dust** ([#3759](https://github.com/neilsh/stunt-reel/issues/3759)) scanned every prop triangle lying on the ground for its colour, and read every placement for its solids, each frame.
-A plan grid over the triangles and a table of the placements' bounds took `impact_draws` on SZ3 from 2.87 to 0.19 ms a frame natively, with the same colours and placement records.
-The grid takes 37–38 ms to build on SZ3, at load, or in a swapped-in world on its first explosion or impact.
+**Impact dust** ([#3759](https://github.com/neilsh/stunt-reel/issues/3759)) searched the prop triangles lying on the ground one by one for its colour, and read every placement for its solids, on each frame with dust up.
+A plan grid over the triangles and a table of the placements' bounds took `impact_draws` from 2.87 to 0.19 ms a frame on SZ3 ticks 5500–5599 (modern look, 320x240, median of five rounds).
+The colours and placement records matched the old search on those ticks and on ticks 0–1399 of `CTRY` and `INTRO`.
+The grid takes 37–38 ms to build on SZ3: at load when dust or blasts are on, otherwise on the first colour lookup (an explosion, an impact, or the flight model's water test).
 These figures are of `b7c999b` against the fix with timers, in a cloud container, with no frame drawn; the web player has not been timed.
 
 _Source: [impact dust with indexes](../../work/2026-12/3759_impact-dust-cost/journal.md#2026-12-28-impact-dust-with-an-indexed-ground-cover-and-placement-bounds)._

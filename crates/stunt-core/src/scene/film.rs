@@ -371,7 +371,7 @@ impl FilmScene {
     }
 
     /// Indexes the world's ground cover, which the colour under an explosion or an impact is
-    /// looked up in, so that no frame of either pays for it.
+    /// looked up in, so that no frame of the loaded world pays for it.
     fn index_ground_cover(&self) {
         if let Some(world) = &self.world {
             world.index_cover();
@@ -871,7 +871,7 @@ impl FilmScene {
     /// held ([`Self::adopt_detail_shapes`]). A frame must be drawn with the world it was
     /// sampled from. A [`Self::set_override`] of a view-facing prop or a placement is dropped,
     /// its index naming the replaced world's occurrence; a slot's stays. The new world's ground
-    /// cover is indexed on the first explosion or impact drawn against it, not here.
+    /// cover is indexed on the first colour looked up in it, not here.
     pub fn swap_world(&mut self, world: World) -> Option<World> {
         if self
             .overridden
