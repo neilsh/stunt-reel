@@ -1,0 +1,41 @@
+format_version = 1
+title = "Barn run"
+order = ["attack"]
+
+[places]          # metres east and north of the middle of the island
+field = [3180, -2560]
+
+[cast]
+camel = "Sopwith Camel 0x7F19"
+truck = "grey tow truck 0x4150"
+
+[sounds]
+bang = { sample = "Explosion#7 0xC319", gain = 0.6, channel = 1 }
+
+[scenes.attack]
+length = 8
+origin = "field"
+marks = { hit = 5.5 }
+cuts = [[0, "chase"], [3, "wide"]]
+guns = [{ from = "camel", start = 3.5, stop = "hit", per_second = 8 }]
+explosions = [{ t = "hit", size = 3, at = [0, 0, 1] }]
+sounds = [["hit", "bang"]]
+
+[scenes.attack.cameras.chase]
+follow = "camel"
+ahead = -7
+up = 1.5
+watch = "camel"
+
+[scenes.attack.cameras.wide]
+at = [7, 9, 1.5]
+watch = "truck"
+zoom = 1.2
+
+[scenes.attack.actors.truck]
+at = [0, 0, 0.5]
+heading = 90
+leave = "hit"
+
+[scenes.attack.actors.camel]
+path = [[0, 0, -160, 30], [5, 0, -25, 6], [6, 0, 10, 8], [8, 0, 70, 35]]

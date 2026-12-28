@@ -297,3 +297,11 @@ A made-up shape whose `OP_SORT` flag names an `OP_REJ` face, so a painted decode
   - At 82, the second branch: `OP_COLOR` 9, `OP_POLYZ` 3 of `(0, 12, 36)`, `OP_RETURN`.
   - At 98, the continuation: `OP_COLOR` 7, `OP_POLYZ` 3 of `(0, 24, 48)`, `OP_RETURN`.
 - Used by `sort_fixture_records_its_branches_when_painted` in `crates/stunt-core/tests/it/contracts_shape_test.rs`: the painted decode gives places `[0, 1, 2]` and one sort `0..1..2` gated by the face, and the unpainted decode has no paint.
+
+---
+
+### 32. `film_script_barn_run.toml` (film script)
+
+The example of [`docs/film-script.md`](../../docs/film-script.md), a script of ours: one 8 s scene with two cameras, two actors, a gun, an explosion and a sound.
+It draws one warning, the truck leaving its camera's shot.
+`crates/stunt-script/tests/it/` edits it for each rule, and `crates/stunt-cli/tests/it/script_test.rs` runs `stuntreel script check` on it.
