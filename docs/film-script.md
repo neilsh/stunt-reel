@@ -2,7 +2,7 @@
 
 A film script is a TOML file that describes a film: scenes, their cameras and actors, and what happens when.
 This page holds the rules of format version 1, under [ADR 0084](adr/0084-films-can-be-written-as-toml-scripts.md).
-`stuntreel script check`, `script build` and `script list` exist; `export` ([#3814](https://github.com/neilsh/stunt-reel/issues/3814)) is still to come.
+`stuntreel script check`, `build`, `export` and `list` read and write it.
 The words script, script scene, mark and place are defined in [the glossary](../GLOSSARY.md#film-scripts).
 
 ## Example
@@ -143,12 +143,13 @@ The same curve serves paths, angles, zoom and the scene values.
   It holds fewer when an actor with a camera inside enters late.
 - It holds 6 actors with a camera inside at once, or fewer when shots go from one to another.
 
-## Building and checking
+## Commands
 
 | Command | What it does |
 | --- | --- |
 | `stuntreel script check film.toml` | Reports every problem found, and writes nothing |
 | `stuntreel script build film.toml -o film.flm` | Checks, then writes the film |
+| `stuntreel script export film.flm -o film.toml` | Writes a script from a film |
 | `stuntreel script list models`, `list sounds` | Prints ids, names and, for models, width, height and length |
 
 What is wrong with a script goes to stderr, one line each, as `error: scene attack, camera wide, watch: no actor called "cammel"`.
@@ -156,8 +157,41 @@ Any error gives exit status 1 and leaves the output file as it was; warnings alo
 A TOML or field error is reported alone, with its line.
 A model or sound id in neither list is a warning, because community films bring their own.
 What only building can tell, such as a rider's position past the limit or too many things at once, is reported once the rest passes.
-All three commands take `--open-models DIR` for an open-model folder other than `data/open`.
+All four commands take `--open-models DIR` for an open-model folder other than `data/open`.
 
 Building needs no game files.
 Preview the film with the stills and video options `stuntreel` has, such as `stuntreel film.flm --open-models --look modern --at-ticks 100,200 --out-dir stills`, or open it in the web player.
 A tick is 1/50 s.
+
+## Exporting
+
+A film stores positions, so `script export` works out what was meant.
+The script builds into a film that looks like the original, not the same bytes.
+What the script cannot hold is printed, counted, as `warning: dropped 12 smoke columns`.
+A film that cannot be read, has no slices or runs over an hour is refused, and nothing is written.
+A script that does not build as it stands is still written, with a warning.
+
+- **Scenes and shots.**
+  A shot starts where the view changes or the camera jumps more than 5 m in an instant, and a scene where something in the picture also jumps more than 0.5 m.
+- **One thing or two.**
+  An actor is one slot drawing one shape until it moves more than 0.5 m in an instant or in a `create`.
+  A `create` that leaves it where it was is the same actor: some films issue one in every slice for a running explosion.
+  An explosion whose animate word falls starts over, so it is another one.
+- **Paths and angles** are cut down to few rows.
+  An actor may be off by 0.012 of its distance to the camera, divided by the zoom, kept within 0.12 to 20 m; a camera by the same rule on the nearest actor within 30 m, kept within 0.06 to 2 m.
+  A heading within 4 degrees of the direction of travel is left out.
+- **Relations.**
+  A moving actor or camera that keeps one offset from a moving actor, within a median 60 m, becomes `on` it, or `follow` when only the heading holds.
+  Of two actors, the shorter-lived hangs on the longer-lived one.
+  A camera that stays within 1.6 degrees of one actor becomes `watch`, unless it rides `on` an actor or pitches past 80 degrees.
+  A view from an actor becomes a camera `inside` it.
+- **Effects.**
+  Bullets first seen within 6 m of one actor, less than 0.8 s apart, are one gun.
+  A build keeps each explosion for 32 ticks, so where a film makes more than it could then hold, the later ones are dropped.
+- **Names.**
+  Models take their names from the model list, a second of one kind as `_2`; scenes are `scene1` on and cameras `cam1` on.
+  Places are at least 1,000 m apart and named by compass sector.
+  A time two or more events share becomes a mark.
+  A comment over each scene says which part of the film it was.
+
+A script exported from a game or community film is that film's content, so none is committed or hosted.

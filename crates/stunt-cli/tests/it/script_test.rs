@@ -1,4 +1,4 @@
-//! `stuntreel script check`, `build` and `list` against the committed open models.
+//! `stuntreel script check`, `build`, `export` and `list` against the committed open models.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -135,4 +135,45 @@ fn check_reports_what_only_a_build_can_tell() {
         "{}",
         text(&output.stderr)
     );
+}
+
+#[test]
+fn a_built_film_exports_as_a_script_that_builds() {
+    let (film, script_path, again) = (
+        scratch("export.flm"),
+        scratch("export.toml"),
+        scratch("export-again.flm"),
+    );
+    assert!(build_into(EXAMPLE, &film).status.success());
+    let output = script(&[
+        "export",
+        film.to_str().expect("UTF-8 path"),
+        "-o",
+        script_path.to_str().expect("UTF-8 path"),
+    ]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    let written = fs::read_to_string(&script_path).expect("a script");
+    assert!(written.contains("sopwith_camel"), "{written}");
+    let built = build_into(script_path.to_str().expect("UTF-8 path"), &again);
+    assert!(built.status.success(), "{}", text(&built.stderr));
+    for path in [film, script_path, again] {
+        drop(fs::remove_file(path));
+    }
+}
+
+#[test]
+fn a_damaged_film_is_not_exported() {
+    let (film, out) = (scratch("damaged.flm"), scratch("damaged.toml"));
+    fs::write(&film, b"FILM\0\0\x01\x9A").expect("write film");
+    let output = script(&[
+        "export",
+        film.to_str().expect("UTF-8 path"),
+        "-o",
+        out.to_str().expect("UTF-8 path"),
+    ]);
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = text(&output.stderr);
+    assert!(stderr.contains("invalid FLM opcode 0x9A"), "{stderr}");
+    assert!(!out.exists());
+    drop(fs::remove_file(film));
 }

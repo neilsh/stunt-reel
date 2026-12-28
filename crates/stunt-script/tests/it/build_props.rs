@@ -15,14 +15,14 @@ use stunt_core::flm::FilmTimeline;
 use stunt_script::{build, load};
 
 #[derive(Debug, Clone)]
-struct Scene {
+pub(super) struct Scene {
     /// Hundredths of a second.
     length: u32,
     actors: Vec<Vec<[i32; 3]>>,
     cuts: Vec<bool>,
 }
 
-fn scene() -> impl Strategy<Value = Scene> {
+pub(super) fn scene() -> impl Strategy<Value = Scene> {
     let row = prop::array::uniform3(-20_000i32..20_000);
     (
         10u32..600,
@@ -40,7 +40,7 @@ fn hundredths(v: i64) -> f64 {
     v as f64 / 100.0
 }
 
-fn script(scenes: &[Scene]) -> String {
+pub(super) fn script(scenes: &[Scene]) -> String {
     let order: Vec<String> = (0..scenes.len()).map(|i| format!("\"s{i}\"")).collect();
     let mut text = format!(
         "format_version = 1\ntitle = \"t\"\norder = [{}]\n[cast]\n",
