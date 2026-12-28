@@ -128,7 +128,7 @@ Modern-look pages at 640x480 on lavapipe matched `main`'s on every tick of the s
 In the Mode 13h `icount` spans the four store hashes matched `a9eb5af`'s.
 The web player has not been timed again.
 
-_Source: [single-pass WalkPlan and unchanged-frame world cache](../../work/2026-12/3746_single-scenery-walk/journal.md#2026-12-27-single-pass-walkplan-and-unchanged-frame-world-cache-3746)._
+_Source: [all the spans, five rounds](../../work/2026-12/3746_single-scenery-walk/journal.md#2026-12-28-all-of-3739s-spans-five-rounds-against-current-main-3746) and, for the store hashes, [single-pass WalkPlan and unchanged-frame world cache](../../work/2026-12/3746_single-scenery-walk/journal.md#2026-12-27-single-pass-walkplan-and-unchanged-frame-world-cache-3746)._
 
 ## 5. Memory the instanced outlines read
 

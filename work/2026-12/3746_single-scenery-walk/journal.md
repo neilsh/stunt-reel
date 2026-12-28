@@ -33,7 +33,7 @@
 ## 2026-12-28: all of #3739's spans, five rounds, against current `main` (#3746)
 
 - **Question**: what the review found unmeasured: `POLICE` and `SZ3`, five rounds, whether any dense span's walk is not halved (the plan's `LodBranch` contingency), and whether the pages still match on moving spans.
-- **Method**: `e2b1387` against the branch merged with it (`5049d60`'s code) in a 4-vCPU cloud container, community films from the `corpus-community-films` archive.
+- **Method**: `e2b1387` against the branch merged with it (`b10882f`) in a 4-vCPU cloud container, community films from the `corpus-community-films` archive.
   A scratch probe, not committed, added wgpu's noop backend (`STUNT_NOOP=1`), timers round `SceneRenderer::prepare` and each world walk, and `STUNT_HOLD`.
   Release builds, 1280x960, `--look modern --force-open-models --player builds/patch3/PLAYONE.EXE`, Standard, five interleaved rounds, first frame of each run not counted.
   Pages: the same two binaries on lavapipe at 640x480, comparing the SHA-256 of each tick's PNG on the seven moving spans.
@@ -56,7 +56,7 @@
 | `SZ3` held at 400 | 2.530 → 0 | 5.311 → 0.146 |
 
   On `SZ3` 5500 and 400 the branch walked once in 24 frames; every tick's page differs from the others and matches `main`'s.
-  Pages matched on all 204 ticks of the seven moving spans.
+  Pages matched on all 205 ticks of the seven moving spans.
 - **Verdict**: adopted.
   No dense span's walk is above half of `main`'s, so the `LodBranch` sibling cache is not taken.
   The two spans that reused the walk say nothing about the flat walk's own speed there.
