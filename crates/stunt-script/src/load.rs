@@ -1,6 +1,7 @@
 //! Reading a script's text.
 
 use crate::model::Script;
+use crate::problem::one_line;
 
 /// The format version this crate reads.
 pub const FORMAT_VERSION: u32 = 1;
@@ -34,7 +35,7 @@ fn toml_error(text: &str, e: &toml::de::Error) -> LoadError {
     });
     LoadError::Toml {
         line,
-        message: e.message().trim().replace('\n', "; "),
+        message: one_line(&e.message().trim().replace('\n', "; ")),
     }
 }
 
@@ -47,7 +48,7 @@ pub fn load(text: &str) -> Result<Script, LoadError> {
     match table.get("format_version") {
         None => return Err(LoadError::NoVersion),
         Some(v) if v.as_integer() == Some(i64::from(FORMAT_VERSION)) => {}
-        Some(v) => return Err(LoadError::Version(v.to_string())),
+        Some(v) => return Err(LoadError::Version(one_line(&v.to_string()))),
     }
     toml::from_str(text).map_err(|e| toml_error(text, &e))
 }

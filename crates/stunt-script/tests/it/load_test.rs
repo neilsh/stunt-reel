@@ -71,22 +71,54 @@ fn a_wrong_time_says_what_it_takes() {
 
 #[test]
 fn a_row_with_the_wrong_number_of_entries_is_refused() {
-    for (from, to) in [
-        (r#"[3, "wide"]"#, r#"[3, "wide", 1]"#),
-        (r#"[["hit", "bang"]]"#, r#"[["hit", "bang", "bang"]]"#),
-        ("[5, 0, -25, 6]", "[5, 0, -25]"),
-        ("[5, 0, -25, 6]", "[5, 0, -25, 6, 7]"),
-        ("at = [7, 9, 1.5]", "at = [7, 9, 1.5, 2]"),
-        ("zoom = 1.2", "zoom = [[0, 1, 2]]"),
-        ("field = [3180, -2560]", "field = [3180, -2560, 4]"),
+    let caption = "captions = [[1, \"a\", \"b\", \"c\"]]\nsounds = [";
+    for (from, to, says) in [
         (
-            "sounds = [",
-            "captions = [[1, \"a\", \"b\", \"c\"]]\nsounds = [",
+            r#"[3, "wide"]"#,
+            r#"[3, "wide", 1]"#,
+            "a row is [time, name]",
         ),
+        (
+            r#"[["hit", "bang"]]"#,
+            r#"[["hit", "bang", "bang"]]"#,
+            "a row is [time, name]",
+        ),
+        ("[5, 0, -25, 6]", "[5, 0, -25]", "a path row is"),
+        ("[5, 0, -25, 6]", "[5, 0, -25, 6, 7]", "a path row is"),
+        (
+            "at = [7, 9, 1.5]",
+            "at = [7, 9, 1.5, 2]",
+            "expected 3 numbers",
+        ),
+        ("zoom = 1.2", "zoom = [[0, 1, 2]]", "a row is [time, value]"),
+        (
+            "field = [3180, -2560]",
+            "field = [3180, -2560, 4]",
+            "expected 2 numbers",
+        ),
+        ("sounds = [", caption, "a caption row is"),
     ] {
-        let text = edited(&[(from, to)]);
-        assert!(load(&text).is_err(), "{to} loads");
+        let message = refused(&edited(&[(from, to)]));
+        assert!(message.contains(says), "{to}: {message}");
     }
+}
+
+#[test]
+fn a_missing_field_is_named() {
+    for (line, field) in [
+        ("title = \"Barn run\"\n", "title"),
+        ("length = 8\n", "length"),
+        ("cuts = [[0, \"chase\"], [3, \"wide\"]]\n", "cuts"),
+    ] {
+        let message = refused(&edited(&[(line, "")]));
+        assert!(message.contains(field), "{message}");
+    }
+}
+
+#[test]
+fn a_refused_version_stays_on_one_line() {
+    let text = edited(&[("format_version = 1\n", "format_version = \"a\\nb\"\n")]);
+    assert_eq!(refused(&text).lines().count(), 1);
 }
 
 #[test]

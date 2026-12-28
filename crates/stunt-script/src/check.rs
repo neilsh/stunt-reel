@@ -28,11 +28,14 @@ pub fn check(script: &Script, names: &Names) -> Vec<Problem> {
     for (name, scene) in &script.scenes {
         SceneCheck::new(script, name, scene).run(&mut report);
     }
-    report.0
+    report.problems
 }
 
 #[derive(Default)]
-struct Report(Vec<Problem>);
+struct Report {
+    problems: Vec<Problem>,
+    seen: BTreeSet<(bool, String, String)>,
+}
 
 impl Report {
     fn push(&mut self, severity: Severity, place: impl Into<String>, text: impl Into<String>) {
@@ -41,8 +44,13 @@ impl Report {
             place: place.into(),
             text: text.into(),
         };
-        if !self.0.contains(&problem) {
-            self.0.push(problem);
+        let key = (
+            severity == Severity::Error,
+            problem.place.clone(),
+            problem.text.clone(),
+        );
+        if self.seen.insert(key) {
+            self.problems.push(problem);
         }
     }
 
@@ -246,12 +254,22 @@ struct SceneCheck<'a> {
 
 impl<'a> SceneCheck<'a> {
     fn new(script: &'a Script, name: &'a str, scene: &'a Scene) -> Self {
-        Self {
+        let mut check = Self {
             script,
             name,
             scene,
             end: seconds(scene.length),
+        };
+        // With no usable length, no time is past the end.
+        if !check.timed() {
+            check.end = seconds(f64::INFINITY);
         }
+        check
+    }
+
+    /// Whether the scene's length is one a film can have.
+    fn timed(&self) -> bool {
+        self.scene.length.is_finite() && tick(self.scene.length) >= 1.0
     }
 
     fn place(&self, item: &str) -> String {
@@ -261,21 +279,17 @@ impl<'a> SceneCheck<'a> {
     fn run(&self, report: &mut Report) {
         let length = self.scene.length;
         let place = self.place("length");
-        if !report.finite(&place, length) {
-            return;
-        }
-        if tick(length) < 1.0 {
+        if report.finite(&place, length) && !self.timed() {
             report.error(
                 place,
                 format!("{} s is shorter than one tick (0.02 s)", number(length)),
             );
-            return;
         }
         self.origin(self.scene.origin.as_deref(), &self.place("origin"), report);
         for (mark, &at) in &self.scene.marks {
             let place = self.place(&format!("marks, {mark}"));
             if report.finite(&place, at) {
-                self.within(&seconds(at), &place, report);
+                self.written(&seconds(at), &place, report);
             }
         }
         let shots = self.cuts(report);
@@ -299,7 +313,7 @@ impl<'a> SceneCheck<'a> {
                     report.error(place, format!("no mark called \"{mark}\""));
                     return None;
                 };
-                (v.is_finite() && v >= 0.0 && tick(v) <= tick(self.scene.length)).then(|| Moment {
+                (v.is_finite() && v >= 0.0 && v <= self.end.seconds).then(|| Moment {
                     seconds: v,
                     spelled: format!("{mark} ({} s)", number(v)),
                 })
@@ -307,9 +321,28 @@ impl<'a> SceneCheck<'a> {
         }
     }
 
-    /// Whether `at` is from the scene's start to its end, both included.
-    fn within(&self, at: &Moment, place: &str, report: &mut Report) -> bool {
+    /// Whether `at`, as written, is from the scene's start to its end: the rule for marks and
+    /// the rows of curves, which use the times as written.
+    fn written(&self, at: &Moment, place: &str, report: &mut Report) -> bool {
         if at.seconds < 0.0 {
+            report.error(place, format!("{} is before the scene's start", at.spelled));
+        } else if at.seconds > self.end.seconds {
+            report.error(
+                place,
+                format!(
+                    "{} is after the scene's end at {}",
+                    at.spelled, self.end.spelled
+                ),
+            );
+        } else {
+            return true;
+        }
+        false
+    }
+
+    /// Whether `at`'s tick is from the scene's start to its end, both included.
+    fn within(&self, at: &Moment, place: &str, report: &mut Report) -> bool {
+        if at.tick() < 0.0 {
             report.error(place, format!("{} is before the scene's start", at.spelled));
         } else if at.tick() > self.end.tick() {
             report.error(
@@ -328,7 +361,7 @@ impl<'a> SceneCheck<'a> {
     /// An event's time, which lies before the scene's end.
     fn event(&self, time: &Time, place: &str, report: &mut Report) -> Option<Moment> {
         let at = self.moment(time, place, report)?;
-        if at.seconds >= 0.0 && at.tick() >= self.end.tick() {
+        if at.tick() >= 0.0 && at.tick() >= self.end.tick() {
             report.error(
                 place,
                 format!(
@@ -341,10 +374,16 @@ impl<'a> SceneCheck<'a> {
         self.within(&at, place, report).then_some(at)
     }
 
-    /// The time of a row or a `leave`, which may be the scene's end.
-    fn row(&self, time: &Time, place: &str, report: &mut Report) -> Option<Moment> {
+    /// A `leave` or a gun's `stop`, which may be the scene's end.
+    fn last(&self, time: &Time, place: &str, report: &mut Report) -> Option<Moment> {
         let at = self.moment(time, place, report)?;
         self.within(&at, place, report).then_some(at)
+    }
+
+    /// The time of a path's or a value's row.
+    fn row(&self, time: &Time, place: &str, report: &mut Report) -> Option<Moment> {
+        let at = self.moment(time, place, report)?;
+        self.written(&at, place, report).then_some(at)
     }
 
     /// Reports a row that is not later than `before`, comparing with `later`.
@@ -383,7 +422,13 @@ impl<'a> SceneCheck<'a> {
     }
 
     fn position(&self, at: [f64; 3], own: Option<&str>, place: &str, report: &mut Report) {
-        let [east, north] = self.offset(own).unwrap_or_default();
+        let Some([east, north]) = self.offset(own) else {
+            // The origin's own error stands; where the point falls cannot be told.
+            for v in at {
+                report.finite(place, v);
+            }
+            return;
+        };
         for (v, from) in at.into_iter().zip([east, north, 0.0]) {
             report.coordinate(place, v + from);
         }
@@ -452,7 +497,7 @@ impl<'a> SceneCheck<'a> {
             };
             let leave = match &actor.leave {
                 None => Some(self.end.clone()),
-                Some(t) => self.row(t, &format!("{place}, leave"), report),
+                Some(t) => self.last(t, &format!("{place}, leave"), report),
             };
             let (Some(enter), Some(leave)) = (enter, leave) else {
                 continue;
@@ -570,10 +615,12 @@ impl<'a> SceneCheck<'a> {
                     };
                     let later = before.as_ref().is_none_or(|b| b.seconds < at.seconds);
                     Self::order(before.as_ref(), &at, later, place, report);
-                    if finite && later {
-                        stand.push((at.seconds, *v));
+                    if later {
+                        if finite {
+                            stand.push((at.seconds, *v));
+                        }
+                        before = Some(at);
                     }
-                    before = Some(at);
                 }
                 stand
             }
@@ -622,7 +669,7 @@ impl<'a> SceneCheck<'a> {
                     report.error(&place, "inside takes no offsets, angles or watch");
                 }
             }
-            for shot in shots.iter().filter(|s| s.camera == name) {
+            for shot in shots.iter().filter(|s| s.camera == name && self.timed()) {
                 Self::shot(camera, shot, inside, spans, &place, report);
             }
         }
@@ -681,32 +728,40 @@ impl<'a> SceneCheck<'a> {
             let actor = self.scene.actors.get(name)?;
             actor.on.as_deref().or(actor.follow.as_deref())
         };
-        for name in self.scene.actors.keys() {
-            let mut loop_of: Vec<&str> = vec![name];
-            let mut at = name.as_str();
-            while let Some(next) = parent(at) {
-                if next == name {
-                    if loop_of.iter().all(|&other| name.as_str() <= other) {
-                        let through = loop_of.get(1..).unwrap_or_default().join(", ");
-                        let through = if through.is_empty() {
+        let mut done: BTreeSet<&str> = BTreeSet::new();
+        for start in self.scene.actors.keys() {
+            // The walk up from `start`, and where each name sits in it.
+            let mut walk: Vec<&str> = Vec::new();
+            let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+            let mut at = Some(start.as_str());
+            while let Some(name) = at.filter(|name| !done.contains(name)) {
+                if let Some(&first) = seen.get(name) {
+                    let mut ring = walk.split_off(first);
+                    let least = ring
+                        .iter()
+                        .enumerate()
+                        .min_by_key(|(_, n)| **n)
+                        .map_or(0, |(i, _)| i);
+                    ring.rotate_left(least);
+                    if let Some((head, rest)) = ring.split_first() {
+                        let through = if rest.is_empty() {
                             String::new()
                         } else {
-                            format!(" through {through}")
+                            format!(" through {}", rest.join(", "))
                         };
                         report.error(
-                            self.place(&format!("actor {name}")),
+                            self.place(&format!("actor {head}")),
                             format!("hangs on itself{through}"),
                         );
                     }
+                    walk.extend(ring);
                     break;
                 }
-                // A loop that does not come back here is reported at one of its own actors.
-                if loop_of.contains(&next) {
-                    break;
-                }
-                loop_of.push(next);
-                at = next;
+                seen.insert(name, walk.len());
+                walk.push(name);
+                at = parent(name);
             }
+            done.extend(walk);
         }
     }
 
@@ -722,7 +777,7 @@ impl<'a> SceneCheck<'a> {
                 );
             }
             let start = self.event(&gun.start, &place, report);
-            let stop = self.row(&gun.stop, &place, report);
+            let stop = self.last(&gun.stop, &place, report);
             let (Some(start), Some(stop)) = (start, stop) else {
                 continue;
             };
@@ -777,7 +832,8 @@ impl<'a> SceneCheck<'a> {
     fn sounds(&self, report: &mut Report) {
         let place = self.place("sounds");
         let mut before: Option<Moment> = None;
-        let mut taken: Vec<(f64, i64)> = Vec::new();
+        // Ticks as bits, with -0 made 0.
+        let mut taken: BTreeSet<(u64, i64)> = BTreeSet::new();
         for (time, name) in &self.scene.sounds {
             let sound = self.script.sounds.get(name);
             if sound.is_none() {
@@ -797,13 +853,12 @@ impl<'a> SceneCheck<'a> {
             }
             if let Some(sound) = sound {
                 let channel = sound.channel.unwrap_or(0);
-                if taken.contains(&(at.tick(), channel)) {
+                if !taken.insert(((at.tick() + 0.0).to_bits(), channel)) {
                     report.error(
                         &place,
                         format!("two sounds on channel {channel} at {}", at.spelled),
                     );
                 }
-                taken.push((at.tick(), channel));
             }
             before = Some(at);
         }
@@ -864,7 +919,8 @@ impl<'a> SceneCheck<'a> {
             for (&(t0, a), &(t1, b)) in rows.iter().zip(rows.iter().skip(1)) {
                 if b < a {
                     report.error(&place, format!("falls from {} to {}", number(a), number(b)));
-                } else if b - a > 36_000.0 * (t1 - t0) {
+                // The margin keeps rows at exactly the limit, whose times do not subtract exactly.
+                } else if b - a > 36_000.0 * (t1 - t0) + 1e-6 {
                     report.error(&place, "rises faster than 36000 degrees a second");
                 }
             }

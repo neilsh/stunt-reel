@@ -28,6 +28,24 @@ impl fmt::Display for Problem {
             Severity::Error => "error",
             Severity::Warning => "warning",
         };
-        write!(f, "{severity}: {}: {}", self.place, self.text)
+        write!(
+            f,
+            "{severity}: {}: {}",
+            one_line(&self.place),
+            one_line(&self.text)
+        )
     }
+}
+
+/// `text` with control characters escaped: a name from the script cannot start a line.
+pub(crate) fn one_line(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_control() {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }

@@ -73,7 +73,7 @@ Unknown fields are errors everywhere.
 - Degrees: heading 0 is north and 90 east; a positive pitch is nose up; a positive bank is right wing down.
 - Seconds from the start of the scene.
   Event times are rounded to the film's 50 Hz tick first and checked after, so cuts at 1.000 s and 1.003 s are at one time.
-  Curves use the times as written.
+  Curves use the times as written, so marks and the rows of paths and values are held to 0 to `length` as written.
   A time may be a mark's name instead of a number.
 
 ## A scene
@@ -146,9 +146,10 @@ The same curve serves paths, angles, zoom and the scene values.
 
 | Command | What it does |
 | --- | --- |
-| `stuntreel script check film.toml` | Reports every problem found, and writes nothing |
+| `stuntreel script check film.toml` | Reports every problem found, and writes nothing; see below for what only a build can tell |
 | `stuntreel script list models`, `list sounds` | Prints ids, names and, for models, width, height and length |
 
+Computed positions, such as a rider's, and the two counts of things at once under [Limits](#limits) are not checked until `build` exists ([#3813](https://github.com/neilsh/stunt-reel/issues/3813)).
 Errors and warnings go to stderr, one per line, as `error: scene attack, camera wide, watch: no actor called "cammel"`.
 Any error gives exit status 1; warnings alone give 0.
 A TOML or field error is reported alone, with its line.

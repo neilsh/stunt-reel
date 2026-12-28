@@ -518,3 +518,115 @@ fn without_names_every_id_is_unknown() {
     let found = check(&script, &Names::default());
     assert_eq!(found.len(), 4, "{found:#?}");
 }
+
+#[test]
+fn what_the_rules_allow() {
+    let soft = ("[sounds]\n", "[sounds]\nsoft = { sample = \"0xC319\" }\n");
+    let both = (SOUNDS, r#"sounds = [["hit", "bang"], ["hit", "soft"]]"#);
+    assert_eq!(lines(&edited(&[soft, both])), [TRUCK]);
+    let twice = ("order = [\"attack\"]", "order = [\"attack\", \"attack\"]");
+    accepts(&[
+        twice,
+        ("stop = \"hit\"", "stop = 8"),
+        ("zoom = 1.2", "zoom = 0.05"),
+        ("zoom = 1.2", "zoom = 7.99"),
+        (CUTS, r#"[[-0.003, "chase"], [3, "wide"]]"#),
+        (
+            "guns = [{ from = \"camel\", start = 3.5, stop = \"hit\", per_second = 8 }]",
+            "guns = [{ from = \"camel\", start = 6, stop = 7, per_second = 8 }, \
+             { from = \"camel\", start = 1, stop = 2, per_second = 8 }]",
+        ),
+        (
+            "explosions = [{ t = \"hit\", size = 3, at = [0, 0, 1] }]",
+            "explosions = [{ t = 6, size = 3, at = [0, 0, 1] }, \
+             { t = 1, size = 3, at = [0, 0, 1] }]",
+        ),
+    ]);
+    for rows in [
+        "sun = -360",
+        "sun = 360",
+        "spin = [[0.1, 0], [0.3, 7200]]",
+        "spin = [[0, 0], [1.1, 39600], [1.3, 46800]]",
+    ] {
+        let (from, to) = in_scene(rows);
+        accepts(&[(from, &to)]);
+    }
+}
+
+#[test]
+fn the_rest_of_the_messages() {
+    draws(&[
+        (
+            "start = 3.5, stop = \"hit\"",
+            "start = 8, stop = 8",
+            "error: scene attack, guns: 8 s is not before the scene's end at 8 s",
+        ),
+        (
+            "t = \"hit\"",
+            "t = 8",
+            "error: scene attack, explosions: 8 s is not before the scene's end at 8 s",
+        ),
+        (
+            "at = [7, 9, 1.5]",
+            "at = [7, 9, 1.5]\norigin = \"feild\"",
+            "error: scene attack, camera wide, origin: no place called \"feild\"",
+        ),
+        (
+            "at = [0, 0, 0.5]",
+            "at = [0, 0, 0.5]\norigin = \"feild\"",
+            "error: scene attack, actor truck, origin: no place called \"feild\"",
+        ),
+        (
+            "at = [0, 0, 1] }",
+            "at = [0, 0, 1], origin = \"feild\" }",
+            "error: scene attack, explosions: no place called \"feild\"",
+        ),
+        (
+            "at = [0, 0, 1] }",
+            "on = \"kite\" }",
+            "error: scene attack, explosions: no actor called \"kite\"",
+        ),
+        (
+            "at = [0, 0, 0.5]",
+            "on = \"kite\"",
+            "error: scene attack, actor truck, on: no actor called \"kite\"",
+        ),
+        (
+            "[5, 0, -25, 6]",
+            "[8.005, 0, -25, 6]",
+            "error: scene attack, actor camel, path: 8.005 s is after the scene's end at 8 s",
+        ),
+        (
+            "watch = \"truck\"",
+            "watch = \"a\\nb\"",
+            "error: scene attack, camera wide, watch: no actor called \"a\\nb\"",
+        ),
+    ]);
+}
+
+#[test]
+fn one_mistake_draws_one_error() {
+    let far = edited(&[(
+        "at = [0, 0, 0.5]",
+        "at = [-33000, 0, 0.5]\norigin = \"feild\"",
+    )]);
+    assert_eq!(lines(&far).len(), 2, "{:#?}", lines(&far));
+    let (from, to) = in_scene("spin = [[5, 10], [3, 20], [4, 30]]");
+    let found = lines(&edited(&[(from, &to)]));
+    assert!(found.iter().all(|l| !l.contains("faster")), "{found:#?}");
+}
+
+#[test]
+fn a_bad_length_does_not_hide_other_mistakes() {
+    let text = edited(&[
+        ("length = 8\n", "length = 0\n"),
+        ("watch = \"truck\"", "watch = \"cammel\""),
+    ]);
+    assert_eq!(
+        lines(&text),
+        [
+            "error: scene attack, length: 0 s is shorter than one tick (0.02 s)",
+            "error: scene attack, camera wide, watch: no actor called \"cammel\""
+        ]
+    );
+}
