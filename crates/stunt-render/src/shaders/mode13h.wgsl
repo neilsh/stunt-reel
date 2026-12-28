@@ -1896,7 +1896,7 @@ struct ModernUniform {
     // xyz: the unit direction toward the sun in [I1] axes; w: the sun's strength, the share of
     // full brightness a facet facing it gains.
     sun: vec4<f32>,
-    // x, y: the fog's start and end distance from the eye in metres; z: 1 when the atmosphere is
+    // x, y: the fog's start and end distance from a low eye in metres (`modern_fog_amount`); z: 1 when the atmosphere is
     // off, with no fog and no haze, and 0 when it fades with distance.
     fog: vec4<f32>,
     // x: the sky fill's brightness on a facet facing up; y: facing down; z: how far the fill's
@@ -3045,18 +3045,31 @@ fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
     return ray * t;
 }
 
+// The eye height above y = 0 up to which fog and haze are measured in true metres, and past
+// which their distances grow with it, so a view from high up still shows the ground.
+const FOG_EYE_HEIGHT: f32 = 2000.0;
+// Where the fog must be complete for a high eye, short of `WORLD_EXTENT`, the ocean quad's
+// half-width about the world's origin (stunt-core `world/mesh.rs`).
+const FOG_END_MAX: f32 = 30000.0;
+const OCEAN_HALF_WIDTH: f32 = 32000.0;
+
+// How many times farther an eye at `modern.eye.y` sees through the air than one near the ground.
+fn modern_fog_stretch() -> f32 {
+    return max(modern.eye.y / FOG_EYE_HEIGHT, 1.0);
+}
+
 // How much of the horizon sky the fog mixes into a fragment whose pixel shows the eye-relative
-// point `surface`: none before `modern.fog.x` metres, all past `modern.fog.y`, and none at all
-// when the atmosphere is off (`modern.fog.z`).
+// point `surface`: none before the fog's start, all past its end, and none at all when the
+// atmosphere is off (`modern.fog.z`). Start and end are `modern.fog.xy` metres for a low eye and
+// grow with its height; the end stays short of the ocean's edge, though never below `fog.y`.
 fn modern_fog_amount(surface: vec3<f32>) -> f32 {
     if (modern.fog.z != 0.0) {
         return 0.0;
     }
-    return clamp(
-        (length(surface) - modern.fog.x) / (modern.fog.y - modern.fog.x),
-        0.0,
-        1.0,
-    );
+    let edge = OCEAN_HALF_WIDTH - max(abs(modern.eye.x), abs(modern.eye.z));
+    let end = min(modern.fog.y * modern_fog_stretch(), max(modern.fog.y, min(FOG_END_MAX, edge)));
+    let start = end * modern.fog.x / modern.fog.y;
+    return clamp((length(surface) - start) / (end - start), 0.0, 1.0);
 }
 
 // Aerial haze (#1759): peak, onset and scale in metres, and the height over which it thins.
@@ -3067,7 +3080,7 @@ const HAZE_THIN_HEIGHT: f32 = 1200.0;
 
 // `colour` at the eye-relative point `surface` after the air: a blue-grey haze (warmer toward
 // the sun, thinner with height above y = 0) that grows with distance, then the fog, which still
-// takes everything to `FOG_INDEX` at `modern.fog.y`, so the sky seam stays closed. Off
+// takes everything to `FOG_INDEX` at its end (`modern_fog_amount`), so the sky seam stays closed. Off
 // (`modern.fog.z`), the colour is left as it is.
 fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
     if (modern.fog.z != 0.0) {
@@ -3076,7 +3089,7 @@ fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
     let amount = modern_fog_amount(surface);
     let d = length(surface);
     let thin = exp(-max(surface.y + modern.eye.y, 0.0) / HAZE_THIN_HEIGHT);
-    let h = HAZE_MAX * (1.0 - exp(-max(d - HAZE_START, 0.0) / HAZE_SCALE)) * mix(0.6, 1.0, thin);
+    let h = HAZE_MAX * (1.0 - exp(-max(d / modern_fog_stretch() - HAZE_START, 0.0) / HAZE_SCALE)) * mix(0.6, 1.0, thin);
     let dir = surface / max(d, 1e-3);
     let fog = modern_tod_sky(modern_palette(FOG_INDEX), dir);
     let blue = modern_tod_sky(mix(modern_palette(FOG_INDEX), modern_palette(228), 0.5), dir);

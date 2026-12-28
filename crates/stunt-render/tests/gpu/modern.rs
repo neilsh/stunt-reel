@@ -386,10 +386,15 @@ impl Scaled for SodModelIr {
 /// An ocean quad of half-width `half_width` under a level camera 22 m up (as on `LOCATION` tick
 /// 6500), no actors.
 pub(crate) fn ocean_scene(half_width: f32) -> FilmScene {
+    ocean_scene_from(half_width, [0.0, 22.0, 0.0], [0.0, 22.0, -1000.0])
+}
+
+/// [`ocean_scene`] seen from `eye` toward `target`.
+pub(crate) fn ocean_scene_from(half_width: f32, eye: [f32; 3], target: [f32; 3]) -> FilmScene {
     let h = half_width;
     let ir = flat_world([[-h, -h], [h, -h], [h, h], [-h, h]], OCEAN, SCENERY_OCEAN);
     FilmScene::new(
-        film_looking_at([0.0, 22.0, 0.0], [0.0, 22.0, -1000.0], Vec::new(), 0x002D),
+        film_looking_at(eye, target, Vec::new(), 0x002D),
         HashMap::new(),
         Some(world_of(ir)),
     )
