@@ -2008,7 +2008,9 @@ const FOG_INDEX: i32 = 238;
 
 // `VertexOutput` with the eye-relative position and the facet normal the modern fragment needs.
 struct ModernVertexOutput {
-    @builtin(position) clip_position: vec4<f32>,
+    // Invariant: the painted actors' repaint tests `GreaterEqual` against the depth their lay
+    // pass wrote through another pipeline.
+    @invariant @builtin(position) clip_position: vec4<f32>,
     @location(0) @interpolate(flat) palette_index: u32,
     @location(1) @interpolate(flat) light_level: u32,
     @location(2) @interpolate(flat) layer: u32,
