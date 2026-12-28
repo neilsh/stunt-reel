@@ -1,6 +1,6 @@
-//! Pins the modern look's relight of a pre-shaded polygon's palette ramp (#3151): it is painted
-//! by the frame's sun about its authored normal, or its facet, not by its baked shade; Mode 13h
-//! and Diagnostic pages are unchanged.
+//! Pins the modern look's relight of a pre-shaded polygon's palette ramp (#3151, #3805): it takes
+//! one unlit paint from its ramp and is lit by the frame's sun about its authored normal, or its
+//! facet, not by its baked shade; Mode 13h and Diagnostic pages are unchanged.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -74,6 +74,11 @@ impl Square {
 /// `square` drawn as an actor seen from 10 m on `+z` in `look` under `sun`, or `None` without a
 /// GPU adapter.
 fn shoot(square: &Square, look: Look, sun: SunPreset) -> Option<RenderedPage> {
+    shoot_ir(square.ir(), look, sun, false)
+}
+
+/// [`shoot`] for a shape, with the sun's cast shadows when `sun_shadows`.
+fn shoot_ir(ir: SodModelIr, look: Look, sun: SunPreset, sun_shadows: bool) -> Option<RenderedPage> {
     let actor = ActorTransform {
         actor_id: 0,
         model_name: "RAMP".to_string(),
@@ -86,7 +91,7 @@ fn shoot(square: &Square, look: Look, sun: SunPreset) -> Option<RenderedPage> {
         joint_angles_bam: Vec::new(),
     };
     let film = film_looking_at([0.0, 0.0, 10.0], [0.0; 3], vec![actor], SUN);
-    let scene = FilmScene::new(film, HashMap::from([(1, square.ir())]), None);
+    let scene = FilmScene::new(film, HashMap::from([(1, ir)]), None);
     let mut test = common::gpu_or_skip_offscreen(
         &scene,
         Offscreen::new(320, 200),
@@ -94,6 +99,7 @@ fn shoot(square: &Square, look: Look, sun: SunPreset) -> Option<RenderedPage> {
             look,
             effects: ModernEffects {
                 sun,
+                sun_shadows,
                 ..ModernEffects::default()
             },
             ..RenderOptions::default()
@@ -126,29 +132,106 @@ fn a_ramp_is_lit_from_the_frames_sun() {
     });
 }
 
-/// The baked shade, a fraction past the ramp's end included, shows nowhere, outlines included,
-/// and a corner facing the sun takes the ramp's last colour and none past it.
+/// The baked shade shows nowhere, outlines included.
 #[test]
-fn a_ramp_ignores_the_baked_shade_and_stops_at_its_end() {
+fn a_ramp_ignores_the_baked_shade() {
     common::gpu_test(|| {
-        let sun = ShadeLight::world(SUN).sun_direction();
-        let lit = Square {
-            normal: Some(sun),
-            ..Square::RED
+        let page = |baked| {
+            let square = Square {
+                baked,
+                ..Square::RED
+            };
+            shoot_ir(
+                common::as_decoded(square.ir()),
+                Look::Modern,
+                SunPreset::Film,
+                false,
+            )
         };
-        let Some(ramp) = shoot(&lit, Look::Modern, SunPreset::Film) else {
+        let Some(low) = page(LO) else {
             return;
         };
-        for other in [
-            Square { baked: LO, ..lit },
-            Square { baked: HI, ..lit },
-            Square {
-                ramp: Some([HI, HI]),
-                ..lit
-            },
+        assert!(low.rgba() == page(HI).expect("a GPU drew a page").rgba());
+    });
+}
+
+/// A ramp running past its colour's shades, into pink, the sun's yellow or the next colour, draws
+/// as one ending at its colour's paint.
+#[test]
+fn a_ramp_keeps_to_its_own_colour() {
+    common::gpu_test(|| {
+        let page = |ramp| {
+            let square = Square {
+                ramp: Some(ramp),
+                ..Square::RED
+            };
+            shoot(&square, Look::Modern, SunPreset::Film)
+        };
+        for ([lo, hi], paint) in [
+            ([0, 15], 12),
+            ([7, 22], 12),
+            ([13, 28], 13),
+            ([16, 31], 29),
+            ([32, 47], 47),
+            ([35, 66], 63),
+            ([99, 130], 127),
+            ([139, 154], 143),
+            ([144, 159], 151),
+            ([161, 176], 167),
+            ([224, 239], 234),
+            ([240, 255], 255),
         ] {
-            let page = shoot(&other, Look::Modern, SunPreset::Film).expect("a GPU drew a page");
-            assert_eq!(page.rgba(), ramp.rgba());
+            let Some(past) = page([lo, hi]) else {
+                return;
+            };
+            let own = page([paint, paint]).expect("a GPU drew a page");
+            assert!(past.rgba() == own.rgba(), "ramp {lo}..={hi}, paint {paint}");
+        }
+    });
+}
+
+/// A ramp takes the light a plain polygon in its paint takes, once, cast-shadow maps on or off.
+#[test]
+fn a_ramp_is_lit_as_a_plain_polygon_in_its_paint() {
+    common::gpu_test(|| {
+        for face in [
+            [0.0, 0.0, 1.0],
+            [-0.8, 0.0, 0.6],
+            [0.8, 0.0, 0.6],
+            [0.0, 0.8, 0.6],
+        ] {
+            let ramp = Square {
+                ramp: Some([64, 95]),
+                baked: 70,
+                face,
+                ..Square::RED
+            };
+            let mut plain = Square {
+                ramp: None,
+                baked: 95,
+                ..ramp
+            }
+            .ir();
+            for v in &mut plain.vertices {
+                v.flags = 0;
+            }
+            for (sun, shadows) in [
+                (SunPreset::Film, false),
+                (SunPreset::Film, true),
+                (SunPreset::Dusk, false),
+                (SunPreset::Dusk, true),
+            ] {
+                let Some(a) = shoot_ir(ramp.ir(), Look::Modern, sun, shadows) else {
+                    return;
+                };
+                let b =
+                    shoot_ir(plain.clone(), Look::Modern, sun, shadows).expect("a GPU drew a page");
+                assert_eq!(
+                    centre(&a),
+                    centre(&b),
+                    "{sun:?}, shadows {shadows}, {face:?}"
+                );
+            }
         }
     });
 }
@@ -215,6 +298,30 @@ fn a_triangle_with_an_untagged_corner_keeps_its_baked_colour() {
             page.rgba()[n..n + 4].to_vec()
         };
         assert_eq!(at(&mixed), at(&plain));
+    });
+}
+
+/// At dawn and dusk under cast shadows, a relit polygon darkens by the normal it is lit by, not
+/// its facet.
+#[test]
+fn a_ramp_darkens_at_dusk_about_its_authored_normal() {
+    common::gpu_test(|| {
+        for (normal, face, darkens) in [
+            ([-1.0, 0.0, 0.0], [0.8, 0.0, 0.6], false),
+            ([1.0, 0.0, 0.0], [-0.8, 0.0, 0.6], true),
+        ] {
+            let square = Square {
+                normal: Some(normal),
+                face,
+                ..Square::RED
+            };
+            let Some(open) = shoot_ir(square.ir(), Look::Modern, SunPreset::Dusk, false) else {
+                return;
+            };
+            let cast = shoot_ir(square.ir(), Look::Modern, SunPreset::Dusk, true)
+                .expect("a GPU drew a page");
+            assert_eq!(centre(&open) != centre(&cast), darkens, "{normal:?}");
+        }
     });
 }
 

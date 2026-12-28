@@ -339,7 +339,7 @@ pub(crate) struct RawPolygon {
     /// ([`SodModelIr::register_corners`](crate::contracts::SodModelIr::register_corners));
     /// empty for none.
     pub tape_corners: Vec<u32>,
-    /// The palette ramp `[lo, hi]` a filled pre-shaded polygon's paint runs along, its baked
+    /// The palette ramp `[lo, hi]` a filled pre-shaded polygon's paint is taken from, its baked
     /// light being the place on it; `None` for any other. Only the modern look reads it.
     pub ramp: Option<[u8; 2]>,
     /// A Gouraud polygon's colour when clipped ([`GouraudPolygon::flat`]); `None` for a flat
