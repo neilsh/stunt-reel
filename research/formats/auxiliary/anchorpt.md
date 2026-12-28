@@ -65,14 +65,15 @@ FreeFlight's `simap.cpp` makes the same inversion of $X$ and $Y$ when it submits
 
 Built from the unpatched image's tree and table (`stuntreel --player`), CTRY and INTRO have the same 158 terrain areas and prop counts as with FreeFlight's `SIDATA`; of 16 evenly sampled frames each, 26 of 32 are identical and 6 differ by 3 to 274 of 76,800 pixels, along patch 131, which the image's anchors let the world draw (`[Bounded Observation]`, 2026-12-07, #1920).
 Patch 131 was one of the five patches `[BK-MAP-08]` drew together.
-`parse_anchor_table` now reads a sentinel height on anchors 51, 68 and 71 as 0, so the `SIDATA` render draws it too.
-Scored against the seven reference films (lavapipe, Mode 13h), LOCATION rises from `0.9552` to `0.9559` and the other six do not move (`[Bounded Observation]`, 2026-12-28, #3765).
-_Source: [2026-12-28: restoring the three river bank anchors](../../../work/2026-12/3765_location-river-bank/journal.md#2026-12-28-restoring-the-three-river-bank-anchors)._
-
 `PLAYONE.EXE` draws patch 131 (`0x060E`, colour `14`).
 In the pinned `LOCATION.FLM` capture, over the `29,186` pixels (rows above the bar, captured pages each against the render of its own tick) where the `SIDATA` render shows ocean (`208`) and the `--player` render shows index `14`, the capture holds `14` on `28,116` and `208` on `73` (`[Bounded Observation]`, 2026-12-26, #3656).
 Scored against the seven reference films with `--player` in place of `--sidata` (lavapipe), SSIM moves by `+0.0009` on LOCATION and by at most `0.0003` either way on the other six, inside the `0.002` noise floor.
 _Source: [2026-12-26: the pinned captures show patch 131](../../../work/2026-12/3656_city-channel-ground/journal.md#2026-12-26-the-pinned-captures-show-patch-131)._
+
+The comparisons with `--player` above were made before the parser restored patch 131's anchors.
+`parse_anchor_table` now reads a sentinel height on anchors 51, 68 and 71 as 0, so the `SIDATA` render draws it too.
+Scored against the seven reference films (lavapipe, Mode 13h), LOCATION rises from `0.9552` to `0.9559` and the other six do not move (`[Bounded Observation]`, 2026-12-28, #3765).
+_Source: [2026-12-28: restoring the three river bank anchors](../../../work/2026-12/3765_location-river-bank/journal.md#2026-12-28-restoring-the-three-river-bank-anchors)._
 
 The image's own table holds 29 anchors with `y = -32768`, so the sentinel is authored data.
 FreeFlight's copy adds five more, anchors 19, 22, 51, 68 and 71 (`[BK-MAP-08]`). 19 and 22 are corners of `MAP.BIN` patches the game never draws, and stay sentinels in our reader; 51, 68 and 71 are corners of patch 131, which the game draws ([`map.md`](map.md) section 3.2).
@@ -84,7 +85,7 @@ FreeFlight's copy adds five more, anchors 19, 22, 51, 68 and 71 (`[BK-MAP-08]`).
 | Item ID | Topic | Description | Evidentiary Tier |
 | :--- | :--- | :--- | :--- |
 | `[BK-MAP-01]` | `f[11]` | The eleven words are cache, not authored data (section 2.1). How `PLAYONE` fills them per frame is in [`sod-vm-tap.md`](../../playone-exe/sod-vm-tap.md#anchor-record-layout); nothing reads them from the file. | `[Supported Inference]` |
-| `[BK-MAP-08]` | Sentinel anchors in FreeFlight's copy | Anchors 19, 22, 51, 68 and 71 have `y = 0` in all four game images and in `SITools/ANCHORPT.DAT`, but `y = -32768` in FreeFlight's copy, so only that save carries them. Drawing all five patches 52, 62, 64, 65 and 131 together at `y = 0` (including the four unlinked patches the game never draws) left `CTRY.FLM` flat (0.7733 to 0.7732) and lowered `INTRO.FLM` from 0.6856 to 0.6822, past the 0.003 bound (2026-10-23 at `911211a`, [parity log](../../../work/2026-10/parity-log/log.md)). Patch 131 itself draws in `PLAYONE.EXE` (section 3.2). No instruction in `PLAYONE`'s code segment stores the immediate `0x8000` into an anchor record. With patch 131 restored alone, `INTRO` does not change (section 3.2), so the loss likely came from the four undrawn patches. | `[Bounded Observation]` |
+| `[BK-MAP-08]` | Sentinel anchors in FreeFlight's copy | Anchors 19, 22, 51, 68 and 71 have `y = 0` in all four game images and in `SITools/ANCHORPT.DAT`, but `y = -32768` in FreeFlight's copy, so only that save carries them. Drawing all five patches 52, 62, 64, 65 and 131 together at `y = 0` (including the four unlinked patches the game never draws) left `CTRY.FLM` flat (0.7733 to 0.7732) and lowered `INTRO.FLM` from 0.6856 to 0.6822, past the 0.003 bound (2026-10-23 at `911211a`, [parity log](../../../work/2026-10/parity-log/log.md)). Patch 131 itself draws in `PLAYONE.EXE` (section 3.2). No instruction in `PLAYONE`'s code segment stores the immediate `0x8000` into an anchor record. Restoring patch 131 alone now leaves every `INTRO` tick unchanged; the 2026-10-23 loss was not split by patch. | `[Bounded Observation]` |
 
 ### 4.1 Ruled out
 
