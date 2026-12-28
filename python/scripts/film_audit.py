@@ -1,4 +1,4 @@
-"""Audit a reference film's modern look with Ember and crop each finding for checking.
+"""Audit a film's modern look with Ember and crop each finding for checking.
 
 Usage::
 
@@ -31,7 +31,7 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, ImageDraw
 
-from stunt_reel import batch_films, dataroot, parity_pipeline, parity_probe
+from stunt_reel import all_archive, batch_films, dataroot, parity_pipeline, parity_probe
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.frame_pictures import (
     VIEWPORT_ROWS,
@@ -431,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
         for sub in ("stills", "crops", "classic-diff"):
             (out / sub).mkdir(parents=True)
         pictures = render(args.film, film, out, ticks, args.count, args.software_only)
-    except ValueError as err:
+    except (ValueError, all_archive.ArchiveError) as err:
         print(f"film_audit: {err}", file=sys.stderr)
         return 2
     stills = {}

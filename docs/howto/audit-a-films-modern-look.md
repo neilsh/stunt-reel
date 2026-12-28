@@ -1,6 +1,6 @@
 # Audit a film's modern look
 
-`mise run film-audit` has Ember look for broken things in a reference film's modern look, then crops each finding for a second look ([`film_audit.py`](../../python/scripts/film_audit.py)).
+`mise run film-audit` has Ember look for broken things in a film's modern look, then crops each finding for a second look ([`film_audit.py`](../../python/scripts/film_audit.py)).
 It needs a data root with the corpus and captures, and `opencode` with its key ([`tools/opencode/`](../../tools/opencode/headless)).
 It sends frames, including crops of the original game's picture, to the opencode service.
 
