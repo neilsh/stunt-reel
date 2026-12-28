@@ -22,6 +22,14 @@ Without `--ticks`, `--count` ticks (default 22) are spread evenly over the captu
 
 File a fault as the [issue tracker rules](../agents/issue-tracker.md) say.
 
+## A community film
+
+`--film` also takes a community film's slug, such as `boz-city`, when the data root holds its capture ([fetch a cloud archive](fetch-a-cloud-archive.md): `corpus-community-films-all` and `captures-<slug>`).
+
+```bash
+mise run film-audit -- --film boz-city --software-only
+```
+
 ## What it misses
 
 Ember does not see the original while it looks, so a fault that shows only beside the original can be missed.
