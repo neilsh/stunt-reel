@@ -122,9 +122,10 @@ fn a_refused_version_stays_on_one_line() {
 }
 
 #[test]
-fn an_unknown_field_with_a_newline_stays_on_one_line() {
-    let text = edited(&[("zoom = 1.2\n", "\"a\\nb\" = 1\n")]);
-    assert_eq!(refused(&text).lines().count(), 1);
+fn an_unknown_field_prints_no_control_character() {
+    let text = edited(&[("zoom = 1.2\n", "\"a\\u001Bb\" = 1\n")]);
+    let message = refused(&text);
+    assert!(!message.chars().any(char::is_control), "{message:?}");
 }
 
 #[test]
