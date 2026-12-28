@@ -317,12 +317,16 @@ impl Frustum {
                 (bounds.min.z, bounds.max.z)
             };
             let normal = plane.truncate();
-            // Negate `>= 0.0` so NaN matches `frustum_keeps` (returns Outside).
-            if !(normal.dot(Vec3::new(px, py, pz)) + plane.w >= 0.0) {
+            // Treat NaN as outside to match `frustum_keeps`.
+            let p_dist = normal.dot(Vec3::new(px, py, pz)) + plane.w;
+            if p_dist.is_nan() || p_dist < 0.0 {
                 return FrustumHit::Outside;
             }
-            if inside && !(normal.dot(Vec3::new(nx, ny, nz)) + plane.w >= 0.0) {
-                inside = false;
+            if inside {
+                let n_dist = normal.dot(Vec3::new(nx, ny, nz)) + plane.w;
+                if n_dist.is_nan() || n_dist < 0.0 {
+                    inside = false;
+                }
             }
         }
         if inside {
@@ -1608,14 +1612,6 @@ impl WalkPlan {
             tagged: TaggedSlices { base, decals },
         }
     }
-
-    /// Bytes retained by this plan's flat buffers.
-    #[cfg(test)]
-    pub(crate) fn bytes(&self) -> usize {
-        size_of_val(&*self.nodes)
-            .saturating_add(size_of_val(&*self.meshes))
-            .saturating_add(size_of_val(&*self.gates))
-    }
 }
 
 #[cfg(test)]
@@ -2614,9 +2610,9 @@ mod tests {
         // The shader's `squeeze_disc`: the rim's clip offset from the centre, depth terms scaled.
         let squeezed = |scale: f32| {
             let offset = clip(rim) - clip(centre);
-            clip(centre) + glam::Vec4::new(offset.x, offset.y, offset.z * scale, offset.w * scale)
+            clip(centre) + Vec4::new(offset.x, offset.y, offset.z * scale, offset.w * scale)
         };
-        let inside = |c: glam::Vec4| c.x.abs() <= c.w;
+        let inside = |c: Vec4| c.x.abs() <= c.w;
         assert!(!inside(squeezed(1.0)), "an unzoomed rim stays outside");
         assert!(inside(squeezed(2.0)), "a zoomed rim enters the view");
         // So the walk keeps the disc's node under that lens, as its box alone would not.

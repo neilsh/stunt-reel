@@ -112,6 +112,15 @@ The web player has not been timed again.
 
 _Source: [ground ranks from the steps they use](../../work/2026-12/3747_ground-order-ranks/journal.md#2026-12-27-ground-ranks-from-the-steps-they-use)._
 
+**Walking the scenery tree and reusing unchanged frames** ([#3746](https://github.com/neilsh/stunt-reel/issues/3746)) replaces the two-pass walk on the static world with a flat forward-DFS pre-order `WalkPlan` (40-byte nodes, no per-node child `Vec` indirection or `GROUND_NODE` string compare, `Always` fast-path, hoisted six-plane `Frustum` with an `Inside` subtree short-circuit guarded by ancestor-box containment) and caches post-stream world slices and walk metadata on `StreamedWorld` across unchanged frames.
+On a 2-vCPU Antigravity cloud VM (`a9eb5af` against `e4181d3`, three interleaved `STUNT_NOOP=1` rounds, 1280x960, open models, Standard quality), moving-frame walk time fell from `12.486` to `1.383 ms` a frame (−88.9%) on `LOCATION` 1300–1399 (`prepare` `25.105` to `12.548 ms`, −50.0%), `6.426` to `1.144 ms` (−82.2%) on `LOCATION` 2350–2449 (`prepare` `17.208` to `12.097 ms`, −29.7%), and `1.049` to `0.203 ms` (−80.6%) on `INTRO` 2500–2529 (`prepare` `7.074` to `5.958 ms`, −15.8%).
+Holding one tick for 30 frames hit the cache on all 29 post-warmup frames with 0 walks: `LOCATION` 1300 `prepare` fell from `21.512` to `0.986 ms` (−95.4%) and `LOCATION` 2350 from `15.373` to `0.096 ms` (−99.4%).
+Modern-look PNGs on `LOCATION` (`1300`, `1320`, `2350`, with repeated `1300` and `2350`) and all four Mode 13h store hashes on `LOCATION` 3680–3709, `INTRO` 2500–2529 and `INTRO` 1350–1379 (three `icount` repeats each) matched identically.
+Whole-run Mode 13h `icount` outside the allocator (`???` llvmpipe JIT is roughly half of each run) was within baseline range on `INTRO` 2500–2529 (−0.0048%, 0.7× range) and `INTRO` 1350–1379 (−0.0012%, 0.1× range), and rose +0.0789% (+26.4M instructions, 5.9× range) on `LOCATION` 3680–3709 from the one-time `WalkPlan::push_subtree` build (+31.5M) while the per-frame walk fell from 11.9M (`VisibleWalk::collect_world`) to 2.3M (`GpuModel::collect_world_meshes`).
+`POLICE`, `SZ3` and the web player have not been timed again.
+
+_Source: [single-pass WalkPlan and unchanged-frame world cache](../../work/2026-12/3746_single-scenery-walk/journal.md#2026-12-27-single-pass-walkplan-and-unchanged-frame-world-cache-3746)._
+
 ## 5. Memory the instanced outlines read
 
 The open-shape world's segment buffer is 40,428,872 bytes.

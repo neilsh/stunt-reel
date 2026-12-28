@@ -2060,14 +2060,14 @@ impl SceneRenderer {
                     .map(|step| (step.props.base.clone(), step.props.decals.clone()))
                     .collect();
                 let cached_drawn = if need_drawn {
-                    if !drawn.is_empty() {
-                        Some(drawn)
-                    } else {
+                    if drawn.is_empty() {
                         streamed
                             .cached_stream
                             .as_ref()
                             .filter(|c| c.key.prefix.walk == prefix.walk)
                             .and_then(|c| c.drawn.clone())
+                    } else {
+                        Some(drawn)
                     }
                 } else {
                     None
