@@ -861,9 +861,10 @@ struct SphereCorner {
 // the disc's own pixels (`outside_sphere`). Nothing draws when the centre is at or behind the eye
 // or, in perspective, 256 or more pixels off the projection centre (the register's outcode,
 // `+0x0A`, which only the clipping projector `0x9D3A` sets; `PLAYONE`'s other projector `0x9CF1`
-// stores 0, so there this test is ours alone; the viewer looks (`unsnapped`) skip it, so they draw
-// a sphere centred that far off whose disc reaches into the view, at any width, and a view wider
-// than about 2.13:1 has such centres on screen), nor in shadow mode at a radius of 0 (`0x7FFB`).
+// stores 0, so there this test is ours alone), even where the disc would reach into the view, nor
+// in shadow mode at a radius of 0 (`0x7FFB`). On a page wide enough that half its raster passes
+// 160 columns the horizontal limit grows to 96 pixels past the view's side, so a sphere centred on
+// screen is never dropped.
 // Its depth is its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in
 // shadow mode and in an orthographic view, and otherwise its centre's moved toward the eye by its
 // radius. In the viewer looks (`unsnapped`) the square stands about the true projected centre
@@ -882,7 +883,8 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     let half = 0.5 / camera.line_half_ndc;
     let to_pixels = vec2<f32>(half.x, -half.y);
     let o = centre.xy / centre.w * to_pixels;
-    if (!ortho && !unsnapped() && (abs(o.x) >= 256.0 || abs(o.y) >= 256.0)) {
+    // `half` is at most (160, 100) up to a 4:3 page, where both limits are the game's 256.
+    if (!ortho && (abs(o.x) >= max(256.0, half.x + 96.0) || abs(o.y) >= max(256.0, half.y + 156.0))) {
         return out;
     }
     let shadow = model.layer.y != 0u;

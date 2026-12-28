@@ -82,6 +82,11 @@ fn draw(x: i16, distance: f32) -> Option<RenderedPage> {
 
 /// The sphere about `(x, 0, 0)` seen from `eye`, looking at the origin.
 fn draw_from(x: i16, eye: [f32; 3]) -> Option<RenderedPage> {
+    draw_on(x, eye, Look::Mode13h, 320)
+}
+
+/// [`draw_from`] in `look`, on a page `width` pixels wide.
+fn draw_on(x: i16, eye: [f32; 3], look: Look, width: u32) -> Option<RenderedPage> {
     let camera = CameraTransform {
         eye,
         target: [0.0, 0.0, 0.0],
@@ -91,8 +96,12 @@ fn draw_from(x: i16, eye: [f32; 3]) -> Option<RenderedPage> {
         ..Default::default()
     };
     let scene = FilmScene::with_single_model(common::still_timeline(camera), sphere_shape(x));
-    let target = Offscreen::new(320, 200).with_viewport_rows(185);
-    let mut test = common::gpu_or_skip_offscreen(&scene, target, RenderOptions::default())?;
+    let target = Offscreen::new(width, 200).with_viewport_rows(185);
+    let options = RenderOptions {
+        look,
+        ..RenderOptions::default()
+    };
+    let mut test = common::gpu_or_skip_offscreen(&scene, target, options)?;
     Some(test.draw(&scene.frame(0.0)))
 }
 
@@ -155,26 +164,47 @@ fn a_sphere_covers_the_same_disc_from_any_heading() {
 #[test]
 fn a_sphere_256_pixels_off_centre_draws_nothing() {
     common::gpu_test(|| {
-        // At 24 m the 10 m sphere is 100 px in radius; its centre 25 m to the side lies 251 px
-        // right of the projection centre and 26 m 261 px: both discs reach the view's right
+        // At 20 m the 10 m sphere is 120 px in radius; its centre 21 m to the side lies 253 px
+        // right of the projection centre and 22 m 265 px: both discs reach the view's right
         // edge at column 319.
-        let distance = 24.0;
-        let near = (25.0 * focal() / distance).trunc();
-        let far = (26.0 * focal() / distance).trunc();
+        let distance = 20.0;
+        let near = (21.0 * focal() / distance).trunc();
+        let far = (22.0 * focal() / distance).trunc();
         assert!(near < 256.0 && far >= 256.0, "{near} {far}");
-        let Some(inside) = draw(25, distance) else {
+        for look in [Look::Mode13h, Look::Modern] {
+            let at = |x| draw_on(x, [0.0, 0.0, distance], look, 320);
+            let Some(inside) = at(21) else {
+                return;
+            };
+            assert!(
+                !sphere_pixels(&inside, SPHERE_INDEX).is_empty(),
+                "{look:?}: a sphere {near} px off centre draws"
+            );
+            let Some(outside) = at(22) else {
+                return;
+            };
+            assert!(
+                sphere_pixels(&outside, SPHERE_INDEX).is_empty(),
+                "{look:?}: a sphere {far} px off centre draws nothing"
+            );
+        }
+    });
+}
+
+/// A wide modern page raises the limit with the view, so a sphere on screen is not dropped: on a
+/// 2.4:1 page, 288 raster pixels either side of the centre, one centred 271 px right draws.
+#[test]
+fn a_wide_modern_view_keeps_a_sphere_on_screen_past_256_pixels() {
+    common::gpu_test(|| {
+        let distance = 24.0;
+        let off = (27.0 * focal() / distance).trunc();
+        assert!(off > 256.0 && off < 288.0, "{off}");
+        let Some(page) = draw_on(27, [0.0, 0.0, distance], Look::Modern, 480) else {
             return;
         };
         assert!(
-            !sphere_pixels(&inside, SPHERE_INDEX).is_empty(),
-            "a sphere {near} px off centre draws"
-        );
-        let Some(outside) = draw(26, distance) else {
-            return;
-        };
-        assert!(
-            sphere_pixels(&outside, SPHERE_INDEX).is_empty(),
-            "a sphere {far} px off centre draws nothing"
+            !sphere_pixels(&page, SPHERE_INDEX).is_empty(),
+            "a sphere {off} px off centre draws"
         );
     });
 }
