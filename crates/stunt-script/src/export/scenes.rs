@@ -130,7 +130,7 @@ fn fraction(t: i64, from: i64, to: i64) -> f64 {
 /// A lens word as a zoom.
 fn zoom(word: u16) -> f64 {
     match word {
-        // A lens nothing set is drawn at the base field of view.
+        // Our player draws a lens nothing set at the base field of view.
         0 => 1.0,
         word => f64::from(word) / 8192.0,
     }

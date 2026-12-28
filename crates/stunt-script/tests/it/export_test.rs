@@ -351,7 +351,7 @@ fn an_empty_film_is_refused() {
 
 #[test]
 fn an_actor_that_jumps_inside_a_shot_becomes_two() {
-    // Two of one model that change places within a shot.
+    // One actor that jumps within a shot.
     let mut film = document(&scene(
         1.0,
         "[scenes.a.actors.p]\npath = [[0, 0, 0, 5], [1, 1, 0, 5]]\n",
