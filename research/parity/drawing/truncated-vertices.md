@@ -39,6 +39,7 @@ With the near plane alone, crossings a tenth of a metre ahead of the eye left `i
 In the parity look under the film's camera, a close actor of a coarse shape is not moved by expected floors: its corners are `PLAYONE`'s own registers ([`scene-walk-actors.md` § 7](../../playone-exe/scene-walk-actors.md#7-the-unit-a-close-actor-is-drawn-in)), which close the seam the averages opened between `twars2-b`'s ground sheets at tick 892.
 
 An actor's shape takes the same cut under the film's camera once a vertex of it lies behind the near plane (`cut_actor` in `eye_clip.rs`); its shadow is drawn uncut, and a shape of our own (§ 3) is not cut.
+A back face so cut can also take view corners and fill ([`sod-vm-facing.md`](../../playone-exe/sod-vm-facing.md#back-faces-the-span-test)).
 `[Bounded Observation]`, lavapipe: inside `egalloc-egalloc5`'s tunnel (`0x7E14`), ticks 7150-7920 go from 0.856 to 0.938 equal palette indices.
 
 In the parity look under the film's camera, `close_actor_near` lowers a frame's near plane, to 0.9 times the closest depth and no less than 0.02 m, when part of a visible game actor's triangle inside `EyeClip`'s side planes is closer than it; the world, sky and actors share the lowered plane.

@@ -33,6 +33,7 @@ Taking the ground's depth per fragment, as ADR 0059 does for raised terrain, mov
   The props a walk step draws after a sprite are not cut.
 * **An actor that reaches behind the eye.**
   Under the film's camera, once any vertex of a game shape's actor lies behind the near plane, every flat-coloured triangle of it with a corner outside any of the five planes is cut the same way, in eye-relative space, from the decode before its outlines are built (`cut_actor` in `eye_clip.rs`).
+  A back face that leaves the view by one side and returns by another also gets the triangles `PLAYONE` fills of it (`back_face.rs`, [#3846](https://github.com/neilsh/stunt-reel/issues/3846)).
   The cut mesh is uploaded for that draw alone, so a model kept for an unchanged pose is never a cut one, and the shadow is drawn from the uncut mesh, whose part behind the eye the ground still takes.
   The edges the cut creates get no outline, and a triangle wholly cut away stays as one degenerate triangle, so that no mesh node or place of the paint order empties.
   Gouraud polygons, lines and discs are left to the GPU, as in the world, and a shape of our own is not cut: it is not snapped.
