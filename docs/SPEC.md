@@ -40,6 +40,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
   The web player may fly a film's aircraft on our own model, which takes nothing from `STUNT.EXE` ([ADR 0079](adr/0079-the-web-player-can-fly-a-films-plane.md)).
 * **No Authoring GUI Systems & Timeline Scrubbing:** the Set Designer, Prop Placement, Sound Stage and Editing Room DOS interfaces are excluded.
   In Milestone 2, GUI chrome and timeline scrubbing are deferred; playback launches by CLI argument with Space (pause/resume), M (sound on/off) and Esc (quit).
+  A film may be written as a text script ([ADR 0084](adr/0084-films-can-be-written-as-toml-scripts.md)).
 * **No CPU Software Rasterizer:** GPU rasterization and depth buffering replace Mode 13h span filling, Sutherland-Hodgman CPU clipping and painter/BSP sorting; depth is reversed and infinite, in `Depth24Plus` ([ADR 0054][adr0054]) but `Depth32Float` in the Modern look ([ADR 0082](adr/0082-the-modern-look-takes-32-bit-depth.md)).
   Under the film's camera the parity look orders actors against each other on the CPU, as `PLAYONE`'s scenery walk does, and the GPU paints them in that order ([ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md)).
   Exceptions that follow `PLAYONE`:

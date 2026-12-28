@@ -56,6 +56,24 @@ _Avoid_: caption, title text, subtitles
 **Animation input**: The raw 16-bit value a `.FLM` slot with `SIF_ANIMATES` carries, interpolated between keys, from which an `OP_ANIMATE` picks a frame of its image table.
 _Avoid_: joint angle, frame counter
 
+## Film scripts
+
+Terms of the text form of a film ([the film script format](docs/film-script.md)).
+
+**Script**: A TOML file that describes a film, from which `stuntreel script` is to build a `.FLM`.
+_Avoid_: screenplay, event list
+
+**Script scene**: A named part of a script with its own clock, cameras and actors.
+The script's `order` says which script scenes play, and in what order.
+In a script and on the format page, "scene" means a script scene.
+_Avoid_: scene (unqualified), film scene, shot
+
+**Mark**: A named time within a script scene, usable wherever that script scene takes a time.
+_Avoid_: cue, keyframe
+
+**Place**: A named point on the island, in metres east and north of its middle, from which a script scene or item measures its positions.
+_Avoid_: location, placement
+
 ## Assets and models
 
 **Archive**: A `.ALL` container of numbered model and auxiliary resource chunks, paired with a film: written from it by `MAKEONE.EXE`, or rebuilt from the game's resources when the film has an archive manifest.
