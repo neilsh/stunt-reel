@@ -112,6 +112,13 @@ The web player has not been timed again.
 
 _Source: [ground ranks from the steps they use](../../work/2026-12/3747_ground-order-ranks/journal.md#2026-12-27-ground-ranks-from-the-steps-they-use)._
 
+**Impact dust** ([#3759](https://github.com/neilsh/stunt-reel/issues/3759)) scanned every prop triangle lying on the ground for its colour, and read every placement for its solids, each frame.
+A plan grid over the triangles and a table of the placements' bounds took `impact_draws` on SZ3 from 2.87 to 0.19 ms a frame natively, with the same colours and placement records.
+The grid takes 37–38 ms to build on SZ3, at load, or in a swapped-in world on its first explosion or impact.
+These figures are of `b7c999b` against the fix with timers, in a cloud container, with no frame drawn; the web player has not been timed.
+
+_Source: [impact dust with indexes](../../work/2026-12/3759_impact-dust-cost/journal.md#2026-12-28-impact-dust-with-an-indexed-ground-cover-and-placement-bounds)._
+
 ## 5. Memory the instanced outlines read
 
 The open-shape world's segment buffer is 40,428,872 bytes.

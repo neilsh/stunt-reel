@@ -870,7 +870,8 @@ impl FilmScene {
     /// the same film ([`Self::into_detail_world`]), its shapes already
     /// held ([`Self::adopt_detail_shapes`]). A frame must be drawn with the world it was
     /// sampled from. A [`Self::set_override`] of a view-facing prop or a placement is dropped,
-    /// its index naming the replaced world's occurrence; a slot's stays.
+    /// its index naming the replaced world's occurrence; a slot's stays. The new world's ground
+    /// cover is indexed on the first explosion or impact drawn against it, not here.
     pub fn swap_world(&mut self, world: World) -> Option<World> {
         if self
             .overridden
@@ -879,9 +880,6 @@ impl FilmScene {
             self.set_override(None);
         }
         let previous = self.world.replace(world);
-        if self.blasts || self.impacts {
-            self.index_ground_cover();
-        }
         self.index_facing();
         self.impact_cache = OnceLock::new();
         self.blast_cache = OnceLock::new();
