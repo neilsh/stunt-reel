@@ -81,7 +81,7 @@ params = { kind = "footbridge" }
 - A new family's `params` uses `kind` (a snake_case enum of the family) and may add family-specific fields such as `front`, `style`, `features`, `paint` and `trim`, named and chosen by eye; `seed` stays a row field.
   The older `tree` recipe predates this and takes `species`, `lobes` and colours instead.
   A row never gives a piece's size or place.
-  A `building` row's `at`, the building's place on its lot, is an exception, approved by Neil and listed in [`NOTICE.md`](../../NOTICE.md) ([#3701](https://github.com/neilsh/stunt-reel/issues/3701)).
+  A `building` row's `at` and `second.at`, each building's place on its lot, are an exception, approved by Neil and listed in [`NOTICE.md`](../../NOTICE.md) ([#3701](https://github.com/neilsh/stunt-reel/issues/3701)).
   A `plane` row may give sizes and places, as shares of its box or of a host part, chosen by eye ([for now](https://github.com/neilsh/stunt-reel/issues/3621#issuecomment-8080330272), 2026-12-25).
 - Colours, counts and boxes are chosen by eye from the prop sheet, never read from the game shape.
   A value read off a game shape's faces or vertices (a face dump, a copied face colour, a fraction measured off faces) needs Neil's recorded approval (asked on a decision card, linked in the PR body) and a line in `NOTICE.md` § Game-derived data before it merges ([provenance](../open-models/provenance.md), #2507).

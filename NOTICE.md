@@ -92,6 +92,7 @@ The tables, the first six data files and the values the `tree.toml`, `ramp.toml`
 
   `data/open/packs/stunt-gen/building.toml` (#3701), its `at` values: which corner, side or middle of its lot a building (35 houses and two barns) stands at, one of nine words chosen by eye from rendered top views of the game shapes.
   This gives a part's place, which the rule below otherwise bars family parameters from doing; the owner asked for this (2026-12-26).
+  The twelve two-building rows of #3736 (`0x0676`, `0x0677`, `0x0679`, `0x067A`, `0x0681`, `0x0682`, `0x06AA`, `0x06AB`, `0x06B2`, `0x06B3`, `0x06DE`, `0x06DF`) name where each of their two buildings stands (`at` and `second.at`), chosen the same way; the counts above leave them out.
   The one tower of the `0x4015` battlemented castle (`building/facade.rs`) stands at the corner the game shape's tower does, placed by eye from rendered views and one film shot, so the parachutist in that shot still passes it; the owner agreed to this (2026-12-26).
   The `hedged_walk` house of `0x0691` and `0x0692` (`building/plain.rs`) stands across the end of its lot the game shape's building does, inside a hedge round the rest, as the owner directed after seeing both (2026-12-27); its proportions, windows and walkway are our own, placed by eye.
   The rows hold no coordinates or faces.

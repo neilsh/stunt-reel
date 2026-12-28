@@ -24,6 +24,10 @@ const PROUD: f32 = 0.05;
 const BUSH: f32 = 0.15;
 /// The grid step of a masses design.
 const STEP: f32 = 0.05;
+/// The side of a second building's lot, as a share of the box's.
+const SECOND_SIDE: f32 = 0.25;
+/// A second building's height, as a share of its own design's.
+const SECOND_HEIGHT: f32 = 0.75;
 
 /// The grounds a row may ask for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,35 +87,7 @@ pub(super) fn apply(
     for m in &mut b.masses {
         fit(m, lot);
     }
-    let (top, paving) = (swatch::GRASS, pick(r, &[ROCK, ROAD]));
-    let mut slab = ground_mass([0.0, 0.0, 1.0, 1.0], SLAB, top);
-    match ground {
-        Ground::Lawn => {}
-        Ground::Plaza => {
-            slab.wall = Some(paving);
-            slab.roof_colour = Some(paving);
-        }
-        Ground::Both => {
-            // Paving on the front half, grass behind: the bands change along the depth.
-            let across = match f.front {
-                Side::S | Side::N => Axis::Z,
-                Side::E | Side::W => Axis::X,
-            };
-            let front_first = matches!(f.front, Side::S | Side::W);
-            slab.roof_bands = Some(Bands {
-                colours: if front_first {
-                    vec![paving, top]
-                } else {
-                    vec![top, paving]
-                },
-                n: 2,
-                across,
-                check: false,
-                rows: 0,
-            });
-        }
-    }
-    b.masses.insert(0, slab);
+    slab_only(b, ground, f, r);
     if ground == Ground::Lawn && b.masses.len() < MASSES_MAX {
         let [u0, v0, u1, _] = f.uv(lot);
         match pick(r, &[0, 1, 2]) {
@@ -147,6 +123,125 @@ pub(super) fn apply(
             _ => {}
         }
     }
+}
+
+/// The ground slab alone, under the masses.
+pub(super) fn slab_only(b: &mut BuildingParams, ground: Ground, f: Frame, r: &mut Rng) {
+    let (top, paving) = (swatch::GRASS, pick(r, &[ROCK, ROAD]));
+    let mut slab = ground_mass([0.0, 0.0, 1.0, 1.0], SLAB, top);
+    match ground {
+        Ground::Lawn => {}
+        Ground::Plaza => {
+            slab.wall = Some(paving);
+            slab.roof_colour = Some(paving);
+        }
+        Ground::Both => {
+            // Paving on the front half, grass behind: the bands change along the depth.
+            let across = match f.front {
+                Side::S | Side::N => Axis::Z,
+                Side::E | Side::W => Axis::X,
+            };
+            let front_first = matches!(f.front, Side::S | Side::W);
+            slab.roof_bands = Some(Bands {
+                colours: if front_first {
+                    vec![paving, top]
+                } else {
+                    vec![top, paving]
+                },
+                n: 2,
+                across,
+                check: false,
+                rows: 0,
+            });
+        }
+    }
+    b.masses.insert(0, slab);
+}
+
+/// Stands `b` and the smaller `second` on two lots of one ground, at the places `at`.
+///
+/// Returns `false`, leaving `b` as it was, when the two places are the same or the two
+/// buildings and the slab do not fit under [`MASSES_MAX`].
+pub(super) fn apply_pair(
+    b: &mut BuildingParams,
+    second: &BuildingParams,
+    ground: Ground,
+    f: Frame,
+    at: [Placement; 2],
+    seed: u32,
+) -> bool {
+    if at[0] == at[1] || 1 + b.masses.len() + second.masses.len() > MASSES_MAX {
+        return false;
+    }
+    let [one, two] = pair(at, &mut Rng::new(seed, "ground"));
+    let mut masses: Vec<Mass> = b
+        .masses
+        .iter()
+        .map(|m| into_lot(with_own_look(m, b), one, 1.0))
+        .collect();
+    masses.extend(
+        second
+            .masses
+            .iter()
+            .map(|m| into_lot(with_own_look(m, second), two, SECOND_HEIGHT)),
+    );
+    b.masses = masses;
+    slab_only(b, ground, f, &mut Rng::new(seed, "paving"));
+    true
+}
+
+/// `m` with the colours, windows and storeys it takes from `d` set on itself, so it keeps
+/// them beside another design's masses.
+fn with_own_look(m: &Mass, d: &BuildingParams) -> Mass {
+    let wall = m.wall.unwrap_or(d.wall);
+    let windows = m.windows.or(d.windows);
+    Mass {
+        wall: Some(wall),
+        roof_colour: m
+            .roof_colour
+            .or(d.roof_colour)
+            .or_else(|| Some(wall.darker(0.3))),
+        windows,
+        blank: m.blank || windows.is_none(),
+        storeys: m.storeys.or(Some(d.storeys)),
+        ..m.clone()
+    }
+}
+
+/// `m` moved into `lot`, at `scale` of its height.
+fn into_lot(mut m: Mass, lot: [f32; 4], scale: f32) -> Mass {
+    m.y0 *= scale;
+    m.h *= scale;
+    fit(&mut m, lot);
+    m
+}
+
+/// The lots of two buildings at `a` and `b`, at least a grid step apart when the two differ.
+fn pair([a, b]: [Placement; 2], r: &mut Rng) -> [[f32; 4]; 2] {
+    let (pa, pb) = (pins(a), pins(b));
+    let mut axis = |p: Pin, q: Pin| {
+        let end = |p: Pin| !matches!(p, Pin::Centre);
+        let most = if end(p) && !end(q) { 0.35 } else { 0.45 };
+        let cap = match (end(p), end(q)) {
+            (true, false) => 0.3,
+            (false, true) => 0.4,
+            _ => 0.45,
+        };
+        let size = grid(r, 0.3, most).min(cap);
+        let span = |pin: Pin, size: f32| {
+            let lo = match pin {
+                Pin::Lo => 0.0,
+                Pin::Hi => 1.0 - size,
+                Pin::Centre => (1.0 - size) / 2.0,
+            };
+            let lo = snap(lo, 0.0, 1.0 - size);
+            [lo, lo + size]
+        };
+        (span(p, size), span(q, SECOND_SIDE))
+    };
+    let (ax, bx) = axis(pa.0, pb.0);
+    let (az, bz) = axis(pa.1, pb.1);
+    [[ax[0], az[0], ax[1], az[1]], [bx[0], bz[0], bx[1], bz[1]]]
 }
 
 /// Whether fitting into `lot` pushes two masses that stand apart into each other, as
@@ -291,11 +386,12 @@ fn ground_mass(rect: [f32; 4], h: f32, colour: Colour) -> Mass {
 #[cfg(test)]
 mod tests {
     use super::super::{
-        DARK_RED, DESIGN_MASSES, Feature, GREEN, Kind, KindParams, Placement, SAND, check_up_to,
-        design,
+        DARK_RED, DESIGN_MASSES, Feature, GREEN, Kind, KindParams, Placement, SAND, Second,
+        check_up_to, design, frame,
     };
     use super::{
-        ASPHALT, BuildingParams, Frame, Ground, Mass, ROAD, ROCK, apply, ground_mass, place,
+        ASPHALT, BuildingParams, Frame, Ground, MASSES_MAX, Mass, ROAD, ROCK, STEP, apply,
+        apply_pair, ground_mass, pair, place,
     };
     use crate::model::{FitMode, Model};
     use crate::recipe::Site;
@@ -328,6 +424,7 @@ mod tests {
             style: None,
             features,
             at,
+            second: None,
         }
     }
 
@@ -650,5 +747,149 @@ mod tests {
         );
         assert!((DESIGN_MASSES - 1..=DESIGN_MASSES).contains(&room.masses.len()));
         assert_eq!(room.masses[0].rect, [0.0, 0.0, 1.0, 1.0]);
+    }
+
+    fn lots(kind: Kind, at: Placement, second: (Kind, Placement), front: Side) -> KindParams {
+        KindParams {
+            second: Some(Second {
+                kind: second.0,
+                style: None,
+                at: second.1,
+            }),
+            ..row_at(kind, Some(front), vec![Feature::Lawn], Some(at))
+        }
+    }
+
+    #[test]
+    fn two_lots_never_meet_and_stay_in_the_box() {
+        for a in PLACEMENTS {
+            for b in PLACEMENTS.into_iter().filter(|&b| b != a) {
+                for seed in 0..200 {
+                    let [p, q] = pair([a, b], &mut Rng::new(seed, "ground"));
+                    let apart = (0..2)
+                        .any(|k| p[k + 2] + STEP <= q[k] + 1e-4 || q[k + 2] + STEP <= p[k] + 1e-4);
+                    assert!(apart, "{a:?} {b:?} {seed}: {p:?} {q:?}");
+                    for v in p.into_iter().chain(q) {
+                        assert!((-1e-4..=1.0 + 1e-4).contains(&v), "{v}");
+                        assert!(((v / STEP).round() * STEP - v).abs() < 1e-3, "{v}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_two_building_row_draws_a_slab_and_two_bodies_apart() {
+        for front in [Side::N, Side::S, Side::E, Side::W] {
+            for seed in 0..50 {
+                let p = lots(
+                    Kind::House,
+                    Placement::Sw,
+                    (Kind::Barn, Placement::Ne),
+                    front,
+                );
+                let d = design(&p, &site(seed));
+                check_up_to(&d, DESIGN_MASSES).unwrap();
+                let (slab, bodies) = d.masses.split_first().unwrap();
+                assert_eq!(slab.rect, [0.0, 0.0, 1.0, 1.0]);
+                let near = |m: &Mass| m.rect[0] < 0.5 && m.rect[1] < 0.5;
+                let far = |m: &Mass| m.rect[2] > 0.5 && m.rect[3] > 0.5;
+                assert!(bodies.iter().any(near) && bodies.iter().any(far), "{seed}");
+                assert!(
+                    bodies.iter().all(|m| near(m) != far(m)),
+                    "{seed}: {bodies:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_second_building_keeps_its_own_colours_and_windows() {
+        for kind in [Kind::Barn, Kind::Hut, Kind::Warehouse] {
+            for seed in 0..50 {
+                let p = lots(Kind::House, Placement::Sw, (kind, Placement::Ne), Side::S);
+                let d = design(&p, &site(seed));
+                let own = super::super::design_second(p.second.unwrap(), p.front, &site(seed));
+                let second = &d.masses[d.masses.len() - own.masses.len()..];
+                for (m, o) in second.iter().zip(&own.masses) {
+                    assert_eq!(m.wall, Some(o.wall.unwrap_or(own.wall)), "{kind:?} {seed}");
+                    let windows = o.windows.or(own.windows);
+                    assert_eq!(m.windows, windows, "{kind:?} {seed}");
+                    assert!(m.blank || windows.is_some(), "{kind:?} {seed}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn two_buildings_that_do_not_fit_leave_the_first_alone() {
+        let first = row_at(
+            Kind::House,
+            Some(Side::S),
+            vec![Feature::Lawn],
+            Some(Placement::W),
+        );
+        let mut big = design(&first, &site(0));
+        let body = big.masses[1].clone();
+        big.masses = vec![body; MASSES_MAX - 1];
+        let mut b = design(&row(Kind::House, Vec::new()), &site(0));
+        let before = b.clone();
+        let f = frame(&first, &site(0));
+        let at = [Placement::W, Placement::E];
+        assert!(!apply_pair(&mut b, &big, Ground::Lawn, f, at, 0));
+        assert_eq!(b.masses, before.masses);
+    }
+
+    #[test]
+    fn a_second_building_reads_from_a_row() {
+        let p: KindParams = toml::from_str(
+            r#"kind = "house"
+            features = ["lawn"]
+            at = "w"
+            second = { kind = "barn", at = "se" }"#,
+        )
+        .unwrap();
+        let second = p.second.unwrap();
+        assert_eq!((second.kind, second.at), (Kind::Barn, Placement::Se));
+        let bad = r#"kind = "house"
+            second = { kind = "barn", at = "se", width = 2 }"#;
+        toml::from_str::<KindParams>(bad).unwrap_err();
+    }
+
+    #[test]
+    fn every_committed_two_building_row_draws_both() {
+        let pack: toml::Table = toml::from_str(include_str!(
+            "../../../../../data/open/packs/stunt-gen/building.toml"
+        ))
+        .unwrap();
+        let mut rows = 0;
+        for row in pack["recipe"].as_array().unwrap() {
+            let params = row["params"].clone();
+            if params.get("second").is_none() {
+                continue;
+            }
+            rows += 1;
+            let p: KindParams = params.try_into().unwrap();
+            let id = row["id"].as_integer().unwrap();
+            let seed = row
+                .get("seed")
+                .and_then(toml::Value::as_integer)
+                .unwrap_or(id);
+            let site = site(u32::try_from(seed).unwrap());
+            let (at, second) = p.at.zip(p.second).expect("a row with `second` has an `at`");
+            assert_ne!(at, second.at, "{id:#06x}");
+            let mut bare = p.clone();
+            (bare.at, bare.second) = (None, None);
+            bare.features
+                .retain(|f| !matches!(f, Feature::Lawn | Feature::Plaza));
+            let first = design(&bare, &site).masses.len();
+            let other = super::super::design_second(second, p.front, &site);
+            assert_eq!(
+                design(&p, &site).masses.len(),
+                1 + first + other.masses.len(),
+                "{id:#06x}"
+            );
+        }
+        assert!(rows > 0);
     }
 }
