@@ -2,7 +2,7 @@
 
 A film script is a TOML file that describes a film: scenes, their cameras and actors, and what happens when.
 This page holds the rules of format version 1, under [ADR 0084](adr/0084-films-can-be-written-as-toml-scripts.md).
-No `stuntreel script` command exists yet: the checks ([#3812](https://github.com/neilsh/stunt-reel/issues/3812)), `build` ([#3813](https://github.com/neilsh/stunt-reel/issues/3813)) and `export` ([#3814](https://github.com/neilsh/stunt-reel/issues/3814)) are still to come.
+`stuntreel script check` and `script list` exist; `build` ([#3813](https://github.com/neilsh/stunt-reel/issues/3813)) and `export` ([#3814](https://github.com/neilsh/stunt-reel/issues/3814)) are still to come.
 The words script, script scene, mark and place are defined in [the glossary](../GLOSSARY.md#film-scripts).
 
 ## Example
@@ -141,3 +141,16 @@ The same curve serves paths, angles, zoom and the scene values.
 - A film holds 62 things at once beside its cameras: actors, bullets and explosions.
   It holds fewer when an actor with a camera inside enters late.
 - It holds 6 actors with a camera inside at once, or fewer when shots go from one to another.
+
+## Checking
+
+| Command | What it does |
+| --- | --- |
+| `stuntreel script check film.toml` | Reports every problem found, and writes nothing |
+| `stuntreel script list models`, `list sounds` | Prints ids, names and, for models, width, height and length |
+
+Errors and warnings go to stderr, one per line, as `error: scene attack, camera wide, watch: no actor called "cammel"`.
+Any error gives exit status 1; warnings alone give 0.
+A TOML or field error is reported alone, with its line.
+A model or sound id in neither list is a warning, because community films bring their own.
+Both commands take `--open-models DIR` for an open-model folder other than `data/open`.

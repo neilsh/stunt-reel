@@ -159,7 +159,7 @@ description = "Check that the web crates build for wasm32"
 tags = ["gate"]
 extends = "rust-build"
 hide = true
-run = "cargo check --locked -p stunt-audio -p stunt-plane-wasm -p stunt-player -p stunt-player-wasm -p stunt-render -p stunt-scene --target wasm32-unknown-unknown"
+run = "cargo check --locked -p stunt-audio -p stunt-plane-wasm -p stunt-player -p stunt-player-wasm -p stunt-render -p stunt-scene -p stunt-script --target wasm32-unknown-unknown"
 env = { CARGO_TARGET_DIR = "{{config_root}}/target/wasm", CARGO_INCREMENTAL = "0" }
 
 # The three gate tasks dispatch one script (ADR 0014; lanes: ADR 0016). The step list is the
