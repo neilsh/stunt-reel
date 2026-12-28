@@ -68,5 +68,5 @@
 
   Rounds of one variant spread 4 to 20%; after was faster than before in every round of the POLICE and LOCATION rows, in 4 of 6 on BOMB open and 5 of 6 on BOMB game.
   Before and after videos decoded identically.
-- **Verdict**: adopted: 12 ms a frame saved on the 610M, faster medians in all six lavapipe rows, and no pixel changed.
+- **Verdict**: adopted: 12 ms a frame saved on the 610M, faster medians in all six lavapipe rows, and no pixel changed in the compared pictures.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#6-the-ground-outlines-depth-draw).
