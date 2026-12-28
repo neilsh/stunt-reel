@@ -463,6 +463,7 @@ impl CliConfig {
             effects: self.effects,
             labels: self.labels,
             stream_buffer_cap: None,
+            ground_cache_budget: None,
         }
     }
 

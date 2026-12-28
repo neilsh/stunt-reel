@@ -34,6 +34,7 @@ use stunt_core::world::{World, WorldMesh};
 use crate::camera::{
     CameraController, CameraGpuResources, edge_brush_instances, material_buffer, raster_columns,
 };
+use crate::ground_cache::GroundCacheStats;
 use crate::palette::PaletteLut;
 use crate::pick::{self, Pick, PickedObject, ViewMapping};
 use crate::pipeline::{
@@ -507,6 +508,10 @@ pub struct RenderOptions {
     /// `None` (the default) is the device's. A smaller cap cuts the stream into more buffers,
     /// which draws the same page.
     pub stream_buffer_cap: Option<u64>,
+    /// The most bytes the modern look keeps the world's ground in on the device; `None` (the
+    /// default) is 64 MiB. A frame whose ground does not fit streams it, which draws the same
+    /// page.
+    pub ground_cache_budget: Option<u64>,
 }
 
 impl Default for RenderOptions {
@@ -518,6 +523,7 @@ impl Default for RenderOptions {
             effects: ModernEffects::default(),
             labels: false,
             stream_buffer_cap: None,
+            ground_cache_budget: None,
         }
     }
 }
@@ -960,6 +966,7 @@ impl Renderer {
             &options.effects,
         );
         scene_pass.cap_stream_buffers(options.stream_buffer_cap);
+        scene_pass.set_ground_cache_budget(options.ground_cache_budget);
         let sun_depth = camera_resources
             .sun
             .as_ref()
@@ -1103,6 +1110,7 @@ impl Renderer {
             &options.effects,
         );
         scene_pass.cap_stream_buffers(options.stream_buffer_cap);
+        scene_pass.set_ground_cache_budget(options.ground_cache_budget);
         let sun_depth = camera_resources
             .sun
             .as_ref()
@@ -1249,6 +1257,13 @@ impl Renderer {
     #[must_use]
     pub fn stream_bytes(&self) -> Option<StreamBytes> {
         self.scene_pass.stream_bytes()
+    }
+
+    /// What the modern look's ground cache has held; `None` outside that look or without a
+    /// world.
+    #[must_use]
+    pub fn ground_cache_stats(&self) -> Option<GroundCacheStats> {
+        self.scene_pass.ground_cache_stats()
     }
 
     /// The look this renderer draws, which a [`PlannedWorld`] swapped in is planned for.

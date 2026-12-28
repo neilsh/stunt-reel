@@ -353,8 +353,8 @@ fn squeezes_discs(discs: bool, disc_depth_scale: f32) -> bool {
 }
 
 /// Polygonal geometry slice of a model's index buffer, whose indices address its whole vertex
-/// buffer, or of the world stream's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// buffer, of the world stream's, or of the ground cache's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub(crate) struct GpuMeshSlice {
     /// First index of the slice within the consolidated index buffer.
     pub(crate) index_offset: u32,
@@ -436,7 +436,7 @@ impl UnbakedSlices {
 #[derive(Debug)]
 pub(crate) struct GpuModel {
     /// The model's buffers; `None` for the world, which is planned ([`Self::plan_outlined`])
-    /// and drawn from the world stream and the instanced props' arena.
+    /// and drawn from the world stream, the ground cache and the instanced props' arena.
     pub(crate) buffers: Option<GpuBuffers>,
     /// Total vertex count of the source model.
     pub(crate) vertex_count: u32,

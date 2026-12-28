@@ -23,6 +23,7 @@ mod backdrop;
 mod coplanar;
 mod eye_clip;
 mod gouraud;
+mod ground_cache;
 mod labels;
 mod mesh;
 mod outline;
@@ -46,6 +47,7 @@ pub use camera::{
     ASPECT_4_3, CameraController, CameraMode, CameraUniform, FreeCamState,
     MODE13H_PROJECTION_ASPECT, ModernUniform, Projection,
 };
+pub use ground_cache::GroundCacheStats;
 pub use palette::{
     PALETTE_LUT_HEIGHT, PALETTE_LUT_WIDTH, build_palette_lut_bytes, build_palette_lut_bytes_from,
 };
