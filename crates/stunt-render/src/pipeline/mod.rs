@@ -828,7 +828,8 @@ impl RenderPipelines {
                     },
                 )
             });
-            // The colour targets are masked: the draw writes depth alone, in the main pass.
+            // The colour targets are masked: the draw writes depth alone, in the main pass, through
+            // the fragment shader that only discards, so no pixel is shaded for nothing.
             let ground_edge_depth_pipeline = spawn(scope, || {
                 (look == Look::Modern).then(|| {
                     let mut targets = targets.clone();
@@ -840,7 +841,7 @@ impl RenderPipelines {
                         "stunt_ground_edge_depth_pipeline",
                         Some(&pipeline_layout),
                         vertex_state(&shader_module, scene_edge_vertex, &vertex_buffers),
-                        fragment_state(&shader_module, scene_fragment, &targets),
+                        fragment_state(&shader_module, decal_depth_fragment, &targets),
                         edge_primitive,
                         ground_depth_stencil.clone(),
                     )

@@ -5670,7 +5670,8 @@ fn vs_modern_decal_depth(in: VertexInput) -> ModernVertexOutput {
 
 @fragment
 fn fs_modern_decal_depth(in: ModernVertexOutput) {
-    // A decal node's outlines are among its triangles: one the colour pass drops writes no depth.
+    // Also the ground outlines' depth draw. An outline the colour pass drops writes no depth,
+    // a decal node's (among its triangles) or a ground one.
     if (modern_outside_sphere(in.disc, in.palette_index)
         || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;
