@@ -2,7 +2,8 @@
 
 ## Status
 
-proposed 2026-12-28 for [#3809](https://github.com/neilsh/stunt-reel/issues/3809).
+accepted 2026-12-28 for [#3809](https://github.com/neilsh/stunt-reel/issues/3809).
+The owner answered "Yes, in the modern look too" to "Paint actors in the game's order in the modern look too?" that day ([record](https://github.com/neilsh/stunt-reel/issues/3809#issuecomment-8167325562)).
 Amends [ADR 0081](0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md): its **Every other look and camera keeps the depth buffer between actors** line no longer holds for the Modern look under the film's camera.
 Amends [ADR 0066](0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md): the owner's choice of the painter for the parity look only now covers the Modern look too, for actors with a place in the walk's order.
 Amends [ADR 0056](0056-sphere-shapes-are-drawn-in-list-order.md): a ranked shape drawn as such an actor in the Modern look is painted in list order.
