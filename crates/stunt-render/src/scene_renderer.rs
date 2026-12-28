@@ -1999,8 +1999,12 @@ impl SceneRenderer {
                 &uniform,
                 (base, decals),
             );
+            // A frame with places gives an actor without one no walk step, so its sprite is
+            // depth-tested.
             match (&sprite.after, actor_depths.get(sprite.actor)) {
-                (Some(after), Some(&depth)) => {
+                (Some(after), Some(&depth))
+                    if places.is_none() || place_of(sprite.actor).is_some() =>
+                {
                     let distance = (Vec3::from_array(sprite.centre) - eye).length();
                     placed.push(PlacedSprite {
                         after: after.as_slice(),
@@ -3011,7 +3015,7 @@ impl SceneRenderer {
     /// attachment holds the main pass's depth: every ground shadow through `shadows.mask` (what
     /// shows) and `shadows.footprint` (all of it), the pixels of every actor that casts one
     /// through `shadows.body`, then no shadow showing where a walk step's placed sprites, prop
-    /// decals or actors that cast none cover them, and the step's casters through `shadows.body`. The outlines the main pass
+    /// decals or actors that cast none cover them (the painted actors that cast none too), and the step's casters through `shadows.body`. The outlines the main pass
     /// strokes over a shadow are not taken out, so a shadow still darkens them.
     /// With the modern look's textured sprites (`sprites`), a sprite clears the shadow only where
     /// its cel shows, and the unplaced sprites, which write no depth, clear it last; `box_group`

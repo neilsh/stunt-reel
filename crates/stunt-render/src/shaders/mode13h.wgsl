@@ -3892,8 +3892,8 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
 // A lamp takes a glow only where the main pass's depth at its centre is still the core's
 // (`LAMP_CORE_PULL`, `LAMP_SEEN_SLACK`): a lamp something nearer hides, or that a later ground slice
 // paints over as `PLAYONE`'s painter does, leaves no ring. Past that, a glow pixel is hidden only
-// by what stands nearer than the glow's own depth (`vs_modern_lamp`). A lamp in a decal slice,
-// whose core writes no depth, takes no glow.
+// by what stands nearer than the glow's own depth (`vs_modern_lamp`). A depth-tested lamp in a
+// decal slice, whose core writes no depth, takes no glow.
 @fragment
 fn fs_modern_lamp_glow(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow. The quad faces the

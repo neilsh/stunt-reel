@@ -104,7 +104,11 @@ fn scene_under(
 }
 
 /// `scene` drawn twice in `look` on a 320x240 page, the pages asserted equal.
-fn shoot(scene: &FilmScene, look: Look, ambient_occlusion: bool) -> Option<RenderedPage> {
+pub(crate) fn shoot(
+    scene: &FilmScene,
+    look: Look,
+    ambient_occlusion: bool,
+) -> Option<RenderedPage> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
         Offscreen::new(320, 240),

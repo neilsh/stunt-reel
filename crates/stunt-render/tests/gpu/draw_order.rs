@@ -20,6 +20,8 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
+use crate::modern_ambient_occlusion;
+use crate::modern_lamps;
 use crate::modern_sun_shadow;
 use crate::scene_renderer::world_of;
 
@@ -1672,6 +1674,83 @@ fn a_painted_actor_casts_into_the_sun_map() {
 
 /// A square of half-width 20 m and no `bounding_size`, wound both ways, that draws a sprite
 /// 8 m across 25 m above its right side.
+/// A painted actor darkens the ground at its foot under the modern look's ambient occlusion.
+#[test]
+fn a_painted_actor_occludes_the_ground_at_its_foot() {
+    common::gpu_test(|| {
+        // A floor under the eye with a wall standing on it.
+        let actors = vec![
+            actor_at(0, ACTOR_SHAPE, [0.0, 0.0, 14.0]),
+            actor_at(1, ACTOR_SHAPE + 1, [0.0, 2.0, 14.0]),
+        ];
+        let scene = FilmScene::new(
+            film_the_game_orders(5.0, actors),
+            HashMap::from([
+                (ACTOR_SHAPE, painted_floor(8.0, EARLIER)),
+                (ACTOR_SHAPE + 1, painted_square(2.0, 0.0, ACTOR)),
+            ]),
+            None,
+        );
+        let (Some(on), Some(off)) = (
+            modern_ambient_occlusion::shoot(&scene, Look::Modern, true),
+            modern_ambient_occlusion::shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let darkened = (0..on.indices().len())
+            .filter(|&n| {
+                on.indices()[n] == EARLIER
+                    && on.rgba()[n * 4..n * 4 + 3] != off.rgba()[n * 4..n * 4 + 3]
+            })
+            .count();
+        assert!(darkened > 20, "only {darkened} pixels of ground darkened");
+    });
+}
+
+/// A painted actor's lamp takes a glow.
+#[test]
+fn a_painted_actors_lamp_takes_a_glow() {
+    common::gpu_test(|| {
+        let mut dot = modern_lamps::dot_shape();
+        let triangles = dot.indices.len() / 3;
+        dot = painted(dot, vec![0; triangles], Vec::new());
+        let shoot = |ir: SodModelIr| {
+            let actors = vec![actor_at(0, ACTOR_SHAPE, [0.0, 0.0, 40.0])];
+            let scene = FilmScene::new(
+                film_the_game_orders(0.0, actors),
+                HashMap::from([(ACTOR_SHAPE, ir)]),
+                None,
+            );
+            assert_eq!(scene.frame(0.0).paint_order, [0]);
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(1280, 960),
+                RenderOptions {
+                    look: Look::Modern,
+                    effects: modern_lamps::PLAIN,
+                    ..RenderOptions::default()
+                },
+            )?;
+            Some(test.draw(&scene.frame(0.0)))
+        };
+        let (Some(lit), Some(unlit)) = (shoot(dot), shoot(SodModelIr::new("EMPTY"))) else {
+            return;
+        };
+        let ring = modern_lamps::glow_ring(modern_lamps::centre(&lit), 40.0);
+        let glowing = ring
+            .iter()
+            .filter(|&&(x, y)| {
+                crate::modern::pixel(&lit, x, y) != crate::modern::pixel(&unlit, x, y)
+            })
+            .count();
+        assert!(
+            glowing * 2 > ring.len(),
+            "{glowing} of {} ring pixels glow",
+            ring.len()
+        );
+    });
+}
+
 fn small_sized_shape_with_a_sprite() -> SodModelIr {
     let corners: [[i16; 3]; 4] = [[-20, -20, 0], [-20, 20, 0], [20, 20, 0], [20, -20, 0]];
     let mut words: Vec<u16> = vec![OP_ID, 0, 0, 0, 0, OP_VECTORS, 4, 0];
@@ -1772,6 +1851,47 @@ fn a_culled_actors_sprite_draws_beside_a_painted_actor_in_the_modern_look() {
         };
         assert!(shot.winner([-58.0, 25.0, 100.0]).is_some(), "sprite");
         assert_winners("placed", &shot, &[([20.0, 0.0, 100.0], LATER)]);
+    });
+}
+
+/// A culled actor's sprite has no place, so it keeps the depth test against a placed actor in
+/// front of it, with a paint list or without one, though the walk places it among a world's
+/// props.
+#[test]
+fn a_culled_actors_sprite_stays_behind_a_nearer_placed_actor_in_the_modern_look() {
+    common::gpu_test(|| {
+        for paint_list in [true, false] {
+            let actors = vec![
+                actor_at(0, ACTOR_SHAPE, [-70.0, 0.0, 100.0]),
+                // Halfway from the eye to the sprite.
+                actor_at(1, ACTOR_SHAPE + 1, [-29.0, 12.5, 50.0]),
+            ];
+            let image = SpriteImage {
+                width: 2,
+                height: 1,
+                pixels: vec![DECAL, DECAL],
+            };
+            let mut square = painted_square(8.0, 0.0, ACTOR);
+            if !paint_list {
+                square.paint = None;
+            }
+            let scene = FilmScene::new(
+                film_the_game_orders(0.0, actors),
+                HashMap::from([
+                    (ACTOR_SHAPE, small_sized_shape_with_a_sprite()),
+                    (ACTOR_SHAPE + 1, square),
+                ]),
+                Some(terrain_world(tile(0.5, 0.0))),
+            )
+            .with_images(HashMap::from([(CEL, image)]));
+            let frame = scene.frame(0.0);
+            assert!(frame.actors[0].culled && !frame.actors[1].culled);
+            assert!(frame.sprites[0].after.is_some());
+            let Some(shot) = shoot_in(&scene, Look::Modern) else {
+                return;
+            };
+            assert_winners("nearer", &shot, &[([-58.0, 25.0, 100.0], ACTOR)]);
+        }
     });
 }
 
