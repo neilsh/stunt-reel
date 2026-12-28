@@ -46,6 +46,7 @@ mod palette_nearest;
 mod parity;
 mod playback;
 mod scene;
+mod script;
 mod set_cmd;
 mod shape_boxes;
 mod shape_catalog;
@@ -109,6 +110,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("film-shapes") => report(film_shapes::run(args)),
         Some("film-slots") => report(film_slots::run(args)),
         Some("set") => report(set_cmd::run(args)),
+        Some("script") => script::run(args),
         Some("sod-trace") => report(sod_trace::run(args)),
         Some("link") => report_link(link::run(args)),
         Some("shape-views") => report(shape_views::run(args)),
@@ -144,10 +146,10 @@ fn run() -> ExitCode {
         return report(workers::run(&config, &args));
     }
 
-    // A film with no archive, game tree or model plays on the kit island with open models
-    // (issue #1928): `--player`'s, else the kit's found in the data root.
+    // A film with no archive, game tree or model, or one under `--force-open-models`, plays on
+    // the kit island with open models (issues #1928, #3730): `--player`'s, else the kit's found in the data root.
     let kit_player = (config.flm_path.is_some()
-        && config.all_path.is_none()
+        && (config.all_path.is_none() || config.force_open_models)
         && config.game_dir.is_none()
         && config.sod_path.is_none())
     .then(|| {

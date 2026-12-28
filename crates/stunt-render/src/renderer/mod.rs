@@ -288,7 +288,8 @@ pub struct ModernEffects {
     /// FXAA over the finished colour: polygon edges smoothed. `stuntreel --look modern` turns it
     /// on unless `--no-antialias`.
     pub antialias: bool,
-    /// Bloom: the sun's glow and near-white surfaces bleed light past their edges.
+    /// Bloom: bright light sources (the sun's glow, lamps, lit windows, fire, sparks) bleed light
+    /// past their edges; white paint does not.
     pub bloom: bool,
     /// Cel shading, `stuntreel --look modern`'s default (`--no-cel` leaves it out), kept faint: light leaned toward flat bands,
     /// weaker ground patterns, a hard-edged sun highlight, and light ink lines along the silhouettes and creases the depth shows.
@@ -1415,9 +1416,9 @@ impl Renderer {
             InsetTarget::Surface(target) => {
                 let widen = target.widening();
                 scene_pass.prepare_inset(device, queue, camera_resources, frame, None, widen);
+                let mut encoder = frame_encoder(device);
                 encode_sun_map(
-                    device,
-                    queue,
+                    &mut encoder,
                     camera_resources,
                     sun_depth.as_ref(),
                     scene_pass,
@@ -1426,8 +1427,8 @@ impl Renderer {
                 let view = [x as f32, y as f32, width as f32, height as f32];
                 camera_resources.upload_view(queue, view);
                 occlusion::encode(
+                    &mut encoder,
                     device,
-                    queue,
                     camera_resources,
                     occlusion.as_ref(),
                     pipelines,
@@ -1440,18 +1441,19 @@ impl Renderer {
                     | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => texture,
                     wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
                         target.surface.configure(device, &target.config);
+                        flush_writes(queue);
                         return;
                     }
                     wgpu::CurrentSurfaceTexture::Timeout
                     | wgpu::CurrentSurfaceTexture::Occluded
-                    | wgpu::CurrentSurfaceTexture::Validation => return,
+                    | wgpu::CurrentSurfaceTexture::Validation => {
+                        flush_writes(queue);
+                        return;
+                    }
                 };
                 let output = surface_texture
                     .texture
                     .create_view(&wgpu::TextureViewDescriptor::default());
-                let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("stunt_renderer_inset_encoder"),
-                });
                 let scene_frame = target.frame();
                 let [sc_x, sc_y, sc_w, sc_h] = scene_frame;
                 let bars = letterbox::bars(target.config.width, target.config.height, scene_frame);
@@ -1484,7 +1486,6 @@ impl Renderer {
                         multiview_mask: None,
                     });
                     rpass.set_viewport(vp_x, vp_y, vp_w, vp_h, 0.0, 1.0);
-                    camera_resources.upload_view(queue, [vp_x, vp_y, vp_w, vp_h]);
                     rpass.set_scissor_rect(sc_x, sc_y, sc_w, sc_h);
                     scene_pass.draw(
                         &mut rpass,
@@ -1571,9 +1572,9 @@ impl Renderer {
                     squeezed.as_ref(),
                     target.widen,
                 );
+                let mut encoder = frame_encoder(device);
                 encode_sun_map(
-                    device,
-                    queue,
+                    &mut encoder,
                     camera_resources,
                     sun_depth.as_ref(),
                     scene_pass,
@@ -1581,8 +1582,8 @@ impl Renderer {
                 let view = target.view_rect();
                 camera_resources.upload_view(queue, view);
                 occlusion::encode(
+                    &mut encoder,
                     device,
-                    queue,
                     camera_resources,
                     occlusion.as_ref(),
                     pipelines,
@@ -1594,6 +1595,7 @@ impl Renderer {
                 let queued = target.submit(
                     device,
                     queue,
+                    encoder,
                     clear_color,
                     *clear_palette_index,
                     |rpass| {
@@ -1796,9 +1798,9 @@ impl Renderer {
             camera.or(squeezed.as_ref()),
             target.widen,
         );
+        let mut encoder = frame_encoder(device);
         encode_sun_map(
-            device,
-            queue,
+            &mut encoder,
             camera_resources,
             sun_depth.as_ref(),
             scene_pass,
@@ -1806,8 +1808,8 @@ impl Renderer {
         let view = target.view_rect();
         camera_resources.upload_view(queue, view);
         occlusion::encode(
+            &mut encoder,
             device,
-            queue,
             camera_resources,
             occlusion.as_ref(),
             pipelines,
@@ -1839,6 +1841,7 @@ impl Renderer {
         target.submit(
             device,
             queue,
+            encoder,
             clear_color,
             *clear_palette_index,
             |rpass| {
@@ -1933,9 +1936,9 @@ impl Renderer {
         // Picking projects into the same view as the labels, with or without them.
         scene_pass.set_label_columns(view_columns(widen));
         scene_pass.prepare(device, queue, camera_resources, frame, camera, widen);
+        let mut encoder = frame_encoder(device);
         encode_sun_map(
-            device,
-            queue,
+            &mut encoder,
             camera_resources,
             sun_depth.as_ref(),
             scene_pass,
@@ -1944,8 +1947,8 @@ impl Renderer {
         let view_rect = [x as f32, y as f32, width as f32, height as f32];
         camera_resources.upload_view(queue, view_rect);
         occlusion::encode(
+            &mut encoder,
             device,
-            queue,
             camera_resources,
             occlusion.as_ref(),
             pipelines,
@@ -1959,19 +1962,19 @@ impl Renderer {
             | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => texture,
             wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
                 target.surface.configure(device, &target.config);
+                flush_writes(queue);
                 return;
             }
             wgpu::CurrentSurfaceTexture::Timeout
             | wgpu::CurrentSurfaceTexture::Occluded
-            | wgpu::CurrentSurfaceTexture::Validation => return,
+            | wgpu::CurrentSurfaceTexture::Validation => {
+                flush_writes(queue);
+                return;
+            }
         };
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("stunt_renderer_encoder"),
-        });
 
         // The scene fills `scene_frame`; the rest is barred.
         let width = target.config.width;
@@ -2014,7 +2017,6 @@ impl Renderer {
             });
 
             rpass.set_viewport(vp_x, vp_y, vp_w, vp_h, 0.0, 1.0);
-            camera_resources.upload_view(queue, [vp_x, vp_y, vp_w, vp_h]);
             rpass.set_scissor_rect(sc_x, sc_y, sc_w, sc_h);
             scene_pass.draw(
                 &mut rpass,
@@ -2092,11 +2094,23 @@ impl Renderer {
     }
 }
 
-/// Draws the frame's sun shadow maps (`--sun-shadows`) and submits them ahead of the frame's own
+/// The one encoder a frame's passes are recorded on, submitted once.
+fn frame_encoder(device: &wgpu::Device) -> wgpu::CommandEncoder {
+    device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("stunt_renderer_encoder"),
+    })
+}
+
+/// Submits the writes a frame queued before it was dropped (the surface had no texture), so a
+/// covered window does not hold every frame's staging buffers until it next draws.
+fn flush_writes(queue: &wgpu::Queue) {
+    queue.submit(std::iter::empty());
+}
+
+/// Draws the frame's sun shadow maps (`--sun-shadows`) on `encoder`, ahead of the frame's own
 /// passes, when the camera has sun maps and a sun high enough to cast; otherwise does nothing.
 fn encode_sun_map(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
+    encoder: &mut wgpu::CommandEncoder,
     camera_resources: &CameraGpuResources,
     pipelines: Option<&SunDepthPipelines>,
     scene: &SceneRenderer,
@@ -2104,9 +2118,6 @@ fn encode_sun_map(
     let (Some(sun), Some(pipelines)) = (camera_resources.casting_sun(), pipelines) else {
         return;
     };
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("stunt_sun_map_encoder"),
-    });
     let maps = sun.views.iter().zip(&sun.bind_groups).zip(sun.clips());
     for (map, ((view, bind_group), clip)) in maps.enumerate() {
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2126,7 +2137,6 @@ fn encode_sun_map(
         });
         scene.draw_sun_depth(&mut rpass, pipelines, bind_group, map, clip);
     }
-    queue.submit(std::iter::once(encoder.finish()));
 }
 
 /// The rectangle the credits' 320x200 raster is painted into: `frame`, or, widened `widen` times

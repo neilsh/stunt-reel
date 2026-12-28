@@ -164,33 +164,61 @@ pub fn pose_joints(shape: &SodModelIr, bank: AngleBank) -> Option<SodModelIr> {
         if angle == 0 {
             continue;
         }
-        let m = rotation_about(turn.axis, angle);
+        let turned = TurnedJoint::new(&turn, angle);
         let start = turn.vertex_offset as usize;
         let end = start.saturating_add(turn.vertex_count as usize);
         for v in posed.vertices.get_mut(start..end).into_iter().flatten() {
-            let [px, py, pz] = turn.pivot;
-            let [x, y, z] = apply3(
-                &m,
-                [v.position[0] - px, v.position[1] - py, v.position[2] - pz],
-            );
-            v.position = [x + px, y + py, z + pz];
-            v.normal = apply3(&m, v.normal);
-            let [nx, ny, nz, w] = v.smooth_normal;
-            if [nx, ny, nz] != [0, 0, 0] {
-                let n = apply3(
-                    &m,
-                    [
-                        f32::from(nx) / 127.0,
-                        f32::from(ny) / 127.0,
-                        f32::from(nz) / 127.0,
-                    ],
-                )
-                .map(snorm8);
-                v.smooth_normal = [n[0], n[1], n[2], w];
-            }
+            v.position = turned.point(v.position);
+            v.normal = turned.direction(v.normal);
+            v.smooth_normal = turned.smooth_normal(v.smooth_normal);
         }
     }
     Some(posed)
+}
+
+/// A [`JointTurn`] turned by one word, as [`pose_joints`] turns its part.
+#[derive(Debug, Clone, Copy)]
+pub struct TurnedJoint {
+    pivot: [f32; 3],
+    matrix: Mat3,
+}
+
+impl TurnedJoint {
+    /// `turn` turned by `angle`.
+    #[must_use]
+    pub fn new(turn: &JointTurn, angle: u16) -> Self {
+        Self {
+            pivot: turn.pivot,
+            matrix: rotation_about(turn.axis, angle),
+        }
+    }
+
+    /// Where the part's point `p` goes.
+    #[must_use]
+    pub fn point(&self, p: [f32; 3]) -> [f32; 3] {
+        let [px, py, pz] = self.pivot;
+        let [x, y, z] = apply3(&self.matrix, [p[0] - px, p[1] - py, p[2] - pz]);
+        [x + px, y + py, z + pz]
+    }
+
+    /// The part's direction `d`, turned.
+    #[must_use]
+    pub fn direction(&self, d: [f32; 3]) -> [f32; 3] {
+        apply3(&self.matrix, d)
+    }
+
+    /// The `smooth_normal` `n`, its direction turned and its fourth byte kept.
+    #[must_use]
+    pub fn smooth_normal(&self, n: [i8; 4]) -> [i8; 4] {
+        let [x, y, z, w] = n;
+        if [x, y, z] == [0; 3] {
+            return n;
+        }
+        let [x, y, z] = self
+            .direction([x, y, z].map(|c| f32::from(c) / 127.0))
+            .map(snorm8);
+        [x, y, z, w]
+    }
 }
 
 /// `a · b`.

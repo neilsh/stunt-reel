@@ -9,9 +9,9 @@
 
 use crate::anchor::AnchorPoint;
 use crate::contracts::shape::{
-    RegisterTape, ShapeSprite, SodHeader, SodStop, SodStopReason, TapeStep, VERTEX_FLAG_BLOCK,
-    VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, VERTEX_FLAG_SPHERE,
-    VisibilityCondition,
+    NO_CORNER, RegisterTape, ShapeSprite, SodHeader, SodStop, SodStopReason, TapeStep,
+    VERTEX_FLAG_BLOCK, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED,
+    VERTEX_FLAG_SPHERE, VisibilityCondition,
 };
 use crate::reader::ByteReader;
 use crate::sod::bank::{AngleBank, Mat3, RotAxis, apply3, mul3, rotation, rotz_light};
@@ -335,7 +335,11 @@ pub(crate) struct RawPolygon {
     /// units ([`SodVertex::floor_bias`](crate::contracts::SodVertex::floor_bias)); empty
     /// for none.
     pub floor_bias: Vec<f32>,
-    /// The palette ramp `[lo, hi]` a filled pre-shaded polygon's paint runs along, its baked
+    /// Each vertex's place among the register tape's corners
+    /// ([`SodModelIr::register_corners`](crate::contracts::SodModelIr::register_corners));
+    /// empty for none.
+    pub tape_corners: Vec<u32>,
+    /// The palette ramp `[lo, hi]` a filled pre-shaded polygon's paint is taken from, its baked
     /// light being the place on it; `None` for any other. Only the modern look reads it.
     pub ramp: Option<[u8; 2]>,
     /// A Gouraud polygon's colour when clipped ([`GouraudPolygon::flat`]); `None` for a flat
@@ -394,6 +398,7 @@ pub(crate) fn sphere_polygon(
         ramp: None,
         flat: None,
         floor_bias: Vec::new(),
+        tape_corners: Vec::new(),
         vertices,
         palette_index,
         normal: [0.0; 3],
@@ -513,6 +518,7 @@ fn disc_polygons(
             ramp: None,
             flat: None,
             floor_bias: Vec::new(),
+            tape_corners: Vec::new(),
             vertices,
             palette_index,
             normal,
@@ -545,6 +551,7 @@ fn line_polygons(
         ramp: None,
         flat: None,
         floor_bias: Vec::new(),
+        tape_corners: Vec::new(),
         vertices: vec![a, b],
         palette_index,
         normal: [0.0; 3],
@@ -566,6 +573,7 @@ fn dot_polygon(c: [f32; 3], palette_index: u8, visibility: VisibilityCondition) 
         ramp: None,
         flat: None,
         floor_bias: Vec::new(),
+        tape_corners: Vec::new(),
         vertices: vec![c, c],
         palette_index,
         normal: [0.0; 3],
@@ -851,6 +859,8 @@ struct Vm<'a> {
     line_color: Option<u8>,
     // Pen position in metres for `OP_MOVETO` / `OP_ZLINETO`.
     pen: [f32; 3],
+    /// The pen's place among the register tape's corners.
+    pen_corner: u32,
     polygons: Vec<RawPolygon>,
     stepped_over: Vec<SodStop>,
     returned_at: Option<usize>,
@@ -962,6 +972,7 @@ impl<'a> Vm<'a> {
             shade_normals: WrapTable([[0i16; 3]; 2048]),
             line_color: None,
             pen: [0.0f32; 3],
+            pen_corner: NO_CORNER,
             polygons: Vec::new(),
             stepped_over: Vec::new(),
             returned_at: None,
@@ -1478,16 +1489,25 @@ impl<'a> Vm<'a> {
         let reg_idx = self.read_reg_index()?;
         let p = self.metric_vertex(reg_idx);
         let color = self.line_color.unwrap_or(self.cur_color);
+        let corner = self.tape.corner(reg_idx);
         match opcode {
             OP_ZLINETO => {
-                self.polygons
-                    .extend(line_polygons(self.pen, p, color, self.current_visibility));
-                self.pen = p;
+                let tape_corners = vec![self.pen_corner, corner];
+                self.polygons.extend(
+                    line_polygons(self.pen, p, color, self.current_visibility).map(|line| {
+                        RawPolygon {
+                            tape_corners,
+                            ..line
+                        }
+                    }),
+                );
+                (self.pen, self.pen_corner) = (p, corner);
             }
-            OP_DOT => self
-                .polygons
-                .push(dot_polygon(p, color, self.current_visibility)),
-            _ => self.pen = p,
+            OP_DOT => self.polygons.push(RawPolygon {
+                tape_corners: vec![corner; 2],
+                ..dot_polygon(p, color, self.current_visibility)
+            }),
+            _ => (self.pen, self.pen_corner) = (p, corner),
         }
         Ok(())
     }
@@ -1507,18 +1527,26 @@ impl<'a> Vm<'a> {
 
         let mut poly_verts = Vec::with_capacity(count as usize);
         let mut floor_bias = Vec::with_capacity(count as usize);
+        let mut tape_corners = Vec::with_capacity(count as usize);
         for _ in 0..count {
             let reg_idx = self.read_reg_index()?;
             // Convert to metric coordinates per Invariant [I1]
             poly_verts.push(self.metric_vertex(reg_idx));
             floor_bias.push(self.point_floor(reg_idx));
+            tape_corners.push(self.tape.corner(reg_idx));
         }
 
         if let [a, b] = poly_verts[..] {
             // PLAYONE draws two vertices as a thin line, not an error
             // (`research/playone-exe/sod-vm-lines.md#polygons-of-two-vertices`).
-            self.polygons
-                .extend(line_polygons(a, b, self.cur_color, self.current_visibility));
+            self.polygons.extend(
+                line_polygons(a, b, self.cur_color, self.current_visibility).map(|line| {
+                    RawPolygon {
+                        tape_corners,
+                        ..line
+                    }
+                }),
+            );
         } else {
             let norm = compute_polygon_normal(&poly_verts);
             self.polygons.push(RawPolygon {
@@ -1527,6 +1555,7 @@ impl<'a> Vm<'a> {
                 ramp: None,
                 flat: None,
                 floor_bias,
+                tape_corners,
                 vertices: poly_verts,
                 palette_index: self.cur_color,
                 normal: norm,
@@ -1571,6 +1600,7 @@ impl<'a> Vm<'a> {
             poly_verts.push(self.metric_vertex(r_idx));
         }
         let floor_bias = reg_indices.iter().map(|&r| self.point_floor(r)).collect();
+        let tape_corners = reg_indices.iter().map(|&r| self.tape.corner(r)).collect();
 
         // Each vertex gets its own 8.8 shade, index and fraction, which the renderer
         // interpolates in screen space as the filler `0x75DB` does (`research/playone-exe/
@@ -1611,8 +1641,14 @@ impl<'a> Vm<'a> {
         if let [a, b] = poly_verts[..] {
             // Two vertices are a thin line in PLAYONE (`0x75DB` spans are inclusive);
             // one colour, the mean level, stands for its shade.
-            self.polygons
-                .extend(line_polygons(a, b, palette_index, self.current_visibility));
+            self.polygons.extend(
+                line_polygons(a, b, palette_index, self.current_visibility).map(|line| {
+                    RawPolygon {
+                        tape_corners,
+                        ..line
+                    }
+                }),
+            );
         } else {
             self.polygons.push(RawPolygon {
                 vertex_shade,
@@ -1622,6 +1658,7 @@ impl<'a> Vm<'a> {
                     gouraud_level(if sixteen { 0x1FFF } else { 0x3FFF }),
                 )),
                 floor_bias,
+                tape_corners,
                 flat,
                 normal: compute_polygon_normal(&poly_verts),
                 vertices: poly_verts,

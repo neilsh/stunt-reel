@@ -19,7 +19,7 @@ use stunt_core::scene::{
     DetailSource, DetailWindow, DetailWorld, FilmScene, PlacedIsland, SceneInputs, SceneReport,
     ShapeNames, ShapeSource, WorldFrom, WorldSource,
 };
-use stunt_core::vfs::{ResRegions, res_regions};
+use stunt_core::vfs::{ResRegions, parse_all, res_regions};
 use stunt_core::world::{PropOpenModel, SceneryTree, World};
 use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke, SunPreset};
 use stunt_scene::assemble::{
@@ -182,8 +182,12 @@ impl FilmBytes {
             (Drawn::Game, _) => models
                 .map(|models| FilmShapes::Game { game, models })
                 .ok_or(PlayerError::NoOpenModels),
-            (Drawn::Open, _) => models
-                .map(FilmShapes::Open)
+            // An archive that does not parse gives no custom shapes rather than no film.
+            (Drawn::Open, all) => models
+                .map(|models| FilmShapes::Open {
+                    models,
+                    all: all.as_deref().filter(|all| parse_all(all).is_ok()),
+                })
                 .ok_or(PlayerError::NoOpenModels),
         }
     }
@@ -515,7 +519,7 @@ impl Kit {
                     .with_shape_names(ShapeNames::from_regions(&regions));
                 (scene, source)
             }
-            FilmShapes::Open(models) => {
+            FilmShapes::Open { models, all } => {
                 let timeline = parse_film_within(
                     &NamedBytes {
                         name: "the film".to_owned(),
@@ -526,7 +530,12 @@ impl Kit {
                 .map_err(|e| film_error(&e))?;
                 let files = SceneFiles {
                     timeline,
-                    shapes: ShapeFiles::None,
+                    shapes: all.map_or(ShapeFiles::None, |bytes| {
+                        ShapeFiles::Custom(NamedBytes {
+                            name: "its .ALL".to_owned(),
+                            bytes: bytes.to_vec(),
+                        })
+                    }),
                     island: Island {
                         anchors: Some(self.island.anchor_table.clone()),
                         map: None,
@@ -608,9 +617,15 @@ pub enum FilmShapes<'a> {
         /// The models drawn for actor shapes `game` lacks.
         models: &'a OpenModels,
     },
-    /// The open models, for a film without its `.ALL` or by choice (D12): every shape, the
-    /// island's included, draws as its stand-in, in the open models' palette.
-    Open(&'a OpenModels),
+    /// The open models, for a film without its `.ALL` or by choice (D12): shapes, the island's
+    /// included, draw as their stand-ins, in the open models' palette, but for the custom
+    /// shapes `all` holds.
+    Open {
+        /// The models.
+        models: &'a OpenModels,
+        /// The film's own `.ALL`, for its custom shapes.
+        all: Option<&'a [u8]>,
+    },
 }
 
 impl FilmShapes<'_> {
@@ -629,24 +644,49 @@ impl FilmShapes<'_> {
                     shape_chunks(&regions).map_err(|e| PlayerError::Game(e.to_string()))?;
                 (chunks.into_keys().collect(), models)
             }
-            Self::Open(models) => (BTreeSet::new(), models),
+            Self::Open { models, .. } => (
+                self.custom(timeline).into_iter().collect::<BTreeSet<_>>(),
+                models,
+            ),
         };
-        let mut boxed: Vec<u16> = timeline
-            .slices()
-            .iter()
-            .flat_map(|slice| &slice.record.actors)
-            .map(|actor| actor.shape_id)
-            .filter(|&id| {
-                id != 0
-                    && !supplied.contains(&id)
-                    && !models.props.iter().any(|p| p.id == id)
-                    && !models.shapes.iter().any(|r| r.id == id)
-            })
-            .collect();
-        boxed.sort_unstable();
-        boxed.dedup();
-        Ok(boxed)
+        Ok(timeline_actor_shapes(timeline)
+            .into_iter()
+            .filter(|&id| !supplied.contains(&id) && !models.names(id))
+            .collect())
     }
+
+    /// The custom actor shapes of `timeline` the open models draw from the film's `.ALL`:
+    /// those no row names that it holds. Sorted; none for any other source.
+    #[must_use]
+    pub fn custom(self, timeline: &FilmTimeline) -> Vec<u16> {
+        let Self::Open {
+            models,
+            all: Some(all),
+        } = self
+        else {
+            return Vec::new();
+        };
+        let Ok(archive) = parse_all(all) else {
+            return Vec::new();
+        };
+        timeline_actor_shapes(timeline)
+            .into_iter()
+            .filter(|&id| {
+                !models.names(id) && archive.entries.contains_key(&format!("MODEL_{id:04X}.SOD"))
+            })
+            .collect()
+    }
+}
+
+/// The actor shapes `timeline` draws, without the empty `0`.
+fn timeline_actor_shapes(timeline: &FilmTimeline) -> BTreeSet<u16> {
+    timeline
+        .slices()
+        .iter()
+        .flat_map(|slice| &slice.record.actors)
+        .map(|actor| actor.shape_id)
+        .filter(|&id| id != 0)
+        .collect()
 }
 
 /// The actor shapes the film script `flm` draws, sorted and distinct, without the empty `0`:
@@ -664,14 +704,7 @@ fn actor_shapes_within(flm: &[u8], limit: usize) -> Result<Vec<u16>, PlayerError
     let timeline = FilmTimeline::from_bytes_within(flm, limit)
         .and_then(FilmTimeline::within_limit)
         .map_err(|e| PlayerError::Film(e.to_string()))?;
-    let ids: BTreeSet<u16> = timeline
-        .slices()
-        .iter()
-        .flat_map(|slice| &slice.record.actors)
-        .map(|actor| actor.shape_id)
-        .filter(|&id| id != 0)
-        .collect();
-    Ok(ids.into_iter().collect())
+    Ok(timeline_actor_shapes(&timeline).into_iter().collect())
 }
 
 /// Assembly's progress, which the page does not show.
@@ -1408,7 +1441,7 @@ mod tests {
         ));
         assert!(matches!(
             open.shapes(Some(&models), &game),
-            Ok(FilmShapes::Open(_))
+            Ok(FilmShapes::Open { .. })
         ));
         let scene = bare_kit()
             .scene(
@@ -1431,7 +1464,13 @@ mod tests {
         let models = bare_open_models();
         let timeline = FilmTimeline::from_bytes(TIMELINE_FLM).unwrap();
         let boxed = |shapes: FilmShapes<'_>| shapes.boxed(&timeline).unwrap();
-        assert_eq!(boxed(FilmShapes::Open(&models)), [0x0001]);
+        assert_eq!(
+            boxed(FilmShapes::Open {
+                models: &models,
+                all: None,
+            }),
+            [0x0001]
+        );
         assert!(boxed(FilmShapes::Archive(MINIMAL_ALL)).is_empty());
         let mut game = GameFiles::default();
         game.add("OTHER.RES", res_file(0x01, &[MINIMAL_SOD]))
@@ -1470,6 +1509,33 @@ mod tests {
     }
 
     #[test]
+    fn a_custom_shape_draws_from_the_films_archive_on_the_open_models() {
+        let timeline = FilmTimeline::from_bytes(TIMELINE_FLM).unwrap();
+        let bare = bare_open_models();
+        let game = GameFiles::default();
+        let film =
+            FilmBytes::with_archive(TIMELINE_FLM.to_vec(), MINIMAL_ALL.to_vec(), Drawn::Open);
+        let shapes = film.shapes(Some(&bare), &game).unwrap();
+        assert!(shapes.boxed(&timeline).unwrap().is_empty());
+        assert_eq!(shapes.custom(&timeline), [0x0001]);
+        let scene = bare_kit()
+            .scene(TIMELINE_FLM, shapes, PlayerLook::Classic)
+            .unwrap();
+        assert!(
+            scene
+                .shapes()
+                .any(|(id, ir)| id == 0x0001 && ir.name == "MODEL_0001.SOD")
+        );
+        let broken = FilmBytes::with_archive(TIMELINE_FLM.to_vec(), b"nope".to_vec(), Drawn::Open);
+        let shapes = broken.shapes(Some(&bare), &game).unwrap();
+        assert!(matches!(shapes, FilmShapes::Open { all: None, .. }));
+        assert_eq!(shapes.boxed(&timeline).unwrap(), [0x0001]);
+        bare_kit()
+            .scene(TIMELINE_FLM, shapes, PlayerLook::Classic)
+            .unwrap();
+    }
+
+    #[test]
     fn a_films_actor_shapes_are_its_actors_ids() {
         assert_eq!(actor_shapes(TIMELINE_FLM).unwrap(), [0x0001]);
         assert!(matches!(actor_shapes(b"nope"), Err(PlayerError::Film(_))));
@@ -1480,7 +1546,10 @@ mod tests {
         let error = bare_kit()
             .scene(
                 b"nope",
-                FilmShapes::Open(&bare_open_models()),
+                FilmShapes::Open {
+                    models: &bare_open_models(),
+                    all: None,
+                },
                 PlayerLook::Classic,
             )
             .unwrap_err();
@@ -1501,7 +1570,10 @@ mod tests {
                 game: &game,
                 models: &models,
             },
-            FilmShapes::Open(&models),
+            FilmShapes::Open {
+                models: &models,
+                all: None,
+            },
         ] {
             assert!(matches!(
                 kit.scene(MINIMAL_FLM, shapes, PlayerLook::Classic),
@@ -1602,7 +1674,13 @@ mod tests {
             kit.flight_world(MINIMAL_FLM, shapes, PlayerLook::Modern, [0.0; 3])
                 .unwrap()
         };
-        assert!(flight(FilmShapes::Open(&models)).is_some());
+        assert!(
+            flight(FilmShapes::Open {
+                models: &models,
+                all: None,
+            })
+            .is_some()
+        );
         assert!(flight(FilmShapes::Archive(MINIMAL_ALL)).is_none());
     }
 

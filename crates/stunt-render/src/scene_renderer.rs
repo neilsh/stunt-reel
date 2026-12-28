@@ -51,12 +51,12 @@ use glam::{Mat4, Vec3};
 
 use stunt_core::contracts::{
     CameraTransform, ListPaint, NodeKind, SCENERY_OCEAN, ShapeExtent, SodModelIr, SodVertex,
-    VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::{
     ActiveOverride, FilmScene, OverrideTarget, RelitShapes, SceneFrame, SpriteDraw,
 };
-use stunt_core::sod::{AngleBank, ShadeLight};
+use stunt_core::sod::{AngleBank, ROLL_OPERAND, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{
     ArenaSpan, MeshSpans, PlacementRecords, PropRun, UnbakedProps, World, WorldMesh,
@@ -64,7 +64,7 @@ use stunt_core::world::{
 
 use crate::backdrop::is_space_backdrop;
 use crate::camera::{
-    CameraController, CameraGpuResources, CameraMode, Projection, SUN_CASCADES,
+    CameraController, CameraGpuResources, CameraMode, MODERN_NEAR_CLIP, Projection, SUN_CASCADES,
     eye_relative_matrix, terrain_ranks,
 };
 use crate::eye_clip::{EyeClip, SIDE_PIXELS, close_near, closest_inside_near, cut_actor};
@@ -75,7 +75,7 @@ use crate::mesh::{
     is_our_prop,
 };
 use crate::outline::outlines_all;
-use crate::outline::{Outlined, outlined_cut};
+use crate::outline::{Outlined, outlined_cut, turned};
 use crate::paint::PaintRun;
 use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
@@ -710,9 +710,12 @@ struct LitShape {
 }
 
 impl LitShape {
-    /// Takes the `SORT` gates of `paint`, a new pose's decode of the same layout: a flag face
-    /// in a part the bank rotates moves with the pose though the layout does not.
-    fn take_gates(&mut self, paint: Option<ListPaint>) {
+    /// Takes the register tape and `SORT` gates of `ir`, a new pose's decode of the same
+    /// layout: a flag face in a part the bank rotates moves with the pose though the layout
+    /// does not.
+    fn take_gates(&mut self, ir: &SodModelIr) {
+        let paint = ir.paint.clone();
+        self.model.register_tape.clone_from(&ir.register_tape);
         if let (Some(order), Some(new)) = (self.model.paint.as_mut(), paint.as_ref()) {
             let gates: Vec<_> = new.sorts.iter().map(|s| s.gate).collect();
             order.set_gates(&gates);
@@ -839,7 +842,8 @@ pub(crate) struct SceneRenderer {
     /// Each actor slot's shape cut at the eye for this frame's draw ([`Self::cut_at_eye`]).
     cut: Vec<Option<GpuModel>>,
     /// The relit decodes, outlined, by shape and pose (`None` for a decode that failed), so a
-    /// pose seen before is not decoded again; cleared past [`DECODE_CACHE_MAX`] entries.
+    /// pose seen before is not decoded again (a turned wheel's pose is not kept); cleared past
+    /// [`DECODE_CACHE_MAX`] entries.
     decodes: HashMap<(u16, Pose), Option<Rc<LitDecode>>>,
     /// The modern look's blurred rotors and propellers; `None` in every other look.
     rotors: Option<Rotors>,
@@ -1246,6 +1250,11 @@ impl SceneRenderer {
             authored
         });
         controller.widen = widen;
+        if camera_resources.look() == Look::Modern
+            && controller.projection == Projection::Perspective
+        {
+            controller.near_clip = controller.near_clip.min(MODERN_NEAR_CLIP);
+        }
         // The parity look under the film's own camera skips what `PLAYONE`'s cull drops
         // ([`ActorDraw::culled`]) and paints actors in its order
         // ([`SceneFrame::paint_order`]); a wider or detached view is not the game's.
@@ -1512,15 +1521,24 @@ impl SceneRenderer {
                     actor.shape_id,
                     (actor.light, actor.bank, blur),
                 );
-            // An actor that reaches behind the eye is drawn cut there, though its shadow,
-            // whose part behind the eye the ground still takes, is not.
-            let cut = actor_clip
-                .filter(|_| !actor.shadow_only && !actor.culled)
-                .is_some_and(|clip| {
-                    let matrix =
-                        Mat4::from_cols_array(&eye_relative_matrix(eye, &actor.world_matrix));
-                    self.cut_at_eye(device, queue, slot, actor, lit, blur, (&clip, matrix))
-                });
+            // An actor that reaches behind the eye is drawn cut there, and one whose shape's
+            // unit is coarser than its distance's is drawn on `PLAYONE`'s whole-number
+            // corners in the parity look, though its shadow is drawn from neither.
+            if let Some(clip) = actor_clip.filter(|_| !actor.shadow_only && !actor.culled) {
+                let matrix = Mat4::from_cols_array(&eye_relative_matrix(eye, &actor.world_matrix));
+                let whole =
+                    (camera_resources.look() == Look::Mode13h).then_some((controller, frame.lens));
+                self.redraw_actor(
+                    device,
+                    queue,
+                    slot,
+                    actor,
+                    lit,
+                    blur,
+                    (&clip, matrix),
+                    whole,
+                );
+            }
             let model = if lit {
                 self.lit
                     .get(slot)
@@ -1532,7 +1550,9 @@ impl SceneRenderer {
             let Some(model) = model else {
                 continue;
             };
-            let body = self.cut.get(slot).and_then(Option::as_ref).unwrap_or(model);
+            let redrawn = self.cut.get(slot).and_then(Option::as_ref);
+            let body = redrawn.unwrap_or(model);
+            let cut = redrawn.is_some();
             let to_model = Mat4::from_cols_array(&actor.world_matrix).inverse();
             let local_eye = to_model.transform_point3(eye);
             let hidden = model.hidden_from(local_eye);
@@ -1543,7 +1563,12 @@ impl SceneRenderer {
                 Vec::new()
             } else {
                 controller
-                    .draw_words(frame.lens, &actor.world_matrix, &model.register_tape)
+                    .draw_words(
+                        frame.lens,
+                        &actor.world_matrix,
+                        actor.rotation,
+                        &model.register_tape,
+                    )
                     .map_or_else(Vec::new, |words| model.register_tape.replay(&words))
             };
             let (base, decals) = body.collect_visible_meshes(
@@ -2073,14 +2098,14 @@ impl SceneRenderer {
             match lit.layout.refresh(shape_id, &shape.ir, corners) {
                 Refresh::Keep => {
                     lit.pose = pose;
-                    lit.take_gates(shape.ir.paint.clone());
+                    lit.take_gates(&shape.ir);
                     return true;
                 }
                 Refresh::Rewrite if lit.model.rewrite_vertices(queue, shape, corners) => {
                     lit.pose = pose;
                     lit.layout.vertices.clone_from(&shape.ir.vertices);
                     lit.layout.corners.clone_from(corners);
-                    lit.take_gates(shape.ir.paint.clone());
+                    lit.take_gates(&shape.ir);
                     return true;
                 }
                 Refresh::Rewrite | Refresh::Upload => {}
@@ -2147,12 +2172,14 @@ impl SceneRenderer {
         close_near(base_near, closest)
     }
 
-    /// Whether actor `slot` of the frame reaches behind the eye plane, its shape then cut at
-    /// `clip`'s planes into `self.cut` (`crate::eye_clip::cut_actor`); `lit` says its shape is
-    /// `self.lit`'s. `matrix` takes its vertices to `clip`'s coordinates. Only a game's shape
-    /// is cut.
+    /// Uploads into `self.cut` the model actor `slot` of the frame draws for this frame
+    /// alone, where that differs from its shape: its vertices moved to `PLAYONE`'s
+    /// whole-number corners ([`CameraController::whole_number_corners`], for the camera and
+    /// lens of `whole`), and cut at `clip`'s planes where it reaches behind the eye
+    /// (`crate::eye_clip::cut_actor`). `lit` says its shape is `self.lit`'s, and `matrix` takes
+    /// its vertices to `clip`'s coordinates. Only a game's shape is redrawn.
     #[expect(clippy::too_many_arguments, reason = "one actor's draw")]
-    fn cut_at_eye(
+    fn redraw_actor(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -2161,7 +2188,8 @@ impl SceneRenderer {
         lit: bool,
         blur: bool,
         (clip, matrix): (&EyeClip, Mat4),
-    ) -> bool {
+        whole: Option<(&CameraController, u16)>,
+    ) {
         let model = if lit {
             self.lit
                 .get(slot)
@@ -2170,8 +2198,17 @@ impl SceneRenderer {
         } else {
             self.shapes.get(&actor.shape_id)
         };
-        if !model.is_some_and(|m| !m.authored && m.reaches_behind(clip, matrix)) {
-            return false;
+        let Some(model) = model.filter(|m| !m.authored) else {
+            return;
+        };
+        let behind = model.reaches_behind(clip, matrix);
+        let coarse = whole.filter(|(controller, _)| {
+            controller
+                .register_unit(&actor.world_matrix, model.register_tape.scale_index)
+                .1
+        });
+        if !behind && coarse.is_none() {
+            return;
         }
         // Only a game's shape has a decode record.
         let Some(ir) = self
@@ -2179,9 +2216,26 @@ impl SceneRenderer {
             .decode(actor.shape_id, actor.light, actor.bank)
             .filter(|ir| ir.decode().is_some())
         else {
-            return false;
+            return;
         };
-        let mut shape = walked(&ir);
+        let corners = coarse.and_then(|(controller, lens)| {
+            controller.whole_number_corners(
+                lens,
+                &actor.world_matrix,
+                actor.rotation,
+                &ir.register_tape,
+            )
+        });
+        let mut moved;
+        let ir = match &corners {
+            Some(corners) => {
+                moved = ir;
+                place_corners(&mut moved, corners);
+                &moved
+            }
+            None => &ir,
+        };
+        let mut shape = walked(ir);
         if blur && let Some(rotors) = &mut self.rotors {
             for spinner in rotors
                 .posed(&self.relit, actor.shape_id, actor.light, actor.bank)
@@ -2190,12 +2244,19 @@ impl SceneRenderer {
                 leave_out(&mut shape.ir.indices, &spinner.triangles);
             }
         }
-        let Some(on) = cut_actor(&mut shape, clip, matrix) else {
-            return false;
+        // A moved corner can lie behind the eye where the shape's box does not.
+        let on = (behind || corners.is_some())
+            .then(|| cut_actor(&mut shape, clip, matrix))
+            .flatten();
+        let outlined = match on {
+            Some(on) => outlined_cut(&shape.ir, &shape.word, self.look, &on),
+            None if corners.is_some() => {
+                crate::outline::outlined_with_words(&shape.ir, &shape.word, self.look)
+            }
+            None => return,
         };
-        let outlined = outlined_cut(&shape.ir, &shape.word, self.look, &on);
         let Some(entry) = self.cut.get_mut(slot) else {
-            return false;
+            return;
         };
         *entry = Some(
             GpuModel::from_outlined(device, queue, &outlined).with_corners(
@@ -2204,12 +2265,27 @@ impl SceneRenderer {
                 &shape.corners,
             ),
         );
-        true
     }
 
     /// Shape `shape_id` decoded under `pose` and outlined, from [`Self::decodes`] when it holds
     /// the pair; `None` when the scene keeps no stream for the shape or it fails to decode.
     fn decode(&mut self, shape_id: u16, pose: Pose) -> Option<Rc<LitDecode>> {
+        // Our wheels turn every frame on a moving vehicle, so their outline is turned from the
+        // one at rest, not built again (#3684). Not kept: an angle seldom comes back in time.
+        // The rest outline is looked up under one light, since ours carry none and an actor's
+        // light turns with it.
+        let (_, bank, blur) = pose;
+        if bank.word(ROLL_OPERAND) != 0
+            && self.shapes.get(&shape_id).is_some_and(|m| m.authored)
+            && let Some(rest) = self.decode(
+                shape_id,
+                (self.relit.light(), bank.with(ROLL_OPERAND, 0), blur),
+            )
+            && rest.1.is_empty()
+            && let Some(outline) = turned(&rest.0, bank)
+        {
+            return Some(Rc::new((outline, Vec::new())));
+        }
         if self.decodes.len() >= DECODE_CACHE_MAX && !self.decodes.contains_key(&(shape_id, pose)) {
             self.decodes.clear();
         }
@@ -3312,6 +3388,46 @@ fn caster_box(model: &GpuModel, matrix: &[f32; 16]) -> Option<(Mat4, NodeBounds)
     Some((Mat4::from_cols_array(matrix), bounds))
 }
 
+/// Moves each vertex of `ir` the register tape models to its point of `corners`
+/// ([`CameraController::whole_number_corners`]), where no floor is left to expect. A line's
+/// vector to its other end follows that end.
+fn place_corners(ir: &mut SodModelIr, corners: &[[f32; 3]]) {
+    let old: Vec<[f32; 3]> = ir.vertices.iter().map(|v| v.position).collect();
+    for (vertex, &corner) in ir.vertices.iter_mut().zip(&ir.register_corners) {
+        if let Some(&at) = corners.get(corner as usize) {
+            vertex.position = at;
+            vertex.floor_bias = 0.0;
+        }
+    }
+    // Each line vertex that has a moved end, with its vector to the moved other end.
+    let lines: Vec<usize> = (0..old.len())
+        .filter(|&at| {
+            ir.vertices
+                .get(at)
+                .is_some_and(|v| v.flags & VERTEX_FLAG_LINE != 0)
+        })
+        .collect();
+    let turned: Vec<(usize, [f32; 3])> = lines
+        .iter()
+        .filter_map(|&at| {
+            let (vertex, &from) = (ir.vertices.get(at)?, old.get(at)?);
+            let to = (Vec3::from_array(from) + Vec3::from_array(vertex.normal)).to_array();
+            let other = lines.iter().copied().find(|&other| {
+                old.get(other)
+                    .is_some_and(|p| p.iter().zip(to).all(|(a, b)| (a - b).abs() < 1e-3))
+            })?;
+            let end = ir.vertices.get(other)?.position;
+            let normal = Vec3::from_array(end) - Vec3::from_array(vertex.position);
+            Some((at, normal.to_array()))
+        })
+        .collect();
+    for (at, normal) in turned {
+        if let Some(vertex) = ir.vertices.get_mut(at) {
+            vertex.normal = normal;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{GpuMeshSlice, LitLayout, Refresh, overtake};
@@ -3906,6 +4022,39 @@ mod tests {
                 "{zero:?}"
             );
         }
+    }
+
+    /// A line vertex's normal is its vector to the other end, so it follows an end the
+    /// register corners move.
+    #[test]
+    fn a_line_follows_the_end_its_register_corner_moves() {
+        use super::place_corners;
+        use stunt_core::contracts::{NO_CORNER, VERTEX_FLAG_LINE};
+
+        let end = |x: f32, to: f32| SodVertex {
+            position: [x, 0.0, 0.0],
+            normal: [to, 0.0, 0.0],
+            palette_index: 7,
+            flags: VERTEX_FLAG_LINE,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.5,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        };
+        let mut ir = SodModelIr::new("LINE");
+        ir.vertices = vec![end(1.0, 2.0), end(3.0, -2.0)];
+        ir.register_corners = vec![0, NO_CORNER];
+        place_corners(&mut ir, &[[0.5, 0.0, 0.0]]);
+        let got: Vec<_> = ir.vertices.iter().map(|v| (v.position, v.normal)).collect();
+        assert_eq!(
+            got,
+            [
+                ([0.5, 0.0, 0.0], [2.5, 0.0, 0.0]),
+                ([3.0, 0.0, 0.0], [-2.5, 0.0, 0.0]),
+            ]
+        );
     }
 
     /// Two props placed by `SP_LEAF` under no `SP_1NODE` bake into one `WORLD_BASE` slice; a

@@ -30,7 +30,7 @@ Flattening every shape with a sphere to its placement's depth raised `bomb`'s ta
   Each ranked shape gets one `RankSphere` (`SodModelIr::rank_spheres`): its vertices' bounding-box centre and the distance to the farthest of them, unranked line vertices included.
   A world prop's is moved with its placement.
   The apex stream widens to four floats; a ranked filled vertex carries its sphere there.
-  The vertex shader draws a ranked vertex at the depth of that sphere's point nearest the eye (no nearer than 5 cm), plus eight 24-bit depth steps per rank (`list_order_depth` in `mode13h.wgsl`).
+  The vertex shader draws a ranked vertex at the depth of that sphere's point nearest the eye (no nearer than 5 cm), plus eight 24-bit depth steps per rank (`list_order_depth` in `mode13h.wgsl`; the modern look scales both by its near plane, [ADR 0082](0082-the-modern-look-takes-32-bit-depth.md)).
   So the shape's primitives cover each other in list order and still depth-test against other objects.
   An outline corner of a ranked polygon carries no sphere; it takes the depth of the third vertex of the triangle its edge bounds, one step per rank.
   Shadow draws, orthographic views and collapsed corners keep their own depth.

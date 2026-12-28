@@ -8,7 +8,8 @@
 //! Effects, in the order they run:
 //! - bloom (`ModernEffects::bloom`): the dual-filter chain of Jimenez, "Next Generation Post
 //!   Processing in Call of Duty: Advanced Warfare" (SIGGRAPH 2014). A bright pass keeps the
-//!   finished colour whose Rec. 709 luma, with the vignette undone, lies above
+//!   finished colour, times the bloom mask in its alpha (`bloom_mask` in `shaders/mode13h.wgsl`:
+//!   only what gives light), whose Rec. 709 luma, with the vignette undone, lies above
 //!   [`BLOOM_THRESHOLD_LOW`], weighted up to [`BLOOM_THRESHOLD_HIGH`]; 13-tap downsamples take
 //!   it to a quarter of the scene ([`BLOOM_FIRST_DIVISOR`]), then halve it, into [`BLOOM_FORMAT`]
 //!   levels until one is at most [`BLOOM_LEVEL_ROWS`] rows tall (a Karis
@@ -483,6 +484,26 @@ fn bloom_level_sizes(width: u32, height: u32) -> Vec<(u32, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_near_plane_matches_the_shaders() {
+        let near = crate::camera::MODERN_NEAR_CLIP;
+        for (file, shader, name) in [
+            (
+                "post.wgsl",
+                include_str!("../shaders/post.wgsl"),
+                "INK_NEAR",
+            ),
+            (
+                "mode13h.wgsl",
+                include_str!("../shaders/mode13h.wgsl"),
+                "NEAR_W",
+            ),
+        ] {
+            let line = format!("const {name}: f32 = {near};");
+            assert!(shader.contains(&line), "{file} lacks `{line}`");
+        }
+    }
 
     #[test]
     fn lamp_lights_alone_open_the_modern_look_s_chain() {

@@ -510,7 +510,17 @@ fn rej_tape_fixture_records_the_cube_program_and_leaves_the_quad_face_to_its_pla
             TapeStep::Shr(1),
             TapeStep::Put(8),
             TapeStep::Face { corners: [8, 1, 2] },
+            TapeStep::Corner(0),
+            TapeStep::Corner(1),
+            TapeStep::Corner(2),
         ]
+    );
+    assert!(
+        ir.register_corners
+            .iter()
+            .any(|&corner| corner != NO_CORNER),
+        "{:?}",
+        ir.register_corners
     );
     let replays: Vec<Option<u16>> = ir
         .nodes
@@ -522,6 +532,39 @@ fn rej_tape_fixture_records_the_cube_program_and_leaves_the_quad_face_to_its_pla
         .collect();
     assert!(replays.contains(&Some(0)), "{replays:?}");
     assert!(replays.contains(&None), "{replays:?}");
+}
+
+/// A tape's corner is its register plus the origin the centre ops left, and a tape holding
+/// corners alone decides no gate.
+#[test]
+fn register_tape_corners_add_the_moved_origin() {
+    let tape = RegisterTape {
+        steps: vec![
+            TapeStep::Load {
+                reg: 0,
+                raw: [8, -12, 28],
+            },
+            TapeStep::Corner(0),
+            TapeStep::PushCentre,
+            TapeStep::MoveCentre(0),
+            TapeStep::Corner(0),
+            TapeStep::PopCentre,
+            TapeStep::Corner(0),
+        ],
+        scale_index: 4,
+        ground_y_offset: 0,
+    };
+    let words = DrawWords {
+        matrix: [[16384, 0, 0], [0, 16384, 0], [0, 0, 16384]],
+        shift: 0,
+        origin: [100, 200, 300],
+    };
+    assert!(tape.is_empty());
+    assert!(tape.replay(&words).is_empty());
+    assert_eq!(
+        tape.corners(&words),
+        [[102, 197, 307], [104, 194, 314], [102, 197, 307]]
+    );
 }
 
 /// The floors of one draw's registers can turn a grazing face toward the eye where the exact

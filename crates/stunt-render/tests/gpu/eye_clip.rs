@@ -9,10 +9,10 @@ use stunt_core::contracts::{ActorTransform, CameraTransform, TrajectoryRecord};
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{FilmScene, RelitShapes};
 use stunt_core::sod::{
-    AngleBank, DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_POPRELMAT, OP_PUSHRELMAT, OP_RETURN,
-    OP_ROTY, OP_VECTORS, ShadeLight, decode_sod_lit,
+    AngleBank, DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_POPRELMAT, OP_PUSHRELMAT, OP_REJ,
+    OP_RETURN, OP_ROTY, OP_SORT, OP_VECTORS, ShadeLight, decode_sod_lit,
 };
-use stunt_render::{CameraController, LAYER_NONE, Offscreen, RenderOptions, RenderedPage};
+use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions, RenderedPage};
 
 const WALL: u16 = 12;
 
@@ -291,5 +291,225 @@ fn a_close_actor_turned_inside_the_default_near_plane_is_drawn() {
         // The actor 50 cm ahead, its panel 95 cm ahead at rest and 5 cm once half turned.
         let half_turn = AngleBank::new([0, 0, 0x8000, 0, 0, 0]);
         assert_drawn_at_centre(panel_stream(164, -7373), 0.5, half_turn);
+    });
+}
+
+/// A panel 2 m square facing the eye, at scale index `scale_index`, `metre` raw units to the
+/// metre.
+fn facing_panel_stream(scale_index: u16, metre: i16) -> Vec<u8> {
+    let mut words = vec![OP_ID, 10, 0, scale_index, 0, OP_VECTORS, 4, 0];
+    for [x, y] in [[-1, -1], [1, -1], [1, 1], [-1, 1]] {
+        #[expect(
+            clippy::cast_sign_loss,
+            reason = "a word holds the raw coordinate's bits"
+        )]
+        words.extend([(x * metre) as u16, (y * metre) as u16, 0]);
+    }
+    words.extend([OP_COLOR, 15, OP_POLYZ, 4, 0, 12, 24, 36]);
+    words.extend([OP_COLOR, 15, OP_POLYZ, 4, 0, 36, 24, 12]);
+    words.push(OP_RETURN);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// A close actor of a coarse shape is drawn on `PLAYONE`'s whole-number corners. At scale 4
+/// the register unit is 1/8 m, and a level view's draw matrix, a little short of 1, floors
+/// the corners of a panel 16 units from the eye to 8 units left of the axis, 7 right of it
+/// and 15 deep: the panel is drawn a thirtieth of its width to the left of where a fine
+/// shape keeps it. The view looks straight along an axis, where a matrix
+/// rounded from floats holds an entry of 1.0, which no 16-bit word holds.
+#[test]
+fn a_close_coarse_actor_is_drawn_on_whole_number_corners() {
+    common::gpu_test(|| {
+        let columns = |scale_index: u16, metre: i16| {
+            let stream = facing_panel_stream(scale_index, metre);
+            let scene = scene_of(stream, 0.0, false);
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::default(),
+                RenderOptions::default(),
+            )?;
+            let mut frame = scene.frame(0.0);
+            frame.view.view_matrix = Some(stunt_core::sod::view_matrix([0, 0, 0x8000], 8192));
+            for actor in &mut frame.actors {
+                if let Some(z) = actor.world_matrix.get_mut(14) {
+                    *z = -2.0;
+                }
+            }
+            let page = test.draw(&frame);
+            let (wide, row) = (page.width() as usize, page.height() as usize / 2);
+            let drawn: Vec<usize> = (0..wide)
+                .filter(|col| page.layers().get(row * wide + col) != Some(&LAYER_NONE))
+                .collect();
+            Some((*drawn.first()?, *drawn.last()?))
+        };
+        let (Some(coarse), Some(fine)) = (columns(4, 16), columns(14, 16384)) else {
+            return;
+        };
+        let shift = (fine.1 - fine.0) / 30;
+        assert!(
+            (fine.0 - coarse.0).abs_diff(shift) <= 1 && (fine.1 - coarse.1).abs_diff(shift) <= 1,
+            "coarse {coarse:?}, fine {fine:?}, shift {shift}"
+        );
+    });
+}
+
+/// At scale index 4, a 1 m panel 1.5 m up in a part bank word `0x14` turns, and a second one
+/// 1.5 m aside in no part, both facing the eye.
+fn posed_panels_stream() -> Vec<u8> {
+    let mut words = vec![OP_ID, 10, 0, 4, 0];
+    let panel = |words: &mut Vec<u16>, [across, up]: [i16; 2], first: u16| {
+        words.extend([OP_VECTORS, 4, first]);
+        for [x, y] in [[-8, -8], [8, -8], [8, 8], [-8, 8]] {
+            #[expect(
+                clippy::cast_sign_loss,
+                reason = "a word holds the raw coordinate's bits"
+            )]
+            words.extend([(across + x) as u16, (up + y) as u16, 0]);
+        }
+        let [a, b, c, d] = [0, 1, 2, 3].map(|corner| first + 12 * corner);
+        words.extend([OP_COLOR, 15, OP_POLYZ, 4, a, b, c, d]);
+        words.extend([OP_COLOR, 15, OP_POLYZ, 4, d, c, b, a]);
+    };
+    words.extend([OP_PUSHRELMAT, OP_ROTY, 0x14]);
+    panel(&mut words, [0, -24], 0);
+    words.push(OP_POPRELMAT);
+    panel(&mut words, [24, 0], 48);
+    words.push(OP_RETURN);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// A turned part's points are not on the register tape, so a posed shape's tape holds fewer
+/// corners than the one at rest, and each vertex's corner is its place on the tape of its own
+/// decode: the part that does not turn draws as at rest.
+#[test]
+fn a_posed_coarse_actor_takes_its_corners_from_its_own_tape() {
+    common::gpu_test(|| {
+        let scene = scene_of(posed_panels_stream(), 0.0, false);
+        let Some(mut test) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())
+        else {
+            return;
+        };
+        let mut row = |bank: AngleBank| {
+            let mut frame = scene.frame(0.0);
+            frame.view.view_matrix = Some(stunt_core::sod::view_matrix([0, 0, 0x8000], 8192));
+            for actor in &mut frame.actors {
+                actor.bank = bank;
+                if let Some(z) = actor.world_matrix.get_mut(14) {
+                    *z = -4.0;
+                }
+            }
+            let page = test.draw(&frame);
+            let (wide, high) = (page.width() as usize, page.height() as usize);
+            page.layers()
+                .iter()
+                .skip(high / 2 * wide)
+                .take(wide)
+                .map(|&layer| layer != LAYER_NONE)
+                .collect::<Vec<bool>>()
+        };
+        let rest = row(AngleBank::REST);
+        assert!(rest.iter().any(|&lit| lit), "the fixed panel is on the row");
+        assert_eq!(row(AngleBank::new([0, 0, 0x8000, 0, 0, 0])), rest);
+    });
+}
+
+/// At scale index 10: a 1 m square in a part bank word `0x14` turns, never drawn, and two
+/// fixed ones 200 raw units apart in depth. A `REJ` face on the turned part's registers steers
+/// only a `SORT` of the fixed squares, colour 15 in its inline branch and 14 in the other.
+fn steered_sort_stream() -> Vec<u8> {
+    let mut words = vec![OP_ID, 10, 0, 10, 0];
+    let square = |words: &mut Vec<u16>, z: i16, first: u16| {
+        words.extend([OP_VECTORS, 4, first]);
+        for [x, y] in [[-1, -1], [1, -1], [1, 1], [-1, 1]] {
+            #[expect(
+                clippy::cast_sign_loss,
+                reason = "a word holds the raw coordinate's bits"
+            )]
+            words.extend([(x * 512) as u16, (y * 512) as u16, z as u16]);
+        }
+    };
+    words.extend([OP_PUSHRELMAT, OP_ROTY, 0x14]);
+    square(&mut words, 0, 48);
+    words.push(OP_POPRELMAT);
+    square(&mut words, 0, 0);
+    square(&mut words, 200, 96);
+    words.extend([OP_REJ, 1, 2, 48, 60, 72, 24, 12, 0]);
+    words.extend([OP_SORT, 74, 38, 2]);
+    for (colour, first) in [(15, 0), (14, 96)] {
+        let [a, b, c, d] = [0, 1, 2, 3].map(|corner| first + 12 * corner);
+        words.extend([OP_COLOR, colour, OP_POLYZ, 4, a, b, c, d]);
+        words.extend([OP_COLOR, colour, OP_POLYZ, 4, d, c, b, a]);
+        words.push(OP_RETURN);
+    }
+    words.push(OP_RETURN);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// A lit model kept for a new pose of the same layout takes that pose's register tape: a face
+/// on a turned part leaves the tape, and with it the `SORT` it steers, though no node changes.
+#[test]
+fn a_new_pose_of_the_same_layout_takes_its_own_register_tape() {
+    common::gpu_test(|| {
+        let stream = steered_sort_stream();
+        let world = ShadeLight::WORLD_0X2D;
+        let shape = decode_sod_lit(&stream, "STEER", None, DecodeMode::Lenient, world)
+            .expect("decode the squares");
+        let streams = HashMap::from([(WALL, ("STEER".to_string(), stream))]);
+        let timeline = scene().timeline().clone();
+        let scene = FilmScene::new(timeline, HashMap::from([(WALL, shape)]), None)
+            .with_relit_shapes(RelitShapes::new(streams, world).with_paint(true));
+        // The palette index at the page's centre under each bank of `banks` in turn.
+        let centre = |banks: &[AngleBank]| {
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::default(),
+                RenderOptions::default(),
+            )?;
+            let mut last = None;
+            for &bank in banks {
+                let mut frame = scene.frame(0.0);
+                frame.view.view_matrix = Some(stunt_core::sod::view_matrix([0, 0, 0x8000], 8192));
+                for actor in &mut frame.actors {
+                    actor.bank = bank;
+                    if let Some(z) = actor.world_matrix.get_mut(14) {
+                        *z = -4.0;
+                    }
+                }
+                let page = test.draw(&frame);
+                let at =
+                    page.height() as usize / 2 * page.width() as usize + page.width() as usize / 2;
+                last = page.indices().get(at).copied();
+            }
+            last
+        };
+        let slight = AngleBank::new([0, 0, 0, 0, 0, 0x1000]);
+        let turned = AngleBank::new([0, 0, 0x8000, 0, 0, 0]);
+        let (Some(alone), Some(after)) = (centre(&[turned]), centre(&[slight, turned])) else {
+            return;
+        };
+        assert_eq!(after, alone);
+    });
+}
+
+#[test]
+fn the_modern_look_draws_an_actor_two_centimetres_ahead() {
+    common::gpu_test(|| {
+        let scene = scene_of(panel_stream(164, -328), 0.0, false);
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
+        };
+        let Some(mut test) = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)
+        else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        let (col, row) = (page.width() as usize / 2, page.height() as usize / 2);
+        assert_ne!(
+            page.layers().get(row * page.width() as usize + col),
+            Some(&LAYER_NONE),
+            "the panel 2 cm ahead draws at the centre ({col}, {row})"
+        );
     });
 }

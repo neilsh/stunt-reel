@@ -46,6 +46,8 @@ A film named with no `.ALL` beside it, no `--all`, `--game` or `--sod`, plays on
 The explosion shapes and `SMOKE.BIN` draw their sprites with cels made from Kenney's Smoke Particles pack (`assets/packs/kenney/smoke-particles/`) in place of the game's.
 No `.ALL` is read.
 `--force-open-models` plays a film that has its `.ALL` this way too, for comparison.
+With that flag, name the `.ALL` (`--all`, or as an argument) and the film's custom shapes, those no `data/open/props/` or `data/open/shapes.csv` row names, draw from it in the open models' palette, while every other shape stays an open model (issue #3730).
+Without the `.ALL`, a custom shape draws as a plain wireframe box, and `stuntreel` warns with up to four of their ids.
 Without the kit, such a film plays as before, and `--open-models` plays it on the `features.toml` island.
 
 ## Watch it lit and fogged

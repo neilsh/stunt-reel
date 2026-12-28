@@ -1521,7 +1521,15 @@ fn a_rotated_actor_draws_in_the_colours_of_its_own_light() {
             .map(|(&rotation_quat, n)| {
                 let mut actor = actor_at(0.0, 0);
                 actor.rotation_quat = rotation_quat;
-                let mut slice = timeline(vec![actor]).slices()[0].clone();
+                let mut slice = timeline_with_palette(
+                    vec![actor],
+                    PaletteControls {
+                        sky: 0x002D,
+                        ..PaletteControls::default()
+                    },
+                )
+                .slices()[0]
+                    .clone();
                 slice.tick = n * 10;
                 slice.record.tick = n * 10;
                 slice.tick_duration = 10;
@@ -1568,6 +1576,93 @@ fn a_rotated_actor_draws_in_the_colours_of_its_own_light() {
         }
         seen.dedup();
         assert_eq!(seen.len(), 3, "each turn shades differently: {seen:?}");
+    });
+}
+
+/// An unmoving, unrotated actor re-decodes and redraws in the colours of the current tick's
+/// variable 13 (`palette.sky`), and returns to its original palette index when variable 13 does.
+#[test]
+fn an_actor_relights_when_variable_13_changes() {
+    use stunt_core::scene::RelitShapes;
+    use stunt_core::sod::{DecodeMode, ShadeLight, decode_sod_lit};
+
+    common::gpu_test(|| {
+        let stream = shaded_triangle_stream();
+        let decode = |light: ShadeLight| {
+            decode_sod_lit(&stream, "SHADED", None, DecodeMode::Lenient, light)
+                .expect("decode the shaded triangle")
+        };
+        let world = ShadeLight::WORLD_0X2D;
+        let skies = [0x002Du16, 13835, 0x002D];
+        let keyframes = skies
+            .iter()
+            .zip(0u32..)
+            .map(|(&sky, n)| {
+                let actor = actor_at(0.0, 0);
+                let mut slice = timeline_with_palette(
+                    vec![actor],
+                    PaletteControls {
+                        sky,
+                        ..PaletteControls::default()
+                    },
+                )
+                .slices()[0]
+                    .clone();
+                slice.tick = n * 10;
+                slice.record.tick = n * 10;
+                slice.tick_duration = 10;
+                slice
+            })
+            .collect();
+        let shapes = HashMap::from([(SHAPE_ID, decode(world))]);
+        let streams = HashMap::from([(SHAPE_ID, ("SHADED".to_string(), stream.clone()))]);
+        let scene = FilmScene::new(FilmTimeline::new(keyframes, Vec::new()), shapes, None)
+            .with_relit_shapes(RelitShapes::new(streams, world));
+        let Some(mut test) = common::gpu_or_skip(&scene) else {
+            return;
+        };
+        let mut seen = Vec::new();
+        for (n, &sky) in (0u8..).zip(&skies) {
+            let frame = scene.frame(f32::from(n) * 10.0);
+            let [actor] = frame.actors.as_slice() else {
+                panic!("one actor draw at keyframe {n}");
+            };
+            assert_eq!(
+                actor.light,
+                ShadeLight::world(sky).for_actor([0.0, 0.0, 0.0, 1.0])
+            );
+            let expected = decode(actor.light).vertices[0].palette_index;
+            let page = test.draw(&frame);
+            let drawn: Vec<u8> = page
+                .indices()
+                .iter()
+                .zip(page.layers())
+                .filter(|&(_, &layer)| layer == LAYER_FIRST_ACTOR)
+                .map(|(&index, _)| index)
+                .collect();
+            assert!(
+                drawn.len() > 50,
+                "keyframe {n}: the actor covers {} pixels",
+                drawn.len()
+            );
+            assert!(
+                drawn.iter().all(|&index| index == expected),
+                "keyframe {n}: expected index {expected} everywhere, drew {:?}",
+                drawn
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>()
+            );
+            seen.push(expected);
+        }
+        assert_ne!(
+            seen[1], seen[0],
+            "sky change must relight the actor: {seen:?}"
+        );
+        assert_eq!(
+            seen[2], seen[0],
+            "returning to sky 0x002D must restore the original colour: {seen:?}"
+        );
     });
 }
 
@@ -2258,34 +2353,42 @@ fn instanced_props_cast_as_streamed_ones() {
 /// draws nearly as streamed. One whose ends differ in index shades differently.
 #[test]
 fn an_instanced_outline_reaching_behind_the_eye_draws_as_streamed() {
-    common::gpu_test(|| {
-        let drawn = |world: World| {
-            let film = crate::draw_order::film_looking_at(
-                [1.55, 0.85, 0.0],
-                [1.55, 0.85, -6.0],
-                Vec::new(),
-                0x2000,
-            );
-            let scene = FilmScene::new(film, HashMap::new(), Some(world));
-            let options = RenderOptions {
-                look: Look::Modern,
-                ..RenderOptions::default()
-            };
-            let offscreen = Offscreen::new(1280, 720);
-            let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
-            Some(test.draw(&scene.frame(0.0)))
+    common::gpu_test(|| outline_past_the_eye([1.55, 0.85], 0.0));
+}
+
+/// As above with the far end 5 cm ahead, nearer than the modern look's near plane was before
+/// [`stunt_render::camera::MODERN_NEAR_CLIP`].
+#[test]
+fn an_instanced_outline_ending_five_centimetres_ahead_does_not_fan() {
+    common::gpu_test(|| outline_past_the_eye([1.52, 0.81], 1.45));
+}
+
+/// Asserts that a 3 m quad 0.8 m up, `z` along the view, draws instanced as streamed seen from
+/// an eye at `[x, y]` looking level along `-z`, beside and above the quad's right edge.
+fn outline_past_the_eye([x, y]: [f32; 2], z: f32) {
+    let drawn = |world: World| {
+        let film =
+            crate::draw_order::film_looking_at([x, y, 0.0], [x, y, -6.0], Vec::new(), 0x2000);
+        let scene = FilmScene::new(film, HashMap::new(), Some(world));
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
         };
-        // The quad under the eye, its side edges passing it.
-        let mut world = casting_world(false);
-        for node in &mut world.unbaked.nodes {
-            node.pos[1] = 0.8;
-        }
-        world.bounds = world.unbaked.baked_extent(&world.ir).unwrap();
-        let (Some(want), Some(got)) = (drawn(baked_world(&world)), drawn(world)) else {
-            return;
-        };
-        assert_as_streamed(&got, &want, 5, "behind the eye");
-    });
+        let offscreen = Offscreen::new(1280, 720);
+        let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
+        Some(test.draw(&scene.frame(0.0)))
+    };
+    // The quad under the eye, its side edges passing it.
+    let mut world = casting_world(false);
+    for node in &mut world.unbaked.nodes {
+        node.pos[1] = 0.8;
+        node.pos[2] = z;
+    }
+    world.bounds = world.unbaked.baked_extent(&world.ir).unwrap();
+    let (Some(want), Some(got)) = (drawn(baked_world(&world)), drawn(world)) else {
+        return;
+    };
+    assert_as_streamed(&got, &want, 5, "behind the eye");
 }
 
 /// With ambient occlusion the instanced props occlude as the same world baked does.

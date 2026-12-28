@@ -97,6 +97,12 @@ pub fn family_colour(family: &str) -> u8 {
 }
 
 impl OpenModels {
+    /// Whether a `props/` or `shapes.csv` row names `id`: a stock shape, not a film's own.
+    #[must_use]
+    pub fn names(&self, id: u16) -> bool {
+        self.props.iter().any(|p| p.id == id) || self.shapes.iter().any(|r| r.id == id)
+    }
+
     /// What draws shape `id`: its `props/` row's winner or its `hills.toml` row, else, as
     /// [`Self::lookup`] falls back, its `shapes.csv` catch-all box; `None` when none covers it.
     /// An explosion or smoke shape draws the built-in sprite cels, whatever its `props/` or
@@ -873,7 +879,7 @@ pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, LoadErr
 }
 
 /// [`load_props`], with where each prop's row sits.
-fn load_props_sourced(
+pub(crate) fn load_props_sourced(
     assets: &OpenAssets<'_>,
 ) -> Result<(Vec<PropOpenModel>, HashMap<u16, PropSource>), LoadError> {
     let shapes_csv = assets.open_key("shapes.csv");

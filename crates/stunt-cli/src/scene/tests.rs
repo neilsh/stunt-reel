@@ -576,3 +576,35 @@ fn a_named_directory_must_exist() {
     assert!(error.ends_with("not a directory"), "{error}");
     existing_dir(&t.0.join("no_such_dir")).unwrap_err();
 }
+
+#[test]
+fn the_boxed_custom_warning_names_what_neither_the_models_nor_the_archive_holds() {
+    use stunt_scene::island_features::parse_island_features;
+
+    let fixture = |name: &str| {
+        named_file(
+            &crate::test_support::workspace_root()
+                .join("tests/fixtures")
+                .join(name),
+        )
+        .expect("fixture")
+    };
+    // One actor, drawing shape `0x0001` (`tests/fixtures/README.md`).
+    let timeline = parse_film(&fixture("synthetic_timeline.flm")).expect("parses");
+    let models = OpenModels {
+        features: parse_island_features("[coast]\ncentre = [0, 0]\nradius = 10\n").expect("parses"),
+        props: Vec::new(),
+        shapes: Vec::new(),
+        hills: Vec::new(),
+        cels: std::collections::HashMap::new(),
+        palette: None,
+        origins: Vec::new(),
+    };
+    let none = boxed_custom_warning(&timeline, &ShapeFiles::None, &models).expect("warns");
+    assert!(
+        none.contains("0x0001") && none.ends_with("with --all"),
+        "{none}"
+    );
+    let held = ShapeFiles::Custom(fixture("synthetic_minimal.all"));
+    assert_eq!(boxed_custom_warning(&timeline, &held, &models), None);
+}

@@ -160,6 +160,36 @@ fn the_smoke_draws_in_place_of_its_cels() {
     });
 }
 
+/// The bloom mask lives in the scene's alpha; the page keeps none of it.
+#[test]
+fn every_page_pixel_is_opaque_under_smoke() {
+    common::gpu_test(|| {
+        let with = scene(true, Vec::new(), cels_of(orange()));
+        for bloom in [false, true] {
+            let Some(mut renderer) = common::gpu_or_skip_offscreen(
+                &with,
+                Offscreen::new(WIDTH, HEIGHT),
+                RenderOptions {
+                    look: Look::Modern,
+                    effects: ModernEffects {
+                        smoke: Smoke::Billboards,
+                        bloom,
+                        ..ModernEffects::default()
+                    },
+                    ..RenderOptions::default()
+                },
+            ) else {
+                return;
+            };
+            let page = renderer.draw(&with.frame(0.0));
+            assert!(
+                page.rgba().chunks_exact(4).all(|p| p[3] == 255),
+                "bloom {bloom}: a see-through pixel"
+            );
+        }
+    });
+}
+
 #[test]
 fn a_nearer_wall_hides_the_smoke() {
     common::gpu_test(|| {

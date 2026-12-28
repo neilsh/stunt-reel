@@ -2433,6 +2433,7 @@ dependencies = [
  "stunt-render",
  "stunt-scene",
  "stunt-score",
+ "stunt-script",
  "toml",
  "winit",
 ]
@@ -2571,6 +2572,15 @@ dependencies = [
  "stunt-parity",
  "thiserror 2.0.21",
  "zstd",
+]
+
+[[package]]
+name = "stunt-script"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
 ]
 
 [[package]]

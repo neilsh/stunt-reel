@@ -84,7 +84,7 @@ Every placed shape is attributed (section 1), so no reference film has an `unatt
   So most of it lies in windows it shares with the hero aircraft and shadows ([`hero-aircraft-placement.md`](../aircraft/hero-aircraft-placement.md), [`hero-shadow.md`](../aircraft/hero-shadow.md)).
 * **`bomb` 1756 was the street under a missing car.**
   On ticks 1915 to 2048, 47% of its loss, the old 0.5 m near plane cut away the police car's door; the 0.1 m default since [#904](https://github.com/neilsh/stunt-reel/issues/904) draws it, leaving 1756 at 0.0084.
-  `PLAYONE`'s polygon clipper has no near plane ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane)), but no nearer plane scored clearly better (Ruled out); [#955](https://github.com/neilsh/stunt-reel/issues/955) closed keeping it, and since [#3695](https://github.com/neilsh/stunt-reel/issues/3695) only a frame with a close actor lowers it.
+  `PLAYONE`'s polygon clipper has no near plane ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#the-clip-volume-has-no-near-plane)), but no nearer plane scored clearly better (Ruled out); [#955](https://github.com/neilsh/stunt-reel/issues/955) closed keeping it, and since [#3695](https://github.com/neilsh/stunt-reel/issues/3695) only a frame with a close actor lowers it in the parity look (the modern look takes 0.0125 m, [ADR 0082](../../../docs/adr/0082-the-modern-look-takes-32-bit-depth.md)).
   Another 3% was tick 3302's camera cut, which the tag pairing of that run scored against the next shot (open question 7).
 
 _Source: [why the two worst shapes lose, as first written](../../../work/2026-11/distill-attribution/journal.md#2026-11-22-why-the-two-worst-shapes-lose-as-first-written)._
@@ -107,6 +107,10 @@ Earlier runs, each on its own `main`, established:
 * **Props loss is not the `SHADES` light**: shading scenery alone with the world light ([#221](https://github.com/neilsh/stunt-reel/issues/221)) scores the same as the old stand-in to four decimals.
   The world light and per-vertex `GVPOLY` interpolation of #221 moved props CTRY 0.0793 -> 0.0794 and INTRO 0.0806 -> 0.0770, and actors 0.0133 -> 0.0135 and 0.0431 -> 0.0308; the INTRO props drop is most likely SSIM windows shared with the aircraft (`[Supported Inference]`).
   _Source: [the world light and GVPOLY interpolation](../../../work/2026-11/distill-attribution/journal.md#2026-11-05-the-world-light-and-gvpoly-interpolation)._
+* **No scored loss on `LOCATION` is traced to scenery keeping the opening light** (`[Bounded Observation]`): with actors on the per-tick light, decoding every shape under eleven other lights changed no scored figure (the trial reported on #3706, not re-run).
+  Only shapes 1015, 1402 and 15959 of `LOCATION.ALL` run `SHADES`; 15959 is an actor, 1015 and 1402 are scenery.
+  This says little about scenery in other films that change the time of day.
+  _Source: [scenery does not explain the props loss](../../../work/2026-12/3706_per-tick-actor-light/journal.md#2026-12-27-scenery-does-not-explain-locations-props-loss)._
 * **Actors are lit by `R · L`**, their rotation times the world light ([`light.md` § 1.3](../../playone-exe/light.md#13-a-rotated-actor-is-lit-by-r--l)), not by the unturned world light.
   It raised `INTRO` and moved no other film by more than 0.0002; the object-frame `Rᵀ · L` gains about half as much on `INTRO`.
   _Source: [lighting actors by R · L](../../../work/2026-11/474_actor-light/journal.md#2026-11-16-lighting-actors-by-r--l), [the frames R · L lowers](../../../work/2026-11/474_actor-light/journal.md#2026-11-16-the-frames-r--l-lowers)._

@@ -150,7 +150,7 @@ pub struct SodVertex {
     /// The modern look's own paint for the vertex, tagged by alpha, all zero for none. A true
     /// colour, sRGB `[r, g, b, 255]`, is interpolated across the triangle in place of
     /// `palette_index`; only open models set it. A palette ramp, `[hi, lo, 0, 1]`
-    /// ([`Self::ramp`]), is what a filled pre-shaded polygon's paint runs along. Only
+    /// ([`Self::ramp`]), is the ramp a filled pre-shaded polygon's paint is taken from. Only
     /// `Look::Modern` reads either, so a scored look still draws the palette index (`[I3]`).
     pub true_colour: [u8; 4],
     /// The smooth normal the modern look lights a [`Self::true_colour`] vertex by, as signed
@@ -163,7 +163,7 @@ pub struct SodVertex {
 const RAMP_TAG: u8 = 1;
 
 impl SodVertex {
-    /// The palette ramp `[lo, hi]` the vertex's paint runs along, or `None` for none.
+    /// The palette ramp `[lo, hi]` the vertex's paint is taken from, or `None` for none.
     #[must_use]
     pub const fn ramp(&self) -> Option<[u8; 2]> {
         match self.true_colour {
@@ -570,6 +570,10 @@ pub struct SodModelIr {
     /// with a `replay` per draw. A shape's decode fills it; a world built from shapes leaves
     /// it empty, and the renderer reads it only for shapes it places per frame.
     pub register_tape: RegisterTape,
+    /// Each vertex's place among [`Self::register_tape`]'s corners
+    /// ([`RegisterTape::corners`]), [`NO_CORNER`] for a vertex the tape does not model; it may
+    /// be shorter than [`Self::vertices`], the rest having none. A shape's decode fills it.
+    pub register_corners: Vec<u32>,
     /// How the renderer paints the shape in display-list order: `Some` for a shape decoded
     /// painted (`crate::sod::decode_sod_painted`), `None` for one drawn by depth.
     pub paint: Option<ListPaint>,
@@ -670,6 +674,7 @@ impl SodModelIr {
             rank_spheres: Vec::new(),
             gouraud: Vec::new(),
             register_tape: RegisterTape::default(),
+            register_corners: Vec::new(),
             paint: None,
             materials: MaterialTable::default(),
             hide_inside: None,

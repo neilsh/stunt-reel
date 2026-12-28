@@ -175,10 +175,14 @@ pub struct Mass {
     /// Draws no windows; set by designs, never by a row.
     #[serde(skip)]
     pub blank: bool,
+    /// Separate windows on its front and back walls, each `[s0, t0, s1, t1]` of the wall, in
+    /// the window colour even on a [`Mass::blank`] mass; set by designs, never by a row.
+    #[serde(skip)]
+    pub openings: &'static [[f32; 4]],
     /// Drawn in the mass's box in place of its walls and roof; set by designs, never by a row.
     #[serde(skip)]
     pub trim: Option<Trim>,
-    /// Open ground (a lawn, plaza, drive, dirt patch, patio or paved lot): green, sand and dirt
+    /// Open ground (a lawn, plaza, drive, patio or paved lot): green, sand and dirt
     /// colours are marked as grass and sand, and any other colour as paving; set by designs, never by a row.
     #[serde(skip)]
     pub open_ground: bool,
@@ -493,6 +497,14 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                     windows(ink, storeys, panes, margin)
                         .into_iter()
                         .map(|p| p.with_window(WindowMode::Glass)),
+                );
+            }
+            let front_or_back = front.is_some_and(|f| k == f || k == (f + 2) % faces.len());
+            if let (Some(ink), true, true) = (win, d.windows, front_or_back) {
+                patches.extend(
+                    mass.openings
+                        .iter()
+                        .map(|at| Patch::new(*at, ink).with_window(WindowMode::Glass)),
                 );
             }
             if glazing != WindowMode::None {

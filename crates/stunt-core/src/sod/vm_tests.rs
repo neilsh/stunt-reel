@@ -817,6 +817,32 @@ fn test_zero_length_line_emits_nothing_and_dot_emits_one_point_line() {
     }));
 }
 
+/// A pen line's two ends and a dot take their registers' corners on the tape.
+#[test]
+fn test_pen_lines_and_dots_keep_their_registers_tape_corners() {
+    let bytes = line_dot_bytes(&[(OP_MOVETO, 0), (OP_ZLINETO, 12), (OP_DOT, 12)]);
+    let ir = decode(&bytes, "PEN").expect("decode pen");
+    let corners = |tape_x: i16| {
+        ir.register_tape.corners(&crate::contracts::DrawWords {
+            matrix: [[32767, 0, 0], [0, 32767, 0], [0, 0, 32767]],
+            shift: 0,
+            origin: [tape_x, 0, 0],
+        })
+    };
+    let points = corners(0);
+    // Each vertex's tape point is its register's: 0 for the first end, near -50 for the other.
+    let xs: Vec<i16> = ir
+        .register_corners
+        .iter()
+        .map(|&corner| points[corner as usize][0])
+        .collect();
+    assert_eq!(xs.len(), ir.vertices.len(), "{:?}", ir.register_corners);
+    for (vertex, x) in ir.vertices.iter().zip(xs) {
+        let far = vertex.position[0].abs() > 1.0;
+        assert_eq!(x != 0, far, "{vertex:?} {x}");
+    }
+}
+
 #[test]
 fn test_op_specs_list_each_opcode_once_and_handled_exactly_where_dispatch_is() {
     let opcodes: Vec<u16> = OP_SPECS.iter().map(|spec| spec.opcode).collect();
@@ -2764,7 +2790,7 @@ fn a_sort_with_a_second_branch_outside_the_chunk_records_nothing() {
     assert_eq!(sort_records(&bytes), []);
 }
 
-/// A filled pre-shaded polygon keeps the ramp its paint runs along for the modern look: `base`
+/// A filled pre-shaded polygon keeps the ramp its paint is taken from for the modern look: `base`
 /// to the highest level its shade word reaches, two short on base `0x10` for `SHADE*`, ending
 /// at the palette's last entry. A plain fill has none.
 #[test]

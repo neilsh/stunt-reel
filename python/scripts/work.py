@@ -11,7 +11,7 @@ first, titled with ``--title`` (else the slug) and labelled ``status:needs-triag
 and only when that is the one the ``origin`` remote names: in a fork ``gh`` can target the
 upstream parent (``docs/agents/issue-tracker.md``). Filing needs ``--problem``, the issue's
 body, which gains a line naming the current branch; it refuses when an open issue already has
-the slug or title, ignoring case, punctuation and a plural ``s``. It refuses an issue that
+the slug or title, ignoring case, punctuation, a plural ``s`` and a ``type(scope):`` prefix. It refuses an issue that
 already has a folder, in any month.
 
 ``list`` prints one line per folder: month, folder, status, title, outcome. An issue folder's
@@ -53,6 +53,8 @@ from stunt_reel.work_items import (
 
 STATUSES = ("active", "landed", "abandoned")
 _ISSUE_URL = re.compile(r"/issues/([1-9][0-9]*)$")
+# A Conventional Commit `type(scope)!: ` at the start of an issue title.
+_TITLE_PREFIX = re.compile(r"^[a-z]+(?:\([^)]*\))?!?: ")
 # `owner/name` at the end of a remote URL: https, ssh (`git@host:owner/name.git`) or a proxy.
 _REMOTE_REPO = re.compile(r"([^/:]+/[^/:]+?)(?:\.git)?/?$")
 
@@ -209,7 +211,7 @@ def _file_issue(slug: str, title: str, problem: str, run: Runner) -> int:
         filed += f" on branch `{branch}`"
     filed += "."
     if title == slug:
-        filed += " It is titled with the slug: retitle it to state the problem or question."
+        filed += " It is titled with the slug: retitle it as type(scope): text."
     body = f"{problem.strip()}\n\n---\n{filed}"
     create = ["gh", "api", f"repos/{target}/issues", "-X", "POST", "-f", f"title={title}"]
     fields = ["-f", f"body={body}", "-f", f"labels[]={labels.NEEDS_TRIAGE}", "--jq", ".html_url"]
@@ -257,8 +259,9 @@ def _refuse_a_duplicate(target: str, slug: str, title: str, run: Runner) -> None
 
 
 def _title_key(text: str) -> str:
-    """*text* as lowercase words with a trailing ``s`` dropped, so near-identical titles meet."""
-    return "-".join(word.removesuffix("s") for word in re.findall(r"[a-z0-9]+", text.lower()))
+    """*text*, less a ``type(scope):`` prefix, as lowercase words with a trailing ``s`` dropped."""
+    words = re.findall(r"[a-z0-9]+", _TITLE_PREFIX.sub("", text).lower())
+    return "-".join(word.removesuffix("s") for word in words)
 
 
 def _output(run: Runner, args: list[str]) -> str:

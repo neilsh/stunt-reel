@@ -8,6 +8,7 @@
 use crate::common;
 use crate::draw_order::{film_looking_at, vertex};
 use crate::modern::{FACET_INDEX, flat_world, green_index, pixel, preshaded, shoot_page};
+use crate::modern_lamps::dot_shape;
 use crate::scene_renderer::world_of;
 
 use std::collections::HashMap;
@@ -87,6 +88,50 @@ fn cel_shading_inks_a_facet_that_is_all_decal() {
         assert!(
             darkest_in_middle_row(&inked) * 5 < darkest_in_middle_row(&plain) * 4,
             "no line round the decal"
+        );
+    });
+}
+
+#[test]
+fn cel_shading_inks_round_a_decal_lamps_core() {
+    common::gpu_test(|| {
+        // The ink depth pass discards what the colour pass does, so a lamp's quad gives depth
+        // over its core alone: no line at the quad's edge.
+        let page = Offscreen::new(2560, 1920);
+        let mut lamp = dot_shape();
+        for node in &mut lamp.nodes {
+            if let NodeKind::Mesh { is_decal, .. } = &mut node.kind {
+                *is_decal = true;
+            }
+        }
+        let cel = ModernEffects {
+            cel: true,
+            ..ModernEffects::default()
+        };
+        let (Some(plain), Some(inked)) = (
+            shoot_page(lamp.clone(), 4.0, ModernEffects::default(), page),
+            shoot_page(lamp, 4.0, cel, page),
+        ) else {
+            return;
+        };
+        let (width, height) = (plain.width() as usize, plain.height() as usize);
+        // How far from the page's centre, where the lamp is, the pixels that `pick` picks reach.
+        let reach = |pick: &dyn Fn(usize, usize) -> bool| {
+            (0..height)
+                .flat_map(|y| (0..width).map(move |x| (x, y)))
+                .filter(|&(x, y)| pick(x, y))
+                .map(|(x, y)| x.abs_diff(width / 2).max(y.abs_diff(height / 2)))
+                .max()
+        };
+        let core = reach(&|x, y| plain.layers()[y * width + x] != LAYER_NONE).expect("a core");
+        let inked_reach = reach(&|x, y| pixel(&plain, x, y) != pixel(&inked, x, y))
+            .expect("no ink round the core");
+        // The quad is 1 / `LAMP_CORE_RADIUS`, nearly three, times as wide as the core, and the
+        // ink line round the core is a few pixels wide.
+        assert!(core >= 4, "the core is too small to tell: {core}");
+        assert!(
+            inked_reach <= core * 3,
+            "ink {inked_reach} pixels out, round a core of {core}"
         );
     });
 }

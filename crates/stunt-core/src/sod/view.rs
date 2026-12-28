@@ -3,7 +3,7 @@
 //! The camera's rotation from its slot's angle words, transposed and zoomed by the lens
 //! (`research/playone-exe/lod.md` § 2.2).
 
-use super::light::sin_q15;
+use super::light::{angle_words, sin_q15};
 use crate::contracts::trajectory::lens_words;
 
 /// The rotation `Ry(-yaw) · Rx(pitch) · Rz(roll)` the builder `0x8725` forms from angle words
@@ -76,6 +76,38 @@ pub fn view_matrix(words: [u16; 3], lens: u16) -> [[i16; 3]; 3] {
     ]
 }
 
+/// `PLAYONE`'s draw matrix `work:0x808A` for an actor turned by the `[I1]` rotation
+/// `rotation_quat` under the zoomed view matrix `view` ([`view_matrix`]).
+///
+/// The product `V · R` that `0x060A` forms of `view` and the actor's `rotation_matrix`, each
+/// sum of Q15 products shifted right by 15, so no entry reaches 32767
+/// (`research/playone-exe/light.md` § 1.3). The angle words are read back from the quaternion
+/// as [`ShadeLight::for_actor`](super::ShadeLight::for_actor) reads them.
+#[must_use]
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "three products of i16-range words fit in i64"
+)]
+pub fn draw_matrix(view: [[i16; 3]; 3], rotation_quat: [f32; 4]) -> [[i16; 3]; 3] {
+    let turn = rotation_matrix(angle_words(rotation_quat));
+    let [c0, c1, c2] = [0, 1, 2].map(|col| turn.map(|row| row.get(col).copied().unwrap_or(0)));
+    view.map(|row| {
+        [c0, c1, c2].map(|column| {
+            let sum: i64 = row
+                .iter()
+                .zip(column)
+                .map(|(&v, r)| i64::from(v) * i64::from(r))
+                .sum();
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "rows of two rotations, each a unit short of 1, keep the product in i16"
+            )]
+            let word = (sum >> 15).clamp(i64::from(i16::MIN), i64::from(i16::MAX)) as i16;
+            word
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -87,6 +119,17 @@ mod tests {
         assert_eq!(
             view_matrix([0, 0, 0], 8192),
             [[32765, 0, 0], [0, 32765, 0], [0, 0, 32766]]
+        );
+    }
+
+    /// `V · R` of a level view and an actor at rest keeps each entry short of 1.0, which no
+    /// 16-bit word holds.
+    #[test]
+    fn a_draw_matrix_is_the_floored_product_of_view_and_rotation() {
+        let view = view_matrix([0, 0, 0], 8192);
+        assert_eq!(
+            draw_matrix(view, [0.0, 0.0, 0.0, 1.0]),
+            [[32763, 0, 0], [0, 32763, 0], [0, 0, 32764]]
         );
     }
 

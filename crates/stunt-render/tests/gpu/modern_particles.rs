@@ -490,6 +490,53 @@ fn sparks_standing_out(cels: &RenderedPage, fire: &RenderedPage) -> f32 {
         .sum()
 }
 
+/// The bloom mask lives in the scene's alpha; the page keeps none of it.
+#[test]
+fn every_page_pixel_is_opaque_under_sparks() {
+    common::gpu_test(|| {
+        let scene = scene_aged(
+            [0.0, 4.0, 30.0],
+            [0.0; 3],
+            Some(([0.0; 3], SPARKING)),
+            Vec::new(),
+            HashMap::new(),
+        );
+        for sparks in [
+            SparkBlend::Added,
+            SparkBlend::Over,
+            SparkBlend::Halo,
+            SparkBlend::Hot,
+        ] {
+            for bloom in [false, true] {
+                let Some(mut test) = common::gpu_or_skip_offscreen(
+                    &scene,
+                    Offscreen::new(WIDTH, HEIGHT),
+                    RenderOptions {
+                        look: Look::Modern,
+                        effects: ModernEffects {
+                            explosions: Explosions::TexturedFacets,
+                            sparks: Sparks {
+                                blend: sparks,
+                                ..Sparks::ADDED
+                            },
+                            bloom,
+                            ..ModernEffects::default()
+                        },
+                        ..RenderOptions::default()
+                    },
+                ) else {
+                    return;
+                };
+                let page = test.draw(&scene.frame(0.0));
+                assert!(
+                    page.rgba().chunks_exact(4).all(|p| p[3] == 255),
+                    "{sparks:?} with bloom {bloom}: a see-through pixel"
+                );
+            }
+        }
+    });
+}
+
 #[test]
 fn the_spark_blends_stand_out_over_bright_ground() {
     common::gpu_test(|| {

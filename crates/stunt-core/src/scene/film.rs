@@ -29,8 +29,8 @@ use super::impact::{ImpactMotions, Impacts};
 use super::projection::{lifted, transform_point};
 use super::shape_override::{ActiveOverride, FIRST_SPARE_ID, OverrideTarget};
 use super::shapes::{
-    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_painted,
-    decode_res_shapes_among,
+    ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_among,
+    decode_archive_shapes_painted, decode_res_shapes_among,
 };
 use super::wheel_roll::WheelRolls;
 
@@ -357,6 +357,7 @@ impl FilmScene {
     #[must_use]
     pub fn with_blasts(mut self) -> Self {
         self.blasts = true;
+        self.index_ground_cover();
         self
     }
 
@@ -365,7 +366,16 @@ impl FilmScene {
     #[must_use]
     pub fn with_impacts(mut self) -> Self {
         self.impacts = true;
+        self.index_ground_cover();
         self
+    }
+
+    /// Indexes the world's ground cover, which the colour under an explosion or an impact is
+    /// looked up in, so that no frame of the loaded world pays for it.
+    fn index_ground_cover(&self) {
+        if let Some(world) = &self.world {
+            world.index_cover();
+        }
     }
 
     /// The scene's ground impacts ([`Impacts::new`]), built once a world.
@@ -645,9 +655,9 @@ impl FilmScene {
         let anchors = inputs.anchors.map_or_default(parse_anchor_table);
         let island = inputs.placed();
 
-        // `PLAYONE` lights every object from film variable 13 (`0x196C`); the light the
-        // first slice sets is the film's. Shapes decode under it; an actor's own light,
-        // turned by its rotation, is set per frame (`ActorDraw::light`).
+        // `PLAYONE` lights every object from film variable 13 (`0x196C`); slice 0's value sets
+        // the decode light stored in `RelitShapes` for shapes and scenery, while each frame
+        // computes each actor's light from the current tick's variable 13 (`ActorDraw::light`).
         let light = ShadeLight::world(
             timeline
                 .slices()
@@ -682,6 +692,14 @@ impl FilmScene {
                 decode_archive_shapes_painted(bytes, &anchors, light, painted)
                     .map_err(SceneError::Archive)?
             }
+            Some(ShapeSource::Custom { archive, ids }) => decode_archive_shapes_among(
+                archive,
+                &anchors,
+                light,
+                |id| ids.contains(&id),
+                painted,
+            )
+            .map_err(SceneError::Archive)?,
             Some(ShapeSource::Res(files)) => {
                 let wanted = |present: &HashSet<u16>| {
                     let walk_started = Instant::now();
@@ -711,7 +729,7 @@ impl FilmScene {
             None => ArchiveShapes::default(),
         };
 
-        if inputs.shapes.is_none()
+        if matches!(inputs.shapes, None | Some(ShapeSource::Custom { .. }))
             && let Some(scenery) = island.scenery
             && let Some(stand_ins) = &inputs.stand_ins
         {
@@ -852,7 +870,8 @@ impl FilmScene {
     /// the same film ([`Self::into_detail_world`]), its shapes already
     /// held ([`Self::adopt_detail_shapes`]). A frame must be drawn with the world it was
     /// sampled from. A [`Self::set_override`] of a view-facing prop or a placement is dropped,
-    /// its index naming the replaced world's occurrence; a slot's stays.
+    /// its index naming the replaced world's occurrence; a slot's stays. The new world's ground
+    /// cover is indexed on the first colour looked up in it, not here.
     pub fn swap_world(&mut self, world: World) -> Option<World> {
         if self
             .overridden
@@ -1256,6 +1275,70 @@ pub(super) mod tests {
         assert!(scene.impact_cache.get().is_none());
         assert!(scene.impact_motions.get().is_some());
         assert!(scene.blast_cache.get().is_none());
+    }
+
+    /// The colour and solids of an impact are the new world's after a swap, not ones an index
+    /// kept from the old.
+    #[test]
+    fn an_impact_takes_its_colour_and_solids_from_the_world_swapped_in() {
+        use crate::contracts::ActorTransform;
+        use crate::contracts::TrajectoryRecord;
+        use crate::flm::SliceKeyframe;
+        use crate::world::TerrainSurface;
+
+        let boxed = code_8_box_scene(&[(0, 0.0)]);
+        let shapes: HashMap<u16, SodModelIr> =
+            boxed.shapes().map(|(id, ir)| (id, ir.clone())).collect();
+        // The 2 m shape falls 0.2 m a tick and stops at tick 100 on the level ground.
+        let slices = (0..=110u32)
+            .map(|tick| {
+                #[expect(clippy::cast_precision_loss, reason = "small ticks")]
+                let y = (20.0 - 0.2 * tick as f32).max(0.0);
+                let record = TrajectoryRecord {
+                    tick,
+                    camera: CameraTransform::default(),
+                    actors: vec![ActorTransform {
+                        actor_id: 0,
+                        model_name: "TREE".to_string(),
+                        shape_id: 9,
+                        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+                        position_meters: [0.0, y, 5.0],
+                        state_mask: 0,
+                        casts_shadow: false,
+                        view: false,
+                        joint_angles_bam: Vec::new(),
+                    }],
+                    audio_cues: Vec::new(),
+                    palette: PaletteControls::default(),
+                    bank: BankVariables::default(),
+                };
+                SliceKeyframe {
+                    record,
+                    tick,
+                    tick_duration: 1,
+                }
+            })
+            .collect();
+        let timeline = FilmTimeline::new(slices, Vec::new());
+        let mut old = boxed.world().expect("a world").clone();
+        old.terrain = TerrainSurface::covered(91);
+        let mut new = old.clone();
+        new.terrain = TerrainSurface::covered(20);
+        new.placements.records.clear();
+
+        let mut scene = FilmScene::new(timeline, shapes, Some(old)).with_impacts();
+        let dust = |scene: &FilmScene| {
+            let impacts = scene.frame(101.0).impacts;
+            let [draw] = impacts.as_slice() else {
+                panic!("one impact: {impacts:?}");
+            };
+            (draw.colour, draw.solids.len())
+        };
+        let (colour, solids) = dust(&scene);
+        assert_eq!(colour, Some(91));
+        assert!(solids > 0, "the placed box is in reach");
+        scene.swap_world(new);
+        assert_eq!(dust(&scene), (Some(20), 0));
     }
 
     /// A drawn-only scene keeps every actor shape of every slice and every view-facing prop,

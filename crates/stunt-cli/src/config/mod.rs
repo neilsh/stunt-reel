@@ -164,7 +164,7 @@ struct Options {
     /// With --look modern: leave polygon edges jagged (no FXAA pass)
     #[arg(long)]
     no_antialias: bool,
-    /// With --look modern: keep the sun's glow and near-white surfaces from bleeding light
+    /// With --look modern: keep the sun, lamps, fire and other bright lights from bleeding light past their edges
     #[arg(long)]
     no_bloom: bool,
     /// With --look modern: smooth shading, no ink outlines, and the vignette, in place of the
@@ -229,8 +229,9 @@ struct Options {
     )]
     open_models: Option<PathBuf>,
     /// Play the film on the kit island with open models even when its .ALL is beside it,
-    /// which is then not read (a film with no .ALL plays so whenever the kit is found)
-    #[arg(long, conflicts_with_all = ["all", "game", "sod"])]
+    /// which is then not looked up; name the .ALL to draw its custom shapes from it (a film
+    /// with no .ALL plays so whenever the kit is found)
+    #[arg(long, conflicts_with_all = ["game", "sod"])]
     force_open_models: bool,
     /// With open models: the shape packs to draw props from, comma-separated, first covering
     /// a prop wins (default stunt-gen,people,picks,generated,kenney); a pack with no table is an
@@ -407,7 +408,8 @@ pub(crate) struct CliConfig {
     pub detail_window: Option<u32>,
     /// `--open-models`'s directory; `data/open`, the default, is searched for upward.
     pub open_models: Option<PathBuf>,
-    /// `--force-open-models`: the film's `.ALL` is not looked up beside it.
+    /// `--force-open-models`: the film's `.ALL` is not looked up beside it; one named gives
+    /// its custom shapes and its sound.
     pub force_open_models: bool,
     /// `--packs`: the open models' pack order, if not the default.
     pub packs: Option<stunt_scene::PackOrder>,
@@ -637,11 +639,8 @@ impl CliConfig {
         }
 
         // With `--game` the shapes need no archive, so none is looked for beside the film.
-        if force_open_models && (flm_path.is_none() || all_path.is_some()) {
-            return Err(
-                "--force-open-models plays a film without its archive; name its .FLM only"
-                    .to_string(),
-            );
+        if force_open_models && flm_path.is_none() {
+            return Err("--force-open-models needs a film; name its .FLM".to_string());
         }
         if sod_path.is_none() && game_dir.is_none() && !force_open_models {
             if let Some(flm) = &flm_path
@@ -979,7 +978,7 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
          M       Sound on / off (off at start)\n  \
@@ -1006,6 +1005,7 @@ fn after_help() -> String {
         indent(&crate::music_wav::usage()),
         indent(&film_shapes::usage()),
         indent(&set_cmd::usage()),
+        indent(&crate::script::usage()),
         indent(&link::usage()),
     )
 }

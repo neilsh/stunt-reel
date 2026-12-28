@@ -11,7 +11,8 @@
 //! a local-contrast early exit, the edge's direction, a search for the edge's ends, and a
 //! sub-pixel blend. Luma is Rec. 709 over the stored, display-ready colour, the gamma-space luma
 //! FXAA expects (on a window's sRGB-only fallback surface the loads decode to linear values, so
-//! luma and the blend run in linear space there); alpha passes through. With `post.vignette.w` set
+//! luma and the blend run in linear space there). The page's alpha is 1, the scene's being the bloom
+//! mask. With `post.vignette.w` set
 //! it then darkens the pixel by the ink line the main pass's depth puts there. Last, with bloom on,
 //! it adds the first bloom level, vignetted like the scene.
 
@@ -47,9 +48,9 @@ const INK_OPACITY: f32 = 0.3;
 // The page height each side of a line is one pixel wide at; a taller page draws it wider in
 // proportion.
 const INK_ROWS: f32 = 400.0;
-// The near clip in metres (`DEFAULT_NEAR_CLIP`), and the distances the ink fades out between, so a
+// The near clip in metres (`MODERN_NEAR_CLIP`), and the distances the ink fades out between, so a
 // far town does not turn black.
-const INK_NEAR: f32 = 0.1;
+const INK_NEAR: f32 = 0.0125;
 const INK_FADE = vec2<f32>(350.0, 1600.0);
 // The depth's second difference, as a share of the depth, at which a line starts and is solid:
 // positive on the far side of a silhouette; negative, and inked fainter, on its near side and on a
@@ -82,12 +83,12 @@ fn ink_at(texel: vec2<i32>) -> f32 {
         let a = depth_at(texel + axes[i]);
         let b = depth_at(texel - axes[i]);
         nearest = max(nearest, max(a, b));
-        let bend = (a + b - 2.0 * d) / max(max(a, b), max(d, 1e-7));
+        let bend = (a + b - 2.0 * d) / max(max(a, b), max(d, 1.25e-8));
         let silhouette = smoothstep(INK_SILHOUETTE.x, INK_SILHOUETTE.y, bend);
         let crease = INK_CREASE_STRENGTH * smoothstep(INK_CREASE.x, INK_CREASE.y, -bend);
         edge = max(edge, max(silhouette, crease));
     }
-    let distance = INK_NEAR / max(nearest, 1e-9);
+    let distance = INK_NEAR / max(nearest, 1.25e-10);
     return edge * (1.0 - smoothstep(INK_FADE.x, INK_FADE.y, distance));
 }
 
@@ -158,19 +159,20 @@ fn fs_finish(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
         let glow = textureSampleLevel(bloom_level, scene_sampler, position.xy * post.texel.xy, 0.0);
         rgb = min(rgb + post.flags.y * vignette_at(position.xy) * glow.rgb, vec3<f32>(1.0));
     }
-    return vec4<f32>(rgb, centre.a);
+    return vec4<f32>(rgb, 1.0);
 }
 
 // Bloom.
 
 // The bright part of the scene's colour at pixel position `p` (kept inside the view): the colour
-// with the vignette undone, weighted by `smoothstep` of its luma between the thresholds. Exactly
-// 0 at or below the lower one.
+// with the vignette undone, weighted by `smoothstep` of its luma between the thresholds, times
+// the bloom mask in the scene's alpha. Exactly 0 at or below the lower threshold or where the mask
+// is 0.
 fn bright_at(p: vec2<f32>) -> vec3<f32> {
     let q = in_view(p);
-    let sampled = textureSampleLevel(scene, scene_sampler, q * post.texel.xy, 0.0).rgb;
-    let rgb = min(sampled / vignette_at(q), vec3<f32>(1.0));
-    return rgb * smoothstep(post.bloom.x, post.bloom.y, luma(rgb));
+    let sampled = textureSampleLevel(scene, scene_sampler, q * post.texel.xy, 0.0);
+    let rgb = min(sampled.rgb / vignette_at(q), vec3<f32>(1.0));
+    return rgb * sampled.a * smoothstep(post.bloom.x, post.bloom.y, luma(rgb));
 }
 
 // The read texture's pixel position under the written pixel at `position`.

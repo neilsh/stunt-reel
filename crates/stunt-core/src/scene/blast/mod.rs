@@ -488,31 +488,62 @@ impl BlastSite<'_> {
     }
 }
 
+/// What [`blast_solids`] reads of each placement before the record itself.
+///
+/// `[x, y, z, bound]` in record order: the bound is how far past a blast's reach the record may
+/// stand and still give a solid, `-inf` for a stand-in, which gives none, and `inf` for a
+/// shape without an extent.
+#[must_use]
+pub fn placement_bounds(
+    records: &PlacementRecords,
+    extent: impl Fn(u16) -> Option<ShapeExtent>,
+) -> Vec<[f32; 4]> {
+    records
+        .records
+        .iter()
+        .map(|record| {
+            let [x, y, z] = record.position;
+            // A shape's collision boxes lie about its vertices.
+            let bound = if record.stand_in {
+                f32::NEG_INFINITY
+            } else {
+                extent(record.shape).map_or(f32::INFINITY, |e| 2.0f32.mul_add(e.radius, 1.0))
+            };
+            [x, y, z, bound]
+        })
+        .collect()
+}
+
 /// The solids round `site` that a blast stays out of, within [`BLAST_SOLID_REACH`] sizes.
 ///
 /// In a fixed order: the placements' collision solids ([`collision_solids`]) in record order, then
 /// for each placement none of whose lists gives a solid its shape's extent box (`extent`) unless
 /// that box holds the anchor (ground it stands on), then each view-facing prop's extent box,
 /// then each actor's extent box through its matrix, what blows up ([`BlastSite::engulfs`]) and
-/// view slots left out.
+/// view slots left out. `placements` comes with its [`placement_bounds`] under `extent`.
 #[must_use]
 pub fn blast_solids(
     site: &BlastSite<'_>,
     extent: impl Fn(u16) -> Option<ShapeExtent>,
-    placements: Option<&PlacementRecords>,
+    placements: Option<(&PlacementRecords, &[[f32; 4]])>,
     facing: &[ActorDraw],
 ) -> Vec<BlastSolid> {
     let reach = BLAST_SOLID_REACH * site.size;
     let near = |solid: &BlastSolid| solid.distance(site.centre) <= reach;
     let mut solids = Vec::new();
-    if let Some(records) = placements {
-        for record in records.records.iter().filter(|r| !r.stand_in) {
+    if let Some((records, bounds)) = placements {
+        // Gathered before any is read: the scan over the bounds alone is the cheap part.
+        let within: Vec<_> = (records.records.iter().zip(bounds))
+            .filter(|&(_, &[x, y, z, bound])| {
+                // Only a distance known to be too great leaves a record out, so that one that
+                // is not a number is still looked at.
+                let out = length(sub([x, y, z], site.centre)) > reach + bound;
+                bound != f32::NEG_INFINITY && !out
+            })
+            .map(|(record, _)| record)
+            .collect();
+        for record in within {
             let at = record.position;
-            // A shape's collision boxes lie about its vertices; leave out one too far to reach.
-            let bound = extent(record.shape).map(|e| 2.0f32.mul_add(e.radius, 1.0));
-            if bound.is_some_and(|bound| length(sub(at, site.centre)) > reach + bound) {
-                continue;
-            }
             let listed = records.collision(record).zip(
                 record
                     .collision

@@ -201,6 +201,11 @@ impl World {
         self.terrain.cover_near(x, z, y)
     }
 
+    /// Builds the index [`Self::cover_colour`] searches now rather than on its first call.
+    pub(crate) fn index_cover(&self) {
+        self.terrain.prepare_cover();
+    }
+
     /// [`Self::ir`] and [`Self::prop_runs`] with [`Self::unbaked`] spliced back in: the mesh
     /// as the bake builds it with every prop's geometry in it.
     #[must_use]
@@ -352,11 +357,7 @@ pub(crate) fn build_world_placed(
                 .flatten()
         })
         .collect();
-    let ground_order = GroundOrder::new(
-        placements.steps.clone(),
-        &placements.ground_leaves,
-        &map_areas,
-    );
+    let ground_order = GroundOrder::new(&placements.steps, &placements.ground_leaves, &map_areas);
     let mut records = PlacementRecords::new(
         &placements.props,
         std::mem::take(&mut placements.steps),
