@@ -769,6 +769,15 @@ impl RenderPipelines {
                         "stunt_actor_walk_decal_pipeline",
                         decal_depth_stencil.clone(),
                     ),
+                    shadow: create_pipeline(
+                        device,
+                        "stunt_actor_walk_shadow_pipeline",
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, "vs_painted", &vertex_buffers),
+                        fragment_state(&shader_module, painted_fragment, &targets),
+                        primitive,
+                        decal_depth_stencil.clone(),
+                    ),
                     paint: scene_pipeline(
                         "stunt_actor_paint_pipeline",
                         model_primitive,

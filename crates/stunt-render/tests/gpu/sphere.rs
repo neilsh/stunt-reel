@@ -209,15 +209,15 @@ fn a_wide_modern_view_keeps_a_sphere_on_screen_past_256_pixels() {
     });
 }
 
-/// A sphere actor 20 m up casting a shadow on the ground below it, seen from `scale` times
-/// `(0, 25, 60)`, so the shadow lies below the sphere on screen.
-fn shadow_page(scale: f32) -> Option<RenderedPage> {
+/// A sphere actor 30 m up casting a shadow on the ground below it, seen in `look` from `scale`
+/// times `(0, 25, 60)`, so the shadow lies below the sphere on screen, clear of it at `scale` 1.
+fn shadow_page(scale: f32, look: Look) -> Option<RenderedPage> {
     let actor = ActorTransform {
         actor_id: 0,
         model_name: "SPHERE".to_string(),
         shape_id: 1,
         rotation_quat: [0.0, 0.0, 0.0, 1.0],
-        position_meters: [0.0, 20.0, 0.0],
+        position_meters: [0.0, 30.0, 0.0],
         state_mask: 0,
         casts_shadow: true,
         view: false,
@@ -230,35 +230,62 @@ fn shadow_page(scale: f32) -> Option<RenderedPage> {
         0x002D,
     );
     let scene = FilmScene::new(film, HashMap::from([(1, sphere_shape(0))]), None);
-    let mut test =
-        common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())?;
+    let options = RenderOptions {
+        look,
+        ..RenderOptions::default()
+    };
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        Offscreen::new(320, 200).with_viewport_rows(185),
+        options,
+    )?;
     Some(test.draw(&scene.frame(0.0)))
 }
 
-/// The pixels of `page` an actor drew in palette index 0, its shadow.
-fn shadow_pixels(page: &RenderedPage) -> usize {
-    page.layers()
+/// The pixels of `page` an actor drew in palette index 0, its shadow, sorted.
+fn shadow_pixels(page: &RenderedPage) -> Vec<(i32, i32)> {
+    let width = page.width() as usize;
+    let mut pixels: Vec<_> = page
+        .layers()
         .iter()
         .zip(page.indices())
-        .filter(|&(&layer, &index)| layer == LAYER_FIRST_ACTOR && index == 0)
-        .count()
+        .enumerate()
+        .filter(|&(_, (&layer, &index))| layer == LAYER_FIRST_ACTOR && index == 0)
+        .map(|(at, _)| {
+            (
+                i32::try_from(at % width).unwrap(),
+                i32::try_from(at / width).unwrap(),
+            )
+        })
+        .collect();
+    pixels.sort_unstable();
+    pixels
 }
 
+/// The parity look's shadow disc has twice the sphere's radius, `PLAYONE`'s shadow draw halving
+/// the distance and not the radius; the modern look's keeps the true size.
 #[test]
 fn a_sphere_casts_a_shadow_disc_unless_its_radius_is_0() {
     common::gpu_test(|| {
-        // From about 60 m the sphere and its shadow are tens of pixels across.
-        let Some(near) = shadow_page(1.0) else {
+        // The shadow's centre is the origin, the camera's target, 65 m away: the 10 m sphere's
+        // disc there has radius trunc(focal · 10 / 65) = 37, doubled trunc(focal · 20 / 65).
+        let Some(near) = shadow_page(1.0, Look::Mode13h) else {
             return;
         };
         assert!(
             !sphere_pixels(&near, SPHERE_INDEX).is_empty(),
             "the sphere draws"
         );
-        assert!(shadow_pixels(&near) > 100, "the shadow disc draws");
+        assert_eq!(shadow_pixels(&near), reference(160, 92, 74));
+        let Some(modern) = shadow_page(1.0, Look::Modern) else {
+            return;
+        };
+        let rows: Vec<i32> = shadow_pixels(&modern).iter().map(|p| p.1).collect();
+        let height = rows.iter().max().unwrap() - rows.iter().min().unwrap() + 1;
+        assert!((73..=76).contains(&height), "true size: {height}");
         // From about 13 km the 10 m sphere and its shadow are under a pixel: the sphere plots
         // its centre pixel and the shadow draws nothing.
-        let Some(far) = shadow_page(200.0) else {
+        let Some(far) = shadow_page(200.0, Look::Mode13h) else {
             return;
         };
         assert_eq!(
@@ -266,7 +293,10 @@ fn a_sphere_casts_a_shadow_disc_unless_its_radius_is_0() {
             1,
             "the sphere plots one pixel"
         );
-        assert_eq!(shadow_pixels(&far), 0, "the shadow of a dot draws nothing");
+        assert!(
+            shadow_pixels(&far).is_empty(),
+            "the shadow of a dot draws nothing"
+        );
     });
 }
 

@@ -3489,8 +3489,11 @@ impl SceneRenderer {
                 return;
             }
             // A shadow is all decal, drawn through a pipeline that culls no faces.
+            // Under the film's camera the parity look paints a shadow over the ground, as
+            // PLAYONE does (ADR 0081).
+            let painted = pipelines.actor_paint.as_ref().filter(|_| self.painting);
             rpass.set_pipeline(if draw.shadow {
-                &pipelines.shadow_pipeline
+                painted.map_or(&pipelines.shadow_pipeline, |paint| &paint.shadow)
             } else {
                 &pipelines.decal_pipeline
             });

@@ -42,7 +42,8 @@ use stunt_core::sod::{
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{LodSpan, World, WorldInputs, build_world};
 use stunt_render::{
-    CameraController, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage,
+    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions,
+    RenderedPage,
 };
 
 /// Every look: the parity look snaps its vertices to Mode 13h pixels, the viewer looks leave
@@ -1507,6 +1508,66 @@ fn the_ground_never_hides_an_actor_painted_in_the_walks_order() {
             };
             assert_winners(&format!("{look:?}"), &shot, &[(at, want)]);
         }
+    });
+}
+
+/// The shadow pixels of a flat actor 60 m ahead whose ground shadow is sunk half a metre under
+/// the ground, over `world`, seen by the film's camera or, with `detached`, a free one.
+fn sunk_shadow_pixels(world: World, detached: bool) -> Option<usize> {
+    let shapes = HashMap::from([(ACTOR_SHAPE, painted_floor(3.0, ACTOR))]);
+    let actor = ActorTransform {
+        casts_shadow: true,
+        ..actor_at(0, ACTOR_SHAPE, [0.0, 3.0, 60.0])
+    };
+    let scene = FilmScene::new(film_the_game_orders(20.0, vec![actor]), shapes, Some(world));
+    let mut test =
+        common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())?;
+    let mut frame = scene.frame(0.0);
+    frame.actors[0].shadow_matrix.as_mut().expect("a shadow")[13] = -0.5;
+    let mut controller = CameraController::default();
+    controller.set_authored_transform(frame.view);
+    if detached {
+        controller.use_free_cam(1.0, 0.01);
+    }
+    let page = test.draw_with(&frame, Some(&controller));
+    Some(
+        page.layers()
+            .iter()
+            .zip(page.indices())
+            .filter(|&(&layer, &index)| layer == LAYER_FIRST_ACTOR && index == 0)
+            .count(),
+    )
+}
+
+/// Under the film's camera the parity look paints a shadow over the ground it lies under, as
+/// `PLAYONE` does; a nearer wall still hides it, and another camera keeps the ground's depth.
+#[test]
+fn flat_ground_hides_no_shadow_under_the_films_camera() {
+    common::gpu_test(|| {
+        let ground = || terrain_world(tile(0.5, 0.0));
+        let Some(film) = sunk_shadow_pixels(ground(), false) else {
+            return;
+        };
+        assert!(film > 100, "the sunk shadow shows: {film}");
+        assert_eq!(
+            sunk_shadow_pixels(ground(), true),
+            Some(0),
+            "a detached camera keeps the ground's depth"
+        );
+        let at = |x: f32, y: f32| vertex([x, y, 30.0], [0.0, 0.0, -1.0], WALL, SCENERY_PROP);
+        let mut wall = SodModelIr::new("WORLD_SCENERY");
+        wall.vertices = vec![
+            at(-10.0, -5.0),
+            at(-10.0, 18.0),
+            at(10.0, 18.0),
+            at(10.0, -5.0),
+        ];
+        push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
+        assert_eq!(
+            sunk_shadow_pixels(world_of(wall), false),
+            Some(0),
+            "a nearer wall hides it"
+        );
     });
 }
 

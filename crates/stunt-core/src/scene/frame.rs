@@ -25,6 +25,7 @@ use crate::contracts::{
     palette::PALETTE_CONTROL_FULL,
 };
 use crate::credits::CreditLines;
+use crate::flm::{SIF_MOVES, SIF_SHADOW};
 use crate::sod::{AngleBank, ROLL_OPERAND, ShadeLight, faces_view};
 use crate::world::{ActorCull, ActorWalk, GroundPlane, ProbeActor, SlotEntry, WalkEntry};
 use std::collections::BTreeMap;
@@ -400,6 +401,17 @@ impl FilmScene {
                     // The shadow entry `0x1C0D` builds its matrix from the slot's own angles
                     // whatever the header says (research/playone-exe/actor-shadow.md).
                     shadow_matrix: a.casts_shadow.then(|| {
+                        // A slot that does not move is never probed, so its plane stays
+                        // the level one (actor-shadow.md § 3).
+                        let slot = |flag: u8| a.state_mask & u16::from(flag) != 0;
+                        if slot(SIF_SHADOW) && !slot(SIF_MOVES) {
+                            return ground_shadow(
+                                None,
+                                a.position_meters,
+                                None,
+                                &lifted(own, shape),
+                            );
+                        }
                         let before = previous_actors
                             .iter()
                             .flatten()
@@ -1126,6 +1138,40 @@ mod tests {
             "on the crossing frame: {crossing}"
         );
         assert!((shadow_y(&scene, 2.0) - lift).abs() < 1e-5, "past the box");
+    }
+
+    /// The `y` of the shadow of an actor in `state_mask` standing over ground 10.6 m up.
+    fn shadow_y_on_a_slope(state_mask: u16) -> f32 {
+        let mut scene = code_8_box_scene(&[(0, 60.0)]);
+        let world = scene.world.as_mut().expect("the scene has a world");
+        world.terrain = crate::world::TerrainSurface::sloped();
+        let mut record = scene.timeline.sample(0.0).expect("a keyframe");
+        record.actors[0].state_mask = state_mask;
+        record.actors[0].position_meters = [60.0, 30.0, 20.0];
+        scene.timeline = FilmTimeline::new(
+            vec![crate::flm::SliceKeyframe {
+                record,
+                tick: 0,
+                tick_duration: 1,
+            }],
+            Vec::new(),
+        );
+        shadow_y(&scene, 0.0)
+    }
+
+    /// A slot without `SIF_MOVES` is never probed (`0x240A`), so its shadow lies level at
+    /// `y = 0`; a moving slot's, and that of a mask carrying no `SIF` flags, lie on the ground
+    /// under the actor (`research/playone-exe/actor-shadow.md` § 3).
+    #[test]
+    fn a_slot_that_does_not_move_casts_its_shadow_level_at_0() {
+        use crate::flm::{SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_SHADOW};
+        let lift = crate::sod::EPSILON_DISPLACEMENT;
+        let still = u16::from(SIF_EXISTS | SIF_DRAW | SIF_SHADOW);
+        assert!((shadow_y_on_a_slope(still) - lift).abs() < 1e-5);
+        for mask in [still | u16::from(SIF_MOVES), 0, 1] {
+            let y = shadow_y_on_a_slope(mask);
+            assert!((y - (10.6 + lift)).abs() < 1e-3, "mask {mask}: {y}");
+        }
     }
 
     /// A view-facing actor drops its own rotation for the camera's heading, while its

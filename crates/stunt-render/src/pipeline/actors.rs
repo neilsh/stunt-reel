@@ -16,6 +16,9 @@ pub(crate) struct ActorPaintPipelines {
     pub(crate) walk: wgpu::RenderPipeline,
     /// Its decal triangles, as [`Self::walk`] with the decal depth state.
     pub(crate) walk_decal: wgpu::RenderPipeline,
+    /// The ground shadow under the film's camera, culling no face, which the ground plane
+    /// never hides either; the depth test against props and hills stays.
+    pub(crate) shadow: wgpu::RenderPipeline,
 }
 
 /// The modern look's pipelines for actors painted in the game's order

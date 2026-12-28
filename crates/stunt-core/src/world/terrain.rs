@@ -805,6 +805,12 @@ impl TerrainSurface {
 
 #[cfg(test)]
 impl TerrainSurface {
+    /// `test_support::sloped_terrain`'s one triangle, rising along +x from `y = 10`.
+    pub(crate) fn sloped() -> Self {
+        let (anchors, areas) = super::test_support::sloped_terrain();
+        Self::new(&anchors, &areas, 0.0)
+    }
+
     /// No terrain, and one prop of `colour` lying on the level ground round the origin.
     pub(crate) fn covered(colour: u8) -> Self {
         let triangle = [
