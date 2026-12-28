@@ -9,4 +9,4 @@ outcome: ""
 
 Draw each instanced prop outline segment as one quad; [journal](journal.md).
 The modern look's depth-only draw of the ground outlines no longer shades its pixels ([PR 3773](https://github.com/neilsh/stunt-reel/pull/3773)).
-Left on the issue: the streamed ground's and world's outlines still stamp, and their colour draws keep the full shader.
+Left on the issue: the streamed ground's and world's outlines still stamp, and every outline's colour draw keeps the full shader.

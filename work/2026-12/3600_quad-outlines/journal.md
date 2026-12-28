@@ -37,13 +37,14 @@
   No GPU was timed.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md).
 
-## 2026-12-28 The ground outlines' depth draw
+## 2026-12-28: The ground outlines' depth draw
 
 - **Question**: what does the modern look's depth-only draw of the ground outlines save by not shading ([PR 3773](https://github.com/neilsh/stunt-reel/pull/3773))?
 - **610M method**: the web player on the Legion laptop, mains power, headed Chrome with a fresh profile, vsync and frame limit off, Modern, Standard, open models, `POLICE.FLM` paused, 1280x960, every 5th tick of 0..499.
   Parent `0ef7ed7` against `f1bd492`, five rounds in rotating order; frame ms is the median of three passes a round without timestamp queries, main pass ms from separate runs with them.
   A third row skipped the depth draw on the `f1bd492` build.
   The laptop had another Chrome window open.
+  No raw log of this run was kept here; the table holds the figures as reported.
 
 | Radeon 610M | frame ms (round range) | main pass ms (round range) |
 |---|---|---|
@@ -52,7 +53,9 @@
 | depth draw skipped | 63.1 (62.1-66.8) | 41.4 (41.1-41.8) |
 
   Parent and change screenshots matched exactly at ticks 0, 100, 150, 300 and 450; skipping the draw changed all but tick 0.
-- **Lavapipe method**: cloud container, 4 vCPUs, `--software-only --look modern` at 1280x960 with `--video`, 19 to 24 frames a film, one warm-up and 6 rounds in rotating order.
+- **Lavapipe method**: cloud container, 4 vCPUs, `--software-only --look modern` at 1280x960 with `--video`, one warm-up and 6 rounds in rotating order, raw times in [`depth-draw.csv`](depth-draw.csv).
+  Before is `f1bd492` with that pipeline's fragment shader put back to `scene_fragment`, after is `f1bd492`, and skipped is a probe build of it without the draw.
+  Ticks: `POLICE` `0..=475` at 2 fps (20 frames), `LOCATION` `3680..=3979` at 4 fps (24), `BOMB` `0..=3730` at 0.25 fps (19).
 
 | loop ms a frame, median | before | after | draw skipped |
 |---|---|---|---|
@@ -65,5 +68,5 @@
 
   Rounds of one variant spread 4 to 20%; after was faster than before in every round of the POLICE and LOCATION rows, in 4 of 6 on BOMB open and 5 of 6 on BOMB game.
   Before and after videos decoded identically.
-- **Verdict**: adopted.
+- **Verdict**: adopted: 12 ms a frame saved on the 610M, faster medians in all six lavapipe rows, and no pixel changed.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#6-the-ground-outlines-depth-draw).

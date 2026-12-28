@@ -3,8 +3,8 @@ summary: "Instanced props in the modern look (#3139, #3150, #3655): faster dense
 ---
 # Render Perf: Instanced Props in the Modern Look
 
-* **Scope**: the modern look's instanced draws of repeated props (`crates/stunt-render/src/world_instances.rs`, [ADR 0060](../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md)) against streaming every prop: timed on `SZ3` with open models, with Mode 13h stores also compared on `CTRY` and `LOCATION` without them.
-* **Evidence tier**: `[Bounded Observation]`: one timed film, one laptop GPU and one cloud container.
+* **Scope**: the modern look's instanced draws of repeated props (`crates/stunt-render/src/world_instances.rs`, [ADR 0060](../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md)) against streaming every prop: timed on `SZ3` with open models, with Mode 13h stores also compared on `CTRY` and `LOCATION` without them; section 6 also covers the streamed ground's outlines.
+* **Evidence tier**: `[Bounded Observation]`: sections 1 to 3 time one film, on one laptop GPU and one cloud container; sections 5 and 6 add short runs of other films on lavapipe and of `POLICE` on a second laptop GPU.
 
 ## 1. Frame time in Chrome on the GPU
 
@@ -131,7 +131,7 @@ Headless `stuntreel` on lavapipe in a cloud container, modern look, `--software-
 The game-shape changes, and BALLOON's on the open shapes, are within the rounds' spread of up to 15%.
 The segments are a storage buffer of 40 MB on the open-shape world and 5 MB on the game-shape world.
 At most 0.43% of an open-shape still's pixels and 1.7% of a POLICE or LOCATION game-shape still's changed by more than 16 in some channel.
-No GPU has been timed.
+In the web player on `POLICE` at 1280x960, two runs each, the quads took a Radeon 610M frame from 73.5 and 74.1 ms to 68.4 and 69.2 ms; on an RTX 4070 the frame-time difference was within the runs' spread ([figures](https://github.com/neilsh/stunt-reel/issues/3600#issuecomment-8113916787)).
 Outlines of the streamed ground and world still stamp.
 _Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-27-cheaper-outlines-in-software-rendering)._
 
@@ -182,7 +182,7 @@ What the cull changes, counted over 89 stills at 320x240, open models, `--scener
 
 ## Open questions
 
-* What the outline cut and the one-quad outlines save on a GPU.
+* What the outline cut saves on a GPU.
 * Whether outlines snapping on shows in a fast pass over forest: none was seen in clips of BALLOON ticks 800 to 1080 and LOCATION 3820 to 4120, where few trees cross the size.
 * Why peak RSS read 33 MiB higher on tick 4300, where nothing is instanced (without sun shadows, `f4ec8f55`; with them on the #3150 change it did not rise).
 * A far prop's outline covers pixels of the horizon row that are otherwise drawn too clear: `modern_surface_point` measures fog where the pixel's ray meets the facet's plane, which can be far nearer than the pixel's interpolated position.
