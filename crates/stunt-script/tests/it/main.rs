@@ -6,6 +6,8 @@
     reason = "integration tests assert by panicking, and their helpers sit outside #[test] fns"
 )]
 
+mod build_props;
+mod build_test;
 mod check_test;
 mod load_test;
 

@@ -187,7 +187,7 @@ All rows `[Established]`.
 | Opcode | Category | Mnemonic | Payload | Engine State Transition |
 | :---: | :---: | :--- | :--- | :--- |
 | `0x00`–`0x3F` | Object | `create` | `type_flags: u8`<br>If `SIF_DRAW`: `shape_id: u16`<br>If `!SIF_MOVES`: `x: i32, y: i32, z: i32` (16.16 fixed-point)<br>If `!SIF_ROTATES`: `rz: u16, rx: u16, ry: u16` (BAM) | Allocates object slot `c & 0x3F`; if `!SIF_DRAW`, an invisible camera rig. |
-| `0x40`–`0x7F` | Object | `interp` | If `SIF_MOVES`: `x: i32, y: i32, z: i32` (16.16, 12 bytes)<br>If `SIF_ROTATES`: `rx: u16, ry: u16, rz: u16` (BAM, 6 bytes)<br>If `SIF_ANIMATES`: `animate: u16` (2 bytes) | Updates slot `c & 0x3F`'s kinematic channels for the current tick. |
+| `0x40`–`0x7F` | Object | `interp` | If `SIF_MOVES`: `x: i32, y: i32, z: i32` (16.16, 12 bytes)<br>If `SIF_ROTATES`: `rz: u16, rx: u16, ry: u16` (BAM, 6 bytes)<br>If `SIF_ANIMATES`: `animate: u16` (2 bytes) | Updates slot `c & 0x3F`'s kinematic channels for the current tick. |
 | `0x80`–`0x8F` | Control | `var_set` | `value: u16` (little-endian) | Writes `nextvar[c & 0x0F] = value`. `PLAYONE` interpolates variables linearly between keys every frame. Var 14 is palette brightness and var 15 palette saturation (`32768` = full); var 13 is a night term that darkens the scene and recolours the sky ([`research/playone-exe/palette-fade.md`](../playone-exe/palette-fade.md)). Other variables' meanings are open. |
 | `0x90`–`0x97` | Camera | `view_obj` | None (slot in opcode) | Selects the active camera viewpoint `view_obj = c & 0x0F` (0..7); **triggers an instantaneous camera cut** (`cut_from_previous = true`, `[I4]`). |
 | `0x98` | UI | `credits_clear`| None | Clears the on-screen credit/title overlay. |
@@ -213,7 +213,9 @@ _Source: [Q-FLM-09 answered](../../work/2026-12/distill-flm/journal.md#2026-12-1
   The orientation half of the rule follows from treating the map as one rigid rotation; no orientation has been checked against `PLAYONE.EXE` output beyond the `CTRY.FLM` look direction.
   `roll_radians` is camera-local and is not remapped.
 - **Binary Angular Measurement (BAM):** angles are unsigned 16-bit integers; $\theta_{\text{rad}} = \text{raw} / 65536 \times 2\pi$ and $\theta_{\text{deg}} = \text{raw} / 65536 \times 360$.
-- **Field order differs:** `create` streams static rotations as **`rz, rx, ry`**, `interp` streams dynamic ones as **`rx, ry, rz`**; a parser that ignores the difference permutes the axes (pitch/roll inversion).
+- **Field order (`[Established]`):** `create` and `interp` both stream the angle words as **`rz, rx, ry`** (bank, pitch, `180° − heading`).
+  Checked against travel direction on moving, drawn actors in the eight patch #3 `VAULT` films that have samples (2026-12-28): read as `rz, rx, ry`, the median heading error is under 0.3° in each; read as `rx, ry, rz`, it is 0.7° to 123°.
+  _Source: [the interp word order](../../work/2026-12/3752_film-script/journal.md#2026-12-28-the-interp-word-order)._
 - **Rotation order (Q-FLM-08, `[Established]`):** `PLAYONE.EXE`'s actor and camera matrix builder `0824:04E5` composes the slot words as $R_y(-w_2) R_x(w_1) R_z(w_0)$ on column vectors, and `quat_from_euler(w2, -w1, w0)` is that same rotation (up to its 12-bit angle lookup and Q15 rounding), so the pitch negation compensates `quat_from_euler`'s sign and is not a handedness difference ([`coordinates-and-units.md` § 3.4](concepts/coordinates-and-units.md#34-rotation-conventions--unit-quaternions-seam-2)); keep the pitch negation and the `q_z180` map; `test_dos_rotation_matches_playone_actor_matrix_builder` pins the builder.
   _Source: [Q-FLM-08 answered](../../work/2026-12/distill-flm/journal.md#2026-11-09-q-flm-08-raw-rotation-handedness-answered)._
 - **Unit quaternions:** Euler rotations evaluate in yaw-pitch-roll order into unit quaternions $[q_x, q_y, q_z, q_w]$ with $\left|\|\mathbf{q}\| - 1\right| < 10^{-4}$; model-to-world matrices are emitted column-major without shear.

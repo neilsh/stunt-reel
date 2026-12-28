@@ -497,6 +497,22 @@ baseline = true
 [[admission]]
 ecosystem = "rust"
 manifest = "crates/stunt-script/Cargo.toml"
+name = "glam"
+category = "runtime"
+admission = "docs/adr/0084-films-can-be-written-as-toml-scripts.md"
+usage = "a script's angles and positions"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-script/Cargo.toml"
+name = "proptest"
+category = "dev"
+admission = "docs/adr/0084-films-can-be-written-as-toml-scripts.md"
+usage = "property tests of the curves and the build"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-script/Cargo.toml"
 name = "serde"
 category = "runtime"
 admission = "docs/adr/0084-films-can-be-written-as-toml-scripts.md"

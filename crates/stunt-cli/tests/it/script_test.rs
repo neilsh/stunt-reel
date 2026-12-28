@@ -1,6 +1,7 @@
-//! `stuntreel script check` and `script list` against the committed open models.
+//! `stuntreel script check`, `build` and `list` against the committed open models.
 
 use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use super::workers_test::{stuntreel, workspace_root};
@@ -20,18 +21,29 @@ fn text(bytes: &[u8]) -> String {
 
 const EXAMPLE: &str = "tests/fixtures/film_script_barn_run.toml";
 
-/// Checks `edited`, the example with `from` replaced, written to a scratch file.
-fn check_edited(name: &str, from: &str, to: &str) -> Output {
+/// A scratch path of this test run.
+fn scratch(name: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("stunt-reel-script-{}-{name}", std::process::id()))
+}
+
+/// The example with `from` replaced, written to a scratch file.
+fn edited(name: &str, from: &str, to: &str) -> PathBuf {
     let example = fs::read_to_string(workspace_root().join(EXAMPLE)).expect("example");
     assert!(example.contains(from), "{from:?} is in the example");
-    let path = std::env::temp_dir().join(format!(
-        "stunt-reel-script-{}-{name}.toml",
-        std::process::id()
-    ));
+    let path = scratch(&format!("{name}.toml"));
     fs::write(&path, example.replace(from, to)).expect("write script");
+    path
+}
+
+fn check_edited(name: &str, from: &str, to: &str) -> Output {
+    let path = edited(name, from, to);
     let output = script(&["check", path.to_str().expect("UTF-8 path")]);
     drop(fs::remove_file(path));
     output
+}
+
+fn build_into(input: &str, output: &Path) -> Output {
+    script(&["build", input, "-o", output.to_str().expect("UTF-8 path")])
 }
 
 #[test]
@@ -87,4 +99,40 @@ fn sounds_are_listed_with_names() {
     assert!(out.contains("0xC319  Explosion#7\n"), "{out}");
     assert!(out.contains("0xC318  Great flying, kid!\n"), "{out}");
     assert_eq!(out.lines().count(), 322);
+}
+
+#[test]
+fn the_example_builds_a_film_the_player_reads() {
+    let film = scratch("example.flm");
+    let output = build_into(EXAMPLE, &film);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert!(text(&output.stderr).starts_with("warning: scene attack"));
+    let bytes = fs::read(&film).expect("the film");
+    let played = stunt_core::flm::FilmTimeline::from_bytes(&bytes).expect("a film");
+    assert_eq!(played.total_ticks(), 400);
+    drop(fs::remove_file(film));
+}
+
+#[test]
+fn a_failed_build_leaves_the_old_film() {
+    let film = scratch("kept.flm");
+    fs::write(&film, b"old").expect("write");
+    let input = edited("kept", "watch = \"truck\"", "watch = \"cammel\"");
+    let output = build_into(input.to_str().expect("UTF-8 path"), &film);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(fs::read(&film).expect("still there"), b"old");
+    drop(fs::remove_file(input));
+    drop(fs::remove_file(film));
+}
+
+#[test]
+fn check_reports_what_only_a_build_can_tell() {
+    // The offset is in range; where it puts the camera is not.
+    let output = check_edited("far", "up = 1.5\n", "up = 1.5\nright = 32000\n");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        text(&output.stderr).contains("error: scene attack, camera chase: "),
+        "{}",
+        text(&output.stderr)
+    );
 }
