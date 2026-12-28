@@ -1,6 +1,6 @@
 # Audit a film's modern look
 
-`mise run film-audit` has Ember look for broken things in a reference film's modern look, then crops each finding for a second look ([`film_audit.py`](../../python/scripts/film_audit.py)).
+`mise run film-audit` has Ember look for broken things in a film's modern look, then crops each finding for a second look ([`film_audit.py`](../../python/scripts/film_audit.py)).
 It needs a data root with the corpus and captures, and `opencode` with its key ([`tools/opencode/`](../../tools/opencode/headless)).
 It sends frames, including crops of the original game's picture, to the opencode service.
 
@@ -21,6 +21,14 @@ Without `--ticks`, `--count` ticks (default 22) are spread evenly over the captu
 **The crops and marked frames hold the original game's pictures: never put them on GitHub** ([`NOTICE.md`](../../NOTICE.md)).
 
 File a fault as the [issue tracker rules](../agents/issue-tracker.md) say.
+
+## A community film
+
+`--film` also takes a community film's slug, such as `boz-city`, when the data root holds its capture ([fetch a cloud archive](fetch-a-cloud-archive.md): `corpus-community-films-all` and `captures-<slug>`).
+
+```bash
+mise run film-audit -- --film boz-city --software-only
+```
 
 ## What it misses
 

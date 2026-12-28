@@ -55,7 +55,7 @@ extends = "rust-build"
 run = "uv run python python/scripts/parity_frame.py"
 
 [film-audit]
-description = "Audit a reference film's modern look with Ember and crop each finding"
+description = "Audit a film's modern look with Ember and crop each finding"
 tags = ["parity"]
 extends = "rust-build"
 run = "uv run python python/scripts/film_audit.py"

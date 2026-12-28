@@ -1,4 +1,4 @@
-"""Audit a reference film's modern look with Ember and crop each finding for checking.
+"""Audit a film's modern look with Ember and crop each finding for checking.
 
 Usage::
 
@@ -16,12 +16,13 @@ differs from the capture. The crops hold pictures of the original game: never pu
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -30,7 +31,7 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, ImageDraw
 
-from stunt_reel import dataroot, parity_pipeline, parity_probe
+from stunt_reel import all_archive, batch_films, dataroot, parity_pipeline, parity_probe
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.frame_pictures import (
     VIEWPORT_ROWS,
@@ -41,6 +42,8 @@ from stunt_reel.frame_pictures import (
 )
 from stunt_reel.images import label_band
 from stunt_reel.parity_artifacts import RenderStore, read_capture
+lazy from stunt_reel.batch_films import BatchFilm
+lazy from stunt_reel.parity_pipeline import FilmJob
 
 AUDIT_DIR = Path("build") / "scratch" / "film-audit"
 HEADLESS = REPO_ROOT / "tools" / "opencode" / "headless"
@@ -341,11 +344,31 @@ def write_claims(out: Path, film: str, claims: Sequence[Claim]) -> None:
     (out / "claims.md").write_text(report(film, claims), encoding="utf-8")
 
 
+@contextlib.contextmanager
+def film_job(root: Path, name: str, film: BatchFilm | None) -> Iterator[FilmJob]:
+    """The job for community film ``film``, or with none for the reference film ``name``."""
+    if film is None:
+        with parity_pipeline.reference_job(root, name) as job:
+            yield job
+        return
+    with parity_pipeline.current_job(film, root) as job:
+        if job is None:
+            raise ValueError(
+                f"no capture of {name}: mise run cloud-assets -- fetch captures-{name}"
+            )
+        yield job
+
+
 def render(
-    name: str, out: Path, ticks: list[int] | None, count: int, software_only: bool
+    name: str,
+    film: BatchFilm | None,
+    out: Path,
+    ticks: list[int] | None,
+    count: int,
+    software_only: bool,
 ) -> dict[int, list[Picture]]:
     """Each audited tick's original, classic and modern scene pixels."""
-    with parity_pipeline.reference_job(dataroot.data_root(), name) as job:
+    with film_job(dataroot.data_root(), name, film) as job:
         capture = read_capture(job.capture)
         held = [frame.film_tick for frame in capture.frames]
         wanted = ticks or sample_ticks(held, count)
@@ -374,7 +397,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--film", required=True, help="a reference film's name")
+    parser.add_argument(
+        "--film", required=True, help="a reference film's name or a community film's slug"
+    )
     parser.add_argument("--ticks", help="comma list of captured film ticks (default: --count)")
     parser.add_argument("--count", type=int, default=22, help="ticks to sample (default 22)")
     parser.add_argument("--passes", type=int, default=2, help="looks at each frame (default 2)")
@@ -390,8 +415,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         ticks = parity_probe.parse_ticks(args.ticks) if args.ticks else None
+        film = batch_films.find(dataroot.corpus_of(dataroot.data_root()), args.film)
         problems = parity_pipeline.preflight(
-            dataroot.data_root(), [args.film], build_required=not args.no_build
+            dataroot.data_root(),
+            [] if film else [args.film],
+            build_required=not args.no_build,
         )
         if problems:
             print("film_audit: " + "\n  ".join(problems), file=sys.stderr)
@@ -402,8 +430,8 @@ def main(argv: list[str] | None = None) -> int:
         shutil.rmtree(out, ignore_errors=True)
         for sub in ("stills", "crops", "classic-diff"):
             (out / sub).mkdir(parents=True)
-        pictures = render(args.film, out, ticks, args.count, args.software_only)
-    except ValueError as err:
+        pictures = render(args.film, film, out, ticks, args.count, args.software_only)
+    except (ValueError, all_archive.ArchiveError) as err:
         print(f"film_audit: {err}", file=sys.stderr)
         return 2
     stills = {}
