@@ -42,3 +42,10 @@ One with no rebuilt self is counted as missing and left out of the median; 0 of 
 Editing by text: in `INTRO.FLM`'s export, the second scene was lengthened by 2 s and every time from 3.3 s on moved by 2 s.
 In stills with open models the truck's crash came 2 s later and looked as it had.
 Path and angle rows hold seconds, not marks, so moving one crash meant moving those rows too, not one mark.
+
+## The schema (#3815)
+
+The schema is draft 7.
+`taplo lint` and `tombi lint` (from `uvx`, 2026-12-28) each passed the example and refused it with an unknown field added.
+Draft 2020-12, which `schemars` writes by default, was not tried.
+The loader also takes a table written as an array in field order, such as `guns = [["camel", 3.5, "hit", 8]]`; the schema refuses that, and the format page does not allow it.

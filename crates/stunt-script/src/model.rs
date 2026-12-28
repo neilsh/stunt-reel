@@ -1,18 +1,21 @@
 //! The script's tables, field for field as `docs/film-script.md` names them.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::Deserialize;
 use serde::de::{Deserializer, Error as _, IgnoredAny, SeqAccess, Visitor};
 
 use crate::time::{Heading, Time, Value};
 
 /// A whole film script.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Script {
-    /// [`crate::FORMAT_VERSION`].
+    /// The version of the script format: 1.
+    #[schemars(extend("const" = crate::FORMAT_VERSION))]
     pub format_version: u32,
     /// For people: a film has no title field.
     pub title: String,
@@ -33,7 +36,7 @@ pub struct Script {
 }
 
 /// A named sample and how it plays.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Sound {
     /// Text ending in the sample's id.
@@ -48,7 +51,7 @@ pub struct Sound {
 }
 
 /// One scene, with its own clock, cameras and actors.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Scene {
     /// Seconds.
@@ -92,7 +95,7 @@ pub struct Scene {
 }
 
 /// A camera: one of `at`, `path`, `on` or `follow` places it.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Camera {
     /// `[east, north, up]`, standing still.
@@ -127,7 +130,7 @@ pub struct Camera {
 }
 
 /// An actor: one of `at`, `path`, `on` or `follow` places it.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Actor {
     /// `[east, north, up]`, standing still.
@@ -160,7 +163,7 @@ pub struct Actor {
 }
 
 /// Bullets from an actor's nose.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Gun {
     /// The actor that fires.
@@ -174,7 +177,7 @@ pub struct Gun {
 }
 
 /// An explosion at a point or where an actor is.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Explosion {
     /// When it starts.
@@ -269,6 +272,23 @@ pub struct PathRow {
     pub at: [f64; 3],
 }
 
+impl JsonSchema for PathRow {
+    fn schema_name() -> Cow<'static, str> {
+        "PathRow".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let number = json_schema!({ "type": "number" });
+        json_schema!({
+            "description": "A `[t, east, north, up]` row of a path.",
+            "type": "array",
+            "items": [generator.subschema_for::<Time>(), number, number, number],
+            "minItems": 4,
+            "maxItems": 4,
+        })
+    }
+}
+
 impl<'de> Deserialize<'de> for PathRow {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct RowVisitor;
@@ -303,6 +323,23 @@ pub struct Caption {
     pub t: Time,
     /// Up to two lines.
     pub lines: Vec<String>,
+}
+
+impl JsonSchema for Caption {
+    fn schema_name() -> Cow<'static, str> {
+        "Caption".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "A `[t]`, `[t, line]` or `[t, line, line]` caption row; `[t]` clears.",
+            "type": "array",
+            "items": [generator.subschema_for::<Time>()],
+            "additionalItems": { "type": "string" },
+            "minItems": 1,
+            "maxItems": 3,
+        })
+    }
 }
 
 impl<'de> Deserialize<'de> for Caption {

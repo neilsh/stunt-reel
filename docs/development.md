@@ -105,6 +105,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Render quick stills of a film](howto/render-quick-stills.md): a few ticks in either look, in seconds, for iterating on a visual change
 - [Audit a film's modern look](howto/audit-a-films-modern-look.md): Ember looks for broken things, Haiku and the agent check them
 - [Render the modern look](howto/render-the-modern-look.md): its commands and flags; how each part draws is in [The modern look](modern-look.md)
+- [Write a film script](howto/write-a-film-script.md): a film from TOML, built, rendered and changed
 - [Export a film to video or glTF](howto/export-a-film.md)
 - [Export a set to glTF](howto/export-a-set.md)
 - [Edit a set in Blender](howto/edit-a-set-in-blender.md)
