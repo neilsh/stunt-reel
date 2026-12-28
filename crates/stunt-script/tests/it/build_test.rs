@@ -515,7 +515,9 @@ fn a_missing_or_relative_angle_takes_its_default() {
             "path = [[0, 0, 0, 1], [1, 0, 0, 1], [2, 10, 0, 1], [3, 10, 0, 1], [4, 10, -10, 1]]",
         )
         // With no movement at all, north.
-        + &actor("p05", "path = [[0, 50, 0, 1]]");
+        + &actor("p05", "path = [[0, 50, 0, 1]]")
+        // A follower's own heading is a compass heading, not added to its actor's.
+        + &actor("p06", "follow = \"p00\"\nright = -9\nheading = 180");
     let film = film(&scene(5.0, "", &items));
     let record = at(&film, 25);
     let facing = |east: f64, north: f64, up: f64| {
@@ -538,17 +540,15 @@ fn a_missing_or_relative_angle_takes_its_default() {
     near(facing(0.0, -9.0, 100.0), DVec3::X);
     near(facing(0.0, 0.0, 1.0), DVec3::X);
     near(facing(50.0, 0.0, 1.0), DVec3::Y);
-    let later = at(&film, 125);
+    near(facing(0.0, 9.0, 100.0), DVec3::NEG_Y);
+    // Past the middle of the stop, the movement still to come is the nearer one.
+    let later = at(&film, 140);
     let found = later
         .actors
         .iter()
         .find(|a| enu(a).distance(DVec3::new(10.0, 0.0, 1.0)) < 0.01)
         .expect("the path's actor");
-    assert!(
-        nose(found).x > 0.999 || nose(found).y < -0.999,
-        "{}",
-        nose(found)
-    );
+    near(nose(found), DVec3::NEG_Y);
 }
 
 #[test]
