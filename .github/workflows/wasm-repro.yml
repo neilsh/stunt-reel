@@ -46,7 +46,7 @@ jobs:
           # The workspace root has no mise.toml (both checkouts sit below it), so mise must
           # run in repro-a for the pinned Rust and Python to be the ones installed (#2733 review).
           working_directory: repro-a
-          version: 2026.12.11
+          version: 2026.12.18
           # Rust builds the player; Python runs the build and compare scripts. Nothing else
           # the site needs (no bun, no SBOM tool) is used.
           install_args: python rust
