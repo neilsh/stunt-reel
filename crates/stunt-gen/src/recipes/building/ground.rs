@@ -818,7 +818,7 @@ mod tests {
                 for (m, o) in second.iter().zip(&own.masses) {
                     assert_eq!(m.wall, Some(o.wall.unwrap_or(own.wall)), "{kind:?} {seed}");
                     let roof = o.roof_colour.or(own.roof_colour);
-                    let roof = roof.unwrap_or(o.wall.unwrap_or(own.wall).darker(0.3));
+                    let roof = roof.unwrap_or_else(|| o.wall.unwrap_or(own.wall).darker(0.3));
                     assert_eq!(m.roof_colour, Some(roof), "{kind:?} {seed}");
                     let windows = o.windows.or(own.windows);
                     assert_eq!(m.windows, windows, "{kind:?} {seed}");
