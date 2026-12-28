@@ -803,7 +803,7 @@ impl RenderPipelines {
                         Some(&pipeline_layout),
                         vertex_state(&shader_module, scene_vertex, &vertex_buffers),
                         // No colour: the fragment shader only discards.
-                        fragment_state(&shader_module, scene_fragment, &[]),
+                        fragment_state(&shader_module, decal_depth_fragment, &[]),
                         model_primitive,
                         wgpu::DepthStencilState {
                             depth_write_enabled: Some(true),

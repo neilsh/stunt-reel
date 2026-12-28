@@ -140,7 +140,9 @@ _Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-o
 The modern look draws the ground outlines once more for depth alone, before any ground fill ([#3705](https://github.com/neilsh/stunt-reel/issues/3705)).
 Masking the colour targets did not spare the pixel shader's cost there: moving that draw from the full outline shader to the discard-only one took the web player's `POLICE` frame on a Radeon 610M from 78 to 66 ms, and its main pass from 52 to 44 ms ([PR 3773](https://github.com/neilsh/stunt-reel/pull/3773)).
 The draw still costs about 3 ms there.
-_Source: [the ground outlines' depth draw](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-28-the-ground-outlines-depth-draw)._
+The cel ink's depth draw, which has no colour target, runs the discard-only shader too ([#3816](https://github.com/neilsh/stunt-reel/issues/3816)); it is not timed.
+9 stills each of `POLICE` and `CTRY` (modern look, open shapes, 1280x960, lavapipe) are byte-identical without and with it.
+_Source: [the ground outlines' depth draw](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-28-the-ground-outlines-depth-draw), [the cel ink's depth draw](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-28-the-cel-inks-depth-draw-3816)._
 
 ## Ruled out
 

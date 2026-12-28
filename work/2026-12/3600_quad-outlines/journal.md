@@ -70,3 +70,13 @@
   Before and after videos decoded identically.
 - **Verdict**: adopted: 12 ms a frame saved on the 610M, faster medians in all six lavapipe rows, and no pixel changed in the compared pictures.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#6-the-ground-outlines-depth-draw).
+
+## 2026-12-28: the cel ink's depth draw (#3816)
+
+- **Change**: `stunt_ink_depth_pipeline`, which has no colour target, runs `fs_modern_decal_depth` in place of the scene fragment shader (`fs_modern` or `fs_modern_plane`).
+- **Stills**: release builds of `origin/main` `b7c999b` and of it with the change, lavapipe on a 4-vCPU cloud container, modern look, open shapes, 1280x960.
+  `POLICE` ticks `0..=480` every 60th and `CTRY` 100, 300 to 900 every 100th, and 1100: 9 of 9 stills of each film byte-identical.
+  Whether any of them has an actor decal where the ink shows was not checked; the GPU tests in `modern_cel.rs` cover the draw.
+- **Speed**: not timed.
+- **Verdict**: adopted: less shader code for the same stills.
+- **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#6-the-ground-outlines-depth-draw).
