@@ -2363,34 +2363,42 @@ fn instanced_props_cast_as_streamed_ones() {
 /// draws nearly as streamed. One whose ends differ in index shades differently.
 #[test]
 fn an_instanced_outline_reaching_behind_the_eye_draws_as_streamed() {
-    common::gpu_test(|| {
-        let drawn = |world: World| {
-            let film = crate::draw_order::film_looking_at(
-                [1.55, 0.85, 0.0],
-                [1.55, 0.85, -6.0],
-                Vec::new(),
-                0x2000,
-            );
-            let scene = FilmScene::new(film, HashMap::new(), Some(world));
-            let options = RenderOptions {
-                look: Look::Modern,
-                ..RenderOptions::default()
-            };
-            let offscreen = Offscreen::new(1280, 720);
-            let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
-            Some(test.draw(&scene.frame(0.0)))
+    common::gpu_test(|| outline_past_the_eye([1.55, 0.85], 0.0));
+}
+
+/// As above with the far end 5 cm ahead, nearer than the modern look's near plane was before
+/// [`stunt_render::camera::MODERN_NEAR_CLIP`].
+#[test]
+fn an_instanced_outline_ending_five_centimetres_ahead_does_not_fan() {
+    common::gpu_test(|| outline_past_the_eye([1.52, 0.81], 1.45));
+}
+
+/// Asserts that a 3 m quad 0.8 m up, `z` along the view, draws instanced as streamed seen from
+/// an eye at `[x, y]` looking level along `-z`, beside and above the quad's right edge.
+fn outline_past_the_eye([x, y]: [f32; 2], z: f32) {
+    let drawn = |world: World| {
+        let film =
+            crate::draw_order::film_looking_at([x, y, 0.0], [x, y, -6.0], Vec::new(), 0x2000);
+        let scene = FilmScene::new(film, HashMap::new(), Some(world));
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
         };
-        // The quad under the eye, its side edges passing it.
-        let mut world = casting_world(false);
-        for node in &mut world.unbaked.nodes {
-            node.pos[1] = 0.8;
-        }
-        world.bounds = world.unbaked.baked_extent(&world.ir).unwrap();
-        let (Some(want), Some(got)) = (drawn(baked_world(&world)), drawn(world)) else {
-            return;
-        };
-        assert_as_streamed(&got, &want, 5, "behind the eye");
-    });
+        let offscreen = Offscreen::new(1280, 720);
+        let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
+        Some(test.draw(&scene.frame(0.0)))
+    };
+    // The quad under the eye, its side edges passing it.
+    let mut world = casting_world(false);
+    for node in &mut world.unbaked.nodes {
+        node.pos[1] = 0.8;
+        node.pos[2] = z;
+    }
+    world.bounds = world.unbaked.baked_extent(&world.ir).unwrap();
+    let (Some(want), Some(got)) = (drawn(baked_world(&world)), drawn(world)) else {
+        return;
+    };
+    assert_as_streamed(&got, &want, 5, "behind the eye");
 }
 
 /// With ambient occlusion the instanced props occlude as the same world baked does.

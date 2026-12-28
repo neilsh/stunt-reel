@@ -509,7 +509,7 @@ pub(super) fn shopfront(f: Frame, site: &Site, r: &mut Streams) -> BuildingParam
 }
 
 /// A cafe: a low building behind a patio of umbrellas, an open canopy, or a wide awning.
-pub(super) fn cafe(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+pub(super) fn cafe(f: Frame, site: &Site, parasols: bool, r: &mut Streams) -> BuildingParams {
     let (wall, roof) = pick(
         &mut r.tone,
         &[
@@ -540,7 +540,9 @@ pub(super) fn cafe(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             let depth = grid(&mut r.plan, 0.4, 0.6);
             let back = 1.0 - depth;
             let building_h = grid(&mut r.plan, 0.4, 0.5);
-            let mut building = mass(f, [0.0, back, 1.0, 1.0], building_h);
+            // The roof fills the box, so canopies stand lower than it.
+            let top = if parasols { 1.0 } else { building_h };
+            let mut building = mass(f, [0.0, back, 1.0, 1.0], top);
             building.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Gable, Roof::Hip]);
             building.ridge = Some(f.ridge(true));
             building.storeys = Some(storeys(h * building_h));
@@ -558,15 +560,34 @@ pub(super) fn cafe(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             patio.open_ground = true;
             masses.push(patio);
             let n = pick(&mut r.plan, &[1u8, 2, 3]);
-            let uw = grid(&mut r.plan, 0.1, 0.15);
+            let mut uw = grid(&mut r.plan, 0.1, 0.15);
+            if parasols {
+                uw = snap(uw * 1.6, 0.0, 1.0);
+            }
             let uh = grid(&mut r.plan, 0.2, 0.3);
             for k in 0..n {
                 let slot = (f32::from(k) + 0.5) / f32::from(n);
                 let u0 = snap(slot - uw / 2.0, 0.0, 1.0 - uw);
                 let v0 = snap((back - uw) / 2.0, 0.0, back - uw);
-                let colour = pick(&mut r.tone, &umbrellas);
-                let mut umbrella = mass(f, [u0, v0, u0 + uw, v0 + uw], uh);
-                umbrella.y0 = 0.05;
+                let mut colour = pick(&mut r.tone, &umbrellas);
+                // Gold canopies are lost against a sand patio.
+                if parasols && colour == GOLD {
+                    colour = BLUE;
+                }
+                let rim = if parasols { 0.45 } else { 0.05 };
+                if parasols {
+                    let mid = |c: f32| snap(c + uw / 2.0 - 0.025, 0.0, 0.95);
+                    let (u, v) = (mid(u0), mid(v0));
+                    let mut pole = mass(f, [u, v, u + 0.05, v + 0.05], rim);
+                    pole.y0 = 0.05;
+                    pole.wall = Some(ASPHALT);
+                    pole.roof_colour = Some(ASPHALT);
+                    pole.storeys = Some(0);
+                    masses.push(pole);
+                }
+                let canopy_h = if parasols { 0.35 } else { uh };
+                let mut umbrella = mass(f, [u0, v0, u0 + uw, v0 + uw], canopy_h);
+                umbrella.y0 = rim;
                 umbrella.plan = Plan::Octagon;
                 umbrella.roof = Roof::Cone;
                 umbrella.pitch = Some(0.9);

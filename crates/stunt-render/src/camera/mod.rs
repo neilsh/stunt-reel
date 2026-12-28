@@ -35,9 +35,17 @@ pub const MODE13H_PROJECTION_ASPECT: f32 = 320.0 / 200.0;
 /// Free-Cam vertical field of view in degrees: PLAYONE's default lens, as authored cameras.
 pub const DEFAULT_FOV_DEGREES: f32 = PLAYONE_FOV_Y_DEGREES;
 
-/// Near clipping plane distance in meters: a sweep pick that keeps a car beside the camera
-/// drawn, not a value read from PLAYONE (`research/parity/surveys/attribution.md`).
+/// Default near plane distance in meters, the Mode 13h and diagnostic looks'.
+///
+/// A sweep pick that keeps a car beside the camera drawn, not a value read from PLAYONE
+/// (`research/parity/surveys/attribution.md`).
 pub const DEFAULT_NEAR_CLIP: f32 = 0.1;
+
+/// Near plane distance in meters of a modern-look perspective view.
+///
+/// An eighth of [`DEFAULT_NEAR_CLIP`]: a power of two scales an unclipped vertex's reversed
+/// `Depth32Float` depth exactly (`docs/adr/0082-the-modern-look-takes-32-bit-depth.md`).
+pub const MODERN_NEAR_CLIP: f32 = DEFAULT_NEAR_CLIP / 8.0;
 
 /// Least near plane distance in meters the parity look lowers a frame's camera to when a visible
 /// game actor has vertices in front of the eye closer than [`DEFAULT_NEAR_CLIP`].

@@ -31,6 +31,7 @@ stunt-parity = { path = "../stunt-parity" }
 stunt-player = { path = "../stunt-player" }
 stunt-render = { path = "../stunt-render" }
 stunt-scene = { path = "../stunt-scene" }
+stunt-script = { path = "../stunt-script" }
 stunt-score = { path = "../stunt-score" }
 winit = "0.30"
 glam.workspace = true

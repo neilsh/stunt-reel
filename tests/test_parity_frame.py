@@ -28,7 +28,7 @@ from render_helpers import (  # noqa: E402
     rewrite_store,
     write_store,
 )
-from stunt_reel import dataroot, parity_layout, parity_pipeline, references  # noqa: E402
+from stunt_reel import dataroot, frame_pictures, parity_layout, parity_pipeline, references  # noqa: E402
 from stunt_reel import parity_probe as probes  # noqa: E402
 from stunt_reel.bench import panels  # noqa: E402
 from stunt_reel.cli_args import Film  # noqa: E402
@@ -201,7 +201,7 @@ def test_looks_sheet_names_the_capture_then_each_of_our_looks(
     def fake_render(_job: object, out: Path, *_a: object, **kwargs: object) -> None:
         if kwargs.get("look") == "modern":
             out.mkdir(parents=True, exist_ok=True)
-            parity_frame.tick_png(out, 10).write_bytes(b"")
+            frame_pictures.tick_png(out, 10).write_bytes(b"")
 
     def record_sheet(pictures: list[str], labels: list[str], *_a: object) -> None:
         sheets.append((pictures, labels))
@@ -506,7 +506,7 @@ def test_write_sheet_crops_scales_and_divides_the_pictures(tmp_path: Path) -> No
 def test_store_picture_paints_the_stored_indices_in_the_stores_palette(tmp_path: Path) -> None:
     write_store(tmp_path / "s", [5], geometry=TINY)
     store = RenderStore(tmp_path / "s")
-    picture = parity_frame.store_picture(store, 5)
+    picture = frame_pictures.store_picture(store, 5)
     frame = store.frame(5)
     assert picture.shape == (TINY.height, TINY.width, 3)
     index = frame.indices[0]
@@ -515,7 +515,7 @@ def test_store_picture_paints_the_stored_indices_in_the_stores_palette(tmp_path:
 
 def test_capture_picture_paints_the_capture_in_its_palette(tmp_path: Path) -> None:
     reference = _one_frame_reference(tmp_path)
-    picture = parity_frame.capture_picture(reference, 1, TINY.width)
+    picture = frame_pictures.capture_picture(reference, 1, TINY.width)
     assert picture.shape == (TINY.height, TINY.width, 3)
     assert tuple(picture[1, 1]) == (1, 1, 0)
 
@@ -524,4 +524,4 @@ def test_looks_of_names_each_render_the_look_asks_for() -> None:
     assert parity_frame.looks_of("mode13h") == (True, False)
     assert parity_frame.looks_of("modern") == (False, True)
     assert parity_frame.looks_of("both") == (True, True)
-    assert parity_frame.tick_png(Path("d"), 300) == Path("d") / "tick_00300.png"
+    assert frame_pictures.tick_png(Path("d"), 300) == Path("d") / "tick_00300.png"

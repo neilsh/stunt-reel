@@ -879,7 +879,7 @@ pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, LoadErr
 }
 
 /// [`load_props`], with where each prop's row sits.
-fn load_props_sourced(
+pub(crate) fn load_props_sourced(
     assets: &OpenAssets<'_>,
 ) -> Result<(Vec<PropOpenModel>, HashMap<u16, PropSource>), LoadError> {
     let shapes_csv = assets.open_key("shapes.csv");

@@ -46,7 +46,7 @@ pub(crate) const PLAIN: ModernEffects = ModernEffects {
 };
 
 /// A shape of one `OP_DOT` at its origin, in [`LAMP_INDEX`].
-fn dot_shape() -> SodModelIr {
+pub(crate) fn dot_shape() -> SodModelIr {
     let words: Vec<u16> = vec![
         OP_ID,
         100,

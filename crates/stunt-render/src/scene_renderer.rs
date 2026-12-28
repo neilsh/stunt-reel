@@ -64,7 +64,7 @@ use stunt_core::world::{
 
 use crate::backdrop::is_space_backdrop;
 use crate::camera::{
-    CameraController, CameraGpuResources, CameraMode, Projection, SUN_CASCADES,
+    CameraController, CameraGpuResources, CameraMode, MODERN_NEAR_CLIP, Projection, SUN_CASCADES,
     eye_relative_matrix, terrain_ranks,
 };
 use crate::eye_clip::{EyeClip, SIDE_PIXELS, close_near, closest_inside_near, cut_actor};
@@ -1342,6 +1342,11 @@ impl SceneRenderer {
             authored
         });
         controller.widen = widen;
+        if camera_resources.look() == Look::Modern
+            && controller.projection == Projection::Perspective
+        {
+            controller.near_clip = controller.near_clip.min(MODERN_NEAR_CLIP);
+        }
         // The parity look under the film's own camera skips what `PLAYONE`'s cull drops
         // ([`ActorDraw::culled`]) and paints actors in its order
         // ([`SceneFrame::paint_order`]); a wider or detached view is not the game's.

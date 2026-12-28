@@ -2790,7 +2790,7 @@ fn a_sort_with_a_second_branch_outside_the_chunk_records_nothing() {
     assert_eq!(sort_records(&bytes), []);
 }
 
-/// A filled pre-shaded polygon keeps the ramp its paint runs along for the modern look: `base`
+/// A filled pre-shaded polygon keeps the ramp its paint is taken from for the modern look: `base`
 /// to the highest level its shade word reaches, two short on base `0x10` for `SHADE*`, ending
 /// at the palette's last entry. A plain fill has none.
 #[test]

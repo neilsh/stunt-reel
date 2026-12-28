@@ -36,3 +36,47 @@
   `dilate` set aside for changing the picture, `cull` and `early` for saving less than `quads` on POLICE and BALLOON's open shapes (`cull` was level with it on LOCATION's).
   No GPU was timed.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md).
+
+## 2026-12-28: The ground outlines' depth draw
+
+- **Question**: what does the modern look's depth-only draw of the ground outlines save by not shading ([PR 3773](https://github.com/neilsh/stunt-reel/pull/3773))?
+- **610M method**: the web player on the Legion laptop, mains power, headed Chrome with a fresh profile, vsync and frame limit off, Modern, Standard, open models, `POLICE.FLM` paused, 1280x960, every 5th tick of 0..499.
+  Parent `0ef7ed7` against `f1bd492`, five rounds in rotating order; frame ms is the median of three passes a round without timestamp queries, main pass ms from separate runs with them.
+  A third row skipped the depth draw on the `f1bd492` build.
+  The laptop had another Chrome window open.
+  No raw log of this run was kept here; the table holds the figures as reported.
+
+| Radeon 610M | frame ms (round range) | main pass ms (round range) |
+|---|---|---|
+| parent | 78.4 (76.9-82.6) | 52.4 (52.0-54.0) |
+| discard-only shader | 66.3 (65.2-71.0) | 44.1 (43.6-45.3) |
+| depth draw skipped | 63.1 (62.1-66.8) | 41.4 (41.1-41.8) |
+
+  Parent and change screenshots matched exactly at ticks 0, 100, 150, 300 and 450; skipping the draw changed all but tick 0.
+- **Lavapipe method**: cloud container, 4 vCPUs, `--software-only --look modern` at 1280x960 with `--video`, one warm-up and 6 rounds in rotating order, raw times in [`depth-draw.csv`](depth-draw.csv).
+  Before is `f1bd492` with that pipeline's fragment shader put back to `scene_fragment`, after is `f1bd492`, and skipped is a probe build of it without the draw.
+  Ticks: `POLICE` `0..=475` at 2 fps (20 frames), `LOCATION` `3680..=3979` at 4 fps (24), `BOMB` `0..=3730` at 0.25 fps (19).
+
+| loop ms a frame, median | before | after | draw skipped |
+|---|---|---|---|
+| POLICE, open | 305.4 | 279.4 | 249.2 |
+| POLICE, game | 311.8 | 298.4 | 293.6 |
+| LOCATION, open | 184.2 | 175.4 | 169.9 |
+| LOCATION, game | 127.9 | 122.4 | 126.6 |
+| BOMB, open | 272.1 | 264.2 | 237.6 |
+| BOMB, game | 119.0 | 116.6 | 114.5 |
+
+  Rounds of one variant spread 4 to 20%; after was faster than before in every round of the POLICE and LOCATION rows, in 4 of 6 on BOMB open and 5 of 6 on BOMB game.
+  Before and after videos decoded identically.
+- **Verdict**: adopted: 12 ms a frame saved on the 610M, faster medians in all six lavapipe rows, and no pixel changed in the compared pictures.
+- **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#6-the-ground-outlines-depth-draw).
+
+## 2026-12-28: the cel ink's depth draw (#3816)
+
+- **Change**: `stunt_ink_depth_pipeline`, which has no colour target, runs `fs_modern_decal_depth` in place of the scene fragment shader (`fs_modern` or `fs_modern_plane`).
+- **Stills**: release builds of `origin/main` `b7c999b` and of it with the change, lavapipe on a 4-vCPU cloud container, modern look, open shapes, 1280x960.
+  `POLICE` ticks `0..=480` every 60th and `CTRY` 100, 300 to 900 every 100th, and 1100: 9 of 9 stills of each film byte-identical.
+  Whether any of them has an actor decal where the ink shows was not checked; the GPU tests in `modern_cel.rs` cover the draw.
+- **Speed**: not timed.
+- **Verdict**: adopted: less shader code for the same stills.
+- **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#6-the-ground-outlines-depth-draw).

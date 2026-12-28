@@ -5,7 +5,7 @@ sidebar_label: "Modern-look CPU frame"
 # Render Perf: CPU Time of a Modern-Look Frame
 
 * **Scope**: where the CPU time of preparing and encoding a modern-look frame goes on `POLICE`, `LOCATION` and `SZ3`, on the open models at 1280x960 natively and in the web player.
-* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b` except section 4's ground ranks, which name their own builds and size; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
+* **Sources**: one cloud session on 2026-12-27 (4 vCPUs), `main` at `f8dd37b` except section 4's ground ranks and impact dust, which name their own builds and size; native runs use wgpu's noop backend, the web player runs cloud Chromium on SwiftShader at 96x72.
 * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for that tree and machine.
 
 ## 1. Method and limits
@@ -111,6 +111,14 @@ These figures are of `6e3e3ec` against the fix with timers, in the same kind of 
 The web player has not been timed again.
 
 _Source: [ground ranks from the steps they use](../../work/2026-12/3747_ground-order-ranks/journal.md#2026-12-27-ground-ranks-from-the-steps-they-use)._
+
+**Impact dust** ([#3759](https://github.com/neilsh/stunt-reel/issues/3759)) searched the prop triangles lying on the ground one by one for its colour, and read every placement for its solids, on each frame with dust up.
+A plan grid over the triangles and a table of the placements' bounds took `impact_draws` from 2.87 to 0.19 ms a frame with dust up, after the first such frame, on SZ3 ticks 5500–5599 (modern look, 320x240, median of five rounds).
+The colours and placement records matched the old search on those ticks and on ticks 0–1399 of `CTRY` and `INTRO`.
+The grid takes 37–38 ms to build on SZ3: at load when dust or blasts are on, otherwise on the first colour lookup (an explosion, an impact, or the flight model's water test).
+These figures are of `b7c999b` against the fix with timers, in a cloud container, with no frame drawn; the web player has not been timed.
+
+_Source: [impact dust with indexes](../../work/2026-12/3759_impact-dust-cost/journal.md#2026-12-28-impact-dust-with-an-indexed-ground-cover-and-placement-bounds)._
 
 **Walking the scenery tree and reusing unchanged frames** ([#3746](https://github.com/neilsh/stunt-reel/issues/3746)) replaces the two-pass walk on the static world with a flat forward-DFS pre-order `WalkPlan` (40-byte nodes, no per-node child `Vec` indirection or `GROUND_NODE` string compare, `Always` fast-path, hoisted six-plane `Frustum` with an `Inside` subtree short-circuit guarded by ancestor-box containment) and caches post-stream world slices and walk metadata on `StreamedWorld` across unchanged frames.
 On a 2-vCPU Antigravity cloud VM (`a9eb5af` against `e4181d3`, three interleaved `STUNT_NOOP=1` rounds, 1280x960, open models, Standard quality), moving-frame walk time fell from `12.486` to `1.383 ms` a frame (−88.9%) on `LOCATION` 1300–1399 (`prepare` `25.105` to `12.548 ms`, −50.0%), `6.426` to `1.144 ms` (−82.2%) on `LOCATION` 2350–2449 (`prepare` `17.208` to `12.097 ms`, −29.7%), and `1.049` to `0.203 ms` (−80.6%) on `INTRO` 2500–2529 (`prepare` `7.074` to `5.958 ms`, −15.8%).
