@@ -1717,6 +1717,80 @@ fn push_mesh(ir: &mut SodModelIr, name: &str, triangles: &[[[f32; 3]; 3]], class
     ir.root_nodes.push(id);
 }
 
+/// A sprite that moves from behind a prop to in front of it in the walk, under one camera, draws
+/// as a fresh renderer draws it: the cached stream follows the sprite's `after` list.
+#[test]
+fn world_stream_cache_follows_a_changed_after_list() {
+    use stunt_core::scene::SpriteDraw;
+    use stunt_core::sprite::SpriteImage;
+    common::gpu_test(|| {
+        const IMG: u16 = 7;
+        let scene = one_prop_scene().with_images(HashMap::from([(
+            IMG,
+            SpriteImage {
+                width: 1,
+                height: 1,
+                pixels: vec![SECOND],
+            },
+        )]));
+        let Some(mut test) = common::gpu_or_skip(&scene) else {
+            return;
+        };
+        let with_after = |after: Vec<u32>| {
+            let mut frame = scene.frame(0.0);
+            frame.actors.push(undrawn_actor());
+            frame.sprites.push(SpriteDraw {
+                image_id: IMG,
+                centre: [0.0, 3.0, -20.0],
+                size: 2.0,
+                actor: 0,
+                after: Some(after),
+                blend: None,
+            });
+            frame
+        };
+        let (under, over) = (with_after(vec![0]), with_after(Vec::new()));
+        let page_under = test.draw(&under);
+        let page_over = test.draw(&over);
+        assert!(page_under != page_over, "the order shows");
+        let mut fresh = common::gpu_or_skip(&scene).expect("a second renderer");
+        assert!(fresh.draw(&over) == page_over);
+        assert!(test.draw(&under) == page_under);
+    });
+}
+
+/// A frame with no world draws none of the instanced props the frame before it drew.
+#[test]
+fn a_frame_without_the_world_clears_the_instanced_props() {
+    common::gpu_test(|| {
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
+        };
+        let scene = FilmScene::new(
+            timeline(Vec::new()),
+            HashMap::new(),
+            Some(instanced_world(true, 0)),
+        );
+        let offscreen = Offscreen::default();
+        let (Some(mut test), Some(mut fresh)) = (
+            common::gpu_or_skip_offscreen(&scene, offscreen, options),
+            common::gpu_or_skip_offscreen(&scene, offscreen, options),
+        ) else {
+            return;
+        };
+        let mut frame = scene.frame(0.0);
+        frame.view.eye[1] = INSTANCED_POS_Y + 3.0;
+        frame.view.target[1] = INSTANCED_POS_Y + 3.0;
+        let page = test.draw(&frame);
+        assert!(page.shapes().contains(&(0x31 + 1)), "the props draw");
+        frame.world = false;
+        let empty = test.draw(&frame);
+        assert!(!empty.shapes().contains(&(0x31 + 1)), "the props stay");
+        assert!(fresh.draw(&frame) == empty);
+    });
+}
+
 /// A triangle of `size` m at `(x, y, z)`.
 fn tri_at(x: f32, y: f32, z: f32, size: f32) -> [[f32; 3]; 3] {
     [
@@ -2767,9 +2841,14 @@ fn world_stream_cache_invalidates_on_camera_world_override_and_labels() {
         // Moving camera invalidates cache.
         let mut moved = frame.clone();
         moved.view.eye[0] += 1.0;
-        drop(test.draw(&moved));
+        let page_moved = test.draw(&moved);
         let b2 = test.renderer.stream_bytes().expect("a world streams");
         assert!(b2.streamed > b1.streamed, "moved camera must miss cache");
+        let mut fresh = common::gpu_or_skip(&scene).expect("a second renderer");
+        assert!(
+            fresh.draw(&moved) == page_moved,
+            "a moved camera draws what a fresh renderer draws"
+        );
 
         // Toggling frame.world true -> false -> true clears and restores world.
         let mut no_world = frame.clone();
@@ -2822,68 +2901,77 @@ fn world_stream_cache_invalidates_on_camera_world_override_and_labels() {
     });
 }
 
-#[test]
-fn world_stream_cache_keeps_placement_override_and_misses_on_labels() {
-    use stunt_core::contracts::{SCENERY_PROP, SodModelIr};
-    use stunt_core::scene::{OverrideTarget, ShapeOverride};
+/// The shape of [`one_prop_scene`]'s prop.
+const ONE_PROP_SHAPE: u16 = 0x101;
+
+/// A 6 m square of `index` standing on the origin, facing +z, drawn from both sides.
+fn square_prop(index: u8) -> SodModelIr {
+    let mut ir = SodModelIr::new("PROP");
+    ir.vertices = [[-3.0, 0.0], [3.0, 0.0], [3.0, 6.0], [-3.0, 6.0]]
+        .map(|[x, y]| SodVertex {
+            position: [x, y, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            palette_index: index,
+            flags: 0,
+            scenery_class: stunt_core::contracts::SCENERY_PROP,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        })
+        .to_vec();
+    ir.indices = vec![0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0];
+    let root = ir.allocate_node(
+        "ROOT",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 4,
+            index_offset: 0,
+            index_count: 12,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes = vec![root];
+    ir
+}
+
+/// A built world holding one placement, [`square_prop`] of [`FIRST`] 20 m ahead, over ground.
+fn one_prop_scene() -> FilmScene {
     use stunt_core::sod::ShadeLight;
     use stunt_core::world::{LodSpan, WorldInputs, build_world};
+
+    // Minimal SP_POS(0, 0, -20) -> SP_LEAF(ONE_PROP_SHAPE).
+    let words: [i32; 8] = [0, 0, 0, 0, -20, 12, 10, i32::from(ONE_PROP_SHAPE)];
+    let scenery: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    let shapes = HashMap::from([(ONE_PROP_SHAPE, common::as_decoded(square_prop(FIRST)))]);
+    let world = build_world(
+        &WorldInputs {
+            anchors: &[],
+            map: None,
+            scenery: Some(scenery.as_slice().into()),
+            view_eyes: &[],
+            max_zoom: 1.0,
+            lod_spans: &LodSpan::path(&[], 1, 0.804),
+            scenery_detail: 1,
+            anchored_shapes: &HashMap::new(),
+            stand_ins: None,
+            light: ShadeLight::default(),
+        },
+        &shapes,
+    )
+    .expect("synthetic world builds");
+    FilmScene::new(timeline_over_ground(), shapes, Some(world))
+}
+
+#[test]
+fn world_stream_cache_keeps_placement_override_and_misses_on_labels() {
+    use stunt_core::scene::{OverrideTarget, ShapeOverride};
     common::gpu_test(|| {
-        const OLD_SHAPE: u16 = 0x101;
-        let flat = |index: u8| {
-            let mut ir = SodModelIr::new("PROP");
-            ir.vertices = [[-3.0, 0.0], [3.0, 0.0], [3.0, 6.0], [-3.0, 6.0]]
-                .map(|[x, y]| SodVertex {
-                    position: [x, y, 0.0],
-                    normal: [0.0, 0.0, 1.0],
-                    palette_index: index,
-                    flags: 0,
-                    scenery_class: SCENERY_PROP,
-                    decal_tie: 0,
-                    list_rank: 0,
-                    floor_bias: 0.0,
-                    true_colour: [0; 4],
-                    smooth_normal: [0; 4],
-                })
-                .to_vec();
-            ir.indices = vec![0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0];
-            let root = ir.allocate_node(
-                "ROOT",
-                None,
-                glam::Mat4::IDENTITY.to_cols_array(),
-                VisibilityCondition::Always,
-                NodeKind::Mesh {
-                    vertex_offset: 0,
-                    vertex_count: 4,
-                    index_offset: 0,
-                    index_count: 12,
-                    is_decal: false,
-                },
-            );
-            ir.root_nodes = vec![root];
-            ir
-        };
-        // Minimal SP_POS(0, 0, -20) -> SP_LEAF(OLD_SHAPE).
-        let words: [i32; 8] = [0, 0, 0, 0, -20, 12, 10, i32::from(OLD_SHAPE)];
-        let scenery: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
-        let shapes = HashMap::from([(OLD_SHAPE, common::as_decoded(flat(FIRST)))]);
-        let world = build_world(
-            &WorldInputs {
-                anchors: &[],
-                map: None,
-                scenery: Some(scenery.as_slice().into()),
-                view_eyes: &[],
-                max_zoom: 1.0,
-                lod_spans: &LodSpan::path(&[], 1, 0.804),
-                scenery_detail: 1,
-                anchored_shapes: &HashMap::new(),
-                stand_ins: None,
-                light: ShadeLight::default(),
-            },
-            &shapes,
-        )
-        .expect("synthetic world builds");
-        let mut scene = FilmScene::new(timeline_over_ground(), shapes, Some(world));
+        let mut scene = one_prop_scene();
         let Some(mut test) = common::gpu_or_skip(&scene) else {
             return;
         };
@@ -2901,8 +2989,8 @@ fn world_stream_cache_keeps_placement_override_and_misses_on_labels() {
         // Override the placement and verify both first and second unchanged frames draw stand-in.
         scene.set_override(Some(ShapeOverride {
             target: OverrideTarget::Placement(0),
-            shape: OLD_SHAPE,
-            ir: flat(SECOND),
+            shape: ONE_PROP_SHAPE,
+            ir: square_prop(SECOND),
             stream: None,
         }));
         test.renderer.set_override(&scene);
@@ -2911,6 +2999,13 @@ fn world_stream_cache_keeps_placement_override_and_misses_on_labels() {
         let page_ovr2 = test.draw(&scene.frame(0.0));
         let b2 = test.renderer.stream_bytes().expect("a world streams");
         assert!(page_ovr1 != page_orig, "override must change rendered page");
+        let mut fresh = common::gpu_or_skip(&scene).expect("a second renderer");
+        fresh.renderer.set_picking(&scene, true);
+        fresh.renderer.set_override(&scene);
+        assert!(
+            fresh.draw(&scene.frame(0.0)) == page_ovr1,
+            "an overridden frame draws what a fresh renderer draws"
+        );
         assert!(
             page_ovr2 == page_ovr1,
             "second unchanged frame under override must keep drawing stand-in"
@@ -2918,6 +3013,24 @@ fn world_stream_cache_keeps_placement_override_and_misses_on_labels() {
         assert_eq!(b2, b1, "second unchanged frame under override hits cache");
         assert!(b1.streamed > b0.streamed, "override must miss cache");
     });
+}
+
+/// An actor of no shape, which only gives a sprite the depth the walk places it by.
+fn undrawn_actor() -> stunt_core::scene::ActorDraw {
+    stunt_core::scene::ActorDraw {
+        source: stunt_core::scene::DrawSource::Actor(0),
+        shape_id: 0,
+        world_matrix: glam::Mat4::IDENTITY.to_cols_array(),
+        rotation: None,
+        position: [0.0, 0.0, -10.0],
+        state_mask: 0,
+        distance: 10.0,
+        shadow_matrix: None,
+        shadow_only: false,
+        culled: false,
+        light: stunt_core::sod::ShadeLight::default(),
+        bank: stunt_core::sod::AngleBank::REST,
+    }
 }
 
 #[test]
@@ -2967,20 +3080,7 @@ fn world_stream_cache_misses_when_placed_sprite_after_list_changes() {
         let Some(mut test) = common::gpu_or_skip(&scene) else {
             return;
         };
-        let dummy_actor = stunt_core::scene::ActorDraw {
-            source: stunt_core::scene::DrawSource::Actor(0),
-            shape_id: 0,
-            world_matrix: glam::Mat4::IDENTITY.to_cols_array(),
-            rotation: None,
-            position: [0.0, 0.0, -10.0],
-            state_mask: 0,
-            distance: 10.0,
-            shadow_matrix: None,
-            shadow_only: false,
-            culled: false,
-            light: stunt_core::sod::ShadeLight::default(),
-            bank: stunt_core::sod::AngleBank::REST,
-        };
+        let dummy_actor = undrawn_actor();
         let sprite = SpriteDraw {
             image_id: IMG,
             centre: [0.0, 1.0, -10.0],

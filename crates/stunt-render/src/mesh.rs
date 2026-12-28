@@ -643,8 +643,8 @@ impl GpuModel {
         (model, edges, unbaked_slices)
     }
 
-    /// The bytes of the nodes held, their names and child lists included; the device buffers
-    /// are not counted.
+    /// The bytes of the nodes held, their names, child lists and walk plan included; the device
+    /// buffers are not counted.
     pub(crate) fn node_bytes(&self) -> usize {
         self.nodes
             .iter()
@@ -653,6 +653,7 @@ impl GpuModel {
                 size_of_val(&*self.nodes).saturating_add(size_of_val(&*self.root_nodes)),
                 usize::saturating_add,
             )
+            .saturating_add(self.walk_plan.as_ref().map_or(0, WalkPlan::bytes))
     }
 
     /// Whether the model's box, taken through `matrix` to `clip`'s coordinates, reaches behind
@@ -1463,6 +1464,13 @@ impl WalkPlan {
             plan.push_subtree(nodes, root, None);
         }
         plan
+    }
+
+    /// The bytes of the plan's tables, allocator overhead aside.
+    pub(crate) fn bytes(&self) -> usize {
+        size_of_val(&*self.nodes)
+            .saturating_add(size_of_val(&*self.meshes))
+            .saturating_add(size_of_val(&*self.gates))
     }
 
     fn push_subtree(&mut self, nodes: &[GpuNode], node_id: NodeId, ancestor: Option<NodeBounds>) {
