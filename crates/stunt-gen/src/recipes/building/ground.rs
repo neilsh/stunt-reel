@@ -5,6 +5,7 @@
 //! row's `at` or picks, from its own `ground` stream, where on the box the building stands, moves every mass into that
 //! rectangle, lowers them onto a ground slab spanning the whole box and may lay a drive or a
 //! pair of bushes on a lawn. A design without `lawn` or `plaza` is left as it was.
+//! A row with a `second` building takes [`apply_pair`] instead: two lots on one slab.
 
 use super::{
     ASPHALT, BuildingParams, Frame, MASSES_MAX, Mass, Placement, ROAD, ROCK, grid, pick, snap,
@@ -779,26 +780,29 @@ mod tests {
     }
 
     #[test]
-    fn a_two_building_row_draws_a_slab_and_two_bodies_apart() {
+    fn a_two_building_row_draws_a_slab_and_each_body_in_its_own_lot() {
+        let inside = |m: &Mass, lot: [f32; 4]| {
+            (0..2).all(|k| m.rect[k] >= lot[k] - 1e-3 && m.rect[k + 2] <= lot[k + 2] + 1e-3)
+        };
         for front in [Side::N, Side::S, Side::E, Side::W] {
-            for seed in 0..50 {
-                let p = lots(
-                    Kind::House,
-                    Placement::Sw,
-                    (Kind::Barn, Placement::Ne),
-                    front,
-                );
-                let d = design(&p, &site(seed));
-                check_up_to(&d, DESIGN_MASSES).unwrap();
-                let (slab, bodies) = d.masses.split_first().unwrap();
-                assert_eq!(slab.rect, [0.0, 0.0, 1.0, 1.0]);
-                let near = |m: &Mass| m.rect[0] < 0.5 && m.rect[1] < 0.5;
-                let far = |m: &Mass| m.rect[2] > 0.5 && m.rect[3] > 0.5;
-                assert!(bodies.iter().any(near) && bodies.iter().any(far), "{seed}");
-                assert!(
-                    bodies.iter().all(|m| near(m) != far(m)),
-                    "{seed}: {bodies:?}"
-                );
+            for a in PLACEMENTS {
+                for b in PLACEMENTS.into_iter().filter(|&b| b != a) {
+                    for seed in 0..8 {
+                        let p = lots(Kind::House, a, (Kind::Barn, b), front);
+                        let d = design(&p, &site(seed));
+                        check_up_to(&d, DESIGN_MASSES).unwrap();
+                        let (slab, bodies) = d.masses.split_first().unwrap();
+                        assert_eq!(slab.rect, [0.0, 0.0, 1.0, 1.0]);
+                        let [one, two] = pair([a, b], &mut Rng::new(seed, "ground"));
+                        for lot in [one, two] {
+                            assert!(bodies.iter().any(|m| inside(m, lot)), "{a:?} {b:?} {seed}");
+                        }
+                        assert!(
+                            bodies.iter().all(|m| inside(m, one) || inside(m, two)),
+                            "{front:?} {a:?} {b:?} {seed}: {bodies:?}"
+                        );
+                    }
+                }
             }
         }
     }
@@ -813,6 +817,9 @@ mod tests {
                 let second = &d.masses[d.masses.len() - own.masses.len()..];
                 for (m, o) in second.iter().zip(&own.masses) {
                     assert_eq!(m.wall, Some(o.wall.unwrap_or(own.wall)), "{kind:?} {seed}");
+                    let roof = o.roof_colour.or(own.roof_colour);
+                    let roof = roof.unwrap_or(o.wall.unwrap_or(own.wall).darker(0.3));
+                    assert_eq!(m.roof_colour, Some(roof), "{kind:?} {seed}");
                     let windows = o.windows.or(own.windows);
                     assert_eq!(m.windows, windows, "{kind:?} {seed}");
                     assert!(m.blank || windows.is_some(), "{kind:?} {seed}");
