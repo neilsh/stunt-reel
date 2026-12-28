@@ -8,6 +8,7 @@
 - Over every stored render tick, INTRO, LAND, BALLOON, TRAINTNL and BOMB are identical, CTRY differs by one pixel at tick 405, and LOCATION differs in 1,472 of 8,252 ticks.
 - Over LOCATION's 732 scored captured pages (rows above the bar), 31,252 pixels differ between the two renders.
   The capture equals the new render on 28,674 of them, the old one on 1,500 and neither on 1,078.
+  The plan's count and the review's each give 31,249, 28,672, 1,500 and 1,077; the 3-pixel difference is untraced.
 - The INTRO, LAND and BOMB renders do not change, so the pixels where their captures side with FreeFlight's data over `--player` ([`anchorpt.md`](../../../research/formats/auxiliary/anchorpt.md) section 4.2) do not come from these three anchors.
 
 Capture, render before and render after, each at its tick:

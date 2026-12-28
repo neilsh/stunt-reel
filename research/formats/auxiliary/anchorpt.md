@@ -63,8 +63,10 @@ FreeFlight's `simap.cpp` makes the same inversion of $X$ and $Y$ when it submits
 
 ### 3.2 Sentinel anchors
 
-Built from the unpatched image's tree and table (`stuntreel --player`), CTRY and INTRO have the same 158 terrain areas and prop counts as with FreeFlight's `SIDATA`; of 16 evenly sampled frames each, 26 of 32 are identical and 6 differ by 3 to 274 of 76,800 pixels, along patch 131, which the image's anchors let the world draw (`[Bounded Observation]`, 2026-12-07, #1920).
+Built from the unpatched image's tree and table (`stuntreel --player`), CTRY and INTRO have the same 158 terrain areas and prop counts as with FreeFlight's `SIDATA`; of 16 evenly sampled frames each, 26 of 32 are identical and 6 differ by 3 to 274 of 76,800 pixels (`[Bounded Observation]`, 2026-12-07, #1920).
+That comparison put the differences along patch 131; restoring the patch to the `SIDATA` render does not remove them (checked 2026-12-28 in review of #3765), so their cause is open (section 4.2 question 2).
 Patch 131 was one of the five patches `[BK-MAP-08]` drew together.
+
 `PLAYONE.EXE` draws patch 131 (`0x060E`, colour `14`).
 In the pinned `LOCATION.FLM` capture, over the `29,186` pixels (rows above the bar, captured pages each against the render of its own tick) where the `SIDATA` render shows ocean (`208`) and the `--player` render shows index `14`, the capture holds `14` on `28,116` and `208` on `73` (`[Bounded Observation]`, 2026-12-26, #3656).
 Scored against the seven reference films with `--player` in place of `--sidata` (lavapipe), SSIM moves by `+0.0009` on LOCATION and by at most `0.0003` either way on the other six, inside the `0.002` noise floor.
