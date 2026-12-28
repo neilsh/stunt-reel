@@ -3539,9 +3539,14 @@ const RAMP_FILL: f32 = 0.5;
 
 // The paint of the palette ramp `c` (`is_ramp`) on a surface of unit normal `n`: the place
 // `RAMP_FILL` to 1 along it by the sun's lambert, between two entries and never past its end.
+// `GVPOLY16`'s red ramp (`0x10..0x1F`) stops at `0x1D` (29) because entries 30 and 31 are bright
+// pink rather than red shades (#3742).
 fn modern_ramp_paint(c: vec4<f32>, n: vec3<f32>) -> vec3<f32> {
-    let hi = c.r * 255.0;
     let lo = c.g * 255.0;
+    var hi = c.r * 255.0;
+    if (i32(round(lo)) == 16 && i32(round(hi)) == 31) {
+        hi = 29.0;
+    }
     let at = mix(lo, hi, RAMP_FILL + (1.0 - RAMP_FILL) * cel_lambert(max(dot(n, modern.sun.xyz), 0.0)));
     let i0 = i32(floor(at));
     let i1 = min(i0 + 1, i32(round(hi)));
