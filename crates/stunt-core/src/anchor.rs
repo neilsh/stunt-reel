@@ -35,7 +35,7 @@ impl AnchorPoint {
 }
 
 /// Corners of terrain patch 131, the LOCATION river bank: sea level in the game's table,
-/// sentinels in FreeFlight's `ANCHORPT.DAT` (`anchorpt.md` § 3.2).
+/// sentinels in `FreeFlight`'s `ANCHORPT.DAT` (`anchorpt.md` § 3.2).
 const RIVER_BANK_ANCHORS: [usize; 3] = [51, 68, 71];
 
 /// Parses 28-byte anchor point records from the bytes of `ANCHORPT.DAT`.
