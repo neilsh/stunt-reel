@@ -524,3 +524,44 @@ impl<'a> Film<'a> {
         Ok(film)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use stunt_core::flm::FilmTimeline;
+
+    use super::{build, curve};
+    use crate::load;
+
+    #[test]
+    fn the_sun_crosses_noon_the_short_way() {
+        for (length, rows) in [
+            (8, "[[0, -10], [8, 10]]"),
+            (8, "[[0, 10], [8, -10]]"),
+            (8, "[[0, 0], [8, -30]]"),
+            (8, "[[0, 350], [8, 360]]"),
+            (8, "[[0, 10], [4, 0], [8, 10]]"),
+            (8, "[[0, -10], [4, 0], [8, -10]]"),
+            (70, "[[0, -30], [60, 0], [70, 0]]"),
+            (8, "[[0, -10], [1.05, 0], [8, 0]]"),
+        ] {
+            let script = load(&format!(
+                "format_version = 1\ntitle = \"t\"\norder = [\"a\"]\n[scenes.a]\n\
+                 length = {length}\ncuts = [[0, \"c\"]]\nsun = {rows}\n\
+                 [scenes.a.cameras.c]\nat = [0, 0, 1]\n"
+            ))
+            .expect("loads");
+            let scene = &script.scenes["a"];
+            let sun = curve(scene, scene.sun.as_ref().expect("a sun"));
+            let bytes = build(&script).expect("builds").to_bytes().expect("encodes");
+            let film = FilmTimeline::from_bytes(&bytes).expect("a film");
+            for t in 0..=film.total_ticks() {
+                #[expect(clippy::cast_precision_loss, reason = "a few thousand ticks")]
+                let sky = film.sample(t as f32).expect("a record").palette.sky;
+                let found = f64::from(sky) * 360.0 / 65536.0;
+                let wanted = sun.at(f64::from(t) / 50.0)[0];
+                let off = (found - wanted + 180.0).rem_euclid(360.0) - 180.0;
+                assert!(off.abs() <= 0.1, "{rows} tick {t}: {found}, not {wanted}");
+            }
+        }
+    }
+}

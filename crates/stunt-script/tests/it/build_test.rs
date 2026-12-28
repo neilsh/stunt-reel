@@ -117,9 +117,8 @@ fn the_example_builds() {
     let record = at(&film, 100);
     let camel = of_shape(&record, 0x7F19)[0];
     let found = enu(camel);
-    assert!((found.x - 3180.0).abs() < 0.01, "{found}");
-    assert!((-2720.0..-2585.0).contains(&found.y), "{found}");
-    assert!((6.0..30.0).contains(&found.z), "{found}");
+    let on_curve = DVec3::new(3180.0, -2672.904, 14.016);
+    assert!(found.distance(on_curve) < 0.01, "{found}");
     // A heading along the path: north.
     assert!(nose(camel).y > 0.99, "{}", nose(camel));
     // The truck faces east.
@@ -328,49 +327,6 @@ fn the_sun_passes_midnight() {
 }
 
 #[test]
-fn the_sun_crosses_noon_the_short_way() {
-    for (length, rows) in [
-        (8.0, "[[0, -10], [8, 10]]"),
-        (8.0, "[[0, 10], [8, -10]]"),
-        (8.0, "[[0, 0], [8, -30]]"),
-        (8.0, "[[0, 350], [8, 360]]"),
-        (8.0, "[[0, 10], [4, 0], [8, 10]]"),
-        (8.0, "[[0, -10], [4, 0], [8, -10]]"),
-        (70.0, "[[0, -30], [60, 0], [70, 0]]"),
-        (8.0, "[[0, -10], [1.05, 0], [8, 0]]"),
-    ] {
-        let text = scene(length, &format!("sun = {rows}"), "");
-        let film = film(&text);
-        let script = load(&text).expect("loads");
-        let stunt_script::Value::Rows(rows) = script.scenes["a"].sun.clone().expect("sun") else {
-            panic!("rows");
-        };
-        let rows: Vec<(f64, f64)> = rows
-            .iter()
-            .map(|(t, v)| match t {
-                stunt_script::Time::Seconds(t) => (*t, *v),
-                stunt_script::Time::Mark(_) => panic!("seconds"),
-            })
-            .collect();
-        for t in 0..=film.total_ticks() {
-            let sky = f64::from(at(&film, t).palette.sky) * 360.0 / 65536.0;
-            // The rows' curve never leaves a segment's two ends, so hold the sky to them.
-            let secs = f64::from(t) / 50.0;
-            let k = rows
-                .partition_point(|r| r.0 <= secs)
-                .clamp(1, rows.len() - 1);
-            let (a, b) = (rows[k - 1].1, rows[k].1);
-            let middle = f64::midpoint(a, b);
-            let off = (sky - middle + 180.0).rem_euclid(360.0) - 180.0;
-            assert!(
-                off.abs() <= (a - b).abs() / 2.0 + 0.1,
-                "{rows:?} tick {t}: {sky}"
-            );
-        }
-    }
-}
-
-#[test]
 fn the_propeller_never_turns_back() {
     let document = document(&scene(120.0, "", ""));
     let mut last = 0;
@@ -459,12 +415,16 @@ fn bullets_stop_at_sea_level() {
 
 #[test]
 fn no_bullet_leaves_at_the_scenes_end() {
-    let film = film(&scene(
+    // Played twice, so there is a tick after the first scene's end to look at.
+    let text = scene(
         1.0,
         "guns = [{ from = \"p00\", start = 0.5, stop = 1, per_second = 2 }]",
         &actor("p00", "at = [0, 0, 100]"),
-    ));
-    assert_eq!(of_shape(&at(&film, 50), 0x101).len(), 1);
+    )
+    .replace("order = [\"a\"]", "order = [\"a\", \"a\"]");
+    let film = film(&text);
+    assert_eq!(of_shape(&at(&film, 49), 0x101).len(), 1);
+    assert!(of_shape(&at(&film, 60), 0x101).is_empty());
 }
 
 #[test]
@@ -539,4 +499,88 @@ fn guns_count_from_the_tick_their_start_rounds_to() {
         &actor("p00", "at = [0, 0, 100]"),
     ));
     assert_eq!(of_shape(&at(&film, 31), 0x101).len(), 2);
+}
+
+#[test]
+fn a_missing_or_relative_angle_takes_its_default() {
+    let items = actor("p00", "at = [0, 0, 100]\nheading = 90\npitch = 30")
+        // A rider's angles are its actor's when it gives none, and add to them when it does.
+        + &actor("p01", "on = \"p00\"\nahead = 5")
+        + &actor("p02", "on = \"p00\"\nright = 5\nheading = 180")
+        // A follower takes the heading and stays level.
+        + &actor("p03", "follow = \"p00\"\nright = 9")
+        // Standing still, a path faces the way of its nearest movement: east, then south.
+        + &actor(
+            "p04",
+            "path = [[0, 0, 0, 1], [1, 0, 0, 1], [2, 10, 0, 1], [3, 10, 0, 1], [4, 10, -10, 1]]",
+        )
+        // With no movement at all, north.
+        + &actor("p05", "path = [[0, 50, 0, 1]]");
+    let film = film(&scene(5.0, "", &items));
+    let record = at(&film, 25);
+    let facing = |east: f64, north: f64, up: f64| {
+        let place = DVec3::new(east, north, up);
+        let found = record
+            .actors
+            .iter()
+            .find(|a| enu(a).distance(place) < 0.01)
+            .unwrap_or_else(|| panic!("nothing at {place}"));
+        nose(found)
+    };
+    let (level, rise) = (30f64.to_radians().cos(), 0.5);
+    let near = |a: DVec3, b: DVec3| assert!(a.abs_diff_eq(b, 2e-3), "{a} is not {b}");
+    near(facing(0.0, 0.0, 100.0), DVec3::new(level, 0.0, rise));
+    near(
+        facing(5.0 * level, 0.0, 102.5),
+        DVec3::new(level, 0.0, rise),
+    );
+    near(facing(0.0, -5.0, 100.0), DVec3::new(-level, 0.0, -rise));
+    near(facing(0.0, -9.0, 100.0), DVec3::X);
+    near(facing(0.0, 0.0, 1.0), DVec3::X);
+    near(facing(50.0, 0.0, 1.0), DVec3::Y);
+    let later = at(&film, 125);
+    let found = later
+        .actors
+        .iter()
+        .find(|a| enu(a).distance(DVec3::new(10.0, 0.0, 1.0)) < 0.01)
+        .expect("the path's actor");
+    assert!(
+        nose(found).x > 0.999 || nose(found).y < -0.999,
+        "{}",
+        nose(found)
+    );
+}
+
+#[test]
+fn zoom_and_the_scenes_values_reach_the_film() {
+    let text = scene(
+        2.0,
+        "brightness = [[0, 0], [2, 1]]\ncolour = 0.5\ngear = [[0, 0], [2, 90]]\nspin = [[0, 0], [2, 90]]",
+        "",
+    )
+    .replace("at = [0, -100, 10]", "at = [0, -100, 10]\nzoom = [[0, 1], [2, 3]]");
+    let film = film(&text);
+    let record = at(&film, 50);
+    assert_eq!(record.camera.lens, 16_384);
+    assert_eq!(record.palette.brightness, 16_384);
+    assert_eq!(record.palette.saturation, 16_384);
+    assert_eq!(record.bank.var12, 8192);
+    // 45 degrees in 256ths of a turn.
+    assert_eq!(record.bank.var10, 32);
+}
+
+#[test]
+fn what_hangs_on_a_gone_actor_stays_where_it_was() {
+    let items = actor("p00", "path = [[0, 0, 0, 50], [2, 100, 0, 50]]\nleave = 1")
+        + &actor("p01", "on = \"p00\"\nup = 3");
+    let film = film(&scene(
+        2.0,
+        "explosions = [{ t = 1.5, size = 1, on = \"p00\" }]",
+        &items,
+    ));
+    let record = at(&film, 80);
+    let rider = record.actors.iter().find(|a| a.shape_id == 0x4150);
+    let gone = DVec3::new(50.0, 0.0, 50.0);
+    assert!(enu(rider.expect("the rider")).distance(gone + 3.0 * DVec3::Z) < 0.01);
+    assert!(enu(of_shape(&record, 0x105)[0]).distance(gone) < 0.01);
 }
