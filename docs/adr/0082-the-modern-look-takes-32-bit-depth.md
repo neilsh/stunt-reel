@@ -3,7 +3,8 @@
 ## Status
 
 accepted 2026-12-25 for [#3519](https://github.com/neilsh/stunt-reel/issues/3519).
-Amends [ADR 0054](0054-depth-is-reversed-and-infinite.md): its `Depth24Plus` now holds for the Mode 13h and diagnostic looks only.
+Amended 2026-12-28 for [#3757](https://github.com/neilsh/stunt-reel/issues/3757): the modern look's near plane (below).
+Amends [ADR 0054](0054-depth-is-reversed-and-infinite.md): its `Depth24Plus` and 0.1 m near plane now hold for the Mode 13h and diagnostic looks only.
 Amends [ADR 0080](0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md): the constant of its pushed-back draw is -32 in the modern look.
 
 ## Context
