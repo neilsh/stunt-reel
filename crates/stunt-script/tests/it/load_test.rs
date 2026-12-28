@@ -122,6 +122,12 @@ fn a_refused_version_stays_on_one_line() {
 }
 
 #[test]
+fn an_unknown_field_with_a_newline_stays_on_one_line() {
+    let text = edited(&[("zoom = 1.2\n", "\"a\\nb\" = 1\n")]);
+    assert_eq!(refused(&text).lines().count(), 1);
+}
+
+#[test]
 fn whole_numbers_and_decimals_both_load() {
     let decimals = edited(&[("length = 8\n", "length = 8.0\n")]);
     assert_eq!(

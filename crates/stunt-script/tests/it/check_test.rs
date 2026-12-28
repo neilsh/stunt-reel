@@ -610,23 +610,90 @@ fn one_mistake_draws_one_error() {
         "at = [0, 0, 0.5]",
         "at = [-33000, 0, 0.5]\norigin = \"feild\"",
     )]);
-    assert_eq!(lines(&far).len(), 2, "{:#?}", lines(&far));
-    let (from, to) = in_scene("spin = [[5, 10], [3, 20], [4, 30]]");
-    let found = lines(&edited(&[(from, &to)]));
-    assert!(found.iter().all(|l| !l.contains("faster")), "{found:#?}");
+    assert_eq!(
+        lines(&far),
+        [
+            "error: scene attack, actor truck, origin: no place called \"feild\"",
+            TRUCK
+        ]
+    );
+    for (rows, line) in [
+        (
+            "spin = [[5, 10], [3, 20], [4, 30]]",
+            "error: scene attack, spin: the row at 3 s comes after the row at 5 s but is not later",
+        ),
+        (
+            "sun = [[0, 0], [7, 1], [2, 2], [3, 3], [4, 4]]",
+            "error: scene attack, sun: the row at 2 s comes after the row at 7 s but is not later",
+        ),
+    ] {
+        let (from, to) = in_scene(rows);
+        assert_eq!(lines(&edited(&[(from, &to)])), [TRUCK, line]);
+    }
+    let cuts = edited(&[(
+        CUTS,
+        r#"[[0, "chase"], [7, "wide"], [2, "chase"], [3, "wide"]]"#,
+    )]);
+    let errors = lines(&cuts)
+        .into_iter()
+        .filter(|l| l.starts_with("error"))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        errors,
+        ["error: scene attack, cuts: the row at 2 s comes after the row at 7 s but is not later"]
+    );
+}
+
+#[test]
+fn a_height_is_checked_without_its_origin() {
+    draws(&[(
+        "at = [0, 0, 0.5]",
+        "at = [0, 0, 40000]\norigin = \"feild\"",
+        "error: scene attack, actor truck, at: 40000 m is past the 32767 m a film can hold",
+    )]);
+}
+
+#[test]
+fn a_time_just_before_the_start_is_the_start() {
+    draws(&[(
+        CUTS,
+        r#"[[-0.003, "chase"], [0, "wide"]]"#,
+        "error: scene attack, cuts: two cuts at 0 s",
+    )]);
 }
 
 #[test]
 fn a_bad_length_does_not_hide_other_mistakes() {
-    let text = edited(&[
-        ("length = 8\n", "length = 0\n"),
-        ("watch = \"truck\"", "watch = \"cammel\""),
-    ]);
+    for (length, spelled) in [("0", "0"), ("0.019", "0.019")] {
+        let text = edited(&[
+            ("length = 8\n", &format!("length = {length}\n")),
+            ("watch = \"truck\"", "watch = \"cammel\""),
+        ]);
+        assert_eq!(
+            lines(&text),
+            [
+                format!(
+                    "error: scene attack, length: {spelled} s is shorter than one tick (0.02 s)"
+                ),
+                "error: scene attack, camera wide, watch: no actor called \"cammel\"".to_owned()
+            ]
+        );
+    }
+    // The shot has no end to judge its actors by.
+    let text = edited(&[("length = 8\n", "length = 0\n")]);
+    assert!(
+        lines(&text).iter().all(|l| !l.starts_with("warning")),
+        "{:#?}",
+        lines(&text)
+    );
+}
+
+#[test]
+fn a_name_cannot_start_a_line() {
+    let cast = ("[cast]\n", "[cast]\n\"a\\nb\" = \"Camel\"\n");
+    let found = lines(&edited(&[cast]));
     assert_eq!(
-        lines(&text),
-        [
-            "error: scene attack, length: 0 s is shorter than one tick (0.02 s)",
-            "error: scene attack, camera wide, watch: no actor called \"cammel\""
-        ]
+        found.first().map(String::as_str),
+        Some("error: cast, a\\nb: no id such as 0x7F19 at the end of \"Camel\"")
     );
 }

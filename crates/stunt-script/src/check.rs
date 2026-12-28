@@ -99,7 +99,8 @@ fn number(v: f64) -> String {
 
 /// The film tick `seconds` rounds to.
 fn tick(seconds: f64) -> f64 {
-    (seconds * RATE).round()
+    // Adding 0 makes -0, which a time just before 0 rounds to, equal to 0.
+    (seconds * RATE).round() + 0.0
 }
 
 fn top_level(script: &Script, names: &Names, report: &mut Report) {
@@ -269,7 +270,7 @@ impl<'a> SceneCheck<'a> {
 
     /// Whether the scene's length is one a film can have.
     fn timed(&self) -> bool {
-        self.scene.length.is_finite() && tick(self.scene.length) >= 1.0
+        self.scene.length.is_finite() && self.scene.length >= 1.0 / RATE
     }
 
     fn place(&self, item: &str) -> String {
@@ -424,9 +425,11 @@ impl<'a> SceneCheck<'a> {
     fn position(&self, at: [f64; 3], own: Option<&str>, place: &str, report: &mut Report) {
         let Some([east, north]) = self.offset(own) else {
             // The origin's own error stands; where the point falls cannot be told.
-            for v in at {
-                report.finite(place, v);
-            }
+            let [east, north, up] = at;
+            report.finite(place, east);
+            report.finite(place, north);
+            // No origin moves a height.
+            report.coordinate(place, up);
             return;
         };
         for (v, from) in at.into_iter().zip([east, north, 0.0]) {
@@ -449,6 +452,7 @@ impl<'a> SceneCheck<'a> {
             return Vec::new();
         }
         let mut starts: Vec<(Moment, &'a str)> = Vec::new();
+        let mut previous: Option<Moment> = None;
         for (i, (time, camera)) in self.scene.cuts.iter().enumerate() {
             if !self.scene.cameras.contains_key(camera) {
                 report.error(&place, format!("no camera called \"{camera}\""));
@@ -459,14 +463,18 @@ impl<'a> SceneCheck<'a> {
             if i == 0 && at.tick() > 0.0 {
                 report.error(&place, format!("the first cut is at {}, not 0", at.spelled));
             }
-            let before = starts.last().map(|(m, _)| m);
-            if before.is_some_and(|b| b.tick().total_cmp(&at.tick()).is_eq()) {
+            let before = previous.replace(at.clone());
+            if before
+                .as_ref()
+                .is_some_and(|b| b.tick().total_cmp(&at.tick()).is_eq())
+            {
                 report.error(&place, format!("two cuts at {}", at.spelled));
                 continue;
             }
-            let later = before.is_none_or(|b| b.tick() < at.tick());
-            Self::order(before, &at, later, &place, report);
-            if later {
+            let later = before.as_ref().is_none_or(|b| b.tick() < at.tick());
+            Self::order(before.as_ref(), &at, later, &place, report);
+            // A shot list only moves forwards.
+            if starts.last().is_none_or(|(m, _)| m.tick() < at.tick()) {
                 starts.push((at, camera));
             }
         }
@@ -615,12 +623,10 @@ impl<'a> SceneCheck<'a> {
                     };
                     let later = before.as_ref().is_none_or(|b| b.seconds < at.seconds);
                     Self::order(before.as_ref(), &at, later, place, report);
-                    if later {
-                        if finite {
-                            stand.push((at.seconds, *v));
-                        }
-                        before = Some(at);
+                    if finite {
+                        stand.push((at.seconds, *v));
                     }
+                    before = Some(at);
                 }
                 stand
             }
@@ -832,7 +838,7 @@ impl<'a> SceneCheck<'a> {
     fn sounds(&self, report: &mut Report) {
         let place = self.place("sounds");
         let mut before: Option<Moment> = None;
-        // Ticks as bits, with -0 made 0.
+        // Ticks as bits.
         let mut taken: BTreeSet<(u64, i64)> = BTreeSet::new();
         for (time, name) in &self.scene.sounds {
             let sound = self.script.sounds.get(name);
@@ -853,7 +859,7 @@ impl<'a> SceneCheck<'a> {
             }
             if let Some(sound) = sound {
                 let channel = sound.channel.unwrap_or(0);
-                if !taken.insert(((at.tick() + 0.0).to_bits(), channel)) {
+                if !taken.insert((at.tick().to_bits(), channel)) {
                     report.error(
                         &place,
                         format!("two sounds on channel {channel} at {}", at.spelled),
@@ -917,6 +923,9 @@ impl<'a> SceneCheck<'a> {
                 continue;
             }
             for (&(t0, a), &(t1, b)) in rows.iter().zip(rows.iter().skip(1)) {
+                if t1 <= t0 {
+                    continue;
+                }
                 if b < a {
                     report.error(&place, format!("falls from {} to {}", number(a), number(b)));
                 // The margin keeps rows at exactly the limit, whose times do not subtract exactly.
