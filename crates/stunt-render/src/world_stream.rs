@@ -5,8 +5,9 @@
 //! and rewrites each slice in place to address the stream. An un-baked prop's slice is staged
 //! from its shared mesh, placed as the bake would have placed it. Each streamed vertex's apex
 //! is a 24 B [`ApexVertex`], its prop shape word included, so the stream needs no runs table.
-//! The scene renderer draws the world from the stream ([`crate::stream_buffers`]): no buffer
-//! holds the whole world.
+//! The scene renderer draws the world from the stream ([`crate::stream_buffers`]), save the
+//! ground the modern look keeps on the device (`crate::ground_cache`, which stages it here
+//! too): no buffer holds the whole world.
 
 use std::collections::HashMap;
 

@@ -7,8 +7,10 @@
 use std::collections::HashMap;
 
 use crate::common::{self, TestRenderer};
-use crate::draw_order::film_looking_at;
+use crate::draw_order::{NIGHT_SKY, film_looking_at, push_mesh};
 use crate::inset::assert_same_page;
+use crate::modern::{UNSHADED, facet};
+use crate::modern_lamps::world_dot;
 use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
@@ -28,8 +30,9 @@ const APART: f32 = 600.0;
 const FIRST_INDEX: u8 = 40;
 
 /// A world of [`TILES`] level squares of 80 m in a row, tile `i` drawn in palette
-/// `first + 16 * i`.
-fn tiled_world(first: u8) -> World {
+/// `first + 16 * i`. With `lamps`, each square's ground slice holds a lamp just above it, and a
+/// wall stands on it.
+fn tiled_world(first: u8, lamps: bool) -> World {
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let root = ir.allocate_node(
         "WORLD_BASE",
@@ -40,7 +43,8 @@ fn tiled_world(first: u8) -> World {
     );
     for tile in 0..TILES {
         let centre = f32::from(tile) * APART;
-        let first_vertex = u32::from(tile) * 4;
+        let first_vertex = u32::try_from(ir.vertices.len()).expect("few vertices");
+        let first_index = u32::try_from(ir.indices.len()).expect("few indices");
         for (x, z) in [(-40.0, -40.0), (40.0, -40.0), (40.0, 40.0), (-40.0, 40.0)] {
             ir.vertices.push(SodVertex {
                 position: [centre + x, 0.0, z],
@@ -57,6 +61,18 @@ fn tiled_world(first: u8) -> World {
         }
         ir.indices
             .extend([0, 1, 2, 0, 2, 3].map(|corner| first_vertex + corner));
+        if lamps {
+            let dot = world_dot();
+            let at = u32::try_from(ir.vertices.len()).expect("few vertices");
+            ir.vertices.extend(dot.vertices.iter().map(|v| SodVertex {
+                position: [v.position[0] + centre, v.position[1] + 3.0, v.position[2]],
+                ..*v
+            }));
+            ir.indices
+                .extend(dot.indices.iter().map(|index| index + at));
+        }
+        let vertex_count = ir.vertices.len() - first_vertex as usize;
+        let index_count = ir.indices.len() - first_index as usize;
         ir.allocate_node(
             GROUND_NODE,
             Some(root),
@@ -64,20 +80,38 @@ fn tiled_world(first: u8) -> World {
             VisibilityCondition::Always,
             NodeKind::Mesh {
                 vertex_offset: first_vertex,
-                vertex_count: 4,
-                index_offset: u32::from(tile) * 6,
-                index_count: 6,
+                vertex_count: u32::try_from(vertex_count).expect("few vertices"),
+                index_offset: first_index,
+                index_count: u32::try_from(index_count).expect("few indices"),
                 is_decal: false,
             },
         );
     }
     ir.root_nodes = vec![root];
+    if lamps {
+        for tile in 0..TILES {
+            let mut wall = facet(8.0, 200, UNSHADED);
+            for v in &mut wall.vertices {
+                v.position[0] += f32::from(tile) * APART + 6.0;
+                v.position[1] += 8.0;
+                v.position[2] -= 10.0;
+            }
+            let at = u32::try_from(ir.vertices.len()).expect("few vertices");
+            ir.vertices.append(&mut wall.vertices);
+            let indices: Vec<u32> = wall.indices.iter().map(|index| index + at).collect();
+            push_mesh(&mut ir, "WORLD_PROP", 4, &indices, false);
+        }
+    }
     world_of(ir)
 }
 
 fn scene() -> FilmScene {
-    let film = film_looking_at([0.0, 60.0, 90.0], [0.0, 0.0, 0.0], Vec::new(), 0x002D);
-    FilmScene::new(film, HashMap::new(), Some(tiled_world(FIRST_INDEX)))
+    scene_of(tiled_world(FIRST_INDEX, false), 0x002D)
+}
+
+fn scene_of(world: World, sky: u16) -> FilmScene {
+    let film = film_looking_at([0.0, 60.0, 90.0], [0.0, 0.0, 0.0], Vec::new(), sky);
+    FilmScene::new(film, HashMap::new(), Some(world))
 }
 
 /// A view of tile `tile` alone.
@@ -204,7 +238,8 @@ fn a_full_cache_empties_and_a_frame_past_it_streams_with_the_same_pages() {
 #[test]
 fn the_passes_that_read_the_ground_again_read_it_from_the_cache() {
     common::gpu_test(|| {
-        let scene = scene();
+        // At night, so the lamps in the ground slices light and glow.
+        let scene = scene_of(tiled_world(FIRST_INDEX, true), NIGHT_SKY);
         let effects = ModernEffects {
             ambient_occlusion: true,
             sun_shadows: true,
@@ -230,10 +265,7 @@ fn a_swapped_in_world_draws_its_own_ground() {
     common::gpu_test(|| {
         const NEXT: u8 = FIRST_INDEX + 8;
         let mut scene = scene();
-        let fresh = {
-            let film = film_looking_at([0.0, 60.0, 90.0], [0.0, 0.0, 0.0], Vec::new(), 0x002D);
-            FilmScene::new(film, HashMap::new(), Some(tiled_world(NEXT)))
-        };
+        let fresh = scene_of(tiled_world(NEXT, false), 0x002D);
         let Some(mut test) = open(&fresh, None, ModernEffects::default()) else {
             return;
         };
@@ -244,7 +276,7 @@ fn a_swapped_in_world_draws_its_own_ground() {
         let before = draw(&mut test, &scene, over(0));
         assert_ne!(before.indices(), expected.indices());
 
-        let mut next = tiled_world(NEXT);
+        let mut next = tiled_world(NEXT, false);
         let planned = PlannedWorld::take_from(&mut next, Look::Modern);
         scene.swap_world(next).expect("the first world");
         test.renderer.swap_world(&scene, planned).expect("its plan");

@@ -19,6 +19,7 @@
   - Whole films: each cache allocated 67,108,856 (LOCATION) and 67,108,824 (SZ3) bytes; LOCATION filled at most 66,855,416 and reset once, SZ3 at most 60,864,216 with no reset, and neither streamed a frame's ground for passing the budget.
   - Frame time: `main` took a median 24.04 s (23.97–24.27), the branch 24.15 s (23.78–25.61).
   - The in-place `append` against the old one, both with the cache ([`append.csv`](append.csv), five rounds, ms per tick): POLICE and LOCATION within the runs' spread, SZ3 6180 0.18 against 0.14.
+  - Reference films ([`reference-stores.txt`](reference-stores.txt)): `--look mode13h` whole stores of `ctry`, `intro`, `land`, `balloon`, `traintnl`, `bomb` and `location`, each with its captured `.ALL`, `--software-only --workers 4`, against `main`: `frames.zst`, `layers.zst`, `palettes.zst` and `shapes.zst` matched byte for byte.
 - **Verdict**: adopted; restage plus write fell by more than half on each span, and the pages did not change.
   The in-place `append` is kept for the SZ3 gain.
   The web player and a real GPU were not timed.

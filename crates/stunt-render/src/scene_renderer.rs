@@ -97,7 +97,8 @@ use stunt_core::hash::FxBuild;
 use stunt_core::island_palette::IslandPalette;
 use stunt_core::world::GROUND_NODE;
 
-/// What a draw reads its geometry from: an uploaded shape's buffers, or the world stream's.
+/// What a draw reads its geometry from: an uploaded shape's buffers, the world stream's, or
+/// the ground cache's.
 #[derive(Clone, Copy, Debug)]
 enum Drawable<'a> {
     Model(&'a GpuModel),
@@ -205,7 +206,8 @@ struct CachedWorldStream {
     drawn: Option<Vec<bool>>,
 }
 
-/// The static world, drawn each frame from a stream of the slices its walk keeps.
+/// The static world, drawn each frame from a stream of the slices its walk keeps, save the
+/// ground the modern look keeps in [`GroundCache`].
 #[derive(Debug)]
 struct StreamedWorld {
     /// Its planned nodes and slices, which the walk culls; no device buffer holds them.
@@ -2126,7 +2128,8 @@ impl SceneRenderer {
 
     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
     /// then each walk step's props) and writes the stream to its buffer; the lists then address
-    /// the stream. The props drawn instanced leave the world draw's base list first
+    /// the stream, save the ground where the ground cache takes it ([`GroundCache::place`], in
+    /// the modern look with no eye clip), which then addresses the cache. The props drawn instanced leave the world draw's base list first
     /// (`crate::world_instances`); where none are instanced, tied props are reordered instead
     /// ([`overtake`]). The world draw's ground, base and decals are cut at
     /// `eye_clip`'s plane when it is `Some` ([`EyeClip`]); the walk steps' props are not.
