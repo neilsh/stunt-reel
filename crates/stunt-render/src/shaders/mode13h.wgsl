@@ -770,22 +770,30 @@ fn floor_moved(bias: f32, eye_pos: vec4<f32>, origin: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(eye_pos.xyz + shift, eye_pos.w);
 }
 
-// The depth one place in a display list adds: eight steps of a 24-bit depth buffer (the same
-// amount in the modern look's 32-bit float, ADR 0082). Depth
+// The depth one place in a display list adds: eight steps of a 24-bit depth buffer (an eighth
+// of that in the modern look, `rank_step`). Depth
 // is near / distance, so a step spans a distance growing with its square (about 5 cm at
 // 100 m, 5 m at 1 km at the 0.1 m near plane, up to five times that on a frame a close actor
 // lowers it).
 const RANK_STEP: f32 = 4.8e-7;
 
-// `RANK_STEP` in this view's depth: a viewer look's scales with its near plane, so a step spans
-// the same distance at any.
-fn rank_step() -> f32 {
-    return select(RANK_STEP, RANK_STEP * (camera.rotation_proj[3].z / 0.1), unsnapped());
+// A viewer look's near plane over the 0.1 m `RANK_STEP` and `SPHERE_FLOOR` are written for, 1 in
+// the Mode 13h look. Scaled by it, a step spans the same distance at any near plane, and the floor
+// stays inside it.
+fn near_scale() -> f32 {
+    return select(1.0, camera.rotation_proj[3].z / 0.1, unsnapped());
 }
+
+fn rank_step() -> f32 {
+    return RANK_STEP * near_scale();
+}
+
+// The nearest, in metres, a rank sphere's or disc's point nearest the eye is brought.
+const SPHERE_FLOOR: f32 = 0.05;
 
 // The clip z of a list-ranked vertex (`VertexInput::list_rank`) of a perspective, unshadowed
 // draw: the depth of its apex point moved toward the eye by the apex radius (for a filled
-// vertex, its rank sphere's point nearest the eye, no nearer than 5 cm), one RANK_STEP nearer
+// vertex, its rank sphere's point nearest the eye, no nearer than `SPHERE_FLOOR`), one RANK_STEP nearer
 // per rank, so the shape's polygons cover each other in list order as PLAYONE paints them and
 // still depth-test against other shapes (docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md).
 // Any other vertex keeps `clip`'s z.
@@ -797,7 +805,7 @@ fn list_order_depth(in: VertexInput, clip: vec4<f32>) -> f32 {
     var origin = (model.model_matrix * vec4<f32>(in.apex.xyz, 1.0)).xyz;
     let dist = length(origin);
     if (dist > 0.0) {
-        origin = origin * (max(dist - in.apex.w, 0.05) / dist);
+        origin = origin * (max(dist - in.apex.w, SPHERE_FLOOR * near_scale()) / dist);
     }
     let o = camera.rotation_proj * vec4<f32>(origin, 1.0);
     if (o.w <= 0.0) {
@@ -889,7 +897,7 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     var z = list_order_depth(in, centre);
     if (in.list_rank == 0u && !shadow && !ortho) {
         let dist = length(centre_eye.xyz);
-        let near = centre_eye.xyz * (max(dist - radius, 0.05) / dist);
+        let near = centre_eye.xyz * (max(dist - radius, SPHERE_FLOOR * near_scale()) / dist);
         let n = camera.rotation_proj * vec4<f32>(near, 1.0);
         if (n.w > 0.0) {
             z = clamp(n.z / n.w, 0.0, 1.0) * centre.w;

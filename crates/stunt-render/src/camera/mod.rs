@@ -41,8 +41,8 @@ pub const DEFAULT_NEAR_CLIP: f32 = 0.1;
 
 /// Near plane distance in meters of a modern-look perspective view.
 ///
-/// An eighth of [`DEFAULT_NEAR_CLIP`]: a power of two scales every reversed `Depth32Float` depth
-/// exactly (`docs/adr/0082-the-modern-look-takes-32-bit-depth.md`).
+/// An eighth of [`DEFAULT_NEAR_CLIP`]: a power of two scales an unclipped vertex's reversed
+/// `Depth32Float` depth exactly (`docs/adr/0082-the-modern-look-takes-32-bit-depth.md`).
 pub const MODERN_NEAR_CLIP: f32 = DEFAULT_NEAR_CLIP / 8.0;
 
 /// Least near plane distance in meters the parity look lowers a frame's camera to when a visible

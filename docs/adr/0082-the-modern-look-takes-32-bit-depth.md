@@ -67,10 +67,11 @@ Corrected 2026-12-25 by [#3574](https://github.com/neilsh/stunt-reel/issues/3574
 
 The 0.1 m near plane cut open the head of an open-model character close to the camera ([#3757](https://github.com/neilsh/stunt-reel/issues/3757)).
 A perspective view in the modern look now takes `MODERN_NEAR_CLIP`, an eighth of `DEFAULT_NEAR_CLIP`.
-The other two looks keep 0.1 m, and its 24-bit precision.
+The other two looks' near plane is unchanged: 0.1 m by default, less on a parity frame a close actor lowers.
+This amends [ADR 0054](0054-depth-is-reversed-and-infinite.md)'s 0.1 m for the modern look.
 
-* **A power of two** divides every unclipped vertex's reversed float depth, `near / w`, exactly, so no precision is lost.
+* **A power of two** divides every unclipped vertex's reversed float depth, `near / w`, exactly, so those lose no precision.
 * **Rule:** an absolute depth constant of the modern look, or one that assumes the near distance, scales with the near plane.
-  `INK_NEAR`, the ink's two depth floors, `NEAR_W`, `LAMP_SEEN_FLOOR` and `LIGHT_FLAT_STEPS` are written at this value, and `list_order_depth`'s rank step is scaled in the shader.
+  `INK_NEAR`, the ink's two depth floors, `NEAR_W`, `LAMP_SEEN_FLOOR` and `LIGHT_FLAT_STEPS` are written at this value, and the rank step and rank-sphere floor (ADR 0056) are scaled in the shader (`near_scale`).
 
 A camera inside a mesh still sees its inside.
