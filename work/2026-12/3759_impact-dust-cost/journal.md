@@ -10,7 +10,7 @@ A third build ran the old linear search of the cover triangles and the old choic
 
 The build times below came from further scratch timers round the grid's and the bounds' construction, not kept, printed over three runs of ticks 5540-5551 and one `--detail-window 100 --report-timing` run at ticks 10, 2000, 4000 and 5549.
 
-**Result** (ms a frame, median of five rounds' means, lowest to highest; [`rounds.csv`](rounds.csv)):
+**Result** (ms a frame over the 51 dust ticks after the first, which has its own row; median of five rounds' means, lowest to highest; [`rounds.csv`](rounds.csv)):
 
 | Part | Before | After |
 |---|--:|--:|

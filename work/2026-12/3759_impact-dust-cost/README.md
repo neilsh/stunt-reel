@@ -2,7 +2,7 @@
 title: "What did impact dust cost a frame, and what does it cost with indexes?"
 started: 2026-12-28
 issue: 3759
-outcome: "Indexing the ground cover and the placements' bounds took impact_draws from 2.9 to 0.19 ms a frame on SZ3, with the same colours and placements."
+outcome: "Indexing the ground cover and the placements' bounds took impact_draws from 2.9 to 0.19 ms a frame with dust up, after the first, on SZ3, with the same colours and placements."
 ---
 
 # What did impact dust cost a frame, and what does it cost with indexes?

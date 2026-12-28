@@ -113,7 +113,7 @@ The web player has not been timed again.
 _Source: [ground ranks from the steps they use](../../work/2026-12/3747_ground-order-ranks/journal.md#2026-12-27-ground-ranks-from-the-steps-they-use)._
 
 **Impact dust** ([#3759](https://github.com/neilsh/stunt-reel/issues/3759)) searched the prop triangles lying on the ground one by one for its colour, and read every placement for its solids, on each frame with dust up.
-A plan grid over the triangles and a table of the placements' bounds took `impact_draws` from 2.87 to 0.19 ms a frame on SZ3 ticks 5500–5599 (modern look, 320x240, median of five rounds).
+A plan grid over the triangles and a table of the placements' bounds took `impact_draws` from 2.87 to 0.19 ms a frame with dust up, after the first such frame, on SZ3 ticks 5500–5599 (modern look, 320x240, median of five rounds).
 The colours and placement records matched the old search on those ticks and on ticks 0–1399 of `CTRY` and `INTRO`.
 The grid takes 37–38 ms to build on SZ3: at load when dust or blasts are on, otherwise on the first colour lookup (an explosion, an impact, or the flight model's water test).
 These figures are of `b7c999b` against the fix with timers, in a cloud container, with no frame drawn; the web player has not been timed.
