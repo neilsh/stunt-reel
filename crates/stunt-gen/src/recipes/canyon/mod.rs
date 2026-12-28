@@ -15,6 +15,7 @@ use serde::Deserialize;
 use features::Stone;
 use tiles::Mass;
 
+use super::grounds::MOUTH_ROCK;
 use crate::parts::rock::Profile;
 use crate::prelude::*;
 use crate::solid::{dot, facet, facing};
@@ -126,8 +127,9 @@ impl Recipe for Canyon {
         let mut rng = site.rng("rock");
         let mut budget = site.budget();
         let mut whole = true;
+        let ramp = wall_ramp(p.kind);
         for piece in pieces(p.kind) {
-            whole &= piece.lay(bounds, &mut rng, &mut budget, m, whole);
+            whole &= piece.lay(bounds, &mut rng, &mut budget, m, whole, ramp);
         }
         m.ground(GroundKind::Tarmac, |colour| colour == swatch::ROAD.0);
     }
@@ -638,19 +640,36 @@ const WALL: [Colour; 4] = [
     Colour::hex(0xb2_8a_66),
     Colour::hex(0xa2_7a_58),
 ];
+/// The olive-brown rock of the tunnel hill (`bored_hill`), its far stand-in (`crest`) and the
+/// farther group peak (`peaks`, `0x05F5`), built around [`MOUTH_ROCK`] so every tone snaps to
+/// the island palette's dark-olive anchor while keeping facet shading.
+const HILL_WALL: [Colour; 4] = [
+    Colour::rgb(128, 122, 72),
+    Colour::rgb(120, 114, 68),
+    MOUTH_ROCK,
+    Colour::rgb(96, 88, 52),
+];
 /// Every level top: an olive.
 const TOP: Colour = Colour::hex(0x70_6c_40);
 /// The lowest top that is level enough for [`TOP`], as a share of the box height.
 const LEVEL: f32 = 0.7;
+
+/// The wall ramp of `kind`.
+const fn wall_ramp(kind: Kind) -> &'static [Colour; 4] {
+    match kind {
+        Kind::BoredHill | Kind::Crest | Kind::Peaks => &HILL_WALL,
+        _ => &WALL,
+    }
+}
 
 /// The most the seed moves an arch's edge along `q`, as a share of the box's side.
 const EDGE_JITTER: f32 = 0.004;
 /// How much darker the facets along an arch's underside are, on the scale of [`TONE_JITTER`].
 const UNDERCUT: f32 = 0.5;
 
-/// The [`WALL`] tone of a face whose cosine to the sun in plan is `cosine`.
-fn wall_tone(cosine: f32) -> Colour {
-    let [bright, lit, warm, shaded] = WALL;
+/// The `ramp` tone of a face whose cosine to the sun in plan is `cosine`.
+fn wall_tone(cosine: f32, ramp: &[Colour; 4]) -> Colour {
+    let [bright, lit, warm, shaded] = *ramp;
     match cosine {
         c if c > 0.6 => bright,
         c if c > -0.3 => lit,
@@ -662,15 +681,23 @@ fn wall_tone(cosine: f32) -> Colour {
 impl Piece {
     /// Adds the piece to `m`, when `budget` can pay for it, and says whether it did. A road is
     /// only painted when `whole`: every piece before it, one of which it lies on, is there.
-    fn lay(self, b: Box3, rng: &mut Rng, budget: &mut Budget, m: &mut Model, whole: bool) -> bool {
+    fn lay(
+        self,
+        b: Box3,
+        rng: &mut Rng,
+        budget: &mut Budget,
+        m: &mut Model,
+        whole: bool,
+        ramp: &[Colour; 4],
+    ) -> bool {
         match self {
             Self::Road(pr, qr, h) => whole && roads::road(m, budget, b, pr, qr, h),
-            _ => m.try_add(budget, self.model(b, rng)),
+            _ => m.try_add(budget, self.model(b, rng, ramp)),
         }
     }
 
-    /// The piece's own solids; a road has none, being painted on the others.
-    fn model(self, b: Box3, rng: &mut Rng) -> Model {
+    /// The piece's own solids, shaded with `ramp`; a road has none, being painted on the others.
+    fn model(self, b: Box3, rng: &mut Rng, ramp: &[Colour; 4]) -> Model {
         match self {
             Self::Mesa(cuts) => mesa(b, cuts, rng),
             Self::Arch(ribs) => arch(b, ribs, rng),
@@ -681,10 +708,10 @@ impl Piece {
             Self::Water(ring) => features::water(b, ring),
             Self::Lip(foot, top, dir) => features::lip(b, foot, top, dir, rng),
             Self::Stones(stones) => features::stones(b, stones, rng),
-            Self::Block(pts) => roads::block_piece(b, &pts, rng),
+            Self::Block(pts) => roads::block_piece(b, &pts, ramp, rng),
             Self::Sill(pts) => roads::sill(b, &pts, rng),
             Self::Road(..) => Model::new(),
-            Self::Peak(outline, apex, profile) => roads::peak(b, outline, apex, profile, rng),
+            Self::Peak(outline, apex, profile) => roads::peak(b, outline, apex, profile, ramp, rng),
             Self::Dam => roads::dam(b, rng),
         }
     }
@@ -717,7 +744,7 @@ fn arch(b: Box3, ribs: &[Rib], rng: &mut Rng) -> Model {
                 [[low0, low1, top1], [low0, top1, top0]]
             };
             for (corners, shade) in halves.into_iter().zip([UNDERCUT, 0.0]) {
-                rock(corners, [0.0, 0.0, out], shade, rng, &mut model);
+                rock(corners, [0.0, 0.0, out], shade, &WALL, rng, &mut model);
             }
         }
         let ring = [front0, front1, back1, back0];
@@ -842,18 +869,28 @@ fn wall([start, middle, end]: [Column; 3], rng: &mut Rng, model: &mut Model) {
     let knee = between(knee, between(low, next_low, 0.5), rng.range(0.0, KNEE_OUT));
     let ring = [low, mid_low, next_low, next_high, mid_high, high];
     for (&a, &c) in ring.iter().zip(ring.iter().cycle().skip(1)) {
-        rock([knee, a, c], out, 0.0, rng, model);
+        rock([knee, a, c], out, 0.0, &WALL, rng, model);
     }
 }
 
-/// Adds one facet of bare rock that faces `out`, in the [`WALL`] tone its lie to the sun gives,
+/// Adds one facet of bare rock that faces `out`, in the `ramp` tone its lie to the sun gives,
 /// `shade` darker on the scale of [`TONE_JITTER`].
-fn rock(corners: [[f32; 3]; 3], out: [f32; 3], shade: f32, rng: &mut Rng, model: &mut Model) {
+fn rock(
+    corners: [[f32; 3]; 3],
+    out: [f32; 3],
+    shade: f32,
+    ramp: &[Colour; 4],
+    rng: &mut Rng,
+    model: &mut Model,
+) {
     let normal = facet(corners);
     let side = if dot(normal, out) < 0.0 { -1.0 } else { 1.0 };
     let along = normal[0].hypot(normal[2]).max(f32::EPSILON);
     let cosine = side * (normal[0] * SUN[0] + normal[2] * SUN[1]) / along;
-    let tone = wall_tone(cosine * 0.5 - shade + rng.range(-TONE_JITTER, TONE_JITTER));
+    let tone = wall_tone(
+        cosine * 0.5 - shade + rng.range(-TONE_JITTER, TONE_JITTER),
+        ramp,
+    );
     model.add(facing(&corners, out), tone, Look::Flat);
 }
 
@@ -1392,7 +1429,7 @@ mod tests {
                 let mut rng = Rng::new(seed, "rock");
                 for piece in pieces(kind) {
                     let Piece::Mass(mass) = piece else {
-                        piece.model(b, &mut rng);
+                        piece.model(b, &mut rng, wall_ramp(kind));
                         continue;
                     };
                     let ring = tiles::walls(b, mass, false, &mut rng, &mut Model::new());
@@ -1894,7 +1931,7 @@ mod tests {
             {
                 // Each piece alone: the middle of its plan and its height.
                 let [one, two] = [1, 2].map(|seed| {
-                    let m = piece.model(b, &mut Rng::new(seed, "rock"));
+                    let m = piece.model(b, &mut Rng::new(seed, "rock"), wall_ramp(kind));
                     let bounds = m.bounds().expect("a piece has geometry");
                     let (lo, hi) = (bounds.min(), bounds.max());
                     [
@@ -1908,6 +1945,49 @@ mod tests {
                     "{piece:?} wanders from {one:?} to {two:?}"
                 );
                 assert!((one[2] - two[2]).abs() < 1e-3, "{piece:?} changes height");
+            }
+        }
+    }
+
+    #[test]
+    fn bored_hill_and_crest_use_the_hill_ramp() {
+        let colours = |kind, seed| {
+            let site = Site {
+                size: TILE,
+                seed,
+                budget: 590,
+            };
+            let mut m = Model::new();
+            Canyon::build(&Params { kind }, &site, &mut m);
+            let mesh = m.finish_with(TILE, FitMode::Exact);
+            mesh.corner_colours
+                .iter()
+                .map(|c| Colour(c[0]))
+                .collect::<Vec<_>>()
+        };
+        for (kind, seed) in [
+            (Kind::BoredHill, 0x05E6),
+            (Kind::Crest, 0x05E7),
+            (Kind::Peaks, 0x05F5),
+        ] {
+            let drawn = colours(kind, seed);
+            let hill_tones = HILL_WALL.iter().filter(|tone| drawn.contains(tone)).count();
+            assert!(
+                hill_tones >= 2,
+                "{kind:?} uses only {hill_tones} tones from HILL_WALL"
+            );
+            for tone in WALL {
+                assert!(!drawn.contains(&tone), "{kind:?} still draws WALL {tone:?}");
+            }
+        }
+        for (kind, seed) in [(Kind::BoredWest, 0x05E2), (Kind::Corner, 0x05EE)] {
+            let drawn = colours(kind, seed);
+            assert!(
+                WALL.iter().any(|tone| drawn.contains(tone)),
+                "{kind:?} no longer draws WALL"
+            );
+            for tone in HILL_WALL {
+                assert!(!drawn.contains(&tone), "{kind:?} drew HILL_WALL {tone:?}");
             }
         }
     }

@@ -1,8 +1,7 @@
 //! Level water, closing rock lips and fallen stones.
 
-use super::point;
-use super::rock;
 use super::tiles::roof_triangles;
+use super::{WALL, point, rock};
 use crate::parts::rock::{Profile, Rock, rock as loft};
 use crate::prelude::*;
 use crate::solid::{facet, facing};
@@ -50,7 +49,7 @@ fn stone(
     let solid = loft(b, &spec, rng);
     for face in &solid.faces {
         let corners = solid.corners(*face);
-        rock(corners, facet(corners), 0.0, rng, model);
+        rock(corners, facet(corners), 0.0, &WALL, rng, model);
     }
 }
 
@@ -82,8 +81,8 @@ pub(super) fn lip(
     let [top_a, top_c] = top.map(|[p, q]| point(b, p, q, WATER_TOP));
     // `+p` is `-x` and `+q` is `+z`.
     let out = [-dir[0], 0.0, dir[1]];
-    rock([a, c, top_c], out, 0.0, rng, &mut model);
-    rock([a, top_c, top_a], out, 0.0, rng, &mut model);
+    rock([a, c, top_c], out, 0.0, &WALL, rng, &mut model);
+    rock([a, top_c, top_a], out, 0.0, &WALL, rng, &mut model);
     model
 }
 
