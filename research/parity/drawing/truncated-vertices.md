@@ -98,6 +98,9 @@ The modern and diagnostic looks draw through `vertex_output` and `vs_terrain` (a
 On a 1280x960 page an edge moves a page pixel at a time, where the Mode 13h look's steps four; the Mode 13h look reads the flag's default of 0, and its pictures of the seven films' spike ticks are byte-identical to `main`'s before the flag.
 What still ties the viewer looks to the 320x200 raster's pixel is `line_half_ndc` (half a Mode 13h pixel in NDC, `camera/controller.rs`), from which `widen_line`, `is_back_facing` and a sphere's or block's box size take their pixel, and `edge_brush` and the diagnostic hatch, which scale by the view's width over its raster columns.
 In every look `sphere_corner` drops a sphere or block centred 256 or more raster pixels off the axis, though its disc may reach into the view; on a page wide enough that half its raster passes 160 columns the horizontal limit is 96 pixels past the view's side, if that is more, so no centre on screen is dropped.
+
+_Source: [the off-centre drop in the viewer looks](../../../work/2026-12/3838_modern-sphere-cover/journal.md#2026-12-28-the-off-centre-drop-in-the-viewer-looks)._
+
 On a page wider than 4:3 (a 16:10 page excepted) the viewer looks widen that raster, keeping its pixel and the vertical field (Hor+, `CameraController::widen`): the projection's aspect, `line_half_ndc`'s columns and the sky's ray basis grow with the page and the page is drawn edge to edge; only `stunt-core`'s cull bounds stay at a 16:10 frame's corner.
 The spike's full list, with lines, is in its journal.
 Lines, outlines, `is_back_facing`'s one-pixel threshold, a block's square and the diagnostic hatch keep their Mode 13h sizes as a style.
