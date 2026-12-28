@@ -34,22 +34,33 @@ impl AnchorPoint {
     }
 }
 
+/// Corners of terrain patch 131, the LOCATION river bank: sea level in the game's table,
+/// sentinels in FreeFlight's `ANCHORPT.DAT` (`anchorpt.md` § 3.2).
+const RIVER_BANK_ANCHORS: [usize; 3] = [51, 68, 71];
+
 /// Parses 28-byte anchor point records from the bytes of `ANCHORPT.DAT`.
 ///
 /// Only the leading `x`, `y`, `z` words of each record are kept; a trailing partial
 /// record is ignored. The result is the table [`crate::sod::decode_sod`] resolves
 /// `OP_TAP` against and that [`crate::world::build_world`] places terrain patches over.
+/// A sentinel height on anchor 51, 68 or 71 reads as 0, as in the game's own table.
 #[must_use]
 pub fn parse_anchor_table(data: &[u8]) -> Vec<AnchorPoint> {
     let (records, _partial) = data.as_chunks::<28>();
-    records
+    let mut anchors: Vec<AnchorPoint> = records
         .iter()
         .map(|&[x0, x1, y0, y1, z0, z1, ..]| AnchorPoint {
             x: i16::from_le_bytes([x0, x1]),
             y: i16::from_le_bytes([y0, y1]),
             z: i16::from_le_bytes([z0, z1]),
         })
-        .collect()
+        .collect();
+    for index in RIVER_BANK_ANCHORS {
+        if let Some(anchor) = anchors.get_mut(index).filter(|a| !a.is_valid()) {
+            anchor.y = 0;
+        }
+    }
+    anchors
 }
 
 #[cfg(test)]
@@ -76,5 +87,22 @@ mod tests {
 
         assert_eq!(anchors[1].register_position()[1], 0.0); // sentinel elevation decodes as sea level
         assert!(!anchors[1].is_valid());
+    }
+
+    #[test]
+    fn test_parse_anchorpt_restores_river_bank_anchors() {
+        let mut data = vec![0u8; 72 * 28];
+        let height = |i: usize| i * 28 + 2..i * 28 + 4;
+        for i in [19, 51, 68, 71] {
+            data[height(i)].copy_from_slice(&i16::MIN.to_le_bytes());
+        }
+        let anchors = parse_anchor_table(&data);
+        for i in [51, 68, 71] {
+            assert_eq!(anchors[i].y, 0, "anchor {i}");
+        }
+        assert!(!anchors[19].is_valid());
+
+        data[height(51)].copy_from_slice(&(-500i16).to_le_bytes());
+        assert_eq!(parse_anchor_table(&data)[51].y, -500);
     }
 }
