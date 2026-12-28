@@ -9,10 +9,10 @@
   Target frames: SSIM +0.0160, index agreement +0.0051.
   Two frames fall by more than 0.005, `location` 276 (-0.0140) and 298 (-0.0074); the plan found the 161 changed pixels at 276 in the top 15 rows, along the foot of the hills.
   Why either frame falls is not known; 298 was not examined.
-  By eye at `bomb` 12 the roof ends at the tower's edge but for a sliver of about two pixels.
+  By eye at `bomb` 12 the roof ends at the tower's edge but for a sliver reaching about three pixels past it.
   Modern and diagnostic stills at 14 ticks of each of the seven films are byte-identical with the switch off and on.
   The new `draw_order.rs` test fails without the rule and passes with it.
-- **Verdict**: the adoption rule gives no winner (film means short of +0.002 each or +0.004 on one; target index not above +0.010). Merging depends on the owner's waiver.
+- **Verdict**: the adoption rule gives no winner (film means short of +0.002 each or +0.004 on one; target index not above +0.010). The owner waived the bar on 2026-12-28 ("Yes, waive the bar", [the question](https://claude.ai/code/project/chan_01VnoHCVrEw6USZe2CqVCpfG?thread=cmsg_01VnoHCVrEw6USZe2CqVCpfG1tEhQvaFuAsZE3zqZGqEj5)), so it merges.
 - **Lives in**: [`raised-prop-slide.md`](../../../research/parity/drawing/raised-prop-slide.md#4-bombs-church-a-walls-foot-seen-from-near-the-ground).
 
 ## 2026-12-28: the planner's tighter near bound was ruled out

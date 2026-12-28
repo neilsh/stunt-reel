@@ -44,9 +44,10 @@ At `bomb` 12 the eye is 0.2 m above the ground, and in Mode 13h a point of the c
 A snapped ray to a wall's foot then grazes the ground, so a move of under a pixel shifts the foot's depth far.
 `[Supported Inference]`: the tower's foot was pushed away, leaning the face back behind the nave; the foot depths of shape `0x0670` were not printed, and `draw_order.rs` reproduces the mechanism with synthetic towers and roofs.
 `held_prop_slide` therefore also bounds a vertex within 1 m of the ground when its facet is steep (more than about 26 degrees from level); a line or a zero normal counts as flat.
-At tick 12 the point goes, a sliver of about two pixels staying.
+At tick 12 the point goes, a sliver reaching about three pixels past the tower's edge staying.
 On the seven reference films `bomb` rises by 0.0021, `ctry` and `traintnl` by 0.0002, no film falls, and two frames fall by more than 0.005 (`location` 276 by 0.0140, 298 by 0.0074).
 That misses the heuristic adoption bars: only `bomb` rises by more than 0.002, where every film must or one by more than 0.004, and the target index gains 0.0051 against a bar of 0.010.
+It adopts on the owner's waiver ([ADR 0065](../../../docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md)).
 
 _Source: [steep faces near the ground](../../../work/2026-12/3766_church-roof-tower/journal.md#2026-12-28-steep-faces-near-the-ground-keep-their-own-depth)._
 

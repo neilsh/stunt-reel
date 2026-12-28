@@ -9,6 +9,9 @@ It overrides the adoption rule of [`loop-rules.md`](../../.agents/skills/improvi
 
 Amended 2026-12-03 for [#1692](https://github.com/neilsh/stunt-reel/issues/1692), on the owner's decision, which waives the adoption bar again: the hold also takes a raised vertex the slide pushes farther than 102% of its own depth (Decision, second bullet), prototyped as `DBG_PUSH=102` ([`DBG_PUSH.diff`](../../work/2026-12/1692_location-tower-marks/switches/DBG_PUSH.diff)).
 
+Amended 2026-12-28 for [#3766](https://github.com/neilsh/stunt-reel/issues/3766), on the owner's decision, which waives the adoption bar again: the owner chose "Yes, waive the bar" on the question ["Accept the church roof fix (#3766) although it misses the score bar?"](https://claude.ai/code/project/chan_01VnoHCVrEw6USZe2CqVCpfG?thread=cmsg_01VnoHCVrEw6USZe2CqVCpfG1tEhQvaFuAsZE3zqZGqEj5).
+The hold also takes a vertex within 1 m of the ground plane when its facet is steep, more than about 26 degrees from level; a line or a zero normal counts as flat (Decision, third bullet).
+
 ## Context
 
 `playone_vertex` moves each vertex to the pixel `PLAYONE` truncates it to and slides it along that pixel's ray to a plane through the vertex, the horizontal one for every world-mesh vertex, so the ground, the ocean and flat props keep their depth ties.
@@ -26,7 +29,10 @@ In every draw of a world prop vertex in the Mode 13h look (`held_prop_slide` in 
   The same vertex whose slid view depth would be over 102% of its own keeps its snapped pixel at its own clip `z` and `w`.
   Far off and just above the eye's height, truncation toward the centre moves it down under a view pitched down past it, and its ray meets the horizontal plane far beyond it (`draw_order.rs` reproduces this).
   On `location` at 1233 and 1266 mountain 0x644's near face draws behind bridge tower 0x295, 268 m beyond the mountain's centre, whose legs show through it as red marks, and holding pushes removes them (#1692); which of the mountain's vertices is pushed was not printed, `[Hypothesis]` an upper corner just above the eye.
-* **Everything else slides as before**: a vertex within 1 m of the ground plane, one in a decal tie, terrain, the ocean, shapes, shadows, a vertex the slide moves to between 90% and 102% of its own depth, and every vertex of the viewer looks, which `playone_vertex` leaves unsnapped.
+* **A steep facet's vertex keeps its own depth near the ground, too.**
+  The same two bounds hold a world prop vertex in no decal tie, at any height, whose facet is steep.
+  From near the ground, the snapped ray to a wall's foot grazes the ground plane, which can push the foot far off and lean the wall back behind what stands behind it: BOMB's church nave showed over its tower (#3766; `[Supported Inference]`, the foot depths were not printed; `draw_order.rs` reproduces the mechanism).
+* **Everything else slides as before**: a flat facet's vertex within 1 m of the ground plane, any vertex in a decal tie, terrain, the ocean, shapes, shadows, a vertex the slide moves to between 90% and 102% of its own depth, and every vertex of the viewer looks, which `playone_vertex` leaves unsnapped.
 
 ## Considered options
 
@@ -62,3 +68,5 @@ In every draw of a world prop vertex in the Mode 13h look (`held_prop_slide` in 
 * 16 frames rise by more than 0.005: target frames 1222, 1233 and 1255 by about 0.007, and 13 of `location` 3598 to 3752 by 0.0055 to 0.0335 (3731), not examined; `[Hypothesis]` another far raised prop that the slide had pulled in front.
 * The 1 m and 90% are the prototype's values, not tuned further; `draw_order.rs` pins the case with ramps behind a wall, and the push with ramps rising just above the eye in front of a tower.
 * The ground-plane test reads the world mesh's model matrix translation `y`, which assumes that matrix is a pure translation, as [ADR 0059](0059-terrain-takes-its-depth-per-fragment-from-its-own-plane.md) does.
+* The steep-facet hold, `[Bounded Observation]`, lavapipe, against `main` `8e47cb9` ([journal](../../work/2026-12/3766_church-roof-tower/journal.md#2026-12-28-steep-faces-near-the-ground-keep-their-own-depth)): `bomb` +0.0021, `ctry` and `traintnl` +0.0002, `land` +0.0001, the others level; `location` 276 falls 0.0140 and 298 0.0074, why is not known.
+  It misses the bars and adopts on the owner's waiver.
