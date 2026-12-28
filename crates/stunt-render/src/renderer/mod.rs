@@ -253,7 +253,7 @@ pub enum Look {
 /// Whether the modern look fades distant fragments toward the horizon sky.
 ///
 /// The fade is distance fog from 1 km to 8 km and aerial haze from 300 m, both measured from the eye;
-/// from above 2 km these distances grow with the eye's height.
+/// from above 2 km these distances grow with the eye's height, the fog's no farther than 30 km.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Atmosphere {
     /// Distance fog and aerial haze, as the film's view has them.

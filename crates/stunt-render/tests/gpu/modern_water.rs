@@ -85,7 +85,7 @@ fn the_ocean_fades_into_the_fog_toward_the_horizon() {
     });
 }
 
-/// The modern page of the 32 km ocean seen from `eye` toward `target`, and the fog colour.
+/// The modern page of the ocean reaching 32 km from the origin seen from `eye` toward `target`, and the fog colour.
 fn ocean_from_above(eye: [f32; 3], target: [f32; 3]) -> Option<(RenderedPage, [u8; 3])> {
     let page = shoot_scene(
         &ocean_scene_from(32_000.0, eye, target),

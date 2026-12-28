@@ -19,7 +19,7 @@ pub struct ModernUniform {
     pub sun: [f32; 4],
     /// Fog start and end distance from the eye in metres, then 1 when the atmosphere is
     /// [`Atmosphere::Off`] and 0 when it fades. The fog colour mixes in linearly between the two
-    /// distances, which grow with a high eye (`modern_fog_amount`); off, neither the fog nor the
+    /// distances, which a high eye stretches (`modern_fog_amount`); off, neither the fog nor the
     /// haze takes a fragment.
     pub fog: [f32; 4],
     /// The sky fill: [`FILL_UP`](Self::FILL_UP), [`FILL_DOWN`](Self::FILL_DOWN) and
