@@ -135,6 +135,8 @@ cast, camel: no id such as 0x7F19 at the end of "Sopwith Camel"
 scene attack, actor truck: enters at 6 s, after it leaves at hit (5.5 s)
 scene attack, sounds: 7.995 s is not before the scene's end at 8 s
 scene attack, cuts: two cuts at 3 s
+scene attack, sounds: the row at 5 s comes after the row at 6 s but is earlier
+scene attack, sounds: two sounds on channel 0 at 5.5 s
 warning: cast, camel: no model 0x7FFF in the open models; it draws as a box
 warning: scene attack, camera wide: truck is not there from hit (5.5 s) to 8 s of its shot
 warning: scenes, spare: not in order, so it never plays
@@ -163,7 +165,7 @@ warning: scenes, spare: not in order, so it never plays
 
 **Files:**
 - Create: `crates/stunt-script/src/{curve,pose,build,slots}.rs`
-- Modify: `crates/stunt-script/src/lib.rs`, `crates/stunt-cli/src/script.rs`, `docs/film-script.md`
+- Modify: `crates/stunt-script/src/lib.rs`, `crates/stunt-cli/src/script.rs`, `docs/film-script.md`, `research/formats/flm.md`, `research/formats/flm_slice.ksy`
 - Test: `crates/stunt-script/tests/it/{build_test,build_props}.rs`, unit tests in `curve.rs`, `pose.rs` and `slots.rs`, `crates/stunt-cli/tests/it/script_test.rs`
 
 **Interfaces:**
@@ -211,24 +213,29 @@ pub(crate) fn from_fixed(p: [i32; 3]) -> DVec3;
 #[test] fn props_swapped_at_a_cut_do_not_slide() // 40 actors leave as 40 others enter 100 m away:
                                          // it builds, and tick by tick no actor is between the two places
 #[test] fn slot_63_is_drawn()            // 62 actors at once: 62 actors in the record
-#[test] fn too_many_things_name_the_scene_and_time() // 63 actors: "scene a, 0 s: too many things at once (62 is the most)"
+#[test] fn too_many_things_name_the_scene_and_time() // 63 actors: "scene a, 0 s: too many things at once (a film holds 62 beside its cameras, or fewer when an actor with a camera inside enters late)"
 #[test] fn late_riders_still_find_a_low_slot() // 60 actors at 0 s; at 1 s ten leave and three with cameras inside enter
+                                         // the three sort after all the others by name
+#[test] fn a_shot_from_one_actor_to_another_cuts() // b, seen from inside, enters at the tick a, seen from inside, leaves
 #[test] fn a_new_scene_from_inside_an_actor_still_cuts() // both scenes end and start inside an actor
 #[test] fn an_explosions_slot_is_handed_on_clean() // the next actor there has no joint_angles_bam
 #[test] fn the_sun_passes_midnight()     // rows 170 to 190: variable 13 stays within 10.1 degrees of 180
 #[test] fn the_propeller_never_turns_back() // 120 s with no spin: var 10 never falls but at a zero-length slice
-#[test] fn the_sun_crosses_noon_the_short_way() // sun -10 to 10: variable 13 stays within 10.1 degrees of 0
+#[test] fn the_sun_crosses_noon_the_short_way() // over 8 s, -10 to 10, 10 to -10, 0 to -30, 350 to 360, and 10 to 0 to 10;
+                                         // also [[0, -30], [60, 0], [70, 0]] and [[0, -10], [1.05, 0], [8, 0]]:
+                                         // at every tick variable 13 is within 0.1 degrees of the script, round the circle
 #[test] fn a_still_actor_takes_no_interp()
 #[test] fn sounds_keep_their_flags()     // cue_gain, channel and looped equal the script's
 #[test] fn a_caption_ends_with_its_scene() // two scenes, with and without a caption at the second's start
 #[test] fn explosions_last_32_ticks()
 #[test] fn bullets_stop_at_sea_level()
+#[test] fn no_bullet_leaves_at_the_scenes_end() // stop equal to length
 #[test] fn moving_a_mark_moves_everything_on_it() // hit 5.5 -> 6.5 shifts explosion, sound, last bullet and truck by 50 ticks
 #[test] fn the_same_script_gives_the_same_bytes()
 ```
 
 - [ ] **Step 4: Implement `slots.rs` and `build.rs`** as the spec's Building section says.
-  Gather every object as `{ start, end, shape, flags, slot }`, take the union of boundaries, assign slots in order of start tick then name, then write the slices.
+  Gather every object as `{ start, end, shape, flags, slot }`, take the union of boundaries, assign slots in the spec's order, then write the slices.
   A `Slice` holds at most 127 ticks and the step is 5, so none overflows.
 - [ ] **Step 5: Settle `flm.md`'s word order.**
   Check `interp`'s three angle words on a corpus film (a banking plane) against the player, then correct `flm.md` §§ 3.3 and 3.4 and `flm_slice.ksy`, or stop and report if the player is the one that is wrong.
@@ -289,13 +296,14 @@ pub fn to_toml(script: &Script, notes: &BTreeMap<String, Vec<String>>) -> String
 #[test] fn an_empty_film_is_refused()          // synthetic_empty.flm: "the film has no slices"
 #[test] fn an_actor_that_jumps_inside_a_shot_becomes_two() // also two of one model swapping slots mid-shot
 #[test] fn a_view_slot_with_nothing_in_it_holds_the_last_camera()
+#[test] fn a_sun_that_crosses_noon_comes_back() // -10 to 10 and 10 to -10, within the fit's tolerance
 #[test] fn a_still_actors_heading_comes_back() // the fixed angles of a `create`
 ```
 
 - [ ] **Step 3: Implement the spec's Exporting steps 1 to 10,** one file to a group: `states` (slice states), `scenes` (1, 2), `fit` (3, 4, 7, 9), `relate` (5, 6, 8), `names` (10).
   Every exported script must pass `check` with no error; where a film breaks a rule (a zoom of 0 or past 7.99, more than 20 bullets a second), the exporter clamps the value and adds a `dropped` line.
 - [ ] **Step 4: Corpus round trip,** `#[ignore]`d and run by `mise run test-corpus`.
-  For each film under the data root: export, `check`, `build`, read back; compare the camera and every actor at each original slice.
+  For each film under the data root: export, `check`, `build`, read back; compare every actor at each original slice, and the camera at each whose view slot holds a live object.
   It fails when a film does not build, when total ticks differ, or when any vault film's median on-screen position error passes 2.5 pixels of 320.
   It prints the films that fail and the slowest.
   `SR71FLM.FLM`, which is cut short, is an expected refusal; list any other in the test with its reason.

@@ -120,10 +120,10 @@ Unknown fields are errors everywhere.
 | `length` | Required, at least one tick (0.02). |
 | `origin` | The place its positions are measured from; without one, the middle of the island. A camera, actor or explosion with `at` or `path` may name its own `origin`. |
 | `marks` | Name to seconds, from 0 to `length`. |
-| `cuts` | Required rows `[t, camera]`; the first is at 0, and times increase. |
+| `cuts` | Required rows `[t, camera]`; the first is at 0. |
 | `cameras`, `actors` | Name to item. An actor's name must be in `cast`. |
 | `guns` | `{ from, start, stop, per_second }`; `per_second` is above 0 and at most 20, and `start` is not after `stop`. A bullet leaves at `start` and every `1 / per_second` after it, up to and including `stop`; the actor must be there throughout. |
-| `explosions` | `{ t, size, at }` with `[east, north, up]`, or `{ t, size, on }` for where that actor is, or was when it left, at `t`. `size` is 1 to 8, the game's eight explosions. |
+| `explosions` | `{ t, size, at }` with `[east, north, up]` and an optional `origin`, or `{ t, size, on }` for where that actor is, or was when it left, at `t`. `size` is 1 to 8, the game's eight explosions. |
 | `sounds` | Rows `[t, name]`. A sound that loops plays on past the scene; another sound on its channel replaces it. |
 | `captions` | Rows `[t, line]`, `[t, line, line]`, or `[t]` to clear. A caption ends with its scene. Printable ASCII only, since the game's font draws nothing else. |
 | `brightness`, `colour` | 0 to 1, default 1. |
@@ -132,6 +132,8 @@ Unknown fields are errors everywhere.
 | `spin` | Propeller angle, 0 or more; rows never fall, and rise by at most 36,000 degrees a second. Without it propellers turn at 1,687.5 degrees a second. |
 
 `brightness`, `colour`, `sun`, `gear` and `spin` each take a number or rows `[t, value]`.
+Rows are in time order: each row's time is later than the one before, in `cuts`, `captions`, paths, angles and values alike.
+`sounds` alone may repeat a time, once for each channel; `guns` and `explosions` may be in any order.
 Event times (`cuts`, `sounds`, `explosions`, `captions`, `enter`, guns' `start`) lie in 0 to below `length`; `leave`, `stop` and the times of value and path rows may equal it.
 
 ### Cameras and actors
@@ -203,7 +205,7 @@ The limit on positions holds for computed ones too, such as a rider's.
 ### Slices
 
 A scene's times become ticks.
-A **boundary** is a tick where something starts or stops: the scene's ends, cuts, every enter and leave (bullets and explosions included), sounds, captions, and a wrap of the propeller's or sun's word.
+A **boundary** is a tick where something starts or stops: the scene's ends, cuts, every enter and leave (bullets and explosions included), sounds, captions, a wrap of the propeller's word, and each tick where the sun's word reaches, leaves or passes a multiple of 65,536 (see Variables).
 
 - At a boundary the builder writes two slices.
   The closing one carries the ticks since the last slice and the state just before; the opening one lasts 0 ticks and holds the destroys, creates, `view_obj`, sounds, captions and the state just after.
@@ -219,11 +221,12 @@ Every actor casts a shadow.
 ### Slots
 
 - Cameras use slots 0 and 1, each shot the one the shot before did not view through, across scenes too.
-- Actors that some camera looks out of are placed first, each in the lowest slot of 2 to 7 free for its whole life, passing over the slot the scene before ended on.
-- Everything else follows by start tick, longest life first, in the highest slot of 63 down to 2 free for its whole life.
+- Actors that some camera looks out of are placed first, each in the lowest slot of 2 to 7 free for its whole life, passing over any slot already given that the shot just before or just after one of its own views through, across scenes too.
+- Everything else follows in the highest slot of 63 down to 2 free for its whole life.
+- Within each of those two groups the order is by start tick, then longest life; ties go to actors by name, then bullets, then explosions, those two in the script's order.
 - So every cut changes `view_obj`, which is what marks a cut, except between two shots in a row from inside one actor: there the view does not change.
 - A slot freed at a tick can be taken at that tick.
-- With none free the error names the scene and the time: `scene attack, 3.5 s: too many things at once (62 is the most)`, or for the 2 to 7 range `too many actors with a camera inside at once (6 is the most)`.
+- With none free the error names the scene and the time: `scene attack, 3.5 s: too many things at once (a film holds 62 beside its cameras, or fewer when an actor with a camera inside enters late)`, or for the 2 to 7 range `too many actors with a camera inside at once (a film holds 6, or fewer when shots go from one to another)`.
 
 ### Variables
 
@@ -232,19 +235,25 @@ Every actor casts a shadow.
 | `zoom` | the camera's slot | 8192 × zoom |
 | `spin` | 10 | 256 to the turn, so degrees × 256 / 360; before it would pass 65,280 a boundary subtracts whole turns. By default 24 a tick from the scene's start |
 | `gear` | 12 | degrees × 65536 / 360, modulo 65536 |
-| `sun` | 13 | degrees × 65536 / 360, modulo 65536. The player blends the word as unsigned, so where the angle passes a multiple of 360 there is a boundary, whose closing slice writes the old side's end (65,535 or 0) and whose opening slice writes the true value |
+| `sun` | 13 | degrees × 65536 / 360, modulo 65536, with one exception below |
 | `brightness`, `colour` | 14, 15 | 32768 × value |
+
+The player blends the sun's word as unsigned, so a slice that borders a multiple of 65,536 writes the end of the side it is on.
+Take `W = round(degrees × 65536 / 360)`, before the modulo, at each tick of the scene.
+A multiple of 65,536 is written as 65,535 when `W` at the neighbouring tick is below it, and as 0 otherwise; the closing slice's neighbour is the tick before, the opening slice's the tick after.
+Where `W` passes a multiple between two ticks, the boundary is the later tick: its closing slice writes the old side's end and its opening slice the true value.
 
 ### Effects
 
-- A bullet is shape `0x101`, leaving the actor's origin along its nose at 92.8 m/s, and lives until it reaches sea level or 100 ticks have passed.
-  None leaves an actor at or below sea level.
+- A bullet is shape `0x101`, leaving the actor's origin along its nose at 92.8 m/s, and lives until it reaches sea level, 100 ticks have passed or the scene ends.
+  It is created with flags `0x1F` and the actor's angles at that tick, which it keeps.
+  None leaves an actor at or below sea level, or at the scene's end.
 - An explosion of size `n` is shape `0x104 + n`, created with flags `0x23` and rotation words `[0, 0, 0]`, whose animate word rises 2,048 a tick (at most 65,535) for 32 ticks.
 - A sound's flag byte is the gain's index × 4, plus `0x10` for channel 1 and `0x80` for a loop.
 
-2,048 a tick is the commonest rate in the films sampled.
-Bullet speeds in films vary, half of them between 89 and 125 m/s; 92.8 is the median the trial measured in `INTRO.FLM`.
-Half the bullets sampled live 37 ticks or less; 100 ticks at 20 a second keeps one gun to about 40 slots.
+2,048 a tick is the commonest rate in the corpus.
+Bullet speeds in films vary; 92.8 is the median in `INTRO.FLM`.
+The 100 ticks are our choice: at 20 a second they keep one gun to about 40 slots.
 
 ## Exporting
 
@@ -255,6 +264,7 @@ It reads the `FlmDocument` into the state after each slice, keeping each `create
    A shot starts where `view_obj` changes, or where the view slot moves over 5 m in a slice of 0 ticks.
    A scene starts at a shot start where, in that 0-tick slice, a drawn object other than a bullet keeps its slot and shape and moves over 0.5 m.
    Where the view slot holds no live object, as in 28 films, the camera holds its last pose, or the player's own fallback (`FlmPlayer::evaluate_slice`) when it has had none.
+   The player uses its fallback on every such slice; the export differs on purpose, because a script cannot say "no camera".
 2. **Lives.**
    An actor is one slot drawing one shape without a break.
    A `create` on the slot, or a move of over 0.5 m in a 0-tick slice, ends one life and starts another.
@@ -278,6 +288,7 @@ It reads the `FlmDocument` into the state after each slice, keeping each `create
 9. **Values.**
    Variables 13, 14 and 15 are fitted to 0.02 of their range, and zoom to 3%; 10 to 18 degrees, 12 to 7.2 degrees.
    Variable 10 is unwrapped by whole turns so that it never falls, and `spin` is left out when it matches the default.
+   Variable 13 is unwrapped within a scene by taking the nearest turn at each slice of 0 ticks, then the scene is shifted by the whole turns that keep it within -360 to 360 and put its first value nearest 0; when none keep it there, it is clamped and counted as dropped.
 10. **Names.**
     Cast names come from the model list; two slots drawing one model get `_2`, `_3`.
     Scenes are `scene1` on and cameras `cam1` on.
@@ -285,7 +296,7 @@ It reads the `FlmDocument` into the state after each slice, keeping each `create
     A time two or more events share becomes a mark.
     Each scene gets a comment with its place in the original, its length, shots, models and effects.
 
-What a script cannot hold is dropped and counted on stderr: smoke and other animated props, objects that cast no shadow, variable 11, bullets with no gun, values clamped to the format's ranges, caption characters outside ASCII, and `before` records.
+What a script cannot hold is dropped and counted on stderr: smoke and other animated props, an actor's missing shadow (the actor stays, and casts one), variable 11, bullets with no gun, values clamped to the format's ranges, caption characters outside ASCII, and `before` records.
 A film with no slices, or one `FlmDocument` cannot read, is refused with the reason.
 
 The trial exporter did this for the 10 vault films and 60 community films, and each vault film's median on-screen position error was 0.2 to 2.5 pixels of 320, over the actors it matched.
