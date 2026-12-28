@@ -88,6 +88,7 @@ paths = [
     "stunt_reel.matched_frames",
     "stunt_reel.parity_cli",
     "stunt_reel.parity_figures",
+    "stunt_reel.frame_pictures",
     "stunt_reel.parity_judge",
     "stunt_reel.parity_probe",
     "stunt_reel.parity_pictures",
