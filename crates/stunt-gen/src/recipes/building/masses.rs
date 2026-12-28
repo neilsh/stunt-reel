@@ -182,7 +182,7 @@ pub struct Mass {
     /// Drawn in the mass's box in place of its walls and roof; set by designs, never by a row.
     #[serde(skip)]
     pub trim: Option<Trim>,
-    /// Open ground (a lawn, plaza, drive, dirt patch, patio or paved lot): green, sand and dirt
+    /// Open ground (a lawn, plaza, drive, bush, patio or paved lot): green, sand and dirt
     /// colours are marked as grass and sand, and any other colour as paving; set by designs, never by a row.
     #[serde(skip)]
     pub open_ground: bool,
