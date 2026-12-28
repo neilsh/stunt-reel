@@ -48,9 +48,9 @@ const INK_OPACITY: f32 = 0.3;
 // The page height each side of a line is one pixel wide at; a taller page draws it wider in
 // proportion.
 const INK_ROWS: f32 = 400.0;
-// The near clip in metres (`DEFAULT_NEAR_CLIP`), and the distances the ink fades out between, so a
+// The near clip in metres (`MODERN_NEAR_CLIP`), and the distances the ink fades out between, so a
 // far town does not turn black.
-const INK_NEAR: f32 = 0.1;
+const INK_NEAR: f32 = 0.0125;
 const INK_FADE = vec2<f32>(350.0, 1600.0);
 // The depth's second difference, as a share of the depth, at which a line starts and is solid:
 // positive on the far side of a silhouette; negative, and inked fainter, on its near side and on a
@@ -83,12 +83,12 @@ fn ink_at(texel: vec2<i32>) -> f32 {
         let a = depth_at(texel + axes[i]);
         let b = depth_at(texel - axes[i]);
         nearest = max(nearest, max(a, b));
-        let bend = (a + b - 2.0 * d) / max(max(a, b), max(d, 1e-7));
+        let bend = (a + b - 2.0 * d) / max(max(a, b), max(d, 1.25e-8));
         let silhouette = smoothstep(INK_SILHOUETTE.x, INK_SILHOUETTE.y, bend);
         let crease = INK_CREASE_STRENGTH * smoothstep(INK_CREASE.x, INK_CREASE.y, -bend);
         edge = max(edge, max(silhouette, crease));
     }
-    let distance = INK_NEAR / max(nearest, 1e-9);
+    let distance = INK_NEAR / max(nearest, 1.25e-10);
     return edge * (1.0 - smoothstep(INK_FADE.x, INK_FADE.y, distance));
 }
 
