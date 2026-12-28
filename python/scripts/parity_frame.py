@@ -38,15 +38,21 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import numpy as np
-from numpy.typing import NDArray
 from PIL import Image
 
 from stunt_reel import cli_args, dataroot, parity_pipeline, parity_probe
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.frame_pictures import (
+    VIEWPORT_ROWS,
+    Picture,
+    capture_picture,
+    png_picture,
+    store_picture,
+    tick_png,
+)
 from stunt_reel.images import ORIGINAL_LABEL, OURS_LABEL, label_band
 from stunt_reel.link import binary_path
 from stunt_reel.parity_artifacts import RenderStore, read_capture
-from stunt_reel.parity_artifacts.capture import read_capture_palette
 from stunt_reel.parity_cli import parse_var
 from stunt_reel.parity_probe import locate, parse_ticks
 
@@ -54,10 +60,6 @@ from stunt_reel.parity_probe import locate, parse_ticks
 FRAME_DIR = Path("build") / "scratch" / "frame"
 #: The divider drawn between two panels, as in :func:`parity_probe.make_strip`.
 DIVIDER = (255, 0, 255)
-#: The rows of the page the scene fills, as ``parity_pipeline.RENDER_FLAGS`` sets them.
-VIEWPORT_ROWS = int(parity_pipeline.RENDER_FLAGS[-1])
-
-type Picture = NDArray[np.uint8]
 
 
 def parse_box(text: str) -> tuple[int, int, int, int]:
@@ -80,11 +82,6 @@ def clear_previous(out: Path, film: str) -> None:
 def looks_of(look: str) -> tuple[bool, bool]:
     """Whether ``--look`` asks for the Mode 13h render, and whether for the modern one."""
     return look in ("mode13h", "both"), look in ("modern", "both")
-
-
-def tick_png(directory: Path, tick: int) -> Path:
-    """The still a viewer-only ``--at-ticks`` render writes for film tick ``tick``."""
-    return directory / f"tick_{tick:05d}.png"
 
 
 def flm_argv(
@@ -119,28 +116,6 @@ def flm_argv(
     if software_only:
         argv.append("--software-only")
     return argv
-
-
-def store_picture(store: RenderStore, tick: int) -> Picture:
-    """Film tick ``tick`` of ``store`` in its own palette, full raster."""
-    frame = store.frame(tick)
-    palette = np.frombuffer(frame.palette, dtype=np.uint8).reshape(256, 3)
-    indices = np.frombuffer(frame.indices, dtype=np.uint8).reshape(-1, store.record.geometry.width)
-    return palette[indices]
-
-
-def capture_picture(reference: Path, ordinal: int, width: int) -> Picture:
-    """Capture ordinal ``ordinal`` in its palette, full raster ``width`` pixels wide."""
-    frame = next(f for f in read_capture(reference).frames if f.ordinal == ordinal)
-    palette = np.array(read_capture_palette(reference / frame.palette_file), dtype=np.uint8)
-    indices = np.frombuffer((reference / frame.frame_file).read_bytes(), dtype=np.uint8)
-    return palette[indices.reshape(-1, width)]
-
-
-def png_picture(path: Path) -> Picture:
-    """A PNG's RGB pixels."""
-    with Image.open(path) as image:
-        return np.asarray(image.convert("RGB"), dtype=np.uint8)
 
 
 def write_sheet(
