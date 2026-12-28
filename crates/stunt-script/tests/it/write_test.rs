@@ -4,9 +4,11 @@
 
 use std::collections::BTreeMap;
 
+use proptest::prelude::*;
 use stunt_script::{load, to_toml};
 
 use super::BARN_RUN;
+use super::build_props::{scene, script};
 
 fn round_trip(text: &str) -> String {
     let script = load(text).expect("the script loads");
@@ -104,4 +106,13 @@ fn notes_are_comments_over_their_scene() {
         "{written}"
     );
     assert_eq!(load(&written).expect("loads"), script);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(48))]
+
+    #[test]
+    fn a_generated_script_reads_back(scenes in prop::collection::vec(scene(), 1..4)) {
+        round_trip(&script(&scenes));
+    }
 }

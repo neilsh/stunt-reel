@@ -611,7 +611,8 @@ fn count(film: &Film, states: &[State], befores: usize, dropped: &mut Dropped) {
 /// `film` as a script called `title`, naming models and sounds by `names`.
 ///
 /// # Errors
-/// [`ExportError::NoSlices`] for a film in which nothing happens.
+/// [`ExportError::NoSlices`] for a film in which nothing happens, [`ExportError::TooLong`]
+/// for one over an hour.
 pub fn export(film: &FlmDocument, names: &Names, title: &str) -> Result<Export, ExportError> {
     let read = read(film);
     let states = read.states.as_slice();

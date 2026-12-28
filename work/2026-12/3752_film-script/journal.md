@@ -22,7 +22,7 @@ The player is right and the two pages were wrong.
 
 The spec ends an actor's life at every `create` on its slot.
 Films make a running object again with a `create` in slice after slice: `001.FLM` does so for every explosion.
-Read that way, one explosion became dozens, and about 90 films of 435 did not build again, nearly all for want of slots.
+Read that way, one explosion became dozens, and dozens of films did not build again, nearly all for want of slots.
 The exporter now ends a life only when a `create` moves the object over 0.5 m, or an explosion's animate word falls, and 2 films still did not build.
 Those 2 (`ACCIDENT.FLM`, `REECE.FLM`) make more explosions within 32 ticks than a build can hold, so the later ones are dropped and counted.
 
@@ -37,7 +37,7 @@ One with no rebuilt self is counted as missing and left out of the median; 0 of 
 | All 434 | 0.49 px | 36.2 px (`egalloc9.FLM`) |
 
 20 of the 434 are past 2.5 px.
-`script export` of `TRIP.FLM`, the slowest, takes under 3 s in a release build.
+`script export` of `TRIP.FLM`, the slowest, takes about 3 s in a release build.
 
 Editing by text: in `INTRO.FLM`'s export, the second scene was lengthened by 2 s and every time from 3.3 s on moved by 2 s.
 In stills with open models the truck's crash came 2 s later and looked as it had.

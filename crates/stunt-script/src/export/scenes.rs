@@ -127,9 +127,9 @@ fn fraction(t: i64, from: i64, to: i64) -> f64 {
     }
 }
 
-/// The lens of view slot `view`, as a zoom.
-fn zoom(state: &State) -> f64 {
-    match state.vars[state.view] {
+/// A lens word as a zoom.
+fn zoom(word: u16) -> f64 {
+    match word {
         // A lens nothing set is drawn at the base field of view.
         0 => 1.0,
         word => f64::from(word) / 8192.0,
@@ -225,7 +225,7 @@ impl Builder {
         View {
             at: slot.at(),
             angles: slot.angles(),
-            zoom: zoom(b),
+            zoom: zoom(b.vars[b.view]),
             id,
         }
     }
@@ -259,7 +259,7 @@ impl Builder {
                 View {
                     at: from.at.lerp(slot.at(), s),
                     angles: blend_angles(from.angles, slot.angles(), s),
-                    zoom: from.zoom + (f64::from(b.vars[a.view]) / 8192.0 - from.zoom) * s,
+                    zoom: from.zoom + (zoom(b.vars[a.view]) - from.zoom) * s,
                     id: from.id,
                 }
             };

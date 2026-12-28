@@ -168,7 +168,7 @@ A tick is 1/50 s.
 A film stores positions, so `script export` works out what was meant.
 The script builds into a film that looks like the original, not the same bytes.
 What the script cannot hold is printed, counted, as `warning: dropped 12 smoke columns`.
-A film that cannot be read, or runs over an hour, is refused and nothing is written.
+A film that cannot be read, has no slices or runs over an hour is refused, and nothing is written.
 A script that does not build as it stands is still written, with a warning.
 
 - **Scenes and shots.**

@@ -379,6 +379,55 @@ fn an_actor_that_jumps_inside_a_shot_becomes_two() {
 }
 
 #[test]
+fn two_of_one_model_swapping_places_mid_shot_become_four() {
+    let two = scene(
+        1.0,
+        "[scenes.a.actors.p]\npath = [[0, -50, 0, 5], [1, -49, 0, 5]]\n\
+         [scenes.a.actors.q]\npath = [[0, 50, 0, 5], [1, 51, 0, 5]]\n",
+    );
+    let mut film = document(&two.replace("q = \"0x7F19\"", "q = \"0x4150\""));
+    let actors: Vec<Create> = film
+        .slices()
+        .iter()
+        .flat_map(Slice::ops)
+        .filter_map(|op| match op {
+            Op::Create(c) if c.shape_id == Some(0x4150) => Some(*c),
+            _ => None,
+        })
+        .take(2)
+        .collect();
+    let mut swapped = Slice::new(0).expect("a slice");
+    // p starts at 50 m west and q at 50 m east; each takes the other's place.
+    for (one, other) in [(0, 0), (1, 1)] {
+        swapped.ops_mut().push(Op::Interp(Interp {
+            slot: actors[one].slot,
+            position: Some([other * 100 * 65_536 - 50 * 65_536, -5 * 65_536, 0]),
+            rotation: Some([0, 0, 0]),
+            animate: None,
+        }));
+    }
+    let half = film.slices().len() / 2;
+    film.slices_mut().insert(half, swapped);
+    let (export, rebuilt) = exported_from(&film);
+    assert_eq!(only(&export.script).actors.len(), 4);
+    assert!(worst(&film, &rebuilt) < 1.0);
+}
+
+#[test]
+fn a_lens_nothing_set_exports_as_the_base_view() {
+    let mut film = document(&scene(1.0, "[scenes.a.actors.p]\nat = [0, 0, 0]\n"));
+    for slice in film.slices_mut() {
+        slice
+            .ops_mut()
+            .retain(|op| !matches!(op, Op::VarSet { var: 0..=7, .. }));
+    }
+    let (export, _) = exported_from(&film);
+    for camera in only(&export.script).cameras.values() {
+        assert_eq!(camera.zoom, None, "{:?}", camera.zoom);
+    }
+}
+
+#[test]
 fn a_view_slot_with_nothing_in_it_holds_the_last_camera() {
     let mut film = document(&scene(1.0, "[scenes.a.actors.p]\nat = [0, 0, 0]\n"));
     let last = film.slices().len() - 1;
