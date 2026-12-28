@@ -210,7 +210,7 @@ struct CachedWorldStream {
 /// ground the modern look keeps in [`GroundCache`].
 #[derive(Debug)]
 struct StreamedWorld {
-    /// Its planned nodes and slices, which the walk culls; no device buffer holds them.
+    /// Its planned nodes and slices, which the walk culls; it has no buffers of its own.
     model: GpuModel,
     /// The mesh the stream copies slices from and the table of props kept out of it, kept
     /// here because the CLI frees the scene's copy once the renderer is open.
