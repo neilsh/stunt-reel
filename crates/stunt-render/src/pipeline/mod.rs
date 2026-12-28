@@ -511,6 +511,12 @@ impl RenderPipelines {
             }
             Look::Diagnostic => ("vs_diagnostic", "vs_diagnostic_edge", "fs_diagnostic"),
         };
+        // The world's outlines shade through entry points of their own in the modern look.
+        let edge_fragment = match scene_fragment {
+            "fs_modern" => "fs_modern_edge",
+            "fs_modern_plane" => "fs_modern_edge_plane",
+            other => other,
+        };
         // A decal's outline keeps its mark's colour in the looks with colours of their own.
         let edge_decal_vertex = match look {
             Look::Modern => "vs_modern_edge_decal",
@@ -643,17 +649,17 @@ impl RenderPipelines {
         let scene_pipeline = |label: &str,
                               primitive: wgpu::PrimitiveState,
                               depth_stencil: wgpu::DepthStencilState| {
-            let entry = if primitive.topology == wgpu::PrimitiveTopology::LineList {
-                scene_edge_vertex
+            let (entry, fragment) = if primitive.topology == wgpu::PrimitiveTopology::LineList {
+                (scene_edge_vertex, edge_fragment)
             } else {
-                scene_vertex
+                (scene_vertex, scene_fragment)
             };
             create_pipeline(
                 device,
                 label,
                 Some(&pipeline_layout),
                 vertex_state(&shader_module, entry, &vertex_buffers),
-                fragment_state(&shader_module, scene_fragment, &targets),
+                fragment_state(&shader_module, fragment, &targets),
                 primitive,
                 depth_stencil,
             )
@@ -974,7 +980,7 @@ impl RenderPipelines {
                         &shader_module,
                         [camera_layout, palette_layout, &model_bind_group_layout],
                         &targets,
-                        [terrain_fragment, scene_fragment],
+                        [terrain_fragment, edge_fragment],
                         &base_depth_stencil,
                         [model_primitive, edge_primitive],
                     )

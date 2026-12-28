@@ -3346,10 +3346,12 @@ fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
         let corner = normalize(in.smooth_normal);
         n = select(-corner, corner, dot(corner, n) >= 0.0);
     }
-    if (dot(n, in.eye_pos) > 0.0) {
-        n = -n;
-    }
-    return n;
+    return toward_eye_normal(n, in.eye_pos);
+}
+
+// `n` turned toward the eye, from the eye-relative point `eye_pos` it stands at.
+fn toward_eye_normal(n: vec3<f32>, eye_pos: vec3<f32>) -> vec3<f32> {
+    return select(n, -n, dot(n, eye_pos) > 0.0);
 }
 
 // The night lights (#2484): `PLAYONE` switches palette entries 213 and 214 from dim greys to these
@@ -3655,7 +3657,11 @@ fn bloom_mask(emits: f32) -> f32 {
 // the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet nor
 // ramp take none. An actor's face in `EXHAUST_INDEX`, not in an
 // open model's own colour, drops all of the light above for its palette colour.
-fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
+//
+// `outline` is a literal true for `fs_modern_edge`: it leaves out what an outline of the world
+// never takes (discs, spheres, blocks, lamps, an actor's highlight and exhaust, corner normals,
+// ramps and an open model's colour), so that the same page is shaded with less code.
+fn modern_colour(in: ModernVertexOutput, s: f32, outline: bool) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
     let fw = fwidth(surface);
@@ -3669,7 +3675,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
     // An open model's own colour stands in for the palette's (#1950); a shadow keeps its index.
-    if (in.true_colour.a > 0.5) {
+    if (!outline && in.true_colour.a > 0.5) {
         base = film_tone(in.true_colour.rgb);
     }
     // A pre-shaded polygon's ramp is painted and lit from the frame's sun about its authored
@@ -3680,7 +3686,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         facet = -facet;
     }
     var relit = vec3<f32>(0.0);
-    if (is_ramp(in.true_colour) && !is_perfdisk_disc(in.disc)) {
+    if (!outline && is_ramp(in.true_colour) && !is_perfdisk_disc(in.disc)) {
         relit = facet;
         if (dot(in.gloss, in.gloss) > 0.0) {
             relit = normalize(in.gloss);
@@ -3696,9 +3702,14 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // eye; zero for a shadow and a line with neither facet nor ramp.
     var exploded = vec3<f32>(0.0);
     var shadowed = 0.0;
-    var n = modern_light_normal(in);
+    var n: vec3<f32>;
+    if (outline) {
+        n = toward_eye_normal(in.normal, in.eye_pos);
+    } else {
+        n = modern_light_normal(in);
+    }
     var disc = PerfdiskLight(vec3<f32>(0.0), 0.0, 0.0, 1.0);
-    if (is_perfdisk_disc(in.disc) && dot(n, n) == 0.0) {
+    if (!outline && is_perfdisk_disc(in.disc) && dot(n, n) == 0.0) {
         disc = modern_perfdisk_light(in.layer >= ACTOR_LAYER, in.eye_pos, rel, pos_dx, pos_dy, rel_dx, rel_dy, d_width, base);
         n = disc.normal;
     }
@@ -3706,7 +3717,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         exploded = n;
         let lambert = max(dot(n, modern.sun.xyz), 0.0);
         base = base * modern_light_open(n, true, open);
-        let sphere = lit_sphere(in.disc);
+        let sphere = !outline && lit_sphere(in.disc);
         if (sphere) {
             var rim = sphere_rim(modern_disc(in.disc));
             if (cel()) {
@@ -3755,7 +3766,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         }
     }
     // A film's own OP_PERFDISK cloud puff is left as it was.
-    if (dot(exploded, exploded) > 0.0 && !is_perfdisk_disc(in.disc)) {
+    if (dot(exploded, exploded) > 0.0 && (outline || !is_perfdisk_disc(in.disc))) {
         base = base * modern_cloud_shadow(surface + modern.eye.xyz);
     }
     // Past the sun's cap, so a fireball lights a wall beyond its palette colour (capped at white
@@ -3764,7 +3775,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // A face with a sheen takes its own highlight (`modern_sheen`), not two.
     let sheen = modern_sheen_kind(in);
     var specular = vec3<f32>(0.0);
-    if (sheen == 0.0) {
+    if (!outline && sheen == 0.0) {
         specular = modern_specular(in);
     }
     if (disc.shine > 0.0 && dot(n, modern.sun.xyz) > 0.0) {
@@ -3790,13 +3801,15 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         base = modern_sheen(base, unlit, sheen, exploded, surface, direct);
     }
     // Before the lamp core, which mixes into the lit colour.
-    if (in.palette_index == EXHAUST_INDEX && in.layer >= ACTOR_LAYER && in.true_colour.a <= 0.5) {
+    if (!outline && in.palette_index == EXHAUST_INDEX && in.layer >= ACTOR_LAYER && in.true_colour.a <= 0.5) {
         base = modern_palette(i32(EXHAUST_INDEX));
         emits = 1.0;
     }
-    let core = min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0);
-    if (core > 0.0) { emits = 1.0; }
-    base = modern_emissive(base, core);
+    if (!outline) {
+        let core = min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0);
+        if (core > 0.0) { emits = 1.0; }
+        base = modern_emissive(base, core);
+    }
     base = modern_night_light(base, in);
     if (modern.fill.w > 0.0 && in.true_colour.a <= 0.5 && (in.palette_index == 213u || in.palette_index == 214u)) { emits = 1.0; }
     let airless = model.cel_blend.z != 0u;
@@ -3811,15 +3824,16 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     let glow = modern_glow(base, in);
     base = glow.rgb;
     emits = max(emits, glow.a);
-    let fog = modern_palette(FOG_INDEX);
-    let rim = block_rim_fog(in.disc, in.palette_index);
-    let seen = select(modern_atmosphere(base, surface), base, airless);
-    return vec4<f32>(modern_finish(mix(seen, fog, rim), in.clip_position.xy), bloom_mask(emits));
+    var seen = select(modern_atmosphere(base, surface), base, airless);
+    if (!outline) {
+        seen = mix(seen, modern_palette(FOG_INDEX), block_rim_fog(in.disc, in.palette_index));
+    }
+    return vec4<f32>(modern_finish(seen, in.clip_position.xy), bloom_mask(emits));
 }
 
 @fragment
 fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
-    let colour = modern_colour(in, modern_shade(in));
+    let colour = modern_colour(in, modern_shade(in), false);
     if (modern_outside_sphere(in.disc, in.palette_index)
         || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;
@@ -3827,11 +3841,34 @@ fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     return colour;
 }
 
+// `fs_modern` and `fs_modern_plane` for the world's outlines: the same page from less code
+// (`modern_colour`'s `outline`). An outline is no sphere or block, so only the width test discards.
+@fragment
+fn fs_modern_edge(in: ModernVertexOutput) -> @location(0) vec4<f32> {
+    let colour = modern_colour(in, modern_shade(in), true);
+    if (is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
+    return colour;
+}
+
+@fragment
+fn fs_modern_edge_plane(in: ModernVertexOutput) -> PlaneOutput {
+    var out: PlaneOutput;
+    let index = u32(floor(modern_shade(in) + 0.5));
+    out.color = modern_colour(in, modern_shade(in), true);
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    if (is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
+    return out;
+}
+
 @fragment
 fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     var out: PlaneOutput;
     let index = u32(floor(modern_shade(in) + 0.5));
-    out.color = modern_colour(in, modern_shade(in));
+    out.color = modern_colour(in, modern_shade(in), false);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     if (modern_outside_sphere(in.disc, in.palette_index)
         || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
@@ -3859,7 +3896,7 @@ fn fs_modern_lamp_glow(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow. The quad faces the
     // eye, so `disc.xy` runs linearly across the page, one radius per `1 / step` pixels.
     let step = vec2<f32>(dpdx(in.disc.x), dpdy(in.disc.y));
-    let colour = modern_colour(in, modern_shade(in)).rgb;
+    let colour = modern_colour(in, modern_shade(in), false).rgb;
     let d2 = dot(in.disc.xy, in.disc.xy);
     let core2 = LAMP_CORE_RADIUS * LAMP_CORE_RADIUS;
     if (!is_lamp_disc(in.disc) || d2 >= 1.0 || d2 <= core2 || any(step == vec2<f32>(0.0))) {
@@ -5269,7 +5306,7 @@ fn diagnostic_terrain_input(in: TerrainVertexOutput) -> DiagnosticVertexOutput {
 fn fs_modern_terrain(in: TerrainVertexOutput) -> TerrainOutput {
     let m = modern_terrain_input(in);
     var out: TerrainOutput;
-    out.color = modern_colour(m, modern_shade(m));
+    out.color = modern_colour(m, modern_shade(m), false);
     out.depth = terrain_depth(in);
     if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
@@ -5282,7 +5319,7 @@ fn fs_modern_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
     let m = modern_terrain_input(in);
     var out: TerrainPlaneOutput;
     let index = fragment_index(terrain_input(in));
-    out.color = modern_colour(m, modern_shade(m));
+    out.color = modern_colour(m, modern_shade(m), false);
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     out.depth = terrain_depth(in);
     if (modern_outside_sphere(in.disc, in.palette_index)) {
