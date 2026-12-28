@@ -381,8 +381,9 @@ pub(crate) fn place_props<'a>(
 
 /// How far from the camera path, in metres, a scenery detail above 1 keeps finer models.
 ///
-/// It is the Modern look's fog end, past which every pixel draws in the fog colour, so finer
-/// models there could change only a silhouette against the sky.
+/// It is the Modern look's fog end for an eye near the ground, past which every pixel draws in
+/// the fog colour, so finer models there could change only a silhouette against the sky.
+/// A higher eye sees farther, and the stand-ins with it.
 pub const MODERN_DETAIL_REACH: f32 = 8_000.0;
 
 /// [`place_props`] with only the shape ids `models` placeable, for a caller that knows which
@@ -416,7 +417,7 @@ pub(crate) fn place_props_within(
             return LodChoice::Near;
         }
         let keep = if detail > 1 {
-            // Past the fog's end a node's finer models would draw only in the fog colour.
+            // Past the fog's end a node's finer models are fogged out for an eye near the ground.
             chunks.any_within(pos, ext, splitdist)
                 || (chunks.any_within(pos, ext, scaled_split(splitdist, detail))
                     && (film_chunks.any_near(pos, MODERN_DETAIL_REACH + (ext >> 1) as f32)

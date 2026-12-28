@@ -178,8 +178,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"island_mosaic: missing sidata directory {sidata_dir}", file=sys.stderr)
                 return 1
         else:
-            # Match ours's PLAYONE.EXE island and anchors: FreeFlight's ANCHORPT.DAT marks
-            # anchors 51, 68 and 71 as sentinels, dropping leaf 0x060E (#3656).
+            # Match ours's PLAYONE.EXE island and anchors (#3656).
             player = args.player if args.player is not None else default_player()
             if not player.is_file():
                 print(
