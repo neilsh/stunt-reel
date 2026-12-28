@@ -89,7 +89,7 @@ pub(super) fn instanced_pipelines(
             device,
             "stunt_instanced_edge_pipeline",
             Some(&pipeline_layout),
-            vertex_state(shader, "vs_modern_edge_instanced", &[]),
+            vertex_state(shader, "vs_modern_edge_instanced_lit", &[]),
             fragment_state(shader, edge_fragment, targets),
             wgpu::PrimitiveState {
                 cull_mode: None,

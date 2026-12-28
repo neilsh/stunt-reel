@@ -2328,6 +2328,10 @@ fn toward(end: ModernVertexOutput, other: ModernVertexOutput, t: f32) -> ModernV
 // the first end's (`Arena::new`), so the flat values are its, as a line's are.
 @vertex
 fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> ModernEdgeVertexOutput {
+    return instanced_edge(index, copy);
+}
+
+fn instanced_edge(index: u32, copy: u32) -> ModernEdgeVertexOutput {
     let segment = index / 4u;
     let corner = index % 4u;
     let at_second = corner >= 2u;
@@ -5727,4 +5731,107 @@ fn fs_diagnostic_decal_depth(in: DiagnosticVertexOutput) {
     if (outside_sphere(in.disc)) {
         discard;
     }
+}
+
+struct LitEdgeOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) colour: vec4<f32>,
+    @location(1) eye_pos: vec3<f32>,
+    @location(2) disc: vec4<f32>,
+    @location(3) gloss: vec3<f32>,
+    @location(4) @interpolate(flat) palette_index: u32,
+    @location(5) @interpolate(flat) layer: u32,
+    @location(6) @interpolate(flat) shape: u32,
+    @location(7) @interpolate(linear) shade: f32,
+    @location(8) @interpolate(perspective) shade_w: f32,
+    @location(9) @interpolate(perspective) w: f32,
+    @builtin(clip_distances) clip_distances: array<f32, 4>,
+}
+
+struct LitEdgeInput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) colour: vec4<f32>,
+    @location(1) eye_pos: vec3<f32>,
+    @location(2) disc: vec4<f32>,
+    @location(3) gloss: vec3<f32>,
+    @location(4) @interpolate(flat) palette_index: u32,
+    @location(5) @interpolate(flat) layer: u32,
+    @location(6) @interpolate(flat) shape: u32,
+    @location(7) @interpolate(linear) shade: f32,
+    @location(8) @interpolate(perspective) shade_w: f32,
+    @location(9) @interpolate(perspective) w: f32,
+}
+
+fn lit_edge(e: ModernEdgeVertexOutput) -> LitEdgeOutput {
+    var v: ModernVertexOutput;
+    v.palette_index = e.palette_index;
+    v.light_level = e.light_level;
+    v.shade = e.shade;
+    v.shade_w = e.shade_w;
+    v.w = e.w;
+    let s = modern_shade(v);
+    let i0 = i32(floor(s));
+    var base = mix(modern_palette(i0), modern_palette(min(i0 + 1, 255)), s - floor(s));
+    let n = toward_eye_normal(e.normal, e.eye_pos);
+    if (dot(n, n) > 0.0) {
+        base = base * modern_light(n, true);
+    }
+    var emits = 0.0;
+    if (modern.fill.w > 0.0 && (e.palette_index == 213u || e.palette_index == 214u)) { emits = 1.0; }
+    base = modern_night_light(base, v);
+    let glow = modern_glow(base, v);
+    var out: LitEdgeOutput;
+    out.clip_position = e.clip_position;
+    out.colour = vec4<f32>(glow.rgb, max(emits, glow.a));
+    out.eye_pos = e.eye_pos;
+    out.disc = e.disc;
+    out.gloss = e.gloss;
+    out.clip_distances = e.clip_distances;
+    out.palette_index = e.palette_index;
+    out.layer = e.layer;
+    out.shape = e.shape;
+    out.shade = e.shade;
+    out.shade_w = e.shade_w;
+    out.w = e.w;
+    return out;
+}
+
+@vertex
+fn vs_modern_edge_lit(in: VertexInput, @builtin(instance_index) instance: u32) -> LitEdgeOutput {
+    return lit_edge(modern_edge_vertex(in, instance));
+}
+
+@vertex
+fn vs_modern_edge_instanced_lit(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> LitEdgeOutput {
+    return lit_edge(instanced_edge(index, copy));
+}
+
+@fragment
+fn fs_modern_edge_lit(in: LitEdgeInput) -> @location(0) vec4<f32> {
+    return fs_lit(in);
+}
+
+fn fs_lit(in: LitEdgeInput) -> vec4<f32> {
+    var seen = in.colour.rgb;
+    if (model.cel_blend.z == 0u) {
+        seen = modern_atmosphere(seen, in.eye_pos);
+    }
+    if (is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
+    return vec4<f32>(modern_finish(seen, in.clip_position.xy), bloom_mask(in.colour.a));
+}
+
+@fragment
+fn fs_modern_edge_lit_plane(in: LitEdgeInput) -> PlaneOutput {
+    var v: ModernVertexOutput;
+    v.palette_index = in.palette_index;
+    v.shade = in.shade;
+    v.shade_w = in.shade_w;
+    v.w = in.w;
+    var out: PlaneOutput;
+    let index = u32(floor(modern_shade(v) + 0.5));
+    out.color = fs_lit(in);
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    return out;
 }

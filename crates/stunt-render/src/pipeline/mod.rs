@@ -513,8 +513,8 @@ impl RenderPipelines {
         };
         // The world's outlines shade through entry points of their own in the modern look.
         let edge_fragment = match scene_fragment {
-            "fs_modern" => "fs_modern_edge",
-            "fs_modern_plane" => "fs_modern_edge_plane",
+            "fs_modern" => "fs_modern_edge_lit",
+            "fs_modern_plane" => "fs_modern_edge_lit_plane",
             other => other,
         };
         // A decal's outline keeps its mark's colour in the looks with colours of their own.
@@ -650,7 +650,14 @@ impl RenderPipelines {
                               primitive: wgpu::PrimitiveState,
                               depth_stencil: wgpu::DepthStencilState| {
             let (entry, fragment) = if primitive.topology == wgpu::PrimitiveTopology::LineList {
-                (scene_edge_vertex, edge_fragment)
+                (
+                    if look == Look::Modern {
+                        "vs_modern_edge_lit"
+                    } else {
+                        scene_edge_vertex
+                    },
+                    edge_fragment,
+                )
             } else {
                 (scene_vertex, scene_fragment)
             };
