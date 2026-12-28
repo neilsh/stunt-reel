@@ -1,6 +1,7 @@
 //! Terrain: `MAP.BIN` patch geometry, the terrain surface queries and the ground plane.
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use crate::anchor::AnchorPoint;
 use crate::contracts::{SCENERY_TERRAIN, SodModelIr, SodVertex, VERTEX_FLAG_LINE, arena_index};
@@ -481,8 +482,9 @@ struct TerrainGrid {
 
 impl TerrainGrid {
     /// A grid over `triangles`, each in every cell its padded xz bounds touch.
-    fn new(triangles: &[[[f32; 3]; 3]]) -> Self {
-        let mut bounds = Vec::with_capacity(triangles.len());
+    fn new<'a>(triangles: impl IntoIterator<Item = &'a [[f32; 3]; 3]>) -> Self {
+        let triangles = triangles.into_iter();
+        let mut bounds = Vec::with_capacity(triangles.size_hint().0);
         let mut min = [f32::INFINITY; 2];
         let mut max = [f32::NEG_INFINITY; 2];
         for triangle in triangles {
@@ -634,6 +636,9 @@ pub struct TerrainSurface {
     cover: Vec<([[f32; 3]; 3], u8)>,
     /// The plan-space cells of `triangles`, for the point queries.
     grid: TerrainGrid,
+    /// The plan-space cells of `cover`, built on first use ([`Self::index_cover`]).
+    #[cfg_attr(feature = "serde", serde(skip))]
+    cover_grid: OnceLock<TerrainGrid>,
 }
 
 impl TerrainSurface {
@@ -674,6 +679,7 @@ impl TerrainSurface {
             colours,
             cover: Vec::new(),
             grid,
+            cover_grid: OnceLock::new(),
         }
     }
 
@@ -702,6 +708,7 @@ impl TerrainSurface {
                     .push((corners.map(|v| v.position), a.palette_index));
             }
         }
+        self.cover_grid = OnceLock::new();
         self
     }
 
@@ -709,13 +716,30 @@ impl TerrainSurface {
     /// within 0.2 m of height `y`; `None` where none is.
     #[must_use]
     pub fn cover_near(&self, x: f32, z: f32, y: f32) -> Option<u8> {
-        self.cover
-            .iter()
-            .rev()
-            .find(|(t, _)| {
-                height_over(t, x, z).is_some_and(|h| (h - y).abs() <= 2.0 * GROUND_LIE_TOLERANCE)
-            })
-            .map(|&(_, colour)| colour)
+        let lies = |(t, _): &&([[f32; 3]; 3], u8)| {
+            height_over(t, x, z).is_some_and(|h| (h - y).abs() <= 2.0 * GROUND_LIE_TOLERANCE)
+        };
+        let grid = self.index_cover();
+        let found = if grid.cells.is_empty() {
+            // Nothing to index, or bounds too wide to size a grid for: look at every one.
+            self.cover.iter().rev().find(lies)
+        } else {
+            (grid.cell(x, z).iter().rev())
+                .filter_map(|&index| self.cover.get(index as usize))
+                .find(lies)
+        };
+        found.map(|&(_, colour)| colour)
+    }
+
+    /// Builds the grid [`Self::cover_near`] searches now rather than on its first call.
+    pub(super) fn prepare_cover(&self) {
+        self.index_cover();
+    }
+
+    /// The grid over `cover`, built once.
+    fn index_cover(&self) -> &TerrainGrid {
+        self.cover_grid
+            .get_or_init(|| TerrainGrid::new(self.cover.iter().map(|(t, _)| t)))
     }
 
     /// The height of the terrain triangle over `(x, z)` that is nearest `y`, where several
@@ -776,6 +800,22 @@ impl TerrainSurface {
     /// The height of triangle `index` over `(x, z)`; `None` when it is not over it.
     fn height_in(&self, index: usize, x: f32, z: f32) -> Option<f32> {
         height_over(self.triangles.get(index)?, x, z)
+    }
+}
+
+#[cfg(test)]
+impl TerrainSurface {
+    /// No terrain, and one prop of `colour` lying on the level ground round the origin.
+    pub(crate) fn covered(colour: u8) -> Self {
+        let triangle = [
+            [-50.0, 0.0, -50.0],
+            [150.0, 0.0, -50.0],
+            [-50.0, 0.0, 150.0],
+        ];
+        Self {
+            cover: vec![(triangle, colour)],
+            ..Self::default()
+        }
     }
 }
 
@@ -1115,6 +1155,44 @@ mod tests {
             None,
             "the roof is not on the ground"
         );
+    }
+
+    #[test]
+    fn the_cover_grid_finds_what_a_scan_of_every_triangle_finds() {
+        // Overlapping triangles a third of a cell to three cells wide, many over a cell edge.
+        let mut cover = Vec::new();
+        for i in 0u8..60 {
+            let (x, z) = (f32::from(i % 10) * 61.0, f32::from(i / 10) * 97.0);
+            let side = [40.0, 130.0, 400.0][usize::from(i % 3)];
+            let y = f32::from(i % 2) * 0.05;
+            cover.push(([[x, y, z], [x + side, y, z], [x, y, z + side]], i));
+        }
+        // Ones the grid leaves out, having no bounds: no point is over them.
+        cover.push(([[f32::NAN, 0.0, 0.0], [9.0, 0.0, 0.0], [0.0, 0.0, 9.0]], 90));
+        let surface = TerrainSurface {
+            cover,
+            ..TerrainSurface::default()
+        };
+        let scan = |x: f32, z: f32, y: f32| {
+            (surface.cover.iter().rev())
+                .find(|(t, _)| {
+                    height_over(t, x, z)
+                        .is_some_and(|h| (h - y).abs() <= 2.0 * GROUND_LIE_TOLERANCE)
+                })
+                .map(|&(_, colour)| colour)
+        };
+        // Every half cell and a hair to each side, from before the grid to past it.
+        let steps: Vec<f32> = (-3i16..18)
+            .flat_map(|i| [-1e-3, 0.0, 1e-3].map(|d| f32::from(i) * (GRID_CELL / 2.0) + d))
+            .collect();
+        for &x in &steps {
+            for &z in &steps {
+                for y in [0.0, 0.22, 4.0] {
+                    assert_eq!(surface.cover_near(x, z, y), scan(x, z, y), "{x} {z} {y}");
+                }
+            }
+        }
+        assert!(!surface.index_cover().cells.is_empty(), "the grid answered");
     }
 
     /// Two patches sharing the edge between anchors 1 and 2 name each other across it, and

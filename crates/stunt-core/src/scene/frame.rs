@@ -3,6 +3,7 @@
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
     BLAST_REST_METRES, BlastDraw, BlastGround, BlastSite, BlastWords, blast_solids, is_blast,
+    placement_bounds,
 };
 use super::film::FilmScene;
 use super::flown::{
@@ -217,6 +218,8 @@ const SPIN_WINDOW_TICKS: u16 = 16;
 pub(super) struct BlastCache {
     words: BlastWords,
     extents: BTreeMap<u16, ShapeExtent>,
+    /// The world's [`placement_bounds`]; empty without a world.
+    bounds: Vec<[f32; 4]>,
 }
 
 /// The film variables one frame's angle banks are filled from, and the arm it draws.
@@ -737,7 +740,7 @@ impl FilmScene {
                     solids: blast_solids(
                         &site,
                         |id| cache.extents.get(&id).copied(),
-                        self.world.as_ref().map(|w| &w.placements),
+                        self.world.as_ref().map(|w| (&w.placements, &*cache.bounds)),
                         facing,
                     ),
                 }
@@ -789,7 +792,7 @@ impl FilmScene {
                     solids: blast_solids(
                         &site,
                         |id| cache.extents.get(&id).copied(),
-                        self.world.as_ref().map(|w| &w.placements),
+                        self.world.as_ref().map(|w| (&w.placements, &*cache.bounds)),
                         facing,
                     ),
                 })
@@ -840,7 +843,7 @@ impl FilmScene {
                     solids: blast_solids(
                         &site,
                         |id| cache.extents.get(&id).copied(),
-                        self.world.as_ref().map(|w| &w.placements),
+                        self.world.as_ref().map(|w| (&w.placements, &*cache.bounds)),
                         facing,
                     ),
                     colour: self.ground_colour([x, y, z], ranks),
@@ -899,9 +902,13 @@ impl FilmScene {
                 extents.insert(id, extent);
             }
         }
+        let bounds = self.world.as_ref().map_or_else(Vec::new, |w| {
+            placement_bounds(&w.placements, |id| extents.get(&id).copied())
+        });
         BlastCache {
             words: BlastWords::new(&self.timeline, blasts),
             extents,
+            bounds,
         }
     }
 
