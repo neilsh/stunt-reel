@@ -21,11 +21,43 @@
   - *Mode 13h `icount` (3 repeats each)* ([`location-3680-summary.md`](location-3680-summary.md), [`intro-2500-summary.md`](intro-2500-summary.md), [`intro-1350-summary.md`](intro-1350-summary.md)):
     - All four store hashes (`frames`, `layers`, `palettes`, `shapes`) matched identically across all 6 rows of every span.
     - Outside glibc's `malloc.c` and `memmove` (`???` llvmpipe JIT is ~47–53% of each run):
-      - `location-3680`: `33,471,254,239` → `33,497,674,934` (`+26,420,695`, `+0.0789%`, `5.9x` baseline range), driven by the one-time `<WalkPlan>::push_subtree` build (`+31,472,330`), while the per-frame walk dropped from `VisibleWalk::collect_world` `11,882,647` to `GpuModel::collect_world_meshes` `2,279,882` (5.2× fewer instructions on repeat 0).
+      - `location-3680`: `33,471,254,239` → `33,497,674,934` (`+26,420,695`, `+0.0789%`, `5.9x` baseline range), driven by the one-time `<WalkPlan>::push_subtree` build (`+31,472,330`), while over the whole 30-tick run on repeat 0 the walk's own functions fell from 16.6M (`VisibleWalk::collect_world`, `in_frustum`, `is_visible`) to 7.5M (`GpuModel::collect_world_meshes`, `Frustum::classify`) plus `node_visible` (under 1.3M, below the top ten); both sums include model box tests outside the walk.
       - `intro-2500`: `41,819,407,816` → `41,817,396,274` (`-2,011,542`, `-0.0048%`, `0.7x` baseline range — within noise).
       - `intro-1350`: `32,120,151,310` → `32,119,780,907` (`-370,403`, `-0.0012%`, `0.1x` baseline range — within noise).
   - *Modern-look PNGs*: all 3 files matched byte-for-byte (`tick_01300.png` `49afad5ce46e`, `tick_01320.png` `fbad0e768bcc`, `tick_02350.png` `240316642c5a`), including the repeated cached draws of `1300` and `2350`.
 - **Verdict**: adopted.
   Moving-frame walk fell by 80.6–88.9% on the three spans timed (well past the 50% target, so the `LodBranch` sibling-cache contingency was not taken for these spans), unchanged frames skipped 100% of world walks and reduced `prepare` by 95.4–99.4%, and all tested stills and store hashes matched identically.
   `POLICE`, `SZ3` and the web player were not measured here.
+- **Lives in**: [`modern-cpu-frame.md`](../../../research/render-perf/modern-cpu-frame.md).
+
+## 2026-12-28: all of #3739's spans, five rounds, against current `main` (#3746)
+
+- **Question**: what the review found unmeasured: `POLICE` and `SZ3`, five rounds, whether any dense span's walk is not halved (the plan's `LodBranch` contingency), and whether the pages still match on moving spans.
+- **Method**: `e2b1387` against the branch merged with it (`5049d60`'s code) in a 4-vCPU cloud container, community films from the `corpus-community-films` archive.
+  A scratch probe, not committed, added wgpu's noop backend (`STUNT_NOOP=1`), timers round `SceneRenderer::prepare` and each world walk, and `STUNT_HOLD`.
+  Release builds, 1280x960, `--look modern --force-open-models --player builds/patch3/PLAYONE.EXE`, Standard, five interleaved rounds, first frame of each run not counted.
+  Pages: the same two binaries on lavapipe at 640x480, comparing the SHA-256 of each tick's PNG on the seven moving spans.
+- **Result** ([`rounds.csv`](rounds.csv), medians, ms a frame, `main` to branch):
+
+| span | walk | `prepare` |
+|---|--:|--:|
+| `POLICE` 0:500:10 | 3.734 → 0.475 | 8.543 → 5.251 |
+| `LOCATION` 1300:1400:4 | 12.689 → 1.220 | 23.397 → 11.418 |
+| `LOCATION` 2350:2450:4 | 7.065 → 0.912 | 17.569 → 9.753 |
+| `SZ3` 5500:5600:4 | 6.899 → 0.001 | 11.084 → 0.127 |
+| `SZ3` 6180:6280:4 | 0.667 → 0.122 | 2.831 → 2.231 |
+| `SZ3` 400:500:4 | 7.598 → 0.036 | 16.195 → 3.156 |
+| `INTRO` 2500:2530:1 | 0.937 → 0.180 | 5.861 → 5.173 |
+| `POLICE` held at 0 | 7.817 → 0 | 13.376 → 0.085 |
+| `LOCATION` held at 1300 | 11.704 → 0 | 19.044 → 0.868 |
+| `LOCATION` held at 2350 | 7.022 → 0 | 15.055 → 0.083 |
+| `SZ3` held at 5500 | 15.535 → 0 | 24.804 → 0.106 |
+| `SZ3` held at 6180 | 4.584 → 0 | 7.671 → 0.101 |
+| `SZ3` held at 400 | 2.530 → 0 | 5.311 → 0.146 |
+
+  On `SZ3` 5500 and 400 the branch walked once in 24 frames; every tick's page differs from the others and matches `main`'s.
+  Pages matched on all 204 ticks of the seven moving spans.
+- **Verdict**: adopted.
+  No dense span's walk is above half of `main`'s, so the `LodBranch` sibling cache is not taken.
+  The two spans that reused the walk say nothing about the flat walk's own speed there.
 - **Lives in**: [`modern-cpu-frame.md`](../../../research/render-perf/modern-cpu-frame.md).
