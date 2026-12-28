@@ -120,6 +120,16 @@ These figures are of `b7c999b` against the fix with timers, in a cloud container
 
 _Source: [impact dust with indexes](../../work/2026-12/3759_impact-dust-cost/journal.md#2026-12-28-impact-dust-with-an-indexed-ground-cover-and-placement-bounds)._
 
+**Walking the scenery tree and reusing unchanged frames** ([#3746](https://github.com/neilsh/stunt-reel/issues/3746)) replaces the two-pass walk on the static world with a flat forward-DFS pre-order `WalkPlan` (40-byte nodes, no per-node child `Vec` indirection or `GROUND_NODE` string compare, `Always` fast-path, hoisted six-plane `Frustum` with an `Inside` subtree short-circuit guarded by ancestor-box containment) and caches post-stream world slices and walk metadata on `StreamedWorld` across unchanged frames.
+Against `main` at `e2b1387` (five interleaved rounds in a 4-vCPU cloud container, noop backend, 1280x960, open models, Standard), the walk fell from 3.73 to 0.48 ms a frame on `POLICE` 0–499, 12.69 to 1.22 on `LOCATION` 1300–1399, 7.07 to 0.91 on `LOCATION` 2350–2449, 0.67 to 0.12 on `SZ3` 6180–6279 and 0.94 to 0.18 on `INTRO` 2500–2529, and `prepare` fell by 12–51% on them.
+On `SZ3` 5500–5599 and 400–499 the branch walked on 1 of 24 frames and reused the last walk on the rest, so `prepare` fell by 98.9% and 80.5%.
+Holding one tick for 30 frames did no walk after the first frame on the six `POLICE`, `LOCATION` and `SZ3` ticks tried, and `prepare` fell from 5.3–24.8 ms to 0.08–0.87 ms.
+Modern-look pages at 640x480 on lavapipe matched `main`'s on every tick of the seven moving spans.
+In the Mode 13h `icount` spans the four store hashes matched `a9eb5af`'s.
+The web player has not been timed again.
+
+_Source: [all the spans, five rounds](../../work/2026-12/3746_single-scenery-walk/journal.md#2026-12-28-all-of-3739s-spans-five-rounds-against-current-main-3746) and, for the store hashes, [single-pass WalkPlan and unchanged-frame world cache](../../work/2026-12/3746_single-scenery-walk/journal.md#2026-12-27-single-pass-walkplan-and-unchanged-frame-world-cache-3746)._
+
 ## 5. Memory the instanced outlines read
 
 The open-shape world's segment buffer is 40,428,872 bytes.
