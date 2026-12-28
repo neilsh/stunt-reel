@@ -486,6 +486,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_near_plane_matches_the_shaders() {
+        let near = crate::camera::MODERN_NEAR_CLIP;
+        for (file, shader, name) in [
+            (
+                "post.wgsl",
+                include_str!("../shaders/post.wgsl"),
+                "INK_NEAR",
+            ),
+            (
+                "mode13h.wgsl",
+                include_str!("../shaders/mode13h.wgsl"),
+                "NEAR_W",
+            ),
+        ] {
+            let line = format!("const {name}: f32 = {near};");
+            assert!(shader.contains(&line), "{file} lacks `{line}`");
+        }
+    }
+
+    #[test]
     fn lamp_lights_alone_open_the_modern_look_s_chain() {
         let plain = ModernEffects {
             antialias: false,

@@ -3,7 +3,8 @@
 ## Status
 
 accepted 2026-12-25 for [#3519](https://github.com/neilsh/stunt-reel/issues/3519).
-Amends [ADR 0054](0054-depth-is-reversed-and-infinite.md): its `Depth24Plus` now holds for the Mode 13h and diagnostic looks only.
+Amended 2026-12-28 for [#3757](https://github.com/neilsh/stunt-reel/issues/3757): the modern look's near plane (below).
+Amends [ADR 0054](0054-depth-is-reversed-and-infinite.md): its `Depth24Plus` and 0.1 m near plane now hold for the Mode 13h and diagnostic looks only.
 Amends [ADR 0080](0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md): the constant of its pushed-back draw is -32 in the modern look.
 
 ## Context
@@ -62,3 +63,16 @@ Limits:
 The classic and diagnostic looks draw nothing instanced, so no push reaches them.
 The search runs whenever a world is planned in the modern look or for a detail window or web flight, whatever that flight's look: in a cloud container it added roughly 0.1 to 0.3 s to the renderer's open on LOCATION and INTRO (three runs each, noisy), and 0.09 s and 0.27 s to the plans of the two LOCATION detail windows measured (one run each).
 Corrected 2026-12-25 by [#3574](https://github.com/neilsh/stunt-reel/issues/3574) ([PR 3603](https://github.com/neilsh/stunt-reel/pull/3603)): the search now runs for every planned world, and the classic and diagnostic looks draw the winner first within one draw list, so LAND 408 shows the green wall.
+
+## Amendment 2026-12-28: the modern look's near plane is 0.0125 m
+
+The 0.1 m near plane cut open the head of an open-model character close to the camera ([#3757](https://github.com/neilsh/stunt-reel/issues/3757)).
+A perspective view in the modern look now takes `MODERN_NEAR_CLIP`, an eighth of `DEFAULT_NEAR_CLIP`.
+The other two looks' near plane is unchanged: 0.1 m by default, less on a parity frame a close actor lowers.
+This amends [ADR 0054](0054-depth-is-reversed-and-infinite.md)'s 0.1 m for the modern look.
+
+* **A power of two** divides every unclipped vertex's reversed float depth, `near / w`, exactly, so those lose no precision.
+* **Rule:** an absolute depth constant of the modern look, or one that assumes the near distance, scales with the near plane.
+  `INK_NEAR`, the ink's two depth floors, `NEAR_W`, `LAMP_SEEN_FLOOR` and `LIGHT_FLAT_STEPS` are written at this value, and the rank step and rank-sphere floor (ADR 0056) are scaled in the shader (`near_scale`).
+
+A camera inside a mesh still sees its inside.
