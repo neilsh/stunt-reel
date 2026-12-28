@@ -883,8 +883,8 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     let half = 0.5 / camera.line_half_ndc;
     let to_pixels = vec2<f32>(half.x, -half.y);
     let o = centre.xy / centre.w * to_pixels;
-    // `half` is at most (160, 100) up to a 4:3 page, where both limits are the game's 256.
-    if (!ortho && (abs(o.x) >= max(256.0, half.x + 96.0) || abs(o.y) >= max(256.0, half.y + 156.0))) {
+    // `half.x` passes 160 only on a page wider than 4:3; up to there the limit is the game's 256.
+    if (!ortho && (abs(o.x) >= max(256.0, half.x + 96.0) || abs(o.y) >= 256.0)) {
         return out;
     }
     let shadow = model.layer.y != 0u;
