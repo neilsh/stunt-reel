@@ -2,8 +2,8 @@
 //! and far (2 km): a decal over its base polygon, a `ZLINETO` line on a coplanar facet, a tile
 //! lying on the terrain within `GROUND_LIE_TOLERANCE`, an actor crossing a scenery polygon,
 //! a list-ranked shape's later polygon over an earlier, nearer one (ADR 0056), a raised world
-//! prop just below the eye behind a nearer face, and one just above it in front of a farther face
-//! (ADR 0065), and an actor painted in list order in the parity look (ADR 0066).
+//! prop just below the eye behind a nearer face, one just above it in front of a farther face, and
+//! a steep face standing on the ground seen from just above it (ADR 0065), and an actor painted in list order in the parity look (ADR 0066).
 //!
 //! Each case reads the winning palette index at probe pixels well inside its regions, so a
 //! depth-format or bias change that flips a class at range fails here, on lavapipe, before the

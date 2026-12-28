@@ -6,7 +6,7 @@ sidebar_label: "Grazing prop slides"
 
 * **Scope**: why a world prop drawn behind a nearer face shows through it in the Mode 13h look, and the bounds that stop it; the slide itself is [`truncated-vertices.md` § 2](truncated-vertices.md#2-the-slide-plane).
 * **Sources**: cloud lavapipe renders and sweeps at `main` `a9b2311` (§ 1, § 2) and `db9feda` (§ 3), the store's shape plane, `stuntreel sod-trace` and temporary prints of the placed meshes; § 4 is at `main` `8e47cb9`.
-* **Evidence tier**: `[Bounded Observation]` throughout.
+* **Evidence tier**: `[Bounded Observation]` throughout, unless a finding says otherwise.
 
 ## 1. The chevron on LOCATION's mountain
 
@@ -46,6 +46,7 @@ A snapped ray to a wall's foot then grazes the ground, so a move of under a pixe
 `held_prop_slide` therefore also bounds a vertex within 1 m of the ground when its facet is steep (more than about 26 degrees from level); a line or a zero normal counts as flat.
 At tick 12 the point goes, a sliver of about two pixels staying.
 On the seven reference films `bomb` rises by 0.0021, `ctry` and `traintnl` by 0.0002, no film falls, and two frames fall by more than 0.005 (`location` 276 by 0.0140, 298 by 0.0074).
+That misses the heuristic adoption bars: no film rises by 0.002, and the target index gains 0.0051 against a bar of 0.010.
 
 _Source: [steep faces near the ground](../../../work/2026-12/3766_church-roof-tower/journal.md#2026-12-28-steep-faces-near-the-ground-keep-their-own-depth)._
 
@@ -53,8 +54,7 @@ _Source: [steep faces near the ground](../../../work/2026-12/3766_church-roof-to
 
 * **Bounding every world prop's slide toward the eye** (§ 2): at 50%, 70% or 90%; at 90% it removes the chevron but lowers `ctry` by 0.0009, far flat props losing their tie with the ground along the horizon of `ctry` 661 ([journal](../../../work/2026-12/1684_location-mountain-chevron/journal.md#2026-12-03-a-world-props-slide-that-pulls-a-vertex-nearer-is-bounded)).
 * **Bounding only steep facets' vertices** (§ 2): at 90% it lowers `ctry` by 0.0001 and `traintnl` by 0.00005, `location` 276 falling 0.0141, and leaves the chevron's flat middle face ([journal](../../../work/2026-12/1684_location-mountain-chevron/journal.md#2026-12-03-the-bound-narrowed-to-steep-facets-or-to-raised-vertices)).
-
-* **Tightening the nearer bound from 90% to 98%** (§ 4): removes most of the sliver at `bomb` 12 but drops 23 `location` frames by more than 0.005 and the film by 0.0004 ([#3766's plan](https://github.com/neilsh/stunt-reel/issues/3766)).
+* **Tightening the nearer bound from 90% to 98%** (§ 4): removes most of the sliver at `bomb` 12 but drops 23 `location` frames by more than 0.005 and the film by 0.0004 ([journal](../../../work/2026-12/3766_church-roof-tower/journal.md#2026-12-28-the-planners-tighter-near-bound-was-ruled-out)).
 * **The tower's marks as a list-order depth** ([#1692](https://github.com/neilsh/stunt-reel/issues/1692), § 3): 0x295 is not list-ranked, and zeroing every world prop's rank leaves the marks ([journal](../../../work/2026-12/1692_location-tower-marks/journal.md#2026-12-03-the-marks-are-a-bridge-tower-behind-the-mountain-which-the-slide-pushes-back-past-it)).
 * **A push bound at 105% to 150%, or at 100%** (§ 3): 105% clears the marks at 1233 and 1266 but scores 0.0002 under 102% on `land`, 111% leaves a pixel of them and 150% all of them; 100% lowers 24 `location` frames by 0.0050 to 0.0101 ([journal](../../../work/2026-12/1692_location-tower-marks/journal.md#2026-12-03-the-push-bound-tightened-to-100-and-102)).
 

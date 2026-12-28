@@ -700,11 +700,11 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
     return camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
 }
 
-// A raised world prop vertex the slide would pull nearer than this share of its own depth keeps
+// A raised or steep-faced world prop vertex the slide would pull nearer than this share of its own depth keeps
 // its own depth instead (`held_prop_slide`).
 const PROP_SLIDE_PULL_MIN: f32 = 0.9;
 
-// A raised world prop vertex the slide would push farther than this share of its own depth keeps
+// A raised or steep-faced world prop vertex the slide would push farther than this share of its own depth keeps
 // its own depth instead (`held_prop_slide`).
 const PROP_SLIDE_PUSH_MAX: f32 = 1.02;
 
