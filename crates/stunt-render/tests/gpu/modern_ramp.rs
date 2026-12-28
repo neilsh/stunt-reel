@@ -12,6 +12,7 @@ use std::collections::HashMap;
 
 use stunt_core::contracts::{ActorTransform, GouraudPolygon, SodModelIr, VERTEX_FLAG_PRESHADED};
 use stunt_core::scene::FilmScene;
+use stunt_core::sod::ShadeLight;
 use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions, RenderedPage, SunPreset};
 
 const SUN: u16 = 0x2D;
@@ -297,6 +298,60 @@ fn a_triangle_with_an_untagged_corner_keeps_its_baked_colour() {
             page.rgba()[n..n + 4].to_vec()
         };
         assert_eq!(at(&mixed), at(&plain));
+    });
+}
+
+/// At dawn and dusk under cast shadows, a relit polygon darkens by the normal it is lit by, not
+/// its facet.
+#[test]
+fn a_ramp_darkens_at_dusk_about_its_authored_normal() {
+    common::gpu_test(|| {
+        for (normal, face, darkens) in [
+            ([-1.0, 0.0, 0.0], [0.8, 0.0, 0.6], false),
+            ([1.0, 0.0, 0.0], [-0.8, 0.0, 0.6], true),
+        ] {
+            let square = Square {
+                normal: Some(normal),
+                face,
+                ..Square::RED
+            };
+            let Some(open) = shoot_ir(square.ir(), Look::Modern, SunPreset::Dusk, false) else {
+                return;
+            };
+            let cast = shoot_ir(square.ir(), Look::Modern, SunPreset::Dusk, true)
+                .expect("a GPU drew a page");
+            assert_eq!(centre(&open) != centre(&cast), darkens, "{normal:?}");
+        }
+    });
+}
+
+/// `GVPOLY16`'s red ramp `[16, 31]` stops at entry `29` in the modern look so sunlit faces do not
+/// sample the pink entries `30` and `31` (#3742).
+#[test]
+fn the_red_gvpoly16_ramp_stops_before_the_pink_entries() {
+    common::gpu_test(|| {
+        let sun = ShadeLight::world(SUN).sun_direction();
+        let red_16 = Square {
+            ramp: Some([16, 31]),
+            baked: 29,
+            normal: Some(sun),
+            ..Square::RED
+        };
+        let red_29 = Square {
+            ramp: Some([16, 29]),
+            ..red_16
+        };
+        let Some(full) = shoot(&red_16, Look::Modern, SunPreset::Film) else {
+            return;
+        };
+        let capped = shoot(&red_29, Look::Modern, SunPreset::Film).expect("a GPU drew a page");
+        assert_eq!(full.rgba(), capped.rgba());
+        for look in [Look::Mode13h, Look::Diagnostic] {
+            let a = shoot(&red_16, look, SunPreset::Film).expect("a GPU drew a page");
+            let b = shoot(&red_29, look, SunPreset::Film).expect("a GPU drew a page");
+            assert_eq!(a.rgba(), b.rgba());
+            assert_eq!(a.indices(), b.indices());
+        }
     });
 }
 

@@ -3773,8 +3773,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         }
         if (dot(facet, facet) > 0.0) {
             // A pre-shaded fragment (a Gouraud polygon and its outline, a `SHADE*` fill) is
-            // dim enough where turned from the sun, by its light or its baked shade, so under the
-            // film's sun only a cast shadow darkens it further, by the share a lit facet keeps,
+            // dim enough where turned from the sun, by its light or its baked shade, so except at
+            // dawn and dusk only a cast shadow darkens it further, by the share a lit facet keeps,
             // about its facet.
             exploded = facet;
             let lambert = max(dot(facet, modern.sun.xyz), 0.0);
