@@ -19,7 +19,8 @@ pub struct ModernUniform {
     pub sun: [f32; 4],
     /// Fog start and end distance from the eye in metres, then 1 when the atmosphere is
     /// [`Atmosphere::Off`] and 0 when it fades. The fog colour mixes in linearly between the two
-    /// distances; off, neither the fog nor the haze takes a fragment.
+    /// distances, which grow with a high eye (`modern_fog_amount`); off, neither the fog nor the
+    /// haze takes a fragment.
     pub fog: [f32; 4],
     /// The sky fill: [`FILL_UP`](Self::FILL_UP), [`FILL_DOWN`](Self::FILL_DOWN) and
     /// [`FILL_TINT`](Self::FILL_TINT), then the share, `0.0..=1.0`, by which faces in palette
@@ -229,9 +230,9 @@ impl ModernUniform {
     pub const LEVEL_SUN_GAIN: f32 = 0.4;
     /// How far the fill's colour leans from white toward the sky's, `0.0..=1.0`.
     pub const FILL_TINT: f32 = 0.2;
-    /// Where the fog starts, in metres.
+    /// Where the fog starts for an eye near the ground, in metres.
     pub const FOG_START: f32 = 1_000.0;
-    /// Where the fog is the whole colour, in metres.
+    /// Where the fog is the whole colour for an eye near the ground, in metres.
     pub const FOG_END: f32 = 8_000.0; // past `FOG_START`, which the shader divides by
 
     /// The uniform for a film whose variable 13 is `variable_13`: the sun `PLAYONE` lights
@@ -652,8 +653,8 @@ mod tests {
         reason = "both are literal constants, so equal means the same written value"
     )]
     fn scenery_detail_reaches_exactly_to_the_fog_end() {
-        // Past `FOG_END` the cap swaps finer models for stand-ins; a nearer fog end would
-        // show the swap.
+        // Past `FOG_END` the cap swaps finer models for stand-ins, which the fog hides from a
+        // low eye.
         assert_eq!(
             ModernUniform::FOG_END,
             stunt_core::world::MODERN_DETAIL_REACH

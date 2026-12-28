@@ -3,8 +3,8 @@
 use crate::common;
 use crate::draw_order::film_looking_at;
 use crate::modern::{
-    DETAIL, FOG_INDEX, OCEAN, distance, flat_world, green_index, ocean_scene, palette_colour,
-    pixel, shoot_scene, shoot_scene_at,
+    DETAIL, FOG_INDEX, OCEAN, distance, flat_world, green_index, ocean_scene, ocean_scene_from,
+    palette_colour, pixel, shoot_scene, shoot_scene_at,
 };
 use crate::scene_renderer::world_of;
 use std::collections::HashMap;
@@ -81,6 +81,64 @@ fn the_ocean_fades_into_the_fog_toward_the_horizon() {
             (h / 2..3 * h / 4)
                 .map(|y| pixel(&page, x, y))
                 .collect::<Vec<_>>()
+        );
+    });
+}
+
+/// The modern page of the 32 km ocean seen from `eye` toward `target`, and the fog colour.
+fn ocean_from_above(eye: [f32; 3], target: [f32; 3]) -> Option<(RenderedPage, [u8; 3])> {
+    let page = shoot_scene(
+        &ocean_scene_from(32_000.0, eye, target),
+        Look::Modern,
+        ModernEffects::default(),
+    )?;
+    Some((page, palette_colour(FOG_INDEX, 0x002D)?))
+}
+
+#[test]
+fn the_ocean_stays_clear_of_the_fog_from_very_high_up() {
+    common::gpu_test(|| {
+        let Some((page, fog)) = ocean_from_above([0.0, 10_000.0, 0.0], [0.0, 0.0, -1_000.0]) else {
+            return;
+        };
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        let below = pixel(&page, w / 2, h / 2);
+        assert!(
+            distance(below, fog) > 30,
+            "the sea {below:?} from 10 km up is the fog {fog:?}"
+        );
+    });
+}
+
+#[test]
+fn the_sea_s_edge_is_fogged_out_for_an_eye_high_up_and_off_centre() {
+    common::gpu_test(|| {
+        // The centre of the page is the ocean quad's +x edge.
+        let Some((page, _)) = ocean_from_above([10_000.0, 10_000.0, 0.0], [32_000.0, 0.0, 0.0])
+        else {
+            return;
+        };
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        let column: Vec<_> = (h / 4..3 * h / 4).map(|y| pixel(&page, w / 2, y)).collect();
+        let step = column.windows(2).map(|p| distance(p[0], p[1])).max();
+        assert!(
+            step <= Some(6),
+            "a step of {step:?} where the sea ends: {column:?}"
+        );
+    });
+}
+
+#[test]
+fn the_page_is_all_fog_from_far_above_the_fog_s_end() {
+    common::gpu_test(|| {
+        let Some((page, fog)) = ocean_from_above([0.0, 70_000.0, 0.0], [0.0, 0.0, -1_000.0]) else {
+            return;
+        };
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        let below = pixel(&page, w / 2, h / 2);
+        assert!(
+            distance(below, fog) <= 2,
+            "the sea {below:?} from 70 km up is not the fog {fog:?}"
         );
     });
 }
