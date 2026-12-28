@@ -1,4 +1,4 @@
-//! Pipelines for what moves: the parity look's painted actors and the modern look's particles.
+//! Pipelines for what moves: the painted actors and the modern look's particles.
 
 use super::{create_pipeline, fragment_state, primitive_state, vertex_state};
 use crate::renderer::SparkBlend;
@@ -16,6 +16,19 @@ pub(crate) struct ActorPaintPipelines {
     pub(crate) walk: wgpu::RenderPipeline,
     /// Its decal triangles, as [`Self::walk`] with the decal depth state.
     pub(crate) walk_decal: wgpu::RenderPipeline,
+}
+
+/// The modern look's pipelines for actors painted in the game's order
+/// (`docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md`). Both draw through
+/// `vs_modern` with the same discards, so the repaint finds the depth the lay wrote.
+#[derive(Debug)]
+pub(crate) struct ActorOrderPipelines {
+    /// Every painted actor in order, before anything depth-tests against it: depth only,
+    /// compare `Always`, so the last one at a pixel leaves its own depth, over the ground's.
+    pub(crate) lay: wgpu::RenderPipeline,
+    /// Their colour in the same order: `GreaterEqual` and no depth write, so a later one
+    /// covers an earlier one and what stands nearer still hides them.
+    pub(crate) repaint: wgpu::RenderPipeline,
 }
 
 /// The modern look's particle explosions and smoke (`crate::particles`): instanced lit spheres

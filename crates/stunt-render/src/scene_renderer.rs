@@ -29,6 +29,9 @@
 //! depth-tested draws, among the actors in painted order, with no depth test, then the world's props the walk draws after it are drawn again
 //! from their own runs of the world mesh, so they cover it; the world's main draw leaves them
 //! out. The world stays depth-tested throughout (`research/parity/drawing/painter-order.md`).
+//! The modern look lays every painted actor's depth before the depth-tested draws and paints
+//! their colours at the same places as the parity look
+//! (docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md).
 //! The modern look draws each sprite instead as one quad sampling its cel from the scene's
 //! sprite atlas ([`SpriteAtlas`]), laid over what is there with a feathered edge
 //! ([`crate::pipeline::SpritePipelines`]); an unplaced one is then drawn after every other
@@ -960,7 +963,7 @@ pub(crate) struct SceneRenderer {
     /// [`Self::prepared`].
     steps: Vec<WalkStep>,
     /// Whether the last [`Self::prepare`] paints actors in the game's order
-    /// ([`SceneFrame::paint_order`]): the parity look under the film's camera.
+    /// ([`SceneFrame::paint_order`]): the parity and modern looks under the film's camera.
     painting: bool,
     /// The painted actors the walk paints before any placed sprite, in its order.
     painted: Vec<PreparedDraw>,
@@ -1375,15 +1378,17 @@ impl SceneRenderer {
         {
             controller.near_clip = controller.near_clip.min(MODERN_NEAR_CLIP);
         }
-        // The parity look under the film's own camera skips what `PLAYONE`'s cull drops
-        // ([`ActorDraw::culled`]) and paints actors in its order
-        // ([`SceneFrame::paint_order`]); a wider or detached view is not the game's.
-        let game_cull = camera_resources.look() == Look::Mode13h
-            && controller.projection == Projection::Perspective
+        // Under the film's own camera the parity and modern looks paint actors in `PLAYONE`'s
+        // order ([`SceneFrame::paint_order`]), and the parity look skips what its cull drops
+        // ([`ActorDraw::culled`]); a wider or detached view is not the game's.
+        let game_camera = controller.projection == Projection::Perspective
             && controller.mode == CameraMode::Authored
             && controller.authored == frame.view;
+        let game_cull = camera_resources.look() == Look::Mode13h && game_camera;
+        let game_order =
+            game_camera && matches!(camera_resources.look(), Look::Mode13h | Look::Modern);
         // Each actor's place in the order the game paints them, when it paints any.
-        let places = (game_cull && !frame.paint_order.is_empty()).then(|| {
+        let places = (game_order && !frame.paint_order.is_empty()).then(|| {
             let mut places = vec![None; frame.actors.len()];
             for (place, &actor) in (0u32..).zip(&frame.paint_order) {
                 if let Some(slot) = places.get_mut(actor as usize) {
@@ -1782,13 +1787,16 @@ impl SceneRenderer {
                 camera_resources.look() == Look::Modern,
             );
             // The parity look paints an actor's shape in list order under a perspective
-            // camera (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
+            // camera (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md),
+            // the modern look only an actor with a place among the others, whose depth its lay
+            // pass writes (docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md).
             let paint_runs = body
                 .paint
                 .as_ref()
-                .filter(|_| {
-                    camera_resources.look() == Look::Mode13h
-                        && controller.projection == Projection::Perspective
+                .filter(|_| match camera_resources.look() {
+                    Look::Mode13h => controller.projection == Projection::Perspective,
+                    Look::Modern => place_of(slot).is_some(),
+                    Look::Diagnostic => false,
                 })
                 .map(|order| {
                     let visible: Vec<GpuMeshSlice> = base.iter().chain(&decals).copied().collect();
@@ -1847,7 +1855,7 @@ impl SceneRenderer {
             if actor.shadow_only
                 || hidden
                 || (game_cull && actor.culled)
-                || (places.is_some() && place.is_none())
+                || (game_cull && places.is_some() && place.is_none())
             {
                 continue;
             }
@@ -1991,8 +1999,12 @@ impl SceneRenderer {
                 &uniform,
                 (base, decals),
             );
+            // A frame with places gives an actor without one no walk step, so its sprite is
+            // depth-tested.
             match (&sprite.after, actor_depths.get(sprite.actor)) {
-                (Some(after), Some(&depth)) => {
+                (Some(after), Some(&depth))
+                    if places.is_none() || place_of(sprite.actor).is_some() =>
+                {
                     let distance = (Vec3::from_array(sprite.centre) - eye).length();
                     placed.push(PlacedSprite {
                         after: after.as_slice(),
@@ -2775,6 +2787,12 @@ impl SceneRenderer {
         rpass.set_bind_group(1, &palette.bind_group, &[]);
         rpass.set_pipeline(&pipelines.sky_pipeline);
         rpass.draw(0..3, 0..1);
+        // The modern look's painted actors, depth only, before anything tests against them.
+        if pipelines.actor_order.is_some() {
+            for draw in self.painted_draws() {
+                self.encode_painted_lay(rpass, pipelines, draw);
+            }
+        }
         // The modern look draws its unplaced sprites last, blended (`Self::draw_modern_sprites`).
         let modern_sprites = self.atlas.as_ref().zip(pipelines.sprites.as_ref());
         for decal_pass in [false, true] {
@@ -2863,11 +2881,11 @@ impl SceneRenderer {
             }
         }
         // Their depths only now, so none hid a later one.
-        let painted = self.steps.iter().flat_map(|step| &step.painted);
-        for draw in self.painted.iter().chain(painted) {
+        for draw in self.painted_draws() {
             self.encode_painted_depth(rpass, pipelines, draw);
         }
-        if self.painting {
+        // Without the atlas's blended sprites, the unplaced ones the first loop left out.
+        if self.painting && modern_sprites.is_none() {
             for decal_pass in [false, true] {
                 for draw in self.unplaced_sprites() {
                     self.encode(
@@ -2901,6 +2919,13 @@ impl SceneRenderer {
             rpass.set_bind_group(1, &palette.bind_group, &[]);
             particles.draw_sparks(rpass, pipelines);
         }
+    }
+
+    /// The painted actors in the order they are painted: [`Self::painted`], then each step's.
+    fn painted_draws(&self) -> impl Iterator<Item = &PreparedDraw> {
+        self.painted
+            .iter()
+            .chain(self.steps.iter().flat_map(|step| &step.painted))
     }
 
     /// The sprites [`Self::prepared`] holds: those the scenery walk does not place.
@@ -2963,6 +2988,8 @@ impl SceneRenderer {
         rpass.set_pipeline(pipeline);
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
         rpass.set_bind_group(1, &palette.bind_group, &[]);
+        // Painted actors are left out: their lay pass wrote their decals' depth, and a hidden
+        // one's decals must not overwrite it.
         let actors = self.steps.iter().flat_map(|step| &step.actors);
         for draw in self.prepared.iter().chain(actors) {
             if draw.shadow || matches!(draw.target, Target::World { .. } | Target::Image { .. }) {
@@ -2988,7 +3015,7 @@ impl SceneRenderer {
     /// attachment holds the main pass's depth: every ground shadow through `shadows.mask` (what
     /// shows) and `shadows.footprint` (all of it), the pixels of every actor that casts one
     /// through `shadows.body`, then no shadow showing where a walk step's placed sprites, prop
-    /// decals or actors that cast none cover them, and the step's casters through `shadows.body`. The outlines the main pass
+    /// decals or actors that cast none cover them (the painted actors that cast none too), and the step's casters through `shadows.body`. The outlines the main pass
     /// strokes over a shadow are not taken out, so a shadow still darkens them.
     /// With the modern look's textured sprites (`sprites`), a sprite clears the shadow only where
     /// its cel shows, and the unplaced sprites, which write no depth, clear it last; `box_group`
@@ -3011,8 +3038,18 @@ impl SceneRenderer {
                 self.encode_slices(rpass, draw, &draw.decals);
             }
         }
+        rpass.set_pipeline(&shadows.decal_clear);
+        for draw in self.painted.iter().filter(|draw| !draw.body) {
+            self.encode_slices(rpass, draw, &draw.base);
+            self.encode_slices(rpass, draw, &draw.decals);
+        }
         rpass.set_pipeline(&shadows.body);
-        for draw in self.prepared.iter().filter(|draw| draw.body) {
+        for draw in self
+            .prepared
+            .iter()
+            .chain(&self.painted)
+            .filter(|draw| draw.body)
+        {
             self.encode_slices(rpass, draw, &draw.base);
             self.encode_slices(rpass, draw, &draw.decals);
         }
@@ -3034,7 +3071,8 @@ impl SceneRenderer {
                 } else {
                     &shadows.decal_clear
                 });
-                for draw in step.actors.iter().filter(|draw| draw.body == body) {
+                let casters = step.actors.iter().chain(&step.painted);
+                for draw in casters.filter(|draw| draw.body == body) {
                     self.encode_slices(rpass, draw, &draw.base);
                     self.encode_slices(rpass, draw, &draw.decals);
                 }
@@ -3072,13 +3110,14 @@ impl SceneRenderer {
                     .caster_box
                     .is_none_or(|(matrix, bounds)| frustum_keeps(sun_clip * matrix, bounds))
         };
-        for draw in self.prepared.iter().filter(casts) {
+        for draw in self.prepared.iter().chain(&self.painted).filter(casts) {
             self.encode_slices(rpass, draw, &draw.base);
             self.encode_slices(rpass, draw, &draw.decals);
         }
         for step in &self.steps {
             for draw in std::iter::once(&step.props)
                 .chain(&step.actors)
+                .chain(&step.painted)
                 .filter(casts)
             {
                 self.encode_slices(rpass, draw, &draw.base);
@@ -3124,6 +3163,11 @@ impl SceneRenderer {
         for draw in self.prepared.iter().filter(solid) {
             self.encode_ground(rpass, draw);
         }
+        // The painted actors over the ground and each other, as the main pass lays them.
+        for draw in self.painted_draws() {
+            self.draw_painted_whole(rpass, scene, draw);
+        }
+        rpass.set_bind_group(3, &scene.no_gouraud, &[]);
         rpass.set_pipeline(&pipelines.streamed);
         for draw in self.prepared.iter().chain(steps()).filter(solid) {
             self.encode_slices(rpass, draw, &draw.base);
@@ -3169,11 +3213,13 @@ impl SceneRenderer {
                     Target::Image { .. } => false,
                 }
         };
-        let steps = self
-            .steps
-            .iter()
-            .flat_map(|step| std::iter::once(&step.props).chain(&step.actors));
-        for draw in self.prepared.iter().chain(steps).filter(glows) {
+        let steps = self.steps.iter().flat_map(|step| {
+            std::iter::once(&step.props)
+                .chain(&step.actors)
+                .chain(&step.painted)
+        });
+        let draws = self.prepared.iter().chain(&self.painted).chain(steps);
+        for draw in draws.filter(glows) {
             self.encode_ground(rpass, draw);
             for meshes in [&draw.base, &draw.decals] {
                 self.encode_slices(rpass, draw, meshes);
@@ -3288,6 +3334,7 @@ impl SceneRenderer {
     /// Encodes a painted actor's runs in painted order, writing no depth, so each covers
     /// what is drawn before it; `in_walk`, over the ground plane too
     /// (docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md).
+    /// The modern look repaints over the depth its lay wrote, and reads no `in_walk`.
     fn encode_painted_colour(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -3295,6 +3342,11 @@ impl SceneRenderer {
         draw: &PreparedDraw,
         in_walk: bool,
     ) {
+        if let Some(order) = &pipelines.actor_order {
+            rpass.set_pipeline(&order.repaint);
+            self.draw_painted_whole(rpass, pipelines, draw);
+            return;
+        }
         let (Some(paint), Some(runs)) = (pipelines.actor_paint.as_ref(), &draw.paint_runs) else {
             return;
         };
@@ -3325,13 +3377,40 @@ impl SceneRenderer {
             return;
         };
         // Its decals' depth too: a decal whose base is gated off or culled still covers what
-        // lies behind it, as the `traintnl` 1189 houses show (ADR 0066). The runs hold every
-        // visible base and decal triangle, one after another, so one draw writes it all, in an
-        // order the depth test makes irrelevant (#1789).
-        if let (Some(first), Some(last)) = (runs.first(), runs.last())
+        // lies behind it, as the `traintnl` 1189 houses show (ADR 0066). The depth test makes
+        // the order irrelevant (#1789).
+        if !runs.is_empty() {
+            rpass.set_pipeline(&paint.depth);
+            self.draw_painted_whole(rpass, pipelines, draw);
+        }
+    }
+
+    /// Writes a painted actor's depth over whatever is there
+    /// ([`crate::pipeline::ActorOrderPipelines::lay`]).
+    fn encode_painted_lay(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &RenderPipelines,
+        draw: &PreparedDraw,
+    ) {
+        if let Some(order) = &pipelines.actor_order {
+            rpass.set_pipeline(&order.lay);
+            self.draw_painted_whole(rpass, pipelines, draw);
+        }
+    }
+
+    /// Draws a painted actor's runs, which hold every visible base and decal triangle one
+    /// after another, in one draw through the pipeline `rpass` has set; sets its `@group(3)`.
+    fn draw_painted_whole(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &RenderPipelines,
+        draw: &PreparedDraw,
+    ) {
+        if let Some(runs) = &draw.paint_runs
+            && let (Some(first), Some(last)) = (runs.first(), runs.last())
             && self.bind_painted(rpass, pipelines, draw)
         {
-            rpass.set_pipeline(&paint.depth);
             rpass.draw_indexed(first.indices.start..last.indices.end, 0, 0..1);
         }
     }

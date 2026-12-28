@@ -13,7 +13,7 @@ mod post;
 mod shadows;
 mod sprites;
 
-pub(crate) use actors::{ActorPaintPipelines, ParticlePipelines};
+pub(crate) use actors::{ActorOrderPipelines, ActorPaintPipelines, ParticlePipelines};
 pub(crate) use depth::{
     OCCLUSION_DEPTH_FORMAT, OCCLUSION_FORMAT, OCCLUSION_NORMAL_FORMAT, OcclusionPipelines,
     SunDepthPipelines, occlusion_pipelines, sun_depth_pipelines,
@@ -258,6 +258,8 @@ pub(crate) struct RenderPipelines {
     pub(crate) particles: Option<ParticlePipelines>,
     /// The parity look's painted actors (`crate::paint`); `None` in every other look.
     pub(crate) actor_paint: Option<ActorPaintPipelines>,
+    /// The modern look's painted actors; `None` in every other look.
+    pub(crate) actor_order: Option<ActorOrderPipelines>,
     /// Under cel shading, the depth-only pipeline for actors' decals
     /// (`SceneRenderer::encode_ink_depth`): a flat part drawn as a decal otherwise leaves its depth
     /// only behind it, which outlines it in the wrong place.
@@ -531,7 +533,7 @@ impl RenderPipelines {
             (Look::Diagnostic, true) => "fs_diagnostic_terrain_plane",
             (Look::Diagnostic, false) => "fs_diagnostic_terrain",
         };
-        // Painted actors exist in the parity look alone.
+        // The parity look's painted actors alone draw through entry points of their own.
         let painted_fragment = if plane_format.is_some() {
             "fs_painted_plane"
         } else {
@@ -795,6 +797,38 @@ impl RenderPipelines {
                 })
             });
 
+            let actor_order = spawn(scope, || {
+                (look == Look::Modern).then(|| {
+                    let mut masked = targets.clone();
+                    for target in masked.iter_mut().flatten() {
+                        target.write_mask = wgpu::ColorWrites::empty();
+                    }
+                    ActorOrderPipelines {
+                        // The fragment shader only discards, as `scene_fragment` does, so no
+                        // pixel is shaded for nothing.
+                        lay: create_pipeline(
+                            device,
+                            "stunt_actor_order_lay_pipeline",
+                            Some(&pipeline_layout),
+                            vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                            fragment_state(&shader_module, decal_depth_fragment, &masked),
+                            model_primitive,
+                            ground_depth_stencil.clone(),
+                        ),
+                        repaint: scene_pipeline(
+                            "stunt_actor_order_repaint_pipeline",
+                            model_primitive,
+                            depth_stencil(
+                                depth_format,
+                                false,
+                                wgpu::CompareFunction::GreaterEqual,
+                                wgpu::DepthBiasState::default(),
+                            ),
+                        ),
+                    }
+                })
+            });
+
             let ink_depth = spawn(scope, || {
                 cel.then(|| {
                     create_pipeline(
@@ -1022,6 +1056,7 @@ impl RenderPipelines {
                 edge_decal_pipeline: join(edge_decal_pipeline),
                 particles: join(particles),
                 actor_paint: join(actor_paint),
+                actor_order: join(actor_order),
                 ink_depth: join(ink_depth),
                 sky_pipeline: join(sky_pipeline),
                 bar_pipeline: join(bar_pipeline),
