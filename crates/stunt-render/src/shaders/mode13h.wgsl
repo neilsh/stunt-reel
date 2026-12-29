@@ -3754,8 +3754,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // A pre-shaded polygon's ramp supplies one unlit paint. A chosen sun lights it about its
     // authored normal (`gloss`), or its facet turned toward the eye where it has none, its baked
     // shade (`s`) left out. Under the film's own sun it keeps the game's shade: the game lights a
-    // turned actor from another side than the sun's (research/playone-exe/light.md 1.3), and
-    // films are staged on that.
+    // rotated actor by R · L (research/playone-exe/light.md 1.3), which can be another side than
+    // the sun's.
     var facet = in.facet;
     if (dot(facet, in.eye_pos) > 0.0) {
         facet = -facet;
