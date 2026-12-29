@@ -31,7 +31,7 @@ Fire and sparks take the film's brightness and saturation but not its night dark
 Each particle's draws hash its slot, its sprite and its index, so a tick draws the same alone or in a span.
 
 **Solids.**
-No sphere or spark ends inside a solid listed below or under the ground the grid samples:
+No sphere or spark ends inside a solid listed below or under the ground the grid samples, before any sphere moves behind an actor:
 
 - The emitter stands at least 0.08 of the cel's side above the ground plane under the anchor, and from an anchor on that plane every particle launches into the half-space above it.
   From an anchor in the air a launch may also point down: the least share along the normal it can draw drops by the anchor's height over the ground divided by the explosion's reach, at most 1.
@@ -52,8 +52,12 @@ _Source: [The INTRO check](../work/2026-12/1741_modern-particles-production/jour
 
 **Draw order and light.**
 The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a prop, actor or unplaced sprite behind a sphere is hidden and a nearer one draws over it.
+The game paints an actor that comes after the explosion in its walk over the cel ([the actors' paint order](../research/playone-exe/scene-walk-actors.md); [ADR 0085](adr/0085-the-modern-look-paints-actors-in-the-games-order.md)).
+So under the film's own camera, whose paint order this is, each of an explosion's own spheres that would cover such an actor's box moves back behind it along the eye's ray, scaled by as much, so its outline on screen does not change (`behind` in `particles/mod.rs`); its fog and its overlap with other spheres can.
+That takes the actors within one side of the anchor, with no half side of twice the side or more, shadows left out (`front_solids`); a smoke column's spheres, sparks, dust and chunks do not move, so they can still cross the actor, and a prop painted after the explosion is not covered.
+A sphere moved back can end under the ground, or behind a wall, a prop or an actor painted earlier that stands between its old and new places, and is then hidden there.
 The sparks are drawn right after the spheres, depth-tested but writing no depth, so a sprite the scenery walk places covers them wherever it stands, and a nearer prop, actor or unplaced sprite covers them; `--sparks-over-sprites` draws them last instead, so a spark shows over a nearer sprite.
-The fire lights the scene as [#1715's cel light](modern-look.md#lighting-and-fog) does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
+The fire lights the scene, from where it burns before any sphere moves back, as [#1715's cel light](modern-look.md#lighting-and-fog) does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
 The particles cast no sun shadow.
 
 **Spark blend.**
