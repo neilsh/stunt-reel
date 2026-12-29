@@ -1,6 +1,6 @@
 //! Pins the modern look's light on a pre-shaded polygon's palette ramp (#3151, #3805, #3844): a
 //! chosen sun lights its one unlit paint about its authored normal, or its facet, not by its baked
-//! shade; the film's own sun keeps that shade; Mode 13h and Diagnostic pages are unchanged.
+//! shade; the film's own sun lights it by that shade; Mode 13h and Diagnostic pages are unchanged.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -155,10 +155,11 @@ fn a_ramp_ignores_the_baked_shade_under_a_chosen_sun() {
     });
 }
 
-/// Under the film's own sun a ramp shows the game's shade, whichever way its normal points: dark
-/// where the game drew it dark, and black, not brown, at the foot of the black ramp (#3844).
+/// Under the film's own sun a ramp is darker where the game drew it darker, whichever way its
+/// normal points; a grey or sand ramp's dark side stays above its first entry, and the black ramp's
+/// foot is black, not brown (#3844).
 #[test]
-fn a_ramp_keeps_the_games_shade_under_the_films_sun() {
+fn a_ramp_follows_the_games_shade_under_the_films_sun() {
     common::gpu_test(|| {
         let sun = ShadeLight::world(SUN).sun_direction();
         let away = sun.map(|c| -c);
@@ -175,15 +176,7 @@ fn a_ramp_keeps_the_games_shade_under_the_films_sun() {
             let Some(dark) = page([lo, hi], lo, sun) else {
                 return;
             };
-            let foot = page([lo, lo], lo, sun).expect("a GPU drew a page");
             let bright = page([lo, hi], hi, away).expect("a GPU drew a page");
-            // `Square` bakes a fraction of a step past its entry.
-            assert!(
-                centre(&dark).abs_diff(centre(&foot)) < 20,
-                "ramp {lo}..={hi}: dark {}, its foot {}",
-                centre(&dark),
-                centre(&foot)
-            );
             assert!(
                 centre(&bright) > centre(&dark) + 60,
                 "ramp {lo}..={hi}: bright {}, dark {}",
@@ -191,6 +184,24 @@ fn a_ramp_keeps_the_games_shade_under_the_films_sun() {
                 centre(&dark)
             );
         }
+        // The dark side of a ramp that is not black or sky blue stays above its first entry.
+        for [lo, hi] in [[32, 63], [64, 95]] {
+            let dark = page([lo, hi], lo, sun).expect("a GPU drew a page");
+            let foot = page([lo, lo], lo, sun).expect("a GPU drew a page");
+            assert!(
+                centre(&dark) > centre(&foot) + 30,
+                "ramp {lo}..={hi}: dark {}, its foot {}",
+                centre(&dark),
+                centre(&foot)
+            );
+        }
+        // On a ramp that starts at its paint the colour is constant, which leaves the light: the
+        // sun by the game's shade, and the fill by the normal.
+        let up = [0.0, 1.0, 0.0];
+        let [dim, lit, below] = [(29, up), (47, up), (29, up.map(|c: f32| -c))]
+            .map(|(baked, n)| centre(&page([29, 47], baked, n).expect("a GPU drew a page")));
+        assert!(lit > dim + 30, "lit {lit}, dim {dim}");
+        assert!(dim > below + 5, "fill from above {dim}, below {below}");
         // Halfway along lies between, the outline takes the shade too, and a black ramp running
         // on into red stays grey.
         let shades = [64, 80, 95]

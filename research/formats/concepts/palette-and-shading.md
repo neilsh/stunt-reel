@@ -130,7 +130,7 @@ pub struct SodVertex {
 - **Bit 7 (`0x80`) — Pre-shaded:** the vertex's palette index already carries its light, because the decoder coloured it from a `SHADE*` ramp or shaded it per vertex with `GVPOLY`/`GVPOLY16`, or because it belongs to an `OP_ANIMATE` sprite's drawn art (`VERTEX_FLAG_PRESHADED`, [`terrain-shade.md` § 3](../../playone-exe/terrain-shade.md#3-per-vertex-shade-shades-opcode-0x0156)).
   The parity look ignores it and the decoder's weld key leaves it out.
   The viewer-only modern look draws such a vertex unlit, so its light is not applied twice, unless it carries its palette ramp (`SodVertex::ramp`).
-  Under the film's own sun the look then keeps the game's shade, from the ramp's first entry to its paint entry ([#3844](https://github.com/neilsh/stunt-reel/issues/3844)); a chosen sun lights the paint entry instead ([#3151](https://github.com/neilsh/stunt-reel/issues/3151), [#3805](https://github.com/neilsh/stunt-reel/issues/3805)).
+  Under the film's own sun the look then takes the game's shade as how far the face turns to the sun, and starts most ramps' colour halfway to the paint entry ([#3844](https://github.com/neilsh/stunt-reel/issues/3844)); a chosen sun lights the paint entry instead ([#3151](https://github.com/neilsh/stunt-reel/issues/3151), [#3805](https://github.com/neilsh/stunt-reel/issues/3805)).
 
 `decal_tie` is 1 on a filled decal's vertices, and on those of each earlier coplanar polygon it overlaps within their plane, so a world prop's decal keeps its tie on a steep facet ([`truncated-vertices.md` § 3](../../parity/drawing/truncated-vertices.md#3-decal-ties-on-world-props)).
 

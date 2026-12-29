@@ -2556,8 +2556,13 @@ fn cel_lambert(lambert: f32) -> f32 {
 // distinct shades and the sky's tint does not colour the ground. At 0 (dawn and dusk) it is the
 // sun and fill as they stand, the fill tinted only when `tinted`.
 fn modern_sun_fill(n: vec3<f32>, tinted: bool) -> SunFill {
+    return modern_sun_fill_by(n, max(dot(n, modern.sun.xyz), 0.0), tinted);
+}
+
+// [`modern_sun_fill`] with the sun's lambert on the facet, `facing`, given.
+fn modern_sun_fill_by(n: vec3<f32>, facing: f32, tinted: bool) -> SunFill {
     let level = modern.glow.w;
-    let lambert = cel_lambert(max(dot(n, modern.sun.xyz), 0.0));
+    let lambert = cel_lambert(facing);
     var up = 0.5 + 0.5 * n.y;
     if (cel()) {
         up = 0.5 * smoothstep(0.20, 0.25, up) + 0.5 * smoothstep(0.55, 0.60, up);
@@ -2581,7 +2586,12 @@ fn modern_sun_fill(n: vec3<f32>, tinted: bool) -> SunFill {
 // [`modern_light`] with the sky fill scaled for a facet that sees the share `open` of its sky
 // (`modern_openness`); 1 gives `modern_light`'s value.
 fn modern_light_open(n: vec3<f32>, tinted: bool, open: f32) -> vec3<f32> {
-    let light = modern_sun_fill(n, tinted);
+    return modern_light_by(n, max(dot(n, modern.sun.xyz), 0.0), tinted, open);
+}
+
+// [`modern_light_open`] with the sun's lambert on the facet, `facing`, given.
+fn modern_light_by(n: vec3<f32>, facing: f32, tinted: bool, open: f32) -> vec3<f32> {
+    let light = modern_sun_fill_by(n, facing, tinted);
     return min(light.sun + light.fill * mix(1.0 - OCCLUSION_STRENGTH, 1.0, open), vec3<f32>(1.0));
 }
 
@@ -3609,18 +3619,26 @@ fn modern_ramp_paint(c: vec4<f32>) -> vec3<f32> {
 }
 
 // How brightly the game lit a fragment of the palette ramp `c` (`is_ramp`) at the baked shade `s`:
-// 0 at the ramp's first entry, 1 at its last.
+// 0 at the ramp's first entry, 1 at its last and on a ramp of one entry.
 fn modern_ramp_facing(c: vec4<f32>, s: f32) -> f32 {
     let lo = round(c.g * 255.0);
-    return clamp((s - lo) / max(round(c.r * 255.0) - lo, 1.0), 0.0, 1.0);
+    let hi = round(c.r * 255.0);
+    return select(1.0, clamp((s - lo) / max(hi - lo, 1.0), 0.0, 1.0), hi > lo);
 }
 
-// The palette ramp `c` (`is_ramp`) as the game shaded it, smooth: the share `facing` of the way from
-// its first entry to its unlit paint (`modern_ramp_entry`).
+// Where a ramp's colour starts on the way from its first entry to its paint, on a side the game left
+// dark: halfway, so the fill does not leave it too dark (#3844).
+const RAMP_SOFT: f32 = 0.5;
+
+// The colour of the palette ramp `c` (`is_ramp`) before the light, which the game lit by `facing`:
+// between its first entry and its unlit paint (`modern_ramp_entry`), from `RAMP_SOFT` up. The blacks
+// and the sky blues start at the first entry: halfway up, black is brown, and a dusk sky's blue
+// purple.
 fn modern_ramp_shade(c: vec4<f32>, facing: f32) -> vec3<f32> {
     let lo = i32(round(c.g * 255.0));
     let paint = modern_ramp_entry(lo, i32(round(c.r * 255.0)));
-    let at = mix(f32(lo), f32(paint), facing);
+    let soft = select(RAMP_SOFT, 0.0, lo <= 15 || (lo >= 224 && lo <= 238));
+    let at = mix(f32(lo), f32(paint), mix(soft, 1.0, facing));
     let i0 = i32(floor(at));
     return mix(modern_palette(i0), modern_palette(min(i0 + 1, paint)), at - floor(at));
 }
@@ -3718,9 +3736,11 @@ fn bloom_mask(emits: f32) -> f32 {
 // The fill is a hemisphere term, more for a facet facing up than down, tinted by the zenith and
 // horizon sky colours; the cap keeps a facet's sun and fill no brighter than its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
 // disc darkened over its rim band and given its own highlight. A polygon with a paint ramp (`is_ramp`)
-// is shaded as the game shaded it under the film's own sun (`modern_ramp_shade`); under a chosen one
-// it takes its ramp's one unlit paint (`modern_ramp_paint`), and sun and fill about its authored
-// normal or facet. Any other pre-shaded fill, a shadow and a line with neither facet nor ramp (a ZLINETO)
+// takes, under the film's own sun, its ramp's colour (`modern_ramp_shade`) and the sun, both by how
+// brightly the game lit it (`modern_ramp_facing`); under a chosen one it takes its ramp's one unlit
+// paint (`modern_ramp_paint`) and the sun about its authored normal or facet. The fill is about that
+// normal or facet under either. Any other pre-shaded fill, a shadow and a line with neither facet
+// nor ramp (a ZLINETO)
 // have no sun and no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white, unless its material
 // has a sheen, which gives it `modern_sheen`'s reflection and highlight instead. Under
@@ -3751,11 +3771,11 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     if (in.true_colour.a > 0.5) {
         base = film_tone(in.true_colour.rgb);
     }
-    // A pre-shaded polygon's ramp supplies one unlit paint. A chosen sun lights it about its
-    // authored normal (`gloss`), or its facet turned toward the eye where it has none, its baked
-    // shade (`s`) left out. Under the film's own sun it keeps the game's shade: the game lights a
-    // rotated actor by R · L (research/playone-exe/light.md 1.3), which can be another side than
-    // the sun's.
+    // A pre-shaded polygon's ramp supplies one unlit paint, which a chosen sun lights about the
+    // authored normal (`gloss`), or the facet turned toward the eye where it has none, the baked
+    // shade (`s`) left out. Under the film's own sun the baked shade gives both the colour and the
+    // sun on it (`modern_ramp_shade`): the game lights a rotated actor by R · L
+    // (research/playone-exe/light.md 1.3), which can be another side than the sun's.
     var facet = in.facet;
     if (dot(facet, in.eye_pos) > 0.0) {
         facet = -facet;
@@ -3827,9 +3847,9 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     } else {
         if (dot(relit, relit) > 0.0) {
             if (film_sun) {
-                // The ramp carries the shade, so the light is level ground's.
+                // The game's lambert stands in for the normal's on the sun; the fill keeps the normal.
                 base = modern_ramp_shade(in.true_colour, game_facing)
-                    * modern_light_open(vec3<f32>(0.0, 1.0, 0.0), true, open);
+                    * modern_light_by(relit, game_facing, true, open);
             } else {
                 base = base * modern_light_open(relit, true, open);
             }
