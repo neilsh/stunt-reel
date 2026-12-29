@@ -15,7 +15,7 @@ use crate::gouraud::GpuCorner;
 use crate::mesh::{ApexVertex, GpuMeshSlice};
 use crate::world_stream::{WorldSource, WorldStream};
 
-/// The most bytes the cache's buffers hold together unless
+/// The most bytes the cache's vertex, apex, index and outline buffers hold together unless
 /// [`RenderOptions::ground_cache_budget`](crate::RenderOptions::ground_cache_budget) says
 /// otherwise; a planning trial on #3745 put the whole ground of an open-model world at up to
 /// 284 MB.
