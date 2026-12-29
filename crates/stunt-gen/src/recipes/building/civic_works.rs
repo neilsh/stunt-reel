@@ -252,6 +252,7 @@ mod tests {
                         style: None,
                         features: Vec::new(),
                         at: None,
+                        second: None,
                     };
                     let site = Site {
                         size,

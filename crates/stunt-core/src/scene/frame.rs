@@ -2,8 +2,8 @@
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
-    BLAST_REST_METRES, BlastDraw, BlastGround, BlastSite, BlastWords, blast_solids, is_blast,
-    placement_bounds,
+    BLAST_FIRST_AGE, BLAST_REST_METRES, BLAST_SMALL_SHARE, BlastDraw, BlastGround, BlastSite,
+    BlastWords, blast_solids, is_blast, placement_bounds,
 };
 use super::film::FilmScene;
 use super::flown::{
@@ -25,6 +25,7 @@ use crate::contracts::{
     palette::PALETTE_CONTROL_FULL,
 };
 use crate::credits::CreditLines;
+use crate::flm::{SIF_MOVES, SIF_SHADOW};
 use crate::sod::{AngleBank, ROLL_OPERAND, ShadeLight, faces_view};
 use crate::world::{ActorCull, ActorWalk, GroundPlane, ProbeActor, SlotEntry, WalkEntry};
 use std::collections::BTreeMap;
@@ -82,6 +83,9 @@ pub struct ActorDraw {
     /// origin and lifted by the `[I5]` decal displacement. The shadow is the same shape
     /// drawn again through this matrix in palette index 0 (`research/playone-exe/actor-shadow.md`).
     pub shadow_matrix: Option<[f32; 16]>,
+    /// The matrix the parity look draws that shadow through instead, for a slot that does not
+    /// move: level at `y = 0` (`actor-shadow.md` § 3). `None` for a moving or a flown slot.
+    pub still_shadow_matrix: Option<[f32; 16]>,
     /// True for the view slot's draw: PLAYONE draws its shadow but not the actor (image
     /// `0x1E26`), so a renderer draws only [`Self::shadow_matrix`] and no sprite.
     pub shadow_only: bool,
@@ -408,6 +412,13 @@ impl FilmScene {
                         let top = self.shadow_top(shape, before, a.position_meters);
                         self.shadow_matrix(a.position_meters, top, &lifted(own, shape))
                     }),
+                    // A slot that does not move is never probed, so the game's plane stays
+                    // the level one (actor-shadow.md § 3). The viewer flies its slot.
+                    still_shadow_matrix: (a.casts_shadow
+                        && a.state_mask & u16::from(SIF_SHADOW) != 0
+                        && a.state_mask & u16::from(SIF_MOVES) == 0
+                        && flown.is_none_or(|f| f.now.actor_id != a.actor_id))
+                    .then(|| ground_shadow(None, a.position_meters, None, &lifted(own, shape))),
                     shadow_only: a.view,
                     culled: match cull {
                         Some(cull) => {
@@ -472,6 +483,7 @@ impl FilmScene {
                     state_mask: 0,
                     distance: distance(eye, p.position),
                     shadow_matrix: None,
+                    still_shadow_matrix: None,
                     shadow_only: false,
                     culled: false,
                     light: self.relit.light(),
@@ -492,6 +504,7 @@ impl FilmScene {
                 state_mask: 0,
                 distance: distance(eye, [0.0; 3]),
                 shadow_matrix: None,
+                still_shadow_matrix: None,
                 shadow_only: false,
                 culled: false,
                 light: world_light,
@@ -516,7 +529,7 @@ impl FilmScene {
             .as_ref()
             .map_or_default(|w| w.ground_order.ranks(dos_axes(camera.eye)));
         let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks);
-        let smoke = self.smoke(&puffs, &actors, &view_facing, &moving);
+        let smoke = self.smoke(&puffs, &view_facing);
         let mut impacts = self.impact_draws(
             tick,
             &actors,
@@ -722,6 +735,7 @@ impl FilmScene {
                     own: Some(blast.actor),
                     actors: draws,
                     moving,
+                    small_share: BLAST_SMALL_SHARE,
                 };
                 BlastDraw {
                     source: DrawSource::Actor(blast.slot.0),
@@ -733,7 +747,8 @@ impl FilmScene {
                     age: blast
                         .age
                         .or_else(|| cache.words.age(blast.slot, tick))
-                        .unwrap_or(0.0),
+                        .unwrap_or(0.0)
+                        .max(BLAST_FIRST_AGE),
                     image_id: blast.image_id,
                     ground_colour: self.ground_colour(blast.centre, ranks),
                     ground: self.ground_round(blast.centre, blast.size),
@@ -748,17 +763,11 @@ impl FilmScene {
             .collect()
     }
 
-    /// The [`SmokeDraw`]s of the smoke `puffs` found among the frame's actor draws `draws` and
-    /// view-facing props `facing`, one a slot in actor order; `moving` as for [`Self::blasts`].
-    /// A column's solids are an explosion's at its foot, its side the column's
-    /// ([`smoke_column`]).
-    fn smoke(
-        &self,
-        puffs: &[FoundPuff],
-        draws: &[ActorDraw],
-        facing: &[ActorDraw],
-        moving: &[bool],
-    ) -> Vec<SmokeDraw> {
+    /// The [`SmokeDraw`]s of the smoke `puffs` found among the frame's actor draws, one a slot
+    /// in actor order. A column's solids are an explosion's at its foot, its side the column's
+    /// ([`smoke_column`]), among the placements and view-facing props `facing`: no actor stops
+    /// smoke.
+    fn smoke(&self, puffs: &[FoundPuff], facing: &[ActorDraw]) -> Vec<SmokeDraw> {
         if puffs.is_empty() {
             return Vec::new();
         }
@@ -778,9 +787,10 @@ impl FilmScene {
                 let site = BlastSite {
                     centre: foot,
                     size,
-                    own: Some(actor),
-                    actors: draws,
-                    moving,
+                    own: None,
+                    actors: &[],
+                    moving: &[],
+                    small_share: 0.0,
                 };
                 Some(SmokeDraw {
                     source: DrawSource::Actor(id),
@@ -831,6 +841,7 @@ impl FilmScene {
                     own,
                     actors: draws,
                     moving: &moving,
+                    small_share: 0.0,
                 };
                 let [x, y, z] = impact.at;
                 #[expect(clippy::cast_precision_loss, reason = "film ticks are far below 2^24")]
@@ -1126,6 +1137,66 @@ mod tests {
             "on the crossing frame: {crossing}"
         );
         assert!((shadow_y(&scene, 2.0) - lift).abs() < 1e-5, "past the box");
+    }
+
+    /// The `y` of the shadow of an actor in `state_mask` standing over ground 10.6 m up.
+    fn shadow_y_on_a_slope(state_mask: u16, flown: bool) -> (f32, Option<f32>) {
+        let mut scene = code_8_box_scene(&[(0, 60.0)]);
+        let world = scene.world.as_mut().expect("the scene has a world");
+        world.terrain = crate::world::TerrainSurface::sloped();
+        let mut record = scene.timeline.sample(0.0).expect("a keyframe");
+        record.actors[0].state_mask = state_mask;
+        record.actors[0].position_meters = [60.0, 30.0, 20.0];
+        scene.timeline = FilmTimeline::new(
+            vec![crate::flm::SliceKeyframe {
+                record,
+                tick: 0,
+                tick_duration: 1,
+            }],
+            Vec::new(),
+        );
+        let frame = if flown {
+            let now = scene.timeline.sample(0.0).expect("a record").actors[0].clone();
+            let flown = FlownActor {
+                before: now.clone(),
+                now,
+                blast: None,
+            };
+            scene.frame_flown(0.0, &CameraTransform::default(), &flown)
+        } else {
+            scene.frame(0.0)
+        };
+        let actor = &frame.actors[0];
+        let y = |matrix: [f32; 16]| matrix[13];
+        (
+            y(actor.shadow_matrix.expect("a shadow")),
+            actor.still_shadow_matrix.map(y),
+        )
+    }
+
+    /// A slot without `SIF_MOVES` is never probed (`0x240A`), so the parity look's shadow lies
+    /// level at `y = 0`. A moving slot, a mask carrying no `SIF` flags and a slot the viewer
+    /// flies have no such plane, and every slot keeps the ground's for the other looks
+    /// (`research/playone-exe/actor-shadow.md` § 3).
+    #[test]
+    fn a_slot_that_does_not_move_casts_its_shadow_level_at_0() {
+        use crate::flm::{SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_SHADOW};
+        let lift = crate::sod::EPSILON_DISPLACEMENT;
+        let still = u16::from(SIF_EXISTS | SIF_DRAW | SIF_SHADOW);
+        let on_ground = |y: f32| (y - (10.6 + lift)).abs() < 1e-3;
+        let (ground, level) = shadow_y_on_a_slope(still, false);
+        assert!(on_ground(ground), "the other looks: {ground}");
+        assert!((level.expect("a level plane") - lift).abs() < 1e-5);
+        for (mask, flown) in [
+            (still | u16::from(SIF_MOVES), false),
+            (0, false),
+            (1, false),
+            (still, true),
+        ] {
+            let (ground, level) = shadow_y_on_a_slope(mask, flown);
+            assert!(on_ground(ground), "mask {mask}: {ground}");
+            assert_eq!(level, None, "mask {mask}, flown {flown}");
+        }
     }
 
     /// A view-facing actor drops its own rotation for the camera's heading, while its

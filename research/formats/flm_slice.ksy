@@ -109,7 +109,7 @@ types:
       `[FMT-FLM-OPCODES]` kinematic update, `0x40`-`0x7F`. Payload widths come
       from the slot flags bound by the earlier `create` in the same slice:
       `SIF_MOVES` 12 bytes, `SIF_ROTATES` 6 bytes, `SIF_ANIMATES` 2 bytes, in
-      that order. Rotation is streamed `rx, ry, rz`, unlike `create`.
+      that order. Rotation is streamed `rz, rx, ry`, as in `create`.
     seq:
       - id: pos_x
         type: s4
@@ -120,13 +120,13 @@ types:
       - id: pos_z
         type: s4
         if: ((_parent.moves >> (_parent.tag & 63)) & 1) == 1
+      - id: rot_z
+        type: u2
+        if: ((_parent.rotates >> (_parent.tag & 63)) & 1) == 1
       - id: rot_x
         type: u2
         if: ((_parent.rotates >> (_parent.tag & 63)) & 1) == 1
       - id: rot_y
-        type: u2
-        if: ((_parent.rotates >> (_parent.tag & 63)) & 1) == 1
-      - id: rot_z
         type: u2
         if: ((_parent.rotates >> (_parent.tag & 63)) & 1) == 1
       - id: animate

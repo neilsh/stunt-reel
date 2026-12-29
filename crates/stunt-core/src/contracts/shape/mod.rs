@@ -89,7 +89,8 @@ pub const fn is_block_corner(flags: u8) -> bool {
 /// An `OP_ANIMATE` sprite's quads carry it too, being drawn art.
 /// The parity look ignores it.
 /// A renderer that adds its own lighting draws such a vertex unlit, so its light is not applied
-/// twice, or repaints it from [`SodVertex::ramp`] and lights that.
+/// twice, or lights its [`SodVertex::ramp`], by the baked shade under the film's own sun and by its
+/// normal under a chosen one.
 /// The decoder's weld key leaves it out, so it changes no weld.
 pub const VERTEX_FLAG_PRESHADED: u8 = 0x80;
 
@@ -150,7 +151,7 @@ pub struct SodVertex {
     /// The modern look's own paint for the vertex, tagged by alpha, all zero for none. A true
     /// colour, sRGB `[r, g, b, 255]`, is interpolated across the triangle in place of
     /// `palette_index`; only open models set it. A palette ramp, `[hi, lo, 0, 1]`
-    /// ([`Self::ramp`]), is what a filled pre-shaded polygon's paint runs along. Only
+    /// ([`Self::ramp`]), is the ramp a filled pre-shaded polygon's paint is taken from. Only
     /// `Look::Modern` reads either, so a scored look still draws the palette index (`[I3]`).
     pub true_colour: [u8; 4],
     /// The smooth normal the modern look lights a [`Self::true_colour`] vertex by, as signed
@@ -163,7 +164,7 @@ pub struct SodVertex {
 const RAMP_TAG: u8 = 1;
 
 impl SodVertex {
-    /// The palette ramp `[lo, hi]` the vertex's paint runs along, or `None` for none.
+    /// The palette ramp `[lo, hi]` the vertex's paint is taken from, or `None` for none.
     #[must_use]
     pub const fn ramp(&self) -> Option<[u8; 2]> {
         match self.true_colour {
@@ -638,7 +639,8 @@ pub struct GouraudPolygon {
     /// Each corner's normal its shade was lit by, in the model frame and of unit length (zero
     /// where none was written): a decoded shape's `SHADES` normal, a stand-in's smooth body
     /// normal; empty when a decode wrote none.
-    /// Only the modern look reads it, to relight the polygon and for its highlight (`[I3]` exempt).
+    /// Only the modern look reads it: for the polygon's sky fill, for its sun under a chosen sun,
+    /// and for its highlight (`[I3]` exempt).
     pub normals: Vec<[f32; 3]>,
     /// The palette index `PLAYONE` fills the whole polygon with when a corner is clipped
     /// (`research/playone-exe/terrain-shade.md` section 5); `None` for a polygon without the

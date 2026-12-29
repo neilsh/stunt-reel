@@ -1,0 +1,695 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "Actor": {
+      "additionalProperties": false,
+      "description": "An actor: one of `at`, `path`, `on` or `follow` places it.",
+      "properties": {
+        "ahead": {
+          "description": "Offset in metres, for `on` and `follow`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "at": {
+          "default": null,
+          "description": "`[east, north, up]`, standing still.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "bank": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Degrees, right wing down positive."
+        },
+        "enter": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When it appears; the scene's start when absent."
+        },
+        "follow": {
+          "description": "Fixed to this actor and turned by its heading.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "heading": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Heading"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Degrees, or the direction of travel."
+        },
+        "leave": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When it is gone; the scene's end when absent."
+        },
+        "on": {
+          "description": "Fixed to this actor and turned by all its angles.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origin": {
+          "description": "The place `at` or `path` is measured from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "Timed positions.",
+          "items": {
+            "$ref": "#/definitions/PathRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "pitch": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Degrees, nose up positive."
+        },
+        "right": {
+          "description": "Offset in metres, for `on` and `follow`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "up": {
+          "description": "Offset in metres, for `on` and `follow`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Camera": {
+      "additionalProperties": false,
+      "description": "A camera: one of `at`, `path`, `on` or `follow` places it.",
+      "properties": {
+        "ahead": {
+          "description": "Offset in metres, for `on` and `follow`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "at": {
+          "default": null,
+          "description": "`[east, north, up]`, standing still.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "bank": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Degrees, right wing down positive."
+        },
+        "follow": {
+          "description": "Fixed to this actor and turned by its heading.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "heading": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Heading"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Degrees, or the direction of travel."
+        },
+        "inside": {
+          "description": "Looks out of the actor named by `on`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "on": {
+          "description": "Fixed to this actor and turned by all its angles.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origin": {
+          "description": "The place `at` or `path` is measured from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "Timed positions.",
+          "items": {
+            "$ref": "#/definitions/PathRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "pitch": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Degrees, nose up positive."
+        },
+        "right": {
+          "description": "Offset in metres, for `on` and `follow`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "up": {
+          "description": "Offset in metres, for `on` and `follow`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "watch": {
+          "description": "The actor the camera aims at.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zoom": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "1 is the normal lens."
+        }
+      },
+      "type": "object"
+    },
+    "Caption": {
+      "additionalItems": {
+        "type": "string"
+      },
+      "description": "A `[t]`, `[t, line]` or `[t, line, line]` caption row; `[t]` clears.",
+      "items": [
+        {
+          "$ref": "#/definitions/Time"
+        }
+      ],
+      "maxItems": 3,
+      "minItems": 1,
+      "type": "array"
+    },
+    "Explosion": {
+      "additionalProperties": false,
+      "description": "An explosion at a point or where an actor is.",
+      "properties": {
+        "at": {
+          "default": null,
+          "description": "`[east, north, up]`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "on": {
+          "description": "The actor whose position it takes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origin": {
+          "description": "The place `at` is measured from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "1 to 8, the game's eight explosions.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "t": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Time"
+            }
+          ],
+          "description": "When it starts."
+        }
+      },
+      "required": [
+        "t",
+        "size"
+      ],
+      "type": "object"
+    },
+    "Gun": {
+      "additionalProperties": false,
+      "description": "Bullets from an actor's nose.",
+      "properties": {
+        "from": {
+          "description": "The actor that fires.",
+          "type": "string"
+        },
+        "per_second": {
+          "description": "Bullets a second.",
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Time"
+            }
+          ],
+          "description": "The first bullet's time."
+        },
+        "stop": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Time"
+            }
+          ],
+          "description": "No bullet leaves after this."
+        }
+      },
+      "required": [
+        "from",
+        "start",
+        "stop",
+        "per_second"
+      ],
+      "type": "object"
+    },
+    "Heading": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Value"
+        },
+        {
+          "const": "path"
+        }
+      ],
+      "description": "Degrees, rows of [time, degrees] or \"path\"."
+    },
+    "PathRow": {
+      "description": "A `[t, east, north, up]` row of a path.",
+      "items": [
+        {
+          "$ref": "#/definitions/Time"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+    },
+    "Scene": {
+      "additionalProperties": false,
+      "description": "One scene, with its own clock, cameras and actors.",
+      "properties": {
+        "actors": {
+          "additionalProperties": {
+            "$ref": "#/definitions/Actor"
+          },
+          "description": "Actors, named as in the cast.",
+          "type": "object"
+        },
+        "brightness": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "0 to 1."
+        },
+        "cameras": {
+          "additionalProperties": {
+            "$ref": "#/definitions/Camera"
+          },
+          "description": "Named cameras.",
+          "type": "object"
+        },
+        "captions": {
+          "description": "Caption rows.",
+          "items": {
+            "$ref": "#/definitions/Caption"
+          },
+          "type": "array"
+        },
+        "colour": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "0 to 1."
+        },
+        "cuts": {
+          "description": "`[t, camera]` rows.",
+          "items": {
+            "items": [
+              {
+                "$ref": "#/definitions/Time"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "explosions": {
+          "description": "Explosions.",
+          "items": {
+            "$ref": "#/definitions/Explosion"
+          },
+          "type": "array"
+        },
+        "gear": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Landing-gear angle in degrees."
+        },
+        "guns": {
+          "description": "Bursts of bullets.",
+          "items": {
+            "$ref": "#/definitions/Gun"
+          },
+          "type": "array"
+        },
+        "length": {
+          "description": "Seconds.",
+          "format": "double",
+          "type": "number"
+        },
+        "marks": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "default": {},
+          "description": "Named moments, in seconds.",
+          "type": "object"
+        },
+        "origin": {
+          "description": "The place positions are measured from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sounds": {
+          "description": "`[t, sound]` rows.",
+          "items": {
+            "items": [
+              {
+                "$ref": "#/definitions/Time"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "spin": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Propeller angle in degrees."
+        },
+        "sun": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The sun's angle from straight up, in degrees."
+        }
+      },
+      "required": [
+        "length",
+        "cuts"
+      ],
+      "type": "object"
+    },
+    "Sound": {
+      "additionalProperties": false,
+      "description": "A named sample and how it plays.",
+      "properties": {
+        "channel": {
+          "description": "0 or 1.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "gain": {
+          "description": "0.22, 0.36, 0.6 or 1.0.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "loop": {
+          "description": "Whether it loops.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "sample": {
+          "description": "Text ending in the sample's id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sample"
+      ],
+      "type": "object"
+    },
+    "Time": {
+      "description": "Seconds from the start of the scene, or a mark's name.",
+      "type": [
+        "number",
+        "string"
+      ]
+    },
+    "Value": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "items": {
+            "items": [
+              {
+                "$ref": "#/definitions/Time"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              }
+            ],
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        }
+      ],
+      "description": "A number, or rows of [time, value]."
+    }
+  },
+  "description": "A whole film script.",
+  "properties": {
+    "cast": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "description": "Actor name to model text, ending in the model's id.",
+      "type": "object"
+    },
+    "format_version": {
+      "const": 1,
+      "description": "The version of the script format: 1.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "order": {
+      "description": "Scene names, as they play.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "places": {
+      "additionalProperties": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "default": {},
+      "description": "`[east, north]` in metres from the middle of the island.",
+      "type": "object"
+    },
+    "scenes": {
+      "additionalProperties": {
+        "$ref": "#/definitions/Scene"
+      },
+      "description": "Named scenes.",
+      "type": "object"
+    },
+    "sounds": {
+      "additionalProperties": {
+        "$ref": "#/definitions/Sound"
+      },
+      "description": "Named sounds.",
+      "type": "object"
+    },
+    "title": {
+      "description": "For people: a film has no title field.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format_version",
+    "title",
+    "order"
+  ],
+  "title": "Script",
+  "type": "object"
+}

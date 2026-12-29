@@ -98,7 +98,7 @@ fn the_age_is_the_word_while_it_rises() {
 }
 
 #[test]
-fn the_age_rises_on_after_the_word_falls_and_ends_by_the_last_tick() {
+fn the_age_rises_on_after_the_word_falls_and_ends_a_tick_after_the_last() {
     let at = |offset: i32| blast_age(|k| ctry(offset.checked_add(k)?));
     let mut previous = at(874 - 868);
     for tick in 875..=884 {
@@ -109,7 +109,9 @@ fn the_age_rises_on_after_the_word_falls_and_ends_by_the_last_tick() {
         );
         previous = age;
     }
-    assert!(previous >= 1.0 - 1e-6, "{previous}");
+    // 47104 at the peak, ten of the eleven ticks to 1.
+    let last = (47104.0 + (65536.0 - 47104.0) * 10.0 / 11.0) / 65536.0;
+    assert!((previous - last).abs() < 1e-6, "{previous}");
 }
 
 #[test]
@@ -137,7 +139,7 @@ fn the_cached_age_never_falls_between_whole_ticks() {
         assert!(age >= previous, "{tick}: {age} after {previous}");
         previous = age;
     }
-    assert!(previous > 0.99, "{previous}");
+    assert!(previous > 0.97, "{previous}");
 }
 
 #[test]
@@ -183,6 +185,7 @@ fn draw(source: u32, shape_id: u16, position: [f32; 3]) -> ActorDraw {
         state_mask: 0,
         distance: 0.0,
         shadow_matrix: None,
+        still_shadow_matrix: None,
         shadow_only: false,
         culled: false,
         light: ShadeLight::default(),
@@ -203,6 +206,17 @@ fn extents(id: u16) -> Option<ShapeExtent> {
             max: [2.0, 2.0, 1.0],
             radius: 3.0,
         }),
+        // A 512 m flat ground tile, and a 4 m panel 2 cm thick.
+        3 => Some(ShapeExtent {
+            min: [-256.0, 0.0, -256.0],
+            max: [256.0, 0.0, 256.0],
+            radius: 362.0,
+        }),
+        4 => Some(ShapeExtent {
+            min: [-2.0, 0.0, -2.0],
+            max: [2.0, 0.02, 2.0],
+            radius: 3.0,
+        }),
         _ => None,
     }
 }
@@ -214,6 +228,7 @@ fn solids_of(actors: &[ActorDraw], moving: &[bool]) -> Vec<BlastSolid> {
         own: Some(0),
         actors,
         moving,
+        small_share: 0.0,
     };
     blast_solids(&site, extents, None, &[])
 }
@@ -239,6 +254,98 @@ fn what_blows_up_is_left_out_and_what_drives_past_is_kept() {
     // The same vehicle at rest holds the anchor in its grown box, so it is left out.
     let solids = solids_of(&actors, &[false; 5]);
     assert_eq!(solids.len(), 1);
+}
+
+/// The centres of the solids an 8 m blast at `centre` meets among view-facing props `facing`
+/// and the actors `actors`, all moving.
+fn met(
+    centre: [f32; 3],
+    small_share: f32,
+    facing: &[ActorDraw],
+    actors: &[ActorDraw],
+) -> Vec<[f32; 3]> {
+    let moving = vec![true; actors.len()];
+    let site = BlastSite {
+        centre,
+        size: 8.0,
+        own: None,
+        actors,
+        moving: &moving,
+        small_share,
+    };
+    blast_solids(&site, extents, None, facing)
+        .iter()
+        .map(|s| s.centre)
+        .collect()
+}
+
+#[test]
+fn a_flat_box_no_higher_than_a_quarter_side_over_the_anchor_is_ground() {
+    // A 512 m tile at the anchor's foot and a panel a metre over it, within the 2 m.
+    let ground = [draw(1, 3, [0.0, -0.5, 0.0]), draw(2, 4, [0.0, 1.0, 0.0])];
+    assert!(met([0.0; 3], 0.0, &ground, &[]).is_empty());
+}
+
+#[test]
+fn a_thin_flat_panel_well_above_the_anchor_stays() {
+    let awning = [draw(1, 4, [0.0, 3.0, 0.0])];
+    assert_eq!(met([0.0; 3], 0.0, &awning, &[]).len(), 1);
+}
+
+#[test]
+fn a_box_that_holds_the_anchor_is_left_out_even_when_moving() {
+    // A vehicle flying through the anchor, its slot 1.2 m off.
+    let actors = [draw(5, 2, [1.2, -1.0, 0.0])];
+    assert!(met([0.0; 3], 0.0, &[], &actors).is_empty());
+}
+
+#[test]
+fn a_listed_collision_box_that_holds_the_anchor_is_left_out() {
+    let collision = ShapeCollision {
+        lists: vec![CollisionList {
+            offset: 0,
+            records: vec![CollisionRecord::Cube(CollisionCube {
+                centre: [0, 0, 0],
+                half_size: 2,
+                nested: None,
+            })],
+        }],
+        stop: None,
+    };
+    let records = placements(collision, &[(1, [0.0; 3], true)]);
+    let site = BlastSite {
+        centre: [0.0; 3],
+        size: 8.0,
+        own: None,
+        actors: &[],
+        moving: &[],
+        small_share: 0.0,
+    };
+    let bounds = placement_bounds(&records, extents);
+    assert!(blast_solids(&site, extents, Some((&records, &bounds)), &[]).is_empty());
+}
+
+#[test]
+fn a_solid_under_the_small_share_of_the_side_stops_smoke_but_no_explosion() {
+    // A 2 m cube beside a 16 m cel.
+    let prop = [draw(1, 1, [3.0, 0.0, 0.0])];
+    let site = |small_share| BlastSite {
+        centre: [0.0; 3],
+        size: 16.0,
+        own: None,
+        actors: &[],
+        moving: &[],
+        small_share,
+    };
+    assert!(blast_solids(&site(BLAST_SMALL_SHARE), extents, None, &prop).is_empty());
+    assert_eq!(blast_solids(&site(0.0), extents, None, &prop).len(), 1);
+}
+
+#[test]
+fn a_wall_a_metre_off_and_a_truck_driving_past_stay() {
+    let wall = [draw(1, 1, [2.0, 0.0, 0.0])];
+    let truck = [draw(2, 2, [0.0, 0.0, 3.0])];
+    assert_eq!(met([0.0; 3], BLAST_SMALL_SHARE, &wall, &truck).len(), 2);
 }
 
 #[test]
@@ -347,6 +454,7 @@ fn a_placement_without_collision_lists_stands_as_its_extent_unless_it_holds_the_
         own: Some(0),
         actors: &[],
         moving: &[],
+        small_share: 0.0,
     };
     let bounds = placement_bounds(&records, extents);
     let solids = blast_solids(&site, extents, Some((&records, &bounds)), &[]);
@@ -359,7 +467,6 @@ fn a_placement_without_collision_lists_stands_as_its_extent_unless_it_holds_the_
 /// The placements' part of [`blast_solids`] as it was before the bounds: every record read.
 fn every_record_solids(site: &BlastSite<'_>, records: &PlacementRecords) -> Vec<BlastSolid> {
     let reach = BLAST_SOLID_REACH * site.size;
-    let near = |solid: &BlastSolid| solid.distance(site.centre) <= reach;
     let mut solids = Vec::new();
     for record in records.records.iter().filter(|r| !r.stand_in) {
         let at = record.position;
@@ -379,7 +486,7 @@ fn every_record_solids(site: &BlastSite<'_>, records: &PlacementRecords) -> Vec<
             solids.extend(
                 (listed.into_iter())
                     .map(|(min, max)| BlastSolid::aligned(add(min, at), add(max, at)))
-                    .filter(near),
+                    .filter(|solid| site.stops(solid)),
             );
             continue;
         }
@@ -388,7 +495,7 @@ fn every_record_solids(site: &BlastSite<'_>, records: &PlacementRecords) -> Vec<
         else {
             continue;
         };
-        if near(&box_) && !box_.holds(site.centre) {
+        if site.stops(&box_) {
             solids.push(box_);
         }
     }
@@ -430,6 +537,7 @@ fn the_bounds_leave_out_no_placement_that_gives_a_solid() {
                 own: None,
                 actors: &[],
                 moving: &[],
+                small_share: 0.0,
             };
             // By their text, so that a solid at a position that is not a number equals itself.
             assert_eq!(
@@ -502,6 +610,12 @@ fn a_scene_finds_its_explosions_only_when_asked() {
     assert_eq!(blast.age, blast_age(ctry));
     assert_eq!(blast.image_id, None);
     assert!(scene.frame(845.0).blasts.is_empty());
+    // At 851 the word is 0: the explosion still starts, as its first cel does.
+    let first = scene.frame(851.0);
+    let [blast] = first.blasts.as_slice() else {
+        panic!("one explosion: {:?}", first.blasts);
+    };
+    assert!((blast.age - BLAST_FIRST_AGE).abs() < 1e-6, "{}", blast.age);
 }
 
 #[test]

@@ -110,8 +110,8 @@ pub(super) fn walls(
                         .is_some_and(vertical)));
         if length < FOLD_LEAST || flush_plain {
             let out = [next_low[2] - low[2], 0.0, low[0] - next_low[0]];
-            rock([low, next_low, next_high], out, 0.0, rng, model);
-            rock([low, next_high, high], out, 0.0, rng, model);
+            rock([low, next_low, next_high], out, 0.0, &WALL, rng, model);
+            rock([low, next_high, high], out, 0.0, &WALL, rng, model);
             continue;
         }
         // The rock lies to the right going clockwise, so a fold moves that way.

@@ -1,0 +1,7 @@
+ctry: frames, layers, palettes and shapes identical to main at f9eea69
+intro: frames, layers, palettes and shapes identical to main at f9eea69
+land: frames, layers, palettes and shapes identical to main at f9eea69
+balloon: frames, layers, palettes and shapes identical to main at f9eea69
+traintnl: frames, layers, palettes and shapes identical to main at f9eea69
+bomb: frames, layers, palettes and shapes identical to main at f9eea69
+location: frames, layers, palettes and shapes identical to main at f9eea69

@@ -79,3 +79,12 @@ A slice that alone passes the limit is not drawn, and the run says so once.
   Each group holds its outlined copies first, and the outline draw stops after them; the instance layout and the shader are unchanged.
 
 This replaces the rejection of "Instanced draws per shape" under Considered Options for the modern look only.
+
+## Amendment 2026-12-28: the modern look keeps the ground it has drawn
+
+Ground was 80–99% of the bytes the modern look staged a frame on the spans [#3739](https://github.com/neilsh/stunt-reel/issues/3739) measured ([the measurement](../../research/render-perf/modern-cpu-frame.md#2-native-ms-a-frame-share)).
+The modern look clips no ground, so a ground slice's staged vertices are the same on every frame, and its indices differ only by where the slice lands.
+It now copies a slice to the device the first time a frame draws it and draws it from there afterwards (`ground_cache.rs`), within a budget of 64 MiB, split between vertices, indices and outline indices in the whole ground's ratio; a full cache is emptied and starts again with the frame at hand, and a frame whose ground passes any of those shares by itself streams it.
+The whole ground is still not uploaded: the [planning trial](https://github.com/neilsh/stunt-reel/issues/3745#issuecomment-8138191268) put it at up to 284 MB on the open models.
+So "One write a frame into one growable buffer" now holds for the stream alone, and the amendment above streams every slice but instanced props and this ground.
+Mode 13h, the diagnostic look and a frame cut at the eye stream the ground as before.

@@ -1,0 +1,24 @@
+[package]
+name = "stunt-script"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Takes text and returns a film; reads no file, environment or clock (ADR 0084).
+[dependencies]
+glam.workspace = true
+schemars = "1.2"
+serde.workspace = true
+stunt-core = { path = "../stunt-core" }
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+proptest = { version = "1.12", default-features = false, features = ["std"] }

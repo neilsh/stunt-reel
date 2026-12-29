@@ -10,7 +10,8 @@ use super::projection::mat4_mul;
 /// PLAYONE solves one ground plane at the actor's x and z (`0x19FC`) and flattens the
 /// whole object onto it (`0x1C0D`), so every vertex lands on that plane, not on the
 /// terrain under its own x and z. The plane here is the terrain triangle under the
-/// origin; with no world it is `y = 0`, as for PLAYONE's null plane (`0x1A12`).
+/// origin; with no world it is `y = 0`, as for PLAYONE's null plane (`0x1A12`), which a
+/// slot that does not move keeps (`actor-shadow.md` § 3).
 ///
 /// With `top`, the height a code-8 collision box gave the slot (`0x19FC` reads it from slot
 /// `+0x20/+0x22`), the plane keeps its tilt but passes through `(x, top, z)`.

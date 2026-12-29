@@ -46,6 +46,7 @@ mod palette_nearest;
 mod parity;
 mod playback;
 mod scene;
+mod script;
 mod set_cmd;
 mod shape_boxes;
 mod shape_catalog;
@@ -109,6 +110,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("film-shapes") => report(film_shapes::run(args)),
         Some("film-slots") => report(film_slots::run(args)),
         Some("set") => report(set_cmd::run(args)),
+        Some("script") => script::run(args),
         Some("sod-trace") => report(sod_trace::run(args)),
         Some("link") => report_link(link::run(args)),
         Some("shape-views") => report(shape_views::run(args)),

@@ -415,8 +415,8 @@ pub(crate) struct CliConfig {
     pub packs: Option<stunt_scene::PackOrder>,
     /// Whether `--clear-index` named `clear_index`.
     pub clear_index_named: bool,
-    /// Whether actor shapes are painted in display-list order: the parity look only
-    /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+    /// Whether actor shapes are decoded with their display-list order: the parity and modern
+    /// looks (`docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md`).
     pub paint_actors: bool,
     /// Whether `--look diagnostic` labels each object; off for any other look (`--no-labels`).
     pub labels: bool,
@@ -463,6 +463,7 @@ impl CliConfig {
             effects: self.effects,
             labels: self.labels,
             stream_buffer_cap: None,
+            ground_cache_budget: None,
         }
     }
 
@@ -807,7 +808,7 @@ impl CliConfig {
             force_open_models,
             packs,
             clear_index_named,
-            paint_actors: look == LookArg::Mode13h,
+            paint_actors: matches!(look, LookArg::Mode13h | LookArg::Modern),
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,
             report_memory,
@@ -978,7 +979,7 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
          M       Sound on / off (off at start)\n  \
@@ -1005,6 +1006,7 @@ fn after_help() -> String {
         indent(&crate::music_wav::usage()),
         indent(&film_shapes::usage()),
         indent(&set_cmd::usage()),
+        indent(&crate::script::usage()),
         indent(&link::usage()),
     )
 }

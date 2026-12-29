@@ -5,8 +5,9 @@
 //! and rewrites each slice in place to address the stream. An un-baked prop's slice is staged
 //! from its shared mesh, placed as the bake would have placed it. Each streamed vertex's apex
 //! is a 24 B [`ApexVertex`], its prop shape word included, so the stream needs no runs table.
-//! The scene renderer draws the world from the stream ([`crate::stream_buffers`]): no buffer
-//! holds the whole world.
+//! The scene renderer draws the world from the stream ([`crate::stream_buffers`]), save the
+//! ground the modern look keeps on the device (`crate::ground_cache`, which stages it here
+//! too): no buffer holds the whole world.
 
 use std::collections::HashMap;
 
@@ -157,6 +158,21 @@ impl WorldSource<'_> {
             .ok()?;
         let &(planned, node) = slices.get(at)?;
         (planned == slice).then_some(node as usize)
+    }
+
+    /// The vertices, indices and outline indices [`WorldStream::restage`] stages for `slice`;
+    /// `None` when it is not the source's.
+    pub(crate) fn extent(&self, slice: GpuMeshSlice) -> Option<(u32, u32, u32)> {
+        let vertices = if let Some(node) = self.unbaked_node(slice) {
+            arena_index(self.unbaked.meshes.get(node.mesh as usize)?.vertices.len())
+        } else {
+            let indices = window(self.indices, slice.index_offset, slice.index_count).ok()?;
+            match (indices.iter().min(), indices.iter().max()) {
+                (Some(&first), Some(&last)) => last.saturating_sub(first).saturating_add(1),
+                _ => 0,
+            }
+        };
+        Some((vertices, slice.index_count, slice.edge_count))
     }
 
     /// The part `start..end` of `whole`'s index run, with its share of `whole`'s outline;
@@ -507,24 +523,17 @@ impl WorldStream {
         // Moving a window by `landed - first` takes each of its vertex numbers to where the
         // vertex landed; no number is below `first`, and every outline number is in the window.
         let landed = arena_index(self.vertices.len());
-        let rebase = |at: u32| {
-            let at = at.checked_sub(first)?;
-            at.checked_add(landed)
-        };
         if edges.iter().any(|&at| !(first..end).contains(&at)) {
             return Err(SliceOutsideSource);
         }
-        // Rebase into temporaries first, so an overflow leaves the stream unchanged.
-        let rebased_indices = indices
-            .iter()
-            .map(|&at| rebase(at).ok_or(SliceOutsideSource))
-            .collect::<Result<Vec<_>, _>>()?;
-        let rebased_edges = edges
-            .iter()
-            .map(|&at| rebase(at).ok_or(SliceOutsideSource))
-            .collect::<Result<Vec<_>, _>>()?;
-        self.indices.extend(rebased_indices);
-        self.edges.extend(rebased_edges);
+        // Every index lies in `first..end`, so one check of the window's end before any write
+        // leaves an overflow's stream unchanged.
+        if landed.checked_add(end.saturating_sub(first)).is_none() {
+            return Err(SliceOutsideSource);
+        }
+        let rebase = |&at: &u32| at.saturating_sub(first).saturating_add(landed);
+        self.indices.extend(indices.iter().map(rebase));
+        self.edges.extend(edges.iter().map(rebase));
         self.vertices.extend_from_slice(vertices);
         let streamed_apex = self.apex.len();
         match source.apex {

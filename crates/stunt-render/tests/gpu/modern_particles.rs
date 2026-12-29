@@ -2,7 +2,7 @@
 //! `mode13h.wgsl`): a nearer wall hides the fire, a wall beside it keeps it on the far side, no
 //! particle sinks under the ground, the fire lights a wall with no cel drawn, a nearer sprite
 //! draws over it, `Explosions::Cels` and Mode 13h are untouched, a tick draws the same twice, a
-//! film's fades darken the fire and soot in the island's palette, the spark blends stand out over
+//! film's fades reach the fire in the island's palette, the spark blends stand out over
 //! bright ground, and sparks under sprites are covered by one.
 //!
 //! Each scene has one explosion: an actor whose shape draws a selector-`0x16` sprite of two
@@ -403,21 +403,76 @@ fn mean_level(pixels: &[[u8; 3]]) -> f64 {
     f64::from(sum) / (3 * pixels.len()) as f64
 }
 
+/// An animate word before any smoke is born: an age of 0.1875, the sparks still flying.
+const BURNING: u16 = 0x3000;
+
 #[test]
-fn a_night_fade_darkens_the_fire_in_the_island_palette() {
+fn a_night_fade_alone_leaves_the_fire_as_by_day() {
     common::gpu_test(|| {
-        let Some(day) = island_fire(PaletteControls::default(), HALF) else {
+        let Some(day) = island_fire(PaletteControls::default(), BURNING) else {
             return;
         };
-        // Full night at half brightness: the scene entries at an eighth of their day levels.
         let night = PaletteControls {
             sky: 0x6000,
+            ..PaletteControls::default()
+        };
+        let night = island_fire(night, BURNING).unwrap();
+        let (day, night) = (mean_level(&day), mean_level(&night));
+        assert!((night - day).abs() < day / 20.0, "night {night}, day {day}");
+    });
+}
+
+#[test]
+fn a_half_bright_film_halves_the_fire() {
+    common::gpu_test(|| {
+        let Some(day) = island_fire(PaletteControls::default(), BURNING) else {
+            return;
+        };
+        let half = PaletteControls {
             brightness: 0x4000,
             ..PaletteControls::default()
         };
-        let night = island_fire(night, HALF).unwrap();
-        let (day, night) = (mean_level(&day), mean_level(&night));
-        assert!(night < day / 3.0, "night {night}, day {day}");
+        let half = island_fire(half, BURNING).unwrap();
+        let (day, half) = (mean_level(&day), mean_level(&half));
+        assert!(
+            (half - day / 2.0).abs() < day / 10.0,
+            "half {half}, day {day}"
+        );
+    });
+}
+
+#[test]
+fn a_film_with_no_saturation_gives_grey_fire_sparks_and_light() {
+    common::gpu_test(|| {
+        let grey = PaletteControls {
+            saturation: 0,
+            ..PaletteControls::default()
+        };
+        let wall = (WALL, facet(6.0, FACET_INDEX, UNSHADED), [-6.0, 0.0, -4.0]);
+        let scene = scene_in(
+            grey,
+            [0.0, 2.0, 30.0],
+            [0.0; 3],
+            Some(([0.0; 3], SPARKING)),
+            vec![wall],
+            HashMap::new(),
+        );
+        for blend in [SparkBlend::Hot, SparkBlend::Added, SparkBlend::Over] {
+            let sparks = Sparks {
+                blend,
+                ..Sparks::DEFAULT
+            };
+            let Some(page) = shoot_sparks(&scene, sparks) else {
+                return;
+            };
+            let spread = (0..HEIGHT as usize)
+                .flat_map(|y| (0..WIDTH as usize).map(move |x| (x, y)))
+                .map(|(x, y)| pixel(&page, x, y))
+                .map(|c| c.iter().max().unwrap() - c.iter().min().unwrap())
+                .max()
+                .unwrap();
+            assert!(spread <= 1, "{blend:?}: channels {spread} apart");
+        }
     });
 }
 

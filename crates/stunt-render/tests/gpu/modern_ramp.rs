@@ -1,6 +1,6 @@
-//! Pins the modern look's relight of a pre-shaded polygon's palette ramp (#3151): it is painted
-//! by the frame's sun about its authored normal, or its facet, not by its baked shade; Mode 13h
-//! and Diagnostic pages are unchanged.
+//! Pins the modern look's light on a pre-shaded polygon's palette ramp (#3151, #3805, #3844): a
+//! chosen sun lights its one unlit paint about its authored normal, or its facet, not by its baked
+//! shade; the film's own sun lights it by that shade; Mode 13h and Diagnostic pages are unchanged.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -74,6 +74,11 @@ impl Square {
 /// `square` drawn as an actor seen from 10 m on `+z` in `look` under `sun`, or `None` without a
 /// GPU adapter.
 fn shoot(square: &Square, look: Look, sun: SunPreset) -> Option<RenderedPage> {
+    shoot_ir(square.ir(), look, sun, false)
+}
+
+/// [`shoot`] for a shape, with the sun's cast shadows when `sun_shadows`.
+fn shoot_ir(ir: SodModelIr, look: Look, sun: SunPreset, sun_shadows: bool) -> Option<RenderedPage> {
     let actor = ActorTransform {
         actor_id: 0,
         model_name: "RAMP".to_string(),
@@ -86,7 +91,7 @@ fn shoot(square: &Square, look: Look, sun: SunPreset) -> Option<RenderedPage> {
         joint_angles_bam: Vec::new(),
     };
     let film = film_looking_at([0.0, 0.0, 10.0], [0.0; 3], vec![actor], SUN);
-    let scene = FilmScene::new(film, HashMap::from([(1, square.ir())]), None);
+    let scene = FilmScene::new(film, HashMap::from([(1, ir)]), None);
     let mut test = common::gpu_or_skip_offscreen(
         &scene,
         Offscreen::new(320, 200),
@@ -94,6 +99,7 @@ fn shoot(square: &Square, look: Look, sun: SunPreset) -> Option<RenderedPage> {
             look,
             effects: ModernEffects {
                 sun,
+                sun_shadows,
                 ..ModernEffects::default()
             },
             ..RenderOptions::default()
@@ -109,7 +115,7 @@ fn centre(page: &RenderedPage) -> u32 {
 }
 
 #[test]
-fn a_ramp_is_lit_from_the_frames_sun() {
+fn a_ramp_is_lit_from_a_chosen_sun() {
     common::gpu_test(|| {
         let toward = |normal| Square {
             normal: Some(normal),
@@ -126,29 +132,184 @@ fn a_ramp_is_lit_from_the_frames_sun() {
     });
 }
 
-/// The baked shade, a fraction past the ramp's end included, shows nowhere, outlines included,
-/// and a corner facing the sun takes the ramp's last colour and none past it.
+/// Under a chosen sun the baked shade shows nowhere, outlines included.
 #[test]
-fn a_ramp_ignores_the_baked_shade_and_stops_at_its_end() {
+fn a_ramp_ignores_the_baked_shade_under_a_chosen_sun() {
     common::gpu_test(|| {
-        let sun = ShadeLight::world(SUN).sun_direction();
-        let lit = Square {
-            normal: Some(sun),
-            ..Square::RED
+        let page = |baked| {
+            let square = Square {
+                baked,
+                ..Square::RED
+            };
+            shoot_ir(
+                common::as_decoded(square.ir()),
+                Look::Modern,
+                SunPreset::Dusk,
+                false,
+            )
         };
-        let Some(ramp) = shoot(&lit, Look::Modern, SunPreset::Film) else {
+        let Some(low) = page(LO) else {
             return;
         };
-        for other in [
-            Square { baked: LO, ..lit },
-            Square { baked: HI, ..lit },
-            Square {
-                ramp: Some([HI, HI]),
-                ..lit
-            },
+        assert!(low.rgba() == page(HI).expect("a GPU drew a page").rgba());
+    });
+}
+
+/// Under the film's own sun a ramp is darker where the game drew it darker, whichever way its
+/// normal points; a grey or sand ramp's dark side stays above its first entry, and the black ramp's
+/// foot is black, not brown (#3844).
+#[test]
+fn a_ramp_follows_the_games_shade_under_the_films_sun() {
+    common::gpu_test(|| {
+        let sun = ShadeLight::world(SUN).sun_direction();
+        let away = sun.map(|c| -c);
+        let page = |ramp, baked, normal| {
+            let square = Square {
+                ramp: Some(ramp),
+                baked,
+                normal: Some(normal),
+                ..Square::RED
+            };
+            shoot(&square, Look::Modern, SunPreset::Film)
+        };
+        for [lo, hi] in [[32, 63], [0, 15], [64, 95], [224, 239]] {
+            let Some(dark) = page([lo, hi], lo, sun) else {
+                return;
+            };
+            let bright = page([lo, hi], hi, away).expect("a GPU drew a page");
+            assert!(
+                centre(&bright) > centre(&dark) + 60,
+                "ramp {lo}..={hi}: bright {}, dark {}",
+                centre(&bright),
+                centre(&dark)
+            );
+        }
+        // The dark side of a ramp that is not black or sky blue stays above its first entry.
+        for [lo, hi] in [[32, 63], [64, 95]] {
+            let dark = page([lo, hi], lo, sun).expect("a GPU drew a page");
+            let foot = page([lo, lo], lo, sun).expect("a GPU drew a page");
+            assert!(
+                centre(&dark) > centre(&foot) + 30,
+                "ramp {lo}..={hi}: dark {}, its foot {}",
+                centre(&dark),
+                centre(&foot)
+            );
+        }
+        // On a ramp that starts at its paint the colour is constant, which leaves the light: the
+        // sun by the game's shade, and the fill by the normal.
+        let up = [0.0, 1.0, 0.0];
+        let [dim, lit, below] = [(29, up), (47, up), (29, up.map(|c: f32| -c))]
+            .map(|(baked, n)| centre(&page([29, 47], baked, n).expect("a GPU drew a page")));
+        assert!(lit > dim + 30, "lit {lit}, dim {dim}");
+        assert!(dim > below + 5, "fill from above {dim}, below {below}");
+        // Halfway along lies between, the outline takes the shade too, and a black ramp running
+        // on into red stays grey.
+        let shades = [64, 80, 95]
+            .map(|baked| centre(&page([64, 95], baked, sun).expect("a GPU drew a page")));
+        assert!(shades.is_sorted_by(|a, b| a + 30 < *b), "{shades:?}");
+        let outlined = [64, 95].map(|baked| {
+            let square = Square {
+                ramp: Some([64, 95]),
+                baked,
+                ..Square::RED
+            };
+            let ir = common::as_decoded(square.ir());
+            let page = shoot_ir(ir, Look::Modern, SunPreset::Film, false);
+            let page = page.expect("a GPU drew a page");
+            page.rgba().iter().map(|&c| u64::from(c)).sum::<u64>()
+        });
+        assert!(outlined[0] < outlined[1], "{outlined:?}");
+        let grey = page([0, 31], 20, sun).expect("a GPU drew a page");
+        let at = (grey.height() / 2 * grey.width() + grey.width() / 2) as usize * 4;
+        let [r, _, b] = [0, 1, 2].map(|c| grey.rgba()[at + c]);
+        assert!(r < b.saturating_add(40), "red {r}, blue {b}");
+        let black = page([0, 15], 0, sun).expect("a GPU drew a page");
+        assert!(centre(&black) < 30, "{}", centre(&black));
+    });
+}
+
+/// A ramp running past its colour's shades, into pink, the sun's yellow or the next colour, draws
+/// as one ending at its colour's paint.
+#[test]
+fn a_ramp_keeps_to_its_own_colour() {
+    common::gpu_test(|| {
+        // Baked at its last entry, so the film's own sun shows its paint too.
+        let page = |[lo, hi]: [u8; 2], sun| {
+            let square = Square {
+                ramp: Some([lo, hi]),
+                baked: hi,
+                ..Square::RED
+            };
+            shoot(&square, Look::Modern, sun)
+        };
+        for ([lo, hi], paint) in [
+            ([0, 15], 12),
+            ([7, 22], 12),
+            ([13, 28], 13),
+            ([16, 31], 29),
+            ([32, 47], 47),
+            ([35, 66], 63),
+            ([99, 130], 127),
+            ([139, 154], 143),
+            ([144, 159], 151),
+            ([161, 176], 167),
+            ([224, 239], 234),
+            ([240, 255], 255),
         ] {
-            let page = shoot(&other, Look::Modern, SunPreset::Film).expect("a GPU drew a page");
-            assert_eq!(page.rgba(), ramp.rgba());
+            for sun in [SunPreset::Film, SunPreset::Dusk] {
+                let Some(past) = page([lo, hi], sun) else {
+                    return;
+                };
+                let own = page([paint, paint], sun).expect("a GPU drew a page");
+                assert!(past.rgba() == own.rgba(), "{sun:?}, {lo}..={hi}, {paint}");
+            }
+        }
+    });
+}
+
+/// Under a chosen sun a ramp takes the light a plain polygon in its paint takes, once, cast-shadow
+/// maps on or off.
+#[test]
+fn a_ramp_is_lit_as_a_plain_polygon_in_its_paint() {
+    common::gpu_test(|| {
+        for face in [
+            [0.0, 0.0, 1.0],
+            [-0.8, 0.0, 0.6],
+            [0.8, 0.0, 0.6],
+            [0.0, 0.8, 0.6],
+        ] {
+            let ramp = Square {
+                ramp: Some([64, 95]),
+                baked: 70,
+                face,
+                ..Square::RED
+            };
+            let mut plain = Square {
+                ramp: None,
+                baked: 95,
+                ..ramp
+            }
+            .ir();
+            for v in &mut plain.vertices {
+                v.flags = 0;
+            }
+            for (sun, shadows) in [
+                (SunPreset::Afternoon, false),
+                (SunPreset::Afternoon, true),
+                (SunPreset::Dusk, false),
+                (SunPreset::Dusk, true),
+            ] {
+                let Some(a) = shoot_ir(ramp.ir(), Look::Modern, sun, shadows) else {
+                    return;
+                };
+                let b =
+                    shoot_ir(plain.clone(), Look::Modern, sun, shadows).expect("a GPU drew a page");
+                assert_eq!(
+                    centre(&a),
+                    centre(&b),
+                    "{sun:?}, shadows {shadows}, {face:?}"
+                );
+            }
         }
     });
 }
@@ -215,6 +376,60 @@ fn a_triangle_with_an_untagged_corner_keeps_its_baked_colour() {
             page.rgba()[n..n + 4].to_vec()
         };
         assert_eq!(at(&mixed), at(&plain));
+    });
+}
+
+/// At dawn and dusk under cast shadows, a relit polygon darkens by the normal it is lit by, not
+/// its facet.
+#[test]
+fn a_ramp_darkens_at_dusk_about_its_authored_normal() {
+    common::gpu_test(|| {
+        for (normal, face, darkens) in [
+            ([-1.0, 0.0, 0.0], [0.8, 0.0, 0.6], false),
+            ([1.0, 0.0, 0.0], [-0.8, 0.0, 0.6], true),
+        ] {
+            let square = Square {
+                normal: Some(normal),
+                face,
+                ..Square::RED
+            };
+            let Some(open) = shoot_ir(square.ir(), Look::Modern, SunPreset::Dusk, false) else {
+                return;
+            };
+            let cast = shoot_ir(square.ir(), Look::Modern, SunPreset::Dusk, true)
+                .expect("a GPU drew a page");
+            assert_eq!(centre(&open) != centre(&cast), darkens, "{normal:?}");
+        }
+    });
+}
+
+/// `GVPOLY16`'s red ramp `[16, 31]` stops at entry `29` in the modern look so sunlit faces do not
+/// sample the pink entries `30` and `31` (#3742).
+#[test]
+fn the_red_gvpoly16_ramp_stops_before_the_pink_entries() {
+    common::gpu_test(|| {
+        let sun = ShadeLight::world(SUN).sun_direction();
+        let red_16 = Square {
+            ramp: Some([16, 31]),
+            baked: 29,
+            normal: Some(sun),
+            ..Square::RED
+        };
+        let red_29 = Square {
+            ramp: Some([16, 29]),
+            ..red_16
+        };
+        let Some(full) = shoot(&red_16, Look::Modern, SunPreset::Afternoon) else {
+            return;
+        };
+        let capped = shoot(&red_29, Look::Modern, SunPreset::Afternoon).expect("a GPU drew a page");
+        assert_eq!(full.rgba(), capped.rgba());
+        for look in [Look::Mode13h, Look::Diagnostic] {
+            let a = shoot(&red_16, look, SunPreset::Film).expect("a GPU drew a page");
+            let b = shoot(&red_29, look, SunPreset::Film).expect("a GPU drew a page");
+            assert_eq!(a.rgba(), b.rgba());
+            assert_eq!(a.indices(), b.indices());
+        }
     });
 }
 

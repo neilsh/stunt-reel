@@ -9,7 +9,8 @@
 //! round-trips the target exactly. With `post.flags.x` set it runs FXAA, written from Timothy
 //! Lottes' FXAA 3.11 "quality" algorithm (NVIDIA, 2011) at preset 12 and its published defaults:
 //! a local-contrast early exit, the edge's direction, a search for the edge's ends, and a
-//! sub-pixel blend. Luma is Rec. 709 over the stored, display-ready colour, the gamma-space luma
+//! sub-pixel blend. On a view under `SMALL_PAGE_ROWS` it leaves one-pixel marks and the pixels
+//! across an edge from them as they are. Luma is Rec. 709 over the stored, display-ready colour, the gamma-space luma
 //! FXAA expects (on a window's sRGB-only fallback surface the loads decode to linear values, so
 //! luma and the blend run in linear space there). The page's alpha is 1, the scene's being the bloom
 //! mask. With `post.vignette.w` set
@@ -48,9 +49,9 @@ const INK_OPACITY: f32 = 0.3;
 // The page height each side of a line is one pixel wide at; a taller page draws it wider in
 // proportion.
 const INK_ROWS: f32 = 400.0;
-// The near clip in metres (`DEFAULT_NEAR_CLIP`), and the distances the ink fades out between, so a
+// The near clip in metres (`MODERN_NEAR_CLIP`), and the distances the ink fades out between, so a
 // far town does not turn black.
-const INK_NEAR: f32 = 0.1;
+const INK_NEAR: f32 = 0.0125;
 const INK_FADE = vec2<f32>(350.0, 1600.0);
 // The depth's second difference, as a share of the depth, at which a line starts and is solid:
 // positive on the far side of a silhouette; negative, and inked fainter, on its near side and on a
@@ -83,12 +84,12 @@ fn ink_at(texel: vec2<i32>) -> f32 {
         let a = depth_at(texel + axes[i]);
         let b = depth_at(texel - axes[i]);
         nearest = max(nearest, max(a, b));
-        let bend = (a + b - 2.0 * d) / max(max(a, b), max(d, 1e-7));
+        let bend = (a + b - 2.0 * d) / max(max(a, b), max(d, 1.25e-8));
         let silhouette = smoothstep(INK_SILHOUETTE.x, INK_SILHOUETTE.y, bend);
         let crease = INK_CREASE_STRENGTH * smoothstep(INK_CREASE.x, INK_CREASE.y, -bend);
         edge = max(edge, max(silhouette, crease));
     }
-    let distance = INK_NEAR / max(nearest, 1e-9);
+    let distance = INK_NEAR / max(nearest, 1.25e-10);
     return edge * (1.0 - smoothstep(INK_FADE.x, INK_FADE.y, distance));
 }
 
@@ -96,6 +97,9 @@ fn ink_at(texel: vec2<i32>) -> f32 {
 const EDGE_THRESHOLD: f32 = 0.166;
 const EDGE_THRESHOLD_MIN: f32 = 0.0833;
 const SUBPIX: f32 = 0.75;
+// The view height below which one-pixel marks are kept: three page pixels a row of PLAYONE's 185-row
+// view, a little under three where the view fills the page.
+const SMALL_PAGE_ROWS: f32 = 555.0;
 // The end-of-edge search's first step in pixels (P0); `fxaa` holds the rest (P1 to P4).
 const SEARCH_FIRST: f32 = 1.0;
 
@@ -267,6 +271,14 @@ fn fxaa(pos_m: vec2<f32>, texel: vec2<i32>, rgb_m: vec3<f32>) -> vec3<f32> {
         return rgb_m;
     }
 
+    // On a small page a one-pixel line or dot is the film's own mark, which a blend would fade away: leave it, and the pixels beside it, alone.
+    let small = post.view.w < SMALL_PAGE_ROWS;
+    let above = max(luma_m - max(luma_n, luma_s), luma_m - max(luma_e, luma_w));
+    let below = max(min(luma_n, luma_s) - luma_m, min(luma_e, luma_w) - luma_m);
+    if (small && max(above, below) >= max(EDGE_THRESHOLD_MIN, range_max * EDGE_THRESHOLD)) {
+        return rgb_m;
+    }
+
     let luma_nw = luma_at(texel, vec2<i32>(-1, -1));
     let luma_ne = luma_at(texel, vec2<i32>(1, -1));
     let luma_sw = luma_at(texel, vec2<i32>(-1, 1));
@@ -307,6 +319,15 @@ fn fxaa(pos_m: vec2<f32>, texel: vec2<i32>, rgb_m: vec3<f32>) -> vec3<f32> {
     if (pair_n) {
         length_sign = -1.0;
     }
+    // Nor blend a pixel beside such a mark, which would leave dots along it.
+    let across = select(vec2<i32>(i32(length_sign), 0), vec2<i32>(0, i32(length_sign)), horz_span);
+    let luma_mark = select(luma_s, luma_n, pair_n);
+    let luma_far = luma_at(texel, 2 * across);
+    let stands = max(luma_mark - max(luma_m, luma_far), min(luma_m, luma_far) - luma_mark);
+    if (small && stands >= max(EDGE_THRESHOLD_MIN, range_max * EDGE_THRESHOLD)) {
+        return rgb_m;
+    }
+
     var luma_nn = luma_s + luma_m;
     if (pair_n) {
         luma_nn = luma_n + luma_m;

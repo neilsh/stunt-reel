@@ -23,6 +23,7 @@ pub mod glb_import;
 pub mod handoff;
 pub mod island_features;
 mod mem;
+pub mod model_names;
 pub mod open_model_cels;
 pub mod packs;
 pub mod prop_assets;

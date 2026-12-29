@@ -182,6 +182,7 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
                 style: None,
                 features: Vec::new(),
                 at: None,
+                second: None,
             };
             let site = Site {
                 size: [12.0, 7.0, 9.0],

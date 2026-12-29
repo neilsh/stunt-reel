@@ -16,7 +16,7 @@ use std::ops::Range;
 use crate::eye_clip::EyeClip;
 use crate::gouraud::GpuCorner;
 use crate::outline::{Apex, Outlined, own_apexes};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec3, Vec4};
 use stunt_core::contracts::{
     CameraTransform, NodeId, SCENERY_PROP, SodModelIr, SodVertex, VERTEX_FLAG_DISC,
     VERTEX_FLAG_SPHERE, VisibilityCondition, arena_index,
@@ -263,35 +263,78 @@ fn model_bounds(roots: &[NodeId], bounds: &[Option<NodeBounds>]) -> Option<NodeB
 /// within rounding of a plane can fall either way; such a box covers no more than a
 /// sub-pixel sliver of the view.
 pub(crate) fn frustum_keeps(view_proj: Mat4, bounds: NodeBounds) -> bool {
-    let [x, y, z, w] = [
-        view_proj.row(0),
-        view_proj.row(1),
-        view_proj.row(2),
-        view_proj.row(3),
-    ];
-    let planes = [w + x, w - x, w + y, w - y, z, w - z];
-    planes.into_iter().all(|plane| {
-        // The corner farthest along the plane's inward normal: when even it is outside, the
-        // whole box is.
-        let corner = Vec3::new(
-            if plane.x >= 0.0 {
-                bounds.max.x
+    Frustum::from_view_proj(view_proj).classify(bounds) != FrustumHit::Outside
+}
+
+/// Result of testing an axis-aligned box against a [`Frustum`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FrustumHit {
+    /// Wholly outside at least one clip plane (or touching NaN).
+    Outside,
+    /// Not wholly outside any plane, and straddling at least one.
+    Intersecting,
+    /// Wholly inside all six clip planes (so every bounded descendant is too).
+    Inside,
+}
+
+/// Six clip planes extracted once per frame from a view-projection matrix.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Frustum {
+    planes: [Vec4; 6],
+}
+
+impl Frustum {
+    /// Extracts the reversed-depth `[0, w]` clip planes matching [`frustum_keeps`].
+    pub(crate) fn from_view_proj(view_proj: Mat4) -> Self {
+        let [x, y, z, w] = [
+            view_proj.row(0),
+            view_proj.row(1),
+            view_proj.row(2),
+            view_proj.row(3),
+        ];
+        Self {
+            planes: [w + x, w - x, w + y, w - y, z, w - z],
+        }
+    }
+
+    /// Classifies `bounds` against the six planes using the exact corner test of [`frustum_keeps`].
+    pub(crate) fn classify(&self, bounds: NodeBounds) -> FrustumHit {
+        let mut inside = true;
+        for plane in self.planes {
+            let (px, nx) = if plane.x >= 0.0 {
+                (bounds.max.x, bounds.min.x)
             } else {
-                bounds.min.x
-            },
-            if plane.y >= 0.0 {
-                bounds.max.y
+                (bounds.min.x, bounds.max.x)
+            };
+            let (py, ny) = if plane.y >= 0.0 {
+                (bounds.max.y, bounds.min.y)
             } else {
-                bounds.min.y
-            },
-            if plane.z >= 0.0 {
-                bounds.max.z
+                (bounds.min.y, bounds.max.y)
+            };
+            let (pz, nz) = if plane.z >= 0.0 {
+                (bounds.max.z, bounds.min.z)
             } else {
-                bounds.min.z
-            },
-        );
-        plane.truncate().dot(corner) + plane.w >= 0.0
-    })
+                (bounds.min.z, bounds.max.z)
+            };
+            let normal = plane.truncate();
+            // Treat NaN as outside to match `frustum_keeps`.
+            let p_dist = normal.dot(Vec3::new(px, py, pz)) + plane.w;
+            if p_dist.is_nan() || p_dist < 0.0 {
+                return FrustumHit::Outside;
+            }
+            if inside {
+                let n_dist = normal.dot(Vec3::new(nx, ny, nz)) + plane.w;
+                if n_dist.is_nan() || n_dist < 0.0 {
+                    inside = false;
+                }
+            }
+        }
+        if inside {
+            FrustumHit::Inside
+        } else {
+            FrustumHit::Intersecting
+        }
+    }
 }
 
 /// Whether the vertex shader may move a disc rim vertex of a model or node that holds `discs`
@@ -310,8 +353,8 @@ fn squeezes_discs(discs: bool, disc_depth_scale: f32) -> bool {
 }
 
 /// Polygonal geometry slice of a model's index buffer, whose indices address its whole vertex
-/// buffer, or of the world stream's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// buffer, of the world stream's, or of the ground cache's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub(crate) struct GpuMeshSlice {
     /// First index of the slice within the consolidated index buffer.
     pub(crate) index_offset: u32,
@@ -393,7 +436,7 @@ impl UnbakedSlices {
 #[derive(Debug)]
 pub(crate) struct GpuModel {
     /// The model's buffers; `None` for the world, which is planned ([`Self::plan_outlined`])
-    /// and drawn from the world stream and the instanced props' arena.
+    /// and drawn from the world stream, the ground cache and the instanced props' arena.
     pub(crate) buffers: Option<GpuBuffers>,
     /// Total vertex count of the source model.
     pub(crate) vertex_count: u32,
@@ -426,6 +469,8 @@ pub(crate) struct GpuModel {
     ///
     /// [`ModelUniform::unplaced`]: crate::pipeline::ModelUniform::unplaced
     pub(crate) authored: bool,
+    /// Flat pre-order walk plan for the static world; `None` for actors and shapes.
+    pub(crate) walk_plan: Option<WalkPlan>,
 }
 
 /// A shape's Gouraud corner buffer ([`crate::gouraud::GpuCorner`]) and its bind group.
@@ -572,6 +617,7 @@ impl GpuModel {
                 min: Vec3::from_array(min),
                 max: Vec3::from_array(max),
             }),
+            walk_plan: None,
         };
         (model, edges, unbaked_slices)
     }
@@ -592,11 +638,13 @@ impl GpuModel {
         outlined: fn(&SodVertex) -> bool,
         ours: Option<OurProps<'_>>,
     ) -> (Self, Vec<u32>, UnbakedSlices) {
-        Self::plan(ir, Some(outlined), ours, unbaked)
+        let (mut model, edges, unbaked_slices) = Self::plan(ir, Some(outlined), ours, unbaked);
+        model.walk_plan = Some(WalkPlan::build(&model.nodes, &model.root_nodes));
+        (model, edges, unbaked_slices)
     }
 
-    /// The bytes of the nodes held, their names and child lists included; the device buffers
-    /// are not counted.
+    /// The bytes of the nodes held, their names, child lists and walk plan included; the device
+    /// buffers are not counted.
     pub(crate) fn node_bytes(&self) -> usize {
         self.nodes
             .iter()
@@ -605,6 +653,7 @@ impl GpuModel {
                 size_of_val(&*self.nodes).saturating_add(size_of_val(&*self.root_nodes)),
                 usize::saturating_add,
             )
+            .saturating_add(self.walk_plan.as_ref().map_or(0, WalkPlan::bytes))
     }
 
     /// Whether the model's box, taken through `matrix` to `clip`'s coordinates, reaches behind
@@ -795,6 +844,9 @@ impl GpuModel {
         disc_depth_scale: f32,
         modern: bool,
     ) -> WorldSlices {
+        if let Some(plan) = &self.walk_plan {
+            return plan.collect_world(eye, view, view_proj, disc_depth_scale, modern);
+        }
         VisibleWalk {
             nodes: &self.nodes,
             roots: &self.root_nodes,
@@ -1290,34 +1342,282 @@ impl VisibleWalk<'_> {
     }
 
     fn is_visible(&self, visibility: &VisibilityCondition, gates: Option<&GateView>) -> bool {
-        match *visibility {
-            // An angle cone is not tested here, so it defaults to visible.
-            VisibilityCondition::Always | VisibilityCondition::AngleCone { .. } => true,
-            VisibilityCondition::LodDistanceSq(max_sq) => self.dist_sq <= max_sq,
-            VisibilityCondition::FacesEye {
-                point,
-                normal,
-                replay,
-            } => {
-                let (point, normal) = (Vec3::from_array(point), Vec3::from_array(normal));
-                let replayed = replay.and_then(|at| self.verdicts.get(usize::from(at)));
-                match (self.flattened_by, replayed) {
-                    (Some(shadow), _) => faces_flattened(&shadow, point, normal),
-                    (None, Some(&drawn)) => drawn,
-                    (None, None) => normal.dot(point - self.eye) < 0.0,
+        node_visible(
+            visibility,
+            self.state_mask,
+            self.dist_sq,
+            self.eye,
+            gates,
+            self.flattened_by,
+            self.verdicts,
+            self.modern,
+        )
+    }
+}
+
+/// Evaluates whether a node's visibility gate keeps it drawn.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "shared visibility gate inputs for both VisibleWalk and WalkPlan"
+)]
+fn node_visible(
+    visibility: &VisibilityCondition,
+    state_mask: u16,
+    dist_sq: f32,
+    eye: Vec3,
+    gates: Option<&GateView>,
+    flattened_by: Option<Mat4>,
+    verdicts: &[bool],
+    modern: bool,
+) -> bool {
+    match *visibility {
+        // An angle cone is not tested here, so it defaults to visible.
+        VisibilityCondition::Always | VisibilityCondition::AngleCone { .. } => true,
+        VisibilityCondition::LodDistanceSq(max_sq) => dist_sq <= max_sq,
+        VisibilityCondition::FacesEye {
+            point,
+            normal,
+            replay,
+        } => {
+            let (point, normal) = (Vec3::from_array(point), Vec3::from_array(normal));
+            let replayed = replay.and_then(|at| verdicts.get(usize::from(at)));
+            match (flattened_by, replayed) {
+                (Some(shadow), _) => faces_flattened(&shadow, point, normal),
+                (None, Some(&drawn)) => drawn,
+                (None, None) => normal.dot(point - eye) < 0.0,
+            }
+        }
+        VisibilityCondition::ActorState { mask, expected } => (state_mask & mask) == expected,
+        VisibilityCondition::LodBranch { near, .. } => gates.map_or(near, |g| g.holds(visibility)),
+        VisibilityCondition::BeyondDepth { point, depth } => {
+            gates.is_none_or(|g| g.view_depth_exceeds(point, depth))
+        }
+        VisibilityCondition::ScaleReach { .. } => gates.is_none_or(|g| g.holds(visibility)),
+        VisibilityCondition::ModernLook => modern,
+    }
+}
+
+const NO_MESH: u32 = u32::MAX;
+const NO_GATE: u32 = u32::MAX;
+const KIND_MASK: u8 = 0b11;
+const KIND_BASE: u8 = 1;
+const KIND_DECAL: u8 = 2;
+const KIND_GROUND: u8 = 3;
+const FLAG_DISCS: u8 = 1 << 2;
+const FLAG_HAS_BOUNDS: u8 = 1 << 3;
+
+/// One node of a flattened forward-DFS pre-order [`WalkPlan`].
+#[derive(Debug, Clone, Copy)]
+struct WalkNode {
+    /// Index in `WalkPlan::nodes` immediately after this node's subtree.
+    skip: u32,
+    /// Index into `WalkPlan::meshes`, or [`NO_MESH`].
+    mesh: u32,
+    /// Index into `WalkPlan::gates`, or [`NO_GATE`] for unconditional nodes.
+    gate: u32,
+    /// Axis-aligned bounds `[min.x, min.y, min.z, max.x, max.y, max.z]`, valid if `FLAG_HAS_BOUNDS`.
+    bounds: [f32; 6],
+    /// Kind (`0..=3` in low 2 bits), [`FLAG_DISCS`], and [`FLAG_HAS_BOUNDS`].
+    flags: u8,
+}
+
+impl WalkNode {
+    fn kind(self) -> u8 {
+        self.flags & KIND_MASK
+    }
+
+    fn discs(self) -> bool {
+        self.flags & FLAG_DISCS != 0
+    }
+
+    fn bounds(self) -> Option<NodeBounds> {
+        (self.flags & FLAG_HAS_BOUNDS != 0).then(|| NodeBounds {
+            min: Vec3::new(self.bounds[0], self.bounds[1], self.bounds[2]),
+            max: Vec3::new(self.bounds[3], self.bounds[4], self.bounds[5]),
+        })
+    }
+}
+
+/// Flat forward-DFS pre-order walk plan for the static world.
+///
+/// One forward scan yields `ground` and `decals` in forward pre-order and `base` in backward
+/// pre-order (reverse of forward post-order), matching [`VisibleWalk::collect_world`].
+#[derive(Debug, Clone)]
+pub(crate) struct WalkPlan {
+    nodes: Vec<WalkNode>,
+    meshes: Vec<(NodeId, GpuMeshSlice)>,
+    gates: Vec<VisibilityCondition>,
+    /// True when every bounded descendant sits inside every bounded ancestor (explicit `>=`/`<=`).
+    inside_safe: bool,
+}
+
+impl WalkPlan {
+    /// Builds a flat pre-order plan from `nodes` and `roots`.
+    pub(crate) fn build(nodes: &[GpuNode], roots: &[NodeId]) -> Self {
+        let mut plan = Self {
+            nodes: Vec::with_capacity(nodes.len()),
+            meshes: Vec::new(),
+            gates: Vec::new(),
+            inside_safe: true,
+        };
+        for &root in roots {
+            plan.push_subtree(nodes, root, None);
+        }
+        plan
+    }
+
+    /// The bytes of the plan's tables, allocator overhead aside.
+    pub(crate) fn bytes(&self) -> usize {
+        size_of_val(&*self.nodes)
+            .saturating_add(size_of_val(&*self.meshes))
+            .saturating_add(size_of_val(&*self.gates))
+    }
+
+    fn push_subtree(&mut self, nodes: &[GpuNode], node_id: NodeId, ancestor: Option<NodeBounds>) {
+        let Some(node) = nodes.get(node_id.0 as usize) else {
+            return;
+        };
+        let next_ancestor = match (ancestor, node.bounds) {
+            (Some(anc), Some(child)) => {
+                if !(child.min.x >= anc.min.x
+                    && child.max.x <= anc.max.x
+                    && child.min.y >= anc.min.y
+                    && child.max.y <= anc.max.y
+                    && child.min.z >= anc.min.z
+                    && child.max.z <= anc.max.z)
+                {
+                    self.inside_safe = false;
+                }
+                Some(child)
+            }
+            (None, Some(child)) => Some(child),
+            (anc, None) => anc,
+        };
+        let mut flags = 0u8;
+        let mesh = if let Some(slice) = node.mesh {
+            let kind = if node.name == GROUND_NODE {
+                KIND_GROUND
+            } else if slice.is_decal {
+                KIND_DECAL
+            } else {
+                KIND_BASE
+            };
+            flags |= kind;
+            let idx = arena_index(self.meshes.len());
+            self.meshes.push((node.id, slice));
+            idx
+        } else {
+            NO_MESH
+        };
+        if node.discs {
+            flags |= FLAG_DISCS;
+        }
+        let bounds = if let Some(b) = node.bounds {
+            flags |= FLAG_HAS_BOUNDS;
+            [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z]
+        } else {
+            [0.0; 6]
+        };
+        let gate = if matches!(
+            node.visibility,
+            VisibilityCondition::Always | VisibilityCondition::AngleCone { .. }
+        ) {
+            NO_GATE
+        } else {
+            let idx = arena_index(self.gates.len());
+            self.gates.push(node.visibility);
+            idx
+        };
+        let at = self.nodes.len();
+        self.nodes.push(WalkNode {
+            skip: 0,
+            mesh,
+            gate,
+            bounds,
+            flags,
+        });
+        for &child in &node.children {
+            self.push_subtree(nodes, child, next_ancestor);
+        }
+        let end = arena_index(self.nodes.len());
+        if let Some(slot) = self.nodes.get_mut(at) {
+            slot.skip = end;
+        }
+    }
+
+    /// Walks the world once, matching [`VisibleWalk::collect_world`].
+    pub(crate) fn collect_world(
+        &self,
+        eye: Vec3,
+        view: Option<&CameraTransform>,
+        view_proj: Mat4,
+        disc_depth_scale: f32,
+        modern: bool,
+    ) -> WorldSlices {
+        let mut ground = Vec::new();
+        let mut base = Vec::new();
+        let mut decals = Vec::new();
+        let mut exit_stack: Vec<(u32, (NodeId, GpuMeshSlice))> = Vec::new();
+        let frustum = Frustum::from_view_proj(view_proj);
+        let gates = view.map(GateView::new);
+        let mut inside_until = 0u32;
+        let mut i = 0u32;
+        while let Some(&node) = self.nodes.get(i as usize) {
+            while let Some(&(end, _)) = exit_stack.last() {
+                if i < end {
+                    break;
+                }
+                if let Some((_, entry)) = exit_stack.pop() {
+                    base.push(entry);
                 }
             }
-            VisibilityCondition::ActorState { mask, expected } => {
-                (self.state_mask & mask) == expected
+            if i >= inside_until
+                && let Some(bounds) = node.bounds()
+            {
+                match frustum.classify(bounds) {
+                    FrustumHit::Outside if !squeezes_discs(node.discs(), disc_depth_scale) => {
+                        i = node.skip;
+                        continue;
+                    }
+                    FrustumHit::Inside if self.inside_safe => {
+                        inside_until = node.skip;
+                    }
+                    _ => {}
+                }
             }
-            VisibilityCondition::LodBranch { near, .. } => {
-                gates.map_or(near, |g| g.holds(visibility))
+            if node.gate != NO_GATE
+                && let Some(cond) = self.gates.get(node.gate as usize)
+                && !node_visible(cond, 0, 0.0, eye, gates.as_ref(), None, &[], modern)
+            {
+                i = node.skip;
+                continue;
             }
-            VisibilityCondition::BeyondDepth { point, depth } => {
-                gates.is_none_or(|g| g.view_depth_exceeds(point, depth))
+            if node.mesh != NO_MESH
+                && let Some(&entry) = self.meshes.get(node.mesh as usize)
+            {
+                match node.kind() {
+                    KIND_GROUND => ground.push(entry),
+                    KIND_DECAL => decals.push(entry),
+                    KIND_BASE => {
+                        let next = i.saturating_add(1);
+                        if node.skip == next {
+                            base.push(entry);
+                        } else {
+                            exit_stack.push((node.skip, entry));
+                        }
+                    }
+                    _ => {}
+                }
             }
-            VisibilityCondition::ScaleReach { .. } => gates.is_none_or(|g| g.holds(visibility)),
-            VisibilityCondition::ModernLook => self.modern,
+            i = i.saturating_add(1);
+        }
+        while let Some((_, entry)) = exit_stack.pop() {
+            base.push(entry);
+        }
+        base.reverse();
+        WorldSlices {
+            ground,
+            tagged: TaggedSlices { base, decals },
         }
     }
 }
@@ -2144,6 +2444,7 @@ mod tests {
             paint: None,
             hide_inside: None,
             authored: false,
+            walk_plan: None,
         }
     }
 
@@ -2317,12 +2618,284 @@ mod tests {
         // The shader's `squeeze_disc`: the rim's clip offset from the centre, depth terms scaled.
         let squeezed = |scale: f32| {
             let offset = clip(rim) - clip(centre);
-            clip(centre) + glam::Vec4::new(offset.x, offset.y, offset.z * scale, offset.w * scale)
+            clip(centre) + Vec4::new(offset.x, offset.y, offset.z * scale, offset.w * scale)
         };
-        let inside = |c: glam::Vec4| c.x.abs() <= c.w;
+        let inside = |c: Vec4| c.x.abs() <= c.w;
         assert!(!inside(squeezed(1.0)), "an unzoomed rim stays outside");
         assert!(inside(squeezed(2.0)), "a zoomed rim enters the view");
         // So the walk keeps the disc's node under that lens, as its box alone would not.
         assert!(squeezes_discs(true, 2.0) && !squeezes_discs(true, 1.0));
+    }
+
+    #[test]
+    fn walk_plan_node_is_40_bytes() {
+        assert_eq!(size_of::<WalkNode>(), 40);
+    }
+
+    #[test]
+    fn frustum_classify_matches_frustum_keeps_and_handles_inside_and_nan() {
+        let vp = test_view_proj();
+        let frustum = Frustum::from_view_proj(vp);
+        let inside = boxed([0.0, 0.0, -10.0], 1.0);
+        let straddling = boxed([6.6, 0.0, -10.0], 1.0);
+        let outside = boxed([20.0, 0.0, -10.0], 1.0);
+        let zero = boxed([0.0, 0.0, -10.0], 0.0);
+        let nan_box = NodeBounds {
+            min: Vec3::new(f32::NAN, 0.0, -10.0),
+            max: Vec3::new(1.0, 1.0, -9.0),
+        };
+        assert_eq!(frustum.classify(inside), FrustumHit::Inside);
+        assert_eq!(frustum.classify(straddling), FrustumHit::Intersecting);
+        assert_eq!(frustum.classify(outside), FrustumHit::Outside);
+        assert_eq!(frustum.classify(zero), FrustumHit::Inside);
+        for b in [inside, straddling, outside, zero, nan_box] {
+            assert_eq!(
+                frustum.classify(b) != FrustumHit::Outside,
+                frustum_keeps(vp, b)
+            );
+        }
+        let nan_vp = Mat4::from_cols_array(&[f32::NAN; 16]);
+        let nan_frustum = Frustum::from_view_proj(nan_vp);
+        assert_eq!(
+            nan_frustum.classify(inside) != FrustumHit::Outside,
+            frustum_keeps(nan_vp, inside)
+        );
+        assert_ne!(nan_frustum.classify(inside), FrustumHit::Inside);
+    }
+
+    #[test]
+    fn walk_plan_matches_two_pass_split_across_mixed_trees() {
+        let camera = CameraTransform {
+            eye: [0.0, 0.0, 0.0],
+            target: [0.0, 0.0, -1.0],
+            ..CameraTransform::default()
+        };
+        let make = |id: u32,
+                    name: &str,
+                    children: &[u32],
+                    is_decal: bool,
+                    vis: VisibilityCondition,
+                    bounds: Option<NodeBounds>| {
+            let mut n = node(id, children, is_decal);
+            n.name = name.to_string();
+            n.visibility = vis;
+            n.bounds = bounds;
+            n
+        };
+        let b_in = Some(boxed([0.0, 0.0, -10.0], 1.0));
+        let b_out = Some(boxed([50.0, 0.0, -10.0], 1.0));
+        let b_all = Some(NodeBounds {
+            min: Vec3::new(-10.0, -10.0, -300.0),
+            max: Vec3::new(60.0, 10.0, 10.0),
+        });
+        let nodes = [
+            make(
+                0,
+                "root",
+                &[1, 2, 3, 4],
+                false,
+                VisibilityCondition::Always,
+                b_all,
+            ),
+            make(
+                1,
+                GROUND_NODE,
+                &[5, 6],
+                true, // ground must win over decal
+                VisibilityCondition::Always,
+                b_all,
+            ),
+            make(
+                2,
+                "branch_near",
+                &[7],
+                false,
+                VisibilityCondition::LodBranch {
+                    point: [0.0, 0.0, -10.0],
+                    ext: 400,
+                    splitdist: 100,
+                    near: true,
+                },
+                b_in,
+            ),
+            make(
+                3,
+                "branch_far",
+                &[8],
+                false,
+                VisibilityCondition::LodBranch {
+                    point: [0.0, 0.0, -10.0],
+                    ext: 400,
+                    splitdist: 100,
+                    near: false,
+                },
+                b_in,
+            ),
+            make(
+                4,
+                "culled_box",
+                &[9],
+                false,
+                VisibilityCondition::Always,
+                b_out,
+            ),
+            make(
+                5,
+                "modern_only",
+                &[],
+                false,
+                VisibilityCondition::ModernLook,
+                b_in,
+            ),
+            make(
+                6,
+                "decal_leaf",
+                &[],
+                true,
+                VisibilityCondition::Always,
+                b_in,
+            ),
+            make(
+                7,
+                "scale_in",
+                &[],
+                false,
+                VisibilityCondition::ScaleReach {
+                    point: [0.0, 0.0, -255.0],
+                    scale_index: 14,
+                },
+                b_in,
+            ),
+            make(
+                8,
+                "beyond",
+                &[],
+                true,
+                VisibilityCondition::BeyondDepth {
+                    point: [0.0, 0.0, -20.0],
+                    depth: 1.0,
+                },
+                b_in,
+            ),
+            make(
+                9,
+                "under_culled",
+                &[],
+                false,
+                VisibilityCondition::Always,
+                b_out,
+            ),
+            make(
+                10,
+                "root2_face",
+                &[11],
+                false,
+                VisibilityCondition::FacesEye {
+                    point: [0.0, 0.0, -10.0],
+                    normal: [0.0, 0.0, 1.0],
+                    replay: None,
+                },
+                b_in,
+            ),
+            make(
+                11,
+                GROUND_NODE,
+                &[],
+                false,
+                VisibilityCondition::Always,
+                b_in,
+            ),
+        ];
+        let roots = [NodeId(0), NodeId(10)];
+        let plan = WalkPlan::build(&nodes, &roots);
+        let vp = test_view_proj();
+        for modern in [false, true] {
+            for view in [None, Some(&camera)] {
+                let want = VisibleWalk {
+                    nodes: &nodes,
+                    roots: &roots,
+                    state_mask: 0,
+                    dist_sq: 0.0,
+                    eye: Vec3::ZERO,
+                    view,
+                    view_proj: Some(vp),
+                    disc_depth_scale: 1.0,
+                    flattened_by: None,
+                    verdicts: &[],
+                    modern,
+                }
+                .collect_world();
+                let got = plan.collect_world(Vec3::ZERO, view, vp, 1.0, modern);
+                assert_eq!(got.ground, want.ground);
+                assert_eq!(got.tagged.base, want.tagged.base);
+                assert_eq!(got.tagged.decals, want.tagged.decals);
+            }
+        }
+    }
+
+    #[test]
+    fn walk_plan_keeps_plain_child_cull_under_disc_root() {
+        let mut root = node(0, &[1], false);
+        root.bounds = Some(boxed([20.0, 0.0, -10.0], 2.0));
+        root.discs = true;
+        let mut child = node(1, &[], false);
+        child.bounds = Some(boxed([20.0, 0.0, -10.0], 1.0));
+        let nodes = [root, child];
+        let vp = test_view_proj();
+        let plan = WalkPlan::build(&nodes, &[NodeId(0)]);
+        let got = plan.collect_world(Vec3::ZERO, None, vp, 2.0, false);
+        let want = VisibleWalk {
+            nodes: &nodes,
+            roots: &[NodeId(0)],
+            state_mask: 0,
+            dist_sq: 0.0,
+            eye: Vec3::ZERO,
+            view: None,
+            view_proj: Some(vp),
+            disc_depth_scale: 2.0,
+            flattened_by: None,
+            verdicts: &[],
+            modern: false,
+        }
+        .collect_world();
+        assert_eq!(got.tagged.base, want.tagged.base);
+        assert_eq!(got.tagged.base.len(), 1);
+    }
+
+    #[test]
+    fn walk_plan_disables_inside_shortcut_when_ancestor_box_misses_child() {
+        let vp = test_view_proj();
+        let inside = Some(boxed([0.0, 0.0, -10.0], 1.0));
+        let outside = Some(boxed([50.0, 0.0, -10.0], 1.0));
+        // Adjacent case: parent inside, child outside.
+        let mut parent = node(0, &[1], false);
+        parent.bounds = inside;
+        let mut child = node(1, &[], false);
+        child.bounds = outside;
+        let nodes_adj = [parent, child];
+        let got_adj = WalkPlan::build(&nodes_adj, &[NodeId(0)]).collect_world(
+            Vec3::ZERO,
+            None,
+            vp,
+            1.0,
+            false,
+        );
+        assert_eq!(got_adj.tagged.base.len(), 1);
+        // Skipped-level case: grandparent inside, parent None, child outside.
+        let mut gp = node(0, &[1], false);
+        gp.bounds = inside;
+        let mut mid = node(1, &[2], false);
+        mid.bounds = None;
+        let mut leaf = node(2, &[], false);
+        leaf.bounds = outside;
+        let nodes_skip = [gp, mid, leaf];
+        let got_skip = WalkPlan::build(&nodes_skip, &[NodeId(0)]).collect_world(
+            Vec3::ZERO,
+            None,
+            vp,
+            1.0,
+            false,
+        );
+        assert_eq!(got_skip.tagged.base.len(), 2);
     }
 }

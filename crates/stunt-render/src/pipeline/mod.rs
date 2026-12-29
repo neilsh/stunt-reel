@@ -13,7 +13,7 @@ mod post;
 mod shadows;
 mod sprites;
 
-pub(crate) use actors::{ActorPaintPipelines, ParticlePipelines};
+pub(crate) use actors::{ActorOrderPipelines, ActorPaintPipelines, ParticlePipelines};
 pub(crate) use depth::{
     OCCLUSION_DEPTH_FORMAT, OCCLUSION_FORMAT, OCCLUSION_NORMAL_FORMAT, OcclusionPipelines,
     SunDepthPipelines, occlusion_pipelines, sun_depth_pipelines,
@@ -258,6 +258,8 @@ pub(crate) struct RenderPipelines {
     pub(crate) particles: Option<ParticlePipelines>,
     /// The parity look's painted actors (`crate::paint`); `None` in every other look.
     pub(crate) actor_paint: Option<ActorPaintPipelines>,
+    /// The modern look's painted actors; `None` in every other look.
+    pub(crate) actor_order: Option<ActorOrderPipelines>,
     /// Under cel shading, the depth-only pipeline for actors' decals
     /// (`SceneRenderer::encode_ink_depth`): a flat part drawn as a decal otherwise leaves its depth
     /// only behind it, which outlines it in the wrong place.
@@ -511,12 +513,6 @@ impl RenderPipelines {
             }
             Look::Diagnostic => ("vs_diagnostic", "vs_diagnostic_edge", "fs_diagnostic"),
         };
-        // The world's outlines shade through entry points of their own in the modern look.
-        let edge_fragment = match scene_fragment {
-            "fs_modern" => "fs_modern_edge_lit",
-            "fs_modern_plane" => "fs_modern_edge_lit_plane",
-            other => other,
-        };
         // A decal's outline keeps its mark's colour in the looks with colours of their own.
         let edge_decal_vertex = match look {
             Look::Modern => "vs_modern_edge_decal",
@@ -537,7 +533,7 @@ impl RenderPipelines {
             (Look::Diagnostic, true) => "fs_diagnostic_terrain_plane",
             (Look::Diagnostic, false) => "fs_diagnostic_terrain",
         };
-        // Painted actors exist in the parity look alone.
+        // The parity look's painted actors alone draw through entry points of their own.
         let painted_fragment = if plane_format.is_some() {
             "fs_painted_plane"
         } else {
@@ -649,24 +645,17 @@ impl RenderPipelines {
         let scene_pipeline = |label: &str,
                               primitive: wgpu::PrimitiveState,
                               depth_stencil: wgpu::DepthStencilState| {
-            let (entry, fragment) = if primitive.topology == wgpu::PrimitiveTopology::LineList {
-                (
-                    if look == Look::Modern {
-                        "vs_modern_edge_lit"
-                    } else {
-                        scene_edge_vertex
-                    },
-                    edge_fragment,
-                )
+            let entry = if primitive.topology == wgpu::PrimitiveTopology::LineList {
+                scene_edge_vertex
             } else {
-                (scene_vertex, scene_fragment)
+                scene_vertex
             };
             create_pipeline(
                 device,
                 label,
                 Some(&pipeline_layout),
                 vertex_state(&shader_module, entry, &vertex_buffers),
-                fragment_state(&shader_module, fragment, &targets),
+                fragment_state(&shader_module, scene_fragment, &targets),
                 primitive,
                 depth_stencil,
             )
@@ -780,6 +769,15 @@ impl RenderPipelines {
                         "stunt_actor_walk_decal_pipeline",
                         decal_depth_stencil.clone(),
                     ),
+                    shadow: create_pipeline(
+                        device,
+                        "stunt_actor_walk_shadow_pipeline",
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, "vs_painted", &vertex_buffers),
+                        fragment_state(&shader_module, painted_fragment, &targets),
+                        primitive,
+                        decal_depth_stencil.clone(),
+                    ),
                     paint: scene_pipeline(
                         "stunt_actor_paint_pipeline",
                         model_primitive,
@@ -805,6 +803,38 @@ impl RenderPipelines {
                             base_depth_stencil.clone(),
                         )
                     },
+                })
+            });
+
+            let actor_order = spawn(scope, || {
+                (look == Look::Modern).then(|| {
+                    let mut masked = targets.clone();
+                    for target in masked.iter_mut().flatten() {
+                        target.write_mask = wgpu::ColorWrites::empty();
+                    }
+                    ActorOrderPipelines {
+                        // The fragment shader only discards, as `scene_fragment` does, so no
+                        // pixel is shaded for nothing.
+                        lay: create_pipeline(
+                            device,
+                            "stunt_actor_order_lay_pipeline",
+                            Some(&pipeline_layout),
+                            vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                            fragment_state(&shader_module, decal_depth_fragment, &masked),
+                            model_primitive,
+                            ground_depth_stencil.clone(),
+                        ),
+                        repaint: scene_pipeline(
+                            "stunt_actor_order_repaint_pipeline",
+                            model_primitive,
+                            depth_stencil(
+                                depth_format,
+                                false,
+                                wgpu::CompareFunction::GreaterEqual,
+                                wgpu::DepthBiasState::default(),
+                            ),
+                        ),
+                    }
                 })
             });
 
@@ -987,7 +1017,7 @@ impl RenderPipelines {
                         &shader_module,
                         [camera_layout, palette_layout, &model_bind_group_layout],
                         &targets,
-                        [terrain_fragment, edge_fragment],
+                        [terrain_fragment, scene_fragment],
                         &base_depth_stencil,
                         [model_primitive, edge_primitive],
                     )
@@ -1035,6 +1065,7 @@ impl RenderPipelines {
                 edge_decal_pipeline: join(edge_decal_pipeline),
                 particles: join(particles),
                 actor_paint: join(actor_paint),
+                actor_order: join(actor_order),
                 ink_depth: join(ink_depth),
                 sky_pipeline: join(sky_pipeline),
                 bar_pipeline: join(bar_pipeline),

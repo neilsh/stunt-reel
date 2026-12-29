@@ -12,7 +12,7 @@ use stunt_core::sod::{
     AngleBank, DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_POPRELMAT, OP_PUSHRELMAT, OP_REJ,
     OP_RETURN, OP_ROTY, OP_SORT, OP_VECTORS, ShadeLight, decode_sod_lit,
 };
-use stunt_render::{CameraController, LAYER_NONE, Offscreen, RenderOptions, RenderedPage};
+use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions, RenderedPage};
 
 const WALL: u16 = 12;
 
@@ -489,5 +489,55 @@ fn a_new_pose_of_the_same_layout_takes_its_own_register_tape() {
             return;
         };
         assert_eq!(after, alone);
+    });
+}
+
+#[test]
+fn the_modern_look_draws_an_actor_two_centimetres_ahead() {
+    common::gpu_test(|| {
+        let scene = scene_of(panel_stream(164, -328), 0.0, false);
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
+        };
+        let Some(mut test) = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)
+        else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        let (col, row) = (page.width() as usize / 2, page.height() as usize / 2);
+        assert_ne!(
+            page.layers().get(row * page.width() as usize + col),
+            Some(&LAYER_NONE),
+            "the panel 2 cm ahead draws at the centre ({col}, {row})"
+        );
+    });
+}
+
+/// A level two-sided square 1 m under the eye, reaching far past it on every side. `PLAYONE`
+/// fills its back face over the sky (`crates/stunt-render/src/back_face.rs`).
+#[test]
+fn a_two_sided_square_seen_all_but_edge_on_fills_the_page() {
+    common::gpu_test(|| {
+        let square = quad_stream([
+            [-5000, 1, 5000],
+            [5000, 1, 5000],
+            [5000, 1, -5000],
+            [-5000, 1, -5000],
+        ]);
+        let scene = scene_of(square, 0.0, false);
+        let Some(mut test) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())
+        else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        let width = page.width() as usize;
+        let open = page.layers().iter().position(|&layer| layer == LAYER_NONE);
+        assert_eq!(
+            open.map(|at| (at % width, at / width)),
+            None,
+            "the first pixel nothing is drawn on"
+        );
     });
 }

@@ -1,7 +1,7 @@
 //! Sand mesas, roads and tunnels: hexahedron blocks, the roads painted on them and pointed peaks.
 
 use super::features::Stone;
-use super::{Piece, TOP, point, rock};
+use super::{Piece, TOP, WALL, point, rock};
 use crate::parts::rock::{Profile, Rock, rock as loft, surface};
 use crate::prelude::*;
 use crate::solid::{dot, facet, facing};
@@ -12,10 +12,16 @@ fn bare(tri: &[[f32; 3]; 3]) -> bool {
     dot(n, n) < 1e-9
 }
 
-/// Adds one triangle of `quad`'s face in rock tones, or skips it when it has no area.
-fn add_rock(tri: [[f32; 3]; 3], out: [f32; 3], rng: &mut Rng, model: &mut Model) {
+/// Adds one triangle of `quad`'s face in `ramp` tones, or skips it when it has no area.
+fn add_rock(
+    tri: [[f32; 3]; 3],
+    out: [f32; 3],
+    ramp: &[Colour; 4],
+    rng: &mut Rng,
+    model: &mut Model,
+) {
     if !bare(&tri) {
-        rock(tri, out, 0.0, rng, model);
+        rock(tri, out, 0.0, ramp, rng, model);
     }
 }
 
@@ -28,7 +34,7 @@ fn add_flat(tri: [[f32; 3]; 3], out: [f32; 3], colour: Colour, model: &mut Model
 
 /// A low concrete hexahedron through `pts`, its corners as [`block_piece`]'s.
 pub(super) fn sill(b: Box3, pts: &[[f32; 3]; 8], rng: &mut Rng) -> Model {
-    block(b, pts, Some(swatch::CONCRETE), rng)
+    block(b, pts, Some(swatch::CONCRETE), &WALL, rng)
 }
 
 /// The mean of the points `of`.
@@ -61,9 +67,15 @@ fn big([first, second, third, fourth]: &[[f32; 3]; 4]) -> bool {
 }
 
 /// One hexahedron from the shares `pts`: bottom four, then top four, each near-left,
-/// far-left, far-right, near-right. Side faces in rock tones (or `flat` throughout), a
+/// far-left, far-right, near-right. Side faces in `ramp` tones (or `flat` throughout), a
 /// level top in [`TOP`]; larger side faces fan about a slightly inset centre.
-fn block(b: Box3, pts: &[[f32; 3]; 8], flat: Option<Colour>, rng: &mut Rng) -> Model {
+fn block(
+    b: Box3,
+    pts: &[[f32; 3]; 8],
+    flat: Option<Colour>,
+    ramp: &[Colour; 4],
+    rng: &mut Rng,
+) -> Model {
     let mut model = Model::new();
     let corner = |[p, q, h]: [f32; 3]| point(b, p, q, h);
     let middle = mean(pts);
@@ -111,7 +123,7 @@ fn block(b: Box3, pts: &[[f32; 3]; 8], flat: Option<Colour>, rng: &mut Rng) -> M
             } else if fi == 1 && level_top {
                 add_flat(tri, [0.0, 1.0, 0.0], TOP, &mut model);
             } else {
-                add_rock(tri, out, rng, &mut model);
+                add_rock(tri, out, ramp, rng, &mut model);
             }
         }
     }
@@ -121,9 +133,14 @@ fn block(b: Box3, pts: &[[f32; 3]; 8], flat: Option<Colour>, rng: &mut Rng) -> M
     model
 }
 
-/// The hexahedron `pts` as a piece's model.
-pub(super) fn block_piece(b: Box3, pts: &[[f32; 3]; 8], rng: &mut Rng) -> Model {
-    block(b, pts, None, rng)
+/// The hexahedron `pts` as a piece's model, shaded with `ramp`.
+pub(super) fn block_piece(
+    b: Box3,
+    pts: &[[f32; 3]; 8],
+    ramp: &[Colour; 4],
+    rng: &mut Rng,
+) -> Model {
+    block(b, pts, None, ramp, rng)
 }
 
 /// Paints a road on the level faces of `m` over these `p` and `q` ranges at height `h`.
@@ -169,13 +186,14 @@ fn convex(outline: &[[f32; 2]]) -> bool {
     !(left && right)
 }
 
-/// A faceted peak over `outline` to the summit `apex` at full height, in rock tones: the
+/// A faceted peak over `outline` to the summit `apex` at full height, in `ramp` tones: the
 /// lofted rock where the outline is convex, else a broken surface over a fan from the apex.
 pub(super) fn peak(
     b: Box3,
     outline: &[[f32; 2]],
     apex: [f32; 2],
     profile: Profile,
+    ramp: &[Colour; 4],
     rng: &mut Rng,
 ) -> Model {
     let mut model = Model::new();
@@ -192,7 +210,7 @@ pub(super) fn peak(
         for face in &solid.faces {
             let corners = solid.corners(*face);
             if !bare(&corners) {
-                rock(corners, facet(corners), 0.0, rng, &mut model);
+                rock(corners, facet(corners), 0.0, ramp, rng, &mut model);
             }
         }
     } else {
@@ -217,7 +235,7 @@ pub(super) fn peak(
         for face in &solid.faces {
             let corners = solid.corners(*face);
             if !bare(&corners) {
-                rock(corners, facet(corners), 0.0, rng, &mut model);
+                rock(corners, facet(corners), 0.0, ramp, rng, &mut model);
             }
         }
     }
@@ -271,7 +289,7 @@ pub(super) fn dam(b: Box3, rng: &mut Rng) -> Model {
         ],
     ];
     for pts in &blocks {
-        let child = block(b, pts, Some(swatch::CONCRETE), rng);
+        let child = block(b, pts, Some(swatch::CONCRETE), &WALL, rng);
         model.push(child);
     }
     model

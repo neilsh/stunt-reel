@@ -441,30 +441,34 @@ fn a_grey_or_preshaded_block_is_a_rounded_square_with_a_fogged_rim_in_the_modern
 #[test]
 fn a_block_256_pixels_off_centre_draws_nothing() {
     common::gpu_test(|| {
-        // At 24 m the 10 m block's half-side is 100 px; its centre 25 m to the side lies 251 px
-        // right of the projection centre and 26 m 261 px: the first draws, the second does not.
-        let distance = 24.0;
-        let near = (25.0 * focal() / distance).trunc();
-        let far = (26.0 * focal() / distance).trunc();
+        // At 20 m the 10 m block's half-side is 120 px; its centre 21 m to the side lies 253 px
+        // right of the projection centre and 22 m 265 px: both squares reach the view's right
+        // edge at column 319, and only the first draws.
+        let distance = 20.0;
+        let near = (21.0 * focal() / distance).trunc();
+        let far = (22.0 * focal() / distance).trunc();
         assert!(near < 256.0 && far >= 256.0, "{near} {far}");
-        let Some(inside) = draw(25, distance) else {
-            return;
-        };
-        assert!(
-            !pixels_of(&inside, BLOCK_INDEX).is_empty(),
-            "a block {near} px off centre draws"
-        );
-        let Some(outside) = draw(26, distance) else {
-            return;
-        };
-        assert!(
-            pixels_of(&outside, BLOCK_INDEX).is_empty(),
-            "a block {far} px off centre draws nothing"
-        );
+        for look in [Look::Mode13h, Look::Modern] {
+            let at = |x| draw_in(block_shape(x), [0.0, 0.0, distance], look);
+            let Some(inside) = at(21) else {
+                return;
+            };
+            assert!(
+                !pixels_of(&inside, BLOCK_INDEX).is_empty(),
+                "{look:?}: a block {near} px off centre draws"
+            );
+            let Some(outside) = at(22) else {
+                return;
+            };
+            assert!(
+                pixels_of(&outside, BLOCK_INDEX).is_empty(),
+                "{look:?}: a block {far} px off centre draws nothing"
+            );
+        }
     });
 }
 
-/// A block actor 24 m up casting a shadow on the ground below it, seen from `scale` times
+/// A block actor 30 m up casting a shadow on the ground below it, seen from `scale` times
 /// `(0, 25, 60)`, so the shadow lies below the block on screen, clear of it at `scale` 1.
 fn shadow_page(scale: f32) -> Option<RenderedPage> {
     let actor = ActorTransform {
@@ -472,7 +476,7 @@ fn shadow_page(scale: f32) -> Option<RenderedPage> {
         model_name: "BLOCK".to_string(),
         shape_id: 1,
         rotation_quat: [0.0, 0.0, 0.0, 1.0],
-        position_meters: [0.0, 24.0, 0.0],
+        position_meters: [0.0, 30.0, 0.0],
         state_mask: 0,
         casts_shadow: true,
         view: false,
@@ -520,15 +524,15 @@ fn a_block_casts_a_shadow_square_unless_its_half_side_is_0() {
         assert!(!pixels_of(&near, BLOCK_INDEX).is_empty(), "the block draws");
         // With no world the shadow flattens the centre straight down to the origin, the camera's
         // target: pixel (160, 92), the 185-row view's middle. Its depth is the eye's distance to
-        // the origin, sqrt(25² + 60²) = 65 m, so `h` is trunc(focal · 10 / 65) = 37, well clear
-        // of a truncation boundary; the block, 60 m away, has its own `h` of 40 and lies above.
-        let h = (focal() * f32::from(SIZE) / 65.0).trunc();
-        assert!((h - 37.0).abs() < f32::EPSILON, "{h}");
+        // the origin, sqrt(25² + 60²) = 65 m, and `PLAYONE`'s shadow draw halves that distance
+        // and not the half-side, so `h` is trunc(focal · 20 / 65) = 74; the block lies above.
+        let h = (focal() * 2.0 * f32::from(SIZE) / 65.0).trunc();
+        assert!((h - 74.0).abs() < f32::EPSILON, "{h}");
         let mut shadow = shadow_pixels(&near);
         shadow.sort_unstable();
         assert_eq!(
             shadow,
-            reference(160, 92, 37),
+            reference(160, 92, 74),
             "the shadow is not 0xA405's square at its own depth"
         );
         let block = pixels_of(&near, BLOCK_INDEX);

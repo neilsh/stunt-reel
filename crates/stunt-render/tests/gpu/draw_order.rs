@@ -2,8 +2,8 @@
 //! and far (2 km): a decal over its base polygon, a `ZLINETO` line on a coplanar facet, a tile
 //! lying on the terrain within `GROUND_LIE_TOLERANCE`, an actor crossing a scenery polygon,
 //! a list-ranked shape's later polygon over an earlier, nearer one (ADR 0056), a raised world
-//! prop just below the eye behind a nearer face, and one just above it in front of a farther face
-//! (ADR 0065), and an actor painted in list order in the parity look (ADR 0066).
+//! prop just below the eye behind a nearer face, one just above it in front of a farther face, and
+//! a steep face standing on the ground seen from just above it (ADR 0065), and an actor painted in list order in the parity look (ADR 0066).
 //!
 //! Each case reads the winning palette index at probe pixels well inside its regions, so a
 //! depth-format or bias change that flips a class at range fails here, on lavapipe, before the
@@ -20,6 +20,9 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
+use crate::modern_ambient_occlusion;
+use crate::modern_lamps;
+use crate::modern_sun_shadow;
 use crate::scene_renderer::world_of;
 
 use std::collections::HashMap;
@@ -39,7 +42,8 @@ use stunt_core::sod::{
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{LodSpan, World, WorldInputs, build_world};
 use stunt_render::{
-    CameraController, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage,
+    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Look, ModernEffects, Offscreen, Projection,
+    RenderOptions, RenderedPage,
 };
 
 /// Every look: the parity look snaps its vertices to Mode 13h pixels, the viewer looks leave
@@ -1083,6 +1087,57 @@ fn a_raised_world_prop_in_front_of_a_farther_face_is_not_slid_behind_it() {
     });
 }
 
+// ---- A steep world prop face with its foot on the ground, seen from just above it (ADR 0065) ----
+
+/// The distances of [`towers_before_roofs`]' towers, spread so that the feet, which project 1 to
+/// 3 rows below the horizon from 0.2 m up, fall at several places within a pixel.
+const TOWER_DISTANCES: [f32; 8] = [18.0, 20.5, 23.0, 26.0, 29.5, 33.0, 37.0, 42.0];
+
+/// A world holding, for each of [`TOWER_DISTANCES`], a tower face standing on the ground that
+/// far from the eye and, a tenth farther, a roof wholly more than 1 m up and well inside the
+/// tower's outline, as BOMB's church nave stands behind its tower (#3766). Every face is wound
+/// both ways, so either side faces the eye.
+fn towers_before_roofs() -> World {
+    let toward = [0.0, 0.0, -1.0];
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    for (i, d) in (0u8..).zip(TOWER_DISTANCES) {
+        let across = -0.35 + 0.1 * f32::from(i);
+        let mut face = |half: f32, y0: f32, y1: f32, z: f32, index: u8| {
+            let (x0, x1) = ((across - half) * z, (across + half) * z);
+            let at = |x: f32, y: f32| vertex([x, y, z], toward, index, SCENERY_PROP);
+            let b = u32::try_from(ir.vertices.len()).unwrap();
+            ir.vertices
+                .extend([at(x0, y0), at(x0, y1), at(x1, y1), at(x1, y0)]);
+            push_mesh(&mut ir, "FACE", 4, &both_ways(b), false);
+        };
+        face(0.04, 0.0, 0.3 * d, d, TOWER);
+        face(0.02, 1.1, 0.15 * d, 1.1 * d, ROOF);
+    }
+    world_of(ir)
+}
+
+/// From 0.2 m up, the snapped ray to a tower's foot grazes the ground, and the slide would push
+/// the foot far off, leaning the face back behind its roof. The foot of a steep face keeps its
+/// own depth, and the tower hides the roof as in true depth.
+#[test]
+fn a_steep_world_prop_face_seen_from_near_the_ground_is_not_leant_back() {
+    common::gpu_test(|| {
+        let film = film_looking_at(
+            [0.0, 0.2, 0.0],
+            [0.0, 0.2, 100.0],
+            Vec::new(),
+            PaletteControls::default().sky,
+        );
+        let scene = FilmScene::new(film, HashMap::new(), Some(towers_before_roofs()));
+        let Some(shot) = shoot(&scene) else {
+            return;
+        };
+        let shown = shot.covering(ROOF);
+        assert!(shown.is_empty(), "roofs drawn over the towers at {shown:?}");
+        assert!(!shot.covering(TOWER).is_empty(), "no tower drawn");
+    });
+}
+
 // ---- An actor painted in list order in the parity look (ADR 0066) ------------------------------
 
 /// `ir` painted with each triangle at `places` and `sorts` (`start, mid, end` and gate).
@@ -1335,6 +1390,12 @@ fn a_painted_actors_decal_hides_an_actor_behind_it_near_and_far() {
 /// A one-slice film from `height` metres over the origin toward `+z` with zero view words, so
 /// the game's own words cull and order its `actors`.
 fn film_the_game_orders(height: f32, actors: Vec<ActorTransform>) -> FilmTimeline {
+    film_the_game_orders_under(height, actors, PaletteControls::default().sky)
+}
+
+/// [`film_the_game_orders`] with film variable 13 (`palette.sky`, which also sets the sun) at
+/// `sky`.
+fn film_the_game_orders_under(height: f32, actors: Vec<ActorTransform>, sky: u16) -> FilmTimeline {
     let record = TrajectoryRecord {
         tick: 0,
         camera: CameraTransform {
@@ -1345,7 +1406,10 @@ fn film_the_game_orders(height: f32, actors: Vec<ActorTransform>) -> FilmTimelin
         },
         actors,
         audio_cues: Vec::new(),
-        palette: PaletteControls::default(),
+        palette: PaletteControls {
+            sky,
+            ..Default::default()
+        },
         bank: Default::default(),
     };
     FilmTimeline::new(
@@ -1367,9 +1431,8 @@ fn painted_square(a: f32, z: f32, index: u8) -> SodModelIr {
     painted(ir, vec![0; 4], Vec::new())
 }
 
-/// The parity look paints the actor whose slot is nearer over the farther one, though its
-/// square lies behind the other's; the modern look keeps the nearer square. Given in either
-/// slot order.
+/// The parity and modern looks paint the actor whose slot is nearer over the farther one, though
+/// its square lies behind the other's. Given in either slot order.
 #[test]
 fn actors_are_painted_in_the_walks_order_not_by_their_faces_depths() {
     common::gpu_test(|| {
@@ -1391,7 +1454,7 @@ fn actors_are_painted_in_the_walks_order_not_by_their_faces_depths() {
                 (ACTOR_SHAPE + 1, painted_square(10.0, 20.0, LATER)),
             ]);
             let scene = FilmScene::new(film_the_game_orders(0.0, actors), shapes, None);
-            for (look, want) in [(Look::Mode13h, LATER), (Look::Modern, EARLIER)] {
+            for (look, want) in [(Look::Mode13h, LATER), (Look::Modern, LATER)] {
                 let Some(shot) = shoot_in(&scene, look) else {
                     return;
                 };
@@ -1421,15 +1484,17 @@ fn an_actor_painted_in_the_walks_order_stays_behind_a_nearer_wall() {
         ];
         push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
         let scene = FilmScene::new(film, shapes, Some(world_of(wall)));
-        let Some(shot) = shoot(&scene) else {
-            return;
-        };
-        assert_winners("wall", &shot, &[([0.0, 0.0, 100.0], WALL)]);
+        for look in [Look::Mode13h, Look::Modern] {
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(&format!("{look:?}"), &shot, &[([0.0, 0.0, 100.0], WALL)]);
+        }
     });
 }
 
-/// The parity look paints an actor wholly under the ground over it, as `PLAYONE` paints the
-/// ground first; the modern look hides it.
+/// The parity and modern looks paint an actor wholly under the ground over it, as `PLAYONE`
+/// paints the ground first.
 #[test]
 fn the_ground_never_hides_an_actor_painted_in_the_walks_order() {
     common::gpu_test(|| {
@@ -1437,12 +1502,448 @@ fn the_ground_never_hides_an_actor_painted_in_the_walks_order() {
         let at = [0.0, -5.0, 100.0];
         let film = film_the_game_orders(30.0, vec![actor_at(0, ACTOR_SHAPE, at)]);
         let scene = FilmScene::new(film, shapes, Some(terrain_world(tile(0.5, 0.0))));
-        for (look, want) in [(Look::Mode13h, ACTOR), (Look::Modern, TERRAIN)] {
+        for (look, want) in [(Look::Mode13h, ACTOR), (Look::Modern, ACTOR)] {
             let Some(shot) = shoot_in(&scene, look) else {
                 return;
             };
             assert_winners(&format!("{look:?}"), &shot, &[(at, want)]);
         }
+    });
+}
+
+/// A shadow height half a metre under the ground, and one the ground does not hide.
+const SUNK: f32 = -0.5;
+const PROUD: f32 = 0.5;
+
+/// The camera [`shadow_pixels`] draws with.
+#[derive(Clone, Copy)]
+enum ShadowView {
+    Film,
+    Free,
+    Orthographic,
+    /// Orthographic from 2 m up, looking up: the view where a painted shadow would show through a
+    /// nearer wall.
+    OrthographicUp,
+}
+
+/// The shadow pixels of a flat actor 60 m ahead whose ground shadow is moved to `y`, over
+/// `world`, seen by the film's camera, which looks down at it, or one that is `view`.
+fn shadow_pixels(world: World, y: f32, view: ShadowView, culled: bool) -> Option<usize> {
+    let shapes = HashMap::from([(ACTOR_SHAPE, painted_floor(3.0, ACTOR))]);
+    let actor = ActorTransform {
+        casts_shadow: true,
+        ..actor_at(0, ACTOR_SHAPE, [0.0, 3.0, 60.0])
+    };
+    let scene = FilmScene::new(film_the_game_orders(20.0, vec![actor]), shapes, Some(world));
+    let mut test =
+        common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())?;
+    let mut frame = scene.frame(0.0);
+    frame.actors[0].shadow_matrix.as_mut().expect("a shadow")[13] = y;
+    // Looking down, so that no camera here sees the flat shadow edge-on.
+    frame.view.target = [0.0, 0.0, 60.0];
+    if let ShadowView::OrthographicUp = view {
+        frame.view.eye[1] = 2.0;
+        frame.view.target[1] = 10.0;
+    }
+    if culled {
+        // The game's cull drops the body and keeps the shadow, so no actor is painted.
+        frame.actors[0].culled = true;
+        frame.paint_order.clear();
+    }
+    let mut controller = CameraController::default();
+    controller.set_authored_transform(frame.view);
+    match view {
+        ShadowView::Film => {}
+        ShadowView::Free => controller.use_free_cam(1.0, 0.01),
+        // Still the film's own transform, so only the projection tells it from the film's.
+        ShadowView::Orthographic | ShadowView::OrthographicUp => {
+            controller.projection = Projection::Orthographic { half_height: 20.0 };
+        }
+    }
+    let page = test.draw_with(&frame, Some(&controller));
+    Some(
+        page.layers()
+            .iter()
+            .zip(page.indices())
+            .filter(|&(&layer, &index)| layer == LAYER_FIRST_ACTOR && index == 0)
+            .count(),
+    )
+}
+
+/// Under the film's camera the parity look paints a shadow over the ground it lies under, as
+/// `PLAYONE` does; a nearer wall still hides it, and another camera keeps the ground's depth.
+#[test]
+fn flat_ground_hides_no_shadow_under_the_films_camera() {
+    common::gpu_test(|| {
+        let ground = || terrain_world(tile(0.5, 0.0));
+        let Some(film) = shadow_pixels(ground(), SUNK, ShadowView::Film, false) else {
+            return;
+        };
+        assert!(film > 100, "the sunk shadow shows: {film}");
+        // The shadow of an actor whose body the game culls, with no actor left to paint.
+        let alone = shadow_pixels(ground(), SUNK, ShadowView::Film, true).expect("adapter");
+        assert!(alone > 100, "the shadow of a culled actor shows: {alone}");
+        assert_eq!(
+            shadow_pixels(ground(), SUNK, ShadowView::Free, false),
+            Some(0),
+            "a detached camera keeps the ground's depth"
+        );
+        let proud = shadow_pixels(ground(), PROUD, ShadowView::Orthographic, false);
+        assert!(
+            proud.expect("adapter") > 20,
+            "the camera sees it: {proud:?}"
+        );
+        assert_eq!(
+            shadow_pixels(ground(), SUNK, ShadowView::Orthographic, false),
+            Some(0),
+            "an orthographic camera keeps the ground's depth"
+        );
+        let wall = || {
+            let at = |x: f32, y: f32| vertex([x, y, 30.0], [0.0, 0.0, -1.0], WALL, SCENERY_PROP);
+            let mut wall = SodModelIr::new("WORLD_SCENERY");
+            wall.vertices = vec![
+                at(-10.0, -5.0),
+                at(-10.0, 18.0),
+                at(10.0, 18.0),
+                at(10.0, -5.0),
+            ];
+            push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
+            world_of(wall)
+        };
+        assert_eq!(
+            shadow_pixels(wall(), SUNK, ShadowView::Film, false),
+            Some(0),
+            "a nearer wall hides it"
+        );
+        let up = shadow_pixels(ground(), PROUD, ShadowView::OrthographicUp, false);
+        assert!(up.expect("adapter") > 20, "the camera sees it: {up:?}");
+        assert_eq!(
+            shadow_pixels(wall(), PROUD, ShadowView::OrthographicUp, false),
+            Some(0),
+            "an orthographic camera keeps the wall in front of the shadow"
+        );
+    });
+}
+
+/// The parity look draws a still slot's shadow through its level matrix; the modern look keeps
+/// the ground's.
+#[test]
+fn only_the_parity_look_draws_a_shadow_through_the_still_matrix() {
+    common::gpu_test(|| {
+        let shapes = HashMap::from([(ACTOR_SHAPE, painted_floor(3.0, ACTOR))]);
+        let actor = ActorTransform {
+            casts_shadow: true,
+            ..actor_at(0, ACTOR_SHAPE, [0.0, 3.0, 60.0])
+        };
+        let film = film_the_game_orders(20.0, vec![actor]);
+        let world = terrain_world(tile(0.5, 0.0));
+        let scene = FilmScene::new(film, shapes, Some(world));
+        for (look, same) in [(Look::Mode13h, false), (Look::Modern, true)] {
+            let options = RenderOptions {
+                look,
+                ..RenderOptions::default()
+            };
+            let Some(mut test) =
+                common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)
+            else {
+                return;
+            };
+            let mut frame = scene.frame(0.0);
+            let mut away = frame.actors[0].shadow_matrix.expect("a shadow");
+            away[12] += 1000.0;
+            let with = test.draw(&frame).indices().to_vec();
+            frame.actors[0].still_shadow_matrix = Some(away);
+            let moved = test.draw(&frame).indices().to_vec();
+            assert_eq!(with == moved, same, "{look:?}");
+        }
+    });
+}
+
+/// An actor painted first, nearer than a wall, shows though one painted after it lies behind
+/// the wall: the wall's depth must not let either repaint through.
+#[test]
+fn a_near_painted_actor_shows_over_a_wall_and_a_farther_one_painted_later() {
+    common::gpu_test(|| {
+        // The far slot, painted first, holds a square 50 m away; the near slot, painted last,
+        // one 120 m away.
+        let shapes = HashMap::from([
+            (ACTOR_SHAPE, painted_square(5.0, -50.0, EARLIER)),
+            (ACTOR_SHAPE + 1, painted_square(30.0, 40.0, LATER)),
+        ]);
+        let actors = vec![
+            actor_at(0, ACTOR_SHAPE, [0.0, 0.0, 100.0]),
+            actor_at(1, ACTOR_SHAPE + 1, [0.0, 0.0, 80.0]),
+        ];
+        let at = |x: f32, y: f32| vertex([x, y, 85.0], [0.0, 0.0, -1.0], WALL, SCENERY_PROP);
+        let mut wall = SodModelIr::new("WORLD_SCENERY");
+        wall.vertices = vec![
+            at(-15.0, -15.0),
+            at(-15.0, 15.0),
+            at(15.0, 15.0),
+            at(15.0, -15.0),
+        ];
+        push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
+        let scene = FilmScene::new(
+            film_the_game_orders(0.0, actors),
+            shapes,
+            Some(world_of(wall)),
+        );
+        for look in [Look::Mode13h, Look::Modern] {
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(&format!("{look:?}"), &shot, &[([0.0, 0.0, 50.0], EARLIER)]);
+        }
+    });
+}
+
+/// A detached camera's view is not the game's: the modern look keeps the nearer square there.
+#[test]
+fn the_modern_look_depth_tests_actors_under_a_detached_camera() {
+    common::gpu_test(|| {
+        let actors = vec![
+            actor_at(0, ACTOR_SHAPE, [0.0, 0.0, 100.0]),
+            actor_at(1, ACTOR_SHAPE + 1, [0.0, 0.0, 80.0]),
+        ];
+        let shapes = HashMap::from([
+            (ACTOR_SHAPE, painted_square(5.0, -30.0, EARLIER)),
+            (ACTOR_SHAPE + 1, painted_square(10.0, 20.0, LATER)),
+        ]);
+        let scene = FilmScene::new(film_the_game_orders(0.0, actors), shapes, None);
+        let Some(mut test) = common::gpu_or_skip_offscreen(
+            &scene,
+            Offscreen::default(),
+            RenderOptions {
+                look: Look::Modern,
+                ..RenderOptions::default()
+            },
+        ) else {
+            return;
+        };
+        let frame = scene.frame(0.0);
+        let mut controller = CameraController::default();
+        controller.set_authored_transform(frame.view);
+        controller.use_free_cam(1.0, 0.01);
+        let page = test.draw_with(&frame, Some(&controller));
+        let shot = Shot {
+            view_proj: controller.world_view_proj(),
+            width: page.width() as usize,
+            height: page.height() as usize,
+            indices: page.indices().to_vec(),
+            layers: page.layers().to_vec(),
+        };
+        assert_winners("detached", &shot, &[([0.0, 0.0, 70.0], EARLIER)]);
+    });
+}
+
+// ---- The modern look's other passes see the painted actors (ADR 0085) -------------------------
+
+/// The height of the camera over the ground in the shadow scenes.
+const LOOKOUT: f32 = 20.0;
+
+/// The ground, and one actor per `(shape, position, casts_shadow)`, seen by the game's own
+/// words from [`LOOKOUT`] metres up.
+fn over_ground(actors: &[(SodModelIr, [f32; 3], bool)]) -> FilmScene {
+    let ids = (0u16..).map(|n| ACTOR_SHAPE + n);
+    let transforms = (0u32..)
+        .zip(ids.clone().zip(actors))
+        .map(|(id, (shape, &(_, at, casts_shadow)))| ActorTransform {
+            casts_shadow,
+            ..actor_at(id, shape, at)
+        })
+        .collect();
+    let shapes = ids
+        .zip(actors.iter().map(|(ir, ..)| ir.clone()))
+        .collect::<HashMap<_, _>>();
+    FilmScene::new(
+        film_the_game_orders_under(LOOKOUT, transforms, modern_sun_shadow::SUN_45),
+        shapes,
+        Some(terrain_world(tile(0.5, 0.0))),
+    )
+}
+
+/// Tick 0 of `scene` in the modern look, with sun shadows when `sun_shadows`.
+fn modern_page(scene: &FilmScene, sun_shadows: bool) -> Option<RenderedPage> {
+    modern_sun_shadow::shoot(scene, Look::Modern, sun_shadows)
+}
+
+/// Where the sun throws the shadow of a point `height` metres over `foot`, on the ground.
+fn sun_throws(foot: [f32; 3], height: f32) -> [f32; 3] {
+    let [x, y, z] = ShadeLight::world(modern_sun_shadow::SUN_45).sun_direction();
+    [foot[0] - x * height / y, 0.0, foot[2] - z * height / y]
+}
+
+/// A horizontal painted square of half-width `a`, wound both ways.
+fn painted_floor(a: f32, index: u8) -> SodModelIr {
+    let at = |x: f32, z: f32| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, 0);
+    let mut ir = SodModelIr::new("FLOOR");
+    ir.vertices = vec![at(-a, -a), at(-a, a), at(a, a), at(a, -a)];
+    push_mesh(&mut ir, "FLOOR", 4, &both_ways(0), false);
+    painted(ir, vec![0; 4], Vec::new())
+}
+
+/// A painted square of half-width `a` leaning 45 degrees back from upright, wound both ways, so
+/// its shadow, straight under it, covers some ground.
+fn painted_leaning(a: f32, index: u8) -> SodModelIr {
+    let at = |x: f32, y: f32| vertex([x, y, y], [0.0, 0.0, -1.0], index, 0);
+    let mut ir = SodModelIr::new("LEANING");
+    ir.vertices = vec![at(-a, -a), at(-a, a), at(a, a), at(a, -a)];
+    push_mesh(&mut ir, "LEANING", 4, &both_ways(0), false);
+    painted(ir, vec![0; 4], Vec::new())
+}
+
+/// The pixels of `page` whose index is `index`.
+fn pixels_of(page: &RenderedPage, index: u8) -> Vec<usize> {
+    (0..page.indices().len())
+        .filter(|&n| page.layers()[n] != LAYER_NONE && page.indices()[n] == index)
+        .collect()
+}
+
+/// Asserts each of `index`'s pixels more than two pixels inside its outline (the shadow's soft
+/// edge reaches that far) has one colour in both pages, and that the pages differ.
+fn assert_only_elsewhere_differs(shadowed: &RenderedPage, plain: &RenderedPage, index: u8) {
+    let (own, w) = (pixels_of(shadowed, index), shadowed.width() as usize);
+    let inside: Vec<usize> = own
+        .iter()
+        .copied()
+        .filter(|&n| {
+            [n - 2, n + 2, n - 2 * w, n + 2 * w]
+                .iter()
+                .all(|m| own.contains(m))
+        })
+        .collect();
+    assert!(inside.len() > 50, "only {} pixels of {index}", inside.len());
+    for n in inside {
+        assert_eq!(
+            shadowed.rgba()[n * 4..n * 4 + 4],
+            plain.rgba()[n * 4..n * 4 + 4],
+            "pixel {n} of {index} darkened"
+        );
+    }
+    assert!(shadowed.rgba() != plain.rgba(), "no shadow was drawn");
+}
+
+/// A painted actor partly under the ground takes no shadow on its own pixels, whether it casts
+/// one itself or another's falls where it stands.
+#[test]
+fn a_painted_actor_through_the_ground_is_not_darkened_by_a_shadow() {
+    common::gpu_test(|| {
+        let foot = [0.0, 0.0, 60.0];
+        // Half its height under the ground.
+        let square = painted_leaning(4.0, ACTOR);
+        let own = |casts| over_ground(&[(square.clone(), foot, casts)]);
+        // A floor held over the square, whose shadow falls straight down round its foot.
+        let above = [0.0, 8.0, 60.0];
+        let others = |casts| {
+            over_ground(&[
+                (square.clone(), foot, false),
+                (painted_floor(5.0, EARLIER), above, casts),
+            ])
+        };
+        for (lit, unlit) in [(own(true), own(false)), (others(true), others(false))] {
+            let (Some(shadowed), Some(plain)) =
+                (modern_page(&lit, false), modern_page(&unlit, false))
+            else {
+                return;
+            };
+            assert_only_elsewhere_differs(&shadowed, &plain, ACTOR);
+        }
+    });
+}
+
+/// A painted actor casts into the sun map.
+#[test]
+fn a_painted_actor_casts_into_the_sun_map() {
+    common::gpu_test(|| {
+        let foot = [0.0, 0.0, 60.0];
+        let height = 10.0;
+        let scene = over_ground(&[(painted_floor(5.0, ACTOR), [0.0, height, 60.0], false)]);
+        let (Some(cast), Some(plain)) = (modern_page(&scene, true), modern_page(&scene, false))
+        else {
+            return;
+        };
+        let n = modern_sun_shadow::pixel(&scene, &cast, sun_throws(foot, height));
+        assert!(
+            cast.rgba()[n * 4..n * 4 + 3] != plain.rgba()[n * 4..n * 4 + 3],
+            "the ground under the sun's throw is as bright as without sun shadows"
+        );
+    });
+}
+
+/// A painted actor darkens the ground at its foot under the modern look's ambient occlusion.
+#[test]
+fn a_painted_actor_occludes_the_ground_at_its_foot() {
+    common::gpu_test(|| {
+        // A floor under the eye with a wall standing on it.
+        let actors = vec![
+            actor_at(0, ACTOR_SHAPE, [0.0, 0.0, 14.0]),
+            actor_at(1, ACTOR_SHAPE + 1, [0.0, 2.0, 14.0]),
+        ];
+        let scene = FilmScene::new(
+            film_the_game_orders(5.0, actors),
+            HashMap::from([
+                (ACTOR_SHAPE, painted_floor(8.0, EARLIER)),
+                (ACTOR_SHAPE + 1, painted_square(2.0, 0.0, ACTOR)),
+            ]),
+            None,
+        );
+        let (Some(on), Some(off)) = (
+            modern_ambient_occlusion::shoot(&scene, Look::Modern, true),
+            modern_ambient_occlusion::shoot(&scene, Look::Modern, false),
+        ) else {
+            return;
+        };
+        let darkened = (0..on.indices().len())
+            .filter(|&n| {
+                on.indices()[n] == EARLIER
+                    && on.rgba()[n * 4..n * 4 + 3] != off.rgba()[n * 4..n * 4 + 3]
+            })
+            .count();
+        assert!(darkened > 20, "only {darkened} pixels of ground darkened");
+    });
+}
+
+/// A painted actor's lamp takes a glow.
+#[test]
+fn a_painted_actors_lamp_takes_a_glow() {
+    common::gpu_test(|| {
+        let mut dot = modern_lamps::dot_shape();
+        let triangles = dot.indices.len() / 3;
+        dot = painted(dot, vec![0; triangles], Vec::new());
+        let shoot = |ir: SodModelIr| {
+            let actors = vec![actor_at(0, ACTOR_SHAPE, [0.0, 0.0, 40.0])];
+            let scene = FilmScene::new(
+                film_the_game_orders(0.0, actors),
+                HashMap::from([(ACTOR_SHAPE, ir)]),
+                None,
+            );
+            assert_eq!(scene.frame(0.0).paint_order, [0]);
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(1280, 960),
+                RenderOptions {
+                    look: Look::Modern,
+                    effects: modern_lamps::PLAIN,
+                    ..RenderOptions::default()
+                },
+            )?;
+            Some(test.draw(&scene.frame(0.0)))
+        };
+        let (Some(lit), Some(unlit)) = (shoot(dot), shoot(SodModelIr::new("EMPTY"))) else {
+            return;
+        };
+        let ring = modern_lamps::glow_ring(modern_lamps::centre(&lit), 40.0);
+        let glowing = ring
+            .iter()
+            .filter(|&&(x, y)| {
+                crate::modern::pixel(&lit, x, y) != crate::modern::pixel(&unlit, x, y)
+            })
+            .count();
+        assert!(
+            glowing * 2 > ring.len(),
+            "{glowing} of {} ring pixels glow",
+            ring.len()
+        );
     });
 }
 
@@ -1516,6 +2017,80 @@ fn an_actor_the_game_culls_is_not_drawn_in_the_parity_look() {
             };
             assert_eq!(shot.winner(body).is_some(), drawn, "body, {look:?}");
             assert_eq!(shot.winner(sprite).is_some(), drawn, "sprite, {look:?}");
+        }
+    });
+}
+
+/// The modern look, which draws a culled actor's sprite, still draws it when another actor is
+/// painted in the walk's order.
+#[test]
+fn a_culled_actors_sprite_draws_beside_a_painted_actor_in_the_modern_look() {
+    common::gpu_test(|| {
+        let actors = vec![
+            actor_at(0, ACTOR_SHAPE, [-70.0, 0.0, 100.0]),
+            actor_at(1, ACTOR_SHAPE + 1, [20.0, 0.0, 100.0]),
+        ];
+        let image = SpriteImage {
+            width: 2,
+            height: 1,
+            pixels: vec![DECAL, DECAL],
+        };
+        let scene = FilmScene::new(
+            film_the_game_orders(0.0, actors),
+            HashMap::from([
+                (ACTOR_SHAPE, small_sized_shape_with_a_sprite()),
+                (ACTOR_SHAPE + 1, painted_square(3.0, 0.0, LATER)),
+            ]),
+            None,
+        )
+        .with_images(HashMap::from([(CEL, image)]));
+        let frame = scene.frame(0.0);
+        assert!(frame.actors[0].culled && !frame.actors[1].culled);
+        let Some(shot) = shoot_in(&scene, Look::Modern) else {
+            return;
+        };
+        assert!(shot.winner([-58.0, 25.0, 100.0]).is_some(), "sprite");
+        assert_winners("placed", &shot, &[([20.0, 0.0, 100.0], LATER)]);
+    });
+}
+
+/// A culled actor's sprite has no place, so it keeps the depth test against a placed actor in
+/// front of it, with a paint list or without one, though the walk places it among a world's
+/// props.
+#[test]
+fn a_culled_actors_sprite_stays_behind_a_nearer_placed_actor_in_the_modern_look() {
+    common::gpu_test(|| {
+        for paint_list in [true, false] {
+            let actors = vec![
+                actor_at(0, ACTOR_SHAPE, [-70.0, 0.0, 100.0]),
+                // Halfway from the eye to the sprite.
+                actor_at(1, ACTOR_SHAPE + 1, [-29.0, 12.5, 50.0]),
+            ];
+            let image = SpriteImage {
+                width: 2,
+                height: 1,
+                pixels: vec![DECAL, DECAL],
+            };
+            let mut square = painted_square(8.0, 0.0, ACTOR);
+            if !paint_list {
+                square.paint = None;
+            }
+            let scene = FilmScene::new(
+                film_the_game_orders(0.0, actors),
+                HashMap::from([
+                    (ACTOR_SHAPE, small_sized_shape_with_a_sprite()),
+                    (ACTOR_SHAPE + 1, square),
+                ]),
+                Some(terrain_world(tile(0.5, 0.0))),
+            )
+            .with_images(HashMap::from([(CEL, image)]));
+            let frame = scene.frame(0.0);
+            assert!(frame.actors[0].culled && !frame.actors[1].culled);
+            assert!(frame.sprites[0].after.is_some());
+            let Some(shot) = shoot_in(&scene, Look::Modern) else {
+                return;
+            };
+            assert_winners("nearer", &shot, &[([-58.0, 25.0, 100.0], ACTOR)]);
         }
     });
 }

@@ -432,6 +432,25 @@ pub struct KindParams {
     /// Where on its lot it stands; only with `lawn` or `plaza`, ignored without either.
     #[serde(default)]
     pub at: Option<Placement>,
+    /// A second, smaller building on the same lot; only with `at` and `lawn` or `plaza`, and
+    /// ignored without, at the same place as `at`, or when the two do not fit the mass cap.
+    /// A two-building lot gets no drive, patch or lot widening, so a kind of
+    /// several separate bodies does not suit it.
+    #[serde(default)]
+    pub second: Option<Second>,
+}
+
+/// The second building of a lot.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Second {
+    /// What it is.
+    pub kind: Kind,
+    /// Its architecture.
+    #[serde(default)]
+    pub style: Option<Style>,
+    /// Where it stands.
+    pub at: Placement,
 }
 
 impl Recipe for Building {
@@ -723,10 +742,30 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         (false, false) => None,
     };
     if let Some(g) = ground {
-        ground::apply(&mut b, g, f, p.at, &mut Rng::new(site.seed, "ground"));
+        let pair = p.at.zip(p.second).is_some_and(|(at, second)| {
+            let other = design_second(second, p.front, site);
+            ground::apply_pair(&mut b, &other, g, f, [at, second.at], site.seed)
+        });
+        if !pair {
+            ground::apply(&mut b, g, f, p.at, &mut Rng::new(site.seed, "ground"));
+        }
     }
     reach_top(&mut b);
     b
+}
+
+/// The design of a lot's second building: `second`'s kind from the next seed, with no features.
+fn design_second(second: Second, front: Option<Side>, site: &Site) -> BuildingParams {
+    let p = KindParams {
+        kind: second.kind,
+        front,
+        style: second.style,
+        features: Vec::new(),
+        at: None,
+        second: None,
+    };
+    let seed = site.seed.wrapping_add(1);
+    design(&p, &Site { seed, ..*site })
 }
 
 /// The tower at a church's front end that `p` asks for; twin spires take its place.
@@ -2327,6 +2366,7 @@ mod tests {
                     style: None,
                     features: Vec::new(),
                     at: None,
+                    second: None,
                 };
                 let site = Site {
                     size,
@@ -2447,6 +2487,7 @@ mod tests {
             style: None,
             features: features.to_vec(),
             at: None,
+            second: None,
         };
         let site = Site {
             size,
@@ -3027,6 +3068,7 @@ mod tests {
                     style: None,
                     features: vec![Feature::CornerSpire],
                     at: None,
+                    second: None,
                 };
                 let site = Site {
                     size: [12.0, 7.0, 9.0],
@@ -3098,6 +3140,7 @@ mod tests {
             style: None,
             features: Vec::new(),
             at: None,
+            second: None,
         };
         let site = Site {
             size: [12.0, 7.0, 9.0],
@@ -3193,6 +3236,7 @@ mod tests {
                                 style,
                                 features: features.clone(),
                                 at: None,
+                                second: None,
                             };
                             let site = Site {
                                 size,
@@ -3227,6 +3271,7 @@ mod tests {
                                     style,
                                     features: features.clone(),
                                     at: None,
+                                    second: None,
                                 };
                                 let site = Site {
                                     size,
@@ -3258,6 +3303,7 @@ mod tests {
                 style: None,
                 features: Vec::new(),
                 at: None,
+                second: None,
             };
             let first = design(&p, &site(0));
             check_up_to(&first, DESIGN_MASSES).unwrap();
@@ -3276,6 +3322,7 @@ mod tests {
             style: Some(Style::ArtDeco),
             features: vec![Feature::TwinTowers, Feature::Statue],
             at: None,
+            second: None,
         };
         let site = Site {
             size: [12.0, 7.0, 9.0],
@@ -3315,6 +3362,7 @@ mod tests {
                 style: None,
                 features: Vec::new(),
                 at: None,
+                second: None,
             };
             let designs: Vec<_> = (0..8).map(|s| design(&p, &site(s)).masses).collect();
             let unique = designs
@@ -3344,6 +3392,7 @@ mod tests {
             style: None,
             features: Vec::new(),
             at: None,
+            second: None,
         };
         for seed in 0..64 {
             let site = Site {
@@ -3364,6 +3413,7 @@ mod tests {
             style: None,
             features: vec![Feature::ThreeBays],
             at: None,
+            second: None,
         };
         let site = |seed| Site {
             size: [12.0, 7.0, 9.0],
@@ -3399,6 +3449,7 @@ mod tests {
             style: Some(Style::Industrial),
             features: vec![Feature::ThreeBays],
             at: None,
+            second: None,
         };
         let site = Site {
             size: [12.0, 7.0, 9.0],
@@ -3583,6 +3634,7 @@ mod tests {
                     style: Some(Style::ArtDeco),
                     features: vec![Feature::TwinTowers, Feature::Mast],
                     at: None,
+                    second: None,
                 };
                 let site = Site {
                     size: [14.0, 9.0, 8.0],
@@ -3627,6 +3679,7 @@ mod tests {
             style: Some(Style::ArtDeco),
             features: vec![Feature::TwinTowers, Feature::Mast],
             at: None,
+            second: None,
         };
         let site = Site {
             size: [14.64, 16.48, 7.32],
@@ -3660,6 +3713,7 @@ mod tests {
                         style: Some(Style::Industrial),
                         features: vec![Feature::ThreeBays],
                         at: None,
+                        second: None,
                     };
                     let site = Site {
                         size,

@@ -700,30 +700,39 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
     return camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
 }
 
-// A raised world prop vertex the slide would pull nearer than this share of its own depth keeps
+// A raised or steep-faced world prop vertex the slide would pull nearer than this share of its own depth keeps
 // its own depth instead (`held_prop_slide`).
 const PROP_SLIDE_PULL_MIN: f32 = 0.9;
 
-// A raised world prop vertex the slide would push farther than this share of its own depth keeps
+// A raised or steep-faced world prop vertex the slide would push farther than this share of its own depth keeps
 // its own depth instead (`held_prop_slide`).
 const PROP_SLIDE_PUSH_MAX: f32 = 1.02;
 
-// How far above the ground plane, in metres, a world prop vertex stands before
-// `held_prop_slide` bounds its slide: a flat prop on the ground keeps the whole slide, and its
-// tie with the ground and the terrain around it.
+// How far above the ground plane, in metres, a world prop vertex of a flat facet (`steep_facet`)
+// stands before `held_prop_slide` bounds its slide: a flat prop on the ground keeps the whole
+// slide, and its tie with the ground and the terrain around it.
 const PROP_SLIDE_RAISED: f32 = 1.0;
+
+// Whether `in` belongs to a polygon steeper than `NEAR_HORIZONTAL` allows a flat one. A line's
+// `normal` is its segment, not a plane, and a zero normal has none: both count as flat.
+fn steep_facet(in: VertexInput) -> bool {
+    let n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
+    return (in.attr.y & FLAG_LINE) == 0u && abs(n.y) < NEAR_HORIZONTAL * length(n);
+}
 
 // `slid`, the clip position `playone_vertex` gave world prop vertex `in` (eye-relative `eye`,
 // floored to `placed`), or `slid`'s pixel at `placed`'s depth when the vertex stands more than
-// `PROP_SLIDE_RAISED` above the ground, is in no decal tie, and the slide moves it nearer than
-// `PROP_SLIDE_PULL_MIN` or farther than `PROP_SLIDE_PUSH_MAX` of that depth: far off and just
-// below the eye's height, its snapped ray grazes the horizontal plane and meets it far nearer,
-// in front of faces that hide it; just above, far beyond, behind faces it hides
+// `PROP_SLIDE_RAISED` above the ground or its facet is steep (`steep_facet`), is in no decal tie,
+// and the slide moves it nearer than `PROP_SLIDE_PULL_MIN` or farther than `PROP_SLIDE_PUSH_MAX`
+// of that depth. A snapped ray that grazes the horizontal plane meets it far from the vertex:
+// far off and just below the eye's height, far nearer, in front of faces that hide it; just
+// above, far beyond, behind faces it hides; and from near the ground, a wall's foot far beyond,
+// which leans the wall back behind them
 // (docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md).
 fn held_prop_slide(in: VertexInput, eye: vec4<f32>, placed: vec4<f32>, slid: vec4<f32>) -> vec4<f32> {
     if (in.attr.z != SCENERY_PROP || (in.attr.w & 1u) != 0u || model.layer.y != 0u
         || placed.w <= 0.0 || slid.w <= 0.0
-        || eye.y <= model.model_matrix[3].y + PROP_SLIDE_RAISED
+        || (eye.y <= model.model_matrix[3].y + PROP_SLIDE_RAISED && !steep_facet(in))
         || (slid.w >= PROP_SLIDE_PULL_MIN * placed.w && slid.w <= PROP_SLIDE_PUSH_MAX * placed.w)) {
         return slid;
     }
@@ -770,16 +779,30 @@ fn floor_moved(bias: f32, eye_pos: vec4<f32>, origin: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(eye_pos.xyz + shift, eye_pos.w);
 }
 
-// The depth one place in a display list adds: eight steps of a 24-bit depth buffer (the same
-// amount in the modern look's 32-bit float, ADR 0082). Depth
+// The depth one place in a display list adds: eight steps of a 24-bit depth buffer (an eighth
+// of that in the modern look, `rank_step`). Depth
 // is near / distance, so a step spans a distance growing with its square (about 5 cm at
 // 100 m, 5 m at 1 km at the 0.1 m near plane, up to five times that on a frame a close actor
 // lowers it).
 const RANK_STEP: f32 = 4.8e-7;
 
+// A viewer look's near plane over the 0.1 m `RANK_STEP` and `SPHERE_FLOOR` are written for, 1 in
+// the Mode 13h look. Scaled by it, a step spans the same distance at any near plane, and the floor
+// stays inside it.
+fn near_scale() -> f32 {
+    return select(1.0, camera.rotation_proj[3].z / 0.1, unsnapped());
+}
+
+fn rank_step() -> f32 {
+    return RANK_STEP * near_scale();
+}
+
+// The nearest, in metres, a rank sphere's or disc's point nearest the eye is brought.
+const SPHERE_FLOOR: f32 = 0.05;
+
 // The clip z of a list-ranked vertex (`VertexInput::list_rank`) of a perspective, unshadowed
 // draw: the depth of its apex point moved toward the eye by the apex radius (for a filled
-// vertex, its rank sphere's point nearest the eye, no nearer than 5 cm), one RANK_STEP nearer
+// vertex, its rank sphere's point nearest the eye, no nearer than `SPHERE_FLOOR`), one RANK_STEP nearer
 // per rank, so the shape's polygons cover each other in list order as PLAYONE paints them and
 // still depth-test against other shapes (docs/adr/0056-sphere-shapes-are-drawn-in-list-order.md).
 // Any other vertex keeps `clip`'s z.
@@ -791,13 +814,13 @@ fn list_order_depth(in: VertexInput, clip: vec4<f32>) -> f32 {
     var origin = (model.model_matrix * vec4<f32>(in.apex.xyz, 1.0)).xyz;
     let dist = length(origin);
     if (dist > 0.0) {
-        origin = origin * (max(dist - in.apex.w, 0.05) / dist);
+        origin = origin * (max(dist - in.apex.w, SPHERE_FLOOR * near_scale()) / dist);
     }
     let o = camera.rotation_proj * vec4<f32>(origin, 1.0);
     if (o.w <= 0.0) {
         return clip.z;
     }
-    return min(o.z / o.w + f32(in.list_rank) * RANK_STEP, 1.0) * clip.w;
+    return min(o.z / o.w + f32(in.list_rank) * rank_step(), 1.0) * clip.w;
 }
 
 // World up, the plane normal of a vertex with no facet of its own (`slide_normal`).
@@ -847,9 +870,10 @@ struct SphereCorner {
 // the disc's own pixels (`outside_sphere`). Nothing draws when the centre is at or behind the eye
 // or, in perspective, 256 or more pixels off the projection centre (the register's outcode,
 // `+0x0A`, which only the clipping projector `0x9D3A` sets; `PLAYONE`'s other projector `0x9CF1`
-// stores 0, so there this test is ours alone; the viewer looks (`unsnapped`) skip it, so they draw
-// a sphere centred that far off whose disc reaches into the view, at any width, and a view wider
-// than about 2.13:1 has such centres on screen), nor in shadow mode at a radius of 0 (`0x7FFB`).
+// stores 0, so there this test is ours alone), even where the disc would reach into the view, nor
+// in shadow mode at a radius of 0 (`0x7FFB`). The parity look takes twice `R` for a shadow. On a
+// page wide enough that half its raster passes 160 columns the horizontal limit grows to 96 pixels
+// past the view's side, so a sphere centred on screen is never dropped.
 // Its depth is its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in
 // shadow mode and in an orthographic view, and otherwise its centre's moved toward the eye by its
 // radius. In the viewer looks (`unsnapped`) the square stands about the true projected centre
@@ -868,11 +892,18 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     let half = 0.5 / camera.line_half_ndc;
     let to_pixels = vec2<f32>(half.x, -half.y);
     let o = centre.xy / centre.w * to_pixels;
-    if (!ortho && !unsnapped() && (abs(o.x) >= 256.0 || abs(o.y) >= 256.0)) {
+    // `half.x` passes 160 only on a page wider than 4:3; up to there the limit is the game's 256.
+    if (!ortho && (abs(o.x) >= max(256.0, half.x + 96.0) || abs(o.y) >= 256.0)) {
         return out;
     }
     let shadow = model.layer.y != 0u;
-    let radius = length(in.normal) / sqrt(3.0);
+    var radius = length(in.normal) / sqrt(3.0);
+    // PLAYONE's shadow draw halves the matrix and the origin and not the radius
+    // (research/playone-exe/actor-shadow.md), so its disc or square is twice as large; the
+    // viewer looks keep the true size.
+    if (shadow && !unsnapped()) {
+        radius *= 2.0;
+    }
     // The projection's x row is the view's right axis times its horizontal scale.
     let row_x = vec3<f32>(camera.rotation_proj[0][0], camera.rotation_proj[1][0], camera.rotation_proj[2][0]);
     let focal = length(row_x) * half.x;
@@ -883,7 +914,7 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     var z = list_order_depth(in, centre);
     if (in.list_rank == 0u && !shadow && !ortho) {
         let dist = length(centre_eye.xyz);
-        let near = centre_eye.xyz * (max(dist - radius, 0.05) / dist);
+        let near = centre_eye.xyz * (max(dist - radius, SPHERE_FLOOR * near_scale()) / dist);
         let n = camera.rotation_proj * vec4<f32>(near, 1.0);
         if (n.w > 0.0) {
             z = clamp(n.z / n.w, 0.0, 1.0) * centre.w;
@@ -970,7 +1001,7 @@ const THIN_PART_PX: f32 = 1.5;
 const OUTLINE_SIZED: f32 = -0.75;
 const OUTLINE_DROP: f32 = -0.65;
 // The clip `w`, in metres of depth, `wide_on_page` brings an apex behind the eye to.
-const NEAR_W: f32 = 0.1;
+const NEAR_W: f32 = 0.0125;
 
 // `SodVertex::decal_tie`'s width code of a part of ours, 0 for none, and whether
 // `smooth_normal` holds the part's long axis instead of a corner normal (outline.rs `set_axis`).
@@ -1719,8 +1750,8 @@ fn vs_painted(in: VertexInput) -> PaintedVertexOutput {
     return out;
 }
 
-// The depth a painted actor's fragment is tested at: its own, or just in front of the ground
-// plane's along the same ray where that is nearer, so flat ground never hides an actor, as
+// The depth a painted actor's or shadow's fragment is tested at: its own, or just in front of the ground
+// plane's along the same ray where that is nearer, so flat ground never hides either, as
 // PLAYONE paints the ground first. Anything else standing before the ground still hides it.
 fn painted_depth(in: PaintedVertexOutput) -> f32 {
     let on_ray = pixel_ray(in.clip_xyw.xy / in.clip_xyw.z);
@@ -1882,7 +1913,7 @@ struct ModernUniform {
     // xyz: the unit direction toward the sun in [I1] axes; w: the sun's strength, the share of
     // full brightness a facet facing it gains.
     sun: vec4<f32>,
-    // x, y: the fog's start and end distance from the eye in metres; z: 1 when the atmosphere is
+    // x, y: the fog's start and end distance from a low eye in metres (`modern_fog_amount`); z: 1 when the atmosphere is
     // off, with no fog and no haze, and 0 when it fades with distance.
     fog: vec4<f32>,
     // x: the sky fill's brightness on a facet facing up; y: facing down; z: how far the fill's
@@ -1994,7 +2025,9 @@ const FOG_INDEX: i32 = 238;
 
 // `VertexOutput` with the eye-relative position and the facet normal the modern fragment needs.
 struct ModernVertexOutput {
-    @builtin(position) clip_position: vec4<f32>,
+    // Invariant: the painted actors' repaint tests `GreaterEqual` against the depth their lay
+    // pass wrote through another pipeline.
+    @invariant @builtin(position) clip_position: vec4<f32>,
     @location(0) @interpolate(flat) palette_index: u32,
     @location(1) @interpolate(flat) light_level: u32,
     @location(2) @interpolate(flat) layer: u32,
@@ -2149,10 +2182,10 @@ const LAMP_GLOW_REACH: f32 = 0.1;
 // that of the surface the lamp sits on, should a later ground slice paint over it.
 const LAMP_CORE_PULL: f32 = 0.01;
 // How far, as a share of the core's depth, the depth at a lamp's centre may lie from it with the
-// core still taken to show (`fs_modern_lamp_glow`), and the least such distance: about two steps
-// of a 24-bit depth buffer (kept as the floor in the modern look's 32-bit float, ADR 0082).
+// core still taken to show (`fs_modern_lamp_glow`), and the least such distance: a quarter step
+// of a 24-bit depth buffer, about two at the 0.1 m near plane (ADR 0082, modern look only).
 const LAMP_SEEN_SLACK: f32 = 0.003;
-const LAMP_SEEN_FLOOR: f32 = 1.2e-7;
+const LAMP_SEEN_FLOOR: f32 = 1.5e-8;
 // The flicker: the share of `LAMP_CORE` it takes away at its deepest, and its rate in cycles a
 // second of film time (50 ticks a second, [I4]).
 const LAMP_FLICKER: f32 = 0.1;
@@ -2234,6 +2267,13 @@ fn lamp_core(disc: vec4<f32>) -> f32 {
     let wave = 0.5 + 0.5 * sin(6.2831853 * LAMP_FLICKER_HZ * modern.detail.z / 50.0 + disc.w - 1.0);
     let k = LAMP_CORE * (1.0 - LAMP_FLICKER * wave);
     return k * (1.0 - d2);
+}
+
+// How far a dot of colour `c`, under the film's fades, counts as a light: a black or near-black dot
+// (an eye's pupil) is paint, and takes no white core and no bloom.
+const LAMP_DARK = vec2<f32>(0.05, 0.25);
+fn lamp_lit(c: vec3<f32>) -> f32 {
+    return smoothstep(LAMP_DARK.x, LAMP_DARK.y, max(c.r, max(c.g, c.b)) / max(modern.film.x, 1e-3));
 }
 
 // `modern_vertex`, with a lamp corner moved out to its disc (`lamp_clip`, `lamp_disc`).
@@ -2328,10 +2368,6 @@ fn toward(end: ModernVertexOutput, other: ModernVertexOutput, t: f32) -> ModernV
 // the first end's (`Arena::new`), so the flat values are its, as a line's are.
 @vertex
 fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> ModernEdgeVertexOutput {
-    return instanced_edge(index, copy);
-}
-
-fn instanced_edge(index: u32, copy: u32) -> ModernEdgeVertexOutput {
     let segment = index / 4u;
     let corner = index % 4u;
     let at_second = corner >= 2u;
@@ -2527,8 +2563,13 @@ fn cel_lambert(lambert: f32) -> f32 {
 // distinct shades and the sky's tint does not colour the ground. At 0 (dawn and dusk) it is the
 // sun and fill as they stand, the fill tinted only when `tinted`.
 fn modern_sun_fill(n: vec3<f32>, tinted: bool) -> SunFill {
+    return modern_sun_fill_by(n, max(dot(n, modern.sun.xyz), 0.0), tinted);
+}
+
+// [`modern_sun_fill`] with the sun's lambert on the facet, `facing`, given.
+fn modern_sun_fill_by(n: vec3<f32>, facing: f32, tinted: bool) -> SunFill {
     let level = modern.glow.w;
-    let lambert = cel_lambert(max(dot(n, modern.sun.xyz), 0.0));
+    let lambert = cel_lambert(facing);
     var up = 0.5 + 0.5 * n.y;
     if (cel()) {
         up = 0.5 * smoothstep(0.20, 0.25, up) + 0.5 * smoothstep(0.55, 0.60, up);
@@ -2552,7 +2593,12 @@ fn modern_sun_fill(n: vec3<f32>, tinted: bool) -> SunFill {
 // [`modern_light`] with the sky fill scaled for a facet that sees the share `open` of its sky
 // (`modern_openness`); 1 gives `modern_light`'s value.
 fn modern_light_open(n: vec3<f32>, tinted: bool, open: f32) -> vec3<f32> {
-    let light = modern_sun_fill(n, tinted);
+    return modern_light_by(n, max(dot(n, modern.sun.xyz), 0.0), tinted, open);
+}
+
+// [`modern_light_open`] with the sun's lambert on the facet, `facing`, given.
+fn modern_light_by(n: vec3<f32>, facing: f32, tinted: bool, open: f32) -> vec3<f32> {
+    let light = modern_sun_fill_by(n, facing, tinted);
     return min(light.sun + light.fill * mix(1.0 - OCCLUSION_STRENGTH, 1.0, open), vec3<f32>(1.0));
 }
 
@@ -3035,18 +3081,31 @@ fn modern_surface_point(in: ModernVertexOutput) -> vec3<f32> {
     return ray * t;
 }
 
+// The eye height above y = 0 up to which fog and haze are measured in true metres, and past
+// which their distances grow with it, so a view from high up still shows the ground.
+const FOG_EYE_HEIGHT: f32 = 2000.0;
+// Where the fog must be complete for a high eye, short of `WORLD_EXTENT`, the ocean quad's
+// half-width about the world's origin (stunt-core `world/mesh.rs`).
+const FOG_END_MAX: f32 = 30000.0;
+const OCEAN_HALF_WIDTH: f32 = 32000.0;
+
+// How many times farther an eye at `modern.eye.y` sees through the air than one near the ground.
+fn modern_fog_stretch() -> f32 {
+    return max(modern.eye.y / FOG_EYE_HEIGHT, 1.0);
+}
+
 // How much of the horizon sky the fog mixes into a fragment whose pixel shows the eye-relative
-// point `surface`: none before `modern.fog.x` metres, all past `modern.fog.y`, and none at all
-// when the atmosphere is off (`modern.fog.z`).
+// point `surface`: none before the fog's start, all past its end, and none at all when the
+// atmosphere is off (`modern.fog.z`). Start and end are `modern.fog.xy` metres for a low eye and
+// grow with its height; the end stays short of the ocean's edge, though never below `fog.y`.
 fn modern_fog_amount(surface: vec3<f32>) -> f32 {
     if (modern.fog.z != 0.0) {
         return 0.0;
     }
-    return clamp(
-        (length(surface) - modern.fog.x) / (modern.fog.y - modern.fog.x),
-        0.0,
-        1.0,
-    );
+    let edge = OCEAN_HALF_WIDTH - max(abs(modern.eye.x), abs(modern.eye.z));
+    let end = min(modern.fog.y * modern_fog_stretch(), max(modern.fog.y, min(FOG_END_MAX, edge)));
+    let start = end * modern.fog.x / modern.fog.y;
+    return clamp((length(surface) - start) / (end - start), 0.0, 1.0);
 }
 
 // Aerial haze (#1759): peak, onset and scale in metres, and the height over which it thins.
@@ -3057,7 +3116,7 @@ const HAZE_THIN_HEIGHT: f32 = 1200.0;
 
 // `colour` at the eye-relative point `surface` after the air: a blue-grey haze (warmer toward
 // the sun, thinner with height above y = 0) that grows with distance, then the fog, which still
-// takes everything to `FOG_INDEX` at `modern.fog.y`, so the sky seam stays closed. Off
+// takes everything to `FOG_INDEX` at its end (`modern_fog_amount`), so the sky seam stays closed. Off
 // (`modern.fog.z`), the colour is left as it is.
 fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
     if (modern.fog.z != 0.0) {
@@ -3066,7 +3125,7 @@ fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
     let amount = modern_fog_amount(surface);
     let d = length(surface);
     let thin = exp(-max(surface.y + modern.eye.y, 0.0) / HAZE_THIN_HEIGHT);
-    let h = HAZE_MAX * (1.0 - exp(-max(d - HAZE_START, 0.0) / HAZE_SCALE)) * mix(0.6, 1.0, thin);
+    let h = HAZE_MAX * (1.0 - exp(-max(d / modern_fog_stretch() - HAZE_START, 0.0) / HAZE_SCALE)) * mix(0.6, 1.0, thin);
     let dir = surface / max(d, 1e-3);
     let fog = modern_tod_sky(modern_palette(FOG_INDEX), dir);
     let blue = modern_tod_sky(mix(modern_palette(FOG_INDEX), modern_palette(228), 0.5), dir);
@@ -3163,10 +3222,15 @@ fn block_rim_fog(disc: vec4<f32>, index: u32) -> f32 {
 // `outside_sphere` for the modern look, for a fragment of `disc` and flat palette index `index`:
 // an OP_SPHERE's round disc (`modern_disc`) in place of `0xCF39`'s pixels; an OP_BLOCK's lamp
 // blob or rounded square in place of `0xA405`'s; an OP_DOT lamp's core, the inner
-// `LAMP_CORE_RADIUS` of its round disc (`lamp_disc`), whose glow `fs_modern_lamp_glow` draws.
+// `LAMP_CORE_RADIUS` of its round disc (`lamp_disc`) and always the page pixel its centre lies in,
+// whose glow `fs_modern_lamp_glow` draws. Takes derivatives: call it before any branch or discard.
 fn modern_outside_sphere(disc: vec4<f32>, index: u32) -> bool {
+    // A lamp's quad faces the eye, so `disc.xy` runs one radius per `1 / step` pixels.
+    // A hair over half a pixel, so a centre on a pixel boundary cannot miss both.
+    let step = vec2<f32>(abs(dpdx(disc.x)), abs(dpdy(disc.y)));
     if (is_lamp_disc(disc)) {
-        return dot(disc.xy, disc.xy) > LAMP_CORE_RADIUS * LAMP_CORE_RADIUS;
+        return dot(disc.xy, disc.xy) > LAMP_CORE_RADIUS * LAMP_CORE_RADIUS
+            && any(abs(disc.xy) > 0.501 * step);
     }
     if (disc.z > -0.5) {
         let d = modern_disc(disc);
@@ -3350,12 +3414,10 @@ fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
         let corner = normalize(in.smooth_normal);
         n = select(-corner, corner, dot(corner, n) >= 0.0);
     }
-    return toward_eye_normal(n, in.eye_pos);
-}
-
-// `n` turned toward the eye, from the eye-relative point `eye_pos` it stands at.
-fn toward_eye_normal(n: vec3<f32>, eye_pos: vec3<f32>) -> vec3<f32> {
-    return select(n, -n, dot(n, eye_pos) > 0.0);
+    if (dot(n, in.eye_pos) > 0.0) {
+        n = -n;
+    }
+    return n;
 }
 
 // The night lights (#2484): `PLAYONE` switches palette entries 213 and 214 from dim greys to these
@@ -3540,18 +3602,57 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return sum;
 }
 
-// The share of a pre-shaded polygon's ramp its paint keeps turned from the sun.
-const RAMP_FILL: f32 = 0.5;
+// The master palette's runs of shades of one colour that a ramp may start in: first entry, last
+// entry, and the entry of the run's unlit paint. That is the last one but on the blacks, which would
+// turn mid-grey, and on the sky blues of canopy glass, which would turn white; entry 239, past them,
+// is the sun's yellow.
+const RAMP_RUNS = array<vec3<i32>, 16>(
+    vec3(0, 15, 12), vec3(16, 29, 29), vec3(30, 31, 31), vec3(32, 63, 63),
+    vec3(64, 95, 95), vec3(96, 127, 127), vec3(128, 128, 128), vec3(129, 135, 135),
+    vec3(136, 143, 143), vec3(144, 151, 151), vec3(152, 159, 159), vec3(160, 167, 167),
+    vec3(168, 191, 191), vec3(192, 199, 199), vec3(200, 203, 203), vec3(224, 238, 234),
+);
 
-// The paint of the palette ramp `c` (`is_ramp`) on a surface of unit normal `n`: the place
-// `RAMP_FILL` to 1 along it by the sun's lambert, between two entries and never past its end.
-fn modern_ramp_paint(c: vec4<f32>, n: vec3<f32>) -> vec3<f32> {
-    let hi = c.r * 255.0;
-    let lo = c.g * 255.0;
-    let at = mix(lo, hi, RAMP_FILL + (1.0 - RAMP_FILL) * cel_lambert(max(dot(n, modern.sun.xyz), 0.0)));
+// The palette entry of the unlit paint of the ramp `lo..hi`: its run's, kept inside the ramp, or
+// `max(hi, lo)` where `lo` is in no run.
+fn modern_ramp_entry(lo: i32, hi: i32) -> i32 {
+    var runs = RAMP_RUNS;
+    for (var i = 0; i < 16; i = i + 1) {
+        if (lo >= runs[i].x && lo <= runs[i].y) {
+            return max(min(runs[i].z, hi), lo);
+        }
+    }
+    return max(hi, lo);
+}
+
+// The unlit paint of the palette ramp `c` (`is_ramp`).
+fn modern_ramp_paint(c: vec4<f32>) -> vec3<f32> {
+    return modern_palette(modern_ramp_entry(i32(round(c.g * 255.0)), i32(round(c.r * 255.0))));
+}
+
+// How brightly the game lit a fragment of the palette ramp `c` (`is_ramp`) at the baked shade `s`:
+// 0 at the ramp's first entry, 1 at its last and on a ramp of one entry.
+fn modern_ramp_facing(c: vec4<f32>, s: f32) -> f32 {
+    let lo = round(c.g * 255.0);
+    let hi = round(c.r * 255.0);
+    return select(1.0, clamp((s - lo) / max(hi - lo, 1.0), 0.0, 1.0), hi > lo);
+}
+
+// Where a ramp's colour starts on the way from its first entry to its paint, on a side the game left
+// dark: halfway, so the fill does not leave it too dark (#3844).
+const RAMP_SOFT: f32 = 0.5;
+
+// The colour of the palette ramp `c` (`is_ramp`) before the light, which the game lit by `facing`:
+// between its first entry and its unlit paint (`modern_ramp_entry`), from `RAMP_SOFT` up. The blacks
+// and the sky blues start at the first entry: halfway up, black is brown, and a dusk sky's blue
+// purple.
+fn modern_ramp_shade(c: vec4<f32>, facing: f32) -> vec3<f32> {
+    let lo = i32(round(c.g * 255.0));
+    let paint = modern_ramp_entry(lo, i32(round(c.r * 255.0)));
+    let soft = select(RAMP_SOFT, 0.0, lo <= 15 || (lo >= 224 && lo <= 238));
+    let at = mix(f32(lo), f32(paint), mix(soft, 1.0, facing));
     let i0 = i32(floor(at));
-    let i1 = min(i0 + 1, i32(round(hi)));
-    return mix(modern_palette(i0), modern_palette(i1), at - floor(at));
+    return mix(modern_palette(i0), modern_palette(min(i0 + 1, paint)), at - floor(at));
 }
 
 // The sheen of an open-model face (`FaceMaterial::mode.w`, #3152); 0 is matt.
@@ -3647,13 +3748,17 @@ fn bloom_mask(emits: f32) -> f32 {
 // The fill is a hemisphere term, more for a facet facing up than down, tinted by the zenith and
 // horizon sky colours; the cap keeps a facet's sun and fill no brighter than its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
 // disc darkened over its rim band and given its own highlight. A polygon with a paint ramp (`is_ramp`)
-// is painted by the sun on it (`modern_ramp_paint`) and takes sun and fill about its authored
-// normal or facet. Any other pre-shaded fill, a shadow and a line with neither facet nor ramp (a ZLINETO)
+// takes, under the film's own sun, its ramp's colour (`modern_ramp_shade`) and the sun, both by how
+// brightly the game lit it (`modern_ramp_facing`); under a chosen one it takes its ramp's one unlit
+// paint (`modern_ramp_paint`) and the sun about its authored normal or facet. The fill is about that
+// normal or facet under either. Any other pre-shaded fill, a shadow and a line with neither facet
+// nor ramp (a ZLINETO)
 // have no sun and no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white, unless its material
 // has a sheen, which gives it `modern_sheen`'s reflection and highlight instead. Under
 // `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
-// cast shadow, about their facet; a fragment with no facet never does. Distance, measured to the point the pixel
+// cast shadow, about their facet; at dawn and dusk a relit one also darkens where turned from the
+// sun, about the normal it is lit by; a fragment with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera/modern.rs `ModernUniform`), except on a
 // space backdrop (`model.cel_blend.z`), and `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
@@ -3661,11 +3766,7 @@ fn bloom_mask(emits: f32) -> f32 {
 // the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet nor
 // ramp take none. An actor's face in `EXHAUST_INDEX`, not in an
 // open model's own colour, drops all of the light above for its palette colour.
-//
-// `outline` is a literal true for `fs_modern_edge`: it leaves out what an outline of the world
-// never takes (discs, spheres, blocks, lamps, an actor's highlight and exhaust, corner normals,
-// ramps and an open model's colour), so that the same page is shaded with less code.
-fn modern_colour(in: ModernVertexOutput, s: f32, outline: bool) -> vec4<f32> {
+fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
     let fw = fwidth(surface);
@@ -3679,24 +3780,32 @@ fn modern_colour(in: ModernVertexOutput, s: f32, outline: bool) -> vec4<f32> {
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
     // An open model's own colour stands in for the palette's (#1950); a shadow keeps its index.
-    if (!outline && in.true_colour.a > 0.5) {
+    if (in.true_colour.a > 0.5) {
         base = film_tone(in.true_colour.rgb);
     }
-    // A pre-shaded polygon's ramp is painted and lit from the frame's sun about its authored
-    // normal (`gloss`), or its facet turned toward the eye where it has none; its baked shade
-    // (`s`) is left out.
+    // A pre-shaded polygon's ramp supplies one unlit paint, which a chosen sun lights about the
+    // authored normal (`gloss`), or the facet turned toward the eye where it has none, the baked
+    // shade (`s`) left out. Under the film's own sun the baked shade gives both the colour and the
+    // sun on it (`modern_ramp_shade`): the game lights a rotated actor by R · L
+    // (research/playone-exe/light.md 1.3), which can be another side than the sun's.
     var facet = in.facet;
     if (dot(facet, in.eye_pos) > 0.0) {
         facet = -facet;
     }
     var relit = vec3<f32>(0.0);
-    if (!outline && is_ramp(in.true_colour) && !is_perfdisk_disc(in.disc)) {
+    // How brightly the game lit a ramp, under the film's own sun; 1 otherwise.
+    var game_facing = 1.0;
+    let film_sun = modern.tod[0].w == 0.0;
+    if (is_ramp(in.true_colour) && !is_perfdisk_disc(in.disc)) {
         relit = facet;
         if (dot(in.gloss, in.gloss) > 0.0) {
             relit = normalize(in.gloss);
         }
         if (dot(relit, relit) > 0.0) {
-            base = modern_ramp_paint(in.true_colour, relit);
+            base = modern_ramp_paint(in.true_colour);
+            if (film_sun) {
+                game_facing = modern_ramp_facing(in.true_colour, s);
+            }
         }
     }
     let unlit = base;
@@ -3706,14 +3815,9 @@ fn modern_colour(in: ModernVertexOutput, s: f32, outline: bool) -> vec4<f32> {
     // eye; zero for a shadow and a line with neither facet nor ramp.
     var exploded = vec3<f32>(0.0);
     var shadowed = 0.0;
-    var n: vec3<f32>;
-    if (outline) {
-        n = toward_eye_normal(in.normal, in.eye_pos);
-    } else {
-        n = modern_light_normal(in);
-    }
+    var n = modern_light_normal(in);
     var disc = PerfdiskLight(vec3<f32>(0.0), 0.0, 0.0, 1.0);
-    if (!outline && is_perfdisk_disc(in.disc) && dot(n, n) == 0.0) {
+    if (is_perfdisk_disc(in.disc) && dot(n, n) == 0.0) {
         disc = modern_perfdisk_light(in.layer >= ACTOR_LAYER, in.eye_pos, rel, pos_dx, pos_dy, rel_dx, rel_dy, d_width, base);
         n = disc.normal;
     }
@@ -3721,7 +3825,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32, outline: bool) -> vec4<f32> {
         exploded = n;
         let lambert = max(dot(n, modern.sun.xyz), 0.0);
         base = base * modern_light_open(n, true, open);
-        let sphere = !outline && lit_sphere(in.disc);
+        let sphere = lit_sphere(in.disc);
         if (sphere) {
             var rim = sphere_rim(modern_disc(in.disc));
             if (cel()) {
@@ -3754,23 +3858,38 @@ fn modern_colour(in: ModernVertexOutput, s: f32, outline: bool) -> vec4<f32> {
         }
     } else {
         if (dot(relit, relit) > 0.0) {
-            base = base * modern_light_open(relit, true, open);
+            if (film_sun) {
+                // The game's lambert stands in for the normal's on the sun; the fill keeps the normal.
+                base = modern_ramp_shade(in.true_colour, game_facing)
+                    * modern_light_by(relit, game_facing, true, open);
+            } else {
+                base = base * modern_light_open(relit, true, open);
+            }
             exploded = relit;
         }
         if (dot(facet, facet) > 0.0) {
             // A pre-shaded fragment (a Gouraud polygon and its outline, a `SHADE*` fill) is
-            // darkened by its ramp's place or its baked shade where turned from the sun, so only
-            // a cast shadow darkens it further, by the share a lit facet keeps, about its facet.
+            // already shaded, by its light, its baked shade or the game's shade on its ramp, so except at
+            // dawn and dusk only a cast shadow darkens it further, by the share a lit facet keeps,
+            // about its facet.
             exploded = facet;
             let lambert = max(dot(facet, modern.sun.xyz), 0.0);
-            if (modern.sun_shadow.x != 0.0 && lambert > 0.0) {
-                shadowed = smoothstep(0.0, 0.25, lambert) * sun_occlusion(surface, facet);
+            if (modern.sun_shadow.x != 0.0) {
+                let faced = smoothstep(0.0, 0.25, lambert);
+                if (faced > 0.0) {
+                    shadowed = faced * sun_occlusion(surface, facet);
+                }
+                // At dawn and dusk a relit one darkens where turned away too, as a lit facet does,
+                // about the normal it is lit by.
+                if (modern.glow.w == 0.0 && dot(relit, relit) > 0.0) {
+                    shadowed = 1.0 - smoothstep(0.0, 0.25, dot(relit, modern.sun.xyz)) * (1.0 - shadowed);
+                }
                 base = base * mix(1.0, modern.sun_shadow.y, shadowed);
             }
         }
     }
     // A film's own OP_PERFDISK cloud puff is left as it was.
-    if (dot(exploded, exploded) > 0.0 && (outline || !is_perfdisk_disc(in.disc))) {
+    if (dot(exploded, exploded) > 0.0 && !is_perfdisk_disc(in.disc)) {
         base = base * modern_cloud_shadow(surface + modern.eye.xyz);
     }
     // Past the sun's cap, so a fireball lights a wall beyond its palette colour (capped at white
@@ -3779,7 +3898,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32, outline: bool) -> vec4<f32> {
     // A face with a sheen takes its own highlight (`modern_sheen`), not two.
     let sheen = modern_sheen_kind(in);
     var specular = vec3<f32>(0.0);
-    if (!outline && sheen == 0.0) {
+    if (sheen == 0.0) {
         specular = modern_specular(in);
     }
     if (disc.shine > 0.0 && dot(n, modern.sun.xyz) > 0.0) {
@@ -3793,6 +3912,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32, outline: bool) -> vec4<f32> {
         specular = specular / max(k, 1e-4) * 0.3 * smoothstep(0.14, 0.18, k);
     }
     // Faded after cel shading, which would otherwise bring a faded highlight back to full.
+    specular = specular * smoothstep(0.0, 0.25, game_facing);
     base = min(base + specular * (1.0 - shadowed) * modern.film.y, vec3<f32>(1.0));
     if (sheen != 0.0 && dot(exploded, exploded) > 0.0) {
         // The direct sun on the face: none turned away or in a cast shadow. Not `shadowed`, which
@@ -3805,15 +3925,13 @@ fn modern_colour(in: ModernVertexOutput, s: f32, outline: bool) -> vec4<f32> {
         base = modern_sheen(base, unlit, sheen, exploded, surface, direct);
     }
     // Before the lamp core, which mixes into the lit colour.
-    if (!outline && in.palette_index == EXHAUST_INDEX && in.layer >= ACTOR_LAYER && in.true_colour.a <= 0.5) {
+    if (in.palette_index == EXHAUST_INDEX && in.layer >= ACTOR_LAYER && in.true_colour.a <= 0.5) {
         base = modern_palette(i32(EXHAUST_INDEX));
         emits = 1.0;
     }
-    if (!outline) {
-        let core = min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0);
-        if (core > 0.0) { emits = 1.0; }
-        base = modern_emissive(base, core);
-    }
+    let core = min((lamp_core(in.disc) * lamp_lit(base) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0);
+    if (core > 0.0) { emits = 1.0; }
+    base = modern_emissive(base, core);
     base = modern_night_light(base, in);
     if (modern.fill.w > 0.0 && in.true_colour.a <= 0.5 && (in.palette_index == 213u || in.palette_index == 214u)) { emits = 1.0; }
     let airless = model.cel_blend.z != 0u;
@@ -3828,16 +3946,15 @@ fn modern_colour(in: ModernVertexOutput, s: f32, outline: bool) -> vec4<f32> {
     let glow = modern_glow(base, in);
     base = glow.rgb;
     emits = max(emits, glow.a);
-    var seen = select(modern_atmosphere(base, surface), base, airless);
-    if (!outline) {
-        seen = mix(seen, modern_palette(FOG_INDEX), block_rim_fog(in.disc, in.palette_index));
-    }
-    return vec4<f32>(modern_finish(seen, in.clip_position.xy), bloom_mask(emits));
+    let fog = modern_palette(FOG_INDEX);
+    let rim = block_rim_fog(in.disc, in.palette_index);
+    let seen = select(modern_atmosphere(base, surface), base, airless);
+    return vec4<f32>(modern_finish(mix(seen, fog, rim), in.clip_position.xy), bloom_mask(emits));
 }
 
 @fragment
 fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
-    let colour = modern_colour(in, modern_shade(in), false);
+    let colour = modern_colour(in, modern_shade(in));
     if (modern_outside_sphere(in.disc, in.palette_index)
         || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;
@@ -3845,34 +3962,11 @@ fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     return colour;
 }
 
-// `fs_modern` and `fs_modern_plane` for the world's outlines: the same page from less code
-// (`modern_colour`'s `outline`). An outline is no sphere or block, so only the width test discards.
-@fragment
-fn fs_modern_edge(in: ModernVertexOutput) -> @location(0) vec4<f32> {
-    let colour = modern_colour(in, modern_shade(in), true);
-    if (is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
-        discard;
-    }
-    return colour;
-}
-
-@fragment
-fn fs_modern_edge_plane(in: ModernVertexOutput) -> PlaneOutput {
-    var out: PlaneOutput;
-    let index = u32(floor(modern_shade(in) + 0.5));
-    out.color = modern_colour(in, modern_shade(in), true);
-    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
-    if (is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
-        discard;
-    }
-    return out;
-}
-
 @fragment
 fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     var out: PlaneOutput;
     let index = u32(floor(modern_shade(in) + 0.5));
-    out.color = modern_colour(in, modern_shade(in), false);
+    out.color = modern_colour(in, modern_shade(in));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     if (modern_outside_sphere(in.disc, in.palette_index)
         || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
@@ -3893,14 +3987,14 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
 // A lamp takes a glow only where the main pass's depth at its centre is still the core's
 // (`LAMP_CORE_PULL`, `LAMP_SEEN_SLACK`): a lamp something nearer hides, or that a later ground slice
 // paints over as `PLAYONE`'s painter does, leaves no ring. Past that, a glow pixel is hidden only
-// by what stands nearer than the glow's own depth (`vs_modern_lamp`). A lamp in a decal slice,
-// whose core writes no depth, takes no glow.
+// by what stands nearer than the glow's own depth (`vs_modern_lamp`). A depth-tested lamp in a
+// decal slice, whose core writes no depth, takes no glow.
 @fragment
 fn fs_modern_lamp_glow(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow. The quad faces the
     // eye, so `disc.xy` runs linearly across the page, one radius per `1 / step` pixels.
     let step = vec2<f32>(dpdx(in.disc.x), dpdy(in.disc.y));
-    let colour = modern_colour(in, modern_shade(in), false).rgb;
+    let colour = modern_colour(in, modern_shade(in)).rgb;
     let d2 = dot(in.disc.xy, in.disc.xy);
     let core2 = LAMP_CORE_RADIUS * LAMP_CORE_RADIUS;
     if (!is_lamp_disc(in.disc) || d2 >= 1.0 || d2 <= core2 || any(step == vec2<f32>(0.0))) {
@@ -4056,11 +4150,11 @@ const LIGHT_FACING: f32 = 0.4;
 const LIGHT_FACING_NEAR: f32 = 150.0;
 const LIGHT_FACING_FAR: f32 = 400.0;
 // A neighbouring texel lies on the same flat facet when the depth extrapolated through it misses
-// by no more than this share of the depth, or than this many steps of a 24-bit depth buffer (kept
-// as the floor in the modern look's 32-bit float, ADR 0082); and
+// by no more than this share of the depth, or than this many steps of a 24-bit depth buffer, an
+// eighth of the 4 the 0.1 m near plane took (ADR 0082, modern look only); and
 // past this share of the depth a pixel, a difference is a step between surfaces, not a slope.
 const LIGHT_FLAT: f32 = 1e-4;
-const LIGHT_FLAT_STEPS: f32 = 4.0 / 16777216.0;
+const LIGHT_FLAT_STEPS: f32 = 0.5 / 16777216.0;
 const LIGHT_EDGE: f32 = 0.05;
 
 @vertex
@@ -4530,8 +4624,8 @@ fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
     if (in.info.y == 0u) {
         let heat = in.look.x;
         let glow = clamp(heat * 1.1 * (0.45 + 0.55 * facing) * (0.65 + 0.6 * tex), 0.0, 1.0);
-        let emitted = particle_fire(glow) * in.look.z;
-        let soot = vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light * min(in.look.z, 1.0);
+        let emitted = film_light(particle_fire(glow));
+        let soot = film_tone(vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light);
         colour = mix(emitted, soot, clamp((0.45 - heat) / 0.35, 0.0, 1.0));
     } else {
         let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.75 + 0.5 * tex);
@@ -4772,7 +4866,7 @@ fn spark_quad(
 fn spark_colour(in: SparkVertexOutput) -> vec4<f32> {
     let k = max(1.0 - in.across * in.across, 0.0);
     let clear = 1.0 - modern_fog_amount(in.eye_pos);
-    return vec4<f32>(vec3<f32>(1.0, 0.85, 0.5) * in.alpha * k * clear, min(4.0 * in.alpha * k * clear, 1.0));
+    return vec4<f32>(film_light(vec3<f32>(1.0, 0.85, 0.5)) * in.alpha * k * clear, min(4.0 * in.alpha * k * clear, 1.0));
 }
 
 // A spark's coverage: 1 on the streak's axis, 0 at its edges, faded with the fog.
@@ -4787,7 +4881,7 @@ fn spark_over_colour(in: SparkVertexOutput) -> vec4<f32> {
     let a = min(2.0 * spark_cover(in), 1.0);
     let core = max(1.0 - abs(in.across) * 3.0, 0.0);
     let rgb = mix(vec3<f32>(0.85, 0.24, 0.03), vec3<f32>(1.0, 0.97, 0.85), core);
-    return vec4<f32>(rgb * a, a);
+    return vec4<f32>(film_light(rgb) * a, a);
 }
 
 // `--sparks halo`: the dark halo, drawn over what is there before the added core.
@@ -4797,7 +4891,7 @@ fn spark_halo_colour(in: SparkVertexOutput) -> vec4<f32> {
 
 // `--sparks hot`: added, white-hot and twice as bright, so bloom's bright pass takes it.
 fn spark_hot_colour(in: SparkVertexOutput) -> vec4<f32> {
-    return vec4<f32>(vec3<f32>(2.0, 1.95, 1.8) * spark_cover(in), min(4.0 * spark_cover(in), 1.0));
+    return vec4<f32>(film_light(vec3<f32>(2.0, 1.95, 1.8)) * spark_cover(in), min(4.0 * spark_cover(in), 1.0));
 }
 
 fn spark_plane(color: vec4<f32>) -> PlaneOutput {
@@ -5310,7 +5404,7 @@ fn diagnostic_terrain_input(in: TerrainVertexOutput) -> DiagnosticVertexOutput {
 fn fs_modern_terrain(in: TerrainVertexOutput) -> TerrainOutput {
     let m = modern_terrain_input(in);
     var out: TerrainOutput;
-    out.color = modern_colour(m, modern_shade(m), false);
+    out.color = modern_colour(m, modern_shade(m));
     out.depth = terrain_depth(in);
     if (modern_outside_sphere(in.disc, in.palette_index)) {
         discard;
@@ -5323,7 +5417,7 @@ fn fs_modern_terrain_plane(in: TerrainVertexOutput) -> TerrainPlaneOutput {
     let m = modern_terrain_input(in);
     var out: TerrainPlaneOutput;
     let index = fragment_index(terrain_input(in));
-    out.color = modern_colour(m, modern_shade(m), false);
+    out.color = modern_colour(m, modern_shade(m));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
     out.depth = terrain_depth(in);
     if (modern_outside_sphere(in.disc, in.palette_index)) {
@@ -5731,107 +5825,4 @@ fn fs_diagnostic_decal_depth(in: DiagnosticVertexOutput) {
     if (outside_sphere(in.disc)) {
         discard;
     }
-}
-
-struct LitEdgeOutput {
-    @builtin(position) clip_position: vec4<f32>,
-    @location(0) colour: vec4<f32>,
-    @location(1) eye_pos: vec3<f32>,
-    @location(2) disc: vec4<f32>,
-    @location(3) gloss: vec3<f32>,
-    @location(4) @interpolate(flat) palette_index: u32,
-    @location(5) @interpolate(flat) layer: u32,
-    @location(6) @interpolate(flat) shape: u32,
-    @location(7) @interpolate(linear) shade: f32,
-    @location(8) @interpolate(perspective) shade_w: f32,
-    @location(9) @interpolate(perspective) w: f32,
-    @builtin(clip_distances) clip_distances: array<f32, 4>,
-}
-
-struct LitEdgeInput {
-    @builtin(position) clip_position: vec4<f32>,
-    @location(0) colour: vec4<f32>,
-    @location(1) eye_pos: vec3<f32>,
-    @location(2) disc: vec4<f32>,
-    @location(3) gloss: vec3<f32>,
-    @location(4) @interpolate(flat) palette_index: u32,
-    @location(5) @interpolate(flat) layer: u32,
-    @location(6) @interpolate(flat) shape: u32,
-    @location(7) @interpolate(linear) shade: f32,
-    @location(8) @interpolate(perspective) shade_w: f32,
-    @location(9) @interpolate(perspective) w: f32,
-}
-
-fn lit_edge(e: ModernEdgeVertexOutput) -> LitEdgeOutput {
-    var v: ModernVertexOutput;
-    v.palette_index = e.palette_index;
-    v.light_level = e.light_level;
-    v.shade = e.shade;
-    v.shade_w = e.shade_w;
-    v.w = e.w;
-    let s = modern_shade(v);
-    let i0 = i32(floor(s));
-    var base = mix(modern_palette(i0), modern_palette(min(i0 + 1, 255)), s - floor(s));
-    let n = toward_eye_normal(e.normal, e.eye_pos);
-    if (dot(n, n) > 0.0) {
-        base = base * modern_light(n, true);
-    }
-    var emits = 0.0;
-    if (modern.fill.w > 0.0 && (e.palette_index == 213u || e.palette_index == 214u)) { emits = 1.0; }
-    base = modern_night_light(base, v);
-    let glow = modern_glow(base, v);
-    var out: LitEdgeOutput;
-    out.clip_position = e.clip_position;
-    out.colour = vec4<f32>(glow.rgb, max(emits, glow.a));
-    out.eye_pos = e.eye_pos;
-    out.disc = e.disc;
-    out.gloss = e.gloss;
-    out.clip_distances = e.clip_distances;
-    out.palette_index = e.palette_index;
-    out.layer = e.layer;
-    out.shape = e.shape;
-    out.shade = e.shade;
-    out.shade_w = e.shade_w;
-    out.w = e.w;
-    return out;
-}
-
-@vertex
-fn vs_modern_edge_lit(in: VertexInput, @builtin(instance_index) instance: u32) -> LitEdgeOutput {
-    return lit_edge(modern_edge_vertex(in, instance));
-}
-
-@vertex
-fn vs_modern_edge_instanced_lit(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> LitEdgeOutput {
-    return lit_edge(instanced_edge(index, copy));
-}
-
-@fragment
-fn fs_modern_edge_lit(in: LitEdgeInput) -> @location(0) vec4<f32> {
-    return fs_lit(in);
-}
-
-fn fs_lit(in: LitEdgeInput) -> vec4<f32> {
-    var seen = in.colour.rgb;
-    if (model.cel_blend.z == 0u) {
-        seen = modern_atmosphere(seen, in.eye_pos);
-    }
-    if (is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
-        discard;
-    }
-    return vec4<f32>(modern_finish(seen, in.clip_position.xy), bloom_mask(in.colour.a));
-}
-
-@fragment
-fn fs_modern_edge_lit_plane(in: LitEdgeInput) -> PlaneOutput {
-    var v: ModernVertexOutput;
-    v.palette_index = in.palette_index;
-    v.shade = in.shade;
-    v.shade_w = in.shade_w;
-    v.w = in.w;
-    var out: PlaneOutput;
-    let index = u32(floor(modern_shade(v) + 0.5));
-    out.color = fs_lit(in);
-    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
-    return out;
 }

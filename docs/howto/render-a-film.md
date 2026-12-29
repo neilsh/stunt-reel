@@ -33,7 +33,7 @@ cargo run -p stunt-cli -- "<data root>/playone-dist/VAULT/CTRY.FLM" --all "<data
 The playone-dist kit ([ADR 0067](../adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)) holds no `SIDATA` files, so the world is built from the scenery tree and anchor table in its `PLAYONE.EXE`, found where the scenery files are searched for, and its credits font is the kit's `PFONT.BIN`.
 The ground is the tree's own Ground polygons rather than `MAP.BIN`'s records.
 `--player <PLAYONE.EXE>` names one explicitly, the unpatched or the Patch #3 build, and wins over the scenery files.
-It differs from the `SIDATA` island parity renders are built on: it draws patch 131, whose anchors 51, 68 and 71 are sentinels in FreeFlight's `ANCHORPT.DAT` ([`anchorpt.md`](../../research/formats/auxiliary/anchorpt.md) section 3.2).
+It can differ from the `SIDATA` island parity renders are built on; both draw patch 131 ([`anchorpt.md`](../../research/formats/auxiliary/anchorpt.md) section 3.2).
 
 ## Watch a film with no `.ALL` on the kit island
 
@@ -115,7 +115,7 @@ Outlines and the diagnostic hatch keep their size in page pixels per raster pixe
 The credits stay inside the frame, in its centred 4:3 rectangle on a widened one, and the diagnostic labels span the view.
 `--viewport-rows` counts the frame's rows, so PLAYONE's view, 185 of its 200 rows, is `185 * <frame height> / 200` page rows, where the frame's height is `--height` on any page not taller than 4:3, in every look: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
 The same flags work with `--look mode13h` and `--look diagnostic`.
-The modern look's polygon edges are smoothed at every size by its antialiasing pass, unless `--no-antialias`; the Mode 13h and diagnostic looks stay hard-edged.
+The modern look's polygon edges are smoothed at every size by its antialiasing pass, unless `--no-antialias`, and on a view under 555 rows its one-pixel lines and dots stay hard-edged; the Mode 13h and diagnostic looks stay hard-edged.
 
 Some parts do not gain detail at 2× and 4×:
 

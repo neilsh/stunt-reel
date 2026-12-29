@@ -47,6 +47,11 @@ pub(crate) const PLAIN: ModernEffects = ModernEffects {
 
 /// A shape of one `OP_DOT` at its origin, in [`LAMP_INDEX`].
 pub(crate) fn dot_shape() -> SodModelIr {
+    dot_shape_in(LAMP_INDEX)
+}
+
+/// A shape of one `OP_DOT` at its origin, in palette `index`.
+fn dot_shape_in(index: u8) -> SodModelIr {
     let words: Vec<u16> = vec![
         OP_ID,
         100,
@@ -60,7 +65,7 @@ pub(crate) fn dot_shape() -> SodModelIr {
         0,
         0,
         OP_LINECOL,
-        u16::from(LAMP_INDEX),
+        u16::from(index),
         OP_DOT,
         0,
         OP_RETURN,
@@ -246,12 +251,17 @@ fn shoot_large(distance: f32, look: Look, effects: ModernEffects) -> Option<Rend
 
 /// The pixels the lamp's opaque core covers in the index plane, as (column, row).
 pub(crate) fn footprint(page: &RenderedPage) -> Vec<(usize, usize)> {
+    footprint_of(page, LAMP_INDEX)
+}
+
+/// [`footprint`] of a dot in palette `index`.
+fn footprint_of(page: &RenderedPage, index: u8) -> Vec<(usize, usize)> {
     let width = page.width() as usize;
     page.layers()
         .iter()
         .zip(page.indices())
         .enumerate()
-        .filter(|&(_, (&layer, &index))| layer != LAYER_NONE && index == LAMP_INDEX)
+        .filter(|&(_, (&layer, &i))| layer != LAYER_NONE && i == index)
         .map(|(at, _)| (at % width, at / width))
         .collect()
 }
@@ -433,7 +443,7 @@ fn lamp_by_wall(z: f32) -> Option<(RenderedPage, RenderedPage)> {
 
 /// The pixels of a lamp `distance` metres away centred on `centre` lying between its core, with
 /// a page pixel to spare, and its rim, less half a page pixel.
-fn glow_ring(centre: (f32, f32), distance: f32) -> Vec<(usize, usize)> {
+pub(crate) fn glow_ring(centre: (f32, f32), distance: f32) -> Vec<(usize, usize)> {
     let r = page_radius(distance);
     let core = within(centre, 0.35 * r + 1.0);
     within(centre, r - 0.5)
@@ -632,5 +642,84 @@ fn a_modern_lamp_flickers_with_the_film_tick_alone() {
             pages[2..].iter().any(|p| colours(p, &lamp) != first),
             "the lamp's colour changes across ticks"
         );
+    });
+}
+
+/// Past 100 m a lamp's solid centre is smaller than a pixel of a small page, and the glow draws
+/// only round a drawn centre: the lamp keeps the pixel its centre lies in wherever it falls
+/// (#3776).
+#[test]
+fn a_far_modern_lamp_on_a_small_page_never_vanishes() {
+    common::gpu_test(|| {
+        const DISTANCE: f32 = 500.0;
+        let film = film_with_sky(
+            [0.0, 0.0, DISTANCE],
+            Vec::new(),
+            PaletteControls::default().sky,
+        );
+        // Page pixels per metre at the dot, so it can be moved by quarters of a pixel.
+        let probe = FilmScene::with_single_model(film.clone(), SodModelIr::new("NONE"));
+        let mut controller = stunt_render::CameraController::default();
+        controller.set_authored_transform(probe.frame(0.0).view);
+        let view_proj = controller.world_view_proj();
+        let ndc_y = |p: glam::Vec3| {
+            let clip = view_proj * p.extend(1.0);
+            clip.y / clip.w
+        };
+        let per_metre = (ndc_y(glam::Vec3::Y) - ndc_y(glam::Vec3::ZERO)).abs() * 100.0;
+        for quarter_x in 0..4u8 {
+            for quarter_y in 0..4u8 {
+                let mut ir = dot_shape();
+                for vertex in &mut ir.vertices {
+                    vertex.position[0] += f32::from(quarter_x) / 4.0 / per_metre;
+                    vertex.position[1] += f32::from(quarter_y) / 4.0 / per_metre;
+                }
+                let scene = FilmScene::with_single_model(film.clone(), ir);
+                let Some(mut test) = common::gpu_or_skip_offscreen(
+                    &scene,
+                    Offscreen::new(320, 200),
+                    RenderOptions {
+                        look: Look::Modern,
+                        effects: PLAIN,
+                        ..RenderOptions::default()
+                    },
+                ) else {
+                    return;
+                };
+                let page = test.draw(&scene.frame(0.0));
+                assert!(
+                    !footprint(&page).is_empty(),
+                    "the lamp vanishes {quarter_x}/4 across and {quarter_y}/4 up a pixel"
+                );
+            }
+        }
+    });
+}
+
+/// A black dot is paint, an eye's pupil, not a light: its centre takes no white core (#3776).
+#[test]
+fn a_black_modern_dot_stays_black() {
+    common::gpu_test(|| {
+        let index = darkest_index();
+        let film = film_with_sky([0.0, 0.0, 40.0], Vec::new(), PaletteControls::default().sky);
+        let scene = FilmScene::with_single_model(film, dot_shape_in(index));
+        let Some(mut test) = common::gpu_or_skip_offscreen(
+            &scene,
+            Offscreen::new(1280, 960),
+            RenderOptions {
+                look: Look::Modern,
+                effects: PLAIN,
+                ..RenderOptions::default()
+            },
+        ) else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        let core = footprint_of(&page, index);
+        assert!(!core.is_empty(), "the dot draws");
+        for (x, y) in core {
+            let l = luma(pixel(&page, x, y));
+            assert!(l < 0.05, "the black dot has luma {l} at ({x}, {y})");
+        }
     });
 }

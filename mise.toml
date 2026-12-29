@@ -29,7 +29,7 @@ uv = "0.14.0"
 "cargo:cargo-sbom" = "0.10.0"
 
 # Runs the commit hooks (`mise run pre-commit`); they call mise tasks, never their own tools (ADR 0026).
-prek = "0.6.1"
+prek = "0.6.2"
 
 # The research site's build; site/package.json
 bun = "1.5.0"

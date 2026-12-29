@@ -72,6 +72,11 @@ impl OutlineCut {
         }
     }
 
+    /// Bit-exact key of this cut for caching the partitioned instances.
+    pub(crate) fn key(&self) -> ([u32; 3], u32) {
+        (self.eye.to_array().map(f32::to_bits), self.reach.to_bits())
+    }
+
     /// Whether the copy `instance` of a mesh in `bounds` draws its outlines.
     fn outlines(&self, bounds: NodeBounds, instance: &PropInstance) -> bool {
         let centre = Vec3::from_array(instance.pos)

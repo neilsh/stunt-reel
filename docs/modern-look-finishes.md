@@ -21,7 +21,7 @@ At dawn and dusk, whose light is not measured against level ground, a facet turn
 The lookup stands 2.5 texels off its facet, which keeps a facet from shadowing itself, and one lying closely under another face that the view culls.
 A lit sphere's disc looks up the point each pixel shows on the sphere, not its centre, so a shadow's edge can cross a crown (`sphere_surface_point` in `mode13h.wgsl`).
 An `OP_PERFDISK` disc not in a pre-shaded colour takes a cast shadow like any lit facet, so LOCATION's ground circle carries the stones' shadows; a pre-shaded disc has no facet and takes none.
-A pre-shaded polygon (an actor's Gouraud polygon, a `SHADE*` fill), which its paint ramp or baked colour already darkens where turned from the sun ([the relight](modern-look.md)), darkens further only in a cast shadow, to the same 0.6 share about its facet, outline included, and its highlight goes out there; a line with no facet (a `ZLINETO`) takes no cast shadow.
+A pre-shaded polygon (an actor's Gouraud polygon, a `SHADE*` fill), which its light, its baked colour or the game's shade already dims ([the pre-shaded rule](modern-look.md)), darkens further in a cast shadow, to the same 0.6 share about its facet, outline included, and its highlight goes out there; at dawn and dusk a relit one with a facet also darkens, and loses highlight, where its lit normal turns from the sun; a fragment with no facet (a `ZLINETO` line, or a relit polygon with none) takes neither.
 Under a sun below about 3 degrees the maps are not drawn and the flat shadows darken as without the flag.
 On lavapipe at 1280x960 a frame of the prototype took about 30% longer with them on, over a `CTRY` and a `LOCATION` span.
 _Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../work/2026-12/1478_modern-sun-shadows/journal.md#2026-12-02-why-the-owner-found-ctrys-plane-and-locations-canyon-odd)._
@@ -43,7 +43,9 @@ A parallel view takes no occlusion, and the web player has no control for it.
 ## Antialiasing
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
-It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
+It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; on a view of 555 rows or more, thin lines and outlines soften a little.
+On a view of any size, an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
+On a view under 555 rows (`SMALL_PAGE_ROWS`, three page pixels a row of `PLAYONE`'s 185-row view) it keeps one-pixel marks hard-edged: a pixel that stands out from both neighbours along x or along y by that contrast, lighter or darker, and the pixel beside such a mark across an edge, keep their colour, so a line, a dot or lettering is not blended away ([#3776](https://github.com/neilsh/stunt-reel/issues/3776)); the pixel past a line's end may still soften, and one-pixel specks on far buildings are kept too.
 `--no-antialias` turns it off: with `--no-bloom`, `--no-cel` and `--no-lamp-lights` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## Grade, vignette and bloom
@@ -75,7 +77,8 @@ Ink lines come from the post pass (`post.wgsl`): where the depth's second differ
 A silhouette inks the pixel on its far side and, fainter, the one on its near side, so its line is two pixels wide up to 599 rows and wider in proportion above; a convex crease takes the fainter line.
 The lines fade out between 350 m and 1,600 m.
 A line darkens what is there, so a frame faded to black shows none.
-Actors' decals write their depth for the colour passes only behind them ([ADR 0080](adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)), so under cel shading their depth, and that of a replaced prop's stand-in, is written once more at the decals after every pass that reads depth (`encode_ink_depth` in `scene_renderer.rs`), for the ink lines alone; without that, parts such as a plane's wings had no outline, or a second line inside their edge.
+Depth-tested actors' decals write their depth for the colour passes only behind them ([ADR 0080](adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)), so under cel shading their depth, and that of a replaced prop's stand-in, is written once more at the decals after every pass that reads depth (`encode_ink_depth` in `scene_renderer.rs`), for the ink lines alone; without that, parts such as a plane's wings had no outline, or a second line inside their edge.
+Painted actors' depth is laid in place before the colours ([ADR 0085](adr/0085-the-modern-look-paints-actors-in-the-games-order.md)), so this pass leaves them out.
 Smoke, sprites and blurred rotors write no depth, so a line behind one still shows through it.
 
 ## Surface detail

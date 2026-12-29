@@ -39,6 +39,18 @@ pub const BLAST_ENGULF_SHARE: f32 = 0.25;
 /// An actor that moved less than this many metres over the tick before is at rest.
 pub const BLAST_REST_METRES: f32 = 0.001;
 
+/// The least age an explosion is drawn at, so it shows on its first tick, when the word is 0.
+pub const BLAST_FIRST_AGE: f32 = 0.03;
+
+/// An explosion passes through a solid whose longest side is under this share of the cel's.
+pub const BLAST_SMALL_SHARE: f32 = 0.25;
+
+/// A level box lower than this many metres is flat.
+const FLAT_HEIGHT: f32 = 0.05;
+
+/// The share of the side over the anchor up to which a flat box's top is ground.
+const FLAT_REACH: f32 = 0.25;
+
 /// The cells along each side of a blast's ground grid ([`BlastGround`]).
 pub const BLAST_GROUND_CELLS: usize = 9;
 
@@ -60,15 +72,14 @@ pub struct BlastDraw {
     /// The animate word at this tick; 0 for a flown plane's explosion.
     pub word: u16,
     /// The age, 0 to 1 ([`blast_age`]), from the scene's [`BlastWords`], or from the flight
-    /// for a flown plane's.
+    /// for a flown plane's. A scene raises it to at least [`BLAST_FIRST_AGE`].
     pub age: f32,
     /// The cel `PLAYONE` draws, when the archive holds it; for a flown plane's explosion, the
     /// one nearest its age among those the scene holds.
     pub image_id: Option<u16>,
     /// The ground round the anchor.
     pub ground: BlastGround,
-    /// The solids within [`BLAST_SOLID_REACH`] sizes of the anchor, what blows up left out
-    /// ([`blast_solids`]).
+    /// The solids the explosion stays out of ([`blast_solids`]).
     pub solids: Vec<BlastSolid>,
     /// The palette index of the ground drawn under the anchor (`FilmScene`'s
     /// `ground_colour`); `None` off the map or without a world.
@@ -317,9 +328,8 @@ pub fn is_blast(sprite: &ShapeSprite) -> bool {
 /// (`None` when the slot is gone then), for `k` within [`BLAST_AGE_TICKS`] either way.
 ///
 /// While the word rises (or the slot is new) the age is the word over 65536. Once it falls,
-/// the age keeps rising from the peak's at the last rising step's rate, or at the rate that
-/// reaches 1 one tick past the fall's last tick, whichever is faster, so the blast never
-/// rewinds and has faded when the slot goes.
+/// the age keeps rising from the peak's at the rate that reaches 1 one tick past the fall's
+/// last tick, so the blast never rewinds and has nearly faded when the slot goes.
 #[must_use]
 pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
     let unit = |w: u16| f32::from(w) / 65536.0;
@@ -341,7 +351,6 @@ pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
     let Some(top) = word(peak) else {
         return unit(now);
     };
-    let step = word(peak.saturating_sub(1)).map_or(0.0, |w| unit(top) - unit(w));
     // The fall's last tick: the word goes on falling until the slot goes or rises again.
     let last = (1..=reach)
         .find(|&k| word(k).is_none() || rising(k))
@@ -354,7 +363,7 @@ pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
         peak.saturating_neg() as f32,
         last.saturating_sub(peak).saturating_add(1) as f32,
     );
-    let rate = step.max((1.0 - unit(top)) / span);
+    let rate = (1.0 - unit(top)) / span;
     (unit(top) + rate * since).min(1.0)
 }
 
@@ -466,13 +475,17 @@ pub struct BlastSite<'a> {
     pub actors: &'a [ActorDraw],
     /// Whether each of `actors` moved more than [`BLAST_REST_METRES`] over the tick before.
     pub moving: &'a [bool],
+    /// Solids whose longest side is under this share of [`Self::size`] are passed through:
+    /// [`BLAST_SMALL_SHARE`] for an explosion, whose dust shares its solids; 0 for smoke and
+    /// impact dust.
+    pub small_share: f32,
 }
 
 impl BlastSite<'_> {
     /// Whether `actors[index]`, whose extent box is `solid`, is what blows up: the slot's own
     /// draw, an actor within [`BLAST_OWN_ACTOR_METRES`] of the anchor, or an actor at rest whose
     /// box grown by [`BLAST_ENGULF_SHARE`] of the side holds the anchor. A moving actor farther
-    /// than that is never what blows up: a vehicle driving past an explosion is kept out of it.
+    /// than that is never what blows up.
     #[must_use]
     pub fn engulfs(&self, index: usize, solid: Option<&BlastSolid>) -> bool {
         let Some(actor) = self.actors.get(index) else {
@@ -485,6 +498,24 @@ impl BlastSite<'_> {
         }
         let moving = self.moving.get(index).copied().unwrap_or(false);
         !moving && solid.is_some_and(|s| s.grown(BLAST_ENGULF_SHARE * self.size).holds(self.centre))
+    }
+
+    /// Whether [`blast_solids`] keeps `solid`: within reach, not holding the anchor, not flat
+    /// ground, and no smaller than [`Self::small_share`] allows.
+    fn stops(&self, solid: &BlastSolid) -> bool {
+        let [.., up, _] = solid.axes[1];
+        let [_, height, _] = solid.half;
+        let [_, y, _] = solid.centre;
+        let [_, anchor, _] = self.centre;
+        let ground = up.abs() > 0.99
+            && 2.0 * height < FLAT_HEIGHT
+            && y + height <= FLAT_REACH.mul_add(self.size, anchor);
+        let longest = 2.0 * solid.half.into_iter().fold(0.0, f32::max);
+        let distance = solid.distance(self.centre);
+        distance > 0.0
+            && distance <= BLAST_SOLID_REACH * self.size
+            && !ground
+            && longest >= self.small_share * self.size
     }
 }
 
@@ -517,10 +548,12 @@ pub fn placement_bounds(
 /// The solids round `site` that a blast stays out of, within [`BLAST_SOLID_REACH`] sizes.
 ///
 /// In a fixed order: the placements' collision solids ([`collision_solids`]) in record order, then
-/// for each placement none of whose lists gives a solid its shape's extent box (`extent`) unless
-/// that box holds the anchor (ground it stands on), then each view-facing prop's extent box,
-/// then each actor's extent box through its matrix, what blows up ([`BlastSite::engulfs`]) and
-/// view slots left out. `placements` comes with its [`placement_bounds`] under `extent`.
+/// for each placement none of whose lists gives a solid its shape's extent box (`extent`), then
+/// each view-facing prop's extent box, then each actor's extent box through its matrix, what
+/// blows up ([`BlastSite::engulfs`]) and view slots left out. Left out too: a box that holds the
+/// anchor, a level box under 0.05 m tall whose top is no higher than a quarter of the side over
+/// the anchor (ground), and one under [`BlastSite::small_share`]. `placements` comes with its
+/// [`placement_bounds`] under `extent`.
 #[must_use]
 pub fn blast_solids(
     site: &BlastSite<'_>,
@@ -529,7 +562,7 @@ pub fn blast_solids(
     facing: &[ActorDraw],
 ) -> Vec<BlastSolid> {
     let reach = BLAST_SOLID_REACH * site.size;
-    let near = |solid: &BlastSolid| solid.distance(site.centre) <= reach;
+    let stops = |solid: &BlastSolid| site.stops(solid);
     let mut solids = Vec::new();
     if let Some((records, bounds)) = placements {
         // Gathered before any is read: the scan over the bounds alone is the cheap part.
@@ -556,7 +589,7 @@ pub fn blast_solids(
                 solids.extend(
                     (listed.into_iter())
                         .map(|(min, max)| BlastSolid::aligned(add(min, at), add(max, at)))
-                        .filter(near),
+                        .filter(stops),
                 );
                 continue;
             }
@@ -565,7 +598,7 @@ pub fn blast_solids(
             else {
                 continue;
             };
-            if near(&box_) && !box_.holds(site.centre) {
+            if stops(&box_) {
                 solids.push(box_);
             }
         }
@@ -578,7 +611,7 @@ pub fn blast_solids(
             continue;
         }
         let box_ = BlastSolid::transformed(e.min, e.max, &prop.world_matrix);
-        if near(&box_) && !box_.holds(site.centre) {
+        if stops(&box_) {
             solids.push(box_);
         }
     }
@@ -591,7 +624,7 @@ pub fn blast_solids(
         if site.engulfs(index, solid.as_ref()) {
             continue;
         }
-        if let Some(solid) = solid.filter(near) {
+        if let Some(solid) = solid.filter(stops) {
             solids.push(solid);
         }
     }
