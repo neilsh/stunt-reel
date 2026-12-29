@@ -176,8 +176,8 @@ struct Frame {
     emitter: Vec3,
     up: Vec3,
     across: (Vec3, Vec3),
-    /// The most a launch points down, as a share along `up`: the anchor's height over the
-    /// ground in reaches, at most 1.
+    /// How far the least share along `up` of a launch drops for an anchor in the air: its
+    /// height over the ground in reaches, at most 1.
     below: f32,
     /// Whether the ground and the solids keep the particles out (off only in a test).
     rules: bool,
@@ -1313,6 +1313,26 @@ mod tests {
             })
             .fold(f32::INFINITY, f32::min)
             - height
+    }
+
+    #[test]
+    fn a_late_explosion_keeps_its_fire_and_draws_together() {
+        let b = blast(Vec::new());
+        let widest = |age: f32| {
+            at(b.clone(), age)
+                .spheres
+                .iter()
+                .map(|s| Vec3::new(s.centre.x - 10.0, 0.0, s.centre.z + 5.0).length())
+                .fold(0.0, f32::max)
+        };
+        let late = at(b.clone(), 0.96);
+        assert!(late.spheres.iter().any(|s| s.kind == Kind::Fire));
+        assert!(
+            widest(0.96) < 0.6 * widest(0.7),
+            "{} after {}",
+            widest(0.96),
+            widest(0.7)
+        );
     }
 
     #[test]

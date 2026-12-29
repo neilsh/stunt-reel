@@ -72,7 +72,7 @@ pub struct BlastDraw {
     /// The animate word at this tick; 0 for a flown plane's explosion.
     pub word: u16,
     /// The age, 0 to 1 ([`blast_age`]), from the scene's [`BlastWords`], or from the flight
-    /// for a flown plane's.
+    /// for a flown plane's. A scene raises it to at least [`BLAST_FIRST_AGE`].
     pub age: f32,
     /// The cel `PLAYONE` draws, when the archive holds it; for a flown plane's explosion, the
     /// one nearest its age among those the scene holds.

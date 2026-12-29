@@ -24,7 +24,7 @@ Each slot's age at every whole tick is worked out once a scene from the timeline
 
 **Particles.**
 An explosion is 60 fire spheres bursting from the anchor under drag (a closed form in the age), rising, swelling, cooling white to soot and shrinking with the square root of their fade; 30 smoke spheres born from age 0.25 to 0.6, rising, spreading and shrinking away from 0.7; and 24 spark streaks on ballistic arcs, gone by an age of 0.25 to 0.5 (`particles/mod.rs`).
-The fire fades over ages 0.7 to 1, and from 0.7 the fire's and smoke's spread narrows by the square root of what is left, so an explosion stays one compact fireball to the end, as the game's cels stay fiery to the last: 39 to 70 % of the drawn pixels of each of its twelve cels, `0x1F01` to `0x1F0C`, are fire entries 216 to 219.
+The fire fades over ages 0.7 to 1, and from 0.7 the fire's and smoke's spread narrows by the square root of what is left, so an explosion stays one compact fireball to the end, as the game's twelve cels, `0x1F01` to `0x1F0C`, still hold fire colours in the last one.
 Fire emits along a heat ramp, limb-darkened and mottled by seeded 3D value noise, its white core past bloom's bright pass; soot and smoke, a palette grey, take the sun and sky fill; all of it fogs, grades and vignettes like the rest (`particle_colour` in `mode13h.wgsl`).
 Smoke and dust draw in their palette entry's colour that frame, so they follow the film's palette fades; fire, soot and sparks follow only its night and brightness fades, scaled by the luma of smoke's grey, an entry below 200, against its luma by day (`smoke_fade` in `particles/mod.rs`), soot and sparks by at most 1.
 Each particle's draws hash its slot, its sprite and its index, so a tick draws the same alone or in a span.
@@ -32,7 +32,8 @@ Each particle's draws hash its slot, its sprite and its index, so a tick draws t
 **Solids.**
 No sphere or spark ends inside a solid listed below or under the ground the grid samples:
 
-- The emitter stands at least 0.08 of the cel's side above the ground plane under the anchor, and every particle launches into the half-space above that plane; from an anchor in the air a launch may also point down, by up to the anchor's height over the ground divided by the explosion's reach (a full share of 1 from one reach up, before fire and smoke scale it by 0.75 and 0.6).
+- The emitter stands at least 0.08 of the cel's side above the ground plane under the anchor, and from an anchor on that plane every particle launches into the half-space above it.
+  From an anchor in the air a launch may also point down: the least share along the normal it can draw drops by the anchor's height over the ground divided by the explosion's reach, at most 1.
 - The ground is the terrain's plane at each cell of a 9 by 9 grid 1.5 sides either way of the anchor; a sphere is held its radius above the planes of every cell its footprint covers.
 - The solids are, within 1.5 sides of the anchor, each placement's collision boxes and cubes, a box or cube leading to a nested list that holds a plane standing for what it bounds; a placement whose lists give no box, a view-facing prop and each actor stand as their shape's extent box (an actor's through its matrix).
   A stand-in placement, a shadow-only actor and a shape with no extent stand for nothing.
