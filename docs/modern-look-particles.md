@@ -26,7 +26,8 @@ Each slot's age at every whole tick is worked out once a scene from the timeline
 An explosion is 60 fire spheres bursting from the anchor under drag (a closed form in the age), rising, swelling, cooling white to soot and shrinking with the square root of their fade; 30 smoke spheres born from age 0.25 to 0.6, rising, spreading and shrinking away from 0.7; and 24 spark streaks on ballistic arcs, gone by an age of 0.25 to 0.5 (`particles/mod.rs`).
 The fire fades over ages 0.7 to 1, and from 0.7 the fire's and smoke's spread narrows by the square root of what is left, so an explosion stays one compact fireball to the end, as the game's twelve cels, `0x1F01` to `0x1F0C`, still hold fire colours in the last one.
 Fire emits along a heat ramp, limb-darkened and mottled by seeded 3D value noise, its white core past bloom's bright pass; soot and smoke, a palette grey, take the sun and sky fill; all of it fogs, grades and vignettes like the rest (`particle_colour` in `mode13h.wgsl`).
-Smoke and dust draw in their palette entry's colour that frame, so they follow the film's palette fades; fire, soot and sparks follow only its night and brightness fades, scaled by the luma of smoke's grey, an entry below 200, against its luma by day (`smoke_fade` in `particles/mod.rs`), soot and sparks by at most 1.
+Smoke and dust draw in their palette entry's colour that frame, so they follow the film's palette fades.
+Fire and sparks take the film's brightness and saturation but not its night darkening (`film_light` in `mode13h.wgsl`), as the game keeps the fire entries, 216 to 219, out of it ([`palette/mod.rs`](../crates/stunt-core/src/contracts/palette/mod.rs)); soot darkens with night too (`film_tone`), and the light the fire casts loses its colour with the film's saturation.
 Each particle's draws hash its slot, its sprite and its index, so a tick draws the same alone or in a span.
 
 **Solids.**
