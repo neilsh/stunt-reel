@@ -25,4 +25,4 @@
 Review of PR 3856 found that the level plane reached every look and the viewer's flown plane.
 A still actor on a hill lost its shadow under the hill in the modern look, and a parked plane taken over kept the level plane in flight.
 The scene now carries the level matrix beside the ground one (`ActorDraw::still_shadow_matrix`), none for a flown slot, and only the parity look draws through it.
-An orthographic view draws the same shadow with or without the painted pipeline (dropping the projection check changed no pixel of it), so its test pins the page and cannot tell the two apart.
+An orthographic view above the ground and looking up shows a painted shadow through a nearer wall, so that view is what tests the projection check.

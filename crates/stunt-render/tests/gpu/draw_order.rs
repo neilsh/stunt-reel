@@ -1521,6 +1521,9 @@ enum ShadowView {
     Film,
     Free,
     Orthographic,
+    /// Orthographic from 2 m up, looking up: the view where a painted shadow would show through a
+    /// nearer wall.
+    OrthographicUp,
 }
 
 /// The shadow pixels of a flat actor 60 m ahead whose ground shadow is moved to `y`, over
@@ -1538,6 +1541,10 @@ fn shadow_pixels(world: World, y: f32, view: ShadowView, culled: bool) -> Option
     frame.actors[0].shadow_matrix.as_mut().expect("a shadow")[13] = y;
     // Looking down, so that no camera here sees the flat shadow edge-on.
     frame.view.target = [0.0, 0.0, 60.0];
+    if let ShadowView::OrthographicUp = view {
+        frame.view.eye[1] = 2.0;
+        frame.view.target[1] = 10.0;
+    }
     if culled {
         // The game's cull drops the body and keeps the shadow, so no actor is painted.
         frame.actors[0].culled = true;
@@ -1549,7 +1556,7 @@ fn shadow_pixels(world: World, y: f32, view: ShadowView, culled: bool) -> Option
         ShadowView::Film => {}
         ShadowView::Free => controller.use_free_cam(1.0, 0.01),
         // Still the film's own transform, so only the projection tells it from the film's.
-        ShadowView::Orthographic => {
+        ShadowView::Orthographic | ShadowView::OrthographicUp => {
             controller.projection = Projection::Orthographic { half_height: 20.0 };
         }
     }
@@ -1591,19 +1598,29 @@ fn flat_ground_hides_no_shadow_under_the_films_camera() {
             Some(0),
             "an orthographic camera keeps the ground's depth"
         );
-        let at = |x: f32, y: f32| vertex([x, y, 30.0], [0.0, 0.0, -1.0], WALL, SCENERY_PROP);
-        let mut wall = SodModelIr::new("WORLD_SCENERY");
-        wall.vertices = vec![
-            at(-10.0, -5.0),
-            at(-10.0, 18.0),
-            at(10.0, 18.0),
-            at(10.0, -5.0),
-        ];
-        push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
+        let wall = || {
+            let at = |x: f32, y: f32| vertex([x, y, 30.0], [0.0, 0.0, -1.0], WALL, SCENERY_PROP);
+            let mut wall = SodModelIr::new("WORLD_SCENERY");
+            wall.vertices = vec![
+                at(-10.0, -5.0),
+                at(-10.0, 18.0),
+                at(10.0, 18.0),
+                at(10.0, -5.0),
+            ];
+            push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
+            world_of(wall)
+        };
         assert_eq!(
-            shadow_pixels(world_of(wall), SUNK, ShadowView::Film, false),
+            shadow_pixels(wall(), SUNK, ShadowView::Film, false),
             Some(0),
             "a nearer wall hides it"
+        );
+        let up = shadow_pixels(ground(), PROUD, ShadowView::OrthographicUp, false);
+        assert!(up.expect("adapter") > 20, "the camera sees it: {up:?}");
+        assert_eq!(
+            shadow_pixels(wall(), PROUD, ShadowView::OrthographicUp, false),
+            Some(0),
+            "an orthographic camera keeps the wall in front of the shadow"
         );
     });
 }
