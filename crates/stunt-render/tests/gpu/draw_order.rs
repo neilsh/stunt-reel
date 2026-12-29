@@ -42,8 +42,8 @@ use stunt_core::sod::{
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{LodSpan, World, WorldInputs, build_world};
 use stunt_render::{
-    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions,
-    RenderedPage,
+    CameraController, LAYER_FIRST_ACTOR, LAYER_NONE, Look, ModernEffects, Offscreen, Projection,
+    RenderOptions, RenderedPage,
 };
 
 /// Every look: the parity look snaps its vertices to Mode 13h pixels, the viewer looks leave
@@ -1511,9 +1511,21 @@ fn the_ground_never_hides_an_actor_painted_in_the_walks_order() {
     });
 }
 
-/// The shadow pixels of a flat actor 60 m ahead whose ground shadow is sunk half a metre under
-/// the ground, over `world`, seen by the film's camera or, with `detached`, a free one.
-fn sunk_shadow_pixels(world: World, detached: bool, culled: bool) -> Option<usize> {
+/// A shadow height half a metre under the ground, and one the ground does not hide.
+const SUNK: f32 = -0.5;
+const PROUD: f32 = 0.5;
+
+/// The camera [`shadow_pixels`] draws with.
+#[derive(Clone, Copy)]
+enum ShadowView {
+    Film,
+    Free,
+    Orthographic,
+}
+
+/// The shadow pixels of a flat actor 60 m ahead whose ground shadow is moved to `y`, over
+/// `world`, seen by the film's camera, which looks down at it, or one that is `view`.
+fn shadow_pixels(world: World, y: f32, view: ShadowView, culled: bool) -> Option<usize> {
     let shapes = HashMap::from([(ACTOR_SHAPE, painted_floor(3.0, ACTOR))]);
     let actor = ActorTransform {
         casts_shadow: true,
@@ -1523,7 +1535,9 @@ fn sunk_shadow_pixels(world: World, detached: bool, culled: bool) -> Option<usiz
     let mut test =
         common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())?;
     let mut frame = scene.frame(0.0);
-    frame.actors[0].shadow_matrix.as_mut().expect("a shadow")[13] = -0.5;
+    frame.actors[0].shadow_matrix.as_mut().expect("a shadow")[13] = y;
+    // Looking down, so that no camera here sees the flat shadow edge-on.
+    frame.view.target = [0.0, 0.0, 60.0];
     if culled {
         // The game's cull drops the body and keeps the shadow, so no actor is painted.
         frame.actors[0].culled = true;
@@ -1531,8 +1545,13 @@ fn sunk_shadow_pixels(world: World, detached: bool, culled: bool) -> Option<usiz
     }
     let mut controller = CameraController::default();
     controller.set_authored_transform(frame.view);
-    if detached {
-        controller.use_free_cam(1.0, 0.01);
+    match view {
+        ShadowView::Film => {}
+        ShadowView::Free => controller.use_free_cam(1.0, 0.01),
+        // Still the film's own transform, so only the projection tells it from the film's.
+        ShadowView::Orthographic => {
+            controller.projection = Projection::Orthographic { half_height: 20.0 };
+        }
     }
     let page = test.draw_with(&frame, Some(&controller));
     Some(
@@ -1550,17 +1569,27 @@ fn sunk_shadow_pixels(world: World, detached: bool, culled: bool) -> Option<usiz
 fn flat_ground_hides_no_shadow_under_the_films_camera() {
     common::gpu_test(|| {
         let ground = || terrain_world(tile(0.5, 0.0));
-        let Some(film) = sunk_shadow_pixels(ground(), false, false) else {
+        let Some(film) = shadow_pixels(ground(), SUNK, ShadowView::Film, false) else {
             return;
         };
         assert!(film > 100, "the sunk shadow shows: {film}");
         // The shadow of an actor whose body the game culls, with no actor left to paint.
-        let alone = sunk_shadow_pixels(ground(), false, true).expect("adapter");
+        let alone = shadow_pixels(ground(), SUNK, ShadowView::Film, true).expect("adapter");
         assert!(alone > 100, "the shadow of a culled actor shows: {alone}");
         assert_eq!(
-            sunk_shadow_pixels(ground(), true, false),
+            shadow_pixels(ground(), SUNK, ShadowView::Free, false),
             Some(0),
             "a detached camera keeps the ground's depth"
+        );
+        let proud = shadow_pixels(ground(), PROUD, ShadowView::Orthographic, false);
+        assert!(
+            proud.expect("adapter") > 20,
+            "the camera sees it: {proud:?}"
+        );
+        assert_eq!(
+            shadow_pixels(ground(), SUNK, ShadowView::Orthographic, false),
+            Some(0),
+            "an orthographic camera keeps the ground's depth"
         );
         let at = |x: f32, y: f32| vertex([x, y, 30.0], [0.0, 0.0, -1.0], WALL, SCENERY_PROP);
         let mut wall = SodModelIr::new("WORLD_SCENERY");
@@ -1572,10 +1601,44 @@ fn flat_ground_hides_no_shadow_under_the_films_camera() {
         ];
         push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
         assert_eq!(
-            sunk_shadow_pixels(world_of(wall), false, false),
+            shadow_pixels(world_of(wall), SUNK, ShadowView::Film, false),
             Some(0),
             "a nearer wall hides it"
         );
+    });
+}
+
+/// The parity look draws a still slot's shadow through its level matrix; the modern look keeps
+/// the ground's.
+#[test]
+fn only_the_parity_look_draws_a_shadow_through_the_still_matrix() {
+    common::gpu_test(|| {
+        let shapes = HashMap::from([(ACTOR_SHAPE, painted_floor(3.0, ACTOR))]);
+        let actor = ActorTransform {
+            casts_shadow: true,
+            ..actor_at(0, ACTOR_SHAPE, [0.0, 3.0, 60.0])
+        };
+        let film = film_the_game_orders(20.0, vec![actor]);
+        let world = terrain_world(tile(0.5, 0.0));
+        let scene = FilmScene::new(film, shapes, Some(world));
+        for (look, same) in [(Look::Mode13h, false), (Look::Modern, true)] {
+            let options = RenderOptions {
+                look,
+                ..RenderOptions::default()
+            };
+            let Some(mut test) =
+                common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)
+            else {
+                return;
+            };
+            let mut frame = scene.frame(0.0);
+            let mut away = frame.actors[0].shadow_matrix.expect("a shadow");
+            away[12] += 1000.0;
+            let with = test.draw(&frame).indices().to_vec();
+            frame.actors[0].still_shadow_matrix = Some(away);
+            let moved = test.draw(&frame).indices().to_vec();
+            assert_eq!(with == moved, same, "{look:?}");
+        }
     });
 }
 

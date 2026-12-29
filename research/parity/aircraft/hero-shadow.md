@@ -29,6 +29,7 @@ Method: [`method.md`](../measurement/method.md).
   _Source: [the ground shadow drawn](../../../work/2026-12/distill-hero-shadow/journal.md#2026-11-05-the-ground-shadow-drawn)._
 * **The plane.**
   The terrain triangle under the actor's `x` and `z` nearest its height, or `y = 0` off the map, as for `PLAYONE`'s null plane.
+  In the parity look, a slot without `SIF_MOVES` that the viewer is not flying gets the level plane at `y = 0` instead, with no box height, as `PLAYONE` never probes it ([`actor-shadow.md` § 3](../../playone-exe/actor-shadow.md#3-where-the-plane-and-height-come-from)); the modern and diagnostic looks keep the terrain's ([#3845](https://github.com/neilsh/stunt-reel/issues/3845)).
   Over a code-8 collision box the slot overlaps between the previous tick and this one (an approximation of `PLAYONE`'s previous drawn frame), the plane keeps its tilt but passes through the box top, as the probe `0x240A` stores it ([#727](https://github.com/neilsh/stunt-reel/issues/727), [`probe.rs`](../../../crates/stunt-core/src/world/probe.rs)).
   _Source: [the box-top rule](../../../work/2026-11/727_placement-record/journal.md#2026-11-20-the-box-top-rule-read-statically-and-the-probe-over-the-reference-films)._
 * **No winding cull.**
@@ -74,7 +75,6 @@ All scores `mean_ssim_scored`, CTRY / INTRO unless a single film is named; each 
 ## Open questions
 
 * **The plane a slot keeps after it stops moving** (deferred, [#726](https://github.com/neilsh/stunt-reel/issues/726)).
-  `PLAYONE` never probes a slot without `SIF_MOVES`, so we give its shadow the level plane at `y = 0` and no box height.
   A record that a moving occupant used earlier keeps that plane in the game and not in ours; [`.out-of-scope/static-slot-shadow-plane.md`](../../../.out-of-scope/static-slot-shadow-plane.md) says when to reopen it.
 * **The view slot's footprint at near depths.**
   Untested, the footprint being explained without them: a near-plane clip of the shadow polygon at `0x1C0D`, the winding seen from inside the shape, and the 1 mm lift at near depths.

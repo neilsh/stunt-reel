@@ -212,6 +212,7 @@ impl FilmScene {
             state_mask: 0,
             distance: distance(eye, position),
             shadow_matrix: None,
+            still_shadow_matrix: None,
             shadow_only: false,
             culled: false,
             light: self.relit.light(),

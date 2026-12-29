@@ -1812,6 +1812,11 @@ impl SceneRenderer {
             // does, so it holds faces the eye-side lists lack (the view slot's, whose eye is
             // inside its shape).
             let shadow = actor.shadow_matrix.map(|matrix| {
+                // A still slot's level plane is the game's, so only the parity look takes it.
+                let matrix = match camera_resources.look() {
+                    Look::Mode13h => actor.still_shadow_matrix.unwrap_or(matrix),
+                    Look::Modern | Look::Diagnostic => matrix,
+                };
                 let relative = eye_relative_matrix(eye, &matrix);
                 let (base, decals) = model.collect_shadow_meshes(
                     actor.state_mask,

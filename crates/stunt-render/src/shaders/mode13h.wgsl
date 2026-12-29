@@ -1750,8 +1750,8 @@ fn vs_painted(in: VertexInput) -> PaintedVertexOutput {
     return out;
 }
 
-// The depth a painted actor's fragment is tested at: its own, or just in front of the ground
-// plane's along the same ray where that is nearer, so flat ground never hides an actor, as
+// The depth a painted actor's or shadow's fragment is tested at: its own, or just in front of the ground
+// plane's along the same ray where that is nearer, so flat ground never hides either, as
 // PLAYONE paints the ground first. Anything else standing before the ground still hides it.
 fn painted_depth(in: PaintedVertexOutput) -> f32 {
     let on_ray = pixel_ray(in.clip_xyw.xy / in.clip_xyw.z);

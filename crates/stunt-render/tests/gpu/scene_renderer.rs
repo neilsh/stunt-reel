@@ -3026,6 +3026,7 @@ fn undrawn_actor() -> stunt_core::scene::ActorDraw {
         state_mask: 0,
         distance: 10.0,
         shadow_matrix: None,
+        still_shadow_matrix: None,
         shadow_only: false,
         culled: false,
         light: stunt_core::sod::ShadeLight::default(),

@@ -2,7 +2,7 @@
 
 `PLAYONE.EXE` probes the ground under a slot only when the slot has `SIF_MOVES` ([`actor-shadow.md` § 3](../research/playone-exe/actor-shadow.md#3-where-the-plane-and-height-come-from)).
 A shadow-casting slot without it keeps whatever plane and height its record holds: zero in the load image, or what something left there earlier.
-Our scene gives every such slot the level plane at `y = 0` ([#3845](https://github.com/neilsh/stunt-reel/issues/3845)).
+Our parity look gives every such slot the level plane at `y = 0` ([#3845](https://github.com/neilsh/stunt-reel/issues/3845)).
 Keeping the plane that was left in the record is deferred.
 
 ## Why this is out of scope

@@ -83,6 +83,9 @@ pub struct ActorDraw {
     /// origin and lifted by the `[I5]` decal displacement. The shadow is the same shape
     /// drawn again through this matrix in palette index 0 (`research/playone-exe/actor-shadow.md`).
     pub shadow_matrix: Option<[f32; 16]>,
+    /// The matrix the parity look draws that shadow through instead, for a slot that does not
+    /// move: level at `y = 0` (`actor-shadow.md` § 3). `None` for a moving or a flown slot.
+    pub still_shadow_matrix: Option<[f32; 16]>,
     /// True for the view slot's draw: PLAYONE draws its shadow but not the actor (image
     /// `0x1E26`), so a renderer draws only [`Self::shadow_matrix`] and no sprite.
     pub shadow_only: bool,
@@ -401,17 +404,6 @@ impl FilmScene {
                     // The shadow entry `0x1C0D` builds its matrix from the slot's own angles
                     // whatever the header says (research/playone-exe/actor-shadow.md).
                     shadow_matrix: a.casts_shadow.then(|| {
-                        // A slot that does not move is never probed, so its plane stays
-                        // the level one (actor-shadow.md § 3).
-                        let slot = |flag: u8| a.state_mask & u16::from(flag) != 0;
-                        if slot(SIF_SHADOW) && !slot(SIF_MOVES) {
-                            return ground_shadow(
-                                None,
-                                a.position_meters,
-                                None,
-                                &lifted(own, shape),
-                            );
-                        }
                         let before = previous_actors
                             .iter()
                             .flatten()
@@ -420,6 +412,13 @@ impl FilmScene {
                         let top = self.shadow_top(shape, before, a.position_meters);
                         self.shadow_matrix(a.position_meters, top, &lifted(own, shape))
                     }),
+                    // A slot that does not move is never probed, so the game's plane stays
+                    // the level one (actor-shadow.md § 3). The viewer flies its slot.
+                    still_shadow_matrix: (a.casts_shadow
+                        && a.state_mask & u16::from(SIF_SHADOW) != 0
+                        && a.state_mask & u16::from(SIF_MOVES) == 0
+                        && flown.is_none_or(|f| f.now.actor_id != a.actor_id))
+                    .then(|| ground_shadow(None, a.position_meters, None, &lifted(own, shape))),
                     shadow_only: a.view,
                     culled: match cull {
                         Some(cull) => {
@@ -484,6 +483,7 @@ impl FilmScene {
                     state_mask: 0,
                     distance: distance(eye, p.position),
                     shadow_matrix: None,
+                    still_shadow_matrix: None,
                     shadow_only: false,
                     culled: false,
                     light: self.relit.light(),
@@ -504,6 +504,7 @@ impl FilmScene {
                 state_mask: 0,
                 distance: distance(eye, [0.0; 3]),
                 shadow_matrix: None,
+                still_shadow_matrix: None,
                 shadow_only: false,
                 culled: false,
                 light: world_light,
@@ -1141,7 +1142,7 @@ mod tests {
     }
 
     /// The `y` of the shadow of an actor in `state_mask` standing over ground 10.6 m up.
-    fn shadow_y_on_a_slope(state_mask: u16) -> f32 {
+    fn shadow_y_on_a_slope(state_mask: u16, flown: bool) -> (f32, Option<f32>) {
         let mut scene = code_8_box_scene(&[(0, 60.0)]);
         let world = scene.world.as_mut().expect("the scene has a world");
         world.terrain = crate::world::TerrainSurface::sloped();
@@ -1156,21 +1157,47 @@ mod tests {
             }],
             Vec::new(),
         );
-        shadow_y(&scene, 0.0)
+        let frame = if flown {
+            let now = scene.timeline.sample(0.0).expect("a record").actors[0].clone();
+            let flown = FlownActor {
+                before: now.clone(),
+                now,
+                blast: None,
+            };
+            scene.frame_flown(0.0, &CameraTransform::default(), &flown)
+        } else {
+            scene.frame(0.0)
+        };
+        let actor = &frame.actors[0];
+        let y = |matrix: [f32; 16]| matrix[13];
+        (
+            y(actor.shadow_matrix.expect("a shadow")),
+            actor.still_shadow_matrix.map(y),
+        )
     }
 
-    /// A slot without `SIF_MOVES` is never probed (`0x240A`), so its shadow lies level at
-    /// `y = 0`; a moving slot's, and that of a mask carrying no `SIF` flags, lie on the ground
-    /// under the actor (`research/playone-exe/actor-shadow.md` § 3).
+    /// A slot without `SIF_MOVES` is never probed (`0x240A`), so the parity look's shadow lies
+    /// level at `y = 0`. A moving slot, a mask carrying no `SIF` flags and a slot the viewer
+    /// flies have no such plane, and every slot keeps the ground's for the other looks
+    /// (`research/playone-exe/actor-shadow.md` § 3).
     #[test]
     fn a_slot_that_does_not_move_casts_its_shadow_level_at_0() {
         use crate::flm::{SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_SHADOW};
         let lift = crate::sod::EPSILON_DISPLACEMENT;
         let still = u16::from(SIF_EXISTS | SIF_DRAW | SIF_SHADOW);
-        assert!((shadow_y_on_a_slope(still) - lift).abs() < 1e-5);
-        for mask in [still | u16::from(SIF_MOVES), 0, 1] {
-            let y = shadow_y_on_a_slope(mask);
-            assert!((y - (10.6 + lift)).abs() < 1e-3, "mask {mask}: {y}");
+        let on_ground = |y: f32| (y - (10.6 + lift)).abs() < 1e-3;
+        let (ground, level) = shadow_y_on_a_slope(still, false);
+        assert!(on_ground(ground), "the other looks: {ground}");
+        assert!((level.expect("a level plane") - lift).abs() < 1e-5);
+        for (mask, flown) in [
+            (still | u16::from(SIF_MOVES), false),
+            (0, false),
+            (1, false),
+            (still, true),
+        ] {
+            let (ground, level) = shadow_y_on_a_slope(mask, flown);
+            assert!(on_ground(ground), "mask {mask}: {ground}");
+            assert_eq!(level, None, "mask {mask}, flown {flown}");
         }
     }
 

@@ -19,3 +19,10 @@
 - **Verdict**: adopted; the three ticks and the 92-tick span are within the limit and each of the three films' mean rose.
   The worse frames are left open as [#3855](https://github.com/neilsh/stunt-reel/issues/3855) ([`actor-shadow.md` § Open questions](../../../research/playone-exe/actor-shadow.md#open-questions)).
 - **Lives in**: [`actor-shadow.md`](../../../research/playone-exe/actor-shadow.md), [ADR 0081](../../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md).
+
+## 2026-12-29: the level plane keeps to the parity look
+
+Review of PR 3856 found that the level plane reached every look and the viewer's flown plane.
+A still actor on a hill lost its shadow under the hill in the modern look, and a parked plane taken over kept the level plane in flight.
+The scene now carries the level matrix beside the ground one (`ActorDraw::still_shadow_matrix`), none for a flown slot, and only the parity look draws through it.
+An orthographic view draws the same shadow with or without the painted pipeline (dropping the projection check changed no pixel of it), so its test pins the page and cannot tell the two apart.
