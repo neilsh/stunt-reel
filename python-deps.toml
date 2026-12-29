@@ -45,9 +45,9 @@ psutil = { version = "7.2.2", expression = "BSD-3-Clause", source = "License" }
 pydot = { version = "4.0.1", expression = "MIT", source = "License-Expression" }
 pygments = { version = "2.21.0", expression = "BSD-2-Clause", source = "License-Expression" }
 pyparsing = { version = "3.3.3", expression = "MIT", source = "License-Expression" }
-pytest = { version = "9.1.1", expression = "MIT", source = "License-Expression" }
+pytest = { version = "9.2.0", expression = "MIT", source = "License-Expression" }
 pytest-cov = { version = "7.1.0", expression = "MIT", source = "License-Expression" }
-pytest-xdist = { version = "3.8.0", expression = "MIT", source = "License-Expression" }
+pytest-xdist = { version = "3.9.0", expression = "MIT", source = "License-Expression" }
 referencing = { version = "0.37.0", expression = "MIT", source = "License-Expression" }
 rich = { version = "15.0.0", expression = "MIT", source = "License" }
 rpds-py = { version = "2026.9.1", expression = "MIT", source = "License-Expression" }
