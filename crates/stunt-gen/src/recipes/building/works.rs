@@ -361,6 +361,7 @@ mod tests {
             style: None,
             features: Vec::new(),
             at: None,
+            second: None,
         };
         for budget in [220, 300, 1120] {
             let site = Site {
