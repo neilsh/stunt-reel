@@ -706,7 +706,7 @@ fn glow() -> EmissiveMaterial {
     }
 }
 
-/// How far the outermost pixels of the middle row's quad, which are its outline's, lie from the
+/// How far the outermost pixels of the quad on a row five eighths down, which are its outline's, lie from the
 /// face just inside them, in the worst channel.
 fn outline_difference(page: &RenderedPage) -> u8 {
     let w = page.width() as usize;
@@ -760,7 +760,7 @@ fn an_outline_follows_its_face_by_night_in_fog_and_on_water() {
                 4,
             ),
             // The face's ripples shade it apart from the smooth outline; without the sky the
-            // outline is half again as far off.
+            // outline is nearly twice as far off.
             (
                 "water",
                 outlined_quad(|v| v.palette_index = WATER_INDEX, true, 1.0, day, water),
@@ -774,6 +774,38 @@ fn an_outline_follows_its_face_by_night_in_fog_and_on_water() {
             let off = outline_difference(&page);
             assert!(off <= bound, "{name}: the outline is {off} from its face");
         }
+    });
+}
+
+/// A lamp's outline drawn with its face edge-on still writes the bloom mask.
+#[test]
+fn a_lamps_outline_blooms() {
+    common::gpu_test(|| {
+        let lamp = |v: &mut SodVertex| {
+            v.palette_index = 214;
+            v.position[0] *= 0.002;
+        };
+        let bloom = ModernEffects {
+            bloom: true,
+            ..ModernEffects::default()
+        };
+        let (Some(off), Some(on)) = (
+            outlined_quad(lamp, false, 1.0, 0x4000, ModernEffects::default()),
+            outlined_quad(lamp, false, 1.0, 0x4000, bloom),
+        ) else {
+            return;
+        };
+        let w = off.width() as usize;
+        let row = off.height() as usize * 5 / 8;
+        let first = (row * w..(row + 1) * w)
+            .find(|&n| off.shapes()[n] != 0)
+            .expect("the outline");
+        let beside = 4 * (first - 3);
+        let (dark, lit) = (off.rgba()[beside], on.rgba()[beside]);
+        assert!(
+            lit > dark,
+            "red beside the outline: {lit} with bloom, {dark} without"
+        );
     });
 }
 
