@@ -100,14 +100,14 @@ impl<'a> Burst<'a> {
         }
     }
 
-    /// The dust of an explosion whose anchor is within its cel's side of the ground, over the
+    /// The dust of an explosion whose anchor is within a quarter of its cel's side of the ground, over the
     /// explosion's own life; `None` for one higher up.
     pub(crate) fn of_blast(blast: &'a BlastDraw, colour: Option<u8>) -> Option<Self> {
         let plane = blast.ground.anchor;
         let up = Vec3::from_array(plane.normal).normalize_or(Vec3::Y);
         let centre = Vec3::from_array(blast.centre);
         let height = up.dot(centre) - plane.offset;
-        if height > blast.size || blast.age <= 0.0 || blast.age >= 1.0 {
+        if height > 0.25 * blast.size || blast.age <= 0.0 || blast.age >= 1.0 {
             return None;
         }
         Some(Self {
@@ -374,18 +374,19 @@ mod tests {
 
     #[test]
     fn only_an_explosion_near_the_ground_raises_dust_and_only_while_it_burns() {
-        let low = blast(3.0, 0.3);
-        let burst = Burst::of_blast(&low, low.ground_colour).expect("a cel's side up raises dust");
+        let low = blast(1.0, 0.3);
+        let burst =
+            Burst::of_blast(&low, low.ground_colour).expect("a quarter side up raises dust");
         assert!((burst.at.y).abs() < 1e-5, "born on the ground");
         assert!(!burst.particles().0.is_empty());
-        let high = blast(8.5, 0.3);
+        let high = blast(2.5, 0.3);
         assert!(
             Burst::of_blast(&high, None).is_none(),
-            "higher than its side"
+            "higher than a quarter of its side"
         );
         for age in [0.0, 1.0] {
             assert!(
-                Burst::of_blast(&blast(3.0, age), None).is_none(),
+                Burst::of_blast(&blast(1.0, age), None).is_none(),
                 "age {age}"
             );
         }

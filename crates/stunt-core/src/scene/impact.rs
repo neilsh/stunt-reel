@@ -5,7 +5,8 @@
 //! within [`IMPACT_NEAR_METRES`] of the terrain under its origin, it fell at [`IMPACT_FALL_MPS`] or more over the tick before, its fall
 //! is at least halved over the tick after, and its velocity changes by [`IMPACT_CHANGE_MPS`] or
 //! more across the tick; a slot faster than [`IMPACT_JUMP_MPS`] either side jumped (a cut or a
-//! reused slot) rather than moved. Everything is a pure
+//! reused slot) rather than moved. A slot that draws another shape than the tick before did not
+//! hit unless it also fell [`IMPACT_SWAP_FALL_METRES`]. Everything is a pure
 //! function of the timeline sampled once a whole tick (`[I4]`), the shapes' extents and the
 //! ground: the part without the ground is built once a scene, the rest once a world.
 
@@ -31,6 +32,10 @@ pub const IMPACT_REST_TICKS: u32 = 50;
 
 /// How long an impact's dust lasts, in ticks.
 pub const IMPACT_LIFE_TICKS: u32 = 150;
+
+/// The least fall over the tick before, in metres, at which a slot that draws another shape in
+/// that tick (an aircraft swapped for its wreck) can still be an impact.
+pub const IMPACT_SWAP_FALL_METRES: f32 = 0.5;
 
 /// One ground impact.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -157,12 +162,14 @@ impl ImpactMotions {
             let mut found: Vec<Motion> = now
                 .iter()
                 .filter_map(|(&slot, &(p, shape, body))| {
-                    let (a, ..) = before.get(&slot)?;
+                    let (a, was, _) = before.get(&slot)?;
                     let (c, ..) = after.get(&slot)?;
                     let (lowest, radius) = body.filter(|&(_, r)| r > 0.0)?;
                     let v0 = scale(sub(p, *a), TIMELINE_HZ);
                     let v1 = scale(sub(*c, p), TIMELINE_HZ);
-                    let moved = -v0[1] >= IMPACT_FALL_MPS
+                    let swapped = *was != shape && a[1] - p[1] < IMPACT_SWAP_FALL_METRES;
+                    let moved = !swapped
+                        && -v0[1] >= IMPACT_FALL_MPS
                         && -v1[1] <= -0.5 * v0[1]
                         && length(sub(v1, v0)) >= IMPACT_CHANGE_MPS
                         && length(v0) <= IMPACT_JUMP_MPS
@@ -306,6 +313,23 @@ mod tests {
             |_| Some(0.0),
             |a| Some((a.position_meters[1], 1.0)),
         )
+    }
+
+    #[test]
+    fn a_short_fall_as_the_shape_changes_is_no_impact() {
+        // 0.3 m a tick (15 m/s) onto the ground at tick 50, drawing `after` from then on.
+        let landing = |step: f32, after: u16| {
+            #[expect(clippy::cast_precision_loss, reason = "small ticks")]
+            let at = |t: u32| [0.0, step * 50u32.saturating_sub(t) as f32, 0.0];
+            let mut slices = film(0..=100, at).slices().to_vec();
+            for slice in &mut slices[50..] {
+                slice.record.actors[0].shape_id = after;
+            }
+            impacts(&FilmTimeline::new(slices, Vec::new())).all().len()
+        };
+        assert_eq!(landing(0.3, 1), 1, "its shape kept");
+        assert_eq!(landing(0.3, 2), 0, "swapped as it landed");
+        assert_eq!(landing(0.6, 2), 1, "swapped, but it fell hard");
     }
 
     /// Falls from 20 m at 0.2 m a tick (10 m/s) and stops on the ground at tick 100.
