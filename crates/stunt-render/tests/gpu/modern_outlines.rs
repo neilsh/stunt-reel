@@ -706,8 +706,8 @@ fn glow() -> EmissiveMaterial {
     }
 }
 
-/// How far the outermost pixels of the quad on a row five eighths down, which are its outline's, lie from the
-/// face just inside them, in the worst channel.
+/// How far the outermost pixels of the quad on a row five eighths down, which are its outline's,
+/// lie from the face just inside them, in the worst channel.
 fn outline_difference(page: &RenderedPage) -> u8 {
     let w = page.width() as usize;
     let row = page.height() as usize * 5 / 8;
@@ -777,7 +777,7 @@ fn an_outline_follows_its_face_by_night_in_fog_and_on_water() {
     });
 }
 
-/// A lamp's outline drawn with its face edge-on still writes the bloom mask.
+/// The outline of a lamp under a pixel wide still writes the bloom mask.
 #[test]
 fn a_lamps_outline_blooms() {
     common::gpu_test(|| {
