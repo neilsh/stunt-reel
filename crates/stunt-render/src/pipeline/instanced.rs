@@ -11,7 +11,7 @@ use super::{RenderPipelines, create_pipeline, fragment_state, gouraud_corner_ent
 pub(crate) struct InstancedPipelines {
     /// [`RenderPipelines::terrain_pipeline`] through `vs_terrain_instanced`.
     pub(crate) fill: wgpu::RenderPipeline,
-    /// [`RenderPipelines::edge_pipeline`]'s twin through `vs_modern_edge_instanced`, a triangle
+    /// [`RenderPipelines::edge_pipeline`]'s twin through `vs_modern_edge_instanced_lit`, a triangle
     /// list of one quad a segment.
     pub(crate) edge: wgpu::RenderPipeline,
     /// `@group(3)`: binding 0 `gouraud_corners` (one zeroed corner), 5 the frame's instances,
@@ -89,7 +89,7 @@ pub(super) fn instanced_pipelines(
             device,
             "stunt_instanced_edge_pipeline",
             Some(&pipeline_layout),
-            vertex_state(shader, "vs_modern_edge_instanced", &[]),
+            vertex_state(shader, "vs_modern_edge_instanced_lit", &[]),
             fragment_state(shader, edge_fragment, targets),
             wgpu::PrimitiveState {
                 cull_mode: None,

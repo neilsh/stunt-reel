@@ -21,7 +21,7 @@ At dawn and dusk, whose light is not measured against level ground, a facet turn
 The lookup stands 2.5 texels off its facet, which keeps a facet from shadowing itself, and one lying closely under another face that the view culls.
 A lit sphere's disc looks up the point each pixel shows on the sphere, not its centre, so a shadow's edge can cross a crown (`sphere_surface_point` in `mode13h.wgsl`).
 An `OP_PERFDISK` disc not in a pre-shaded colour takes a cast shadow like any lit facet, so LOCATION's ground circle carries the stones' shadows; a pre-shaded disc has no facet and takes none.
-A pre-shaded polygon (an actor's Gouraud polygon, a `SHADE*` fill), which its light, its baked colour or the game's shade already dims ([the pre-shaded rule](modern-look.md)), darkens further in a cast shadow, to the same 0.6 share about its facet, outline included, and its highlight goes out there; at dawn and dusk a relit one with a facet also darkens, and loses highlight, where its lit normal turns from the sun; a fragment with no facet (a `ZLINETO` line, or a relit polygon with none) takes neither.
+A pre-shaded polygon (an actor's Gouraud polygon, a `SHADE*` fill), which its light, its baked colour or the game's shade already dims ([the pre-shaded rule](modern-look.md)), darkens further in a cast shadow, to the same 0.6 share about its facet, an actor's or a decal's outline included, and its highlight goes out there; at dawn and dusk a relit one with a facet also darkens, and loses highlight, where its lit normal turns from the sun; a fragment with no facet (a `ZLINETO` line, or a relit polygon with none) takes neither.
 Under a sun below about 3 degrees the maps are not drawn and the flat shadows darken as without the flag.
 On lavapipe at 1280x960 a frame of the prototype took about 30% longer with them on, over a `CTRY` and a `LOCATION` span.
 _Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../work/2026-12/1478_modern-sun-shadows/journal.md#2026-12-02-why-the-owner-found-ctrys-plane-and-locations-canyon-odd)._
@@ -35,9 +35,9 @@ An occluder counts whole within 1.5 m and not at all beyond 3 m, so a plane 3 m 
 A second pass averages the result over the 4x4 texels round each texel that lie on its own facet, which takes out the search's ordered pattern, and the main pass reads the four texels round each pixel that lie on the pixel's facet; nothing carries over between frames.
 It runs at half size because at full size it cost about 8 to 11 ms a frame at 1920x1080 in Chrome on an RTX 4070 laptop.
 At half size it still added 3.2 ms on `LOCATION` 2650..=2850 and 2.5 ms on `BOMB` 2600..=2800, over the 2 ms bar set for it; the owner chose on 2026-12-24 to ship it off by default at that cost.
-A fragment with no facet (a disc, a sphere, a block, a `ZLINETO` line) is left as it is, as are particles, smoke, rotors, sprites and a pre-shaded polygon with no paint ramp, which takes no fill; an outline takes its facet's value.
+A fragment with no facet (a disc, a sphere, a block, a `ZLINETO` line) is left as it is, as are particles, smoke, rotors, sprites and a pre-shaded polygon with no paint ramp, which takes no fill; an actor's or a decal's outline takes its facet's value.
 Lines, discs, spheres, blocks, sprites and the flat shadows occlude nothing.
-The one-pixel outline of a ground polygon keeps the ground's openness where it lies over a darkened wall's foot, and can show as a faint dashed line.
+The world's outlines, except decals', take none, so a ground polygon's one-pixel outline can show as a faint dashed line over a darkened wall's foot.
 A parallel view takes no occlusion, and the web player has no control for it.
 
 ## Antialiasing

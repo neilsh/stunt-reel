@@ -513,6 +513,15 @@ impl RenderPipelines {
             }
             Look::Diagnostic => ("vs_diagnostic", "vs_diagnostic_edge", "fs_diagnostic"),
         };
+        // In the modern look the world's outlines are lit at their corners, through entry points
+        // of their own; a decal's outline and the depth-only draws are not.
+        let (lit_edge_vertex, lit_edge_fragment) = match look {
+            Look::Modern if plane_format.is_some() => {
+                ("vs_modern_edge_lit", "fs_modern_edge_lit_plane")
+            }
+            Look::Modern => ("vs_modern_edge_lit", "fs_modern_edge_lit"),
+            Look::Mode13h | Look::Diagnostic => (scene_edge_vertex, scene_fragment),
+        };
         // A decal's outline keeps its mark's colour in the looks with colours of their own.
         let edge_decal_vertex = match look {
             Look::Modern => "vs_modern_edge_decal",
@@ -645,17 +654,17 @@ impl RenderPipelines {
         let scene_pipeline = |label: &str,
                               primitive: wgpu::PrimitiveState,
                               depth_stencil: wgpu::DepthStencilState| {
-            let entry = if primitive.topology == wgpu::PrimitiveTopology::LineList {
-                scene_edge_vertex
+            let (entry, fragment) = if primitive.topology == wgpu::PrimitiveTopology::LineList {
+                (lit_edge_vertex, lit_edge_fragment)
             } else {
-                scene_vertex
+                (scene_vertex, scene_fragment)
             };
             create_pipeline(
                 device,
                 label,
                 Some(&pipeline_layout),
                 vertex_state(&shader_module, entry, &vertex_buffers),
-                fragment_state(&shader_module, scene_fragment, &targets),
+                fragment_state(&shader_module, fragment, &targets),
                 primitive,
                 depth_stencil,
             )
@@ -1017,7 +1026,7 @@ impl RenderPipelines {
                         &shader_module,
                         [camera_layout, palette_layout, &model_bind_group_layout],
                         &targets,
-                        [terrain_fragment, scene_fragment],
+                        [terrain_fragment, lit_edge_fragment],
                         &base_depth_stencil,
                         [model_primitive, edge_primitive],
                     )
