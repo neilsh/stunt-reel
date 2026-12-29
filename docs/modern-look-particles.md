@@ -125,7 +125,7 @@ An explosion raises dust when its anchor is within a quarter of its cel's side o
 A ring is 16 soft discs at full strength, drawn as a smoke column's discs are ([above](#smoke-columns)), born round the spot and rolling outward and a little up, swelling, and fading out over 75 ticks for an impact.
 With it, as many chunks thrown every way on ballistic arcs bounce once, keeping 0.3 of their upward speed and half their outward speed, then rest and shrink away by 150 ticks for an impact (an explosion's discs and chunks run over the explosion's own age); half are the ground's colour darkened, half the smoke grey, drawn with the explosions' spheres.
 An impact's strength is its velocity change over 15 m/s, held to 0.3 to 1; its size follows its shape's radius and its strength, and its count of discs and chunks is the full count times one half plus half its strength, rounded (10 of 16 at the weakest, all at full); an explosion's size follows its cel's side, at full strength.
-A dust disc fades as the camera nears it, from full strength at 6 of its radii from the eye to clear at 2, so it does not wash the page; a smoke column's discs do not fade.
+A dust disc with a ground colour fades as the camera nears it, from full strength at 6 of its radii from the eye to clear at 2, so it does not wash the page; a smoke column's discs do not fade.
 Each particle's draws hash its slot, its trigger and its index, so a tick draws the same alone or in a span (`particles/dust.rs`).
 
 **Colour.**
@@ -135,5 +135,5 @@ INTRO's sand is such a prop over a green patch, so the patch alone gave green du
 **Solids.**
 The ground and the solids are an explosion's, taken round the spot as for an explosion 6 m across, leaving out what the explosion would engulf there, the slot that hit among it (`BlastSite::engulfs`), ground-like and anchor-holding boxes as for an explosion, but no box for being small; an explosion's own dust instead keeps the explosion's solids; each disc is pushed until half its radius is clear and each chunk its whole radius, then shrunk to fit.
 
-**Seams left.** Gunfire (`0x0101` in INTRO) and thrown eggs (BOMB) count as impacts and raise small puffs, though not an egg that changes shape as it lands; a crash that swaps shape while falling under 0.5 m a tick, shallow however fast, raises no dust; BHCHASE's helicopter skims a field low enough to raise dust; a road or runway that is not a prop on the terrain takes the terrain's colour.
+**Seams left.** Gunfire (`0x0101` in INTRO) and thrown eggs (BOMB) count as impacts and raise small puffs, though not an egg that changes shape as it lands after falling under 0.5 m in that tick; a crash that swaps shape while falling under 0.5 m a tick, shallow however fast, raises no dust; BHCHASE's helicopter skims a field low enough to raise dust; a road or runway that is not a prop on the terrain takes the terrain's colour.
 _Source: [Prototype options recorded](../work/2026-12/2255_impact-dust/journal.md#2026-12-10-prototype-options-b-ring-c-ring-debris-d-spray)._

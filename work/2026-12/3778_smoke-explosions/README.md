@@ -2,7 +2,7 @@
 title: "fix(render): smoke and explosions stop short or go missing in the modern look"
 started: 2026-12-29
 issue: 3778
-outcome: ""
+outcome: "Five PRs (#3869 to #3872, then #3843's) fix the eight faults in the particle rules."
 ---
 
 # fix(render): smoke and explosions stop short or go missing in the modern look
