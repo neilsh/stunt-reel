@@ -4571,8 +4571,8 @@ fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
     if (in.info.y == 0u) {
         let heat = in.look.x;
         let glow = clamp(heat * 1.1 * (0.45 + 0.55 * facing) * (0.65 + 0.6 * tex), 0.0, 1.0);
-        let emitted = particle_fire(glow) * in.look.z;
-        let soot = vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light * min(in.look.z, 1.0);
+        let emitted = film_light(particle_fire(glow));
+        let soot = film_tone(vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light);
         colour = mix(emitted, soot, clamp((0.45 - heat) / 0.35, 0.0, 1.0));
     } else {
         let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.75 + 0.5 * tex);
@@ -4813,7 +4813,7 @@ fn spark_quad(
 fn spark_colour(in: SparkVertexOutput) -> vec4<f32> {
     let k = max(1.0 - in.across * in.across, 0.0);
     let clear = 1.0 - modern_fog_amount(in.eye_pos);
-    return vec4<f32>(vec3<f32>(1.0, 0.85, 0.5) * in.alpha * k * clear, min(4.0 * in.alpha * k * clear, 1.0));
+    return vec4<f32>(film_light(vec3<f32>(1.0, 0.85, 0.5)) * in.alpha * k * clear, min(4.0 * in.alpha * k * clear, 1.0));
 }
 
 // A spark's coverage: 1 on the streak's axis, 0 at its edges, faded with the fog.
@@ -4828,7 +4828,7 @@ fn spark_over_colour(in: SparkVertexOutput) -> vec4<f32> {
     let a = min(2.0 * spark_cover(in), 1.0);
     let core = max(1.0 - abs(in.across) * 3.0, 0.0);
     let rgb = mix(vec3<f32>(0.85, 0.24, 0.03), vec3<f32>(1.0, 0.97, 0.85), core);
-    return vec4<f32>(rgb * a, a);
+    return vec4<f32>(film_light(rgb) * a, a);
 }
 
 // `--sparks halo`: the dark halo, drawn over what is there before the added core.
@@ -4838,7 +4838,7 @@ fn spark_halo_colour(in: SparkVertexOutput) -> vec4<f32> {
 
 // `--sparks hot`: added, white-hot and twice as bright, so bloom's bright pass takes it.
 fn spark_hot_colour(in: SparkVertexOutput) -> vec4<f32> {
-    return vec4<f32>(vec3<f32>(2.0, 1.95, 1.8) * spark_cover(in), min(4.0 * spark_cover(in), 1.0));
+    return vec4<f32>(film_light(vec3<f32>(2.0, 1.95, 1.8)) * spark_cover(in), min(4.0 * spark_cover(in), 1.0));
 }
 
 fn spark_plane(color: vec4<f32>) -> PlaneOutput {
