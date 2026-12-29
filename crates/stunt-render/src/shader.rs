@@ -13,13 +13,14 @@ const MODE13H: &str = include_str!("shaders/mode13h.wgsl");
 
 /// The clip distances' lines in `mode13h.wgsl`, each with what the variant puts in its place and
 /// how many times it occurs.
-const STRIPPED: [(&str, &str, usize); 4] = [
+const STRIPPED: [(&str, &str, usize); 5] = [
     ("enable clip_distances;\n", "", 1),
     (
         "    @builtin(clip_distances) clip_distances: array<f32, 4>,\n",
         "",
-        3,
+        4,
     ),
+    ("    out.clip_distances = e.clip_distances;\n", "", 1),
     (
         "    out.clip_distances = array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y);\n",
         "",

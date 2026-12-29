@@ -80,3 +80,27 @@
 - **Speed**: not timed.
 - **Verdict**: adopted: less shader code for the same stills.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#6-the-ground-outlines-depth-draw).
+
+## 2026-12-28: outline lighting in the vertex stage (#3818)
+
+- **Question**: does a cheaper colour shader for outline pixels pay on a weak GPU?
+- **Variants**: C1 leaves out of `modern_colour` what an outline never takes (the same picture); C2 lights outline corners in the vertex shader, and the fragment only discards, fogs and finishes.
+  The plan drops C2 if a still has more than 0.5% of its pixels differing by more than 16, then keeps C1 if it saves at least 70% of what C2 saves.
+- **610M method**: the web player on the Legion laptop, mains power (other Chrome processes and Steam running), Chrome 159.0.8154.113 headed with a fresh profile a cell, vsync and frame limit off, AMD Radeon(TM) Graphics, Modern, Standard, open models, paused, 1280x960.
+  `ad45069` against C1 `89ae763` and C2 `8ab99ff`, `POLICE` every 5th tick of `0..=499`, `LOCATION` every 3rd of `3680..=3979`, five rounds in rotating order; frame ms is the median of three passes without timestamp queries, main pass ms the mean per main render pass of a separate run.
+  Raw: [`outline-lit-610m.csv`](outline-lit-610m.csv).
+
+| Radeon 610M, frame ms / main pass ms, median | main | C1 | C2 |
+|---|---|---|---|
+| POLICE | 71.0 / 44.7 | 64.2 / 39.8 | 49.0 / 29.1 |
+| LOCATION | 77.7 / 36.3 | 70.0 / 32.4 | 50.5 / 22.5 |
+
+  `POLICE` screenshots at ticks 0, 100, 150, 300 and 450: C1 identical to main, C2 at most 0.151% of pixels over 16.
+- **Lavapipe method**: release builds, 4-vCPU cloud container, `--software-only --look modern --width 1280 --height 960 --video --report-timing`, `--player` the patch 3 `PLAYONE.EXE` with open models, seven rounds in rotating order, `POLICE` `0..=475` every 25th, `LOCATION` `3680..=3979` every 13th, `BALLOON` `0..=298` every 13th; raster CPU is the `llvmpipe-*` threads' time.
+  Raw: [`outline-lit-variants-lavapipe.csv`](outline-lit-variants-lavapipe.csv), main against C1 and C2: C2 took 6 to 8% off the frame loop and 13 to 19% off raster CPU, C1 -1 to 6% and 0 to 8%.
+- **As landed**: C2 redone on `dfe8ccb`, plus the sky reflection on water outlines: without it, shores showed a dark line in `BOMB` and `LAND` stills.
+  Lavapipe, [`outline-lit-lavapipe.csv`](outline-lit-lavapipe.csv): frame loop 4% (POLICE), 7% (LOCATION) and 2% (BALLOON) faster, raster CPU 20%, 13% and 6% less.
+  49 stills against main, [`outline-lit-stills.csv`](outline-lit-stills.csv): at most 0.166% of pixels over 16, 3.1% different at all.
+  The 610M was not timed again after the rebase and the water term.
+- **Verdict**: C2 adopted: C1 saves 31% of what C2 saves on POLICE, under the plan's 70%.
+- **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#7-outlines-lit-at-their-corners).

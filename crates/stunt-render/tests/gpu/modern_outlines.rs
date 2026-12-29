@@ -589,3 +589,32 @@ fn a_decal_outline_of_ours_takes_the_marks_own_colour() {
         assert!(first.rgba() == second.rgba(), "the palette shows");
     });
 }
+
+#[test]
+fn an_outline_lit_at_its_corners_takes_its_faces_colour() {
+    common::gpu_test(|| {
+        for held in [Held::Baked, Held::Shared] {
+            let Some(page) = shoot(props(2.0, false, held), Look::Modern) else {
+                return;
+            };
+            let w = page.width() as usize;
+            let row = page.height() as usize / 2;
+            let covered: Vec<usize> = (row * w + w / 2..(row + 1) * w)
+                .filter(|&n| page.shapes()[n] != 0)
+                .collect();
+            let (&first, &last) = (covered.first().unwrap(), covered.last().unwrap());
+            let rgb = |n: usize| &page.rgba()[4 * n..4 * n + 3];
+            let face = rgb((first + last) / 2);
+            // The outermost pixels are the outline's: it reaches past the face's edge. The finish's
+            // vignette may shade them apart from the middle by a level or two.
+            for edge in [first, last] {
+                let off = rgb(edge)
+                    .iter()
+                    .zip(face)
+                    .map(|(a, b)| a.abs_diff(*b))
+                    .max();
+                assert!(off <= Some(4), "edge {:?} beside face {face:?}", rgb(edge));
+            }
+        }
+    });
+}

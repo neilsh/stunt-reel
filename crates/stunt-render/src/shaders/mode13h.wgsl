@@ -2368,6 +2368,11 @@ fn toward(end: ModernVertexOutput, other: ModernVertexOutput, t: f32) -> ModernV
 // the first end's (`Arena::new`), so the flat values are its, as a line's are.
 @vertex
 fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> ModernEdgeVertexOutput {
+    return instanced_edge(index, copy);
+}
+
+// `vs_modern_edge_instanced`'s work.
+fn instanced_edge(index: u32, copy: u32) -> ModernEdgeVertexOutput {
     let segment = index / 4u;
     let corner = index % 4u;
     let at_second = corner >= 2u;
@@ -2449,6 +2454,133 @@ fn modern_edge_output(in: VertexInput, v: ModernVertexOutput, clip: vec4<f32>) -
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = viewer_edge_clip(in, array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y));
+    return out;
+}
+
+// The world's outlines in the modern look, lit at their corners (#3818): an outline is a few
+// pixels of one face's colour, so `modern_colour` for each of its pixels cost much for little.
+// The corners take the palette colour, the sun and fill on the edge's facet, the night light and
+// the material's glow; the fragment only discards a dropped outline, fogs and finishes. Unlike
+// their faces, outlines take no ripples or ground pattern, no windows, sheen, openness, sun or cloud shadow,
+// or light from explosions.
+struct LitEdgeVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    // rgb: the lit colour; a: 1 where it gives light (`bloom_mask`).
+    @location(0) colour: vec4<f32>,
+    @location(1) @interpolate(perspective) eye_pos: vec3<f32>,
+    @location(2) disc: vec4<f32>,
+    @location(3) @interpolate(perspective) gloss: vec3<f32>,
+    // The rest is what the plane target stores, as in `ModernVertexOutput`.
+    @location(4) @interpolate(flat) palette_index: u32,
+    @location(5) @interpolate(flat) layer: u32,
+    @location(6) @interpolate(flat) shape: u32,
+    @location(7) @interpolate(linear) shade: f32,
+    @location(8) @interpolate(perspective) shade_w: f32,
+    @location(9) @interpolate(perspective) w: f32,
+    @builtin(clip_distances) clip_distances: array<f32, 4>,
+};
+
+// `LitEdgeVertexOutput` as the fragment stage takes it.
+struct LitEdgeInput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) colour: vec4<f32>,
+    @location(1) @interpolate(perspective) eye_pos: vec3<f32>,
+    @location(2) disc: vec4<f32>,
+    @location(3) @interpolate(perspective) gloss: vec3<f32>,
+    @location(4) @interpolate(flat) palette_index: u32,
+    @location(5) @interpolate(flat) layer: u32,
+    @location(6) @interpolate(flat) shape: u32,
+    @location(7) @interpolate(linear) shade: f32,
+    @location(8) @interpolate(perspective) shade_w: f32,
+    @location(9) @interpolate(perspective) w: f32,
+};
+
+// The outline corner `e`, lit.
+fn lit_edge(e: ModernEdgeVertexOutput) -> LitEdgeVertexOutput {
+    var v: ModernVertexOutput;
+    v.palette_index = e.palette_index;
+    v.light_level = e.light_level;
+    v.shade = e.shade;
+    v.shade_w = e.shade_w;
+    v.w = e.w;
+    let s = modern_shade(v);
+    let i0 = i32(floor(s));
+    var base = mix(modern_palette(i0), modern_palette(min(i0 + 1, 255)), s - floor(s));
+    let n = select(e.normal, -e.normal, dot(e.normal, e.eye_pos) > 0.0);
+    if (dot(n, n) > 0.0) {
+        base = base * modern_light(n, true);
+    }
+    base = modern_night_light(base, v);
+    // Water keeps its sky reflection, without the ripples: a shore outlined in the water's own
+    // colour would draw a dark line along it.
+    v.layer = e.layer;
+    v.normal = e.normal;
+    if (modern.detail.x != 0.0 && modern_sheen_kind(v) == 0.0 && e.eye_pos.y < 0.0 && is_water(v)) {
+        let view = -normalize(e.eye_pos);
+        let fog = select(modern_fog_amount(e.eye_pos), 0.0, model.cel_blend.z != 0u);
+        base = mix(base, water_sky(vec3<f32>(0.0, 1.0, 0.0), view), water_share(view.y) * (1.0 - fog));
+    }
+    let glow = modern_glow(base, v);
+    let night_light = modern.fill.w > 0.0 && (e.palette_index == 213u || e.palette_index == 214u);
+    var out: LitEdgeVertexOutput;
+    out.clip_position = e.clip_position;
+    out.colour = vec4<f32>(glow.rgb, max(select(0.0, 1.0, night_light), glow.a));
+    out.eye_pos = e.eye_pos;
+    out.disc = e.disc;
+    out.gloss = e.gloss;
+    out.palette_index = e.palette_index;
+    out.layer = e.layer;
+    out.shape = e.shape;
+    out.shade = e.shade;
+    out.shade_w = e.shade_w;
+    out.w = e.w;
+    out.clip_distances = e.clip_distances;
+    return out;
+}
+
+// `vs_modern_edge` and `vs_modern_edge_instanced`, lit.
+@vertex
+fn vs_modern_edge_lit(in: VertexInput, @builtin(instance_index) instance: u32) -> LitEdgeVertexOutput {
+    return lit_edge(modern_edge_vertex(in, instance));
+}
+
+@vertex
+fn vs_modern_edge_instanced_lit(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> LitEdgeVertexOutput {
+    return lit_edge(instanced_edge(index, copy));
+}
+
+fn lit_edge_colour(in: LitEdgeInput) -> vec4<f32> {
+    var seen = in.colour.rgb;
+    if (model.cel_blend.z == 0u) {
+        seen = modern_atmosphere(seen, in.eye_pos);
+    }
+    return vec4<f32>(modern_finish(seen, in.clip_position.xy), bloom_mask(in.colour.a));
+}
+
+// An outline is no sphere or block, so only the width test discards.
+@fragment
+fn fs_modern_edge_lit(in: LitEdgeInput) -> @location(0) vec4<f32> {
+    let colour = lit_edge_colour(in);
+    if (is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
+    return colour;
+}
+
+@fragment
+fn fs_modern_edge_lit_plane(in: LitEdgeInput) -> PlaneOutput {
+    var v: ModernVertexOutput;
+    v.palette_index = in.palette_index;
+    v.shade = in.shade;
+    v.shade_w = in.shade_w;
+    v.w = in.w;
+    var out: PlaneOutput;
+    let index = u32(floor(modern_shade(v) + 0.5));
+    out.color = lit_edge_colour(in);
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    if (is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
     return out;
 }
 
@@ -2914,6 +3046,32 @@ fn ground_material(
     return colour * mix(vec3<f32>(1.0), k, strength * GROUND_AMP * mix(1.0, CEL_GROUND, modern.vignette.w));
 }
 
+// Whether the face of the fragment or corner `in` is water: the ocean, or a level terrain or
+// prop facet of water.
+fn is_water(in: ModernVertexOutput) -> bool {
+    if (dot(in.normal, in.normal) == 0.0) {
+        return false;
+    }
+    let kind = ground_kind(in);
+    return in.layer == LAYER_OCEAN
+        || ((in.layer == LAYER_TERRAIN || in.layer == LAYER_PROP) && abs(in.normal.y) > WATER_LEVEL_COS
+            && (kind == GROUND_WATER || (kind == GROUND_BY_COLOUR && water_index(in.palette_index))));
+}
+
+// The sky water of unit normal `n` mirrors toward the unit `v` to the eye; a reflection below
+// the horizon is lifted just above it.
+fn water_sky(n: vec3<f32>, v: vec3<f32>) -> vec3<f32> {
+    let r = reflect(-v, n);
+    return modern_sky_ray(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
+}
+
+// The share of that sky water shows at the cosine `facing` between its normal and the eye
+// (Schlick's Fresnel), so it lightens toward the horizon.
+fn water_share(facing: f32) -> f32 {
+    let fresnel = 0.02 + 0.98 * pow(1.0 - max(facing, 0.0), 5.0);
+    return min(fresnel, 1.0) * WATER_REFLECT;
+}
+
 // `base` with the surface detail of the fragment whose pixel shows the eye-relative point
 // `surface`, `fw` that point's change over a pixel, `clear` the share of the colour the fog leaves
 // (one minus its mix, so fogged ground stays clean). `modern.detail.y` scales the amplitude; only
@@ -2943,10 +3101,9 @@ fn modern_detail(
         return base;
     }
     let kind = ground_kind(in);
-    let lake = (in.layer == LAYER_TERRAIN || in.layer == LAYER_PROP) && has_normal
-        && abs(in.normal.y) > WATER_LEVEL_COS
-        && (kind == GROUND_WATER || (kind == GROUND_BY_COLOUR && water_index(in.palette_index)));
-    if ((in.layer == LAYER_OCEAN || lake) && has_normal && surface.y < 0.0) {
+    let water = is_water(in);
+    let lake = water && in.layer != LAYER_OCEAN;
+    if (water && surface.y < 0.0) {
         let slope = ripple_slope(world.xz, modern.detail.z / 50.0, ground_fp);
         let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
         let v = -normalize(surface);
@@ -2959,12 +3116,8 @@ fn modern_detail(
             let glint = GLINT * pow(max(dot(ng, h), 0.0), GLINT_POWER);
             colour = mix(colour, modern_palette(i32(SUN_INDEX)), clamp(glint, 0.0, 1.0));
         }
-        // Schlick Fresnel toward the sky along the rippled reflection, so water lightens toward
-        // the horizon; a reflection below the horizon is lifted just above it.
-        let fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-        let r = reflect(-v, n);
-        let sky = modern_sky_ray(normalize(vec3<f32>(r.x, max(r.y, 0.02), r.z)));
-        colour = mix(colour, sky, min(fresnel, 1.0) * WATER_REFLECT * clear);
+        // Lighten toward the sky along the rippled reflection.
+        colour = mix(colour, water_sky(n, v), water_share(dot(n, v)) * clear);
     }
     // A face marked water that is not level or not below the eye takes no pattern either.
     if (flat_ground && !lake && in.layer != LAYER_OCEAN && kind != GROUND_PLAIN
