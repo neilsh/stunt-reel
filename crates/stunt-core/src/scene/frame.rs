@@ -2,8 +2,8 @@
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
-    BLAST_REST_METRES, BLAST_SMALL_SHARE, BlastDraw, BlastGround, BlastSite, BlastWords,
-    blast_solids, is_blast, placement_bounds,
+    BLAST_FIRST_AGE, BLAST_REST_METRES, BLAST_SMALL_SHARE, BlastDraw, BlastGround, BlastSite,
+    BlastWords, blast_solids, is_blast, placement_bounds,
 };
 use super::film::FilmScene;
 use super::flown::{
@@ -747,7 +747,8 @@ impl FilmScene {
                     age: blast
                         .age
                         .or_else(|| cache.words.age(blast.slot, tick))
-                        .unwrap_or(0.0),
+                        .unwrap_or(0.0)
+                        .max(BLAST_FIRST_AGE),
                     image_id: blast.image_id,
                     ground_colour: self.ground_colour(blast.centre, ranks),
                     ground: self.ground_round(blast.centre, blast.size),

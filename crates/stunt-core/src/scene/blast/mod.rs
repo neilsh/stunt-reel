@@ -39,6 +39,9 @@ pub const BLAST_ENGULF_SHARE: f32 = 0.25;
 /// An actor that moved less than this many metres over the tick before is at rest.
 pub const BLAST_REST_METRES: f32 = 0.001;
 
+/// The least age an explosion is drawn at, so it shows on its first tick, when the word is 0.
+pub const BLAST_FIRST_AGE: f32 = 0.03;
+
 /// An explosion passes through a solid whose longest side is under this share of the cel's.
 pub const BLAST_SMALL_SHARE: f32 = 0.25;
 
@@ -69,7 +72,7 @@ pub struct BlastDraw {
     /// The animate word at this tick; 0 for a flown plane's explosion.
     pub word: u16,
     /// The age, 0 to 1 ([`blast_age`]), from the scene's [`BlastWords`], or from the flight
-    /// for a flown plane's.
+    /// for a flown plane's. A scene raises it to at least [`BLAST_FIRST_AGE`].
     pub age: f32,
     /// The cel `PLAYONE` draws, when the archive holds it; for a flown plane's explosion, the
     /// one nearest its age among those the scene holds.
@@ -325,9 +328,8 @@ pub fn is_blast(sprite: &ShapeSprite) -> bool {
 /// (`None` when the slot is gone then), for `k` within [`BLAST_AGE_TICKS`] either way.
 ///
 /// While the word rises (or the slot is new) the age is the word over 65536. Once it falls,
-/// the age keeps rising from the peak's at the last rising step's rate, or at the rate that
-/// reaches 1 one tick past the fall's last tick, whichever is faster, so the blast never
-/// rewinds and has faded when the slot goes.
+/// the age keeps rising from the peak's at the rate that reaches 1 one tick past the fall's
+/// last tick, so the blast never rewinds and has nearly faded when the slot goes.
 #[must_use]
 pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
     let unit = |w: u16| f32::from(w) / 65536.0;
@@ -349,7 +351,6 @@ pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
     let Some(top) = word(peak) else {
         return unit(now);
     };
-    let step = word(peak.saturating_sub(1)).map_or(0.0, |w| unit(top) - unit(w));
     // The fall's last tick: the word goes on falling until the slot goes or rises again.
     let last = (1..=reach)
         .find(|&k| word(k).is_none() || rising(k))
@@ -362,7 +363,7 @@ pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
         peak.saturating_neg() as f32,
         last.saturating_sub(peak).saturating_add(1) as f32,
     );
-    let rate = step.max((1.0 - unit(top)) / span);
+    let rate = (1.0 - unit(top)) / span;
     (unit(top) + rate * since).min(1.0)
 }
 
