@@ -48,7 +48,7 @@ pub use self::flown::{FLOWN_BLAST_SIZE, FlownActor, FlownBlast};
 pub use self::frame::{ActorDraw, CelBlend, DrawSource, SceneFrame, SpriteDraw};
 pub use self::impact::{
     IMPACT_CHANGE_MPS, IMPACT_DUST_SIZE, IMPACT_FALL_MPS, IMPACT_JUMP_MPS, IMPACT_LIFE_TICKS,
-    IMPACT_NEAR_METRES, IMPACT_REST_TICKS, Impact, ImpactDraw, Impacts,
+    IMPACT_NEAR_METRES, IMPACT_REST_TICKS, IMPACT_SWAP_FALL_METRES, Impact, ImpactDraw, Impacts,
 };
 pub use self::labels::{ShapeNames, label_lines};
 pub use self::projection::{GateView, ViewCamera, film_prop_count};

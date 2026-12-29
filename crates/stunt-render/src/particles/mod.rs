@@ -988,6 +988,17 @@ pub(crate) struct ParticleGpu {
 /// What a smoke disc's opacity is scaled by ([`Smoke::Billboards`]), before its rim and its noise.
 const SMOKE_CARD_OPACITY: f32 = 0.8;
 
+/// What a disc's opacity is scaled by for its distance from `eye`: a dust disc, one with a colour
+/// of its own, is clear within 2 radii and full from 6, so it does not wash the page as the
+/// camera passes through it; a smoke column's disc keeps its strength.
+fn near_fade(disc: &Sphere, eye: Vec3) -> f32 {
+    if disc.colour.is_none() {
+        return 1.0;
+    }
+    let radii = (disc.centre - eye).length() / disc.radius.max(1e-4);
+    smoothstep(2.0, 6.0, radii)
+}
+
 impl ParticleGpu {
     /// The particles of `smoke` and explosions `mode` with sparks drawn as `spark_style`, its
     /// sphere mesh uploaded.
@@ -1121,7 +1132,12 @@ impl ParticleGpu {
                 let at = s.centre - eye;
                 let card = SphereInstance {
                     centre_radius: [at.x, at.y, at.z, s.radius],
-                    look: [s.heat, SMOKE_CARD_OPACITY * s.opacity, 0.0, 0.0],
+                    look: [
+                        s.heat,
+                        SMOKE_CARD_OPACITY * s.opacity * near_fade(s, eye),
+                        0.0,
+                        0.0,
+                    ],
                     info: [
                         s.seed,
                         1,
@@ -1757,6 +1773,23 @@ mod tests {
         assert!((angle(now) - angle(before)).abs() < 1e-5, "{now:?}");
         let toward = |s: Sphere| (s.centre - eye).normalize();
         assert!(toward(now).distance(toward(before)) < 1e-5, "{now:?}");
+    }
+
+    #[test]
+    fn a_dust_disc_near_the_eye_fades_and_a_smoke_disc_does_not() {
+        let disc = |radii: f32, colour: Option<u8>| Sphere {
+            kind: Kind::Smoke,
+            centre: Vec3::new(0.0, 0.0, -2.0 * radii),
+            radius: 2.0,
+            heat: 0.5,
+            seed: 0,
+            colour,
+            opacity: 1.0,
+        };
+        let fade = |radii, colour| near_fade(&disc(radii, colour), Vec3::ZERO);
+        assert!(fade(2.0, Some(91)) < 1e-6);
+        assert!((fade(6.0, Some(91)) - 1.0).abs() < 1e-6);
+        assert!((fade(2.0, None) - 1.0).abs() < 1e-6);
     }
 
     #[test]
