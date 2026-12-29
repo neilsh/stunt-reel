@@ -87,6 +87,24 @@
   `GroundCache` owns a quad index buffer (`0 1 2 1 3 2`) sized to the world's largest ground slice (capped to `capacity.edges / 2`, at least 1 segment) and binds no copy of the segments; `draw_edge_quads` restores the triangle index buffer and its callers (`SceneRenderer::paint_ground` and `outline_ground_depth`) restore `@group(3)` to `&pipelines.no_gouraud`.
   Frames falling back to the stream (`ground_cache_budget: Some(0)`, eye clip, or a slice past the empty cache) keep the stamped pipelines.
 - **Verification**: on canonical Ubuntu 24.04 lavapipe (`llvmpipe (LLVM 20.1.2, 256 bits)`), `mise run test-rust -- -p stunt-render` passed 305 unit tests and 5 integration tests (including `shader::tests`), and `mise run test-gpu` passed 447 tests (0 failed, 1 ignored), including three new tests in `tests/gpu/modern_ground.rs` comparing cached quads against the stamped stream fallback near, far, with one end behind the eye, over the sky and under a later fill, and across a multi-tile page.
-- **Not run here**: `~/stunt-reel.data` is absent on this VM, so the `POLICE`, `CTRY`, `LOCATION` and `SZ3` stills (and the CTRY tick 300 before/after stills) were not rendered, and Radeon 610M main-pass timing was not run.
-- **Verdict**: awaiting Radeon 610M timing and full-film still comparison before landing.
+- **Lavapipe A/B method**: release builds of base `4b4a702` (cached ground + stamps) and `1d3b13c` (cached ground + quads) on this 2-vCPU VM with `/usr/share/vulkan/icd.d/lvp_icd.json`, `stuntreel --headless --software-only --look modern --width 1280 --height 960 --no-sound --report-timing --at-ticks ... --out-dir ...` (`--out-dir` PNG output because `ffmpeg` is not installed).
+  Open shapes pass `--force-open-models` (kit island via `playone-dist`); game shapes pass `--game ~/stunt-reel.data/builds/patch3 --sidata ~/stunt-reel.data/corpus/siarchive/Developer/FreeFlight/SIDATA`.
+  Spans: `LOCATION` `3680..=3979` step 13 (24 frames), `CTRY` `100..=1100` step 50 (21 frames), `BALLOON` `0..=299` step 13 (24 frames); 1 untimed warmup round plus 3 alternating rounds (`base, quads`, `quads, base`, `base, quads`).
+  Raw data: [`ground-quads.csv`](ground-quads.csv) and [`ground-quads-stills.csv`](ground-quads-stills.csv).
+- **Result**: loop ms/frame median (round range):
+
+  | Shapes | Film (frames) | base `4b4a702` | quads `1d3b13c` | Delta |
+  |---|---|---:|---:|---:|
+  | open | `CTRY` (21) | 333.45 (325.35–338.61) | 293.91 (291.46–298.98) | -11.9% |
+  | open | `LOCATION` (24) | 221.99 (217.74–224.11) | 210.81 (208.99–219.37) | -5.0% |
+  | open | `BALLOON` (24) | 123.84 (123.10–129.21) | 119.83 (118.01–122.30) | -3.2% |
+  | game | `CTRY` (21) | 177.57 (176.41–178.99) | 168.69 (167.58–170.34) | -5.0% |
+  | game | `BALLOON` (24) | 98.31 (96.17–98.86) | 96.66 (94.46–98.01) | -1.7% |
+  | game | `LOCATION` (24) | 177.27 (174.25–183.43) | 178.28 (167.72–182.43) | +0.6% |
+
+  Rounds did not overlap on open `CTRY`, open `BALLOON` and game `CTRY` (faster in all 3 rounds each); open `LOCATION` overlapped only on round 1; game `BALLOON` and game `LOCATION` overlapped.
+  Still diffs across all 138 frames (`base` vs `quads`, final round PNGs): open `CTRY` 0.3088–1.2128% any / 0.1451–0.7985% > 16 (largest differing share: tick 300, max channel diff 169; peak max channel diff in open `CTRY` is 174 at tick 900, and 181 across all 138 frames at game `CTRY` tick 100); open `LOCATION` 0.0000–0.5474% any / 0.0000–0.2687% > 16; open `BALLOON` 0.0000–0.8222% any / 0.0000–0.5986% > 16; game `CTRY` 0.2887–0.9440% any / 0.1288–0.3325% > 16; game `LOCATION` 0.0039–0.2122% any / 0.0002–0.1174% > 16; game `BALLOON` 0.0000–0.3216% any / 0.0000–0.1178% > 16.
+  Comparison sheet for open `CTRY` tick 300 (left: `4b4a702` stamps, middle: `1d3b13c` quads, right: diff with yellow-green marking > 16, downscaled nearest-neighbour from 1280x960): [`images/ctry-300-ground-quads.png`](images/ctry-300-ground-quads.png); every differing > 16 pixel (9,812 px in the full-resolution diff, not committed) lies along the diagonal distant ground strip at the base of the mountains (`y=0..476, x=173..1279`).
+- **Not run here**: `POLICE.FLM` and `SZ3.FLM` are community films not in the Drive corpus archives, and Radeon 610M main-pass timing was not run.
+- **Verdict**: awaiting Radeon 610M timing on `POLICE` (and `POLICE`/`SZ3` stills) before landing.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#5-an-outline-segment-as-one-quad).
