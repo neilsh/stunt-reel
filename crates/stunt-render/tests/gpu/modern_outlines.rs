@@ -823,7 +823,7 @@ const WATER_INDEX: u8 = 140;
 /// before its front face, draws uniformly across both halves when instanced in the modern look's
 /// 32-bit depth (#3686).
 ///
-/// Without back-face outline culling and facing-order tie-breaking in `vs_modern_edge_instanced`,
+/// Without back-face outline culling and facing-order tie-breaking in `instanced_edge`,
 /// the grazing underside wins the shared front-bottom edge; `modern_light_normal` flips one sagging
 /// half straight up and leaves the other pointing down, splitting the wire into bright and dark
 /// patches.
