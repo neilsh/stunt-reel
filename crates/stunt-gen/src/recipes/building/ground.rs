@@ -794,11 +794,13 @@ mod tests {
                         let (slab, bodies) = d.masses.split_first().unwrap();
                         assert_eq!(slab.rect, [0.0, 0.0, 1.0, 1.0]);
                         let [one, two] = pair([a, b], &mut Rng::new(seed, "ground"));
-                        for lot in [one, two] {
-                            assert!(bodies.iter().any(|m| inside(m, lot)), "{a:?} {b:?} {seed}");
-                        }
+                        let own =
+                            super::super::design_second(p.second.unwrap(), p.front, &site(seed));
+                        let (first, second) = bodies.split_at(bodies.len() - own.masses.len());
+                        assert!(!first.is_empty() && !second.is_empty());
                         assert!(
-                            bodies.iter().all(|m| inside(m, one) || inside(m, two)),
+                            first.iter().all(|m| inside(m, one))
+                                && second.iter().all(|m| inside(m, two)),
                             "{front:?} {a:?} {b:?} {seed}: {bodies:?}"
                         );
                     }
