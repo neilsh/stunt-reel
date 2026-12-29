@@ -104,7 +104,7 @@ pub fn alternate(
     target: OverrideTarget,
     shape: u16,
 ) -> Result<ShapeOverride, &'static str> {
-    let painted = matches!(target, OverrideTarget::Actor(_)) && look == PlayerLook::Classic;
+    let painted = matches!(target, OverrideTarget::Actor(_)) && look != PlayerLook::Diagnostic;
     let light = scene.relit_shapes().light();
     let from_game = game_version(film, game, light, painted, shape);
     let from_open = open_version(models, scene, target, shape);

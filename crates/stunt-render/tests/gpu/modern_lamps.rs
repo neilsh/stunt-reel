@@ -433,7 +433,7 @@ fn lamp_by_wall(z: f32) -> Option<(RenderedPage, RenderedPage)> {
 
 /// The pixels of a lamp `distance` metres away centred on `centre` lying between its core, with
 /// a page pixel to spare, and its rim, less half a page pixel.
-fn glow_ring(centre: (f32, f32), distance: f32) -> Vec<(usize, usize)> {
+pub(crate) fn glow_ring(centre: (f32, f32), distance: f32) -> Vec<(usize, usize)> {
     let r = page_radius(distance);
     let core = within(centre, 0.35 * r + 1.0);
     within(centre, r - 0.5)

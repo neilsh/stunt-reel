@@ -1,4 +1,4 @@
-//! The order an actor's shape is painted in, in the parity look: its visible triangles by list
+//! The order an actor's shape is painted in, in the parity and modern looks: its visible triangles by list
 //! place, each polygon's outline after its fill, each `OP_SORT`'s branches in the order its
 //! facing flag picks (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
 //!

@@ -20,7 +20,7 @@ _Source: [the register projectors truncate toward the centre](../../../work/2026
 ## 2. The slide plane
 
 The renderer follows the rule: `playone_vertex` in `mode13h.wgsl` draws each vertex at that pixel's centre, sliding it along the ray through the pixel to a plane through the vertex, so the surfaces that shared a plane still do.
-That plane is horizontal for a world-mesh vertex (bounded for [raised props](raised-prop-slide.md)) and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet, a world prop's polygon in a decal tie included (§ 3; Ruled out gives the forms that failed).
+That plane is horizontal for a world-mesh vertex (bounded for [raised or steep-faced props](raised-prop-slide.md)) and for a shape facet within about 26 degrees of horizontal, and the facet's own for a steeper facet, a world prop's polygon in a decal tie included (§ 3; Ruled out gives the forms that failed).
 `[Bounded Observation]` for the score, on the GPU against the `main` before it: every film's SSIM rose (`balloon` by 0.0009 to `intro` by 0.0132) and mask IoU fell by 0.0013 or less on four and rose on three; the worst frames differ mostly by pixels a pixel off along edges and lines.
 The depth ties are pinned by `draw_order.rs`'s decal (shape and world-prop facets), tile-on-terrain and actor-on-scenery tests and `lines.rs`'s one-pixel polygon.
 

@@ -362,13 +362,13 @@ impl Kit {
                 scenery_detail,
                 ..PlacedIsland::default()
             }),
-            paint_actors: look == PlayerLook::Classic,
+            paint_actors: look != PlayerLook::Diagnostic,
             stand_ins,
         }
     }
 
     /// The scene of the film `flm` on the kit island, its shapes from `shapes`, built for
-    /// `look`: painted actors for the classic look, the modern look's scenery detail and effect
+    /// `look`: painted actors for the classic and modern looks, the modern look's scenery detail and effect
     /// assets, and the font the diagnostic labels draw with.
     ///
     /// # Errors
@@ -545,7 +545,7 @@ impl Kit {
                     open_models: Some(models),
                     kit: true,
                     scenery_detail,
-                    paint_actors: look == PlayerLook::Classic,
+                    paint_actors: look != PlayerLook::Diagnostic,
                     source_detail,
                     world,
                 };

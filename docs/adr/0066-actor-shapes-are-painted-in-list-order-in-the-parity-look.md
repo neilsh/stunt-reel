@@ -10,6 +10,7 @@ Amends the **No CPU Software Rasterizer** line of `SPEC.md` § 2.1: inside such 
 The other decisions of ADRs 0046, 0054 and 0056 stand.
 `SPEC.md`, [`render-model.md`](../../research/parity/drawing/render-model.md) and the site guide change in the pull request that changes the renderer.
 Amended 2026-12-24 by [ADR 0081](0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md) for [#3411](https://github.com/neilsh/stunt-reel/issues/3411): under the film's camera, actors are painted over each other in the scenery walk's order, and ADR 0056's ranked actor shapes are painted too.
+Amended 2026-12-28 by [ADR 0085](0085-the-modern-look-paints-actors-in-the-games-order.md) for [#3809](https://github.com/neilsh/stunt-reel/issues/3809): the Modern look paints an actor with a place in the walk's order in list order too.
 
 ## Context
 

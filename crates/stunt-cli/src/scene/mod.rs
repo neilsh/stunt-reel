@@ -227,8 +227,8 @@ pub(crate) struct SceneSources<'a> {
     /// How many times `PLAYONE`'s level of detail the scenery draws at; 1 is `PLAYONE`'s.
     pub(crate) scenery_detail: u8,
     /// Whether actor shapes, the loose `--sod` model included, are decoded painted in
-    /// display-list order, as the parity look draws them
-    /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
+    /// display-list order, as the parity and modern looks draw them
+    /// (`docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md`).
     pub(crate) paint_actors: bool,
     /// The clean-room open-model island (`--open-models`): the world is built from it, never
     /// from the scenery files, and its boxes fill in for missing actor shapes.

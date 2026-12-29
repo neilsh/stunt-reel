@@ -700,30 +700,39 @@ fn playone_vertex(clip: vec4<f32>, eye: vec4<f32>, normal: vec3<f32>) -> vec4<f3
     return camera.rotation_proj * vec4<f32>(on_ray * t, 1.0);
 }
 
-// A raised world prop vertex the slide would pull nearer than this share of its own depth keeps
+// A raised or steep-faced world prop vertex the slide would pull nearer than this share of its own depth keeps
 // its own depth instead (`held_prop_slide`).
 const PROP_SLIDE_PULL_MIN: f32 = 0.9;
 
-// A raised world prop vertex the slide would push farther than this share of its own depth keeps
+// A raised or steep-faced world prop vertex the slide would push farther than this share of its own depth keeps
 // its own depth instead (`held_prop_slide`).
 const PROP_SLIDE_PUSH_MAX: f32 = 1.02;
 
-// How far above the ground plane, in metres, a world prop vertex stands before
-// `held_prop_slide` bounds its slide: a flat prop on the ground keeps the whole slide, and its
-// tie with the ground and the terrain around it.
+// How far above the ground plane, in metres, a world prop vertex of a flat facet (`steep_facet`)
+// stands before `held_prop_slide` bounds its slide: a flat prop on the ground keeps the whole
+// slide, and its tie with the ground and the terrain around it.
 const PROP_SLIDE_RAISED: f32 = 1.0;
+
+// Whether `in` belongs to a polygon steeper than `NEAR_HORIZONTAL` allows a flat one. A line's
+// `normal` is its segment, not a plane, and a zero normal has none: both count as flat.
+fn steep_facet(in: VertexInput) -> bool {
+    let n = (model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz;
+    return (in.attr.y & FLAG_LINE) == 0u && abs(n.y) < NEAR_HORIZONTAL * length(n);
+}
 
 // `slid`, the clip position `playone_vertex` gave world prop vertex `in` (eye-relative `eye`,
 // floored to `placed`), or `slid`'s pixel at `placed`'s depth when the vertex stands more than
-// `PROP_SLIDE_RAISED` above the ground, is in no decal tie, and the slide moves it nearer than
-// `PROP_SLIDE_PULL_MIN` or farther than `PROP_SLIDE_PUSH_MAX` of that depth: far off and just
-// below the eye's height, its snapped ray grazes the horizontal plane and meets it far nearer,
-// in front of faces that hide it; just above, far beyond, behind faces it hides
+// `PROP_SLIDE_RAISED` above the ground or its facet is steep (`steep_facet`), is in no decal tie,
+// and the slide moves it nearer than `PROP_SLIDE_PULL_MIN` or farther than `PROP_SLIDE_PUSH_MAX`
+// of that depth. A snapped ray that grazes the horizontal plane meets it far from the vertex:
+// far off and just below the eye's height, far nearer, in front of faces that hide it; just
+// above, far beyond, behind faces it hides; and from near the ground, a wall's foot far beyond,
+// which leans the wall back behind them
 // (docs/adr/0065-a-raised-world-prop-is-not-slid-far-toward-the-eye.md).
 fn held_prop_slide(in: VertexInput, eye: vec4<f32>, placed: vec4<f32>, slid: vec4<f32>) -> vec4<f32> {
     if (in.attr.z != SCENERY_PROP || (in.attr.w & 1u) != 0u || model.layer.y != 0u
         || placed.w <= 0.0 || slid.w <= 0.0
-        || eye.y <= model.model_matrix[3].y + PROP_SLIDE_RAISED
+        || (eye.y <= model.model_matrix[3].y + PROP_SLIDE_RAISED && !steep_facet(in))
         || (slid.w >= PROP_SLIDE_PULL_MIN * placed.w && slid.w <= PROP_SLIDE_PUSH_MAX * placed.w)) {
         return slid;
     }
@@ -2010,7 +2019,9 @@ const FOG_INDEX: i32 = 238;
 
 // `VertexOutput` with the eye-relative position and the facet normal the modern fragment needs.
 struct ModernVertexOutput {
-    @builtin(position) clip_position: vec4<f32>,
+    // Invariant: the painted actors' repaint tests `GreaterEqual` against the depth their lay
+    // pass wrote through another pipeline.
+    @invariant @builtin(position) clip_position: vec4<f32>,
     @location(0) @interpolate(flat) palette_index: u32,
     @location(1) @interpolate(flat) light_level: u32,
     @location(2) @interpolate(flat) layer: u32,
@@ -3905,8 +3916,8 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
 // A lamp takes a glow only where the main pass's depth at its centre is still the core's
 // (`LAMP_CORE_PULL`, `LAMP_SEEN_SLACK`): a lamp something nearer hides, or that a later ground slice
 // paints over as `PLAYONE`'s painter does, leaves no ring. Past that, a glow pixel is hidden only
-// by what stands nearer than the glow's own depth (`vs_modern_lamp`). A lamp in a decal slice,
-// whose core writes no depth, takes no glow.
+// by what stands nearer than the glow's own depth (`vs_modern_lamp`). A depth-tested lamp in a
+// decal slice, whose core writes no depth, takes no glow.
 @fragment
 fn fs_modern_lamp_glow(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow. The quad faces the
