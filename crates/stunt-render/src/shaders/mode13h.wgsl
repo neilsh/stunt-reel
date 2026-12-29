@@ -2269,6 +2269,13 @@ fn lamp_core(disc: vec4<f32>) -> f32 {
     return k * (1.0 - d2);
 }
 
+// How far a dot of colour `c`, under the film's fades, counts as a light: a black or near-black dot
+// (an eye's pupil) is paint, and takes no white core and no bloom.
+const LAMP_DARK = vec2<f32>(0.05, 0.25);
+fn lamp_lit(c: vec3<f32>) -> f32 {
+    return smoothstep(LAMP_DARK.x, LAMP_DARK.y, max(c.r, max(c.g, c.b)) / max(modern.film.x, 1e-3));
+}
+
 // `modern_vertex`, with a lamp corner moved out to its disc (`lamp_clip`, `lamp_disc`).
 fn modern_lamp_vertex(in: VertexInput) -> ModernVertexOutput {
     var out = modern_vertex(in);
@@ -3205,10 +3212,15 @@ fn block_rim_fog(disc: vec4<f32>, index: u32) -> f32 {
 // `outside_sphere` for the modern look, for a fragment of `disc` and flat palette index `index`:
 // an OP_SPHERE's round disc (`modern_disc`) in place of `0xCF39`'s pixels; an OP_BLOCK's lamp
 // blob or rounded square in place of `0xA405`'s; an OP_DOT lamp's core, the inner
-// `LAMP_CORE_RADIUS` of its round disc (`lamp_disc`), whose glow `fs_modern_lamp_glow` draws.
+// `LAMP_CORE_RADIUS` of its round disc (`lamp_disc`) and always the page pixel its centre lies in,
+// whose glow `fs_modern_lamp_glow` draws. Takes derivatives: call it before any branch or discard.
 fn modern_outside_sphere(disc: vec4<f32>, index: u32) -> bool {
+    // A lamp's quad faces the eye, so `disc.xy` runs one radius per `1 / step` pixels.
+    // A hair over half a pixel, so a centre on a pixel boundary cannot miss both.
+    let step = vec2<f32>(abs(dpdx(disc.x)), abs(dpdy(disc.y)));
     if (is_lamp_disc(disc)) {
-        return dot(disc.xy, disc.xy) > LAMP_CORE_RADIUS * LAMP_CORE_RADIUS;
+        return dot(disc.xy, disc.xy) > LAMP_CORE_RADIUS * LAMP_CORE_RADIUS
+            && any(abs(disc.xy) > 0.501 * step);
     }
     if (disc.z > -0.5) {
         let d = modern_disc(disc);
@@ -3864,7 +3876,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         base = modern_palette(i32(EXHAUST_INDEX));
         emits = 1.0;
     }
-    let core = min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0);
+    let core = min((lamp_core(in.disc) * lamp_lit(base) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0);
     if (core > 0.0) { emits = 1.0; }
     base = modern_emissive(base, core);
     base = modern_night_light(base, in);

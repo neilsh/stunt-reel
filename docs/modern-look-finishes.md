@@ -43,7 +43,9 @@ A parallel view takes no occlusion, and the web player has no control for it.
 ## Antialiasing
 
 The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
-It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
+It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; on a view of 555 rows or more, thin lines and outlines soften a little.
+On a view of any size, an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
+On a view under 555 rows (`SMALL_PAGE_ROWS`, three page pixels a row of `PLAYONE`'s 185-row view) it keeps one-pixel marks hard-edged: a pixel that stands out from both neighbours along x or along y by that contrast, lighter or darker, and the pixel beside such a mark across an edge, keep their colour, so a line, a dot or lettering is not blended away ([#3776](https://github.com/neilsh/stunt-reel/issues/3776)); the pixel past a line's end may still soften, and one-pixel specks on far buildings are kept too.
 `--no-antialias` turns it off: with `--no-bloom`, `--no-cel` and `--no-lamp-lights` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
 
 ## Grade, vignette and bloom

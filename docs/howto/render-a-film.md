@@ -115,7 +115,7 @@ Outlines and the diagnostic hatch keep their size in page pixels per raster pixe
 The credits stay inside the frame, in its centred 4:3 rectangle on a widened one, and the diagnostic labels span the view.
 `--viewport-rows` counts the frame's rows, so PLAYONE's view, 185 of its 200 rows, is `185 * <frame height> / 200` page rows, where the frame's height is `--height` on any page not taller than 4:3, in every look: 222 at 320x240, 444 at 640x480 and 888 at 1280x960.
 The same flags work with `--look mode13h` and `--look diagnostic`.
-The modern look's polygon edges are smoothed at every size by its antialiasing pass, unless `--no-antialias`; the Mode 13h and diagnostic looks stay hard-edged.
+The modern look's polygon edges are smoothed at every size by its antialiasing pass, unless `--no-antialias`, and on a view under 555 rows its one-pixel lines and dots stay hard-edged; the Mode 13h and diagnostic looks stay hard-edged.
 
 Some parts do not gain detail at 2× and 4×:
 

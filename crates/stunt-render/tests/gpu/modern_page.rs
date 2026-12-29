@@ -90,9 +90,18 @@ fn antialiasing_a_flat_view_changes_no_byte() {
 
 #[test]
 fn antialiasing_smooths_a_facets_edges_and_nothing_else() {
+    // FXAA blends a run along each step of the 10-degree stairs, across the edge: 1,668 pixels
+    // at 640x480 and 756 at 320x200 on lavapipe. Searching along the wrong axis (`horz_span`
+    // inverted) blends only the step corners, 304 at 640x480 and 147 at 320x200, so each bound
+    // catches a wrong edge direction. A small page keeps one-pixel marks (#3776) and still smooths a polygon's edge.
+    for ((width, height), at_least) in [((640, 480), 1000), ((320, 200), 450)] {
+        a_facets_edges_are_smoothed_on(Offscreen::new(width, height), at_least);
+    }
+}
+
+fn a_facets_edges_are_smoothed_on(page: Offscreen, at_least: usize) {
     common::gpu_test(|| {
         let index = darkest_index();
-        let page = Offscreen::new(640, 480);
         let ir = || turned_facet(2.0, index, 10.0);
         let (Some(plain), Some(smoothed)) = (
             shoot_page(ir(), 10.0, ModernEffects::default(), page),
@@ -155,10 +164,7 @@ fn antialiasing_smooths_a_facets_edges_and_nothing_else() {
                 blended += 1;
             }
         }
-        // FXAA blends a run along each step of the 10-degree stairs, across the edge: 1,668
-        // pixels on lavapipe. Searching along the wrong axis (`horz_span` inverted) blends only
-        // the step corners, 288, so the bound catches a wrong edge direction.
-        assert!(blended >= 1000, "only {blended} pixels were smoothed");
+        assert!(blended >= at_least, "only {blended} pixels were smoothed");
 
         // Only the colour: the planes are the unsmoothed page's.
         assert_eq!(plain.indices(), smoothed.indices());
