@@ -965,6 +965,9 @@ pub(crate) struct SceneRenderer {
     /// Whether the last [`Self::prepare`] paints actors in the game's order
     /// ([`SceneFrame::paint_order`]): the parity and modern looks under the film's camera.
     painting: bool,
+    /// Whether this frame is the parity look under the film's own camera, whose ground
+    /// shadows the ground plane never hides.
+    painted_shadows: bool,
     /// The painted actors the walk paints before any placed sprite, in its order.
     painted: Vec<PreparedDraw>,
     /// How long [`Self::new`] spent uploading the shapes, and planning the world and copying
@@ -1148,6 +1151,7 @@ impl SceneRenderer {
             placements,
             steps: Vec::new(),
             painting: false,
+            painted_shadows: false,
             painted: Vec::new(),
             labels: None,
             candidates: Vec::new(),
@@ -1385,6 +1389,7 @@ impl SceneRenderer {
             && controller.mode == CameraMode::Authored
             && controller.authored == frame.view;
         let game_cull = camera_resources.look() == Look::Mode13h && game_camera;
+        self.painted_shadows = game_cull;
         let game_order =
             game_camera && matches!(camera_resources.look(), Look::Mode13h | Look::Modern);
         // Each actor's place in the order the game paints them, when it paints any.
@@ -1807,6 +1812,11 @@ impl SceneRenderer {
             // does, so it holds faces the eye-side lists lack (the view slot's, whose eye is
             // inside its shape).
             let shadow = actor.shadow_matrix.map(|matrix| {
+                // A still slot's level plane is the game's, so only the parity look takes it.
+                let matrix = match camera_resources.look() {
+                    Look::Mode13h => actor.still_shadow_matrix.unwrap_or(matrix),
+                    Look::Modern | Look::Diagnostic => matrix,
+                };
                 let relative = eye_relative_matrix(eye, &matrix);
                 let (base, decals) = model.collect_shadow_meshes(
                     actor.state_mask,
@@ -3489,8 +3499,14 @@ impl SceneRenderer {
                 return;
             }
             // A shadow is all decal, drawn through a pipeline that culls no faces.
+            // Under the film's camera the parity look paints a shadow over the ground, as
+            // PLAYONE does (ADR 0081), whether or not it paints any actor.
+            let painted = pipelines
+                .actor_paint
+                .as_ref()
+                .filter(|_| self.painted_shadows);
             rpass.set_pipeline(if draw.shadow {
-                &pipelines.shadow_pipeline
+                painted.map_or(&pipelines.shadow_pipeline, |paint| &paint.shadow)
             } else {
                 &pipelines.decal_pipeline
             });

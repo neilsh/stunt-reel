@@ -871,9 +871,9 @@ struct SphereCorner {
 // or, in perspective, 256 or more pixels off the projection centre (the register's outcode,
 // `+0x0A`, which only the clipping projector `0x9D3A` sets; `PLAYONE`'s other projector `0x9CF1`
 // stores 0, so there this test is ours alone), even where the disc would reach into the view, nor
-// in shadow mode at a radius of 0 (`0x7FFB`). On a page wide enough that half its raster passes
-// 160 columns the horizontal limit grows to 96 pixels past the view's side, so a sphere centred on
-// screen is never dropped.
+// in shadow mode at a radius of 0 (`0x7FFB`). The parity look takes twice `R` for a shadow. On a
+// page wide enough that half its raster passes 160 columns the horizontal limit grows to 96 pixels
+// past the view's side, so a sphere centred on screen is never dropped.
 // Its depth is its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in
 // shadow mode and in an orthographic view, and otherwise its centre's moved toward the eye by its
 // radius. In the viewer looks (`unsnapped`) the square stands about the true projected centre
@@ -897,7 +897,13 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
         return out;
     }
     let shadow = model.layer.y != 0u;
-    let radius = length(in.normal) / sqrt(3.0);
+    var radius = length(in.normal) / sqrt(3.0);
+    // PLAYONE's shadow draw halves the matrix and the origin and not the radius
+    // (research/playone-exe/actor-shadow.md), so its disc or square is twice as large; the
+    // viewer looks keep the true size.
+    if (shadow && !unsnapped()) {
+        radius *= 2.0;
+    }
     // The projection's x row is the view's right axis times its horizontal scale.
     let row_x = vec3<f32>(camera.rotation_proj[0][0], camera.rotation_proj[1][0], camera.rotation_proj[2][0]);
     let focal = length(row_x) * half.x;
@@ -1744,8 +1750,8 @@ fn vs_painted(in: VertexInput) -> PaintedVertexOutput {
     return out;
 }
 
-// The depth a painted actor's fragment is tested at: its own, or just in front of the ground
-// plane's along the same ray where that is nearer, so flat ground never hides an actor, as
+// The depth a painted actor's or shadow's fragment is tested at: its own, or just in front of the ground
+// plane's along the same ray where that is nearer, so flat ground never hides either, as
 // PLAYONE paints the ground first. Anything else standing before the ground still hides it.
 fn painted_depth(in: PaintedVertexOutput) -> f32 {
     let on_ray = pixel_ray(in.clip_xyw.xy / in.clip_xyw.z);

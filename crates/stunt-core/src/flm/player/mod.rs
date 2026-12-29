@@ -660,7 +660,8 @@ impl<'a> FlmPlayer<'a> {
             let position_meters = slot.position_meters();
             let rotation_quat = slot.actor_rotation_quat();
             // The slot's SIF create flags, not a SOD visibility state: PLAYONE's `OP_IFVIS`
-            // tests a facing flag (`0x9BCC`), so no decoded gate reads this mask. Swept as
+            // tests a facing flag (`0x9BCC`), so no decoded gate reads this mask. The shadow
+            // plane reads `SIF_SHADOW` and `SIF_MOVES` from it. Swept as
             // 1, all-ones and these flags on 2026-11-05 with identical scores on both films
             // (work/2026-10/parity-log/log.md); kept because the flags carry `SIF_SHADOW`.
             let state_mask = if slot.type_flags != 0 {
