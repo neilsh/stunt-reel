@@ -53,8 +53,8 @@ pub struct SmokeDraw {
     pub size: f32,
     /// The ground round the foot.
     pub ground: BlastGround,
-    /// The solids within [`super::BLAST_SOLID_REACH`] sizes of the foot, the slot itself and
-    /// what it rises from left out ([`super::blast_solids`]).
+    /// The placements' and view-facing props' solids within [`super::BLAST_SOLID_REACH`] sizes
+    /// of the foot, what it rises from left out ([`super::blast_solids`]); no actor is one.
     pub solids: Vec<BlastSolid>,
 }
 
