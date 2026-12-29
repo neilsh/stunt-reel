@@ -328,9 +328,8 @@ pub fn is_blast(sprite: &ShapeSprite) -> bool {
 /// (`None` when the slot is gone then), for `k` within [`BLAST_AGE_TICKS`] either way.
 ///
 /// While the word rises (or the slot is new) the age is the word over 65536. Once it falls,
-/// the age keeps rising from the peak's at the last rising step's rate, or at the rate that
-/// reaches 1 one tick past the fall's last tick, whichever is faster, so the blast never
-/// rewinds and has faded when the slot goes.
+/// the age keeps rising from the peak's at the rate that reaches 1 one tick past the fall's
+/// last tick, so the blast never rewinds and has nearly faded when the slot goes.
 #[must_use]
 pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
     let unit = |w: u16| f32::from(w) / 65536.0;

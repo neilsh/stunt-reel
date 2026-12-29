@@ -32,7 +32,7 @@ Each particle's draws hash its slot, its sprite and its index, so a tick draws t
 **Solids.**
 No sphere or spark ends inside a solid listed below or under the ground the grid samples:
 
-- The emitter stands at least 0.08 of the cel's side above the ground plane under the anchor, and every particle launches into the half-space above that plane; from an anchor in the air a launch may also point down, by up to the anchor's height over the ground divided by the explosion's reach (the whole lower half from one reach up).
+- The emitter stands at least 0.08 of the cel's side above the ground plane under the anchor, and every particle launches into the half-space above that plane; from an anchor in the air a launch may also point down, by up to the anchor's height over the ground divided by the explosion's reach (a full share of 1 from one reach up, before fire and smoke scale it by 0.75 and 0.6).
 - The ground is the terrain's plane at each cell of a 9 by 9 grid 1.5 sides either way of the anchor; a sphere is held its radius above the planes of every cell its footprint covers.
 - The solids are, within 1.5 sides of the anchor, each placement's collision boxes and cubes, a box or cube leading to a nested list that holds a plane standing for what it bounds; a placement whose lists give no box, a view-facing prop and each actor stand as their shape's extent box (an actor's through its matrix).
   A stand-in placement, a shadow-only actor and a shape with no extent stand for nothing.
