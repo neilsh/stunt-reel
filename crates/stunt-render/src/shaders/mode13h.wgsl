@@ -900,8 +900,8 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     var radius = length(in.normal) / sqrt(3.0);
     // PLAYONE's shadow draw halves the matrix and the origin and not the radius
     // (research/playone-exe/actor-shadow.md), so its disc or square is twice as large; the
-    // viewer looks keep the true size.
-    if (shadow && !unsnapped()) {
+    // viewer looks keep the true size, except on a blackout shadow (cel_blend.z != 0u).
+    if (shadow && (!unsnapped() || model.cel_blend.z != 0u)) {
         radius *= 2.0;
     }
     // The projection's x row is the view's right axis times its horizontal scale.
@@ -4123,10 +4123,42 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     base = glow.rgb;
     emits = max(emits, glow.a);
     let fog = modern_palette(FOG_INDEX);
-    let rim = block_rim_fog(in.disc, in.palette_index);
+    let rim = select(block_rim_fog(in.disc, in.palette_index), 0.0, airless);
     let seen = select(modern_atmosphere(base, surface), base, airless);
     return vec4<f32>(modern_finish(mix(seen, fog, rim), in.clip_position.xy), bloom_mask(emits));
 }
+
+// The depth a modern blackout shadow is tested at: its own, or just in front of the flat ground
+// plane along the pixel's ray where that is nearer (reversed Z, ADR 0082), as `painted_depth`
+// does for the parity look. Hills and props in front of the ground still hide it.
+fn modern_over_depth(in: ModernVertexOutput) -> f32 {
+    if (camera.rotation_proj[3][3] != 0.0 || modern.view.z <= 0.0 || modern.view.w <= 0.0) {
+        return in.clip_position.z;
+    }
+    let ndc = vec2<f32>(
+        2.0 * (in.clip_position.x - modern.view.x) / modern.view.z - 1.0,
+        1.0 - 2.0 * (in.clip_position.y - modern.view.y) / modern.view.w,
+    );
+    let on_ray = pixel_ray(ndc);
+    let t_ground = camera.ground_y / on_ray.y;
+    if (!(camera.ground_y < 0.0 && t_ground > 0.0)) {
+        return in.clip_position.z;
+    }
+    let g = camera.rotation_proj * vec4<f32>(on_ray * t_ground, 1.0);
+    let ground = clamp(g.z / g.w, 0.0, 1.0) * 1.0001 + 1.2e-7;
+    return max(in.clip_position.z, ground);
+}
+
+struct ModernDepthOutput {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+struct ModernPlaneDepthOutput {
+    @location(0) color: vec4<f32>,
+    @location(1) plane: vec2<u32>,
+    @builtin(frag_depth) depth: f32,
+};
 
 @fragment
 fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
@@ -4144,6 +4176,32 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     let index = u32(floor(modern_shade(in) + 0.5));
     out.color = modern_colour(in, modern_shade(in));
     out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
+    return out;
+}
+
+@fragment
+fn fs_modern_blackout_shadow(in: ModernVertexOutput) -> ModernDepthOutput {
+    var out: ModernDepthOutput;
+    out.color = modern_colour(in, modern_shade(in));
+    out.depth = modern_over_depth(in);
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
+    return out;
+}
+
+@fragment
+fn fs_modern_blackout_shadow_plane(in: ModernVertexOutput) -> ModernPlaneDepthOutput {
+    var out: ModernPlaneDepthOutput;
+    let index = u32(floor(modern_shade(in) + 0.5));
+    out.color = modern_colour(in, modern_shade(in));
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    out.depth = modern_over_depth(in);
     if (modern_outside_sphere(in.disc, in.palette_index)
         || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;

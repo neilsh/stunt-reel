@@ -409,3 +409,148 @@ fn cloud_shadows_darken_lit_ground_and_never_brighten_it() {
         assert!(darkened, "no cloud shadow fell on the ground");
     });
 }
+
+#[test]
+fn a_giant_ground_shadow_is_solid_black_while_a_small_one_is_half_dark() {
+    use crate::draw_order::{film_looking_at, push_mesh, vertex};
+    use crate::scene_renderer::world_of;
+    use std::collections::HashMap;
+    use stunt_core::contracts::{ActorTransform, SCENERY_TERRAIN, SodModelIr};
+    use stunt_core::scene::FilmScene;
+    use stunt_render::RenderOptions;
+
+    let plate = |half: f32, index: u8, class: u8| {
+        let mut ir = SodModelIr::new("PLATE");
+        let v = |x: f32, z: f32| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, class);
+        ir.vertices = vec![
+            v(-half, half),
+            v(-half, -half),
+            v(half, -half),
+            v(half, half),
+        ];
+        push_mesh(&mut ir, "PLATE", 4, &[0, 1, 2, 0, 2, 3], false);
+        ir
+    };
+    let render = |half: f32, sun_shadows: bool| {
+        let ground = plate(200.0, 40, SCENERY_TERRAIN);
+        let caster = plate(half, 45, 0);
+        let actor = ActorTransform {
+            actor_id: 0,
+            model_name: String::new(),
+            shape_id: 1,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [0.0, 40.0, 0.0],
+            state_mask: 0,
+            casts_shadow: true,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        // Eye is below the 40 m plate, looking down at its shadow on y = 0.
+        let film = film_looking_at([0.0, 10.0, 20.0], [0.0, 0.0, 0.0], vec![actor], 0x002D);
+        let scene = FilmScene::new(film, HashMap::from([(1, caster)]), Some(world_of(ground)));
+        let options = RenderOptions {
+            look: Look::Modern,
+            effects: ModernEffects {
+                sun_shadows,
+                ..ModernEffects::default()
+            },
+            ..RenderOptions::default()
+        };
+        let mut test = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)?;
+        Some(test.draw(&scene.frame(0.0)))
+    };
+
+    common::gpu_test(|| {
+        let (Some(giant), Some(giant_sun), Some(small)) = (
+            render(1_000.0, false),
+            render(1_000.0, true),
+            render(5.0, false),
+        ) else {
+            return;
+        };
+        assert_eq!(centre(&giant), [0, 0, 0], "2,000 m shadow is solid black");
+        assert_eq!(
+            centre(&giant_sun),
+            [0, 0, 0],
+            "2,000 m shadow stays solid black with sun shadows on"
+        );
+        assert_ne!(
+            centre(&small),
+            [0, 0, 0],
+            "10 m shadow stays half-dark, not solid black"
+        );
+    });
+}
+
+#[test]
+fn a_blackout_shadow_covers_flat_ground_and_loses_to_a_nearer_wall() {
+    use crate::draw_order::{film_looking_at, push_mesh, vertex};
+    use crate::scene_renderer::world_of;
+    use std::collections::HashMap;
+    use stunt_core::contracts::{ActorTransform, SCENERY_PROP, SCENERY_TERRAIN, SodModelIr};
+    use stunt_core::scene::FilmScene;
+    use stunt_render::RenderOptions;
+
+    common::gpu_test(|| {
+        let mut world = SodModelIr::new("WORLD");
+        let g = |x: f32, z: f32| vertex([x, 0.0, z], [0.0, 1.0, 0.0], 40, SCENERY_TERRAIN);
+        world.vertices = vec![
+            g(-200.0, 200.0),
+            g(-200.0, -200.0),
+            g(200.0, -200.0),
+            g(200.0, 200.0),
+        ];
+        push_mesh(&mut world, "GROUND", 4, &[0, 1, 2, 0, 2, 3], false);
+        // A vertical wall right between the eye (z=20) and the origin (z=0), on the left half.
+        let w = |x: f32, y: f32| vertex([x, y, 10.0], [0.0, 0.0, 1.0], 45, SCENERY_PROP);
+        world
+            .vertices
+            .extend([w(-12.0, -2.0), w(-12.0, 12.0), w(-2.0, 12.0), w(-2.0, -2.0)]);
+        push_mesh(&mut world, "WALL", 4, &[4, 5, 6, 4, 6, 7], false);
+
+        let mut caster = SodModelIr::new("GIANT");
+        let p = |x: f32, z: f32| vertex([x, 0.0, z], [0.0, 1.0, 0.0], 31, 0);
+        caster.vertices = vec![
+            p(-1_000.0, 1_000.0),
+            p(-1_000.0, -1_000.0),
+            p(1_000.0, -1_000.0),
+            p(1_000.0, 1_000.0),
+        ];
+        push_mesh(&mut caster, "GIANT", 4, &[0, 1, 2, 0, 2, 3], false);
+
+        let actor = ActorTransform {
+            actor_id: 0,
+            model_name: String::new(),
+            shape_id: 1,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [0.0, 40.0, 0.0],
+            state_mask: 0,
+            casts_shadow: true,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        let film = film_looking_at([0.0, 10.0, 20.0], [0.0, 0.0, 0.0], vec![actor], 0x002D);
+        let scene = FilmScene::new(film, HashMap::from([(1, caster)]), Some(world_of(world)));
+        let options = RenderOptions {
+            look: Look::Modern,
+            ..RenderOptions::default()
+        };
+        let Some(mut test) = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)
+        else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        // Right side shows the blackout shadow over flat ground.
+        assert_eq!(
+            pixel(&page, 3 * page.width() as usize / 4, page.height() as usize / 2),
+            [0, 0, 0],
+            "blackout shadow covers flat ground"
+        );
+        // Left side shows the nearer wall.
+        assert_ne!(
+            pixel(&page, page.width() as usize / 4, page.height() as usize / 2),
+            [0, 0, 0],
+            "nearer wall hides the blackout shadow"
+        );
+    });
+}
