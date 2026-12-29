@@ -8,7 +8,7 @@ The sky, clouds, time of day and lamps are in [The modern look: sky, time of day
 
 The modern and diagnostic looks draw every vertex where it projects, so on a large page an edge moves a page pixel at a time, where the Mode 13h look moves each vertex to the 320x200 pixel `PLAYONE` puts it on, except on an actor of our own shape (`ModernUniform::raster` in `camera/modern.rs`, `unsnapped` in `mode13h.wgsl`).
 Lines, outlines, a block's size and the back-face test's one-pixel threshold keep their Mode 13h sizes as a style.
-So a line is one Mode 13h pixel wide scaled to the page, never a hair on a large one, and FXAA smooths its edges ([`lines.rs`](../crates/stunt-render/tests/gpu/lines.rs)).
+So a line is one Mode 13h pixel wide scaled to the page, never a hair on a large one, and FXAA smooths its edges, except where it keeps [one-pixel marks on a small page](modern-look-finishes.md#antialiasing) ([`lines.rs`](../crates/stunt-render/tests/gpu/lines.rs)).
 Its depth buffer is 32-bit float, which tells surfaces centimetres apart on a distant model apart; the other looks take 24 bits ([ADR 0082](adr/0082-the-modern-look-takes-32-bit-depth.md)).
 The game's shapes are outlined on every filled polygon but a disc; terrain is not outlined in this look.
 On a shape drawn per frame, both faces of a shared edge outline it alike, so one colour wins, a hair in front of the fill unless list-ranked (`push_segment`, `widen_line`, [#3573](https://github.com/neilsh/stunt-reel/issues/3573)).
