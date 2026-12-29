@@ -871,9 +871,9 @@ struct SphereCorner {
 // or, in perspective, 256 or more pixels off the projection centre (the register's outcode,
 // `+0x0A`, which only the clipping projector `0x9D3A` sets; `PLAYONE`'s other projector `0x9CF1`
 // stores 0, so there this test is ours alone), even where the disc would reach into the view, nor
-// in shadow mode at a radius of 0 (`0x7FFB`), where the parity look takes twice `R`. On a page wide enough that half its raster passes
-// 160 columns the horizontal limit grows to 96 pixels past the view's side, so a sphere centred on
-// screen is never dropped.
+// in shadow mode at a radius of 0 (`0x7FFB`). The parity look takes twice `R` for a shadow. On a
+// page wide enough that half its raster passes 160 columns the horizontal limit grows to 96 pixels
+// past the view's side, so a sphere centred on screen is never dropped.
 // Its depth is its rank sphere's for a list-ranked shape (`list_order_depth`), its centre's in
 // shadow mode and in an orthographic view, and otherwise its centre's moved toward the eye by its
 // radius. In the viewer looks (`unsnapped`) the square stands about the true projected centre

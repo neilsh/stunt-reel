@@ -8,7 +8,7 @@ Amends [ADR 0056](0056-sphere-shapes-are-drawn-in-list-order.md): a ranked shape
 Amends [ADR 0066](0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md): its **Actors still depth-test against each other** line no longer holds under the film's camera.
 Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1: the CPU orders the actors, and the GPU still rasterizes them.
 Amended 2026-12-28 by [ADR 0085](0085-the-modern-look-paints-actors-in-the-games-order.md) for [#3809](https://github.com/neilsh/stunt-reel/issues/3809): the Modern look paints actors in the walk's order too.
-Amended 2026-12-28 for [#3845](https://github.com/neilsh/stunt-reel/issues/3845): flat ground hides no shadow either.
+Amended 2026-12-28 for [#3845](https://github.com/neilsh/stunt-reel/issues/3845): under the film's camera in the parity look flat ground hides no shadow either.
 
 ## Context
 

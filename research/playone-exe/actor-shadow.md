@@ -56,7 +56,7 @@ A box coded 0, and a cube or plane with no nested list, end the probe with a car
 A type-4 plane is overlapped (`0x3104` sets carry) when `n . p / 32768 - 2d`, from the current position alone, is below the extent (`0x3104`).
 The probe's sphere and box walk span the slot's motion since the previous drawn frame (`+0x24..+0x2F`, copied by `0x1423`), and a carry from the box walk ends the probe (`0x25D2..0x25D7`), so both fields can depend on the frame before as well as the tick ([`film-load.md`](film-load.md) § 5); in `CTRY.FLM` they did not, holding one plane and no box at every probed frame of a live run (`[Bounded Observation]`, same section).
 A slot without `SIF_MOVES` is never probed: its fields keep what they held, zero in the load image's records (`DS:0x2B2A`, 2 × 40 of `0x5A` bytes), since allocation clears only bytes `+0` and `+1`.
-So its plane pointer is null, and its shadow level at `y = 0`, unless something left one in the record (§ 6).
+So its plane pointer is null, and its shadow level at `y = 0`, unless something left a plane or height in the record (§ 6).
 `[Bounded Observation]`: `twars2-e3teaser` tick 8781 is black in the capture, and ours is too with such a slot's shadow level.
 
 _Source: [giant shadows black out the scene](../../work/2026-12/3845_giant-shadows/journal.md#2026-12-28-giant-shadows-black-out-the-scene)._
@@ -72,7 +72,7 @@ Row 1 of `R` yields a vertex's world `y` offset (`R` row-major on column vectors
 `0x1C0D` shifts the rotation rows of `work:0x80D2` right by one (`0x1C22..0x1C3B`) and, before the draw, the three words of the view-space point it copies to `work:0x8084` (`0x1CDB..0x1CE6`).
 A polygon's projection is unchanged by the two halvings.
 The radius of `OP_SPHERE` and `OP_BLOCK` comes from the stream and is not halved, so against the halved distance their disc and square are twice as large in a shadow ([`sod-vm-screen-shapes.md`](sod-vm-screen-shapes.md#op_sphere-the-screen-disc)).
-`[Bounded Observation]`: with the radius doubled and the shadow painted over flat ground, ours matches the black of `collage4-elbarto` from tick 4456 to 5472.
+`[Bounded Observation]`: with the radius doubled and the shadow painted over flat ground, on all 92 scored ticks of `collage4-elbarto` from 4456 to 5472 at most 0.05% of the top 168 rows is black in the capture and not in ours.
 
 _Source: [giant shadows black out the scene](../../work/2026-12/3845_giant-shadows/journal.md#2026-12-28-giant-shadows-black-out-the-scene)._
 
@@ -157,6 +157,9 @@ _Source: [raised ground and a high actor's shadow in view](../../work/2026-11/sh
   Whether the cull is what ends `THE.FLM`'s mark after tick 892 would take a break at `0x1A8F` there.
 * **The plane in the record of a slot without `SIF_MOVES`** (§ 6, [#510](https://github.com/neilsh/stunt-reel/issues/510)).
   `NEWFX.FLM` slot 8 held `+0x1E` = `0x0320`, which its shadow then uses, left by a writer not traced.
+  `ufoact2-part01d` slots 9 and 10 do not move, and the capture's shadows are not the level ones at `y = 0` that we draw: tick 6227 shows none, tick 6458 a narrower one.
+  Their records were not read live.
+  _Source: [giant shadows black out the scene](../../work/2026-12/3845_giant-shadows/journal.md#2026-12-28-giant-shadows-black-out-the-scene)._
 * **The shadow entry's sort bit** (§ 1).
   Byte 9 of the shape's segment header, which `0x1B0C` returns and the shadow entry keeps at `+0xF`, is untraced; a shape with bit 7 set there would sort its shadow as an actor.
 * **The probe's nested collision lists** (§ 3; the `0x2A5B` test is read there, and the box codes 1 to 7 in [`scene-walk-actors.md`](scene-walk-actors.md)).

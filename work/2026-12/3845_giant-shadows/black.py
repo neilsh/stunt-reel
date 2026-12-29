@@ -4,7 +4,7 @@ from pathlib import Path
 from stunt_reel.parity_artifacts.capture import read_capture, read_capture_palette
 from stunt_reel.parity_artifacts.store import RenderStore
 
-DATA = Path.home().parent / "user/stunt-reel.data/captures"
+DATA = Path(__file__).resolve().parents[4] / "stunt-reel.data/captures"
 def run(root, slug, ticks):
     cap_dir = DATA / slug / "frames"
     cap = read_capture(cap_dir)
