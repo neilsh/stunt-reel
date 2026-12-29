@@ -108,3 +108,31 @@
 - **Not run here**: `POLICE.FLM` and `SZ3.FLM` are community films not in the Drive corpus archives, and Radeon 610M main-pass timing was not run.
 - **Verdict**: awaiting Radeon 610M timing on `POLICE` (and `POLICE`/`SZ3` stills) before landing.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#5-an-outline-segment-as-one-quad).
+
+## 2026-12-29: drop the major end-cap extension on ground outline quads (#3817)
+
+- **Question**: why did open `CTRY` tick 300's distant vertical dark markings along the light band break into sparser patches with ground outline quads (`1d3b13c`) than with stamps (`4b4a702`)?
+- **Probes**: on open `CTRY` tick 300 at 1280x960 lavapipe, `colour=none` (depth=quads) gave `1.4558%` any / `1.1833%` > 16 against `4b4a702`, confirming the colour draw.
+  `no_sign_zero` and `invert_winding` matched `1d3b13c` byte-for-byte; `skip_ground_edge_depth` (`0.7980%` > 16), `no_z_extrap` (`0.7995%` > 16), `half_s_minus_1` (`0.7418%` > 16), and `thin_1px_quad` (`1.1456%` > 16) did not restore the markings; removing `major * (end * 0.5 * s)` (`no_major_ext`) dropped the diff to `0.6083%` any / `0.2626%` > 16 and restored the vertical dark ticks.
+  At 1280x960 (`s = 4`), `major * (end * 0.5 * s)` stretched each segment ±2 px past both ends, so light horizontal segments smeared over adjacent dark vertical ticks in per-segment draw order.
+- **Change**: in `mode13h.wgsl`, `segment_quad_of` now applies `major * (end * 0.5 * s)` and its matching depth extrapolation only when `prop_facing` is `true` (instanced props, unchanged); ground outline quads keep only `minor * (side * 0.5 * s)`.
+  Added `a_ground_outline_quad_does_not_extend_past_its_ends` in `crates/stunt-render/tests/gpu/modern_ground.rs`.
+- **Verification**: `mise run test-rust -- -p stunt-render && mise run test-gpu` passed (448 GPU tests passed, 0 failed, 1 ignored, including `tied_props_show_the_visible_one_from_every_eye`).
+- **Lavapipe A/B method**: same 6 cells, spans, flags and 1 warmup + 3 alternating rounds as the 2026-12-28 entry, comparing `4b4a702` (cached ground + stamps) against the no-cap release build.
+  Raw data: [`ground-quads-no-cap.csv`](ground-quads-no-cap.csv) and [`ground-quads-no-cap-stills.csv`](ground-quads-no-cap-stills.csv).
+- **Result**: loop ms/frame median (round range), and still diffs across all 138 frames (`base` vs no-cap `quads`, final round PNGs):
+
+  | Shapes | Film (frames) | base `4b4a702` | quads (no cap) | Delta | Any diff | > 16 diff (max tick) |
+  |---|---|---:|---:|---:|---:|---:|
+  | open | `CTRY` (21) | 334.51 (310.24–340.01) | 285.98 (262.98–289.13) | -14.5% | 0.0559–0.6979% | 0.0166–0.3170% (tick 550) |
+  | open | `LOCATION` (24) | 199.02 (197.24–207.82) | 191.04 (182.92–193.69) | -4.0% | 0.0000–0.0680% | 0.0000–0.0387% (tick 3914) |
+  | open | `BALLOON` (24) | 106.30 (99.84–110.94) | 96.33 (94.46–110.98) | -9.4% | 0.0000–0.4843% | 0.0000–0.2185% (tick 286) |
+  | game | `CTRY` (21) | 142.59 (136.59–144.20) | 133.59 (130.89–136.88) | -6.3% | 0.0103–0.1209% | 0.0044–0.0466% (tick 1050) |
+  | game | `BALLOON` (24) | 72.20 (70.25–75.22) | 71.08 (68.09–71.71) | -1.6% | 0.0000–0.0783% | 0.0000–0.0220% (tick 273) |
+  | game | `LOCATION` (24) | 141.97 (140.10–148.84) | 149.05 (146.90–162.21) | +5.0% | 0.0003–0.0413% | 0.0000–0.0214% (tick 3979) |
+
+  Rounds did not overlap on open `CTRY` and open `LOCATION` (faster in all 3 rounds each); the other four cells overlapped round ranges.
+  Comparison sheet for open `CTRY` tick 300 (left: `4b4a702` stamps, middle: no-cap quads from this commit, right: diff with yellow-green marking > 16, downscaled nearest-neighbour from 1280x960): [`images/ctry-300-ground-quads-no-cap.png`](images/ctry-300-ground-quads-no-cap.png); omitting the depth extrapolation too lowered tick 300 further from the `no_major_ext` probe (`0.6083%` any / `0.2626%` > 16) to `0.4945%` any / `0.2155%` > 16 (max channel diff 120).
+- **Verdict**: adopted for PR #3875 (2.5–7.1× lower max > 16 pixel diff across all six cells; vertical dark ticks restored; instanced props unchanged).
+  Still awaiting `POLICE`/`SZ3` stills and Radeon 610M main-pass timing on `POLICE`.
+- **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#5-an-outline-segment-as-one-quad).

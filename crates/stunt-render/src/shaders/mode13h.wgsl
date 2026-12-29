@@ -2411,10 +2411,11 @@ fn toward(end: ModernVertexOutput, other: ModernVertexOutput, t: f32) -> ModernV
     return out;
 }
 
-// One corner of an outline segment's quad (`edge_brush`'s footprint): `s` pixels thick across
-// the segment's minor screen axis, and reaching `s / 2` pixels past each end along the major one.
-// With `prop_facing` set, culls back-facing triangles and pulls front-facing edges by
-// `EDGE_FACING_PULL` (#3686).
+// One corner of an outline segment's quad: `s` pixels thick across the segment's minor screen
+// axis. With `prop_facing` set (instanced props), also reaches `s / 2` pixels past each end along
+// the major axis with matching depth extrapolation, culls back-facing triangles, and pulls
+// front-facing edges by `EDGE_FACING_PULL` (#3686). Ground quads omit the major end extension so
+// short neighbouring segments along a distant strip do not smear over one another (#3817).
 fn segment_quad_of(first: VertexInput, second: VertexInput, at_second: bool, side: f32, prop_facing: bool) -> ModernEdgeVertexOutput {
     var a = modern_vertex(first);
     var b = modern_vertex(second);
@@ -2451,23 +2452,26 @@ fn segment_quad_of(first: VertexInput, second: VertexInput, at_second: bool, sid
     let major = select(vec2<f32>(0.0, sign(along.y)), vec2<f32>(sign(along.x), 0.0), shallow);
     let minor = select(vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0), shallow);
     let end = select(-1.0, 1.0, at_second);
-    let offset_px = minor * (side * 0.5 * s) + major * (end * 0.5 * s);
+    var offset_px = minor * (side * 0.5 * s);
     let c = v.clip_position;
-    // The depth runs on along the line past its ends, as it is linear in screen space.
     var z = c.z;
-    if (ca.w > 0.0 && cb.w > 0.0) {
-        let span = (cb.xy / cb.w - ca.xy / ca.w) * modern.view.zw * 0.5;
-        let major_px = max(abs(dot(span, major)), 1.0);
-        z += end * (cb.z / cb.w - ca.z / ca.w) * (0.5 * s / major_px) * c.w;
-    }
-    if (prop_facing && c.w > 0.0 && z <= c.w) {
-        z = clamp(z * (1.0 + EDGE_FACING_PULL * edge_facing), 0.0, c.w);
+    if (prop_facing) {
+        offset_px += major * (end * 0.5 * s);
+        // The depth runs on along the line past its ends, as it is linear in screen space.
+        if (ca.w > 0.0 && cb.w > 0.0) {
+            let span = (cb.xy / cb.w - ca.xy / ca.w) * modern.view.zw * 0.5;
+            let major_px = max(abs(dot(span, major)), 1.0);
+            z += end * (cb.z / cb.w - ca.z / ca.w) * (0.5 * s / major_px) * c.w;
+        }
+        if (c.w > 0.0 && z <= c.w) {
+            z = clamp(z * (1.0 + EDGE_FACING_PULL * edge_facing), 0.0, c.w);
+        }
     }
     let clip = vec4<f32>(c.xy + offset_px * 2.0 / modern.view.zw * c.w, z, c.w);
     return modern_edge_output(in, v, clip);
 }
 
-// One corner of an outline segment's quad without instanced-prop facing cull or pull.
+// One corner of a ground outline segment's quad: no major end extension, no facing cull or pull.
 fn segment_quad(first: VertexInput, second: VertexInput, at_second: bool, side: f32) -> ModernEdgeVertexOutput {
     return segment_quad_of(first, second, at_second, side, false);
 }

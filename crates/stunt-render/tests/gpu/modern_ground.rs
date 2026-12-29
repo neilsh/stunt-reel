@@ -768,3 +768,37 @@ fn a_ground_page_matches_with_the_ground_fallback_off_and_on() {
         assert_matches_but_for_rim("fallback_off_vs_on", &quads, &stamps, 2);
     });
 }
+
+#[test]
+fn a_ground_outline_quad_does_not_extend_past_its_ends() {
+    common::gpu_test(|| {
+        // At 1280x960 (s = 4), stamps reach 1.5 px past each horizontal end; a ground quad without
+        // the major end cap stays strictly inside those columns instead of smearing past them.
+        let scene = outlined_ground(&[([-5.0, 5.0], [-120.0, -120.2], green_index())]);
+        let view = stunt_core::contracts::CameraTransform {
+            eye: [0.0, 12.0, 0.0],
+            target: [0.0, 0.0, -80.0],
+            ..stunt_core::contracts::CameraTransform::default()
+        };
+        let size = Offscreen::new(1280, 960);
+        let (Some(stamps), Some(quads)) = (
+            shoot_ground_mode(&scene, &view, size, Some(0)),
+            shoot_ground_mode(&scene, &view, size, None),
+        ) else {
+            return;
+        };
+        let span = |page: &RenderedPage| {
+            let (w, h) = (page.width() as usize, page.height() as usize);
+            let cols: Vec<usize> = (0..w)
+                .filter(|&x| (0..h).any(|y| page.layers()[y * w + x] != stunt_render::LAYER_NONE))
+                .collect();
+            (*cols.first().expect("drawn"), *cols.last().expect("drawn"))
+        };
+        let (s_min, s_max) = span(&stamps);
+        let (q_min, q_max) = span(&quads);
+        assert!(
+            q_min > s_min && q_max < s_max,
+            "quad span {q_min}..={q_max} should lie strictly inside stamp span {s_min}..={s_max}"
+        );
+    });
+}
