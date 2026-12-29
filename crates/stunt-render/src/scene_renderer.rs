@@ -1427,7 +1427,7 @@ impl SceneRenderer {
         let particle_lights = self
             .particles
             .as_mut()
-            .map(|particles| particles.prepare(device, queue, frame, eye));
+            .map(|particles| particles.prepare(device, queue, frame, eye, game_order));
         // With the particles' lights, a cel they replace gives none of its own.
         let mut lit = frame
             .sprites

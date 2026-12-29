@@ -1040,12 +1040,15 @@ impl ParticleGpu {
 
     /// Makes and uploads `frame`'s particles seen from `eye`, and returns the lights of their
     /// fire.
+    /// `film_camera` says that `eye` is the film's own, whose paint order the explosions'
+    /// `front` comes from.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame: &SceneFrame,
         eye: Vec3,
+        film_camera: bool,
     ) -> SpriteLights {
         let mut made: Vec<(usize, f32, Particles)> = frame
             .blasts
@@ -1062,7 +1065,7 @@ impl ParticleGpu {
         let lit: Vec<(f32, &Particles)> = made.iter().map(|(_, size, p)| (*size, p)).collect();
         let [_, _, saturation] = frame.palette.film_tone();
         let lights = particle_lights(&lit, saturation, eye);
-        if self.mode != Explosions::Cels {
+        if film_camera && self.mode != Explosions::Cels {
             // `made` begins with the explosions, in the frame's order.
             for (blast, (_, _, p)) in frame.blasts.iter().zip(&mut made) {
                 behind(&mut p.spheres, &blast.front, eye);
