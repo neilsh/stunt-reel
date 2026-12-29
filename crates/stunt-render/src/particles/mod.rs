@@ -464,6 +464,31 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
     out
 }
 
+/// Moves each of `spheres` that would cover one of the boxes `front` behind it, along the ray
+/// from `eye`, scaled by as much, so that its picture does not change and the box's model draws
+/// over it. A box is read as the ball round it; a sphere round the eye stays.
+fn behind(spheres: &mut [Sphere], front: &[BlastSolid], eye: Vec3) {
+    for s in spheres {
+        for solid in front {
+            let to_box = Vec3::from_array(solid.centre) - eye;
+            let reach = Vec3::from_array(solid.half).length();
+            let to = s.centre - eye;
+            let (near, far) = (to.length(), to_box.length());
+            if far <= reach || near <= s.radius * 1.05 {
+                continue;
+            }
+            let apart = to.angle_between(to_box);
+            let covers = apart <= (s.radius / near).asin() + (reach / far).asin();
+            if !covers || near - s.radius >= far + reach {
+                continue;
+            }
+            let by = (far + reach) / (near - s.radius);
+            s.centre = eye + to * by;
+            s.radius *= by;
+        }
+    }
+}
+
 /// Whether a spark's path `at(t)` meets a solid or goes under the ground before age `a`.
 fn spark_hits(blast: &BlastDraw, a: f32, at: &impl Fn(f32) -> Vec3) -> bool {
     let mut from = at(0.0);
@@ -1021,7 +1046,7 @@ impl ParticleGpu {
         frame: &SceneFrame,
         eye: Vec3,
     ) -> SpriteLights {
-        let made: Vec<(usize, f32, Particles)> = frame
+        let mut made: Vec<(usize, f32, Particles)> = frame
             .blasts
             .iter()
             .filter(|_| self.mode != Explosions::Cels)
@@ -1032,6 +1057,16 @@ impl ParticleGpu {
                     .map(|smoke| (smoke.actor, smoke.size, smoke_particles(smoke, frame.tick))),
             )
             .collect();
+        // The lights are of the fire where it burns, before any sphere moves behind an actor.
+        let lit: Vec<(f32, &Particles)> = made.iter().map(|(_, size, p)| (*size, p)).collect();
+        let [_, _, saturation] = frame.palette.film_tone();
+        let lights = particle_lights(&lit, saturation, eye);
+        if self.mode != Explosions::Cels {
+            // `made` begins with the explosions, in the frame's order.
+            for (blast, (_, _, p)) in frame.blasts.iter().zip(&mut made) {
+                behind(&mut p.spheres, &blast.front, eye);
+            }
+        }
         let mut cards: Vec<Sphere> = frame
             .smoke
             .iter()
@@ -1112,9 +1147,7 @@ impl ParticleGpu {
             .write(device, queue, "stunt_particle_spheres", &spheres);
         self.sparks
             .write(device, queue, "stunt_particle_sparks", &sparks);
-        let lit: Vec<(f32, &Particles)> = made.iter().map(|(_, size, p)| (*size, p)).collect();
-        let [_, _, saturation] = frame.palette.film_tone();
-        particle_lights(&lit, saturation, eye)
+        lights
     }
 
     /// Encodes the frame's spheres through `pipelines`; the pass has the camera and palette
@@ -1230,6 +1263,7 @@ mod tests {
             image_id: None,
             ground: BlastGround::level(GroundPlane::LEVEL_ZERO),
             solids,
+            front: Vec::new(),
             ground_colour: None,
         }
     }
@@ -1686,6 +1720,39 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_sphere_over_a_front_actor_goes_behind_it_and_looks_the_same() {
+        let eye = Vec3::new(0.0, 0.0, 10.0);
+        let front = [BlastSolid::aligned([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0])];
+        let reach = 3.0f32.sqrt();
+        let sphere = |x: f32, z: f32, radius: f32| Sphere {
+            kind: Kind::Fire,
+            centre: Vec3::new(x, 0.0, z),
+            radius,
+            heat: 1.0,
+            seed: 0,
+            colour: None,
+            opacity: 1.0,
+        };
+        // Over the box, beside it, already behind it and round the eye.
+        let was = [
+            sphere(0.0, 3.0, 2.0),
+            sphere(9.0, 3.0, 2.0),
+            sphere(0.0, -8.0, 2.0),
+            sphere(0.0, 10.0, 2.0),
+        ];
+        let mut spheres = was;
+        behind(&mut spheres, &front, eye);
+        assert_eq!(spheres[1..], was[1..]);
+        let (now, before) = (spheres[0], was[0]);
+        let distance = |s: Sphere| (s.centre - eye).length();
+        assert!(distance(now) - now.radius >= 10.0 + reach - 1e-3, "{now:?}");
+        let angle = |s: Sphere| s.radius / distance(s);
+        assert!((angle(now) - angle(before)).abs() < 1e-5, "{now:?}");
+        let toward = |s: Sphere| (s.centre - eye).normalize();
+        assert!(toward(now).distance(toward(before)) < 1e-5, "{now:?}");
     }
 
     #[test]
