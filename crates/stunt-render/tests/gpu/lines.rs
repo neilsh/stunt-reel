@@ -821,3 +821,35 @@ fn a_modern_lines_antialiasing_blends_only_the_pixels_beside_it() {
         }
     });
 }
+
+/// On a small page a one-pixel line is the film's own mark, which a blend would fade away: with
+/// FXAA on, its pixels and the ones beside it across its minor axis keep their FXAA-off colour
+/// (#3776). The pixel past a line's end may still soften.
+#[test]
+fn antialiasing_leaves_a_one_pixel_line_on_a_small_page_alone() {
+    common::gpu_test(|| {
+        let size = (320, 200);
+        for (label, steep, ir) in modern_line_shapes() {
+            let (Some(plain), Some(smoothed)) = (
+                modern_page(Some(ir.clone()), size, false),
+                modern_page(Some(ir), size, true),
+            ) else {
+                return;
+            };
+            let covered = index_covered(&plain, LINE_INDEX);
+            assert!(!covered.is_empty(), "{label}: the line draws");
+            let changed: Pixels = covered
+                .iter()
+                .flat_map(|&(x, y)| {
+                    if steep {
+                        [(x - 1, y), (x, y), (x + 1, y)]
+                    } else {
+                        [(x, y - 1), (x, y), (x, y + 1)]
+                    }
+                })
+                .filter(|&(x, y)| pixel(&plain, x, y) != pixel(&smoothed, x, y))
+                .collect();
+            assert!(changed.is_empty(), "{label}: FXAA changes {changed:?}");
+        }
+    });
+}
