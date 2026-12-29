@@ -24,7 +24,7 @@ const GROUND_CACHE_BUDGET: u64 = 64 << 20;
 /// What the modern look's ground cache has held over a run.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GroundCacheStats {
-    /// The bytes of the cache's buffers.
+    /// The bytes of the cache's vertex, apex, index and outline buffers.
     pub allocated: u64,
     /// The most bytes of them ever filled.
     pub peak: u64,

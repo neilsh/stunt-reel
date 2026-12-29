@@ -548,7 +548,7 @@ fn outlined_ground(strips: &[Strip]) -> FilmScene {
     FilmScene::new(film, HashMap::new(), Some(world))
 }
 
-/// The 640x480 page of `scene`, where a ground outline is four pixels thick, its outlines
+/// The 640x480 page of `scene`, where a ground outline is two pixels thick, its outlines
 /// drawn as quads from the ground cache, or as brush stamps from the stream under a `budget` of
 /// nothing.
 fn outline_page(scene: &FilmScene, budget: Option<u64>) -> Option<RenderedPage> {

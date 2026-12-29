@@ -2762,7 +2762,8 @@ impl SceneRenderer {
     }
 
     /// Encodes the draws chosen by the last [`Self::prepare`] into `rpass`, the world's outlines
-    /// in `edge_instances` brush stamps (`camera::edge_brush_instances` of the view's width).
+    /// in `edge_instances` brush stamps (`camera::edge_brush_instances` of the view's width),
+    /// save those drawn as quads.
     ///
     /// The pass must target the formats `pipelines` was built for.
     pub(crate) fn draw(

@@ -106,3 +106,16 @@
   The 610M was not timed again after the rebase and the water term.
 - **Verdict**: C2 adopted: C1 saves 31% of what C2 saves on POLICE, under the plan's 70%.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#7-outlines-lit-at-their-corners).
+
+## 2026-12-29: ground outlines as one quad (#3817)
+
+- **Change**: the ground cache's outlines draw as one quad a segment, colour and depth; streamed ground keeps the stamps.
+- **Stills**: release builds of `origin/main` `4889c48` and of it with the change (`8b971d1`), lavapipe on a 4-vCPU cloud container, `--headless --software-only --look modern --width 1280 --height 960 --at-ticks ... --out-dir`.
+  Open shapes (the film with `--force-open-models --player` the patch 3 build): `POLICE` 0 to 480 every 60th; `CTRY` 100, 300 to 900 every 100th, and 1100; `LOCATION` 1300, 1350, 2350, 2450, 3680, 3750, 3810, 3880, 3950; `SZ3` 400, 450, 500, 3000, 5500, 5550, 6180, 6230, 6280.
+  Game shapes (the film with its `.ALL`): `CTRY` 100, 300, 500, 700, 900, 1100 and `POLICE` 0 to 400 every 100th.
+  Raw: [`ground-quads-stills.csv`](ground-quads-stills.csv).
+- **Result**: at most 0.80% of a still's pixels differ by more than 16 (`CTRY` 300; 1.28% differ at all); `POLICE` 0.18%, `LOCATION` 0.46%, `SZ3` 0.17%; all 11 game-shape stills identical.
+  On `CTRY` 300 the dashes along a far road become longer, plainer strips (seen by eye at 8x).
+- **GPU tests**: `modern_ground.rs` compares quads with stamps on thin strips near, far and reaching behind the eye, and under a later fill; with the quad draw disabled they fail.
+- **Speed**: not timed; the plan leaves the verdict to the Radeon 610M.
+- **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#8-the-cached-grounds-outlines-as-quads).

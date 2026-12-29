@@ -10,4 +10,5 @@ outcome: ""
 Draw each instanced prop outline segment as one quad; [journal](journal.md).
 The modern look's depth-only draw of the ground outlines no longer shades its pixels ([PR 3773](https://github.com/neilsh/stunt-reel/pull/3773)).
 The world's outlines, except decals', are lit at their corners ([#3818](https://github.com/neilsh/stunt-reel/issues/3818)).
-Left on the issue: the streamed ground's and world's outlines still stamp, and decal outlines keep the full shader.
+The cached ground's outlines draw as quads ([#3817](https://github.com/neilsh/stunt-reel/issues/3817)), not yet timed on a GPU.
+Left on the issue: outlines on the stream still stamp, and decal outlines keep the full shader.

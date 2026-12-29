@@ -3,8 +3,8 @@ summary: "Instanced props in the modern look (#3139, #3150, #3655): faster dense
 ---
 # Render Perf: Instanced Props in the Modern Look
 
-* **Scope**: the modern look's instanced draws of repeated props (`crates/stunt-render/src/world_instances.rs`, [ADR 0060](../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md)) against streaming every prop: timed on `SZ3` with open models, with Mode 13h stores also compared on `CTRY` and `LOCATION` without them; section 6 also covers the streamed ground's outlines, and section 7 the shading of the world's outlines.
-* **Evidence tier**: `[Bounded Observation]`: sections 1 to 3 time one film, on one laptop GPU and one cloud container; sections 4 and 5 add short runs of other films on lavapipe, sections 5 and 6 runs of `POLICE` on a second laptop GPU, and section 7 `POLICE` and `LOCATION` on that one.
+* **Scope**: the modern look's instanced draws of repeated props (`crates/stunt-render/src/world_instances.rs`, [ADR 0060](../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md)) against streaming every prop: timed on `SZ3` with open models, with Mode 13h stores also compared on `CTRY` and `LOCATION` without them; section 6 also covers the streamed ground's outlines, section 7 the shading of the world's outlines, and section 8 the cached ground's outlines.
+* **Evidence tier**: `[Bounded Observation]`: sections 1 to 3 time one film, on one laptop GPU and one cloud container; sections 4 and 5 add short runs of other films on lavapipe, sections 5 and 6 runs of `POLICE` on a second laptop GPU, section 7 `POLICE` and `LOCATION` on that one, and section 8 lavapipe stills alone.
 
 ## 1. Frame time in Chrome on the GPU
 
@@ -132,7 +132,7 @@ The game-shape changes, and BALLOON's on the open shapes, are within the rounds'
 The segments are a storage buffer of 40 MB on the open-shape world and 5 MB on the game-shape world.
 At most 0.43% of an open-shape still's pixels and 1.7% of a POLICE or LOCATION game-shape still's changed by more than 16 in some channel.
 In the web player on `POLICE` at 1280x960, two runs each, the quads took a Radeon 610M frame from 73.5 and 74.1 ms to 68.4 and 69.2 ms; on an RTX 4070 the frame-time difference was within the runs' spread ([figures](https://github.com/neilsh/stunt-reel/issues/3600#issuecomment-8113916787)).
-Outlines of the ground (streamed or, since [#3745](https://github.com/neilsh/stunt-reel/issues/3745), kept on the device) and of the streamed world still stamp.
+Outlines of the streamed ground and world still stamp; those of the ground kept on the device are quads too (section 8).
 _Source: [cheaper outlines in software rendering](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-27-cheaper-outlines-in-software-rendering)._
 
 ## 6. The ground outlines' depth draw
@@ -151,6 +151,16 @@ On a Radeon 610M in the web player this took the `POLICE` frame from 71.0 to 49.
 Those figures are of the variant before it gained water's sky reflection, on `ad45069`.
 Over 49 stills of the landed change (modern look, lavapipe, 1280x960) at most 0.166% of a still's pixels differ from the per-pixel outlines by more than 16.
 _Source: [outline lighting in the vertex stage](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-28-outline-lighting-in-the-vertex-stage-3818)._
+
+## 8. The cached ground's outlines as quads
+
+In the modern look, ground drawn from the ground cache ([#3745](https://github.com/neilsh/stunt-reel/issues/3745)) draws each outline segment as one quad, colour and depth, pulling its two ends from the cache's buffers ([#3817](https://github.com/neilsh/stunt-reel/issues/3817), `ground_edge` in `mode13h.wgsl`).
+Ground that goes on the stream keeps the stamps.
+The stamps drew every segment once per stamp, so where segments overlap, the picture follows the order of the stamps; a quad follows the order of the segments.
+On `CTRY` tick 300 the dense light and dark dashes along a far road become longer, plainer strips.
+Over 47 stills of `POLICE`, `CTRY`, `LOCATION` and `SZ3` (modern look, 1280x960, lavapipe) at most 0.80% of a still's pixels differ by more than 16, on open shapes; the 11 game-shape stills of `CTRY` and `POLICE` are identical.
+No GPU was timed.
+_Source: [ground outlines as one quad](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-29-ground-outlines-as-one-quad-3817)._
 
 ## Ruled out
 
