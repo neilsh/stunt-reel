@@ -1,0 +1,4 @@
+film,tick,mean_ssim_main,mean_ssim_fix,black_missed_main_pct,black_missed_fix_pct
+collage4-elbarto,5373,0.910043,0.952744,39.20,0.03
+ufoact2-part01d,7410,0.967927,0.971027,30.36,0.00
+twars2-e3teaser,8781,0.966306,0.974148,98.44,0.03

@@ -73,9 +73,8 @@ All scores `mean_ssim_scored`, CTRY / INTRO unless a single film is named; each 
 
 ## Open questions
 
-* **The plane of a static shadowed slot** (deferred, [#726](https://github.com/neilsh/stunt-reel/issues/726)).
-  `PLAYONE` never probes a slot without `SIF_MOVES`, so its shadow uses whatever plane the slot's record holds; we give it the terrain under its origin.
-  Our code likewise gives such a slot the code-8 box height, which `PLAYONE` never stores for it.
-  The two agree on level ground at `y = 0`, and no film with an archive shows the case (`BRETT.FLM` has no drawn, shadowed slot without `SIF_MOVES`); [`.out-of-scope/static-slot-shadow-plane.md`](../../../.out-of-scope/static-slot-shadow-plane.md) says when to reopen it.
+* **The plane a slot keeps after it stops moving** (deferred, [#726](https://github.com/neilsh/stunt-reel/issues/726)).
+  `PLAYONE` never probes a slot without `SIF_MOVES`, so we give its shadow the level plane at `y = 0` and no box height.
+  A record that a moving occupant used earlier keeps that plane in the game and not in ours; [`.out-of-scope/static-slot-shadow-plane.md`](../../../.out-of-scope/static-slot-shadow-plane.md) says when to reopen it.
 * **The view slot's footprint at near depths.**
   Untested, the footprint being explained without them: a near-plane clip of the shadow polygon at `0x1C0D`, the winding seen from inside the shape, and the 1 mm lift at near depths.

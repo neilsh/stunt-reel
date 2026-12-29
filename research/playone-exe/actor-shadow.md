@@ -56,11 +56,25 @@ A box coded 0, and a cube or plane with no nested list, end the probe with a car
 A type-4 plane is overlapped (`0x3104` sets carry) when `n . p / 32768 - 2d`, from the current position alone, is below the extent (`0x3104`).
 The probe's sphere and box walk span the slot's motion since the previous drawn frame (`+0x24..+0x2F`, copied by `0x1423`), and a carry from the box walk ends the probe (`0x25D2..0x25D7`), so both fields can depend on the frame before as well as the tick ([`film-load.md`](film-load.md) § 5); in `CTRY.FLM` they did not, holding one plane and no box at every probed frame of a live run (`[Bounded Observation]`, same section).
 A slot without `SIF_MOVES` is never probed: its fields keep what they held, zero in the load image's records (`DS:0x2B2A`, 2 × 40 of `0x5A` bytes), since allocation clears only bytes `+0` and `+1`.
+So its plane pointer is null, and its shadow level at `y = 0`, unless something left one in the record (§ 6).
+`[Bounded Observation]`: `twars2-e3teaser` tick 8781 is black in the capture, and ours is too with such a slot's shadow level.
+
+_Source: [giant shadows black out the scene](../../work/2026-12/3845_giant-shadows/journal.md#2026-12-28-giant-shadows-black-out-the-scene)._
 
 ## 4. Straight down
 
 `[Established]`, static.
 Row 1 of `R` yields a vertex's world `y` offset (`R` row-major on column vectors, draw matrix `0x80C0 · R`, [`memory-map-main.md`](memory-map-main.md) `0x8725`, `0x884A`), so `0x1C0D`'s replacement keeps each vertex's world `x` and `z` offset and puts it on the plane parallel to the leaf's through the shadow point: a projection along world `y`.
+
+### 4.1 Half scale, except round shapes
+
+`[Established]`, static.
+`0x1C0D` shifts the rotation rows of `work:0x80D2` right by one (`0x1C22..0x1C3B`) and, before the draw, the three words of the view-space point it copies to `work:0x8084` (`0x1CDB..0x1CE6`).
+A polygon's projection is unchanged by the two halvings.
+The radius of `OP_SPHERE` and `OP_BLOCK` comes from the stream and is not halved, so against the halved distance their disc and square are twice as large in a shadow ([`sod-vm-screen-shapes.md`](sod-vm-screen-shapes.md#op_sphere-the-screen-disc)).
+`[Bounded Observation]`: with the radius doubled and the shadow painted over flat ground, ours matches the black of `collage4-elbarto` from tick 4456 to 5472.
+
+_Source: [giant shadows black out the scene](../../work/2026-12/3845_giant-shadows/journal.md#2026-12-28-giant-shadows-black-out-the-scene)._
 
 ## 5. No altitude test in the draw path
 
