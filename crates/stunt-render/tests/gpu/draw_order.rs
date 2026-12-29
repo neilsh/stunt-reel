@@ -1513,7 +1513,7 @@ fn the_ground_never_hides_an_actor_painted_in_the_walks_order() {
 
 /// The shadow pixels of a flat actor 60 m ahead whose ground shadow is sunk half a metre under
 /// the ground, over `world`, seen by the film's camera or, with `detached`, a free one.
-fn sunk_shadow_pixels(world: World, detached: bool) -> Option<usize> {
+fn sunk_shadow_pixels(world: World, detached: bool, culled: bool) -> Option<usize> {
     let shapes = HashMap::from([(ACTOR_SHAPE, painted_floor(3.0, ACTOR))]);
     let actor = ActorTransform {
         casts_shadow: true,
@@ -1524,6 +1524,11 @@ fn sunk_shadow_pixels(world: World, detached: bool) -> Option<usize> {
         common::gpu_or_skip_offscreen(&scene, Offscreen::default(), RenderOptions::default())?;
     let mut frame = scene.frame(0.0);
     frame.actors[0].shadow_matrix.as_mut().expect("a shadow")[13] = -0.5;
+    if culled {
+        // The game's cull drops the body and keeps the shadow, so no actor is painted.
+        frame.actors[0].culled = true;
+        frame.paint_order.clear();
+    }
     let mut controller = CameraController::default();
     controller.set_authored_transform(frame.view);
     if detached {
@@ -1545,12 +1550,15 @@ fn sunk_shadow_pixels(world: World, detached: bool) -> Option<usize> {
 fn flat_ground_hides_no_shadow_under_the_films_camera() {
     common::gpu_test(|| {
         let ground = || terrain_world(tile(0.5, 0.0));
-        let Some(film) = sunk_shadow_pixels(ground(), false) else {
+        let Some(film) = sunk_shadow_pixels(ground(), false, false) else {
             return;
         };
         assert!(film > 100, "the sunk shadow shows: {film}");
+        // The shadow of an actor whose body the game culls, with no actor left to paint.
+        let alone = sunk_shadow_pixels(ground(), false, true).expect("adapter");
+        assert!(alone > 100, "the shadow of a culled actor shows: {alone}");
         assert_eq!(
-            sunk_shadow_pixels(ground(), true),
+            sunk_shadow_pixels(ground(), true, false),
             Some(0),
             "a detached camera keeps the ground's depth"
         );
@@ -1564,7 +1572,7 @@ fn flat_ground_hides_no_shadow_under_the_films_camera() {
         ];
         push_mesh(&mut wall, "WORLD_PROP", 4, &both_ways(0), false);
         assert_eq!(
-            sunk_shadow_pixels(world_of(wall), false),
+            sunk_shadow_pixels(world_of(wall), false, false),
             Some(0),
             "a nearer wall hides it"
         );
