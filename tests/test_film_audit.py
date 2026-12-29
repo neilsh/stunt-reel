@@ -16,6 +16,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import film_audit  # noqa: E402
 from film_audit import Claim  # noqa: E402
+from gh_api import GhError  # noqa: E402
 
 
 def test_sample_ticks_keeps_both_ends() -> None:
@@ -121,3 +122,74 @@ def test_headless_text_keeps_only_assistant_text() -> None:
         ]
     )
     assert film_audit.headless_text(events) == "yes"
+
+
+def test_open_render_issues_pages_and_drops_pull_requests() -> None:
+    calls: list[str] = []
+    page1 = [{"number": 100 + n, "title": f"issue {n}"} for n in range(99)]
+    page1.append({"number": 500, "title": "a pr", "pull_request": {"url": "x"}})
+    page2 = [
+        {"number": 42, "title": "fix(render): early issue"},
+        {"number": 100, "title": "issue 0"},
+        {"number": True, "title": "bool number"},
+    ]
+
+    def fetch(path: str) -> list[dict[str, object]]:
+        calls.append(path)
+        return page1 if len(calls) == 1 else page2
+
+    issues, error = film_audit.open_render_issues(fetch)
+    assert error is None
+    assert calls == [
+        "repos/{owner}/{repo}/issues?state=open&labels=area:render&per_page=100&page=1",
+        "repos/{owner}/{repo}/issues?state=open&labels=area:render&per_page=100&page=2",
+    ]
+    assert len(issues) == 100
+    assert issues[0] == (42, "fix(render): early issue")
+    assert all(number != 500 for number, _ in issues)
+
+
+def test_open_render_issues_reports_gh_error() -> None:
+    calls = 0
+
+    def fetch(_path: str) -> list[dict[str, object]]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return [{"number": n, "title": f"i{n}"} for n in range(100)]
+        raise GhError("network down")
+
+    issues, error = film_audit.open_render_issues(fetch)
+    assert issues == []
+    assert error == "network down"
+
+
+def test_open_render_issues_rejects_unexpected_shape() -> None:
+    issues, error = film_audit.open_render_issues(lambda _path: {"message": "not a list"})
+    assert issues == []
+    assert error is not None
+
+
+def test_report_lists_open_render_issues(tmp_path: Path) -> None:
+    claims = [Claim(3, (0, 0, 4, 4), "a seam", id=1)]
+    open_issues = [(42, "fix(render): seam"), (99, "fix(render): bloom")]
+    film_audit.write_claims(tmp_path, "bomb", claims, open_issues=open_issues)
+    text = (tmp_path / "claims.md").read_text(encoding="utf-8")
+    assert "## Open `area:render` issues" in text
+    assert "- #42: fix(render): seam" in text
+    assert "- #99: fix(render): bloom" in text
+    assert "None open." not in text
+
+
+def test_report_marks_unreachable_github_instead_of_none() -> None:
+    text = film_audit.report("bomb", [], issues_error="offline\nretry later")
+    assert "## Open `area:render` issues" in text
+    assert "Could not list open `area:render` issues from GitHub" in text
+    assert "offline retry later" in text
+    assert "None open." not in text
+
+
+def test_report_shows_none_open_when_empty() -> None:
+    text = film_audit.report("bomb", [], open_issues=[])
+    assert "## Open `area:render` issues" in text
+    assert "None open." in text
