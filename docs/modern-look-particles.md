@@ -123,7 +123,7 @@ The discs take the palette colour of what is drawn on the ground at the spot, li
 INTRO's sand is such a prop over a green patch, so the patch alone gave green dust on sand.
 
 **Solids.**
-The ground and the solids are an explosion's, taken round the spot as for an explosion 6 m across, leaving out what the explosion would engulf there, the slot that hit among it (`BlastSite::engulfs`), ground-like and anchor-holding boxes as for an explosion, but no box for being small; each disc is pushed until half its radius is clear and each chunk its whole radius, then shrunk to fit.
+The ground and the solids are an explosion's, taken round the spot as for an explosion 6 m across, leaving out what the explosion would engulf there, the slot that hit among it (`BlastSite::engulfs`), ground-like and anchor-holding boxes as for an explosion, but no box for being small; an explosion's own dust instead keeps the explosion's solids; each disc is pushed until half its radius is clear and each chunk its whole radius, then shrunk to fit.
 
 **Seams left.** Gunfire (`0x0101` in INTRO) and thrown eggs (BOMB) count as impacts and raise small puffs; BHCHASE's helicopter skims a field low enough to raise dust; a road or runway that is not a prop on the terrain takes the terrain's colour.
 _Source: [Prototype options recorded](../work/2026-12/2255_impact-dust/journal.md#2026-12-10-prototype-options-b-ring-c-ring-debris-d-spray)._

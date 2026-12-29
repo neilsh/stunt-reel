@@ -76,8 +76,7 @@ pub struct BlastDraw {
     pub image_id: Option<u16>,
     /// The ground round the anchor.
     pub ground: BlastGround,
-    /// The solids within [`BLAST_SOLID_REACH`] sizes of the anchor, what blows up left out
-    /// ([`blast_solids`]).
+    /// The solids the explosion stays out of ([`blast_solids`]).
     pub solids: Vec<BlastSolid>,
     /// The palette index of the ground drawn under the anchor (`FilmScene`'s
     /// `ground_colour`); `None` off the map or without a world.
@@ -476,7 +475,8 @@ pub struct BlastSite<'a> {
     /// Whether each of `actors` moved more than [`BLAST_REST_METRES`] over the tick before.
     pub moving: &'a [bool],
     /// Solids whose longest side is under this share of [`Self::size`] are passed through:
-    /// [`BLAST_SMALL_SHARE`] for an explosion, 0 for smoke and dust.
+    /// [`BLAST_SMALL_SHARE`] for an explosion, whose dust shares its solids; 0 for smoke and
+    /// impact dust.
     pub small_share: f32,
 }
 
@@ -484,7 +484,7 @@ impl BlastSite<'_> {
     /// Whether `actors[index]`, whose extent box is `solid`, is what blows up: the slot's own
     /// draw, an actor within [`BLAST_OWN_ACTOR_METRES`] of the anchor, or an actor at rest whose
     /// box grown by [`BLAST_ENGULF_SHARE`] of the side holds the anchor. A moving actor farther
-    /// than that is never what blows up: a vehicle driving past an explosion is kept out of it.
+    /// than that is never what blows up.
     #[must_use]
     pub fn engulfs(&self, index: usize, solid: Option<&BlastSolid>) -> bool {
         let Some(actor) = self.actors.get(index) else {
