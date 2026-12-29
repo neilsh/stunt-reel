@@ -116,6 +116,7 @@
   Raw: [`ground-quads-stills.csv`](ground-quads-stills.csv).
 - **Result**: at most 0.80% of a still's pixels differ by more than 16 (`CTRY` 300; 1.28% differ at all); `POLICE` 0.18%, `LOCATION` 0.46%, `SZ3` 0.17%; on game shapes `CTRY` 0.25% and `POLICE` 0.46%.
   On `CTRY` 300 the dashes along a far road become longer, plainer strips (seen by eye at 8x).
+  `CTRY` 300, open shapes, stamps left and quads right: [`images/ctry-300-ground-quads.png`](images/ctry-300-ground-quads.png).
 - **GPU tests**: `modern_ground.rs` compares quads with stamps on thin strips near, far and reaching behind the eye, and under a later fill; with the quad draw disabled they fail.
 - **Speed**: not timed; the plan leaves the verdict to the Radeon 610M.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#8-the-cached-grounds-outlines-as-quads).
