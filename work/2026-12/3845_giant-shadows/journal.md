@@ -17,5 +17,5 @@
   Both ships' slots (9 and 10, flags `0x17`) do not move, so ours lays their shadows level at `y = 0`; on `ffb8891` flat ground hid one and a code-8 box 6 m below ground the other.
   A throwaway patch that set both shadows' height (not committed; rendered without the credits font, so 260 text pixels of the capture's black are missed at every height) left 912 pixels of the top 168 rows black in ours alone at 0.9 m on tick 6458, against 3484 at 0 m, but no height tried (0 to 2 m) removed the shadow at tick 6227.
 - **Verdict**: adopted; the three ticks and the 92-tick span are within the limit and each of the three films' mean rose.
-  The worse frames are left open ([`actor-shadow.md` § Open questions](../../../research/playone-exe/actor-shadow.md#open-questions)).
+  The worse frames are left open as [#3855](https://github.com/neilsh/stunt-reel/issues/3855) ([`actor-shadow.md` § Open questions](../../../research/playone-exe/actor-shadow.md#open-questions)).
 - **Lives in**: [`actor-shadow.md`](../../../research/playone-exe/actor-shadow.md), [ADR 0081](../../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md).
