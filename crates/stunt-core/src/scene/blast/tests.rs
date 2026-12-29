@@ -98,7 +98,7 @@ fn the_age_is_the_word_while_it_rises() {
 }
 
 #[test]
-fn the_age_rises_on_after_the_word_falls_and_ends_by_the_last_tick() {
+fn the_age_rises_on_after_the_word_falls_and_ends_a_tick_after_the_last() {
     let at = |offset: i32| blast_age(|k| ctry(offset.checked_add(k)?));
     let mut previous = at(874 - 868);
     for tick in 875..=884 {
@@ -109,7 +109,9 @@ fn the_age_rises_on_after_the_word_falls_and_ends_by_the_last_tick() {
         );
         previous = age;
     }
-    assert!(previous >= 1.0 - 1e-6, "{previous}");
+    // 47104 at the peak, ten of the eleven ticks to 1.
+    let last = (47104.0 + (65536.0 - 47104.0) * 10.0 / 11.0) / 65536.0;
+    assert!((previous - last).abs() < 1e-6, "{previous}");
 }
 
 #[test]
@@ -137,7 +139,7 @@ fn the_cached_age_never_falls_between_whole_ticks() {
         assert!(age >= previous, "{tick}: {age} after {previous}");
         previous = age;
     }
-    assert!(previous > 0.99, "{previous}");
+    assert!(previous > 0.97, "{previous}");
 }
 
 #[test]
@@ -608,6 +610,12 @@ fn a_scene_finds_its_explosions_only_when_asked() {
     assert_eq!(blast.age, blast_age(ctry));
     assert_eq!(blast.image_id, None);
     assert!(scene.frame(845.0).blasts.is_empty());
+    // At 851 the word is 0: the explosion still starts, as its first cel does.
+    let first = scene.frame(851.0);
+    let [blast] = first.blasts.as_slice() else {
+        panic!("one explosion: {:?}", first.blasts);
+    };
+    assert!((blast.age - BLAST_FIRST_AGE).abs() < 1e-6, "{}", blast.age);
 }
 
 #[test]

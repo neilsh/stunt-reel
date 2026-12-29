@@ -8,7 +8,8 @@
 //! tick renders the same alone or inside a span (`[I4]`): each particle's draws come from a hash
 //! of its slot, its sprite's ordinal (a column's slot alone) and its index, and its place is
 //! closed-form in the age. The particles start from the
-//! anchor lifted off the ground, fly only into the half-space above it, and never end inside a
+//! anchor lifted off the ground, fly upward from it (downward too from an anchor in the air),
+//! and never end inside a
 //! solid round the anchor ([`BlastSolid`]) or under the ground ([`stunt_core::scene::BlastGround`]):
 //! each sphere stops where its path first meets a solid, is pushed out of the solids and held
 //! above the ground, and is then shrunk to its clearance or dropped; a spark ends where its path
@@ -175,6 +176,9 @@ struct Frame {
     emitter: Vec3,
     up: Vec3,
     across: (Vec3, Vec3),
+    /// The most a launch points down, as a share along `up`: the anchor's height over the
+    /// ground in reaches, at most 1.
+    below: f32,
     /// Whether the ground and the solids keep the particles out (off only in a test).
     rules: bool,
 }
@@ -184,6 +188,7 @@ impl Frame {
         let plane = blast.ground.anchor;
         let up = Vec3::from_array(plane.normal).normalize_or(Vec3::Y);
         let mut emitter = Vec3::from_array(blast.centre);
+        let below = ((up.dot(emitter) - plane.offset) / (REACH * blast.size)).clamp(0.0, 1.0);
         if rules {
             let floor = BLAST_LIFT * blast.size;
             let height = up.dot(emitter) - plane.offset;
@@ -195,6 +200,7 @@ impl Frame {
             emitter,
             up,
             across: basis(up),
+            below,
             rules,
         }
     }
@@ -206,10 +212,10 @@ impl Frame {
         (self.across.0 * angle.cos() + self.across.1 * angle.sin()) * flat + self.up * rise
     }
 
-    /// The share along `up` of a launch: into the half-space above the anchor's plane.
+    /// The share along `up` of a launch: from `lo` up, or lower for an anchor in the air.
     fn rise(&self, draws: &mut Draws, lo: f32) -> f32 {
         if self.rules {
-            draws.range(lo, 1.0)
+            draws.range(lo - self.below, 1.0)
         } else {
             draws.range(-1.0, 1.0)
         }
@@ -386,7 +392,9 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
     };
     // A burst slowing under drag and rising, swelling, cooling white to soot, and shrinking by
     // the square root of its fade.
-    let fade = (a / 0.06).min(1.0) * (1.0 - ((a - 0.5) / 0.45).max(0.0)).max(0.0);
+    let fade = (a / 0.06).min(1.0) * (1.0 - (a - 0.7) / 0.3).clamp(0.0, 1.0);
+    // Past age 0.7 the spheres draw back together as they shrink.
+    let gather = (1.0 - (a - 0.7) / 0.3).clamp(0.0, 1.0).sqrt();
     for i in 0..FIRE {
         let mut d = Draws::new(key, 0, i);
         let dir = frame.direction(d.next(), frame.rise(&mut d, 0.0) * 0.75);
@@ -396,7 +404,7 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
         let seed = d.seed();
         let path = |share: f32| {
             let t = a * share;
-            let spread = reach * 0.85 * speed * ease((t / 0.6).min(1.0), 4.0);
+            let spread = reach * 0.85 * speed * ease((t / 0.6).min(1.0), 4.0) * gather;
             frame.emitter + dir * spread + frame.up * (reach * 0.08 * t * t)
         };
         sphere(Kind::Fire, &path, radius * 0.8 * fade.sqrt(), heat, seed);
@@ -420,7 +428,7 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
         let grow = (t / 0.1).min(1.0);
         let path = |share: f32| {
             let t = t * share;
-            let spread = reach * 0.7 * speed * ease((t / 0.7).min(1.0), 3.0);
+            let spread = reach * 0.7 * speed * ease((t / 0.7).min(1.0), 3.0) * gather;
             frame.emitter + dir * spread + frame.up * (reach * (0.05 + 0.25 * t) * t)
         };
         sphere(
@@ -1289,6 +1297,36 @@ mod tests {
         other.source = DrawSource::Actor(12);
         assert_ne!(a, at(other, 0.4));
         assert!(!a.spheres.is_empty() && !a.sparks.is_empty());
+    }
+
+    /// The lowest sphere centre and spark end of `blast`, anchored `height` over level ground,
+    /// relative to the anchor, over the ages.
+    fn lowest(height: f32) -> f32 {
+        let mut b = blast(Vec::new());
+        b.centre = [10.0, height, -5.0];
+        AGES.iter()
+            .flat_map(|&age| {
+                let p = at(b.clone(), age);
+                let spheres = p.spheres.iter().map(|s| s.centre.y);
+                let sparks = p.sparks.iter().map(|s| s.to.y);
+                spheres.chain(sparks).collect::<Vec<_>>()
+            })
+            .fold(f32::INFINITY, f32::min)
+            - height
+    }
+
+    #[test]
+    fn an_anchor_in_the_air_bursts_downward_and_one_on_the_ground_does_not() {
+        let mut ground = blast(Vec::new());
+        ground.centre = [10.0, 0.0, -5.0];
+        // Sparks fall, so the launch itself is read at the first age.
+        let start = Frame::new(&ground, true).emitter.y;
+        for s in &at(ground, 0.02).spheres {
+            assert!(s.centre.y >= start - 1e-3, "{s:?}");
+        }
+        assert!(lowest(4.0) < -1.0, "{}", lowest(4.0));
+        // The ground still stops it.
+        assert!(lowest(4.0) >= -4.0, "{}", lowest(4.0));
     }
 
     #[test]
