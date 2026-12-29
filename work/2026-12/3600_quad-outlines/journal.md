@@ -99,8 +99,10 @@
 - **Lavapipe method**: release builds, 4-vCPU cloud container, `--software-only --look modern --width 1280 --height 960 --video --report-timing`, `--player` the patch 3 `PLAYONE.EXE` with open models, seven rounds in rotating order, `POLICE` `0..=475` every 25th, `LOCATION` `3680..=3979` every 13th, `BALLOON` `0..=298` every 13th; raster CPU is the `llvmpipe-*` threads' time.
   Raw: [`outline-lit-variants-lavapipe.csv`](outline-lit-variants-lavapipe.csv), main against C1 and C2, as medians of the per-round ratios: C2 took 6 to 8% off the frame loop and 13 to 19% off raster CPU, C1 -1 to 6% and 0 to 8%.
 - **As landed**: C2 redone on `dfe8ccb`, plus the sky reflection on water outlines: without it, shores showed a dark line in `BOMB` and `LAND` stills (seen by eye; those stills were not kept).
-  Lavapipe, [`outline-lit-lavapipe.csv`](outline-lit-lavapipe.csv), medians of the per-round ratios: frame loop 4% (POLICE), 7% (LOCATION) and 2% (BALLOON) faster, raster CPU 20%, 13% and 6% less.
-  49 stills against main, [`outline-lit-stills.csv`](outline-lit-stills.csv): at most 0.166% of pixels over 16, 3.1% different at all.
+  Lavapipe, [`outline-lit-lavapipe.csv`](outline-lit-lavapipe.csv), medians of the per-round ratios: frame loop 4% (POLICE) and 7% (LOCATION) faster, BALLOON within the rounds' spread, raster CPU 20%, 13% and 6% less.
+  49 stills against `dfe8ccb`, [`outline-lit-stills.csv`](outline-lit-stills.csv), the same options as the timing, without the video: a name's plain set draws open models (`--player`), `-game` the game's shapes (`--game` the patch 3 build), `-dusk` adds `--sun dusk`, `-shadows` adds `--sun-shadows --ambient-occlusion`.
+  Ticks are in the file names.
+  At most 0.166% of pixels over 16, 3.1% different at all.
   The 610M was not timed again after the rebase and the water term.
 - **Verdict**: C2 adopted: C1 saves 31% of what C2 saves on POLICE, under the plan's 70%.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#7-outlines-lit-at-their-corners).

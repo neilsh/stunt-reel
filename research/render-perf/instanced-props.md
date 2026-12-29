@@ -3,8 +3,8 @@ summary: "Instanced props in the modern look (#3139, #3150, #3655): faster dense
 ---
 # Render Perf: Instanced Props in the Modern Look
 
-* **Scope**: the modern look's instanced draws of repeated props (`crates/stunt-render/src/world_instances.rs`, [ADR 0060](../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md)) against streaming every prop: timed on `SZ3` with open models, with Mode 13h stores also compared on `CTRY` and `LOCATION` without them; section 6 also covers the streamed ground's outlines.
-* **Evidence tier**: `[Bounded Observation]`: sections 1 to 3 time one film, on one laptop GPU and one cloud container; sections 4 and 5 add short runs of other films on lavapipe, and sections 5 and 6 runs of `POLICE` on a second laptop GPU.
+* **Scope**: the modern look's instanced draws of repeated props (`crates/stunt-render/src/world_instances.rs`, [ADR 0060](../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md)) against streaming every prop: timed on `SZ3` with open models, with Mode 13h stores also compared on `CTRY` and `LOCATION` without them; section 6 also covers the streamed ground's outlines, and section 7 the shading of the world's outlines.
+* **Evidence tier**: `[Bounded Observation]`: sections 1 to 3 time one film, on one laptop GPU and one cloud container; sections 4 and 5 add short runs of other films on lavapipe, sections 5 and 6 runs of `POLICE` on a second laptop GPU, and section 7 `POLICE` and `LOCATION` on that one.
 
 ## 1. Frame time in Chrome on the GPU
 

@@ -2455,8 +2455,8 @@ fn modern_edge_output(in: VertexInput, v: ModernVertexOutput, clip: vec4<f32>) -
 // pixels of one face's colour, so `modern_colour` for each of its pixels cost much for little.
 // The corners take the palette colour, the sun and fill on the edge's facet, the night light and
 // the material's glow; the fragment only discards a dropped outline, fogs and finishes. Unlike
-// their faces, outlines take no ripples or ground pattern, no windows, sheen, openness, sun or cloud shadow,
-// or light from explosions.
+// their faces, outlines take no ripples, sun glint on water or ground pattern, no windows, sheen,
+// openness, sun or cloud shadow, or light from explosions.
 struct LitEdgeVertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     // rgb: the lit colour; a: 1 where it gives light (`bloom_mask`).

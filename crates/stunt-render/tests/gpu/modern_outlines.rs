@@ -12,13 +12,15 @@ use crate::draw_order::{film_looking_at, shoot_at};
 use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
-    CameraTransform, NodeKind, PaletteControls, SCENERY_PROP, SodModelIr, SodVertex,
-    VERTEX_FLAG_NO_OUTLINE, VisibilityCondition,
+    Activation, CameraTransform, EmissiveMaterial, NodeKind, PaletteControls, SCENERY_PROP,
+    SodModelIr, SodVertex, VERTEX_FLAG_NO_OUTLINE, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, decode_sod};
 use stunt_core::world::{SharedMesh, UnbakedNode, UnbakedProps, World};
-use stunt_render::{LAYER_NONE, Look, Offscreen, PlannedWorld, RenderOptions, RenderedPage};
+use stunt_render::{
+    LAYER_NONE, Look, ModernEffects, Offscreen, PlannedWorld, RenderOptions, RenderedPage,
+};
 
 /// How a test world holds its two props.
 #[derive(Clone, Copy, PartialEq)]
@@ -618,3 +620,169 @@ fn an_outline_lit_at_its_corners_takes_its_faces_colour() {
         }
     });
 }
+
+/// The page of one outlined flat quad of the game's, `vertex` applied to its corners, under
+/// variable 13 `sky` with `effects`: upright and 2 m wide, `distance` widths of 8 m away, or with
+/// `level` a strip of ground seen from 2 m up.
+fn outlined_quad(
+    vertex: impl Fn(&mut SodVertex),
+    level: bool,
+    distance: f32,
+    sky: u16,
+    effects: ModernEffects,
+) -> Option<RenderedPage> {
+    let corners = if level {
+        slab(-1.0, 1.0, -30.0, -6.0)
+    } else {
+        let h = distance;
+        vec![[-h, -h, 0.0], [-h, h, 0.0], [h, h, 0.0], [h, -h, 0.0]]
+    };
+    let vertices: Vec<SodVertex> = corners
+        .into_iter()
+        .map(|p| {
+            let mut v = flat_vertex(p, SCENERY_PROP);
+            if !level {
+                v.normal = [0.0, 0.0, 1.0];
+            }
+            vertex(&mut v);
+            v
+        })
+        .collect();
+    let mut ir = SodModelIr::new("WORLD");
+    ir.materials.intern(glow()).expect("room in the table");
+    let identity = glam::Mat4::IDENTITY.to_cols_array();
+    let empty = NodeKind::Mesh {
+        vertex_offset: 0,
+        vertex_count: 0,
+        index_offset: 0,
+        index_count: 0,
+        is_decal: false,
+    };
+    let node = ir.allocate_node(
+        "WORLD_PROP",
+        None,
+        identity,
+        VisibilityCondition::Always,
+        empty,
+    );
+    ir.root_nodes.push(node);
+    let mut world = world_of(ir);
+    world.unbaked = UnbakedProps {
+        meshes: vec![SharedMesh {
+            shape: 0x31,
+            authored: false,
+            vertices,
+            indices: vec![0, 1, 2, 0, 2, 3],
+            rank_sphere: None,
+        }],
+        nodes: vec![UnbakedNode {
+            node,
+            mesh: 0,
+            pos: [0.0; 3],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        }],
+    };
+    world.bounds = world.unbaked.baked_extent(&world.ir).expect("a prop");
+    let film = if level {
+        film_looking_at([0.0, 2.0, 0.0], [0.0, 2.0, -10.0], Vec::new(), sky)
+    } else {
+        film_looking_at([0.0, 0.0, 8.0 * distance], [0.0; 3], Vec::new(), sky)
+    };
+    let scene = FilmScene::new(film, HashMap::new(), Some(world));
+    let options = RenderOptions {
+        effects,
+        ..options(Look::Modern)
+    };
+    let mut test = common::gpu_or_skip_offscreen(&scene, Offscreen::new(640, 480), options)?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// A material that always glows red.
+fn glow() -> EmissiveMaterial {
+    EmissiveMaterial {
+        activation: Activation::Always,
+        ..EmissiveMaterial::night([120, 0, 0])
+    }
+}
+
+/// How far the outermost pixels of the middle row's quad, which are its outline's, lie from the
+/// face just inside them, in the worst channel.
+fn outline_difference(page: &RenderedPage) -> u8 {
+    let w = page.width() as usize;
+    let row = page.height() as usize * 5 / 8;
+    let covered: Vec<usize> = (row * w..(row + 1) * w)
+        .filter(|&n| page.shapes()[n] != 0)
+        .collect();
+    let (&first, &last) = (
+        covered.first().expect("the quad"),
+        covered.last().expect("the quad"),
+    );
+    let rgb = |n: usize| &page.rgba()[4 * n..4 * n + 3];
+    [(first, first + 6), (last, last - 6)]
+        .iter()
+        .flat_map(|&(edge, face)| rgb(edge).iter().zip(rgb(face)))
+        .map(|(a, b)| a.abs_diff(*b))
+        .max()
+        .unwrap_or(u8::MAX)
+}
+
+/// The corners' lighting matches the face's wherever an outline takes what its face does: by
+/// night, on a glowing face, in the fog, under sun shadows with nothing casting one, and on water.
+#[test]
+fn an_outline_follows_its_face_by_night_in_fog_and_on_water() {
+    common::gpu_test(|| {
+        let day = PaletteControls::default().sky;
+        let plain = ModernEffects::default();
+        let shadows = ModernEffects {
+            sun_shadows: true,
+            ..ModernEffects::default()
+        };
+        let water = ModernEffects {
+            detail: true,
+            ..ModernEffects::default()
+        };
+        let pages = [
+            (
+                "night",
+                outlined_quad(|v| v.palette_index = 213, false, 1.0, 0x4000, plain),
+                4,
+            ),
+            (
+                "glow",
+                outlined_quad(|v| v.set_surface(glow_slot()), false, 1.0, day, plain),
+                4,
+            ),
+            ("fog", outlined_quad(|_| {}, false, 600.0, day, plain), 4),
+            (
+                "sun shadows",
+                outlined_quad(|_| {}, false, 1.0, day, shadows),
+                4,
+            ),
+            // The face's ripples shade it apart from the smooth outline; without the sky the
+            // outline is half again as far off.
+            (
+                "water",
+                outlined_quad(|v| v.palette_index = WATER_INDEX, true, 1.0, day, water),
+                48,
+            ),
+        ];
+        for (name, page, bound) in pages {
+            let Some(page) = page else {
+                return;
+            };
+            let off = outline_difference(&page);
+            assert!(off <= bound, "{name}: the outline is {off} from its face");
+        }
+    });
+}
+
+/// [`glow`]'s slot in a table that holds it alone.
+fn glow_slot() -> u8 {
+    stunt_core::contracts::MaterialTable::default()
+        .intern(glow())
+        .expect("room in the table")
+}
+
+/// An entry of the deep-blue water ramp.
+const WATER_INDEX: u8 = 140;
