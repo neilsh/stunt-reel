@@ -15,7 +15,7 @@ Switching the rules off one at a time gave these causes:
 |---|---|---|
 | 1 | A smoke column's foot is a small puff under a wide one, its spheres start at size 0, climb at an even speed and start at random phases, so the foot is thin and gaps open | `amcrisis-ac2` 3741, `collage4-josh` 3158, `collage5-col5-1` 266, `collage5-col5-6` 1167, `szilla-szpromo` 254 |
 | 2 | Things that are not obstacles count as solids: a flat ground tile 512 m wide (shape `0x0795`, height 0), a box or moving actor that holds the anchor, 605 small boxes round a 128 m explosion, an aircraft flying through a column | `twars2-f` 10639, `unknown-the` 10440 and 20967, `intruder-intrud3` 6700, `windstrm-twiste2` 12046, `pittjet-pittjet2` 8669, `britain-bob2` 12597 |
-| 3 | An explosion's age is 0 on its first tick, so nothing draws, and reaches 1 before the slot goes; its fire also fades from age 0.5, where the game's cels stay fiery to the last | `szilla-szpromo` 1223, `boz-end3` 22001 |
+| 3 | An explosion's age is 0 on its first tick, so nothing draws, and reaches 1 before the slot goes; its fire also fades from age 0.5, where the game's cels stay fiery to the last | `szilla-szpromo` 1223, `boz-end3` 22001, `intruder-intrud2` 6590 |
 | 4 | Every particle launches into the half-space above the anchor, also from an anchor in mid-air | `boz-end3` 3137 |
 | 5 | Fire, soot and sparks are constant colours times the fade of a smoke grey, so they stay orange in a grey film and go nearly black at night, where the game's fire (entries 216 to 219) stays bright | `britain-bob1` 2102, `boz-end3` 3137 |
 | 6 | The game paints an actor that comes after the explosion in its walk over the whole cel; our spheres stand in true depth and swallow it | `collage5-col5-7` 408 |
@@ -104,12 +104,12 @@ Blocked by slice 1.
 4. In `Frame`, let a launch's share along `up` go below 0 by the anchor's height over the ground divided by `REACH` times the side, held to 0 to 1: `rise` draws from `lo - below` to 1, `lo` being 0 for spheres and 0.2 for sparks.
    Take the height before the emitter is lifted.
 
-Tests: `the_age_rises_on_after_the_word_falls_and_ends_by_the_last_tick` and `the_cached_age_never_falls_between_whole_ticks` end on CTRY's last tick at 0.974, not 1; only that last assertion of each changes, and that the age never falls still passes.
+Tests: `the_age_rises_on_after_the_word_falls_and_ends_by_the_last_tick` and `the_cached_age_never_falls_between_whole_ticks` end on CTRY's last tick at 0.974, not 1; only that last assertion of each changes, with the first test's name, and that the age never falls still passes.
 Add: an anchor on the ground launches nothing downward, an anchor half a side up does, and the ground still stops it.
 
-Docs: Age, Particles, and the first point of Solids.
+Docs: Age, Particles, and the first point of Solids; and the header of `particles/mod.rs`, which says particles fly only into the half-space above.
 
-Frames: `szilla-szpromo` 1223, `boz-end3` 3137 and 22001, `pittjet-pittjet2` 8669.
+Frames: `szilla-szpromo` 1223, `boz-end3` 3137 and 22001, `intruder-intrud2` 6590, `pittjet-pittjet2` 8669.
 
 This changes how a stock explosion ends: it stays a compact fireball for its last third, where today it breaks into separate balls and smoke.
 The original's cels do the same (counted in this trial from the twelve cels `0x1F01` to `0x1F0C`: 39 to 70 % of each cel's drawn pixels are entries 216 to 219).
@@ -132,7 +132,8 @@ That rule was judged against our own render; the original keeps entries 216 to 2
 At `CHASEP1` 6711, #3497's own frame, the film's palette puts them at a fifth of day (52 of 252), and the trial's fire is brighter than main's; compare it with the original before merging, which the trial did not do.
 Soot and smoke still darken with night.
 
-Tests: `a_night_fade_darkens_the_fire_in_the_island_palette` becomes two: night alone leaves the fire as by day, and half brightness halves it.
+Tests: `a_night_fade_darkens_the_fire_in_the_island_palette` becomes two: night alone leaves the fire as by day, and half brightness halves it, both within a small tolerance.
+Use an age before 0.25, when no smoke is born, since smoke still darkens at night.
 Add that no saturation gives grey fire, grey sparks and a grey light on a wall.
 `a_faded_out_film_leaves_a_late_explosion_s_soot_black` stays.
 
@@ -166,12 +167,12 @@ Docs: Draw order and light, and line 44 of [`site/guides/drawing.md`](../../../s
 `model-tier:medium`, faults 7 and 8.
 
 1. In `ImpactMotions::new` (`crates/stunt-core/src/scene/impact.rs`), a slot must draw the same shape the tick before, or its motion is no impact.
-   An aircraft that swaps to its wreck in the tick it lands would lose its dust: list the impacts this drops over the local films and the community films with a capture, render a few, and keep any real crash by another test (a swap with a drop under 0.5 m, say).
+   An aircraft that swaps to its wreck in the tick it lands would lose its dust: list the impacts this drops over the local films and the community films with a capture, render a few, and if any is a real crash, ignore a shape swap only when the slot also fell under 0.5 m that tick.
 2. In `ParticleGpu::prepare`, multiply a dust disc's opacity by `smoothstep(2, 6, distance / radius)`.
    Only dust discs, those with a colour of their own: a smoke column near the camera keeps its strength.
 3. Not tried: at `windstrm-twiste2` 12046 an explosion 2.3 m up with an 8 m cel raises a round green cloud on the grass, which the original does not show.
    Raise no dust when the anchor is over a quarter of the side above the ground, in place of the whole side, in `Burst::of_blast`; check that INTRO, CTRY and BOMB keep theirs, and leave this step out if they do not.
-   `only_an_explosion_near_the_ground_raises_dust_and_only_while_it_burns` puts its low explosion 3 m up with an 8 m cel; lower it to 1 m.
+   `only_an_explosion_near_the_ground_raises_dust_and_only_while_it_burns` puts its low explosion 3 m up with an 8 m cel; lower each `blast(3.0, …)` there to 1 m, the ones in the age loop too, and give the high one's message the new limit.
 
 Tests: a slot that falls 0.3 m in the tick its shape changes is no impact, and is one with its shape kept; a disc at two radii is clear and at six is at full strength; a smoke disc at two radii is not faded.
 
@@ -186,4 +187,5 @@ Frames: `twars2-j` 8097, `amcrisis-ac` 12992, `windstrm-twiste2` 12046.
 - Ink outlines drawn over smoke, seen at `szilla-szpromo` 1223 and `unknown-the` 20967: [#3783](https://github.com/neilsh/stunt-reel/issues/3783).
 - Fire and smoke the game paints over an actor that stands nearer (`intruder-intrud3` 6700, `twars2-f` 10639): the reverse of slice 4; its own issue.
 - Fire below the ground line (`amcrisis-ac` 12992): keeping fire out of the ground is the modern look's rule, not a fault.
+- Fire hidden in the smoke round it on its first tick (`szilla-szpromo` 1223) and fire wider than the cel close to the camera (`intruder-intrud2` 6590): differences of 3D spheres from a flat cel.
 - Rewinding our explosion with the falling word (`boz-end3` 22001): the age was made one-way on purpose, so a fireball never re-ignites.
