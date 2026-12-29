@@ -654,99 +654,84 @@ fn a_distant_sagging_wire_outline_is_uniform_in_the_modern_look() {
             vertices[8].normal
         );
 
-        for held in [Held::Shared] {
-            let mut ir = SodModelIr::new("WORLD");
-            let empty = NodeKind::Mesh {
-                vertex_offset: 0,
-                vertex_count: 0,
-                index_offset: 0,
-                index_count: 0,
-                is_decal: false,
-            };
-            let node = ir.allocate_node(
-                "WIRE",
-                None,
-                glam::Mat4::IDENTITY.to_cols_array(),
-                VisibilityCondition::Always,
-                empty,
-            );
-            ir.root_nodes.push(node);
-            let unbaked = UnbakedProps {
-                meshes: vec![SharedMesh {
-                    shape: 0x058D,
-                    authored: true,
-                    vertices: vertices.clone(),
-                    indices: indices.clone(),
-                    rank_sphere: None,
-                }],
-                nodes: vec![UnbakedNode {
-                    node,
-                    mesh: 0,
-                    pos: [800.0, 0.0, -1600.0],
-                    base_y: 0.0,
-                    rank_sphere_at: 0,
-                }],
-            };
-            let mut world = world_of(ir);
-            world.bounds = unbaked.baked_extent(&world.ir).expect("wire bounds");
-            world.unbaked = unbaked;
-            if held == Held::Baked {
-                let (ir, prop_runs) = world.baked();
-                world.ir = ir;
-                world.prop_runs = prop_runs;
-                world.unbaked = UnbakedProps::default();
+        let mut ir = SodModelIr::new("WORLD");
+        let empty = NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 0,
+            index_offset: 0,
+            index_count: 0,
+            is_decal: false,
+        };
+        let node = ir.allocate_node(
+            "WIRE",
+            None,
+            glam::Mat4::IDENTITY.to_cols_array(),
+            VisibilityCondition::Always,
+            empty,
+        );
+        ir.root_nodes.push(node);
+        let unbaked = UnbakedProps {
+            meshes: vec![SharedMesh {
+                shape: 0x058D,
+                authored: true,
+                vertices,
+                indices,
+                rank_sphere: None,
+            }],
+            nodes: vec![UnbakedNode {
+                node,
+                mesh: 0,
+                pos: [800.0, 0.0, -1600.0],
+                base_y: 0.0,
+                rank_sphere_at: 0,
+            }],
+        };
+        let mut world = world_of(ir);
+        world.bounds = unbaked.baked_extent(&world.ir).expect("wire bounds");
+        world.unbaked = unbaked;
+        let film = film_looking_at(
+            [0.0, 0.0, 0.0],
+            [800.0, 0.0, -1600.0],
+            Vec::new(),
+            PaletteControls::default().sky,
+        );
+        let scene = FilmScene::new(film, HashMap::new(), Some(world));
+        let Some(mut test) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::new(1280, 960), options(Look::Modern))
+        else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        let (mut left, mut right) = (Vec::new(), Vec::new());
+        let w = page.width() as usize;
+        for (i, (&shape, px)) in page
+            .shapes()
+            .iter()
+            .zip(page.rgba().chunks_exact(4))
+            .enumerate()
+        {
+            if shape != 0x058D + 1 {
+                continue;
             }
-            let film = film_looking_at(
-                [0.0, 0.0, 0.0],
-                [800.0, 0.0, -1600.0],
-                Vec::new(),
-                PaletteControls::default().sky,
-            );
-            let scene = FilmScene::new(film, HashMap::new(), Some(world));
-            let Some(mut test) = common::gpu_or_skip_offscreen(
-                &scene,
-                Offscreen::new(1280, 960),
-                options(Look::Modern),
-            ) else {
-                return;
-            };
-            let page = test.draw(&scene.frame(0.0));
-            let (mut left, mut right) = (Vec::new(), Vec::new());
-            let w = page.width() as usize;
-            for (i, (&shape, px)) in page
-                .shapes()
-                .iter()
-                .zip(page.rgba().chunks_exact(4))
-                .enumerate()
-            {
-                if shape != 0x058D + 1 {
-                    continue;
-                }
-                let x = i % w;
-                let luma = (u32::from(px[0]) + u32::from(px[1]) + u32::from(px[2])) as f32 / 3.0;
-                if x < w / 2 - 4 {
-                    left.push(luma);
-                } else if x > w / 2 + 4 {
-                    right.push(luma);
-                }
+            let x = i % w;
+            let luma = (u32::from(px[0]) + u32::from(px[1]) + u32::from(px[2])) as f32 / 3.0;
+            if x < w / 2 - 4 {
+                left.push(luma);
+            } else if x > w / 2 + 4 {
+                right.push(luma);
             }
-            let label = if held == Held::Shared {
-                "shared"
-            } else {
-                "baked"
-            };
-            assert!(
-                left.len() >= 10 && right.len() >= 10,
-                "{label}: too few wire pixels ({}, {})",
-                left.len(),
-                right.len()
-            );
-            let mean = |xs: &[f32]| xs.iter().sum::<f32>() / xs.len() as f32;
-            let (ml, mr) = (mean(&left), mean(&right));
-            assert!(
-                (ml - mr).abs() < 4.0,
-                "{label}: wire halves differ in brightness (left {ml:.1}, right {mr:.1})"
-            );
         }
+        assert!(
+            left.len() >= 10 && right.len() >= 10,
+            "shared: too few wire pixels ({}, {})",
+            left.len(),
+            right.len()
+        );
+        let mean = |xs: &[f32]| xs.iter().sum::<f32>() / xs.len() as f32;
+        let (ml, mr) = (mean(&left), mean(&right));
+        assert!(
+            (ml - mr).abs() < 4.0,
+            "shared: wire halves differ in brightness (left {ml:.1}, right {mr:.1})"
+        );
     });
 }

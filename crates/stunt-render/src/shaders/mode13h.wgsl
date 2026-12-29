@@ -2399,7 +2399,8 @@ fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance
         in = second;
         v = b;
     }
-    // Cull outlines of back-facing triangles, matching FLAG_LINE in vertex_output (#3686).
+    // Cull outlines of back-facing triangles by normal, including sub-pixel ones (#3686);
+    // unlike FLAG_LINE in vertex_output, which tests clip-space winding and keeps thin ones whole.
     let edge_facing = prop_outline_facing(a.normal, 0.5 * (a.eye_pos + b.eye_pos), first.attr.y);
     if (edge_facing < 0.0) {
         return modern_edge_output(in, v, vec4<f32>(0.0, 0.0, 0.0, 1.0));
