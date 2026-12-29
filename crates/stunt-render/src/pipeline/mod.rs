@@ -18,7 +18,7 @@ pub(crate) use depth::{
     OCCLUSION_DEPTH_FORMAT, OCCLUSION_FORMAT, OCCLUSION_NORMAL_FORMAT, OcclusionPipelines,
     SunDepthPipelines, occlusion_pipelines, sun_depth_pipelines,
 };
-pub(crate) use instanced::InstancedPipelines;
+pub(crate) use instanced::{GroundEdgePipelines, InstancedPipelines};
 pub(crate) use lamps::{LAMP_LIGHT_FORMAT, LampGlowPipeline, LampLightPipelines};
 pub(crate) use post::{
     bloom_pipelines, credits_overlay_pipeline, label_pipeline, post_pipeline, post_shader,
@@ -27,7 +27,7 @@ pub(crate) use shadows::{SHADOW_BOX_SIZE, SHADOW_MASK_FORMAT, ShadowPipelines};
 pub(crate) use sprites::SpritePipelines;
 
 use actors::particle_pipelines;
-use instanced::instanced_pipelines;
+use instanced::{ground_edge_pipelines, instanced_pipelines};
 use lamps::lamp_glow_pipeline;
 use shadows::shadow_pipelines;
 use sprites::sprite_pipelines;
@@ -223,6 +223,9 @@ pub(crate) struct RenderPipelines {
     /// The modern look's depth of the ground outlines, drawn before any ground; `None` in the
     /// other looks, whose `ground_edge_pipeline` writes it.
     pub(crate) ground_edge_depth_pipeline: Option<wgpu::RenderPipeline>,
+    /// The modern look's cached ground outline quads, drawn in place of the stamped ground outline
+    /// pipelines when the frame's ground lives in [`crate::ground_cache::GroundCache`].
+    pub(crate) ground_edges: Option<GroundEdgePipelines>,
     /// Base mesh pipeline with zero depth bias and `Greater` depth compare (depth is reversed:
     /// nearer is larger).
     pub(crate) base_pipeline: wgpu::RenderPipeline,
@@ -1023,6 +1026,19 @@ impl RenderPipelines {
                     )
                 })
             });
+            let ground_edges = spawn(scope, || {
+                (look == Look::Modern).then(|| {
+                    ground_edge_pipelines(
+                        device,
+                        &shader_module,
+                        [camera_layout, palette_layout, &model_bind_group_layout],
+                        &targets,
+                        [scene_fragment, decal_depth_fragment],
+                        &ground_depth_stencil,
+                        edge_primitive,
+                    )
+                })
+            });
 
             // Letterbox bars: no vertex data, no bind groups, constant black output.
             let bar_pipeline = spawn(scope, || {
@@ -1055,6 +1071,7 @@ impl RenderPipelines {
                 ground_pipeline: join(ground_pipeline),
                 ground_edge_pipeline: join(ground_edge_pipeline),
                 ground_edge_depth_pipeline: join(ground_edge_depth_pipeline),
+                ground_edges: join(ground_edges),
                 base_pipeline: join(base_pipeline),
                 terrain_pipeline: join(terrain_pipeline),
                 sprite_pipeline: join(sprite_pipeline),

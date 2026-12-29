@@ -80,3 +80,13 @@
 - **Speed**: not timed.
 - **Verdict**: adopted: less shader code for the same stills.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#6-the-ground-outlines-depth-draw).
+
+## 2026-12-28: cached ground outlines as one quad a segment (#3817)
+
+- **Change**: based on `4b4a702`, split `vs_modern_edge_instanced` in `mode13h.wgsl` around `segment_quad_of` / `segment_quad` (keeping `prop_outline_facing` and `EDGE_FACING_PULL` strictly on instanced props), added `vs_modern_ground_edge` reading `GroundCache`'s vertex, apex and outline-index buffers directly at `@group(3)` bindings 7, 8 and 9 (with `gouraud_corners` at binding 0, all 4 vertex-stage storage buffers in `downlevel_defaults`), and added `GroundEdgePipelines` (`colour` and discard-only `depth`) in `pipeline/instanced.rs`.
+  `GroundCache` owns a quad index buffer (`0 1 2 1 3 2`) sized to the world's largest ground slice (capped to `capacity.edges / 2`, at least 1 segment) and binds no copy of the segments; `draw_edge_quads` restores the triangle index buffer and its callers (`SceneRenderer::paint_ground` and `outline_ground_depth`) restore `@group(3)` to `&pipelines.no_gouraud`.
+  Frames falling back to the stream (`ground_cache_budget: Some(0)`, eye clip, or a slice past the empty cache) keep the stamped pipelines.
+- **Verification**: on canonical Ubuntu 24.04 lavapipe (`llvmpipe (LLVM 20.1.2, 256 bits)`), `mise run test-rust -- -p stunt-render` passed 305 unit tests and 5 integration tests (including `shader::tests`), and `mise run test-gpu` passed 447 tests (0 failed, 1 ignored), including three new tests in `tests/gpu/modern_ground.rs` comparing cached quads against the stamped stream fallback near, far, with one end behind the eye, over the sky and under a later fill, and across a multi-tile page.
+- **Not run here**: `~/stunt-reel.data` is absent on this VM, so the `POLICE`, `CTRY`, `LOCATION` and `SZ3` stills (and the CTRY tick 300 before/after stills) were not rendered, and Radeon 610M main-pass timing was not run.
+- **Verdict**: awaiting Radeon 610M timing and full-film still comparison before landing.
+- **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#5-an-outline-segment-as-one-quad).

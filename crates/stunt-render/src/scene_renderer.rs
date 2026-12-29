@@ -126,8 +126,8 @@ impl<'a> Drawable<'a> {
         }
     }
 
-    /// The outlines of `meshes` in `instances` brush stamps; only the world has an outline list,
-    /// so a shape draws none.
+    /// The outlines of `meshes` in `instances` brush stamps; shapes draw none and cached ground
+    /// draws quads through [`GroundCache::draw_edge_quads`].
     fn draw_edges(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -135,9 +135,8 @@ impl<'a> Drawable<'a> {
         instances: u32,
     ) {
         match self {
-            Self::Model(_) => {}
+            Self::Model(_) | Self::Ground(_) => {}
             Self::Stream(buffers) => buffers.draw_edges(rpass, meshes, instances),
-            Self::Ground(cache) => cache.draw_edges(rpass, meshes, instances),
         }
     }
 }
@@ -935,6 +934,8 @@ pub(crate) struct SceneRenderer {
     world: Option<StreamedWorld>,
     /// `@group(3)` of the instanced prop draws; `None` when no prop may be instanced.
     prop_layout: Option<wgpu::BindGroupLayout>,
+    /// `@group(3)` of the cached ground outline quads; `None` outside the modern look.
+    ground_edge_layout: Option<wgpu::BindGroupLayout>,
     /// The cap on each world stream buffer, for a world installed later.
     stream_cap: Option<u64>,
     /// [`crate::RenderOptions::ground_cache_budget`].
@@ -1107,6 +1108,7 @@ impl SceneRenderer {
             .collect();
         let shapes_time = shapes_started.elapsed();
         let prop_layout = pipelines.instanced.as_ref().map(|p| p.layout.clone());
+        let ground_edge_layout = pipelines.ground_edges.as_ref().map(|p| p.layout.clone());
         let world_started = Instant::now();
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
@@ -1137,6 +1139,7 @@ impl SceneRenderer {
                 .collect(),
             world,
             prop_layout,
+            ground_edge_layout,
             stream_cap: None,
             ground_budget: None,
             relit: scene.relit_shapes().clone(),
@@ -2211,7 +2214,8 @@ impl SceneRenderer {
         for draw in &mut self.prepared {
             if matches!(draw.target, Target::World { .. }) {
                 if eye_clip.is_none()
-                    && let Some(cache) = &mut streamed.ground
+                    && let (Some(cache), Some(edge_layout)) =
+                        (&mut streamed.ground, &self.ground_edge_layout)
                 {
                     let whole = streamed
                         .model
@@ -2225,6 +2229,7 @@ impl SceneRenderer {
                         &streamed.source.source(),
                         whole,
                         self.ground_budget,
+                        edge_layout,
                         &mut draw.ground,
                     );
                 }
@@ -2718,14 +2723,21 @@ impl SceneRenderer {
             rpass.set_pipeline(&pipelines.ground_pipeline);
             model.draw_slices(rpass, slices);
             if slice.edge_count > 0 {
-                rpass.set_pipeline(&pipelines.ground_edge_pipeline);
-                model.draw_edges(rpass, slices, edge_instances);
+                if let (Drawable::Ground(cache), Some(quads)) = (model, &pipelines.ground_edges) {
+                    rpass.set_pipeline(&quads.colour);
+                    if cache.draw_edge_quads(rpass, slices) {
+                        rpass.set_bind_group(3, &pipelines.no_gouraud, &[]);
+                    }
+                } else {
+                    rpass.set_pipeline(&pipelines.ground_edge_pipeline);
+                    model.draw_edges(rpass, slices, edge_instances);
+                }
             }
         }
     }
 
-    /// The outlines of `slices`, flat ground of `draw`, through the depth pipeline set on
-    /// `rpass`.
+    /// The outlines of `slices`, flat ground of `draw`, through the depth-only pipeline for that
+    /// drawable (quads for cached ground, stamps for the stream fallback).
     fn outline_ground_depth(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -2738,8 +2750,18 @@ impl SceneRenderer {
             return;
         };
         rpass.set_bind_group(2, bind_group, &[offset]);
-        rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
-        model.draw_edges(rpass, slices, edge_instances);
+        if let (Drawable::Ground(cache), Some(quads)) = (model, &pipelines.ground_edges) {
+            if slices.iter().any(|slice| slice.edge_count >= 2) {
+                rpass.set_pipeline(&quads.depth);
+                if cache.draw_edge_quads(rpass, slices) {
+                    rpass.set_bind_group(3, &pipelines.no_gouraud, &[]);
+                }
+            }
+        } else if let Some(depth) = &pipelines.ground_edge_depth_pipeline {
+            rpass.set_pipeline(depth);
+            rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
+            model.draw_edges(rpass, slices, edge_instances);
+        }
     }
 
     /// Encodes the draws chosen by the last [`Self::prepare`] into `rpass`, the world's outlines
@@ -2780,8 +2802,7 @@ impl SceneRenderer {
             stand_in.map(|draw| (draw, draw.ground.as_slice())),
             world.map(|draw| (draw, over)),
         ];
-        if let Some(depth) = &pipelines.ground_edge_depth_pipeline {
-            rpass.set_pipeline(depth);
+        if pipelines.ground_edge_depth_pipeline.is_some() {
             for (draw, slices) in runs.into_iter().flatten() {
                 self.outline_ground_depth(rpass, pipelines, draw, slices, edge_instances);
             }

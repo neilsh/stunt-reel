@@ -96,17 +96,35 @@ fn capacity(total: Lengths, budget: u64, limit: u64) -> Lengths {
     }
 }
 
+const _: () = assert!(
+    size_of::<SodVertex>() == 11 * size_of::<u32>()
+        && size_of::<ApexVertex>() == 6 * size_of::<u32>()
+        && std::mem::offset_of!(ApexVertex, apex) == 0
+        && std::mem::offset_of!(ApexVertex, prop_shape) == 4 * size_of::<u32>()
+        && std::mem::offset_of!(ApexVertex, terrain) == 5 * size_of::<u32>(),
+    "ground_vertex in mode13h.wgsl unpacks SOD_WORDS=11 and APEX_WORDS=6"
+);
+
 #[derive(Debug)]
 struct Buffers {
     vertices: wgpu::Buffer,
     apex: wgpu::Buffer,
     indices: wgpu::Buffer,
     edges: wgpu::Buffer,
+    /// The quads' indices, `0 1 2 1 3 2` for as many segments as the world's largest ground slice.
+    quads: wgpu::Buffer,
+    /// `@group(3)` for `vs_modern_ground_edge`: bindings 0, 7, 8 and 9.
+    edge_group: wgpu::BindGroup,
     capacity: Lengths,
 }
 
 impl Buffers {
-    fn new(device: &wgpu::Device, capacity: Lengths) -> Self {
+    fn new(
+        device: &wgpu::Device,
+        capacity: Lengths,
+        most_segments: u32,
+        edge_layout: &wgpu::BindGroupLayout,
+    ) -> Self {
         let buffer = |label, count: u32, stride: usize, usage| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
@@ -118,35 +136,82 @@ impl Buffers {
         };
         // `STORAGE` for a vertex shader that expands outlines into quads (#3817).
         let vertex = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE;
+        let vertices = buffer(
+            "stunt_ground_vertices",
+            capacity.vertices,
+            size_of::<SodVertex>(),
+            vertex,
+        );
+        let apex = buffer(
+            "stunt_ground_apex",
+            capacity.vertices,
+            size_of::<ApexVertex>(),
+            vertex,
+        );
+        let indices = buffer(
+            "stunt_ground_indices",
+            capacity.indices,
+            size_of::<u32>(),
+            wgpu::BufferUsages::INDEX,
+        );
+        let edges = buffer(
+            "stunt_ground_edges",
+            capacity.edges,
+            size_of::<u32>(),
+            wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE,
+        );
+        let quads: Vec<u32> = (0..most_segments.max(1))
+            .flat_map(|q| [0u32, 1, 2, 1, 3, 2].map(|i| q * 4 + i))
+            .collect();
+        let quads = wgpu::util::DeviceExt::create_buffer_init(
+            device,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("stunt_ground_quads"),
+                contents: bytemuck::cast_slice(&quads),
+                usage: wgpu::BufferUsages::INDEX,
+            },
+        );
+        let no_corner = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("stunt_ground_no_corner"),
+            size: size_of::<crate::gouraud::GpuCorner>() as u64,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
+        let edge_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("stunt_ground_edge_quads_group"),
+            layout: edge_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: no_corner.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: vertices.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: apex.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: edges.as_entire_binding(),
+                },
+            ],
+        });
         Self {
-            vertices: buffer(
-                "stunt_ground_vertices",
-                capacity.vertices,
-                size_of::<SodVertex>(),
-                vertex,
-            ),
-            apex: buffer(
-                "stunt_ground_apex",
-                capacity.vertices,
-                size_of::<ApexVertex>(),
-                vertex,
-            ),
-            indices: buffer(
-                "stunt_ground_indices",
-                capacity.indices,
-                size_of::<u32>(),
-                wgpu::BufferUsages::INDEX,
-            ),
-            edges: buffer(
-                "stunt_ground_edges",
-                capacity.edges,
-                size_of::<u32>(),
-                wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE,
-            ),
+            vertices,
+            apex,
+            indices,
+            edges,
+            quads,
+            edge_group,
             capacity,
         }
     }
 
+    /// Bytes of the four budgeted ground buffers (excluding the shared quad index and zeroed
+    /// corner helpers).
     fn size(&self) -> u64 {
         [&self.vertices, &self.apex, &self.indices, &self.edges]
             .iter()
@@ -175,10 +240,14 @@ impl GroundCache {
     /// Rewrites `ground`, a frame's world ground slices of `source`, to address the cache,
     /// copying there the ones it lacks and emptying it first when they do not fit beside what it
     /// holds. `whole` gives every ground slice of the world, which sizes the buffers once, to at
-    /// most `budget` bytes.
+    /// most `budget` bytes; `edge_layout` is the `@group(3)` layout of `vs_modern_ground_edge`.
     ///
     /// `false`, leaving `ground` as it was for the stream to draw: the frame's ground passes the
     /// empty cache, or a slice lies outside `source`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each parameter is a distinct render input with no natural grouping"
+    )]
     pub(crate) fn place(
         &mut self,
         device: &wgpu::Device,
@@ -186,14 +255,17 @@ impl GroundCache {
         source: &WorldSource<'_>,
         whole: impl Iterator<Item = GpuMeshSlice>,
         budget: Option<u64>,
+        edge_layout: &wgpu::BindGroupLayout,
         ground: &mut [GpuMeshSlice],
     ) -> bool {
         if ground.is_empty() {
             return false;
         }
         let buffers = self.buffers.get_or_insert_with(|| {
+            let mut most_segments = 1u32;
             let total = whole.fold(Lengths::default(), |sum, slice| {
                 let (vertices, indices, edges) = source.extent(slice).unwrap_or_default();
+                most_segments = most_segments.max(edges / 2);
                 sum.plus(Lengths {
                     vertices,
                     indices,
@@ -205,7 +277,8 @@ impl GroundCache {
                 .max_buffer_size
                 .min(limits.max_storage_buffer_binding_size);
             let capacity = capacity(total, budget.unwrap_or(GROUND_CACHE_BUDGET), limit);
-            let buffers = Buffers::new(device, capacity);
+            let most_segments = most_segments.min(capacity.edges / 2).max(1);
+            let buffers = Buffers::new(device, capacity, most_segments, edge_layout);
             self.stats.allocated = buffers.size();
             buffers
         });
@@ -300,22 +373,40 @@ impl GroundCache {
         }
     }
 
-    /// Encodes `meshes`' outlines into `rpass` as a line list of `instances` brush stamps,
-    /// skipping slices without one.
-    pub(crate) fn draw_edges(
+    /// Encodes `meshes`' outlines into `rpass` as one quad per segment through
+    /// `vs_modern_ground_edge`. Restores the triangle index buffer and returns `true` when it
+    /// rebound `@group(3)` so the caller can restore that group too.
+    pub(crate) fn draw_edge_quads(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         meshes: &[GpuMeshSlice],
-        instances: u32,
-    ) {
+    ) -> bool {
         let Some(buffers) = self.buffers.as_ref() else {
-            return;
+            return false;
         };
-        buffers.bind(rpass, &buffers.edges);
-        for mesh in meshes.iter().filter(|mesh| mesh.edge_count > 0) {
-            let end = mesh.edge_offset.saturating_add(mesh.edge_count);
-            rpass.draw_indexed(mesh.edge_offset..end, 0, 0..instances);
+        let mut bound = false;
+        for mesh in meshes.iter().filter(|mesh| mesh.edge_count >= 2) {
+            debug_assert_eq!(mesh.edge_offset % 2, 0, "ground edge offset must be paired");
+            debug_assert_eq!(mesh.edge_count % 2, 0, "ground edge count must be paired");
+            let count = mesh.edge_count / 2;
+            let Some(base) = mesh
+                .edge_offset
+                .checked_mul(2)
+                .and_then(|base| i32::try_from(base).ok())
+            else {
+                continue;
+            };
+            if !bound {
+                rpass.set_bind_group(3, &buffers.edge_group, &[]);
+                rpass.set_index_buffer(buffers.quads.slice(..), wgpu::IndexFormat::Uint32);
+                bound = true;
+            }
+            rpass.draw_indexed(0..count * 6, base, 0..1);
         }
+        if bound {
+            rpass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint32);
+        }
+        bound
     }
 }
 

@@ -2353,7 +2353,16 @@ fn prop_outline_facing(normal: vec3<f32>, eye: vec3<f32>, flags: u32) -> f32 {
 // `SodVertex` as eleven words.
 @group(3) @binding(6) var<storage, read> prop_segments: array<u32>;
 
+// `SodVertex` as eleven `u32` words: `prop_segments` and `ground_vertices`.
 const SOD_WORDS: u32 = 11u;
+// `ApexVertex` as six `u32` words: `ground_apex`.
+const APEX_WORDS: u32 = 6u;
+
+// The ground cache's vertex, apex and outline-index buffers (`ground_cache.rs`), read directly
+// so no copy of the ground's outline segments is allocated.
+@group(3) @binding(7) var<storage, read> ground_vertices: array<u32>;
+@group(3) @binding(8) var<storage, read> ground_apex: array<u32>;
+@group(3) @binding(9) var<storage, read> ground_edges: array<u32>;
 
 fn segment_vertex(at: u32) -> SharedVertexInput {
     let o = at * SOD_WORDS;
@@ -2366,6 +2375,26 @@ fn segment_vertex(at: u32) -> SharedVertexInput {
     v.floor_bias = bitcast<f32>(prop_segments[o + 8u]);
     v.true_colour = unpack4x8unorm(prop_segments[o + 9u]);
     v.smooth_normal = unpack4x8snorm(prop_segments[o + 10u]);
+    return v;
+}
+
+// Unpacks vertex `at` from `ground_vertices` and `ground_apex` exactly as `vertex_buffer_layout`
+// and `apex_buffer_layout` (`pipeline/mod.rs`) do.
+fn ground_vertex(at: u32) -> VertexInput {
+    let o = at * SOD_WORDS;
+    let a = at * APEX_WORDS;
+    var v: VertexInput;
+    v.position = vec3<f32>(bitcast<f32>(ground_vertices[o]), bitcast<f32>(ground_vertices[o + 1u]), bitcast<f32>(ground_vertices[o + 2u]));
+    v.normal = vec3<f32>(bitcast<f32>(ground_vertices[o + 3u]), bitcast<f32>(ground_vertices[o + 4u]), bitcast<f32>(ground_vertices[o + 5u]));
+    let attr = ground_vertices[o + 6u];
+    v.attr = vec4<u32>(attr & 255u, (attr >> 8u) & 255u, (attr >> 16u) & 255u, attr >> 24u);
+    v.apex = vec4<f32>(bitcast<f32>(ground_apex[a]), bitcast<f32>(ground_apex[a + 1u]), bitcast<f32>(ground_apex[a + 2u]), bitcast<f32>(ground_apex[a + 3u]));
+    v.list_rank = ground_vertices[o + 7u];
+    v.prop_shape = ground_apex[a + 4u];
+    v.floor_bias = bitcast<f32>(ground_vertices[o + 8u]);
+    v.terrain_edge = ground_apex[a + 5u];
+    v.true_colour = unpack4x8unorm(ground_vertices[o + 9u]);
+    v.smooth_normal = unpack4x8snorm(ground_vertices[o + 10u]);
     return v;
 }
 
@@ -2382,19 +2411,11 @@ fn toward(end: ModernVertexOutput, other: ModernVertexOutput, t: f32) -> ModernV
     return out;
 }
 
-// Each outline segment as one quad, `edge_brush`'s footprint: `s` pixels thick across the
-// segment's minor screen axis, and reaching `s / 2` pixels past each end along the major
-// one. Corners 0 and 1 are the first end's, 2 and 3 the second's; both triangles start at one of
-// the first end's (`Arena::new`), so the flat values are its, as a line's are.
-@vertex
-fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> ModernEdgeVertexOutput {
-    let segment = index / 4u;
-    let corner = index % 4u;
-    let at_second = corner >= 2u;
-    let side = select(-1.0, 1.0, (corner & 1u) != 0u);
-    let p = prop_instances[copy];
-    let first = placed_input(segment_vertex(segment * 2u), p);
-    let second = placed_input(segment_vertex(segment * 2u + 1u), p);
+// One corner of an outline segment's quad (`edge_brush`'s footprint): `s` pixels thick across
+// the segment's minor screen axis, and reaching `s / 2` pixels past each end along the major one.
+// With `prop_facing` set, culls back-facing triangles and pulls front-facing edges by
+// `EDGE_FACING_PULL` (#3686).
+fn segment_quad_of(first: VertexInput, second: VertexInput, at_second: bool, side: f32, prop_facing: bool) -> ModernEdgeVertexOutput {
     var a = modern_vertex(first);
     var b = modern_vertex(second);
     // An end behind the eye is moved along the segment to just in front of it: offsets scaled
@@ -2412,11 +2433,14 @@ fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance
         in = second;
         v = b;
     }
-    // Cull outlines of back-facing triangles by normal, including sub-pixel ones (#3686);
-    // unlike FLAG_LINE in vertex_output, which tests clip-space winding and keeps thin ones whole.
-    let edge_facing = prop_outline_facing(a.normal, 0.5 * (a.eye_pos + b.eye_pos), first.attr.y);
-    if (edge_facing < 0.0) {
-        return modern_edge_output(in, v, vec4<f32>(0.0, 0.0, 0.0, 1.0));
+    var edge_facing = 0.0;
+    if (prop_facing) {
+        // Cull outlines of back-facing triangles by normal, including sub-pixel ones (#3686);
+        // unlike FLAG_LINE in vertex_output, which tests clip-space winding and keeps thin ones whole.
+        edge_facing = prop_outline_facing(a.normal, 0.5 * (a.eye_pos + b.eye_pos), first.attr.y);
+        if (edge_facing < 0.0) {
+            return modern_edge_output(in, v, vec4<f32>(0.0, 0.0, 0.0, 1.0));
+        }
     }
     let ca = a.clip_position;
     let cb = b.clip_position;
@@ -2436,13 +2460,47 @@ fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance
         let major_px = max(abs(dot(span, major)), 1.0);
         z += end * (cb.z / cb.w - ca.z / ca.w) * (0.5 * s / major_px) * c.w;
     }
-    if (c.w > 0.0 && z <= c.w) {
+    if (prop_facing && c.w > 0.0 && z <= c.w) {
         z = clamp(z * (1.0 + EDGE_FACING_PULL * edge_facing), 0.0, c.w);
     }
     let clip = vec4<f32>(c.xy + offset_px * 2.0 / modern.view.zw * c.w, z, c.w);
-    var out = modern_edge_output(in, v, clip);
+    return modern_edge_output(in, v, clip);
+}
+
+// One corner of an outline segment's quad without instanced-prop facing cull or pull.
+fn segment_quad(first: VertexInput, second: VertexInput, at_second: bool, side: f32) -> ModernEdgeVertexOutput {
+    return segment_quad_of(first, second, at_second, side, false);
+}
+
+// Each outline segment as one quad, `edge_brush`'s footprint: `s` pixels thick across the
+// segment's minor screen axis, and reaching `s / 2` pixels past each end along the major
+// one. Corners 0 and 1 are the first end's, 2 and 3 the second's; both triangles start at one of
+// the first end's (`Arena::new`), so the flat values are its, as a line's are.
+@vertex
+fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> ModernEdgeVertexOutput {
+    let segment = index / 4u;
+    let corner = index % 4u;
+    let at_second = corner >= 2u;
+    let side = select(-1.0, 1.0, (corner & 1u) != 0u);
+    let p = prop_instances[copy];
+    let first = placed_input(segment_vertex(segment * 2u), p);
+    let second = placed_input(segment_vertex(segment * 2u + 1u), p);
+    var out = segment_quad_of(first, second, at_second, side, true);
     out.clip_position.z *= 1.0 - p.push;
     return out;
+}
+
+// Each cached ground outline segment as one quad, over the same `0 1 2 1 3 2` corner pattern as
+// `vs_modern_edge_instanced`.
+@vertex
+fn vs_modern_ground_edge(@builtin(vertex_index) index: u32) -> ModernEdgeVertexOutput {
+    let segment = index / 4u;
+    let corner = index % 4u;
+    let at_second = corner >= 2u;
+    let side = select(-1.0, 1.0, (corner & 1u) != 0u);
+    let first = ground_vertex(ground_edges[segment * 2u]);
+    let second = ground_vertex(ground_edges[segment * 2u + 1u]);
+    return segment_quad(first, second, at_second, side);
 }
 
 // `vs_modern_edge`'s work.

@@ -496,3 +496,275 @@ fn a_material_of_no_ground_kind_draws_a_level_face_as_none_does() {
         }
     });
 }
+
+/// Flat ground of `SCENERY_PROP` `tiles` (each `([x0, x1], [near_z, far_z], palette_index)`),
+/// marked as game prop runs so the modern look keeps their outlines whole.
+fn outlined_ground(tiles: &[([f32; 2], [f32; 2], u8)]) -> FilmScene {
+    let mut ir = stunt_core::contracts::SodModelIr::new("OUTLINED_GROUND");
+    let root = ir.allocate_node(
+        "WORLD_BASE",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        stunt_core::contracts::VisibilityCondition::Always,
+        stunt_core::contracts::NodeKind::TransformGroup,
+    );
+    ir.root_nodes = vec![root];
+    for &(x_span, z_span, index) in tiles {
+        let vertex_offset = u32::try_from(ir.vertices.len()).unwrap();
+        let index_offset = u32::try_from(ir.indices.len()).unwrap();
+        let [x0, x1] = x_span;
+        let [near, far] = z_span;
+        for [x, z] in [[x0, far], [x1, far], [x1, near], [x0, near]] {
+            ir.vertices.push(crate::draw_order::vertex(
+                [x, 0.0, z],
+                [0.0, 1.0, 0.0],
+                index,
+                SCENERY_PROP,
+            ));
+        }
+        ir.indices
+            .extend([0, 1, 2, 0, 2, 3].map(|corner| vertex_offset + corner));
+        ir.allocate_node(
+            stunt_core::world::GROUND_NODE,
+            Some(root),
+            glam::Mat4::IDENTITY.to_cols_array(),
+            stunt_core::contracts::VisibilityCondition::Always,
+            stunt_core::contracts::NodeKind::Mesh {
+                vertex_offset,
+                vertex_count: 4,
+                index_offset,
+                index_count: 6,
+                is_decal: false,
+            },
+        );
+    }
+    let mut world = world_of(ir);
+    world.prop_runs = vec![stunt_core::world::PropRun {
+        first: 0,
+        end: u32::try_from(world.ir.vertices.len()).unwrap(),
+        shape: 4,
+        authored: false,
+    }];
+    let film = film_looking_at([0.0, 12.0, 0.0], [0.0, 0.0, -80.0], Vec::new(), 0x002D);
+    FilmScene::new(film, HashMap::new(), Some(world))
+}
+
+/// Renders `scene` at `view` and `size` in the modern look with the ground cache on (`None`, quads)
+/// or forced onto the stream (`Some(0)`, stamps).
+fn shoot_ground_mode(
+    scene: &FilmScene,
+    view: &stunt_core::contracts::CameraTransform,
+    size: Offscreen,
+    budget: Option<u64>,
+) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        size,
+        RenderOptions {
+            look: Look::Modern,
+            ground_cache_budget: budget,
+            ..RenderOptions::default()
+        },
+    )?;
+    let page = test.draw(&scene.frame_from(0.0, view));
+    let stats = test
+        .renderer
+        .ground_cache_stats()
+        .expect("modern renderer with world");
+    if budget == Some(0) {
+        assert_eq!(stats.peak, 0, "fallback must keep ground on the stream");
+        assert!(stats.streamed > 0, "fallback must stream ground");
+    } else {
+        assert!(stats.peak > 0, "ground must be cached");
+        assert_eq!(stats.streamed, 0, "ground must not fall back");
+    }
+    Some(page)
+}
+
+/// Whether `page` pixel `(x, y)` lies on a rim: some neighbour within `radius` has a different
+/// layer or differs by more than 16 in some RGB channel.
+fn on_rim(page: &RenderedPage, x: usize, y: usize, radius: usize) -> bool {
+    let (w, h) = (page.width() as usize, page.height() as usize);
+    let here_layer = page.layers()[y * w + x];
+    let here_rgb = pixel(page, x, y);
+    let y0 = y.saturating_sub(radius);
+    let y1 = (y + radius).min(h - 1);
+    let x0 = x.saturating_sub(radius);
+    let x1 = (x + radius).min(w - 1);
+    for ny in y0..=y1 {
+        for nx in x0..=x1 {
+            if page.layers()[ny * w + nx] != here_layer {
+                return true;
+            }
+            let other = pixel(page, nx, ny);
+            if here_rgb.iter().zip(other).any(|(&a, b)| a.abs_diff(b) > 16) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Asserts that `quads` and `stamps` match everywhere except within `rim` pixels of a visible edge.
+fn assert_matches_but_for_rim(
+    label: &str,
+    quads: &RenderedPage,
+    stamps: &RenderedPage,
+    rim: usize,
+) {
+    assert_eq!(quads.size(), stamps.size());
+    let (w, h) = (quads.width() as usize, quads.height() as usize);
+    let mut diff = 0usize;
+    let mut stray = Vec::new();
+    for y in 0..h {
+        for x in 0..w {
+            let at = y * w + x;
+            let same_layer = quads.layers()[at] == stamps.layers()[at];
+            let a = pixel(quads, x, y);
+            let b = pixel(stamps, x, y);
+            let far_rgb = a.iter().zip(b).any(|(&c, d)| c.abs_diff(d) > 16);
+            if !same_layer || far_rgb {
+                diff += 1;
+                if !on_rim(stamps, x, y, rim) && !on_rim(quads, x, y, rim) && stray.len() < 8 {
+                    stray.push((x, y, quads.layers()[at], stamps.layers()[at], a, b));
+                }
+            }
+        }
+    }
+    assert!(
+        stray.is_empty(),
+        "{label}: {diff} differing pixels; non-rim samples: {stray:?}"
+    );
+}
+
+#[test]
+fn a_ground_outline_quad_matches_its_stamps_near_far_and_behind_the_eye() {
+    common::gpu_test(|| {
+        let index = green_index();
+        let size = Offscreen::new(640, 480);
+        let views = [
+            (
+                "near",
+                [([-4.0, 4.0], [-4.0, -30.0], index)],
+                stunt_core::contracts::CameraTransform {
+                    eye: [0.0, 6.0, 2.0],
+                    target: [0.0, 0.0, -18.0],
+                    ..stunt_core::contracts::CameraTransform::default()
+                },
+            ),
+            (
+                "far",
+                [([-30.0, 30.0], [-120.0, -120.2], index)],
+                stunt_core::contracts::CameraTransform {
+                    eye: [0.0, 12.0, 0.0],
+                    target: [0.0, 0.0, -80.0],
+                    ..stunt_core::contracts::CameraTransform::default()
+                },
+            ),
+            (
+                "behind_the_eye",
+                [([-12.0, 12.0], [30.0, -80.0], index)],
+                stunt_core::contracts::CameraTransform {
+                    eye: [0.0, 4.0, 0.0],
+                    target: [0.0, 0.0, -40.0],
+                    ..stunt_core::contracts::CameraTransform::default()
+                },
+            ),
+        ];
+        for (label, tiles, view) in views {
+            let scene = outlined_ground(&tiles);
+            let (Some(stamps), Some(quads)) = (
+                shoot_ground_mode(&scene, &view, size, Some(0)),
+                shoot_ground_mode(&scene, &view, size, None),
+            ) else {
+                return;
+            };
+            let drawn = quads
+                .layers()
+                .iter()
+                .filter(|&&layer| layer != stunt_render::LAYER_NONE)
+                .count();
+            assert!(drawn > 50, "{label}: only {drawn} non-sky pixels drawn");
+            assert_matches_but_for_rim(label, &quads, &stamps, 2);
+        }
+    });
+}
+
+#[test]
+fn a_ground_outline_quad_over_the_sky_and_under_a_later_fill_matches_stamps() {
+    common::gpu_test(|| {
+        let green = green_index();
+        let grey = grey_index();
+        // The first narrow tile's outline shows over the sky; the second tile covers its middle.
+        let scene = outlined_ground(&[
+            ([-300.0, 300.0], [-120.0, -120.2], green),
+            ([-40.0, 40.0], [-100.0, -140.0], grey),
+        ]);
+        let view = stunt_core::contracts::CameraTransform {
+            eye: [0.0, 12.0, 0.0],
+            target: [0.0, 0.0, -80.0],
+            ..stunt_core::contracts::CameraTransform::default()
+        };
+        let size = Offscreen::new(640, 480);
+        let (Some(stamps), Some(quads)) = (
+            shoot_ground_mode(&scene, &view, size, Some(0)),
+            shoot_ground_mode(&scene, &view, size, None),
+        ) else {
+            return;
+        };
+        let (w, h) = (quads.width() as usize, quads.height() as usize);
+        // On both outer columns, the thin tile's outline shows over the sky.
+        for x in [w / 4, 3 * w / 4] {
+            assert!(
+                (0..h).any(|y| quads.layers()[y * w + x] != stunt_render::LAYER_NONE),
+                "column {x} is all sky"
+            );
+        }
+        // Down the centre, the later grey fill paints over the earlier green tile's outline.
+        let green_only = outlined_ground(&[([-300.0, 300.0], [-120.0, -120.2], green)]);
+        let Some(only_page) = shoot_ground_mode(&green_only, &view, size, None) else {
+            return;
+        };
+        let row = (0..h)
+            .find(|&y| only_page.layers()[y * w + w / 2] != stunt_render::LAYER_NONE)
+            .expect("thin green tile at centre");
+        assert_eq!(
+            pixel(&quads, w / 2, row),
+            pixel(&stamps, w / 2, row),
+            "later fill at centre matches stamps"
+        );
+        assert_ne!(
+            pixel(&quads, w / 2, row),
+            pixel(&only_page, w / 2, row),
+            "later fill covers the earlier outline"
+        );
+        assert_matches_but_for_rim("sky_and_cover", &quads, &stamps, 2);
+    });
+}
+
+#[test]
+fn a_ground_page_matches_with_the_ground_fallback_off_and_on() {
+    common::gpu_test(|| {
+        let green = green_index();
+        let grey = grey_index();
+        let scene = outlined_ground(&[
+            ([-300.0, 300.0], [-20.0, -70.0], green),
+            ([-220.0, 220.0], [-70.0, -130.0], grey),
+            ([-160.0, 160.0], [-130.0, -130.2], green),
+            ([-300.0, -120.0], [-40.0, -160.0], grey),
+        ]);
+        let view = stunt_core::contracts::CameraTransform {
+            eye: [0.0, 18.0, 10.0],
+            target: [0.0, 0.0, -80.0],
+            ..stunt_core::contracts::CameraTransform::default()
+        };
+        let size = Offscreen::new(640, 480);
+        let (Some(stamps), Some(quads)) = (
+            shoot_ground_mode(&scene, &view, size, Some(0)),
+            shoot_ground_mode(&scene, &view, size, None),
+        ) else {
+            return;
+        };
+        assert_matches_but_for_rim("fallback_off_vs_on", &quads, &stamps, 2);
+    });
+}
