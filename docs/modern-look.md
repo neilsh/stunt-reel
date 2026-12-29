@@ -81,8 +81,8 @@ The game's flat fill of a `GVPOLY` or `GVPOLY16` polygon that the view clips is 
 Each filled one keeps its palette ramp, from its `base` to the highest step its shade reaches (31 or 15, two fewer for `SHADE*` on base `0x10`, ending at entry 255), and takes one unlit paint entry from the palette run containing its `base`: the run's last entry, kept inside the ramp, except 12 on the blacks (0–15, so they do not turn mid-grey) and 234 on the sky blues (224–238, so canopy glass does not turn white, and stopping before the sun's yellow at 239) (`RAMP_RUNS`, `modern_ramp_entry` and `modern_ramp_paint` in `mode13h.wgsl`, [#3805](https://github.com/neilsh/stunt-reel/issues/3805)).
 A ramp whose start is in no listed run takes its own top entry.
 Under the film's own sun the face takes the colour as far from the ramp's first entry to that paint as the game's shade lies from its first entry to its last, and is lit as level ground is, so it takes no second shade and still dims under a low sun.
-Under a chosen sun the sun and sky fill, and clouds, light the paint once about the corner's authored normal, or the facet where there is none, like any facet.
-Explosions (below) and the highlight apply as above under either.
+Under a chosen sun the sun and sky fill light the paint once about the corner's authored normal, or the facet where there is none, like any facet.
+Clouds, explosions (below) and the highlight apply under either.
 Its outline is coloured the same way.
 A disc, sphere, block, line or dot in a pre-shaded colour, and a scenery prop keep their baked colour.
 
@@ -103,7 +103,7 @@ A space backdrop takes neither haze nor fog, so a film's outer space stays black
 
 An explosion lights what is round it ([#1715](https://github.com/neilsh/stunt-reel/issues/1715)): up to 8 `OP_ANIMATE` sprites a frame whose cels have fiery texels are each a point light at the sprite's centre, always on in the modern look and in no other.
 Its strength is 1.5 times the cel's emissive share (each texel weighted by how fiery the sprite rule above counts it, its chroma from 0.15 to 0.45 or its luma from 0.75 to 0.90, over all the cel's texels, transparent ones included) and its colour the weighted mean of those texels at unit luma, both under the frame's palette, so the light swells and fades with the explosion's cels and with a palette fade, fire lights warm, and mid-grey smoke lights nothing.
-It reaches 4 times the sprite's side, falling off as `(1 - (d / reach)^2)^2`, and a facet takes it by its lambert toward the light, times its unlit palette colour, on top of the sun and fill and past their cap, so a fireball can light a wall above its palette colour, up to white; a pre-shaded polygon takes it about its facet (times its ramp paint, for a relit one), and a shadow, a line with no facet or paint ramp, a sprite and an actor's [exhaust face](modern-look-sky.md#time-of-day) take none.
+It reaches 4 times the sprite's side, falling off as `(1 - (d / reach)^2)^2`, and a facet takes it by its lambert toward the light, times its unlit palette colour, on top of the sun and fill and past their cap, so a fireball can light a wall above its palette colour, up to white; a pre-shaded polygon takes it about its facet (times its ramp paint, for one with a paint ramp), and a shadow, a line with no facet or paint ramp, a sprite and an actor's [exhaust face](modern-look-sky.md#time-of-day) take none.
 The 8 kept are the strongest for their distance from the eye, a tie to the earlier sprite, and they cast no shadow (`sprite_light.rs`, `sprite_light` in `mode13h.wgsl`).
 With [particle explosions](modern-look-particles.md#explosions) an explosion's light comes from its fire instead, and its cels give none; `--explosions cels` keeps this cel light.
 

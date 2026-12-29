@@ -115,7 +115,7 @@ fn centre(page: &RenderedPage) -> u32 {
 }
 
 #[test]
-fn a_ramp_is_lit_from_the_frames_sun() {
+fn a_ramp_is_lit_from_a_chosen_sun() {
     common::gpu_test(|| {
         let toward = |normal| Square {
             normal: Some(normal),
