@@ -2,8 +2,8 @@
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
-    BLAST_REST_METRES, BlastDraw, BlastGround, BlastSite, BlastWords, blast_solids, is_blast,
-    placement_bounds,
+    BLAST_REST_METRES, BLAST_SMALL_SHARE, BlastDraw, BlastGround, BlastSite, BlastWords,
+    blast_solids, is_blast, placement_bounds,
 };
 use super::film::FilmScene;
 use super::flown::{
@@ -529,7 +529,7 @@ impl FilmScene {
             .as_ref()
             .map_or_default(|w| w.ground_order.ranks(dos_axes(camera.eye)));
         let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks);
-        let smoke = self.smoke(&puffs, &actors, &view_facing, &moving);
+        let smoke = self.smoke(&puffs, &view_facing);
         let mut impacts = self.impact_draws(
             tick,
             &actors,
@@ -735,6 +735,7 @@ impl FilmScene {
                     own: Some(blast.actor),
                     actors: draws,
                     moving,
+                    small_share: BLAST_SMALL_SHARE,
                 };
                 BlastDraw {
                     source: DrawSource::Actor(blast.slot.0),
@@ -761,17 +762,11 @@ impl FilmScene {
             .collect()
     }
 
-    /// The [`SmokeDraw`]s of the smoke `puffs` found among the frame's actor draws `draws` and
-    /// view-facing props `facing`, one a slot in actor order; `moving` as for [`Self::blasts`].
-    /// A column's solids are an explosion's at its foot, its side the column's
-    /// ([`smoke_column`]).
-    fn smoke(
-        &self,
-        puffs: &[FoundPuff],
-        draws: &[ActorDraw],
-        facing: &[ActorDraw],
-        moving: &[bool],
-    ) -> Vec<SmokeDraw> {
+    /// The [`SmokeDraw`]s of the smoke `puffs` found among the frame's actor draws, one a slot
+    /// in actor order. A column's solids are an explosion's at its foot, its side the column's
+    /// ([`smoke_column`]), among the placements and view-facing props `facing`: no actor stops
+    /// smoke.
+    fn smoke(&self, puffs: &[FoundPuff], facing: &[ActorDraw]) -> Vec<SmokeDraw> {
         if puffs.is_empty() {
             return Vec::new();
         }
@@ -791,9 +786,10 @@ impl FilmScene {
                 let site = BlastSite {
                     centre: foot,
                     size,
-                    own: Some(actor),
-                    actors: draws,
-                    moving,
+                    own: None,
+                    actors: &[],
+                    moving: &[],
+                    small_share: 0.0,
                 };
                 Some(SmokeDraw {
                     source: DrawSource::Actor(id),
@@ -844,6 +840,7 @@ impl FilmScene {
                     own,
                     actors: draws,
                     moving: &moving,
+                    small_share: 0.0,
                 };
                 let [x, y, z] = impact.at;
                 #[expect(clippy::cast_precision_loss, reason = "film ticks are far below 2^24")]

@@ -484,7 +484,8 @@ const COLUMN_LIFE_TICKS: f32 = 200.0;
 const COLUMN_GIRTH: f32 = 0.8;
 
 /// The smoke of `smoke`'s column at film `tick`: [`COLUMN_SPHERES`] spheres, each rising from
-/// the foot through the puffs' centres over [`COLUMN_LIFE_TICKS`] from its own phase, the
+/// the foot through the puffs' centres over [`COLUMN_LIFE_TICKS`], one a fortieth of that apart
+/// give or take its draw, slower where the column is thin, the
 /// puffs' half side times a drawn share wide where it stands, set off to the side by part of
 /// that and turning, swelling in at the foot and shrinking away before the top so no sphere
 /// pops in or out as its age wraps; kept out of the ground and the solids as an explosion's are.
@@ -502,7 +503,8 @@ pub(crate) fn smoke_particles(smoke: &SmokeDraw, tick: f32) -> Particles {
     let least = 0.01 * smoke.size;
     for i in 0..COLUMN_SPHERES {
         let mut d = Draws::new(key, 3, i);
-        let phase = d.next();
+        #[expect(clippy::cast_precision_loss, reason = "one of COLUMN_SPHERES")]
+        let phase = (i as f32 + d.next()) / COLUMN_SPHERES as f32;
         let turn = d.next();
         let twist = d.range(-0.5, 0.5);
         let aside = d.range(0.0, 0.7);
@@ -510,7 +512,7 @@ pub(crate) fn smoke_particles(smoke: &SmokeDraw, tick: f32) -> Particles {
         let grey = d.range(0.36, 0.55);
         let seed = d.seed();
         let a = (tick / COLUMN_LIFE_TICKS + phase).rem_euclid(1.0);
-        let swell = smoothstep(0.0, 0.12, a) * (1.0 - smoothstep(0.85, 1.0, a));
+        let swell = smoothstep(0.0, 0.02, a) * (1.0 - smoothstep(0.85, 1.0, a));
         let at = |age: f32| {
             let (centre, half) = column.at(age);
             let (u, v) = column.across;
@@ -553,8 +555,8 @@ struct ColumnPoint {
     centre: Vec3,
     /// The puff's half side.
     half: f32,
-    /// The distance along the line from the foot.
-    along: f32,
+    /// The climb's time from the foot, in length along the line over half side.
+    time: f32,
 }
 
 /// A smoke column's path: the line through its puffs' centres from the foot, lifted so the
@@ -577,19 +579,21 @@ impl Column {
         let height = up.dot(foot) - plane.offset;
         let lift = up * (floor - height).max(0.0);
         let mut along = 0.0;
+        let mut time = 0.0;
+        let mut last_half = 0.5 * first.size;
         let mut last = Vec3::from_array(first.centre) + lift;
         let mut points: Vec<ColumnPoint> = smoke
             .puffs
             .iter()
             .map(|p| {
                 let centre = Vec3::from_array(p.centre) + lift;
-                along += centre.distance(last);
+                let stretch = centre.distance(last);
+                let half = 0.5 * p.size;
+                along += stretch;
+                time += stretch / f32::midpoint(last_half, half).max(1e-4);
                 last = centre;
-                ColumnPoint {
-                    centre,
-                    half: 0.5 * p.size,
-                    along,
-                }
+                last_half = half;
+                ColumnPoint { centre, half, time }
             })
             .collect();
         if along <= 1e-4 {
@@ -598,12 +602,12 @@ impl Column {
                 ColumnPoint {
                     centre: foot + lift,
                     half,
-                    along: 0.0,
+                    time: 0.0,
                 },
                 ColumnPoint {
                     centre: foot + lift + up * first.size,
                     half,
-                    along: first.size,
+                    time: first.size / half.max(1e-4),
                 },
             ];
         }
@@ -614,15 +618,15 @@ impl Column {
         })
     }
 
-    /// The point `share` (0 to 1) of the way along the line, and the half side there, each the
-    /// line between its two nearest puffs'.
+    /// The point reached after `share` (0 to 1) of the climb's time, and the half side there,
+    /// each the line between its two nearest puffs'.
     fn at(&self, share: f32) -> (Vec3, f32) {
-        let total = self.points.last().map_or(0.0, |p| p.along);
-        let along = share.clamp(0.0, 1.0) * total;
+        let total = self.points.last().map_or(0.0, |p| p.time);
+        let time = share.clamp(0.0, 1.0) * total;
         let next = self
             .points
             .iter()
-            .position(|p| p.along >= along)
+            .position(|p| p.time >= time)
             .unwrap_or_else(|| self.points.len().saturating_sub(1));
         let Some(&b) = self.points.get(next) else {
             return (Vec3::ZERO, 0.0);
@@ -630,8 +634,8 @@ impl Column {
         let Some(&a) = next.checked_sub(1).and_then(|prev| self.points.get(prev)) else {
             return (b.centre, b.half);
         };
-        let t = if b.along > a.along {
-            (along - a.along) / (b.along - a.along)
+        let t = if b.time > a.time {
+            (time - a.time) / (b.time - a.time)
         } else {
             1.0
         };
@@ -1614,6 +1618,35 @@ mod tests {
             let p = smoke_particles(&column(vec![roof]), f32::from(k) * 5.0);
             for s in &p.spheres {
                 assert!(s.centre.y + s.radius <= 5.0 + 1e-3, "{k}: {s:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_column_with_a_narrow_foot_has_a_sphere_in_each_tenth_of_its_height() {
+        let mut smoke = column(Vec::new());
+        let [x, _, z] = smoke.foot;
+        smoke.puffs = [(0.0, 2.0), (10.0, 2.0), (30.0, 16.0)]
+            .into_iter()
+            .zip(0u16..)
+            .map(|((y, size), ordinal)| SmokePuff {
+                ordinal,
+                centre: [x, y, z],
+                size,
+            })
+            .collect();
+        smoke.size = 30.0;
+        // Every tick of the loop; the top tenth is where the spheres shrink away.
+        for tick in 0..200u16 {
+            let p = smoke_particles(&smoke, f32::from(tick));
+            for tenth in 0..9u8 {
+                let (low, high) = (3.0 * f32::from(tenth), 3.0 * f32::from(tenth) + 3.0);
+                assert!(
+                    p.spheres
+                        .iter()
+                        .any(|s| s.centre.y >= low && s.centre.y < high + 0.25),
+                    "tick {tick}: nothing from {low} to {high}"
+                );
             }
         }
     }

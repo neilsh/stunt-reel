@@ -257,8 +257,7 @@ pub struct ImpactDraw {
     pub age: f32,
     /// The ground round it.
     pub ground: super::BlastGround,
-    /// The solids round it, the slot that hit and anything at rest on the spot left out
-    /// ([`super::blast_solids`]).
+    /// The solids the dust stays out of ([`super::blast_solids`]).
     pub solids: Vec<super::BlastSolid>,
     /// The palette index of the ground drawn under it (`FilmScene`'s `ground_colour`); `None`
     /// off the map or without a world.
