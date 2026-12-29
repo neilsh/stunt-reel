@@ -158,7 +158,7 @@ In the modern look, ground drawn from the ground cache ([#3745](https://github.c
 Ground that goes on the stream keeps the stamps.
 The stamps drew every segment once per stamp, so where segments overlap, the picture follows the order of the stamps; a quad follows the order of the segments.
 On `CTRY` tick 300 the dense light and dark dashes along a far road become longer, plainer strips.
-Over 47 stills of `POLICE`, `CTRY`, `LOCATION` and `SZ3` (modern look, 1280x960, lavapipe) at most 0.80% of a still's pixels differ by more than 16, on open shapes; the 11 game-shape stills of `CTRY` and `POLICE` are identical.
+Over 47 stills of `POLICE`, `CTRY`, `LOCATION` and `SZ3` (modern look, 1280x960, lavapipe) at most 0.80% of a still's pixels differ by more than 16: 36 stills on open shapes, and 11 of `CTRY` and `POLICE` on game shapes, where the most is 0.46%.
 No GPU was timed.
 _Source: [ground outlines as one quad](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-29-ground-outlines-as-one-quad-3817)._
 
