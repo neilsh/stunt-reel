@@ -3608,6 +3608,23 @@ fn modern_ramp_paint(c: vec4<f32>) -> vec3<f32> {
     return modern_palette(modern_ramp_entry(i32(round(c.g * 255.0)), i32(round(c.r * 255.0))));
 }
 
+// How brightly the game lit a fragment of the palette ramp `c` (`is_ramp`) at the baked shade `s`:
+// 0 at the ramp's first entry, 1 at its last.
+fn modern_ramp_facing(c: vec4<f32>, s: f32) -> f32 {
+    let lo = round(c.g * 255.0);
+    return clamp((s - lo) / max(round(c.r * 255.0) - lo, 1.0), 0.0, 1.0);
+}
+
+// The palette ramp `c` (`is_ramp`) as the game shaded it, smooth: the share `facing` of the way from
+// its first entry to its unlit paint (`modern_ramp_entry`).
+fn modern_ramp_shade(c: vec4<f32>, facing: f32) -> vec3<f32> {
+    let lo = i32(round(c.g * 255.0));
+    let paint = modern_ramp_entry(lo, i32(round(c.r * 255.0)));
+    let at = mix(f32(lo), f32(paint), facing);
+    let i0 = i32(floor(at));
+    return mix(modern_palette(i0), modern_palette(min(i0 + 1, paint)), at - floor(at));
+}
+
 // The sheen of an open-model face (`FaceMaterial::mode.w`, #3152); 0 is matt.
 const SHEEN_METAL: f32 = 1.0;
 const SHEEN_GLASS: f32 = 2.0;
@@ -3701,7 +3718,8 @@ fn bloom_mask(emits: f32) -> f32 {
 // The fill is a hemisphere term, more for a facet facing up than down, tinted by the zenith and
 // horizon sky colours; the cap keeps a facet's sun and fill no brighter than its parity colour. An OP_PERFDISK not pre-shaded is lit about its plane (`modern_perfdisk_light`), an actor's
 // disc darkened over its rim band and given its own highlight. A polygon with a paint ramp (`is_ramp`)
-// takes its ramp's one unlit paint (`modern_ramp_paint`), and sun and fill about its authored
+// is shaded as the game shaded it under the film's own sun (`modern_ramp_shade`); under a chosen one
+// it takes its ramp's one unlit paint (`modern_ramp_paint`), and sun and fill about its authored
 // normal or facet. Any other pre-shaded fill, a shadow and a line with neither facet nor ramp (a ZLINETO)
 // have no sun and no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white, unless its material
@@ -3733,14 +3751,19 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     if (in.true_colour.a > 0.5) {
         base = film_tone(in.true_colour.rgb);
     }
-    // A pre-shaded polygon's ramp supplies one unlit paint, lit from the frame's sun about its
-    // authored normal (`gloss`), or its facet turned toward the eye where it has none; its baked
-    // shade (`s`) is left out.
+    // A pre-shaded polygon's ramp supplies one unlit paint. A chosen sun lights it about its
+    // authored normal (`gloss`), or its facet turned toward the eye where it has none, its baked
+    // shade (`s`) left out. Under the film's own sun it keeps the game's shade: the game lights a
+    // turned actor from another side than the sun's (research/playone-exe/light.md 1.3), and
+    // films are staged on that.
     var facet = in.facet;
     if (dot(facet, in.eye_pos) > 0.0) {
         facet = -facet;
     }
     var relit = vec3<f32>(0.0);
+    // How brightly the game lit a ramp, under the film's own sun; 1 otherwise.
+    var game_facing = 1.0;
+    let film_sun = modern.tod[0].w == 0.0;
     if (is_ramp(in.true_colour) && !is_perfdisk_disc(in.disc)) {
         relit = facet;
         if (dot(in.gloss, in.gloss) > 0.0) {
@@ -3748,6 +3771,9 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         }
         if (dot(relit, relit) > 0.0) {
             base = modern_ramp_paint(in.true_colour);
+            if (film_sun) {
+                game_facing = modern_ramp_facing(in.true_colour, s);
+            }
         }
     }
     let unlit = base;
@@ -3800,7 +3826,13 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         }
     } else {
         if (dot(relit, relit) > 0.0) {
-            base = base * modern_light_open(relit, true, open);
+            if (film_sun) {
+                // The ramp carries the shade, so the light is level ground's.
+                base = modern_ramp_shade(in.true_colour, game_facing)
+                    * modern_light_open(vec3<f32>(0.0, 1.0, 0.0), true, open);
+            } else {
+                base = base * modern_light_open(relit, true, open);
+            }
             exploded = relit;
         }
         if (dot(facet, facet) > 0.0) {
@@ -3848,6 +3880,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         specular = specular / max(k, 1e-4) * 0.3 * smoothstep(0.14, 0.18, k);
     }
     // Faded after cel shading, which would otherwise bring a faded highlight back to full.
+    specular = specular * smoothstep(0.0, 0.25, game_facing);
     base = min(base + specular * (1.0 - shadowed) * modern.film.y, vec3<f32>(1.0));
     if (sheen != 0.0 && dot(exploded, exploded) > 0.0) {
         // The direct sun on the face: none turned away or in a cast shadow. Not `shadowed`, which
