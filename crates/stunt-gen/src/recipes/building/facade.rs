@@ -994,6 +994,7 @@ mod tests {
             style: Some(Style::Industrial),
             features: Vec::new(),
             at: None,
+            second: None,
         };
         let site = Site {
             size,
@@ -1070,6 +1071,7 @@ mod tests {
                 style: Some(Style::Industrial),
                 features: Vec::new(),
                 at: None,
+                second: None,
             };
             let site = Site {
                 size,
@@ -1172,6 +1174,7 @@ mod tests {
                 style: None,
                 features: Vec::new(),
                 at: None,
+                second: None,
             };
             let site = Site {
                 size: [6.0, 4.5, 6.0],
@@ -1197,6 +1200,7 @@ mod tests {
                 style: None,
                 features: Vec::new(),
                 at: None,
+                second: None,
             };
             let site = Site {
                 size: [7.32, 3.66, 1.83],
@@ -1229,6 +1233,7 @@ mod tests {
                 style: None,
                 features: Vec::new(),
                 at: None,
+                second: None,
             };
             let site = Site {
                 size: [12.0, 7.0, 9.0],
@@ -1253,6 +1258,7 @@ mod tests {
                     style: None,
                     features: Vec::new(),
                     at: None,
+                    second: None,
                 };
                 let site = Site {
                     size: [12.0, 7.0, 9.0],

@@ -803,16 +803,16 @@ seed = 1
 params = { kind = "hut", style = "modern" }
 
 [[recipe]]
-id = 0x0676                    # towered hall on a paved lot (#2521)
+id = 0x0676                    # towered hall and warehouse on half lawn, half paving
 recipe = "building"
-seed = 1
-params = { kind = "town_hall", features = ["tower", "plaza"] }
+seed = 7
+params = { kind = "town_hall", front = "n", features = ["tower", "lawn", "plaza"], at = "nw", second = { kind = "warehouse", at = "ne" } }
 
 [[recipe]]
 id = 0x0677                    # far version of 0x0676
 recipe = "building"
-seed = 1
-params = { kind = "town_hall", features = ["tower", "plaza"] }
+seed = 7
+params = { kind = "town_hall", front = "n", features = ["tower", "lawn", "plaza"], at = "nw", second = { kind = "warehouse", at = "ne" } }
 
 [[recipe]]
 id = 0x0678                    # house on a lawn (C2)
@@ -820,15 +820,16 @@ recipe = "building"
 params = { kind = "house", features = ["lawn"], at = "sw" }
 
 [[recipe]]
-id = 0x0679                    # house on a lawn
+id = 0x0679                    # house and warehouse on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+seed = 9
+params = { kind = "house", features = ["lawn"], at = "w", second = { kind = "warehouse", at = "se" } }
 
 [[recipe]]
 id = 0x067A                    # far version of 0x0679
 recipe = "building"
-seed = 1657
-params = { kind = "house", features = ["lawn"] }
+seed = 9
+params = { kind = "house", features = ["lawn"], at = "w", second = { kind = "warehouse", at = "se" } }
 
 [[recipe]]
 id = 0x067B                    # house on a lawn
@@ -866,15 +867,16 @@ seed = 0
 params = { kind = "house", features = ["lawn"], at = "w" }
 
 [[recipe]]
-id = 0x0681                    # house on a lawn (C2)
+id = 0x0681                    # barn and hut on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+seed = 5
+params = { kind = "barn", features = ["lawn"], at = "sw", second = { kind = "hut", at = "w" } }
 
 [[recipe]]
 id = 0x0682                    # far version of 0x0681
 recipe = "building"
-seed = 1665
-params = { kind = "house", features = ["lawn"] }
+seed = 5
+params = { kind = "barn", features = ["lawn"], at = "sw", second = { kind = "hut", at = "w" } }
 
 [[recipe]]
 id = 0x0683                    # gabled house with a lower wing in the right corner of its lot
@@ -1099,15 +1101,16 @@ seed = 1704
 params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
-id = 0x06AA                    # houses on a lawn
+id = 0x06AA                    # house and hut on a lawn
 recipe = "building"
-params = { kind = "cottages", features = ["lawn"] }
+seed = 12
+params = { kind = "house", features = ["lawn"], at = "sw", second = { kind = "hut", at = "nw" } }
 
 [[recipe]]
 id = 0x06AB                    # far version of 0x06AA
 recipe = "building"
-seed = 1706
-params = { kind = "cottages", features = ["lawn"] }
+seed = 12
+params = { kind = "house", features = ["lawn"], at = "sw", second = { kind = "hut", at = "nw" } }
 
 [[recipe]]
 id = 0x06AC                    # house on a lawn
@@ -1145,15 +1148,16 @@ seed = 8
 params = { kind = "barn", features = ["lawn"], at = "ne" }
 
 [[recipe]]
-id = 0x06B2                    # small house with a drive on a lawn
+id = 0x06B2                    # two barns on a lawn
 recipe = "building"
-params = { kind = "house", features = ["lawn"] }
+seed = 3
+params = { kind = "barn", features = ["lawn"], at = "s", second = { kind = "barn", at = "e" } }
 
 [[recipe]]
 id = 0x06B3                    # far version of 0x06B2
 recipe = "building"
-seed = 1714
-params = { kind = "house", features = ["lawn"] }
+seed = 3
+params = { kind = "barn", features = ["lawn"], at = "s", second = { kind = "barn", at = "e" } }
 
 [[recipe]]
 id = 0x06B4                    # red gabled barn with grey roof and driveway on a lawn (#3709)
@@ -1270,15 +1274,16 @@ seed = 1746
 params = { kind = "plant", front = "n" }
 
 [[recipe]]
-id = 0x06DE                    # house on half lawn, half paving
+id = 0x06DE                    # house and hut on half lawn, half paving
 recipe = "building"
-params = { kind = "house", features = ["lawn", "plaza"] }
+seed = 8
+params = { kind = "house", features = ["lawn", "plaza"], at = "e", second = { kind = "hut", at = "n" } }
 
 [[recipe]]
 id = 0x06DF                    # far version of 0x06DE
 recipe = "building"
-seed = 1758
-params = { kind = "house", features = ["lawn", "plaza"] }
+seed = 8
+params = { kind = "house", features = ["lawn", "plaza"], at = "e", second = { kind = "hut", at = "n" } }
 
 [[recipe]]
 id = 0x06E0                    # store (kind-based, #2565)
