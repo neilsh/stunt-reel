@@ -8,9 +8,9 @@ Ember (``opencode``, run through ``tools/opencode/headless``) sees only our mode
 names what looks broken, with a box per finding. It then sees each box in the original capture,
 Mode 13h and modern, and says where the same thing shows. Each finding's crop lands in
 ``build/scratch/film-audit/<film>/crops/`` for a checker to judge (Haiku first, then the agent
-running the audit), with ``claims.md`` listing them and ``classic-diff/`` marking where Mode 13h
-differs from the capture. The crops hold pictures of the original game: never publish them
-(NOTICE.md).
+running the audit), with ``claims.md`` listing them beside the open ``area:render`` issues and
+``classic-diff/`` marking where Mode 13h differs from the capture. The crops hold pictures of the
+original game: never publish them (NOTICE.md).
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
+from gh_api import GhError, gh_json
 from numpy.typing import NDArray
 from PIL import Image, ImageDraw
 
@@ -56,6 +57,8 @@ SCALE = 3
 BOX_UNITS = 1000
 #: A channel difference above this, past a one-pixel shift, marks a Mode 13h pixel.
 DIFF_THRESHOLD = 12
+#: Page size when reading open GitHub issues via REST.
+PER_PAGE = 100
 
 type Picture = NDArray[np.uint8]
 type Box = tuple[int, int, int, int]
@@ -319,8 +322,46 @@ def recheck(claims: Sequence[Claim], crops: dict[int, Path], ask: Ask) -> None:
         list(pool.map(look, batches(claims)))
 
 
-def report(film: str, claims: Sequence[Claim]) -> str:
-    """``claims.md``: one row per claim, with its crop and Ember's second look."""
+def open_render_issues(
+    fetch: Callable[[str], object] | None = None,
+) -> tuple[list[tuple[int, str]], str | None]:
+    """Open ``area:render`` issues as ``(number, title)`` pairs, or an error note."""
+    get = fetch or (lambda path: gh_json("api", path, cwd=REPO_ROOT))
+    issues: dict[int, str] = {}
+    page = 1
+    try:
+        while True:
+            # Numbered REST pages: cloud proxies block GraphQL and `gh api --paginate` next links.
+            batch = get(
+                f"repos/{{owner}}/{{repo}}/issues?state=open&labels=area:render"
+                f"&per_page={PER_PAGE}&page={page}"
+            )
+            if not isinstance(batch, list):
+                return [], "gh api returned an unexpected shape"
+            for row in batch:
+                if not isinstance(row, dict) or "pull_request" in row:
+                    continue
+                number, title = row.get("number"), row.get("title")
+                if (
+                    isinstance(number, int)
+                    and not isinstance(number, bool)
+                    and isinstance(title, str)
+                ):
+                    issues[number] = title
+            if len(batch) < PER_PAGE:
+                return sorted(issues.items()), None
+            page += 1
+    except GhError as err:
+        return [], str(err)
+
+
+def report(
+    film: str,
+    claims: Sequence[Claim],
+    open_issues: Sequence[tuple[int, str]] = (),
+    issues_error: str | None = None,
+) -> str:
+    """``claims.md``: one row per claim, with its crop, second look and open render issues."""
     lines = [
         f"# Film audit of {film}: {len(claims)} claims",
         "",
@@ -334,14 +375,31 @@ def report(film: str, claims: Sequence[Claim]) -> str:
         f"| {c.passes} | {c.verdict()} | {c.what.replace('|', '/')} |"
         for c in claims
     ]
+    lines += ["", "## Open `area:render` issues", ""]
+    if issues_error is not None:
+        detail = " ".join(issues_error.split())
+        suffix = f": {detail}" if detail else ""
+        lines.append(f"Could not list open `area:render` issues from GitHub{suffix}")
+    elif not open_issues:
+        lines.append("None open.")
+    else:
+        lines += [f"- #{number}: {title}" for number, title in open_issues]
     return "\n".join(lines) + "\n"
 
 
-def write_claims(out: Path, film: str, claims: Sequence[Claim]) -> None:
+def write_claims(
+    out: Path,
+    film: str,
+    claims: Sequence[Claim],
+    open_issues: Sequence[tuple[int, str]] = (),
+    issues_error: str | None = None,
+) -> None:
     """Writes ``claims.json`` and ``claims.md``."""
     rows = [asdict(claim) for claim in claims]
     (out / "claims.json").write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
-    (out / "claims.md").write_text(report(film, claims), encoding="utf-8")
+    (out / "claims.md").write_text(
+        report(film, claims, open_issues, issues_error), encoding="utf-8"
+    )
 
 
 @contextlib.contextmanager
@@ -449,10 +507,11 @@ def main(argv: list[str] | None = None) -> int:
     for claim in claims:
         crops[claim.id] = out / "crops" / f"{claim.id:03d}.png"
         crop_sheet(claim, pictures[claim.tick]).save(crops[claim.id])
+    open_issues, issues_error = open_render_issues()
     # Written before the second look too, so a failed call there leaves the list.
-    write_claims(out, args.film, claims)
+    write_claims(out, args.film, claims, open_issues, issues_error)
     recheck(claims, crops, ask_ember)
-    write_claims(out, args.film, claims)
+    write_claims(out, args.film, claims, open_issues, issues_error)
     print(out / "claims.md")
     return 0
 
