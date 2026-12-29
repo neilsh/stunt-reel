@@ -3,7 +3,7 @@
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
     BLAST_FIRST_AGE, BLAST_REST_METRES, BLAST_SMALL_SHARE, BlastDraw, BlastGround, BlastSite,
-    BlastWords, blast_solids, is_blast, placement_bounds,
+    BlastWords, blast_solids, front_solids, is_blast, placement_bounds,
 };
 use super::film::FilmScene;
 use super::flown::{
@@ -528,7 +528,14 @@ impl FilmScene {
             .world
             .as_ref()
             .map_or_default(|w| w.ground_order.ranks(dos_axes(camera.eye)));
-        let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks);
+        let blasts = self.blasts(
+            tick,
+            &found,
+            (&actors, &paint_order),
+            &view_facing,
+            &moving,
+            &terrain_ranks,
+        );
         let smoke = self.smoke(&puffs, &view_facing);
         let mut impacts = self.impact_draws(
             tick,
@@ -717,7 +724,7 @@ impl FilmScene {
         &self,
         tick: f32,
         found: &[FoundBlast],
-        draws: &[ActorDraw],
+        (draws, order): (&[ActorDraw], &[u32]),
         facing: &[ActorDraw],
         moving: &[bool],
         ranks: &[u16],
@@ -757,6 +764,14 @@ impl FilmScene {
                         |id| cache.extents.get(&id).copied(),
                         self.world.as_ref().map(|w| (&w.placements, &*cache.bounds)),
                         facing,
+                    ),
+                    front: front_solids(
+                        order,
+                        blast.actor,
+                        draws,
+                        |id| cache.extents.get(&id).copied(),
+                        blast.centre,
+                        blast.size,
                     ),
                 }
             })

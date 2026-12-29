@@ -81,6 +81,8 @@ pub struct BlastDraw {
     pub ground: BlastGround,
     /// The solids the explosion stays out of ([`blast_solids`]).
     pub solids: Vec<BlastSolid>,
+    /// The actors round the explosion that the game paints over it ([`front_solids`]).
+    pub front: Vec<BlastSolid>,
     /// The palette index of the ground drawn under the anchor (`FilmScene`'s
     /// `ground_colour`); `None` off the map or without a world.
     pub ground_colour: Option<u8>,
@@ -629,6 +631,32 @@ pub fn blast_solids(
         }
     }
     solids
+}
+
+/// The extent boxes of the actors the game draws over an explosion's cel.
+///
+/// Those the walk paints after `actors[own]` in `order`, within `size` of `centre`, with no half
+/// side of twice `size` or more, shadow-only actors left out. Empty when `order` lacks `own`.
+#[must_use]
+pub fn front_solids(
+    order: &[u32],
+    own: usize,
+    actors: &[ActorDraw],
+    extent: impl Fn(u16) -> Option<ShapeExtent>,
+    centre: [f32; 3],
+    size: f32,
+) -> Vec<BlastSolid> {
+    (order.iter())
+        .skip_while(|&&i| i as usize != own)
+        .skip(1)
+        .filter_map(|&i| actors.get(i as usize).filter(|a| !a.shadow_only))
+        .filter_map(|actor| {
+            let e = extent(actor.shape_id)?;
+            let solid = BlastSolid::transformed(e.min, e.max, &actor.world_matrix);
+            let small = solid.half.iter().all(|&h| h < 2.0 * size);
+            (small && solid.distance(centre) <= size).then_some(solid)
+        })
+        .collect()
 }
 
 /// Whether a shape of vertex `radius`, placed by `matrix`, lies wholly farther than `reach`

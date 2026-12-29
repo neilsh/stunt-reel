@@ -112,7 +112,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.11
+          version: 2026.12.18
           # No uv: site-prep runs on the pinned interpreter and imports only the standard
           # library and this repository's package, so nothing needs a virtualenv. Rust and
           # wasm-bindgen build the plane toy's and the film player's WebAssembly (mise run wasm-plane,
@@ -255,7 +255,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.11
+          version: 2026.12.18
           install_args: python
       - name: Check the hosted film scripts
         env:
@@ -289,7 +289,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: 2026.12.11
+          version: 2026.12.18
           install_args: python
       - name: Install lavapipe (software Vulkan)
         # The pins ci.yml's quality job installs (research/parity/lavapipe/lavapipe.md section 6).

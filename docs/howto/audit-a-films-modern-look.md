@@ -16,11 +16,13 @@ mise run film-audit -- --film bomb --ticks 3466,3477 --software-only --no-build
 4. The agent running the audit checks what Haiku kept, and any claim where Haiku and Ember's second look disagree, before filing.
 5. `classic-diff/` marks where Mode 13h differs from the capture by more than 12 in a channel, after forgiving a one-pixel shift; Ember is not asked to find faults in the classic look.
 
-Everything goes to `build/scratch/film-audit/<film>/`, with `claims.md` listing the claims; the next run of the film deletes it.
+Everything goes to `build/scratch/film-audit/<film>/`, with `claims.md` listing the claims and the open `area:render` issues (or saying it could not list them from GitHub); the next run of the film deletes it.
 Without `--ticks`, `--count` ticks (default 22) are spread evenly over the capture, so a fault at one moment can fall between them.
 **The crops and marked frames hold the original game's pictures: never put them on GitHub** ([`NOTICE.md`](../../NOTICE.md)).
 
-File a fault as the [issue tracker rules](../agents/issue-tracker.md) say.
+Before filing, compare each kept claim with the open `area:render` issues in `claims.md`, and search open issues as the [issue tracker rules](../agents/issue-tracker.md) direct if `claims.md` could not list them or the fault may sit under another area.
+Group claims with one likely cause into one issue, and add a comment to an open issue that matches instead of filing a second one.
+File each new issue as the [issue tracker rules](../agents/issue-tracker.md) say, and set a [`priority:`](../agents/triage-labels.md#priority-roles) label on every new issue (for film-audit findings, this overrides that guide's default to leave `priority:` unset).
 
 ## A community film
 

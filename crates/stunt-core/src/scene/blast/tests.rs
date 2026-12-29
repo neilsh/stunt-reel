@@ -349,6 +349,31 @@ fn a_wall_a_metre_off_and_a_truck_driving_past_stay() {
 }
 
 #[test]
+fn the_front_solids_are_the_near_actors_painted_after_the_explosion() {
+    let mut shadow = draw(4, 1, [1.0, 0.0, 0.0]);
+    shadow.shadow_only = true;
+    let actors = [
+        // 0: painted before the explosion's own actor.
+        draw(1, 1, [3.0, 0.0, 0.0]),
+        // 1: the explosion's.
+        draw(2, 1, [0.0; 3]),
+        // 2: painted after, near.
+        draw(3, 1, [0.0, 0.0, 3.0]),
+        // 3: a shadow only.
+        shadow,
+        // 4: farther than the cel's side.
+        draw(5, 1, [20.0, 0.0, 0.0]),
+        // 5: too big: the 512 m tile.
+        draw(6, 3, [0.0; 3]),
+    ];
+    let front = front_solids(&[0, 1, 2, 3, 4, 5], 1, &actors, extents, [0.0; 3], 8.0);
+    let centres: Vec<[f32; 3]> = front.iter().map(|s| s.centre).collect();
+    assert_eq!(centres, vec![[0.0, 1.0, 3.0]]);
+    // An explosion the walk paints no actor for has nothing in front.
+    assert!(front_solids(&[0, 2], 1, &actors, extents, [0.0; 3], 8.0).is_empty());
+}
+
+#[test]
 fn an_actor_within_half_a_metre_is_left_out_even_when_moving() {
     let actors = [draw(10, 1, [9.0, 0.0, 0.0]), draw(0, 2, [0.3, 0.0, 0.0])];
     assert!(solids_of(&actors, &[true, true]).is_empty());

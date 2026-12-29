@@ -22,10 +22,11 @@ use stunt_core::contracts::{
     ActorTransform, PaletteControls, ShapeSprite, SodModelIr, VisibilityCondition,
 };
 use stunt_core::island_palette::IslandPalette;
-use stunt_core::scene::FilmScene;
+use stunt_core::scene::{BlastSolid, FilmScene};
 use stunt_core::sprite::SpriteImage;
 use stunt_render::{
-    Explosions, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage, SparkBlend, Sparks,
+    CameraController, Explosions, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage,
+    SparkBlend, Sparks,
 };
 
 /// The explosion's shape id, a wall's and a sprite's.
@@ -211,6 +212,51 @@ fn a_nearer_wall_hides_the_fire() {
                 .iter()
                 .any(|&(x, _)| x > WIDTH as usize / 2)
         );
+    });
+}
+
+#[test]
+fn the_fire_steps_behind_a_front_actor_under_the_film_s_camera_only() {
+    common::gpu_test(|| {
+        // A small square among the spheres, nearer the film's eye than the anchor.
+        let front = || (WALL, facet(1.0, FACET_INDEX, UNSHADED), [0.0, 1.0, 0.5]);
+        let from = |z| {
+            let eye = [0.0, 2.0, z];
+            scene(eye, Some([0.0; 3]), vec![front()], HashMap::new())
+        };
+        let film = from(30.0);
+        let Some(mut test) = common::gpu_or_skip_offscreen(
+            &film,
+            Offscreen::new(WIDTH, HEIGHT),
+            RenderOptions {
+                look: Look::Modern,
+                effects: ModernEffects {
+                    explosions: Explosions::Spheres,
+                    ..ModernEffects::default()
+                },
+                ..RenderOptions::default()
+            },
+        ) else {
+            return;
+        };
+        // A synthetic film has no paint order, so the square's box is put in by hand.
+        let without = film.frame(0.0);
+        let mut frame = film.frame(0.0);
+        frame.blasts[0].front = vec![BlastSolid::transformed(
+            [-1.0, -1.0, 0.0],
+            [1.0, 1.0, 0.0],
+            &frame.actors[1].world_matrix,
+        )];
+        let seen = differing(&test.draw(&frame), &test.draw(&without));
+        assert!(!seen.is_empty(), "the square shows through the fire");
+        // The same film from the far side, where the square stands behind the fire.
+        let mut detached = CameraController::default();
+        detached.set_authored_transform(from(-30.0).frame(0.0).view);
+        let behind = differing(
+            &test.draw_with(&frame, Some(&detached)),
+            &test.draw_with(&without, Some(&detached)),
+        );
+        assert!(behind.is_empty(), "{} pixels moved", behind.len());
     });
 }
 

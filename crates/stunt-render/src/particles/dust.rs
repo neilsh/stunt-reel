@@ -367,6 +367,7 @@ mod tests {
             image_id: None,
             ground: BlastGround::level(GroundPlane::LEVEL_ZERO),
             solids: Vec::new(),
+            front: Vec::new(),
             ground_colour: Some(91),
         }
     }
