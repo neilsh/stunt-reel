@@ -542,7 +542,11 @@ fn a_blackout_shadow_covers_flat_ground_and_loses_to_a_nearer_wall() {
         let page = test.draw(&scene.frame(0.0));
         // Right side shows the blackout shadow over flat ground.
         assert_eq!(
-            pixel(&page, 3 * page.width() as usize / 4, page.height() as usize / 2),
+            pixel(
+                &page,
+                3 * page.width() as usize / 4,
+                page.height() as usize / 2
+            ),
             [0, 0, 0],
             "blackout shadow covers flat ground"
         );

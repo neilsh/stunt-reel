@@ -1718,8 +1718,7 @@ impl SceneRenderer {
         // Each actor cut at the eye is uploaded for this frame's draw alone.
         self.cut.clear();
         self.cut.resize_with(frame.actors.len(), || None);
-        let actor_clip = (game_cull
-            || (camera_resources.look() == Look::Modern && game_camera))
+        let actor_clip = (game_cull || (camera_resources.look() == Look::Modern && game_camera))
             .then(|| {
                 EyeClip::new(
                     [0.0; 3],
