@@ -552,6 +552,24 @@ fn cut_out(
     Some(kept)
 }
 
+/// Whether a [`PreparedDraw`] is a ground shadow, and which kind.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum ShadowKind {
+    #[default]
+    None,
+    /// An ordinary ground shadow, darkened through the modern look's soft shadow mask.
+    Soft,
+    /// A giant ground shadow drawn without haze, fog or the soft shadow mask
+    /// (`crate::backdrop::is_blackout_shadow`).
+    Blackout,
+}
+
+impl ShadowKind {
+    fn is_shadow(self) -> bool {
+        self != Self::None
+    }
+}
+
 /// One draw ready to encode: visible ground, base and decal slices of a target.
 #[derive(Debug)]
 struct PreparedDraw {
@@ -561,11 +579,10 @@ struct PreparedDraw {
     ground: Vec<GpuMeshSlice>,
     base: Vec<GpuMeshSlice>,
     decals: Vec<GpuMeshSlice>,
-    /// A ground shadow, drawn through the shadow pipeline, which culls no faces.
-    shadow: bool,
-    /// A giant ground shadow the modern look draws solid black over flat ground, skipping the
-    /// soft shadow mask (`crate::backdrop::is_blackout_shadow`).
-    blackout: bool,
+    /// Whether this draw is a ground shadow (drawn without back-face culling), and which kind.
+    shadow: ShadowKind,
+    /// A flat sea-coloured game shape drawn as the modern ocean plane (#3790).
+    sea: bool,
     /// The body of an actor that casts a shadow, which the modern look's shadows never darken:
     /// its own shadow drawn on it, flattened from its shape, reads as a smudge.
     body: bool,
@@ -936,6 +953,8 @@ pub(crate) struct SceneRenderer {
     backdrops: HashSet<u16>,
     /// The scene's shapes large enough for a blackout ground shadow, by shape id.
     blackout_shadows: HashSet<u16>,
+    /// The scene's flat sea-coloured game shapes, by shape id (#3790).
+    sea_shapes: HashSet<u16>,
     /// The world and its stream.
     world: Option<StreamedWorld>,
     /// `@group(3)` of the instanced prop draws; `None` when no prop may be instanced.
@@ -1143,6 +1162,11 @@ impl SceneRenderer {
             blackout_shadows: scene
                 .shapes()
                 .filter(|(_, ir)| is_blackout_shadow(ir))
+                .map(|(id, _)| id)
+                .collect(),
+            sea_shapes: scene
+                .shapes()
+                .filter(|(_, ir)| is_sea_shape(ir))
                 .map(|(id, _)| id)
                 .collect(),
             world,
@@ -1569,8 +1593,8 @@ impl SceneRenderer {
                     ground: Vec::new(),
                     base: Vec::new(),
                     decals: Vec::new(),
-                    shadow: false,
-                    blackout: false,
+                    shadow: ShadowKind::None,
+                    sea: false,
                     body: false,
                     paint_runs: None,
                     caster_box: None,
@@ -1605,8 +1629,8 @@ impl SceneRenderer {
                     ground: untag(&ground),
                     base: untag(&base),
                     decals: untag(&decals),
-                    shadow: false,
-                    blackout: false,
+                    shadow: ShadowKind::None,
+                    sea: false,
                     body: false,
                     paint_runs: None,
                     caster_box: None,
@@ -1718,8 +1742,7 @@ impl SceneRenderer {
         // Each actor cut at the eye is uploaded for this frame's draw alone.
         self.cut.clear();
         self.cut.resize_with(frame.actors.len(), || None);
-        let actor_clip = (game_cull
-            || (camera_resources.look() == Look::Modern && game_camera))
+        let actor_clip = (game_cull || (camera_resources.look() == Look::Modern && game_camera))
             .then(|| {
                 EyeClip::new(
                     [0.0; 3],
@@ -1875,17 +1898,24 @@ impl SceneRenderer {
             let model_matrix = eye_relative_matrix(eye, &actor.world_matrix);
             let caster_box = caster_box(model, &model_matrix);
             let casts = shadow.is_some();
+            let sea = camera_resources.look() == Look::Modern
+                && frame.world
+                && self.sea_shapes.contains(&shape_id);
             let authored = model.authored;
             let scale_index = model.register_tape.scale_index;
-            if let Some((relative, meshes)) = shadow {
-                let blackout =
-                    self.look == Look::Modern && self.blackout_shadows.contains(&shape_id);
+            if let Some((relative, meshes)) = shadow.filter(|_| !sea) {
+                let blackout = camera_resources.look() == Look::Modern
+                    && self.blackout_shadows.contains(&shape_id);
                 let mut uniform = ModelUniform::shadow(relative, layer);
                 if blackout {
                     uniform = uniform.airless();
                 }
                 let mut draw = self.stage(target, &uniform, (Vec::new(), meshes));
-                draw.blackout = blackout;
+                draw.shadow = if blackout {
+                    ShadowKind::Blackout
+                } else {
+                    ShadowKind::Soft
+                };
                 self.prepared.push(draw);
             }
             // The game's closed shapes hide their near faces from an eye inside them, so films
@@ -1928,6 +1958,9 @@ impl SceneRenderer {
             if self.backdrops.contains(&shape_id) {
                 uniform = uniform.airless();
             }
+            if sea {
+                uniform = uniform.sea_surface();
+            }
             let body_target = |uniform| {
                 if cut {
                     Target::Cut {
@@ -1939,7 +1972,8 @@ impl SceneRenderer {
                 }
             };
             let mut draw = self.stage(body_target, &uniform, (base, decals));
-            draw.body = casts;
+            draw.sea = sea;
+            draw.body = casts && !sea;
             draw.caster_box = caster_box;
             draw.paint_runs = paint_runs;
             if let Some(place) = place.filter(|_| draw.paint_runs.is_some()) {
@@ -2426,8 +2460,8 @@ impl SceneRenderer {
                     ground: Vec::new(),
                     base,
                     decals,
-                    shadow: false,
-                    blackout: false,
+                    shadow: ShadowKind::None,
+                    sea: false,
                     body: false,
                     paint_runs: None,
                     caster_box: None,
@@ -2708,8 +2742,12 @@ impl SceneRenderer {
             ground: Vec::new(),
             base,
             decals,
-            shadow: shadow != 0,
-            blackout: false,
+            shadow: if shadow != 0 {
+                ShadowKind::Soft
+            } else {
+                ShadowKind::None
+            },
+            sea: false,
             body: false,
             paint_runs: None,
             caster_box: None,
@@ -3022,7 +3060,10 @@ impl SceneRenderer {
         // one's decals must not overwrite it.
         let actors = self.steps.iter().flat_map(|step| &step.actors);
         for draw in self.prepared.iter().chain(actors) {
-            if draw.shadow || matches!(draw.target, Target::World { .. } | Target::Image { .. }) {
+            if draw.shadow.is_shadow()
+                || draw.sea
+                || matches!(draw.target, Target::World { .. } | Target::Image { .. })
+            {
                 continue;
             }
             let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
@@ -3038,7 +3079,7 @@ impl SceneRenderer {
     pub(crate) fn has_shadows(&self) -> bool {
         self.prepared
             .iter()
-            .any(|draw| draw.shadow && !draw.blackout && !draw.decals.is_empty())
+            .any(|draw| draw.shadow == ShadowKind::Soft && !draw.decals.is_empty())
     }
 
     /// Encodes the modern look's shadow mask (`renderer::shadow`) into `rpass`, whose depth
@@ -3067,7 +3108,7 @@ impl SceneRenderer {
             for draw in self
                 .prepared
                 .iter()
-                .filter(|draw| draw.shadow && !draw.blackout)
+                .filter(|draw| draw.shadow == ShadowKind::Soft)
             {
                 self.encode_slices(rpass, draw, &draw.decals);
             }
@@ -3138,7 +3179,8 @@ impl SceneRenderer {
         rpass.set_pipeline(&pipelines.streamed);
         rpass.set_bind_group(0, sun_bind_group, &[]);
         let casts = |draw: &&PreparedDraw| {
-            !draw.shadow
+            !draw.shadow.is_shadow()
+                && !draw.sea
                 && !matches!(draw.target, Target::Image { .. })
                 && draw
                     .caster_box
@@ -3191,14 +3233,15 @@ impl SceneRenderer {
                 .iter()
                 .flat_map(|step| std::iter::once(&step.props).chain(&step.actors))
         };
-        let solid =
-            |draw: &&PreparedDraw| !draw.shadow && !matches!(draw.target, Target::Image { .. });
+        let solid = |draw: &&PreparedDraw| {
+            !draw.shadow.is_shadow() && !draw.sea && !matches!(draw.target, Target::Image { .. })
+        };
         rpass.set_pipeline(&pipelines.ground);
         for draw in self.prepared.iter().filter(solid) {
             self.encode_ground(rpass, draw);
         }
         // The painted actors over the ground and each other, as the main pass lays them.
-        for draw in self.painted_draws() {
+        for draw in self.painted_draws().filter(|draw| !draw.sea) {
             self.draw_painted_whole(rpass, scene, draw);
         }
         rpass.set_bind_group(3, &scene.no_gouraud, &[]);
@@ -3240,7 +3283,7 @@ impl SceneRenderer {
         rpass.set_bind_group(1, &palette.bind_group, &[]);
         rpass.set_bind_group(3, glow_group, &[]);
         let glows = |draw: &&PreparedDraw| {
-            !draw.shadow
+            !draw.shadow.is_shadow()
                 && match draw.target {
                     Target::World { .. } => true,
                     Target::Shape { .. } | Target::Lit { .. } | Target::Cut { .. } => !world_only,
@@ -3352,7 +3395,7 @@ impl SceneRenderer {
         draws: impl IntoIterator<Item = &'d PreparedDraw>,
     ) {
         for draw in draws {
-            if draw.shadow || draw.paint_runs.is_some() || draw.decals.is_empty() {
+            if draw.shadow.is_shadow() || draw.paint_runs.is_some() || draw.decals.is_empty() {
                 continue;
             }
             let Some((model, bind_group, offset)) = self.resolve(draw.target) else {
@@ -3428,7 +3471,7 @@ impl SceneRenderer {
         draw: &PreparedDraw,
     ) {
         if let Some(order) = &pipelines.actor_order {
-            rpass.set_pipeline(&order.lay);
+            rpass.set_pipeline(if draw.sea { &order.sea_lay } else { &order.lay });
             self.draw_painted_whole(rpass, pipelines, draw);
         }
     }
@@ -3529,15 +3572,15 @@ impl SceneRenderer {
                 .actor_paint
                 .as_ref()
                 .filter(|_| self.painted_shadows);
-            rpass.set_pipeline(if draw.blackout {
-                pipelines
+            rpass.set_pipeline(match draw.shadow {
+                ShadowKind::Blackout => pipelines
                     .blackout_shadow_pipeline
                     .as_ref()
-                    .unwrap_or(&pipelines.shadow_pipeline)
-            } else if draw.shadow {
-                painted.map_or(&pipelines.shadow_pipeline, |paint| &paint.shadow)
-            } else {
-                &pipelines.decal_pipeline
+                    .unwrap_or(&pipelines.shadow_pipeline),
+                ShadowKind::Soft => {
+                    painted.map_or(&pipelines.shadow_pipeline, |paint| &paint.shadow)
+                }
+                ShadowKind::None => &pipelines.decal_pipeline,
             });
             model.draw_slices(rpass, meshes);
             return;
@@ -3852,6 +3895,40 @@ fn stamp_our_widths(
 /// looks drop it (`research/parity/drawing/terrain-loss.md` § 4).
 fn outlines_in_world(vertex: &SodVertex) -> bool {
     crate::outline::outlines(vertex) && vertex.scenery_class != SCENERY_OCEAN
+}
+
+/// The ocean's palette index (`stunt-core/src/world/mesh.rs`).
+const OCEAN_INDEX: u8 = 208;
+
+/// Whether `ir` is a game shape whose every filled face is flat and in the sea's colours
+/// ([`OCEAN_INDEX`] or the deep-water ramp 136..=143), with at least one fill in [`OCEAN_INDEX`]
+/// (#3790). Outline vertices (`VERTEX_FLAG_LINE`) are ignored.
+fn is_sea_shape(ir: &SodModelIr) -> bool {
+    if ir.decode().is_none()
+        || ir
+            .vertices
+            .iter()
+            .any(|v| v.flags & VERTEX_FLAG_PRESHADED != 0)
+    {
+        return false;
+    }
+    let mut has_ocean = false;
+    for corners in ir.indices.as_chunks::<3>().0 {
+        for &i in corners {
+            let Some(v) = ir.vertices.get(i as usize) else {
+                return false;
+            };
+            if v.flags & VERTEX_FLAG_LINE != 0 {
+                continue;
+            }
+            if v.palette_index == OCEAN_INDEX {
+                has_ocean = true;
+            } else if !(136..=143).contains(&v.palette_index) {
+                return false;
+            }
+        }
+    }
+    has_ocean
 }
 
 /// [`PreparedDraw::caster_box`] for `model` drawn through the eye-relative `matrix`: `None` when

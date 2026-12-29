@@ -378,3 +378,245 @@ fn the_glint_lies_on_the_ocean_ahead_of_the_camera() {
         );
     });
 }
+
+/// An ocean world quad at `y = -1.0` (`stunt-core/src/world/mesh.rs:257`), matching
+/// `camera.ground_y - 1.0`.
+fn ocean_at_minus_one() -> stunt_core::contracts::SodModelIr {
+    use crate::draw_order::{push_mesh, vertex};
+    let s = 300.0;
+    let mut ir = stunt_core::contracts::SodModelIr::new("OCEAN");
+    let v = |x: f32, z: f32| vertex([x, -1.0, z], [0.0, 1.0, 0.0], OCEAN, SCENERY_OCEAN);
+    ir.vertices = vec![v(-s, s), v(-s, -s), v(s, -s), v(s, s)];
+    push_mesh(&mut ir, "OCEAN", 4, &[0, 1, 2, 0, 2, 3], false);
+    ir
+}
+
+/// A box from `x in [-w, w]`, `y in [-1, h]`, `z in [-d, d]` whose front (`+z`) and top (`+y`)
+/// faces are painted `front_index` and `top_index` with `flags`.
+fn sea_box(
+    w: f32,
+    h: f32,
+    d: f32,
+    front_index: u8,
+    top_index: u8,
+    flags: u8,
+    decoded: bool,
+) -> stunt_core::contracts::SodModelIr {
+    use crate::draw_order::{push_mesh, vertex};
+    let mut ir = stunt_core::contracts::SodModelIr::new("SEA_BOX");
+    let f = |x: f32, y: f32| {
+        let mut v = vertex([x, y, d], [0.0, 0.0, 1.0], front_index, 0);
+        v.flags = flags;
+        v
+    };
+    ir.vertices
+        .extend([f(-w, -1.0), f(w, -1.0), f(w, h), f(-w, h)]);
+    let t = |x: f32, z: f32| {
+        let mut v = vertex([x, h, z], [0.0, 1.0, 0.0], top_index, 0);
+        v.flags = flags;
+        v
+    };
+    ir.vertices.extend([t(-w, d), t(w, d), t(w, -d), t(-w, -d)]);
+    push_mesh(&mut ir, "FRONT", 4, &[0, 2, 1, 0, 3, 2], false);
+    push_mesh(&mut ir, "TOP", 4, &[4, 6, 5, 4, 7, 6], false);
+    ir.paint = Some(stunt_core::contracts::ListPaint {
+        places: vec![0; ir.indices.len() / 3],
+        sorts: Vec::new(),
+    });
+    if decoded { common::as_decoded(ir) } else { ir }
+}
+
+fn sea_actor(
+    id: u32,
+    shape_id: u16,
+    pos: [f32; 3],
+    casts_shadow: bool,
+) -> stunt_core::contracts::ActorTransform {
+    stunt_core::contracts::ActorTransform {
+        actor_id: id,
+        model_name: String::new(),
+        shape_id,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters: pos,
+        state_mask: 0,
+        casts_shadow,
+        view: false,
+        joint_angles_bam: Vec::new(),
+    }
+}
+
+fn sea_box_scene(
+    eye: [f32; 3],
+    target: [f32; 3],
+    sky: u16,
+    actors: Vec<stunt_core::contracts::ActorTransform>,
+    shapes: HashMap<u16, stunt_core::contracts::SodModelIr>,
+) -> FilmScene {
+    let film = film_looking_at(eye, target, actors, sky);
+    FilmScene::new(film, shapes, Some(world_of(ocean_at_minus_one())))
+}
+
+/// Renders `scene` with actors painted in slot order (`0..actors.len()`), exercising `sea_lay`.
+fn shoot_ordered(scene: &FilmScene, look: Look, effects: ModernEffects) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::default(),
+        RenderOptions {
+            look,
+            effects,
+            ..RenderOptions::default()
+        },
+    )?;
+    let mut frame = scene.frame(0.0);
+    frame.paint_order = (0..u32::try_from(frame.actors.len()).unwrap()).collect();
+    Some(test.draw(&frame))
+}
+
+#[test]
+fn a_flat_sea_coloured_box_matches_the_bare_ocean_by_day_and_night() {
+    common::gpu_test(|| {
+        let effects = ModernEffects {
+            detail: true,
+            cel: true,
+            sun_shadows: true,
+            ..ModernEffects::default()
+        };
+        let eye = [0.0, 4.0, 14.0];
+        let target = [0.0, 0.0, 0.0];
+        for sky in [0x002Du16, 0x0000u16] {
+            let bare = sea_box_scene(eye, target, sky, Vec::new(), HashMap::new());
+            let boxed = sea_box_scene(
+                eye,
+                target,
+                sky,
+                vec![sea_actor(0, 1, [0.0, 0.0, 0.0], true)],
+                HashMap::from([(1, sea_box(4.0, 1.5, 4.0, OCEAN, 141, 0, true))]),
+            );
+            let (Some(bare_page), Some(box_page)) = (
+                shoot_ordered(&bare, Look::Modern, effects),
+                shoot_ordered(&boxed, Look::Modern, effects),
+            ) else {
+                return;
+            };
+            let (w, h) = (bare_page.width() as usize, bare_page.height() as usize);
+            // Sample across the upright front face and top face of the box (centre column).
+            for y in (h / 2 + 8..h - 8).step_by(4) {
+                let b = pixel(&bare_page, w / 2, y);
+                let g = pixel(&box_page, w / 2, y);
+                let n = y * w + w / 2;
+                assert_eq!(
+                    box_page.layers()[n],
+                    stunt_render::LAYER_OCEAN,
+                    "row {y} layer"
+                );
+                assert_eq!(box_page.indices()[n], OCEAN, "row {y} index");
+                assert_eq!(box_page.shapes()[n], 0, "row {y} shape");
+                assert!(
+                    b.iter().zip(g).all(|(&p, q)| p.abs_diff(q) <= 2),
+                    "sky {sky:#06x} row {y}: sea box {g:?} differs from bare ocean {b:?}"
+                );
+            }
+        }
+    });
+}
+
+#[test]
+fn a_sea_coloured_box_hides_an_actor_and_its_shadow_behind_it() {
+    common::gpu_test(|| {
+        use crate::draw_order::{push_mesh, vertex};
+        let eye = [0.0, 6.0, 18.0];
+        let target = [0.0, 0.0, 0.0];
+        let mut behind = stunt_core::contracts::SodModelIr::new("RED");
+        let v = |x: f32, y: f32| vertex([x, y, 0.0], [0.0, 0.0, 1.0], 31, 0);
+        behind.vertices = vec![v(-3.0, -1.0), v(3.0, -1.0), v(3.0, 3.0), v(-3.0, 3.0)];
+        push_mesh(&mut behind, "RED", 4, &[0, 2, 1, 0, 3, 2], false);
+        behind.paint = Some(stunt_core::contracts::ListPaint {
+            places: vec![0; behind.indices.len() / 3],
+            sorts: Vec::new(),
+        });
+        let bare = sea_box_scene(eye, target, 0x002D, Vec::new(), HashMap::new());
+        // Actor 0 is behind (z = -6), actor 1 is the sea box in front (z = 2), so the walk paints
+        // the box over the actor.
+        let boxed = sea_box_scene(
+            eye,
+            target,
+            0x002D,
+            vec![
+                sea_actor(0, 2, [0.0, 0.0, -6.0], true),
+                sea_actor(1, 1, [0.0, 0.0, 2.0], false),
+            ],
+            HashMap::from([
+                (1, sea_box(6.0, 3.0, 2.0, OCEAN, OCEAN, 0, true)),
+                (2, common::as_decoded(behind)),
+            ]),
+        );
+        let (Some(bare_page), Some(box_page)) = (
+            shoot_ordered(&bare, Look::Modern, DETAIL),
+            shoot_ordered(&boxed, Look::Modern, DETAIL),
+        ) else {
+            return;
+        };
+        let (w, h) = (bare_page.width() as usize, bare_page.height() as usize);
+        let b = pixel(&bare_page, w / 2, h / 2 + 12);
+        let g = pixel(&box_page, w / 2, h / 2 + 12);
+        assert!(
+            b.iter().zip(g).all(|(&p, q)| p.abs_diff(q) <= 2),
+            "sea box did not hide actor/shadow behind it: {g:?} vs bare ocean {b:?}"
+        );
+    });
+}
+
+#[test]
+fn non_qualifying_sea_coloured_boxes_keep_their_shading() {
+    common::gpu_test(|| {
+        use stunt_core::contracts::VERTEX_FLAG_PRESHADED;
+        let eye = [0.0, 4.0, 14.0];
+        let target = [0.0, 0.0, 0.0];
+        let bare = sea_box_scene(eye, target, 0x002D, Vec::new(), HashMap::new());
+        let Some(bare_page) = shoot_ordered(&bare, Look::Modern, DETAIL) else {
+            return;
+        };
+        let (w, h) = (bare_page.width() as usize, bare_page.height() as usize);
+        let cases = [
+            ("mixed colour", sea_box(4.0, 2.0, 4.0, OCEAN, 31, 0, true)),
+            (
+                "preshaded",
+                sea_box(4.0, 2.0, 4.0, OCEAN, OCEAN, VERTEX_FLAG_PRESHADED, true),
+            ),
+            ("open model", sea_box(4.0, 2.0, 4.0, OCEAN, OCEAN, 0, false)),
+        ];
+        for (label, shape) in cases {
+            let scene = sea_box_scene(
+                eye,
+                target,
+                0x002D,
+                vec![sea_actor(0, 1, [0.0, 0.0, 0.0], false)],
+                HashMap::from([(1, shape)]),
+            );
+            let Some(page) = shoot_ordered(&scene, Look::Modern, DETAIL) else {
+                return;
+            };
+            let differs = (h / 2 + 8..h - 8)
+                .any(|y| distance(pixel(&page, w / 2, y), pixel(&bare_page, w / 2, y)) > 10);
+            assert!(differs, "{label} box unexpectedly turned into ocean");
+        }
+        // Eye under the sea (y = -2.0 < -1.0): even a qualifying box keeps its own shading.
+        let under_eye = [0.0, -2.0, 14.0];
+        let under_bare = sea_box_scene(under_eye, target, 0x002D, Vec::new(), HashMap::new());
+        let under_box = sea_box_scene(
+            under_eye,
+            target,
+            0x002D,
+            vec![sea_actor(0, 1, [0.0, 0.0, 0.0], false)],
+            HashMap::from([(1, sea_box(4.0, 2.0, 4.0, OCEAN, OCEAN, 0, true))]),
+        );
+        let (Some(ub), Some(ug)) = (
+            shoot_ordered(&under_bare, Look::Modern, DETAIL),
+            shoot_ordered(&under_box, Look::Modern, DETAIL),
+        ) else {
+            return;
+        };
+        let differs = (0..h).any(|y| distance(pixel(&ug, w / 2, y), pixel(&ub, w / 2, y)) > 10);
+        assert!(differs, "under-sea box unexpectedly turned into ocean");
+    });
+}

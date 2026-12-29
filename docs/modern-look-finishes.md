@@ -144,6 +144,7 @@ Turning rotors ignore it.
 
 On water surface detail draws moving ripples and a sun glint instead (`modern_detail`).
 Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) whose ground kind is water, or that names no kind and is drawn in a water entry (`water_index`), so rivers and lakes take it, unless the face has a [sheen](#sheen).
+A game actor shape with no pre-shaded vertices whose non-line filled vertices are all index 208 or 136–143 (with at least one 208) is shaded as the ocean plane in frames that have a world under a perspective camera when the eye is above the ocean and the ray points down, and is depth-laid on the ocean plane on the painted path so it blends into the sea without a block edge ([#3790](https://github.com/neilsh/stunt-reel/issues/3790)).
 A blue flat roof that names no kind takes it too, though none showed in a sample of 17 frames across the seven reference films.
 A water entry is one of the deep-blue ramp 136-143, or an entry from 200 whose unlit colour is in the blue family (`water_colour`: blue over red by more than 0.08 and not under green), as the sky-water ramp from 208 is.
 Entries below 200 are judged by index because the open-model island's palette gives every grey a blue cast: by colour, its roads and asphalt (which snap to the slate greys, 144-159) drew as water (#2469).

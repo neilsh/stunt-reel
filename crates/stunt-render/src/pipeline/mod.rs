@@ -65,7 +65,8 @@ pub(crate) struct ModelUniform {
     /// 1 + the neighbouring cel's slot in the sprite atlas (0 for no fade), the second the
     /// neighbour's weight as `f32` bits; the third is nonzero for a shape the modern look draws
     /// without fog or haze ([`Self::airless`]); bit 0 of the last shades Gouraud faces in perspective
-    /// ([`Self::perspective_shade`]), and bits 8 to 15 are 1 + the scale index of an actor's shape
+    /// ([`Self::perspective_shade`]), bit 1 shades a flat sea-coloured actor shape as the ocean
+    /// ([`Self::sea_surface`]), and bits 8 to 15 are 1 + the scale index of an actor's shape
     /// in the parity look ([`Self::register_scale`]), 0 for none.
     pub(crate) cel_blend: [u32; 4],
 }
@@ -139,6 +140,14 @@ impl ModelUniform {
     #[must_use]
     pub(crate) fn perspective_shade(mut self) -> Self {
         self.cel_blend[3] |= 1;
+        self
+    }
+
+    /// This uniform shading a flat sea-coloured game shape as the ocean plane in the modern look
+    /// (#3790).
+    #[must_use]
+    pub(crate) fn sea_surface(mut self) -> Self {
+        self.cel_blend[3] |= 2;
         self
     }
 
@@ -834,6 +843,15 @@ impl RenderPipelines {
                             Some(&pipeline_layout),
                             vertex_state(&shader_module, scene_vertex, &vertex_buffers),
                             fragment_state(&shader_module, decal_depth_fragment, &masked),
+                            model_primitive,
+                            ground_depth_stencil.clone(),
+                        ),
+                        sea_lay: create_pipeline(
+                            device,
+                            "stunt_actor_order_sea_lay_pipeline",
+                            Some(&pipeline_layout),
+                            vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                            fragment_state(&shader_module, "fs_modern_sea_lay", &masked),
                             model_primitive,
                             ground_depth_stencil.clone(),
                         ),
