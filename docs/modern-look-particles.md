@@ -52,10 +52,10 @@ _Source: [The INTRO check](../work/2026-12/1741_modern-particles-production/jour
 
 **Draw order and light.**
 The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a prop, actor or unplaced sprite behind a sphere is hidden and a nearer one draws over it.
-The game paints an actor that comes after the explosion in its walk over the whole cel ([ADR 0085](adr/0085-the-modern-look-paints-actors-in-the-games-order.md)).
-So each of an explosion's own spheres that would cover such an actor's box moves back behind it along the eye's ray, scaled by as much, and its picture does not change (`behind` in `particles/mod.rs`).
+The game paints an actor that comes after the explosion in its walk over the cel ([the actors' paint order](../research/playone-exe/scene-walk-actors.md); [ADR 0085](adr/0085-the-modern-look-paints-actors-in-the-games-order.md)).
+So each of an explosion's own spheres that would cover such an actor's box moves back behind it along the eye's ray, scaled by as much, so its outline on screen does not change (`behind` in `particles/mod.rs`); its fog and its overlap with other spheres can.
 That takes the actors within one side of the anchor, with no half side of twice the side or more, shadows left out (`front_solids`); a smoke column's spheres, sparks, dust and chunks do not move, so they can still cross the actor, and a prop painted after the explosion is not covered.
-A sphere moved back can end under the ground or behind a wall close behind the actor, and is then hidden.
+A sphere moved back can end under the ground, or behind a wall, a prop or an actor painted earlier that stands between its old and new places, and is then hidden there.
 The sparks are drawn right after the spheres, depth-tested but writing no depth, so a sprite the scenery walk places covers them wherever it stands, and a nearer prop, actor or unplaced sprite covers them; `--sparks-over-sprites` draws them last instead, so a spark shows over a nearer sprite.
 The fire lights the scene, from where it burns before any sphere moves back, as [#1715's cel light](modern-look.md#lighting-and-fog) does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
 The particles cast no sun shadow.

@@ -13,7 +13,8 @@
 //! solid round the anchor ([`BlastSolid`]) or under the ground ([`stunt_core::scene::BlastGround`]):
 //! each sphere stops where its path first meets a solid, is pushed out of the solids and held
 //! above the ground, and is then shrunk to its clearance or dropped; a spark ends where its path
-//! first meets either. Viewer-only, like the rest of the modern look: never scored or stored
+//! first meets either. An explosion's sphere then moved behind an actor ([`behind`]) is not
+//! settled again. Viewer-only, like the rest of the modern look: never scored or stored
 //! (`docs/SPEC.md` `[I3]`).
 
 use std::marker::PhantomData;
@@ -465,7 +466,7 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
 }
 
 /// Moves each of `spheres` that would cover one of the boxes `front` behind it, along the ray
-/// from `eye`, scaled by as much, so that its picture does not change and the box's model draws
+/// from `eye`, scaled by as much, so that its outline does not change and the box's model draws
 /// over it. A box is read as the ball round it; a sphere round the eye stays.
 fn behind(spheres: &mut [Sphere], front: &[BlastSolid], eye: Vec3) {
     for s in spheres {
