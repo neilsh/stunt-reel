@@ -1,0 +1,572 @@
+diff --git a/crates/stunt-core/src/scene/blast/mod.rs b/crates/stunt-core/src/scene/blast/mod.rs
+index 8065353..8e200c5 100644
+--- a/crates/stunt-core/src/scene/blast/mod.rs
++++ b/crates/stunt-core/src/scene/blast/mod.rs
+@@ -42,6 +42,26 @@ pub const BLAST_REST_METRES: f32 = 0.001;
+ /// The cells along each side of a blast's ground grid ([`BlastGround`]).
+ pub const BLAST_GROUND_CELLS: usize = 9;
+ 
++/// TRIAL
++#[must_use]
++pub fn dbg_off(name: &str) -> bool {
++    std::env::var("DBG_OFF").is_ok_and(|v| v.split(',').any(|p| p == name))
++}
++
++/// TRIAL: a solid no taller than this lies flat: ground, not an obstacle.
++pub const BLAST_FLAT_METRES: f32 = 0.05;
++/// TRIAL: a solid whose longest side is under this share of the cel's side is engulfed.
++pub const BLAST_SMALL_SHARE: f32 = 0.25;
++
++/// TRIAL
++#[must_use]
++pub fn stays_out(solid: &BlastSolid, centre: [f32; 3], size: f32, small: bool) -> bool {
++    if !dbg_off("flat") && solid.axes[1][1].abs() > 0.99 && solid.half[1] * 2.0 < BLAST_FLAT_METRES { return false; }
++    if !dbg_off("holds") && solid.holds(centre) { return false; }
++    let longest = 2.0 * solid.half.into_iter().fold(0.0, f32::max);
++    !(small && !dbg_off("small") && longest < BLAST_SMALL_SHARE * size)
++}
++
+ /// One explosion of a [`super::SceneFrame`].
+ #[derive(Debug, Clone, PartialEq)]
+ pub struct BlastDraw {
+@@ -70,6 +90,8 @@ pub struct BlastDraw {
+     /// The solids within [`BLAST_SOLID_REACH`] sizes of the anchor, what blows up left out
+     /// ([`blast_solids`]).
+     pub solids: Vec<BlastSolid>,
++    /// TRIAL: boxes of the engulfed actors the game paints after this one.
++    pub front: Vec<BlastSolid>,
+     /// The palette index of the ground drawn under the anchor (`FilmScene`'s
+     /// `ground_colour`); `None` off the map or without a world.
+     pub ground_colour: Option<u8>,
+@@ -334,6 +356,7 @@ pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
+     if rising(0) {
+         return unit(now);
+     }
++    if dbg_off("age") { return blast_age_old(word); }
+     // The peak: the last tick before this one at which the word rose.
+     let Some(peak) = (1..=reach).map(i32::saturating_neg).find(|&k| rising(k)) else {
+         return unit(now);
+@@ -341,7 +364,6 @@ pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
+     let Some(top) = word(peak) else {
+         return unit(now);
+     };
+-    let step = word(peak.saturating_sub(1)).map_or(0.0, |w| unit(top) - unit(w));
+     // The fall's last tick: the word goes on falling until the slot goes or rises again.
+     let last = (1..=reach)
+         .find(|&k| word(k).is_none() || rising(k))
+@@ -354,7 +376,7 @@ pub fn blast_age(word: impl Fn(i32) -> Option<u16>) -> f32 {
+         peak.saturating_neg() as f32,
+         last.saturating_sub(peak).saturating_add(1) as f32,
+     );
+-    let rate = step.max((1.0 - unit(top)) / span);
++    let rate = (1.0 - unit(top)) / span;
+     (unit(top) + rate * since).min(1.0)
+ }
+ 
+@@ -685,3 +707,40 @@ fn length(a: [f32; 3]) -> f32 {
+ 
+ #[cfg(test)]
+ mod tests;
++
++fn blast_age_old(word: impl Fn(i32) -> Option<u16>) -> f32 {
++    let unit = |w: u16| f32::from(w) / 65536.0;
++    let Some(now) = word(0) else {
++        return 0.0;
++    };
++    let reach = i32::try_from(BLAST_AGE_TICKS).unwrap_or(i32::MAX);
++    let rising = |k: i32| match (word(k.saturating_sub(1)), word(k)) {
++        (Some(before), Some(at)) => at >= before,
++        _ => true,
++    };
++    if rising(0) {
++        return unit(now);
++    }
++    // The peak: the last tick before this one at which the word rose.
++    let Some(peak) = (1..=reach).map(i32::saturating_neg).find(|&k| rising(k)) else {
++        return unit(now);
++    };
++    let Some(top) = word(peak) else {
++        return unit(now);
++    };
++    let step = word(peak.saturating_sub(1)).map_or(0.0, |w| unit(top) - unit(w));
++    // The fall's last tick: the word goes on falling until the slot goes or rises again.
++    let last = (1..=reach)
++        .find(|&k| word(k).is_none() || rising(k))
++        .map_or(reach, |k| k.saturating_sub(1));
++    #[expect(
++        clippy::cast_precision_loss,
++        reason = "tick offsets within BLAST_AGE_TICKS"
++    )]
++    let (since, span) = (
++        peak.saturating_neg() as f32,
++        last.saturating_sub(peak).saturating_add(1) as f32,
++    );
++    let rate = step.max((1.0 - unit(top)) / span);
++    (unit(top) + rate * since).min(1.0)
++}
+diff --git a/crates/stunt-core/src/scene/frame.rs b/crates/stunt-core/src/scene/frame.rs
+index a44ef57..639557c 100644
+--- a/crates/stunt-core/src/scene/frame.rs
++++ b/crates/stunt-core/src/scene/frame.rs
+@@ -528,7 +528,7 @@ impl FilmScene {
+             .world
+             .as_ref()
+             .map_or_default(|w| w.ground_order.ranks(dos_axes(camera.eye)));
+-        let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks);
++        let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks, &paint_order);
+         let smoke = self.smoke(&puffs, &actors, &view_facing, &moving);
+         let mut impacts = self.impact_draws(
+             tick,
+@@ -721,11 +721,37 @@ impl FilmScene {
+         facing: &[ActorDraw],
+         moving: &[bool],
+         ranks: &[u16],
++        order: &[u32],
+     ) -> Vec<BlastDraw> {
+         if found.is_empty() {
+             return Vec::new();
+         }
+         let cache = self.blast_cache.get_or_init(|| self.blast_cache());
++        if let Ok(path) = std::env::var("DBG_FX_LOG") {
++            use std::io::Write;
++            if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(path) {
++                for id in 0x1F01u16..=0x1F14 { if let Some(im) = self.images.get(&id) {
++                    let w = im.width as usize; let mut n: BTreeMap<u8, u32> = BTreeMap::new();
++                    let (mut y0, mut y1, mut x0, mut x1) = (999usize, 0usize, 999usize, 0usize);
++                    for (i, &px) in im.pixels.iter().enumerate() { if px != 0 { *n.entry(px).or_default() += 1; y0 = y0.min(i / w); y1 = y1.max(i / w); x0 = x0.min(i % w); x1 = x1.max(i % w); } }
++                    let _ = writeln!(f, "CEL {id:04x} {}x{} box x{x0}..{x1} y{y0}..{y1} {n:?}", im.width, im.height);
++                } }
++                let pal = self.timeline.sample(tick).map(|r| r.palette.film_palette());
++                if let Some(pal) = pal { let _ = writeln!(f, "PAL {:?}", pal.iter().enumerate().map(|(i, c)| (i, c.0, c.1, c.2)).collect::<Vec<_>>()); }
++                let _ = writeln!(f, "DAY {:?}", crate::contracts::PaletteControls::default().film_palette().iter().enumerate().map(|(i, c)| (i, c.0, c.1, c.2)).collect::<Vec<_>>());
++                for b in found {
++                    let words: Vec<String> = (-90i32..=90).step_by(3).map(|k| {
++                        let t = tick + k as f32;
++                        self.timeline.sample(t).and_then(|r| r.actors.iter().find(|a| a.actor_id == b.slot.0).map(|a| if a.shape_id == b.slot.1 { format!("{}", a.animate()) } else { format!("s{:04x}", a.shape_id) })).unwrap_or("-".into())
++                    }).collect();
++                    let _ = writeln!(f, "WORDS t={tick} slot={:?} {}", b.slot, words.join(" "));
++                }
++                if let Some(w) = self.world.as_ref() { for b in found { for (r, _) in w.placements.records.iter().zip(&*cache.bounds) {
++                    if let Some(e) = cache.extents.get(&r.shape) { if e.max[0]-e.min[0] > 200.0 && (r.position[0]-b.centre[0]).abs() < 300.0 && (r.position[2]-b.centre[2]).abs() < 300.0 {
++                        let _ = writeln!(f, "BIG shape={:04x} at={:?} min={:?} max={:?} standin={} coll={:?}", r.shape, r.position, e.min, e.max, r.stand_in, r.collision); } } } } }
++                for (i, d) in draws.iter().enumerate() { let e = cache.extents.get(&d.shape_id); let _ = writeln!(f, "ACT {i} {:?} shape={:04x} at={:?} moving={} ext={:?}", d.source, d.shape_id, d.position, moving[i], e.map(|e| (e.min, e.max))); }
++            }
++        }
+         found
+             .iter()
+             .map(|blast| {
+@@ -746,7 +772,7 @@ impl FilmScene {
+                     age: blast
+                         .age
+                         .or_else(|| cache.words.age(blast.slot, tick))
+-                        .unwrap_or(0.0),
++                        .unwrap_or(0.0).max(0.03),
+                     image_id: blast.image_id,
+                     ground_colour: self.ground_colour(blast.centre, ranks),
+                     ground: self.ground_round(blast.centre, blast.size),
+@@ -755,7 +781,13 @@ impl FilmScene {
+                         |id| cache.extents.get(&id).copied(),
+                         self.world.as_ref().map(|w| (&w.placements, &*cache.bounds)),
+                         facing,
+-                    ),
++                    ).into_iter().filter(|s| super::blast::stays_out(s, blast.centre, blast.size, true)).collect(),
++                    front: order.iter().skip_while(|&&i| i as usize != blast.actor).skip(1).filter_map(|&i| {
++                        let d = draws.get(i as usize)?;
++                        let e = cache.extents.get(&d.shape_id)?;
++                        let s = super::blast::BlastSolid::transformed(e.min, e.max, &d.world_matrix);
++                        (!d.shadow_only && s.distance(blast.centre) < blast.size && s.half.iter().all(|h| *h < 2.0 * blast.size)).then_some(s)
++                    }).collect(),
+                 }
+             })
+             .collect()
+@@ -792,7 +824,7 @@ impl FilmScene {
+                     centre: foot,
+                     size,
+                     own: Some(actor),
+-                    actors: draws,
++                    actors: if super::blast::dbg_off("actors") { draws } else { &[] },
+                     moving,
+                 };
+                 Some(SmokeDraw {
+@@ -807,7 +839,7 @@ impl FilmScene {
+                         |id| cache.extents.get(&id).copied(),
+                         self.world.as_ref().map(|w| (&w.placements, &*cache.bounds)),
+                         facing,
+-                    ),
++                    ).into_iter().filter(|s| super::blast::stays_out(s, foot, size, false)).collect(),
+                 })
+             })
+             .collect()
+@@ -828,6 +860,17 @@ impl FilmScene {
+             return Vec::new();
+         }
+         let live: Vec<Impact> = self.impacts().live(tick).copied().collect();
++        if let Ok(path) = std::env::var("DBG_FX_LOG") {
++            use std::io::Write;
++            if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(path) {
++                for i in &live {
++                    for t in i.tick.saturating_sub(12)..i.tick + 6 {
++                        let p = self.timeline.sample(t as f32).and_then(|r| r.actors.iter().find(|a| a.actor_id == i.slot).map(|a| (a.shape_id, a.position_meters)));
++                        let _ = writeln!(f, "HIT slot={} t={} {:?}", i.slot, t as i64 - i64::from(i.tick), p);
++                    }
++                }
++            }
++        }
+         if live.is_empty() {
+             return Vec::new();
+         }
+diff --git a/crates/stunt-core/src/scene/impact.rs b/crates/stunt-core/src/scene/impact.rs
+index ae52559..68d2a97 100644
+--- a/crates/stunt-core/src/scene/impact.rs
++++ b/crates/stunt-core/src/scene/impact.rs
+@@ -157,7 +157,8 @@ impl ImpactMotions {
+             let mut found: Vec<Motion> = now
+                 .iter()
+                 .filter_map(|(&slot, &(p, shape, body))| {
+-                    let (a, ..) = before.get(&slot)?;
++                    let (a, was, _) = before.get(&slot)?;
++                    if *was != shape && !super::blast::dbg_off("shape") { return None; }
+                     let (c, ..) = after.get(&slot)?;
+                     let (lowest, radius) = body.filter(|&(_, r)| r > 0.0)?;
+                     let v0 = scale(sub(p, *a), TIMELINE_HZ);
+diff --git a/crates/stunt-core/src/scene/mod.rs b/crates/stunt-core/src/scene/mod.rs
+index 7aa5d08..6c5dc32 100644
+--- a/crates/stunt-core/src/scene/mod.rs
++++ b/crates/stunt-core/src/scene/mod.rs
+@@ -33,6 +33,7 @@ mod sprite;
+ mod wheel_roll;
+ 
+ pub use self::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
++pub use self::blast::dbg_off;
+ pub use self::blast::{
+     BLAST_AGE_TICKS, BLAST_ENGULF_SHARE, BLAST_GROUND_CELLS, BLAST_OWN_ACTOR_METRES,
+     BLAST_REST_METRES, BLAST_SELECTOR, BLAST_SOLID_REACH, BlastDraw, BlastGround, BlastSite,
+diff --git a/crates/stunt-render/src/particles/dust.rs b/crates/stunt-render/src/particles/dust.rs
+index cb84cf7..d715cf2 100644
+--- a/crates/stunt-render/src/particles/dust.rs
++++ b/crates/stunt-render/src/particles/dust.rs
+@@ -367,6 +367,7 @@ mod tests {
+             image_id: None,
+             ground: BlastGround::level(GroundPlane::LEVEL_ZERO),
+             solids: Vec::new(),
++            front: Vec::new(),
+             ground_colour: Some(91),
+         }
+     }
+diff --git a/crates/stunt-render/src/particles/mod.rs b/crates/stunt-render/src/particles/mod.rs
+index a9a7bf4..ba185e5 100644
+--- a/crates/stunt-render/src/particles/mod.rs
++++ b/crates/stunt-render/src/particles/mod.rs
+@@ -26,7 +26,14 @@ use stunt_core::scene::{
+ use crate::pipeline::ParticlePipelines;
+ use crate::renderer::{Explosions, Smoke, Sparks};
+ 
++use stunt_core::scene::dbg_off;
+ mod dust;
++/// TRIAL
++macro_rules! fxlog { ($($a:tt)*) => {{ use std::io::Write; if let Ok(p) = std::env::var("DBG_FX_LOG") { if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(p) { let _ = writeln!(f, $($a)*); } } }} }
++/// TRIAL
++pub(crate) fn dbg_on(name: &str) -> bool {
++    std::env::var("DBG_FX").is_ok_and(|v| v.split(',').any(|p| p == name))
++}
+ use crate::sprite_light::{
+     RankedLight, SPRITE_LIGHT_GAIN, SPRITE_LIGHT_REACH, SpriteLights, pack_lights,
+ };
+@@ -175,6 +182,8 @@ struct Frame {
+     emitter: Vec3,
+     up: Vec3,
+     across: (Vec3, Vec3),
++    /// TRIAL: how far below level a launch may point, 0 to 1.
++    below: f32,
+     /// Whether the ground and the solids keep the particles out (off only in a test).
+     rules: bool,
+ }
+@@ -184,6 +193,7 @@ impl Frame {
+         let plane = blast.ground.anchor;
+         let up = Vec3::from_array(plane.normal).normalize_or(Vec3::Y);
+         let mut emitter = Vec3::from_array(blast.centre);
++        let below = ((up.dot(emitter) - plane.offset) / (REACH * blast.size)).clamp(0.0, 1.0);
+         if rules {
+             let floor = BLAST_LIFT * blast.size;
+             let height = up.dot(emitter) - plane.offset;
+@@ -195,6 +205,7 @@ impl Frame {
+             emitter,
+             up,
+             across: basis(up),
++            below,
+             rules,
+         }
+     }
+@@ -209,6 +220,7 @@ impl Frame {
+     /// The share along `up` of a launch: into the half-space above the anchor's plane.
+     fn rise(&self, draws: &mut Draws, lo: f32) -> f32 {
+         if self.rules {
++            let lo = if dbg_off("down") { lo } else { lo - self.below };
+             draws.range(lo, 1.0)
+         } else {
+             draws.range(-1.0, 1.0)
+@@ -311,7 +323,7 @@ impl<'a> Keep<'a> {
+             for solid in self.solids {
+                 p = solid.push_out(p, radius);
+             }
+-            p = self.ground.above(p, radius);
++            if !dbg_on("noground") { p = self.ground.above(p, radius); }
+         }
+         Vec3::from_array(p)
+     }
+@@ -323,7 +335,7 @@ impl<'a> Keep<'a> {
+         self.solids
+             .iter()
+             .map(|s| s.distance(p))
+-            .fold(self.ground.height(p, radius), f32::min)
++            .fold(if dbg_on("noground") { f32::INFINITY } else { self.ground.height(p, radius) }, f32::min)
+     }
+ 
+     /// A sphere of `radius` along `path` (0 its start, 1 now): stopped where its path first
+@@ -352,7 +364,7 @@ pub(crate) fn particles(blast: &BlastDraw) -> Particles {
+ /// `rules` is set.
+ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
+     let mut out = Particles::default();
+-    if age.is_nan() || age <= 0.0 || age >= 1.0 || blast.size <= 0.0 {
++        if age.is_nan() || age <= 0.0 || age >= 1.0 || blast.size <= 0.0 {
+         return out;
+     }
+     let a = age;
+@@ -386,7 +398,8 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
+     };
+     // A burst slowing under drag and rising, swelling, cooling white to soot, and shrinking by
+     // the square root of its fade.
+-    let fade = (a / 0.06).min(1.0) * (1.0 - ((a - 0.5) / 0.45).max(0.0)).max(0.0);
++    let fade = (a / 0.06).min(1.0) * (1.0 - (if dbg_off("age") { (a - 0.5) / 0.45 } else { (a - 0.7) / 0.3 }).clamp(0.0, 1.0));
++    let shrink = (1.0 - ((a - 0.7) / 0.3).clamp(0.0, 1.0)).sqrt();
+     for i in 0..FIRE {
+         let mut d = Draws::new(key, 0, i);
+         let dir = frame.direction(d.next(), frame.rise(&mut d, 0.0) * 0.75);
+@@ -396,7 +409,7 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
+         let seed = d.seed();
+         let path = |share: f32| {
+             let t = a * share;
+-            let spread = reach * 0.85 * speed * ease((t / 0.6).min(1.0), 4.0);
++            let spread = reach * 0.85 * speed * ease((t / 0.6).min(1.0), 4.0) * if dbg_off("age") { 1.0 } else { shrink };
+             frame.emitter + dir * spread + frame.up * (reach * 0.08 * t * t)
+         };
+         sphere(Kind::Fire, &path, radius * 0.8 * fade.sqrt(), heat, seed);
+@@ -420,7 +433,7 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
+         let grow = (t / 0.1).min(1.0);
+         let path = |share: f32| {
+             let t = t * share;
+-            let spread = reach * 0.7 * speed * ease((t / 0.7).min(1.0), 3.0);
++            let spread = reach * 0.7 * speed * ease((t / 0.7).min(1.0), 3.0) * if dbg_off("age") { 1.0 } else { shrink };
+             frame.emitter + dir * spread + frame.up * (reach * (0.05 + 0.25 * t) * t)
+         };
+         sphere(
+@@ -502,7 +515,8 @@ pub(crate) fn smoke_particles(smoke: &SmokeDraw, tick: f32) -> Particles {
+     let least = 0.01 * smoke.size;
+     for i in 0..COLUMN_SPHERES {
+         let mut d = Draws::new(key, 3, i);
+-        let phase = d.next();
++        #[expect(clippy::cast_precision_loss, reason = "TRIAL")]
++        let phase = if dbg_off("column") { d.next() } else { (i as f32 + d.next()) / COLUMN_SPHERES as f32 };
+         let turn = d.next();
+         let twist = d.range(-0.5, 0.5);
+         let aside = d.range(0.0, 0.7);
+@@ -510,7 +524,7 @@ pub(crate) fn smoke_particles(smoke: &SmokeDraw, tick: f32) -> Particles {
+         let grey = d.range(0.36, 0.55);
+         let seed = d.seed();
+         let a = (tick / COLUMN_LIFE_TICKS + phase).rem_euclid(1.0);
+-        let swell = smoothstep(0.0, 0.12, a) * (1.0 - smoothstep(0.85, 1.0, a));
++        let swell = smoothstep(0.0, if dbg_off("column") { 0.12 } else { 0.02 }, a) * (1.0 - smoothstep(0.85, 1.0, a));
+         let at = |age: f32| {
+             let (centre, half) = column.at(age);
+             let (u, v) = column.across;
+@@ -573,7 +587,7 @@ impl Column {
+         let plane = smoke.ground.anchor;
+         let up = Vec3::from_array(plane.normal).normalize_or(Vec3::Y);
+         let foot = Vec3::from_array(smoke.foot);
+-        let floor = LIFT * first.size;
++        let floor = if dbg_on("nolift") { -1e9 } else { LIFT * first.size };
+         let height = up.dot(foot) - plane.offset;
+         let lift = up * (floor - height).max(0.0);
+         let mut along = 0.0;
+@@ -614,11 +628,25 @@ impl Column {
+         })
+     }
+ 
++    /// TRIAL: the distance along the line at `share` of the climb, each stretch taking time in
++    /// proportion to its length over its half side, so spheres stand as close where it is thin.
++    fn covered(&self, share: f32) -> f32 {
++        let time = |a: &ColumnPoint, b: &ColumnPoint| (b.along - a.along) / (0.5 * (a.half + b.half)).max(1e-4);
++        let pairs = || self.points.iter().zip(self.points.iter().skip(1));
++        let mut left = share * pairs().map(|(a, b)| time(a, b)).sum::<f32>();
++        for (a, b) in pairs() {
++            let t = time(a, b);
++            if left <= t { return a.along + (b.along - a.along) * (left / t.max(1e-6)); }
++            left -= t;
++        }
++        self.points.last().map_or(0.0, |p| p.along)
++    }
++
+     /// The point `share` (0 to 1) of the way along the line, and the half side there, each the
+     /// line between its two nearest puffs'.
+     fn at(&self, share: f32) -> (Vec3, f32) {
+         let total = self.points.last().map_or(0.0, |p| p.along);
+-        let along = share.clamp(0.0, 1.0) * total;
++        let along = if dbg_off("column") { share.clamp(0.0, 1.0) * total } else { self.covered(share.clamp(0.0, 1.0)) };
+         let next = self
+             .points
+             .iter()
+@@ -1022,11 +1050,55 @@ impl ParticleGpu {
+         palette: &[(u8, u8, u8); 256],
+         eye: Vec3,
+     ) -> SpriteLights {
++        let mut frame = frame.clone();
++        if dbg_on("nosolids") {
++            for b in &mut frame.blasts { b.solids.clear(); }
++            for b in &mut frame.smoke { b.solids.clear(); }
++            for b in &mut frame.impacts { b.solids.clear(); }
++        }
++        let frame = &frame;
++        if dbg_on("dump") {
++            for b in &frame.blasts {
++                let p = particles(b);
++                let h: Vec<f32> = p.spheres.iter().map(|s| s.centre.y - b.centre[1]).collect();
++                fxlog!("FX blast t={} src={:?} ord={} c={:?} size={} word={} age={} img={:?} above={:.2} fire={} smoke={} dy={:.2}..{:.2} solids={}",
++                    frame.tick, b.source, b.ordinal, b.centre, b.size, b.word, b.age, b.image_id, b.ground.height(b.centre, 0.0),
++                    p.spheres.iter().filter(|s| s.kind == Kind::Fire).count(), p.spheres.iter().filter(|s| s.kind == Kind::Smoke).count(),
++                    h.iter().copied().fold(f32::INFINITY, f32::min), h.iter().copied().fold(f32::NEG_INFINITY, f32::max), b.solids.len());
++                for s in &b.solids { fxlog!("FX    solid c={:?} half={:?} d={:.2}", s.centre, s.half, s.distance(b.centre)); }
++            }
++            for b in &frame.smoke {
++                let p = smoke_particles(b, frame.tick);
++                let h: Vec<f32> = p.spheres.iter().map(|s| s.centre.y - b.foot[1]).collect();
++                fxlog!("FX smoke t={} src={:?} foot={:?} size={} above={:.2} n={} dy={:.2}..{:.2} solids={}", frame.tick, b.source, b.foot, b.size, b.ground.height(b.foot, 0.0), p.spheres.len(),
++                    h.iter().copied().fold(f32::INFINITY, f32::min), h.iter().copied().fold(f32::NEG_INFINITY, f32::max), b.solids.len());
++                for q in &b.puffs { fxlog!("FX    puff dy={:.2} size={:.2}", q.centre[1] - b.foot[1], q.size); }
++                for s in &b.solids { fxlog!("FX    solid c={:?} half={:?} d={:.2}", s.centre, s.half, s.distance(b.foot)); }
++            }
++            for b in &frame.impacts {
++                fxlog!("FX impact t={} src={:?} {:?} colour={:?} solids={}", frame.tick, b.source, b.impact, b.colour, b.solids.len());
++            }
++        }
+         let made: Vec<(usize, f32, Particles)> = frame
+             .blasts
+             .iter()
+             .filter(|_| self.mode != Explosions::Cels)
+-            .map(|blast| (blast.actor, blast.size, particles(blast)))
++            .map(|blast| {
++                let mut p = particles(blast);
++                if !dbg_off("front") { for s in &mut p.spheres { for f in &blast.front {
++                    let b = Vec3::from_array(f.centre) - eye;
++                    let r = Vec3::from_array(f.half).length();
++                    let c = s.centre - eye;
++                    let (dc, db) = (c.length(), b.length());
++                    if db <= r || dc <= s.radius * 1.05 { continue; }
++                    let apart = c.angle_between(b);
++                    if apart > (s.radius / dc).asin() + (r / db).asin() || dc - s.radius > db + r { continue; }
++                    let k = (db + r) / (dc - s.radius);
++                    s.centre = eye + c * k;
++                    s.radius *= k;
++                } } }
++                (blast.actor, blast.size, p)
++            })
+             .chain(
+                 (frame.smoke.iter())
+                     .filter(|_| self.smoke == Smoke::Particles)
+@@ -1040,7 +1112,7 @@ impl ParticleGpu {
+             .flat_map(|smoke| smoke_particles(smoke, frame.tick).spheres)
+             .collect();
+         let mut chunks: Vec<(usize, Sphere)> = Vec::new();
+-        if self.dust {
++        if self.dust && !dbg_on("nodust") {
+             let bursts = (frame.impacts.iter())
+                 .map(|impact| (usize::MAX, dust::Burst::of_impact(impact)))
+                 .chain(frame.blasts.iter().filter_map(|blast| {
+@@ -1082,9 +1154,10 @@ impl ParticleGpu {
+             .iter()
+             .map(|s| {
+                 let at = s.centre - eye;
++                let near = if s.colour.is_some() && !dbg_off("near") { smoothstep(2.0, 6.0, at.length() / s.radius.max(1e-4)) } else { 1.0 };
+                 let card = SphereInstance {
+                     centre_radius: [at.x, at.y, at.z, s.radius],
+-                    look: [s.heat, SMOKE_CARD_OPACITY * s.opacity, fade, 0.0],
++                    look: [s.heat, SMOKE_CARD_OPACITY * s.opacity * near, fade, 0.0],
+                     info: [
+                         s.seed,
+                         1,
+@@ -1095,7 +1168,7 @@ impl ParticleGpu {
+                 (at.length(), card)
+             })
+             .collect();
+-        cards.sort_by(|a, b| b.0.total_cmp(&a.0));
++                cards.sort_by(|a, b| b.0.total_cmp(&a.0));
+         let cards: Vec<SphereInstance> = cards.into_iter().map(|(_, card)| card).collect();
+         self.smoke_cards
+             .write(device, queue, "stunt_particle_smoke_cards", &cards);
+@@ -1106,7 +1179,7 @@ impl ParticleGpu {
+                 let (from, to) = (s.from - eye, s.to - eye);
+                 SparkInstance {
+                     from_width: [from.x, from.y, from.z, s.width * widen],
+-                    to_alpha: [to.x, to.y, to.z, s.alpha * fade.min(1.0)],
++                    to_alpha: [to.x, to.y, to.z, s.alpha],
+                 }
+             })
+             .collect();
+@@ -1239,6 +1312,7 @@ mod tests {
+             image_id: None,
+             ground: BlastGround::level(GroundPlane::LEVEL_ZERO),
+             solids,
++            front: Vec::new(),
+             ground_colour: None,
+         }
+     }
+diff --git a/crates/stunt-render/src/shaders/mode13h.wgsl b/crates/stunt-render/src/shaders/mode13h.wgsl
+index 3ede2c0..ce7099d 100644
+--- a/crates/stunt-render/src/shaders/mode13h.wgsl
++++ b/crates/stunt-render/src/shaders/mode13h.wgsl
+@@ -3574,7 +3574,7 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+         let falloff = (1.0 - r * r) * (1.0 - r * r);
+         if (falloff > 0.0 && d > 0.0) {
+             let lambert = max(dot(n, toward / d), 0.0);
+-            sum = sum + modern.sprite_lights[2u * i + 1u].rgb * lambert * falloff;
++            sum = sum + film_fade(modern.sprite_lights[2u * i + 1u].rgb, 1.0) * lambert * falloff;
+         }
+     }
+     return sum;
+@@ -4559,8 +4559,8 @@ fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
+     if (in.info.y == 0u) {
+         let heat = in.look.x;
+         let glow = clamp(heat * 1.1 * (0.45 + 0.55 * facing) * (0.65 + 0.6 * tex), 0.0, 1.0);
+-        let emitted = particle_fire(glow) * in.look.z;
+-        let soot = vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light * min(in.look.z, 1.0);
++        let emitted = film_light(particle_fire(glow));
++        let soot = vec3<f32>(0.30, 0.27, 0.25) * (0.7 + 0.6 * tex) * light * modern.film.x;
+         colour = mix(emitted, soot, clamp((0.45 - heat) / 0.35, 0.0, 1.0));
+     } else {
+         let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.75 + 0.5 * tex);
+@@ -4801,7 +4801,7 @@ fn spark_quad(
+ fn spark_colour(in: SparkVertexOutput) -> vec4<f32> {
+     let k = max(1.0 - in.across * in.across, 0.0);
+     let clear = 1.0 - modern_fog_amount(in.eye_pos);
+-    return vec4<f32>(vec3<f32>(1.0, 0.85, 0.5) * in.alpha * k * clear, min(4.0 * in.alpha * k * clear, 1.0));
++    return vec4<f32>(film_light(vec3<f32>(1.0, 0.85, 0.5)) * in.alpha * k * clear, min(4.0 * in.alpha * k * clear, 1.0));
+ }
+ 
+ // A spark's coverage: 1 on the streak's axis, 0 at its edges, faded with the fog.
+@@ -4816,7 +4816,7 @@ fn spark_over_colour(in: SparkVertexOutput) -> vec4<f32> {
+     let a = min(2.0 * spark_cover(in), 1.0);
+     let core = max(1.0 - abs(in.across) * 3.0, 0.0);
+     let rgb = mix(vec3<f32>(0.85, 0.24, 0.03), vec3<f32>(1.0, 0.97, 0.85), core);
+-    return vec4<f32>(rgb * a, a);
++    return vec4<f32>(film_light(rgb) * a, a);
+ }
+ 
+ // `--sparks halo`: the dark halo, drawn over what is there before the added core.
+@@ -4826,7 +4826,7 @@ fn spark_halo_colour(in: SparkVertexOutput) -> vec4<f32> {
+ 
+ // `--sparks hot`: added, white-hot and twice as bright, so bloom's bright pass takes it.
+ fn spark_hot_colour(in: SparkVertexOutput) -> vec4<f32> {
+-    return vec4<f32>(vec3<f32>(2.0, 1.95, 1.8) * spark_cover(in), min(4.0 * spark_cover(in), 1.0));
++    return vec4<f32>(film_light(vec3<f32>(2.0, 1.95, 1.8)) * spark_cover(in), min(4.0 * spark_cover(in), 1.0));
+ }
+ 
+ fn spark_plane(color: vec4<f32>) -> PlaneOutput {
