@@ -2,7 +2,7 @@
 //! `mode13h.wgsl`): a nearer wall hides the fire, a wall beside it keeps it on the far side, no
 //! particle sinks under the ground, the fire lights a wall with no cel drawn, a nearer sprite
 //! draws over it, `Explosions::Cels` and Mode 13h are untouched, a tick draws the same twice, a
-//! film's fades reach the fire and soot in the island's palette, the spark blends stand out over
+//! film's fades reach the fire in the island's palette, the spark blends stand out over
 //! bright ground, and sparks under sprites are covered by one.
 //!
 //! Each scene has one explosion: an actor whose shape draws a selector-`0x16` sprite of two
