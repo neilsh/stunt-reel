@@ -453,22 +453,25 @@ fn a_film_with_no_saturation_gives_grey_fire_sparks_and_light() {
             grey,
             [0.0, 2.0, 30.0],
             [0.0; 3],
-            Some(([0.0; 3], BURNING)),
+            Some(([0.0; 3], SPARKING)),
             vec![wall],
             HashMap::new(),
         );
-        let Some(page) = shoot(&scene, Look::Modern, Explosions::TexturedFacets) else {
-            return;
-        };
-        for layer in [actor_layer(0), actor_layer(1)] {
-            let pixels = layer_pixels(&page, layer);
-            assert!(pixels.len() > 500, "layer {layer} covers {}", pixels.len());
-            let spread = (pixels.into_iter())
+        for blend in [SparkBlend::Hot, SparkBlend::Added, SparkBlend::Over] {
+            let sparks = Sparks {
+                blend,
+                ..Sparks::DEFAULT
+            };
+            let Some(page) = shoot_sparks(&scene, sparks) else {
+                return;
+            };
+            let spread = (0..HEIGHT as usize)
+                .flat_map(|y| (0..WIDTH as usize).map(move |x| (x, y)))
                 .map(|(x, y)| pixel(&page, x, y))
                 .map(|c| c.iter().max().unwrap() - c.iter().min().unwrap())
                 .max()
                 .unwrap();
-            assert!(spread <= 3, "layer {layer}: channels {spread} apart");
+            assert!(spread <= 1, "{blend:?}: channels {spread} apart");
         }
     });
 }
