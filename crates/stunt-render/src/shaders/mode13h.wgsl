@@ -2316,6 +2316,26 @@ fn vs_modern_edge_decal(in: VertexInput, @builtin(instance_index) instance: u32)
     return out;
 }
 
+// The most an instanced outline is pulled toward the eye by how squarely its face looks at the
+// camera: matching `widen_line`'s bound (`1.000001`), under the modern decal triangle bias (32)
+// and `PLANE_PUSH` (`1/262_144`), so a face seen squarely beats a grazing one sharing an edge
+// (#3686). Zero-bias decal outlines (`edge_decal_pipeline`) are unaffected by decal triangle bias.
+const EDGE_FACING_PULL: f32 = 1e-6;
+
+// The cosine of how squarely a world prop outline's owning face looks at the eye, negative when
+// it faces away. Returns 0 (never culled, no pull) for shadows, two-sided faces, zero normals
+// (including pre-shaded and disc vertices via `modern_normal`), and a zero eye vector.
+fn prop_outline_facing(normal: vec3<f32>, eye: vec3<f32>, flags: u32) -> f32 {
+    if (model.layer.y != 0u || (flags & FLAG_TWO_SIDED) != 0u || dot(normal, normal) == 0.0) {
+        return 0.0;
+    }
+    let len = length(eye);
+    if (len == 0.0) {
+        return 0.0;
+    }
+    return -dot(normalize(normal), eye / len);
+}
+
 // The outline segments of the instanced props' shared meshes: two vertices a segment, each a
 // `SodVertex` as eleven words.
 @group(3) @binding(6) var<storage, read> prop_segments: array<u32>;
@@ -2379,6 +2399,11 @@ fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance
         in = second;
         v = b;
     }
+    // Cull outlines of back-facing triangles, matching FLAG_LINE in vertex_output (#3686).
+    let edge_facing = prop_outline_facing(a.normal, 0.5 * (a.eye_pos + b.eye_pos), first.attr.y);
+    if (edge_facing < 0.0) {
+        return modern_edge_output(in, v, vec4<f32>(0.0, 0.0, 0.0, 1.0));
+    }
     let ca = a.clip_position;
     let cb = b.clip_position;
     // The screen direction from the first end to the second, valid with an end behind the eye.
@@ -2396,6 +2421,9 @@ fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance
         let span = (cb.xy / cb.w - ca.xy / ca.w) * modern.view.zw * 0.5;
         let major_px = max(abs(dot(span, major)), 1.0);
         z += end * (cb.z / cb.w - ca.z / ca.w) * (0.5 * s / major_px) * c.w;
+    }
+    if (c.w > 0.0 && z <= c.w) {
+        z = clamp(z * (1.0 + EDGE_FACING_PULL * edge_facing), 0.0, c.w);
     }
     let clip = vec4<f32>(c.xy + offset_px * 2.0 / modern.view.zw * c.w, z, c.w);
     var out = modern_edge_output(in, v, clip);

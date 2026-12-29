@@ -589,3 +589,164 @@ fn a_decal_outline_of_ours_takes_the_marks_own_colour() {
         assert!(first.rgba() == second.rgba(), "the palette shows");
     });
 }
+
+/// A sagging triangular-section wire (`0x058D`) about 1,789 m away, with its underside emitted
+/// before its front face, draws uniformly across both halves when instanced in the modern look's
+/// 32-bit depth (#3686).
+///
+/// Without back-face outline culling and facing-order tie-breaking in `vs_modern_edge_instanced`,
+/// the grazing underside wins the shared front-bottom edge; `modern_light_normal` flips one sagging
+/// half straight up and leaves the other pointing down, splitting the wire into bright and dark
+/// patches.
+#[test]
+fn a_distant_sagging_wire_outline_is_uniform_in_the_modern_look() {
+    common::gpu_test(|| {
+        let r = 0.07f32;
+        // Two segments along x: left slopes down, right slopes up.
+        let centres = [[-42.0f32, 1.5, 0.0], [0.0, 0.0, 0.0], [42.0, 1.5, 0.0]];
+        let ring = |[x, y, z]: [f32; 3]| [[x, y + r, z], [x, y - r, z - r], [x, y - r, z + r]];
+        let mut vertices = Vec::new();
+        let mut indices = Vec::new();
+        let mut push_quad = |corners: [[f32; 3]; 4]| {
+            let e1 = glam::Vec3::from_array(corners[1]) - glam::Vec3::from_array(corners[0]);
+            let e2 = glam::Vec3::from_array(corners[2]) - glam::Vec3::from_array(corners[0]);
+            // Clockwise outward normal for left-handed/PlayOne winding.
+            let n = e2.cross(e1).normalize().to_array();
+            let base = vertices.len() as u32;
+            for p in corners {
+                vertices.push(SodVertex {
+                    position: p,
+                    normal: n,
+                    palette_index: 16,
+                    flags: 4,
+                    scenery_class: SCENERY_PROP,
+                    decal_tie: 0,
+                    list_rank: 0,
+                    floor_bias: 0.0,
+                    true_colour: [92, 98, 112, 255],
+                    smooth_normal: [0; 4],
+                });
+            }
+            indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+        };
+        for seg in centres.windows(2) {
+            let (a, b) = (ring(seg[0]), ring(seg[1]));
+            // Emit bottom (1->2) first, then front-up (2->0) and back-up (0->1).
+            // Verify CW winding gives outward normals: bottom points -y, front-up points +z.
+            push_quad([a[1], a[2], b[2], b[1]]);
+            push_quad([a[2], a[0], b[0], b[2]]);
+            push_quad([a[0], a[1], b[1], b[0]]);
+        }
+        // Double-check the underside normal points down and front-up points toward +z (the eye).
+        assert!(
+            vertices[0].normal[1] < -0.9,
+            "bottom {:?}",
+            vertices[0].normal
+        );
+        assert!(
+            vertices[4].normal[2] > 0.8,
+            "front-up {:?}",
+            vertices[4].normal
+        );
+        assert!(
+            vertices[8].normal[2] < -0.8,
+            "back-up {:?}",
+            vertices[8].normal
+        );
+
+        for held in [Held::Shared] {
+            let mut ir = SodModelIr::new("WORLD");
+            let empty = NodeKind::Mesh {
+                vertex_offset: 0,
+                vertex_count: 0,
+                index_offset: 0,
+                index_count: 0,
+                is_decal: false,
+            };
+            let node = ir.allocate_node(
+                "WIRE",
+                None,
+                glam::Mat4::IDENTITY.to_cols_array(),
+                VisibilityCondition::Always,
+                empty,
+            );
+            ir.root_nodes.push(node);
+            let unbaked = UnbakedProps {
+                meshes: vec![SharedMesh {
+                    shape: 0x058D,
+                    authored: true,
+                    vertices: vertices.clone(),
+                    indices: indices.clone(),
+                    rank_sphere: None,
+                }],
+                nodes: vec![UnbakedNode {
+                    node,
+                    mesh: 0,
+                    pos: [800.0, 0.0, -1600.0],
+                    base_y: 0.0,
+                    rank_sphere_at: 0,
+                }],
+            };
+            let mut world = world_of(ir);
+            world.bounds = unbaked.baked_extent(&world.ir).expect("wire bounds");
+            world.unbaked = unbaked;
+            if held == Held::Baked {
+                let (ir, prop_runs) = world.baked();
+                world.ir = ir;
+                world.prop_runs = prop_runs;
+                world.unbaked = UnbakedProps::default();
+            }
+            let film = film_looking_at(
+                [0.0, 0.0, 0.0],
+                [800.0, 0.0, -1600.0],
+                Vec::new(),
+                PaletteControls::default().sky,
+            );
+            let scene = FilmScene::new(film, HashMap::new(), Some(world));
+            let Some(mut test) = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(1280, 960),
+                options(Look::Modern),
+            ) else {
+                return;
+            };
+            let page = test.draw(&scene.frame(0.0));
+            let (mut left, mut right) = (Vec::new(), Vec::new());
+            let w = page.width() as usize;
+            for (i, (&shape, px)) in page
+                .shapes()
+                .iter()
+                .zip(page.rgba().chunks_exact(4))
+                .enumerate()
+            {
+                if shape != 0x058D + 1 {
+                    continue;
+                }
+                let x = i % w;
+                let luma = (u32::from(px[0]) + u32::from(px[1]) + u32::from(px[2])) as f32 / 3.0;
+                if x < w / 2 - 4 {
+                    left.push(luma);
+                } else if x > w / 2 + 4 {
+                    right.push(luma);
+                }
+            }
+            let label = if held == Held::Shared {
+                "shared"
+            } else {
+                "baked"
+            };
+            assert!(
+                left.len() >= 10 && right.len() >= 10,
+                "{label}: too few wire pixels ({}, {})",
+                left.len(),
+                right.len()
+            );
+            let mean = |xs: &[f32]| xs.iter().sum::<f32>() / xs.len() as f32;
+            let (ml, mr) = (mean(&left), mean(&right));
+            assert!(
+                (ml - mr).abs() < 4.0,
+                "{label}: wire halves differ in brightness (left {ml:.1}, right {mr:.1})"
+            );
+        }
+    });
+}
