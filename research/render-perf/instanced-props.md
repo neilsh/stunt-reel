@@ -117,7 +117,7 @@ No GPU has been timed.
 
 ## 5. An outline segment as one quad
 
-A shared mesh's outline segment draws as one quad covering what `edge_brush`'s stamps of it cover ([#3600](https://github.com/neilsh/stunt-reel/issues/3600), `vs_modern_edge_instanced` in `mode13h.wgsl`).
+A shared mesh's outline segment draws as one quad covering what `edge_brush`'s stamps of it cover ([#3600](https://github.com/neilsh/stunt-reel/issues/3600), `instanced_edge` in `mode13h.wgsl`).
 Each stamp ran the full outline shader, and a 1280x960 page takes eight stamps a segment.
 An end behind the near plane is pulled up to it, and each end's depth carries on along the segment over the half stamp past it; without that the far of two tied props showed through in a GPU test.
 
@@ -146,7 +146,7 @@ _Source: [the ground outlines' depth draw](../../work/2026-12/3600_quad-outlines
 
 ## 7. Outlines lit at their corners
 
-The modern look lights the world's outlines in the vertex shader, and their fragments only discard, fog and finish ([#3818](https://github.com/neilsh/stunt-reel/issues/3818), `lit_edge` in `mode13h.wgsl`).
+The modern look lights the world's outlines, except decals', in the vertex shader, and their fragments only discard, fog and finish ([#3818](https://github.com/neilsh/stunt-reel/issues/3818), `lit_edge` in `mode13h.wgsl`).
 On a Radeon 610M in the web player this took the `POLICE` frame from 71.0 to 49.0 ms and the `LOCATION` frame from 77.7 to 50.5 ms; keeping the fragment shader and leaving out of it only what an outline never takes saved 10% on both, and was not kept.
 Those figures are of the variant before it gained water's sky reflection, on `ad45069`.
 Over 49 stills of the landed change (modern look, lavapipe, 1280x960) at most 0.166% of a still's pixels differ from the per-pixel outlines by more than 16.

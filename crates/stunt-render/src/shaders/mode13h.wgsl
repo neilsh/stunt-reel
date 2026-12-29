@@ -2366,12 +2366,6 @@ fn toward(end: ModernVertexOutput, other: ModernVertexOutput, t: f32) -> ModernV
 // segment's minor screen axis, and reaching `s / 2` pixels past each end along the major
 // one. Corners 0 and 1 are the first end's, 2 and 3 the second's; both triangles start at one of
 // the first end's (`Arena::new`), so the flat values are its, as a line's are.
-@vertex
-fn vs_modern_edge_instanced(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> ModernEdgeVertexOutput {
-    return instanced_edge(index, copy);
-}
-
-// `vs_modern_edge_instanced`'s work.
 fn instanced_edge(index: u32, copy: u32) -> ModernEdgeVertexOutput {
     let segment = index / 4u;
     let corner = index % 4u;
@@ -2457,7 +2451,7 @@ fn modern_edge_output(in: VertexInput, v: ModernVertexOutput, clip: vec4<f32>) -
     return out;
 }
 
-// The world's outlines in the modern look, lit at their corners (#3818): an outline is a few
+// The world's outlines in the modern look, except decals', lit at their corners (#3818): an outline is a few
 // pixels of one face's colour, so `modern_colour` for each of its pixels cost much for little.
 // The corners take the palette colour, the sun and fill on the edge's facet, the night light and
 // the material's glow; the fragment only discards a dropped outline, fogs and finishes. Unlike
@@ -2538,7 +2532,7 @@ fn lit_edge(e: ModernEdgeVertexOutput) -> LitEdgeVertexOutput {
     return out;
 }
 
-// `vs_modern_edge` and `vs_modern_edge_instanced`, lit.
+// `vs_modern_edge`, and the instanced props' quads, lit.
 @vertex
 fn vs_modern_edge_lit(in: VertexInput, @builtin(instance_index) instance: u32) -> LitEdgeVertexOutput {
     return lit_edge(modern_edge_vertex(in, instance));
@@ -3909,7 +3903,7 @@ fn bloom_mask(emits: f32) -> f32 {
 // have no sun and no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white, unless its material
 // has a sheen, which gives it `modern_sheen`'s reflection and highlight instead. Under
-// `--sun-shadows` a pre-shaded polygon and its outline still darken, and lose that highlight, in a
+// `--sun-shadows` a pre-shaded polygon (and an actor's or a decal's outline) still darken, and lose that highlight, in a
 // cast shadow, about their facet; at dawn and dusk a relit one also darkens where turned from the
 // sun, about the normal it is lit by; a fragment with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
