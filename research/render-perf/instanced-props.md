@@ -4,7 +4,7 @@ summary: "Instanced props in the modern look (#3139, #3150, #3655): faster dense
 # Render Perf: Instanced Props in the Modern Look
 
 * **Scope**: the modern look's instanced draws of repeated props (`crates/stunt-render/src/world_instances.rs`, [ADR 0060](../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md)) against streaming every prop: timed on `SZ3` with open models, with Mode 13h stores also compared on `CTRY` and `LOCATION` without them; section 6 also covers the streamed ground's outlines, section 7 the shading of the world's outlines, and section 8 the cached ground's outlines.
-* **Evidence tier**: `[Bounded Observation]`: sections 1 to 3 time one film, on one laptop GPU and one cloud container; sections 4 and 5 add short runs of other films on lavapipe, sections 5 and 6 runs of `POLICE` on a second laptop GPU, section 7 `POLICE` and `LOCATION` on that one, and section 8 lavapipe stills alone.
+* **Evidence tier**: `[Bounded Observation]`: sections 1 to 3 time one film, on one laptop GPU and one cloud container; sections 4 and 5 add short runs of other films on lavapipe, sections 5 and 6 runs of `POLICE` on a second laptop GPU, section 7 `POLICE` and `LOCATION` on that one, and section 8 lavapipe stills and a Radeon 610M timing.
 
 ## 1. Frame time in Chrome on the GPU
 
@@ -161,8 +161,9 @@ Reaching half a width past each end with depth run on to match, as the props' qu
 On `CTRY` tick 500 some fine ticks are still fainter than with stamps.
 The stamps drew every segment once per stamp, so where segments overlap, the picture follows the order of the stamps; a quad follows the order of the segments.
 Over 47 stills of `POLICE`, `CTRY`, `LOCATION` and `SZ3` (modern look, 1280x960, lavapipe) at most 0.25% of a still's pixels differ by more than 16: 36 stills on open shapes, and 11 of `CTRY` and `POLICE` on game shapes, where the most is 0.06%.
-No GPU was timed.
-_Source: [ground outlines as one quad](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-29-ground-outlines-as-one-quad-3817), [ground quads end at their segments' ends](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-30-ground-quads-end-at-their-segments-ends-3817)._
+On a Radeon 610M in the web player at 1280x960, the median `POLICE` main pass fell from 30.99 to 29.44 ms and the frame from 56.10 to 54.32 ms (5 alternating rounds); the `LOCATION` main pass fell from 22.57 to 21.95 ms, and its median frame did not change.
+The `POLICE` main pass fell by 1.41 to 1.57 ms in each round; over all 5 rounds main's own spread is 1.57 ms, because the first ran slow for both builds, and over rounds 2 to 5 it is 0.09 ms.
+_Source: [ground outlines as one quad](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-29-ground-outlines-as-one-quad-3817), [ground quads end at their segments' ends](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-30-ground-quads-end-at-their-segments-ends-3817), [the 610M timing](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-30-ground-quads-timed-on-a-radeon-610m-3817)._
 
 ## Ruled out
 

@@ -133,3 +133,17 @@
 - **Speed**: not timed.
 - **Verdict**: adopted.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#8-the-cached-grounds-outlines-as-quads).
+
+## 2026-12-30: ground quads timed on a Radeon 610M (#3817)
+
+- **Question**: does the `POLICE` main pass fall by more than the runs' spread?
+- **Method**: web player, `origin/main` `4889c48` against `2e0efa66`, Chrome 159.0.8154.113, mains power, Modern, Standard, open models, paused, 1280x960, 5 rounds alternating the two builds.
+  Chrome, T3 Code and Steam were also open.
+  An earlier 5 rounds that overlapped another GPU benchmark were discarded.
+  The tick paused on, the frame limit and how the two times were read were not recorded here.
+- **Raw**: [`ground-quads-610m.csv`](ground-quads-610m.csv).
+- **Result**, medians in ms: `POLICE` main pass 30.99 to 29.44 (−5.0%), frame 56.10 to 54.32; `LOCATION` main pass 22.57 to 21.95, frame 60.99 to 61.00.
+  The `POLICE` main pass was 4.6 to 5.1% shorter in every round.
+  Over all 5 rounds the 1.55 ms median drop is just under main's 1.57 ms spread; over rounds 2 to 5, without the round that ran slow for both builds, each build spreads 0.09 ms.
+- **Verdict**: adopted: every paired `POLICE` round is faster, though the all-rounds spread reading is marginally short.
+- **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#8-the-cached-grounds-outlines-as-quads).
