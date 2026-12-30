@@ -46,5 +46,6 @@ _Source: [2026-12-25: lamp light costs on a laptop's two GPUs](../../work/2026-1
 
 ## Open questions
 
-1. Why the 610M's 95th percentile frame intervals reached 390 to 700 ms in most cells while the means stayed under 170 ms; whether the unthrottled timing loop causes it is not tested.
-2. What makes a modern frame 65 to 168 ms on the 610M, by day too.
+The later study timed the Radeon render passes and changed the timing loop's queue pacing.
+Its LOCATION study measured a tighter interval distribution under pacing, with p95 at most 165.7 ms across the three modes.
+It tracks the remaining questions about the earlier 390–700 ms p95 and the source of elapsed time outside GPU passes. [GPU time of a modern-look frame](modern-gpu-frame.md#location-frame-pacing-on-radeon).

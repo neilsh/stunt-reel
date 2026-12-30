@@ -15,7 +15,10 @@ A native part's share is its median of five interleaved rounds over the sum of `
 A web share is over the page's frame callback.
 
 * The noop backend leaves out the driver, and the native build leaves out JavaScript bindings.
-* The cost of `writeBuffer` on a real GPU is not judged here; [#3738](https://github.com/neilsh/stunt-reel/issues/3738) measures it.
+* The laptop's unthrottled POLICE profile spent 27.90 ms per frame inside `writeBuffer` on Radeon 610M and 1.39 ms on RTX 4070.
+  Serialization reduced the Radeon page's measured `writeBuffer` calls from 16.00 to 1.01 ms per frame in its initial control runs.
+  The laptop profiles therefore include time the browser can spend waiting for the queue.
+  [Laptop GPU-process study](modern-gpu-frame.md#chrome-gpu-process-tasks).
 * The web canvas is 96x72, which changes the pixels drawn and the outline brush stamps but not the level-of-detail or outline cuts; compare shares between the two builds, not totals.
 * No decision here rests on the software renderer's drawing time.
 * These shares are of a cloud CPU; a laptop profile from #3738 wins where it ranks the parts differently.
