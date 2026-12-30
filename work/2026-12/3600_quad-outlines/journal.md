@@ -128,6 +128,7 @@
 - **Result**: at most 0.253% of a still's pixels differ by more than 16 (`CTRY` 500); `CTRY` 300 0.216% (from 0.799%), `LOCATION` 0.084%, `SZ3` 0.042%, `POLICE` 0.032%; game shapes `POLICE` 0.063% and `CTRY` 0.033%.
   On `CTRY` 300 the far road's dark marks show again (seen by eye at 8x): [`images/ctry-300-ground-quads.png`](images/ctry-300-ground-quads.png), stamps left and quads right.
   On `CTRY` 500 some fine ticks on a sandy strip are still fainter than with stamps (seen by eye at 6x); no gap at a segment join was seen in that crop.
+  `CTRY` 500, the still that differs most, stamps left and quads right: [`images/ctry-500-ground-quads.png`](images/ctry-500-ground-quads.png).
 - **GPU tests**: a level segment's quad spans fewer columns than its stamps.
 - **Speed**: not timed.
 - **Verdict**: adopted.
