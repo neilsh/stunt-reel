@@ -6,13 +6,16 @@
 use std::collections::{HashMap, HashSet};
 use std::mem::size_of;
 
+use wgpu::util::DeviceExt as _;
+
 use stunt_core::contracts::{SodVertex, arena_index};
 use stunt_core::hash::FxBuild;
 
+use crate::gouraud::GpuCorner;
 use crate::mesh::{ApexVertex, GpuMeshSlice};
 use crate::world_stream::{WorldSource, WorldStream};
 
-/// The most bytes the cache's buffers hold together unless
+/// The most bytes the cache's vertex, apex, index and outline buffers hold together unless
 /// [`RenderOptions::ground_cache_budget`](crate::RenderOptions::ground_cache_budget) says
 /// otherwise; a planning trial on #3745 put the whole ground of an open-model world at up to
 /// 284 MB.
@@ -21,7 +24,7 @@ const GROUND_CACHE_BUDGET: u64 = 64 << 20;
 /// What the modern look's ground cache has held over a run.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GroundCacheStats {
-    /// The bytes of the cache's buffers.
+    /// The bytes of the cache's vertex, apex, index and outline buffers.
     pub allocated: u64,
     /// The most bytes of them ever filled.
     pub peak: u64,
@@ -30,6 +33,15 @@ pub struct GroundCacheStats {
     /// The frames whose ground did not fit the empty cache, and went on the stream.
     pub streamed: u64,
 }
+
+// The words `ground_end` (mode13h.wgsl) reads a vertex and its second stream as.
+const _: () = assert!(
+    size_of::<SodVertex>() == 11 * size_of::<u32>()
+        && size_of::<ApexVertex>() == 6 * size_of::<u32>()
+        && std::mem::offset_of!(ApexVertex, prop_shape) == 4 * size_of::<u32>()
+        && std::mem::offset_of!(ApexVertex, terrain) == 5 * size_of::<u32>(),
+    "the ground cache's vertices are the words the ground outlines' quads read"
+);
 
 /// Lengths of the cache's vertex, index and outline lists; the apex list is the vertices'.
 #[derive(Debug, Clone, Copy, Default)]
@@ -103,10 +115,23 @@ struct Buffers {
     indices: wgpu::Buffer,
     edges: wgpu::Buffer,
     capacity: Lengths,
+    /// The outline quads' `@group(3)`, and their indices, `0 1 2 1 3 2` for as many segments as
+    /// the largest ground slice has.
+    group: wgpu::BindGroup,
+    quads: wgpu::Buffer,
+    /// The indices `quads` holds.
+    quad_indices: u32,
 }
 
 impl Buffers {
-    fn new(device: &wgpu::Device, capacity: Lengths) -> Self {
+    /// Buffers of `capacity` items, their outline quads bound by `layout` and indexed for
+    /// slices of up to `segments` segments.
+    fn new(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        capacity: Lengths,
+        segments: u32,
+    ) -> Self {
         let buffer = |label, count: u32, stride: usize, usage| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
@@ -118,32 +143,65 @@ impl Buffers {
         };
         // `STORAGE` for a vertex shader that expands outlines into quads (#3817).
         let vertex = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE;
-        Self {
-            vertices: buffer(
+        let [vertices, apex] = [
+            buffer(
                 "stunt_ground_vertices",
                 capacity.vertices,
                 size_of::<SodVertex>(),
                 vertex,
             ),
-            apex: buffer(
+            buffer(
                 "stunt_ground_apex",
                 capacity.vertices,
                 size_of::<ApexVertex>(),
                 vertex,
             ),
+        ];
+        let edges = buffer(
+            "stunt_ground_edges",
+            capacity.edges,
+            size_of::<u32>(),
+            wgpu::BufferUsages::STORAGE,
+        );
+        // A zeroed corner at binding 0 (`gouraud_corners`), which no ground vertex reads.
+        let corner = buffer(
+            "stunt_ground_no_corner",
+            1,
+            size_of::<GpuCorner>(),
+            wgpu::BufferUsages::STORAGE,
+        );
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("stunt_ground_quads"),
+            layout,
+            entries: &[
+                entry(0, &corner),
+                entry(7, &vertices),
+                entry(8, &apex),
+                entry(9, &edges),
+            ],
+        });
+        let pattern: Vec<u32> = (0..segments)
+            .flat_map(|quad| [0, 1, 2, 1, 3, 2].map(|i| quad.saturating_mul(4).saturating_add(i)))
+            .collect();
+        let quads = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("stunt_ground_quads"),
+            contents: bytemuck::cast_slice(&pattern),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+        Self {
+            vertices,
+            apex,
             indices: buffer(
                 "stunt_ground_indices",
                 capacity.indices,
                 size_of::<u32>(),
                 wgpu::BufferUsages::INDEX,
             ),
-            edges: buffer(
-                "stunt_ground_edges",
-                capacity.edges,
-                size_of::<u32>(),
-                wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE,
-            ),
+            edges,
             capacity,
+            group,
+            quads,
+            quad_indices: arena_index(pattern.len()),
         }
     }
 
@@ -159,8 +217,10 @@ impl Buffers {
 /// The slices [`Self::place`] returns hold until it next empties the cache, which it does only
 /// inside a call: whoever keeps a frame's slices for a later frame drops them when it calls
 /// again, and a new world takes a new cache.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct GroundCache {
+    /// The outline quads' `@group(3)` ([`GroundQuadPipelines::layout`](crate::pipeline::GroundQuadPipelines)).
+    layout: wgpu::BindGroupLayout,
     /// Allocated by the first frame that draws ground.
     buffers: Option<Buffers>,
     /// Each cached source slice's slice of the cache.
@@ -172,6 +232,18 @@ pub(crate) struct GroundCache {
 }
 
 impl GroundCache {
+    /// An empty cache whose outline quads bind by `layout`.
+    pub(crate) fn new(layout: wgpu::BindGroupLayout) -> Self {
+        Self {
+            layout,
+            buffers: None,
+            slices: HashMap::default(),
+            used: Lengths::default(),
+            staged: WorldStream::default(),
+            stats: GroundCacheStats::default(),
+        }
+    }
+
     /// Rewrites `ground`, a frame's world ground slices of `source`, to address the cache,
     /// copying there the ones it lacks and emptying it first when they do not fit beside what it
     /// holds. `whole` gives every ground slice of the world, which sizes the buffers once, to at
@@ -192,8 +264,10 @@ impl GroundCache {
             return false;
         }
         let buffers = self.buffers.get_or_insert_with(|| {
+            let mut segments = 0;
             let total = whole.fold(Lengths::default(), |sum, slice| {
                 let (vertices, indices, edges) = source.extent(slice).unwrap_or_default();
+                segments = segments.max(edges / 2);
                 sum.plus(Lengths {
                     vertices,
                     indices,
@@ -205,7 +279,7 @@ impl GroundCache {
                 .max_buffer_size
                 .min(limits.max_storage_buffer_binding_size);
             let capacity = capacity(total, budget.unwrap_or(GROUND_CACHE_BUDGET), limit);
-            let buffers = Buffers::new(device, capacity);
+            let buffers = Buffers::new(device, &self.layout, capacity, segments);
             self.stats.allocated = buffers.size();
             buffers
         });
@@ -300,21 +374,24 @@ impl GroundCache {
         }
     }
 
-    /// Encodes `meshes`' outlines into `rpass` as a line list of `instances` brush stamps,
-    /// skipping slices without one.
-    pub(crate) fn draw_edges(
+    /// Encodes `meshes`' outlines into `rpass`, one quad a segment, skipping slices without
+    /// one. A quad pipeline must already be set; the draw leaves its own `@group(3)` and index
+    /// buffer set.
+    pub(crate) fn draw_edge_quads(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         meshes: &[GpuMeshSlice],
-        instances: u32,
     ) {
         let Some(buffers) = self.buffers.as_ref() else {
             return;
         };
-        buffers.bind(rpass, &buffers.edges);
+        rpass.set_bind_group(3, &buffers.group, &[]);
+        rpass.set_index_buffer(buffers.quads.slice(..), wgpu::IndexFormat::Uint32);
         for mesh in meshes.iter().filter(|mesh| mesh.edge_count > 0) {
-            let end = mesh.edge_offset.saturating_add(mesh.edge_count);
-            rpass.draw_indexed(mesh.edge_offset..end, 0, 0..instances);
+            // Two indices a segment, six a quad.
+            let count = mesh.edge_count.saturating_mul(3).min(buffers.quad_indices);
+            let base = i32::try_from(mesh.edge_offset.saturating_mul(2)).unwrap_or(i32::MAX);
+            rpass.draw_indexed(0..count, base, 0..1);
         }
     }
 }
@@ -324,6 +401,13 @@ impl Buffers {
         rpass.set_vertex_buffer(0, self.vertices.slice(..));
         rpass.set_vertex_buffer(1, self.apex.slice(..));
         rpass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+    }
+}
+
+fn entry(binding: u32, buffer: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
+    wgpu::BindGroupEntry {
+        binding,
+        resource: buffer.as_entire_binding(),
     }
 }
 
