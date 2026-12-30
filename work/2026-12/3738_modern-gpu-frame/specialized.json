@@ -1,0 +1,5 @@
+[
+  ["modern.sun_shadow.x != 0.0", "false"],
+  ["modern.clouds.x == 0.0", "true"],
+  ["modern.raster.w <= 0.0", "true"]
+]

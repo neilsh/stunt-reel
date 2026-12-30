@@ -1,0 +1,11 @@
+diff --git a/crates/stunt-player-wasm/src/film.rs b/crates/stunt-player-wasm/src/film.rs
+--- a/crates/stunt-player-wasm/src/film.rs
++++ b/crates/stunt-player-wasm/src/film.rs
+@@ -905,6 +905,7 @@ impl PlayerLook {
+                 Quality::High => {
+                     options.effects.sun_shadows = true;
+                     options.effects.clouds = true;
++                    options.effects.ambient_occlusion = true;
+                 }
+             }
+         }
