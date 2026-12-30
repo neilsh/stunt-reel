@@ -293,7 +293,7 @@ impl NoPlane {
     }
 }
 
-/// An 8 km square black wall 9 km off, beyond the fog's end, faced by a camera at the origin.
+/// A 2 km square black wall 9 km off, beyond the fog's end, faced by a camera at the origin.
 fn backdrop() -> FilmScene {
     let mut shape = SodModelIr::new("BACKDROP");
     // A black wall beyond the fog, facing the camera.
