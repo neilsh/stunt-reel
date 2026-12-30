@@ -29,6 +29,9 @@ pub(crate) struct ActorOrderPipelines {
     /// Every painted actor in order, before anything depth-tests against it: depth only,
     /// compare `Always`, so the last one at a pixel leaves its own depth, over the ground's.
     pub(crate) lay: wgpu::RenderPipeline,
+    /// [`Self::lay`] for a flat sea-coloured actor shape (`mode13h.wgsl` `fs_modern_sea_lay`),
+    /// which writes the ocean plane's depth so cel ink leaves no edge against the sea (#3790).
+    pub(crate) sea_lay: wgpu::RenderPipeline,
     /// Their colour in the same order: `GreaterEqual` and no depth write, so a later one
     /// covers an earlier one and what stands nearer still hides them.
     pub(crate) repaint: wgpu::RenderPipeline,

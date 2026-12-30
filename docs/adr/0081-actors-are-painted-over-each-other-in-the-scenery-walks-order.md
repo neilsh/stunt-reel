@@ -12,6 +12,7 @@ Amended 2026-12-28 for [#3845](https://github.com/neilsh/stunt-reel/issues/3845)
 Amended 2026-12-29 for [#3798](https://github.com/neilsh/stunt-reel/issues/3798): the Modern look draws a giant ground shadow (`is_blackout_shadow`, caster at least 1,500 m long) in palette index 0 without haze, fog, rim fog or the soft shadow mask.
 It uses the level shadow matrix when present and doubles sphere and block radii.
 Its depth is lifted just over flat ground where a perspective view from above `y = 0` meets the plane in front of the eye.
+A flat sea-coloured shape casts no ground shadow in a frame with a world ([#3790](https://github.com/neilsh/stunt-reel/issues/3790)).
 
 ## Context
 

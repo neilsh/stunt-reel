@@ -179,7 +179,7 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
 struct ModelUniform {
     model_matrix: mat4x4<f32>,
     layer: vec4<u32>, // x: layer id written to the plane target, y: nonzero for a shadow, z: shape word (shape id + 1, 0 for none), w: nonzero for a blitted image or, in the parity look, an actor of our own shape; in the modern look 1 + its cel's slot in `sprite_cels`
-    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits; z: nonzero for a shape drawn without fog or haze (backdrop.rs); w: bit 0: shade Gouraud faces in perspective; bits 8 to 15: 1 + an actor's shape's scale index in the parity look, 0 for none (`register_unit`)
+    cel_blend: vec4<u32>, // the modern look's cel cross-fade: x 1 + the neighbouring cel's slot in `sprite_cels` (0 for none), y its weight's f32 bits; z: nonzero for a shape drawn without fog or haze (backdrop.rs); w: bit 0: shade Gouraud faces in perspective; bit 1: shade a flat sea-coloured actor shape as the ocean (#3790); bits 8 to 15: 1 + an actor's shape's scale index in the parity look, 0 for none (`register_unit`)
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -4007,7 +4007,54 @@ fn bloom_mask(emits: f32) -> f32 {
 // the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet nor
 // ramp take none. An actor's face in `EXHAUST_INDEX`, not in an
 // open model's own colour, drops all of the light above for its palette colour.
-fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
+// Where the pixel ray of `in` meets the flat ocean plane (`camera.ground_y - 1.0`,
+// stunt-core `world/mesh.rs:257`) for a flat sea-coloured actor shape (`cel_blend.w` bit 1,
+// #3790). Returns `vec4(0.0)` when the fragment keeps its own shading and depth.
+fn modern_sea_point(in: ModernVertexOutput) -> vec4<f32> {
+    if ((model.cel_blend.w & 2u) == 0u || camera.rotation_proj[3][3] != 0.0
+        || modern.view.z <= 0.0 || modern.view.w <= 0.0) {
+        return vec4<f32>(0.0);
+    }
+    let ocean_y = camera.ground_y - 1.0;
+    if (!(ocean_y < 0.0)) {
+        return vec4<f32>(0.0);
+    }
+    let ndc = vec2<f32>(
+        2.0 * (in.clip_position.x - modern.view.x) / modern.view.z - 1.0,
+        1.0 - 2.0 * (in.clip_position.y - modern.view.y) / modern.view.w,
+    );
+    let ray = pixel_ray(ndc);
+    let t = ocean_y / ray.y;
+    if (!(t > 0.0)) {
+        return vec4<f32>(0.0);
+    }
+    return vec4<f32>(ray * t, 1.0);
+}
+
+// Rewrites `raw` as an ocean fragment at eye-relative point `hit` (#3790).
+fn modern_as_sea(raw: ModernVertexOutput, hit: vec3<f32>) -> ModernVertexOutput {
+    var out = raw;
+    out.palette_index = 208u;
+    out.layer = LAYER_OCEAN;
+    out.eye_pos = hit;
+    out.normal = vec3<f32>(0.0, 1.0, 0.0);
+    out.facet = vec3<f32>(0.0, 1.0, 0.0);
+    out.gloss = vec3<f32>(0.0);
+    out.smooth_normal = vec3<f32>(0.0);
+    out.true_colour = vec4<f32>(0.0);
+    out.disc = vec4<f32>(0.0, 0.0, NO_SPHERE, 0.0);
+    out.light_level = raw.light_level & ((1u << MATERIAL_SHIFT) - 1u);
+    return out;
+}
+
+fn modern_colour(raw_in: ModernVertexOutput, raw_s: f32) -> vec4<f32> {
+    var in = raw_in;
+    var s = raw_s;
+    let sea = modern_sea_point(in);
+    if (sea.w > 0.0) {
+        in = modern_as_sea(in, sea.xyz);
+        s = 208.0;
+    }
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
     let fw = fwidth(surface);
@@ -4238,14 +4285,33 @@ fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
 @fragment
 fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     var out: PlaneOutput;
-    let index = u32(floor(modern_shade(in) + 0.5));
-    out.color = modern_colour(in, modern_shade(in));
-    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    let sea = modern_sea_point(in);
+    let shade = modern_shade(in);
+    let index = select(u32(floor(shade + 0.5)), 208u, sea.w > 0.0);
+    let layer = select(in.layer, LAYER_OCEAN, sea.w > 0.0);
+    let shape = select(in.shape, 0u, sea.w > 0.0);
+    out.color = modern_colour(in, shade);
+    out.plane = vec2<u32>((layer << 8u) | index, shape);
     if (modern_outside_sphere(in.disc, in.palette_index)
         || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;
     }
     return out;
+}
+
+@fragment
+fn fs_modern_sea_lay(in: ModernVertexOutput) -> @builtin(frag_depth) f32 {
+    let sea = modern_sea_point(in);
+    var depth = in.clip_position.z;
+    if (sea.w > 0.0) {
+        let g = camera.rotation_proj * vec4<f32>(sea.xyz, 1.0);
+        depth = clamp(g.z / g.w, 0.0, 1.0);
+    }
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
+    return depth;
 }
 
 @fragment
