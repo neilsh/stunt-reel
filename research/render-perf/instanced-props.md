@@ -156,11 +156,13 @@ _Source: [outline lighting in the vertex stage](../../work/2026-12/3600_quad-out
 
 In the modern look, ground drawn from the ground cache ([#3745](https://github.com/neilsh/stunt-reel/issues/3745)) draws each outline segment as one quad, colour and depth, pulling its two ends from the cache's buffers ([#3817](https://github.com/neilsh/stunt-reel/issues/3817), `ground_edge` in `mode13h.wgsl`).
 Ground that goes on the stream keeps the stamps.
+The quads are `s` pixels thick like the stamps' line but end at their segment's ends, so each end stops short of where the stamps reach.
+Reaching half a width past each end with depth run on to match, as the props' quads do, showed the dark marks along a far road on `CTRY` tick 300 as longer, plainer strips; without the reach they show again (seen by eye; why was not isolated).
+On `CTRY` tick 500 some fine ticks are still fainter than with stamps.
 The stamps drew every segment once per stamp, so where segments overlap, the picture follows the order of the stamps; a quad follows the order of the segments.
-On `CTRY` tick 300 the dense light and dark dashes along a far road become longer, plainer strips.
-Over 47 stills of `POLICE`, `CTRY`, `LOCATION` and `SZ3` (modern look, 1280x960, lavapipe) at most 0.80% of a still's pixels differ by more than 16: 36 stills on open shapes, and 11 of `CTRY` and `POLICE` on game shapes, where the most is 0.46%.
+Over 47 stills of `POLICE`, `CTRY`, `LOCATION` and `SZ3` (modern look, 1280x960, lavapipe) at most 0.25% of a still's pixels differ by more than 16: 36 stills on open shapes, and 11 of `CTRY` and `POLICE` on game shapes, where the most is 0.06%.
 No GPU was timed.
-_Source: [ground outlines as one quad](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-29-ground-outlines-as-one-quad-3817)._
+_Source: [ground outlines as one quad](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-29-ground-outlines-as-one-quad-3817), [ground quads end at their segments' ends](../../work/2026-12/3600_quad-outlines/journal.md#2026-12-30-ground-quads-end-at-their-segments-ends-3817)._
 
 ## Ruled out
 

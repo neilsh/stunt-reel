@@ -639,3 +639,33 @@ fn a_ground_outline_over_the_sky_and_under_a_later_fill_shows_as_its_stamps_do()
         assert!(share < 0.002, "{share}");
     });
 }
+
+#[test]
+fn a_ground_outlines_quad_ends_at_its_segments_ends() {
+    common::gpu_test(|| {
+        // At 1280 wide a stamp reaches 1.5 pixels past each end of a level segment.
+        let scene = outlined_ground(&[([-5.0, 5.0], [-120.0, -120.2], green_index())]);
+        let span = |budget: Option<u64>| {
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(1280, 960),
+                RenderOptions {
+                    look: Look::Modern,
+                    ground_cache_budget: budget,
+                    ..RenderOptions::default()
+                },
+            )?;
+            let page = test.draw(&scene.frame(0.0));
+            let (width, height) = (page.width() as usize, page.height() as usize);
+            let drawn = |x: &usize| (0..height).any(|y| page.layers()[y * width + x] != LAYER_NONE);
+            Some(((0..width).find(drawn)?, (0..width).rev().find(drawn)?))
+        };
+        let (Some(quads), Some(stamps)) = (span(None), span(Some(0))) else {
+            return;
+        };
+        assert!(
+            quads.0 > stamps.0 && quads.1 < stamps.1,
+            "quads {quads:?} within stamps {stamps:?}"
+        );
+    });
+}

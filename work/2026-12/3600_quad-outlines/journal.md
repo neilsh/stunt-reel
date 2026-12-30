@@ -113,10 +113,22 @@
 - **Stills**: release builds of `origin/main` `4889c48` and of it with the change (`8b971d1`), lavapipe on a 4-vCPU cloud container, `--headless --software-only --look modern --width 1280 --height 960 --at-ticks ... --out-dir`.
   Open shapes (the film with `--force-open-models --player` the patch 3 build): `POLICE` 0 to 480 every 60th; `CTRY` 100, 300 to 900 every 100th, and 1100; `LOCATION` 1300, 1350, 2350, 2450, 3680, 3750, 3810, 3880, 3950; `SZ3` 400, 450, 500, 3000, 5500, 5550, 6180, 6230, 6280.
   Game shapes (the film with `--game` the patch 3 build and `--sidata` FreeFlight's `SIDATA`): `CTRY` 100, 300, 500, 700, 900, 1100 and `POLICE` 0 to 400 every 100th.
-  Raw: [`ground-quads-stills.csv`](ground-quads-stills.csv).
+  Raw: [`ground-quads-stills.csv`](https://github.com/neilsh/stunt-reel/blob/eace240/work/2026-12/3600_quad-outlines/ground-quads-stills.csv).
 - **Result**: at most 0.80% of a still's pixels differ by more than 16 (`CTRY` 300; 1.28% differ at all); `POLICE` 0.18%, `LOCATION` 0.46%, `SZ3` 0.17%; on game shapes `CTRY` 0.25% and `POLICE` 0.46%.
   On `CTRY` 300 the dashes along a far road become longer, plainer strips (seen by eye at 8x).
-  `CTRY` 300, open shapes, stamps left and quads right: [`images/ctry-300-ground-quads.png`](images/ctry-300-ground-quads.png).
 - **GPU tests**: `modern_ground.rs` compares quads with stamps on thin strips near, far and reaching behind the eye, and under a later fill; with the quad draw disabled they fail.
 - **Speed**: not timed; the plan leaves the verdict to the Radeon 610M.
+- **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#8-the-cached-grounds-outlines-as-quads).
+
+## 2026-12-30: ground quads end at their segments' ends (#3817)
+
+- **Question**: does dropping the reach past each end, tried on [PR 3875](https://github.com/neilsh/stunt-reel/pull/3875) (`a175c05`), bring back the far road's marks on `CTRY` 300?
+- **Change**: a ground quad no longer reaches `s / 2` pixels past its segment's ends, nor extrapolates depth there; instanced props are unchanged.
+- **Stills**: the method and ticks of the entry above, same base `4889c48`, "after" being `eace240` plus this change; raw: [`ground-quads-stills.csv`](ground-quads-stills.csv), which replaces the figures above.
+- **Result**: at most 0.253% of a still's pixels differ by more than 16 (`CTRY` 500); `CTRY` 300 0.216% (from 0.799%), `LOCATION` 0.084%, `SZ3` 0.042%, `POLICE` 0.032%; game shapes `POLICE` 0.063% and `CTRY` 0.033%.
+  On `CTRY` 300 the far road's dark marks show again (seen by eye at 8x): [`images/ctry-300-ground-quads.png`](images/ctry-300-ground-quads.png), stamps left and quads right.
+  On `CTRY` 500 some fine ticks on a sandy strip are still fainter than with stamps (seen by eye at 6x); no gap at a segment join was seen in that crop.
+- **GPU tests**: a level segment's quad spans fewer columns than its stamps.
+- **Speed**: not timed.
+- **Verdict**: adopted.
 - **Lives in**: [`research/render-perf/instanced-props.md`](../../../research/render-perf/instanced-props.md#8-the-cached-grounds-outlines-as-quads).
