@@ -558,3 +558,102 @@ fn a_blackout_shadow_covers_flat_ground_and_loses_to_a_nearer_wall() {
         );
     });
 }
+
+#[test]
+fn a_world_lamp_lights_exposed_ground_but_leaves_blackouts_black_at_night() {
+    use crate::draw_order::{film_looking_at, push_mesh, vertex};
+    use crate::modern::tilted_facet;
+    use crate::modern_lamp_lights::push_dots;
+    use crate::modern_lamps::PLAIN;
+    use crate::scene_renderer::world_of;
+    use std::collections::HashMap;
+    use stunt_core::contracts::{ActorTransform, SCENERY_TERRAIN, SodModelIr};
+    use stunt_core::scene::FilmScene;
+    use stunt_render::{RenderOptions, SunPreset};
+
+    enum Cover {
+        Exposed,
+        Backdrop,
+        Shadow,
+    }
+
+    let render = |cover: Cover, lamp: bool, lamp_lights: bool| {
+        let mut world = SodModelIr::new("FLOOR");
+        let floor = |x, z| vertex([x, 0.0, z], [0.0, 1.0, 0.0], 40, SCENERY_TERRAIN);
+        world.vertices = vec![
+            floor(-200.0, 200.0),
+            floor(-200.0, -200.0),
+            floor(200.0, -200.0),
+            floor(200.0, 200.0),
+        ];
+        push_mesh(&mut world, "FLOOR", 4, &[0, 1, 2, 0, 2, 3], false);
+        if lamp {
+            // The floor hides the lamp's core. Its light alone can brighten exposed ground.
+            push_dots(&mut world, &[[0.0, -0.3, 0.0]]);
+        }
+        let actor = |position_meters, casts_shadow| ActorTransform {
+            actor_id: 0,
+            model_name: String::new(),
+            shape_id: 1,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters,
+            state_mask: 0,
+            casts_shadow,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        let mut shapes = HashMap::new();
+        let actors = match cover {
+            Cover::Exposed => Vec::new(),
+            Cover::Backdrop => {
+                shapes.insert(1, facet(1_000.0, 0, UNSHADED));
+                // The lamp is behind the backdrop and close enough for its pool to reach it.
+                vec![actor([0.0, 0.0, 0.1], false)]
+            }
+            Cover::Shadow => {
+                shapes.insert(1, tilted_facet(1_000.0, 45, UNSHADED, [0.0, 0.0, -1.0]));
+                vec![actor([0.0, 40.0, 0.0], true)]
+            }
+        };
+        let film = film_looking_at([0.0, 9.0, 14.0], [0.0, 0.0, 0.0], actors, 0x002D);
+        let scene = FilmScene::new(film, shapes, Some(world_of(world)));
+        let options = RenderOptions {
+            look: Look::Modern,
+            effects: ModernEffects {
+                sun: SunPreset::Dusk,
+                lamp_lights,
+                ..PLAIN
+            },
+            ..RenderOptions::default()
+        };
+        let mut test = common::gpu_or_skip_offscreen(&scene, Offscreen::new(640, 480), options)?;
+        Some(test.draw(&scene.frame(0.0)))
+    };
+
+    common::gpu_test(|| {
+        for lamp_lights in [false, true] {
+            let (Some(unlit), Some(lit), Some(backdrop), Some(shadow)) = (
+                render(Cover::Exposed, false, lamp_lights),
+                render(Cover::Exposed, true, lamp_lights),
+                render(Cover::Backdrop, true, lamp_lights),
+                render(Cover::Shadow, true, lamp_lights),
+            ) else {
+                return;
+            };
+            let control = (centre(&unlit), centre(&lit));
+            let covered = (centre(&backdrop), centre(&shadow));
+            eprintln!("lamp_lights={lamp_lights}, exposed={control:?}, covered={covered:?}");
+            assert!(
+                control.1 != control.0
+                    && control
+                        .1
+                        .iter()
+                        .zip(control.0)
+                        .all(|(&lit, unlit)| lit >= unlit),
+                "the lamp brightens the exposed floor"
+            );
+            assert_eq!(covered.0, [0, 0, 0], "the backdrop stays black");
+            assert_eq!(covered.1, [0, 0, 0], "the blackout shadow stays black");
+        }
+    });
+}

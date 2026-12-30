@@ -1529,13 +1529,10 @@ impl Renderer {
                     viewport: [vp_x, vp_y, vp_w, vp_h],
                     scissor: scene_frame,
                 };
-                shadow::encode(
+                let blackout = shadow::encode(
                     &mut encoder,
                     device,
-                    pipelines
-                        .shadows
-                        .as_ref()
-                        .filter(|_| camera_resources.casting_sun().is_none()),
+                    pipelines.shadows.as_ref(),
                     pipelines.sprites.as_ref(),
                     shadow_mask,
                     &shadow_target,
@@ -1552,6 +1549,7 @@ impl Renderer {
                     scene_pass,
                     camera_resources,
                     palette_lut,
+                    blackout,
                 );
                 scene_pass.encode_ink_depth(
                     &mut encoder,
@@ -1624,13 +1622,10 @@ impl Renderer {
                         );
                     },
                     |encoder, shadow_target| {
-                        shadow::encode(
+                        let blackout = shadow::encode(
                             encoder,
                             device,
-                            pipelines
-                                .shadows
-                                .as_ref()
-                                .filter(|_| camera_resources.casting_sun().is_none()),
+                            pipelines.shadows.as_ref(),
                             pipelines.sprites.as_ref(),
                             shadow_mask,
                             shadow_target,
@@ -1647,6 +1642,7 @@ impl Renderer {
                             scene_pass,
                             camera_resources,
                             palette_lut,
+                            blackout,
                         );
                         scene_pass.encode_ink_depth(
                             encoder,
@@ -1873,13 +1869,10 @@ impl Renderer {
                 }
             },
             |encoder, shadow_target| {
-                shadow::encode(
+                let blackout = shadow::encode(
                     encoder,
                     device,
-                    pipelines
-                        .shadows
-                        .as_ref()
-                        .filter(|_| camera_resources.casting_sun().is_none()),
+                    pipelines.shadows.as_ref(),
                     pipelines.sprites.as_ref(),
                     shadow_mask,
                     shadow_target,
@@ -1896,6 +1889,7 @@ impl Renderer {
                     scene_pass,
                     camera_resources,
                     palette_lut,
+                    blackout,
                 );
                 scene_pass.encode_ink_depth(
                     encoder,
@@ -2066,13 +2060,10 @@ impl Renderer {
             viewport: [vp_x, vp_y, vp_w, vp_h],
             scissor: frame,
         };
-        shadow::encode(
+        let blackout = shadow::encode(
             &mut encoder,
             device,
-            pipelines
-                .shadows
-                .as_ref()
-                .filter(|_| camera_resources.casting_sun().is_none()),
+            pipelines.shadows.as_ref(),
             pipelines.sprites.as_ref(),
             shadow_mask,
             &shadow_target,
@@ -2089,6 +2080,7 @@ impl Renderer {
             scene_pass,
             camera_resources,
             palette_lut,
+            blackout,
         );
         scene_pass.encode_ink_depth(
             &mut encoder,

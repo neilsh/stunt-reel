@@ -105,7 +105,7 @@ pub(super) fn sprite_pipelines(
     let mask = [Some(wgpu::ColorTargetState {
         format: SHADOW_MASK_FORMAT,
         blend: None,
-        write_mask: wgpu::ColorWrites::RED,
+        write_mask: wgpu::ColorWrites::RED | wgpu::ColorWrites::ALPHA,
     })];
     SpritePipelines {
         placed: pipeline(
