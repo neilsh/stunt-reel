@@ -46,6 +46,8 @@ use crate::scene_renderer::{PlannedWorld, SceneRenderer};
 use crate::stream_buffers::StreamBytes;
 
 mod adapter;
+#[cfg(test)]
+mod backdrop_tests;
 mod credits;
 mod credits_overlay;
 mod labels;

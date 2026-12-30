@@ -559,84 +559,109 @@ fn a_blackout_shadow_covers_flat_ground_and_loses_to_a_nearer_wall() {
     });
 }
 
-#[test]
-fn a_world_lamp_lights_exposed_ground_but_leaves_blackouts_black_at_night() {
+#[derive(Clone, Copy)]
+enum NightCover {
+    Exposed,
+    Backdrop,
+    PaintedBackdrop,
+    Shadow,
+}
+
+fn render_night_cover(
+    cover: NightCover,
+    floor_y: f32,
+    lamp: bool,
+    lamp_lights: bool,
+) -> Option<RenderedPage> {
     use crate::draw_order::{film_looking_at, push_mesh, vertex};
     use crate::modern::tilted_facet;
     use crate::modern_lamp_lights::push_dots;
     use crate::modern_lamps::PLAIN;
     use crate::scene_renderer::world_of;
     use std::collections::HashMap;
-    use stunt_core::contracts::{ActorTransform, SCENERY_TERRAIN, SodModelIr};
+    use stunt_core::contracts::{
+        ActorTransform, ListPaint, SCENERY_PROP, SCENERY_TERRAIN, SodModelIr,
+    };
     use stunt_core::scene::FilmScene;
     use stunt_render::{RenderOptions, SunPreset};
 
-    enum Cover {
-        Exposed,
-        Backdrop,
-        Shadow,
-    }
-
-    let render = |cover: Cover, lamp: bool, lamp_lights: bool| {
-        let mut world = SodModelIr::new("FLOOR");
-        let floor = |x, z| vertex([x, 0.0, z], [0.0, 1.0, 0.0], 40, SCENERY_TERRAIN);
-        world.vertices = vec![
-            floor(-200.0, 200.0),
-            floor(-200.0, -200.0),
-            floor(200.0, -200.0),
-            floor(200.0, 200.0),
-        ];
-        push_mesh(&mut world, "FLOOR", 4, &[0, 1, 2, 0, 2, 3], false);
-        if lamp {
-            // The floor hides the lamp's core. Its light alone can brighten exposed ground.
-            push_dots(&mut world, &[[0.0, -0.3, 0.0]]);
-        }
-        let actor = |position_meters, casts_shadow| ActorTransform {
-            actor_id: 0,
-            model_name: String::new(),
-            shape_id: 1,
-            rotation_quat: [0.0, 0.0, 0.0, 1.0],
-            position_meters,
-            state_mask: 0,
-            casts_shadow,
-            view: false,
-            joint_angles_bam: Vec::new(),
-        };
-        let mut shapes = HashMap::new();
-        let actors = match cover {
-            Cover::Exposed => Vec::new(),
-            Cover::Backdrop => {
-                shapes.insert(1, facet(1_000.0, 0, UNSHADED));
-                // The lamp is behind the backdrop and close enough for its pool to reach it.
-                vec![actor([0.0, 0.0, 0.1], false)]
-            }
-            Cover::Shadow => {
-                shapes.insert(1, tilted_facet(1_000.0, 45, UNSHADED, [0.0, 0.0, -1.0]));
-                vec![actor([0.0, 40.0, 0.0], true)]
-            }
-        };
-        let film = film_looking_at([0.0, 9.0, 14.0], [0.0, 0.0, 0.0], actors, 0x002D);
-        let scene = FilmScene::new(film, shapes, Some(world_of(world)));
-        let options = RenderOptions {
-            look: Look::Modern,
-            effects: ModernEffects {
-                sun: SunPreset::Dusk,
-                lamp_lights,
-                ..PLAIN
-            },
-            ..RenderOptions::default()
-        };
-        let mut test = common::gpu_or_skip_offscreen(&scene, Offscreen::new(640, 480), options)?;
-        Some(test.draw(&scene.frame(0.0)))
+    let mut world = SodModelIr::new("FLOOR");
+    let class = if floor_y == 0.0 {
+        SCENERY_TERRAIN
+    } else {
+        SCENERY_PROP
     };
+    let floor = |x, z| vertex([x, floor_y, z], [0.0, 1.0, 0.0], 40, class);
+    world.vertices = vec![
+        floor(-200.0, 200.0),
+        floor(-200.0, -200.0),
+        floor(200.0, -200.0),
+        floor(200.0, 200.0),
+    ];
+    push_mesh(&mut world, "FLOOR", 4, &[0, 1, 2, 0, 2, 3], false);
+    if lamp {
+        // The floor hides the lamp's core. Its light alone can brighten exposed ground.
+        push_dots(&mut world, &[[0.0, -0.3, 0.0]]);
+    }
+    let actor = |position_meters, casts_shadow| ActorTransform {
+        actor_id: 0,
+        model_name: String::new(),
+        shape_id: 1,
+        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+        position_meters,
+        state_mask: 0,
+        casts_shadow,
+        view: false,
+        joint_angles_bam: Vec::new(),
+    };
+    let mut shapes = HashMap::new();
+    let actors = match cover {
+        NightCover::Exposed => Vec::new(),
+        NightCover::Backdrop | NightCover::PaintedBackdrop => {
+            let mut backdrop = facet(1_000.0, 0, UNSHADED);
+            if matches!(cover, NightCover::PaintedBackdrop) {
+                backdrop.paint = Some(ListPaint {
+                    places: vec![0; backdrop.indices.len() / 3],
+                    sorts: Vec::new(),
+                });
+            }
+            shapes.insert(1, backdrop);
+            // The lamp is behind the backdrop and close enough for its pool to reach it.
+            vec![actor([0.0, 0.0, 0.1], false)]
+        }
+        NightCover::Shadow => {
+            shapes.insert(1, tilted_facet(1_000.0, 45, UNSHADED, [0.0, 0.0, -1.0]));
+            vec![actor([0.0, 40.0, 0.0], true)]
+        }
+    };
+    let film = film_looking_at([0.0, 9.0, 14.0], [0.0, 0.0, 0.0], actors, 0x002D);
+    let scene = FilmScene::new(film, shapes, Some(world_of(world)));
+    let options = RenderOptions {
+        look: Look::Modern,
+        effects: ModernEffects {
+            sun: SunPreset::Dusk,
+            lamp_lights,
+            ..PLAIN
+        },
+        ..RenderOptions::default()
+    };
+    let mut test = common::gpu_or_skip_offscreen(&scene, Offscreen::new(640, 480), options)?;
+    let mut frame = scene.frame(0.0);
+    if matches!(cover, NightCover::PaintedBackdrop) {
+        frame.paint_order = vec![0];
+    }
+    Some(test.draw(&frame))
+}
 
+#[test]
+fn a_world_lamp_lights_exposed_ground_but_leaves_blackouts_black_at_night() {
     common::gpu_test(|| {
         for lamp_lights in [false, true] {
             let (Some(unlit), Some(lit), Some(backdrop), Some(shadow)) = (
-                render(Cover::Exposed, false, lamp_lights),
-                render(Cover::Exposed, true, lamp_lights),
-                render(Cover::Backdrop, true, lamp_lights),
-                render(Cover::Shadow, true, lamp_lights),
+                render_night_cover(NightCover::Exposed, 0.0, false, lamp_lights),
+                render_night_cover(NightCover::Exposed, 0.0, true, lamp_lights),
+                render_night_cover(NightCover::Backdrop, 0.0, true, lamp_lights),
+                render_night_cover(NightCover::Shadow, 0.0, true, lamp_lights),
             ) else {
                 return;
             };
@@ -654,6 +679,40 @@ fn a_world_lamp_lights_exposed_ground_but_leaves_blackouts_black_at_night() {
             );
             assert_eq!(covered.0, [0, 0, 0], "the backdrop stays black");
             assert_eq!(covered.1, [0, 0, 0], "the blackout shadow stays black");
+        }
+    });
+}
+
+#[test]
+fn a_painted_backdrop_leaves_a_nearer_prop_lit_at_night() {
+    common::gpu_test(|| {
+        for lamp_lights in [false, true] {
+            // Raising the surface 15 cm brings it in front of the backdrop on the centre ray.
+            let render = |cover, lamp| render_night_cover(cover, 0.15, lamp, lamp_lights);
+            let (Some(unlit), Some(lit), Some(occluded), Some(visible)) = (
+                render(NightCover::Exposed, false),
+                render(NightCover::Exposed, true),
+                render(NightCover::PaintedBackdrop, true),
+                render_night_cover(NightCover::PaintedBackdrop, 0.0, true, lamp_lights),
+            ) else {
+                return;
+            };
+            let (unlit, lit, occluded, visible) = (
+                centre(&unlit),
+                centre(&lit),
+                centre(&occluded),
+                centre(&visible),
+            );
+            eprintln!(
+                "lamp_lights={lamp_lights}, prop={unlit:?} to {lit:?}, with backdrop={occluded:?}, visible backdrop={visible:?}"
+            );
+            assert!(lit.into_iter().zip(unlit).any(|(lit, unlit)| lit > unlit));
+            assert_eq!(occluded, lit, "the lamp still lights the nearer prop");
+            assert_eq!(
+                visible,
+                [0, 0, 0],
+                "the visible painted backdrop stays black"
+            );
         }
     });
 }

@@ -1762,7 +1762,7 @@ fn painted_depth(in: PaintedVertexOutput) -> f32 {
     let g = camera.rotation_proj * vec4<f32>(on_ray * t_ground, 1.0);
     // Depth is reversed: nearer is larger. The margin beats the ground's own rounding: a
     // share of the depth, and two steps of a 24-bit buffer.
-    let ground = min(clamp(g.z / g.w, 0.0, 1.0) * 1.0001 + 1.2e-7, 1.0);
+    let ground = clamp(g.z / g.w, 0.0, 1.0) * 1.0001 + 1.2e-7;
     return max(in.clip_position.z, ground);
 }
 
@@ -4145,7 +4145,7 @@ fn modern_over_depth(in: ModernVertexOutput) -> f32 {
         return in.clip_position.z;
     }
     let g = camera.rotation_proj * vec4<f32>(on_ray * t_ground, 1.0);
-    let ground = clamp(g.z / g.w, 0.0, 1.0) * 1.0001 + 1.2e-7;
+    let ground = min(clamp(g.z / g.w, 0.0, 1.0) * 1.0001 + 1.2e-7, 1.0);
     return max(in.clip_position.z, ground);
 }
 

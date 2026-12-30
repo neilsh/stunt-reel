@@ -21,7 +21,8 @@ pub(crate) struct ShadowPipelines {
     pub(crate) blackout: wgpu::RenderPipeline,
     /// A depth-tested backdrop into the mask's alpha without changing the soft shadow mask.
     pub(crate) backdrop: wgpu::RenderPipeline,
-    /// A painted actor into the mask's alpha in walk order, with no depth test.
+    /// The visible pixels of a painted actor into the mask's alpha in walk order, depth-tested
+    /// at the actor's own depth.
     pub(crate) painted_cover: wgpu::RenderPipeline,
     /// The shadow polygons into the mask's blue with no depth test: the whole footprint, which
     /// the filter reads under an actor's pixels, so the shadow's edge round a body standing on it
@@ -113,6 +114,10 @@ pub(super) fn shadow_pipelines(
         depth_compare: Some(wgpu::CompareFunction::Always),
         ..base_depth_stencil.clone()
     };
+    let coverage_depth_stencil = wgpu::DepthStencilState {
+        bias: wgpu::DepthBiasState::default(),
+        ..decal_depth_stencil.clone()
+    };
     let (blur, composite, mask_layout, sampler) =
         shadow_composite(device, color_format, camera_layout);
     ShadowPipelines {
@@ -128,10 +133,7 @@ pub(super) fn shadow_pipelines(
             "fs_modern_blackout_mask",
             wgpu::ColorWrites::ALPHA,
             primitive,
-            wgpu::DepthStencilState {
-                bias: wgpu::DepthBiasState::default(),
-                ..decal_depth_stencil.clone()
-            },
+            coverage_depth_stencil.clone(),
         ),
         backdrop: mask_pipeline(
             "stunt_modern_backdrop_mask_pipeline",
@@ -145,7 +147,7 @@ pub(super) fn shadow_pipelines(
             "fs_modern_shadow_clear",
             wgpu::ColorWrites::ALPHA,
             model_primitive,
-            always_depth_stencil.clone(),
+            coverage_depth_stencil,
         ),
         footprint: mask_pipeline(
             "stunt_modern_shadow_footprint_pipeline",
