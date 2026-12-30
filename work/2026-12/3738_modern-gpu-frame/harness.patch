@@ -1,0 +1,203 @@
+--- a/prof.cjs
++++ b/prof.cjs
+@@ -17,24 +17,34 @@
+ const mean = (v) => v.reduce((a, b) => a + b, 0) / (v.length || 1);
+
+ (async () => {
+-  const args = ["--force-device-scale-factor=1", "--enable-webgpu-developer-features", "--disable-features=CalculateNativeWinOcclusion", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"];
++  if (new URL(o.url).hostname !== "localhost") throw new Error("Use a local player URL");
++  const args = ["--force-device-scale-factor=1", "--enable-webgpu-developer-features", "--disable-features=CalculateNativeWinOcclusion", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--mute-audio", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost"];
+   if (o.gpu === "nvidia") args.push("--force_high_performance_gpu");
+   // Unthrottled, a software GPU falls ever further behind the page and nothing loads.
+   if (!o.software && !o.throttled) args.push("--disable-gpu-vsync", "--disable-frame-rate-limit");
+   if (o.software) args.push("--enable-unsafe-webgpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface");
+   const browser = await chromium.launch(o.software ? { args } : { channel: "chrome", headless: false, args });
++  try {
++    await measure(browser);
++  } finally {
++    await browser.close();
++  }
++})();
++
++async function measure(browser) {
+   const page = await (await browser.newContext({ viewport: { width: width + 200, height: height + 300 }, serviceWorkers: "block" })).newPage();
+   const say = (m) => console.error((performance.now() / 1000).toFixed(1), m);
+   page.on("pageerror", (e) => console.error("pageerror", e.message));
+-  if (o.rewrite) await page.addInitScript(`window.__rewrite = ${fs.readFileSync(o.rewrite, "utf8")}`);
+-  await page.addInitScript({ path: path.join(__dirname, "instrument.js") });
++  const rewrite = o.rewrite ? `window.__rewrite = ${fs.readFileSync(o.rewrite, "utf8")};\n` : "";
++  await page.addInitScript(rewrite + fs.readFileSync(path.join(__dirname, "instrument.js"), "utf8"));
+   await page.addInitScript(`addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "#frame{width:${width}px!important;max-width:none!important}#view{width:${width}px!important;height:${height}px!important}"; document.head.append(s); })`);
+-  const query = new URLSearchParams({ look: "modern", quality: o.quality, prof: o.mode, paused: "1" });
++  const query = new URLSearchParams({ look: "modern", shapes: "open", quality: o.quality, prof: o.mode, paused: "1" });
+   if (o.sun) query.set("sun", o.sun);
+   if (o.skip) query.set("skip", o.skip);
+   if (o.calls) query.set("calls", "1");
+   await page.goto(`${o.url}?${query}`);
+-  await page.waitForFunction(() => document.body.dataset.loadedFilm && window.playerStats.openOnPageAt, null, { timeout: 240000, polling: 500 });
++  await page.waitForFunction(() => document.body.dataset.loadedFilm && window.playerStats?.openOnPageAt, null, { timeout: 60000, polling: 500 })
++    .catch(async (error) => { throw new Error(`Player startup: ${await page.locator("#status").textContent()}`, { cause: error }); });
+   say("player ready");
+   const before = await page.evaluate(() => document.body.dataset.loadedFilm);
+   if (o.film) {
+@@ -45,13 +55,29 @@
+     document.getElementById("stage").dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+   }, [path.basename(o.film), bytes]);
+   say("dropped");
+-  await page.waitForFunction((was) => document.body.dataset.loadedFilm !== was, before, { timeout: 240000, polling: 500 });
++  await page.waitForFunction((was) => document.body.dataset.loadedFilm !== was, before, { timeout: 60000, polling: 500 });
+   }
+   await page.evaluate(() => { const p = document.getElementById("play"); if (p.textContent === "Pause") p.click(); window.__prof.gate = true; });
+   await page.waitForTimeout(200);
++  const view = await page.evaluate(() => Object.fromEntries([
++    ["film", document.body.dataset.loadedFilm],
++    ["title", document.getElementById("film").selectedOptions[0].textContent],
++    ...["shapes", "look", "quality", "sun"].map((id) => [id, document.getElementById(id).value]),
++    ["sound", document.getElementById("sound").getAttribute("aria-pressed")],
++    ["paused", document.getElementById("play").textContent],
++    ["ticks", Number(document.getElementById("seek").max)],
++    ["revision", document.body.dataset.revision],
++  ]));
++  if (!view.film.startsWith("own:") || !view.title.toLowerCase().includes(path.parse(o.film).name.toLowerCase()) ||
++      view.shapes !== "open" || view.look !== "modern" || view.quality !== o.quality ||
++      (o.sun && view.sun !== o.sun) || view.sound !== "false" || view.paused !== "Play" || view.ticks < ticks.at(-1)) {
++    throw new Error(`Unexpected player settings: ${JSON.stringify(view)}`);
++  }
+   say("film loaded");
++  const filmLoaded = performance.now();
+   const run = (serial) => page.evaluate(([t, s]) => window.__run(t, s), [ticks, serial]);
+   await run(true); // warm-up
++  const warmMs = performance.now() - filmLoaded;
+   say("warm");
+   const wall = [];
+   await page.evaluate(() => (window.__prof.on = true));
+@@ -65,18 +91,36 @@
+   for (let i = 0; i < Number(o.passes); i++) wall.push(await run(o.mode === "gpu" || Boolean(o.serial)));
+   if (cdp) fs.writeFileSync(o.profile, JSON.stringify((await cdp.send("Profiler.stop")).profile));
+   await page.evaluate(() => (window.__prof.on = false));
++  let traceTaskMs;
+   if (o.trace) {
+     const tracer = await browser.newBrowserCDPSession();
+     const events = [];
+-    tracer.on("Tracing.dataCollected", (e) => events.push(...e.value));
+-    await tracer.send("Tracing.start", { traceConfig: { includedCategories: ["toplevel", "gpu", "gpu.dawn", "__metadata"] } });
++    tracer.on("Tracing.dataCollected", ({ value }) => {
++      for (const { name, ph, pid, tid, ts, dur, args } of value) {
++        if (ph === "X" && dur) events.push({ name, ph, pid, tid, ts, dur });
++        if ((name === "thread_name" || name === "process_name") && args?.name) {
++          events.push({ name, ph, pid, tid, ts, args: { name: args.name } });
++        }
++      }
++    });
++    await tracer.send("Tracing.start", { traceConfig: { includedCategories: ["toplevel", "__metadata"] } });
+     const start = process.hrtime.bigint();
+     await run(Boolean(o.serial));
+     const ms = Number(process.hrtime.bigint() - start) / 1e6;
+     const ended = new Promise((r) => tracer.once("Tracing.tracingComplete", r));
+     await tracer.send("Tracing.end");
+     await ended;
+-    fs.writeFileSync(o.trace, JSON.stringify({ traceEvents: events }));
++    const output = fs.openSync(o.trace, "w");
++    try {
++      fs.writeSync(output, '{"traceEvents":[');
++      for (let i = 0; i < events.length; i += 1000) {
++        const batch = events.slice(i, i + 1000).map((event) => JSON.stringify(event));
++        fs.writeSync(output, (i ? "," : "") + batch.join(","));
++      }
++      fs.writeSync(output, "]}");
++    } finally {
++      fs.closeSync(output);
++    }
+     const names = new Map(events.filter((e) => e.name === "thread_name" || e.name === "process_name").map((e) => [`${e.name} ${e.pid}${e.name === "thread_name" ? ` ${e.tid}` : ""}`, e.args.name]));
+     // A thread's time inside tasks, waits included: the union of its complete events, so nested ones count once.
+     const threads = Map.groupBy(events.filter((e) => e.ph === "X" && e.dur), (e) => `${e.pid} ${e.tid}`);
+@@ -91,13 +135,13 @@
+     });
+     console.log(`trace pass (${(ms / ticks.length).toFixed(2)} ms/frame wall), ms/frame inside each thread's tasks, waits included:`);
+     for (const [name, each] of busy.toSorted((a, b) => b[1] - a[1]).slice(0, 8)) console.log(`  ${each.toFixed(2)} ${name}`);
++    traceTaskMs = { wall: ms / ticks.length, threads: Object.fromEntries(busy) };
+   }
+   const got = await page.evaluate(async () => {
+     const P = window.__prof;
+     await Promise.all(P.frames.map((f) => f.read));
+-    return { adapter: P.adapter, timestamps: P.timestamps, errors: P.errors, rewritten: P.rewritten, labels: [...P.labels], frames: P.frames.map(({ read, ...f }) => f), canvas: [document.getElementById("view").width, document.getElementById("view").height] };
++    return { adapter: P.adapter, timestamps: P.timestamps, errors: P.errors, rewritten: P.rewritten, waits: P.waits, labels: [...P.labels], frames: P.frames.map(({ read, ...f }) => f), canvas: [document.getElementById("view").width, document.getElementById("view").height] };
+   });
+-  if (o.out) fs.writeFileSync(o.out, JSON.stringify({ options: o, wall, ...got }));
+   console.log(got.adapter, "canvas", got.canvas.join("x"), "timestamps", got.timestamps, "frames", got.frames.length, "errors", got.errors.length, got.errors[0] || "");
+   if (o.rewrite) console.log("shaders changed by each rewrite:", got.rewritten.join(" "));
+   console.log("wall ms/frame by pass:", wall.map((w) => w.toFixed(2)).join(" "));
+@@ -113,5 +157,17 @@
+     console.log("GPU union of passes:", col((f) => f.union));
+     for (const k of new Set(got.frames.flatMap((f) => Object.keys(f.gpu)))) console.log(` ${k}:`, col((f) => f.gpu[k] || 0));
+   }
+-  await browser.close();
+-})();
++  const expected = o.gpu === "nvidia" ? "0x2860" : "0x164e";
++  if (!got.adapter?.endsWith(expected) || !got.timestamps || got.errors.length ||
++      got.canvas.join("x") !== o.size || got.frames.length !== ticks.length * Number(o.passes) ||
++      got.frames.some((frame, i) => frame.tick !== ticks[i % ticks.length]) ||
++      (o.mode === "gpu" && got.frames.some((frame) => !frame.gpu || frame.passes !== frame.marks.length || frame.span <= 0))) {
++    throw new Error("Adapter, canvas, frame count, or timestamp validation failed");
++  }
++  if (o.rewrite && got.rewritten.some((n) => !n)) throw new Error("At least one shader rewrite did not match");
++  if (o.out) {
++    const temporary = `${o.out}.tmp`;
++    fs.writeFileSync(temporary, JSON.stringify({ options: o, view, chrome: browser.version(), warmMs, traceTaskMs, wall, ...got }));
++    fs.renameSync(temporary, o.out);
++  }
++}
+--- a/instrument.js
++++ b/instrument.js
+@@ -4,7 +4,7 @@
+   const params = new URLSearchParams(location.search);
+   const skip = (params.get("skip") || "").split(",").filter(Boolean);
+   const gpu = params.get("prof") === "gpu"; // else CPU only: the two are separate runs
+-  const P = (window.__prof = { on: false, frames: [], labels: new Set(), errors: [] });
++  const P = (window.__prof = { on: false, frames: [], labels: new Set(), errors: [], waits: [] });
+   let device, set, resolved, frame = null, next = 0;
+   const MAX = 128;
+   const free = [];
+@@ -65,6 +65,7 @@
+       const real = GPURenderPassEncoder.prototype[name];
+       GPURenderPassEncoder.prototype[name] = function (...a) {
+         if (!current.get(this)) return real.apply(this, a);
++        if (frame) frame.skipped = (frame.skipped || 0) + 1;
+       };
+     }
+   }
+@@ -102,6 +103,7 @@
+     const done = frame;
+     frame = null;
+     if (!done.passes) return; // another callback of the page's, which drew nothing
++    done.tick = Number(document.getElementById("seek").value);
+     P.frames.push(done);
+     if (!set || !next) return;
+     const encoder = device.createCommandEncoder();
+@@ -133,15 +135,24 @@
+   // Seeks one tick an animation frame, paced on the GPU when `serial`; gives the wall ms a frame.
+   window.__run = async (ticks, serial) => {
+     const bar = document.getElementById("seek");
++    const countWaits = P.on && !gpu;
++    let paced = 0;
+     const start = performance.now();
+     for (const tick of ticks) {
+       bar.value = String(tick);
+       bar.dispatchEvent(new Event("input", { bubbles: true }));
+       const now = await new Promise((r) => raf(r));
+       for (const callback of held.splice(0)) step(callback, now);
+-      if (serial) await device.queue.onSubmittedWorkDone();
++      if (serial) {
++        const waitStart = countWaits ? performance.now() : 0;
++        await device.queue.onSubmittedWorkDone();
++        if (countWaits) paced += performance.now() - waitStart;
++      }
+     }
++    const drainStart = countWaits ? performance.now() : 0;
+     await device.queue.onSubmittedWorkDone();
+-    return (performance.now() - start) / ticks.length;
++    const end = performance.now();
++    if (countWaits) P.waits.push({ paced: paced / ticks.length, drain: (end - drainStart) / ticks.length });
++    return (end - start) / ticks.length;
+   };
+ })();

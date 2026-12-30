@@ -525,7 +525,7 @@ fn a_sea_coloured_box_hides_an_actor_and_its_shadow_behind_it() {
     common::gpu_test(|| {
         use crate::draw_order::{push_mesh, vertex};
         let eye = [0.0, 6.0, 18.0];
-        let target = [0.0, 0.0, 0.0];
+        let target = [0.0, 1.0, -6.0];
         let mut behind = stunt_core::contracts::SodModelIr::new("RED");
         let v = |x: f32, y: f32| vertex([x, y, 0.0], [0.0, 0.0, 1.0], 31, 0);
         behind.vertices = vec![v(-3.0, -1.0), v(3.0, -1.0), v(3.0, 3.0), v(-3.0, 3.0)];
@@ -535,6 +535,16 @@ fn a_sea_coloured_box_hides_an_actor_and_its_shadow_behind_it() {
             sorts: Vec::new(),
         });
         let bare = sea_box_scene(eye, target, 0x002D, Vec::new(), HashMap::new());
+        let behind = common::as_decoded(behind);
+        // The same actor and shadow without the sea box, as the control that the sampled pixel
+        // actually shows something behind the box.
+        let unboxed = sea_box_scene(
+            eye,
+            target,
+            0x002D,
+            vec![sea_actor(0, 2, [0.0, 0.0, -6.0], true)],
+            HashMap::from([(2, behind.clone())]),
+        );
         // Actor 0 is behind (z = -6), actor 1 is the sea box in front (z = 2), so the walk paints
         // the box over the actor.
         let boxed = sea_box_scene(
@@ -547,18 +557,24 @@ fn a_sea_coloured_box_hides_an_actor_and_its_shadow_behind_it() {
             ],
             HashMap::from([
                 (1, sea_box(6.0, 3.0, 2.0, OCEAN, OCEAN, 0, true)),
-                (2, common::as_decoded(behind)),
+                (2, behind),
             ]),
         );
-        let (Some(bare_page), Some(box_page)) = (
+        let (Some(bare_page), Some(unboxed_page), Some(box_page)) = (
             shoot_ordered(&bare, Look::Modern, DETAIL),
+            shoot_ordered(&unboxed, Look::Modern, DETAIL),
             shoot_ordered(&boxed, Look::Modern, DETAIL),
         ) else {
             return;
         };
         let (w, h) = (bare_page.width() as usize, bare_page.height() as usize);
-        let b = pixel(&bare_page, w / 2, h / 2 + 12);
-        let g = pixel(&box_page, w / 2, h / 2 + 12);
+        let b = pixel(&bare_page, w / 2, h / 2);
+        let u = pixel(&unboxed_page, w / 2, h / 2);
+        assert!(
+            distance(u, b) > 10,
+            "the actor/shadow behind is visible without the box: {u:?} vs bare ocean {b:?}"
+        );
+        let g = pixel(&box_page, w / 2, h / 2);
         assert!(
             b.iter().zip(g).all(|(&p, q)| p.abs_diff(q) <= 2),
             "sea box did not hide actor/shadow behind it: {g:?} vs bare ocean {b:?}"

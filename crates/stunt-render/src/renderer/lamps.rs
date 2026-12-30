@@ -26,6 +26,7 @@
 //! With lamp light off, the glow pass first lays each lamp's pool on the surface below it (#2503,
 //! `vs_modern_lamp_pool` and `fs_modern_lamp_pool`), found from the same depth, screened over
 //! the scene so it reads without the bloom.
+//! The shadow mask's alpha keeps both kinds of light and the glow off visible blackouts.
 //!
 //! Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).
 
@@ -130,6 +131,7 @@ pub(super) fn encode(
     scene: &SceneRenderer,
     camera_resources: &CameraGpuResources,
     palette: &PaletteLut,
+    blackout: Option<&wgpu::TextureView>,
 ) {
     let Some(glow) = pipelines.lamp_glow.as_ref() else {
         return;
@@ -145,6 +147,10 @@ pub(super) fn encode(
             wgpu::BindGroupEntry {
                 binding: 4,
                 resource: wgpu::BindingResource::TextureView(target.depth),
+            },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: wgpu::BindingResource::TextureView(blackout.unwrap_or(&glow.no_blackout)),
             },
         ],
     });

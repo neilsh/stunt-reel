@@ -7,6 +7,7 @@
 
 mod actors;
 mod depth;
+mod ground_quads;
 mod instanced;
 mod lamps;
 mod post;
@@ -18,6 +19,7 @@ pub(crate) use depth::{
     OCCLUSION_DEPTH_FORMAT, OCCLUSION_FORMAT, OCCLUSION_NORMAL_FORMAT, OcclusionPipelines,
     SunDepthPipelines, occlusion_pipelines, sun_depth_pipelines,
 };
+pub(crate) use ground_quads::GroundQuadPipelines;
 pub(crate) use instanced::InstancedPipelines;
 pub(crate) use lamps::{LAMP_LIGHT_FORMAT, LampGlowPipeline, LampLightPipelines};
 pub(crate) use post::{
@@ -27,6 +29,7 @@ pub(crate) use shadows::{SHADOW_BOX_SIZE, SHADOW_MASK_FORMAT, ShadowPipelines};
 pub(crate) use sprites::SpritePipelines;
 
 use actors::particle_pipelines;
+use ground_quads::ground_quad_pipelines;
 use instanced::instanced_pipelines;
 use lamps::lamp_glow_pipeline;
 use shadows::shadow_pipelines;
@@ -298,6 +301,9 @@ pub(crate) struct RenderPipelines {
     /// The modern look's instanced prop draws (`crate::world_instances`); `None` in every
     /// other look.
     pub(crate) instanced: Option<InstancedPipelines>,
+    /// The modern look's ground outlines from the ground cache, in place of
+    /// `ground_edge_pipeline` and `ground_edge_depth_pipeline`.
+    pub(crate) ground_quads: Option<GroundQuadPipelines>,
 }
 
 /// `@group(3) @binding(0)`, `gouraud_corners`: a shape's Gouraud corner buffer
@@ -921,6 +927,29 @@ impl RenderPipelines {
                     )
                 })
             });
+            let ground_quads = spawn(scope, || {
+                (look == Look::Modern).then(|| {
+                    let mut masked = targets.clone();
+                    for target in masked.iter_mut().flatten() {
+                        target.write_mask = wgpu::ColorWrites::empty();
+                    }
+                    ground_quad_pipelines(
+                        device,
+                        &shader_module,
+                        [camera_layout, palette_layout, &model_bind_group_layout],
+                        edge_primitive,
+                        (
+                            &targets,
+                            lit_edge_fragment,
+                            wgpu::DepthStencilState {
+                                depth_write_enabled: Some(false),
+                                ..ground_depth_stencil.clone()
+                            },
+                        ),
+                        (&masked, decal_depth_fragment, ground_depth_stencil.clone()),
+                    )
+                })
+            });
             // The parity look's world outlines write each terrain line's depth from its patch's
             // plane (`fs_edge`), so the line widens the patch only over what lies behind it.
             let edge_pipeline = spawn(scope, || match look {
@@ -1131,6 +1160,7 @@ impl RenderPipelines {
                 sprites: join(sprites),
                 lamp_glow: join(lamp_glow),
                 instanced: join(instanced),
+                ground_quads: join(ground_quads),
             }
         })
     }

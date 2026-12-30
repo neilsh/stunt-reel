@@ -135,9 +135,9 @@ impl<'a> Drawable<'a> {
         instances: u32,
     ) {
         match self {
-            Self::Model(_) => {}
             Self::Stream(buffers) => buffers.draw_edges(rpass, meshes, instances),
-            Self::Ground(cache) => cache.draw_edges(rpass, meshes, instances),
+            // The cache's outlines are quads (`GroundCache::draw_edge_quads`).
+            Self::Model(_) | Self::Ground(_) => {}
         }
     }
 }
@@ -237,13 +237,13 @@ struct StreamedWorld {
 
 impl StreamedWorld {
     /// A planned world with no stream yet.
-    fn new(model: GpuModel, source: StreamSource, look: Look) -> Self {
+    fn new(model: GpuModel, source: StreamSource) -> Self {
         Self {
             model,
             source,
             stream: WorldStream::default(),
             buffers: StreamBuffers::default(),
-            ground: (look == Look::Modern).then(GroundCache::default),
+            ground: None,
             ground_cached: false,
             instanced: None,
             world_gen: 0,
@@ -583,6 +583,8 @@ struct PreparedDraw {
     shadow: ShadowKind,
     /// A flat sea-coloured game shape drawn as the modern ocean plane (#3790).
     sea: bool,
+    /// A Modern backdrop that lamps leave unlit.
+    blackout: bool,
     /// The body of an actor that casts a shadow, which the modern look's shadows never darken:
     /// its own shadow drawn on it, flattened from its shape, reads as a smudge.
     body: bool,
@@ -959,6 +961,8 @@ pub(crate) struct SceneRenderer {
     world: Option<StreamedWorld>,
     /// `@group(3)` of the instanced prop draws; `None` when no prop may be instanced.
     prop_layout: Option<wgpu::BindGroupLayout>,
+    /// `@group(3)` of the ground cache's outline quads; `None` outside the modern look.
+    ground_layout: Option<wgpu::BindGroupLayout>,
     /// The cap on each world stream buffer, for a world installed later.
     stream_cap: Option<u64>,
     /// [`crate::RenderOptions::ground_cache_budget`].
@@ -1131,12 +1135,14 @@ impl SceneRenderer {
             .collect();
         let shapes_time = shapes_started.elapsed();
         let prop_layout = pipelines.instanced.as_ref().map(|p| p.layout.clone());
+        let ground_layout = pipelines.ground_quads.as_ref().map(|p| p.layout.clone());
         let world_started = Instant::now();
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
             let (model, source, placements) = plan_stream(w, taken, look);
-            let mut world = StreamedWorld::new(model, source, look);
+            let mut world = StreamedWorld::new(model, source);
+            world.ground = ground_layout.clone().map(GroundCache::new);
             world.instanced = prop_layout
                 .as_ref()
                 .and_then(|layout| WorldInstances::new(device, &world.source.source(), layout));
@@ -1171,6 +1177,7 @@ impl SceneRenderer {
                 .collect(),
             world,
             prop_layout,
+            ground_layout,
             stream_cap: None,
             ground_budget: None,
             relit: scene.relit_shapes().clone(),
@@ -1235,7 +1242,7 @@ impl SceneRenderer {
             world.world_gen = world.world_gen.wrapping_add(1);
             world.invalidate_cache();
             // The cached ground and the arena are the old world's meshes.
-            world.ground = world.ground.as_ref().map(|_| GroundCache::default());
+            world.ground = self.ground_layout.clone().map(GroundCache::new);
             world.ground_cached = false;
             world.instanced = self
                 .prop_layout
@@ -1247,7 +1254,8 @@ impl SceneRenderer {
                 placements,
             })
         } else {
-            let mut world = StreamedWorld::new(model, source, self.look);
+            let mut world = StreamedWorld::new(model, source);
+            world.ground = self.ground_layout.clone().map(GroundCache::new);
             world.buffers.set_cap(self.stream_cap);
             world.instanced = self
                 .prop_layout
@@ -1595,6 +1603,7 @@ impl SceneRenderer {
                     decals: Vec::new(),
                     shadow: ShadowKind::None,
                     sea: false,
+                    blackout: false,
                     body: false,
                     paint_runs: None,
                     caster_box: None,
@@ -1631,6 +1640,7 @@ impl SceneRenderer {
                     decals: untag(&decals),
                     shadow: ShadowKind::None,
                     sea: false,
+                    blackout: false,
                     body: false,
                     paint_runs: None,
                     caster_box: None,
@@ -1955,7 +1965,8 @@ impl SceneRenderer {
             if authored && self.look != Look::Mode13h {
                 uniform = uniform.perspective_shade();
             }
-            if self.backdrops.contains(&shape_id) {
+            let backdrop = self.backdrops.contains(&shape_id);
+            if backdrop {
                 uniform = uniform.airless();
             }
             if sea {
@@ -1973,6 +1984,7 @@ impl SceneRenderer {
             };
             let mut draw = self.stage(body_target, &uniform, (base, decals));
             draw.sea = sea;
+            draw.blackout = backdrop && camera_resources.look() == Look::Modern;
             draw.body = casts && !sea;
             draw.caster_box = caster_box;
             draw.paint_runs = paint_runs;
@@ -2462,6 +2474,7 @@ impl SceneRenderer {
                     decals,
                     shadow: ShadowKind::None,
                     sea: false,
+                    blackout: false,
                     body: false,
                     paint_runs: None,
                     caster_box: None,
@@ -2748,6 +2761,7 @@ impl SceneRenderer {
                 ShadowKind::None
             },
             sea: false,
+            blackout: false,
             body: false,
             paint_runs: None,
             caster_box: None,
@@ -2775,15 +2789,21 @@ impl SceneRenderer {
             let slices = std::slice::from_ref(slice);
             rpass.set_pipeline(&pipelines.ground_pipeline);
             model.draw_slices(rpass, slices);
-            if slice.edge_count > 0 {
+            if slice.edge_count == 0 {
+                continue;
+            }
+            if let (Drawable::Ground(cache), Some(quads)) = (model, &pipelines.ground_quads) {
+                rpass.set_pipeline(&quads.colour);
+                cache.draw_edge_quads(rpass, slices);
+                rpass.set_bind_group(3, &pipelines.no_gouraud, &[]);
+            } else {
                 rpass.set_pipeline(&pipelines.ground_edge_pipeline);
                 model.draw_edges(rpass, slices, edge_instances);
             }
         }
     }
 
-    /// The outlines of `slices`, flat ground of `draw`, through the depth pipeline set on
-    /// `rpass`.
+    /// The depth of the outlines of `slices`, flat ground of `draw`.
     fn outline_ground_depth(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -2797,11 +2817,19 @@ impl SceneRenderer {
         };
         rpass.set_bind_group(2, bind_group, &[offset]);
         rpass.set_bind_group(3, model.corner_group(&pipelines.no_gouraud), &[]);
-        model.draw_edges(rpass, slices, edge_instances);
+        if let (Drawable::Ground(cache), Some(quads)) = (model, &pipelines.ground_quads) {
+            rpass.set_pipeline(&quads.depth);
+            cache.draw_edge_quads(rpass, slices);
+            rpass.set_bind_group(3, &pipelines.no_gouraud, &[]);
+        } else if let Some(depth) = &pipelines.ground_edge_depth_pipeline {
+            rpass.set_pipeline(depth);
+            model.draw_edges(rpass, slices, edge_instances);
+        }
     }
 
     /// Encodes the draws chosen by the last [`Self::prepare`] into `rpass`, the world's outlines
-    /// in `edge_instances` brush stamps (`camera::edge_brush_instances` of the view's width).
+    /// in `edge_instances` brush stamps (`camera::edge_brush_instances` of the view's width),
+    /// save those drawn as quads.
     ///
     /// The pass must target the formats `pipelines` was built for.
     pub(crate) fn draw(
@@ -2838,8 +2866,7 @@ impl SceneRenderer {
             stand_in.map(|draw| (draw, draw.ground.as_slice())),
             world.map(|draw| (draw, over)),
         ];
-        if let Some(depth) = &pipelines.ground_edge_depth_pipeline {
-            rpass.set_pipeline(depth);
+        if pipelines.ground_edge_depth_pipeline.is_some() {
             for (draw, slices) in runs.into_iter().flatten() {
                 self.outline_ground_depth(rpass, pipelines, draw, slices, edge_instances);
             }
@@ -3082,6 +3109,17 @@ impl SceneRenderer {
             .any(|draw| draw.shadow == ShadowKind::Soft && !draw.decals.is_empty())
     }
 
+    /// Whether the last preparation queued a blackout draw with anything to draw.
+    pub(crate) fn has_blackouts(&self) -> bool {
+        self.prepared
+            .iter()
+            .chain(self.painted_draws())
+            .any(|draw| {
+                (draw.blackout || draw.shadow == ShadowKind::Blackout)
+                    && (!draw.base.is_empty() || !draw.decals.is_empty())
+            })
+    }
+
     /// Encodes the modern look's shadow mask (`renderer::shadow`) into `rpass`, whose depth
     /// attachment holds the main pass's depth: every ground shadow through `shadows.mask` (what
     /// shows) and `shadows.footprint` (all of it), the pixels of every actor that casts one
@@ -3090,26 +3128,39 @@ impl SceneRenderer {
     /// strokes over a shadow are not taken out, so a shadow still darkens them.
     /// With the modern look's textured sprites (`sprites`), a sprite clears the shadow only where
     /// its cel shows, and the unplaced sprites, which write no depth, clear it last; `box_group`
-    /// is the mask passes' `@group(3)`, set again after a sprite's.
+    /// is the mask passes' `@group(3)`, set again after a sprite's. At night the alpha channel
+    /// holds the visible blackout coverage for the lamps.
     pub(crate) fn draw_shadow_mask(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         shadows: &ShadowPipelines,
         sprites: Option<&SpritePipelines>,
         box_group: &wgpu::BindGroup,
-        camera_resources: &CameraGpuResources,
-        palette: &PaletteLut,
+        soft_shadows: bool,
+        blackouts: bool,
     ) {
         let modern_sprites = self.atlas.as_ref().zip(sprites);
-        rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
-        rpass.set_bind_group(1, &palette.bind_group, &[]);
-        for pipeline in [&shadows.mask, &shadows.footprint] {
+        for (enabled, pipeline, kind) in [
+            (soft_shadows, &shadows.mask, ShadowKind::Soft),
+            (soft_shadows, &shadows.footprint, ShadowKind::Soft),
+            (blackouts, &shadows.blackout, ShadowKind::Blackout),
+        ] {
+            if !enabled {
+                continue;
+            }
             rpass.set_pipeline(pipeline);
+            for draw in self.prepared.iter().filter(|draw| draw.shadow == kind) {
+                self.encode_slices(rpass, draw, &draw.decals);
+            }
+        }
+        if blackouts {
+            rpass.set_pipeline(&shadows.backdrop);
             for draw in self
                 .prepared
                 .iter()
-                .filter(|draw| draw.shadow == ShadowKind::Soft)
+                .filter(|draw| draw.blackout && draw.shadow == ShadowKind::None)
             {
+                self.encode_slices(rpass, draw, &draw.base);
                 self.encode_slices(rpass, draw, &draw.decals);
             }
         }
@@ -3127,6 +3178,9 @@ impl SceneRenderer {
         {
             self.encode_slices(rpass, draw, &draw.base);
             self.encode_slices(rpass, draw, &draw.decals);
+        }
+        if blackouts {
+            self.paint_lamp_cover(rpass, shadows, &self.painted);
         }
         for step in &self.steps {
             if let Some((atlas, sprites)) = modern_sprites {
@@ -3152,6 +3206,9 @@ impl SceneRenderer {
                     self.encode_slices(rpass, draw, &draw.decals);
                 }
             }
+            if blackouts {
+                self.paint_lamp_cover(rpass, shadows, &step.painted);
+            }
         }
         if let Some((atlas, sprites)) = modern_sprites {
             self.draw_modern_sprites(
@@ -3160,6 +3217,20 @@ impl SceneRenderer {
                 &sprites.clear_unplaced,
                 atlas,
             );
+        }
+    }
+
+    /// Replays the painted actors' lamp coverage in the same order as their colour.
+    fn paint_lamp_cover(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        shadows: &ShadowPipelines,
+        painted: &[PreparedDraw],
+    ) {
+        rpass.set_pipeline(&shadows.painted_cover);
+        for draw in painted {
+            self.encode_slices(rpass, draw, &draw.base);
+            self.encode_slices(rpass, draw, &draw.decals);
         }
     }
 

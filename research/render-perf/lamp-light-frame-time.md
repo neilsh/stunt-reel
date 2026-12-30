@@ -46,5 +46,9 @@ _Source: [2026-12-25: lamp light costs on a laptop's two GPUs](../../work/2026-1
 
 ## Open questions
 
-1. Why the 610M's 95th percentile frame intervals reached 390 to 700 ms in most cells while the means stayed under 170 ms; whether the unthrottled timing loop causes it is not tested.
-2. What makes a modern frame 65 to 168 ms on the 610M, by day too.
+The later Radeon pass grid puts most of the measured POLICE film-sun GPU span in the main pass and identifies soft shadows as the largest separate pass group for POLICE at Standard.
+Draw skips identify ground and instanced outlines as substantial main-pass costs on Radeon in POLICE and LOCATION 1300.
+These results bound daytime costs at the later revision. [GPU pass grid](modern-gpu-frame.md#gpu-pass-grid) · [Main-pass draw groups](modern-gpu-frame.md#main-pass-draw-groups).
+
+The later LOCATION study saw peak p95 of 160.2 ms unthrottled, 112.2 ms with serial waits and 165.7 ms with Chrome throttling.
+The earlier 390–700 ms p95 remains unexplained. [LOCATION frame pacing on Radeon](modern-gpu-frame.md#location-frame-pacing-on-radeon).

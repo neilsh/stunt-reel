@@ -1,7 +1,7 @@
 //! The modern look's surface detail on the ground, by colour family or by the face's material.
 
 use crate::common;
-use crate::draw_order::film_looking_at;
+use crate::draw_order::{film_looking_at, vertex};
 use crate::modern::{
     DETAIL, LEVEL_FACES, LevelFace, flat_world, green_index, grey_index, ground_and_actor,
     ground_scene, index_where, level_ir, level_scene, ocean_scene, pixel, shoot_scene,
@@ -10,10 +10,12 @@ use crate::modern::{
 use crate::scene_renderer::world_of;
 use std::collections::HashMap;
 use stunt_core::contracts::{
-    EmissiveMaterial, GroundKind, MaterialTable, SCENERY_PROP, SCENERY_TERRAIN, Sheen, WindowMode,
+    EmissiveMaterial, GroundKind, MaterialTable, NodeKind, SCENERY_PROP, SCENERY_TERRAIN, Sheen,
+    SodModelIr, VisibilityCondition, WindowMode,
 };
 use stunt_core::scene::FilmScene;
-use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
+use stunt_core::world::{GROUND_NODE, PropRun};
+use stunt_render::{LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
 
 /// The material at the ground under the page's centre: the mean over its middle 5 x 5 pixels of the
 /// green channel with surface detail on over the same page with it off, or `None` without an adapter.
@@ -494,5 +496,176 @@ fn a_material_of_no_ground_kind_draws_a_level_face_as_none_does() {
                 );
             }
         }
+    });
+}
+
+/// A strip of flat ground: its `x` and `z` extents and its palette index.
+type Strip = ([f32; 2], [f32; 2], u8);
+
+/// `strips` of the game's flat ground, each a ground node of its own, whose outlines the modern
+/// look keeps, under a camera at 12 m looking down `-Z`.
+fn outlined_ground(strips: &[Strip]) -> FilmScene {
+    let mut ir = SodModelIr::new("WORLD_SCENERY");
+    let root = ir.allocate_node(
+        "WORLD_BASE",
+        None,
+        glam::Mat4::IDENTITY.to_cols_array(),
+        VisibilityCondition::Always,
+        NodeKind::TransformGroup,
+    );
+    for &([left, right], [near, far], index) in strips {
+        let vertex_offset = u32::try_from(ir.vertices.len()).expect("few vertices");
+        let index_offset = u32::try_from(ir.indices.len()).expect("few indices");
+        ir.vertices.extend(
+            [[left, far], [right, far], [right, near], [left, near]]
+                .map(|[x, z]| vertex([x, 0.0, z], [0.0, 1.0, 0.0], index, SCENERY_PROP)),
+        );
+        ir.indices
+            .extend([0, 1, 2, 0, 2, 3].map(|i| i + vertex_offset));
+        ir.allocate_node(
+            GROUND_NODE,
+            Some(root),
+            glam::Mat4::IDENTITY.to_cols_array(),
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset,
+                vertex_count: 4,
+                index_offset,
+                index_count: 6,
+                is_decal: false,
+            },
+        );
+    }
+    ir.root_nodes = vec![root];
+    let mut world = world_of(ir);
+    world.prop_runs = vec![PropRun {
+        first: 0,
+        end: u32::try_from(world.ir.vertices.len()).expect("few vertices"),
+        shape: 4,
+        authored: false,
+    }];
+    let film = film_looking_at([0.0, 12.0, 0.0], [0.0, 0.0, -80.0], Vec::new(), 0x002D);
+    FilmScene::new(film, HashMap::new(), Some(world))
+}
+
+/// The 640x480 page of `scene`, where a ground outline is two pixels thick, its outlines
+/// drawn as quads from the ground cache, or as brush stamps from the stream under a `budget` of
+/// nothing.
+fn outline_page(scene: &FilmScene, budget: Option<u64>) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::new(640, 480),
+        RenderOptions {
+            look: Look::Modern,
+            ground_cache_budget: budget,
+            ..RenderOptions::default()
+        },
+    )?;
+    let page = test.draw(&scene.frame(0.0));
+    let held = test
+        .renderer
+        .ground_cache_stats()
+        .expect("a modern renderer with a world");
+    assert_eq!(held.peak > 0, budget.is_none(), "{held:?}");
+    Some(page)
+}
+
+/// The share of pixels whose index differs between `a` and `b`, after asserting that each
+/// index of one page stands within a pixel of the same place on the other.
+fn differing_at_the_rim(a: &RenderedPage, b: &RenderedPage) -> f64 {
+    let (width, height) = (a.width() as usize, a.height() as usize);
+    for (from, to) in [(a, b), (b, a)] {
+        for y in 0..height {
+            for x in 0..width {
+                let index = from.indices()[y * width + x];
+                let near = (y.saturating_sub(1)..(y + 2).min(height)).any(|v| {
+                    (x.saturating_sub(1)..(x + 2).min(width))
+                        .any(|u| to.indices()[v * width + u] == index)
+                });
+                assert!(near, "index {index} at ({x}, {y}) is past the rim");
+            }
+        }
+    }
+    let differing = a
+        .indices()
+        .iter()
+        .zip(b.indices())
+        .filter(|(a, b)| a != b)
+        .count();
+    differing as f64 / (width * height) as f64
+}
+
+#[test]
+fn a_ground_outlines_quad_covers_its_stamps_but_for_the_rim() {
+    common::gpu_test(|| {
+        let index = green_index();
+        // Thin strips, so that their outlines are what shows: near, far, and one whose sides
+        // run behind the eye.
+        for strip in [
+            ([-8.0, 8.0], [-30.0, -30.1], index),
+            ([-40.0, 40.0], [-200.0, -200.1], index),
+            ([-3.0, -2.95], [20.0, -60.0], index),
+        ] {
+            let scene = outlined_ground(&[strip]);
+            let (Some(quads), Some(stamps)) =
+                (outline_page(&scene, None), outline_page(&scene, Some(0)))
+            else {
+                return;
+            };
+            assert!(
+                stamps.layers().iter().any(|&layer| layer != LAYER_NONE),
+                "{strip:?} shows nothing"
+            );
+            let share = differing_at_the_rim(&quads, &stamps);
+            assert!(share < 0.002, "{strip:?}: {share}");
+        }
+    });
+}
+
+#[test]
+fn a_ground_outline_over_the_sky_and_under_a_later_fill_shows_as_its_stamps_do() {
+    common::gpu_test(|| {
+        // A strip whose outline stands against the sky, and a later tile over part of it.
+        let scene = outlined_ground(&[
+            ([-300.0, 300.0], [-120.0, -120.2], green_index()),
+            ([-20.0, 20.0], [-100.0, -140.0], grey_index()),
+        ]);
+        let (Some(quads), Some(stamps)) =
+            (outline_page(&scene, None), outline_page(&scene, Some(0)))
+        else {
+            return;
+        };
+        let share = differing_at_the_rim(&quads, &stamps);
+        assert!(share < 0.002, "{share}");
+    });
+}
+
+#[test]
+fn a_ground_outlines_quad_ends_at_its_segments_ends() {
+    common::gpu_test(|| {
+        // At 1280 wide a stamp reaches 1.5 pixels past each end of a level segment.
+        let scene = outlined_ground(&[([-5.0, 5.0], [-120.0, -120.2], green_index())]);
+        let span = |budget: Option<u64>| {
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(1280, 960),
+                RenderOptions {
+                    look: Look::Modern,
+                    ground_cache_budget: budget,
+                    ..RenderOptions::default()
+                },
+            )?;
+            let page = test.draw(&scene.frame(0.0));
+            let (width, height) = (page.width() as usize, page.height() as usize);
+            let drawn = |x: &usize| (0..height).any(|y| page.layers()[y * width + x] != LAYER_NONE);
+            Some(((0..width).find(drawn)?, (0..width).rev().find(drawn)?))
+        };
+        let (Some(quads), Some(stamps)) = (span(None), span(Some(0))) else {
+            return;
+        };
+        assert!(
+            quads.0 > stamps.0 && quads.1 < stamps.1,
+            "quads {quads:?} within stamps {stamps:?}"
+        );
     });
 }

@@ -3,7 +3,8 @@
 use super::{create_pipeline, fragment_state, gouraud_corner_entry, primitive_state, vertex_state};
 
 /// Format of the modern look's shadow mask: red the share of a full shadow showing at each pixel,
-/// blue that share of the shadow's whole footprint, hidden or not, green 1 on a caster's pixels.
+/// blue that share of the shadow's whole footprint, hidden or not, green 1 on a caster's pixels,
+/// and alpha 1 over a blackout draw that a lamp must leave unlit.
 pub(crate) const SHADOW_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// Size of the shadow box buffer (`shadow_box` in `mode13h.wgsl`): four `u32`s.
@@ -16,6 +17,13 @@ pub(crate) struct ShadowPipelines {
     /// The shadow polygons into the mask's red, with [`RenderPipelines::shadow_pipeline`](super::RenderPipelines::shadow_pipeline)'s
     /// vertex stage, depth state and culling, so they cover what they covered in the main pass.
     pub(crate) mask: wgpu::RenderPipeline,
+    /// The blackout shadow polygons into the mask's alpha, at the depth used by their colour.
+    pub(crate) blackout: wgpu::RenderPipeline,
+    /// A depth-tested backdrop into the mask's alpha without changing the soft shadow mask.
+    pub(crate) backdrop: wgpu::RenderPipeline,
+    /// The visible pixels of a painted actor into the mask's alpha in walk order, depth-tested
+    /// at the actor's own depth.
+    pub(crate) painted_cover: wgpu::RenderPipeline,
     /// The shadow polygons into the mask's blue with no depth test: the whole footprint, which
     /// the filter reads under an actor's pixels, so the shadow's edge round a body standing on it
     /// is soft and not lit by the body's hole in the red.
@@ -106,6 +114,10 @@ pub(super) fn shadow_pipelines(
         depth_compare: Some(wgpu::CompareFunction::Always),
         ..base_depth_stencil.clone()
     };
+    let coverage_depth_stencil = wgpu::DepthStencilState {
+        bias: wgpu::DepthBiasState::default(),
+        ..decal_depth_stencil.clone()
+    };
     let (blur, composite, mask_layout, sampler) =
         shadow_composite(device, color_format, camera_layout);
     ShadowPipelines {
@@ -115,6 +127,27 @@ pub(super) fn shadow_pipelines(
             wgpu::ColorWrites::RED,
             primitive,
             decal_depth_stencil.clone(),
+        ),
+        blackout: mask_pipeline(
+            "stunt_modern_blackout_mask_pipeline",
+            "fs_modern_blackout_mask",
+            wgpu::ColorWrites::ALPHA,
+            primitive,
+            coverage_depth_stencil.clone(),
+        ),
+        backdrop: mask_pipeline(
+            "stunt_modern_backdrop_mask_pipeline",
+            "fs_modern_shadow_clear",
+            wgpu::ColorWrites::ALPHA,
+            model_primitive,
+            decal_depth_stencil.clone(),
+        ),
+        painted_cover: mask_pipeline(
+            "stunt_modern_painted_lamp_mask_pipeline",
+            "fs_modern_shadow_clear",
+            wgpu::ColorWrites::ALPHA,
+            model_primitive,
+            coverage_depth_stencil,
         ),
         footprint: mask_pipeline(
             "stunt_modern_shadow_footprint_pipeline",
@@ -126,21 +159,21 @@ pub(super) fn shadow_pipelines(
         body: mask_pipeline(
             "stunt_modern_shadow_body_pipeline",
             "fs_modern_shadow_clear",
-            wgpu::ColorWrites::GREEN,
+            wgpu::ColorWrites::GREEN | wgpu::ColorWrites::ALPHA,
             model_primitive,
             decal_depth_stencil.clone(),
         ),
         sprite_clear: mask_pipeline(
             "stunt_modern_shadow_sprite_clear_pipeline",
             "fs_modern_shadow_clear",
-            wgpu::ColorWrites::RED,
+            wgpu::ColorWrites::RED | wgpu::ColorWrites::ALPHA,
             model_primitive,
             always_depth_stencil,
         ),
         decal_clear: mask_pipeline(
             "stunt_modern_shadow_decal_clear_pipeline",
             "fs_modern_shadow_clear",
-            wgpu::ColorWrites::RED,
+            wgpu::ColorWrites::RED | wgpu::ColorWrites::ALPHA,
             model_primitive,
             decal_depth_stencil.clone(),
         ),

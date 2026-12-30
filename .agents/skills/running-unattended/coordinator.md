@@ -18,6 +18,9 @@ Its claim check reads claim comments by first line, not whole comments ([`loop-a
 
 ## `run-state.md`
 
+Use user-facing updates for results, blockers and changes in direction.
+Keep routine dispatch, review and CI transitions in the run log.
+
 `build/scratch/run-state.md`, ignored through `build/` (`git check-ignore -v build/scratch/run-state.md` shows the rule); no tracked file is written there.
 Its per-item and per-PR state is an append-only log: each transition appends one line, and no earlier line is rewritten.
 Append in the same shell call as the command the line records (`gh`, `git`, `mise`), not in a turn of its own.

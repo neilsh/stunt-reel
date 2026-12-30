@@ -7,6 +7,7 @@ Give the issue or PR number, the branch and base and, for a fix, the review comm
 The coordinator reads no issue body, so the worker reads the issue or PR and its comments itself (the triage comment's Agent Brief or any `## Tentative plan` comment holds the files in scope and the acceptance criteria) and the brief does not restate them.
 State the stop as an absolute UTC time (`stop at 11:45 UTC`), never a duration; the worker runs `mise run now` (the same command in Bash and PowerShell) and quotes its output before deciding it is out of time.
 For render-based work, name the exact render command and a control check showing the change is visible (for example a flag that must change the frame) in the brief.
+For a long GPU benchmark, save usable results after each adapter or workload and record the command, output path and next step in the existing work journal or scratch log.
 Then copy in this checklist:
 
 1. Run `mkdir -p build/scratch` first, since a fresh worktree has no `build/` and a scratch file written there fails with "No such file or directory".
@@ -37,6 +38,7 @@ Then copy in this checklist:
    A brief that names the model makes the builder write `built by <model> (named)`, so the coordinator says so in the brief when Neil named the model.
    Additional substantive builders and material review work are named in plain prose in the PR body per the `docs/harness.md` examples; a coordinator committing the work and bounded review fixes do not change `built by`.
    Before reporting, self-check what the first review checks: every item the change names in touched docs and README tables, each quoted figure recomputed from its source, each external factual claim backed by a primary source, and the PR body's counts, `Route:` and `Waived:` lines and links; fix any mismatch in the diff or body first.
+   For benchmark work, check each acceptance item against its table or artifact and cite the measurement source before requesting review.
    The PR title ends with the issue it serves, as in `fix(site): ... (#589)`, also when the PR only partly fixes it; the CI title check does not enforce the suffix.
 7. Build third-party source only when this brief names the build, under `/tmp`, committing nothing from it; a build the permission prompt refuses is recorded on the issue, which gets `status:ready-for-human` naming the build, and you move on ([`build-mesa-in-a-cloud-session.md`](../../../docs/howto/build-mesa-in-a-cloud-session.md)).
 8. Before reporting a test failure as pre-existing or sandbox-only, rerun those test ids on `origin/main` from the same shell and quote the result: on 2026-11-29 two dsh workers reported dozens of such failures in suites that then passed in full.

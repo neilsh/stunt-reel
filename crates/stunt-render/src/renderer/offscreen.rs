@@ -27,6 +27,8 @@ pub(super) struct OffscreenTarget {
     color_view: wgpu::TextureView,
     plane_texture: wgpu::Texture,
     plane_view: wgpu::TextureView,
+    #[cfg(test)]
+    pub(super) attach_plane: bool,
     depth_view: wgpu::TextureView,
     /// The modern post chain and the scene texture it reads, when the look asks for one.
     post: Option<(PostChain, PostTargets)>,
@@ -154,6 +156,8 @@ impl OffscreenTarget {
             color_view,
             plane_texture,
             plane_view,
+            #[cfg(test)]
+            attach_plane: true,
             depth_view,
             post,
             readbacks,
@@ -204,33 +208,41 @@ impl OffscreenTarget {
         let chain = self.post.as_ref();
         let scene_view = chain.map_or(&self.color_view, |(_, targets)| &targets.scene_view);
         {
+            let attachments = [
+                Some(wgpu::RenderPassColorAttachment {
+                    view: scene_view,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(clear_color),
+                        store: wgpu::StoreOp::Store,
+                    },
+                }),
+                Some(wgpu::RenderPassColorAttachment {
+                    view: &self.plane_view,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color {
+                            r: f64::from(clear_palette_index),
+                            g: 0.0,
+                            b: 0.0,
+                            a: 0.0,
+                        }),
+                        store: wgpu::StoreOp::Store,
+                    },
+                }),
+            ];
+            let color_attachments = attachments.as_slice();
+            #[cfg(test)]
+            let color_attachments = if self.attach_plane {
+                color_attachments
+            } else {
+                color_attachments.split_at(1).0
+            };
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("stunt_renderer_render_pass"),
-                color_attachments: &[
-                    Some(wgpu::RenderPassColorAttachment {
-                        view: scene_view,
-                        resolve_target: None,
-                        depth_slice: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(clear_color),
-                            store: wgpu::StoreOp::Store,
-                        },
-                    }),
-                    Some(wgpu::RenderPassColorAttachment {
-                        view: &self.plane_view,
-                        resolve_target: None,
-                        depth_slice: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color {
-                                r: f64::from(clear_palette_index),
-                                g: 0.0,
-                                b: 0.0,
-                                a: 0.0,
-                            }),
-                            store: wgpu::StoreOp::Store,
-                        },
-                    }),
-                ],
+                color_attachments,
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_view,
                     depth_ops: Some(wgpu::Operations {
