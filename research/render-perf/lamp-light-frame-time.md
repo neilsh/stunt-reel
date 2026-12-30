@@ -46,6 +46,9 @@ _Source: [2026-12-25: lamp light costs on a laptop's two GPUs](../../work/2026-1
 
 ## Open questions
 
-The later study timed the Radeon render passes and changed the timing loop's queue pacing.
-Its LOCATION study measured a tighter interval distribution under pacing, with p95 at most 165.7 ms across the three modes.
-It tracks the remaining questions about the earlier 390–700 ms p95 and the source of elapsed time outside GPU passes. [GPU time of a modern-look frame](modern-gpu-frame.md#location-frame-pacing-on-radeon).
+The later Radeon pass grid puts most of the measured POLICE film-sun GPU span in the main pass and identifies soft shadows as the largest separate pass group at Standard.
+Draw skips identify ground and instanced outlines as substantial main-pass costs on POLICE and LOCATION 1300.
+These results bound daytime costs at the later revision. [GPU pass grid](modern-gpu-frame.md#gpu-pass-grid) · [Main-pass draw groups](modern-gpu-frame.md#main-pass-draw-groups).
+
+The later LOCATION study saw peak p95 of 160.2 ms unthrottled, 112.2 ms with serial waits and 165.7 ms with Chrome throttling.
+The earlier 390–700 ms p95 remains unexplained. [LOCATION frame pacing on Radeon](modern-gpu-frame.md#location-frame-pacing-on-radeon).

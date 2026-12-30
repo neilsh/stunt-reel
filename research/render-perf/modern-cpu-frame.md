@@ -21,7 +21,11 @@ A web share is over the page's frame callback.
   [Laptop GPU-process study](modern-gpu-frame.md#chrome-gpu-process-tasks).
 * The web canvas is 96x72, which changes the pixels drawn and the outline brush stamps but not the level-of-detail or outline cuts; compare shares between the two builds, not totals.
 * No decision here rests on the software renderer's drawing time.
-* These shares are of a cloud CPU; a laptop profile from #3738 wins where it ranks the parts differently.
+* The cloud percentages describe their original workload.
+  At the later laptop revision on RTX 4070, `writeBuffer` and `WorldInstances::partition` were the largest named functions by sampled self time on POLICE and LOCATION 1300.
+  `writeBuffer` took 1.39 and 2.15 ms per frame, and `partition` took 0.44 and 0.95 ms respectively.
+
+_Source: [Chrome GPU-process tasks and queue waits](../../work/2026-12/3738_modern-gpu-frame/journal.md#2026-12-29-chrome-gpu-process-tasks-and-queue-waits)._
 
 _Source: [CPU time of a modern-look frame](../../work/2026-12/3739_modern-cpu-frame-prep/journal.md#2026-12-27-cpu-time-of-a-modern-look-frame-native-and-in-the-web-player)._
 
@@ -146,7 +150,7 @@ _Source: [the ground kept on the device](../../work/2026-12/3745_cache-ground/jo
 The open-shape world's segment buffer is 40,428,872 bytes.
 A frame's drawn groups name 0.9–4.5 MB of distinct segments, while its quads times 88 bytes, if each quad read its segment once, come to 2.8–42 MB.
 Copies of a mesh share segments, so the memory touched is nearer the first.
-What that read costs the GPU cannot be timed on a CPU and is left to #3738.
+The later GPU study measured the marginal cost of suppressing instanced outlines, including the pixels those draws would have covered. [Main-pass draw groups](modern-gpu-frame.md#main-pass-draw-groups).
 
 _Source: [CPU time of a modern-look frame](../../work/2026-12/3739_modern-cpu-frame-prep/journal.md#2026-12-27-cpu-time-of-a-modern-look-frame-native-and-in-the-web-player)._
 
@@ -164,13 +168,16 @@ Uploading instances took a median 0.11 ms a frame or less and `cull_casters` a m
 
 1. **Batching modern fills, then outlines.**
    It is not promoted: the page records the draws in 4–5% of its callback.
-   It is not ruled out either, since Chrome checks the same 1,600–2,800 pipeline changes again in its GPU process, which #3738 measures.
+   The laptop trace measured elapsed GPU-process tasks, including waits.
+   The outline control suppressed draws and left their state-setting calls in place, so the saving from changing the calls remains open. [Chrome GPU-process tasks](modern-gpu-frame.md#chrome-gpu-process-tasks).
 2. **The rest of the actor work** (natively 1.4–3.8 ms a frame on the four spans timed with #3684's fix): no change that would halve it was identified.
 3. **`partition`, and GPU-side culling with `draw_indexed_indirect` and persistent instance records**: `partition` is 1–4% natively and 3–6% in the web player, on either side of the 5% line.
    With upload and caster culling, those ideas would remove at most about 7% of a measured frame's CPU time, under the 10% an issue takes, so none is filed.
-4. **`finish`, `submit` and `writeBuffer`**: up to 6%, 7% and 13% natively on the noop backend, but `finish` and `submit` take 0.12 ms or less in the page; #3738 measures them on real GPUs.
+4. **`finish`, `submit` and `writeBuffer`**: up to 6%, 7% and 13% natively on the noop backend.
+   The laptop grid recorded page calls on both GPUs and found substantial `writeBuffer` time in the unthrottled Radeon POLICE callback.
+   The intrinsic API cost and queue waiting remain unseparated. [Untimestamped wall time](modern-gpu-frame.md#untimestamped-wall-time).
 5. **Comparing the stream (`dirty_runs`)**: 12–24% of the callback on four of five web spans, but 0.6–3.2% natively.
    #3744 cut the web cost ([`wasm-stream-compare.md`](wasm-stream-compare.md)), so section 3's frame callbacks, its `dirty_runs` and stream write figures and every share of those callbacks predate it; the native side needs nothing on these figures.
 6. **`rewrite_vertices`**: 7–8% of the callback on web SZ3 400, about 2–3% on POLICE and LOCATION.
 7. **Sun-map encoding at High**: 4–7% natively; the web player was not profiled at High.
-8. **Compact segment storage** for instanced outlines waits for #3738's measurement of section 5's read.
+8. **Compact segment storage** for instanced outlines still needs a same-coverage comparison to isolate memory cost. [Main-pass draw groups](modern-gpu-frame.md#main-pass-draw-groups).
