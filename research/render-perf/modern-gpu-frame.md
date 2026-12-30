@@ -225,7 +225,7 @@ The final composite is `fs_finish`, labeled `stunt_post_pass`.
 | SZ3, High, film sun | — / — | — / — | — / — | 0.002 / 0.002 | 0.030 / 0.030 | 0.038 / 0.038 | — / — |
 | SZ3, High, dusk | — / — | — / — | — / — | 0.002 / 0.002 | 0.031 / 0.031 | 0.038 / 0.038 | — / — |
 
-In POLICE Standard, the Radeon elapsed time outside the main pass was 15.28 and 15.79 ms across the two rounds.
+In POLICE Standard with film sun, the Radeon elapsed time outside the main pass was 15.28 and 15.79 ms across the two rounds.
 Subtracting the main pass from the GPU timestamp span leaves 5.63 and 5.79 ms on Radeon.
 The same calculation gives 0.98 and 1.07 ms on RTX, against 8.00 and 8.50 ms of wall time outside the main pass.
 The elapsed time outside the timestamp span includes page work, Chrome GPU-process work, pacing and work before the first or after the last timestamp.
