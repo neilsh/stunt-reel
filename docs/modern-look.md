@@ -106,7 +106,7 @@ Polygons, sprites and particles take it; sparks and shadow masks, which add ligh
 A space backdrop takes neither haze nor fog, so a film's outer space stays black ([#3433](https://github.com/neilsh/stunt-reel/issues/3433)): an actor's shape at least 1,500 m long with at least 60% of its filled area black (palette index 0, 1 or 128), such as the 8.5 km black boxes some community films hang round a scene.
 `is_space_backdrop` in `backdrop.rs` picks them when the renderer is made.
 The film's camera cuts them at the eye and preserves subpixel corner positions, and objects in front still take haze and fog ([#3798](https://github.com/neilsh/stunt-reel/issues/3798)).
-Giant ground shadows use palette index 0 without haze, fog, rim fog or the soft shadow mask, as described in [ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md); a flat sea-coloured shape casts none when the frame has a world ([#3790](https://github.com/neilsh/stunt-reel/issues/3790)).
+Giant ground shadows use palette index 0 without haze, fog, rim fog or the soft shadow mask, as described in [ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md); a flat sea-coloured shape casts no ground shadow when the frame has a world ([#3790](https://github.com/neilsh/stunt-reel/issues/3790)).
 At night the visible backdrop and blackout shadow coverage masks lamp pools, summed light and glow.
 
 An explosion lights what is round it ([#1715](https://github.com/neilsh/stunt-reel/issues/1715)): up to 8 `OP_ANIMATE` sprites a frame whose cels have fiery texels are each a point light at the sprite's centre, always on in the modern look and in no other.

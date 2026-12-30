@@ -10,9 +10,9 @@ Amends the **No CPU Software Rasterizer** line of [`SPEC.md`](../SPEC.md) § 2.1
 Amended 2026-12-28 by [ADR 0085](0085-the-modern-look-paints-actors-in-the-games-order.md) for [#3809](https://github.com/neilsh/stunt-reel/issues/3809): the Modern look paints actors in the walk's order too.
 Amended 2026-12-28 for [#3845](https://github.com/neilsh/stunt-reel/issues/3845): under the film's camera in the parity look flat ground hides no shadow either.
 Amended 2026-12-29 for [#3798](https://github.com/neilsh/stunt-reel/issues/3798): the Modern look draws a giant ground shadow (`is_blackout_shadow`, caster at least 1,500 m long) in palette index 0 without haze, fog, rim fog or the soft shadow mask.
-A flat sea-coloured shape casts no ground shadow in a frame with a world ([#3790](https://github.com/neilsh/stunt-reel/issues/3790)).
 It uses the level shadow matrix when present and doubles sphere and block radii.
 Its depth is lifted just over flat ground where a perspective view from above `y = 0` meets the plane in front of the eye.
+A flat sea-coloured shape casts no ground shadow in a frame with a world ([#3790](https://github.com/neilsh/stunt-reel/issues/3790)).
 
 ## Context
 
