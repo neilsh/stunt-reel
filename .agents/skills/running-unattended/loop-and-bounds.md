@@ -26,9 +26,14 @@ Build the queue with `mise run queue` at the start and before each item, and kee
 It prints one line per item, `ready` or the mechanical reason to skip it, and no bodies: the coordinator reads none, and the worker you dispatch reads the item's body.
 The mechanical reasons are open blockers and sub-issues ([`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions), "Count open blockers"), an open PR on the issue, `status:in-progress`, `priority:deferred`, `status:ready-for-human`, a PR stacked on another open PR, an armed PR whose checks are pending, and an issue or PR whose `env:` label names an environment this session is not in ([`triage-labels.md`](../../../docs/agents/triage-labels.md#environment-roles), [`cloud-sessions.md`](../../../docs/cloud-sessions.md)).
 Issue lines come ordered by `priority:` (`priority:p0` down to `priority:p3`, then unprioritized items carrying an `unprioritized` note), breaking ties with `issue` (`status:ready-for-agent`) before `plan` (`status:needs-plan`), then issue number.
-Take `ready` items in this order:
+
+When the user asks for GPU work first, prioritize ready items that require hardware GPU time and give one worker at a time the GPU.
+Once its measurements are saved and no rerun is pending, free the GPU while write-up, review or CI continues, within the existing concurrency limits.
+
+Subject to that preference, take `ready` items in this order:
 
 1. **Open PRs**, in the stack order it prints, skipping any handed off earlier in this run.
+   Check draft status before allocating a worker or worktree and hand drafts off per [the merge bar](pr-and-filing.md#bringing-a-pr-to-mergeable-and-merge-bar).
    An armed PR shows as `ready` only once a check has failed, it conflicts with `main` (often after an earlier armed PR lands), or its checks passed and it still has not merged: fix it before new work.
    A stacked PR shows again once its base merges and GitHub retargets it to `main`.
 2. **`status:ready-for-agent` (`issue`) and `status:needs-plan` (`plan`) issues**, in the queue's priority order.
