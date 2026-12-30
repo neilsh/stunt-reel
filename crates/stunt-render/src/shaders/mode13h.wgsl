@@ -900,8 +900,8 @@ fn sphere_corner(in: VertexInput) -> SphereCorner {
     var radius = length(in.normal) / sqrt(3.0);
     // PLAYONE's shadow draw halves the matrix and the origin and not the radius
     // (research/playone-exe/actor-shadow.md), so its disc or square is twice as large; the
-    // viewer looks keep the true size.
-    if (shadow && !unsnapped()) {
+    // viewer looks keep the true size, except on a blackout shadow (cel_blend.z != 0u).
+    if (shadow && (!unsnapped() || model.cel_blend.z != 0u)) {
         radius *= 2.0;
     }
     // The projection's x row is the view's right axis times its horizontal scale.
@@ -4188,10 +4188,42 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     base = glow.rgb;
     emits = max(emits, glow.a);
     let fog = modern_palette(FOG_INDEX);
-    let rim = block_rim_fog(in.disc, in.palette_index);
+    let rim = select(block_rim_fog(in.disc, in.palette_index), 0.0, airless);
     let seen = select(modern_atmosphere(base, surface), base, airless);
     return vec4<f32>(modern_finish(mix(seen, fog, rim), in.clip_position.xy), bloom_mask(emits));
 }
+
+// The depth a modern blackout shadow is tested at: its own, or just in front of the flat ground
+// plane along the pixel's ray where that is nearer (reversed Z, ADR 0082), as `painted_depth`
+// does for the parity look. Hills and props in front of the ground still hide it.
+fn modern_over_depth(in: ModernVertexOutput) -> f32 {
+    if (camera.rotation_proj[3][3] != 0.0 || modern.view.z <= 0.0 || modern.view.w <= 0.0) {
+        return in.clip_position.z;
+    }
+    let ndc = vec2<f32>(
+        2.0 * (in.clip_position.x - modern.view.x) / modern.view.z - 1.0,
+        1.0 - 2.0 * (in.clip_position.y - modern.view.y) / modern.view.w,
+    );
+    let on_ray = pixel_ray(ndc);
+    let t_ground = camera.ground_y / on_ray.y;
+    if (!(camera.ground_y < 0.0 && t_ground > 0.0)) {
+        return in.clip_position.z;
+    }
+    let g = camera.rotation_proj * vec4<f32>(on_ray * t_ground, 1.0);
+    let ground = min(clamp(g.z / g.w, 0.0, 1.0) * 1.0001 + 1.2e-7, 1.0);
+    return max(in.clip_position.z, ground);
+}
+
+struct ModernDepthOutput {
+    @location(0) color: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+struct ModernPlaneDepthOutput {
+    @location(0) color: vec4<f32>,
+    @location(1) plane: vec2<u32>,
+    @builtin(frag_depth) depth: f32,
+};
 
 @fragment
 fn fs_modern(in: ModernVertexOutput) -> @location(0) vec4<f32> {
@@ -4216,8 +4248,42 @@ fn fs_modern_plane(in: ModernVertexOutput) -> PlaneOutput {
     return out;
 }
 
+@fragment
+fn fs_modern_blackout_shadow(in: ModernVertexOutput) -> ModernDepthOutput {
+    var out: ModernDepthOutput;
+    out.color = modern_colour(in, modern_shade(in));
+    out.depth = modern_over_depth(in);
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
+    return out;
+}
+
+@fragment
+fn fs_modern_blackout_shadow_plane(in: ModernVertexOutput) -> ModernPlaneDepthOutput {
+    var out: ModernPlaneDepthOutput;
+    let shade = modern_shade(in);
+    let index = u32(floor(shade + 0.5));
+    out.color = modern_colour(in, shade);
+    out.plane = vec2<u32>((in.layer << 8u) | index, in.shape);
+    out.depth = modern_over_depth(in);
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
+    return out;
+}
+
 // The main pass's depth, which the lamp glow pass reads in place of a depth attachment.
 @group(3) @binding(4) var lamp_depth: texture_depth_2d;
+// The shadow mask's alpha marks a visible blackout draw; otherwise this is an empty texel.
+@group(3) @binding(5) var lamp_blackout: texture_2d<f32>;
+
+fn lamp_over_blackout(at: vec2<i32>) -> bool {
+    return all(at < vec2<i32>(textureDimensions(lamp_blackout)))
+        && textureLoad(lamp_blackout, at, 0).a != 0.0;
+}
 
 // The light round a lamp's core (`renderer/lamps.rs`), between the core's edge, which the main
 // pass drew opaque (`modern_outside_sphere`), and the rim: the colour the disc takes there (white
@@ -4246,7 +4312,7 @@ fn fs_modern_lamp_glow(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     let centre = clamp(vec2<i32>(floor(in.clip_position.xy - in.disc.xy / step)), vec2<i32>(0), size);
     let core = in.clip_position.z * (1.0 - LAMP_GLOW_REACH) / (1.0 - LAMP_CORE_PULL);
     let seen = abs(textureLoad(lamp_depth, centre, 0) - core) <= core * LAMP_SEEN_SLACK + LAMP_SEEN_FLOOR;
-    if (!seen || textureLoad(lamp_depth, here, 0) > in.clip_position.z) {
+    if (!seen || lamp_over_blackout(here) || textureLoad(lamp_depth, here, 0) > in.clip_position.z) {
         discard;
     }
     let a = min(LAMP_GLOW * modern_lamp_boost() * (1.0 - d2) / (1.0 - core2), 1.0);
@@ -4353,7 +4419,7 @@ fn fs_modern_lamp_pool(in: PoolVertexOutput) -> @location(0) vec4<f32> {
     let size = vec2<i32>(textureDimensions(lamp_depth)) - 1;
     let here = clamp(vec2<i32>(floor(in.clip_position.xy)), vec2<i32>(0), size);
     let depth = textureLoad(lamp_depth, here, 0);
-    if (depth <= 0.0 || in.w <= 0.0) {
+    if (depth <= 0.0 || in.w <= 0.0 || lamp_over_blackout(here)) {
         discard;
     }
     let surface = in.ray * (camera.rotation_proj[3].z / depth / in.w);
@@ -4467,7 +4533,7 @@ fn fs_modern_lamp_light(in: PoolVertexOutput) -> @location(0) vec4<f32> {
     let ray_y = dpdy(ray);
     let here = vec2<i32>(in.clip_position.xy);
     let depth = lamp_depth_at(here);
-    if (depth <= 0.0 || in.w <= 0.0) {
+    if (depth <= 0.0 || in.w <= 0.0 || lamp_over_blackout(here)) {
         discard;
     }
     let surface = ray * (camera.rotation_proj[3].z / depth);
@@ -4510,7 +4576,7 @@ fn fs_modern_lamp_light(in: PoolVertexOutput) -> @location(0) vec4<f32> {
 // `shadow.wgsl` darkens the colour under the softened mask. The mask's red is the shadow the main
 // pass left showing, its blue the shadow's whole footprint, hidden or not, and its green marks the
 // pixels of an actor that casts a shadow, which are never darkened (its own shadow flattened onto
-// it reads as a smudge); each pipeline writes only its channels.
+// it reads as a smudge). Alpha marks visible blackouts for the lamp passes.
 // The shadow channels hold the share of the shadow the fog leaves, so a far shadow fades with the
 // ground under it.
 
@@ -4539,16 +4605,24 @@ fn fs_modern_shadow_mask(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(clear, 0.0, clear, 0.0);
 }
 
-// A shadow caster's pixel (green), and no shadow showing (red) where the main pass drew over a
-// shadow after it (a placed sprite, a later walk step's decal); each pipeline's write mask keeps
-// the channel it sets.
+// A caster's pixel (green), no soft shadow (red) where a draw covers it, and whether a backdrop
+// covers the pixel (alpha). Each pipeline's write mask keeps the channels it sets.
 @fragment
 fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     if (modern_outside_sphere(in.disc, in.palette_index)
         || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
         discard;
     }
-    return vec4<f32>(0.0, 1.0, 0.0, 0.0);
+    return vec4<f32>(0.0, 1.0, 0.0, select(0.0, 1.0, model.cel_blend.z != 0u));
+}
+
+@fragment
+fn fs_modern_blackout_mask(in: ModernVertexOutput) -> ModernDepthOutput {
+    if (modern_outside_sphere(in.disc, in.palette_index)
+        || is_dropped_outline(in.disc, in.clip_position.xy, in.gloss)) {
+        discard;
+    }
+    return ModernDepthOutput(vec4<f32>(0.0, 0.0, 0.0, 1.0), modern_over_depth(in));
 }
 
 // The modern look's OP_ANIMATE sprites (#1697, `pipeline/sprites.rs` `SpritePipelines`): each sprite is

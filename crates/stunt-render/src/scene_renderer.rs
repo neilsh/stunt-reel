@@ -65,7 +65,7 @@ use stunt_core::world::{
     ArenaSpan, MeshSpans, PlacementRecords, PropRun, UnbakedProps, World, WorldMesh,
 };
 
-use crate::backdrop::is_space_backdrop;
+use crate::backdrop::{is_blackout_shadow, is_space_backdrop};
 use crate::camera::{
     CameraController, CameraGpuResources, CameraMode, MODERN_NEAR_CLIP, Projection, SUN_CASCADES,
     eye_relative_matrix, terrain_ranks,
@@ -563,6 +563,8 @@ struct PreparedDraw {
     decals: Vec<GpuMeshSlice>,
     /// A ground shadow, drawn through the shadow pipeline, which culls no faces.
     shadow: bool,
+    /// A Modern backdrop or giant ground shadow that lamps leave unlit.
+    blackout: bool,
     /// The body of an actor that casts a shadow, which the modern look's shadows never darken:
     /// its own shadow drawn on it, flattened from its shape, reads as a smudge.
     body: bool,
@@ -931,6 +933,8 @@ pub(crate) struct SceneRenderer {
     cels: HashMap<u16, CelCounts>,
     /// The scene's space backdrops, by shape id.
     backdrops: HashSet<u16>,
+    /// The scene's shapes large enough for a blackout ground shadow, by shape id.
+    blackout_shadows: HashSet<u16>,
     /// The world and its stream.
     world: Option<StreamedWorld>,
     /// `@group(3)` of the instanced prop draws; `None` when no prop may be instanced.
@@ -1137,6 +1141,11 @@ impl SceneRenderer {
             backdrops: scene
                 .shapes()
                 .filter(|(_, ir)| is_space_backdrop(ir))
+                .map(|(id, _)| id)
+                .collect(),
+            blackout_shadows: scene
+                .shapes()
+                .filter(|(_, ir)| is_blackout_shadow(ir))
                 .map(|(id, _)| id)
                 .collect(),
             world,
@@ -1566,6 +1575,7 @@ impl SceneRenderer {
                     base: Vec::new(),
                     decals: Vec::new(),
                     shadow: false,
+                    blackout: false,
                     body: false,
                     paint_runs: None,
                     caster_box: None,
@@ -1601,6 +1611,7 @@ impl SceneRenderer {
                     base: untag(&base),
                     decals: untag(&decals),
                     shadow: false,
+                    blackout: false,
                     body: false,
                     paint_runs: None,
                     caster_box: None,
@@ -1712,14 +1723,15 @@ impl SceneRenderer {
         // Each actor cut at the eye is uploaded for this frame's draw alone.
         self.cut.clear();
         self.cut.resize_with(frame.actors.len(), || None);
-        let actor_clip = game_cull.then(|| {
-            EyeClip::new(
-                [0.0; 3],
-                &rotation_proj,
-                controller.near_clip,
-                camera_uniform.line_half_ndc,
-            )
-        });
+        let actor_clip = (game_cull || (camera_resources.look() == Look::Modern && game_camera))
+            .then(|| {
+                EyeClip::new(
+                    [0.0; 3],
+                    &rotation_proj,
+                    controller.near_clip,
+                    camera_uniform.line_half_ndc,
+                )
+            });
         let mut painted: Vec<(u32, PreparedDraw)> = Vec::new();
         for (slot, actor) in frame.actors.iter().enumerate() {
             // A spinning rotor leaves the opaque draw for the blended one (`Rotors::blur`).
@@ -1741,8 +1753,13 @@ impl SceneRenderer {
                 );
             // An actor that reaches behind the eye is drawn cut there, and one whose shape's
             // unit is coarser than its distance's is drawn on `PLAYONE`'s whole-number
-            // corners in the parity look, though its shadow is drawn from neither.
-            if let Some(clip) = actor_clip.filter(|_| !actor.shadow_only && !actor.culled) {
+            // corners in the parity look, though its shadow is drawn from neither. The modern
+            // look clips space backdrops the same way so #3846's corner rule holds for them.
+            if let Some(clip) = actor_clip.filter(|_| {
+                !actor.shadow_only
+                    && !actor.culled
+                    && (game_cull || self.backdrops.contains(&actor.shape_id))
+            }) {
                 let matrix = Mat4::from_cols_array(&eye_relative_matrix(eye, &actor.world_matrix));
                 let whole =
                     (camera_resources.look() == Look::Mode13h).then_some((controller, frame.lens));
@@ -1818,9 +1835,13 @@ impl SceneRenderer {
             // does, so it holds faces the eye-side lists lack (the view slot's, whose eye is
             // inside its shape).
             let shadow = actor.shadow_matrix.map(|matrix| {
-                // A still slot's level plane is the game's, so only the parity look takes it.
+                // A still slot's level plane is the game's; the parity look and modern blackout
+                // shadows take it (research/playone-exe/actor-shadow.md § 3).
                 let matrix = match camera_resources.look() {
                     Look::Mode13h => actor.still_shadow_matrix.unwrap_or(matrix),
+                    Look::Modern if self.blackout_shadows.contains(&actor.shape_id) => {
+                        actor.still_shadow_matrix.unwrap_or(matrix)
+                    }
                     Look::Modern | Look::Diagnostic => matrix,
                 };
                 let relative = eye_relative_matrix(eye, &matrix);
@@ -1861,8 +1882,15 @@ impl SceneRenderer {
             let authored = model.authored;
             let scale_index = model.register_tape.scale_index;
             if let Some((relative, meshes)) = shadow {
-                let uniform = ModelUniform::shadow(relative, layer);
-                self.push_draw(target, &uniform, (Vec::new(), meshes));
+                let blackout = camera_resources.look() == Look::Modern
+                    && self.blackout_shadows.contains(&shape_id);
+                let mut uniform = ModelUniform::shadow(relative, layer);
+                if blackout {
+                    uniform = uniform.airless();
+                }
+                let mut draw = self.stage(target, &uniform, (Vec::new(), meshes));
+                draw.blackout = blackout;
+                self.prepared.push(draw);
             }
             // The game's closed shapes hide their near faces from an eye inside them, so films
             // put the camera there; an open model's parts would fill the view instead.
@@ -1901,7 +1929,8 @@ impl SceneRenderer {
             if authored && self.look != Look::Mode13h {
                 uniform = uniform.perspective_shade();
             }
-            if self.backdrops.contains(&shape_id) {
+            let backdrop = self.backdrops.contains(&shape_id);
+            if backdrop {
                 uniform = uniform.airless();
             }
             let body_target = |uniform| {
@@ -1915,6 +1944,7 @@ impl SceneRenderer {
                 }
             };
             let mut draw = self.stage(body_target, &uniform, (base, decals));
+            draw.blackout = backdrop && camera_resources.look() == Look::Modern;
             draw.body = casts;
             draw.caster_box = caster_box;
             draw.paint_runs = paint_runs;
@@ -2403,6 +2433,7 @@ impl SceneRenderer {
                     base,
                     decals,
                     shadow: false,
+                    blackout: false,
                     body: false,
                     paint_runs: None,
                     caster_box: None,
@@ -2669,19 +2700,7 @@ impl SceneRenderer {
             .clone()
     }
 
-    /// Queues a draw of the target `target` names for the next per-draw uniform, filled with
-    /// `uniform`, and its `(base, decals)` mesh slices through it.
-    fn push_draw(
-        &mut self,
-        target: impl FnOnce(usize) -> Target,
-        uniform: &ModelUniform,
-        meshes: (Vec<GpuMeshSlice>, Vec<GpuMeshSlice>),
-    ) {
-        let draw = self.stage(target, uniform, meshes);
-        self.prepared.push(draw);
-    }
-
-    /// [`Self::push_draw`]'s draw, its uniform staged, without queueing it.
+    /// Queues a draw's uniform for `target` and returns its [`PreparedDraw`] without queueing it.
     fn stage(
         &mut self,
         target: impl FnOnce(usize) -> Target,
@@ -2696,6 +2715,7 @@ impl SceneRenderer {
             base,
             decals,
             shadow: shadow != 0,
+            blackout: false,
             body: false,
             paint_runs: None,
             caster_box: None,
@@ -3033,11 +3053,19 @@ impl SceneRenderer {
         }
     }
 
-    /// Whether the last [`Self::prepare`] queued a ground shadow with anything to draw.
+    /// Whether the last [`Self::prepare`] queued a soft ground shadow with anything to draw.
     pub(crate) fn has_shadows(&self) -> bool {
         self.prepared
             .iter()
-            .any(|draw| draw.shadow && !draw.decals.is_empty())
+            .any(|draw| draw.shadow && !draw.blackout && !draw.decals.is_empty())
+    }
+
+    /// Whether the last preparation queued a blackout draw with anything to draw.
+    pub(crate) fn has_blackouts(&self) -> bool {
+        self.prepared
+            .iter()
+            .chain(self.painted_draws())
+            .any(|draw| draw.blackout && (!draw.base.is_empty() || !draw.decals.is_empty()))
     }
 
     /// Encodes the modern look's shadow mask (`renderer::shadow`) into `rpass`, whose depth
@@ -3048,22 +3076,43 @@ impl SceneRenderer {
     /// strokes over a shadow are not taken out, so a shadow still darkens them.
     /// With the modern look's textured sprites (`sprites`), a sprite clears the shadow only where
     /// its cel shows, and the unplaced sprites, which write no depth, clear it last; `box_group`
-    /// is the mask passes' `@group(3)`, set again after a sprite's.
+    /// is the mask passes' `@group(3)`, set again after a sprite's. At night the alpha channel
+    /// holds the visible blackout coverage for the lamps.
     pub(crate) fn draw_shadow_mask(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
         shadows: &ShadowPipelines,
         sprites: Option<&SpritePipelines>,
         box_group: &wgpu::BindGroup,
-        camera_resources: &CameraGpuResources,
-        palette: &PaletteLut,
+        soft_shadows: bool,
+        blackouts: bool,
     ) {
         let modern_sprites = self.atlas.as_ref().zip(sprites);
-        rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
-        rpass.set_bind_group(1, &palette.bind_group, &[]);
-        for pipeline in [&shadows.mask, &shadows.footprint] {
+        for (enabled, pipeline, blackout) in [
+            (soft_shadows, &shadows.mask, false),
+            (soft_shadows, &shadows.footprint, false),
+            (blackouts, &shadows.blackout, true),
+        ] {
+            if !enabled {
+                continue;
+            }
             rpass.set_pipeline(pipeline);
-            for draw in self.prepared.iter().filter(|draw| draw.shadow) {
+            for draw in self
+                .prepared
+                .iter()
+                .filter(|draw| draw.shadow && draw.blackout == blackout)
+            {
+                self.encode_slices(rpass, draw, &draw.decals);
+            }
+        }
+        if blackouts {
+            rpass.set_pipeline(&shadows.backdrop);
+            for draw in self
+                .prepared
+                .iter()
+                .filter(|draw| draw.blackout && !draw.shadow)
+            {
+                self.encode_slices(rpass, draw, &draw.base);
                 self.encode_slices(rpass, draw, &draw.decals);
             }
         }
@@ -3081,6 +3130,9 @@ impl SceneRenderer {
         {
             self.encode_slices(rpass, draw, &draw.base);
             self.encode_slices(rpass, draw, &draw.decals);
+        }
+        if blackouts {
+            self.paint_lamp_cover(rpass, shadows, &self.painted);
         }
         for step in &self.steps {
             if let Some((atlas, sprites)) = modern_sprites {
@@ -3106,6 +3158,9 @@ impl SceneRenderer {
                     self.encode_slices(rpass, draw, &draw.decals);
                 }
             }
+            if blackouts {
+                self.paint_lamp_cover(rpass, shadows, &step.painted);
+            }
         }
         if let Some((atlas, sprites)) = modern_sprites {
             self.draw_modern_sprites(
@@ -3114,6 +3169,20 @@ impl SceneRenderer {
                 &sprites.clear_unplaced,
                 atlas,
             );
+        }
+    }
+
+    /// Replays the painted actors' lamp coverage in the same order as their colour.
+    fn paint_lamp_cover(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        shadows: &ShadowPipelines,
+        painted: &[PreparedDraw],
+    ) {
+        rpass.set_pipeline(&shadows.painted_cover);
+        for draw in painted {
+            self.encode_slices(rpass, draw, &draw.base);
+            self.encode_slices(rpass, draw, &draw.decals);
         }
     }
 
@@ -3524,7 +3593,12 @@ impl SceneRenderer {
                 .actor_paint
                 .as_ref()
                 .filter(|_| self.painted_shadows);
-            rpass.set_pipeline(if draw.shadow {
+            rpass.set_pipeline(if draw.shadow && draw.blackout {
+                pipelines
+                    .blackout_shadow_pipeline
+                    .as_ref()
+                    .unwrap_or(&pipelines.shadow_pipeline)
+            } else if draw.shadow {
                 painted.map_or(&pipelines.shadow_pipeline, |paint| &paint.shadow)
             } else {
                 &pipelines.decal_pipeline

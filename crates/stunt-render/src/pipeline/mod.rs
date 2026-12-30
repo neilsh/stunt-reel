@@ -249,6 +249,10 @@ pub(crate) struct RenderPipelines {
     /// it faces the eye, and culling dropped every face wound downward (a wing's underside)
     /// and broke the shadow into specks.
     pub(crate) shadow_pipeline: wgpu::RenderPipeline,
+    /// The modern look's unculled blackout shadow pipeline (solid black, colour writes on,
+    /// tested just in front of the flat ground plane via `modern_over_depth`); `None` in other
+    /// looks.
+    pub(crate) blackout_shadow_pipeline: Option<wgpu::RenderPipeline>,
     /// Line-list pipeline for the world mesh's polygon outlines (`StreamBuffers::draw_edges`),
     /// with the base depth test. Lines are not culled, since they have no winding.
     pub(crate) edge_pipeline: wgpu::RenderPipeline,
@@ -991,6 +995,29 @@ impl RenderPipelines {
                     )
                 }
             });
+            let blackout_shadow_pipeline = spawn(scope, || {
+                (look == Look::Modern).then(|| {
+                    let entry = if plane_format.is_some() {
+                        "fs_modern_blackout_shadow_plane"
+                    } else {
+                        "fs_modern_blackout_shadow"
+                    };
+                    create_pipeline(
+                        device,
+                        "stunt_modern_blackout_shadow_pipeline",
+                        Some(&pipeline_layout),
+                        vertex_state(&shader_module, scene_vertex, &vertex_buffers),
+                        fragment_state(&shader_module, entry, &targets),
+                        primitive,
+                        depth_stencil(
+                            depth_format,
+                            false,
+                            wgpu::CompareFunction::GreaterEqual,
+                            wgpu::DepthBiasState::default(),
+                        ),
+                    )
+                })
+            });
             let shadows = spawn(scope, || {
                 (look == Look::Modern).then(|| {
                     shadow_pipelines(
@@ -1099,6 +1126,7 @@ impl RenderPipelines {
                 decal_pipeline: join(decal_pipeline),
                 decal_depth_pipeline: join(decal_depth_pipeline),
                 shadow_pipeline: join(shadow_pipeline),
+                blackout_shadow_pipeline: join(blackout_shadow_pipeline),
                 edge_pipeline: join(edge_pipeline),
                 edge_decal_pipeline: join(edge_decal_pipeline),
                 particles: join(particles),

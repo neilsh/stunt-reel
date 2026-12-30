@@ -190,29 +190,28 @@ impl ShadowTarget<'_> {
     }
 }
 
-/// Encodes the shadow passes after the main pass on `encoder`, when the look has them and the
-/// frame has a shadow; otherwise encodes nothing. `masks` keeps the masks between frames and is
-/// replaced when the target's size changes.
+/// Encodes the shadow passes after the main pass and returns the blackout mask for night lamps.
+/// `masks` keeps the masks between frames and is replaced when the target's size changes.
 #[expect(
     clippy::too_many_arguments,
     reason = "the passes read every resource the main pass drew with"
 )]
-pub(super) fn encode(
+pub(super) fn encode<'a>(
     encoder: &mut wgpu::CommandEncoder,
     device: &wgpu::Device,
     shadows: Option<&ShadowPipelines>,
     sprites: Option<&SpritePipelines>,
-    masks: &mut Option<ShadowMask>,
+    masks: &'a mut Option<ShadowMask>,
     target: &ShadowTarget<'_>,
     scene: &SceneRenderer,
     camera_resources: &CameraGpuResources,
     palette: &PaletteLut,
-) {
-    let Some(shadows) = shadows else {
-        return;
-    };
-    if !scene.has_shadows() {
-        return;
+) -> Option<&'a wgpu::TextureView> {
+    let shadows = shadows?;
+    let soft_shadows = camera_resources.casting_sun().is_none() && scene.has_shadows();
+    let blackouts = camera_resources.night_share() > 0.0 && scene.has_blackouts();
+    if !soft_shadows && !blackouts {
+        return None;
     }
     let (width, height) = target.size;
     if masks
@@ -221,21 +220,24 @@ pub(super) fn encode(
     {
         *masks = Some(ShadowMask::new(device, shadows, width, height));
     }
-    let Some(masks) = masks.as_ref() else {
-        return;
-    };
+    let masks = masks.as_ref()?;
     encoder.clear_buffer(&masks.shadow_box, 0, None);
     {
         let mut rpass = target.begin(encoder, "stunt_shadow_mask_pass", &masks.mask, true, true);
+        rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+        rpass.set_bind_group(1, &palette.bind_group, &[]);
         rpass.set_bind_group(3, &masks.box_bind_group, &[]);
         scene.draw_shadow_mask(
             &mut rpass,
             shadows,
             sprites,
             &masks.box_bind_group,
-            camera_resources,
-            palette,
+            soft_shadows,
+            blackouts,
         );
+    }
+    if !soft_shadows {
+        return Some(&masks.mask);
     }
     // Each filter pass covers the box widened by the filter's reach (`vs_shadow_composite`);
     // the blurred mask is cleared, so the composite reads zero past what the first pass drew.
@@ -261,4 +263,5 @@ pub(super) fn encode(
         rpass.set_bind_group(1, bind_group, &[]);
         rpass.draw(0..6, 0..1);
     }
+    blackouts.then_some(&masks.mask)
 }

@@ -15,10 +15,12 @@ pub(crate) struct LampGlowPipeline {
     /// over the scene (`One`, `OneMinusSrc`), the target's alpha kept; same layout as the glow.
     pub(crate) pool: wgpu::RenderPipeline,
     /// `@group(3)`: binding 0 the `gouraud_corners` `vs_modern` reads (one zeroed corner, which
-    /// no lamp corner reads), 4 the main pass's depth (`lamp_depth` in `mode13h.wgsl`).
+    /// no lamp corner reads), 4 the main pass's depth, and 5 the blackout shadow mask.
     pub(crate) layout: wgpu::BindGroupLayout,
     /// The zeroed corner at binding 0.
     pub(crate) no_corner: wgpu::Buffer,
+    /// A zero texel for frames with no blackout mask.
+    pub(crate) no_blackout: wgpu::TextureView,
     /// The summed light pool, which takes [`Self::pool`]'s place; `None` without
     /// [`ModernEffects::lamp_lights`](crate::renderer::ModernEffects::lamp_lights).
     pub(crate) light: Option<LampLightPipelines>,
@@ -61,6 +63,16 @@ pub(super) fn lamp_glow_pipeline(
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Texture {
                     sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 5,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
                     view_dimension: wgpu::TextureViewDimension::D2,
                     multisampled: false,
                 },
@@ -114,6 +126,23 @@ pub(super) fn lamp_glow_pipeline(
         usage: wgpu::BufferUsages::STORAGE,
         mapped_at_creation: false,
     });
+    let no_blackout = device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some("stunt_no_blackout"),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            texture_binding_view_dimension: None,
+            format: super::SHADOW_MASK_FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&wgpu::TextureViewDescriptor::default());
     let light = lamp_lights.then(|| {
         lamp_light_pipelines(
             device,
@@ -129,6 +158,7 @@ pub(super) fn lamp_glow_pipeline(
         pool,
         layout,
         no_corner,
+        no_blackout,
         light,
     }
 }
