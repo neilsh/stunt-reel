@@ -3,7 +3,7 @@
 ``GPU_TEST_LOCK`` runs one GPU test at a time per process, so a single ``gpu`` process leaves
 most of a CI runner's cores idle. This script builds the binary once, lists its tests, deals them
 round-robin into ``STUNT_GPU_SHARDS`` disjoint ``--exact`` sets (default 3, or 1 for a whole run
-on Linux under 24 GB of memory), and runs those as child processes beside
+on Linux under 24 GB of memory or on Windows outside CI), and runs those as child processes beside
 ``cargo test --workspace``, which skips ``gpu`` (``test = false`` in
 ``crates/stunt-render/Cargo.toml``). Dealing from the listed names puts every test, a new
 module's included, in exactly one shard. See issue #1775 and ADR 0016.
@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
 SHARDS_ENV = "STUNT_GPU_SHARDS"
 PART_ENV = "STUNT_GPU_PART"
@@ -46,8 +46,22 @@ CARGO = ["cargo", "test", "--locked", "--workspace", "--all-features"]
 PACKAGE_DIR = Path("crates") / "stunt-render"
 
 
-def default_shards(meminfo: Path = Path("/proc/meminfo")) -> int:
-    """1 where *meminfo* reports under ``SHARDING_MIN_KIB`` in all, else ``DEFAULT_SHARDS``."""
+def default_shards(
+    meminfo: Path = Path("/proc/meminfo"),
+    env: Mapping[str, str] = os.environ,
+    platform: str | None = None,
+) -> int:
+    """The ``gpu`` process count of a whole run that ``STUNT_GPU_SHARDS`` leaves unset.
+
+    1 on ``win32`` with ``CI`` unset, ``false`` or ``0``, or where *meminfo* reports under
+    ``SHARDING_MIN_KIB`` in all; else ``DEFAULT_SHARDS``.
+    """
+    if (platform or sys.platform) == "win32" and env.get("CI", "").strip().lower() in {
+        "",
+        "false",
+        "0",
+    }:
+        return 1
     try:
         text = meminfo.read_text(encoding="ascii")
     except OSError:

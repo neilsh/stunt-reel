@@ -85,7 +85,7 @@ Create it with any tool, under `.claude/worktrees/` or `.agents/worktrees/` insi
   `remove_link` in [`dataroot.py`](../python/stunt_reel/dataroot.py), which `clean` and `reap` use, therefore retries a refused removal once with the shell's `rmdir`, never with `/s`, so a directory that still holds files is refused, not emptied.
   The path reaches `cmd` in an environment variable expanded after parsing, never on its command line, so `&`, `%` or `(` in a name is plain text.
   If the retry fails too, `reap` reports both errors and leaves the worktree and its branch alone; after a successful retry it still proves no untracked link remains before it removes the worktree.
-- `reap` removes nothing while the primary checkout's drive has 20 GB or more free (`--min-free-gb N` moves the bar, `--force` skips it); a dry run still lists the candidates.
+- `reap` removes nothing while the primary checkout's drive has 35 GB or more free (`--min-free-gb N` moves the bar, `--force` skips it); a dry run still lists the candidates.
 - `reap -- --yes` refuses when any file reap's code lives in differs from `origin/main`'s (fetched quietly first): `python/scripts/worktree_init.py`, `python/stunt_reel/dataroot.py` and the `python/stunt_reel/worktree_*.py` modules it imports, since it would reap by rules main has since changed; a dry run only warns.
   Update the primary checkout, or pass `--allow-stale-script`.
 
@@ -124,7 +124,7 @@ Orca workspaces are an exception to the in-checkout rule in AGENTS.md, Worktrees
 Orca chooses their path, `E:/orca/workspaces/stunt-reel/<name>` on this machine (the Dev Drive, with the primary checkout and the shared uv cache); `orca --help` shows the base as a project host setting (`orca project setup-update --setup <id> --worktree-base-path <path>`).
 They sit outside the primary checkout, as do the worktrees nested in a workspace's own `.agents/worktrees/`.
 
-`mise run reap` retires a merged Orca workspace (a worktree that `orca worktree ps` lists with a creator; it leaves every other one outside the pool alone) as it does its own worktrees: same `--yes`, same 20 GB bar, same merged-and-clean tests ([Removing a worktree](#removing-a-worktree)), and then `orca worktree rm --worktree id:<id>`, never `git worktree remove`.
+`mise run reap` retires a merged Orca workspace (a worktree that `orca worktree ps` lists with a creator; it leaves every other one outside the pool alone) as it does its own worktrees: same `--yes`, same 35 GB bar, same merged-and-clean tests ([Removing a worktree](#removing-a-worktree)), and then `orca worktree rm --worktree id:<id>`, never `git worktree remove`.
 It reads `orca worktree ps --json` and skips, saying why, a workspace that:
 
 - holds a live terminal, a terminal Orca cannot verify, or an agent whose state is not `done` (a dispatched worker that has not reported, or one blocked on an answer); it asks Orca again just before removing.
@@ -133,7 +133,7 @@ It reads `orca worktree ps --json` and skips, saying why, a workspace that:
 - has modified or untracked files, unless `--stash-dirty` or `--discard-untracked` allows them; unlike a pool worktree, such a workspace does not stop the rest from being reaped.
 
 Before `orca worktree rm` it unlinks every link git does not track, so Orca's removal meets no junction, and leaves a tracked symlink (`.claude/skills`) in place: unlinking that modifies the tree and `orca worktree rm` then fails with `Failed to delete worktree ... D .claude/skills`.
-When `orca` is not on PATH, or its output cannot be read, a `--yes` run that passes the 20 GB bar (or uses `--force`) removes no Orca workspace and prints the `orca worktree rm --worktree "path:<path>"` line for each one it would have removed; a dry run only lists it as `orca workspace`.
+When `orca` is not on PATH, or its output cannot be read, a `--yes` run that passes the 35 GB bar (or uses `--force`) removes no Orca workspace and prints the `orca worktree rm --worktree "path:<path>"` line for each one it would have removed; a dry run only lists it as `orca workspace`.
 Without Orca's answer it takes a merged worktree under an `orca/workspaces` folder for a workspace, and cannot tell whether a worker is live, so check that first.
 
 A workspace made before ADR 0036 may still hold junctions an older `init` made, and Orca's own removal does not show that it unlinks them.
