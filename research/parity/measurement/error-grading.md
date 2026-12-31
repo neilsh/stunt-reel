@@ -64,6 +64,12 @@ _Source: [2026-11-25: an INTRO calibration fails on actors too small to see](../
   INTRO passed twice in a row on the same sheets with fresh passes, as the calibration rules require of it: 6/6, 5/6, 5/6 and 1/6, then 6/6, 6/6, 4/6 and 1/6.
   _Source: [2026-12-01: Calibrating the grouped brief on CTRY and INTRO](../../../work/2026-12/1430_aircraft-shading-category/journal.md#2026-12-01-calibrating-the-grouped-brief-on-ctry-and-intro); figures in [`calibration-ctry.txt`](../../../work/2026-12/1430_aircraft-shading-category/calibration-ctry.txt) [`calibration-intro.txt`](../../../work/2026-12/1430_aircraft-shading-category/calibration-intro.txt) and [`calibration-intro-2.txt`](../../../work/2026-12/1430_aircraft-shading-category/calibration-intro-2.txt)._
 
+* **`opencode-go/deepseek-v4.1-flash` passed calibration on CTRY** (`[Bounded Observation]`, 2026-12-31, `67444fa`, lavapipe, one run of 48 sheets, two passes and a tie-break on 14 disputed sheets, #3903).
+  It printed `calibration PASS` with controls clean on 12 of 12, `actors_removed` 6/6, `shift_y:4` 6/6, `advance:5` 5/6 and `props_shift:8` 0/6.
+  The run recorded no model or variant; `#high` is as reported in #3906 ([`calibrations.toml`](../readouts/calibrations.toml)).
+  The calibration plants no shading fault, so it does not say whether this grader is as sensitive to `aircraft-shading` as the Haiku baseline before it.
+  _Source: [PR #3905](https://github.com/neilsh/stunt-reel/pull/3905)._
+
 * **A sheet's index-mismatch fraction does not separate the sheets the graders cleared from those they graded** (`[Bounded Observation]`, 2026-11-27, the 84 sheets of the 2026-11-27 baseline, `6d511d1`, lavapipe, #1117).
   Over the readout mask, the undisputed sheets no pass graded 2 or more had a median of 0.035 (38 sheets, 0.006 to 0.127), the disputed sheets 0.041 (25) and the undisputed sheets with a category at 2 or more 0.064 (21, 0.025 to 0.190), and the film moves it as much as the grade (BALLOON's median sheet 0.070, CTRY's 0.030).
   All 9 cleared sheets above 0.06 carry an `other` note, 6 of them naming a shading difference, so on those 6 the graders noted the difference and judged it shading.

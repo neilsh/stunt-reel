@@ -27,7 +27,7 @@ Codex `0.180.0` also exposes `ultra` (multi-agent mode on `Astra`/`Sol`/`Terra`)
 
 * **Claude Code:** `Sonnet 5.6` (`medium`, 1M window) takes the `medium` tier (including Haiku-redo escalation and the `light`+`wide` >100K fallback); `Opus 5.6` stays `heavy` (`high`), while the default [reviewer agent](../../.claude/agents/reviewer.md) and the `heavy`-at-`medium` trial remain on `Opus` at `medium` ([`harness.md`](../harness.md#policy-any-agent)).
   For higher-tier review marks, `Opus` at `medium` (the `reviewer` agent) is documented above `light` (`Haiku`, `Ember`, `SubQ Savant 1.5`, `dsh` `light`) and `medium` (`Sonnet`, `DeepSeek Flash`, `dsh` `medium`) builders; a `heavy` reviewer runs `Opus` at `high`.
-  `Fable 5.2`, above `Opus`, is unrouted; `Sonnet` keeps its parity error-readout tie-break ([`error-readout.md`](../../.agents/skills/improving-render-parity/error-readout.md) step 5) and remains banned from blind sheets (#2509, #2739).
+  `Fable 5.2`, above `Opus`, is unrouted; the parity error readout is graded by `opencode-go/deepseek-v4.1-flash#high` ([`error-readout.md`](../../.agents/skills/improving-render-parity/error-readout.md)), and `Sonnet` remains banned from blind sheets (#2509, #2739).
   Per million input/output tokens: `Haiku` $0.10/$0.50, `Sonnet` $2/$10, `Opus` $4/$20, `Fable` $8/$40.
   `Haiku` alone pays five times that once a request's prompt passes 100K tokens, cache reads and writes included, so despite its 1M window it stays off `wide` and stops near 100K.
 * **Antigravity:** `Gemini Helium` (`gemini-helium`, released 2026-12-18; omits `4` in its slug and display name) replaces `Gemini 4 Hydrogen` for `light` (`medium` effort) and takes `medium` (`high` effort); `Gemini 4 Neon` (`medium` effort) takes `heavy`.

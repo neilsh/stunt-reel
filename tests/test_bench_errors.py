@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import sys
+import tomllib
 from dataclasses import replace
 from pathlib import Path
 
@@ -13,6 +15,8 @@ import pytest
 
 from pytest_helpers import MemorySource
 from render_helpers import flip_byte, rewrite_store
+from stunt_reel import references
+from stunt_reel.bench.calibrations import Procedure, check_grader, entry_text, has_pass
 from stunt_reel.bench.errors import (
     ROUTE_MISMATCH,
     TABLE_HEADER,
@@ -55,7 +59,8 @@ from stunt_reel.bench.planes import (
     load_capture,
     paired_render_ticks,
 )
-from stunt_reel.bench.sheets import MIN_ACTOR_PIXELS, PAD, _close_up_box
+from stunt_reel.bench.readout import grader_note
+from stunt_reel.bench.sheets import MIN_ACTOR_PIXELS, PAD, SHEET_LAYOUT, _close_up_box
 from stunt_reel.parity_artifacts import (
     LAYER_FIRST_ACTOR,
     LAYER_PROP,
@@ -66,6 +71,11 @@ from stunt_reel.parity_artifacts import (
 )
 
 REPO = Path(__file__).resolve().parents[1]
+if str(REPO / "python" / "scripts") not in sys.path:
+    sys.path.insert(0, str(REPO / "python" / "scripts"))
+
+import parity_bench  # noqa: E402
+
 CATEGORIES = REPO / "research" / "parity" / "error-categories.toml"
 
 TWO_CATEGORIES = """\
@@ -363,6 +373,11 @@ def test_build_sheet_compares_colours_when_the_render_has_no_index_plane(
     by_index = np.asarray(build_sheet(capture, render.rgb, render.idx, render.layer))
     by_colour = np.asarray(build_sheet(capture, render.rgb, None, render.layer))
     assert by_index.shape == by_colour.shape
+
+
+def test_render_brief_names_uv_run_python(tmp_path: Path) -> None:
+    brief = render_brief(load_categories(CATEGORIES), tmp_path, 1)
+    assert "`uv run python`" in brief
 
 
 def test_render_brief_lists_categories(tmp_path: Path) -> None:
@@ -1261,3 +1276,147 @@ def test_score_refuses_a_baseline_made_at_the_tag_pairing(
     document = json.loads((paths["out"] / "readout.json").read_text(encoding="utf-8"))
     assert document["pairing"] == "render_tick"
     assert Readout.from_json(json.loads(earlier.read_text(encoding="utf-8"))).pairing == "tag"
+
+
+_FLASH = "opencode-go/deepseek-v4.1-flash#high"
+_PROCEDURE = Procedure(_FLASH, _FLASH, SHEET_LAYOUT, "d" * 64)
+
+
+@pytest.mark.parametrize("text", ["", "haiku", "a#", "#b", "a#b#c", "a b#c", 'a"#b'])
+def test_a_grader_must_be_model_and_variant(text: str) -> None:
+    with pytest.raises(BenchError, match="MODEL#VARIANT"):
+        check_grader(text)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        replace(_PROCEDURE, grader="opencode-go/deepseek-v4.1-flash#max"),
+        replace(_PROCEDURE, tiebreak_grader="claude-sonnet#default"),
+        replace(_PROCEDURE, layout=SHEET_LAYOUT + 1),
+        replace(_PROCEDURE, categories_digest="e" * 64),
+    ],
+)
+def test_a_pass_covers_one_procedure(tmp_path: Path, other: Procedure) -> None:
+    path = tmp_path / "calibrations.toml"
+    path.write_text(entry_text(_PROCEDURE, "ctry", "2026-12-31", "r", "f"), encoding="utf-8")
+    assert has_pass(path, _PROCEDURE)
+    assert not has_pass(path, other)
+
+
+def test_an_intro_pass_is_a_lead_and_does_not_count(tmp_path: Path) -> None:
+    path = tmp_path / "calibrations.toml"
+    path.write_text(entry_text(_PROCEDURE, "intro", "2026-12-31", "r", "f"), encoding="utf-8")
+    assert "lead = true" in path.read_text(encoding="utf-8")
+    assert not has_pass(path, _PROCEDURE)
+
+
+def test_a_malformed_calibrations_file_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "calibrations.toml"
+    path.write_text("[[pass]]\ngrader = 'a#b'\n", encoding="utf-8")
+    with pytest.raises(BenchError, match="not a calibrations file"):
+        has_pass(path, _PROCEDURE)
+
+
+class _StopError(Exception):
+    pass
+
+
+def _errors_make(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *extra: str) -> int:
+    """``errors-make`` up to its first read of a capture, with no calibration recorded."""
+    calibrations = tmp_path / "calibrations.toml"
+    calibrations.write_text("pass = []\n", encoding="utf-8")
+
+    def stop(*_: object) -> None:
+        raise _StopError
+
+    monkeypatch.setattr(parity_bench, "CALIBRATIONS", calibrations)
+    monkeypatch.setattr(references, "open_reference", stop)
+    return parity_bench.main(["errors-make", "--film", "ctry", *extra])
+
+
+def test_errors_make_needs_a_grader(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        _errors_make(monkeypatch, tmp_path)
+    assert _errors_make(monkeypatch, tmp_path, "--grader", "flash") == 1
+    assert "MODEL#VARIANT" in capsys.readouterr().err
+
+
+def test_errors_make_refuses_an_uncalibrated_grader_but_lets_it_calibrate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _errors_make(monkeypatch, tmp_path, "--grader", _FLASH) == 1
+    error = capsys.readouterr().err
+    assert "no calibration PASS" in error
+    assert "--calibrate" in error
+    with pytest.raises(_StopError):
+        _errors_make(monkeypatch, tmp_path, "--grader", _FLASH, "--calibrate", "--recapture", "x")
+
+
+def test_graders_carry_from_run_to_readout(run_inputs: dict[str, Path]) -> None:
+    make_run(
+        "ctry",
+        run_inputs["capture"],
+        None,
+        run_inputs["render"],
+        run_inputs["report"],
+        run_inputs["out"],
+        run_inputs["taxonomy"],
+        1,
+        "rev",
+        _FLASH,
+        "claude-sonnet#default",
+    )
+    _grade_all(run_inputs)
+    result, _, _ = score_run(run_inputs["out"], run_inputs["render"], run_inputs["taxonomy"], None)
+    assert (result.grader, result.tiebreak_grader, result.layout) == (
+        _FLASH,
+        "claude-sonnet#default",
+        SHEET_LAYOUT,
+    )
+    assert Readout.from_json(result.to_json()) == result
+
+
+def test_a_run_and_readout_without_graders_still_load(run_inputs: dict[str, Path]) -> None:
+    _make(run_inputs)
+    run_file = run_inputs["out"] / "run.json"
+    run = json.loads(run_file.read_text(encoding="utf-8"))
+    for name in ("grader", "tiebreak_grader", "layout"):
+        del run[name]
+    run_file.write_text(json.dumps(run), encoding="utf-8")
+    _grade_all(run_inputs)
+    result, _, _ = score_run(run_inputs["out"], run_inputs["render"], run_inputs["taxonomy"], None)
+    assert result.grader is None
+    assert "grader" not in result.to_json()
+    assert Readout.from_json(result.to_json()) == result
+
+
+def test_grader_note_names_a_difference_or_an_unknown() -> None:
+    known = replace(_readout({1: 0}), grader=_FLASH, tiebreak_grader=_FLASH)
+    assert grader_note(known, known) is None
+    assert "unknown" in str(grader_note(_readout({1: 0}), known))
+    assert "claude-haiku" in str(grader_note(replace(known, grader="claude-haiku#default"), known))
+
+
+def test_the_committed_baseline_was_graded_by_calibrated_graders() -> None:
+    readouts = REPO / "research" / "parity" / "readouts"
+    baseline = tomllib.loads((readouts / "baseline.toml").read_text(encoding="utf-8"))
+    named = (
+        baseline["graders"],
+        baseline["tiebreak_grader"],
+        baseline["layout"],
+        baseline["categories_digest"],
+    )
+    assert has_pass(readouts / "calibrations.toml", Procedure(*named))
+    documents = sorted(readouts.glob("*.json"))
+    assert documents
+    for path in documents:
+        found = Readout.from_json(json.loads(path.read_text(encoding="utf-8")))
+        assert (
+            found.grader,
+            found.tiebreak_grader,
+            found.layout,
+            found.categories_digest,
+        ) == named, path.name

@@ -1,0 +1,31 @@
+# The error readout's calibration passes: one [[pass]] per `calibration PASS` (error-readout.md, Calibrate).
+# `errors-make` without `--calibrate` refuses a grader with no entry for its (grader, tiebreak_grader,
+# layout, categories_digest). `errors-score` prints the entry to paste after a pass.
+# An entry with `lead = true` does not count.
+# `identity = "reported"` marks model names taken from a written report, not from a session record.
+
+# error-grading.md, "The panel-grouped brief with `aircraft-shading` passed calibration".
+# The journal names Haiku and Sonnet, with no version or effort.
+[[pass]]
+grader = "claude-haiku#default"
+tiebreak_grader = "claude-sonnet#default"
+layout = 1
+categories_digest = "a33e8fc38b8f8cfbf7ae88214a73a10d77382199bbaae320dd8448df9713ae28"
+film = "ctry"
+date = "2026-12-01"
+revision = "8b743b6456eff035e6e4eb278545838c456caa88"
+figures = "controls clean 12/12; actors_removed 5/6; shift_y:4 6/6; advance:5 3/6; props_shift:8 2/6"
+identity = "reported"
+
+# PR #3905. Model and variant from issue #3906; the grade files record neither, and the tie-break
+# model was not reported.
+[[pass]]
+grader = "opencode-go/deepseek-v4.1-flash#high"
+tiebreak_grader = "opencode-go/deepseek-v4.1-flash#high"
+layout = 1
+categories_digest = "a33e8fc38b8f8cfbf7ae88214a73a10d77382199bbaae320dd8448df9713ae28"
+film = "ctry"
+date = "2026-12-31"
+revision = "67444fa889fb5909970850ba19c7ddb242e008a6"
+figures = "controls clean 12/12; actors_removed 6/6; shift_y:4 6/6; advance:5 5/6; props_shift:8 0/6"
+identity = "reported"

@@ -6,10 +6,11 @@ Subcommands::
     mise run parity-bench -- run --films ctry,land,...
         [--seed N] [--floor-render DIR] [--out DIR]
     mise run parity-bench -- plant --render DIR --out DIR --fault shift_x:4@500-599 ...
-    mise run parity-bench -- errors-make --film ctry [--calibrate --recapture DIR] [--seed N]
+    mise run parity-bench -- errors-make --film ctry --grader MODEL#VARIANT
+        [--tiebreak-grader MODEL#VARIANT] [--calibrate --recapture DIR] [--seed N]
     mise run parity-bench -- errors-disputes --film ctry
     mise run parity-bench -- errors-score --film ctry [--against READOUT]
-    mise run parity-bench -- errors-make|errors-score --film vault-tod --batch
+    mise run parity-bench -- errors-make|errors-score --film vault-tod --batch  (make: --grader too)
     mise run parity-bench -- errors-example --film ctry --tick T --category ID
     mise run parity-bench -- errors-table --films vault-ctry,vault-land
 
@@ -18,12 +19,14 @@ its sigma, and the drop each fault causes in sigma, then a line of the ``ssim`` 
 ``--films`` prints metric-bench.md's § 2.2.1 noise table instead. ``plant`` copies a render tree and writes the
 faults over the ticks named, so a render with known errors can be scored by the real scorer.
 ``errors-make`` writes the error readout's sheets, ``ids.txt``, ``brief.md`` and ``run.json``
-into ``build/parity/bench/<film>/errors``; a Haiku subagent reads the brief and writes
+into ``build/parity/bench/<film>/errors``; without ``--calibrate`` it refuses graders that have no
+PASS in ``research/parity/readouts/calibrations.toml``. A grader subagent reads the brief and writes
 ``grades.txt``, and a second reads ``brief-2.md`` and writes ``grades-2.txt``. ``errors-disputes``
 lists the sheets the two passes disagree on, and the undisputed ones a large index mismatch
-routes, in ``brief-tiebreak.md`` for a Sonnet subagent, which writes
+routes, in ``brief-tiebreak.md`` for the tie-break subagent, which writes
 ``grades-tiebreak.txt``; ``errors-score`` writes ``readout.json`` and prints it, the changes since
-``--against`` (those past ``min_change``, then the smaller moves) and, for a calibrating run, the calibration. ``errors-example`` commits one tick's
+``--against`` (those past ``min_change``, then the smaller moves) and, for a calibrating run, the calibration
+and, if it passed, its ``calibrations.toml`` entry. ``errors-example`` commits one tick's
 sheet as an example of a category. ``errors-table`` prints the readout table of
 ``research/parity/surveys/batch.md`` from batch films' ``readout.json`` and ``report.json``. ``--batch`` reads a film the batch survey captured, rendered
 and scored (``mise run batch-parity``) instead of a pinned reference; a film with no
@@ -34,16 +37,19 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import datetime as dt
 import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from stunt_reel import capture_store, dataroot, parity_layout, references
+from stunt_reel.bench.calibrations import Procedure, check_grader, entry_text, has_pass
 from stunt_reel.bench.errors import (
     TABLE_HEADER,
     batch_row,
+    load_categories,
     make_run,
     score_run,
     suppressed_line,
@@ -53,11 +59,17 @@ from stunt_reel.bench.errors import (
 from stunt_reel.bench.faults import ALL_FAULTS, Fault
 from stunt_reel.bench.planes import BenchError
 from stunt_reel.bench.run import plant_tree, run_bench
-from stunt_reel.bench.workflow import ACTORS_BAR
+from stunt_reel.bench.sheets import SHEET_LAYOUT
+from stunt_reel.bench.workflow import ACTORS_BAR, RUN_FILE
 from stunt_reel.dataroot import REPO_ROOT
+
+if TYPE_CHECKING:
+    from stunt_reel.bench.readout import Readout
+    from stunt_reel.bench.workflow import Calibration
 
 DEFAULT_SEED = 1
 CATEGORIES = REPO_ROOT / "research" / "parity" / "error-categories.toml"
+CALIBRATIONS = REPO_ROOT / "research" / "parity" / "readouts" / "calibrations.toml"
 _DATA_ROOT_HELP = "read the corpus and captures from DIR, as STUNT_DATA_ROOT=DIR would"
 
 
@@ -228,6 +240,19 @@ def _revision() -> str:
 def errors_make(args: argparse.Namespace) -> int:
     """Create sheets and grading briefs, optionally including calibration controls and faults."""
     film = args.film
+    grader = check_grader(args.grader)
+    tiebreak = check_grader(args.tiebreak_grader or grader)
+    # Refuse before any sheet is drawn or graded.
+    if not args.calibrate:
+        procedure = Procedure(grader, tiebreak, SHEET_LAYOUT, load_categories(CATEGORIES).digest)
+        if not has_pass(CALIBRATIONS, procedure):
+            raise BenchError(
+                f"no calibration PASS for grader {grader}, tie-break {tiebreak}, layout "
+                f"{SHEET_LAYOUT}, categories {procedure.categories_digest} in {CALIBRATIONS}; "
+                f"calibrate first: mise run parity-bench -- errors-make --film ctry --calibrate "
+                f"--recapture DIR --grader '{grader}' --tiebreak-grader '{tiebreak}', grade, "
+                "errors-score, and add the entry it prints"
+            )
     root = dataroot.data_root_flag(args.data_root)
     recapture = None
     with contextlib.ExitStack() as stack:
@@ -257,6 +282,8 @@ def errors_make(args: argparse.Namespace) -> int:
             CATEGORIES,
             args.seed,
             _revision(),
+            grader,
+            tiebreak,
         )
     print(f"[bench] wrote {count} sheets and brief.md into {out}", file=sys.stderr)
     return 0
@@ -307,6 +334,8 @@ def errors_score(args: argparse.Namespace) -> int:
             )
         # A count that moved by less than min_change is not a change, but not "grades unchanged".
         print(suppressed_line(result.film, comparison.suppressed, comparison.min_change))
+        if comparison.graders is not None:
+            print(comparison.graders)
     if calibration is not None:
         verdict = "PASS" if calibration.passes else "FAIL"
         if calibration.inconclusive:
@@ -315,8 +344,33 @@ def errors_score(args: argparse.Namespace) -> int:
         print(f"calibration {verdict}: controls clean {clean} (reported, not gated)")
         for key, (detected, sheets) in calibration.faults.items():
             print(f"  {key:<16} detected {detected}/{sheets}")
+        if calibration.passes:
+            _print_calibration_entry(out, result, calibration)
     print(f"[bench] wrote {out / 'readout.json'}", file=sys.stderr)
     return 0
+
+
+def _print_calibration_entry(out: Path, result: Readout, calibration: Calibration) -> None:
+    """Print the ``calibrations.toml`` entry of a passed run, if it recorded its graders."""
+    if result.grader is None or result.tiebreak_grader is None or result.layout is None:
+        print("no calibrations.toml entry: run.json names no grader; run errors-make again")
+        return
+    run_file = json.loads((out / RUN_FILE).read_text(encoding="utf-8"))
+    figures = [f"controls clean {calibration.controls_clean}/{calibration.controls}"]
+    figures += [f"{key} {found}/{of}" for key, (found, of) in calibration.faults.items()]
+    procedure = Procedure(
+        result.grader, result.tiebreak_grader, result.layout, result.categories_digest
+    )
+    print(f"\nadd to {CALIBRATIONS}:\n")
+    print(
+        entry_text(
+            procedure,
+            result.film,
+            dt.datetime.now(tz=dt.UTC).date().isoformat(),
+            str(run_file["revision"]),
+            "; ".join(figures),
+        )
+    )
 
 
 def errors_example(args: argparse.Namespace) -> int:
@@ -392,6 +446,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     plant_p.set_defaults(handler=plant)
     make_p = sub.add_parser("errors-make", help="sheets and a brief for the error readout")
     make_p.add_argument("--film", required=True)
+    make_p.add_argument("--grader", required=True, help="who grades the two passes, MODEL#VARIANT")
+    make_p.add_argument(
+        "--tiebreak-grader",
+        default=None,
+        help="who grades disputes, MODEL#VARIANT; default --grader",
+    )
     make_p.add_argument("--calibrate", action="store_true", help="add controls and planted faults")
     make_p.add_argument(
         "--recapture",
