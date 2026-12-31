@@ -11,7 +11,7 @@ use crate::common;
 use stunt_core::contracts::{CameraTransform, DecodeMode, SodModelIr};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_COLOR, OP_ID, OP_PERFDISK, OP_RETURN, OP_VECTORS, decode_sod};
-use stunt_render::{LAYER_NONE, Look, Offscreen, RenderOptions};
+use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions};
 
 const DISC_INDEX: u8 = 45;
 
@@ -58,6 +58,17 @@ fn covered_from(
     shape: SodModelIr,
     (eye, target): ([f32; 3], [f32; 3]),
 ) -> Option<Vec<(usize, usize)>> {
+    covered_by(look, scale, shape, (eye, target), false)
+}
+
+/// [`covered_from`], through the free camera seeded from that view when `detached`.
+fn covered_by(
+    look: Look,
+    scale: u32,
+    shape: SodModelIr,
+    (eye, target): ([f32; 3], [f32; 3]),
+    detached: bool,
+) -> Option<Vec<(usize, usize)>> {
     let camera = CameraTransform {
         eye,
         target,
@@ -73,7 +84,15 @@ fn covered_from(
         ..RenderOptions::default()
     };
     let mut test = common::gpu_or_skip_offscreen(&scene, target, options)?;
-    let page = test.draw(&scene.frame(0.0));
+    let frame = scene.frame(0.0);
+    let page = if detached {
+        let mut controller = CameraController::default();
+        controller.set_authored_transform(frame.view);
+        controller.use_free_cam(1.0, 0.01);
+        test.draw_with(&frame, Some(&controller))
+    } else {
+        test.draw(&frame)
+    };
     let width = page.width() as usize;
     Some(
         page.layers()
@@ -187,6 +206,20 @@ fn a_disc_reaching_the_eye_plane_is_not_drawn() {
             };
             assert!(!ahead.is_empty(), "{look:?}: a disc wholly ahead draws");
             assert_eq!(around.len(), 0, "{look:?}: a disc reaching the eye plane");
+        }
+    });
+}
+
+#[test]
+fn the_free_camera_keeps_a_disc_reaching_its_eye_plane() {
+    common::gpu_test(|| {
+        for look in [Look::Mode13h, Look::Modern] {
+            let level = disc_facing(20, [0, -10, 0]);
+            let camera_at = ([0.0, 5.0, 10.0], [0.0, 5.0, 0.0]);
+            let Some(seen) = covered_by(look, 1, level, camera_at, true) else {
+                return;
+            };
+            assert!(!seen.is_empty(), "{look:?}: the part ahead draws");
         }
     });
 }

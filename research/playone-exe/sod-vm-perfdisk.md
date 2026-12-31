@@ -101,11 +101,13 @@ Adopted, evidence-backed: on the GPU every reference film's SSIM rose or held an
 _Source: [the scores](../../work/2026-11/distill-sod-vm-generators/journal.md#2026-11-22-the-discs-pixels-before-and-after-898)._
 _Source: [the disc's rows read out of `0xD11D`](../../work/2026-11/898_perfdisk-row-height/journal.md#2026-11-22-the-discs-rows-read-out-of-0xd11d-and-three-candidates-read-at-the-wheel-rows)._
 
-**The eye-plane skip** ([#3820](https://github.com/neilsh/stunt-reel/issues/3820); `[Bounded Observation]`, one community film, lavapipe).
-In a perspective view the vertex shader (`reaches_eye_plane`) collapses a disc whose least rim depth, lens squeeze included, is at or behind the eye, as `0xA156` does, in every look.
+**The eye-plane skip** ([#3820](https://github.com/neilsh/stunt-reel/issues/3820); `[Bounded Observation]`, one community film, lavapipe and DOSBox-X).
+In the film camera's perspective the vertex shader (`reaches_eye_plane`) collapses a disc whose least rim depth, lens squeeze included, is at or behind the eye, as `0xA156` does, in every look; the free camera keeps the part in front.
 The plane's normal reaches it in `SodVertex::smooth_normal`, since a rim vertex's `normal` points at the centre.
 It is the rule in real arithmetic: the high-word truncation of `D` is not modelled.
-`windstrm-twiste2`'s cloud actor `0x3F0F` is the case: the discs `PLAYONE` drops covered the trees and smoke painted before it, and over 83 sampled ticks the share of pixels within 8 of the capture rose from 0.906 to 0.961, none worse by more than 0.001; no reference film's score moves.
+`windstrm-twiste2`'s cloud actor `0x3F0F` is the case, its centre behind the eye: in each watched frame 22 of its discs enter `0xA08E`, 17 leave at the centre-depth cut, 1 at `0xA156` and 4 reach the fill.
+The one test covers both exits there, since a disc centred behind the eye with any part in front reaches the eye plane.
+Our clipper drew the parts in front, over the trees and smoke painted before them; over 83 sampled ticks the mean share of pixels within 8 of the capture rose from 0.906 to 0.961, none worse by more than 0.001, and no reference film's score moves.
 _Source: [the cloud disc PLAYONE drops](../../work/2026-12/3820_classic-paint-order/journal.md#2026-12-31-the-grey-surface-is-a-cloud-disc-playone-drops)._
 
 ## Ruled out

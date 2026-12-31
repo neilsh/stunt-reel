@@ -30,6 +30,7 @@ struct CameraUniform {
     sky_spans: array<vec4<i32>, 16>,
     // One register unit left, up and nearer in view space, eye-relative, in a default lens's
     // units, so longer under a zoomed lens (camera/controller.rs `floor_step`); zero for a parallel view.
+    // `w` is 1 for the film camera's perspective, else 0 (`reaches_eye_plane`).
     floor_step: vec4<f32>,
     // Each terrain patch's place in the scenery walk's paint order at this frame's eye, by
     // `MAP.BIN` area, four to a row (camera/controller.rs `terrain_ranks`); 0 for an area with no place.
@@ -97,11 +98,12 @@ fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
 // the eye, where `OP_PERFDISK` drops the whole disc rather than clipping it (0xA156,
 // research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc). `depth` is its centre's clip
 // `w`; the rim's least is that less the radius times the depth gradient within the disc's plane
-// (`smooth_normal`), lens squeeze included. Never for a parallel view, or a disc with no normal.
+// (`smooth_normal`), lens squeeze included. Only the film camera's perspective (`floor_step.w`):
+// the free camera and a parallel view clip the disc as any face. Never a disc with no normal.
 fn reaches_eye_plane(in: VertexInput, depth: f32) -> bool {
     let m = camera.rotation_proj;
     let n = (model.model_matrix * vec4<f32>(in.smooth_normal.xyz, 0.0)).xyz;
-    if (m[3][3] != 0.0 || dot(n, n) == 0.0) {
+    if (camera.floor_step.w == 0.0 || dot(n, n) == 0.0) {
         return false;
     }
     let gradient = vec3<f32>(m[0].w, m[1].w, m[2].w);
