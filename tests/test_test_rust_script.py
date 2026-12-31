@@ -89,6 +89,7 @@ def test_main_shards_on_local_windows(
     monkeypatch.delenv(test_rust.PART_ENV, raising=False)
     monkeypatch.setenv(test_rust.SHARDS_ENV, raw)
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(test_rust, "SHARDING_MIN_KIB", 0)  # memory never decides here
     monkeypatch.setattr(test_rust, "gpu_executable", lambda: Path("gpu"))
     gpu_runs: list[list[str]] = []
 
