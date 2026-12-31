@@ -10,20 +10,22 @@
 //! scene renderer streams the slices a frame draws (`crate::world_stream`), or, in the modern
 //! look, draws repeated props instanced (`crate::world_instances`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 
+use crate::camera::prop_draw_words;
 use crate::eye_clip::EyeClip;
 use crate::gouraud::GpuCorner;
 use crate::outline::{Apex, Outlined, own_apexes};
 use glam::{Mat4, Vec3, Vec4};
 use stunt_core::contracts::{
-    CameraTransform, NodeId, SCENERY_PROP, SodModelIr, SodVertex, VERTEX_FLAG_DISC,
-    VERTEX_FLAG_SPHERE, VisibilityCondition, arena_index,
+    CameraTransform, NodeId, RegisterTape, ReplayScratch, SCENERY_PROP, SodModelIr, SodVertex,
+    VERTEX_FLAG_DISC, VERTEX_FLAG_SPHERE, VisibilityCondition, arena_index,
 };
 use stunt_core::scene::GateView;
 use stunt_core::world::{
-    GROUND_NODE, PropRun, SharedMesh, TerrainRun, UnbakedProps, placed_position,
+    GROUND_NODE, PropRun, SharedMesh, TerrainRun, UnbakedProps, WorldFaceReplay, WorldFaceReplays,
+    placed_position,
 };
 
 /// One vertex of the second vertex stream, which follows the first vertex for vertex.
@@ -458,7 +460,7 @@ pub(crate) struct GpuModel {
     pub(crate) corners: Option<CornerBuffer>,
     /// The shape's register program, which decides its facing gates per draw
     /// ([`SodModelIr::register_tape`]); empty for the world.
-    pub(crate) register_tape: stunt_core::contracts::RegisterTape,
+    pub(crate) register_tape: RegisterTape,
     /// The order its triangles are painted in, for a shape decoded painted
     /// ([`SodModelIr::paint`]); `None` for the world and every other shape.
     pub(crate) paint: Option<crate::paint::PaintOrder>,
@@ -728,7 +730,7 @@ impl GpuModel {
 
     /// Evaluates visibility and collects visible mesh slices split by decal pass flag.
     ///
-    /// `verdicts` are this draw's [`RegisterTape`](stunt_core::contracts::RegisterTape)
+    /// `verdicts` are this draw's [`RegisterTape`](RegisterTape)
     /// verdicts: a [`VisibilityCondition::FacesEye`] gate whose `replay` indexes one takes it.
     /// `eye` is the camera position in this model's space, which tests the other
     /// [`VisibilityCondition::FacesEye`] gates. `view` is the camera that tests
@@ -843,9 +845,10 @@ impl GpuModel {
         view_proj: Mat4,
         disc_depth_scale: f32,
         modern: bool,
+        replay_view: Option<[[i16; 3]; 3]>,
     ) -> WorldSlices {
         if let Some(plan) = &self.walk_plan {
-            return plan.collect_world(eye, view, view_proj, disc_depth_scale, modern);
+            return plan.collect_world(eye, view, view_proj, disc_depth_scale, modern, replay_view);
         }
         VisibleWalk {
             nodes: &self.nodes,
@@ -1235,7 +1238,7 @@ struct VisibleWalk<'a> {
     /// face to the plane it is flattened on before testing it ([`faces_flattened`]); `None` tests
     /// the face where it is, against `eye`.
     flattened_by: Option<Mat4>,
-    /// This draw's [`RegisterTape::replay`](stunt_core::contracts::RegisterTape::replay)
+    /// This draw's [`RegisterTape::replay`](RegisterTape::replay)
     /// verdicts, which decide each facing gate that names one; a gate past its end, or with
     /// none, tests its plane.
     verdicts: &'a [bool],
@@ -1447,6 +1450,13 @@ pub(crate) struct WalkPlan {
     nodes: Vec<WalkNode>,
     meshes: Vec<(NodeId, GpuMeshSlice)>,
     gates: Vec<VisibilityCondition>,
+    /// The node of each gate.
+    gate_nodes: Vec<NodeId>,
+    /// The register tapes [`Self::gate_replays`] index.
+    tapes: Vec<RegisterTape>,
+    /// Per gate, the register verdict that decides it under a game view; empty when the plan
+    /// replays none.
+    gate_replays: Vec<Option<WorldFaceReplay>>,
     /// True when every bounded descendant sits inside every bounded ancestor (explicit `>=`/`<=`).
     inside_safe: bool,
 }
@@ -1458,6 +1468,9 @@ impl WalkPlan {
             nodes: Vec::with_capacity(nodes.len()),
             meshes: Vec::new(),
             gates: Vec::new(),
+            gate_nodes: Vec::new(),
+            tapes: Vec::new(),
+            gate_replays: Vec::new(),
             inside_safe: true,
         };
         for &root in roots {
@@ -1466,11 +1479,45 @@ impl WalkPlan {
         plan
     }
 
+    /// Records, beside each gate of `nodes` that `replays` names, the verdict that decides it.
+    pub(crate) fn bind_replays(&mut self, replays: &WorldFaceReplays) {
+        let gate_of: HashMap<NodeId, WorldFaceReplay> = replays.nodes.iter().copied().collect();
+        self.tapes.clone_from(&replays.tapes);
+        self.gate_replays = self
+            .gate_nodes
+            .iter()
+            .map(|id| gate_of.get(id).copied())
+            .collect();
+    }
+
+    /// The tapes and the per-gate verdicts [`Self::bind_replays`] recorded.
+    pub(crate) fn replays(&self) -> (&[RegisterTape], &[Option<WorldFaceReplay>]) {
+        (&self.tapes, &self.gate_replays)
+    }
+
+    /// Restores what [`Self::replays`] gave, of a plan built over the same nodes.
+    pub(crate) fn set_replays(
+        &mut self,
+        tapes: Vec<RegisterTape>,
+        gate_replays: Vec<Option<WorldFaceReplay>>,
+    ) {
+        self.tapes = tapes;
+        self.gate_replays = gate_replays;
+    }
+
     /// The bytes of the plan's tables, allocator overhead aside.
     pub(crate) fn bytes(&self) -> usize {
         size_of_val(&*self.nodes)
             .saturating_add(size_of_val(&*self.meshes))
             .saturating_add(size_of_val(&*self.gates))
+            .saturating_add(size_of_val(&*self.gate_nodes))
+            .saturating_add(size_of_val(&*self.gate_replays))
+            .saturating_add(
+                self.tapes
+                    .iter()
+                    .map(|tape| size_of_val(tape).saturating_add(size_of_val(&*tape.steps)))
+                    .sum(),
+            )
     }
 
     fn push_subtree(&mut self, nodes: &[GpuNode], node_id: NodeId, ancestor: Option<NodeBounds>) {
@@ -1526,6 +1573,7 @@ impl WalkPlan {
         } else {
             let idx = arena_index(self.gates.len());
             self.gates.push(node.visibility);
+            self.gate_nodes.push(node.id);
             idx
         };
         let at = self.nodes.len();
@@ -1545,7 +1593,9 @@ impl WalkPlan {
         }
     }
 
-    /// Walks the world once, matching [`VisibleWalk::collect_world`].
+    /// Walks the world once, matching [`VisibleWalk::collect_world`]. With `replay_view`,
+    /// the game camera's view matrix, a gate [`Self::bind_replays`] named takes its register
+    /// verdict ([`prop_draw_words`]) instead of its plane.
     pub(crate) fn collect_world(
         &self,
         eye: Vec3,
@@ -1553,7 +1603,9 @@ impl WalkPlan {
         view_proj: Mat4,
         disc_depth_scale: f32,
         modern: bool,
+        replay_view: Option<[[i16; 3]; 3]>,
     ) -> WorldSlices {
+        let mut replayer = replay_view.map(|view| WorldReplayer::new(view, eye));
         let mut ground = Vec::new();
         let mut base = Vec::new();
         let mut decals = Vec::new();
@@ -1586,8 +1638,19 @@ impl WalkPlan {
                 }
             }
             if node.gate != NO_GATE
-                && let Some(cond) = self.gates.get(node.gate as usize)
-                && !node_visible(cond, 0, 0.0, eye, gates.as_ref(), None, &[], modern)
+                && let Some(&cond) = self.gates.get(node.gate as usize)
+                && !{
+                    let mut cond = cond;
+                    let mut verdicts: &[bool] = &[];
+                    if let Some(replayer) = &mut replayer
+                        && let Some(&Some(face)) = self.gate_replays.get(node.gate as usize)
+                        && let VisibilityCondition::FacesEye { replay, .. } = &mut cond
+                    {
+                        *replay = Some(face.verdict);
+                        verdicts = replayer.verdicts(&self.tapes, face);
+                    }
+                    node_visible(&cond, 0, 0.0, eye, gates.as_ref(), None, verdicts, modern)
+                }
             {
                 i = node.skip;
                 continue;
@@ -1622,9 +1685,53 @@ impl WalkPlan {
     }
 }
 
+/// The last world shape replayed on a walk, its verdicts kept for its other gates.
+struct WorldReplayer {
+    view: [[i16; 3]; 3],
+    eye: Vec3,
+    scratch: ReplayScratch,
+    last: Option<(u16, [u32; 3])>,
+    verdicts: Vec<bool>,
+}
+
+impl WorldReplayer {
+    fn new(view: [[i16; 3]; 3], eye: Vec3) -> Self {
+        Self {
+            view,
+            eye,
+            scratch: ReplayScratch::default(),
+            last: None,
+            verdicts: Vec::new(),
+        }
+    }
+
+    /// The verdicts of `face`'s shape at its place, empty where the draw has no words, so
+    /// that its gates keep their planes.
+    fn verdicts(&mut self, tapes: &[RegisterTape], face: WorldFaceReplay) -> &[bool] {
+        let key = (face.tape, face.pos.map(f32::to_bits));
+        if self.last != Some(key) {
+            self.last = Some(key);
+            self.verdicts.clear();
+            if let Some(tape) = tapes.get(usize::from(face.tape))
+                && let Some(words) = prop_draw_words(
+                    self.view,
+                    self.eye,
+                    face.pos,
+                    tape.scale_index,
+                    tape.ground_y_offset,
+                )
+            {
+                tape.replay_into(&words, &mut self.scratch, &mut self.verdicts);
+            }
+        }
+        &self.verdicts
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use stunt_core::contracts::TapeStep;
 
     /// A stream window from source vertex 2 marks the corners of the patch it holds with
     /// their area and the area across each edge, and leaves every other vertex unmarked.
@@ -1828,6 +1935,50 @@ mod tests {
             bounds: None,
             discs: false,
         }
+    }
+
+    /// A gate with a bound verdict takes it under a game view, keeps its plane without one,
+    /// and keeps its plane where its shape has no words, not another's verdict.
+    #[test]
+    fn a_world_gate_takes_its_register_verdict_only_under_a_replay_view() {
+        let gate = VisibilityCondition::FacesEye {
+            point: [0.0; 3],
+            normal: [0.0, 1.0, 0.0],
+            replay: None,
+        };
+        let nodes = [0, 1].map(|id| GpuNode {
+            visibility: gate,
+            ..node(id, &[], false)
+        });
+        let mut plan = WalkPlan::build(&nodes, &[NodeId(0), NodeId(1)]);
+        let face = |x: f32| WorldFaceReplay {
+            tape: 0,
+            verdict: 0,
+            pos: [x, 0.0, -10.0],
+        };
+        plan.bind_replays(&WorldFaceReplays {
+            // Zero registers: the face never points at the eye.
+            tapes: vec![RegisterTape {
+                steps: vec![TapeStep::Face { corners: [0, 1, 2] }],
+                scale_index: 6,
+                ground_y_offset: 0,
+            }],
+            nodes: vec![(NodeId(0), face(0.0)), (NodeId(1), face(1.0e6))],
+        });
+        let kept = |view| -> Vec<u32> {
+            let eye = Vec3::new(0.0, 5.0, 0.0);
+            plan.collect_world(eye, None, test_view_proj(), 1.0, false, view)
+                .tagged
+                .base
+                .iter()
+                .map(|(id, _)| id.0)
+                .collect()
+        };
+        assert_eq!(kept(None).len(), 2);
+        assert_eq!(
+            kept(Some([[0x4000, 0, 0], [0, 0x4000, 0], [0, 0, 0x4000]])),
+            [1]
+        );
     }
 
     #[test]
@@ -2440,7 +2591,7 @@ mod tests {
             bounds,
             discs,
             corners: None,
-            register_tape: stunt_core::contracts::RegisterTape::default(),
+            register_tape: RegisterTape::default(),
             paint: None,
             hide_inside: None,
             authored: false,
@@ -2825,7 +2976,7 @@ mod tests {
                     modern,
                 }
                 .collect_world();
-                let got = plan.collect_world(Vec3::ZERO, view, vp, 1.0, modern);
+                let got = plan.collect_world(Vec3::ZERO, view, vp, 1.0, modern, None);
                 assert_eq!(got.ground, want.ground);
                 assert_eq!(got.tagged.base, want.tagged.base);
                 assert_eq!(got.tagged.decals, want.tagged.decals);
@@ -2843,7 +2994,7 @@ mod tests {
         let nodes = [root, child];
         let vp = test_view_proj();
         let plan = WalkPlan::build(&nodes, &[NodeId(0)]);
-        let got = plan.collect_world(Vec3::ZERO, None, vp, 2.0, false);
+        let got = plan.collect_world(Vec3::ZERO, None, vp, 2.0, false, None);
         let want = VisibleWalk {
             nodes: &nodes,
             roots: &[NodeId(0)],
@@ -2879,6 +3030,7 @@ mod tests {
             vp,
             1.0,
             false,
+            None,
         );
         assert_eq!(got_adj.tagged.base.len(), 1);
         // Skipped-level case: grandparent inside, parent None, child outside.
@@ -2895,6 +3047,7 @@ mod tests {
             vp,
             1.0,
             false,
+            None,
         );
         assert_eq!(got_skip.tagged.base.len(), 2);
     }

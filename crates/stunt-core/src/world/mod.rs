@@ -49,7 +49,7 @@ pub use assemble::{
     FacingProp, GateNode, World, WorldInputs, WorldMesh, build_world, build_world_as,
 };
 pub use ground_order::GroundOrder;
-pub use mesh::{Bake, GROUND_NODE, PropRun};
+pub use mesh::{Bake, GROUND_NODE, PropRun, WorldFaceReplay, WorldFaceReplays};
 pub(crate) use mesh::{as_placed_prop, face_lies_flat, on_plane};
 pub use open_hill::OpenHill;
 pub use open_model::{

@@ -1270,6 +1270,7 @@ mod tests {
             Vec::new(),
         );
         let world = World {
+            face_replays: crate::world::WorldFaceReplays::default(),
             unbaked: UnbakedProps::default(),
             terrain_runs: Vec::new(),
             ground_order: crate::world::GroundOrder::default(),
@@ -1765,6 +1766,7 @@ mod tests {
             reach: None,
         };
         let world = World {
+            face_replays: crate::world::WorldFaceReplays::default(),
             unbaked: UnbakedProps::default(),
             terrain_runs: Vec::new(),
             ground_order: crate::world::GroundOrder::default(),
@@ -1856,6 +1858,7 @@ mod tests {
             reach,
         };
         let world = World {
+            face_replays: crate::world::WorldFaceReplays::default(),
             unbaked: UnbakedProps::default(),
             terrain_runs: Vec::new(),
             ground_order: crate::world::GroundOrder::default(),

@@ -1338,8 +1338,8 @@ impl<'a> Vm<'a> {
             2 => {
                 // Ground quad: `0xB41E` stores raw `(+dx, 0, -dz)`, `(+dx, 0, +dz)`,
                 // `(-dx, 0, +dz)`, `(-dx, 0, -dz)`, turned half a turn about z.
-                let dx = f32::from(self.r.read_i16_le()?);
-                let dz = f32::from(self.r.read_i16_le()?);
+                let (wx, wz) = (self.r.read_i16_le()?, self.r.read_i16_le()?);
+                let (dx, dz) = (f32::from(wx), f32::from(wz));
                 let start_reg = self.read_reg_index()?;
 
                 // y is -0.0 so that the turn stores +0.0, as the quad always has.
@@ -1352,7 +1352,8 @@ impl<'a> Vm<'a> {
                 // `0xB41E` floors corners 0 and 1 and stores 2 and 3 as their negations.
                 let f = LOADED_FLOOR;
                 self.load_run(start_reg, &corners, &[f, f, -f, -f]);
-                self.unmodelled_run(start_reg, corners.len());
+                let replayable = self.rel.is_none();
+                self.tape.ground_quad(start_reg, wx, wz, replayable);
             }
             8 => {
                 // Vertical quad: `0xB4B5` stores raw `(+dx, +dy, 0)`, `(-dx, +dy, 0)`,

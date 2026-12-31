@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use stunt_core::contracts::{NodeId, RankSphere, RegisterTape, SodVertex};
-use stunt_core::world::{PropRun, TerrainRun, UnbakedProps, World};
+use stunt_core::world::{PropRun, TerrainRun, UnbakedProps, World, WorldFaceReplay};
 
 use crate::mesh::{GpuModel, GpuNode, NodeBounds, UnbakedSlices, WalkPlan};
 use crate::scene_renderer::{PlannedWorld, WorldPlacements};
@@ -47,6 +47,8 @@ struct MetaRef<'a> {
     unbaked: UnbakedProps,
     unbaked_slices: UnbakedSlices,
     placements: WorldPlacements,
+    tapes: &'a [RegisterTape],
+    gate_replays: &'a [Option<WorldFaceReplay>],
 }
 
 #[derive(Deserialize)]
@@ -58,6 +60,8 @@ struct Tables {
     unbaked: UnbakedProps,
     unbaked_slices: UnbakedSlices,
     placements: WorldPlacements,
+    tapes: Vec<RegisterTape>,
+    gate_replays: Vec<Option<WorldFaceReplay>>,
 }
 
 /// `vertices` as words, in the same allocation where its size allows.
@@ -82,6 +86,10 @@ impl PlannedWorld {
             model.buffers.is_none() && model.corners.is_none() && model.paint.is_none(),
             "a planned world holds no device buffer"
         );
+        let (tapes, gate_replays) = model
+            .walk_plan
+            .as_ref()
+            .map_or((&[][..], &[][..]), WalkPlan::replays);
         let meta = postcard::to_allocvec(&MetaRef {
             world,
             model: Model {
@@ -98,6 +106,8 @@ impl PlannedWorld {
             unbaked: source.unbaked,
             unbaked_slices: source.unbaked_slices,
             placements,
+            tapes,
+            gate_replays,
         })?;
         Ok(WindowBytes {
             meta,
@@ -163,7 +173,9 @@ impl WindowDecode {
             bounds,
             discs,
         } = tables.model;
-        let walk_plan = Some(WalkPlan::build(&nodes, &root_nodes));
+        let mut walk_plan = WalkPlan::build(&nodes, &root_nodes);
+        walk_plan.set_replays(tables.tapes, tables.gate_replays);
+        let walk_plan = Some(walk_plan);
         let planned = PlannedWorld {
             model: GpuModel {
                 authored: false,
@@ -201,7 +213,9 @@ mod tests {
     use std::collections::HashMap;
 
     use glam::Mat4;
-    use stunt_core::contracts::{NodeKind, SCENERY_PROP, SodModelIr, VisibilityCondition};
+    use stunt_core::contracts::{
+        NodeKind, SCENERY_PROP, SodModelIr, TapeStep, VisibilityCondition,
+    };
     use stunt_core::sod::ShadeLight;
     use stunt_core::world::{LodSpan, WorldInputs, build_world};
 
@@ -319,6 +333,27 @@ mod tests {
         assert!(!planned.source.vertices.is_empty(), "a prop is in the mesh");
         planned.source.unbaked_slices.push_ranks.push(2);
         planned.source.unbaked_slices.overtakes.push((1, 0));
+        planned
+            .model
+            .walk_plan
+            .as_mut()
+            .expect("a walk plan")
+            .set_replays(
+                vec![RegisterTape {
+                    steps: vec![TapeStep::GroundQuad {
+                        reg: 0,
+                        dx: 1,
+                        dz: 2,
+                    }],
+                    scale_index: 6,
+                    ground_y_offset: -1,
+                }],
+                vec![Some(WorldFaceReplay {
+                    tape: 0,
+                    verdict: 0,
+                    pos: [1.0, 2.0, 3.0],
+                })],
+            );
         // The mesh's name stays behind with it.
         world.ir = SodModelIr::new("");
         let expected = format!("{world:?}{planned:?}");

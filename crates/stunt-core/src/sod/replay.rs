@@ -7,7 +7,7 @@ use crate::contracts::shape::{NO_CORNER, RegisterTape, SodHeader, TapeStep};
 /// The tape under construction, with which registers it models.
 ///
 /// A register is modelled once a step the tape can replay wrote it; one a load the tape
-/// cannot replay wrote (`OP_TAP`, a quad, a point turned by `ROT*`), or that nothing wrote,
+/// cannot replay wrote (`OP_TAP`, a vertical quad, a point turned by `ROT*`), or that nothing wrote,
 /// is not, and neither is a value computed from it. A face with an unmodelled corner or
 /// origin gets no verdict.
 #[derive(Debug)]
@@ -62,6 +62,20 @@ impl TapeRecorder {
             self.steps.push(TapeStep::Load {
                 reg: tape_reg(reg),
                 raw,
+            });
+        }
+    }
+
+    /// The ground quad loader wrote registers `reg..reg + 4`; `replayable` as in [`Self::load`].
+    pub(crate) fn ground_quad(&mut self, reg: usize, dx: i16, dz: i16, replayable: bool) {
+        for i in 0..4 {
+            self.mark(reg.wrapping_add(i), replayable);
+        }
+        if replayable {
+            self.steps.push(TapeStep::GroundQuad {
+                reg: tape_reg(reg),
+                dx,
+                dz,
             });
         }
     }

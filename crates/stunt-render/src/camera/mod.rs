@@ -16,7 +16,7 @@ pub use controller::{
     CameraController, CameraMode, CameraUniform, FreeCamState, Projection, TERRAIN_RANK_ROWS,
     eye_relative_matrix, terrain_ranks,
 };
-pub(crate) use controller::{edge_brush_instances, raster_columns};
+pub(crate) use controller::{edge_brush_instances, prop_draw_words, raster_columns};
 pub(crate) use gpu::{CameraGpuResources, SUN_MAP_FORMAT, SunMap, material_buffer};
 pub use modern::ModernUniform;
 pub(crate) use modern::{SUN_CASCADES, SunShadows};

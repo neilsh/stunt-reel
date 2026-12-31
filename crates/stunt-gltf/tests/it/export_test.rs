@@ -954,6 +954,7 @@ fn unbaked_prop_world() -> World {
         }],
     };
     World {
+        face_replays: stunt_core::world::WorldFaceReplays::default(),
         terrain_runs: Vec::new(),
         ground_order: stunt_core::world::GroundOrder::default(),
         bounds: props.baked_extent(&ir).unwrap(),
@@ -981,6 +982,7 @@ fn a_world_with_unbaked_props_exports_as_its_baked_world() {
     let (ir, prop_runs) = unbaked.baked();
     assert!(ir.vertices.len() > unbaked.ir.vertices.len());
     let baked = World {
+        face_replays: stunt_core::world::WorldFaceReplays::default(),
         ir,
         prop_runs,
         unbaked: stunt_core::world::UnbakedProps::default(),
@@ -1018,6 +1020,7 @@ fn view_facing_scene(
     let shapes: HashMap<u16, SodModelIr> =
         shapes.iter().map(|&(id, ir)| (id, ir.clone())).collect();
     let world = World {
+        face_replays: stunt_core::world::WorldFaceReplays::default(),
         terrain_runs: Vec::new(),
         ground_order: stunt_core::world::GroundOrder::default(),
         unbaked: stunt_core::world::UnbakedProps::default(),
