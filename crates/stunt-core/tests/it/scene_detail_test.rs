@@ -7,14 +7,14 @@ use std::iter::successors;
 use crate::common::res_file;
 use stunt_core::contracts::palette::PaletteControls;
 use stunt_core::contracts::{
-    ActorTransform, BankVariables, CameraTransform, NodeKind, SodModelIr, SodNode, TrajectoryRecord,
+    ActorTransform, BankVariables, CameraTransform, NodeKind, SodNode, TrajectoryRecord,
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
 use stunt_core::scene::{
     DetailSource, DetailWindow, DetailWorld, FilmScene, GateView, PlacedIsland, SceneInputs,
     SceneReport, ShapeSource, WorldFrom, WorldSource, detail_windows,
 };
-use stunt_core::sod::{OP_ID, OP_IPG, OP_POLYZ, OP_RETURN};
+use stunt_core::sod::{OP_ID, OP_IPG, OP_POLYZ, OP_RETURN, OP_VECTORS};
 use stunt_core::vfs::{ResRegions, res_regions, write_all};
 use stunt_core::world::SceneryTree;
 
@@ -523,11 +523,29 @@ fn a_res_load_decodes_the_shapes_the_source_detail_places() {
     assert!(source.retained_bytes() > 0);
 }
 
-/// Painting the actors leaves the world as it is, an actor's shape placed as a prop included,
-/// so a look switch may reuse it.
+/// A house of two triangles either side of an edge and a later one whose side ends part-way
+/// along it, so [`SceneInputs::close_seams`] adds a corner to it.
+fn seamed_house() -> Vec<u8> {
+    let mut words = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 6, 0];
+    words.extend([
+        0, 0, 0, 100, 100, 0, 0, 100, 0, 100, 0, 0, 60, 60, 0, 60, 20, 0,
+    ]);
+    for corners in [[0, 12, 24], [12, 0, 36], [0, 48, 60]] {
+        words.extend([OP_POLYZ, 3]);
+        words.extend(corners);
+    }
+    words.push(OP_RETURN);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// Painting the actors and closing their seams leave the world as it is, an actor's shape
+/// placed as a prop included, so a look switch may reuse it.
 #[test]
 fn painting_the_actors_leaves_the_world_unchanged() {
-    let (all, scenery) = (archive(), scenery());
+    let [tree, _, stand_in] = shapes();
+    let house = seamed_house();
+    let all = write_all(&[(TREE, &tree), (HOUSE, &house), (STAND_IN, &stand_in)]).expect("archive");
+    let scenery = scenery();
     let actor = ActorTransform {
         actor_id: 1,
         model_name: String::new(),
@@ -539,22 +557,26 @@ fn painting_the_actors_leaves_the_world_unchanged() {
         view: false,
         joint_angles_bam: Vec::new(),
     };
-    let world = |paint_actors| {
+    let world = |paint_actors, close_seams| {
         let inputs = SceneInputs {
             paint_actors,
-            close_seams: false,
+            close_seams,
             ..inputs(ShapeSource::Archive(&all), &scenery, 1)
         };
         let (scene, ..) = load(film_with(std::slice::from_ref(&actor)), &inputs, 32);
-        let painted = scene.shape(HOUSE).map(|s: &SodModelIr| s.paint.is_some());
-        assert_eq!(painted, Some(paint_actors));
+        let house = scene.shape(HOUSE).expect("the house");
+        assert_eq!(house.paint.is_some(), paint_actors);
+        let triangles = house.indices.len() / 3;
+        assert_eq!(triangles, if close_seams { 5 } else { 3 });
         scene.world().expect("a world").clone()
     };
-    let (painted, plain) = (world(true), world(false));
-    assert_eq!(painted.ir, plain.ir);
-    assert_eq!(painted.baked(), plain.baked());
-    assert_eq!(painted.view_facing, plain.view_facing);
-    assert_eq!(painted.placements, plain.placements);
+    let plain = world(false, false);
+    for other in [world(true, false), world(true, true)] {
+        assert_eq!(other.ir, plain.ir);
+        assert_eq!(other.baked(), plain.baked());
+        assert_eq!(other.view_facing, plain.view_facing);
+        assert_eq!(other.placements, plain.placements);
+    }
 }
 
 /// A load that makes no world keeps a source that builds the windows a load with one does.
