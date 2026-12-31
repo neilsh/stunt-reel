@@ -153,6 +153,8 @@ struct WorldWalkKey {
     view_proj: [u32; 16],
     disc_depth_scale: u32,
     modern: bool,
+    /// The view matrix the world's register gates replay with.
+    replay_view: Option<[[i16; 3]; 3]>,
 }
 
 /// Bit-exact form of [`EyeClip`].
@@ -1565,6 +1567,9 @@ impl SceneRenderer {
             let world_matrix = eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array());
             let view_proj = rotation_proj * Mat4::from_cols_array(&world_matrix);
             let modern = camera_resources.look() == Look::Modern;
+            let replay_view = (camera_resources.look() == Look::Mode13h)
+                .then(|| controller.authored_view_matrix())
+                .flatten();
             let prefix = WorldStreamPrefix {
                 walk: WorldWalkKey {
                     world_gen: streamed.world_gen,
@@ -1575,6 +1580,7 @@ impl SceneRenderer {
                     view_proj: view_proj.to_cols_array().map(f32::to_bits),
                     disc_depth_scale: camera_uniform.disc_depth_scale.to_bits(),
                     modern,
+                    replay_view,
                 },
                 hidden: hidden.map(|(_, record)| record),
                 eye_clip: eye_clip.map(EyeClipKey::from),
@@ -1610,7 +1616,7 @@ impl SceneRenderer {
                 });
                 let at = self.prepared.len() - 1;
                 world_at = Some(at);
-                cache_hit_at = Some((at, view_proj, modern));
+                cache_hit_at = Some((at, view_proj, modern, replay_view));
             } else {
                 let WorldSlices { ground, tagged } = streamed.model.collect_world_meshes(
                     eye,
@@ -1618,6 +1624,7 @@ impl SceneRenderer {
                     view_proj,
                     camera_uniform.disc_depth_scale,
                     modern,
+                    replay_view,
                 );
                 let mut ground = ground;
                 if need_drawn {
@@ -2105,7 +2112,7 @@ impl SceneRenderer {
         }
         self.painting = places.is_some();
         sort_placed(&mut placed);
-        let stage2_hit = cache_hit_at.and_then(|(at, _, _)| {
+        let stage2_hit = cache_hit_at.and_then(|(at, ..)| {
             let cached = self.world.as_ref()?.cached_stream.as_ref()?;
             let matches = placed.len() == cached.key.placed_after.len()
                 && placed
@@ -2144,13 +2151,16 @@ impl SceneRenderer {
             return;
         }
         // Stage 1 hit but Stage 2 missed (rare: camera/world identical while sprite `after` changed).
-        if let (Some((at, view_proj, modern)), Some(streamed)) = (cache_hit_at, &self.world) {
+        if let (Some((at, view_proj, modern, replay_view)), Some(streamed)) =
+            (cache_hit_at, &self.world)
+        {
             let WorldSlices { ground, tagged } = streamed.model.collect_world_meshes(
                 eye,
                 Some(&lod_view),
                 view_proj,
                 camera_uniform.disc_depth_scale,
                 modern,
+                replay_view,
             );
             let mut ground = ground;
             if hidden_shown && let Some((_, record)) = hidden {
@@ -3003,7 +3013,7 @@ impl SceneRenderer {
         if let Some((particles, pipelines)) = particles {
             rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
             rpass.set_bind_group(1, &palette.bind_group, &[]);
-            particles.draw_smoke_cards(rpass, pipelines);
+            particles.draw_smoke_cards(rpass, pipelines.smoke_cards.as_ref());
             particles.draw_rotors(rpass, pipelines);
         }
         // Otherwise the sparks last: blended, depth-tested, writing no depth.
@@ -3048,7 +3058,8 @@ impl SceneRenderer {
 
     /// Under cel shading, writes the depth of actors' decals, and of a replaced prop's stand-in's,
     /// at the decals (the colour passes write it only behind them), for the post chain to
-    /// outline; otherwise does nothing.
+    /// outline, and the smoke and dust discs' cover into `target`'s ink mask; otherwise does
+    /// nothing.
     /// Run after every pass that reads the main pass's depth, so only the ink lines see it.
     pub(crate) fn encode_ink_depth(
         &self,
@@ -3061,6 +3072,18 @@ impl SceneRenderer {
         let Some(pipeline) = &pipelines.ink_depth else {
             return;
         };
+        // First, while the depth is still the one the discs were tested against.
+        debug_assert!(target.ink_mask.is_some(), "cel ink without its mask");
+        if let Some(mask) = target.ink_mask {
+            let mut rpass = target.begin(encoder, "stunt_ink_mask_pass", mask, true, true);
+            if let Some(particles) = &self.particles
+                && let Some(cards) = &pipelines.particles
+            {
+                rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+                rpass.set_bind_group(1, &palette.bind_group, &[]);
+                particles.draw_smoke_cards(&mut rpass, cards.smoke_cover.as_ref());
+            }
+        }
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("stunt_ink_depth_pass"),
             color_attachments: &[],
@@ -3907,8 +3930,17 @@ fn plan_stream(
         runs: prop_runs,
         thinned,
     };
-    let (model, edges, mut unbaked_slices) =
+    let (mut model, edges, mut unbaked_slices) =
         GpuModel::plan_outlined(ir, unbaked, outlines_in_world, Some(ours));
+    // Only the Mode 13h look takes the game's 16-bit facing verdicts.
+    if look == Look::Mode13h
+        && let Some(plan) = &mut model.walk_plan
+    {
+        let replays = taken
+            .as_ref()
+            .map_or(&world.face_replays, |mesh| &mesh.face_replays);
+        plan.bind_replays(replays);
+    }
     let ties = crate::coplanar::ties(ir, unbaked);
     unbaked_slices.push_ranks = ties.push_ranks;
     unbaked_slices.overtakes = ties.overtakes;

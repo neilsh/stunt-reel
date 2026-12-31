@@ -1530,6 +1530,7 @@ impl Renderer {
                     size: (target.config.width, target.config.height),
                     viewport: [vp_x, vp_y, vp_w, vp_h],
                     scissor: scene_frame,
+                    ink_mask: chain.and_then(|(_, targets)| targets.ink_mask.as_ref()),
                 };
                 let blackout = shadow::encode(
                     &mut encoder,
@@ -2061,6 +2062,7 @@ impl Renderer {
             size: (width, height),
             viewport: [vp_x, vp_y, vp_w, vp_h],
             scissor: frame,
+            ink_mask: chain.and_then(|(_, targets)| targets.ink_mask.as_ref()),
         };
         let blackout = shadow::encode(
             &mut encoder,

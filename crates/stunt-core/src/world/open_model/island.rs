@@ -838,6 +838,7 @@ pub fn build_open_model_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
         radius: 0.0,
     });
     World {
+        face_replays: crate::world::WorldFaceReplays::default(),
         ir,
         terrain_patches: 0,
         props_placed: 0,

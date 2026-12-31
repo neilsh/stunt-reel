@@ -42,6 +42,9 @@ struct PostUniform {
 
 // The main pass's depth, reversed and infinite: `near / distance`, affine across a flat face.
 @group(0) @binding(4) var scene_depth: texture_depth_2d;
+// How much the smoke and dust discs cover each pixel, under cel shading (`encode_ink_depth`);
+// a pass without the mask binds another texture and does not read this.
+@group(0) @binding(5) var ink_mask: texture_2d<f32>;
 
 // How much of its colour a solid line takes away: a line darkens what is there, so a faded or black
 // frame draws none.
@@ -67,12 +70,15 @@ fn depth_at(texel: vec2<i32>) -> f32 {
 }
 
 // How much of a line the pixel takes: the depth's second difference is 0 across a flat face and
-// large at a silhouette or a crease.
+// large at a silhouette or a crease. A line belongs to the nearest surface of its samples, and
+// fades by the discs' cover there: a silhouette's strong line lies on the far pixel, where smoke
+// behind a nearer object must not erase it.
 fn ink_at(texel: vec2<i32>) -> f32 {
     let width = max(1, i32(round(post.view.w / INK_ROWS)));
     let d = depth_at(texel);
     var edge = 0.0;
     var nearest = d;
+    var owner = texel;
     var axes = array<vec2<i32>, 2>(vec2<i32>(width, 0), vec2<i32>(0, width));
     let lo = vec2<i32>(post.view.xy);
     let hi = lo + vec2<i32>(post.view.zw) - vec2<i32>(1, 1);
@@ -83,14 +89,22 @@ fn ink_at(texel: vec2<i32>) -> f32 {
         }
         let a = depth_at(texel + axes[i]);
         let b = depth_at(texel - axes[i]);
-        nearest = max(nearest, max(a, b));
+        if (a > nearest) {
+            nearest = a;
+            owner = texel + axes[i];
+        }
+        if (b > nearest) {
+            nearest = b;
+            owner = texel - axes[i];
+        }
         let bend = (a + b - 2.0 * d) / max(max(a, b), max(d, 1.25e-8));
         let silhouette = smoothstep(INK_SILHOUETTE.x, INK_SILHOUETTE.y, bend);
         let crease = INK_CREASE_STRENGTH * smoothstep(INK_CREASE.x, INK_CREASE.y, -bend);
         edge = max(edge, max(silhouette, crease));
     }
     let distance = INK_NEAR / max(nearest, 1.25e-10);
-    return edge * (1.0 - smoothstep(INK_FADE.x, INK_FADE.y, distance));
+    let cover = textureLoad(ink_mask, owner, 0).r;
+    return edge * (1.0 - smoothstep(INK_FADE.x, INK_FADE.y, distance)) * (1.0 - cover);
 }
 
 // FXAA 3.11 quality preset 12 and the published defaults.

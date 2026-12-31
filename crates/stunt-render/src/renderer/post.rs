@@ -95,6 +95,9 @@ pub(crate) struct PostChain {
 pub(super) struct PostTargets {
     /// Where the scene pass draws its colour when a chain is built.
     pub(super) scene_view: wgpu::TextureView,
+    /// Under cel shading, the smoke's cover of the ink lines (`SceneRenderer::encode_ink_depth`
+    /// draws it).
+    pub(super) ink_mask: Option<wgpu::TextureView>,
     bind_group: wgpu::BindGroup,
     bloom: Option<BloomTargets>,
 }
@@ -173,6 +176,17 @@ impl PostChain {
                     },
                     count: None,
                 },
+                // The smoke's cover of the ink lines.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -230,6 +244,22 @@ impl PostChain {
             texture_binding_view_dimension: None,
         });
         let scene_view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let ink_mask = self.ink.then(|| {
+            device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some("stunt_post_ink_mask"),
+                    size: texture.size(),
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: crate::pipeline::INK_MASK_FORMAT,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                    texture_binding_view_dimension: None,
+                })
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        });
         let [x, y, w, h] = view.map(|v| v as f32);
         let base = PostUniform {
             texel: texel_of(width, height),
@@ -266,13 +296,18 @@ impl PostChain {
         let bind_group = self.bind_group(
             device,
             "stunt_post",
-            &scene_view,
-            bloom_view,
+            // Without ink the shader does not read the third.
+            [
+                &scene_view,
+                bloom_view,
+                ink_mask.as_ref().unwrap_or(&scene_view),
+            ],
             depth,
             uniform,
         );
         PostTargets {
             scene_view,
+            ink_mask,
             bind_group,
             bloom,
         }
@@ -319,7 +354,8 @@ impl PostChain {
                 target_size: texel_of(target.0, target.1),
                 ..base
             };
-            self.bind_group(device, "stunt_post_bloom", source, source, depth, uniform)
+            // The bloom passes do not read the mask.
+            self.bind_group(device, "stunt_post_bloom", [source; 3], depth, uniform)
         };
         let mut down = Vec::with_capacity(levels.len());
         let mut up = Vec::with_capacity(levels.len());
@@ -336,13 +372,13 @@ impl PostChain {
         BloomTargets { levels, down, up }
     }
 
-    /// A bind group reading `source` (binding 0) and `bloom` (binding 3) with `uniform`.
+    /// A bind group reading `source` (binding 0), `bloom` (binding 3) and `ink_mask` (binding 5)
+    /// with `uniform`.
     fn bind_group(
         &self,
         device: &wgpu::Device,
         label: &str,
-        source: &wgpu::TextureView,
-        bloom: &wgpu::TextureView,
+        [source, bloom, ink_mask]: [&wgpu::TextureView; 3],
         depth: &wgpu::TextureView,
         uniform: PostUniform,
     ) -> wgpu::BindGroup {
@@ -374,6 +410,10 @@ impl PostChain {
                 wgpu::BindGroupEntry {
                     binding: 4,
                     resource: wgpu::BindingResource::TextureView(depth),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(ink_mask),
                 },
             ],
         })

@@ -51,6 +51,8 @@ pub(crate) struct ParticlePipelines {
     /// colour, read from the spheres' instance layout.
     /// `None` unless smoke draws as billboards.
     pub(crate) smoke_cards: Option<wgpu::RenderPipeline>,
+    /// Under cel shading, the smoke discs' opacity alone, drawn into the ink mask.
+    pub(crate) smoke_cover: Option<wgpu::RenderPipeline>,
     /// The spinning rotors' blended triangles (`crate::rotors`): depth-tested, no depth write,
     /// premultiplied over, both faces.
     pub(crate) rotors: wgpu::RenderPipeline,
@@ -59,6 +61,7 @@ pub(crate) struct ParticlePipelines {
 /// [`ParticlePipelines`] over the scene's camera and palette `groups` and colour `targets` (the
 /// colour target, then the plane when the pass has one), depth-tested from `base_depth`, with
 /// only `blend`'s spark pipelines built.
+#[expect(clippy::too_many_arguments, reason = "one pass's pipelines")]
 pub(super) fn particle_pipelines(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
@@ -67,6 +70,7 @@ pub(super) fn particle_pipelines(
     base_depth: &wgpu::DepthStencilState,
     sparks: Option<SparkBlend>,
     smoke_cards: bool,
+    cel: bool,
 ) -> ParticlePipelines {
     let [camera, palette] = groups;
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -197,6 +201,28 @@ pub(super) fn particle_pipelines(
         step_mode: wgpu::VertexStepMode::Instance,
         attributes: &wgpu::vertex_attr_array![2 => Float32x4, 3 => Float32x4, 4 => Uint32x4],
     })];
+    let smoke_cover = (smoke_cards && cel).then(|| {
+        create_pipeline(
+            device,
+            "stunt_modern_smoke_cover_pipeline",
+            Some(&layout),
+            vertex_state(shader, "vs_modern_smoke_card", &card_buffers),
+            fragment_state(
+                shader,
+                "fs_modern_smoke_card_cover",
+                &[Some(wgpu::ColorTargetState {
+                    format: super::INK_MASK_FORMAT,
+                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::RED,
+                })],
+            ),
+            primitive_state(wgpu::PrimitiveTopology::TriangleStrip),
+            wgpu::DepthStencilState {
+                depth_write_enabled: Some(false),
+                ..base_depth.clone()
+            },
+        )
+    });
     let smoke_cards = smoke_cards.then(|| {
         create_pipeline(
             device,
@@ -240,6 +266,7 @@ pub(super) fn particle_pipelines(
         spheres,
         sparks,
         smoke_cards,
+        smoke_cover,
         rotors,
     }
 }

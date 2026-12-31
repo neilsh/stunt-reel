@@ -64,6 +64,7 @@ _Found 2026-11-06; see the [parity log](../../work/2026-10/parity-log/log.md)._
 `[Established]` for the instruction sequences, static, read from the unpatched load image with `mise run re-tool -- vm-handler` and `mise run re-tool -- disasm` (2026-11-11, [#272](https://github.com/neilsh/stunt-reel/issues/272)); nothing observed live.
 `OP_IPG` (`0x965F`) reads its type word and calls the word table at `work:0x1954` with `BX` = the type.
 Each quad handler reads `a, b, reg`, computes two corners as `M · v` ([cube corners and `OP_VECTORS`](#model-frame-cube-corners-and-op_vectors)) and writes each one's negation as its opposite corner, as the cube does.
+The quads floor each product's high word apart before they sum or difference them ([vector accumulator](sod-vm.md#vector-accumulator)), which the register tape reproduces for the ground quad ([facing flags](sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)).
 `vm.rs` stores every corner turned half a turn about z, `(−x, −y, z)`, the frame of [cube corners and `OP_VECTORS`](#model-frame-cube-corners-and-op_vectors).
 
 | Generator | Handler (image) | Stream operands | Writes (raw, before the turn) | `vm.rs` |

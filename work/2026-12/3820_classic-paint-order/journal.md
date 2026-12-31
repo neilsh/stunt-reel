@@ -12,7 +12,7 @@
   A second `debug-x` run watched it: breakpoints at `0x1C00` (entry words from `DS:SI`), `0xA040`, `0xA08E`, `0xA15A` (the eye-plane exit), `0xA15D` (its pass) and `0x1E82`, armed at film tick 3150, stopped at 3300.
   The draw whose entry holds slot `0x45E2` (the cloud `0x3F0F`, view depth negative) enters `0xA08E` 22 times in every frame from tick 3191 to 3296: 4 reach `0xA15D`, 1 `0xA15A`, and the other 17 return before them, which between `0xA08E` and `0xA156` only the centre-depth cut at `0xA09A` does (`mise run re-tool -- disasm 0xA08E 0xA160`).
   The other cloud (`0x3F12`, slot `0x452E`) enters 17 times: 6 pass, 3 leave at `0xA156`.
-  With that skip in the vertex shader, ticks 1211, 3246 and 3610 go from 0.6443, 0.4755 and 0.2754 to 0.9480, 0.9167 and 0.7679.
+  With that skip in the vertex shader, ticks 1211, 3246 and 3610 go from 0.6745, 0.4973 and 0.3585 to 0.9857, 0.9465 and 0.8998.
   Over 83 sampled ticks of the film the mean goes from 0.9064 to 0.9613, 24 ticks better by more than 0.001 and none worse; 81 ticks of `boz-city` and 83 of `collage5-col5-8` do not change, and one of 81 ticks of `egalloc-egalloc4` improves.
   `mise run parity -- --software-only`: all seven reference films' SSIM and IoU equal the lavapipe expected figures to 1e-7.
   The sampled figures come from `film_audit.render` with `main`'s binary and the fix's in turn; the script was not kept.

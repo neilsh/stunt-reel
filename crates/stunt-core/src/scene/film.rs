@@ -1112,6 +1112,7 @@ pub(super) mod tests {
             code: BoxCode::Top,
         });
         let world = World {
+            face_replays: crate::world::WorldFaceReplays::default(),
             unbaked: UnbakedProps::default(),
             terrain_runs: Vec::new(),
             ground_order: crate::world::GroundOrder::default(),
@@ -1220,6 +1221,7 @@ pub(super) mod tests {
         mesh.vertices = vec![corner; 3];
         mesh.indices = vec![0, 1, 2];
         let world = World {
+            face_replays: crate::world::WorldFaceReplays::default(),
             unbaked: UnbakedProps {
                 meshes: vec![crate::world::SharedMesh::default()],
                 nodes: Vec::new(),
@@ -1374,6 +1376,7 @@ pub(super) mod tests {
         // Shape 7 is an actor's but missing from the scene, so nothing can draw it.
         let timeline = FilmTimeline::new(vec![slice(0, 1), slice(10, 2), slice(20, 7)], Vec::new());
         let world = World {
+            face_replays: crate::world::WorldFaceReplays::default(),
             unbaked: UnbakedProps::default(),
             terrain_runs: Vec::new(),
             ground_order: crate::world::GroundOrder::default(),

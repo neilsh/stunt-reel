@@ -122,6 +122,7 @@ fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
 /// A world holding `ir` alone.
 fn world_of(ir: SodModelIr) -> World {
     World {
+        face_replays: stunt_core::world::WorldFaceReplays::default(),
         terrain_runs: Vec::new(),
         ground_order: GroundOrder::default(),
         unbaked: UnbakedProps::default(),

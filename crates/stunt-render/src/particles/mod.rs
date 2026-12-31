@@ -1187,15 +1187,15 @@ impl ParticleGpu {
         }
     }
 
-    /// Encodes the frame's smoke discs through `pipelines`, farthest first; the pass has the
-    /// camera and palette groups bound.
+    /// Encodes the frame's smoke discs through `pipeline`, the discs' colour or cover pipeline,
+    /// farthest first; the pass has the camera and palette groups bound.
     pub(crate) fn draw_smoke_cards(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
-        pipelines: &ParticlePipelines,
+        pipeline: Option<&wgpu::RenderPipeline>,
     ) {
         if let Some(cards) = &self.smoke_cards.buf.buffer
-            && let Some(pipeline) = &pipelines.smoke_cards
+            && let Some(pipeline) = pipeline
             && self.smoke_cards.count > 0
         {
             rpass.set_pipeline(pipeline);

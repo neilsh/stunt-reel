@@ -289,6 +289,71 @@ fn authored_up(forward: Vec3) -> Vec3 {
     }
 }
 
+/// `PLAYONE`'s words for drawing a scenery object at `pos` (`[I1]` metres) seen from `eye`
+/// under `view`, the camera's view matrix (`0x2152..0x21D8`, `0x220B..0x2270`): the matrix is
+/// the view's own, and the eye-relative position in `DOS` axes, lifted by the ground offset,
+/// is normalised by the bit length `s` of its largest whole metres (`0x31CF`), rotated, and
+/// shifted as `0x1B0C` does. `None` where a word does not fit, and, unlike the game, for
+/// scale index 0 where the shift would be negative, so that its gates keep their planes.
+pub(crate) fn prop_draw_words(
+    view: [[i16; 3]; 3],
+    eye: Vec3,
+    pos: [f32; 3],
+    scale_index: u8,
+    ground_y_offset: i16,
+) -> Option<DrawWords> {
+    let lift = f32::from(ground_y_offset) * (-f32::from(scale_index)).exp2();
+    let at = [eye.x - pos[0], eye.y - pos[1] - lift, pos[2] - eye.z];
+    if !at.iter().all(|v| v.abs() < 65536.0) {
+        return None;
+    }
+    let largest = at.iter().fold(0.0f32, |acc, v| acc.max(v.abs()));
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "below 65536 and not negative, PLAYONE's 16-bit high word"
+    )]
+    let high = largest as u16;
+    // A u16 has at most 16 leading zeros, so this is 1..=17.
+    let s = 17u32.saturating_sub(high.leading_zeros());
+    // The 16.16 position shifted right by `s` leaves a 16-bit word.
+    let word = |v: f32| {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "below 65536 m in magnitude, so 16.16 fits 64 bits"
+        )]
+        let fixed = (f64::from(v) * 65536.0).floor() as i64;
+        i16::try_from(fixed >> s).ok()
+    };
+    let norm = [word(at[0])?, word(at[1])?, word(at[2])?];
+    let mut origin = view.map(|row| {
+        let dot = row.iter().zip(norm).fold(0i64, |acc, (&m, v)| {
+            acc.saturating_add(i64::from(m).saturating_mul(i64::from(v)))
+        });
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the register keeps the high word, as `0824:06B0` does"
+        )]
+        let high = (dot >> 16) as i16;
+        high
+    });
+    let exponent = i32::from(scale_index)
+        .saturating_add(i32::try_from(s).ok()?)
+        .saturating_sub(16);
+    let shift = if exponent < 0 && scale_index != 0 {
+        let down = exponent.unsigned_abs().min(15);
+        origin = origin.map(|v| v >> down);
+        0
+    } else {
+        u8::try_from(exponent).ok().filter(|&s| s < 16)?
+    };
+    Some(DrawWords {
+        matrix: view,
+        shift,
+        origin,
+    })
+}
+
 /// One actor draw's words, with the register unit in metres and the float view they are of.
 struct ActorWords {
     words: DrawWords,
@@ -535,6 +600,17 @@ impl CameraController {
             .map(|actor| actor.words)
     }
 
+    /// The camera's view matrix, for the perspective view a film slot drives; `None`
+    /// otherwise.
+    pub(crate) fn authored_view_matrix(&self) -> Option<[[i16; 3]; 3]> {
+        matches!(
+            (self.projection, self.mode),
+            (Projection::Perspective, CameraMode::Authored)
+        )
+        .then_some(self.authored.view_matrix)
+        .flatten()
+    }
+
     /// The bit count `s` of the register unit `2^(s − 15)` m a shape of `scale_index` at
     /// `world` is drawn in, and whether that is the shape's own unit, coarser than the one
     /// its distance gives.
@@ -770,6 +846,34 @@ mod tests {
     use super::*;
     use crate::camera::ModernUniform;
     use crate::renderer::ModernEffects;
+
+    /// The words of the far town `0x06C8` on `TRAINTNL` tick 12 and `LAND` tick 12: the view
+    /// matrix as it is, the origin normalised by the distance and rotated, the shift from the
+    /// shape's scale; nothing past 65,536 m.
+    #[test]
+    fn prop_draw_words_normalise_the_position_as_playone_does() {
+        let town = |words: [u16; 3], lens: u16, eye: [f32; 3]| {
+            let view = stunt_core::sod::view_matrix(words, lens);
+            let drawn =
+                prop_draw_words(view, Vec3::from(eye), [3860.0, 0.0, 7556.0], 6, 0).expect("words");
+            assert_eq!(drawn.matrix, view);
+            (drawn.shift, drawn.origin)
+        };
+        assert_eq!(
+            town(
+                [0, 0xFCD0, 0x43F0],
+                24576,
+                [-1599.156, 23.944_742, 7_302.598_6]
+            ),
+            (4, [1168, -599, 2697])
+        );
+        assert_eq!(
+            town([0, 0xF630, 0xC000], 8192, [5_879.643_6, 24.239_302, 6888.4]),
+            (2, [-5341, -3664, 15735])
+        );
+        let identity = [[0x7FFF, 0, 0], [0, 0x7FFF, 0], [0, 0, 0x7FFF]];
+        assert!(prop_draw_words(identity, Vec3::ZERO, [70_000.0, 0.0, 0.0], 6, 0).is_none());
+    }
 
     #[test]
     fn a_widened_view_keeps_its_vertical_field_and_raster_pixel_and_widens_the_rest() {
