@@ -292,7 +292,8 @@ fn authored_up(forward: Vec3) -> Vec3 {
 /// under `view`, the camera's view matrix (`0x2152..0x21D8`, `0x220B..0x2270`): the matrix is
 /// the view's own, and the eye-relative position in `DOS` axes, lifted by the ground offset,
 /// is normalised by the bit length `s` of its largest whole metres (`0x31CF`), rotated, and
-/// shifted as `0x1B0C` does. `None` where a word does not fit.
+/// shifted as `0x1B0C` does. `None` where a word does not fit, and, unlike the game, for
+/// scale index 0 where the shift would be negative, so that its gates keep their planes.
 pub(crate) fn prop_draw_words(
     view: [[i16; 3]; 3],
     eye: Vec3,
