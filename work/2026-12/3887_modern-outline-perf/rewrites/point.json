@@ -1,0 +1,6 @@
+[
+ [
+  "@vertex\nfn vs_modern_edge_instanced_lit(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> LitEdgeVertexOutput {\n    return lit_edge(instanced_edge(index, copy));\n}",
+  "@vertex\nfn vs_modern_edge_instanced_lit(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> LitEdgeVertexOutput {\n    var gone: LitEdgeVertexOutput;\n    gone.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);\n    return gone;\n}"
+ ]
+]
