@@ -331,10 +331,10 @@ Timed on `ac4b76ace` in the web player, 1280×960, Standard, film sun, 100 warm 
 | A, early exit | +0.325 | +0.325, +0.331, +0.359, +0.240, +0.271 | +1.715 | +1.715, +1.484, +1.768, +1.825, +1.559 |
 | B, both ends' positions | +0.365 | +0.376, +0.365, +0.243, +0.294, +0.388 | +1.264 | +1.264, +1.252, +1.312, +1.336, +1.206 |
 
-Saving in ms is the mean of the two bracketing controls less the main pass; rounds are in order.
-Controls bracketing any variant differed by at most 0.342 ms (POLICE) and 0.332 ms (LOCATION 1300), for A 0.248 and 0.161 ms.
-A met the bar in all five LOCATION rounds and was faster on POLICE; B also saved in all five LOCATION rounds, but less than A in each.
-All 84 stills (28 each film sun, dusk and game-shape, on local lavapipe) were byte-identical to `origin/main`.
+Saving in ms is the mean of the two bracketing controls less the main pass; rounds in order.
+Bracketing controls differed by at most 0.342 ms (POLICE) and 0.331 ms (LOCATION 1300); A's 0.247 and 0.161 ms.
+A met [#3887](https://github.com/neilsh/stunt-reel/issues/3887)'s bar (LOCATION median >= 1 ms, above control spread, saved all five rounds, POLICE <= 0.5 ms slower; B only if it beat A every round): faster on POLICE; B saved all five but less than A in each.
+All 84 stills (28 each film sun, dusk and game-shape, on local lavapipe) were byte-identical to `ac4b76ace`.
 
 _Source: [Instanced outline early exit timing and stills](../../work/2026-12/3887_modern-outline-perf/journal.md#2026-12-31-instanced-outline-early-exit-timing-and-stills)._
 
@@ -352,5 +352,5 @@ _Source: [Chrome GPU-process tasks and queue waits](../../work/2026-12/3738_mode
 ## Open questions
 
 1. Measure the net benefit of shared opaque depth against High + AO on LOCATION. The existing occlusion depth and ink depth form a ceiling before paying for the new pass. [#3883](https://github.com/neilsh/stunt-reel/issues/3883).
-2. Isolate compact-segment and fills-then-edges savings while preserving pixel coverage. The back-facing early exit settled 1.72 ms of the LOCATION 1300 instanced-outline saving; whether the ground's outlines should come after all fills stays open. The skip controls leave pipeline calls in place and alter pixel coverage. Screen-space outlines stay with [#3600](https://github.com/neilsh/stunt-reel/issues/3600).
+2. Isolate compact-segment and fills-then-edges savings while preserving pixel coverage. The back-facing early exit settled 1.72 ms of the LOCATION 1300 saving; whether ground outlines come after all fills stays open. The skip controls leave pipeline calls in place and alter pixel coverage. Screen-space outlines stay with [#3600](https://github.com/neilsh/stunt-reel/issues/3600).
 3. Explain the older Radeon 390–700 ms p95 and resolve the remaining host-side time outside GPU timestamps. The pacing controls characterize the current build and the trace includes overlapping task time.
