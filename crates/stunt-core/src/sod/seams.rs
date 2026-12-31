@@ -163,12 +163,13 @@ fn fan_root(outline: &[[f32; 3]]) -> Option<usize> {
         [sum[0] + c[0], sum[1] + c[1], sum[2] + c[2]]
     });
     let area = dot(normal, normal).sqrt();
-    if area == 0.0 {
+    if area <= 0.0 {
         return None;
     }
+    let same = |a: [f32; 3], b: [f32; 3]| a.map(f32::to_bits) == b.map(f32::to_bits);
     outline.iter().position(|&r| {
         sides()
-            .filter(|&(&a, &b)| a != r && b != r && a != b)
+            .filter(|&(&a, &b)| !same(a, r) && !same(b, r) && !same(a, b))
             .all(|(&a, &b)| {
                 let side = sub(b, a);
                 // The root's height over the side, on the face's side of it.
@@ -199,7 +200,7 @@ pub(crate) fn close_seams(polygons: &mut [RawPolygon]) {
     let added: usize = polygons
         .iter()
         .filter(|p| is_face(p))
-        .flat_map(|p| edges(p))
+        .flat_map(edges)
         .filter_map(|(a, b)| need.get(&edge(a, b)).map(Vec::len))
         .fold(0, usize::saturating_add);
     if added > MAX_ADDED {
