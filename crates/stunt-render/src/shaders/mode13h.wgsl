@@ -2409,21 +2409,48 @@ fn toward(end: ModernVertexOutput, other: ModernVertexOutput, t: f32) -> ModernV
     return out;
 }
 
+// An instanced outline corner and whether its segment is gone before any lighting.
+struct InstancedEdge {
+    corner: ModernEdgeVertexOutput,
+    gone: bool,
+}
+
+// A gone instanced outline segment: the flag saves a sentinel value in the vertex data.
+fn gone_instanced_edge() -> InstancedEdge {
+    var gone: InstancedEdge;
+    gone.gone = true;
+    return gone;
+}
+
+// Whether `first`'s face clearly looks away, by a margin a rounding cannot cross: a face near
+// edge-on still goes to `segment_quad`'s exact test, so both sides of the boundary keep their
+// picture. The sign is the same for every point on a planar face.
+fn looks_away(first: VertexInput) -> bool {
+    let n = modern_normal(first);
+    let eye = (model.model_matrix * vec4<f32>(first.position, 1.0)).xyz;
+    return prop_outline_facing(n, eye, first.attr.y) < -1e-3;
+}
+
 // Each outline segment as one quad, `edge_brush`'s footprint: `s` pixels thick across the
 // segment's minor screen axis, and reaching `s / 2` pixels past each end along the major
 // one. Corners 0 and 1 are the first end's, 2 and 3 the second's; both triangles start at one of
 // the first end's (`Arena::new`), so the flat values are its, as a line's are.
-fn instanced_edge(index: u32, copy: u32) -> ModernEdgeVertexOutput {
+fn instanced_edge(index: u32, copy: u32) -> InstancedEdge {
     let segment = index / 4u;
     let corner = index % 4u;
     let at_second = corner >= 2u;
     let side = select(-1.0, 1.0, (corner & 1u) != 0u);
     let p = prop_instances[copy];
     let first = placed_input(segment_vertex(segment * 2u), p);
+    // A back-facing outline draws nothing, and the same first end gives the same answer at all
+    // four corners: leave before reading the second end or lighting the corner.
+    if (looks_away(first)) {
+        return gone_instanced_edge();
+    }
     let second = placed_input(segment_vertex(segment * 2u + 1u), p);
     var out = segment_quad(first, second, at_second, side, true);
     out.clip_position.z *= 1.0 - p.push;
-    return out;
+    return InstancedEdge(out, false);
 }
 
 // The corner of the quad of the segment `first` to `second` that stands at its second end if
@@ -2661,7 +2688,13 @@ fn vs_modern_edge_lit(in: VertexInput, @builtin(instance_index) instance: u32) -
 
 @vertex
 fn vs_modern_edge_instanced_lit(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> LitEdgeVertexOutput {
-    return lit_edge(instanced_edge(index, copy));
+    let segment = instanced_edge(index, copy);
+    if (segment.gone) {
+        var gone: LitEdgeVertexOutput;
+        gone.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+        return gone;
+    }
+    return lit_edge(segment.corner);
 }
 
 fn lit_edge_colour(in: LitEdgeInput) -> vec4<f32> {

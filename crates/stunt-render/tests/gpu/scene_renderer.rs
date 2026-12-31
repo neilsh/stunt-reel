@@ -2273,7 +2273,7 @@ fn instanced_world(baked: bool, tint: u8) -> World {
 }
 
 /// `world` with its un-baked props baked into the mesh, which the renderer only streams.
-fn baked_world(world: &World) -> World {
+pub(crate) fn baked_world(world: &World) -> World {
     let (ir, prop_runs) = world.baked();
     World {
         face_replays: stunt_core::world::WorldFaceReplays::default(),
@@ -2348,7 +2348,7 @@ fn casting_world(far: bool) -> World {
 /// drawn as stamps of lines, but for the odd edge pixel, which the two rasterise apart: at most
 /// `share` pixels in 10,000 differ in their shape, or by more than 16 in a colour channel, and
 /// each differing shape lies within a pixel of where the other page has it.
-fn assert_as_streamed(
+pub(crate) fn assert_as_streamed(
     got: &stunt_render::RenderedPage,
     want: &stunt_render::RenderedPage,
     share: usize,
