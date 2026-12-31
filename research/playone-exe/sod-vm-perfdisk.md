@@ -66,7 +66,8 @@ _Source: [`INTRO`'s triplane wheels](../../work/2026-11/distill-sod-vm-generator
 The `work:0x8108` rescale of the normal's depth difference (`0xA0DB..0xA0E8`) is `dz · 0x8108 · 2^(0x810C+1) >> 16`; with the view matrix's two screen rows scaled by `0x8108` in Q15 and the depth row shifted right by `0x810C` ([`memory-map-vm.md`](memory-map-vm.md)), that makes the normal's three components share one scale, which `vm.rs` already has because it keeps the normal in the model frame, so no rescale is added (`[Supported Inference]`: read from the two sites, not verified live).
 The centre's depth is not rescaled: that is the lens squeeze below.
 Of the skips, `vm.rs` reproduces the zero normal, and the renderer skips `FLAG_DISC` vertices during actor shadow draws (`model.layer.y != 0`, reproducing `0xA045`), adopted evidence-backed on the seven reference films.
-The centre-depth (`0xA09A`) and eye-plane (`0xA156`) skips, tested on a renderer before [#898](https://github.com/neilsh/stunt-reel/issues/898) by collapsing filled-disc triangles only (`!FLAG_LINE && FLAG_DISC`, the `outline.rs` rim quads left drawn) under switches verified by positive controls, moved zero frames on the seven reference films, and are not reproduced (see Ruled out).
+The centre-depth (`0xA09A`) and eye-plane (`0xA156`) skips, tested on a renderer before [#898](https://github.com/neilsh/stunt-reel/issues/898) by collapsing filled-disc triangles only (`!FLAG_LINE && FLAG_DISC`, the `outline.rs` rim quads left drawn) under switches verified by positive controls, moved zero frames on the seven reference films.
+The centre-depth skip is not reproduced (see Ruled out); the eye-plane skip has been since [#3820](https://github.com/neilsh/stunt-reel/issues/3820) ([below](#the-renderers-disc-pixels)).
 The centre-depth switch mapped actor `0x31CF`'s shift `s` from `hi = floor(max |coord|)` in metres via 16.16 fixed point, matching the magnitude up to 1 for negative fractional coordinates.
 _Source: [the skips scored](../../work/2026-11/distill-sod-vm-generators/journal.md#2026-11-20-the-shadow-mode-skip-adopted-and-the-other-skips-scored); [OP_PERFDISK shadow-mode skip](../../work/2026-11/690_perfdisk-skips/journal.md#2026-11-20-op_perfdisk-shadow-mode-skip-0xa045)._
 
@@ -100,6 +101,15 @@ Adopted, evidence-backed: on the GPU every reference film's SSIM rose or held an
 _Source: [the scores](../../work/2026-11/distill-sod-vm-generators/journal.md#2026-11-22-the-discs-pixels-before-and-after-898)._
 _Source: [the disc's rows read out of `0xD11D`](../../work/2026-11/898_perfdisk-row-height/journal.md#2026-11-22-the-discs-rows-read-out-of-0xd11d-and-three-candidates-read-at-the-wheel-rows)._
 
+**The eye-plane skip** ([#3820](https://github.com/neilsh/stunt-reel/issues/3820); `[Bounded Observation]`, one community film, lavapipe and DOSBox-X).
+In the film camera's perspective the vertex shader (`reaches_eye_plane`) collapses a disc whose least rim depth, lens squeeze included, is at or behind the eye, as `0xA156` does, in every look; the free camera keeps the part in front.
+The plane's normal reaches it in `SodVertex::smooth_normal`, since a rim vertex's `normal` points at the centre.
+It is the rule in real arithmetic: the high-word truncation of `D` is not modelled.
+`windstrm-twiste2`'s cloud actor `0x3F0F` is the case, its centre behind the eye: in each watched frame 22 of its discs enter `0xA08E`, 17 leave at the centre-depth cut, 1 at `0xA156` and 4 reach the fill.
+The one test covers both exits there, since a disc centred behind the eye with any part in front reaches the eye plane.
+Our clipper drew the parts in front, over the trees and smoke painted before them; over 83 sampled ticks the mean share of pixels within 8 of the capture rose from 0.906 to 0.961, none worse by more than 0.001, and no reference film's score moves.
+_Source: [the cloud disc PLAYONE drops](../../work/2026-12/3820_classic-paint-order/journal.md#2026-12-31-the-grey-surface-is-a-cloud-disc-playone-drops)._
+
 ## Ruled out
 
 The entries' full text, switches and positive controls included, is in [the journal](../../work/2026-11/distill-sod-vm-generators/journal.md#2026-11-22-the-ruled-out-entries-in-full).
@@ -108,7 +118,6 @@ The entries' full text, switches and positive controls included, is in [the jour
 * **Dropping the disc's outline alone, for `INTRO`'s tall wheels** ([#898](https://github.com/neilsh/stunt-reel/issues/898)): it takes a row off the top of each hub, not the bottom, so the hubs stay 1 to 2 rows taller than the capture's ([the disc's rows](../../work/2026-11/898_perfdisk-row-height/journal.md#2026-11-22-the-discs-rows-read-out-of-0xd11d-and-three-candidates-read-at-the-wheel-rows)).
 * **Moving the disc up half a pixel, or onto `PLAYONE`'s centre pixel, without the truncated half-extent** ([#898](https://github.com/neilsh/stunt-reel/issues/898)): the hubs stay 1 to 2 rows tall, and as 16-gons both lose `LOCATION`'s ground-disc ends; the centre pixel alone dropped 7 `LOCATION` frames by more than 0.005 ([the disc's rows](../../work/2026-11/898_perfdisk-row-height/journal.md#2026-11-22-the-discs-rows-read-out-of-0xd11d-and-three-candidates-read-at-the-wheel-rows)).
 * **`OP_PERFDISK`'s centre-depth skip (`< 0x80` signed, `0xA09A`) for filled-disc triangles** ([#690](https://github.com/neilsh/stunt-reel/issues/690)): on a renderer before #898, with the `outline.rs` rim quads left drawn, 0 frames of the seven reference films moved ([the centre-depth sweep](../../work/2026-11/690_perfdisk-skips/journal.md#2026-11-20-op_perfdisk-centre-depth-skip-below-0x80-signed-0xa09a)).
-* **`OP_PERFDISK`'s eye-plane skip (`0xA156`) for filled-disc triangles** ([#690](https://github.com/neilsh/stunt-reel/issues/690)): on a renderer before #898, with the `outline.rs` rim quads left drawn, 0 frames of the seven reference films moved ([the eye-plane sweep](../../work/2026-11/690_perfdisk-skips/journal.md#2026-11-20-op_perfdisk-eye-plane-skip-0xa156)).
 * **An actor disc's one-pixel outline left outside the lens squeeze** ([#899](https://github.com/neilsh/stunt-reel/issues/899)): a disc has had no outline since [#898](https://github.com/neilsh/stunt-reel/issues/898) (`outline.rs` `outlines`, test `a_disc_is_not_outlined`; [the outline read](../../work/2026-11/899_perfdisk-lens-closeout/journal.md#2026-11-22-the-squeeze-switch-over-seven-films-and-the-disc-outline)).
 
 ## Open questions
@@ -116,4 +125,4 @@ The entries' full text, switches and positive controls included, is in [the jour
 * **The disc** ([#272](https://github.com/neilsh/stunt-reel/issues/272)).
   The disc's radius, rows and lens squeeze are checked against captures.
   _Source: [the questions closed](../../work/2026-11/distill-sod-vm-generators/journal.md#2026-11-22-the-open-questions-as-they-stood)._
-  Open: whether `0xD11D`'s stepped spans below the centre row match the 64-gon's, which the rows read so far do not separate from the radius; whether the squeeze and the normal's depth rescale hold at a lens other than 50.95°, on today's renderer; whether actor `0x31CF` rounding changes any frame under `0xA09A` or `0xA156`, and whether either skip moves a frame of today's outline-free discs; what `0xA1AB`'s term measures; and whether the archives outside this data root (the full `siarchive`) hold a sliced op.
+  Open: whether `0xD11D`'s stepped spans below the centre row match the 64-gon's, which the rows read so far do not separate from the radius; whether the squeeze and the normal's depth rescale hold at a lens other than 50.95°, on today's renderer; whether actor `0x31CF` rounding changes any frame under `0xA09A`, and whether that skip moves a frame of today's outline-free discs; what `0xA1AB`'s term measures; and whether the archives outside this data root (the full `siarchive`) hold a sliced op.

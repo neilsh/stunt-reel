@@ -43,7 +43,8 @@ pub struct CameraUniform {
     /// The eye-relative direction a shape vertex moves by per register unit of its
     /// `SodVertex::floor_bias`, `[x, y, z, 0]`: one unit left, one up and one nearer in view
     /// space, as `PLAYONE`'s floors move its integer registers, in a default lens's units
-    /// scaled by the lens's zoom of each axis; zero for a parallel view.
+    /// scaled by the lens's zoom of each axis; zero for a parallel view. `w` is 1 for an
+    /// authored camera's perspective, whose discs `PLAYONE`'s eye-plane skip drops, else 0.
     pub floor_step: [f32; 4],
     /// Each terrain patch's place in the scenery walk's paint order at this frame's eye, one
     /// per `MAP.BIN` area by index, four to a row ([`terrain_ranks`]); 0 for an area with no
@@ -563,7 +564,8 @@ impl CameraController {
         // The view's rows are its right, up and backward axes in eye-relative world space.
         let step = (view.row(1).truncate() - view.row(0).truncate()) * screen
             + view.row(2).truncate() * depth;
-        [step.x, step.y, step.z, 0.0]
+        let authored = self.mode == CameraMode::Authored;
+        [step.x, step.y, step.z, f32::from(u8::from(authored))]
     }
 
     /// `PLAYONE`'s integer words for drawing a shape whose register program is `tape` at
@@ -1288,6 +1290,12 @@ mod tests {
             ..CameraController::default()
         };
         assert_eq!(parallel.build_uniform().floor_step, [0.0; 4]);
+        assert_eq!(camera.build_uniform().floor_step[3], 1.0);
+        let free = CameraController {
+            mode: CameraMode::FreeCam,
+            ..CameraController::default()
+        };
+        assert_eq!(free.build_uniform().floor_step[3], 0.0);
     }
 
     #[test]

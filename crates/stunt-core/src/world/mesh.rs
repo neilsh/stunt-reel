@@ -7,8 +7,8 @@ use std::ops::Range;
 use crate::anchor::AnchorPoint;
 use crate::contracts::{
     NodeId, NodeKind, RankSphere, RegisterTape, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN,
-    ShapeMesh, SodModelIr, SodVertex, VERTEX_FLAG_LINE, VisibilityCondition, arena_index,
-    is_sphere_corner,
+    ShapeMesh, SodModelIr, SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_SPHERE,
+    VisibilityCondition, arena_index, is_sphere_corner,
 };
 
 use super::map_bin::MapArea;
@@ -1014,12 +1014,18 @@ pub(crate) const fn on_plane([x, _, z]: [f32; 3], base_y: f32) -> [f32; 3] {
 }
 
 /// `v` as the world keeps a placed prop's vertex: in the prop scenery class, with no true
-/// colour, and of its [`SodVertex::smooth_normal`] the material slot alone.
+/// colour, and of its [`SodVertex::smooth_normal`] the material slot alone, or for a disc's rim
+/// vertex the whole of it, its plane's normal.
 pub(crate) const fn as_placed_prop(v: SodVertex) -> SodVertex {
+    let is_disc = v.flags & VERTEX_FLAG_SPHERE == VERTEX_FLAG_DISC;
     SodVertex {
         scenery_class: SCENERY_PROP,
         true_colour: [0; 4],
-        smooth_normal: [0, 0, 0, v.smooth_normal[3]],
+        smooth_normal: if is_disc {
+            v.smooth_normal
+        } else {
+            [0, 0, 0, v.smooth_normal[3]]
+        },
         ..v
     }
 }

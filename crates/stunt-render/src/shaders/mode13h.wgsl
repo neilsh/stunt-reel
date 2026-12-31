@@ -30,6 +30,7 @@ struct CameraUniform {
     sky_spans: array<vec4<i32>, 16>,
     // One register unit left, up and nearer in view space, eye-relative, in a default lens's
     // units, so longer under a zoomed lens (camera/controller.rs `floor_step`); zero for a parallel view.
+    // `w` is 1 for the film camera's perspective, else 0 (`reaches_eye_plane`).
     floor_step: vec4<f32>,
     // Each terrain patch's place in the scenery walk's paint order at this frame's eye, by
     // `MAP.BIN` area, four to a row (camera/controller.rs `terrain_ranks`); 0 for an area with no place.
@@ -91,6 +92,24 @@ fn is_block(flags: u32) -> bool {
 fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
     let offset = clip - centre;
     return centre + vec4<f32>(offset.xy, offset.zw * camera.disc_depth_scale);
+}
+
+// Whether any of the rim of the disc of `in`, a rim vertex, is at or behind the plane through
+// the eye, where `OP_PERFDISK` drops the whole disc rather than clipping it (0xA156,
+// research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc). `depth` is its centre's clip
+// `w`; the rim's least is that less the radius times the depth gradient within the disc's plane
+// (`smooth_normal`), lens squeeze included. Only the film camera's perspective (`floor_step.w`):
+// the free camera and a parallel view clip the disc as any face. Never a disc with no normal.
+fn reaches_eye_plane(in: VertexInput, depth: f32) -> bool {
+    let m = camera.rotation_proj;
+    let n = (model.model_matrix * vec4<f32>(in.smooth_normal.xyz, 0.0)).xyz;
+    if (camera.floor_step.w == 0.0 || dot(n, n) == 0.0) {
+        return false;
+    }
+    let gradient = vec3<f32>(m[0].w, m[1].w, m[2].w);
+    let in_plane = gradient - n * (dot(gradient, n) / dot(n, n));
+    let radius = length((model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz);
+    return depth <= camera.disc_depth_scale * radius * length(in_plane);
 }
 
 // Moves a disc's rim vertex at `clip`, whose disc centre is at `centre`, so that the disc's
@@ -1157,7 +1176,12 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         }
     } else if (is_perfdisk(in.attr.y)) {
         let centre = camera.rotation_proj * (model.model_matrix * vec4<f32>(in.position + in.normal, 1.0));
-        out.clip_position = snap_disc(squeeze_disc(projected, centre), centre);
+        if (reaches_eye_plane(in, centre.w)) {
+            out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+            collapsed = true;
+        } else {
+            out.clip_position = snap_disc(squeeze_disc(projected, centre), centre);
+        }
     }
     if (!collapsed) {
         out.clip_position.z = list_order_depth(in, out.clip_position);
