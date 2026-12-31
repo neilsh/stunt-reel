@@ -1801,7 +1801,7 @@ mod tests {
     }
 
     /// A gated prop section leaves the base batch for a `WORLD_GATED` node whose gate is
-    /// moved by the prop's placement and tests the plane, the world keeping no register tape.
+    /// moved by the prop's placement and tests the plane, whatever the tape decides beside it.
     #[test]
     fn a_facing_gated_prop_section_is_its_own_node_with_the_gate_in_world_space() {
         let mut prop = square_prop(Some(5.0));

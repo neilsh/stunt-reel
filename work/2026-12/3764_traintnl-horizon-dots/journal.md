@@ -9,5 +9,8 @@
   `intro` 18 and `location` 13 frames outside the target moved by more than 0.005, none downward.
   At tick 12 `traintnl`'s dotted row is gone and `land`'s town stays.
   Figures: [`sweeps/world-rej-replay.toml`](sweeps/world-rej-replay.toml); pictures (original, baseline, candidate): [23](images/traintnl-23-world-rej-replay.png), [67](images/traintnl-67-world-rej-replay.png), [111](images/traintnl-111-world-rej-replay.png).
+  The switch covers the world replay only: the ground quad's tape steps also reach actors' gates, in both arms.
+  The baseline arm's seven film means equal `main`'s pinned lavapipe scores to four decimals, so that moved no film mean.
+  A temporary print of the replayed verdicts for `0x06C8` at tick 12 gave clear on `traintnl` and set on `land`: [`traintnl` 12](images/traintnl-12-world-rej-replay.png), [`land` 12](images/land-12-world-rej-replay.png).
 - **Verdict**: adopted on the evidence-backed film-mean branch.
 - **Lives in**: [`sod-vm-facing.md`](../../../research/playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis).
