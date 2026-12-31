@@ -5088,24 +5088,45 @@ fn vs_modern_smoke_card(
     return out;
 }
 
-// A smoke disc fragment's finished colour, premultiplied by its opacity, and the opacity.
-fn smoke_card_colour(in: SmokeCardOutput) -> vec4<f32> {
+// A smoke disc fragment's sphere height over the disc (0 at the rim) and its noise; discards
+// outside the disc.
+fn smoke_card_texture(in: SmokeCardOutput) -> vec2<f32> {
     let r2 = dot(in.corner, in.corner);
     if (r2 >= 1.0) {
         discard;
     }
     let depth = sqrt(1.0 - r2);
-    let n = normalize(in.right * in.corner.x + in.up * in.corner.y + in.toward * depth);
     let seed = in.info.x;
     let offset = vec3<f32>(f32(seed & 255u), f32((seed >> 8u) & 255u), f32((seed >> 16u) & 255u)) * 0.37;
     let tex = particle_texture(vec3<f32>(in.corner * 2.2, depth) + offset, seed);
+    return vec2<f32>(depth, tex);
+}
+
+// The disc fragment's opacity, its noise `tex`.
+fn smoke_card_alpha(in: SmokeCardOutput, tex: f32) -> f32 {
+    let rim = smoothstep(0.0, 0.6, 1.0 - dot(in.corner, in.corner));
+    return clamp(in.look.y * rim * smoothstep(0.2, 0.6, tex) * 1.4, 0.0, 1.0);
+}
+
+// A smoke disc fragment's finished colour, premultiplied by its opacity, and the opacity.
+fn smoke_card_colour(in: SmokeCardOutput) -> vec4<f32> {
+    let surface = smoke_card_texture(in);
+    let depth = surface.x;
+    let tex = surface.y;
+    let n = normalize(in.right * in.corner.x + in.up * in.corner.y + in.toward * depth);
     let light = modern_light(n, true);
     let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.8 + 0.4 * tex);
     var colour = modern_atmosphere(grey * light, in.eye_pos);
     colour = modern_finish(colour, in.clip_position.xy);
-    let rim = smoothstep(0.0, 0.6, 1.0 - r2);
-    let alpha = clamp(in.look.y * rim * smoothstep(0.2, 0.6, tex) * 1.4, 0.0, 1.0);
+    let alpha = smoke_card_alpha(in, tex);
     return vec4<f32>(colour * alpha, alpha);
+}
+
+// The disc fragment's opacity alone, for the ink mask: premultiplied-over blending adds
+// overlapping discs up as the scene's colour does.
+@fragment
+fn fs_modern_smoke_card_cover(in: SmokeCardOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(smoke_card_alpha(in, smoke_card_texture(in).y));
 }
 
 @fragment

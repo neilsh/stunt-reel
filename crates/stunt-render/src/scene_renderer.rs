@@ -3013,7 +3013,7 @@ impl SceneRenderer {
         if let Some((particles, pipelines)) = particles {
             rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
             rpass.set_bind_group(1, &palette.bind_group, &[]);
-            particles.draw_smoke_cards(rpass, pipelines);
+            particles.draw_smoke_cards(rpass, pipelines.smoke_cards.as_ref());
             particles.draw_rotors(rpass, pipelines);
         }
         // Otherwise the sparks last: blended, depth-tested, writing no depth.
@@ -3058,7 +3058,8 @@ impl SceneRenderer {
 
     /// Under cel shading, writes the depth of actors' decals, and of a replaced prop's stand-in's,
     /// at the decals (the colour passes write it only behind them), for the post chain to
-    /// outline; otherwise does nothing.
+    /// outline, and the smoke and dust discs' cover into `target`'s ink mask; otherwise does
+    /// nothing.
     /// Run after every pass that reads the main pass's depth, so only the ink lines see it.
     pub(crate) fn encode_ink_depth(
         &self,
@@ -3071,6 +3072,18 @@ impl SceneRenderer {
         let Some(pipeline) = &pipelines.ink_depth else {
             return;
         };
+        // First, while the depth is still the one the discs were tested against.
+        debug_assert!(target.ink_mask.is_some(), "cel ink without its mask");
+        if let Some(mask) = target.ink_mask {
+            let mut rpass = target.begin(encoder, "stunt_ink_mask_pass", mask, true, true);
+            if let Some(particles) = &self.particles
+                && let Some(cards) = &pipelines.particles
+            {
+                rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+                rpass.set_bind_group(1, &palette.bind_group, &[]);
+                particles.draw_smoke_cards(&mut rpass, cards.smoke_cover.as_ref());
+            }
+        }
         let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("stunt_ink_depth_pass"),
             color_attachments: &[],

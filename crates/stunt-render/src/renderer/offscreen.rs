@@ -269,6 +269,7 @@ impl OffscreenTarget {
                 size: (self.size.width, self.size.height),
                 viewport: self.view_rect(),
                 scissor: view,
+                ink_mask: chain.and_then(|(_, targets)| targets.ink_mask.as_ref()),
             },
         );
         if let Some((chain, targets)) = chain {

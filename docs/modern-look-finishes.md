@@ -79,7 +79,9 @@ The lines fade out between 350 m and 1,600 m.
 A line darkens what is there, so a frame faded to black shows none.
 Depth-tested actors' decals write their depth for the colour passes only behind them ([ADR 0080](adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)), so under cel shading their depth, and that of a replaced prop's stand-in, is written once more at the decals after every pass that reads depth (`encode_ink_depth` in `scene_renderer.rs`), for the ink lines alone; without that, parts such as a plane's wings had no outline, or a second line inside their edge.
 Painted actors' depth is laid in place before the colours ([ADR 0085](adr/0085-the-modern-look-paints-actors-in-the-games-order.md)), so this pass leaves them out.
-Smoke, sprites and blurred rotors write no depth, so a line behind one still shows through it.
+Smoke and dust discs write no depth, so their opacity is drawn once more into a mask first (`encode_ink_depth`), and each line fades by the cover at the nearest of the surfaces it is read from: a line behind smoke is hidden as the scene is, and an object before smoke keeps its outline.
+Smoke spheres write depth.
+Sprites (smoke cels among them), blurred rotors and sparks do neither, so a line behind one still shows through it.
 
 ## Surface detail
 
