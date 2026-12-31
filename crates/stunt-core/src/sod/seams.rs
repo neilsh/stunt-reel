@@ -18,6 +18,9 @@ const ON: f32 = 1e-4;
 /// How far inside an edge a corner must be to be added to it, in metres.
 const INSIDE: f32 = 4e-4;
 
+/// The most corners one shape gains, so a hostile stream cannot multiply its own size.
+const MAX_ADDED: usize = 1 << 12;
+
 /// An edge's two ends, bit for bit, the lesser first.
 type Edge = ([u32; 3], [u32; 3]);
 
@@ -124,13 +127,10 @@ fn needed(polygons: &[RawPolygon]) -> Needed {
     need
 }
 
-/// `p`'s corners with those `need` adds, in order, and the place to fan its triangles from: an
-/// added corner alone on its edge, or a corner of its own whose two edges gain none.
-/// Fanning from any other gives an empty triangle and leaves the gap open.
-fn split(polygons: &[RawPolygon], p: &RawPolygon, need: &Needed) -> (Vec<Corner>, Option<usize>) {
+/// `p`'s corners with those `need` adds, in order.
+fn split(polygons: &[RawPolygon], p: &RawPolygon, need: &Needed) -> Vec<Corner> {
     let position = |q: usize, j: usize| polygons.get(q).and_then(|q| q.vertices.get(j)).copied();
     let mut out = Vec::new();
-    let mut gained = Vec::new();
     for (i, (a, b)) in edges(p).enumerate() {
         out.push(Corner::Own(i));
         let mut added: Vec<(f32, usize, usize)> = need
@@ -140,35 +140,80 @@ fn split(polygons: &[RawPolygon], p: &RawPolygon, need: &Needed) -> (Vec<Corner>
             .filter_map(|&(q, j)| Some((dot(sub(position(q, j)?, a), sub(b, a)), q, j)))
             .collect();
         added.sort_by(|x, y| x.0.total_cmp(&y.0));
-        gained.push(added.len());
         out.extend(added.into_iter().map(|(_, q, j)| Corner::Added(q, j)));
     }
-    let mut own = 0;
-    let fan = out.iter().position(|corner| match *corner {
-        Corner::Own(i) => {
-            own = i;
-            // The edge before corner 0 is the last.
-            let before = gained.get(i.wrapping_sub(1)).or_else(|| gained.last());
-            gained.get(i) == Some(&0) && before == Some(&0)
-        }
-        Corner::Added(..) => gained.get(own) == Some(&1),
+    out
+}
+
+fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    let ([ax, ay, az], [bx, by, bz]) = (a, b);
+    [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]
+}
+
+/// The first place of `outline` to fan its triangles from so that none is empty or turned over.
+///
+/// An empty triangle leaves a corner off the drawn side, which reopens a gap; a turned one
+/// paints outside a concave outline.
+fn fan_root(outline: &[[f32; 3]]) -> Option<usize> {
+    let &first = outline.first()?;
+    let sides = || outline.iter().zip(outline.iter().cycle().skip(1));
+    // Twice the area, along the face's normal (Newell's method).
+    let normal = sides().fold([0.0; 3], |sum: [f32; 3], (&a, &b)| {
+        let c = cross(sub(a, first), sub(b, first));
+        [sum[0] + c[0], sum[1] + c[1], sum[2] + c[2]]
     });
-    (out, fan)
+    let area = dot(normal, normal).sqrt();
+    if area == 0.0 {
+        return None;
+    }
+    outline.iter().position(|&r| {
+        sides()
+            .filter(|&(&a, &b)| a != r && b != r && a != b)
+            .all(|(&a, &b)| {
+                let side = sub(b, a);
+                // The root's height over the side, on the face's side of it.
+                dot(cross(sub(a, r), sub(b, r)), normal) > ON * dot(side, side).sqrt() * area
+            })
+    })
+}
+
+/// The positions of `corners`, those of `p` and of the polygons they were taken from.
+fn outline(polygons: &[RawPolygon], p: &RawPolygon, corners: &[Corner]) -> Vec<[f32; 3]> {
+    corners
+        .iter()
+        .filter_map(|&corner| match corner {
+            Corner::Own(i) => p.vertices.get(i),
+            Corner::Added(q, j) => polygons.get(q)?.vertices.get(j),
+        })
+        .copied()
+        .collect()
 }
 
 /// Adds to each edge of `polygons`, in painting order, the corners that close the gaps along it.
 ///
-/// An edge a polygon cannot take a corner on (a Gouraud polygon, or one with nowhere to fan
-/// from) gains none in any polygon, so no neighbour comes apart.
+/// A polygon that cannot take its corners (a Gouraud polygon, or one with no place to fan from)
+/// has none added on any of its edges, in any polygon, so no neighbour comes apart.
+/// A shape needing more than [`MAX_ADDED`] corners is left as it is.
 pub(crate) fn close_seams(polygons: &mut [RawPolygon]) {
     let mut need = needed(polygons);
+    let added: usize = polygons
+        .iter()
+        .filter(|p| is_face(p))
+        .flat_map(|p| edges(p))
+        .filter_map(|(a, b)| need.get(&edge(a, b)).map(Vec::len))
+        .fold(0, usize::saturating_add);
+    if added > MAX_ADDED {
+        return;
+    }
     loop {
         let refused: HashSet<Edge, FxBuild> = polygons
             .iter()
             .filter(|p| is_face(p))
             .filter(|p| {
-                let (out, fan) = split(polygons, p, &need);
-                out.len() > p.vertices.len() && (fan.is_none() || !p.vertex_shade.is_empty())
+                let out = split(polygons, p, &need);
+                out.len() > p.vertices.len()
+                    && (!p.vertex_shade.is_empty()
+                        || fan_root(&outline(polygons, p, &out)).is_none())
             })
             .flat_map(|p| edges(p).map(|(a, b)| edge(a, b)))
             .collect();
@@ -180,12 +225,13 @@ pub(crate) fn close_seams(polygons: &mut [RawPolygon]) {
     }
     let source = polygons.to_vec();
     for p in polygons.iter_mut().filter(|p| is_face(p)) {
-        let (mut out, Some(fan)) = split(&source, p, &need) else {
-            continue;
-        };
+        let mut out = split(&source, p, &need);
         if out.len() == p.vertices.len() {
             continue;
         }
+        let Some(fan) = fan_root(&outline(&source, p, &out)) else {
+            continue;
+        };
         out.rotate_left(fan);
         let old = p.clone();
         let resolve = |corner: Corner| match corner {

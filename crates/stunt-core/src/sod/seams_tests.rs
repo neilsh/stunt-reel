@@ -69,6 +69,42 @@ fn a_corner_on_a_side_is_added_to_both_polygons_sharing_it() {
     assert_eq!(out[2], head()[2]);
 }
 
+/// Whether every triangle of `p`'s fan turns the same way round +z.
+fn fans_one_way(p: &RawPolygon) -> bool {
+    let Some((&a, rest)) = p.vertices.split_first() else {
+        return false;
+    };
+    let turns: Vec<f32> = rest
+        .iter()
+        .zip(rest.iter().skip(1))
+        .map(|(&b, &c)| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+        .collect();
+    turns.iter().all(|&t| t > 1e-3) || turns.iter().all(|&t| t < -1e-3)
+}
+
+/// The hair with a corner of its own part-way along its left side.
+#[test]
+fn a_polygon_with_a_corner_part_way_along_a_side_keeps_it_drawn() {
+    let mut polygons = head();
+    polygons[0] = polygon(&[P, Q, [0.0, 10.0, 0.0], [0.0, 5.0, 0.0]]);
+    let out = sealed(polygons);
+    assert!(out[0].vertices.contains(&M));
+    assert!(fans_one_way(&out[0]), "{:?}", out[0].vertices);
+}
+
+/// A notched outline is fanned only from a corner that sees all of it.
+#[test]
+fn a_concave_polygon_fans_inside_its_outline() {
+    let mut polygons = head();
+    polygons[0] = polygon(&[P, Q, [8.0, 14.0, 0.0], [4.0, 8.0, 0.0], [0.0, 14.0, 0.0]]);
+    let out = sealed(polygons);
+    if out[0].vertices.contains(&M) {
+        assert!(fans_one_way(&out[0]), "{:?}", out[0].vertices);
+    } else {
+        assert_eq!(out[1], head()[1], "the shared edge is left alone in both");
+    }
+}
+
 #[test]
 fn a_neighbour_in_another_plane_gains_the_corner_too() {
     let mut polygons = head();

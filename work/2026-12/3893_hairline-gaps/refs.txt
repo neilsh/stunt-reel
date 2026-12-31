@@ -44,13 +44,13 @@ location 5919: modern strong 0, any 0, mode13h 0
 location 7097: modern strong 0, any 0, mode13h 0
 location 8262: modern strong 0, any 0, mode13h 0
 traintnl 12: modern strong 0, any 1, mode13h 0
-traintnl 188: modern strong 7, any 38, mode13h 0
-traintnl 364: modern strong 0, any 3, mode13h 0
+traintnl 188: modern strong 12, any 51, mode13h 0
+traintnl 364: modern strong 1, any 8, mode13h 0
 traintnl 540: modern strong 0, any 0, mode13h 0
 traintnl 705: modern strong 0, any 0, mode13h 0
 traintnl 881: modern strong 0, any 0, mode13h 0
-traintnl 1057: modern strong 13, any 37, mode13h 0
-traintnl 1233: modern strong 0, any 2, mode13h 0
+traintnl 1057: modern strong 18, any 42, mode13h 0
+traintnl 1233: modern strong 0, any 9, mode13h 0
 balloon 12: modern strong 0, any 0, mode13h 0
 balloon 177: modern strong 0, any 0, mode13h 0
 balloon 353: modern strong 0, any 0, mode13h 0
