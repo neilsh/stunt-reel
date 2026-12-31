@@ -184,6 +184,19 @@ Under the expected floors, a black seam one row high and about 39 pixels long op
 On whole-number corners it closes: `[Bounded Observation]`, lavapipe, tick 892 goes from 0.982 to 0.997 of equal palette indices, the 43 pages of the fault from 0.9682 to 0.9710, and `egalloc5`'s ticks 7150 to 7920 from 0.970 (`main` at `f8dd37b`, the eye cut and later changes included) to 0.977, 48 pages up and 15 down by more than 0.001; no reference film's SSIM falls below its pin.
 _Source: [close actors drawn in their shape's unit](../../work/2026-12/3639_actor-register-unit/journal.md#2026-12-26-close-actors-drawn-in-their-shapes-unit), [on whole-number corners](../../work/2026-12/3694_actor-whole-corners/journal.md#2026-12-27-close-coarse-actors-drawn-on-whole-number-corners)._
 
+## The hill in COLLAGE5-COL5-8
+
+[Bounded Observation] At ticks 529 and 1057 the walk replay draws hill `0x0213` at leaf `0x8A72` immediately before slot 10 (`0x3B25`).
+The placement origin is at zero, but its mesh rises to 299.875 m, below the slot origin at 300.1886 m (Y up).
+At 1574 slot 10 is absent.
+The replay puts the hill before each of slots 9 (`0x3B14`) and 11 (`0x3A04`), both at 300 m.
+`PlacementRecords::slot_order` agrees in each case.
+
+The man's legs disappear into the hill in both looks at these ticks.
+The port uses the walk to order painted actors against one another, but still tests them against world props by depth ([ADR 0081](../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md), [ADR 0085](../../docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md)).
+The replay predicts draw order without identifying which fragments the original draws.
+_Source: [Hilltop draw order](../../work/2026-12/3839_hilltop-legs/journal.md#2026-12-30-hilltop-draw-order)._
+
 ## Ruled out
 
 * **The actor queue inserts into a `DGROUP:0x2346` head** (the lead of [`sod-animate.md` § Open questions](sod-animate.md#open-questions)): it pushes onto `0x4F00`; an entry reaches a head only at the `SP_LEAF` its probe recorded (§ 1, § 3) ([the static read](../../work/2026-11/680_actor-buckets/journal.md#2026-11-18-where-the-actor-queues-entries-go-read-statically)).
