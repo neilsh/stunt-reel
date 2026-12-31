@@ -93,6 +93,23 @@ fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
     return centre + vec4<f32>(offset.xy, offset.zw * camera.disc_depth_scale);
 }
 
+// Whether any of the rim of the disc of `in`, a rim vertex, is at or behind the plane through
+// the eye, where `OP_PERFDISK` drops the whole disc rather than clipping it (0xA156,
+// research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc). `depth` is its centre's clip
+// `w`; the rim's least is that less the radius times the depth gradient within the disc's plane
+// (`smooth_normal`), lens squeeze included. Never for a parallel view, or a disc with no normal.
+fn reaches_eye_plane(in: VertexInput, depth: f32) -> bool {
+    let m = camera.rotation_proj;
+    let n = (model.model_matrix * vec4<f32>(in.smooth_normal.xyz, 0.0)).xyz;
+    if (m[3][3] != 0.0 || dot(n, n) == 0.0) {
+        return false;
+    }
+    let gradient = vec3<f32>(m[0].w, m[1].w, m[2].w);
+    let in_plane = gradient - n * (dot(gradient, n) / dot(n, n));
+    let radius = length((model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz);
+    return depth <= camera.disc_depth_scale * radius * length(in_plane);
+}
+
 // Moves a disc's rim vertex at `clip`, whose disc centre is at `centre`, so that the disc's
 // filled triangles, drawn without an outline, cover the pixels 0xD11D fills
 // (research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc). 0xD11D fills rows y - H to
@@ -1157,7 +1174,12 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         }
     } else if (is_perfdisk(in.attr.y)) {
         let centre = camera.rotation_proj * (model.model_matrix * vec4<f32>(in.position + in.normal, 1.0));
-        out.clip_position = snap_disc(squeeze_disc(projected, centre), centre);
+        if (reaches_eye_plane(in, centre.w)) {
+            out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+            collapsed = true;
+        } else {
+            out.clip_position = snap_disc(squeeze_disc(projected, centre), centre);
+        }
     }
     if (!collapsed) {
         out.clip_position.z = list_order_depth(in, out.clip_position);

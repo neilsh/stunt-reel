@@ -193,6 +193,8 @@ _Source: [close actors drawn in their shape's unit](../../work/2026-12/3639_acto
 
 * **Flooring the object's offset to whole register units before `V` turns it** draws close coarse actors worse: `twars2-b` tick 892 falls from 0.9966 to 0.9701 of equal palette indices and the 43 pages of #3639 from 0.9710 to 0.9676 (`[Bounded Observation]`, lavapipe; [journal](../../work/2026-12/3694_actor-whole-corners/journal.md#2026-12-27-close-coarse-actors-drawn-on-whole-number-corners)).
 
+* **A collision bucket behind `windstrm-twiste2`'s cloud painting over the trees** ([#3820](https://github.com/neilsh/stunt-reel/issues/3820)): the cloud's slot has no `SIF_MOVES` and its word `+0x1C` reads 0 at the plane split, and `PLAYONE` draws it last, as our walk does; the difference is its discs (`[Bounded Observation]`, one frame watched on DOSBox-X; [journal](../../work/2026-12/3820_classic-paint-order/journal.md#2026-12-31-the-grey-surface-is-a-cloud-disc-playone-drops)).
+
 ## Open questions
 
 * **Slot 11's bucket at tick 871.**

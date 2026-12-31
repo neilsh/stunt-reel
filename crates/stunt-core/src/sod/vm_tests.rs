@@ -1933,7 +1933,8 @@ fn perfdisk_model(centre: [i16; 3], axis: [i16; 3], radius: u16) -> Vec<u8> {
 
 /// A disc lies in the plane perpendicular to `centre - axis`, every vertex `radius` from the
 /// centre, and draws from both sides: one face per side. Each vertex is a
-/// [`VERTEX_FLAG_DISC`] rim vertex whose `normal` reaches the centre.
+/// [`VERTEX_FLAG_DISC`] rim vertex whose `normal` reaches the centre and whose `smooth_normal`
+/// holds the plane's normal, which a placed prop keeps.
 #[test]
 fn test_perfdisk_is_a_two_sided_disc_about_the_normal() {
     // Stream (x, y, z) turns to (-x, -y, z): centre (10, 20, 30), axis (10, 20, 10), so the
@@ -1958,6 +1959,11 @@ fn test_perfdisk_is_a_two_sided_disc_about_the_normal() {
         assert!((v.position[2] - 30.0).abs() < 1e-3, "off the disc plane");
         let d = ((v.position[0] - 10.0).powi(2) + (v.position[1] - 20.0).powi(2)).sqrt();
         assert!((d - 40.0).abs() < 1e-3, "vertex {d} from the centre");
+        assert!(matches!(v.smooth_normal, [0, 0, -127 | 127, 0]));
+        assert_eq!(
+            crate::world::as_placed_prop(*v).smooth_normal,
+            v.smooth_normal
+        );
         let centre: Vec<f32> = v
             .position
             .iter()

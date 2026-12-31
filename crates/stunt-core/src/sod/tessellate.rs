@@ -385,7 +385,8 @@ fn push_polygon(
                 list_rank: rank,
                 floor_bias: poly.floor_bias.get(corner).copied().unwrap_or(0.0),
                 true_colour: [0; 4],
-                smooth_normal: [0; 4],
+                // A disc's `normal` points at its centre, so its plane's normal goes here.
+                smooth_normal: disc_centre.map_or([0; 4], |_| pack_normal(poly.normal)),
             });
             if let Some(ramp) = poly.ramp
                 && let Some(vertex) = ir.vertices.last_mut()
@@ -413,6 +414,13 @@ fn push_polygon(
             indices: fan_start..arena_index(ir.indices.len()),
         });
     }
+}
+
+/// A unit normal as [`SodVertex::smooth_normal`] holds it: signed 8-bit over 127, slot 0.
+fn pack_normal(normal: [f32; 3]) -> [i8; 4] {
+    #[expect(clippy::cast_possible_truncation, reason = "clamped to the i8 range")]
+    let [x, y, z] = normal.map(|c| (c * 127.0).round().clamp(-127.0, 127.0) as i8);
+    [x, y, z, 0]
 }
 
 /// The mean of `poly`'s vertices: the centre of a regular polygon such as a disc's outline.
