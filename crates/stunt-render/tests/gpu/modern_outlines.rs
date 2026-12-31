@@ -1119,7 +1119,7 @@ fn an_instanced_outline_crossing_the_near_plane_draws_as_before() {
 #[test]
 fn an_instanced_outline_on_a_face_almost_edge_on_leaves_no_stray_pixels() {
     common::gpu_test(|| {
-        let at = |nz: f32, back: bool| {
+        let at = |nz: f32| {
             let n = glam::Vec3::new(1.0, 0.0, nz).normalize();
             let centre = glam::Vec3::new(0.0, 0.0, -10.0);
             let up = glam::Vec3::Y;
@@ -1145,17 +1145,12 @@ fn an_instanced_outline_on_a_face_almost_edge_on_leaves_no_stray_pixels() {
                     smooth_normal: [0; 4],
                 })
                 .collect();
-            let indices = if back {
-                vec![0, 2, 1, 0, 3, 2]
-            } else {
-                vec![0, 1, 2, 0, 2, 3]
-            };
-            shared_prop_world(vertices, indices)
+            shared_prop_world(vertices, vec![0, 1, 2, 0, 2, 3])
         };
         let eye = [0.0, 0.0, 8.0];
         let target = [0.0, 0.0, -10.0];
         let size = (1280, 960);
-        let Some(away) = modern_prop_page(at(-0.0005, true), eye, target, size) else {
+        let Some(away) = modern_prop_page(at(-0.0005), eye, target, size) else {
             return;
         };
         assert_eq!(
@@ -1163,12 +1158,16 @@ fn an_instanced_outline_on_a_face_almost_edge_on_leaves_no_stray_pixels() {
             0,
             "no stray pixels from a face facing away"
         );
-        let front = at(0.0005, false);
+        let front = at(0.0005);
         let baked = crate::scene_renderer::baked_world(&front);
         let Some(want) = modern_prop_page(baked, eye, target, size) else {
             return;
         };
         let got = modern_prop_page(front, eye, target, size).expect("adapter");
+        assert!(
+            prop_pixels(&got) > 0,
+            "the front-facing edge-on outline draws"
+        );
         crate::scene_renderer::assert_as_streamed(&got, &want, 5, "almost edge-on");
     });
 }
