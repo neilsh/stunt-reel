@@ -1,10 +1,13 @@
 //! Authentic IBM PC VGA Mode 13h 256-color palette mapping.
 //!
 //! Adheres strictly to Architectural Invariant `[I3]`.
-//! The table is the Stunt Island master palette (240 scene + 16 UI entries),
-//! transcribed from the community `SODParse/pal.h` in the Stunt Island Central
-//! archive and re-encoded as 6-bit DAC levels shifted left by two. It is
-//! game-derived, not the IBM VGA default and not synthetic; see `NOTICE.md`.
+//! Entries 0..239 are the Stunt Island scene palette from the community
+//! `SODParse/pal.h`; entries 240..254 are the 48-byte palette `PLAYONE.EXE`
+//! loads from its embedded segment `0x1DE7` (image `0x1DE74`, also chunk
+//! `0x801E`), and entry 255 is the `0x3F` written over it by `0x48E0..0x48EF`.
+//! Every channel is a 6-bit DAC level shifted left by two. The table is
+//! game-derived, not the IBM VGA default and not synthetic; see `NOTICE.md`
+//! and `research/playone-exe/palette-fade.md`.
 
 /// Authentic VGA Mode 13h 256-color DAC palette RGB entries (0..255).
 pub const MODE_13H_PALETTE: [(u8, u8, u8); 256] = [
@@ -248,21 +251,21 @@ pub const MODE_13H_PALETTE: [(u8, u8, u8); 256] = [
     (192, 216, 248),
     (208, 224, 252),
     (252, 248, 148),
-    (0, 252, 0),
-    (156, 108, 0),
-    (252, 132, 0),
-    (252, 0, 0),
-    (252, 0, 40),
-    (252, 0, 88),
-    (252, 0, 136),
-    (252, 0, 180),
-    (252, 0, 228),
-    (228, 0, 252),
-    (180, 0, 252),
-    (136, 0, 252),
-    (88, 0, 252),
-    (40, 0, 252),
-    (0, 0, 252),
+    (0, 0, 0),
+    (64, 48, 48),
+    (80, 72, 72),
+    (96, 80, 76),
+    (120, 96, 88),
+    (144, 120, 116),
+    (164, 144, 140),
+    (236, 12, 0),
+    (40, 28, 20),
+    (48, 40, 32),
+    (72, 60, 60),
+    (104, 88, 88),
+    (128, 104, 100),
+    (156, 132, 128),
+    (184, 168, 152),
     (252, 252, 252),
 ];
 

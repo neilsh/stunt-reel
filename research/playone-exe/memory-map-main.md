@@ -40,6 +40,11 @@ VM-segment routines that the main program calls by name, such as the matrix rout
 | `DS:0x2468` | `[Established]` | Base palette, 6-bit DAC units |
 | `DS:0x2768` | `[Established]` | Working palette sent to the DAC (256 x 3 bytes) |
 | `DS:0x227A` | `[Supported Inference]` | Screen-faded flag; suppresses DAC writes while set |
+| `DS:0x2A38..0x2A67` | `[Established]` | Working-palette entries 240–255 (`DS:0x2768 + 0x2D0`); `0x7DB2` writes the 48-byte embedded palette here for a `0x30`-byte resource, and `0x48E0..0x48EF` sets entry 255 (`0x2A65..0x2A67`) to `0x3F` ([`palette-fade.md`](palette-fade.md) § 3) |
+| image `0x1DE70..0x1DEA3` | `[Established]` | Embedded segment `0x1DE7` (`0x1DE70`): header `00 00 30 00` (LE `0x0030` at `+2`) and 48 8-bit RGB bytes at `0x1DE74`, the bytes `0x4998` passes to `0x7DB2`; the same bytes as chunk `0x801E` ([`palette-fade.md`](palette-fade.md) § 3) |
+| `CS:0x498C`, `CS:0x4998..0x499D` | `[Established]` | Screen init loads the embedded palette segment `0x1DE7` into working entries 240–255 through `[0x225E]` (`0x7DB2`) |
+| `CS:0x48BF`, `CS:0x48E0..0x48EF` | `[Established]` | Loads chunk `0x8042` into base palette `DS:0x2468` as 6-bit (`shr 2`), then writes `0x3F` to `DS:0x2A65..0x2A67` (working entry 255); called at `0x4C08` and `0x6E18` |
+| `CS:0x7DB2` | `[Established]` | Palette resource load through driver slot `DS:0x225E`: copies `[es:2]` bytes from `[es:4..]` shifted `shr 2` to `DS:0x2768`, or to `DS:0x2A38` (entries 240–255) when the count is `0x30` |
 | `DS:0x227B..0x227D` | `[Established]` | Cached brightness/saturation/sky inputs of the palette build |
 | `CS:0x0FD2` | `[Established]` | Palette build from vars 13–15 (entries 0–239) |
 | `CS:0x136F` | `[Established]` | Per-frame film-variable interpolation |

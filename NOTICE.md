@@ -41,7 +41,7 @@ Two small tables are committed because the renderer needs them for format fideli
 The tables, the first six data files and the values the `tree.toml`, `ramp.toml`, `flat_tile.toml`, `town_block.toml`, `tower.toml` and `building.toml` entries below list, read from game shapes' faces into open-model rows under the [provenance rule](docs/open-models/provenance.md), are game-derived and are not relicensed by this project:
 
 - `MODE_13H_PALETTE` (768 bytes: 256 RGB triples), the Stunt Island master palette (240 scene entries + 16 UI entries).
-  It was transcribed from the community `SODParse/pal.h` in the Stunt Island Central archive and re-encoded as 6-bit DAC levels shifted left by two.
+  Entries 0–239 were transcribed from the community `SODParse/pal.h` in the Stunt Island Central archive; entries 240–254 are the 48-byte palette `PLAYONE.EXE` loads from its embedded segment `0x1DE7` (image `0x1DE74`, the same bytes as chunk `0x801E`), and entry 255 is the `0x3F` override written by `0x48E0..0x48EF`; each is a 6-bit DAC level shifted left by two ([`research/playone-exe/palette-fade.md`](research/playone-exe/palette-fade.md) § 3).
   It is committed in two places, kept identical so the Rust table cannot drift from its pin: `crates/stunt-core/src/contracts/palette/mod.rs` and the test pin `tests/fixtures/mode13h_palette.json`.
 - `SOD_SCALE_TABLE` (18 floating-point entries), the scale table from the community `SODParse/SOD.H` (Dave Palmowski), matching the historical `DECODE.C` implementation.
   It is committed once, in `crates/stunt-core/src/sod/vm.rs`.

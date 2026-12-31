@@ -30,7 +30,8 @@ The first group is the community's add-on shapes and sounds; the second is most 
 No chunk is a transformed resource: when `MAKEONE` includes a shipped resource it copies it unchanged.
 
 The two palette chunks, `0x801E` (50 bytes) and `0x8042` (722 bytes), are items `0x1E` and `0x42` of `SPRITES.RES`, whose `res_index` is `0x80`.
-[`../formats/all.md`](../formats/all.md) gives 48 and 720 bytes, the 16 and 240 colour triples; each chunk holds 2 bytes more, not yet explained.
+[`../formats/all.md`](../formats/all.md) gives 48 and 720 bytes, the 16 and 240 colour triples; each chunk starts with its payload length as a little-endian `u16` (`0x0030` and `0x02D0`), which `PLAYONE`'s palette loaders read at `[es:2]` before the colours at `[es:4]` ([`palette-fade.md`](../playone-exe/palette-fade.md) § 3).
+_Source: [embedded upper palette and modern ramp shade](../../work/2026-12/3810_upper-palette/journal.md#2026-12-30-embedded-upper-palette-and-modern-ramp-shade)._
 Every archive `make-all` stored for a reference film and the demo's `INTRO.ALL` and `SCENE01.ALL` hold both; the demo's shipped `CTRY.ALL` holds only `0x8042`.
 The `GVPOLY` records once read as ground scene records in `CTRY.ALL` ([`../formats/all.md`](../formats/all.md) § 3.6) sit inside copied shape chunks.
 

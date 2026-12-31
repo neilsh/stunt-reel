@@ -84,6 +84,7 @@ Each filled one keeps its palette ramp, from its `base` to the highest step its 
 A ramp whose start is in no listed run takes its own top entry.
 Under the film's own sun, how far the game's shade lies from the ramp's first entry to its last stands in for the sun's lambert on the face, all the way on a ramp of one entry (`modern_ramp_facing`).
 It sets the sun's light on the face, and its colour, which runs up to that paint from halfway there, or from the ramp's first entry on the blacks and the sky blues (`modern_ramp_shade`, `RAMP_SOFT`).
+A sky-blue ramp (base 224–238) whose baked shade reaches entry 240 or more takes that entry's colour, with the same light: `PLAYONE` never fades 240–255, so a panel shading into them still shows in a fade ([#3810](https://github.com/neilsh/stunt-reel/issues/3810)).
 So on a full 32-step grey or sand ramp a dark side comes out lighter than the game drew it, a choice made for looks; on the blacks, the sky blues and some 16-step ramps it can come out darker.
 The sky fill still follows the face's own normal.
 Under a chosen sun the sun and sky fill light the paint once about the corner's authored normal, or the facet where there is none, like any facet.
