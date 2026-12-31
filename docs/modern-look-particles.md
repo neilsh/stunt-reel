@@ -105,6 +105,7 @@ A sphere's path stops only where its centre comes within a hundredth of the side
 **Draw order.**
 The spheres are drawn with an explosion's.
 The discs are drawn after everything opaque and before the sparks, farthest centre first, depth-tested and writing neither depth nor the planes; each is 1.5 times its sphere's radius either way, shaded as the front half of that sphere seen from the eye and lit as a smoke sphere is, its opacity falling to nothing at the rim and broken up by the spheres' noise (`smoke_card_colour` in `mode13h.wgsl`).
+Under cel shading their opacity alone is drawn again, into the [ink lines'](modern-look-finishes.md) mask.
 
 **Seams left.** No reference film places the column (shape `0x3A80`, or `GAME.RES`'s copy `0x010D`), though community films do, so the recordings put it into INTRO and CTRY in another slot's place; the discs are sorted by their centres alone, so two that overlap can swap order between frames.
 _Source: [Smoke column styles recorded](../work/2026-12/1749_smoke-particles/journal.md#2026-12-05-smoke-column-styles-recorded)._

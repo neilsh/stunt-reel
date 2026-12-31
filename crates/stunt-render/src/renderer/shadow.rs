@@ -141,12 +141,14 @@ pub(crate) struct ShadowTarget<'a> {
     pub(crate) viewport: [f32; 4],
     /// The rectangle the passes may change, `[x, y, width, height]` in target pixels.
     pub(crate) scissor: [u32; 4],
+    /// The post chain's ink mask, under cel shading.
+    pub(crate) ink_mask: Option<&'a wgpu::TextureView>,
 }
 
 impl ShadowTarget<'_> {
     /// A pass over `view`, cleared to zero, or loaded when `clear` is false, with the main
     /// pass's depth loaded when `depth`, its viewport and scissor set.
-    pub(super) fn begin<'e>(
+    pub(crate) fn begin<'e>(
         &self,
         encoder: &'e mut wgpu::CommandEncoder,
         label: &str,

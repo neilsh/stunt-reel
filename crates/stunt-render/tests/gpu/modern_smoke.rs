@@ -16,7 +16,7 @@ use std::collections::HashMap;
 
 use crate::common::{self, TestRenderer};
 use crate::draw_order::film_looking_at;
-use crate::modern::{FACET_INDEX, UNSHADED, facet, pixel};
+use crate::modern::{FACET_INDEX, OCEAN, UNSHADED, facet, pixel};
 use crate::modern_sprite::{block, orange};
 
 use stunt_core::contracts::{
@@ -97,6 +97,11 @@ fn scene(
 
 /// A renderer over `scene` in `look` with `smoke`, every other effect off; `None` without a GPU.
 fn open(scene: &FilmScene, look: Look, smoke: Smoke) -> Option<TestRenderer> {
+    open_with(scene, look, smoke, false)
+}
+
+/// [`open`], with cel shading when `cel`.
+fn open_with(scene: &FilmScene, look: Look, smoke: Smoke, cel: bool) -> Option<TestRenderer> {
     common::gpu_or_skip_offscreen(
         scene,
         Offscreen::new(WIDTH, HEIGHT),
@@ -104,6 +109,7 @@ fn open(scene: &FilmScene, look: Look, smoke: Smoke) -> Option<TestRenderer> {
             look,
             effects: ModernEffects {
                 smoke,
+                cel,
                 ..ModernEffects::default()
             },
             ..RenderOptions::default()
@@ -290,5 +296,147 @@ fn a_smoke_tick_draws_the_same_twice() {
             let second = shoot(&with, Look::Modern, mode).unwrap();
             assert_eq!(first.rgba(), second.rgba(), "{mode:?}");
         }
+    });
+}
+
+/// The wall far behind the column, filling the view.
+const BACKING: u16 = 12;
+
+/// Rows through the thick of the column, and rows above it.
+const IN_SMOKE: std::ops::Range<usize> = 50..70;
+const CLEAR: std::ops::Range<usize> = 22..32;
+
+/// A wall by its half-width, depth and left edge's `x`.
+type Edge = (f32, f32, f32);
+
+/// The cel page of the column (none when `smoke` is off) before a backing wall in `backing`,
+/// with the wall `edge` when given; `None` without a GPU.
+fn inked(smoke: bool, backing: u8, edge: Option<Edge>) -> Option<RenderedPage> {
+    let scene = walls(smoke, backing, edge);
+    Some(open_with(&scene, Look::Modern, Smoke::Billboards, true)?.draw(&scene.frame(0.0)))
+}
+
+/// [`inked`]'s scene.
+fn walls(smoke: bool, backing: u8, edge: Option<Edge>) -> FilmScene {
+    let mut others = vec![(BACKING, facet(30.0, backing, UNSHADED), [0.0, 2.0, -14.0])];
+    if let Some((s, z, left)) = edge {
+        others.push((WALL, facet(s, FACET_INDEX, UNSHADED), [left + s, 2.0, z]));
+    }
+    scene(smoke, others, HashMap::new())
+}
+
+/// The wall behind the column, its left edge behind the thick of the smoke.
+const HIDDEN: Edge = (8.0, -8.0, 0.0);
+
+fn brightness(page: &RenderedPage, x: usize, y: usize) -> f32 {
+    pixel(page, x, y).iter().map(|&c| f32::from(c)).sum()
+}
+
+/// The column of pixels `edged` darkens most above the smoke: just beyond the wall's left edge.
+fn beyond_edge(plain: &RenderedPage, edged: &RenderedPage) -> usize {
+    let y = CLEAR.start;
+    (WIDTH as usize / 2 - 20..WIDTH as usize / 2 + 20)
+        .max_by(|&a, &b| lost(plain, edged, a, y).total_cmp(&lost(plain, edged, b, y)))
+        .expect("a column")
+}
+
+/// The share of its brightness the pixel at (`x`, `y`) loses from `plain` to `edged`.
+fn lost(plain: &RenderedPage, edged: &RenderedPage, x: usize, y: usize) -> f32 {
+    1.0 - brightness(edged, x, y) / brightness(plain, x, y)
+}
+
+/// The mean of [`lost`] beyond the edge over `rows`.
+fn mean_lost(plain: &RenderedPage, edged: &RenderedPage, rows: std::ops::Range<usize>) -> f32 {
+    let (x, count) = (beyond_edge(plain, edged), rows.len() as f32);
+    rows.map(|y| lost(plain, edged, x, y)).sum::<f32>() / count
+}
+
+#[test]
+fn smoke_hides_the_ink_of_what_is_behind_it() {
+    common::gpu_test(|| {
+        let (Some(plain), Some(edged)) = (
+            inked(true, FACET_INDEX, None),
+            inked(true, FACET_INDEX, Some(HIDDEN)),
+        ) else {
+            return;
+        };
+        let clear = mean_lost(&plain, &edged, CLEAR);
+        let hidden = mean_lost(&plain, &edged, IN_SMOKE);
+        assert!(clear > 0.2, "no line clear of the smoke: {clear}");
+        assert!(hidden < clear / 2.0, "the line shows: {hidden} of {clear}");
+    });
+}
+
+#[test]
+fn an_object_before_smoke_keeps_its_outline() {
+    common::gpu_test(|| {
+        let (Some(plain), Some(edged)) = (
+            inked(true, FACET_INDEX, None),
+            inked(true, FACET_INDEX, Some((8.0, 8.0, 0.0))),
+        ) else {
+            return;
+        };
+        // The pixels beyond the edge show the smoke, but the line belongs to the wall before it.
+        let kept = mean_lost(&plain, &edged, IN_SMOKE);
+        assert!(kept > 0.2, "the outline is gone: {kept}");
+    });
+}
+
+#[test]
+fn overlapping_discs_hide_ink_by_their_combined_opacity() {
+    common::gpu_test(|| {
+        let (Some(plain), Some(other), Some(bare), Some(other_bare)) = (
+            inked(true, FACET_INDEX, None),
+            inked(true, OCEAN, None),
+            inked(false, FACET_INDEX, None),
+            inked(false, OCEAN, None),
+        ) else {
+            return;
+        };
+        let (mut expected, mut found, mut pixels) = (0.0, 0.0, 0);
+        // Edges from the middle of the column out to its rim, where the smoke is thin.
+        for left in [-1.6, -1.3, 1.5, 1.8] {
+            let Some(edged) = inked(true, FACET_INDEX, Some((8.0, -8.0, left))) else {
+                return;
+            };
+            let x = beyond_edge(&plain, &edged);
+            let clear = mean_lost(&plain, &edged, CLEAR);
+            for y in CLEAR.end..90 {
+                // What the discs let through over the line's owner, the wall's pixel beside it:
+                // how much of the backing's change reaches the page there.
+                let change = brightness(&bare, x + 1, y) - brightness(&other_bare, x + 1, y);
+                assert!(change.abs() > 60.0, "the backings look alike: {change}");
+                let through =
+                    (brightness(&plain, x + 1, y) - brightness(&other, x + 1, y)) / change;
+                if (0.2..0.8).contains(&through) {
+                    expected += through;
+                    found += lost(&plain, &edged, x, y) / clear;
+                    pixels += 1;
+                }
+            }
+        }
+        assert!(pixels >= 8, "{pixels} pixels of thin smoke");
+        let (expected, found) = (expected / pixels as f32, found / pixels as f32);
+        assert!(
+            (found - expected).abs() < 0.05,
+            "{found} of the line left, {expected} of the scene, over {pixels} pixels"
+        );
+    });
+}
+
+#[test]
+fn a_frame_without_smoke_keeps_its_ink() {
+    common::gpu_test(|| {
+        let with = walls(true, FACET_INDEX, Some(HIDDEN));
+        let without = walls(false, FACET_INDEX, Some(HIDDEN));
+        let (Some(mut renderer), Some(fresh)) = (
+            open_with(&with, Look::Modern, Smoke::Billboards, true),
+            inked(false, FACET_INDEX, Some(HIDDEN)),
+        ) else {
+            return;
+        };
+        renderer.draw(&with.frame(0.0));
+        let after = renderer.draw(&without.frame(0.0));
+        assert_eq!(after.rgba(), fresh.rgba());
     });
 }

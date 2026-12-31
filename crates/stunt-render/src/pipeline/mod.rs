@@ -46,6 +46,9 @@ pub use stunt_core::frame::{
     LAYER_FIRST_ACTOR, LAYER_NONE, LAYER_OCEAN, LAYER_OVERLAY, LAYER_PROP, LAYER_TERRAIN,
 };
 
+/// The ink mask's format: how much the smoke covers each pixel.
+pub(crate) const INK_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+
 /// Format of the optional plane target: two words per pixel, `layer << 8 | unlit palette index`
 /// then the pixel's shape word (`RenderedPage::shapes`).
 pub(crate) const PLANE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
@@ -1061,6 +1064,7 @@ impl RenderPipelines {
                         &base_depth_stencil,
                         sparks,
                         cards,
+                        cel,
                     )
                 })
             });
