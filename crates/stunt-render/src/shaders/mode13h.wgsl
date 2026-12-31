@@ -4748,6 +4748,12 @@ fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 1.0, 0.0, select(0.0, 1.0, model.cel_blend.z != 0u));
 }
 
+// Zero in every channel: an instanced prop, which holds no disc, is no backdrop.
+@fragment
+fn fs_instanced_cover_clear() -> @location(0) vec4<f32> {
+    return vec4<f32>(0.0);
+}
+
 @fragment
 fn fs_modern_blackout_mask(in: ModernVertexOutput) -> ModernDepthOutput {
     if (modern_outside_sphere(in.disc, in.palette_index)

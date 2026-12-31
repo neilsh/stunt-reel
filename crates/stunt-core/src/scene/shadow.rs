@@ -1,9 +1,48 @@
-//! The ground shadow matrix: the `[I5]` flattening of an actor onto the terrain plane.
+//! The ground shadow matrix, the `[I5]` flattening of an actor onto the terrain plane, and
+//! the giant shadows the scenery walk places.
 
+use crate::contracts::SodModelIr;
 use crate::sod::EPSILON_DISPLACEMENT;
 use crate::world::{GroundPlane, World};
 
 use super::projection::mat4_mul;
+
+/// The least length in metres of a giant shadow's caster along its box's longest side.
+pub const GIANT_SHADOW_LENGTH: f32 = 1_500.0;
+
+/// A giant ground shadow, which films black the scene out with, at its place in the scenery
+/// walk: `PLAYONE` draws it over all it walked before, and the rest over it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GiantShadow {
+    /// Index into [`SceneFrame::actors`](super::SceneFrame::actors) of the actor that casts it.
+    pub actor: usize,
+    /// The world's placements drawn after it, as in
+    /// [`SpriteDraw::after`](super::SpriteDraw::after).
+    pub after: Vec<u32>,
+    /// Ascending indices into [`SceneFrame::view_facing`](super::SceneFrame::view_facing) of
+    /// the draws whose placement is among [`Self::after`].
+    pub facing_after: Vec<u32>,
+    /// The `MAP.BIN` areas of the terrain drawn after it, ascending.
+    pub terrain_after: Vec<u16>,
+}
+
+/// Whether the ground shadow of `ir` is a giant one: its box is at least
+/// [`GIANT_SHADOW_LENGTH`] long on its longest side.
+#[must_use]
+pub fn is_giant_shadow_caster(ir: &SodModelIr) -> bool {
+    ir.extent().is_some_and(|e| {
+        e.max
+            .iter()
+            .zip(e.min)
+            .any(|(max, min)| max - min >= GIANT_SHADOW_LENGTH)
+    })
+}
+
+/// The height at which `0x19FC` queues the shadow of a probed slot at `position`: `top`, the
+/// height a code-8 collision box gave it, else the ground plane's under it.
+pub(super) fn shadow_height(world: Option<&World>, [x, y, z]: [f32; 3], top: Option<f32>) -> f32 {
+    top.unwrap_or_else(|| world.map_or(0.0, |w| w.ground_plane(x, z, y).height_at(x, z)))
+}
 
 /// The shadow matrix of an actor at `position` drawn through `world_matrix`.
 ///

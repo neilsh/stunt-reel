@@ -19,6 +19,8 @@ pub(crate) struct ShadowPipelines {
     pub(crate) mask: wgpu::RenderPipeline,
     /// The blackout shadow polygons into the mask's alpha, at the depth used by their colour.
     pub(crate) blackout: wgpu::RenderPipeline,
+    /// [`Self::blackout`] with no depth test, for a giant shadow at its place in the walk.
+    pub(crate) giant: wgpu::RenderPipeline,
     /// A depth-tested backdrop into the mask's alpha without changing the soft shadow mask.
     pub(crate) backdrop: wgpu::RenderPipeline,
     /// The visible pixels of a painted actor into the mask's alpha in walk order, depth-tested
@@ -134,6 +136,13 @@ pub(super) fn shadow_pipelines(
             wgpu::ColorWrites::ALPHA,
             primitive,
             coverage_depth_stencil.clone(),
+        ),
+        giant: mask_pipeline(
+            "stunt_modern_giant_shadow_mask_pipeline",
+            "fs_modern_blackout_mask",
+            wgpu::ColorWrites::ALPHA,
+            primitive,
+            always_depth_stencil.clone(),
         ),
         backdrop: mask_pipeline(
             "stunt_modern_backdrop_mask_pipeline",
