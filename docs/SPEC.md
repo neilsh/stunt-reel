@@ -91,7 +91,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
     Before it, the decals' depth alone is drawn with the bias turned away from the viewer, so a decal that overhangs its base or has none hides what is drawn later behind it ([ADR 0080][adr0080]); ground shadows, painted actors, lines that bound no face and world decal outlines write none there.
     Outlines follow their fills per fan in a shape and per slice in the world; ungated world decals share one `WORLD_DECAL` node, whose outlines follow all fills of each draw slice.
     World decal outlines are a line list, which wgpu cannot bias, so they compare `GreaterEqual` unbiased and can lose pixels to a base in their plane.
-    An actor's ground shadow goes through this pass, flattened 1 mm above the ground.
+    An actor's ground shadow goes through this pass, flattened 1 mm above the ground, save a giant one under the film's camera, which is drawn at its place in the scenery walk with no depth test ([ADR 0081](adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md)).
     With a perspective camera, the parity look paints an actor's decals at their list place in its draw, through the same biased pipeline, so the bias settles only ties with other objects ([ADR 0066][adr0066]); the Modern look paints a painted actor's decals at their list place, unbiased (ADR 0085); its other draws and the Diagnostic look keep this pass.
   * *glTF 2.0 export:* core glTF 2.0 has no depth bias or draw order, so `stunt-gltf` moves decal vertices $\epsilon = 0.001\text{ m}$ toward their front normal: $\mathbf{v}' = \mathbf{v} + 0.001\hat{\mathbf{n}}$.
     `cad-export` uses 0.2% of the largest extent.

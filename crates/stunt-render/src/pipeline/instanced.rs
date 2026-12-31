@@ -1,6 +1,9 @@
 //! The pipelines for the shared props (`crate::world_instances`).
 
-use super::{RenderPipelines, create_pipeline, fragment_state, gouraud_corner_entry, vertex_state};
+use super::{
+    RenderPipelines, SHADOW_MASK_FORMAT, create_pipeline, fragment_state, gouraud_corner_entry,
+    vertex_state,
+};
 
 /// The pipelines for the shared props (`crate::world_instances`): the world's
 /// base fill and outline, with their depth state and fragment entries, the fill over a
@@ -14,20 +17,24 @@ pub(crate) struct InstancedPipelines {
     /// [`RenderPipelines::edge_pipeline`]'s twin through `vs_modern_edge_instanced_lit`, a triangle
     /// list of one quad a segment.
     pub(crate) edge: wgpu::RenderPipeline,
+    /// [`ShadowPipelines::backdrop`](super::ShadowPipelines::backdrop)'s twin: zero into the
+    /// shadow mask's alpha where a prop shows.
+    pub(crate) cover_clear: wgpu::RenderPipeline,
     /// `@group(3)`: binding 0 `gouraud_corners` (one zeroed corner), 5 the frame's instances,
     /// 6 the outline segments.
     pub(crate) layout: wgpu::BindGroupLayout,
 }
 
 /// The [`InstancedPipelines`] over the scene's `groups` (camera, palette, model) and colour
-/// `targets`, `fragments` the fill's and the outline's entries, `primitives` theirs.
+/// `targets`, `fragments` the fill's and the outline's entries, `primitives` theirs,
+/// `depths` the base and decal states.
 pub(super) fn instanced_pipelines(
     device: &wgpu::Device,
     shader: &wgpu::ShaderModule,
     groups: [&wgpu::BindGroupLayout; 3],
     targets: &[Option<wgpu::ColorTargetState>],
     fragments: [&str; 2],
-    depth: &wgpu::DepthStencilState,
+    depths: [&wgpu::DepthStencilState; 2],
     primitives: [wgpu::PrimitiveState; 2],
 ) -> InstancedPipelines {
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -65,6 +72,7 @@ pub(super) fn instanced_pipelines(
         immediate_size: 0,
     });
     let buffers = [Some(RenderPipelines::vertex_buffer_layout())];
+    let [depth, decal_depth] = depths;
     let make = |label: &str, entry: &str, fragment: &str, primitive: wgpu::PrimitiveState| {
         create_pipeline(
             device,
@@ -97,6 +105,23 @@ pub(super) fn instanced_pipelines(
                 ..edge_primitive
             },
             depth.clone(),
+        ),
+        cover_clear: create_pipeline(
+            device,
+            "stunt_instanced_cover_clear_pipeline",
+            Some(&pipeline_layout),
+            vertex_state(shader, "vs_terrain_instanced", &buffers),
+            fragment_state(
+                shader,
+                "fs_instanced_cover_clear",
+                &[Some(wgpu::ColorTargetState {
+                    format: SHADOW_MASK_FORMAT,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALPHA,
+                })],
+            ),
+            fill_primitive,
+            decal_depth.clone(),
         ),
         layout,
     }

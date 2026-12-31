@@ -3,26 +3,17 @@
 
 use glam::Vec3;
 use stunt_core::contracts::{SodModelIr, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE};
+use stunt_core::scene::is_giant_shadow_caster;
 
-/// The least length in metres of a space backdrop's or blackout shadow's longest side.
-const MIN_LENGTH: f32 = 1_500.0;
 /// The least share of a space backdrop's filled area painted in [`BLACK`].
 const MIN_BLACK: f32 = 0.6;
 /// The palette entries that are black, or within one DAC step of it.
 const BLACK: [u8; 3] = [0, 1, 128];
 
-/// Whether `ir`'s box is at least [`MIN_LENGTH`] long on its longest side, so the modern look
-/// draws its ground shadow as a solid black blackout over flat ground.
-pub(crate) fn is_blackout_shadow(ir: &SodModelIr) -> bool {
-    ir.extent().is_some_and(|e| {
-        (Vec3::from_array(e.max) - Vec3::from_array(e.min)).max_element() >= MIN_LENGTH
-    })
-}
-
-/// Whether `ir` is a space backdrop: at least [`MIN_LENGTH`] long and mostly black. Lines and
+/// Whether `ir` is a space backdrop: as long as a giant shadow's caster and mostly black. Lines and
 /// discs (its stars) count for neither area.
 pub(crate) fn is_space_backdrop(ir: &SodModelIr) -> bool {
-    if !is_blackout_shadow(ir) {
+    if !is_giant_shadow_caster(ir) {
         return false;
     }
     let (mut black, mut filled) = (0.0, 0.0);
@@ -97,10 +88,10 @@ mod tests {
     }
 
     #[test]
-    fn a_huge_shape_casts_a_blackout_shadow() {
-        assert!(is_blackout_shadow(&walls(&[(1_500.0, 10.0, 31, 0)])));
-        assert!(is_blackout_shadow(&walls(&[(2_000.0, 10.0, 208, 0)])));
-        assert!(!is_blackout_shadow(&walls(&[(1_499.0, 1_499.0, 0, 0)])));
-        assert!(!is_blackout_shadow(&walls(&[])));
+    fn a_huge_shape_casts_a_giant_shadow() {
+        assert!(is_giant_shadow_caster(&walls(&[(1_500.0, 10.0, 31, 0)])));
+        assert!(is_giant_shadow_caster(&walls(&[(2_000.0, 10.0, 208, 0)])));
+        assert!(!is_giant_shadow_caster(&walls(&[(1_499.0, 1_499.0, 0, 0)])));
+        assert!(!is_giant_shadow_caster(&walls(&[])));
     }
 }

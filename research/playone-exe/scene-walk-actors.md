@@ -218,6 +218,6 @@ _Source: [Hilltop draw order](../../work/2026-12/3839_hilltop-legs/journal.md#20
   § 5 leaves out the shapes of `corpus/siarchive` beyond FreeFlight, which only `local-windows` holds, and the display-list branches `sod-trace` does not take.
 * **Actors against props in the renderer.**
   Under the film's camera the parity and Modern looks paint actors over each other ([ADR 0085](../../docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md)), and place `OP_ANIMATE` sprites among them, in the walk's order ([ADR 0081](../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md), [`world/actor_walk.rs`](../../crates/stunt-core/src/world/actor_walk.rs)); 3D actors stay depth-tested against props.
-  The port models no bucket (§ 3) and draws shadows before every actor.
+  The port models no bucket (§ 3) and draws shadows before every actor; a giant one goes at its place among the props ([`actor-shadow.md` § 1](actor-shadow.md#1-the-scene-walk-queues-a-shadow)).
 * **Live check.**
   § 7 sees one tie drawn in a steady order; no breakpoint has confirmed a pending list, a split or a bucket push at run time.

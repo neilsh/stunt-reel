@@ -14,7 +14,7 @@ use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
     lifted, transform_point,
 };
-use super::shadow::ground_shadow;
+use super::shadow::{GiantShadow, ground_shadow, is_giant_shadow_caster, shadow_height};
 use super::shape_override::OverrideTarget;
 use super::smoke::{SmokeColumn, SmokeDraw, SmokePuff, is_smoke, smoke_column};
 use super::spinner::SpinClock;
@@ -27,7 +27,9 @@ use crate::contracts::{
 use crate::credits::CreditLines;
 use crate::flm::{SIF_MOVES, SIF_SHADOW};
 use crate::sod::{AngleBank, ROLL_OPERAND, ShadeLight, faces_view};
-use crate::world::{ActorCull, ActorWalk, GroundPlane, ProbeActor, SlotEntry, WalkEntry};
+use crate::world::{
+    ActorCull, ActorWalk, GroundPlane, PlacementRecord, ProbeActor, SlotEntry, WalkEntry,
+};
 use std::collections::BTreeMap;
 
 /// Film ticks between the frame drawn and the drawn frame whose slot position the shadow
@@ -170,6 +172,9 @@ pub struct SceneFrame {
     /// camera, each over the last ([`crate::world::ActorWalk`]); an actor it queues no draw
     /// of is left out. Empty for a camera no slot drives.
     pub paint_order: Vec<u32>,
+    /// The giant ground shadows the scenery walk gives a place, in actor order. Empty for a
+    /// camera no slot drives.
+    pub giant_shadows: Vec<GiantShadow>,
     /// The images the actors' shapes draw at this tick, and a flown plane's explosion, in
     /// actor order.
     pub sprites: Vec<SpriteDraw>,
@@ -342,6 +347,7 @@ impl FilmScene {
                 credits: None,
                 terrain_ranks: Vec::new(),
                 paint_order: Vec::new(),
+                giant_shadows: Vec::new(),
                 spin: SpinClock::default(),
             };
         };
@@ -371,6 +377,7 @@ impl FilmScene {
         let world_light = ShadeLight::world(record.palette.sky);
         let cull = ActorCull::new(camera);
         let mut queued = Vec::new();
+        let mut giant_shadows = Vec::new();
         let mut actors: Vec<ActorDraw> = record
             .actors
             .iter()
@@ -393,6 +400,31 @@ impl FilmScene {
                 } else {
                     world_light.for_actor(a.rotation_quat)
                 };
+                // The height a code-8 box gives the shadow, for a slot that casts one.
+                let top = a.casts_shadow.then(|| {
+                    let before = previous_actors
+                        .iter()
+                        .flatten()
+                        .find(|p| p.actor_id == a.actor_id)
+                        .map_or(a.position_meters, |p| p.position_meters);
+                    self.shadow_top(shape, before, a.position_meters)
+                });
+                // A slot that does not move is never probed, so the game's plane stays
+                // the level one (actor-shadow.md § 3). The viewer flies its slot.
+                let still = a.casts_shadow
+                    && a.state_mask & u16::from(SIF_SHADOW) != 0
+                    && a.state_mask & u16::from(SIF_MOVES) == 0
+                    && flown.is_none_or(|f| f.now.actor_id != a.actor_id);
+                if let (Some(top), Some(cull)) = (top, &cull)
+                    && is_giant_shadow_caster(shape)
+                {
+                    let height = if still {
+                        0.0
+                    } else {
+                        shadow_height(self.world.as_ref(), a.position_meters, top)
+                    };
+                    giant_shadows.extend(self.giant_shadow(camera, cull, index, a, shape, height));
+                }
                 ActorDraw {
                     source: DrawSource::Actor(a.actor_id),
                     shape_id,
@@ -403,22 +435,10 @@ impl FilmScene {
                     distance: distance(eye, a.position_meters),
                     // The shadow entry `0x1C0D` builds its matrix from the slot's own angles
                     // whatever the header says (research/playone-exe/actor-shadow.md).
-                    shadow_matrix: a.casts_shadow.then(|| {
-                        let before = previous_actors
-                            .iter()
-                            .flatten()
-                            .find(|p| p.actor_id == a.actor_id)
-                            .map_or(a.position_meters, |p| p.position_meters);
-                        let top = self.shadow_top(shape, before, a.position_meters);
-                        self.shadow_matrix(a.position_meters, top, &lifted(own, shape))
-                    }),
-                    // A slot that does not move is never probed, so the game's plane stays
-                    // the level one (actor-shadow.md § 3). The viewer flies its slot.
-                    still_shadow_matrix: (a.casts_shadow
-                        && a.state_mask & u16::from(SIF_SHADOW) != 0
-                        && a.state_mask & u16::from(SIF_MOVES) == 0
-                        && flown.is_none_or(|f| f.now.actor_id != a.actor_id))
-                    .then(|| ground_shadow(None, a.position_meters, None, &lifted(own, shape))),
+                    shadow_matrix: top
+                        .map(|top| self.shadow_matrix(a.position_meters, top, &lifted(own, shape))),
+                    still_shadow_matrix: still
+                        .then(|| ground_shadow(None, a.position_meters, None, &lifted(own, shape))),
                     shadow_only: a.view,
                     culled: match cull {
                         Some(cull) => {
@@ -553,6 +573,7 @@ impl FilmScene {
         // After the particles, whose solids already hold the placement it stands for.
         let mut view_facing = view_facing;
         view_facing.extend(self.placement_draw(eye, heading));
+        self.place_facing(&view_facing, &mut giant_shadows);
         SceneFrame {
             tick,
             view: ViewCamera::from_authored(camera),
@@ -560,6 +581,7 @@ impl FilmScene {
             world,
             actors,
             paint_order,
+            giant_shadows,
             sprites,
             blasts,
             smoke,
@@ -702,7 +724,9 @@ impl FilmScene {
                     cel_blend(sprite, phase).filter(|b| self.images.contains_key(&b.image_id));
                 // Every sprite of a slot shares its one entry in the walk.
                 let after = after
-                    .get_or_insert_with(|| self.drawn_after(camera, actor, shape))
+                    .get_or_insert_with(|| {
+                        self.drawn_after(camera, actor.position_meters, actor.shape_id, shape)
+                    })
                     .clone();
                 out.push(SpriteDraw {
                     image_id,
@@ -965,26 +989,110 @@ impl FilmScene {
         Some(WalkEntry::new(index, position, extent, queued))
     }
 
-    /// The drawn world placements the scenery walk from `camera` draws after `actor`'s
-    /// entry, whose shape is `shape` ([`SpriteDraw::after`]).
-    fn drawn_after(
+    /// The walk's place for the giant shadow of the actor `index` draws as `shape`, queued at
+    /// the point `height` metres up at the actor's `x` and `z` (image `0x19FC`); `None` when
+    /// `cull` drops it there or the walk gives it none. [`Self::place_facing`] fills in its
+    /// view-facing props.
+    fn giant_shadow(
         &self,
         camera: &CameraTransform,
+        cull: &ActorCull,
+        index: u32,
         actor: &ActorTransform,
         shape: &SodModelIr,
-    ) -> Option<Vec<u32>> {
-        let records = &self.world.as_ref()?.placements;
+        height: f32,
+    ) -> Option<GiantShadow> {
+        let [x, _, z] = actor.position_meters;
+        let at = [x, height, z];
+        if let Some(decode) = shape.decode() {
+            let header = decode.header;
+            cull.queue(at, header.bounding_size, header.scale_index)?;
+        }
+        let entry = self.slot_entry(at, actor.shape_id, shape)?;
+        let (eye, target) = (dos_axes(camera.eye), dos_axes(camera.target));
+        let order = &self.world.as_ref()?.ground_order;
+        Some(GiantShadow {
+            actor: index as usize,
+            after: self.drawn_after(camera, at, actor.shape_id, shape)?,
+            facing_after: Vec::new(),
+            terrain_after: order.painted_after(eye, target, entry),
+        })
+    }
+
+    /// Fills in which of `facing`, the frame's view-facing draws, each of `shadows` is walked
+    /// before, from the placement each stands for.
+    fn place_facing(&self, facing: &[ActorDraw], shadows: &mut [GiantShadow]) {
+        let Some(world) = self.world.as_ref().filter(|_| !shadows.is_empty()) else {
+            return;
+        };
+        // Both lists are in walk order, so each prop's record lies past the one before.
+        let mut records = (0u32..).zip(&world.placements.records);
+        let props: Vec<Option<u32>> = world
+            .view_facing
+            .iter()
+            .map(|prop| {
+                let same = |r: &PlacementRecord| {
+                    r.drawn
+                        && r.shape == prop.shape
+                        && r.position.map(f32::to_bits) == prop.position.map(f32::to_bits)
+                };
+                let mut ahead = records.clone();
+                let (index, _) = ahead.find(|(_, r)| same(r))?;
+                records = ahead;
+                Some(index)
+            })
+            .collect();
+        let swapped = self.active_override().and_then(|o| match o.target {
+            OverrideTarget::Placement(record) => u32::try_from(record).ok(),
+            _ => None,
+        });
+        for (index, draw) in (0u32..).zip(facing) {
+            let record = match draw.source {
+                DrawSource::ViewFacing(prop) => props.get(prop).copied().flatten(),
+                _ => swapped,
+            };
+            let Some(record) = record else { continue };
+            for shadow in &mut *shadows {
+                if shadow.after.binary_search(&record).is_ok() {
+                    shadow.facing_after.push(index);
+                }
+            }
+        }
+    }
+
+    /// The pending-list entry of a slot at `position` drawing `shape`; `None` for a shape with no
+    /// header and no game extent.
+    fn slot_entry(
+        &self,
+        position: [f32; 3],
+        shape_id: u16,
+        shape: &SodModelIr,
+    ) -> Option<SlotEntry> {
         // An authored open-model sprite shape has no header; it takes the game shape's extent.
         let extent = match shape.decode() {
             Some(record) => {
                 SlotEntry::extent_of(record.header.bounding_size, record.header.scale_index)
             }
-            None => *self.sprite_extents.get(&actor.shape_id)?,
+            None => *self.sprite_extents.get(&shape_id)?,
         };
-        let entry = SlotEntry {
-            position: dos_axes(actor.position_meters),
+        Some(SlotEntry {
+            position: dos_axes(position),
             extent,
-        };
+        })
+    }
+
+    /// The drawn world placements the scenery walk from `camera` draws after the entry at
+    /// `position` of a slot whose own shape is `shape_id`, drawn as `shape`
+    /// ([`SpriteDraw::after`]).
+    fn drawn_after(
+        &self,
+        camera: &CameraTransform,
+        position: [f32; 3],
+        shape_id: u16,
+        shape: &SodModelIr,
+    ) -> Option<Vec<u32>> {
+        let records = &self.world.as_ref()?.placements;
+        let entry = self.slot_entry(position, shape_id, shape)?;
         let after = records.slot_order(dos_axes(camera.eye), dos_axes(camera.target), entry)?;
         Some(
             (0u32..)
@@ -1088,23 +1196,9 @@ mod tests {
             target: [0.0, 0.0, 0.0],
             ..CameraTransform::default()
         };
-        let actor = |shape_id| ActorTransform {
-            actor_id: 0,
-            model_name: String::new(),
-            shape_id,
-            rotation_quat: [0.0, 0.0, 0.0, 1.0],
-            position_meters: [-5.0, 6.5, 5.0],
-            state_mask: 0,
-            casts_shadow: false,
-            view: false,
-            joint_angles_bam: Vec::new(),
-        };
-        assert!(
-            scene
-                .drawn_after(&camera, &actor(sprite_id), &shape)
-                .is_some()
-        );
-        assert!(scene.drawn_after(&camera, &actor(99), &shape).is_none());
+        let after = |id| scene.drawn_after(&camera, [-5.0, 6.5, 5.0], id, &shape);
+        assert!(after(sprite_id).is_some());
+        assert!(after(99).is_none());
     }
 
     /// The `y` of the one actor's shadow in `scene` at `tick`.
@@ -1152,6 +1246,143 @@ mod tests {
             "on the crossing frame: {crossing}"
         );
         assert!((shadow_y(&scene, 2.0) - lift).abs() < 1e-5, "past the box");
+    }
+
+    /// A shape of a level square `half` metres either side of its origin, whose header holds
+    /// `bounding_size` in metres.
+    fn level_square(half: i16, bounding_size: u16) -> SodModelIr {
+        use crate::sod::{OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, decode_sod};
+        let mut words = vec![OP_ID, bounding_size, 0, 0, 0, OP_VECTORS, 4, 0];
+        let near = half.wrapping_neg();
+        for (x, z) in [(near, near), (near, half), (half, half), (half, near)] {
+            words.extend([x.cast_unsigned(), 0, z.cast_unsigned()]);
+        }
+        words.extend([OP_COLOR, 31, OP_POLYZ, 4, 0, 12, 24, 36, OP_RETURN]);
+        let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        decode_sod(&bytes, "SQUARE", None, DecodeMode::Strict).expect("the square decodes")
+    }
+
+    /// The giant shadows of one actor 500 m up at `z = 50`, casting a square's shadow `half`
+    /// metres either side, seen from 100 m up looking down 45 degrees at a world of `records` at
+    /// ground level at the given `z`s. A prop is after the shadow's point when its `z` is less
+    /// than the point's `z` less its height. `change` has the last word on the world and the
+    /// actor's state mask.
+    fn giant_shadows(
+        half: i16,
+        records: &[f32],
+        change: impl FnOnce(&mut World, &mut ActorTransform),
+    ) -> SceneFrame {
+        let mut scene = code_8_box_scene(&[(0, -5.0)]);
+        let mut world = scene.world.take().expect("the scene has a world");
+        let template = world.placements.records.remove(0);
+        world.placements.records = records
+            .iter()
+            .map(|&z| PlacementRecord {
+                position: [0.0, 0.0, z],
+                #[expect(clippy::cast_possible_truncation, reason = "whole test metres")]
+                raw: [0, 0, z as i32],
+                collision: None,
+                ..template
+            })
+            .collect();
+        let mut record = scene.timeline.sample(0.0).expect("a keyframe");
+        record.camera.eye = [0.0, 100.0, 0.0];
+        record.camera.target = [0.0, 0.0, 100.0];
+        record.camera.view_bam = Some([0; 3]);
+        record.actors[0].position_meters = [-5.0, 500.0, 50.0];
+        change(&mut world, &mut record.actors[0]);
+        let slice = crate::flm::SliceKeyframe {
+            record,
+            tick: 0,
+            tick_duration: 1,
+        };
+        let shapes = HashMap::from([(9, level_square(half, 1_000)), (5, level_square(1, 2))]);
+        let timeline = FilmTimeline::new(vec![slice], Vec::new());
+        FilmScene::new(timeline, shapes, Some(world)).frame(0.0)
+    }
+
+    /// A giant caster's shadow lists the placements walked after its ground point, however high
+    /// the actor; a small one's is not listed.
+    #[test]
+    fn a_giant_shadow_lists_what_the_walk_draws_after_its_ground_point() {
+        let frame = giant_shadows(1_000, &[60.0, 47.0, 20.0], |_, _| ());
+        let [shadow] = frame.giant_shadows.as_slice() else {
+            panic!("one giant shadow, got {:?}", frame.giant_shadows);
+        };
+        assert_eq!((shadow.actor, shadow.after.as_slice()), (0, &[1, 2][..]));
+        assert!(frame.actors[0].shadow_matrix.is_some());
+        let small = giant_shadows(700, &[60.0, 47.0, 20.0], |_, _| ());
+        assert!(small.actors[0].shadow_matrix.is_some());
+        assert_eq!(small.giant_shadows, []);
+    }
+
+    /// A camera no slot drives has no walk to place a shadow in.
+    #[test]
+    fn a_free_camera_has_no_giant_shadows() {
+        let mut scene = code_8_box_scene(&[(0, 60.0)]);
+        scene.shapes.insert(9, level_square(1_000, 1_000));
+        let frame = scene.frame(0.0);
+        assert!(frame.actors[0].shadow_matrix.is_some());
+        assert_eq!(frame.giant_shadows, []);
+    }
+
+    /// The shadow is queued on the box top or the ground plane under the slot, and at height 0
+    /// for a slot that does not move (image `0x19FC`).
+    #[test]
+    fn a_giant_shadows_place_is_that_of_its_height() {
+        use crate::flm::{SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_SHADOW};
+        let after = |change: &dyn Fn(&mut World, &mut ActorTransform)| {
+            let frame = giant_shadows(1_000, &[47.0], |world, actor| change(world, actor));
+            frame.giant_shadows[0].after.clone()
+        };
+        // The box's top is 6 m up, so the prop at 47 m is farther than the point.
+        let boxed = |world: &mut World| world.placements.records[0].collision = Some(0);
+        let still = u16::from(SIF_EXISTS | SIF_DRAW | SIF_SHADOW);
+        let moves = still | u16::from(SIF_MOVES);
+        assert_eq!(
+            after(&|_, actor| actor.state_mask = moves),
+            [0],
+            "level ground"
+        );
+        let empty: [u32; 0] = [];
+        let over_box = |world: &mut World, actor: &mut ActorTransform| {
+            boxed(world);
+            actor.state_mask = moves;
+        };
+        assert_eq!(after(&over_box), empty, "a box top");
+        let still_over_box = |world: &mut World, actor: &mut ActorTransform| {
+            boxed(world);
+            actor.state_mask = still;
+        };
+        assert_eq!(after(&still_over_box), [0], "a still slot");
+        let on_slope = |world: &mut World, actor: &mut ActorTransform| {
+            world.terrain = crate::world::TerrainSurface::sloped();
+            actor.position_meters[0] = 60.0;
+            actor.state_mask = moves;
+        };
+        assert_eq!(after(&on_slope), empty, "raised ground");
+    }
+
+    /// Each view-facing draw follows the shadow its own placement follows, whether or not others
+    /// of its shape do.
+    #[test]
+    fn a_giant_shadow_lists_the_view_facing_draws_after_it() {
+        use crate::world::{FacingProp, GateNode};
+        let frame = giant_shadows(1_000, &[20.0, 60.0, 30.0, 40.0], |world, _| {
+            // The third is too small to draw, so no view-facing prop stands for it.
+            world.placements.records[2].drawn = false;
+            world.view_facing = [20.0, 60.0, 40.0]
+                .map(|z| FacingProp {
+                    shape: 5,
+                    position: [0.0, 0.0, z],
+                    node: GateNode::ROOT,
+                    reach: None,
+                })
+                .to_vec();
+        });
+        assert_eq!(frame.view_facing.len(), 3);
+        assert_eq!(frame.giant_shadows[0].after, [0, 3]);
+        assert_eq!(frame.giant_shadows[0].facing_after, [0, 2]);
     }
 
     /// The `y` of the shadow of an actor in `state_mask` standing over ground 10.6 m up.

@@ -52,6 +52,7 @@ pub use self::impact::{
 };
 pub use self::labels::{ShapeNames, label_lines};
 pub use self::projection::{GateView, ViewCamera, film_prop_count};
+pub use self::shadow::{GIANT_SHADOW_LENGTH, GiantShadow, is_giant_shadow_caster};
 pub use self::shape_override::{ActiveOverride, OverrideTarget, ShapeOverride};
 pub use self::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes,

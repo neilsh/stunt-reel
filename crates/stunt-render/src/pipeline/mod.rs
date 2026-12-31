@@ -265,6 +265,9 @@ pub(crate) struct RenderPipelines {
     /// tested just in front of the flat ground plane via `modern_over_depth`); `None` in other
     /// looks.
     pub(crate) blackout_shadow_pipeline: Option<wgpu::RenderPipeline>,
+    /// A giant ground shadow at its place in the scenery walk: unculled, over all drawn before
+    /// it, writing no depth; `None` in the diagnostic look, which keeps depth order.
+    pub(crate) giant_shadow_pipeline: Option<wgpu::RenderPipeline>,
     /// Line-list pipeline for the world mesh's polygon outlines (`StreamBuffers::draw_edges`),
     /// with the base depth test. Lines are not culled, since they have no winding.
     pub(crate) edge_pipeline: wgpu::RenderPipeline,
@@ -1039,6 +1042,20 @@ impl RenderPipelines {
                     )
                 })
             });
+            let giant_shadow_pipeline = spawn(scope, || {
+                (look != Look::Diagnostic).then(|| {
+                    scene_pipeline(
+                        "stunt_giant_shadow_pipeline",
+                        primitive,
+                        depth_stencil(
+                            depth_format,
+                            false,
+                            wgpu::CompareFunction::Always,
+                            wgpu::DepthBiasState::default(),
+                        ),
+                    )
+                })
+            });
             let shadows = spawn(scope, || {
                 (look == Look::Modern).then(|| {
                     shadow_pipelines(
@@ -1105,7 +1122,7 @@ impl RenderPipelines {
                         [camera_layout, palette_layout, &model_bind_group_layout],
                         &targets,
                         [terrain_fragment, lit_edge_fragment],
-                        &base_depth_stencil,
+                        [&base_depth_stencil, &decal_depth_stencil],
                         [model_primitive, edge_primitive],
                     )
                 })
@@ -1149,6 +1166,7 @@ impl RenderPipelines {
                 decal_depth_pipeline: join(decal_depth_pipeline),
                 shadow_pipeline: join(shadow_pipeline),
                 blackout_shadow_pipeline: join(blackout_shadow_pipeline),
+                giant_shadow_pipeline: join(giant_shadow_pipeline),
                 edge_pipeline: join(edge_pipeline),
                 edge_decal_pipeline: join(edge_decal_pipeline),
                 particles: join(particles),

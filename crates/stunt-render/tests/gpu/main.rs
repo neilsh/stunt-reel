@@ -18,6 +18,7 @@ mod disc;
 mod draw_order;
 mod eye_clip;
 mod fragment_index;
+mod giant_shadow;
 mod gouraud_walk;
 mod inset;
 mod lines;
