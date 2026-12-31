@@ -48,7 +48,7 @@ This backs up PR events: on 2026-12-25 the CI-finished notice for PR 3629 never 
 The [routing policy](../harness.md#policy-any-agent) applies, with these project defaults:
 
 * `light` work goes to Ember through opencode (dsh where opencode is unavailable), or to a Haiku thread or subagent for lookups, sweeps, filing and mechanical edits.
-* `medium` work goes to DeepSeek Flash through opencode (dsh where it is unavailable) when its issue holds a [detailed plan](../../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh) (an `## Implementer brief (dsh-ready)` comment is one), otherwise to `Opus` at `medium`.
+* `medium` work goes to DeepSeek Flash through opencode (dsh where it is unavailable) when its issue holds a [detailed plan](../../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh) (an `## Implementer brief (dsh-ready)` comment is one), otherwise to `Sonnet` at `medium`.
 * Plans are written by `Opus`, or by `Fable` when the owner names it.
 
 ## Pull requests

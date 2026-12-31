@@ -351,7 +351,7 @@ def test_a_correct_route_line_passes() -> None:
 
 def test_a_route_line_with_an_escalation_reason_passes() -> None:
     line = (
-        "Route: built by Opus · model-tier:medium · escalated: from Haiku "
+        "Route: built by Sonnet · model-tier:medium · escalated: from Haiku "
         "(unplanned: the plan names no test for a yawed camera) · refactor: none"
     )
     assert pr_lint.route_failures(line + "\n") == []
@@ -445,12 +445,12 @@ ROUTE_EXAMPLES = (
         "escalated: no · refactor: none"
     ),
     (
-        "Route: built by Opus · model-tier:medium · escalated: from Haiku "
+        "Route: built by Sonnet · model-tier:medium · escalated: from Haiku "
         "(unplanned: the plan names no test for a yawed camera) · refactor: none"
     ),
     "Route: built by dsh · model-tier:medium · escalated: no · refactor: small",
     (
-        "Route: built by Opus · model-tier:medium · escalated: from Haiku "
+        "Route: built by Sonnet · model-tier:medium · escalated: from Haiku "
         "(context: it reached the context limit) · refactor: reviewed"
     ),
     "Route: built by dsh · no tier · escalated: no · refactor: none",
