@@ -10,7 +10,7 @@ lazy from pathlib import Path
 import doctor
 import pytest  # eager: the fixture decorator resolves it at import time (TID255)
 
-from stunt_reel import dataroot
+from stunt_reel import dataroot, wasm_build
 
 pytestmark = pytest.mark.windows
 
@@ -145,6 +145,7 @@ def test_a_missing_required_dsh_exits_1(
 def test_a_complete_cloud_environment_exits_0(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    monkeypatch.setattr(doctor, "check_wasm_bindgen", lambda: None)
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
     monkeypatch.setattr(doctor, "IS_WINDOWS", True)
@@ -158,6 +159,7 @@ def test_a_complete_cloud_environment_exits_0(
         "ok blender",
         "ok vulkan-icd",
         "ok uv",
+        "ok wasm-bindgen",
         "ok cargo: /usr/bin/cargo",
         "ok checkout",
         "ok archives",
@@ -424,3 +426,51 @@ def test_a_non_windows_host_does_not_probe_the_checkout(
     assert doctor.main(["--cloud"]) == 0
 
     assert "ok checkout" in capsys.readouterr().out.splitlines()
+
+
+@pytest.mark.parametrize(
+    ("found", "line"),
+    [
+        ("0.2.131", "ok wasm-bindgen"),
+        (
+            "0.2.129",
+            (
+                "missing wasm-bindgen: wasm-bindgen CLI mismatch: Cargo.toml pins 0.2.131, "
+                "wasm-bindgen on PATH reports 0.2.129; install the pinned CLI with: "
+                "cargo install --locked wasm-bindgen-cli --version 0.2.131"
+            ),
+        ),
+        (
+            None,
+            "install it with: cargo install --locked wasm-bindgen-cli --version 0.2.131",
+        ),
+    ],
+)
+def test_wasm_bindgen_is_compared_with_the_pin_and_is_informational(
+    found: str | None,
+    line: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    (checkout / "Cargo.toml").write_text(
+        '[workspace.dependencies]\nwasm-bindgen = "=0.2.131"\n', encoding="utf-8"
+    )
+
+    def run(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if found is None:
+            raise FileNotFoundError(argv[0])
+        return subprocess.CompletedProcess(argv, 0, f"wasm-bindgen {found}\n", "")
+
+    check = wasm_build.check_bindgen_cli
+    monkeypatch.setattr(wasm_build, "check_bindgen_cli", lambda pin: check(pin, run))
+    monkeypatch.setattr(shutil, "which", lambda name: name)
+    monkeypatch.setattr(doctor, "IS_WINDOWS", False)
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 0
+
+    assert line in capsys.readouterr().out
