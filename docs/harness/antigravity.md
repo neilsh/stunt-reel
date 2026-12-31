@@ -5,7 +5,7 @@ What Antigravity confines, asks and gives you, locally and on a cloud VM; the [p
 Observed on `local-windows`, 2026-11-13:
 
 * **What it confines:** File tools write inside the active workspace and the conversation's artifact directory under `~/.gemini/antigravity/brain/<conversation-id>` (reads can also reach installed skills under `~/.gemini/`).
-  With an Orchestrator selected (seen with `Orchestrator (Argon)`, whose planner Antigravity marks as leaving soon), planning and `[plan review]` turns run on the planner with editing tools (`edit_file`, `write_file`) refused until `exit_plan_mode` hands the plan to the executor's (`Hydrogen`) turn.
+  With an Orchestrator selected (seen earlier with `Orchestrator (Argon)`, absent from `antigravity.json` v1.6.7 as of 2026-12-30), planning and `[plan review]` turns run on the planner with editing tools (`edit_file`, `write_file`) refused until `exit_plan_mode` hands the plan to the executor's (`Hydrogen` or `Helium`) turn.
 * **The shell it gives you:** Each `run_command` call starts a fresh Windows PowerShell process in the workspace root (`$env:` assignments and `Set-Location` do not persist across calls), so the [Windows PowerShell 5.1](powershell.md) rules apply.
   Commands that run past `WaitMsBeforeAsync` continue as background tasks and wake the turn on completion; `schedule` sets one-shot timers without shell polling.
 * **Approvals and settings:** Project skills under [`.agents/skills/`](../../.agents/skills/) and [`AGENTS.md`](../../AGENTS.md) ship with the checkout.

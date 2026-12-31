@@ -13,7 +13,7 @@ Each one's `look` names the panel a grader reads first for it, and the brief lis
 ```
 - [ ] 1. Render the film on lavapipe (`mise run parity -- --films <film> --software-only`, or `mise run batch-parity -- --films <film> --software-only` for a batch film run from WSL; [`render-on-lavapipe.md`](../../../docs/howto/render-on-lavapipe.md)); a GPU render is not the baseline's class, and `errors-make` and `errors-score` read this render, failing with "has no render.json" when it is missing
 - [ ] 2. mise run parity-bench -- errors-make --film <film>   (12 sheets, brief.md and brief-2.md)
-- [ ] 3. Dispatch two `light`-model subagents at once (`Haiku` on Claude Code, `Gemini 4 Hydrogen` on Antigravity), one per brief; each one's whole prompt: "Read build/parity/bench/<film>/errors/<brief>: it is your whole instruction"
+- [ ] 3. Dispatch two `light`-model subagents at once (`Haiku` on Claude Code, `Gemini Helium` at `medium` on Antigravity), one per brief; each one's whole prompt: "Read build/parity/bench/<film>/errors/<brief>: it is your whole instruction"
 - [ ] 4. mise run parity-bench -- errors-disputes --film <film>
 - [ ] 5. If it names disputed or routed sheets, dispatch one tie-break subagent (`Sonnet` on Claude Code, `inherit` on Antigravity) the same way on brief-tiebreak.md; it stays `Sonnet` until the baseline is refreshed, since every committed baseline was graded with it (`graders` in `research/parity/readouts/baseline.toml`)
 - [ ] 6. mise run parity-bench -- errors-score --film <film> --against research/parity/readouts/<film>.json
@@ -22,7 +22,8 @@ Each one's `look` names the panel a grader reads first for it, and the brief lis
 
 The previous readout is the committed baseline, `research/parity/readouts/<film>.json`, with the commit and adapter it came from in [`baseline.toml`](../../../research/parity/readouts/baseline.toml).
 `errors-score` refuses it when the render picked other ticks or the categories changed; then refresh the baseline.
-It also refuses a baseline whose `pairing` differs from the run's. A readout records `pairing: render_tick` when its captures carry the slot words, and each page's sheet shows the render at `render_tick`, the tick the scorer counts (#1172); the committed baselines are at `render_tick` since the 2026-11-27 refresh.
+It also refuses a baseline whose `pairing` differs from the run's.
+A readout records `pairing: render_tick` when its captures carry the slot words, and each page's sheet shows the render at `render_tick`, the tick the scorer counts (#1172); the committed baselines are at `render_tick` since the 2026-11-27 refresh.
 Refresh all seven films together, per batch of render PRs (for example with the class-agreement batch), as step 7 says.
 
 `errors-score` lists the categories whose count of sheets graded 2 or more moved by `min_change` or more (4 in `error-categories.toml`) as `changes since …`, then the smaller moves on one `below min_change (4): …` line (`none` when no count moved).

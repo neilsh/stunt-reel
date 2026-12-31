@@ -4,6 +4,7 @@ How a cloud session runs [opencode](https://github.com/anomalyco/opencode) witho
 
 Observed in a cloud container on 2026-12-18 with opencode 1.19.6: the install, catalogue, config merge and flags with `opencode.ai` still denied, then with it allowed and the key saved, completed turns, the 401 failure and `setup.sh --live` (`live run ok resume=yes`).
 Rechecked the same day after the move to opencode 2.6.3: the install and smoke, the catalogue (Ember and Flash listed), `setup.sh --live` (`live run ok resume=yes`), an Ember turn, a default Flash turn, a `claude-haiku-5-5#high` turn, `webfetch` still denied, and exit status 1 for an unknown model; the config-merge order, the key injection and the 401 failure below are the 1.19.6 observations.
+The pin moved to opencode `2.7.0` on 2026-12-30; local `opencode v2.7.0 models` and T3's `opencode.json` cache list `opencode-go/muse-ember-1.1`, `opencode-go/subq-savant-1.5` (untested) and `opencode-go/deepseek-v4.1-flash`, and do not list `opencode-go/claude-haiku-5-5` (cloud smoke recheck pending).
 
 ## Install and pin
 
@@ -34,7 +35,7 @@ The model catalogue comes from `models.dev`, which the cloud network denies; the
 ```bash
 tools/opencode/headless "Create ok.txt containing: ready"
 tools/opencode/headless - < /tmp/task.md                      # prompt from stdin
-tools/opencode/headless -m opencode-go/claude-haiku-5-5#high "Review the diff"
+tools/opencode/headless -m opencode-go/deepseek-v4.1-flash#high "Review the diff"
 tools/opencode/headless -s ses_... "Fix only: the failing test. Then finish with the STATUS line."
 ```
 
@@ -45,7 +46,7 @@ A variant (reasoning effort) goes after the model id, as in `-m opencode-go/muse
 `--standalone` runs the turn on a private server rather than opencode 2.x's shared background service, and no opencode process remained after the 2026-12-18 turns.
 
 Every event carries `sessionID`; pass it to `-s` to resume the session.
-The exit status is 1 after an `error` event, such as a refused connection (the 401 run's status was not recorded); 0 for a completed turn is observed with `opencode-go/deepseek-v4.1-flash` and `opencode-go/claude-haiku-5-5`.
+The exit status is 1 after an `error` event, such as a refused connection (the 401 run's status was not recorded); 0 for a completed turn is observed with `opencode-go/deepseek-v4.1-flash` and `opencode-go/claude-haiku-5-5` (on 2.6.3).
 
 `bash tools/opencode/setup.sh --live` is the end-to-end check: in a scratch repository a first turn writes `ok.txt` and a resumed turn appends to it, printing `live run ok resume=yes|no` or the last events on failure.
 
