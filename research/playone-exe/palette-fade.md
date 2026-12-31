@@ -93,8 +93,10 @@ $$g = \left\lfloor \frac{\lfloor (3R + B) / 4 \rfloor + G}{2} \right\rfloor,\qqu
 This applies to each channel `c` of entries 0–239, in two blocks.
 The first block (entries 0–214, or 0–208 when `N >= 0x20`) uses the darkened brightness `BL' = ((0x80 - (N + N/2)) * BL * 2) >> 8`; the second (to entry 239) uses `BL`.
 Both divisions by 64 are `imul; shl ax, 2; mov al, ah`, so they floor toward negative infinity.
-Entries 240–255, the cursor and button-bar colours loaded by `0x7DB2` from a 48-byte palette resource, are never touched.
-That is why they do not fade.
+Entries 240–255 are never touched: at screen init `0x498C`'s `0x4998..0x499D` passes the embedded segment `0x1DE7` (image `0x1DE70`: header `00 00 30 00`, then 48 RGB bytes at `0x1DE74`) to `0x7DB2` (`[0x225E]`), which loads entries 240–255 into the working palette `DS:0x2A38..0x2A67` as 6-bit (`shr 2`).
+On archive load `0x48BF` loads chunk `0x8042` into base palette `DS:0x2468` and `0x48E0..0x48EF` writes `0x3F` to `DS:0x2A65..0x2A67`, overriding working entry 255 (its embedded bytes end `(207, 191, 181)`).
+That is why entries 240–255 do not fade and entry 255 is white.
+_Source: [embedded upper palette and modern ramp shade](../../work/2026-12/3810_upper-palette/journal.md#2026-12-30-embedded-upper-palette-and-modern-ramp-shade)._
 The new palette reaches the DAC through the driver's `set_palette` vector, unless the screen-faded flag `DS:0x227A` is set.
 
 At full values (`var14 = var15 = 32768`, so `CH = AH = 0x80` and `BL = BH = 64`) and `N = 0` the transform is the identity.
@@ -161,7 +163,7 @@ The palette slots are:
 | `DS:0x224E` | `0x7AE1` | Blocking fade-in: ramps `DS:0x14CC` up to `DS:0x2768` over `BX/2` steps, two retraces per step |
 | `DS:0x2250` | `0x7B0D` | Blocking fade-out, the same in reverse |
 | `DS:0x2252` | `0x7B70` | `set_palette`: index 0, then 384 bytes on each of two retraces (all 256 entries) |
-| `DS:0x225E` | `0x7DB2` | Load palette resource into `DS:0x2768`, 8-bit to 6-bit (`shr 2`); a 48-byte resource lands at entries 240–255 |
+| `DS:0x225E` | `0x7DB2` | Load a palette resource into the working palette: count `[es:2]`, bytes `[es:4..]` shifted 8-bit to 6-bit (`shr 2`); a count of `0x30` lands at `DS:0x2A38` (entries 240–255), otherwise `DS:0x2768`. `0x4998` passes the embedded segment `0x1DE7` (image `0x1DE74`) |
 
 The blocking fades are used only by the screen transitions at `0x4916` and `0x494A` (`BX = 0x20`, about 0.45 s).
 They are not the film fade.

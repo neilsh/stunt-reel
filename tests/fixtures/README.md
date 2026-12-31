@@ -78,7 +78,7 @@ A two-slice film whose view slot turns, for the camera's per-word angle blend (`
 - Used by `crates/stunt-core/tests/it/flm_timeline_test.rs`.
 
 ### 9. `mode13h_palette.json`
-A JSON array of 256 `[r, g, b]` triples: a dump of the Stunt Island master palette (`[I3]`) — 240 scene entries plus 16 UI entries, game-derived (see `crates/stunt-core/src/contracts/palette/mod.rs`) — not a synthetic construction. `crates/stunt-core/src/contracts/palette/tests.rs` asserts `MODE_13H_PALETTE` equals it exactly, so the Rust table cannot drift from it.
+A JSON array of 256 `[r, g, b]` triples: the Stunt Island Mode 13h master palette (`[I3]`) — 240 scene entries plus 16 UI entries, game-derived (see `crates/stunt-core/src/contracts/palette/mod.rs`) — not a synthetic construction. Entries `0..239` are the `SODParse/pal.h` scene palette, entries `240..254` are `PLAYONE.EXE`'s embedded `0x801E` palette resource (`>> 2 << 2`), and entry `255` is its `0x3F` override (`252`). `crates/stunt-core/src/contracts/palette/tests.rs` asserts `MODE_13H_PALETTE` equals it exactly, so the Rust table cannot drift from it.
 
 ### 10. `dos_math_goldens.json`
 Golden vectors for the DOS math helpers, generated at full float precision from the Python implementations that have since been removed: `bam_to_radians`, `focal_to_fov_y`, `quat_from_euler` (`[yaw, pitch, roll]` -> `[x, y, z, w]`) and `world_matrix` (`position` + `quat` -> 16 column-major floats). The Rust tests in `flm/interpolate/tests.rs` and `tests/it/contracts_trajectory_test.rs` assert agreement within `1e-5`.

@@ -1,0 +1,5 @@
+film,film_path,tick,look,width,height,viewport_rows,software_only,vk_driver,base_commit,fix_commit,base_pixels,fix_pixels,differing_pixels
+planes,corpus/siarchive/Films/OldPLAY/Vault/PLANES.FLM,408,modern,320,200,185,true,tools/mesa-25.2.8/x64/lvp_icd.x86_64.json,f37fa33d9ba5e9030995f7765b9fdcc5273f9350,28c840dab0495a4d7e844c20cbd2141c0c4cc47d,64000,64000,0
+planes,corpus/siarchive/Films/OldPLAY/Vault/PLANES.FLM,600,modern,320,200,185,true,tools/mesa-25.2.8/x64/lvp_icd.x86_64.json,f37fa33d9ba5e9030995f7765b9fdcc5273f9350,28c840dab0495a4d7e844c20cbd2141c0c4cc47d,64000,64000,0
+tod,corpus/siarchive/Films/NewPLAY/Vault/TOD.FLM,0,modern,320,200,185,true,tools/mesa-25.2.8/x64/lvp_icd.x86_64.json,f37fa33d9ba5e9030995f7765b9fdcc5273f9350,28c840dab0495a4d7e844c20cbd2141c0c4cc47d,64000,64000,0
+tod,corpus/siarchive/Films/NewPLAY/Vault/TOD.FLM,300,modern,320,200,185,true,tools/mesa-25.2.8/x64/lvp_icd.x86_64.json,f37fa33d9ba5e9030995f7765b9fdcc5273f9350,28c840dab0495a4d7e844c20cbd2141c0c4cc47d,64000,64000,0
