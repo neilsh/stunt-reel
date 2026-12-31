@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from stunt_reel.parity_artifacts import Report
 
 __all__ = [
+    "SHEET_LAYOUT",
     "Sheet",
     "build_sheet",
     "pick_ticks",
@@ -55,6 +56,9 @@ __all__ = [
 ]
 
 
+#: The sheets' and grading rules' version, part of what a calibration PASS covers: raise it when
+#: a sheet's panels or the brief's grading rules change.
+SHEET_LAYOUT = 1
 #: Frames a readout grades per film.
 SHEET_TICKS = 12
 #: Frames each planted fault is drawn on in a calibrating run.

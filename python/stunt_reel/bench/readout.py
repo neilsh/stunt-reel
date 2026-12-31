@@ -25,6 +25,7 @@ __all__ = [
     "Comparison",
     "Readout",
     "compare",
+    "grader_note",
     "readout",
     "suppressed",
     "suppressed_line",
@@ -66,10 +67,18 @@ class Readout:
     #: Each real tick's mismatched pixels by class, then layer name, from ``run.json`` (#1458);
     #: empty in readouts made before it.
     mismatch_classes: dict[int, dict[str, dict[str, int]]] = field(default_factory=dict)
+    #: Who graded, ``MODEL#VARIANT``, and the sheets' ``SHEET_LAYOUT``; ``None`` where the run
+    #: did not record them.
+    grader: str | None = None
+    tiebreak_grader: str | None = None
+    layout: int | None = None
 
     def to_json(self) -> dict[str, Any]:
         """The ``readout.json`` document."""
         document = asdict(self)
+        for name in ("grader", "tiebreak_grader", "layout"):
+            if document[name] is None:
+                del document[name]
         document["other"] = {str(tick): note for tick, note in self.other.items()}
         document["mismatch_classes"] = {
             str(tick): classes for tick, classes in self.mismatch_classes.items()
@@ -100,6 +109,11 @@ class Readout:
                 disputed=int(doc.get("disputed", 0)),
                 routed=int(doc.get("routed", 0)),
                 pairing=str(doc.get("pairing", "tag")),
+                grader=None if doc.get("grader") is None else str(doc["grader"]),
+                tiebreak_grader=(
+                    None if doc.get("tiebreak_grader") is None else str(doc["tiebreak_grader"])
+                ),
+                layout=None if doc.get("layout") is None else int(doc["layout"]),
                 mismatch_classes={
                     int(tick): {
                         str(name): {str(k): int(v) for k, v in layers.items()}
@@ -196,6 +210,8 @@ class Comparison:
     changes: list[Change]
     suppressed: list[Change]
     min_change: int
+    #: :func:`grader_note` of the two readouts.
+    graders: str | None = None
 
 
 def _moves(before: Readout, after: Readout) -> list[Change]:
@@ -250,6 +266,19 @@ def suppressed(before: Readout, after: Readout, min_change: int) -> list[Change]
     Raises ``BenchError`` as :func:`compare` does.
     """
     return [c for c in _moves(before, after) if abs(c.after - c.before) < min_change]
+
+
+def grader_note(before: Readout, after: Readout) -> str | None:
+    """A line saying the two readouts' graders differ or are unknown, else ``None``."""
+    was = (before.grader, before.tiebreak_grader)
+    now = (after.grader, after.tiebreak_grader)
+    if was == now and None not in was:
+        return None
+
+    def name(pair: tuple[str | None, str | None]) -> str:
+        return f"{pair[0] or 'unknown'} (tie-break {pair[1] or 'unknown'})"
+
+    return f"note: graders differ or are unknown: {name(was)} before, {name(now)} now"
 
 
 def suppressed_line(film: str, moves: list[Change], min_change: int, limit: int = 10) -> str:

@@ -60,7 +60,8 @@ has no coloured pixel, the two panels are identical: grade every category 0.
 
 Folder: `{sheet_dir}/`. `{ids_name}` lists {count} image ids; each image is `<id>.png` in that folder.
 Read only `{ids_name}` and those images, in the listed order. Do not read any other file and do not
-dispatch subagents.
+dispatch subagents. If you inspect an image with Python, run `uv run python`: bare `python` may lack
+PIL. Do not fall back to PowerShell `System.Drawing` to crop.
 
 ## Categories
 
