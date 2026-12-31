@@ -14,6 +14,8 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import test_rust  # noqa: E402
 
+pytestmark = pytest.mark.windows
+
 
 def test_deal_puts_every_test_in_exactly_one_shard() -> None:
     names = [f"m{i % 4}::t{i}" for i in range(11)]
@@ -51,11 +53,54 @@ def test_shard_count_is_one_on_a_small_machine(
     meminfo = tmp_path / "meminfo"
     meminfo.write_text(f"MemTotal:       {kib} kB\nMemFree: 1 kB\n", encoding="ascii")
     env = {test_rust.SHARDS_ENV: raw}
-    assert test_rust.shard_count(env, test_rust.default_shards(meminfo)) == expected
+    default = test_rust.default_shards(meminfo, env={}, platform="linux")
+    assert test_rust.shard_count(env, default) == expected
 
 
 def test_default_shards_where_memory_cannot_be_read(tmp_path: Path) -> None:
-    assert test_rust.default_shards(tmp_path / "none") == test_rust.DEFAULT_SHARDS
+    default = test_rust.default_shards(tmp_path / "none", env={}, platform="linux")
+    assert default == test_rust.DEFAULT_SHARDS
+
+
+@pytest.mark.parametrize(
+    ("platform", "env", "expected"),
+    [
+        ("win32", {}, 1),
+        ("win32", {"CI": ""}, 1),
+        ("win32", {"CI": "false"}, 1),
+        ("win32", {"CI": "0"}, 1),
+        ("win32", {"CI": "true"}, 3),
+        ("linux", {}, 3),
+        ("darwin", {}, 3),
+    ],
+)
+def test_default_shards_on_local_windows(
+    tmp_path: Path, platform: str, env: dict[str, str], expected: int
+) -> None:
+    assert test_rust.default_shards(tmp_path / "none", env=env, platform=platform) == expected
+
+
+@pytest.mark.parametrize(("raw", "shards"), [("", 1), ("2", 2)])
+def test_main_shards_on_local_windows(
+    monkeypatch: pytest.MonkeyPatch, raw: str, shards: int
+) -> None:
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv(test_rust.PART_ENV, raising=False)
+    monkeypatch.setenv(test_rust.SHARDS_ENV, raw)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(test_rust, "gpu_executable", lambda: Path("gpu"))
+    gpu_runs: list[list[str]] = []
+
+    def fake_run(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        if "--exact" in argv:
+            gpu_runs.append(argv)
+        listed = "a: test\nb: test\nc: test\n"
+        return subprocess.CompletedProcess(argv, 0, stdout=listed)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert test_rust.main([]) == 0
+    assert len(gpu_runs) == shards
 
 
 def test_shard_count_refuses_a_non_number() -> None:

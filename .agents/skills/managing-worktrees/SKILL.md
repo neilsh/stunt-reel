@@ -46,7 +46,7 @@ Machine setup: [`docs/harness-setup.md`](../../../docs/harness-setup.md); writer
 |---|---|
 | `--film corpus/...` argument | resolves against the data root |
 | Reap dry run, then real | `mise run reap`, `mise run reap -- --yes` |
-| Reap with room on the drive | add `--force` (waits under 20 GB free; `--min-free-gb N`) |
+| Reap with room on the drive | add `--force` (waits under 35 GB free; `--min-free-gb N`) |
 | Reap refuses: "stale reap" | the primary checkout's reap script or module is not `origin/main`'s; update it (`--allow-stale-script` overrides, `--force` does not) |
 | Squash-merged, cherry-picked, leftovers, `target/` | `gh` PRs; `--cherry`; `--prune`; `--targets` |
 | Work at risk | `--stash-dirty`, `--discard-untracked` |
