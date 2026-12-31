@@ -197,7 +197,21 @@ The port uses the walk to order painted actors against one another, but still te
 The replay predicts draw order without identifying which fragments the original draws.
 _Source: [Hilltop draw order](../../work/2026-12/3839_hilltop-legs/journal.md#2026-12-30-hilltop-draw-order)._
 
+## The barrel in CITY
+
+`[Bounded Observation]` At scene tick 19098 of `boz-city`, the moving enclosure (slot 31, `0x3E3A`) and barrel (slot 32, `0x3F4A`) reach leaf `0x0DB0`.
+In the port's ordinary list the barrel paints first, with depth 1934 against the enclosure's −1005 at exponent 12.
+With the island loaded, the port's box probe logs code 2 for the enclosure immediately after logging the leaf's object `0x02DA`, suggesting that placement as the source.
+It reports no box hit for the barrel.
+Both actors have collision lists of their own, so the [port's probe](../../crates/stunt-core/src/world/probe.rs) skips nested lists and the overlap log cannot establish the game's final bucket words.
+The traced display list has `OP_IPG` type 4 with the matching operand 4 at shape offset `0x037E` between polygon commands.
+This suggests a place to draw the enclosure before the barrel, pending a live check of the push and take (§ 3).
+_Source: [The enclosure hits code 2 in the port probe](../../work/2026-12/3840_barrel-order/journal.md#2026-12-31-the-enclosure-hits-code-2-in-the-port-probe)._
+
 ## Ruled out
+
+* **A single-bucket plane split separates the enclosure and barrel in CITY at 19098.**
+  Neither extent crosses a plane on the traced path ([probe](../../work/2026-12/3840_barrel-order/journal.md#2026-12-31-the-enclosure-hits-code-2-in-the-port-probe)).
 
 * **The actor queue inserts into a `DGROUP:0x2346` head** (the lead of [`sod-animate.md` § Open questions](sod-animate.md#open-questions)): it pushes onto `0x4F00`; an entry reaches a head only at the `SP_LEAF` its probe recorded (§ 1, § 3) ([the static read](../../work/2026-11/680_actor-buckets/journal.md#2026-11-18-where-the-actor-queues-entries-go-read-statically)).
 * **A world prop painted over a 3D actor at `TRAINTNL` 1189 because the renderer depth-tests actors against props** ([#1691](https://github.com/neilsh/stunt-reel/issues/1691)): `mise run exe:scene -- walk` draws the tunnel portal `0x05F2` three steps before the biplane, and no actor fragment on that frame loses the depth test to a world prop; the portal shows only where our biplane draws no fragment, so walking actors against props would not change those pixels ([journal](../../work/2026-12/1691_traintnl-prop-over-plane/journal.md#2026-12-03-the-prop-shows-where-our-plane-draws-nothing-not-over-a-nearer-fragment)).
