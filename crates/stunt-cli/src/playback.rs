@@ -321,6 +321,7 @@ mod tests {
             max_ticks: None,
             scenery_detail: 1,
             paint_actors: false,
+            close_seams: false,
             open_models: None,
             kit_layout: false,
             font: None,

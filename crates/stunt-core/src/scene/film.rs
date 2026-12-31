@@ -15,7 +15,7 @@ use crate::contracts::{CameraTransform, MaterialTable, ShapeExtent, SodModelIr};
 use crate::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline, FlmError};
 use crate::font::PFont;
 use crate::link::LinkError;
-use crate::sod::ShadeLight;
+use crate::sod::{AngleBank, ShadeLight};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
@@ -49,6 +49,10 @@ pub struct SceneInputs<'a> {
     /// look draws them
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub paint_actors: bool,
+    /// Whether the painted actors' shapes have the hairline gaps between their coplanar
+    /// pieces closed, as the modern look draws them
+    /// (`docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md`).
+    pub close_seams: bool,
     /// Stand-in shapes supplied for ids the shape source lacks.
     pub stand_ins: Option<Arc<dyn ShapeStandIns>>,
 }
@@ -833,7 +837,23 @@ impl FilmScene {
         streams.retain(|id, _| actor_shapes.contains(id));
         let relit = RelitShapes::new(streams, light)
             .with_paint(inputs.paint_actors)
+            .with_seams_closed(inputs.close_seams)
             .with_posable(decoded.shapes.iter().map(|(&id, shape)| (id, shape)));
+        // The seams close after the world is built, so the scenery copies of an actor's shape
+        // keep their corners and the world serves every look.
+        if relit.seals() {
+            #[expect(
+                clippy::iter_over_hash_type,
+                reason = "each shape is replaced alone; the order does not matter"
+            )]
+            for &id in &actor_shapes {
+                if relit.streams_hold(id)
+                    && let Some(sealed) = relit.decode(id, light, AngleBank::REST)
+                {
+                    decoded.shapes.insert(id, sealed);
+                }
+            }
+        }
         let mut scene = Self::new(timeline, decoded.shapes, world)
             .with_images(decoded.images)
             .with_relit_shapes(relit)
@@ -1427,6 +1447,7 @@ pub(super) mod tests {
             anchors: None,
             world: WorldSource::default(),
             paint_actors: false,
+            close_seams: false,
             stand_ins: None,
         };
         assert!(matches!(

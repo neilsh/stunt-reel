@@ -9,12 +9,15 @@ mod decal;
 pub mod gouraud;
 mod light;
 mod replay;
+mod seams;
 mod tessellate;
 mod view;
 mod vm;
 
 #[cfg(test)]
 mod decal_tests;
+#[cfg(test)]
+mod seams_tests;
 #[cfg(test)]
 mod tessellate_tests;
 #[cfg(test)]
@@ -29,6 +32,7 @@ pub use light::ShadeLight;
 pub(crate) use tessellate::push_dot;
 pub use tessellate::{
     IDENTITY_MATRIX, decode_sod, decode_sod_lit, decode_sod_painted, decode_sod_posed,
+    decode_sod_sealed,
 };
 pub use view::{draw_matrix, view_matrix};
 pub use vm::{

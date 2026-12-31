@@ -42,6 +42,7 @@ mod modern_page;
 mod modern_particles;
 mod modern_ramp;
 mod modern_rotor;
+mod modern_seams;
 mod modern_shadow;
 mod modern_sheen;
 mod modern_sky;

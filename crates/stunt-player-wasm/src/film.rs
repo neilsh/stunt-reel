@@ -363,6 +363,7 @@ impl Kit {
                 ..PlacedIsland::default()
             }),
             paint_actors: look != PlayerLook::Diagnostic,
+            close_seams: look.is_modern(),
             stand_ins,
         }
     }
@@ -546,6 +547,7 @@ impl Kit {
                     kit: true,
                     scenery_detail,
                     paint_actors: look != PlayerLook::Diagnostic,
+                    close_seams: look.is_modern(),
                     source_detail,
                     world,
                 };

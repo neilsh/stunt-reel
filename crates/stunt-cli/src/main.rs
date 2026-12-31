@@ -226,6 +226,7 @@ fn run() -> ExitCode {
             config.scenery_detail
         },
         paint_actors: config.paint_actors,
+        close_seams: config.close_seams,
     };
     let built = match config.detail_window {
         None => build_timed_scene(&sources).map(|(scene, film, times)| (scene, film, times, None)),

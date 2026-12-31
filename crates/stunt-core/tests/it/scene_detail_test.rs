@@ -128,6 +128,7 @@ pub(crate) fn inputs<'a>(
             ..PlacedIsland::default()
         }),
         paint_actors: false,
+        close_seams: false,
         stand_ins: None,
     }
 }
@@ -541,6 +542,7 @@ fn painting_the_actors_leaves_the_world_unchanged() {
     let world = |paint_actors| {
         let inputs = SceneInputs {
             paint_actors,
+            close_seams: false,
             ..inputs(ShapeSource::Archive(&all), &scenery, 1)
         };
         let (scene, ..) = load(film_with(std::slice::from_ref(&actor)), &inputs, 32);

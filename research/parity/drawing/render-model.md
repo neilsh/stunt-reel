@@ -25,6 +25,9 @@ Our renderer replaces the painting with a GPU depth buffer, by design: [`docs/SP
 - Polygons are flat at their palette index through the `[I3]` 256 × 32 lookup, with no lighting (`shaders/mode13h.wgsl`).
 - The exception is inside an actor's shape in the parity look: its triangles are painted in list order, each `OP_SORT` in facing order, against the depth drawn so far and writing none, then its depth is written ([ADR 0066](../../../docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md); `crates/stunt-render/src/paint.rs`).
   The Modern look paints placed actors' shapes the same way, their depth laid first and their colours repainted comparing `GreaterEqual` ([ADR 0085](../../../docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md)).
+  Drawing true positions, the Modern look shows a hairline gap where a later piece's side ends part-way along an edge, a corner on an edge that has none (`collage4-elbarto`'s presenter, skin through the hair).
+  It adds that corner to every polygon with the edge before painting the shape (`sod/seams.rs`); a Gouraud polygon on the edge leaves it as it was (`[Bounded Observation]`, lavapipe).
+  _Source: [corners added part-way along an edge](../../../work/2026-12/3893_hairline-gaps/journal.md#2026-12-31-corners-added-where-a-pieces-side-ends-part-way-along-an-edge)._
 - Under the film's camera the parity and Modern looks also paint actors over one another in the scenery walk's order, and the ground plane never hides one, a replaced model aside ([ADR 0081](../../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md), [ADR 0085](../../../docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md); `crates/stunt-core/src/world/actor_walk.rs`).
 
 The two orders agree wherever the nearer surface is also painted later, which is most of the frame.
