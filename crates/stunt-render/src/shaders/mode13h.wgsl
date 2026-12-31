@@ -1765,7 +1765,7 @@ fn painted_depth(in: PaintedVertexOutput) -> f32 {
     // rasterised depth over its snapped corners can round up to about half a percent in
     // front of this analytic plane at a grazing eye (egalloc-egalloc4 tick 9120), so the
     // share is a whole percent.
-    let ground = clamp(g.z / g.w, 0.0, 1.0) * 1.01 + 1.2e-7;
+    let ground = min(clamp(g.z / g.w, 0.0, 1.0) * 1.01 + 1.2e-7, 1.0);
     return max(in.clip_position.z, ground);
 }
 
