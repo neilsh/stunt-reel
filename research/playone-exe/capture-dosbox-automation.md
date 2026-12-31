@@ -197,7 +197,7 @@ _Source: [scratch driver](../../work/2026-11/distill-capture-dosbox-automation/j
 2. Does a breakpoint at image `0x7417` (end of the `A000` diff-copy) give a whole page?
    It was read from the listing, not tried (§ 4.3).
 3. Does an `INTRO.FLM` fade (frames 6140–6400), or a second cycle count, show the one-frame and two-frame DAC lag of § 4.5?
-4. What else lives in the `DS = 0x15D4` segment (image `0x15D40` onward) that deserves a [`memory-map-vm.md`](memory-map-vm.md) entry, and what are the other relocated segment words `0x1DE7`, `0x1DEA` and `0x20F6`?
+4. What else lives in the `DS = 0x15D4` segment (image `0x15D40` onward) that deserves a [`memory-map-vm.md`](memory-map-vm.md) entry, and what are the other relocated segment words `0x1DEA` and `0x20F6` (`0x1DE7` is the embedded palette segment; [`palette-fade.md`](palette-fade.md) § 3)?
 5. Likely answered (`[Supported Inference]`): `COUNT.FLM`'s sound sample (§ 4.4); the three fallback setups (`sb16` with `oplmode = none`, `core = normal`, no host key) were not needed.
 6. Do the patched `PLAYONE.EXE` (Patch #3) and its `DS`, film clock and working-palette offsets match the unpatched build's, and which films need which build?
 7. Does the torn rate scale as 1/cycles (§ 4.5)?

@@ -61,8 +61,9 @@ Each register comprises three 6-bit digital intensity channels: Red, Green, and 
   Normalized division $c / 63.0$ is the same quantity as the capture scaling before rounding.
   Consequence: the native renderer's palette tops out at `252` while the captured reference reaches `255`, a $\le 3/255$ channel offset.
   Its effect on the `[I6]` SSIM scores has not been measured; treat it as a known discrepancy, not an equivalence.
-  Whether the authored table should store capture-scaled values is an open decision `[Hypothesis]`; the table's literals are the Stunt Island master palette (240 scene entries plus 16 UI entries), transcribed from the community SODParse `pal.h` in the Stunt Island Central archive.
+  Whether the authored table should store capture-scaled values is an open decision `[Hypothesis]`; its 240 scene entries (`0..239`) are transcribed from the community SODParse `pal.h` in the Stunt Island Central archive, its entries `240..254` are `PLAYONE`'s embedded `0x801E` palette quantized `>> 2 << 2`, and its entry `255` is the `0x3F` (`252`) override.
   They are game-derived, not the IBM VGA default and not a synthetic construction, and were not re-derived from a DAC read.
+  _Source: [embedded upper palette and modern ramp shade](../../../work/2026-12/3810_upper-palette/journal.md#2026-12-30-embedded-upper-palette-and-modern-ramp-shade)._
 
 **Governing invariants:** [`[I3]`](../../../docs/SPEC.md#i3-authentic-vga-mode-13h-palette-indexing--flat-shading), [`[I5]`](../../../docs/SPEC.md#i5-coplanar-decal-resolution), [`[I6]`](../../../docs/SPEC.md#i6-visual-parity-acceptance-thresholds--vga-112-aspect-ratio-correction).
 **Contract and code:** [`contracts/`](../../../crates/stunt-core/src/contracts/mod.rs).
@@ -83,7 +84,7 @@ In *Stunt Island* scene packages (`.ALL`), color tables are packaged as raw bina
 | Matches community reference si.pal bit-for-bit.                               |
 +-------------------------------------------------------------------------------+
 | UI & Highlight Sub-Palette (Chunk ID 0x801E): 16 Colors (48 Bytes)            |
-| Indices 240..255: 16 x 3-byte RGB triplets (UI buttons, HUD, bright keys)      |
+| Indices 240..255: 16 x 3-byte RGB triplets (UI / highlight entries)            |
 +-------------------------------------------------------------------------------+
 ```
 
@@ -92,14 +93,14 @@ In *Stunt Island* scene packages (`.ALL`), color tables are packaged as raw bina
 | Chunk ID | Resource Name | Offset Range | Total Bytes | Color Indices | Payload Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `0x8042` | Master Palette | `+0x0000`–`0x02CF` | $720\text{ bytes}$ | `0`–`239` | 240 RGB triplets forming the base 15 material groups. Bit-exact match with `si.pal`. |
-| `0x801E` | UI / Highlight | `+0x0000`–`0x002F` | $48\text{ bytes}$ | `240`–`255` | 16 RGB triplets defining fixed UI borders, green transparency key, cockpit HUD lines. |
+| `0x801E` | UI / Highlight | `+0x0000`–`0x002F` | $48\text{ bytes}$ | `240`–`255` | 16 RGB triplets: `240` black, `241`–`246` greys and brown-greys, `247` red, `248`–`254` dark browns to warm greys; `PLAYONE` loads the same 48 bytes from its embedded segment `0x1DE7` (image `0x1DE74`) and `0x48E0..0x48EF` forces entry `255` white. |
 
-Two loose files in `corpus/siarchive/SITools/` give a second source for the master palette, not the `SODParse` transcription.
+Two loose files in `corpus/siarchive/SITools/` give a second source for the scene palette, not the `SODParse` transcription.
 `PALETTE.LBM`'s `CMAP` holds 256 entries in 8-bit form, and 729 of its channel values have the low two bits set.
-At the 6-bit DAC level (`value >> 2`, shifted back left by two, as `tests/fixtures/mode13h_palette.json` stores it), all 256 entries equal the committed table.
+At the 6-bit DAC level (`value >> 2`, shifted back left by two, as `tests/fixtures/mode13h_palette.json` stores it), its entries `0..239` and `255` equal the committed table, while its entries `240..254` hold the community `pal.h` colours rather than `PLAYONE`'s `0x801E` ones (15 entries differ).
 `NIGHT.LBM` is byte-identical to `PALETTE.LBM` (SHA-256 `46bd3b8d…`), so it carries no night palette of its own.
 `[Established]` for the byte and entry comparisons.
-_Source: [Retail shapes match SITools developer files byte for byte](../../../work/2026-12/1667_retail-shape-names/journal.md#2026-12-02-retail-shapes-match-sitools-developer-files-byte-for-byte)._
+_Source: [Retail shapes match SITools developer files byte for byte](../../../work/2026-12/1667_retail-shape-names/journal.md#2026-12-02-retail-shapes-match-sitools-developer-files-byte-for-byte); [embedded upper palette and modern ramp shade](../../../work/2026-12/3810_upper-palette/journal.md#2026-12-30-embedded-upper-palette-and-modern-ramp-shade)._
 
 ### 2.2 Vertex Palette Index & Decal Flags (`SodVertex`)
 
@@ -140,8 +141,9 @@ A world prop vertex carries no record of its shape: the world lists its prop ver
 
 1. **Color Index `0x00` (`#000000`):** Transparent key for `.SPR` sprite bitmaps, 2D UI decals, font characters, and billboard smoke particles.
    During rasterization, pixels with index `0` write neither color nor depth.
-2. **Color Index `0xF0` / `240` (`#00FF00`, Pure Green):** Transparent key marker in authoring tools (PCX import) and chroma-key matte plates in the Film Editor.
-3. **Color Index `0xFF` / `255` (`#FFFFFF`, Pure White):** Full-bright emissive overlay indicator, reserved for heads-up display (HUD) reticles and text banners.
+2. **Color Index `0xF0` / `240`:** In the palette `PLAYONE` loads, entry `240` is black `(0, 0, 0)` from `0x801E`; the community `pal.h` and `PALETTE.LBM` carry `#00FF00` there.
+3. **Color Index `0xFF` / `255` (`#FFFFFF`, Pure White):** Forced to 6-bit `0x3F` by `0x48E0..0x48EF` (stored as `(252, 252, 252)` in the authored table); full-bright emissive overlay indicator, reserved for heads-up display (HUD) reticles and text banners.
+_Source: [embedded upper palette and modern ramp shade](../../../work/2026-12/3810_upper-palette/journal.md#2026-12-30-embedded-upper-palette-and-modern-ramp-shade)._
 
 ---
 
@@ -172,7 +174,9 @@ Index: [000..015][016..031][032..063][064..095][096..127][128..159][160..191][19
 | **Group 10+11**|`160`–`191`| Island Grassland & Forest Green | `160` (`#536353`)| `191` (`#BBBB67`)| **32-level composite ramp**: Island vegetation, trees |
 | **Group 12**| `192`–`207`| Earth Brown & Terracotta Brick | `192` (`#274717`)| `207` (`#97006F`)| 16-level building roofs and plowed soil |
 | **Group 13+14**|`208`–`239`| Sky Blue & Ocean Water | `208` (`#134B7B`)| `239` (`#FFFB97`)| **32-level composite ramp**: Sea surface, horizon haze |
-| **Group 15**| `240`–`255`| UI Chrome / HUD / System Keys | `240` (`#00FF00`)| `255` (`#FFFFFF`)| Fixed interface buttons, reticles, text overlays |
+| **Group 15**| `240`–`255`| UI / Highlight | `240` (`#000000`)| `255` (`#FFFFFF`)| `PLAYONE`'s `0x801E` entries `240`–`254` (black, greys, red `247`, browns) and forced-white `255`; never faded |
+
+_Source: [embedded upper palette and modern ramp shade](../../../work/2026-12/3810_upper-palette/journal.md#2026-12-30-embedded-upper-palette-and-modern-ramp-shade)._
 
 ### 3.2 32-Level Composite Shading Ramps
 

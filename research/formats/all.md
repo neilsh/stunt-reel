@@ -71,7 +71,7 @@ These IDs allow the runtime engine to map numeric keys directly to asset types w
 | ID Range (Hex) | ID Range (Dec) | Asset Type / Engine Role | Internal Header Signature | Description |
 | :---: | :---: | :--- | :---: | :--- |
 | `0x0001`–`0x7FFF` | $1..32767$ | **3D Model Geometry (`.SOD`)** | `0x000C` (`b"\x0c\x00"`) | Procedural bytecode display-list geometry. This ID matches `shape_id` referenced in `.FLM`, `.SET`, and static scenery leaf nodes (`SP_LEAF`, opcode 10 in `SCENERY.scn`)! |
-| `0x8000`–`0x803F` | $32768..32831$ | **16-Color Palette Ramps** | `0x0030` (`48` bytes) | 16-color RGB sub-palette or UI highlight ramp. Example: `0x801E` in `COLORS.ALL`. |
+| `0x8000`–`0x803F` | $32768..32831$ | **16-Color Palette Ramps** | `0x0030` (`48` bytes) | 16-color RGB sub-palette or UI highlight ramp. Example: `0x801E` in `COLORS.ALL`, the bytes `PLAYONE` embeds for entries 240–255 (§ 3.2). |
 | `0x8040`–`0x80FF` | $32832..33023$ | **240-Color Master Palette** | `0x02D0` (`720` bytes) | Complete 240-color Mode 13h VGA master color table. Example: `0x8042` in `COLORS.ALL`. |
 | `0x8100`–`0xBFFF` | $33024..49151$ | **Scenery / Map Data** | Variable | Scenery quadtree nodes (`.MAP`), terrain elevation grids, and collision tables. |
 | `0xC000`–`0xCFFF` | $49152..53247$ | **Sounds and music** | Type byte `0x00`–`0x04` | Digital samples (raw or 4-bit delta-coded PCM), banked samples, music and PC-speaker sounds by type (§ 3.3). Referenced by `arg2` in `.FLM` opcode `0x9C`. |
@@ -82,7 +82,7 @@ These IDs allow the runtime engine to map numeric keys directly to asset types w
 *Stunt Island*'s rendering engine operates in authentic 8-bit VGA Mode 13h ($320 \times 200$ resolution, 256 indexed colors).
 The full 256-color palette is divided into two primary chunks:
 - **Base 240 Colors (Indices `0..239`):** Stored in Chunk ID `0x8042` (720 bytes, comprising 240 little-endian 8-bit RGB triplets).
-- **Upper 16 Colors (Indices `240..255`):** Stored in Chunk ID `0x801E` (48 bytes, comprising 16 8-bit RGB triplets), providing UI widgets, text chrome, cockpit HUD elements, and pure green transparency keying (`#00ff00`).
+- **Upper 16 Colors (Indices `240..255`):** Stored in Chunk ID `0x801E` (48 RGB bytes behind a little-endian `0x0030` length): entries `240..254` are `PLAYONE`'s fixed UI colours (black `240`, greys and browns `241..246`, red `247`, dark browns to warm greys `248..254`), and entry `255` is forced white by `PLAYONE` (`0x48E0..0x48EF`). The bytes match the 48-byte palette `PLAYONE` loads from its embedded segment `0x1DE7` (image `0x1DE74`) at `0x4998`, and no instruction below image `0xD510` names `0x801E` ([`palette-fade.md`](../playone-exe/palette-fade.md) § 3).
 
 #### 3.2.1 16-Color Group Organization & 32-Color Composite Shading Ramps
 The 256 colors are organized into **16 functional groups of 16 contiguous colors each** ($16 \times 16 = 256$), documented in historical `shading.doc` and `si.pal`:
@@ -99,7 +99,9 @@ The 256 colors are organized into **16 functional groups of 16 contiguous colors
 | **Group 10+11**| `160`–`191` | Grassland & Meadow Green | `160` (`#536353`) | `191` (`#bbbb67`) | **32-level composite ramp**: Island grasslands, trees, farm fields |
 | **Group 12** | `192`–`207` | Earth Brown & Brick | `192` (`#274717`) | `207` (`#97006f`) | 16-level terrain dirt and buildings |
 | **Group 13+14**| `208`–`239` | Sky Blue & Ocean Water | `208` (`#134b7b`) | `239` (`#fffb97`) | **32-level composite ramp**: Atmospheric haze, sea surface, horizon |
-| **Group 15** | `240`–`255` | System / HUD / Bright Key | `240` (`#00ff00`) | `255` (`#ffffff`) | Pure bright green (`#00ff00`) key, yellow HUD, UI text |
+| **Group 15** | `240`–`255` | UI / Highlight | `240` (`#000000`) | `255` (`#ffffff`) | `PLAYONE`'s `0x801E` entries `240`–`254` (black, greys, red `247`, browns) and forced-white `255`; never faded |
+
+_Source: [embedded upper palette and modern ramp shade](../../work/2026-12/3810_upper-palette/journal.md#2026-12-30-embedded-upper-palette-and-modern-ramp-shade)._
 
 ### 3.3 Audio Sample Chunks (`0xC000`–`0xCFFF`)
 

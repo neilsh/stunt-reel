@@ -109,6 +109,39 @@ fn palette_matches_shared_golden() {
     }
 }
 
+#[test]
+fn upper_palette_is_playones_0x801e_ramp_and_never_fades() {
+    let expected = [
+        (0, 0, 0),
+        (64, 48, 48),
+        (80, 72, 72),
+        (96, 80, 76),
+        (120, 96, 88),
+        (144, 120, 116),
+        (164, 144, 140),
+        (236, 12, 0),
+        (40, 28, 20),
+        (48, 40, 32),
+        (72, 60, 60),
+        (104, 88, 88),
+        (128, 104, 100),
+        (156, 132, 128),
+        (184, 168, 152),
+        (252, 252, 252),
+    ];
+    assert_eq!(&MODE_13H_PALETTE[FILM_PALETTE_ENTRIES..], &expected);
+    let controls = PaletteControls {
+        sky: 0xA000,
+        brightness: 0,
+        saturation: 0,
+    };
+    let palette = controls.film_palette();
+    assert_eq!(
+        &palette[FILM_PALETTE_ENTRIES..],
+        &MODE_13H_PALETTE[FILM_PALETTE_ENTRIES..]
+    );
+}
+
 /// `film_tone` applied to a day colour, as the modern look does.
 fn toned(controls: PaletteControls, (r, g, b): (u8, u8, u8)) -> [f32; 3] {
     let [scene, _, saturation] = controls.film_tone();

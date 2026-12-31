@@ -23,7 +23,7 @@ It:
 4. reads the count to `DS:0x7FEC`, then the id table and offsets (`6 × count + 4` bytes) into a segment it allocates, kept at `DS:0x0BD6` ([`all.md`](../formats/all.md) § 2.1 has the layout), and closes the file;
 5. builds the id index (section 2) and the node free list (`0x4C0F`);
 6. calls the cache lookup `0x4C41` for every chunk, from the last id to the first (`0x4BF1..0x4C06`), so the whole archive passes through the cache before the film starts;
-7. looks up palette `0x8042` and copies it, each byte shifted right by 2, to `DS:0x2468` (`0x48BF`).
+7. looks up palette `0x8042` and copies it, each byte shifted right by 2, to `DS:0x2468` (`0x48BF`), then writes `0x3F` to working-palette entry 255 (`DS:0x2A65..0x2A67`, `0x48E0..0x48EF`; [`palette-fade.md`](palette-fade.md) § 3).
 
 No step sorts the directory: the index is built from runs of equal high byte in file order.
 

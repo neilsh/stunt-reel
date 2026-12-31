@@ -3883,12 +3883,18 @@ fn modern_ramp_facing(c: vec4<f32>, s: f32) -> f32 {
 // dark: halfway, so the fill does not leave it too dark (#3844).
 const RAMP_SOFT: f32 = 0.5;
 
-// The colour of the palette ramp `c` (`is_ramp`) before the light, which the game lit by `facing`:
-// between its first entry and its unlit paint (`modern_ramp_entry`), from `RAMP_SOFT` up. The blacks
-// and the sky blues start at the first entry: halfway up, black is brown, and a dusk sky's blue
-// purple.
-fn modern_ramp_shade(c: vec4<f32>, facing: f32) -> vec3<f32> {
+// The colour of the palette ramp `c` (`is_ramp`) before the light, which the game lit by `facing`
+// at the baked shade `s`: between its first entry and its unlit paint (`modern_ramp_entry`), from
+// `RAMP_SOFT` up. The blacks and the sky blues start at the first entry: halfway up, black is
+// brown, and a dusk sky's blue purple. A sky-blue ramp whose shade reaches the UI entries
+// (`s >= 240`, #3810) takes that entry's own colour instead: those entries never fade and are
+// not the run's paint.
+fn modern_ramp_shade(c: vec4<f32>, facing: f32, s: f32) -> vec3<f32> {
     let lo = i32(round(c.g * 255.0));
+    if (lo >= 224 && lo <= 238 && s >= 240.0) {
+        let i0 = i32(floor(s));
+        return mix(modern_palette(i0), modern_palette(min(i0 + 1, 255)), s - floor(s));
+    }
     let paint = modern_ramp_entry(lo, i32(round(c.r * 255.0)));
     let soft = select(RAMP_SOFT, 0.0, lo <= 15 || (lo >= 224 && lo <= 238));
     let at = mix(f32(lo), f32(paint), mix(soft, 1.0, facing));
@@ -4148,7 +4154,7 @@ fn modern_colour(raw_in: ModernVertexOutput, raw_s: f32) -> vec4<f32> {
         if (dot(relit, relit) > 0.0) {
             if (film_sun) {
                 // The game's lambert stands in for the normal's on the sun; the fill keeps the normal.
-                base = modern_ramp_shade(in.true_colour, game_facing)
+                base = modern_ramp_shade(in.true_colour, game_facing, s)
                     * modern_light_by(relit, game_facing, true, open);
             } else {
                 base = base * modern_light_open(relit, true, open);

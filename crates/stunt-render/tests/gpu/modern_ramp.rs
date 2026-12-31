@@ -6,11 +6,13 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, push_mesh, vertex};
+use crate::draw_order::{film_in_palette, film_looking_at, push_mesh, vertex};
 
 use std::collections::HashMap;
 
-use stunt_core::contracts::{ActorTransform, GouraudPolygon, SodModelIr, VERTEX_FLAG_PRESHADED};
+use stunt_core::contracts::{
+    ActorTransform, GouraudPolygon, PaletteControls, SodModelIr, VERTEX_FLAG_PRESHADED,
+};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
 use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions, RenderedPage, SunPreset};
@@ -79,6 +81,26 @@ fn shoot(square: &Square, look: Look, sun: SunPreset) -> Option<RenderedPage> {
 
 /// [`shoot`] for a shape, with the sun's cast shadows when `sun_shadows`.
 fn shoot_ir(ir: SodModelIr, look: Look, sun: SunPreset, sun_shadows: bool) -> Option<RenderedPage> {
+    shoot_ir_in_palette(
+        ir,
+        look,
+        sun,
+        sun_shadows,
+        PaletteControls {
+            sky: SUN,
+            ..PaletteControls::default()
+        },
+    )
+}
+
+/// [`shoot_ir`] under the film palette `palette`.
+fn shoot_ir_in_palette(
+    ir: SodModelIr,
+    look: Look,
+    sun: SunPreset,
+    sun_shadows: bool,
+    palette: PaletteControls,
+) -> Option<RenderedPage> {
     let actor = ActorTransform {
         actor_id: 0,
         model_name: "RAMP".to_string(),
@@ -90,7 +112,7 @@ fn shoot_ir(ir: SodModelIr, look: Look, sun: SunPreset, sun_shadows: bool) -> Op
         view: false,
         joint_angles_bam: Vec::new(),
     };
-    let film = film_looking_at([0.0, 0.0, 10.0], [0.0; 3], vec![actor], SUN);
+    let film = film_in_palette([0.0, 0.0, 10.0], [0.0; 3], vec![actor], palette);
     let scene = FilmScene::new(film, HashMap::from([(1, ir)]), None);
     let mut test = common::gpu_or_skip_offscreen(
         &scene,
@@ -264,6 +286,57 @@ fn a_ramp_keeps_to_its_own_colour() {
                 assert!(past.rgba() == own.rgba(), "{sun:?}, {lo}..={hi}, {paint}");
             }
         }
+    });
+}
+
+/// A sky-blue ramp whose shade reaches the UI entries keeps those entries' colours, which never
+/// fade, under the film's own sun; a chosen sun keeps the run's paint (#3810).
+#[test]
+fn a_sky_blue_ramp_above_240_keeps_the_upper_entry_and_does_not_fade() {
+    common::gpu_test(|| {
+        let red = Square {
+            ramp: Some([224, 255]),
+            baked: 247,
+            ..Square::RED
+        };
+        let Some(full) = shoot(&red, Look::Modern, SunPreset::Film) else {
+            return;
+        };
+        let rgb = |page: &RenderedPage| {
+            let at = (page.height() / 2 * page.width() + page.width() / 2) as usize * 4;
+            [0, 1, 2].map(|c| i32::from(page.rgba()[at + c]))
+        };
+        let full_rgb = rgb(&full);
+        let [r, g, b] = full_rgb;
+        // Entry 247 of the UI palette is red (236, 12, 0), where entry 234 is blue-grey.
+        assert!(r > g + 60 && r > b + 60, "full: ({r}, {g}, {b})");
+        let faded = shoot_ir_in_palette(
+            red.ir(),
+            Look::Modern,
+            SunPreset::Film,
+            false,
+            PaletteControls {
+                sky: SUN,
+                brightness: 0x2666,
+                saturation: 0x8000,
+            },
+        )
+        .expect("a GPU drew a page");
+        let [fr, fg, fb] = rgb(&faded);
+        // The entry does not fade; only the sun fill's sky tint moves slightly with the fade.
+        assert!(
+            fr > 150 && fr > fg + 60 && fr > fb + 60,
+            "faded: ({fr}, {fg}, {fb})"
+        );
+        assert!(
+            (fr - r).abs() <= 8,
+            "entry 247 does not fade: full ({r}, {g}, {b}), faded ({fr}, {fg}, {fb})"
+        );
+        let Some(dusk) = shoot(&red, Look::Modern, SunPreset::Dusk) else {
+            return;
+        };
+        let [dr, dg, db] = rgb(&dusk);
+        assert!(db > dr, "chosen-sun paint: ({dr}, {dg}, {db})");
     });
 }
 

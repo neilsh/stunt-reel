@@ -100,7 +100,7 @@ _Found 2026-10-23; see the [parity log](../../../work/2026-10/parity-log/log.md)
 - Visibility gates: every near mesh passes, and all 70 vertices of `15135` are in front of the camera.
 - Pulling the camera back 3 m or 10 m draws some dark furniture-scale blocks, so the near actors render, but not the walls, window or anchorman.
 - Dropped geometry in the display-list decode (section 1.4).
-- A night palette file: `SITools/NIGHT.LBM` is byte-identical to `SITools/PALETTE.LBM`, which matches the committed master palette in all 256 entries, so the file holds no separate night table ([journal](../../../work/2026-12/1667_retail-shape-names/journal.md#2026-12-02-retail-shapes-match-sitools-developer-files-byte-for-byte)).
+- A night palette file: `SITools/NIGHT.LBM` is byte-identical to `SITools/PALETTE.LBM`, which matches the committed master palette's 240 scene entries and entry `255` at the 6-bit level (its entries `240`–`254` hold the community `pal.h` values, not `PLAYONE`'s `0x801E` ones), so the file holds no separate night table ([journal](../../../work/2026-12/1667_retail-shape-names/journal.md#2026-12-02-retail-shapes-match-sitools-developer-files-byte-for-byte); [upper palette](../../../work/2026-12/3810_upper-palette/journal.md#2026-12-30-embedded-upper-palette-and-modern-ramp-shade)).
 
 ## Open questions
 
