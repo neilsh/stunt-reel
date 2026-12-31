@@ -351,5 +351,8 @@
         "actor or its shadow": 6
       }
     }
-  }
+  },
+  "grader": "opencode-go/deepseek-v4.1-flash#high",
+  "tiebreak_grader": "opencode-go/deepseek-v4.1-flash#high",
+  "layout": 1
 }

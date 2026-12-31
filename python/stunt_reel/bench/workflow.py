@@ -31,8 +31,22 @@ from stunt_reel.bench.planes import (
     load_capture,
     paired_render_ticks,
 )
-from stunt_reel.bench.readout import Comparison, Readout, compare, readout, suppressed, table_row
-from stunt_reel.bench.sheets import build_sheet, pick_ticks, plan_sheets, sheet_id
+from stunt_reel.bench.readout import (
+    Comparison,
+    Readout,
+    compare,
+    grader_note,
+    readout,
+    suppressed,
+    table_row,
+)
+from stunt_reel.bench.sheets import (
+    SHEET_LAYOUT,
+    build_sheet,
+    pick_ticks,
+    plan_sheets,
+    sheet_id,
+)
 from stunt_reel.bench.taxonomy import FilmWindow, add_example, load_categories
 from stunt_reel.parity_artifacts import parse_report, read_capture
 
@@ -255,11 +269,14 @@ def make_run(
     taxonomy_path: Path,
     seed: int,
     revision: str,
+    grader: str | None = None,
+    tiebreak_grader: str | None = None,
 ) -> int:
     """Write the sheets, ``ids.txt``, ``brief.md`` and ``run.json``; returns the sheets written.
 
     A *recapture* makes it a calibrating run: controls show the recapture in the render's place,
     and each fault in ``[faults]`` is planted on up to :data:`FAULT_FRAMES` frames.
+    *grader* and *tiebreak_grader* (``MODEL#VARIANT``) name who will grade; ``run.json`` keeps them.
     Existing PNG sheets, grades, tie-break files and readout in *out* are removed first.
     Raises ``BenchError`` if no eligible tick is available; input and file errors propagate.
     """
@@ -340,6 +357,9 @@ def make_run(
         "seed": seed,
         "calibrate": recaptured is not None,
         "revision": revision,
+        "grader": grader,
+        "tiebreak_grader": tiebreak_grader,
+        "layout": SHEET_LAYOUT,
         "categories_digest": taxonomy.digest,
         "render_digest": planes_digest(render, [paired.render_tick(t) for t in ticks]),
         # The render tick each sheet's picture comes from; errors-score replays the same pairing.
@@ -480,6 +500,9 @@ def score_run(
         result,
         disputed=disputes,
         routed=routes,
+        grader=run.get("grader"),
+        tiebreak_grader=run.get("tiebreak_grader"),
+        layout=run.get("layout"),
         pairing=str(run.get("pairing", TAG_PAIRING)),
         mismatch_classes={
             int(tick): classes for tick, classes in run.get("mismatch_classes", {}).items()
@@ -496,7 +519,10 @@ def score_run(
             )
         limit = taxonomy.min_change
         comparison = Comparison(
-            compare(earlier, result, limit), suppressed(earlier, result, limit), limit
+            compare(earlier, result, limit),
+            suppressed(earlier, result, limit),
+            limit,
+            grader_note(earlier, result),
         )
     calibration = calibrate(grades, sheets, taxonomy) if run["calibrate"] else None
     return result, comparison, calibration
