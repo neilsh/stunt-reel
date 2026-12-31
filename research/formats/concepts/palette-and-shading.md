@@ -79,27 +79,27 @@ In *Stunt Island* scene packages (`.ALL`), color tables are packaged as raw bina
 
 ```
 +-------------------------------------------------------------------------------+
-| Master Palette (Chunk ID 0x8042): 240 Colors (720 Bytes)                      |
-| Indices 0..239: 240 x 3-byte RGB triplets (6-bit DAC values or 8-bit expanded) |
-| Matches community reference si.pal bit-for-bit.                               |
+| Master Palette (Chunk ID 0x8042, 722-byte chunk): 240 Colors, 720-Byte Payload|
+| Prefix: LE u16 length 0x02D0 (720) at +0..+1; RGB at +2..+721 (240 triplets)  |
+| Matches the first 240 entries of community reference si.pal bit-for-bit.      |
 +-------------------------------------------------------------------------------+
-| UI & Highlight Sub-Palette (Chunk ID 0x801E): 16 Colors (48 Bytes)            |
-| Indices 240..255: 16 x 3-byte RGB triplets (UI / highlight entries)            |
+| UI & Highlight Sub-Palette (Chunk ID 0x801E, 50-byte chunk): 48-Byte Payload  |
+| Prefix: LE u16 length 0x0030 (48) at +0..+1; RGB at +2..+49 (16 triplets)     |
 +-------------------------------------------------------------------------------+
 ```
 
+Both palette chunks begin with their payload length as a little-endian `u16`, which `PLAYONE`'s palette loaders read at `[es:2]` before the colours at `[es:4]` ([`linking.md`](../../makeone-exe/linking.md)).
+
 #### Chunk Memory Layout
 
-| Chunk ID | Resource Name | Offset Range | Total Bytes | Color Indices | Payload Description |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `0x8042` | Master Palette | `+0x0000`–`0x02CF` | $720\text{ bytes}$ | `0`–`239` | 240 RGB triplets forming the base 15 material groups. Bit-exact match with `si.pal`. |
-| `0x801E` | UI / Highlight | `+0x0000`–`0x002F` | $48\text{ bytes}$ | `240`–`255` | 16 RGB triplets: `240` black, `241`–`246` greys and brown-greys, `247` red, `248`–`254` dark browns to warm greys; `PLAYONE` loads the same 48 bytes from its embedded segment `0x1DE7` (image `0x1DE74`) and `0x48E0..0x48EF` forces entry `255` white. |
+| Chunk ID | Resource Name | Chunk Bytes (Payload) | Length Prefix | RGB Offsets | Color Indices | Payload Description |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `0x8042` | Master Palette | 722 (720) | `0x02D0` at `+0x0000`–`0x0001` | `+0x0002`–`0x02D1` | `0`–`239` | 240 RGB triplets forming the base 15 material groups; matches the first 240 entries of `si.pal`. |
+| `0x801E` | UI / Highlight | 50 (48) | `0x0030` at `+0x0000`–`0x0001` | `+0x0002`–`0x0031` | `240`–`255` | 16 RGB triplets: `240` black, `241`–`246` greys and brown-greys, `247` red, `248`–`254` dark browns to warm greys; `PLAYONE` loads the same 48 bytes from its embedded segment `0x1DE7` (image `0x1DE74`) and `0x48E0..0x48EF` forces entry `255` white. |
 
 Two loose files in `corpus/siarchive/SITools/` give a second source for the scene palette, not the `SODParse` transcription.
-`PALETTE.LBM`'s `CMAP` holds 256 entries in 8-bit form, and 729 of its channel values have the low two bits set.
-At the 6-bit DAC level (`value >> 2`, shifted back left by two, as `tests/fixtures/mode13h_palette.json` stores it), its entries `0..239` and `255` equal the committed table, while its entries `240..254` hold the community `pal.h` colours rather than `PLAYONE`'s `0x801E` ones (15 entries differ).
-`NIGHT.LBM` is byte-identical to `PALETTE.LBM` (SHA-256 `46bd3b8d…`), so it carries no night palette of its own.
-`[Established]` for the byte and entry comparisons.
+`[Bounded Observation]` on those two files only: `PALETTE.LBM`'s `CMAP` (256 8-bit entries; 729 channel values have the low two bits set), quantized `>> 2 << 2` as `tests/fixtures/mode13h_palette.json` stores it, equals the committed table in entries `0..239` and `255`, while `240..254` hold the community `pal.h` colours rather than `PLAYONE`'s `0x801E` ones (15 entries differ); `NIGHT.LBM` is byte-identical to `PALETTE.LBM` (SHA-256 `46bd3b8d…`), so it carries no night palette of its own.
+`[Established]` for `PLAYONE`'s loaded entries `240`–`255` from the disassembly above; the file comparison does not meet that tier.
 _Source: [Retail shapes match SITools developer files byte for byte](../../../work/2026-12/1667_retail-shape-names/journal.md#2026-12-02-retail-shapes-match-sitools-developer-files-byte-for-byte); [embedded upper palette and modern ramp shade](../../../work/2026-12/3810_upper-palette/journal.md#2026-12-30-embedded-upper-palette-and-modern-ramp-shade)._
 
 ### 2.2 Vertex Palette Index & Decal Flags (`SodVertex`)
@@ -141,8 +141,8 @@ A world prop vertex carries no record of its shape: the world lists its prop ver
 
 1. **Color Index `0x00` (`#000000`):** Transparent key for `.SPR` sprite bitmaps, 2D UI decals, font characters, and billboard smoke particles.
    During rasterization, pixels with index `0` write neither color nor depth.
-2. **Color Index `0xF0` / `240`:** In the palette `PLAYONE` loads, entry `240` is black `(0, 0, 0)` from `0x801E`; the community `pal.h` and `PALETTE.LBM` carry `#00FF00` there.
-3. **Color Index `0xFF` / `255` (`#FFFFFF`, Pure White):** Forced to 6-bit `0x3F` by `0x48E0..0x48EF` (stored as `(252, 252, 252)` in the authored table); full-bright emissive overlay indicator, reserved for heads-up display (HUD) reticles and text banners.
+2. **Color Index `0xF0` / `240`:** In the palette `PLAYONE` loads, entry `240` is black `(0, 0, 0)` from `0x801E`; the community `pal.h` carries `#00FC00` there and `PALETTE.LBM`'s `CMAP` carries `#00FF00` (both 6-bit `(0, 63, 0)`).
+3. **Color Index `0xFF` / `255` (`#FFFFFF`, Pure White):** Forced to 6-bit `0x3F` by `0x48E0..0x48EF` (stored as `(252, 252, 252)` in the authored table); the override sets it white and a 224–255 geometry ramp can use it.
 _Source: [embedded upper palette and modern ramp shade](../../../work/2026-12/3810_upper-palette/journal.md#2026-12-30-embedded-upper-palette-and-modern-ramp-shade)._
 
 ---

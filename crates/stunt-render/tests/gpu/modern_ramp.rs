@@ -332,6 +332,23 @@ fn a_sky_blue_ramp_above_240_keeps_the_upper_entry_and_does_not_fade() {
             (fr - r).abs() <= 8,
             "entry 247 does not fade: full ({r}, {g}, {b}), faded ({fr}, {fg}, {fb})"
         );
+        // Canopy glass keeps the run's blue, not the upper entries, when its baked shade stays
+        // below 240, also when the declared ramp crosses 240 as a GVPOLY base-224 ramp does.
+        for (ramp, baked) in [([224, 239], 239), ([224, 255], 239)] {
+            let glass = Square {
+                ramp: Some(ramp),
+                baked,
+                ..Square::RED
+            };
+            let Some(page) = shoot(&glass, Look::Modern, SunPreset::Film) else {
+                return;
+            };
+            let [gr, gg, gb] = rgb(&page);
+            assert!(
+                gb > gr + 40 && gb > 100 && !(gr > 200 && gg > 200 && gb > 200),
+                "film-sun canopy {ramp:?} at {baked}: ({gr}, {gg}, {gb})"
+            );
+        }
         let Some(dusk) = shoot(&red, Look::Modern, SunPreset::Dusk) else {
             return;
         };
