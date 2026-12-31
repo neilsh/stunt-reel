@@ -1511,6 +1511,67 @@ fn the_ground_never_hides_an_actor_painted_in_the_walks_order() {
     });
 }
 
+/// A huge ground prop at a grazing eye never hides an actor painted in the walk's order.
+///
+/// The ground is one corner triangle of the 384 m plaza prop `0x064A` at `egalloc-egalloc4`
+/// tick 9120, relative to its placement, with the corners' `floor_bias` values: the snapped
+/// corners' rasterised depth can reach in front of the analytic plane `painted_depth` holds the
+/// actor at.
+#[test]
+fn a_ground_prop_never_hides_an_actor_at_a_grazing_eye() {
+    common::gpu_test(|| {
+        let at = [54.52, -0.114_227_3, -16.62];
+        let shapes = HashMap::from([(ACTOR_SHAPE, painted_square(0.5, 0.0, ACTOR))]);
+        let record = TrajectoryRecord {
+            tick: 0,
+            camera: CameraTransform {
+                eye: [53.5, 0.114_227_295, -15.4],
+                target: [681.691, 193.699_83, -768.991_8],
+                fov_degrees: 42.673_717,
+                roll_radians: 0.007_669_904_3,
+                view_bam: Some([0; 3]),
+                ..CameraTransform::default()
+            },
+            actors: vec![actor_at(0, ACTOR_SHAPE, at)],
+            audio_cues: Vec::new(),
+            palette: PaletteControls::default(),
+            bank: Default::default(),
+        };
+        let film = FilmTimeline::new(
+            vec![SliceKeyframe {
+                record,
+                tick: 0,
+                tick_duration: 1,
+            }],
+            Vec::new(),
+        );
+        let corners = [
+            ([0.031_25, 0.0, 191.843_75], 2.5),
+            ([0.031_25, 0.0, -191.781_25], -0.5),
+            ([191.843_75, 0.0, -191.843_75], 1.0),
+        ];
+        let mut ground = SodModelIr::new("PLAZA");
+        ground.vertices = corners
+            .iter()
+            .map(|&(position, floor_bias)| {
+                let mut v = vertex(position, [0.0, -1.0, 0.0], TILE, SCENERY_PROP);
+                v.flags = 1;
+                v.decal_tie = 1;
+                v.floor_bias = floor_bias;
+                v
+            })
+            .collect();
+        push_mesh(&mut ground, "WORLD_GROUND", 3, &[0, 1, 2, 0, 2, 1], false);
+        let scene = FilmScene::new(film, shapes, Some(world_of(ground)));
+        for (look, want) in [(Look::Mode13h, ACTOR), (Look::Modern, ACTOR)] {
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(&format!("{look:?}"), &shot, &[(at, want)]);
+        }
+    });
+}
+
 /// A shadow height half a metre under the ground, and one the ground does not hide.
 const SUNK: f32 = -0.5;
 const PROUD: f32 = 0.5;
