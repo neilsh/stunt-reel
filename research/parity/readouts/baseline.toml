@@ -2,57 +2,55 @@
 # A render PR's readout passes its film's file as `errors-score --against` (error-readout.md).
 # Refresh the seven together, per batch of render PRs, and edit this file with them.
 
-# The sheets were made and scored at 57467d8c (the `revision` in each run.json), the commit that added
-# `aircraft-shading`, the `look` panel per category and the panel-grouped brief (#1430, #1462). That
-# changed the categories digest, so `errors-score --against` refuses the 2026-11-30 baseline and no
-# film was compared with it. Traintnl's render_digest is unchanged since that baseline; the other six
-# changed across the 7 `crates/` commits since d1e73e5d (`git log d1e73e5d..57467d8c -- crates/`).
+# The sheets were made and scored at 67444fa8 (the `revision` in each run.json), after the 2026-12-31 render PRs #3892, #3899 and #3901.
+# Every film's two grading passes agreed; no tie-break was needed, so `disputed` and `routed` are 0.
+# The DeepSeek V4.1 Flash grading-model change was calibrated on 2026-12-31 (48 sheets, 14 tie-broken): `calibration PASS` (controls clean 12/12).
 # `routed` counts the sheets the tie-break graded for index mismatch, apart from `disputed`.
-commit = "57467d8c20052fca798c6f3105fa6f6d9ba9d1ba"  # run.json revision of the sheets made and graded
+commit = "67444fa889fb5909970850ba19c7ddb242e008a6"  # run.json revision of the sheets made and graded
 adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"  # canonical lavapipe, class cpu; see render-on-lavapipe.md
-date = "2026-12-01"
+date = "2026-12-31"
 seed = 1
-graders = "two Haiku passes per film, Sonnet tie-break on the disputed and routed sheets"
+graders = "two opencode DeepSeek V4.1 Flash passes per film; no tie-break was needed"
 categories_digest = "a33e8fc38b8f8cfbf7ae88214a73a10d77382199bbaae320dd8448df9713ae28"
 
 [ctry]
-render_digest = "5b0056ae89268d9083922c2a0a95bf9498348fcc8beb95cb1805af872728ec6f"
+render_digest = "708d852ad5425da5b05a6897fab7d199981593d5a22dc8cccb2a0da09475ab47"
 ticks = 12
-disputed = 6
+disputed = 0
 routed = 0
 
 [intro]
-render_digest = "7628cb503e757d557b93a686d736578ee0522c81cb83557a192686838c7483c4"
+render_digest = "5637873c240b0f9945eb070b386222d62dfafcd20a4dcaad3a4a483c67613b6e"
 ticks = 12
-disputed = 4
-routed = 1
+disputed = 0
+routed = 0
 
 [land]
-render_digest = "4a850ac7e0dbd55e758650d0f17b22be379cff76c45251fe5ea004739c3cad2d"
+render_digest = "ee78ab1c71b13358af08d780a00b2f6a8999687e91f29a9a292df359d266e9e2"
 ticks = 12
-disputed = 3
+disputed = 0
 routed = 0
 
 [balloon]
-render_digest = "9d711891aada00710dbd118f3f631a80b05980c99a6449f1017f8a5d5f29c1d1"
+render_digest = "dbade0744bb7c3c1ae379d5c7cea9d06f6f7c85d9471dfa60cf3470b66420c23"
 ticks = 12
 disputed = 0
-routed = 5
+routed = 0
 
 [traintnl]
-render_digest = "1df6593d425860742b93059c4798880791345c0ce2c869998268d7e8e591b1c4"
+render_digest = "453fda17f521f90a98050f7fedf4e61bb61adc05e9ed7d76acd5124c9d5920b3"
 ticks = 12
-disputed = 3
-routed = 1
+disputed = 0
+routed = 0
 
 [bomb]
-render_digest = "239ac6a981ff47121f0ad2d23735a78bb51313e56c1a13f7f628b80c2c65c769"
+render_digest = "4578eceeafcf585fbc9ab05a4fd7a0a4f96dde3d37db2391ab57af1a9bc6b93a"
 ticks = 12
-disputed = 3
-routed = 1
+disputed = 0
+routed = 0
 
 [location]
-render_digest = "522a079be6a1928e98d554d6034ec5cfe451bd18edf8fd1a9174970fd4194855"
+render_digest = "a56031a162f95984a335adb53e43d3c8f1b776776d61c1573bc7c5f67d6288e7"
 ticks = 12
-disputed = 2
+disputed = 0
 routed = 0
