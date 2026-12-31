@@ -66,7 +66,7 @@ _Source: [2026-11-25: an INTRO calibration fails on actors too small to see](../
 
 * **`opencode-go/deepseek-v4.1-flash` passed calibration on CTRY** (`[Bounded Observation]`, 2026-12-31, `67444fa`, lavapipe, one run of 48 sheets, two passes and a tie-break on 14 disputed sheets, #3903).
   It printed `calibration PASS` with controls clean on 12 of 12, `actors_removed` 6/6, `shift_y:4` 6/6, `advance:5` 5/6 and `props_shift:8` 0/6.
-  The run recorded no model or variant; `#high` is as reported in #3906 ([`calibrations.toml`](../readouts/calibrations.toml)).
+  The run recorded no model or variant: the passes' model is as PR #3905 reports, `#high` as #3906 does, and no report names the tie-break's model ([`calibrations.toml`](../readouts/calibrations.toml)).
   The calibration plants no shading fault, so it does not say whether this grader is as sensitive to `aircraft-shading` as the Haiku baseline before it.
   _Source: [PR #3905](https://github.com/neilsh/stunt-reel/pull/3905)._
 

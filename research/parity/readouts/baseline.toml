@@ -11,7 +11,8 @@ adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"  # canonical lavapipe, class cpu; s
 date = "2026-12-31"
 seed = 1
 # Exact dispatched MODEL#VARIANT, not a routing tier; two passes per film, and no tie-break was needed.
-# Reported (issue #3906), not recorded by the run; calibrations.toml holds its PASS.
+# The model is as PR #3905 reports and the variant as issue #3906 does; the run recorded neither.
+# tiebreak_grader is the one a tie-break would have used (none ran). calibrations.toml holds the PASS.
 graders = "opencode-go/deepseek-v4.1-flash#high"
 tiebreak_grader = "opencode-go/deepseek-v4.1-flash#high"
 layout = 1

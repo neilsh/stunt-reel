@@ -60,7 +60,7 @@ from stunt_reel.bench.faults import ALL_FAULTS, Fault
 from stunt_reel.bench.planes import BenchError
 from stunt_reel.bench.run import plant_tree, run_bench
 from stunt_reel.bench.sheets import SHEET_LAYOUT
-from stunt_reel.bench.workflow import ACTORS_BAR, RUN_FILE
+from stunt_reel.bench.workflow import ACTORS_BAR, RUN_FILE, SECOND_FILE
 from stunt_reel.dataroot import REPO_ROOT
 
 if TYPE_CHECKING:
@@ -351,7 +351,10 @@ def errors_score(args: argparse.Namespace) -> int:
 
 
 def _print_calibration_entry(out: Path, result: Readout, calibration: Calibration) -> None:
-    """Print the ``calibrations.toml`` entry of a passed run, if it recorded its graders."""
+    """Print the ``calibrations.toml`` entry of a passed two-pass run that recorded its graders."""
+    if not (out / SECOND_FILE).is_file():
+        print(f"no calibrations.toml entry: a calibration needs the second pass, {SECOND_FILE}")
+        return
     if result.grader is None or result.tiebreak_grader is None or result.layout is None:
         print("no calibrations.toml entry: run.json names no grader; run errors-make again")
         return

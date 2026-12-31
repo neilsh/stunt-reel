@@ -5,7 +5,8 @@ Part of the [`improving-render-parity`](SKILL.md) skill.
 Run it on every film after a batch of render PRs, not after each one: a run costs about 14 grader passes and the tie-breaks.
 The grader and tie-break grader are `opencode-go/deepseek-v4.1-flash#high` (OpenCode), written `MODEL#VARIANT`.
 Do not use `opencode-go/muse-ember-1.1`, which over-flagged on blind sheets ([`models.md`](../../../docs/harness/models.md)).
-Any other model, variant or harness (dsh included) first needs its own calibration PASS in [`calibrations.toml`](../../../research/parity/readouts/calibrations.toml).
+Write a grade run through dsh as `dsh/<model>#<variant>`.
+Any other model, variant or harness first needs its own calibration PASS in [`calibrations.toml`](../../../research/parity/readouts/calibrations.toml).
 It says which kinds of error the render makes and on how many frames.
 Each sheet holds the capture and render, then an overlay (grey where they agree, magenta where the capture is brighter, green where the render is) and an index-mismatch map (each pixel whose palette index differs, coloured by the render layer drawn there), then a close-up of the largest actor (capture, render and index map, enlarged up to 8x) over the map's key; the button bar, HUD timer and cursor are masked grey (`bench/panels.py`, `bench/mismatch.py`).
 The index map paints a real mismatch bright, and a near miss (both colours found within 2 px in the other picture) or a shade-only pixel (within 15 degrees of hue, or two greys, and within 48 luma) faint; the key and `run.json`'s `mismatch_classes` count each class per layer, and the brief tells graders faint pixels alone are no error, except a whole ground field a shade off (`ground-shade-wrong`) and the flown aircraft's faces in another shade or dither (`aircraft-shading`); the 2 px reach, 15 degrees and 48 luma are conventions (#1458).
@@ -42,6 +43,7 @@ For batch films, print the `batch.md` readout table with `mise run parity-bench 
 Skip `--against` for a film with no baseline file (a newly pinned reference) or for a calibrating run: a calibration grades only ticks the recapture holds, so `compare` refuses it.
 
 Calibrate (`errors-make --calibrate --recapture DIR --grader MODEL#VARIANT`, 48 sheets, graded as steps 3 to 5, then `errors-score`; the recapture is `capture-ref --film corpus/stuntisl/VAULT/CTRY.FLM --out <data root>/bench/vault-ctry/recapture`, and a cloud session needs `DOSBOX_AUTOMATION_EXE` to name a copy of dosbox-automation's install outside `/root`, whose `drives/y` mount the mount policy refuses) only when the categories, the sheet layout or a grading model change; it must print `calibration PASS`.
-Paste the entry it then prints into `calibrations.toml`; an INTRO entry is marked `lead` and counts only after a second PASS in a row.
+Paste the entry it then prints into `calibrations.toml`; it prints none for a run without the second pass.
+An INTRO entry is printed marked `lead`, which never counts: after a second PASS in a row, paste it once and delete its `lead` line.
 Raise `SHEET_LAYOUT` (`bench/sheets.py`) when a sheet's panels or the brief's grading rules change.
 When `other` names the same new kind of error on two or more frames, add a `[[category]]` block, give it an example with `errors-example --film <film> --tick <tick> --category <id>`, and calibrate.

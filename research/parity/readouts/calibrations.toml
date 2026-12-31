@@ -2,7 +2,8 @@
 # `errors-make` without `--calibrate` refuses a grader with no entry for its (grader, tiebreak_grader,
 # layout, categories_digest). `errors-score` prints the entry to paste after a pass.
 # An entry with `lead = true` does not count.
-# `identity = "reported"` marks model names taken from a written report, not from a session record.
+# `identity = "reported"` marks an entry whose model names do not all come from a session record;
+# its comment says where they come from and what is assumed.
 
 # error-grading.md, "The panel-grouped brief with `aircraft-shading` passed calibration".
 # The journal names Haiku and Sonnet, with no version or effort.
@@ -17,8 +18,8 @@ revision = "8b743b6456eff035e6e4eb278545838c456caa88"
 figures = "controls clean 12/12; actors_removed 5/6; shift_y:4 6/6; advance:5 3/6; props_shift:8 2/6"
 identity = "reported"
 
-# PR #3905. Model and variant from issue #3906; the grade files record neither, and the tie-break
-# model was not reported.
+# PR #3905, which names the model of the two passes; issue #3906 gives the variant.
+# Assumed: the tie-break ran the same model and variant. No report or grade file names it.
 [[pass]]
 grader = "opencode-go/deepseek-v4.1-flash#high"
 tiebreak_grader = "opencode-go/deepseek-v4.1-flash#high"

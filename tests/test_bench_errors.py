@@ -1420,3 +1420,16 @@ def test_the_committed_baseline_was_graded_by_calibrated_graders() -> None:
             found.layout,
             found.categories_digest,
         ) == named, path.name
+
+
+def test_a_calibration_entry_needs_both_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = replace(_readout({1: 0}), grader=_FLASH, tiebreak_grader=_FLASH, layout=SHEET_LAYOUT)
+    passed = _calibration_run(load_categories(CATEGORIES), 12, 12, 6, 6)
+    (tmp_path / "run.json").write_text('{"revision": "rev"}', encoding="utf-8")
+    parity_bench._print_calibration_entry(tmp_path, result, passed)
+    assert "[[pass]]" not in capsys.readouterr().out
+    (tmp_path / "grades-2.txt").write_text("", encoding="utf-8")
+    parity_bench._print_calibration_entry(tmp_path, result, passed)
+    assert "[[pass]]" in capsys.readouterr().out
