@@ -273,12 +273,12 @@ A made-up prop graph in the `SCENERY.BIN` layout ([`scenery.bin.ksy`](../../rese
 - Built by `tests/test_scenery_bin_schema.py`'s `_fixture()`, which the test compares with the committed bytes; read by that test through the compiled schema.
 
 ### 30. `synthetic_rej_tape.sod` (100 bytes)
-A made-up shape whose `REJ` faces sit on an `OP_IPG` cube's registers and on a ground quad's, so the decoder's register tape records one and leaves the other; no byte is the game's.
+A made-up shape whose `REJ` faces sit on an `OP_IPG` cube's registers and on a vertical quad's, so the decoder's register tape records one and leaves the other; no byte is the game's.
 - **Header**: 10 bytes (`OP_ID = 0x000c`, `bounding_size = 100`, `yoff = 0`, `scale_index = 0`, one metre a unit, `collision = 0`).
 - **Opcodes**:
   - `OP_IPG` (`0x0063`) type 0, a cube: `dx = dy = dz = 4` from register offset 0, registers 0 to 7.
   - `OP_GETV` (`0x0009`) register offset 0, `OP_SHRV` (`0x0048`) by 1, `OP_PUTV` (`0x0012`) register offset 96 (register 8).
-  - `OP_IPG` type 2, a ground quad: `dx = dz = 4` from register offset 108, registers 9 to 12.
+  - `OP_IPG` type 8, a vertical quad: `dx = dy = 4` from register offset 108, registers 9 to 12.
   - `OP_REJ` (`0x01b9`): `first = 1`, `count = 2`, faces at register offsets `(96, 12, 24)` and `(108, 120, 132)`.
   - `OP_COLOR` (`0x0129`, palette index 45).
   - `OP_IFVIS` (`0x017a`) flag 1, `size = 12`, over `OP_POLYZ` (`0x00f3`) of register offsets `(0, 12, 24)`.
@@ -305,3 +305,16 @@ A made-up shape whose `OP_SORT` flag names an `OP_REJ` face, so a painted decode
 The example of [`docs/film-script.md`](../../docs/film-script.md), a script of ours: one 8 s scene with two cameras, two actors, a gun, an explosion and a sound.
 It draws one warning, the truck leaving its camera's shot.
 `crates/stunt-script/tests/it/` edits it for each rule, and `crates/stunt-cli/tests/it/script_test.rs` runs `stuntreel script check` on it.
+
+---
+
+### 33. `synthetic_ground_quad_rej.sod` (48 bytes)
+A made-up shape whose `REJ` face sits on an `OP_IPG` ground quad's registers, which the register tape records; no byte is the game's.
+- **Header**: 10 bytes (`OP_ID = 0x000c`, `bounding_size = 100`, `yoff = 0`, `scale_index = 6`, `collision = 0`).
+- **Opcodes**:
+  - `OP_IPG` (`0x0063`) type 2: `dx = dz = 0x2000` from register offset 0, registers 0 to 3.
+  - `OP_REJ` (`0x01b9`): `first = 1`, `count = 1`, a face at register offsets `(0, 12, 24)`.
+  - `OP_LINECOL` (`0x00b4`, palette index 15).
+  - `OP_IFVIS` (`0x017a`) flag 1, `size = 6`, over `OP_DOT` (`0x02d0`) of register offset 0.
+  - `OP_RETURN` (`0x0195`).
+- Used by `ground_quad_rej_fixture_records_the_quad_and_its_face` in `crates/stunt-core/tests/it/contracts_shape_test.rs`.

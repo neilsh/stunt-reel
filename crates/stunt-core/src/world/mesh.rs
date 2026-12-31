@@ -6,8 +6,9 @@ use std::ops::Range;
 
 use crate::anchor::AnchorPoint;
 use crate::contracts::{
-    NodeId, NodeKind, RankSphere, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeMesh,
-    SodModelIr, SodVertex, VERTEX_FLAG_LINE, VisibilityCondition, arena_index, is_sphere_corner,
+    NodeId, NodeKind, RankSphere, RegisterTape, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN,
+    ShapeMesh, SodModelIr, SodVertex, VERTEX_FLAG_LINE, VisibilityCondition, arena_index,
+    is_sphere_corner,
 };
 
 use super::map_bin::MapArea;
@@ -134,6 +135,47 @@ pub(super) fn record_prop_run(runs: &mut Vec<PropRun>, run: PropRun) {
     }
 }
 
+/// The register verdict that decides one world prop node's facing gate per draw.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct WorldFaceReplay {
+    /// The shape's tape in [`WorldFaceReplays::tapes`].
+    pub tape: u16,
+    /// The index of the [`RegisterTape::replay`] verdict.
+    pub verdict: u16,
+    /// Where the shape's origin stands, in `[I1]` metres.
+    pub pos: [f32; 3],
+}
+
+/// The facing gates of a world's props that a register tape decides; the nodes keep their
+/// plane test for a view the tape does not apply to.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct WorldFaceReplays {
+    /// One tape per shape model the nodes draw.
+    pub tapes: Vec<RegisterTape>,
+    /// Each decided node of [`super::World::ir`], in node order.
+    pub nodes: Vec<(NodeId, WorldFaceReplay)>,
+}
+
+impl WorldFaceReplays {
+    /// The index of `model`'s tape, adding it on the first ask; `None` past `u16::MAX` tapes.
+    fn tape_of(
+        &mut self,
+        indices: &mut HashMap<*const SodModelIr, u16>,
+        model: &SodModelIr,
+    ) -> Option<u16> {
+        let key = std::ptr::from_ref(model);
+        if let Some(&index) = indices.get(&key) {
+            return Some(index);
+        }
+        let index = u16::try_from(self.tapes.len()).ok()?;
+        self.tapes.push(model.register_tape.clone());
+        indices.insert(key, index);
+        Some(index)
+    }
+}
+
 /// Whether the world build ([`super::build_world_as`]) bakes every prop into the mesh or
 /// keeps out those a shared mesh can stand for ([`UnbakedProps`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -156,7 +198,7 @@ pub(super) fn build_world_ir(
     base_y: f32,
     gates: &[Option<VisibilityCondition>],
 ) -> (SodModelIr, Vec<PropRun>, Vec<MeshSpans>) {
-    let (ir, runs, spans, _, _) = build_world_ir_with(
+    let (ir, runs, spans, _, _, _) = build_world_ir_with(
         anchors,
         map_areas,
         surface,
@@ -176,7 +218,8 @@ pub(super) fn build_world_ir(
 /// (`[I5]`), then each prop's own flat-ground and gated nodes in placement order. Every
 /// vertex is tagged with its scenery class, and the runs of prop vertices come back with the
 /// shape of each, in vertex order ([`PropRun`]), then where it put each of `instances`
-/// ([`MeshSpans`], in their order), and under [`Bake::Shared`] the props it kept out.
+/// ([`MeshSpans`], in their order), under [`Bake::Shared`] the props it kept out, and the
+/// facing gates a register tape decides.
 #[expect(
     clippy::arithmetic_side_effects,
     reason = "arena indices are u32 offsets into one model's vertex and index lists, far below u32::MAX; the decal counts are growth since the base counts"
@@ -200,6 +243,7 @@ pub(super) fn build_world_ir_with(
     Vec<MeshSpans>,
     UnbakedProps,
     Vec<TerrainRun>,
+    WorldFaceReplays,
 ) {
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let mut prop_runs = Vec::new();
@@ -343,6 +387,7 @@ pub(super) fn build_world_ir_with(
         );
     }
     let mut sharing = (bake == Bake::Shared).then(Sharing::default);
+    let mut replays = WorldFaceReplays::default();
     let node_runs = push_gated_props(
         &mut ir,
         &mut prop_runs,
@@ -352,6 +397,7 @@ pub(super) fn build_world_ir_with(
         ir_models,
         base_y,
         sharing.as_mut(),
+        &mut replays,
     );
     let spans = base_runs
         .into_iter()
@@ -366,6 +412,7 @@ pub(super) fn build_world_ir_with(
         spans,
         sharing.map_or_default(|s| s.props),
         terrain_runs,
+        replays,
     )
 }
 
@@ -609,7 +656,9 @@ fn push_gated_props(
     ir_models: &PropModels<'_>,
     base_y: f32,
     mut sharing: Option<&mut Sharing>,
+    replays: &mut WorldFaceReplays,
 ) -> Vec<ArenaSpan> {
+    let mut tape_of: HashMap<*const SodModelIr, u16> = HashMap::new();
     let mut runs_of = vec![ArenaSpan::default(); instances.len()];
     let root = parent;
     let mut groups: HashMap<(NodeId, LodGate), NodeId> = HashMap::new();
@@ -673,83 +722,105 @@ fn push_gated_props(
             if mesh.indices.is_empty() {
                 continue;
             }
-            let visibility = match mesh.node.visibility {
-                // The world keeps no register tape, so its facing gates test the plane.
-                VisibilityCondition::FacesEye { point, normal, .. } => {
+            let replay =
+                match mesh.node.visibility {
                     VisibilityCondition::FacesEye {
-                        point: [
-                            point[0] + offset[0],
-                            point[1] + offset[1],
-                            point[2] + offset[2],
-                        ],
-                        normal,
-                        replay: None,
+                        replay: Some(verdict),
+                        ..
+                    } if !model.register_tape.is_empty() => replays
+                        .tape_of(&mut tape_of, model)
+                        .map(|tape| WorldFaceReplay {
+                            tape,
+                            verdict,
+                            pos: offset,
+                        }),
+                    _ => None,
+                };
+            let before = ir.nodes.len();
+            'mesh: {
+                let visibility = match mesh.node.visibility {
+                    // The node tests the plane; `replays` records the tape's verdict beside it.
+                    VisibilityCondition::FacesEye { point, normal, .. } => {
+                        VisibilityCondition::FacesEye {
+                            point: [
+                                point[0] + offset[0],
+                                point[1] + offset[1],
+                                point[2] + offset[2],
+                            ],
+                            normal,
+                            replay: None,
+                        }
                     }
-                }
-                VisibilityCondition::BeyondDepth { point, depth } => {
-                    VisibilityCondition::BeyondDepth {
-                        point: [
-                            point[0] + offset[0],
-                            point[1] + offset[1],
-                            point[2] + offset[2],
-                        ],
-                        depth,
+                    VisibilityCondition::BeyondDepth { point, depth } => {
+                        VisibilityCondition::BeyondDepth {
+                            point: [
+                                point[0] + offset[0],
+                                point[1] + offset[1],
+                                point[2] + offset[2],
+                            ],
+                            depth,
+                        }
                     }
-                }
-                other => other,
-            };
+                    other => other,
+                };
 
-            let gated = gated_by_lod || mesh.node.visibility != VisibilityCondition::Always;
-            let is_decal = ground.is_some() || mesh.is_decal();
-            let stands_at = (shape_id, ordinal, pos[1].to_bits());
-            if gated
-                && shared_decode
-                && let Some(sharing) = sharing.as_deref_mut()
-                && let Some(&shared) = standing.get(&stands_at)
-            {
-                let props = &mut sharing.props;
-                push_unbaked_node(ir, props, parent, visibility, is_decal, shared, placed);
-                continue;
-            }
-            // One node per run, all over the mesh's appended vertices, so a run's outline
-            // is drawn before the run after it.
-            scratch.classify(&mesh, placed);
-            let vertex_offset = arena_index(ir.vertices.len());
-            let runs = push_prop_mesh(ir, prop_runs, &mesh, placed, true, &mut scratch);
-            let vertex_count = arena_index(ir.vertices.len()) - vertex_offset;
-            for run in runs {
-                ir.allocate_node(
-                    GROUND_NODE,
-                    Some(parent),
-                    IDENTITY_MATRIX,
-                    visibility,
-                    NodeKind::Mesh {
-                        vertex_offset,
-                        vertex_count,
-                        index_offset: run.start,
-                        index_count: run.end - run.start,
-                        is_decal: false,
-                    },
-                );
-            }
-
-            if !gated {
-                continue;
-            }
-            if shared_decode
-                && let Some(sharing) = sharing.as_deref_mut()
-                && let Some(shared) = sharing.share(&mesh, &scratch.triangles, ordinal, placed)
-            {
-                if scratch.triangles.iter().flatten().all(|t| !t.flat) {
-                    standing.insert(stands_at, shared);
+                let gated = gated_by_lod || mesh.node.visibility != VisibilityCondition::Always;
+                let is_decal = ground.is_some() || mesh.is_decal();
+                let stands_at = (shape_id, ordinal, pos[1].to_bits());
+                if gated
+                    && shared_decode
+                    && let Some(sharing) = sharing.as_deref_mut()
+                    && let Some(&shared) = standing.get(&stands_at)
+                {
+                    let props = &mut sharing.props;
+                    push_unbaked_node(ir, props, parent, visibility, is_decal, shared, placed);
+                    break 'mesh;
                 }
-                let props = &mut sharing.props;
-                push_unbaked_node(ir, props, parent, visibility, is_decal, shared, placed);
-                continue;
+                // One node per run, all over the mesh's appended vertices, so a run's outline
+                // is drawn before the run after it.
+                scratch.classify(&mesh, placed);
+                let vertex_offset = arena_index(ir.vertices.len());
+                let runs = push_prop_mesh(ir, prop_runs, &mesh, placed, true, &mut scratch);
+                let vertex_count = arena_index(ir.vertices.len()) - vertex_offset;
+                for run in runs {
+                    ir.allocate_node(
+                        GROUND_NODE,
+                        Some(parent),
+                        IDENTITY_MATRIX,
+                        visibility,
+                        NodeKind::Mesh {
+                            vertex_offset,
+                            vertex_count,
+                            index_offset: run.start,
+                            index_count: run.end - run.start,
+                            is_decal: false,
+                        },
+                    );
+                }
+
+                if !gated {
+                    break 'mesh;
+                }
+                if shared_decode
+                    && let Some(sharing) = sharing.as_deref_mut()
+                    && let Some(shared) = sharing.share(&mesh, &scratch.triangles, ordinal, placed)
+                {
+                    if scratch.triangles.iter().flatten().all(|t| !t.flat) {
+                        standing.insert(stands_at, shared);
+                    }
+                    let props = &mut sharing.props;
+                    push_unbaked_node(ir, props, parent, visibility, is_decal, shared, placed);
+                    break 'mesh;
+                }
+                push_mesh_node(ir, "WORLD_GATED", parent, visibility, is_decal, |ir| {
+                    push_prop_mesh(ir, prop_runs, &mesh, placed, false, &mut scratch);
+                });
             }
-            push_mesh_node(ir, "WORLD_GATED", parent, visibility, is_decal, |ir| {
-                push_prop_mesh(ir, prop_runs, &mesh, placed, false, &mut scratch);
-            });
+            if let Some(replay) = replay {
+                replays
+                    .nodes
+                    .extend(ir.nodes.iter().skip(before).map(|node| (node.id, replay)));
+            }
         }
         if let Some(run) = runs_of.get_mut(index) {
             *run = ArenaSpan {
@@ -1669,8 +1740,68 @@ mod tests {
         assert_eq!(base.iter().filter(|p| (p[1] - 0.2).abs() < 1e-6).count(), 4);
     }
 
+    /// A facing gate a register tape decides is recorded for every node its mesh makes, flat
+    /// ground and gated alike, once per tape, while the node itself keeps the plane test.
+    #[test]
+    fn a_taped_facing_gate_is_recorded_beside_every_node_it_gates() {
+        let mut prop = square_prop(Some(5.0));
+        if let Some(node) = prop.nodes.first_mut() {
+            node.visibility = VisibilityCondition::FacesEye {
+                point: [0.0, 1.0, 0.0],
+                normal: [0.0, 0.0, 1.0],
+                replay: Some(0),
+            };
+        }
+        prop.register_tape = RegisterTape {
+            steps: vec![crate::contracts::TapeStep::Face { corners: [0, 1, 2] }],
+            scale_index: 6,
+            ground_y_offset: 0,
+        };
+        let (pts, areas) = sloped_terrain();
+        let surface = TerrainSurface::new(&pts, &areas, 0.0);
+        let models = HashMap::from([(0x0391, prop)]);
+        let placements = [
+            Placement::bare(0x0391, [60.0, 0.0, 20.0], 0),
+            Placement::bare(0x0391, [80.0, 30.0, 20.0], 0),
+        ];
+        let (ir, _, _, _, _, replays) = build_world_ir_with(
+            &pts,
+            &areas,
+            &surface,
+            &placements,
+            &PropModels::shared(&models),
+            0.0,
+            &[],
+            Bake::All,
+        );
+        assert_eq!(replays.tapes.len(), 1);
+        let gated: Vec<_> = ir
+            .nodes
+            .iter()
+            .filter(|n| matches!(n.visibility, VisibilityCondition::FacesEye { .. }))
+            .collect();
+        assert!(gated.iter().any(|n| n.name == GROUND_NODE), "a flat node");
+        assert_eq!(
+            replays.nodes.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            gated.iter().map(|n| n.id).collect::<Vec<_>>()
+        );
+        for (node, (_, replay)) in gated.iter().zip(&replays.nodes) {
+            assert!(matches!(
+                node.visibility,
+                VisibilityCondition::FacesEye { replay: None, .. }
+            ));
+            assert_eq!((replay.tape, replay.verdict), (0, 0));
+        }
+        assert!(
+            replays
+                .nodes
+                .iter()
+                .any(|(_, r)| r.pos.map(f32::to_bits) == [80.0f32, 30.0, 20.0].map(f32::to_bits))
+        );
+    }
+
     /// A gated prop section leaves the base batch for a `WORLD_GATED` node whose gate is
-    /// moved by the prop's placement and tests the plane, the world keeping no register tape.
+    /// moved by the prop's placement and tests the plane, whatever the tape decides beside it.
     #[test]
     fn a_facing_gated_prop_section_is_its_own_node_with_the_gate_in_world_space() {
         let mut prop = square_prop(Some(5.0));

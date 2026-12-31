@@ -668,3 +668,90 @@ fn sort_fixture_records_its_branches_when_painted() {
     assert_eq!(plain.vertices.len(), 9);
     assert_eq!(painted.vertices.len(), 9);
 }
+
+/// `synthetic_ground_quad_rej.sod`'s register tape holds its ground quad and the face on it.
+#[test]
+fn ground_quad_rej_fixture_records_the_quad_and_its_face() {
+    use stunt_core::sod::{DecodeMode, decode_sod};
+    let bytes = std::fs::read(
+        crate::test_support::workspace_root()
+            .join("tests")
+            .join("fixtures")
+            .join("synthetic_ground_quad_rej.sod"),
+    )
+    .expect("read ground quad fixture");
+    let ir =
+        decode_sod(&bytes, "GROUND_QUAD_REJ", None, DecodeMode::Strict).expect("strict decode");
+    let tape = &ir.register_tape;
+    assert_eq!(tape.scale_index, 6);
+    assert_eq!(
+        tape.steps,
+        [
+            TapeStep::GroundQuad {
+                reg: 0,
+                dx: 0x2000,
+                dz: 0x2000
+            },
+            TapeStep::Face { corners: [0, 1, 2] },
+            TapeStep::Corner(0),
+        ]
+    );
+    assert_eq!(tape.verdicts(), 1);
+}
+
+/// `0xB41E` takes each product's high word before combining them, so a corner differs by one
+/// from the high word of the 32-bit sum, and `replay_into` reuses one scratch bank.
+#[test]
+fn ground_quad_takes_high_words_apart() {
+    let tape = RegisterTape {
+        steps: vec![
+            TapeStep::GroundQuad {
+                reg: 0,
+                dx: i16::MAX,
+                dz: i16::MAX,
+            },
+            TapeStep::Corner(0),
+            TapeStep::Corner(2),
+            TapeStep::Face { corners: [0, 1, 2] },
+        ],
+        scale_index: 0,
+        ground_y_offset: 0,
+    };
+    let mut words = DrawWords {
+        matrix: [[1, 0, -1], [0, 1, 0], [-1, 0, 1]],
+        shift: 0,
+        origin: [0; 3],
+    };
+    // Row x: hi(1 * 32767) = 0 and hi(-1 * 32767) = -1, where the 32-bit sum's high word is 0.
+    assert_eq!(tape.corners(&words), [[1, 0, -1], [-1, 0, 1]]);
+
+    let mut scratch = ReplayScratch::default();
+    let mut verdicts = vec![true; 5];
+    for _ in 0..2 {
+        tape.replay_into(&words, &mut scratch, &mut verdicts);
+        assert_eq!(verdicts, tape.replay(&words));
+    }
+    words.shift = 20;
+    assert_eq!(tape.replay(&words).len(), 1);
+}
+
+/// A tape survives a serde round trip, as the web player's window hands it across.
+#[cfg(feature = "serde")]
+#[test]
+fn test_register_tape_serde_roundtrip() {
+    let tape = RegisterTape {
+        steps: vec![
+            TapeStep::GroundQuad {
+                reg: 4,
+                dx: -3,
+                dz: 9,
+            },
+            TapeStep::Face { corners: [4, 5, 6] },
+        ],
+        scale_index: 6,
+        ground_y_offset: -2,
+    };
+    let json = serde_json::to_string(&tape).expect("serialize");
+    let back: RegisterTape = serde_json::from_str(&json).expect("deserialize");
+    assert_eq!(back, tape);
+}

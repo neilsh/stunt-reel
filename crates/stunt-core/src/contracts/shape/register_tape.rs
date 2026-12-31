@@ -6,6 +6,7 @@
 ///
 /// Register numbers are the stream's byte offsets divided by 12, modulo 1024.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum TapeStep {
     /// An `OP_VECTORS` point or a computed `OP_IPG` cube corner (`0x9C51`, `0xB275`): register
     /// `reg` is the high word of `M · raw`, shifted right arithmetically by `work:0x806F`.
@@ -14,6 +15,16 @@ pub enum TapeStep {
         reg: u16,
         /// The stream vector, in the shape's raw frame.
         raw: [i16; 3],
+    },
+    /// An `OP_IPG` ground quad (`0xB41E`): registers `reg..reg + 4` from the high words of
+    /// `M · (dx, 0, 0)` and `M · (0, 0, dz)`, each taken apart before the two are combined.
+    GroundQuad {
+        /// The first of the four registers written.
+        reg: u16,
+        /// The quad's half width.
+        dx: i16,
+        /// The quad's half depth.
+        dz: i16,
     },
     /// A cube corner the loader stores as another corner's negation (`neg` at `0xB2EA`).
     Negate {
@@ -81,8 +92,9 @@ pub struct DrawWords {
 /// gates it decides ([`crate::contracts::VisibilityCondition::FacesEye`]'s `replay`).
 ///
 /// A face whose registers or origin came from a load the tape cannot model (`OP_TAP`, a
-/// quad, a part turned by `ROT*`) is left out, and its gate keeps the float test.
+/// vertical quad, a part turned by `ROT*`) is left out, and its gate keeps the float test.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RegisterTape {
     /// The steps, in the order the decode walk ran them.
     pub steps: Vec<TapeStep>,
@@ -94,15 +106,32 @@ pub struct RegisterTape {
     pub ground_y_offset: i16,
 }
 
-/// The registers and the current vertex the tape runs on.
-struct Bank {
+/// The registers and saved origins of a replay, reused so one draw after another allocates
+/// nothing.
+#[derive(Debug, Clone)]
+pub struct ReplayScratch {
     regs: Box<[[i16; 3]; 1024]>,
-    cur: [i16; 3],
-    origin: [i16; 3],
     centres: Vec<[i16; 3]>,
 }
 
-impl Bank {
+impl Default for ReplayScratch {
+    fn default() -> Self {
+        Self {
+            regs: Box::new([[0; 3]; 1024]),
+            centres: Vec::new(),
+        }
+    }
+}
+
+/// The registers and the current vertex the tape runs on.
+struct Bank<'a> {
+    regs: &'a mut [[i16; 3]; 1024],
+    cur: [i16; 3],
+    origin: [i16; 3],
+    centres: &'a mut Vec<[i16; 3]>,
+}
+
+impl Bank<'_> {
     fn reg(&self, reg: u16) -> [i16; 3] {
         self.regs
             .get(usize::from(reg & 1023))
@@ -149,6 +178,32 @@ fn load(words: &DrawWords, raw: [i16; 3]) -> [i16; 3] {
         let high = i32::from((sum >> 16) as i16);
         (high >> u32::from(words.shift).min(31)) as i16
     })
+}
+
+/// The four registers `0xB41E` writes: the high words of `M · (dx, 0, 0)` and
+/// `M · (0, 0, dz)` taken separately, their difference and sum shifted right by `shift`, then
+/// both negated.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a 16-bit register keeps the low word of a shifted difference or sum"
+)]
+fn ground_quad(words: &DrawWords, dx: i16, dz: i16) -> [[i16; 3]; 4] {
+    let shift = u32::from(words.shift).min(31);
+    let high = |m: i16, v: i16| (i32::from(m).wrapping_mul(i32::from(v)) >> 16) as i16;
+    let near = words.matrix.map(|row| {
+        let value = high(row[0], dx).wrapping_sub(high(row[2], dz));
+        (i32::from(value) >> shift) as i16
+    });
+    let far = words.matrix.map(|row| {
+        let value = high(row[0], dx).wrapping_add(high(row[2], dz));
+        (i32::from(value) >> shift) as i16
+    });
+    [
+        near,
+        far,
+        near.map(i16::wrapping_neg),
+        far.map(i16::wrapping_neg),
+    ]
 }
 
 /// `REJ`'s verdict (`0x9567`, normal by `0xB621`): the normal `(a − b) × (c − b)` in 32 bits,
@@ -207,14 +262,34 @@ impl RegisterTape {
     /// order, whether `PLAYONE`'s `REJ` sets its flag: whether the face is drawn.
     #[must_use]
     pub fn replay(&self, words: &DrawWords) -> Vec<bool> {
-        self.run(words).0
+        let mut verdicts = Vec::with_capacity(self.verdicts());
+        self.replay_into(words, &mut ReplayScratch::default(), &mut verdicts);
+        verdicts
+    }
+
+    /// [`Self::replay`] into `verdicts`, which it clears first, on `scratch`'s registers.
+    pub fn replay_into(
+        &self,
+        words: &DrawWords,
+        scratch: &mut ReplayScratch,
+        verdicts: &mut Vec<bool>,
+    ) {
+        self.run(words, scratch, verdicts, None);
     }
 
     /// Runs the tape like [`Self::replay`] and returns, per [`TapeStep::Corner`] in tape order,
     /// its point in view space, in register units.
     #[must_use]
     pub fn corners(&self, words: &DrawWords) -> Vec<[i16; 3]> {
-        self.run(words).1
+        let mut corners = Vec::new();
+        let mut verdicts = Vec::with_capacity(self.verdicts());
+        self.run(
+            words,
+            &mut ReplayScratch::default(),
+            &mut verdicts,
+            Some(&mut corners),
+        );
+        corners
     }
 
     #[expect(
@@ -222,18 +297,30 @@ impl RegisterTape {
         reason = "a midpoint of two 16-bit words fits 16 bits, and a shift is truncated to the \
                   register's 16 bits as the 16-bit `shl` does"
     )]
-    fn run(&self, words: &DrawWords) -> (Vec<bool>, Vec<[i16; 3]>) {
-        let mut corners = Vec::new();
+    fn run(
+        &self,
+        words: &DrawWords,
+        scratch: &mut ReplayScratch,
+        verdicts: &mut Vec<bool>,
+        mut corners: Option<&mut Vec<[i16; 3]>>,
+    ) {
+        verdicts.clear();
+        scratch.regs.fill([0; 3]);
+        scratch.centres.clear();
         let mut bank = Bank {
-            regs: Box::new([[0; 3]; 1024]),
+            regs: &mut scratch.regs,
             cur: [0; 3],
             origin: words.origin,
-            centres: Vec::new(),
+            centres: &mut scratch.centres,
         };
-        let mut verdicts = Vec::with_capacity(self.verdicts());
         for step in &self.steps {
             match *step {
                 TapeStep::Load { reg, raw } => bank.set(reg, load(words, raw)),
+                TapeStep::GroundQuad { reg, dx, dz } => {
+                    for (i, value) in (0u16..).zip(ground_quad(words, dx, dz)) {
+                        bank.set(reg.wrapping_add(i), value);
+                    }
+                }
                 TapeStep::Negate { reg, of } => {
                     let value = bank.reg(of).map(i16::wrapping_neg);
                     bank.set(reg, value);
@@ -265,7 +352,11 @@ impl RegisterTape {
                     }
                 }
                 TapeStep::MoveCentre(reg) => bank.origin = add(bank.origin, bank.reg(reg)),
-                TapeStep::Corner(reg) => corners.push(add(bank.reg(reg), bank.origin)),
+                TapeStep::Corner(reg) => {
+                    if let Some(corners) = corners.as_deref_mut() {
+                        corners.push(add(bank.reg(reg), bank.origin));
+                    }
+                }
                 TapeStep::Face { corners: [a, b, c] } => verdicts.push(faces_eye(
                     bank.reg(a),
                     bank.reg(b),
@@ -278,6 +369,5 @@ impl RegisterTape {
                 }
             }
         }
-        (verdicts, corners)
     }
 }
