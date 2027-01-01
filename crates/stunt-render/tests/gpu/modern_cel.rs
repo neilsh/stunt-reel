@@ -6,13 +6,15 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, vertex};
+use crate::draw_order::{film_looking_at, push_mesh, vertex};
 use crate::modern::{FACET_INDEX, flat_world, green_index, pixel, preshaded, shoot_page};
 use crate::modern_lamps::dot_shape;
 use crate::scene_renderer::world_of;
 
 use std::collections::HashMap;
-use stunt_core::contracts::{NodeKind, SCENERY_PROP, VisibilityCondition};
+use stunt_core::contracts::{
+    NodeKind, SCENERY_PROP, SodModelIr, SodVertex, VERTEX_FLAG_NO_OUTLINE, VisibilityCondition,
+};
 use stunt_core::scene::FilmScene;
 use stunt_core::world::{GROUND_NODE, PropRun};
 use stunt_render::{LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
@@ -20,6 +22,170 @@ use stunt_render::{LAYER_NONE, Look, ModernEffects, Offscreen, RenderOptions, Re
 /// The sum of a pixel's channels.
 fn brightness(rgb: [u8; 3]) -> u32 {
     rgb.iter().map(|&c| u32::from(c)).sum()
+}
+
+/// A mesh of preshaded parallelograms facing a camera 10 m off, each `[left, top, width, height,
+/// lean]` in pixels of a `page` that shows `scale` pixels a metre; `lean` moves the top edge right of
+/// the foot, so a `lean` of `height` makes a 45 degree bar `width` pixels across.
+fn bars(page: Offscreen, scale: [f32; 2], bars: &[[i32; 5]]) -> SodModelIr {
+    let centre = [page.size.width as f32 / 2.0, page.size.height as f32 / 2.0];
+    let mut ir = preshaded(FACET_INDEX);
+    // No outlines, which would widen a bar.
+    let template = SodVertex {
+        flags: ir.vertices[0].flags | VERTEX_FLAG_NO_OUTLINE,
+        ..ir.vertices[0]
+    };
+    ir = SodModelIr::new("BARS");
+    for &[left, top, width, height, lean] in bars {
+        let first = u32::try_from(ir.vertices.len()).unwrap();
+        let at = |x: i32, y: i32| SodVertex {
+            position: [
+                (x as f32 - centre[0]) / scale[0],
+                (centre[1] - y as f32) / scale[1],
+                0.0,
+            ],
+            ..template
+        };
+        ir.vertices.extend([
+            at(left, top + height),
+            at(left + lean, top),
+            at(left + lean + width, top),
+            at(left + width, top + height),
+        ]);
+        let indices = [0, 1, 2, 0, 2, 3].map(|i| i + first);
+        push_mesh(&mut ir, "BAR", 4, &indices, false);
+    }
+    ir
+}
+
+/// Pixels a metre across and down a `page` at the camera of [`bars`], from a 4 m square.
+fn pixels_a_metre(page: Offscreen) -> Option<[f32; 2]> {
+    let square = shoot_page(preshaded(FACET_INDEX), 10.0, ModernEffects::default(), page)?;
+    let (width, height) = (square.width() as usize, square.height() as usize);
+    let covered = |x: usize, y: usize| square.layers()[y * width + x] != LAYER_NONE;
+    let across = (0..width).filter(|&x| covered(x, height / 2)).count();
+    let down = (0..height).filter(|&y| covered(width / 2, y)).count();
+    Some([across as f32 / 4.0, down as f32 / 4.0])
+}
+
+#[test]
+fn cel_shading_does_not_darken_a_thin_foreground_post() {
+    common::gpu_test(|| {
+        // Ink is 1 pixel wide on the first page and 2 on the second.
+        for (page, width) in [
+            (Offscreen::new(640, 480), 1),
+            (Offscreen::new(1024, 768), 2),
+        ] {
+            let Some(scale) = pixels_a_metre(page) else {
+                return;
+            };
+            let top = 100;
+            let tall = 120;
+            let posts = [
+                [100, top, width, tall, 0],
+                [140, top, 2 * width, tall, 0],
+                // A 45 degree bar.
+                [180, top, width, tall, tall],
+                [180 + 3 * tall / 2, top, 2 * width, tall, tall],
+            ];
+            // Level bars, `width` and `2 * width` rows thick, and a slab too wide to be a post.
+            let rails = [[100, 260, tall, width, 0], [100, 290, tall, 2 * width, 0]];
+            let slab = [300, 260, 3 * width + 2, tall, 0];
+            let model = bars(page, scale, &[&posts[..], &rails[..], &[slab]].concat());
+            let cel = ModernEffects {
+                cel: true,
+                ..ModernEffects::default()
+            };
+            let (Some(plain), Some(inked)) = (
+                shoot_page(model.clone(), 10.0, ModernEffects::default(), page),
+                shoot_page(model, 10.0, cel, page),
+            ) else {
+                return;
+            };
+            let (w, h) = (plain.width() as usize, plain.height() as usize);
+            let covered = |x: usize, y: usize| plain.layers()[y * w + x] != LAYER_NONE;
+            // The posts' middle rows and the rails' middle columns: a bar's ends keep a line.
+            let thin = (0..h)
+                .flat_map(|y| (0..w).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    let post = (130..190).contains(&y) && covered(x, y);
+                    let rail = (130..190).contains(&x) && (250..310).contains(&y) && covered(x, y);
+                    post || rail
+                })
+                .collect::<Vec<_>>();
+            let expected = 60 * (1 + 2 + 1 + 2 + 1 + 2) * width as usize;
+            assert_eq!(thin.len(), expected, "the bars are not the sizes asked for");
+            for (x, y) in thin {
+                let (a, b) = (pixel(&plain, x, y), pixel(&inked, x, y));
+                assert!(
+                    brightness(b) * 50 >= brightness(a) * 49,
+                    "width {width}: ({x}, {y}) went from {a:?} to {b:?}"
+                );
+            }
+            // The slab keeps its line on both sides of each edge.
+            let y = 320;
+            let left = (290..340).find(|&x| covered(x, y)).expect("the slab");
+            let right = (290..340).rfind(|&x| covered(x, y)).expect("the slab");
+            for x in [left - 1, left, right, right + 1] {
+                let (a, b) = (pixel(&plain, x, y), pixel(&inked, x, y));
+                assert!(
+                    brightness(b) * 10 < brightness(a) * 9,
+                    "width {width}: no line at column {x}: {a:?} to {b:?}"
+                );
+            }
+        }
+    });
+}
+
+#[test]
+fn cel_shading_inks_a_gentle_ridge() {
+    common::gpu_test(|| {
+        // Two faces meeting in a crest that drops under a silhouette's 3% on each side.
+        let page = Offscreen::new(640, 480);
+        let Some(scale) = pixels_a_metre(page) else {
+            return;
+        };
+        let depth = 0.018 * scale[0] * 10.0;
+        let mut ir = preshaded(FACET_INDEX);
+        let template = ir.vertices[0];
+        ir = SodModelIr::new("RIDGE");
+        let at = |x: f32, y: f32, z: f32| SodVertex {
+            position: [x, y, z],
+            ..template
+        };
+        // The crest on a pixel's centre, not between two.
+        let crest = 0.5 / scale[0];
+        ir.vertices = vec![
+            at(-1.0, -1.0, -depth),
+            at(-1.0, 1.0, -depth),
+            at(crest, 1.0, 0.0),
+            at(crest, -1.0, 0.0),
+            at(1.0, 1.0, -depth),
+            at(1.0, -1.0, -depth),
+        ];
+        push_mesh(
+            &mut ir,
+            "RIDGE",
+            6,
+            &[0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5],
+            false,
+        );
+        let cel = ModernEffects {
+            cel: true,
+            ..ModernEffects::default()
+        };
+        let (Some(plain), Some(inked)) = (
+            shoot_page(ir.clone(), 10.0, ModernEffects::default(), page),
+            shoot_page(ir, 10.0, cel, page),
+        ) else {
+            return;
+        };
+        let y = plain.height() as usize / 2;
+        let middle = plain.width() as usize / 2;
+        let lined = (middle - 2..=middle + 2)
+            .any(|x| brightness(pixel(&inked, x, y)) * 10 < brightness(pixel(&plain, x, y)) * 9);
+        assert!(lined, "no line on the crest");
+    });
 }
 
 /// The darkest pixel along the middle row, as its brightness.
