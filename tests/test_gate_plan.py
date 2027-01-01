@@ -34,6 +34,12 @@ if str(SCRIPTS_DIR) not in sys.path:
 import gate  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _no_temp_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``main`` must not probe or rewrite this process's temp variables."""
+    monkeypatch.setattr(gate, "temp_env", lambda _root: {})
+
+
 def test_lane_map_covers_every_step_exactly_once() -> None:
     steps = [step for half in gate.STEPS.values() for step in half]
     assert len(steps) == len(set(steps)), "a step is listed twice in STEPS"

@@ -32,7 +32,8 @@ A denied gate is an environment symptom before it is a code symptom.
 The sandbox also denies the OS temp directory to the processes the tests spawn: a gate run whose `TMP` and `TEMP` pointed at the user's temp directory panicked in the `test-rust` step with `create temp dir: Os { code: 5, kind: PermissionDenied, message: "Access is denied." }`, and `pytest` hit `PermissionError: [WinError 5]` under DSH's own per-session temp path — so that directory is not a dependable exception either.
 
 `mise.toml` used to point `TMP` and `TEMP` into the shared cache for this; since [ADR 0036](../adr/0036-worktrees-reach-shared-state-by-configuration.md) tasks use the OS temp directory, and a DSH session runs `mise run` tasks under `danger-full-access` ([harness-setup.md](../harness-setup.md#dsh)).
-A `workspace-write` run that cannot avoid it can still set the variables in the same call, because each `pwsh` call is a fresh process:
+The gate (`mise run check` and its scoped tasks) replaces a temp directory its steps cannot use with `target\tmp` itself.
+A `workspace-write` run that runs a test task directly can still set the variables in the same call, because each `pwsh` call is a fresh process:
 
 ```powershell
 New-Item -ItemType Directory -Force target\tmp | Out-Null; $env:TMP = "$PWD\target\tmp"; $env:TEMP = $env:TMP; mise run test-rust

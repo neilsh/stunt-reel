@@ -31,6 +31,12 @@ import gate  # noqa: E402
 pytestmark = pytest.mark.windows
 
 
+@pytest.fixture(autouse=True)
+def _no_temp_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``main`` must not probe or rewrite this process's temp variables."""
+    monkeypatch.setattr(gate, "temp_env", lambda _root: {})
+
+
 #: The modules ``gate.py scope`` loads: CI's ``scope`` job runs them on the runner's stock Python,
 #: older than 3.15, before any handoff to the pinned one (ADR 0047).
 _SCOPE_MODULES = (
