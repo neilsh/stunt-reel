@@ -1,0 +1,14 @@
+twars-tw1-2 10418, 320x200, --look modern, lavapipe, origin/main 3cd8a7129 vs branch:
+  pale pixels in [215..233, 177..193, 156..171]: 11 before, 0 after
+  pixel (156, 72): [215, 177, 156] -> [206, 25, 50]
+  changed pixels before -> after: any 1423, strong 53
+  control --no-cel vs modern (branch): any 24576
+  mode13h store frames/layers/palettes/shapes: byte-identical
+
+twars-tw1-2 10418, 640x400, --no-antialias, --look modern, lavapipe:
+  pale pixels before 43, after 0
+  changed pixels before -> after: any 5353, strong 153
+
+first cut (fan root moved without keeping diagonals), any changed pixels:
+  collage4-elbarto 1002: 766 (after keeping diagonals: 39)
+  intro 2729: 233 (after keeping diagonals: 17)

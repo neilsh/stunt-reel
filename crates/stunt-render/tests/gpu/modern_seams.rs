@@ -1,12 +1,12 @@
 //! The modern look closes the gap a piece leaves where its side ends part-way along an edge
-//! (#3893).
+//! (#3893), for flat and Gouraud polygons alike (#3919).
 
 use std::collections::HashMap;
 
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{
-    AngleBank, DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, ShadeLight,
-    decode_sod_painted, decode_sod_sealed,
+    AngleBank, DecodeMode, OP_COLOR, OP_GVPOLY, OP_GVPOLY16, OP_ID, OP_POLYZ, OP_RETURN,
+    OP_VECTORS, ShadeLight, decode_sod_painted, decode_sod_sealed,
 };
 use stunt_render::Look;
 
@@ -23,9 +23,17 @@ const Q: [i16; 2] = [300, 220];
 const K: [i16; 2] = [-180, -116];
 const M: [i16; 2] = [60, 52];
 
+/// How the head fixture's polygons are shaded: flat `POLYZ`, or Gouraud as in `twars-tw1-2`
+/// 10418's coplanar pieces.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shading {
+    Flat,
+    Gouraud,
+}
+
 /// Hair on one side of `P`-`Q`, skin on the other, and a hair piece over the skin along `K`-`M`,
 /// each wound both ways so either side faces the eye.
-fn head_stream() -> Vec<u8> {
+fn head_stream(shading: Shading) -> Vec<u8> {
     let points = [P, Q, [-300, 220], [300, -200], K, M, [60, -116]];
     let mut words = vec![OP_ID, 10, 0, 0, 0, OP_VECTORS, 7, 0];
     #[expect(
@@ -33,9 +41,28 @@ fn head_stream() -> Vec<u8> {
         reason = "a word holds the raw coordinate's bits"
     )]
     words.extend(points.iter().flat_map(|&[x, y]| [x as u16, y as u16, 0]));
-    for (colour, [a, b, c]) in [(HAIR, [0, 1, 2]), (SKIN, [1, 0, 3]), (HAIR, [4, 5, 6])] {
-        words.extend([OP_COLOR, colour, OP_POLYZ, 3, a * 12, b * 12, c * 12]);
-        words.extend([OP_COLOR, colour, OP_POLYZ, 3, c * 12, b * 12, a * 12]);
+    for (colour, opcode, [a, b, c]) in [
+        (HAIR, OP_GVPOLY16, [0, 1, 2]),
+        (SKIN, OP_GVPOLY, [1, 0, 3]),
+        (HAIR, OP_GVPOLY16, [4, 5, 6]),
+    ] {
+        for [i, j, k] in [[a, b, c], [c, b, a]] {
+            if shading == Shading::Flat {
+                words.extend([OP_COLOR, colour, OP_POLYZ, 3, i * 12, j * 12, k * 12]);
+            } else {
+                words.extend([
+                    opcode,
+                    3,
+                    i * 12,
+                    j * 12,
+                    k * 12,
+                    (colour << 8) | 3,
+                    0,
+                    0,
+                    0,
+                ]);
+            }
+        }
     }
     words.push(OP_RETURN);
     words.iter().flat_map(|w| w.to_le_bytes()).collect()
@@ -43,14 +70,14 @@ fn head_stream() -> Vec<u8> {
 
 /// The skin pixels within a pixel of the side `K`-`M`, summed over views from several
 /// distances, with the shape's seams closed or not; `None` without a GPU adapter.
-fn skin_on_the_side(sealed: bool) -> Option<usize> {
+fn skin_on_the_side(shading: Shading, sealed: bool) -> Option<usize> {
     let decode = if sealed {
         decode_sod_sealed
     } else {
         decode_sod_painted
     };
     let shape = decode(
-        &head_stream(),
+        &head_stream(shading),
         "HEAD",
         None,
         DecodeMode::Strict,
@@ -86,8 +113,11 @@ fn skin_on_the_side(sealed: bool) -> Option<usize> {
     Some(total)
 }
 
-fn no_skin_shows() {
-    let (Some(open), Some(closed)) = (skin_on_the_side(false), skin_on_the_side(true)) else {
+fn check_no_skin(shading: Shading) {
+    let (Some(open), Some(closed)) = (
+        skin_on_the_side(shading, false),
+        skin_on_the_side(shading, true),
+    ) else {
         return;
     };
     assert!(open > 0, "the unsealed shape leaves no gap to close");
@@ -97,7 +127,20 @@ fn no_skin_shows() {
     );
 }
 
+fn no_skin_shows() {
+    check_no_skin(Shading::Flat);
+}
+
 #[test]
 fn no_skin_shows_along_a_side_that_ends_part_way_along_an_edge() {
     common::gpu_test(no_skin_shows);
+}
+
+fn no_skin_shows_on_gouraud() {
+    check_no_skin(Shading::Gouraud);
+}
+
+#[test]
+fn no_skin_shows_along_a_gouraud_side_that_ends_part_way_along_an_edge() {
+    common::gpu_test(no_skin_shows_on_gouraud);
 }
