@@ -28,11 +28,15 @@ type Edge = ([u32; 3], [u32; 3]);
 type Needed = HashMap<Edge, Vec<(usize, usize)>, FxBuild>;
 
 /// A corner of a polygon once split: the polygon's own, or one added after it, taken from
-/// another polygon.
+/// another polygon's corner `from`, at fraction `t` along this polygon's edge `edge`.
 #[derive(Clone, Copy)]
 enum Corner {
     Own(usize),
-    Added(usize, usize),
+    Added {
+        from: (usize, usize),
+        edge: (usize, usize),
+        t: f32,
+    },
 }
 
 fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
@@ -130,19 +134,63 @@ fn needed(polygons: &[RawPolygon]) -> Needed {
 /// `p`'s corners with those `need` adds, in order.
 fn split(polygons: &[RawPolygon], p: &RawPolygon, need: &Needed) -> Vec<Corner> {
     let position = |q: usize, j: usize| polygons.get(q).and_then(|q| q.vertices.get(j)).copied();
+    let count = p.vertices.len();
     let mut out = Vec::new();
     for (i, (a, b)) in edges(p).enumerate() {
         out.push(Corner::Own(i));
+        let ab = sub(b, a);
+        let length2 = dot(ab, ab);
         let mut added: Vec<(f32, usize, usize)> = need
             .get(&edge(a, b))
             .into_iter()
             .flatten()
-            .filter_map(|&(q, j)| Some((dot(sub(position(q, j)?, a), sub(b, a)), q, j)))
+            .filter_map(|&(q, j)| Some((dot(sub(position(q, j)?, a), ab), q, j)))
             .collect();
         added.sort_by(|x, y| x.0.total_cmp(&y.0));
-        out.extend(added.into_iter().map(|(_, q, j)| Corner::Added(q, j)));
+        let end = match i.checked_add(1) {
+            Some(next) if next < count => next,
+            _ => 0,
+        };
+        out.extend(added.into_iter().map(|(along, q, j)| {
+            let t = if length2 > 0.0 {
+                (along / length2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            Corner::Added {
+                from: (q, j),
+                edge: (i, end),
+                t,
+            }
+        }));
     }
     out
+}
+
+/// The 8.8 shade `t` of the way from `a` to `b`, rounded and clamped to `0..=65535`.
+fn shade_at(a: u16, b: u16, t: f32) -> u16 {
+    let (a, b) = (f32::from(a), f32::from(b));
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the clamped value lies in 0..=65535"
+    )]
+    let shade = (a + (b - a) * t).round().clamp(0.0, 65535.0) as u16;
+    shade
+}
+
+/// The normal `t` of the way from `a` to `b`, normalized when its length passes `1e-6`,
+/// else `[0.0; 3]`.
+fn normal_at(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    let [ax, ay, az] = a;
+    let [bx, by, bz] = b;
+    let n = [ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t];
+    let length = dot(n, n).sqrt();
+    if length > 1e-6 {
+        n.map(|c| c / length)
+    } else {
+        [0.0; 3]
+    }
 }
 
 fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
@@ -150,12 +198,14 @@ fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]
 }
 
-/// The first place of `outline` to fan its triangles from so that none is empty or turned over.
+/// How many of the fan's triangles from `root` are empty, or `None` when the outline has no
+/// area or a triangle turns over.
 ///
-/// An empty triangle leaves a corner off the drawn side, which reopens a gap; a turned one
-/// paints outside a concave outline.
-fn fan_root(outline: &[[f32; 3]]) -> Option<usize> {
+/// A triangle counts as empty when its height over its side is at most [`ON`]; a negative
+/// height below `-ON` turns it over, and one inside that margin is taken as empty.
+fn fan_empties(outline: &[[f32; 3]], root: usize) -> Option<usize> {
     let &first = outline.first()?;
+    let &r = outline.get(root)?;
     let sides = || outline.iter().zip(outline.iter().cycle().skip(1));
     // Twice the area, along the face's normal (Newell's method).
     let normal = sides().fold([0.0; 3], |sum: [f32; 3], (&a, &b)| {
@@ -167,15 +217,61 @@ fn fan_root(outline: &[[f32; 3]]) -> Option<usize> {
         return None;
     }
     let same = |a: [f32; 3], b: [f32; 3]| a.map(f32::to_bits) == b.map(f32::to_bits);
-    outline.iter().position(|&r| {
-        sides()
-            .filter(|&(&a, &b)| !same(a, r) && !same(b, r) && !same(a, b))
-            .all(|(&a, &b)| {
-                let side = sub(b, a);
-                // The root's height over the side, on the face's side of it.
-                dot(cross(sub(a, r), sub(b, r)), normal) > ON * dot(side, side).sqrt() * area
-            })
-    })
+    let mut empties = 0usize;
+    for (&a, &b) in sides() {
+        if same(a, r) || same(b, r) || same(a, b) {
+            continue;
+        }
+        let side = sub(b, a);
+        // The root's height over the side, on the face's side of it.
+        let height = dot(cross(sub(a, r), sub(b, r)), normal) / (dot(side, side).sqrt() * area);
+        if height < -ON {
+            return None;
+        }
+        if height <= ON {
+            empties = empties.saturating_add(1);
+        }
+    }
+    Some(empties)
+}
+
+/// The first place of `outline` to fan its triangles from so that none is turned over.
+///
+/// A place that sees every side with room to spare comes first, so no triangle is empty: an
+/// empty triangle leaves a corner off the drawn side, which reopens a gap. When every place lies
+/// on a subdivided side, as on a quad with corners added on two opposite edges, a place whose
+/// empty triangles do not turn over is taken too, so the face still takes its corners. A turned
+/// triangle paints outside a concave outline and is refused.
+fn fan_root(outline: &[[f32; 3]]) -> Option<usize> {
+    (0..outline.len())
+        .find(|&i| fan_empties(outline, i) == Some(0))
+        .or_else(|| (0..outline.len()).find(|&i| fan_empties(outline, i).is_some()))
+}
+
+/// The fan root for `p` with its corners `out` at `outline`: a Gouraud face keeps the diagonals
+/// its original fan shaded along, so the fan's triangulation and interpolation do not change.
+///
+/// A triangle may fan from any corner, a quad only from the ends of its original diagonal, and
+/// a polygon with more than four corners only from its first corner; `None` leaves its edges
+/// unsplit.
+fn seam_root(p: &RawPolygon, out: &[Corner], outline: &[[f32; 3]]) -> Option<usize> {
+    if p.vertex_shade.is_empty() {
+        return fan_root(outline);
+    }
+    let own = |i: usize| {
+        out.iter()
+            .position(|c| matches!(c, Corner::Own(k) if *k == i))
+    };
+    let candidates: Vec<usize> = match p.vertices.len() {
+        3 => (0..outline.len()).collect(),
+        4 => [0usize, 2].into_iter().filter_map(own).collect(),
+        _ => own(0).into_iter().collect(),
+    };
+    candidates
+        .into_iter()
+        .filter_map(|i| fan_empties(outline, i).map(|empties| (empties, i)))
+        .min()
+        .map(|(_, i)| i)
 }
 
 /// The positions of `corners`, those of `p` and of the polygons they were taken from.
@@ -184,7 +280,7 @@ fn outline(polygons: &[RawPolygon], p: &RawPolygon, corners: &[Corner]) -> Vec<[
         .iter()
         .filter_map(|&corner| match corner {
             Corner::Own(i) => p.vertices.get(i),
-            Corner::Added(q, j) => polygons.get(q)?.vertices.get(j),
+            Corner::Added { from: (q, j), .. } => polygons.get(q)?.vertices.get(j),
         })
         .copied()
         .collect()
@@ -192,8 +288,11 @@ fn outline(polygons: &[RawPolygon], p: &RawPolygon, corners: &[Corner]) -> Vec<[
 
 /// Adds to each edge of `polygons`, in painting order, the corners that close the gaps along it.
 ///
-/// A polygon that cannot take its corners (a Gouraud polygon, or one with no place to fan from)
-/// has none added on any of its edges, in any polygon, so no neighbour comes apart.
+/// A Gouraud polygon's added corners take its own vertices' linear shade and normal at each
+/// corner's place along the edge (the normal re-normalized), and its fan keeps the diagonals it
+/// shaded along.
+/// A polygon with no place to fan from has none added on any of its edges, in any polygon, so no
+/// neighbour comes apart.
 /// A shape needing more than [`MAX_ADDED`] corners is left as it is.
 pub(crate) fn close_seams(polygons: &mut [RawPolygon]) {
     let mut need = needed(polygons);
@@ -213,8 +312,7 @@ pub(crate) fn close_seams(polygons: &mut [RawPolygon]) {
             .filter(|p| {
                 let out = split(polygons, p, &need);
                 out.len() > p.vertices.len()
-                    && (!p.vertex_shade.is_empty()
-                        || fan_root(&outline(polygons, p, &out)).is_none())
+                    && seam_root(p, &out, &outline(polygons, p, &out)).is_none()
             })
             .flat_map(|p| edges(p).map(|(a, b)| edge(a, b)))
             .collect();
@@ -230,14 +328,14 @@ pub(crate) fn close_seams(polygons: &mut [RawPolygon]) {
         if out.len() == p.vertices.len() {
             continue;
         }
-        let Some(fan) = fan_root(&outline(&source, p, &out)) else {
+        let Some(fan) = seam_root(p, &out, &outline(&source, p, &out)) else {
             continue;
         };
         out.rotate_left(fan);
         let old = p.clone();
         let resolve = |corner: Corner| match corner {
             Corner::Own(i) => (Some(&old), i),
-            Corner::Added(q, j) => (source.get(q), j),
+            Corner::Added { from: (q, j), .. } => (source.get(q), j),
         };
         p.vertices = out
             .iter()
@@ -246,6 +344,38 @@ pub(crate) fn close_seams(polygons: &mut [RawPolygon]) {
                 from?.vertices.get(i).copied()
             })
             .collect();
+        if !old.vertex_shade.is_empty() {
+            p.vertex_shade = out
+                .iter()
+                .map(|&c| match c {
+                    Corner::Own(i) => old.vertex_shade.get(i).copied().unwrap_or(0),
+                    Corner::Added {
+                        edge: (start, end),
+                        t,
+                        ..
+                    } => match (old.vertex_shade.get(start), old.vertex_shade.get(end)) {
+                        (Some(&a), Some(&b)) => shade_at(a, b, t),
+                        _ => 0,
+                    },
+                })
+                .collect();
+        }
+        if !old.vertex_normal.is_empty() {
+            p.vertex_normal = out
+                .iter()
+                .map(|&c| match c {
+                    Corner::Own(i) => old.vertex_normal.get(i).copied().unwrap_or([0.0; 3]),
+                    Corner::Added {
+                        edge: (start, end),
+                        t,
+                        ..
+                    } => match (old.vertex_normal.get(start), old.vertex_normal.get(end)) {
+                        (Some(&a), Some(&b)) => normal_at(a, b, t),
+                        _ => [0.0; 3],
+                    },
+                })
+                .collect();
+        }
         if !old.tape_corners.is_empty() {
             p.tape_corners = out
                 .iter()
