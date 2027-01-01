@@ -29,8 +29,9 @@ use crate::particles::RotorVertex;
 pub(crate) const ROTOR_RAMP: (f32, f32) = (4.0, 12.0);
 /// The disc's opacity at full speed, before its radial profile (`rotor_disc_profile`).
 pub(crate) const ROTOR_DISC: f32 = 0.3;
-/// The smear's opacity at full speed where the blades cover the whole sweep (Neil's pick, 0.5).
-pub(crate) const ROTOR_SMEAR: f32 = 0.5;
+/// The smear's opacity at full speed where the blades cover the whole sweep: as dense as the
+/// copies of both windings Neil picked in #2254.
+pub(crate) const ROTOR_SMEAR: f32 = 1.0;
 /// Rings and segments of a rotor's smear: 2.5 degrees a segment.
 const SMEAR_RINGS: usize = 24;
 const SMEAR_SEGMENTS: usize = 144;
