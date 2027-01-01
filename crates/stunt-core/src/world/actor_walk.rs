@@ -3,14 +3,17 @@
 //! (`research/playone-exe/scene-walk-actors.md`).
 //!
 //! The walk here follows only the branches that still hold an actor, so it draws nothing
-//! else. It does not model collision buckets (slot word `+0x1C`).
+//! else. An actor with a collision bucket at a drawn leaf is painted between the entries behind
+//! that leaf's object and those in front of it; its place among the object's own polygons is
+//! not modelled.
 
 use std::collections::{BTreeMap, HashMap};
 
 use crate::contracts::{CameraTransform, SodModelIr};
 
 use super::actor_cull::{ActorCull, FRUSTUM, QueuedActor, dos_fixed, long, word};
-use super::scenery::{SceneryTree, scn_i16, scn_operands, scn_u16};
+use super::probe::Buckets;
+use super::scenery::{SceneryTree, ScnNode, scn_i16, scn_operands, scn_u16};
 use super::slot_order::{plane_sum, slope_greater};
 
 /// Node visits one walk may spend, past which a malformed tree draws the lists it holds.
@@ -37,6 +40,7 @@ pub struct WalkEntry {
     /// How far either side of a plane the entry reaches.
     extent: i64,
     queued: QueuedActor,
+    buckets: Buckets,
 }
 
 impl WalkEntry {
@@ -49,7 +53,14 @@ impl WalkEntry {
             at: dos_fixed(position).map(|c| i64::from(c >> 16)),
             extent: i64::from(extent),
             queued,
+            buckets: Buckets::default(),
         }
+    }
+
+    /// The entry with the collision buckets its slot's probe recorded.
+    #[must_use]
+    pub fn with_buckets(self, buckets: Buckets) -> Self {
+        Self { buckets, ..self }
     }
 }
 
@@ -224,6 +235,9 @@ impl Walk<'_> {
                             false
                         } else if gap <= 0 && gap.saturating_add(e.extent) <= 0 {
                             true
+                        } else if e.buckets.single().is_some() {
+                            // A cut entry with one bucket goes to its centre's side.
+                            gap <= 0
                         } else {
                             eye_greater
                         }
@@ -262,8 +276,15 @@ impl Walk<'_> {
                     let Some(object) = object else {
                         break;
                     };
-                    let (before, after) = split(list, |e| farther(e.queued, object));
+                    // A bucketed entry is painted among the object's polygons, so between
+                    // the entries behind the object and those in front of it.
+                    let node = ScnNode(u32::try_from(ni).unwrap_or(u32::MAX));
+                    let (bucketed, rest): (Vec<WalkEntry>, Vec<WalkEntry>) =
+                        list.iter().partition(|e| e.buckets.contains(node));
+                    let (before, after) = split(&rest, |e| farther(e.queued, object));
                     draw_list(&before, &mut self.out);
+                    // Pushed onto a head, so drawn last in, first out.
+                    self.out.extend(bucketed.iter().rev().map(|e| e.actor));
                     return draw_list(&after, &mut self.out);
                 }
                 // SP_GROUND, SP_GLEAF, SP_LIST: the list is dropped.

@@ -28,7 +28,8 @@ use crate::credits::CreditLines;
 use crate::flm::{SIF_MOVES, SIF_SHADOW};
 use crate::sod::{AngleBank, ROLL_OPERAND, ShadeLight, faces_view};
 use crate::world::{
-    ActorCull, ActorWalk, GroundPlane, PlacementRecord, ProbeActor, SlotEntry, WalkEntry,
+    ActorCull, ActorWalk, Buckets, GroundPlane, PlacementRecord, ProbeActor, Probed, SlotEntry,
+    WalkEntry,
 };
 use std::collections::BTreeMap;
 
@@ -400,15 +401,22 @@ impl FilmScene {
                 } else {
                     world_light.for_actor(a.rotation_quat)
                 };
-                // The height a code-8 box gives the shadow, for a slot that casts one.
-                let top = a.casts_shadow.then(|| {
+                // Only a moving slot records buckets; the viewer flies its slot.
+                let moves = a.state_mask & u16::from(SIF_MOVES) != 0
+                    || flown.is_some_and(|f| f.now.actor_id == a.actor_id);
+                let probed = (a.casts_shadow || moves).then(|| {
                     let before = previous_actors
                         .iter()
                         .flatten()
                         .find(|p| p.actor_id == a.actor_id)
                         .map_or(a.position_meters, |p| p.position_meters);
-                    self.shadow_top(shape, before, a.position_meters)
+                    self.probe(shape, before, a.position_meters)
                 });
+                let buckets = probed
+                    .filter(|_| moves)
+                    .map_or_else(Buckets::default, |p| p.buckets);
+                // The height a code-8 box gives the shadow, for a slot that casts one.
+                let top = probed.filter(|_| a.casts_shadow).map(|p| p.top);
                 // A slot that does not move is never probed, so the game's plane stays
                 // the level one (actor-shadow.md § 3). The viewer flies its slot.
                 let still = a.casts_shadow
@@ -444,7 +452,8 @@ impl FilmScene {
                         Some(cull) => {
                             let entry = self.walk_entry(&cull, index, a, shape_id, shape);
                             // The view slot is queued no draw of its own (image `0x1E26`).
-                            queued.extend(entry.filter(|_| !a.view));
+                            queued
+                                .extend(entry.filter(|_| !a.view).map(|e| e.with_buckets(buckets)));
                             entry.is_none()
                         }
                         None => false,
@@ -1138,12 +1147,13 @@ impl FilmScene {
         ground_shadow(self.world.as_ref(), position, top, world_matrix)
     }
 
-    /// The height of the code-8 collision box `shape`'s slot overlaps between `previous` and
-    /// `current`, if any ([`PlacementRecords::shadow_top`](crate::world::PlacementRecords::shadow_top)).
-    fn shadow_top(&self, shape: &SodModelIr, previous: [f32; 3], current: [f32; 3]) -> Option<f32> {
-        let world = self.world.as_ref()?;
-        let decode = shape.decode()?;
-        world.placements.shadow_top(&ProbeActor {
+    /// What the probe of the collision boxes `shape`'s slot overlaps between `previous` and
+    /// `current` leaves in it ([`PlacementRecords::probe`](crate::world::PlacementRecords::probe)).
+    fn probe(&self, shape: &SodModelIr, previous: [f32; 3], current: [f32; 3]) -> Probed {
+        let (Some(world), Some(decode)) = (self.world.as_ref(), shape.decode()) else {
+            return Probed::default();
+        };
+        world.placements.probe(&ProbeActor {
             previous,
             current,
             extent: f32::from(decode.header.bounding_size) * decode.header.scale_factor,
