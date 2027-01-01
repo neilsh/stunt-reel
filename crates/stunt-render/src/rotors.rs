@@ -9,7 +9,7 @@
 //! triangles leave the actor's opaque draw ([`leave_out`]) and are drawn blended after
 //! everything opaque, with the disc, through `vs_modern_rotor`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::f32::consts::TAU;
 use std::rc::Rc;
 
@@ -34,6 +34,9 @@ pub(crate) const ROTOR_SMEAR: f32 = 0.5;
 /// Rings and segments of a rotor's smear: 2.5 degrees a segment.
 const SMEAR_RINGS: usize = 24;
 const SMEAR_SEGMENTS: usize = 144;
+/// The most steps a tick a smear sweeps, the top of the rate a film's rotors turn at. A cut can
+/// jump var 10, which reads as several turns a tick and would thin the blades away.
+const SWEEP_STEPS_MAX: i16 = 40;
 /// The share of a spinner's radius within which a triangle is its hub, such as a nose cone:
 /// it looks alike at any turn, so it stays solid in the actor's opaque draw.
 const HUB_REACH: f32 = 0.2;
@@ -142,7 +145,7 @@ impl Rotors {
         };
         let matrix = Mat4::from_cols_array(&eye_relative_matrix(eye, &actor.world_matrix));
         let blur = rotor_spin(spin.step);
-        let turn = f32::from(spin.step) * TAU / SPIN_STEPS;
+        let turn = smear_turn(spin.step);
         for spinner in spinners.iter() {
             push_disc(&mut self.corners, spinner, &matrix, ROTOR_DISC * blur);
             let blades = blade_triangles(&ir, spinner);
@@ -153,6 +156,11 @@ impl Rotors {
         }
         true
     }
+}
+
+/// The angle a smear sweeps back, in radians, for a rotor turning `step` angle steps a tick.
+fn smear_turn(step: i16) -> f32 {
+    f32::from(step.clamp(-SWEEP_STEPS_MAX, SWEEP_STEPS_MAX)) * TAU / SPIN_STEPS
 }
 
 /// Drops from `spinner` the triangles of `ir` that lie wholly in its hub ([`HUB_REACH`]).
@@ -316,37 +324,57 @@ fn circle_arcs(triangle: [Vec2; 3], radius: f32, arcs: &mut Vec<(f32, f32)>) {
 struct Ring {
     /// Disjoint arcs from 0 to a turn, in order.
     arcs: Vec<(f32, f32)>,
+    /// Of the colours on at least half as much of the circle as the commonest there, the one
+    /// with the least area on the blades: a marking, such as a red tip, over its base.
     palette: u8,
+}
+
+/// `arcs` joined into disjoint arcs, in order.
+fn join(mut arcs: Vec<(f32, f32)>) -> Vec<(f32, f32)> {
+    arcs.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    let mut joined: Vec<(f32, f32)> = Vec::with_capacity(arcs.len());
+    for (from, to) in arcs {
+        match joined.last_mut() {
+            Some(last) if from <= last.1 => last.1 = last.1.max(to),
+            _ => joined.push((from, to)),
+        }
+    }
+    joined
+}
+
+/// The radians of the circle `arcs` cover, each counted once.
+fn covered(arcs: &[(f32, f32)]) -> f32 {
+    arcs.iter().map(|(from, to)| to - from).sum()
 }
 
 /// The ring of `radius` through `blades`, each a triangle in the disc plane with its colour.
 fn ring_of(blades: &[([Vec2; 3], u8)], radius: f32) -> Ring {
     let mut arcs = Vec::new();
-    let mut colours = [0.0f32; 256];
-    for &(triangle, palette) in blades {
+    let mut by_colour: BTreeMap<u8, Vec<(f32, f32)>> = BTreeMap::new();
+    let mut areas = [0.0f32; 256];
+    for &([a, b, c], palette) in blades {
         let before = arcs.len();
-        circle_arcs(triangle, radius, &mut arcs);
-        let length: f32 = arcs.iter().skip(before).map(|(from, to)| to - from).sum();
-        if let Some(sum) = colours.get_mut(usize::from(palette)) {
-            *sum += length;
+        circle_arcs([a, b, c], radius, &mut arcs);
+        let own = arcs.iter().skip(before);
+        by_colour.entry(palette).or_default().extend(own);
+        if let Some(sum) = areas.get_mut(usize::from(palette)) {
+            *sum += (b - a).perp_dot(c - a).abs();
         }
     }
-    arcs.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-    let mut merged: Vec<(f32, f32)> = Vec::with_capacity(arcs.len());
-    for (from, to) in arcs {
-        match merged.last_mut() {
-            Some(last) if from <= last.1 => last.1 = last.1.max(to),
-            _ => merged.push((from, to)),
-        }
-    }
-    let palette = (0..=255u8)
-        .max_by(|&a, &b| {
-            let of = |i: u8| colours.get(usize::from(i)).copied().unwrap_or(0.0);
-            of(a).total_cmp(&of(b))
-        })
+    let lengths: Vec<(u8, f32)> = by_colour
+        .into_iter()
+        .map(|(palette, own)| (palette, covered(&join(own))))
+        .collect();
+    let most = lengths.iter().map(|&(_, l)| l).fold(0.0, f32::max);
+    let area = |i: u8| areas.get(usize::from(i)).copied().unwrap_or(0.0);
+    let palette = lengths
+        .iter()
+        .filter(|&&(_, l)| l > 0.0 && l >= 0.5 * most)
+        .map(|&(i, _)| i)
+        .min_by(|&a, &b| area(a).total_cmp(&area(b)))
         .unwrap_or(0);
     Ring {
-        arcs: merged,
+        arcs: join(arcs),
         palette,
     }
 }
@@ -543,6 +571,15 @@ mod tests {
     }
 
     #[test]
+    fn a_marking_colours_the_ring_it_shares_with_its_base() {
+        let flat = TAPERED.map(Vec2::from_array);
+        let tip = [[5.0, -0.8], [6.0, -1.0], [6.0, 1.0]].map(Vec2::from_array);
+        let both = [(flat, 0), (tip, 23), (flat, 0)];
+        assert_eq!(ring_of(&both, 5.9).palette, 23);
+        assert_eq!(ring_of(&both, 3.0).palette, 0);
+    }
+
+    #[test]
     fn the_swept_cover_is_the_share_of_the_sweep_the_blades_took() {
         let arcs = [(1.0, 1.2)];
         // Turning on, the blade was back from where it is.
@@ -589,6 +626,13 @@ mod tests {
         };
         leave_hub(&mut spinner, &ir);
         assert_eq!(spinner.triangles, vec![3]);
+    }
+
+    #[test]
+    fn a_jump_in_var_10_sweeps_no_farther_than_a_fast_rotor() {
+        assert!((smear_turn(-16) + TAU / 16.0).abs() < 1e-6);
+        assert!((smear_turn(1362) - smear_turn(40)).abs() < f32::EPSILON);
+        assert!((smear_turn(i16::MIN) - smear_turn(-40)).abs() < f32::EPSILON);
     }
 
     #[test]
