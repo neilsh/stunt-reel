@@ -2,7 +2,7 @@
 title: "fix(render): LOCATION's goalposts vanish in the modern look"
 started: 2027-01-01
 issue: 3923
-outcome: "fixed on lavapipe: a narrow game face's outline is no longer culled by its normal; RTX 4070 and patch3 untested"
+outcome: "fixed on lavapipe: the outline of a side of a game bar is no longer culled by its normal; RTX 4070 and patch3 untested"
 ---
 
 # fix(render): LOCATION's goalposts vanish in the modern look

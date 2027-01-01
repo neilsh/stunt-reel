@@ -967,41 +967,53 @@ fn a_distant_sagging_wire_outline_is_uniform_in_the_modern_look() {
 
 /// A world with one shared prop mesh at the origin, which the modern look draws instanced.
 fn shared_prop_world(vertices: Vec<SodVertex>, indices: Vec<u32>) -> World {
-    let mesh = SharedMesh {
-        shape: 0x31,
-        authored: false,
-        vertices,
-        indices,
-        rank_sphere: None,
-    };
+    shared_props_world(vec![(0x31, VisibilityCondition::Always, vertices, indices)])
+}
+
+/// A shared mesh's shape, the condition its node draws under, vertices and indices.
+type SharedProp = (u16, VisibilityCondition, Vec<SodVertex>, Vec<u32>);
+
+/// [`shared_prop_world`] with a mesh of the game's under its own node for each of `props`.
+fn shared_props_world(props: Vec<SharedProp>) -> World {
     let mut ir = SodModelIr::new("WORLD");
     let identity = glam::Mat4::IDENTITY.to_cols_array();
-    let node = ir.allocate_node(
-        "WORLD_PROP",
-        None,
-        identity,
-        VisibilityCondition::Always,
-        NodeKind::Mesh {
-            vertex_offset: 0,
-            vertex_count: 0,
-            index_offset: 0,
-            index_count: 0,
-            is_decal: false,
-        },
-    );
-    ir.root_nodes.push(node);
-    let mut world = world_of(ir);
-    world.unbaked = UnbakedProps {
-        meshes: vec![mesh],
-        nodes: vec![UnbakedNode {
+    let mut unbaked = UnbakedProps {
+        meshes: Vec::new(),
+        nodes: Vec::new(),
+    };
+    for (mesh, (shape, condition, vertices, indices)) in (0..).zip(props) {
+        let node = ir.allocate_node(
+            "WORLD_PROP",
+            None,
+            identity,
+            condition,
+            NodeKind::Mesh {
+                vertex_offset: 0,
+                vertex_count: 0,
+                index_offset: 0,
+                index_count: 0,
+                is_decal: false,
+            },
+        );
+        ir.root_nodes.push(node);
+        unbaked.meshes.push(SharedMesh {
+            shape,
+            authored: false,
+            vertices,
+            indices,
+            rank_sphere: None,
+        });
+        unbaked.nodes.push(UnbakedNode {
             node,
-            mesh: 0,
+            mesh,
             pos: [0.0; 3],
             base_y: 0.0,
             rank_sphere_at: 0,
-        }],
-    };
-    world.bounds = world.unbaked.baked_extent(&world.ir).expect("one prop");
+        });
+    }
+    let mut world = world_of(ir);
+    world.unbaked = unbaked;
+    world.bounds = world.unbaked.baked_extent(&world.ir).expect("a prop");
     world
 }
 
@@ -1085,48 +1097,70 @@ fn an_instanced_outline_facing_away_draws_nothing_but_two_sided_and_preshaded_on
     });
 }
 
-/// A strip of the game's 12.5 cm wide, as a goalpost's bar is, draws its outline whichever way its
-/// normal points: at 300 m its fill covers no pixel, so the outline is all there is to see
-/// (#3923).
+/// A post of the game's 12.5 cm wide over ground, a face for each side as a goalpost's bar is,
+/// draws its outline though the face on the eye's side has its normal pointing away; one such
+/// face alone is culled by its normal as any other. At 300 m its fill covers no pixel (#3923).
 #[test]
-fn a_games_strip_thinner_than_a_pixel_draws_though_its_normal_points_away() {
+fn a_games_two_sided_bar_draws_though_the_normal_on_the_eyes_side_points_away() {
     common::gpu_test(|| {
-        let page = |facing: f32| {
-            let at = |x: f32, y: f32| SodVertex {
-                position: [x, y, 0.0],
-                normal: [0.0, 0.0, facing],
-                palette_index: 40,
-                flags: 0,
-                scenery_class: SCENERY_PROP,
-                decal_tie: 0,
-                list_rank: 0,
-                floor_bias: 0.0,
-                true_colour: [0; 4],
-                smooth_normal: [0; 4],
-            };
-            let strip = shared_prop_world(
-                vec![
-                    at(-0.0625, -10.0),
-                    at(-0.0625, 10.0),
-                    at(0.0625, 10.0),
-                    at(0.0625, -10.0),
-                ],
-                vec![0, 1, 2, 0, 2, 3],
-            );
-            modern_prop_page(strip, [0.0, 0.0, 300.0], [0.0; 3], (1280, 960))
+        let vertex = |position: [f32; 3], normal: [f32; 3]| SodVertex {
+            position,
+            normal,
+            palette_index: 40,
+            flags: 0,
+            scenery_class: SCENERY_PROP,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
-        let Some(away) = page(-1.0) else {
+        let quad =
+            |corners: [[f32; 3]; 4], normal: [f32; 3]| corners.map(|p| vertex(p, normal)).to_vec();
+        let post = [
+            [-0.0625, 0.0, 0.0],
+            [-0.0625, 10.0, 0.0],
+            [0.0625, 10.0, 0.0],
+            [0.0625, 0.0, 0.0],
+        ];
+        let ground = [
+            [-20.0, 0.0, -20.0],
+            [20.0, 0.0, -20.0],
+            [20.0, 0.0, 20.0],
+            [-20.0, 0.0, 20.0],
+        ];
+        // The face drawn has the normal `z`; with `twinned`, the shape holds the other side too,
+        // which its node's facing test keeps from drawing, as the game's does.
+        let page = |z: f32, twinned: bool| {
+            let face = vec![0, 1, 2, 0, 2, 3];
+            let always = VisibilityCondition::Always;
+            let mut props = vec![
+                (0x32, always, quad(ground, [0.0, 1.0, 0.0]), face.clone()),
+                (0x31, always, quad(post, [0.0, 0.0, z]), face.clone()),
+            ];
+            if twinned {
+                let never = VisibilityCondition::FacesEye {
+                    point: [0.0; 3],
+                    normal: [0.0, 0.0, -1.0],
+                    replay: None,
+                };
+                props.push((0x31, never, quad(post, [0.0, 0.0, -z]), face.clone()));
+            }
+            let world = shared_props_world(props);
+            modern_prop_page(world, [0.0, 20.0, 300.0], [0.0, 5.0, 0.0], (1280, 960))
+        };
+        let Some(alone) = page(-1.0, false) else {
             return;
         };
-        let (away, front) = (
-            prop_pixels(&away),
-            prop_pixels(&page(1.0).expect("adapter")),
-        );
-        assert!(front > 20, "the front-facing strip: {front}");
+        let front = prop_pixels(&page(1.0, false).expect("adapter"));
+        let pair = prop_pixels(&page(-1.0, true).expect("adapter"));
+        let alone = prop_pixels(&alone);
+        assert!(front > 20, "the front-facing post: {front}");
         assert!(
-            away >= front,
-            "the strip facing away: {away} against {front}"
+            alone < front / 2,
+            "one face facing away: {alone} against {front}"
         );
+        assert!(pair >= front, "the two-faced post: {pair} against {front}");
     });
 }
 

@@ -11,7 +11,6 @@ use std::ops::Range;
 
 use glam::{Mat4, Vec3};
 use stunt_core::contracts::{SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index};
-
 use stunt_core::world::SharedMesh;
 
 use crate::camera::SUN_CASCADES;
@@ -417,27 +416,26 @@ impl Arena {
         layout: ArenaLayout,
     ) -> Self {
         let mut ends: Vec<SodVertex> = Vec::new();
+        let bars = crate::outline::bar_sides(&source.unbaked.meshes);
         let mut most = 1u32;
         let meshes = source.unbaked.meshes.iter().zip(&layout.meshes);
-        for ((mesh, entry), outline) in meshes.zip(&source.unbaked_slices.outlines) {
+        for (((mesh, entry), outline), &bar) in
+            meshes.zip(&source.unbaked_slices.outlines).zip(&bars)
+        {
             let Some(entry) = entry else {
                 continue;
             };
             let paired = outline.len() / 2 * 2;
-            // A bar of a game shape can be drawn with its normal pointing away, as `LOCATION`'s
-            // goalposts are; marked two-sided, its outline is not culled by that normal (#3923).
-            let bars = if mesh.authored {
-                Vec::new()
-            } else {
-                crate::outline::bar_corners(&mesh.vertices, &mesh.indices)
-            };
+            // A side of a bar of a game shape can be drawn with its normal pointing away, as
+            // `LOCATION`'s goalposts are; marked two-sided, its outline is not culled by that
+            // normal (#3923).
             ends.extend(outline.iter().take(paired).map(|&i| {
                 let mut v: SodVertex = mesh
                     .vertices
                     .get(i as usize)
                     .copied()
                     .unwrap_or_else(bytemuck::Zeroable::zeroed);
-                if bars.get(i as usize) == Some(&true) {
+                if bar {
                     v.flags |= VERTEX_FLAG_TWO_SIDED;
                 }
                 v

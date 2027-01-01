@@ -10,13 +10,22 @@
   - The bars are shared meshes of two triangles each, 0.125 m across.
     Of those printed, the ones that put pixels on the page with the cull off (an upright facing `-x`, a crossbar face facing `-y`) put none there with it on: their computed normals point away from the eye.
   - Why the game draws those faces was not traced.
-- **Verdict**: adopted: in a shared mesh of the game's, a vertex whose triangles are all under 0.25 m across gets the two-sided flag on its outline copy (`bar_corners`).
-  Our own meshes keep the cull.
-  At tick 4753 the goalposts return and the Mode 13h frame is byte-identical.
-  At tick 6090 the modern frame at 320x200 differs from before on 237 pixels by more than 8, and with `--force-open-models` at 1280x960 (#3686's wires) it does not differ.
-  The GPU test `a_games_strip_thinner_than_a_pixel_draws_though_its_normal_points_away` drew 0 pixels against 328 before.
+- **Verdict**: rejected by the next entry: in a shared mesh of the game's, a vertex whose triangles are all under 0.25 m across got the two-sided flag on its outline copy (commit `b8884e9`).
 - **Lives in**: [`docs/modern-look.md`](../../../docs/modern-look.md).
 
-Original, before and after:
+## 2027-01-01: only a bar the shape holds once for each side is exempt
+
+- **Question**: review found the narrow-face rule drawing pale bars under two lintels of the standing stones at `location` tick 6090; what tells a goalpost's bar from them.
+- **Method**: the same build and inputs, comparing against `02e24ac` at tick 6090 at 320x200 and at 1280x960.
+- **Result**: requiring every corner of a mesh to be narrow kept the lintel bars.
+  The goalposts' bars are pairs of meshes of one shape with the same corner places, one for each side.
+  Marking only faces whose shape holds another over the very same corner places kept the goalposts but lost the small foot under the far crossbar, a box 0.25 m by 0.125 m whose sides are apart, not coincident.
+- **Verdict**: adopted: a face of the game's under 0.25 m across is marked when its shape holds another such face with every corner within 0.25 m (`bar_sides`).
+  At tick 4753 the goalposts and their feet show and the Mode 13h frame is byte-identical.
+  At tick 6090 the modern frame is identical to `02e24ac`'s at both sizes.
+  The GPU test `a_games_two_sided_bar_draws_though_the_normal_on_the_eyes_side_points_away` drew 0 pixels against 160 without the mark.
+- **Lives in**: [`docs/modern-look.md`](../../../docs/modern-look.md).
+
+Original, before and after this rule:
 
 ![LOCATION tick 4753 goalposts: original, before, after](./images/location-4753-goalposts.png)
