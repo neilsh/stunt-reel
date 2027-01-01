@@ -87,11 +87,13 @@ pub const fn is_block_corner(flags: u8) -> bool {
 /// vertex by `OP_GVPOLY` or `OP_GVPOLY16`, was lit by `OP_SHADES` against the world light on
 /// the CPU (`research/playone-exe/terrain-shade.md` section 3).
 /// An `OP_ANIMATE` sprite's quads carry it too, being drawn art.
+/// So does a filled `OP_COLOR` polygon in a shade of the ramp of a pre-shaded polygon it shares an
+/// edge with, which takes that ramp.
 /// The parity look ignores it.
 /// A renderer that adds its own lighting draws such a vertex unlit, so its light is not applied
 /// twice, or lights its [`SodVertex::ramp`], by the baked shade under the film's own sun and by its
 /// normal under a chosen one.
-/// The decoder's weld key leaves it out, so it changes no weld.
+/// The decoder's weld key leaves it out, so it changes no filled polygon's weld.
 pub const VERTEX_FLAG_PRESHADED: u8 = 0x80;
 
 /// Single vertex structure packed for direct upload to GPU vertex buffers.

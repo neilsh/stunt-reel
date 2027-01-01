@@ -624,6 +624,7 @@ pub(crate) fn outlined_cut(ir: &SodModelIr, word: &[u32], look: Look, on: &[u8])
             places: places.as_mut(),
             // Our own actors' outlines in the parity look lie at their own depths too.
             aligned: look == Look::Modern || (authored && look == Look::Mode13h),
+            facets: look == Look::Modern,
         };
         // The modern look's outlines of ours stay as they are, sized per triangle.
         let counted = if authored && (all || *is_decal) {
@@ -669,6 +670,9 @@ struct Sink<'a> {
     places: Option<&'a mut Vec<u32>>,
     /// Whether an edge's quad is laid out the same way from either face ([`push_segment`]).
     aligned: bool,
+    /// Whether an edge of a triangle with no area takes its apex from its polygon's other triangles
+    /// ([`facing_edge`]).
+    facets: bool,
 }
 
 impl Sink<'_> {
@@ -736,7 +740,13 @@ fn append_decal_fans(
                 let Some((edge, code)) = pending.remove(&ends(p, q)) else {
                     continue;
                 };
-                push_edge(sink, source, edge, code, place(number.saturating_add(k)));
+                let triangle = number.saturating_add(k);
+                let edge = if sink.facets {
+                    facing_edge(source, triangles, edge, triangle)
+                } else {
+                    edge
+                };
+                push_edge(sink, source, edge, code, place(triangle));
             }
         }
         number = number.saturating_add(fan.len());
@@ -771,8 +781,46 @@ fn append_outline(
         if skip.get(number) == Some(&true) || cut_edge(on, edge) {
             continue;
         }
+        let edge = if sink.facets {
+            facing_edge(source, triangles, edge, number)
+        } else {
+            edge
+        };
         push_edge(sink, source, edge, code, place(number));
     }
+}
+
+/// `edge`, whose apex is the third corner of triangle `number` of `triangles`, or, where that triangle
+/// has no area, the corner of its fan furthest to the inside of the edge, so that the edge faces and is
+/// lit as its polygon; `edge` itself where the fan has no such corner.
+fn facing_edge(source: &[SodVertex], triangles: &[u32], edge: [u32; 3], number: usize) -> [u32; 3] {
+    let at = |i: u32| {
+        source
+            .get(i as usize)
+            .map_or(Vec3::ZERO, |v| Vec3::from(v.position))
+    };
+    let area = |[a, b, c]: [u32; 3]| (at(b) - at(a)).cross(at(c) - at(a));
+    let [p, q, _] = edge;
+    let along = at(q) - at(p);
+    // Twice a triangle's area, as a share of the square of the edge, below which it has none.
+    let least = 1e-5 * along.length_squared();
+    if area(edge).length() > least {
+        return edge;
+    }
+    let all = triangles.as_chunks::<3>().0;
+    let Some(hub) = all.get(number).map(|t| t[0]) else {
+        return edge;
+    };
+    let before = all.iter().take(number).rev().take_while(|t| t[0] == hub);
+    let after = all.iter().skip(number).take_while(|t| t[0] == hub);
+    let fan: Vec<[u32; 3]> = before.chain(after).copied().collect();
+    let facing: Vec3 = fan.iter().map(|&t| area(t)).sum();
+    fan.iter()
+        .flatten()
+        .map(|&r| ([p, q, r], area([p, q, r]).dot(facing.normalize_or_zero())))
+        .filter(|&(_, inside)| inside > least)
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(edge, |(found, _)| found)
 }
 
 /// Appends the boundary edge `[p, q, apex]` (indices into `source`) as a line quad whose
@@ -913,6 +961,9 @@ fn push_segment(
 mod tests {
     use super::*;
     use stunt_core::contracts::VisibilityCondition;
+    use stunt_core::sod::{
+        DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, decode_sod,
+    };
 
     fn vertex(position: [f32; 3], palette_index: u8) -> SodVertex {
         SodVertex {
@@ -1245,6 +1296,51 @@ mod tests {
         assert_quad_apexes(&ir);
     }
 
+    /// The apex of each outline edge, in x and y steps of 1 m, of a decoded shape of one polygon
+    /// with its corners at those steps, fanned from the first, in `look`.
+    fn fan_apexes(corners: &[[i16; 2]], look: Look) -> Vec<[i16; 2]> {
+        let count = u16::try_from(corners.len()).expect("a few corners");
+        let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, count, 0];
+        words.extend(
+            corners
+                .iter()
+                .flat_map(|&[x, y]| [x, y, 0])
+                .map(i16::cast_unsigned),
+        );
+        words.extend([OP_COLOR, 7, OP_POLYZ, count]);
+        words.extend((0..count).map(|n| n * 12));
+        words.push(OP_RETURN);
+        let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let ir = decode_sod(&bytes, "FAN", None, DecodeMode::Strict).expect("the fan decodes");
+        let step = ir.vertices[1].position[0] - ir.vertices[0].position[0];
+        let out = outlined_with_words(&ir, &[], look);
+        let (lines, _) = out.apex[ir.vertices.len()..].as_chunks::<4>();
+        #[expect(clippy::cast_possible_truncation, reason = "whole steps")]
+        lines
+            .iter()
+            .map(|c| [c[0][0], c[0][1]].map(|m| (m / step).round() as i16))
+            .collect()
+    }
+
+    /// Edges 0-1 and 1-2 bound a triangle with no area, so they take the corner off their line.
+    #[test]
+    fn an_edge_of_a_triangle_with_no_area_takes_its_polygons_corner_in_the_modern_look() {
+        let corners = [[0, 0], [1, 0], [2, 0], [0, 1]];
+        let modern = fan_apexes(&corners, Look::Modern);
+        assert_eq!(modern, [[0, 1], [0, 1], [0, 0], [2, 0]]);
+        let parity = fan_apexes(&corners, Look::Mode13h);
+        assert_eq!(parity, [[2, 0], [0, 0], [0, 0], [2, 0]]);
+    }
+
+    #[test]
+    fn a_polygon_that_is_all_one_line_keeps_its_own_apexes() {
+        let corners = [[0, 0], [1, 0], [2, 0], [3, 0]];
+        assert_eq!(
+            fan_apexes(&corners, Look::Modern),
+            fan_apexes(&corners, Look::Mode13h)
+        );
+    }
+
     #[test]
     fn a_two_sided_polygons_outline_keeps_its_two_sided_bit() {
         let mut ir = quad();
@@ -1294,11 +1390,11 @@ mod tests {
     /// thin parts of ours, its decals sized the same way.
     #[test]
     fn the_modern_look_sizes_the_outlines_of_ours_their_decals_included() {
-        let decoded = stunt_core::sod::decode_sod(
+        let decoded = decode_sod(
             include_bytes!("../../../tests/fixtures/synthetic_minimal.sod"),
             "MINIMAL",
             None,
-            stunt_core::contracts::DecodeMode::Strict,
+            DecodeMode::Strict,
         )
         .expect("the fixture decodes");
         let mut pole = quad();

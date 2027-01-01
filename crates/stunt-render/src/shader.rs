@@ -99,4 +99,22 @@ mod tests {
         assert!(validate(MODE13H, capabilities).is_err());
         validate(MODE13H, naga::valid::Capabilities::all()).unwrap();
     }
+
+    /// `RAMP_RUNS`' bounds are the decoder's `PALETTE_RUNS`.
+    #[test]
+    fn the_shaders_ramp_runs_are_the_decoders_palette_runs() {
+        let (_, table) = MODE13H
+            .split_once("const RAMP_RUNS = array<vec3<i32>, 16>(")
+            .unwrap();
+        let (table, _) = table.split_once(");").unwrap();
+        let runs: Vec<[u8; 2]> = table
+            .split("vec3(")
+            .skip(1)
+            .map(|run| {
+                let mut entries = run.split([',', ')']).map(|n| n.trim().parse().unwrap());
+                [entries.next().unwrap(), entries.next().unwrap()]
+            })
+            .collect();
+        assert_eq!(runs, stunt_core::sod::PALETTE_RUNS);
+    }
 }

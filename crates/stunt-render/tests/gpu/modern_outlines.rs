@@ -354,6 +354,49 @@ fn a_wide_actor_part_reaching_behind_the_eye_loses_its_outline() {
     });
 }
 
+/// A polygon with a corner far behind the eye is one piece on every row: its outline lies on
+/// it, not beside it with a gap between (#3936).
+#[test]
+fn an_outline_crossing_the_eyes_plane_leaves_no_gap_beside_its_face() {
+    common::gpu_test(|| {
+        // A game's shape, so every polygon is outlined, with its last corner 200 m behind.
+        let corners: [[i16; 3]; 4] = [[-1, 0, -6], [-4, 0, -30], [-3, 0, -30], [12, 0, 200]];
+        let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 4, 0];
+        words.extend(corners.iter().flatten().map(|&c| c.cast_unsigned()));
+        words.extend([
+            OP_COLOR,
+            u16::from(LEFT),
+            OP_POLYZ,
+            4,
+            0,
+            12,
+            24,
+            36,
+            OP_RETURN,
+        ]);
+        let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let ir = decode_sod(&bytes, "BEHIND", None, DecodeMode::Strict).expect("decodes");
+        let scene = FilmScene::with_single_model(level_film(), ir);
+        let Some(mut test) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::new(1280, 960), options(Look::Modern))
+        else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        let w = page.width() as usize;
+        let mut rows = 0;
+        for (y, row) in page.layers().chunks_exact(w).enumerate() {
+            let drawn: Vec<usize> = (0..w).filter(|&x| row[x] != LAYER_NONE).collect();
+            let (Some(&first), Some(&last)) = (drawn.first(), drawn.last()) else {
+                continue;
+            };
+            rows += 1;
+            assert_eq!(last - first + 1, drawn.len(), "a gap in row {y}");
+        }
+        assert!(rows > 100, "{rows} rows drawn");
+    });
+}
+
 /// The sides of a box of no height, or of little height, are no thin part, so they leave no
 /// outline round its wide top, as a placed prop and as an actor.
 #[test]
