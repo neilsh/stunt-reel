@@ -20,6 +20,11 @@
   Steps in depth went to #3935, marks that are not ink to #3936, and the tile borders to the owner on #3802.
 - **Lives in**: [`docs/modern-look-finishes.md`](../../../docs/modern-look-finishes.md) § Cel shading.
 
+![location 4753: original, before, after](images/location-4753-ink.png)
+![ctry 1102: original, before, after](images/ctry-1102-ink.png)
+![intro 1101: original, before, after](images/intro-1101-ink.png)
+![bomb 298: original, before, after](images/bomb-298-ink.png)
+
 ## 2027-01-01: the other reported frames, the decal bias and the silhouettes
 
 - **Question**: what is left at the other frames #3789 reported, does `MODERN_DECAL_DEPTH_BIAS_CONSTANT` cause the hull dots at `twars2-s` 9296, and what does the higher threshold take from silhouettes?
@@ -34,11 +39,6 @@
   - `laborday-arbor2` 5193: in Mode 13h too, so it belongs with #3764.
   - Decal bias: at 0 both `twars2-s` frames are the same to the pixel, with and without cel shading, so it is not the cause.
   - Silhouettes: over a step of 6 to 12% the near side's line is fainter, and of 3 to 6% it is gone.
-    In the 1280x720 renders this shows as thinner outlines on the struts and wing edges of the `ctry` 705 biplane and along its far fence.
+    In the 1280x720 renders this shows as thinner outlines on the struts and wing edges of the `ctry` 700 biplane and along its far fence.
 - **Verdict**: accepted as the cost of the threshold; the far side's line, from `INK_SILHOUETTE`, is unchanged.
 - **Lives in**: #3935, #3936 and [`docs/modern-look-finishes.md`](../../../docs/modern-look-finishes.md) § Cel shading.
-
-![location 4753: original, before, after](images/location-4753-ink.png)
-![ctry 1102: original, before, after](images/ctry-1102-ink.png)
-![intro 1101: original, before, after](images/intro-1101-ink.png)
-![bomb 298: original, before, after](images/bomb-298-ink.png)
