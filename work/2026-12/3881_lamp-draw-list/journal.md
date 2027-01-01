@@ -37,7 +37,7 @@
 
   Over the six rounds the Radeon 610M CPU wall saved 0.77 ms (1.71%), and the RTX 4070 CPU wall saved 0.58 ms (6.82%) with a 0.63 ms stock spread (0.69 ms prototype).
   The page callback fell by 5.32 ms on the Radeon CPU rounds (31.62 to 26.30 ms, 16.83%) and 0.84 ms on the RTX CPU rounds (6.84 to 6.01 ms, 12.26%), while the tail queue wait rose 0.98 ms on Radeon and 0.11 ms on RTX; on Radeon the wall did not follow the callback (45.12 to 44.35 ms).
-  On the film-sun control the timestamped glow pass fell from 0.271 to 0.037 ms on Radeon 610M GPU (two rounds) and 0.069 to 0.016 ms on RTX 4070 GPU (four rounds); the main pass was 35.85 to 35.84 ms on Radeon and 2.750 to 2.758 ms on RTX, and the un-timestamped GPU wall was 49.88 to 49.24 ms on Radeon (1.29%, paired +0.16 and +1.12) and 13.09 to 12.93 ms on RTX (1.22%).
+  On the film-sun control the timestamped glow pass fell from 0.271 to 0.037 ms on Radeon 610M GPU (two rounds) and 0.069 to 0.016 ms on RTX 4070 GPU (four rounds); the main pass was 35.85 to 35.84 ms on Radeon and 2.750 to 2.758 ms on RTX, and the GPU-mode wall was 49.88 to 49.24 ms on Radeon (1.29%, paired +0.16 and +1.12) and 13.09 to 12.93 ms on RTX (1.22%).
   Film-sun CPU wall was 36.29 against 36.18 ms on Radeon (0.31%; paired +0.15, +0.03, +0.06, +0.21) and 8.30 against 7.88 ms on RTX (5.13%; paired +0.52, +0.57, +0.33, +0.28).
   Lamp coverage and compositing matched on the eight checked still pairs, which were byte-identical PNGs: LOCATION dusk ticks 2350, 2380 and 2420, LOCATION film sun tick 2380 and POLICE dusk ticks 100, 250 and 400 on the Radeon 610M, and LOCATION dusk tick 2380 on the RTX 4070.
 - **Verdict** — Drop the prototype; do not land the renderer patch.

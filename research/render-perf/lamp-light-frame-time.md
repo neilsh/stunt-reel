@@ -55,7 +55,7 @@ Interleaved stock/prototype runs on both adapters after the owner's warning wind
 
 The timestamped totals sum the light, apply and glow means from the CSV before rounding.
 On Radeon the CPU wall did not follow the callback (45.12 to 44.35 ms while the callback fell 5.32 ms), and the lamp-light pass still took 3.55 ms; the prototype does not separate its fragment work from the remaining slice overhead.
-On the film-sun control the timestamped glow pass fell (Radeon 610M GPU 0.271 → 0.037 ms, RTX 4070 GPU 0.069 → 0.016 ms), and the un-timestamped wall saved less than at dusk on both adapters and modes: Radeon 610M GPU 49.88 → 49.24 ms (1.29% against 1.94% at dusk), RTX 4070 GPU 13.09 → 12.93 ms (1.22% against 2.77%), Radeon 610M CPU 36.29 → 36.18 ms (0.31% against 1.71%) and RTX 4070 CPU 8.30 → 7.88 ms (5.13% against 6.82%).
+On the film-sun control the timestamped glow pass fell (Radeon 610M GPU 0.271 → 0.037 ms, RTX 4070 GPU 0.069 → 0.016 ms), and the film-sun wall saved less than at dusk on both adapters and modes: Radeon 610M GPU 49.88 → 49.24 ms (1.29% against 1.94% at dusk), RTX 4070 GPU 13.09 → 12.93 ms (1.22% against 2.77%), Radeon 610M CPU 36.29 → 36.18 ms (0.31% against 1.71%) and RTX 4070 CPU 8.30 → 7.88 ms (5.13% against 6.82%).
 The eight checked stock/prototype still pairs were byte-identical PNGs: LOCATION dusk ticks 2350, 2380 and 2420, LOCATION film sun tick 2380 and POLICE dusk ticks 100, 250 and 400 on the Radeon 610M, and LOCATION dusk tick 2380 on the RTX 4070.
 The prototype missed [#3881](https://github.com/neilsh/stunt-reel/issues/3881)'s bar of over 5% of wall time in two rounds and above the run spread on both adapters and was dropped unlanded.
 
@@ -64,7 +64,7 @@ _Source: [Dedicated lamp draw list prototype](../../work/2026-12/3881_lamp-draw-
 ## Ruled out
 
 1. Lamp light as the cause of the player's low frame rate on the Radeon 610M: with it off the same scenes still took 67 to 165 ms a frame (§ 1; [journal](../../work/2026-12/2489_lamp-light-default/journal.md#2026-12-25-lamp-light-costs-on-a-laptops-two-gpus)).
-2. Dedicated lamp draw list as a 5% wall-time saving on LOCATION dusk in the modern look: it removed 5004.1 of 12750.7 `drawIndexed` calls a frame and saved 0.39 ms of Radeon lamp passes, but Radeon CPU wall saved 1.71% (0.77 ms, stock spread 1.59 ms) and GPU wall saved 1.94% (1.15 ms), RTX 4070 GPU wall saved 2.77% (0.39 ms, prototype spread 1.81 ms), and RTX 4070 CPU wall saved 6.82% (0.58 ms) against a 0.63 ms stock spread; film-sun un-timestamped wall savings were lower on each adapter and mode, and the eight checked still pairs matched ([journal](../../work/2026-12/3881_lamp-draw-list/journal.md#2026-12-31-dedicated-lamp-draw-list-prototype)).
+2. Dedicated lamp draw list as a 5% wall-time saving on LOCATION dusk in the modern look: it removed 5004.1 of 12750.7 `drawIndexed` calls a frame and saved 0.39 ms of Radeon lamp passes, but Radeon CPU wall saved 1.71% (0.77 ms, stock spread 1.59 ms) and GPU wall saved 1.94% (1.15 ms), RTX 4070 GPU wall saved 2.77% (0.39 ms, prototype spread 1.81 ms), and RTX 4070 CPU wall saved 6.82% (0.58 ms) against a 0.63 ms stock spread; film-sun wall savings were lower on each adapter and mode, and the eight checked still pairs matched ([journal](../../work/2026-12/3881_lamp-draw-list/journal.md#2026-12-31-dedicated-lamp-draw-list-prototype)).
 
 ## Open questions
 
