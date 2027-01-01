@@ -21,6 +21,7 @@ use crate::hash::FxBuild;
 use crate::sod::SodError;
 use crate::sod::collision::decode_collision;
 use crate::sod::decal::{decal_ties, identify_coplanar_decals};
+use crate::sod::seams::close_seams;
 use crate::sod::vm::{Policy, RawPolygon, run_vm};
 use crate::sod::{AngleBank, ShadeLight};
 
@@ -584,7 +585,7 @@ pub fn decode_sod_posed(
     light: ShadeLight,
     bank: AngleBank,
 ) -> Result<SodModelIr, SodError> {
-    decode(data, name, anchors, mode, light, bank, false)
+    decode(data, name, anchors, mode, light, bank, Paint::Depth)
 }
 
 /// [`decode_sod_posed`] for a shape the renderer paints in display-list order.
@@ -604,10 +605,41 @@ pub fn decode_sod_painted(
     light: ShadeLight,
     bank: AngleBank,
 ) -> Result<SodModelIr, SodError> {
-    decode(data, name, anchors, mode, light, bank, true)
+    decode(data, name, anchors, mode, light, bank, Paint::List)
 }
 
-/// [`decode_sod_posed`], painted or not ([`decode_sod_painted`]).
+/// [`decode_sod_painted`] with the hairline gaps between coplanar pieces closed.
+///
+/// For a look that draws true positions: where a later piece's side runs along part of an
+/// edge, its corner is added to every polygon with that edge
+/// (`research/parity/drawing/render-model.md`).
+///
+/// # Errors
+///
+/// As [`decode_sod`].
+pub fn decode_sod_sealed(
+    data: &[u8],
+    name: &str,
+    anchors: Option<&[AnchorPoint]>,
+    mode: DecodeMode,
+    light: ShadeLight,
+    bank: AngleBank,
+) -> Result<SodModelIr, SodError> {
+    decode(data, name, anchors, mode, light, bank, Paint::Sealed)
+}
+
+/// How [`decode`] lays a shape out.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Paint {
+    /// Drawn by depth.
+    Depth,
+    /// Painted in display-list order.
+    List,
+    /// [`Self::List`], with the seams closed ([`close_seams`]).
+    Sealed,
+}
+
+/// [`decode_sod_posed`], [`decode_sod_painted`] or [`decode_sod_sealed`].
 fn decode(
     data: &[u8],
     name: &str,
@@ -615,7 +647,7 @@ fn decode(
     mode: DecodeMode,
     light: ShadeLight,
     bank: AngleBank,
-    painted: bool,
+    paint: Paint,
 ) -> Result<SodModelIr, SodError> {
     let (policy, anchors, geometry) = match mode {
         DecodeMode::Strict => (Policy::Strict, anchors, true),
@@ -629,7 +661,11 @@ fn decode(
         Vec::new()
     };
     let ties = decal_ties(&polygons, 1e-4, 1e-4);
-    let mut ir = build_tied_sod_model_ir(name, &polygons, &ties, painted);
+    let mut polygons = polygons;
+    if paint == Paint::Sealed {
+        close_seams(&mut polygons);
+    }
+    let mut ir = build_tied_sod_model_ir(name, &polygons, &ties, paint != Paint::Depth);
     if let Some(paint) = &mut ir.paint {
         // A SORT whose branches never both ended, or ended out of order, orders nothing.
         paint.sorts = run

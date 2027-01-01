@@ -230,6 +230,8 @@ pub(crate) struct SceneSources<'a> {
     /// display-list order, as the parity and modern looks draw them
     /// (`docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md`).
     pub(crate) paint_actors: bool,
+    /// Whether painted actors' shapes have their seams closed, as the modern look draws them.
+    pub(crate) close_seams: bool,
     /// The clean-room open-model island (`--open-models`): the world is built from it, never
     /// from the scenery files, and its boxes fill in for missing actor shapes.
     pub(crate) open_models: Option<&'a OpenModels>,
@@ -647,6 +649,7 @@ fn build_film_scene(
             kit: src.kit_layout,
             scenery_detail: src.scenery_detail,
             paint_actors: src.paint_actors,
+            close_seams: src.close_seams,
             source_detail,
             world: WorldFrom::Build,
         },

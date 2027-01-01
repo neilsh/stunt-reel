@@ -540,6 +540,7 @@ pub(crate) fn load(film: &[u8], all: &[u8]) -> FilmScene {
         anchors: None,
         world: WorldSource::default(),
         paint_actors: false,
+        close_seams: false,
         stand_ins: None,
     })
     .expect("load")
@@ -718,6 +719,7 @@ fn actors_with_different_shapes_get_separate_meshes() {
         anchors: Some(&anchors),
         world: WorldSource::default(),
         paint_actors: false,
+        close_seams: false,
         stand_ins: None,
     })
     .expect("load");
@@ -851,6 +853,7 @@ fn world_is_exported_as_an_identity_node() {
             ..PlacedIsland::default()
         }),
         paint_actors: false,
+        close_seams: false,
         stand_ins: None,
     })
     .expect("load");
@@ -1198,6 +1201,7 @@ fn frame_without_actors_still_has_a_camera() {
         anchors: None,
         world: WorldSource::default(),
         paint_actors: false,
+        close_seams: false,
         stand_ins: None,
     })
     .expect("load");
