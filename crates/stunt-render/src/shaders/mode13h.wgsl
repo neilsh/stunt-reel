@@ -4079,20 +4079,21 @@ fn bloom_mask(emits: f32) -> f32 {
 // takes, under the film's own sun, its ramp's colour (`modern_ramp_shade`) and the sun, both by how
 // brightly the game lit it (`modern_ramp_facing`); under a chosen one it takes its ramp's one unlit
 // paint (`modern_ramp_paint`) and the sun about its authored normal or facet. The fill is about that
-// normal or facet under either. Any other pre-shaded fill, a shadow and a line with neither facet
-// nor ramp (a ZLINETO)
+// normal or facet under either. A ZLINETO drawn on a lit face takes that face's light
+// (`modern_normal`). Any other pre-shaded fill, a shadow and a line with neither facet, face
+// under it nor ramp
 // have no sun and no fill, their ramp smoothed; an actor's grey or steel
 // Gouraud polygon then takes `modern_specular`'s highlight, capped at white, unless its material
 // has a sheen, which gives it `modern_sheen`'s reflection and highlight instead. Under
 // `--sun-shadows` a pre-shaded polygon (and an actor's or a decal's outline) still darken, and lose that highlight, in a
 // cast shadow, about their facet; at dawn and dusk a relit one also darkens where turned from the
-// sun, about the normal it is lit by; a fragment with no facet never does. Distance, measured to the point the pixel
+// sun, about the normal it is lit by; a pre-shaded fragment with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera/modern.rs `ModernUniform`), except on a
 // space backdrop (`model.cel_blend.z`), and `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
-// the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet nor
-// ramp take none. An actor's face in `EXHAUST_INDEX`, not in an
+// the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet,
+// face under it nor ramp take none. An actor's face in `EXHAUST_INDEX`, not in an
 // open model's own colour, drops all of the light above for its palette colour.
 // Where the pixel ray of `in` meets the flat ocean plane (`camera.ground_y - 1.0`,
 // stunt-core `world/mesh.rs:257`) for a flat sea-coloured actor shape (`cel_blend.w` bit 1,
@@ -5637,6 +5638,10 @@ fn diagnostic_vertex(in: VertexInput) -> DiagnosticVertexOutput {
     out.shape = v.shape;
     out.eye_pos = v.eye_pos;
     out.normal = v.normal;
+    // The diagnostic look has no light, so a `lit_line` keeps a line's own colour.
+    if (lit_line(v)) {
+        out.normal = vec3<f32>(0.0);
+    }
     out.disc = v.disc;
     out.decal_tie = in.attr.w & 1u;
     out.scenery_class = in.attr.z;
@@ -5887,7 +5892,11 @@ fn diagnostic_terrain_input(in: TerrainVertexOutput) -> DiagnosticVertexOutput {
     d.w = in.w;
     d.shape = in.shape;
     d.eye_pos = in.eye_pos;
+    // As `diagnostic_vertex`: no normal for a `lit_line`.
     d.normal = in.normal;
+    if (dot(in.facet, in.facet) == 0.0) {
+        d.normal = vec3<f32>(0.0);
+    }
     d.decal_tie = in.tie_class_shadow.x;
     d.scenery_class = in.tie_class_shadow.y;
     d.shadow = in.tie_class_shadow.z;

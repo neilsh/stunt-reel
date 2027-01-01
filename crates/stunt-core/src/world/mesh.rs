@@ -1449,6 +1449,27 @@ mod tests {
 
     /// A placed prop's mesh decals go in the decal batch, still in their tie, and its base,
     /// turning part and lamp stay in the base batch.
+    /// A placed prop keeps the face normal on a line's corners (`set_line_host_normals`), and of
+    /// a filled vertex's `smooth_normal` the material slot alone.
+    #[test]
+    fn a_placed_props_line_keeps_its_faces_normal() {
+        let mut v = SodVertex {
+            position: [0.0; 3],
+            normal: [1.0, 0.0, 0.0],
+            palette_index: 1,
+            flags: VERTEX_FLAG_LINE,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0, 127, 0, 5],
+        };
+        assert_eq!(as_placed_prop(v).smooth_normal, [0, 127, 0, 5]);
+        v.flags = 0;
+        assert_eq!(as_placed_prop(v).smooth_normal, [0, 0, 0, 5]);
+    }
+
     #[test]
     fn a_placed_props_mesh_decals_go_in_the_decal_batch() {
         let square = |x: f32, colour: u8| {

@@ -828,6 +828,51 @@ fn a_modern_line_on_a_face_takes_its_light() {
     });
 }
 
+/// The diagnostic look has no light: a `ZLINETO` on a face draws as a freestanding one does.
+#[test]
+fn a_diagnostic_line_on_a_face_keeps_its_own_colour() {
+    common::gpu_test(|| {
+        let scene = FilmScene::with_single_model(
+            film_with_sky(
+                [0.0, 0.0, MODERN_DISTANCE],
+                Vec::new(),
+                PaletteControls::default().sky,
+            ),
+            wall_with_lines(),
+        );
+        let options = RenderOptions {
+            look: Look::Diagnostic,
+            ..RenderOptions::default()
+        };
+        let Some(mut test) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::new(1280, 960), options)
+        else {
+            return;
+        };
+        let page = test.draw(&scene.frame(0.0));
+        let column = page.width() as usize / 2;
+        let rows: Vec<usize> = index_covered(&page, LINE_INDEX)
+            .iter()
+            .filter(|p| p.0 == column)
+            .map(|p| p.1)
+            .collect();
+        let middle = |from: Option<&usize>| {
+            let from = *from.expect("both lines draw");
+            let run: Vec<usize> = rows
+                .iter()
+                .copied()
+                .filter(|&y| y.abs_diff(from) < 40)
+                .collect();
+            pixel(&page, column, run[run.len() / 2])
+        };
+        assert_eq!(
+            middle(rows.iter().min()),
+            middle(rows.iter().max()),
+            "the line on the wall and the freestanding one"
+        );
+    });
+}
+
 /// With FXAA on, the pixels beside a modern-look line are blended toward it: each one that
 /// changed from the empty scene's pixel lies strictly between the line's colour and the
 /// background's on every channel. With FXAA off the line's page is the empty scene's everywhere

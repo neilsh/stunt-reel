@@ -30,3 +30,13 @@
 
 - **Result**: the nose and mouth lines draw darker than the face, as the capture has them; before, they were lighter.
   The picture is at tick 10901, the captured frame nearest 10847.
+
+## 2027-01-01: the third example, the control renders and the diagnostic look
+
+- **Question**: whether `egalloc-egalloc6` 3137's mouth line, which the triage comment names, is the same fault; whether the change shows without cel shading, as the issue asks; and whether any other look moves.
+- **Method**: as above at the three reported ticks, `--look modern --no-cel` and `--look diagnostic`; review at `f77477f` found the diagnostic look shading lit lines like their face, fixed here before these renders.
+- **Result**: at `egalloc-egalloc6` 3137 the mouth and brow lines drew lighter than the face before and darker than it after, faintly.
+  Under `--no-cel` the lines of all three frames darken as under cel shading (895, 67 and 84 pixels change).
+  The diagnostic renders of the three frames are pixel-identical to `182119f`'s.
+- **Verdict**: confirmed: the same fault, and only the modern look moves.
+- **Lives in**: [`docs/modern-look.md`](../../../docs/modern-look.md#lighting-and-fog).
