@@ -843,7 +843,8 @@ fn a_diagnostic_line_on_a_face_keeps_its_own_colour() {
                 Vec::new(),
                 PaletteControls::default().sky,
             ),
-            // The one winding that shows the wall under the line; with both, the line is hidden.
+            // Wound away from the camera, so the wall is culled and does not hide the line, which
+            // still takes its normal.
             wall_wound(&[[3, 2, 1, 0]]),
         );
         let options = RenderOptions {
