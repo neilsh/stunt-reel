@@ -18,6 +18,9 @@ use crate::gouraud::GpuCorner;
 use crate::mesh::{GpuMeshSlice, NodeBounds, frustum_keeps};
 use crate::world_stream::WorldSource;
 
+/// `SodVertex::flags` bit of a two-sided polygon (`FLAG_TWO_SIDED` in `mode13h.wgsl`).
+const VERTEX_FLAG_TWO_SIDED: u8 = 0x02;
+
 /// One visible copy of a shared mesh, as `PropInstance` in `mode13h.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -413,18 +416,29 @@ impl Arena {
         layout: ArenaLayout,
     ) -> Self {
         let mut ends: Vec<SodVertex> = Vec::new();
+        let bars = crate::outline::bar_sides(&source.unbaked.meshes);
         let mut most = 1u32;
         let meshes = source.unbaked.meshes.iter().zip(&layout.meshes);
-        for ((mesh, entry), outline) in meshes.zip(&source.unbaked_slices.outlines) {
+        for (((mesh, entry), outline), &bar) in
+            meshes.zip(&source.unbaked_slices.outlines).zip(&bars)
+        {
             let Some(entry) = entry else {
                 continue;
             };
             let paired = outline.len() / 2 * 2;
+            // A side of a bar of a game shape can be drawn with its normal pointing away, as
+            // `LOCATION`'s goalposts are; marked two-sided, its outline is not culled by that
+            // normal (#3923).
             ends.extend(outline.iter().take(paired).map(|&i| {
-                mesh.vertices
+                let mut v: SodVertex = mesh
+                    .vertices
                     .get(i as usize)
                     .copied()
-                    .unwrap_or_else(bytemuck::Zeroable::zeroed)
+                    .unwrap_or_else(bytemuck::Zeroable::zeroed);
+                if bar {
+                    v.flags |= VERTEX_FLAG_TWO_SIDED;
+                }
+                v
             }));
             most = most.max(entry.segments.end - entry.segments.start);
         }
