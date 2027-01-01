@@ -29,15 +29,17 @@ use crate::particles::RotorVertex;
 pub(crate) const ROTOR_RAMP: (f32, f32) = (4.0, 12.0);
 /// The disc's opacity at full speed, before its radial profile (`rotor_disc_profile`).
 pub(crate) const ROTOR_DISC: f32 = 0.3;
-/// The smear's opacity at full speed where the blades cover the whole sweep: as dense as the
-/// copies of both windings Neil picked in #2254.
+/// The smear's opacity at full speed where the blades cover the whole sweep. Where they cover
+/// little of it, this is about as dense as the copies of both windings Neil picked in #2254.
 pub(crate) const ROTOR_SMEAR: f32 = 1.0;
 /// Rings and segments of a rotor's smear: 2.5 degrees a segment.
 const SMEAR_RINGS: usize = 24;
 const SMEAR_SEGMENTS: usize = 144;
-/// The most steps a tick a smear sweeps, the top of the rate a film's rotors turn at. A cut can
-/// jump var 10, which reads as several turns a tick and would thin the blades away.
-const SWEEP_STEPS_MAX: i16 = 40;
+/// The most steps a tick a rotor can be seen to turn: half a turn.
+const STEPS_SEEN_MAX: u16 = 128;
+/// The steps a tick a smear sweeps for more than [`STEPS_SEEN_MAX`]. A cut can jump var 10,
+/// which reads as several turns a tick and would thin the blades away.
+const JUMP_SWEEP_STEPS: i16 = 40;
 /// The share of a spinner's radius within which a triangle is its hub, such as a nose cone:
 /// it looks alike at any turn, so it stays solid in the actor's opaque draw.
 const HUB_REACH: f32 = 0.2;
@@ -161,7 +163,12 @@ impl Rotors {
 
 /// The angle a smear sweeps back, in radians, for a rotor turning `step` angle steps a tick.
 fn smear_turn(step: i16) -> f32 {
-    f32::from(step.clamp(-SWEEP_STEPS_MAX, SWEEP_STEPS_MAX)) * TAU / SPIN_STEPS
+    let swept = if step.unsigned_abs() > STEPS_SEEN_MAX {
+        JUMP_SWEEP_STEPS * step.signum()
+    } else {
+        step
+    };
+    f32::from(swept) * TAU / SPIN_STEPS
 }
 
 /// Drops from `spinner` the triangles of `ir` that lie wholly in its hub ([`HUB_REACH`]).
@@ -630,10 +637,27 @@ mod tests {
     }
 
     #[test]
-    fn a_jump_in_var_10_sweeps_no_farther_than_a_fast_rotor() {
+    fn a_fast_rotor_sweeps_its_own_step_and_a_jump_in_var_10_does_not() {
         assert!((smear_turn(-16) + TAU / 16.0).abs() < 1e-6);
+        assert!((smear_turn(64) - TAU / 4.0).abs() < 1e-6);
+        assert!((smear_turn(-128) + TAU / 2.0).abs() < 1e-6);
         assert!((smear_turn(1362) - smear_turn(40)).abs() < f32::EPSILON);
         assert!((smear_turn(i16::MIN) - smear_turn(-40)).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn a_ring_through_two_three_or_four_blades_has_an_arc_for_each() {
+        for blades in [2u8, 3, 4] {
+            // Turned off the zero angle, where an arc would be cut in two.
+            let turned: Vec<([Vec2; 3], u8)> = (0..blades)
+                .map(|k| {
+                    let by = Vec2::from_angle(0.5 + TAU * f32::from(k) / f32::from(blades));
+                    (TAPERED.map(|p| by.rotate(Vec2::from_array(p))), 7)
+                })
+                .collect();
+            let ring = ring_of(&turned, 3.5);
+            assert_eq!(ring.arcs.len(), usize::from(blades), "{:?}", ring.arcs);
+        }
     }
 
     #[test]

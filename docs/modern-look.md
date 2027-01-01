@@ -45,7 +45,7 @@ A spinner is a rigid set of an actor's triangles that a turn of bank word `0x14`
 Its triangles leave the actor's opaque draw and are drawn after everything opaque, depth-tested and writing no depth, except those within a fifth of its radius of its axis, its hub or nose cone, which stay in the opaque draw.
 A disc of the spinner's main colour is 0.3 opaque at full speed before a radial profile of up to 1.15 times that, denser at the hub and in a ring just inside the tips and fading to 0 at the rim.
 Over it the blades are smeared back across their mean turn a tick as a second disc in the same plane, whose opacity at each point is the share of that sweep the blades cover there ([#3786](https://github.com/neilsh/stunt-reel/issues/3786)); separate copies of the blades showed as a lattice close up.
-The sweep is at most 40 steps, since a cut can jump var 10 (`rotors.rs`; `vs_modern_rotor` and `rotor_disc_profile` in `mode13h.wgsl`).
+A step of more than 128, half a turn, is taken for a cut jumping var 10 and sweeps 40 (`rotors.rs`; `vs_modern_rotor` and `rotor_disc_profile` in `mode13h.wgsl`).
 Both are lit by the sun and fill on the face of the disc toward the eye, and fog and finish like the rest.
 The speed is var 10's change averaged over the 16 ticks before the frame (reading low before tick 16), since INTRO holds var 10 still for 5 ticks at 3167; the blur fades in from the solid arms between 4 and 16 steps a tick, a face drawn from both sides blending once.
 A blade drawn as a screen-space line leaves the opaque draw but takes no smear, so only the disc shows it.
