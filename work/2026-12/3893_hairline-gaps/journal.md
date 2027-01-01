@@ -14,4 +14,4 @@
   The densest change in each of the ten frames inspected, seen enlarged side by side, showed no new step or bump.
   A first version picked the fan corner from which edges gained, and left empty triangles on polygons with a corner part-way along a side and turned ones on concave polygons; it was replaced before landing by testing every triangle of the fan.
 - **Verdict**: adopted: it removes the fault, and no new step or bump was seen in the frames inspected.
-- **Lives in**: [`render-model.md` section 2](../../../research/parity/drawing/render-model.md#2-stage-by-stage), ADR 0085.
+- **Lives in**: [`render-model.md` section 2](../../../research/parity/drawing/render-model.md#2-stage-by-stage).

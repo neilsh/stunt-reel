@@ -51,7 +51,7 @@ pub struct SceneInputs<'a> {
     pub paint_actors: bool,
     /// Whether the painted actors' shapes have the hairline gaps between their coplanar
     /// pieces closed, as the modern look draws them
-    /// (`docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md`).
+    /// (`research/parity/drawing/render-model.md`).
     pub close_seams: bool,
     /// Stand-in shapes supplied for ids the shape source lacks.
     pub stand_ins: Option<Arc<dyn ShapeStandIns>>,

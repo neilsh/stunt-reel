@@ -612,7 +612,7 @@ pub fn decode_sod_painted(
 ///
 /// For a look that draws true positions: where a later piece's side runs along part of an
 /// edge, its corner is added to every polygon with that edge
-/// (`docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md`).
+/// (`research/parity/drawing/render-model.md`).
 ///
 /// # Errors
 ///

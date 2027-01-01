@@ -40,9 +40,6 @@ The Modern look depth-tested actors against each other and against the ground, s
 * A road decal nearer than a painted actor's part below the ground still covers that part.
 * The lamp glow and shadow passes read the last painted actor's depth, so a lamp on, or the shadow test of, a nearer actor painted earlier can show through the one that covers it (read from the code, not rendered).
 * Painted decoding stops an actor's polygons welding to each other, so its shapes have more vertices.
-* Where a later coplanar piece's side runs along an edge and ends part-way (two of its corners on the edge), the Modern look adds its corner to every polygon with that edge, or true positions leave a hairline gap ([#3893](https://github.com/neilsh/stunt-reel/issues/3893), `sod/seams.rs`).
-  Actor shapes alone: the world's copies of a shape, open models and a film's shapes that run `OP_TAP` keep any such gap, as does a shape that would need more than 4096 added corners.
-  So does a piece touching an edge at one corner, and every edge of a polygon that cannot take its corners: a Gouraud one, or one no corner of which fans it without an empty or turned triangle.
 
 ## Considered Options
 
