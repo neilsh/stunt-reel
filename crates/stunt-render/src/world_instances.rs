@@ -11,12 +11,16 @@ use std::ops::Range;
 
 use glam::{Mat4, Vec3};
 use stunt_core::contracts::{SodVertex, VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, arena_index};
+
 use stunt_core::world::SharedMesh;
 
 use crate::camera::SUN_CASCADES;
 use crate::gouraud::GpuCorner;
 use crate::mesh::{GpuMeshSlice, NodeBounds, frustum_keeps};
 use crate::world_stream::WorldSource;
+
+/// `SodVertex::flags` bit of a two-sided polygon (`FLAG_TWO_SIDED` in `mode13h.wgsl`).
+const VERTEX_FLAG_TWO_SIDED: u8 = 0x02;
 
 /// One visible copy of a shared mesh, as `PropInstance` in `mode13h.wgsl`.
 #[repr(C)]
@@ -420,11 +424,23 @@ impl Arena {
                 continue;
             };
             let paired = outline.len() / 2 * 2;
+            // A bar of a game shape can be drawn with its normal pointing away, as `LOCATION`'s
+            // goalposts are; marked two-sided, its outline is not culled by that normal (#3923).
+            let bars = if mesh.authored {
+                Vec::new()
+            } else {
+                crate::outline::bar_corners(&mesh.vertices, &mesh.indices)
+            };
             ends.extend(outline.iter().take(paired).map(|&i| {
-                mesh.vertices
+                let mut v: SodVertex = mesh
+                    .vertices
                     .get(i as usize)
                     .copied()
-                    .unwrap_or_else(bytemuck::Zeroable::zeroed)
+                    .unwrap_or_else(bytemuck::Zeroable::zeroed);
+                if bars.get(i as usize) == Some(&true) {
+                    v.flags |= VERTEX_FLAG_TWO_SIDED;
+                }
+                v
             }));
             most = most.max(entry.segments.end - entry.segments.start);
         }

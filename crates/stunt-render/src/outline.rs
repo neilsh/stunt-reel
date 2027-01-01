@@ -403,6 +403,33 @@ fn set_axis(v: &mut SodVertex, axis: Vec3) {
     v.decal_tie |= HAS_AXIS;
 }
 
+/// A triangle of the game's narrower than this across, in metres, is part of a bar, not of a
+/// side: `LOCATION`'s goalposts are 12.5 cm.
+const BAR_M: f32 = 0.25;
+
+/// For each of `vertices`, whether every triangle of `indices` it is in is narrower than
+/// [`BAR_M`] across.
+pub(crate) fn bar_corners(vertices: &[SodVertex], indices: &[u32]) -> Vec<bool> {
+    let mut thin = vec![false; vertices.len()];
+    let mut wide = vec![false; vertices.len()];
+    let at = |i: u32| Vec3::from_array(vertices.get(i as usize).map_or([0.0; 3], |v| v.position));
+    for t in indices.as_chunks::<3>().0 {
+        let [a, b, c] = t.map(at);
+        let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
+        let marks = if (b - a).cross(c - a).length() < BAR_M * longest {
+            &mut thin
+        } else {
+            &mut wide
+        };
+        for &i in t {
+            if let Some(mark) = marks.get_mut(i as usize) {
+                *mark = true;
+            }
+        }
+    }
+    thin.iter().zip(wide).map(|(&t, w)| t && !w).collect()
+}
+
 /// Takes [`stamp_widths`]' marks off `vertices`, leaving them as they were.
 pub(crate) fn unstamp_widths(vertices: &mut [SodVertex]) {
     for v in vertices {

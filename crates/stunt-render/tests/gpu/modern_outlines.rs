@@ -1085,6 +1085,51 @@ fn an_instanced_outline_facing_away_draws_nothing_but_two_sided_and_preshaded_on
     });
 }
 
+/// A strip of the game's 12.5 cm wide, as a goalpost's bar is, draws its outline whichever way its
+/// normal points: at 300 m its fill covers no pixel, so the outline is all there is to see
+/// (#3923).
+#[test]
+fn a_games_strip_thinner_than_a_pixel_draws_though_its_normal_points_away() {
+    common::gpu_test(|| {
+        let page = |facing: f32| {
+            let at = |x: f32, y: f32| SodVertex {
+                position: [x, y, 0.0],
+                normal: [0.0, 0.0, facing],
+                palette_index: 40,
+                flags: 0,
+                scenery_class: SCENERY_PROP,
+                decal_tie: 0,
+                list_rank: 0,
+                floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
+            };
+            let strip = shared_prop_world(
+                vec![
+                    at(-0.0625, -10.0),
+                    at(-0.0625, 10.0),
+                    at(0.0625, 10.0),
+                    at(0.0625, -10.0),
+                ],
+                vec![0, 1, 2, 0, 2, 3],
+            );
+            modern_prop_page(strip, [0.0, 0.0, 300.0], [0.0; 3], (1280, 960))
+        };
+        let Some(away) = page(-1.0) else {
+            return;
+        };
+        let (away, front) = (
+            prop_pixels(&away),
+            prop_pixels(&page(1.0).expect("adapter")),
+        );
+        assert!(front > 20, "the front-facing strip: {front}");
+        assert!(
+            away >= front,
+            "the strip facing away: {away} against {front}"
+        );
+    });
+}
+
 /// An instanced quad crossing the near plane draws as the streamed one does, so the early exit
 /// does not cut a segment that still needs both ends.
 #[test]
