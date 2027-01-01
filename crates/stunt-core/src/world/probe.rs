@@ -32,8 +32,9 @@ pub struct ProbeActor {
 
 /// The collision buckets a probe leaves in a slot.
 ///
-/// They are the leaf nodes of up to two objects (slot `+0x18` and `+0x1A`, their bucket numbers `+0x1C` and `+0x1D`). The bucket numbers
-/// are not kept: they place an actor among the object's polygons, which is not modelled.
+/// They are the leaf nodes of up to two objects (slot `+0x18`, `+0x1A`).
+/// Their bucket numbers (`+0x1C`, `+0x1D`), which order actors among an object's polygons,
+/// are not kept.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Buckets([Option<ScnNode>; 2]);
 

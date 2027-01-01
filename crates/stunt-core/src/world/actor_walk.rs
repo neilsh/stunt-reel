@@ -279,12 +279,13 @@ impl Walk<'_> {
                     // A bucketed entry is painted among the object's polygons, so between
                     // the entries behind the object and those in front of it.
                     let node = ScnNode(u32::try_from(ni).unwrap_or(u32::MAX));
-                    let (bucketed, rest): (Vec<WalkEntry>, Vec<WalkEntry>) =
+                    let (mut bucketed, rest): (Vec<WalkEntry>, Vec<WalkEntry>) =
                         list.iter().partition(|e| e.buckets.contains(node));
                     let (before, after) = split(&rest, |e| farther(e.queued, object));
                     draw_list(&before, &mut self.out);
-                    // Pushed onto a head, so drawn last in, first out.
-                    self.out.extend(bucketed.iter().rev().map(|e| e.actor));
+                    // The head is pushed in list order and sorted as any list (`0x1B7F`).
+                    bucketed.reverse();
+                    draw_list(&bucketed, &mut self.out);
                     return draw_list(&after, &mut self.out);
                 }
                 // SP_GROUND, SP_GLEAF, SP_LIST: the list is dropped.

@@ -4,7 +4,7 @@ sidebar_label: "Actors in the scenery walk"
 ---
 # `PLAYONE.EXE`: Actors in the Scenery Walk
 
-`[Established]` for the instruction sequences, static, read from the unpatched load image `build/re/playone.img` with `mise run re-tool` (2026-11-18, [#680](https://github.com/neilsh/stunt-reel/issues/680)); nothing here has been run, except what § 7 records.
+`[Established]` for the instruction sequences, static, read from the unpatched load image `build/re/playone.img` with `mise run re-tool` (2026-11-18, [#680](https://github.com/neilsh/stunt-reel/issues/680)); nothing here has been run, except what § 7 and [The barrel in CITY](#the-barrel-in-city) record.
 The walk's node layouts are [`scenery.md`](../formats/auxiliary/scenery.md)'s and its dispatch tables are in [`lod.md` § 1.1](lod.md#11-it-is-the-sp_1node-handler-and-obj-is-a-far-stand-in).
 
 ## 1. The Pending List
@@ -215,6 +215,9 @@ Each quoted frame takes the head and draws shadow then enclosure, and the barrel
 `[Supported Inference]` So the wall is painted among the object's polygons and the barrel over it; those polygons were not watched.
 _Source: [The live run takes the enclosure inside object 0x02DA](../../work/2026-12/3840_barrel-order/journal.md#2026-12-31-the-live-run-takes-the-enclosure-inside-object-0x02da)._
 
+`[Bounded Observation]` The port now paints the enclosure at that leaf, before the barrel, and the barrel shows whole as in the capture in both looks (lavapipe, this one frame).
+_Source: [The enclosure takes its place at the leaf](../../work/2026-12/3840_barrel-order/journal.md#2027-01-01-the-enclosure-takes-its-place-at-the-leaf)._
+
 ## Ruled out
 
 * **A single-bucket plane split separates the enclosure and barrel in CITY at 19098.**
@@ -239,6 +242,6 @@ _Source: [The live run takes the enclosure inside object 0x02DA](../../work/2026
   § 5 leaves out the shapes of `corpus/siarchive` beyond FreeFlight, which only `local-windows` holds, and the display-list branches `sod-trace` does not take.
 * **Actors against props in the renderer.**
   Under the film's camera the parity and Modern looks paint actors over each other ([ADR 0085](../../docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md)), and place `OP_ANIMATE` sprites among them, in the walk's order ([ADR 0081](../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md), [`world/actor_walk.rs`](../../crates/stunt-core/src/world/actor_walk.rs)); 3D actors stay depth-tested against props.
-  The port models no bucket (§ 3) and draws shadows before every actor; a giant one goes at its place among the props ([`actor-shadow.md` § 1](actor-shadow.md#1-the-scene-walk-queues-a-shadow)).
+  The port gives a bucketed actor its place at the leaf among the actors, not among the object's polygons (§ 3), and draws shadows before every actor; a giant one goes at its place among the props ([`actor-shadow.md` § 1](actor-shadow.md#1-the-scene-walk-queues-a-shadow)).
 * **Live check.**
-  § 7 sees one tie drawn in a steady order; no breakpoint has confirmed a pending list, a split or a bucket push at run time.
+  § 7 sees one tie drawn in a steady order; no breakpoint has confirmed a plane split at run time; a bucket push and take were watched once ([The barrel in CITY](#the-barrel-in-city)).

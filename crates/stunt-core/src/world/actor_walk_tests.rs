@@ -201,6 +201,15 @@ fn a_second_bucket_at_the_leaf_counts_and_a_bucket_elsewhere_does_not() {
 }
 
 #[test]
+fn entries_in_one_bucket_are_sorted_farther_first() {
+    let entries = [
+        bucketed(entry(0, 0.0, 0.0, 10), &[5]),
+        bucketed(entry(1, 0.0, 0.0, 40), &[5]),
+    ];
+    assert_eq!(order(&leaf(100), &entries), [1, 0]);
+}
+
+#[test]
 fn a_cut_entry_with_one_bucket_goes_to_its_centre_s_side() {
     let tree = walk(&[6, 0, 0, 100]);
     let cut = WalkEntry::new(
@@ -215,4 +224,15 @@ fn a_cut_entry_with_one_bucket_goes_to_its_centre_s_side() {
     let far = entry(1, 150.0, 0.0, 10);
     assert_eq!(order(&tree, &[bucketed(cut, &[3]), far]), [0, 1]);
     assert_eq!(order(&tree, &[bucketed(cut, &[3, 4]), far]), [1, 0]);
+    // A centre on the plane goes to the greater side.
+    let level = WalkEntry::new(
+        0,
+        [-100.0, 0.0, 0.0],
+        5,
+        QueuedActor {
+            depth: 500,
+            exponent: 0,
+        },
+    );
+    assert_eq!(order(&tree, &[bucketed(level, &[3]), far]), [0, 1]);
 }

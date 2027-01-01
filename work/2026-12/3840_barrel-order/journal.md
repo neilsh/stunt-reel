@@ -96,3 +96,29 @@ Head lifetime when a head is never taken was not exercised.
 No picture was captured, and the polygons either side of the take were not watched.
 
 **Lives in** [the scenery walk note](../../../research/playone-exe/scene-walk-actors.md#the-barrel-in-city).
+
+## 2027-01-01: the enclosure takes its place at the leaf
+
+Change: the port's probe records the leaf nodes of bucket boxes for moving slots, and the actor walk paints the recorded entries, sorted among themselves, between the leaf's farther and nearer lists (commit `1dd59b8` and the bucket sort after it).
+Inputs: Patch #3 (`$STUNT_DATA_ROOT/builds/patch3`), release build, lavapipe, cloud.
+Headless `--at-ticks N` samples scene tick N − 1.
+
+* CITY: `stuntreel $STUNT_DATA_ROOT/corpus/siarchive/Films/MultiFLM/Boz/CITY.FLM --game builds/patch3 --player builds/patch3/PLAYONE.EXE --headless --software-only --at-ticks 19099 --width 320 --height 200 --viewport-rows 185`, once with `--look mode13h` and once with `--look modern`.
+  Beside capture frame `boz-city` 19098 the barrel shows whole in both looks; a render without the change cuts it at the wall's edge.
+* EGALLOC5: the same command on `MultiFLM/egalloC/EGALLOC5.FLM`, `--look modern --at-ticks 7317`, built from this change and from `origin/main`'s `crates/`: the two PNGs are byte-identical.
+* `mise run parity -- --software-only`: every reference film's SSIM differs from its lavapipe expected value by 0.0000000 at the seven places printed (each row is marked not comparable until a repin, as `crates/` moved).
+
+| film | ssim | iou | scored |
+|---|---|---|---|
+| ctry | 0.9768 | 0.9973 | 114/121 |
+| intro | 0.9712 | 0.9913 | 209/347 |
+| land | 0.9755 | 0.9896 | 97/103 |
+| balloon | 0.9666 | 0.9599 | 107/108 |
+| traintnl | 0.9697 | 0.9737 | 112/112 |
+| bomb | 0.9736 | 0.9824 | 316/339 |
+| location | 0.9561 | 0.9878 | 732/745 |
+
+* Cost: the reviewer timed the probe calls in an instrumented release build, Modern look, one run each.
+  CITY (21 frames) spends 3.58 ms a frame in them, 2.75 ms of it new; INTRO (21 frames) 1.53 ms, 0.58 ms new; CTRY (13 frames) 0.13 ms, none new.
+
+Without `--game` the renderer loads no scenery, probes nothing and draws the barrel cut.

@@ -14,6 +14,7 @@ It uses the level shadow matrix when present and doubles sphere and block radii.
 Its depth is lifted just over flat ground where a perspective view from above `y = 0` meets the plane in front of the eye.
 A flat sea-coloured shape casts no ground shadow in a frame with a world ([#3790](https://github.com/neilsh/stunt-reel/issues/3790)).
 Amended 2026-12-31 for [#3888](https://github.com/neilsh/stunt-reel/issues/3888) and [#3891](https://github.com/neilsh/stunt-reel/issues/3891): under the film's camera the parity and Modern looks draw a giant ground shadow at its place in the scenery walk, over the scenery walked before it whatever its depth (**Giant shadows** below).
+Amended 2027-01-01 for [#3840](https://github.com/neilsh/stunt-reel/issues/3840): an actor with a collision bucket takes a place at its object's leaf (**Buckets** below); drawing it among the object's polygons was [not adopted](0086-draw-bucketed-actors-inside-world-objects.md).
 
 ## Context
 
@@ -31,6 +32,10 @@ Films that build a set from one huge shape around or behind the others then show
 * **The order.**
   [`ActorWalk`](../../crates/stunt-core/src/world/actor_walk.rs) walks the `SCENERY.scn` tree with each actor's queue entry in the game's integer words, splits the list as each node's handler does and sorts each list as `0x1B8C`'s tree does.
   Depth alone is not the order: a list is split by node first.
+* **Buckets.**
+  A moving slot's probe records up to two objects whose bucket boxes it overlaps ([`scene-walk-actors.md` § 3](../../research/playone-exe/scene-walk-actors.md#3-buckets)).
+  At a recorded object's leaf its entry is painted between the entries behind the object and those in front of it, and a plane that cuts an entry with one bucket sends it to its centre's side.
+  No object is split, so the actor is still tested against that object's polygons by depth.
 * **Drawing.**
   After the world, each actor is painted in walk order, in its own list order, writing no depth, so it covers every actor painted before it.
   Its fragments are still tested against the world, so a nearer wall or prop hides it.
@@ -55,7 +60,12 @@ Films that build a set from one huge shape around or behind the others then show
 
 * Under the film's camera in the parity look, an actor farther from the eye covers a nearer one when the walk reaches it later, as in `PLAYONE`.
 * A prop the walk draws after a placed sprite is painted over the actors walked before it, as `PLAYONE` paints them.
-* Collision buckets (slot `+0x1C`), which paint an actor among one object's polygons, are not modelled.
+* A bucketed actor's place among its object's own polygons (slot `+0x1C`, `+0x1D`) is not modelled, and its shadow is drawn with the other shadows.
+* The port's probe does not enter nested box lists for a slot with a collision list of its own, so it can miss a bucket the game records.
+* Actors in different buckets of one object are sorted together, where the object's display list would order the buckets.
+* `OP_ANIMATE` sprites are placed against props as if no slot had a bucket ([`slot_order.rs`](../../crates/stunt-core/src/world/slot_order.rs)).
+* A slot that stops moving keeps its last bucket in `PLAYONE`; the port gives it none.
+* The probe now runs for every moving slot: about 2.8 ms more a frame on `CITY` and 0.6 ms on `INTRO` on a cloud container ([journal](../../work/2026-12/3840_barrel-order/journal.md#2027-01-01-the-enclosure-takes-its-place-at-the-leaf)).
 * Shadows are drawn before every actor, where the game draws each inside its list.
   So an actor or sprite stays over a giant shadow even where the walk draws it first, and over the props walked between the two.
 * Scenery a giant shadow covers keeps its depth, so scenery or an actor drawn later and straight behind it on screen stays black where `PLAYONE` would show it.
