@@ -158,6 +158,8 @@ pub struct SodVertex {
     /// 8-bit `[x, y, z]` over 127, all zero to light by the facet; then the slot of the face's
     /// material in a [`MaterialTable`], `0..=127` ([`Self::surface`]). An `OP_PERFDISK` rim
     /// vertex, whose [`Self::normal`] points at its centre, holds its disc's plane normal here.
+    /// A `ZLINETO` corner, whose [`Self::normal`] runs along it, holds the normal of the lit face
+    /// it is drawn on, all zero for none.
     pub smooth_normal: [i8; 4],
 }
 

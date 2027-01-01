@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use crate::contracts::shape::{VERTEX_FLAG_LINE, is_sphere_corner};
+use crate::contracts::shape::{VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, is_sphere_corner};
 use crate::hash::FxBuild;
 use crate::sod::vm::{RawPolygon, compute_polygon_normal};
 
@@ -538,6 +538,51 @@ pub(crate) fn identify_coplanar_decals(
         out.push(polygon);
     }
     out
+}
+
+/// Puts in each `ZLINETO` segment's `normal` the front normal of the face it is drawn on: the
+/// latest earlier filled polygon, not pre-shaded, whose plane and bounds both hold both ends,
+/// within `plane_tol`. A segment that only reaches off a face, such as a pier's leg, is not on
+/// it. A dot, a pre-shaded segment and a segment on no such face keep their zero normal.
+/// Segments past [`DECAL_COMPARISONS`] get none.
+pub(crate) fn set_line_host_normals(polygons: &mut [RawPolygon], plane_tol: f32) {
+    let mut facets: Vec<Facet> = Vec::with_capacity(polygons.len());
+    let mut hosts = BoundsIndex::new(plane_tol);
+    let mut candidates = Vec::new();
+    let mut comparisons = DECAL_COMPARISONS;
+    for (at, poly) in polygons.iter_mut().enumerate() {
+        let facet = Facet::of(poly);
+        let lit = poly.flags & VERTEX_FLAG_PRESHADED == 0;
+        if poly.flags & VERTEX_FLAG_LINE == 0 {
+            if lit && is_line_facet(&facet) {
+                hosts.insert(at, facet.min, facet.max);
+            }
+        } else if lit
+            && comparisons > 0
+            && matches!(poly.vertices[..], [a, b] if a.map(f32::to_bits) != b.map(f32::to_bits))
+        {
+            hosts.candidates(&facet.min, &facet.max, &mut candidates);
+            comparisons = comparisons.saturating_sub(candidates.len());
+            let host = candidates
+                .iter()
+                .filter_map(|&prev| Some((prev, facets.get(prev)?)))
+                .filter(|&(_, base)| {
+                    line_on_facet(poly, &facet, base, plane_tol)
+                        && bounds_hold(base, &facet, plane_tol)
+                })
+                .max_by_key(|&(prev, _)| prev);
+            if let Some((_, base)) = host {
+                poly.normal = base.normal;
+            }
+        }
+        facets.push(facet);
+    }
+}
+
+/// Whether the bounds of `inner` lie within those of `outer`, within `tol`.
+fn bounds_hold(outer: &Facet, inner: &Facet, tol: f32) -> bool {
+    inner.min.iter().zip(outer.min).all(|(&i, o)| i >= o - tol)
+        && inner.max.iter().zip(outer.max).all(|(&i, o)| i <= o + tol)
 }
 
 /// Which polygons of `polygons` (stream order, decals flagged by

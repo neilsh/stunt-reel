@@ -1014,14 +1014,15 @@ pub(crate) const fn on_plane([x, _, z]: [f32; 3], base_y: f32) -> [f32; 3] {
 }
 
 /// `v` as the world keeps a placed prop's vertex: in the prop scenery class, with no true
-/// colour, and of its [`SodVertex::smooth_normal`] the material slot alone, or for a disc's rim
-/// vertex the whole of it, its plane's normal.
+/// colour, and of its [`SodVertex::smooth_normal`] the material slot alone, or the whole of it
+/// for a disc's rim or a line corner: its plane's or its face's normal.
 pub(crate) const fn as_placed_prop(v: SodVertex) -> SodVertex {
     let is_disc = v.flags & VERTEX_FLAG_SPHERE == VERTEX_FLAG_DISC;
+    let is_line = v.flags & VERTEX_FLAG_LINE != 0;
     SodVertex {
         scenery_class: SCENERY_PROP,
         true_colour: [0; 4],
-        smooth_normal: if is_disc {
+        smooth_normal: if is_disc || is_line {
             v.smooth_normal
         } else {
             [0, 0, 0, v.smooth_normal[3]]
@@ -1444,6 +1445,27 @@ mod tests {
         let ir = world_with(square_prop(Some(5.0)), [60.0, 10.604, 20.0]);
         assert_eq!(prop_vertices(&ir, "WORLD_BASE").len(), 5);
         assert!(prop_vertices(&ir, "WORLD_DECAL").is_empty());
+    }
+
+    /// A placed prop keeps the face normal on a line's corners (`set_line_host_normals`), and of
+    /// a filled vertex's `smooth_normal` the material slot alone.
+    #[test]
+    fn a_placed_props_line_keeps_its_faces_normal() {
+        let mut v = SodVertex {
+            position: [0.0; 3],
+            normal: [1.0, 0.0, 0.0],
+            palette_index: 1,
+            flags: VERTEX_FLAG_LINE,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0, 127, 0, 5],
+        };
+        assert_eq!(as_placed_prop(v).smooth_normal, [0, 127, 0, 5]);
+        v.flags = 0;
+        assert_eq!(as_placed_prop(v).smooth_normal, [0, 0, 0, 5]);
     }
 
     /// A placed prop's mesh decals go in the decal batch, still in their tie, and its base,
