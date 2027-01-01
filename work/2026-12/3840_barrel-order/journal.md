@@ -80,7 +80,8 @@ The film tick of a hit is read after the stop, while the guest clock runs, so it
 The frames at 19047 to 19087 and 19103 to 19159 show the same two pushes and one take, with the entry addresses changing from 19103.
 Later frames also push slot `0x3DA6` with `w = 8` at node `0x62D0`, four times by 19235; those are outside the reported moment.
 Every recorded probe write and leaf push names slot `0x3DA6`, `0x3590` or `0x35EA`, never `0x3E00`.
-The probes stop at their hit caps: `0x2A47` covers film ticks to 19349, `0x2A51` to 19545, `0x22A8` to 19235 and `0x22B8` to 19369.
+Several probes stop at their hit caps: `0x2A47` covers film ticks to 19349, `0x2A51` to 19545, `0x22A8` to 19235, `0x1B83` to 19287 and `0x1C00` to 19175.
+`0x22B8` stayed under its cap (14 of 20 hits, the last at 19369).
 All heads read 0 at each watched walk start (`0x1E82`, 12 hits, film ticks 19049 to 19143).
 
 The display-list handler was watched at `0xB54C` for its first 60 hits (film ticks 19045 to 19054).

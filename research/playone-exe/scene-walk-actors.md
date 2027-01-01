@@ -212,7 +212,7 @@ The probe records `w = 4` at node `0x0DB0` for the enclosure, and no bucket writ
 At the leaf both of the enclosure's entries, its shadow's and its own, go onto head `0x2346 + 4`.
 In the frame at 19047 an `IPG` handler runs with that head filled, at the position of `0x02DA`'s `OP_IPG` type 4 operand 4 (`0x037E`; the shape is matched by instruction positions, not bytes).
 Each quoted frame takes the head and draws shadow then enclosure, and the barrel is drawn after them.
-So the wall is painted among the object's polygons and the barrel over it.
+`[Supported Inference]` So the wall is painted among the object's polygons and the barrel over it; those polygons were not watched.
 _Source: [The live run takes the enclosure inside object 0x02DA](../../work/2026-12/3840_barrel-order/journal.md#2026-12-31-the-live-run-takes-the-enclosure-inside-object-0x02da)._
 
 ## Ruled out
