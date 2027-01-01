@@ -23,19 +23,12 @@ const LIGHTS: [u8; 3] = [216, 217, 218];
 const FULL: u16 = 0x8000;
 const NIGHT: u16 = 0x199A;
 
-/// A square of half-width 2 m in `index` facing `+z`, turned from the film's high sun, with an
-/// open model's own colour `own` when given.
-fn square(index: u8, own: Option<[u8; 3]>) -> SodModelIr {
+/// A square of half-width 2 m in `index` facing `+z`, turned from the film's high sun.
+fn square(index: u8) -> SodModelIr {
     let mut ir = SodModelIr::new("EXHAUST");
     // Clockwise from the eye, like the SOD models.
     ir.vertices = [[-2.0, -2.0], [-2.0, 2.0], [2.0, 2.0], [2.0, -2.0]]
-        .map(|[x, y]| {
-            let mut v = vertex([x, y, 0.0], [0.0, 0.0, 1.0], index, 0);
-            if let Some([r, g, b]) = own {
-                v.true_colour = [r, g, b, 255];
-            }
-            v
-        })
+        .map(|[x, y]| vertex([x, y, 0.0], [0.0, 0.0, 1.0], index, 0))
         .to_vec();
     push_mesh(&mut ir, "EXHAUST", 4, &[0, 1, 2, 0, 2, 3], false);
     ir
@@ -121,12 +114,7 @@ fn only_an_actors_palette_lights_are_unlit_in_the_modern_look() {
         for brightness in [FULL, NIGHT] {
             for index in [215, 216, 217, 218, 219] {
                 let light = LIGHTS.contains(&index);
-                for ir in [square(index, None), under_disc(index)] {
-                    let kind = if ir.vertices.len() == 4 {
-                        "square"
-                    } else {
-                        "disc"
-                    };
+                for (kind, ir) in [("square", square(index)), ("disc", under_disc(index))] {
                     let at = format!("{kind} in {index} at {brightness:#06x}");
                     let shot = |ir: SodModelIr, actor, look| centre(ir, actor, look, brightness);
                     let Some(unlit) = shot(ir.clone(), true, Look::Mode13h) else {
@@ -139,9 +127,13 @@ fn only_an_actors_palette_lights_are_unlit_in_the_modern_look() {
                     assert_eq!(scenery, Some(unlit), "the scenery {at} is drawn");
                     assert_ne!(modern(ir.clone(), false), unlit, "scenery {at}");
                     if light {
-                        assert_eq!(modern(ir, true), unlit, "actor {at}");
+                        assert_eq!(modern(ir.clone(), true), unlit, "actor {at}");
                         // An own colour equal to the palette's, so only the light differs.
-                        let own = square(index, Some(unlit));
+                        let mut own = ir;
+                        let [r, g, b] = unlit;
+                        for v in &mut own.vertices {
+                            v.true_colour = [r, g, b, 255];
+                        }
                         assert_ne!(modern(own, true), unlit, "own colour, {at}");
                     } else {
                         assert_ne!(modern(ir, true), unlit, "actor {at}");

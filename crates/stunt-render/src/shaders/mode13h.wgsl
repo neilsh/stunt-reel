@@ -3799,7 +3799,7 @@ const SPECULAR_STEEL_POWER: f32 = 48.0;
 const ACTOR_LAYER: u32 = 16u;
 
 // The palette entries, orange to yellow, of actors' vehicle lamps, jet exhausts and signs: an
-// actor face or disc in one is drawn unlit (#3702, #3920).
+// actor face, disc or line in one is drawn unlit (#3702, #3920).
 const ACTOR_LIGHT_FIRST: u32 = 216u;
 const ACTOR_LIGHT_LAST: u32 = 218u;
 
@@ -4095,7 +4095,7 @@ fn bloom_mask(emits: f32) -> f32 {
 // space backdrop (`model.cel_blend.z`), and `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
 // the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet,
-// face under it nor ramp take none. An actor's face or disc in `ACTOR_LIGHT_FIRST` to
+// face under it nor ramp take none. What an actor draws in `ACTOR_LIGHT_FIRST` to
 // `ACTOR_LIGHT_LAST`, not in an open model's own colour, drops all of the light above for its
 // palette colour.
 // Where the pixel ray of `in` meets the flat ocean plane (`camera.ground_y - 1.0`,

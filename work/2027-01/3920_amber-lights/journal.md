@@ -4,14 +4,18 @@
 
 - **Question**: can all actor faces in 216 and 217 draw unlit, or do some shapes paint matte surfaces with them ([#3920](https://github.com/neilsh/stunt-reel/issues/3920))?
 - **Method**: on `57560d4` at 320x200 on lavapipe.
-  Every `SUPERSET.ALL` shape was decoded leniently and its corners in 216 and 217 listed.
-  Those placed as actors in the 2026-12-19 community shape catalogue, and the stock vehicles and aircraft, were drawn with `shape-views` through a temporary shader edit that painted the two entries magenta.
-- **Result**: in the views drawn, the flat faces and discs are tail, roof and front lamps, a taxi's roof sign, jet nozzles, UFO lights and the C&W Bar's sign, with no matte paint.
-  Lines in the two entries were not told apart in the views.
-  Community films' own shapes, and scenery shapes placed as actors other than the C&W Bar, were not checked.
-  So the whole range 216 to 218 is exempt on actors (option A of the plan).
+  Every `SUPERSET.ALL` shape was drawn with `shape-views` (front, back, iso), once from `main` and once from this branch.
+  The drawings that differ were compared for the shapes that the 2026-12-19 community shape catalogue's per-film files place as actors (74 shapes); the stock vehicles and aircraft were first drawn with a temporary shader edit that painted the two entries magenta.
+- **Result**: on cars and aircraft, the faces and discs in view are tail, roof and front lamps, a taxi's roof sign, jet nozzles and UFO lights, with no matte paint seen.
+  Elsewhere they are missile exhausts, muzzles, military vehicles' lamps, bar, theatre, neon and gas station signs, traffic lights, the Statue of Liberty's torch, and small marks on a smoke stack and a radio tower.
+  Three may be paint and not lamps: billboard lettering, the Mechanical Bull's eyes and a panel on the back of the SCUD Launcher.
+  They now draw at their palette colour, which the original's night term leaves undarkened too.
+  The plan's fallback to discs only is for stock cars or aircraft using the entries as paint, which was not seen, so the whole range 216 to 218 is exempt on actors (option A).
+  Community films' own shapes were not checked.
 
-![Stock shapes, modern look before and after](images/stock-shapes-before-after.png)
+![Six of the stock shapes, modern look before and after](images/stock-shapes-before-after.png)
+
+The other actor shapes that differ, each before and after: [signs and missiles](images/actor-shapes-signs-missiles.png), [military and props](images/actor-shapes-military-props.png), [buildings](images/actor-shapes-buildings.png).
 
 ## 2027-01-01: renders before and after
 
