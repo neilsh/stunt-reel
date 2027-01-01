@@ -1,11 +1,11 @@
 ---
-summary: "Lamp light against the soft pools on a laptop (#2489): about 1 ms or less a frame in Chrome on an RTX 4070; single readings of up to 17 ms more on a Radeon 610M at night."
+summary: "Lamp light on a laptop (#2489, #3881): about 1 ms or less on RTX 4070; a dedicated lamp draw list saved 0.39 ms of Radeon lamp passes and missed the 5%-above-spread wall bar."
 sidebar_label: "Lamp light frame time"
 ---
 # Render Perf: Lamp Light Frame Time on a Laptop's GPUs
 
-* **Scope**: what the modern look's lamp light adds to a frame, against the soft pools (`--no-lamp-lights`), on one Windows laptop.
-* **Sources**: `#2489`, one session on 2026-12-25 at `0e04263`, on open models.
+* **Scope**: what the modern look's lamp light adds to a frame, against the soft pools (`--no-lamp-lights`), and what a dedicated lamp draw list saves against the stock lamp passes, on one Windows laptop.
+* **Sources**: `#2489`, one session on 2026-12-25 at `0e04263`, and `#3881`, one session on 2026-12-31 at `02e24ac98`, both on open models.
   * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for that tree, machine and run.
 
 ## 1. Chrome (WebGPU)
@@ -40,9 +40,31 @@ A cell's medians with lamp light on and off differ by at most 1.6 ms, while its 
 
 _Source: [2026-12-25: lamp light costs on a laptop's two GPUs](../../work/2026-12/2489_lamp-light-default/journal.md#2026-12-25-lamp-light-costs-on-a-laptops-two-gpus)._
 
+## 3. Dedicated lamp draw list
+
+`[Bounded Observation]`: On `02e24ac98`, a prototype built a per-frame lamp draw list from the ground, base and decal slices that hold an `OP_DOT` lamp corner, and the light and glow passes drew that list instead of walking every slice (`renderer::lamps` and `SceneRenderer::draw_lamp_glow`); the apply pass still drew its fullscreen triangle, and the shaders and summed-light scene copy were unchanged.
+On LOCATION `2350:2450:1`, Standard, open models, Modern look, Radeon 610M, `--mode cpu --passes 1 --calls` over ticks `2350:2370:1` showed 5004.1 fewer `drawIndexed` calls a frame (12750.7 to 7746.6), while `setPipeline` stayed 5005.1.
+Interleaved stock/prototype runs on both adapters after the owner's warning window (5 GPU and 6 CPU dusk rounds each; 100-frame warm-up; 100 frames per GPU run and 500 per CPU run; no rounds excluded) gave:
+
+| Workload | Radeon 610M | RTX 4070 |
+|---|---:|---:|
+| Timestamped lamp passes, dusk (five rounds, stock → prototype) | 4.48 → 4.09 ms (0.39 ms); light 3.74 → 3.55, apply 0.47 → 0.46, glow 0.28 → 0.08 | 0.53 → 0.46 ms (0.07 ms); light 0.45 → 0.43, apply 0.02 → 0.02, glow 0.05 → 0.01 |
+| Un-timestamped wall, six dusk rounds, mean (spread) | 45.12 (1.59) / 44.35 (0.26) ms | 8.45 (0.63) / 7.88 (0.69) ms |
+| Dusk wall saving over six rounds (stock → prototype) | 0.77 ms, 1.71% | 0.58 ms, 6.82%; stock spread 0.63 |
+| Page callback over six dusk rounds (stock → prototype) | 31.62 → 26.30 ms (5.32 ms, 16.83%) | 6.84 → 6.01 ms (0.84 ms, 12.26%) |
+
+The timestamped totals sum the light, apply and glow means from the CSV before rounding.
+On Radeon the CPU wall did not follow the callback (45.12 to 44.35 ms while the callback fell 5.32 ms), and the lamp-light pass still took 3.55 ms; the prototype does not separate its fragment work from the remaining slice overhead.
+On the film-sun control the timestamped glow pass fell (Radeon 610M GPU 0.271 → 0.037 ms, RTX 4070 GPU 0.069 → 0.016 ms), and the film-sun wall saved less than at dusk on both adapters and modes: Radeon 610M GPU 49.88 → 49.24 ms (1.29% against 1.94% at dusk), RTX 4070 GPU 13.09 → 12.93 ms (1.22% against 2.77%), Radeon 610M CPU 36.29 → 36.18 ms (0.31% against 1.71%) and RTX 4070 CPU 8.30 → 7.88 ms (5.13% against 6.82%).
+The eight checked stock/prototype still pairs were byte-identical PNGs: LOCATION dusk ticks 2350, 2380 and 2420, LOCATION film sun tick 2380 and POLICE dusk ticks 100, 250 and 400 on the Radeon 610M, and LOCATION dusk tick 2380 on the RTX 4070.
+The prototype missed [#3881](https://github.com/neilsh/stunt-reel/issues/3881)'s bar of over 5% of wall time in two rounds and above the run spread on both adapters and was dropped unlanded.
+
+_Source: [Dedicated lamp draw list prototype](../../work/2026-12/3881_lamp-draw-list/journal.md#2026-12-31-dedicated-lamp-draw-list-prototype)._
+
 ## Ruled out
 
 1. Lamp light as the cause of the player's low frame rate on the Radeon 610M: with it off the same scenes still took 67 to 165 ms a frame (§ 1; [journal](../../work/2026-12/2489_lamp-light-default/journal.md#2026-12-25-lamp-light-costs-on-a-laptops-two-gpus)).
+2. Dedicated lamp draw list as a 5% wall-time saving on LOCATION dusk in the modern look: it removed 5004.1 of 12750.7 `drawIndexed` calls a frame and saved 0.39 ms of Radeon lamp passes, but Radeon CPU wall saved 1.71% (0.77 ms, stock spread 1.59 ms) and GPU wall saved 1.94% (1.15 ms), RTX 4070 GPU wall saved 2.77% (0.39 ms, prototype spread 1.81 ms), and RTX 4070 CPU wall saved 6.82% (0.58 ms) against a 0.63 ms stock spread; film-sun wall savings were lower on each adapter and mode, and the eight checked still pairs matched ([journal](../../work/2026-12/3881_lamp-draw-list/journal.md#2026-12-31-dedicated-lamp-draw-list-prototype)).
 
 ## Open questions
 
@@ -52,3 +74,5 @@ These results bound daytime costs at the later revision. [GPU pass grid](modern-
 
 The later LOCATION study saw peak p95 of 160.2 ms unthrottled, 112.2 ms with serial waits and 165.7 ms with Chrome throttling.
 The earlier 390–700 ms p95 remains unexplained. [LOCATION frame pacing on Radeon](modern-gpu-frame.md#location-frame-pacing-on-radeon).
+
+The Radeon 610M lamp-light pass still takes 3.55 ms after the lamp draw list; the prototype does not separate its fragment work from the remaining slice overhead.

@@ -1,0 +1,465 @@
+diff --git a/crates/stunt-render/src/mesh.rs b/crates/stunt-render/src/mesh.rs
+index 8e5756efe..0d744ab52 100644
+--- a/crates/stunt-render/src/mesh.rs
++++ b/crates/stunt-render/src/mesh.rs
+@@ -20,7 +20,7 @@ use crate::outline::{Apex, Outlined, own_apexes};
+ use glam::{Mat4, Vec3, Vec4};
+ use stunt_core::contracts::{
+     CameraTransform, NodeId, RegisterTape, ReplayScratch, SCENERY_PROP, SodModelIr, SodVertex,
+-    VERTEX_FLAG_DISC, VERTEX_FLAG_SPHERE, VisibilityCondition, arena_index,
++    VERTEX_FLAG_DISC, VERTEX_FLAG_LINE, VERTEX_FLAG_SPHERE, VisibilityCondition, arena_index,
+ };
+ use stunt_core::scene::GateView;
+ use stunt_core::world::{
+@@ -368,6 +368,36 @@ pub(crate) struct GpuMeshSlice {
+     pub(crate) edge_offset: u32,
+     /// Number of outline indices of the slice (two per edge); zero when it has no outline.
+     pub(crate) edge_count: u32,
++    /// Whether any vertex the slice's indices name is a lamp corner ([`has_lamp`]), so the modern
++    /// look's lamp passes need draw the slice.
++    pub(crate) lamps: bool,
++}
++
++/// Whether any of `indices` names a lamp corner: a line corner without `VERTEX_FLAG_DISC` whose
++/// segment has zero length (`normal` zero) and whose apex is its own position (`is_lamp` in
++/// `mode13h.wgsl`, less the look and shadow checks the lamp passes hold). `apex` is one entry per
++/// vertex; `None` when each is its own position, as a world vertex's is for every line corner
++/// ([`crate::outline::own_apex`]).
++fn has_lamp(
++    vertices: &[SodVertex],
++    apex: Option<&[Apex]>,
++    indices: impl IntoIterator<Item = u32>,
++) -> bool {
++    indices.into_iter().any(|at| {
++        let Some(v) = vertices.get(at as usize) else {
++            return false;
++        };
++        if v.flags & (VERTEX_FLAG_LINE | VERTEX_FLAG_DISC) != VERTEX_FLAG_LINE
++            || v.normal != [0.0; 3]
++        {
++            return false;
++        }
++        apex.is_none_or(|apex| {
++            apex.get(at as usize).is_some_and(|a| {
++                a[0] == v.position[0] && a[1] == v.position[1] && a[2] == v.position[2]
++            })
++        })
++    })
+ }
+ 
+ /// Base and decal slices with the nodes that own them.
+@@ -538,7 +568,7 @@ impl GpuModel {
+         apex: &[Apex],
+         word: &[u32],
+     ) -> Self {
+-        let (mut model, ..) = Self::plan(ir, None, None, &UnbakedProps::default());
++        let (mut model, ..) = Self::plan(ir, None, None, &UnbakedProps::default(), Some(apex));
+         model.buffers = Some(GpuBuffers::upload(device, queue, ir, apex, word));
+         model.authored = ir.decode().is_none();
+         model
+@@ -554,6 +584,7 @@ impl GpuModel {
+         outlined: Option<fn(&SodVertex) -> bool>,
+         ours: Option<OurProps<'_>>,
+         unbaked: &UnbakedProps,
++        apex: Option<&[Apex]>,
+     ) -> (Self, Vec<u32>, UnbakedSlices) {
+         // `meshes()` walks the nodes in arena order and already skips a node whose window is
+         // unsafe, so each node takes the next mesh if that mesh is its own.
+@@ -570,6 +601,7 @@ impl GpuModel {
+                     is_decal: mesh.is_decal(),
+                     edge_offset: 0,
+                     edge_count: 0,
++                    lamps: has_lamp(&ir.vertices, apex, mesh.indices.iter().copied()),
+                 })
+             })
+             .collect();
+@@ -640,7 +672,7 @@ impl GpuModel {
+         outlined: fn(&SodVertex) -> bool,
+         ours: Option<OurProps<'_>>,
+     ) -> (Self, Vec<u32>, UnbakedSlices) {
+-        let (mut model, edges, unbaked_slices) = Self::plan(ir, Some(outlined), ours, unbaked);
++        let (mut model, edges, unbaked_slices) = Self::plan(ir, Some(outlined), ours, unbaked, None);
+         model.walk_plan = Some(WalkPlan::build(&model.nodes, &model.root_nodes));
+         (model, edges, unbaked_slices)
+     }
+@@ -701,7 +733,7 @@ impl GpuModel {
+     /// The corner buffer is overwritten with `corners` too, which must hold as many corners as
+     /// the uploaded one; false, writing nothing, when it does not.
+     pub(crate) fn rewrite_vertices(
+-        &self,
++        &mut self,
+         queue: &wgpu::Queue,
+         shape: &Outlined,
+         corners: &[GpuCorner],
+@@ -719,9 +751,27 @@ impl GpuModel {
+         if let Some(c) = &self.corners {
+             queue.write_buffer(&c.buffer, 0, bytemuck::cast_slice(corners));
+         }
++        self.refresh_lamps(ir, &shape.apex);
+         true
+     }
+ 
++    /// Recomputes each slice's [`GpuMeshSlice::lamps`] from `ir`'s geometry and `apex`.
++    fn refresh_lamps(&mut self, ir: &SodModelIr, apex: &[Apex]) {
++        let mut meshes = ir.meshes().peekable();
++        for node in &ir.nodes {
++            let Some(mesh) = meshes.next_if(|mesh| std::ptr::eq(mesh.node, node)) else {
++                continue;
++            };
++            if let Some(slice) = self
++                .nodes
++                .get_mut(node.id.0 as usize)
++                .and_then(|node| node.mesh.as_mut())
++            {
++                slice.lamps = has_lamp(&ir.vertices, Some(apex), mesh.indices.iter().copied());
++            }
++        }
++    }
++
+     /// The `@group(3)` bind group this model draws with: its own corner buffer's, else
+     /// `shared`, the empty one.
+     pub(crate) fn corner_group<'a>(&'a self, shared: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
+@@ -1069,6 +1119,7 @@ fn plan_unbaked(
+             is_decal: slot.is_decal,
+             edge_offset: edge_at,
+             edge_count: arena_index(outline.len()),
++            lamps: has_lamp(&mesh.vertices, None, mesh.indices.iter().copied()),
+         };
+         index_at += slot.index_count;
+         edge_at += slot.edge_count;
+@@ -1770,6 +1821,7 @@ mod tests {
+             is_decal: false,
+             edge_offset: 0,
+             edge_count: 0,
++            lamps: false,
+         }
+     }
+ 
+@@ -1798,6 +1850,69 @@ mod tests {
+         ir
+     }
+ 
++    /// A shape with one mesh node over `ir`'s vertices and indices.
++    fn one_mesh(mut ir: SodModelIr) -> SodModelIr {
++        let vertex_count = arena_index(ir.vertices.len());
++        let index_count = arena_index(ir.indices.len());
++        ir.allocate_node(
++            "MESH",
++            None,
++            Mat4::IDENTITY.to_cols_array(),
++            VisibilityCondition::Always,
++            stunt_core::contracts::NodeKind::Mesh {
++                vertex_offset: 0,
++                vertex_count,
++                index_offset: 0,
++                index_count,
++                is_decal: false,
++            },
++        );
++        ir
++    }
++
++    /// A slice's `lamps` flag follows `is_lamp` in `mode13h.wgsl`: an `OP_DOT` corner (a zero-
++    /// length line at its own apex) marks its slice, an apex away from the corner or a filled
++    /// quad does not.
++    #[test]
++    fn a_slice_holds_a_lamp_when_it_names_an_op_dot_corner() {
++        use stunt_core::contracts::DecodeMode;
++        use stunt_core::sod::{OP_DOT, OP_ID, OP_LINECOL, OP_RETURN, OP_VECTORS, decode_sod};
++
++        let words: Vec<u16> = vec![
++            OP_ID, 100, 0, 0, 0, OP_VECTORS, 1, 0, 0, 0, 0, OP_LINECOL, 218, OP_DOT, 0, OP_RETURN,
++        ];
++        let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
++        let dot = decode_sod(&bytes, "DOT", None, DecodeMode::Strict).expect("the dot decodes");
++        let ir = one_mesh(dot);
++        let apex = own_apexes(&ir);
++        let lamps = |model: &GpuModel| {
++            model
++                .nodes
++                .iter()
++                .find_map(|node| node.mesh)
++                .expect("a mesh")
++                .lamps
++        };
++        let (model, ..) =
++            GpuModel::plan(&ir, None, None, &UnbakedProps::default(), Some(&apex));
++        assert!(lamps(&model));
++        // A world vertex's line corners stand at their own positions.
++        let (model, ..) = GpuModel::plan(&ir, None, None, &UnbakedProps::default(), None);
++        assert!(lamps(&model));
++
++        let moved: Vec<Apex> = apex
++            .iter()
++            .map(|a| [a[0] + 1.0, a[1], a[2], a[3]])
++            .collect();
++        let (model, ..) =
++            GpuModel::plan(&ir, None, None, &UnbakedProps::default(), Some(&moved));
++        assert!(!lamps(&model));
++
++        let quad = one_mesh(quad_ir());
++        let (model, ..) = GpuModel::plan(&quad, None, None, &UnbakedProps::default(), None);
++        assert!(!lamps(&model));
++    }
++
+     #[test]
+     fn a_slice_is_outlined_without_its_diagonal() {
+         let ir = quad_ir();
+@@ -2345,6 +2460,7 @@ mod tests {
+                 is_decal,
+                 edge_offset: 0,
+                 edge_count: 0,
++                lamps: false,
+             })];
+             let mut edges = plan_edges(&mut slices, &ir, |_| true, ours);
+             edges.sort_unstable();
+diff --git a/crates/stunt-render/src/paint.rs b/crates/stunt-render/src/paint.rs
+index f1e9fcfb8..a478b243a 100644
+--- a/crates/stunt-render/src/paint.rs
++++ b/crates/stunt-render/src/paint.rs
+@@ -322,6 +322,7 @@ mod tests {
+                 is_decal: decal,
+                 edge_offset: 0,
+                 edge_count: 0,
++                lamps: false,
+             })
+             .collect();
+         (ir, gpu)
+diff --git a/crates/stunt-render/src/renderer/lamps.rs b/crates/stunt-render/src/renderer/lamps.rs
+index 4230d8069..2ead57087 100644
+--- a/crates/stunt-render/src/renderer/lamps.rs
++++ b/crates/stunt-render/src/renderer/lamps.rs
+@@ -115,9 +115,11 @@ pub(crate) fn lamp_pools_on(night_share: f32, lamp_lights: bool) -> bool {
+ 
+ /// Encodes the lamp glow pass over `target` on `encoder` when the look has one, with the lamps'
+ /// night light first: their pools when [`lamp_pools_on`], else at night the summed light pool.
+-/// Otherwise encodes nothing. No pass has a depth attachment: they read `target`'s depth as a
+-/// texture. `image` keeps the light image between frames and is replaced when a target outgrows
+-/// it, so an inset's smaller target shares the main view's.
++/// The light and glow passes draw only [`SceneRenderer::draw_lamp_glow`]'s dedicated lamp draw
++/// list, not every slice the main pass drew; the apply pass still draws its fullscreen triangle.
++/// Otherwise encodes nothing. No pass has a depth attachment: they read `target`'s depth as a
++/// texture. `image` keeps the light image between frames and is replaced when a target outgrows
++/// it, so an inset's smaller target shares the main view's.
+ #[expect(
+     clippy::too_many_arguments,
+     reason = "the passes read every resource the main pass drew with"
+diff --git a/crates/stunt-render/src/scene_renderer.rs b/crates/stunt-render/src/scene_renderer.rs
+index 7fd13ec53..810370394 100644
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -765,6 +765,17 @@ struct PreparedDraw {
+     caster_box: Option<(Mat4, NodeBounds)>,
+ }
+ 
++/// A draw of the modern look's light and glow passes: a [`PreparedDraw`]'s target and the ground,
++/// base and decal slices that hold a lamp corner (`GpuMeshSlice::lamps`), in draw order. Built
++/// once a frame so the light and glow passes do not walk every slice of the scene.
++#[derive(Debug)]
++struct LampDraw {
++    target: Target,
++    ground: Vec<GpuMeshSlice>,
++    base: Vec<GpuMeshSlice>,
++    decals: Vec<GpuMeshSlice>,
++}
++
+ /// A frame's painted actor indices ([`crate::paint::PaintOrder::append`]) and the index buffer
+ /// they are uploaded to, which grows to the next power of two and never shrinks.
+ #[derive(Debug, Default)]
+@@ -1176,6 +1187,8 @@ pub(crate) struct SceneRenderer {
+     candidates: Vec<Candidate>,
+     /// The frame's painted actor indices and their buffer.
+     paint: PaintIndices,
++    /// The lamp draws of the frame last prepared, in the light and glow passes' draw order.
++    lamp_draws: Vec<LampDraw>,
+     /// The open-model island's recolouring, which the modern look's sprite and smoke light
+     /// reads the film palette in (recoloured by day, then faded), as the palette LUT does.
+     island: Option<IslandPalette>,
+@@ -1366,6 +1379,7 @@ impl SceneRenderer {
+             labels: None,
+             candidates: Vec::new(),
+             paint: PaintIndices::default(),
++            lamp_draws: Vec::new(),
+             island: scene.island_palette().cloned(),
+             overridden: scene.active_override(),
+             stand_in_at: 0,
+@@ -2347,6 +2361,7 @@ impl SceneRenderer {
+             if let (Some(particles), Some(rotors)) = (&mut self.particles, &self.rotors) {
+                 particles.set_rotors(device, queue, rotors.corners());
+             }
++            self.build_lamp_draws();
+             self.uniforms.upload(device, queue, &self.model_layout);
+             self.paint.upload(device, queue);
+             return;
+@@ -2435,10 +2450,57 @@ impl SceneRenderer {
+                 streamed.invalidate_cache();
+             }
+         }
++        self.build_lamp_draws();
+         self.uniforms.upload(device, queue, &self.model_layout);
+         self.paint.upload(device, queue);
+     }
+ 
++    /// Rebuilds [`Self::lamp_draws`] from the draws of the frame last prepared, in the order the
++    /// light and glow passes draw them: [`Self::prepared`], [`Self::painted`], then each walk
++    /// step's props, actors and painted actors. Each holds only the slices
++    /// [`GpuMeshSlice::lamps`] marks, so a lamp light or glow pass draws no slice whose vertices
++    /// are all pushed out of the clip volume by
++    /// `vs_modern_lamp`, `vs_modern_lamp_pool` and `vs_modern_lamp_light`. Empty outside the
++    /// modern look, which alone has lamp passes.
++    fn build_lamp_draws(&mut self) {
++        self.lamp_draws.clear();
++        if self.look != Look::Modern {
++            return;
++        }
++        let lamp_draws = &mut self.lamp_draws;
++        let mut add = |draw: &PreparedDraw| {
++            if draw.shadow.is_shadow() || matches!(draw.target, Target::Image { .. }) {
++                return;
++            }
++            let lamps = |slices: &[GpuMeshSlice]| -> Vec<GpuMeshSlice> {
++                slices.iter().copied().filter(|slice| slice.lamps).collect()
++            };
++            let (ground, base, decals) = (
++                lamps(&draw.ground),
++                lamps(&draw.base),
++                lamps(&draw.decals),
++            );
++            if ground.is_empty() && base.is_empty() && decals.is_empty() {
++                return;
++            }
++            lamp_draws.push(LampDraw {
++                target: draw.target,
++                ground,
++                base,
++                decals,
++            });
++        };
++        for draw in self.prepared.iter().chain(&self.painted) {
++            add(draw);
++        }
++        for step in &self.steps {
++            add(&step.props);
++            for draw in step.actors.iter().chain(&step.painted) {
++                add(draw);
++            }
++        }
++    }
++
+     /// Streams every world slice list of the frame (the world draw's ground, base and decals,
+     /// then each walk step's props) and writes the stream to its buffer; the lists then address
+     /// the stream, save the ground where the ground cache takes it ([`GroundCache::place`], in
+@@ -3653,9 +3714,9 @@ impl SceneRenderer {
+     }
+ 
+     /// Encodes the modern look's lamp glow (`renderer::lamps`) into `rpass` through `pipeline`,
+-    /// with `glow_group` at `@group(3)`: every slice the main pass drew that may hold an `OP_DOT`
+-    /// lamp, the world's ground, base and decal slices and the props' and actors'; no ground
+-    /// shadow or sprite, which hold none. With `world_only`, the world's slices alone: no actor's.
++    /// with `glow_group` at `@group(3)`: the lamp draws [`Self::prepare`] collected, each a draw's
++    /// ground, base and decal slices that hold an `OP_DOT` lamp corner; no ground shadow or
++    /// sprite, which hold none. With `world_only`, the world's lamp draws alone: no actor's.
+     pub(crate) fn draw_lamp_glow(
+         &self,
+         rpass: &mut wgpu::RenderPass<'_>,
+@@ -3669,24 +3730,27 @@ impl SceneRenderer {
+         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
+         rpass.set_bind_group(1, &palette.bind_group, &[]);
+         rpass.set_bind_group(3, glow_group, &[]);
+-        let glows = |draw: &&PreparedDraw| {
+-            !draw.shadow.is_shadow()
+-                && match draw.target {
+-                    Target::World { .. } => true,
+-                    Target::Shape { .. } | Target::Lit { .. } | Target::Cut { .. } => !world_only,
+-                    Target::Image { .. } => false,
++        for lamp in &self.lamp_draws {
++            if world_only && !matches!(lamp.target, Target::World { .. }) {
++                continue;
++            }
++            if !lamp.ground.is_empty()
++                && let Some((model, bind_group, offset)) = self.resolve_ground(lamp.target)
++            {
++                rpass.set_bind_group(2, bind_group, &[offset]);
++                model.draw_slices(rpass, &lamp.ground);
++            }
++            if !lamp.base.is_empty() || !lamp.decals.is_empty() {
++                let Some((model, bind_group, offset)) = self.resolve(lamp.target) else {
++                    continue;
++                };
++                rpass.set_bind_group(2, bind_group, &[offset]);
++                if !lamp.base.is_empty() {
++                    model.draw_slices(rpass, &lamp.base);
++                }
++                if !lamp.decals.is_empty() {
++                    model.draw_slices(rpass, &lamp.decals);
+                 }
+-        };
+-        let steps = self.steps.iter().flat_map(|step| {
+-            std::iter::once(&step.props)
+-                .chain(&step.actors)
+-                .chain(&step.painted)
+-        });
+-        let draws = self.prepared.iter().chain(&self.painted).chain(steps);
+-        for draw in draws.filter(glows) {
+-            self.encode_ground(rpass, draw);
+-            for meshes in [&draw.base, &draw.decals] {
+-                self.encode_slices(rpass, draw, meshes);
+             }
+         }
+     }
+@@ -4398,6 +4462,7 @@ mod tests {
+                     is_decal: false,
+                     edge_offset: 0,
+                     edge_count: 0,
++                    lamps: false,
+                 })
+                 .collect();
+             overtake(&mut list, overtakes, |s| Some(s.index_offset as usize));
+@@ -4570,6 +4635,7 @@ mod tests {
+             is_decal: false,
+             edge_offset: 0,
+             edge_count: 0,
++            lamps: false,
+         }
+     }
+ 
+diff --git a/crates/stunt-render/src/world_instances.rs b/crates/stunt-render/src/world_instances.rs
+index 48b2f2b01..cb1a4f3b4 100644
+--- a/crates/stunt-render/src/world_instances.rs
++++ b/crates/stunt-render/src/world_instances.rs
+@@ -818,6 +818,7 @@ mod tests {
+             is_decal,
+             edge_offset: at,
+             edge_count: 6,
++            lamps: false,
+         }
+     }
+ 
+diff --git a/crates/stunt-render/src/world_stream.rs b/crates/stunt-render/src/world_stream.rs
+index b8fe3111c..6fdbfae38 100644
+--- a/crates/stunt-render/src/world_stream.rs
++++ b/crates/stunt-render/src/world_stream.rs
+@@ -519,6 +519,7 @@ impl WorldStream {
+             is_decal: slice.is_decal,
+             edge_offset: arena_index(self.edges.len()),
+             edge_count: slice.edge_count,
++            lamps: slice.lamps,
+         };
+         // Moving a window by `landed - first` takes each of its vertex numbers to where the
+         // vertex landed; no number is below `first`, and every outline number is in the window.
+@@ -1546,6 +1547,7 @@ mod tests {
+             is_decal: false,
+             edge_offset: 0,
+             edge_count: arena_index(edges.len()),
++            lamps: false,
+         };
+         let source = StreamSource::new(vertices, indices, edges, Vec::new(), Vec::new());
+         let mut list = vec![slice];
+@@ -1658,6 +1660,7 @@ mod tests {
+             is_decal: false,
+             edge_offset: 0,
+             edge_count: 2,
++            lamps: false,
+         };
+         let mut list = vec![slice];
+         let mut stream = WorldStream::default();
