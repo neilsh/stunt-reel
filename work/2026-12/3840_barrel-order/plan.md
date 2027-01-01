@@ -4,10 +4,9 @@ Start after the owner accepts [ADR 0086](../../../docs/adr/0086-draw-bucketed-ac
 Scope is [#3840](https://github.com/neilsh/stunt-reel/issues/3840), with the cloud in [#3820](https://github.com/neilsh/stunt-reel/issues/3820) separate.
 
 1. **Confirm the push and take.**
-   Replay the [journal](journal.md) with the island loaded.
-   Break at the patch3 equivalents of the [leaf push and bucket take](../../../research/playone-exe/scene-walk-actors.md#3-buckets).
-   Record both slots' node and bucket words, the taken head and the polygons either side at the film camera.
-   Stop and revisit the diagnosis if the enclosure is absent there.
+   Done for the enclosure ([journal](journal.md#2026-12-31-the-live-run-takes-the-enclosure-inside-object-0x02da)): its shadow entry is bucketed with it, so route both.
+   The barrel showed no bucket write.
+   The polygons either side of the take, and the island-input check below, are still open.
    Make the comparison command resolve the same island explicitly and test the missing-island fallback.
 2. **Probe moving slots.**
    In `world/probe.rs` preserve node identity and visit order, including pruned placements, and trace nested collision contexts before handling actors with their own lists.

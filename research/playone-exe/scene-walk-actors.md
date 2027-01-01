@@ -205,8 +205,15 @@ With the island loaded, the port's box probe logs code 2 for the enclosure immed
 It reports no box hit for the barrel.
 Both actors have collision lists of their own, so the [port's probe](../../crates/stunt-core/src/world/probe.rs) skips nested lists and the overlap log cannot establish the game's final bucket words.
 The traced display list has `OP_IPG` type 4 with the matching operand 4 at shape offset `0x037E` between polygon commands.
-This suggests a place to draw the enclosure before the barrel, pending a live check of the push and take (§ 3).
 _Source: [The enclosure hits code 2 in the port probe](../../work/2026-12/3840_barrel-order/journal.md#2026-12-31-the-enclosure-hits-code-2-in-the-port-probe)._
+
+`[Bounded Observation]` Watched on DOSBox-X (Patch #3, one run, film ticks 19047 to 19105 for the frames quoted), `PLAYONE` does that.
+The probe records `w = 4` at node `0x0DB0` for the enclosure, and no bucket write or push is seen for the barrel.
+At the leaf both of the enclosure's entries, its shadow's and its own, go onto head `0x2346 + 4`.
+In the frame at 19047 an `IPG` handler runs with that head filled, at the position of `0x02DA`'s `OP_IPG` type 4 operand 4 (`0x037E`; the shape is matched by instruction positions, not bytes).
+Each quoted frame takes the head and draws shadow then enclosure, and the barrel is drawn after them.
+So the wall is painted among the object's polygons and the barrel over it.
+_Source: [The live run takes the enclosure inside object 0x02DA](../../work/2026-12/3840_barrel-order/journal.md#2026-12-31-the-live-run-takes-the-enclosure-inside-object-0x02da)._
 
 ## Ruled out
 

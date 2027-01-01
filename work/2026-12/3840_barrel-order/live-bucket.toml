@@ -1,0 +1,68 @@
+[run]
+cycles = 8000
+stop_tick = 19600
+hit_timeout = 900
+
+[[probe]]
+name = "bucket1"
+kind = "break"
+at = 0x2A47
+arm = { tick = 19000 }
+hits = 60
+capture = ["mem:DS:BX:48"]
+
+[[probe]]
+name = "bucket2"
+kind = "break"
+at = 0x2A51
+arm = { tick = 19000 }
+hits = 30
+capture = ["mem:DS:BX:48"]
+
+[[probe]]
+name = "push1"
+kind = "break"
+at = 0x22A8
+arm = { tick = 19000 }
+hits = 40
+capture = ["mem:DS:SI:48", "mem:DS:0x233A:2", "mem:DS:0x2346:16"]
+
+[[probe]]
+name = "push2"
+kind = "break"
+at = 0x22B8
+arm = { tick = 19000 }
+hits = 20
+capture = ["mem:DS:SI:48", "mem:DS:0x233A:2"]
+
+[[probe]]
+name = "ipg4"
+kind = "break"
+at = 0xB54C
+arm = { tick = 19000 }
+hits = 60
+capture = ["mem:ES:SI:2", "mem:ES:0:32", "mem:DS:0x2346:16"]
+
+[[probe]]
+name = "take"
+kind = "break"
+at = 0x1B83
+arm = { tick = 19000 }
+hits = 40
+capture = ["mem:DS:DI:16"]
+
+[[probe]]
+name = "actor"
+kind = "break"
+at = 0x1C00
+arm = { tick = 19000 }
+hits = 200
+capture = ["mem:DS:SI:16"]
+
+[[probe]]
+name = "walk"
+kind = "break"
+at = 0x1E82
+arm = { tick = 19000 }
+hits = 12
+capture = ["mem:DS:0x2346:16"]

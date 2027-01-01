@@ -49,3 +49,49 @@ Stop for the [maintainer's decision](https://github.com/neilsh/stunt-reel/issues
 The trace does not establish which branch ran live.
 
 **Lives in** [the scenery walk note](../../../research/playone-exe/scene-walk-actors.md#the-barrel-in-city).
+
+## 2026-12-31: The live run takes the enclosure inside object 0x02DA
+
+**Question.** Does `PLAYONE` push the CITY enclosure onto a bucket head and draw it from inside object `0x02DA`, and does the barrel take part?
+
+**Method.** Cloud container, DOSBox-X v2026.10.01, on the branch's base `e585c92d` merged with `origin/main`.
+Film `corpus/siarchive/Films/MultiFLM/Boz/CITY.FLM` with its `.ALL`, build `patch3`; [the plan](live-bucket.toml) holds unpatched offsets, which `debug-x` maps to Patch #3.
+Probes are armed at film tick 19000 and the run stops at 19600 (about 9.5 minutes).
+
+```sh
+mise run debug-x -- --plan work/2026-12/3840_barrel-order/live-bucket.toml \
+  --film "$STUNT_DATA_ROOT/corpus/siarchive/Films/MultiFLM/Boz/CITY.FLM" --build patch3
+```
+
+Slots are told apart by record address and by the depth word of their pending entry (offset `+0xA`), matched with [the probe](probe.txt): `0x3DA6` has −1005 at exponent 12 (enclosure, slot 31), `0x3E00` has 7738 at exponent 14 (barrel, slot 32).
+`+0xF` bit `0x80` marks an actor-queue entry; without it the entry is the shadow's.
+The film tick of a hit is read after the stop, while the guest clock runs, so it labels a frame only approximately.
+
+**Result.** The frame read at film ticks 19095 and 19096, in hit order:
+
+| Breakpoint (unpatched offset) | What it showed |
+|---|---|
+| `0x22A8` leaf push | slot `0x3DA6`, `w = 4`, node `0x0DB0`, entry `0x4426` (shadow), head was empty |
+| `0x22A8` leaf push | slot `0x3DA6`, `w = 4`, entry `0x4416` (actor), head was `0x4426` |
+| `0x1B83` take | `BX = 4`, head `0x4416`, whose next entry is `0x4426` |
+| `0x1C00` actor draw | entry `0x4426`, then `0x4416` |
+| `0x1C00` actor draw, later | entry `0x4436`, slot `0x3E00` (barrel), depth 7738 |
+
+The frames at 19047 to 19087 and 19103 to 19159 show the same two pushes and one take, with the entry addresses changing from 19103.
+Later frames also push slot `0x3DA6` with `w = 8` at node `0x62D0`, four times by 19235; those are outside the reported moment.
+Every recorded probe write and leaf push names slot `0x3DA6`, `0x3590` or `0x35EA`, never `0x3E00`.
+The probes stop at their hit caps: `0x2A47` covers film ticks to 19349, `0x2A51` to 19545, `0x22A8` to 19235 and `0x22B8` to 19369.
+All heads read 0 at each watched walk start (`0x1E82`, 12 hits, film ticks 19049 to 19143).
+
+The display-list handler was watched at `0xB54C` for its first 60 hits (film ticks 19045 to 19054).
+In one shape segment it runs with operand 2 at `SI = 0x354` and operand 4 at `SI = 0x384`, with head `+4` holding `0x4416`.
+Those are the two `IPG` instructions of `0x02DA`'s `sod-trace` (`0x034E` operand 2, `0x037E` operand 4, each operand 4 bytes on, plus the segment's 2-byte offset from the file).
+The shape is identified by these two positions; its bytes were not compared.
+
+**Verdict.** Adopted as the diagnosis of [ADR 0086](../../../docs/adr/0086-draw-bucketed-actors-inside-world-objects.md): the original draws the enclosure at the bucket inside `0x02DA` and the barrel afterwards.
+The shadow entry goes into the same bucket.
+The display-list handler and the take are tied together only in the frames to 19054.
+Head lifetime when a head is never taken was not exercised.
+No picture was captured, and the polygons either side of the take were not watched.
+
+**Lives in** [the scenery walk note](../../../research/playone-exe/scene-walk-actors.md#the-barrel-in-city).
