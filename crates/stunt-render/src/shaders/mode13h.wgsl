@@ -5216,7 +5216,7 @@ struct RotorOutput {
     @location(0) @interpolate(perspective) eye_pos: vec3<f32>,
     @location(1) @interpolate(perspective) radial: f32,
     @location(2) @interpolate(flat) normal: vec3<f32>,
-    @location(3) @interpolate(flat) alpha: f32,
+    @location(3) @interpolate(perspective) alpha: f32,
     @location(4) @interpolate(flat) info: vec4<u32>,
 };
 
