@@ -236,6 +236,67 @@ fn a_fast_rotor_draws_a_disc_and_a_still_one_its_arm() {
     });
 }
 
+/// The green level of the swept ring 4 m out, a pixel at a time round it, on a 960x720 page
+/// where the hub is at the centre.
+fn round_the_ring(page: &RenderedPage) -> Vec<i32> {
+    // 4 m at 20 m with a 45 degree lens over 720 rows.
+    let radius = 174.0_f32;
+    (0..1093u16)
+        .map(|i| {
+            let a = std::f32::consts::TAU * f32::from(i) / 1093.0;
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a pixel of the page"
+            )]
+            let (x, y) = (
+                (480.0 + radius * a.cos()).round() as usize,
+                (360.0 + radius * a.sin()).round() as usize,
+            );
+            i32::from(pixel(page, x, y)[1])
+        })
+        .collect()
+}
+
+/// A fast blade smears into one continuous band: no steps from copies of the blade, which a
+/// close-up showed as a lattice (#3786).
+#[test]
+fn a_blurred_blade_smears_without_steps() {
+    common::gpu_test(|| {
+        let at = |rate: u16| {
+            let scene = scene(rate);
+            let mut test = common::gpu_or_skip_offscreen(
+                &scene,
+                Offscreen::new(960, 720),
+                RenderOptions {
+                    look: Look::Modern,
+                    ..RenderOptions::default()
+                },
+            )?;
+            #[expect(clippy::cast_precision_loss, reason = "a small tick")]
+            Some(round_the_ring(&test.draw(&scene.frame(TICK as f32))))
+        };
+        let Some(fast) = at(24) else {
+            return;
+        };
+        let (low, high) = (
+            fast.iter().copied().min().unwrap_or(0),
+            fast.iter().copied().max().unwrap_or(0),
+        );
+        assert!(
+            high - low > 20,
+            "the smear shows on the ring: {low} to {high}"
+        );
+        let step = fast
+            .iter()
+            .zip(fast.iter().cycle().skip(1))
+            .map(|(a, b)| (a - b).abs())
+            .max()
+            .unwrap_or(0);
+        assert!(step <= 5, "a {step} level step round the ring");
+    });
+}
+
 #[test]
 fn mode13h_draws_the_arm_at_any_speed() {
     common::gpu_test(|| {

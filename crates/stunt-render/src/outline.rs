@@ -13,7 +13,7 @@
 //! props as a line list over its own vertices instead (`GpuModel::plan_outlined`), at two
 //! indices an edge.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasherDefault, Hasher};
 
 use glam::Vec3;
@@ -24,6 +24,7 @@ use stunt_core::contracts::{
 };
 use stunt_core::hash::FxBuild;
 use stunt_core::sod::{AngleBank, ROLL_OPERAND, TurnedJoint};
+use stunt_core::world::SharedMesh;
 
 use crate::renderer::Look;
 
@@ -401,6 +402,63 @@ fn set_axis(v: &mut SodVertex, axis: Vec3) {
     let [x, y, z] = axis.to_array().map(|c| (c * 127.0).round() as i8);
     v.smooth_normal = [x, y, z, slot];
     v.decal_tie |= HAS_AXIS;
+}
+
+/// A face of the game's narrower than this across, in metres, may be half of a bar:
+/// `LOCATION`'s goalposts are 12.5 cm.
+const BAR_M: f32 = 0.25;
+
+/// The corner places of `mesh`, if it is a face of the game's narrower than [`BAR_M`].
+fn narrow_face(mesh: &SharedMesh) -> Option<Vec<Vec3>> {
+    if mesh.authored || mesh.indices.is_empty() {
+        return None;
+    }
+    let at = |i: u32| {
+        Vec3::from_array(
+            mesh.vertices
+                .get(i as usize)
+                .map_or([0.0; 3], |v| v.position),
+        )
+    };
+    let narrow = mesh.indices.as_chunks::<3>().0.iter().all(|t| {
+        let [a, b, c] = t.map(at);
+        let longest = a.distance(b).max(b.distance(c)).max(c.distance(a));
+        (b - a).cross(c - a).length() < BAR_M * longest
+    });
+    narrow.then(|| mesh.indices.iter().map(|&i| at(i)).collect())
+}
+
+/// For each of `meshes`, whether it is one side of a bar of the game's: a narrow face whose
+/// shape holds another across from it, no further off than [`BAR_M`].
+pub(crate) fn bar_sides(meshes: &[SharedMesh]) -> Vec<bool> {
+    let faces: Vec<Option<Vec<Vec3>>> = meshes.iter().map(narrow_face).collect();
+    let mut shapes: BTreeMap<u16, Vec<usize>> = BTreeMap::new();
+    for (at, (mesh, face)) in meshes.iter().zip(&faces).enumerate() {
+        if face.is_some() {
+            shapes.entry(mesh.shape).or_default().push(at);
+        }
+    }
+    let covered =
+        |p: &[Vec3], q: &[Vec3]| p.iter().all(|a| q.iter().any(|b| a.distance(*b) <= BAR_M));
+    let mut out = vec![false; meshes.len()];
+    for of_shape in shapes.values() {
+        for &a in of_shape {
+            let Some(Some(p)) = faces.get(a) else {
+                continue;
+            };
+            let across = of_shape.iter().any(|&b| {
+                b != a
+                    && faces
+                        .get(b)
+                        .and_then(Option::as_ref)
+                        .is_some_and(|q| covered(p, q) && covered(q, p))
+            });
+            if let Some(slot) = out.get_mut(a) {
+                *slot = across;
+            }
+        }
+    }
+    out
 }
 
 /// Takes [`stamp_widths`]' marks off `vertices`, leaving them as they were.
