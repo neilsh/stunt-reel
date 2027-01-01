@@ -1,0 +1,15 @@
+case,setup,stage,build_seconds,seed_seconds,total_seconds,donor_and_store_bytes,recipient_additional_bytes,total_file_data_bytes
+no-import,kache,prime,89.954,,89.954,,,
+no-import,kache,first,55.516,,55.516,2650112000,1205260288,3855372288
+no-import,kache,warm,0.289,,0.289,,,
+no-import,kache,edit,3.519,,3.519,,,
+no-import,repository-seed-and-kache,first,59.564,4.564,64.128,2650112000,994951168,3645063168
+no-import,repository-seed-and-kache,warm,0.269,,0.269,,,
+no-import,repository-seed-and-kache,edit,3.032,,3.032,,,
+cache-executables,kache,prime,148.987,,148.987,,,
+cache-executables,kache,first,34.185,,34.185,1507819520,3166208,1510985728
+cache-executables,kache,warm,0.592,,0.592,,,
+cache-executables,kache,edit,7.507,,7.507,,,
+cache-executables,repository-seed-and-kache,first,11.583,2.498,14.081,1518919680,1740800,1520660480
+cache-executables,repository-seed-and-kache,warm,0.508,,0.508,,,
+cache-executables,repository-seed-and-kache,edit,2.755,,2.755,,,

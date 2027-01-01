@@ -1,0 +1,15 @@
+setup,stage,build_seconds,seed_seconds,total_seconds,donor_and_store_bytes,recipient_additional_bytes,total_file_data_bytes
+repository-seed,prime,150.454,,150.454,,,
+kache,prime,134.706,,134.706,,,
+repository-seed,first,55.72,1.947,57.667,1412403200,210997248,1623400448
+repository-seed,warm,0.348,,0.348,,,
+repository-seed,edit,1.893,,1.893,,,
+repository-seed,lock-rebuild,18.296,,18.296,,,
+kache,first,56.78,,56.78,1463889920,329891840,1793781760
+kache,warm,0.26,,0.26,,,
+kache,edit,2.987,,2.987,,,
+kache,lock-rebuild,18.997,,18.997,,,
+repository-seed-and-kache,first,48.542,1.396,49.938,1469657088,172425216,1642082304
+repository-seed-and-kache,warm,0.242,,0.242,,,
+repository-seed-and-kache,edit,1.996,,1.996,,,
+repository-seed-and-kache,lock-rebuild,16.358,,16.358,,,
