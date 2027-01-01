@@ -91,14 +91,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Job-level permissions replace the workflow-level block, so the site build keeps all four
-    # reads and gains the two writes the build-provenance attestation needs (#2611).
+    # reads. The two writes the build-provenance attestation needs (#2611) live in `stage`,
+    # which runs only on main under the protected environment (#2596); this credential-free
+    # job runs on every pull request.
     permissions:
       contents: read
       issues: read
       pull-requests: read
       actions: read
-      id-token: write
-      attestations: write
     env:
       # As in ci.yml: install only the tools below, not every tool mise.toml declares, and read
       # tool releases from the GitHub API after mise-versions.jdx.dev answered 502.
@@ -116,8 +116,8 @@ jobs:
           # No uv: site-prep runs on the pinned interpreter and imports only the standard
           # library and this repository's package, so nothing needs a virtualenv. Rust and
           # wasm-bindgen build the plane toy's and the film player's WebAssembly (mise run wasm-plane,
-          # #1891, and wasm-player, #2136), and cargo-sbom writes the published SBOM (#2611).
-          install_args: bun python rust cargo:cargo-sbom
+          # #1891, and wasm-player, #2136). cargo-sbom writes the published SBOM in `stage` (#2611).
+          install_args: bun python rust
       - name: Cache bun
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -165,16 +165,50 @@ jobs:
       # deployed player page's "Host your own copy" link points at a zip in the same deploy.
       - name: Build the player release zip
         run: mise run player-release
-      # One merged CycloneDX JSON SBOM of the Rust workspace (crates and their dependency
-      # trees), written into the site root after mise run site has built it (#2611).
-      - name: Generate the Rust SBOM
-        run: mise run site-sbom
+      # Same-run intermediate output for `stage` (#2596). This build is credential-free on
+      # every run, pull requests included, so it references no R2 secrets; the output holds
+      # no R2 bytes yet, so it may cross the job boundary, and private archive bytes never
+      # enter it. `stage` adds the kit, films, SBOM and checksums before deploying.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-dist
+          path: site/dist
+          include-hidden-files: true
+  # R2-backed staging on main only (#2596). `stage` reads the three R2 credentials under the
+  # `r2-staging` environment, restricted to the main branch in the repository settings. That
+  # restriction keeps them from a pull request that edits this workflow only once the
+  # repository-level copies are deleted. The job and step guards are defense-in-depth, since a
+  # branch that can edit this file can remove them.
+  stage:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: r2-staging
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      MISE_AUTO_INSTALL: "false"
+      MISE_USE_VERSIONS_HOST: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.11
+          install_args: python rust cargo:cargo-sbom
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-dist
+          path: site/dist
       # The handbook's free PLAYONE kit (ADR 0067): copied from the private bucket into the
       # site at its pinned key, so the site serves it under manifests/public-assets.toml's
       # base_url. Runs straight on the pinned interpreter, as site-prep does; skipped with a
-      # warning until the R2 read secrets exist.
-      # Defense-in-depth against a branch `workflow_dispatch`; the protected environment (#2596)
-      # is the hard boundary, since a branch that can edit this file can remove the guard.
+      # warning when the R2 read secrets are unset.
       - name: Stage the PLAYONE kit
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
@@ -190,7 +224,8 @@ jobs:
       # The community film scripts (ADR 0070): each film data/films/catalogue.csv hosts and
       # data/films/held.toml does not hold, from the pinned corpus-community-films archive,
       # checked by hash and gzipped into the site as films/v1/<id>.flm.gz. Fails the build if a
-      # hosted film is Disney's or the kit's by hash.
+      # hosted film is Disney's or the kit's by hash. The private archive bytes stay in
+      # runner temp (`$RUNNER_TEMP/data`), never in a crossing artifact.
       - name: Stage the community film scripts
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
@@ -203,11 +238,15 @@ jobs:
             exit 0
           fi
           PYTHONPATH=python mise exec -- python python/scripts/film_hosting.py --data-root "$RUNNER_TEMP/data" stage site/dist
+      # One merged CycloneDX JSON SBOM of the Rust workspace (crates and their dependency
+      # trees), written into the site root after staging (#2611).
+      - name: Generate the Rust SBOM
+        run: mise run site-sbom
       # Covers every file under site/dist after kit and film staging and the SBOM, except the
       # manifest itself (#2611).
       - name: Write SHA256SUMS
         run: mise run site-checksums
-      # Main pushes and main dispatches attest both files; pull requests skip it and still pass.
+      # Main pushes and main dispatches attest both files; pull requests skip this job.
       # Verify SHA256SUMS with:
       #   gh attestation verify SHA256SUMS -R neilsh/stunt-reel
       - name: Attest the SBOM and checksum manifest
@@ -217,13 +256,12 @@ jobs:
           subject-path: |
             site/dist/SHA256SUMS
             site/dist/sbom.cdx.json
-      - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site/dist
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: stage
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -241,7 +279,9 @@ jobs:
   # (ADR 0070), so a deploy that dropped or damaged one fails here rather than in a visitor's
   # browser.
   check-films:
-    # `needs: deploy` already skips off main; the guard is defense-in-depth like the build steps.
+    # `needs: deploy` already skips off main; the guard is defense-in-depth. This job needs
+    # no R2 credentials (#2596): `check` reads the local catalogue and fetches each film
+    # from the deployed site URL, so it carries no environment and no secrets.
     if: github.ref == 'refs/heads/main'
     needs: deploy
     runs-on: ubuntu-latest
@@ -260,14 +300,7 @@ jobs:
       - name: Check the hosted film scripts
         env:
           SITE_URL: ${{ needs.deploy.outputs.page_url }}
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
-          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
-            echo "::warning::R2 secrets unset, so no film scripts were staged to check"
-            exit 0
-          fi
           PYTHONPATH=python mise exec -- python python/scripts/film_hosting.py check "$SITE_URL"
   # #2510 (D2, docs/open-models/budget.md): times the open-model load and the film loads in
   # headless Chromium on lavapipe against the site just deployed, appends the figures to a

@@ -2,10 +2,13 @@
 
 `workflow_dispatch` can select a branch, and a run on a branch checks out that branch's code.
 The R2 staging steps, the pace token, the `check-films` job and the project-sync PAT job
-therefore require `github.ref == 'refs/heads/main'`. This is defense-in-depth only: a branch
-that can edit a workflow could remove the guard, so the protected environment / deployment
-branch restriction is the hard boundary (#2596, #2612). The workflows are read as text, like
-`tests/test_ci_scope.py`; no YAML parser is a dependency.
+therefore require `github.ref == 'refs/heads/main'`. For the R2 credentials that guard is
+defense-in-depth only: the `stage` job's `r2-staging` protected environment, restricted to
+the main branch in the repository settings, is the hard boundary, and `build` references
+no R2 secret; the repository-level copies stay until cutover step 4 (#2596).
+The project-sync guard remains defense-in-depth only, so its protected environment is
+the hard boundary there too (#2612).
+The workflows are read as text, like `tests/test_ci_scope.py`; no YAML parser is a dependency.
 
 The CodeQL workflow is pinned the same way (#2601): a pull-request trigger to
 `main` alongside the weekly schedule (no `push` trigger), a top-level
@@ -54,6 +57,12 @@ def _step(block: str, marker: str) -> str:
     return block[start : following if following != -1 else len(block)]
 
 
+def _needs(block: str) -> str:
+    """The job-level `needs:` of a job block (indented four spaces), or an empty string."""
+    found = re.search(r"^    needs: (.+)$", block, re.MULTILINE)
+    return found.group(1).strip() if found else ""
+
+
 def _step_if(step: str) -> str:
     """The step-level `if:` (indented eight spaces), or an empty string."""
     found = re.search(r"^        if: (.+)$", step, re.MULTILINE)
@@ -83,12 +92,58 @@ def test_project_sync_scripts_parse_on_the_runners_python3() -> None:
 
 def test_pages_r2_staging_steps_run_only_on_main() -> None:
     build = _job(PAGES, "build")
+    stage = _job(PAGES, "stage")
     for name in ("Stage the PLAYONE kit", "Stage the community film scripts"):
-        step = _step(build, name)
+        assert name not in build, name
+        step = _step(stage, name)
         condition = _step_if(step)
         assert "github.event_name != 'pull_request'" in condition, name
         assert _MAIN in condition, name
         assert "secrets.R2_ACCOUNT_ID" in step, name
+
+
+def test_pages_build_has_no_r2_secrets_and_stage_is_the_protected_boundary() -> None:
+    build = _job(PAGES, "build")
+    stage = _job(PAGES, "stage")
+    assert "secrets.R2_" not in build, "build must stay credential-free on pull requests"
+    assert "environment:" not in build, "build must not bind any environment"
+    assert _job_if(stage) == f"github.event_name != 'pull_request' && {_MAIN}"
+    assert re.search(r"^    environment:\n      name: r2-staging\n", stage, re.MULTILINE), (
+        "stage must declare the r2-staging environment"
+    )
+    for secret in ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"):
+        assert f"secrets.{secret}" in stage, secret
+
+
+def test_pages_artifact_flow_and_job_dependencies() -> None:
+    build = _job(PAGES, "build")
+    stage = _job(PAGES, "stage")
+    deploy = _job(PAGES, "deploy")
+    check = _job(PAGES, "check-films")
+    assert "actions/upload-artifact@" in build
+    assert "name: site-dist" in build, "build uploads the site-dist intermediate artifact"
+    assert "actions/download-artifact@" in stage
+    assert "name: site-dist" in stage, "stage downloads the site-dist intermediate artifact"
+    assert _needs(stage) == "build"
+    assert _needs(deploy) == "stage"
+    assert _needs(check) == "deploy"
+
+
+def test_pages_stage_orders_sbom_and_checksums_after_staging() -> None:
+    build = _job(PAGES, "build")
+    stage = _job(PAGES, "stage")
+    kit = stage.index("Stage the PLAYONE kit")
+    films = stage.index("Stage the community film scripts")
+    sbom = stage.index("Generate the Rust SBOM")
+    sums = stage.index("Write SHA256SUMS")
+    attest = stage.index("Attest the SBOM and checksum manifest")
+    upload = stage.index("actions/upload-pages-artifact@")
+    assert kit < sbom, "SBOM generation follows the kit staging step"
+    assert films < sbom, "SBOM generation follows the film staging step"
+    assert sbom < sums < attest < upload, "checksums, attestation and upload follow the SBOM"
+    assert "attestations: write" in stage
+    assert "attestations: write" not in build
+    assert "actions/upload-pages-artifact@" not in build
 
 
 def test_pages_pace_token_is_main_only() -> None:
@@ -107,8 +162,10 @@ def test_pages_site_build_names_the_head_commit() -> None:
 
 def test_pages_check_films_job_runs_only_on_main() -> None:
     check = _job(PAGES, "check-films")
-    assert _job_if(check) == _MAIN, "check-films's R2 job is guarded to main"
-    assert "secrets.R2_ACCOUNT_ID" in check
+    assert _job_if(check) == _MAIN, "check-films's job is guarded to main"
+    assert "secrets.R2_" not in check, "check needs no R2 credentials"
+    assert "environment:" not in check, "check-films must not bind the r2-staging environment"
+    assert "R2 secrets unset" not in check, "the credential-only skip probe is gone"
 
 
 def _codeql_on_block() -> str:
