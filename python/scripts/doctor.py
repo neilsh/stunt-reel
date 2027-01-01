@@ -2,7 +2,7 @@
 """Check a checkout's tools and data, one line each, without starting or fetching anything.
 
 Prints ``ok <name>`` or ``missing <name>: <reason>`` for dsh, blender, the lavapipe Vulkan
-ICD, uv, cargo, checkout and the data root's archives. ``uv`` is always required; ``cargo``
+ICD, uv, wasm-bindgen, cargo, checkout and the data root's archives. ``uv`` is always required; ``cargo``
 fails only on Windows when its selected executable cannot use the shared cargo cache's
 low-integrity ``bin`` shim, in both plain and ``--cloud`` modes, and never fails when cargo
 is not on PATH. ``checkout`` fails the same way when the primary checkout root, its
@@ -24,7 +24,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from stunt_reel import dataroot
+from stunt_reel import dataroot, wasm_build
 from stunt_reel.integrity_label import (
     checkout_label_paths,
     first_low_label,
@@ -69,6 +69,16 @@ def check_icd() -> str | None:
         return None
     directories = ", ".join(str(directory) for directory in ICD_DIRS)
     return f"no lvp_icd*.json under {directories}, and VK_ICD_FILENAMES names none"
+
+
+def check_wasm_bindgen() -> str | None:
+    """Why ``wasm-bindgen`` on PATH does not match ``Cargo.toml``'s pin, or ``None``."""
+    try:
+        pin = wasm_build.pinned_version(Path(dataroot.REPO_ROOT) / "Cargo.toml")
+        wasm_build.check_bindgen_cli(pin)
+    except wasm_build.WasmBuildError as err:
+        return str(err)
+    return None
 
 
 def _shared_cargo_shim() -> Path | None:
@@ -140,6 +150,7 @@ def main(argv: list[str] | None = None) -> int:
         ("blender", check_executable("blender")),
         ("vulkan-icd", check_icd()),
         ("uv", check_executable("uv")),
+        ("wasm-bindgen", check_wasm_bindgen()),
     ):
         if reason is None:
             print(f"ok {name}")
