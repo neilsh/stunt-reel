@@ -81,8 +81,9 @@ The outgoing coordinator starts its successor:
 - **Cloud:** a new session has a new container, so it cannot read the predecessor's gitignored file.
   With `create_session` (when the session has that tool), put the full content of `run-state.md` in the `prompt`, which the file's small size allows, with the brief "read the `running-unattended` skill, write this state into `build/scratch/run-state.md` in your own checkout, resume at Next action, and re-check each in-flight item's head SHA and state with one call before acting".
   A session with no way to start one runs Shutdown instead of handing off, under the same wait and release rule ([`loop-and-bounds.md`](loop-and-bounds.md#shutdown)).
-- **local-windows:** the repo records no command for starting a successor coordinator.
-  The coordinator runs Shutdown at the context limit unless a person has said how to hand off.
+- **local-windows:** stop dispatching, wait until no worker is in flight (their reports go to this coordinator), and update the Run header and Next action in `run-state.md`.
+  Then print this prompt for one fresh Orca session in the primary checkout, and end the turn:
+  `Read the running-unattended skill and <absolute path to run-state.md>, then resume at Next action as coordinator <number + 1>.`
 - **T3 Code:** the coordinator restarts its own thread with a fresh context ([`t3.md`](t3.md)).
 
 ## CodeRabbit: one scheduled check
@@ -116,6 +117,7 @@ This is for Orca workers; a cloud session's workers are subagents that report in
 | Worker done | the `worker_done` event; a send to a busy worker returns a `messageId` and is usually not acted on, so send the next brief after `worker_done`, in full | [`loop-and-bounds.md`](loop-and-bounds.md#implementing-an-issue-and-bounding-rounds) |
 | Confirm a worker started | `worker-read`, once, within about 2 minutes of the dispatch | same |
 | Send a dsh worker's start | after `worker-start --agent dsh --json`, `New-Item -ItemType Directory -Force <workspace>/build/scratch`, `Copy-Item <brief>.md <workspace>/build/scratch/`, then `orca orchestration send --to dispatch:<dispatch id> --subject "Start" --body "Read and follow build/scratch/<brief>.md in this workspace now"` at once, not as a stall fallback ([dispatch steps](#dispatching-a-dsh-worker)) | run 2026-11-22, [#959](https://github.com/neilsh/stunt-reel/issues/959) |
+| Check a model id before `worker-start --model` | `$m='<id>'; $m -notlike '*-free' -and (opencode models) -ccontains $m`; start the worker only on `True` (drop the `opencode models` term for an agent other than `opencode2`) | [`models.md`](../../../docs/harness/models.md) |
 | Start a worker in a new workspace | `orca orchestration worker-start --spec-file <brief> --worktree new-top-level --repo id:<repo id> --name <issue>-<slug> --base-branch origin/main --agent <claude\|dsh\|antigravity> --model <id> --task-title "<title>" --json`; dsh ran without `--model` | run `run_b217992041c6`, 2026-11-20 |
 | Name the workspace | `--name` takes a bare slug such as `852-git-longpaths-tests`, and Orca makes the branch `neilsh/<slug>`; a name starting `neilsh-` or `neilsh/` became `neilsh/neilsh-…` or `neilsh/neilsh/…` | same |
 | Pick an Antigravity model | `--agent antigravity --model gemini-4-neon`, two flags; `--agent "antigravity --model …"` fails with `agent_unconfigured` | same |
@@ -128,5 +130,7 @@ This is for Orca workers; a cloud session's workers are subagents that report in
 | List workers | `orca orchestration worker-list --json` | same |
 | Close a finished worker's terminals | `orca terminal close --worktree id:<id> --all` (stops every terminal process of the workspace; only after its PR merged and the worker reported done) | [`harness-setup.md` § Orca](../../../docs/harness-setup.md#orca) |
 | Retire merged workspaces | `mise run reap -- --yes --reviews` from the primary checkout, after closing their terminals; it also retires a `review-*` checkout idle one hour; by hand, one workspace: `orca worktree rm --worktree <selector>` | same |
+| PR merge state | `gh pr view <n> --json mergeStateStatus,headRefOid` | run on `local-windows` (PowerShell 5.1), #3908 |
+| Check runs at a SHA | `gh api "repos/{owner}/{repo}/commits/<sha>/check-runs?per_page=100" --jq '.check_runs[]\|[.name,.status,.conclusion]\|@tsv'` | same |
 
 For any other flag, a throwaway subagent looks it up and returns the command line and nothing else, never in the coordinator's context; whoever first uses a new line successfully adds it to this table in their PR.
