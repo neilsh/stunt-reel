@@ -137,54 +137,76 @@ fn cel_shading_does_not_darken_a_thin_foreground_post() {
     });
 }
 
-#[test]
-fn cel_shading_inks_a_gentle_ridge() {
-    common::gpu_test(|| {
-        // Two faces meeting in a crest that drops under a silhouette's 3% on each side.
-        let page = Offscreen::new(640, 480);
-        let Some(scale) = pixels_a_metre(page) else {
-            return;
-        };
-        let depth = 0.018 * scale[0] * 10.0;
-        let mut ir = preshaded(FACET_INDEX);
-        let template = ir.vertices[0];
-        ir = SodModelIr::new("RIDGE");
-        let at = |x: f32, y: f32, z: f32| SodVertex {
-            position: [x, y, z],
+/// Whether ink darkens the crest of a convex fold 10 m off that faces the camera. Each side of the
+/// crest falls away so that the depth buffer drops by its `drop`, as a share, in the first pixel;
+/// a side with a drop of 0 faces the camera.
+fn fold_takes_ink(drop: [f32; 2]) -> Option<bool> {
+    // Pixels each side of the crest, and the camera's distance.
+    const WIDE: f32 = 3.0;
+    const FAR: f32 = 10.0;
+    let page = Offscreen::new(640, 480);
+    let scale = pixels_a_metre(page)?;
+    let template = preshaded(FACET_INDEX).vertices[0];
+    let mut ir = SodModelIr::new("FOLD");
+    // A corner `x` pixels right of the crest's pixel centre and `y` above it, `deeper` metres
+    // behind the crest.
+    let at = |x: f32, y: f32, deeper: f32| {
+        let spread = (FAR + deeper) / FAR;
+        SodVertex {
+            position: [
+                (x + 0.5) / scale[0] * spread,
+                y / scale[1] * spread,
+                -deeper,
+            ],
             ..template
-        };
-        // The crest on a pixel's centre, not between two.
-        let crest = 0.5 / scale[0];
-        ir.vertices = vec![
-            at(-1.0, -1.0, -depth),
-            at(-1.0, 1.0, -depth),
-            at(crest, 1.0, 0.0),
-            at(crest, -1.0, 0.0),
-            at(1.0, 1.0, -depth),
-            at(1.0, -1.0, -depth),
-        ];
-        push_mesh(
-            &mut ir,
-            "RIDGE",
-            6,
-            &[0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5],
-            false,
-        );
-        let cel = ModernEffects {
-            cel: true,
-            ..ModernEffects::default()
-        };
-        let (Some(plain), Some(inked)) = (
-            shoot_page(ir.clone(), 10.0, ModernEffects::default(), page),
-            shoot_page(ir, 10.0, cel, page),
-        ) else {
-            return;
-        };
-        let y = plain.height() as usize / 2;
-        let middle = plain.width() as usize / 2;
-        let lined = (middle - 2..=middle + 2)
-            .any(|x| brightness(pixel(&inked, x, y)) * 10 < brightness(pixel(&plain, x, y)) * 9);
-        assert!(lined, "no line on the crest");
+        }
+    };
+    // The depth buffer is affine across a face on screen, so the far edge's drop is `WIDE` times
+    // the first pixel's.
+    let [left, right] = drop.map(|drop| FAR * WIDE * drop / (1.0 - WIDE * drop));
+    ir.vertices = vec![
+        at(-WIDE, -100.0, left),
+        at(-WIDE, 100.0, left),
+        at(0.0, 100.0, 0.0),
+        at(0.0, -100.0, 0.0),
+        at(WIDE, 100.0, right),
+        at(WIDE, -100.0, right),
+    ];
+    push_mesh(
+        &mut ir,
+        "FOLD",
+        6,
+        &[0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5],
+        false,
+    );
+    let cel = ModernEffects {
+        cel: true,
+        ..ModernEffects::default()
+    };
+    let plain = shoot_page(ir.clone(), FAR, ModernEffects::default(), page)?;
+    let inked = shoot_page(ir, FAR, cel, page)?;
+    let y = plain.height() as usize / 2;
+    let x = plain.width() as usize / 2;
+    let (a, b) = (pixel(&plain, x, y), pixel(&inked, x, y));
+    assert!(plain.layers()[y * plain.width() as usize + x] != LAYER_NONE);
+    Some(brightness(b) * 100 < brightness(a) * 92)
+}
+
+#[test]
+fn cel_shading_inks_a_fold_only_past_the_crease_threshold() {
+    common::gpu_test(|| {
+        // One face toward the camera, the other falling by less than the threshold's start, then
+        // by more than its end; and a ridge falling both ways by less than a silhouette's step.
+        for (drop, lined) in [
+            ([0.0, 0.045], false),
+            ([0.0, 0.14], true),
+            ([0.028, 0.028], false),
+        ] {
+            let Some(took) = fold_takes_ink(drop) else {
+                return;
+            };
+            assert_eq!(took, lined, "a fold dropping {drop:?}");
+        }
     });
 }
 

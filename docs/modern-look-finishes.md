@@ -74,9 +74,11 @@ The sun's lambert moves 0.35 of the way toward three tones (none, 0.55 and 0.95,
 The ground takes 0.7 of its material pattern (`CEL_GROUND`); water, windows and the other surface detail are as with `--no-cel`.
 The vignette is drawn only without cel shading.
 Ink lines come from the post pass (`post.wgsl`): where the depth's second difference is large, which is 0 across a flat face, a pixel loses up to 0.3 of its colour.
-A silhouette inks the pixel on its far side and, fainter, the one on its near side, so its line is two pixels wide up to 599 rows and wider in proportion above; a convex crease takes the fainter line.
+A silhouette inks the pixel on its far side and, fainter, the one on its near side, so over a step of more than 6% its line is two pixels wide up to 599 rows and wider in proportion above; a convex crease takes the fainter line.
+The far side's line starts at a second difference of 3% of the depth and is solid at 8% (`INK_SILHOUETTE`).
+The fainter one, at most 0.8 of it, starts at 6% and is solid at 12% (`INK_CREASE`, [#3789](https://github.com/neilsh/stunt-reel/issues/3789)): a fold inks only where its second difference, the drops on its two sides added, reaches that, so shallow convex creases take no line, and a silhouette over a step of 3% to 6% has its far side's line alone.
 A strip up to 2 pixels wide on a view up to 599 rows (wider in proportion above), such as a post, a wire or the thin edge of a roof, with everything either side of it more than 3% further off along x or along y, takes no crease on that axis, which would darken the whole of it ([#3762](https://github.com/neilsh/stunt-reel/issues/3762)); its silhouette line still darkens what is beside it.
-A ridge that drops that far within a pixel on both sides (on such a view) takes none either.
+A ridge that drops that far within a pixel on both sides (on such a view) takes none either, so on such a view a ridge falling the same way on both sides takes no line at all.
 On a view of 600 rows or more, a strip wider than that and under one and a half times it also loses part of its crease.
 The lines fade out between 350 m and 1,600 m.
 A line darkens what is there, so a frame faded to black shows none.
