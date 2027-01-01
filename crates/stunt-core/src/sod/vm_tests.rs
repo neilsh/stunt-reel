@@ -2822,3 +2822,29 @@ fn a_preshaded_fill_keeps_its_paint_ramp() {
     assert_eq!(gouraud(OP_GVPOLY16, 0x30), Some([0x30, 0x3F]));
     assert_eq!(ramp(&[OP_COLOR, 7, OP_POLYZ, 3, 0, 12, 24]), None);
 }
+
+/// A decoded `COLOR` polygon in a shade of the ramp of the `SHADE1` one it shares an edge with
+/// takes that ramp.
+#[test]
+fn a_colour_among_preshaded_faces_decodes_preshaded() {
+    use crate::contracts::shape::VERTEX_FLAG_PRESHADED;
+    use crate::sod::vm::OP_SHADE1;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[0x0156, 0, 1, 0, 32767, 0]);
+    push_words(&mut bytes, &[OP_SHADE1, 0, 0x30, OP_POLYZ, 3, 0, 12, 24]);
+    push_words(
+        &mut bytes,
+        &[OP_COLOR, 0x35, OP_POLYZ, 3, 12, 0, 36, OP_RETURN],
+    );
+    let ir = decode(&bytes, "JOIN").expect("decode");
+    let flat: Vec<_> = ir
+        .vertices
+        .iter()
+        .filter(|v| v.palette_index == 0x35)
+        .collect();
+    assert_eq!(flat.len(), 3);
+    for v in flat {
+        assert_eq!(v.flags & VERTEX_FLAG_PRESHADED, VERTEX_FLAG_PRESHADED);
+        assert_eq!(v.ramp(), Some([0x30, 0x4F]));
+    }
+}

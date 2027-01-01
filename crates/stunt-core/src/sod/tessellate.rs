@@ -21,6 +21,7 @@ use crate::hash::FxBuild;
 use crate::sod::SodError;
 use crate::sod::collision::decode_collision;
 use crate::sod::decal::{decal_ties, identify_coplanar_decals, set_line_host_normals};
+use crate::sod::ramp::join_neighbours_ramps;
 use crate::sod::seams::close_seams;
 use crate::sod::vm::{Policy, RawPolygon, run_vm};
 use crate::sod::{AngleBank, ShadeLight};
@@ -663,6 +664,7 @@ fn decode(
     let run = run_vm(data, policy, anchors, light, bank, None)?;
     let polygons = if geometry {
         let mut polygons = identify_coplanar_decals(&run.polygons, 1e-4, 1e-4);
+        join_neighbours_ramps(&mut polygons);
         set_line_host_normals(&mut polygons, 1e-4);
         polygons
     } else {

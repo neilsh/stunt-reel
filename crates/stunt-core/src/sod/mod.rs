@@ -8,6 +8,7 @@ mod collision;
 mod decal;
 pub mod gouraud;
 mod light;
+mod ramp;
 mod replay;
 mod seams;
 mod tessellate;
@@ -16,6 +17,8 @@ mod vm;
 
 #[cfg(test)]
 mod decal_tests;
+#[cfg(test)]
+mod ramp_tests;
 #[cfg(test)]
 mod seams_tests;
 #[cfg(test)]
@@ -29,6 +32,7 @@ pub use bank::{AngleBank, ROLL_OPERAND, TurnedJoint, pose_joints};
 pub use collision::{COLLISION_POINTER_BIAS, decode_collision};
 pub use decal::{DECAL_FLAG_BIT, EPSILON_DISPLACEMENT};
 pub use light::ShadeLight;
+pub use ramp::PALETTE_RUNS;
 pub(crate) use tessellate::push_dot;
 pub use tessellate::{
     IDENTITY_MATRIX, decode_sod, decode_sod_lit, decode_sod_painted, decode_sod_posed,
