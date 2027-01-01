@@ -2,18 +2,22 @@
 //! smeared across the angle they swept over the tick before, in place of the arms the game
 //! draws at film-tick rate, which strobe in a smooth clip (#2254).
 //!
+//! The smear is one disc whose opacity at each point is the share of the sweep the blades cover
+//! there, so it has no copies of the blade to show apart (#3786).
+//!
 //! The spinners are found in the shape by [`find_spinners`], with no per-shape table; their
 //! triangles leave the actor's opaque draw ([`leave_out`]) and are drawn blended after
 //! everything opaque, with the disc, through `vs_modern_rotor`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::f32::consts::TAU;
 use std::rc::Rc;
 
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use stunt_core::contracts::{SodModelIr, VERTEX_FLAG_LINE};
 use stunt_core::scene::{
     ActorDraw, RelitShapes, SPIN_OPERAND, SPIN_PROBE, SPIN_STEPS, SpinClock, Spinner,
-    find_spinners, pose_spinners, turn_about,
+    find_spinners, pose_spinners,
 };
 use stunt_core::sod::{AngleBank, ROLL_OPERAND, ShadeLight};
 
@@ -25,14 +29,13 @@ use crate::particles::RotorVertex;
 pub(crate) const ROTOR_RAMP: (f32, f32) = (4.0, 12.0);
 /// The disc's opacity at full speed, before its radial profile (`rotor_disc_profile`).
 pub(crate) const ROTOR_DISC: f32 = 0.3;
-/// The smear's opacity at full speed, shared among its copies (Neil's pick, 0.5).
+/// The smear's opacity at full speed where the blades cover the whole sweep (Neil's pick, 0.5).
 pub(crate) const ROTOR_SMEAR: f32 = 0.5;
-/// The fewest copies of the blades a smear draws.
-const SMEAR_COPIES: u32 = 8;
-/// The most copies of the blades a smear draws.
-const SMEAR_COPIES_MAX: u32 = 64;
-/// The sweep between a smear's copies, in radians (3 degrees).
-const SMEAR_STEP: f32 = std::f32::consts::PI / 60.0;
+/// Rings and segments of a rotor's smear: 2.5 degrees a segment.
+const SMEAR_RINGS: usize = 24;
+const SMEAR_SEGMENTS: usize = 144;
+/// The least opacity worth drawing.
+const FAINT: f32 = 0.004;
 /// The most entries each cache keeps before it drops them all.
 const CACHE_MAX: usize = 64;
 /// Rings and segments of a rotor's disc.
@@ -132,26 +135,14 @@ impl Rotors {
         };
         let matrix = Mat4::from_cols_array(&eye_relative_matrix(eye, &actor.world_matrix));
         let blur = rotor_spin(spin.step);
-        let turn = f32::from(spin.step) * std::f32::consts::TAU / SPIN_STEPS;
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a few dozen copies"
-        )]
-        let count = ((turn.abs() / SMEAR_STEP).ceil() as u32).clamp(SMEAR_COPIES, SMEAR_COPIES_MAX);
-        #[expect(clippy::cast_precision_loss, reason = "a few dozen copies")]
-        let copies = count as f32;
+        let turn = f32::from(spin.step) * TAU / SPIN_STEPS;
         for spinner in spinners.iter() {
             push_disc(&mut self.corners, spinner, &matrix, ROTOR_DISC * blur);
-            // The blades as drawn fade from solid to one copy's share as the blur comes in.
-            let front = 1.0 + (ROTOR_SMEAR / copies - 1.0) * blur;
-            push_blades(&mut self.corners, &ir, spinner, &matrix, 0.0, front);
-            for k in 1..count {
-                #[expect(clippy::cast_precision_loss, reason = "a few dozen copies")]
-                let back = -turn * k as f32 / copies;
-                let alpha = ROTOR_SMEAR * blur / copies;
-                push_blades(&mut self.corners, &ir, spinner, &matrix, back, alpha);
-            }
+            let blades = blade_triangles(&ir, spinner);
+            // The blades as drawn fade out as the blur comes in.
+            push_blades(&mut self.corners, &blades, &matrix, 1.0 - blur);
+            let smear = ROTOR_SMEAR * blur;
+            push_smear(&mut self.corners, spinner, &blades, &matrix, turn, smear);
         }
         true
     }
@@ -174,48 +165,254 @@ pub(crate) fn leave_out(indices: &mut [u32], triangles: &[u32]) {
     }
 }
 
-/// Pushes `spinner`'s triangles of `ir`, turned `angle` radians on, through `matrix` at
-/// `alpha`; a screen-space line's are left out, as they need the line shader to widen them.
-fn push_blades(
-    corners: &mut Vec<RotorVertex>,
-    ir: &SodModelIr,
-    spinner: &Spinner,
-    matrix: &Mat4,
-    angle: f32,
-    alpha: f32,
-) {
-    if alpha <= 0.004 {
+/// One blade triangle in the model frame.
+#[derive(Clone, Copy, Debug)]
+struct Blade {
+    points: [Vec3; 3],
+    palette: u8,
+}
+
+/// `spinner`'s triangles of `ir`; a screen-space line's are left out, as they need the line
+/// shader to widen them.
+fn blade_triangles(ir: &SodModelIr, spinner: &Spinner) -> Vec<Blade> {
+    spinner
+        .triangles
+        .iter()
+        .filter_map(|&first| {
+            let first = usize::try_from(first).ok()?;
+            let tri = ir.indices.get(first..first.checked_add(3)?)?;
+            let [a, b, c] = <[u32; 3]>::try_from(tri)
+                .ok()?
+                .map(|i| ir.vertices.get(usize::try_from(i).ok()?));
+            let vertices = [a?, b?, c?];
+            vertices
+                .iter()
+                .all(|v| v.flags & VERTEX_FLAG_LINE == 0)
+                .then(|| Blade {
+                    points: vertices.map(|v| Vec3::from_array(v.position)),
+                    palette: vertices[0].palette_index,
+                })
+        })
+        .collect()
+}
+
+/// Pushes `blades` through `matrix` at `alpha`, once for the two windings of a face the game
+/// draws from both sides.
+fn push_blades(corners: &mut Vec<RotorVertex>, blades: &[Blade], matrix: &Mat4, alpha: f32) {
+    if alpha <= FAINT {
         return;
     }
-    for &first in &spinner.triangles {
-        let Some(tri) = usize::try_from(first).ok().and_then(|f| {
-            let end = f.checked_add(3)?;
-            <[u32; 3]>::try_from(ir.indices.get(f..end)?).ok()
-        }) else {
-            continue;
-        };
-        let [Some(a), Some(b), Some(c)] = tri.map(|i| {
-            let i = usize::try_from(i).ok()?;
-            ir.vertices.get(i)
-        }) else {
-            continue;
-        };
-        let vertices = [a, b, c];
-        if vertices.iter().any(|v| v.flags & VERTEX_FLAG_LINE != 0) {
+    let mut drawn = HashSet::new();
+    for blade in blades {
+        let mut key = blade
+            .points
+            .map(|p| p.to_array().map(|c| (c + 0.0).to_bits()));
+        key.sort_unstable();
+        if !drawn.insert(key) {
             continue;
         }
-        let points = vertices.map(|v| {
-            let p = turn_about(v.position, spinner.pivot, spinner.axis, angle);
-            matrix.transform_point3(Vec3::from_array(p))
-        });
-        let [a, b, c] = points;
+        let [a, b, c] = blade.points.map(|p| matrix.transform_point3(p));
         let normal = (b - a).cross(c - a).normalize_or_zero();
-        for (p, v) in points.iter().zip(vertices) {
+        for p in [a, b, c] {
             corners.push(RotorVertex {
                 position_alpha: [p.x, p.y, p.z, alpha],
                 normal_radial: [normal.x, normal.y, normal.z, 0.0],
-                info: [u32::from(v.palette_index), 0, 0, 0],
+                info: [u32::from(blade.palette), 0, 0, 0],
             });
+        }
+    }
+}
+
+/// The two directions that span a spinner's disc, `v` a quarter turn on from `u` about `axis`.
+fn disc_basis(axis: Vec3) -> (Vec3, Vec3) {
+    let u = axis.any_orthonormal_vector();
+    (u, axis.cross(u))
+}
+
+/// Whether `p` is inside the triangle `[a, b, c]`, either winding.
+fn inside(p: Vec2, [a, b, c]: [Vec2; 3]) -> bool {
+    let sides = [(a, b), (b, c), (c, a)].map(|(from, to)| (to - from).perp_dot(p - from));
+    sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
+}
+
+/// Adds to `arcs` the angles, each from and to within 0 to a turn, over which the circle of
+/// `radius` about the origin runs inside `triangle`.
+fn circle_arcs(triangle: [Vec2; 3], radius: f32, arcs: &mut Vec<(f32, f32)>) {
+    let [a, b, c] = triangle;
+    // One seen edge on covers nothing.
+    if (b - a).perp_dot(c - a).abs() <= 1e-9 {
+        return;
+    }
+    let mut cuts = Vec::with_capacity(6);
+    for (from, to) in [(a, b), (b, c), (c, a)] {
+        let edge = to - from;
+        let (qa, qb) = (edge.length_squared(), from.dot(edge));
+        let root = qb * qb - qa * (from.length_squared() - radius * radius);
+        if qa <= 0.0 || root <= 0.0 {
+            continue;
+        }
+        for t in [(-qb - root.sqrt()) / qa, (-qb + root.sqrt()) / qa] {
+            if (0.0..=1.0).contains(&t) {
+                let p = from + edge * t;
+                cuts.push(p.y.atan2(p.x).rem_euclid(TAU));
+            }
+        }
+    }
+    cuts.sort_unstable_by(f32::total_cmp);
+    let (Some(&first), Some(&last)) = (cuts.first(), cuts.last()) else {
+        // The circle is wholly inside or wholly outside.
+        if inside(Vec2::new(radius, 0.0), triangle) {
+            arcs.push((0.0, TAU));
+        }
+        return;
+    };
+    let mut keep = |from: f32, to: f32| {
+        let mid = Vec2::from_angle(f32::midpoint(from, to)) * radius;
+        if to > from && inside(mid, triangle) {
+            if to <= TAU {
+                arcs.push((from, to));
+            } else if from >= TAU {
+                arcs.push((from - TAU, to - TAU));
+            } else {
+                arcs.extend([(from, TAU), (0.0, to - TAU)]);
+            }
+        }
+    };
+    for pair in cuts.windows(2) {
+        if let &[from, to] = pair {
+            keep(from, to);
+        }
+    }
+    keep(last, first + TAU);
+}
+
+/// One ring of a smear: where the blades are on its circle, and their main colour there.
+struct Ring {
+    /// Disjoint arcs from 0 to a turn, in order.
+    arcs: Vec<(f32, f32)>,
+    palette: u8,
+}
+
+/// The ring of `radius` through `blades`, each a triangle in the disc plane with its colour.
+fn ring_of(blades: &[([Vec2; 3], u8)], radius: f32) -> Ring {
+    let mut arcs = Vec::new();
+    let mut colours = [0.0f32; 256];
+    for &(triangle, palette) in blades {
+        let before = arcs.len();
+        circle_arcs(triangle, radius, &mut arcs);
+        let length: f32 = arcs.iter().skip(before).map(|(from, to)| to - from).sum();
+        if let Some(sum) = colours.get_mut(usize::from(palette)) {
+            *sum += length;
+        }
+    }
+    arcs.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    let mut merged: Vec<(f32, f32)> = Vec::with_capacity(arcs.len());
+    for (from, to) in arcs {
+        match merged.last_mut() {
+            Some(last) if from <= last.1 => last.1 = last.1.max(to),
+            _ => merged.push((from, to)),
+        }
+    }
+    let palette = (0..=255u8)
+        .max_by(|&a, &b| {
+            let of = |i: u8| colours.get(usize::from(i)).copied().unwrap_or(0.0);
+            of(a).total_cmp(&of(b))
+        })
+        .unwrap_or(0);
+    Ring {
+        arcs: merged,
+        palette,
+    }
+}
+
+/// The share of the sweep from `angle` on through `turn` radians (either way, under a turn) that
+/// `arcs` cover.
+fn swept_cover(arcs: &[(f32, f32)], angle: f32, turn: f32) -> f32 {
+    let length = turn.abs();
+    let low = (angle + turn.min(0.0)).rem_euclid(TAU);
+    let covered: f32 = arcs
+        .iter()
+        .flat_map(|&(from, to)| [(from, to), (from + TAU, to + TAU)])
+        .map(|(from, to)| (to.min(low + length) - from.max(low)).max(0.0))
+        .sum();
+    (covered / length).min(1.0)
+}
+
+/// Pushes the smear of `spinner`'s `blades` through `matrix`: a disc in its plane whose opacity
+/// at each point is `alpha` times the share of `turn` radians back that the blades cover there.
+fn push_smear(
+    corners: &mut Vec<RotorVertex>,
+    spinner: &Spinner,
+    blades: &[Blade],
+    matrix: &Mat4,
+    turn: f32,
+    alpha: f32,
+) {
+    if alpha <= FAINT || turn == 0.0 {
+        return;
+    }
+    let axis = Vec3::from_array(spinner.axis);
+    let pivot = Vec3::from_array(spinner.pivot);
+    let (u, v) = disc_basis(axis);
+    let flat: Vec<([Vec2; 3], u8)> = blades
+        .iter()
+        .map(|blade| {
+            let points = blade
+                .points
+                .map(|p| Vec2::new((p - pivot).dot(u), (p - pivot).dot(v)));
+            (points, blade.palette)
+        })
+        .collect();
+    let normal = matrix.transform_vector3(axis).normalize_or_zero();
+    // The first ring just off the axis and the last just inside the tips: on them a circle
+    // meets the blades at points alone.
+    #[expect(clippy::cast_precision_loss, reason = "a few rings")]
+    let radius_of =
+        |ring: usize| spinner.radius * (ring as f32 / SMEAR_RINGS as f32).clamp(0.004, 0.996);
+    let rings: Vec<Ring> = (0..=SMEAR_RINGS)
+        .map(|ring| ring_of(&flat, radius_of(ring)))
+        .collect();
+    #[expect(clippy::cast_precision_loss, reason = "a few hundred segments")]
+    let angle_of = |segment: usize| TAU * segment as f32 / SMEAR_SEGMENTS as f32;
+    let point = |ring: usize, segment: usize| {
+        let angle = angle_of(segment);
+        let cover = rings
+            .get(ring)
+            .map_or(0.0, |r| swept_cover(&r.arcs, angle, turn));
+        let local = pivot + (u * angle.cos() + v * angle.sin()) * radius_of(ring);
+        (matrix.transform_point3(local), alpha * cover)
+    };
+    for (ring, (inner, outer)) in rings.iter().zip(rings.iter().skip(1)).enumerate() {
+        // A ring the blades miss takes the other's colour.
+        let palette = if inner.arcs.is_empty() {
+            outer.palette
+        } else {
+            inner.palette
+        };
+        for segment in 0..SMEAR_SEGMENTS {
+            // ring is below SMEAR_RINGS and segment below SMEAR_SEGMENTS.
+            let quad = [
+                point(ring, segment),
+                point(ring + 1, segment),
+                point(ring + 1, segment + 1),
+                point(ring, segment + 1),
+            ];
+            if quad.iter().all(|&(_, a)| a <= FAINT) {
+                continue;
+            }
+            #[expect(clippy::cast_precision_loss, reason = "a few rings")]
+            let t = |ring: usize| ring as f32 / SMEAR_RINGS as f32;
+            for i in [0, 1, 2, 0, 2, 3] {
+                let Some(&(p, a)) = quad.get(i) else {
+                    continue;
+                };
+                let radial = t(if i == 1 || i == 2 { ring + 1 } else { ring });
+                corners.push(RotorVertex {
+                    position_alpha: [p.x, p.y, p.z, a],
+                    normal_radial: [normal.x, normal.y, normal.z, radial],
+                    info: [u32::from(palette), 0, 0, 0],
+                });
+            }
         }
     }
 }
@@ -223,19 +420,18 @@ fn push_blades(
 /// Pushes `spinner`'s disc through `matrix` at `alpha`, before its radial profile: rings from
 /// half its hub out to its radius, in its plane through its pivot.
 fn push_disc(corners: &mut Vec<RotorVertex>, spinner: &Spinner, matrix: &Mat4, alpha: f32) {
-    if alpha <= 0.004 {
+    if alpha <= FAINT {
         return;
     }
     let axis = Vec3::from_array(spinner.axis);
     let pivot = Vec3::from_array(spinner.pivot);
-    let u = axis.any_orthonormal_vector();
-    let v = axis.cross(u);
+    let (u, v) = disc_basis(axis);
     let normal = matrix.transform_vector3(axis).normalize_or_zero();
     let inner = (spinner.hub / spinner.radius).clamp(0.0, 0.9) * 0.5;
     #[expect(clippy::cast_precision_loss, reason = "a few rings and segments")]
     let point = |ring: usize, segment: usize| {
         let t = inner + (1.0 - inner) * ring as f32 / DISC_RINGS as f32;
-        let a = std::f32::consts::TAU * segment as f32 / DISC_SEGMENTS as f32;
+        let a = TAU * segment as f32 / DISC_SEGMENTS as f32;
         let local = pivot + (u * a.cos() + v * a.sin()) * t * spinner.radius;
         (matrix.transform_point3(local), t)
     };
@@ -273,6 +469,60 @@ mod tests {
         assert!((rotor_spin(10) - 0.5).abs() < 1e-6);
         assert!((rotor_spin(-16) - 1.0).abs() < f32::EPSILON);
         assert!((rotor_spin(i16::MIN) - 1.0).abs() < f32::EPSILON);
+    }
+
+    /// A blade from 1 to 6 out along +x, 2 wide at its tip, in one winding.
+    fn blade(points: [[f32; 2]; 3]) -> Blade {
+        Blade {
+            points: points.map(|[x, y]| Vec3::new(x, y, 0.0)),
+            palette: 7,
+        }
+    }
+
+    const TAPERED: [[f32; 2]; 3] = [[1.0, 0.0], [6.0, -1.0], [6.0, 1.0]];
+
+    #[test]
+    fn a_face_drawn_from_both_sides_blends_once() {
+        let [a, b, c] = TAPERED;
+        let mut corners = Vec::new();
+        let both = [blade(TAPERED), blade([a, c, b])];
+        push_blades(&mut corners, &both, &Mat4::IDENTITY, 0.5);
+        assert_eq!(corners.len(), 3);
+        corners.clear();
+        let two = [blade(TAPERED), blade([a, b, [6.0, 2.0]])];
+        push_blades(&mut corners, &two, &Mat4::IDENTITY, 0.5);
+        assert_eq!(corners.len(), 6);
+    }
+
+    #[test]
+    fn a_circle_crosses_a_blade_over_one_arc_across_the_zero_angle() {
+        let flat = TAPERED.map(Vec2::from_array);
+        let ring = ring_of(&[(flat, 7), (flat, 7)], 3.5);
+        // The edge y = (x - 1) / 5 meets the circle of 3.5 at this angle.
+        let half = 0.141_333f32;
+        assert_eq!(ring.palette, 7);
+        assert_eq!(ring.arcs.len(), 2, "{:?}", ring.arcs);
+        assert!((ring.arcs[0].1 - half).abs() < 1e-3, "{:?}", ring.arcs);
+        assert!(
+            (ring.arcs[1].0 - (TAU - half)).abs() < 1e-3,
+            "{:?}",
+            ring.arcs
+        );
+        // Inside the blade's reach it misses; a triangle round the axis covers the turn.
+        assert!(ring_of(&[(flat, 7)], 0.5).arcs.is_empty());
+        let round = [[-3.0, -3.0], [3.0, -3.0], [0.0, 4.0]].map(Vec2::from_array);
+        assert_eq!(ring_of(&[(round, 7)], 0.5).arcs, vec![(0.0, TAU)]);
+    }
+
+    #[test]
+    fn the_swept_cover_is_the_share_of_the_sweep_the_blades_took() {
+        let arcs = [(1.0, 1.2)];
+        // Turning on, the blade was back from where it is.
+        assert!((swept_cover(&arcs, 0.8, 0.4) - 0.5).abs() < 1e-6);
+        assert!((swept_cover(&arcs, 1.4, -0.4) - 0.5).abs() < 1e-6);
+        assert!(swept_cover(&arcs, 1.4, 0.4).abs() < 1e-6);
+        // A sweep that crosses the zero angle.
+        assert!((swept_cover(&[(0.0, 0.1)], TAU - 0.1, 0.4) - 0.25).abs() < 1e-5);
     }
 
     #[test]
