@@ -154,6 +154,18 @@ They are now drawn as terrain decals (section 2).
 
 _Found 2026-10-23; see the [parity log](../../../work/2026-10/parity-log/log.md)._
 
+### CTRY's far road
+
+`[Bounded Observation]` At tick 331 the order of the terrain areas explains why Patch #3's `--player` hides most of the blue dots above the road (x 120–159, y 18–31).
+Moving the polygon for `MAP.BIN` record 4 (ground leaf word 413) behind records 70 and 83–85 in the area list reproduces the player crop with file scenery.
+Putting that polygon before those leaves in the player list restores the stock crop.
+
+The player draws green (195) over 24 blue or blue-grey pixels and 12 correct grey pixels.
+The capture has grey (163) at those 36 positions and at the two remaining blue dots.
+This explains the difference between renders but leaves open why the capture shows grey across the seam.
+
+_Source: [2026-12-31: Ground order beside the road](../../../work/2026-12/3851_ctry-blue-dots/journal.md#2026-12-31-ground-order-beside-the-road)._
+
 ## 5. Coastline and sea
 
 * **The coastline sand band is no longer misplaced.**
@@ -196,6 +208,7 @@ The runs, their figures and the fixes are in [`balloon-mask-iou.md`](../film-sce
 
 ## Ruled out
 
+* **Anchor choice as the cause of the road-dot difference at CTRY tick 331** — Swapping anchor tables in either direction leaves the road crop unchanged ([Ground order beside the road](../../../work/2026-12/3851_ctry-blue-dots/journal.md#2026-12-31-ground-order-beside-the-road)).
 * **Global framing offset** (2026-10-23): shifting the capture rigidly by rows or columns against unchanged renders, both films are flat horizontally (CTRY within 0.0006 over -4..+6 columns, INTRO's best +0.0007), and CTRY peaks 4 rows up (+0.0044) where INTRO loses 0.0052, so no rigid offset serves both films.
   Nothing adopted; the capture-shift scores are in [the framing offset sweep](../../../work/2026-11/distill-attribution/journal.md#2026-10-23-the-global-framing-offset-sweep).
 * **`BZLT`, `BVIS`, `REJVEC` or `REJ2D` on the walked paths** (2026-11-12): no census walk reaches them (`BVLT` branches and unreached code are not walked), and the corrected section end moves no score ([which stock shapes reach the gates](../../../work/2026-11/235_sod-gates/journal.md#2026-11-12-which-stock-shapes-reach-the-gates)).
