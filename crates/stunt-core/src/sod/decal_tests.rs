@@ -4,7 +4,7 @@ use crate::contracts::shape::VisibilityCondition;
 use crate::sod::DECAL_FLAG_BIT;
 use crate::sod::decal::{
     BoundsIndex, bounds_overlap, decal_ties, front_normal, identify_coplanar_decals,
-    is_coplanar_facet, polygon_bounds,
+    is_coplanar_facet, polygon_bounds, set_line_host_normals,
 };
 use crate::sod::vm::RawPolygon;
 
@@ -539,6 +539,48 @@ fn a_line_on_a_facet_is_no_decal() {
     );
     assert!(!processed[1].is_decal);
     assert_eq!(processed[1].vertices, line.vertices);
+}
+
+/// A `ZLINETO` on a lit face takes that face's front normal, the latest such face's, and is
+/// no decal for it; a pre-shaded face or line, a dot and a freestanding line give none (`[I5]`).
+#[test]
+fn a_line_takes_the_normal_of_the_lit_face_it_lies_on() {
+    let preshaded = |mut p: RawPolygon| {
+        p.flags |= crate::contracts::shape::VERTEX_FLAG_PRESHADED;
+        p
+    };
+    let face = wall_facet([0.0, 0.0], [10.0, 10.0], 162);
+    let on = line([1.0, 1.0, 2.0], [5.0, 1.0, 2.0]);
+    let off = line([1.0, 1.0, 3.0], [5.0, 1.0, 3.0]);
+    let dot = line([2.0, 2.0, 2.0], [2.0, 2.0, 2.0]);
+    // In the face's plane, from its lower edge down.
+    let leg = line([1.0, 0.0, 2.0], [1.0, -5.0, 2.0]);
+    let mut polygons = [
+        face.clone(),
+        on.clone(),
+        off,
+        dot,
+        preshaded(on.clone()),
+        leg,
+    ];
+    set_line_host_normals(&mut polygons, 1e-4);
+    assert_eq!(polygons[1].normal, front_normal(&face));
+    assert!(!polygons[1].is_decal);
+    for at in [2, 3, 4, 5] {
+        assert_eq!(polygons[at].normal, [0.0; 3], "polygon {at}");
+    }
+
+    let mut polygons = [preshaded(face.clone()), on.clone()];
+    set_line_host_normals(&mut polygons, 1e-4);
+    assert_eq!(polygons[1].normal, [0.0; 3]);
+
+    // Only an earlier face counts, and of two the later one.
+    let mut back = face.clone();
+    back.vertices.reverse();
+    let mut polygons = [on.clone(), face, back.clone(), on];
+    set_line_host_normals(&mut polygons, 1e-4);
+    assert_eq!(polygons[0].normal, [0.0; 3]);
+    assert_eq!(polygons[3].normal, front_normal(&back));
 }
 
 /// `BOMB`'s truck `0x4142` in miniature, on a side wall `x = 0` facing `-x`: a `PERFDISK`

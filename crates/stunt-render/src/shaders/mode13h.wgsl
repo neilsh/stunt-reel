@@ -2108,12 +2108,29 @@ fn is_ramp(c: vec4<f32>) -> bool {
 }
 
 // The eye-relative unit normal of the surface `in` lights, zero when it takes no Lambert light:
-// a pre-shaded vertex, a shadow, a disc's rim, and a line with no facet (a ZLINETO).
+// a pre-shaded vertex, a shadow, a disc's rim, and a line with no facet that is drawn on no lit
+// face. A ZLINETO on a lit face takes that face's normal (`smooth_normal`), its facet staying
+// zero (`lit_line`).
 fn modern_normal(in: VertexInput) -> vec3<f32> {
     if ((in.attr.y & FLAG_PRESHADED) != 0u) {
         return vec3<f32>(0.0);
     }
-    return modern_facet_normal(in);
+    let facet = modern_facet_normal(in);
+    if (model.layer.y != 0u || (in.attr.y & FLAG_LINE) == 0u || dot(facet, facet) != 0.0) {
+        return facet;
+    }
+    let host = (model.model_matrix * vec4<f32>(corner_normal(in), 0.0)).xyz;
+    let len = length(host);
+    if (len == 0.0) {
+        return vec3<f32>(0.0);
+    }
+    return host / len;
+}
+
+// Whether the fragment `in` is a line lit by the face it is drawn on (`modern_normal`). It takes
+// that face's light and openness, and none of its surface detail or sheen.
+fn lit_line(in: ModernVertexOutput) -> bool {
+    return dot(in.facet, in.facet) == 0.0 && dot(in.normal, in.normal) > 0.0;
 }
 
 // `modern_normal`, a pre-shaded vertex's facet included: the facet a cast sun shadow
@@ -2657,6 +2674,7 @@ fn lit_edge(e: ModernEdgeVertexOutput) -> LitEdgeVertexOutput {
     // colour would draw a dark line along it.
     v.layer = e.layer;
     v.normal = e.normal;
+    v.facet = e.facet;
     if (modern.detail.x != 0.0 && modern_sheen_kind(v) == 0.0 && e.eye_pos.y < 0.0 && is_water(v)) {
         let view = -normalize(e.eye_pos);
         let fog = select(modern_fog_amount(e.eye_pos), 0.0, model.cel_blend.z != 0u);
@@ -3197,7 +3215,7 @@ fn ground_material(
 // Whether the face of the fragment or corner `in` is water: the ocean, or a level terrain or
 // prop facet of water.
 fn is_water(in: ModernVertexOutput) -> bool {
-    if (dot(in.normal, in.normal) == 0.0) {
+    if (dot(in.normal, in.normal) == 0.0 || lit_line(in)) {
         return false;
     }
     let kind = ground_kind(in);
@@ -3241,7 +3259,7 @@ fn modern_detail(
     let scale = modern.detail.y;
     let has_normal = dot(in.normal, in.normal) > 0.0;
     let flat_ground = in.layer == 2u
-        || (in.layer == 3u && has_normal && abs(in.normal.y) > 0.95);
+        || (in.layer == 3u && has_normal && abs(in.normal.y) > 0.95 && !lit_line(in));
     let ground_fp = max(fw.x, fw.z);
     var colour = base;
     // A face with a sheen reflects the sky itself (`modern_sheen`).
@@ -3301,7 +3319,7 @@ fn ground_kind(in: ModernVertexOutput) -> f32 {
 
 // The windows the fragment `in` takes: its material's, on an upright prop face.
 fn window_mode(in: ModernVertexOutput) -> f32 {
-    if (in.layer != LAYER_PROP || dot(in.normal, in.normal) == 0.0
+    if (in.layer != LAYER_PROP || dot(in.normal, in.normal) == 0.0 || lit_line(in)
         || abs(in.normal.y) > WINDOW_VERTICAL) {
         return 0.0;
     }
@@ -3988,6 +4006,9 @@ const PAINT_TINT: f32 = 2.0;
 const GLINT_WHITE: f32 = 0.7;
 
 fn modern_sheen_kind(in: ModernVertexOutput) -> f32 {
+    if (lit_line(in)) {
+        return 0.0;
+    }
     return face_materials[in.light_level >> MATERIAL_SHIFT].mode.w;
 }
 
@@ -4122,7 +4143,8 @@ fn modern_colour(raw_in: ModernVertexOutput, raw_s: f32) -> vec4<f32> {
         s = 208.0;
     }
     // Derivatives first, before any branch: they need uniform control flow.
-    let surface = modern_surface_point(in);
+    // A lit line keeps its own point: its widened quad's pixels can miss its face's plane by far.
+    let surface = select(modern_surface_point(in), in.eye_pos, lit_line(in));
     let fw = fwidth(surface);
     let rel = perfdisk_rel(in.disc);
     let pos_dx = dpdx(in.eye_pos);
@@ -6194,12 +6216,15 @@ fn fs_occlusion_average(@builtin(position) position: vec4<f32>) -> @location(0) 
 
 // The share of its sky the fragment `in`'s facet sees: the averaged openness of the four texels
 // round the pixel that lie on that facet, weighted by nearness; 1 with occlusion off, where there
-// is no facet, and where none of them lies on it.
+// is no facet, and where none of them lies on it. A `lit_line` reads its face's.
 fn modern_openness(in: ModernVertexOutput) -> f32 {
-    if (modern.raster.w <= 0.0 || dot(in.facet, in.facet) == 0.0) {
+    var n = in.facet;
+    if (lit_line(in)) {
+        n = normalize(in.normal);
+    }
+    if (modern.raster.w <= 0.0 || dot(n, n) == 0.0) {
         return 1.0;
     }
-    var n = in.facet;
     if (dot(n, in.eye_pos) > 0.0) {
         n = -n;
     }

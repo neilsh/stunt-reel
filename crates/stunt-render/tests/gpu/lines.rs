@@ -19,7 +19,7 @@ use stunt_core::contracts::{
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{
-    OP_ID, OP_LINECOL, OP_MOVETO, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
+    OP_COLOR, OP_ID, OP_LINECOL, OP_MOVETO, OP_POLYZ, OP_RETURN, OP_VECTORS, OP_ZLINETO, decode_sod,
 };
 use stunt_core::world::GROUND_NODE;
 use stunt_render::{
@@ -27,6 +27,7 @@ use stunt_render::{
 };
 
 const LINE_INDEX: u8 = 33;
+const WALL_INDEX: u8 = 15;
 
 /// A shape of one `ZLINETO` segment between two raw points, at scale 1.0.
 fn line_shape(from: [i16; 3], to: [i16; 3]) -> SodModelIr {
@@ -746,6 +747,83 @@ fn a_modern_line_is_several_page_pixels_across_and_keeps_its_colour() {
                      expected palette {colour:?}"
                 );
             }
+        }
+    });
+}
+
+/// A white `POLYZ` wall facing the camera, drawn both ways round, with a `ZLINETO` on it and
+/// another above it in the same plane.
+fn wall_with_lines() -> SodModelIr {
+    let points: [[i16; 3]; 8] = [
+        [-60, -60, 0],
+        [-60, 30, 0],
+        [60, 30, 0],
+        [60, -60, 0],
+        [-40, -15, 0],
+        [40, -15, 0],
+        [-40, 55, 0],
+        [40, 55, 0],
+    ];
+    let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 8, 0];
+    words.extend(points.iter().flatten().map(|&c| c.cast_unsigned()));
+    for corners in [[0, 1, 2, 3], [3, 2, 1, 0]] {
+        words.extend([OP_COLOR, u16::from(WALL_INDEX), OP_POLYZ, 4]);
+        words.extend(corners.map(|c: u16| c * 12));
+    }
+    for from in [4, 6] {
+        words.extend([OP_LINECOL, u16::from(LINE_INDEX), OP_MOVETO, from * 12]);
+        words.extend([OP_ZLINETO, (from + 1) * 12]);
+    }
+    words.push(OP_RETURN);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    decode_sod(&bytes, "WALL", None, DecodeMode::Strict).expect("the wall shape decodes")
+}
+
+/// In the modern look a `ZLINETO` drawn on a lit face is lit as that face is, and one on no
+/// face keeps its palette colour.
+#[test]
+fn a_modern_line_on_a_face_takes_its_light() {
+    common::gpu_test(|| {
+        let palette = PaletteControls::default().film_palette();
+        let rgb = |index: u8| {
+            let (r, g, b) = palette[usize::from(index)];
+            [r, g, b]
+        };
+        let Some(page) = modern_page(Some(wall_with_lines()), (1280, 960), false) else {
+            return;
+        };
+        let column = page.width() as usize / 2;
+        let line = index_covered(&page, LINE_INDEX);
+        let rows: Vec<usize> = line.iter().filter(|p| p.0 == column).map(|p| p.1).collect();
+        let (top, bottom) = (
+            *rows.iter().min().expect("the upper line draws"),
+            *rows.iter().max().expect("the lower line draws"),
+        );
+        let middle = |from: usize| {
+            let run: Vec<usize> = rows
+                .iter()
+                .copied()
+                .filter(|&y| y.abs_diff(from) < 40)
+                .collect();
+            pixel(&page, column, run[run.len() / 2])
+        };
+        // Raw `y` runs down the page, so the line on the wall is the upper one.
+        let (on, free) = (middle(top), middle(bottom));
+        assert_eq!(free, rgb(LINE_INDEX), "the freestanding line is unlit");
+        // The wall, a little below the line on it.
+        let wall = pixel(&page, column, top + 40);
+        for ((on, line), (wall, face)) in on
+            .into_iter()
+            .zip(rgb(LINE_INDEX))
+            .zip(wall.into_iter().zip(rgb(WALL_INDEX)))
+        {
+            let lit = f32::from(wall) / f32::from(face);
+            assert!(lit < 0.95, "the wall is shaded, by {lit}");
+            let want = f32::from(line) * lit;
+            assert!(
+                (f32::from(on) - want).abs() <= 6.0,
+                "the line on the wall is {on}, the wall's light gives {want}"
+            );
         }
     });
 }

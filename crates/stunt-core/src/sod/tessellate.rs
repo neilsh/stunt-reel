@@ -20,7 +20,7 @@ use crate::contracts::shape::{
 use crate::hash::FxBuild;
 use crate::sod::SodError;
 use crate::sod::collision::decode_collision;
-use crate::sod::decal::{decal_ties, identify_coplanar_decals};
+use crate::sod::decal::{decal_ties, identify_coplanar_decals, set_line_host_normals};
 use crate::sod::seams::close_seams;
 use crate::sod::vm::{Policy, RawPolygon, run_vm};
 use crate::sod::{AngleBank, ShadeLight};
@@ -38,7 +38,7 @@ pub const IDENTITY_MATRIX: [f32; 16] = [
 ];
 
 /// Welded vertex indices by key; nothing iterates it, so its hasher changes no result.
-type WeldMap = HashMap<(WeldKey, bool, u32), u32, FxBuild>;
+type WeldMap = HashMap<(WeldKey, bool, u32, [i8; 4]), u32, FxBuild>;
 
 /// Attribute tuple key used for vertex deduplication per Invariant `[I1]`.
 pub(crate) type WeldKey = (i64, i64, i64, i32, i32, i32, u8, u8);
@@ -367,6 +367,7 @@ fn push_polygon(
             quantize_weld_key(v_pos, &key_normal, palette_index, poly.flags),
             tie,
             weld,
+            [0; 4],
         );
         if let Some(&existing_idx) = weld_map.get(&weld_key) {
             poly_indices.push(existing_idx);
@@ -486,6 +487,8 @@ fn push_line(ir: &mut SodModelIr, poly: &RawPolygon, weld_map: &mut WeldMap, wel
     let [a, b] = poly.vertices[..] else {
         return;
     };
+    // The face the segment lies on (`set_line_host_normals`), zero for none.
+    let host = pack_normal(poly.normal);
     let mut quad = [0u32; 4];
     // `line_corners` lays two corners at each endpoint.
     let ends = [0, 0, 1, 1];
@@ -498,6 +501,7 @@ fn push_line(ir: &mut SodModelIr, poly: &RawPolygon, weld_map: &mut WeldMap, wel
             quantize_weld_key(&position, &to_other, poly.palette_index, flags),
             false,
             weld_rank,
+            host,
         );
         *slot = *weld_map.entry(key).or_insert_with(|| {
             let index = arena_index(ir.vertices.len());
@@ -505,8 +509,10 @@ fn push_line(ir: &mut SodModelIr, poly: &RawPolygon, weld_map: &mut WeldMap, wel
                 ir.register_corners.resize(ir.vertices.len(), NO_CORNER);
                 ir.register_corners.push(at);
             }
-            ir.vertices
-                .push(line_vertex(position, to_other, poly.palette_index, flags));
+            ir.vertices.push(SodVertex {
+                smooth_normal: host,
+                ..line_vertex(position, to_other, poly.palette_index, flags)
+            });
             index
         });
     }
@@ -656,7 +662,9 @@ fn decode(
     };
     let run = run_vm(data, policy, anchors, light, bank, None)?;
     let polygons = if geometry {
-        identify_coplanar_decals(&run.polygons, 1e-4, 1e-4)
+        let mut polygons = identify_coplanar_decals(&run.polygons, 1e-4, 1e-4);
+        set_line_host_normals(&mut polygons, 1e-4);
+        polygons
     } else {
         Vec::new()
     };

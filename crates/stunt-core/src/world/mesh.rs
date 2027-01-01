@@ -1014,14 +1014,15 @@ pub(crate) const fn on_plane([x, _, z]: [f32; 3], base_y: f32) -> [f32; 3] {
 }
 
 /// `v` as the world keeps a placed prop's vertex: in the prop scenery class, with no true
-/// colour, and of its [`SodVertex::smooth_normal`] the material slot alone, or for a disc's rim
-/// vertex the whole of it, its plane's normal.
+/// colour, and of its [`SodVertex::smooth_normal`] the material slot alone, or the whole of it
+/// for a disc's rim or a line corner: its plane's or its face's normal.
 pub(crate) const fn as_placed_prop(v: SodVertex) -> SodVertex {
     let is_disc = v.flags & VERTEX_FLAG_SPHERE == VERTEX_FLAG_DISC;
+    let is_line = v.flags & VERTEX_FLAG_LINE != 0;
     SodVertex {
         scenery_class: SCENERY_PROP,
         true_colour: [0; 4],
-        smooth_normal: if is_disc {
+        smooth_normal: if is_disc || is_line {
             v.smooth_normal
         } else {
             [0, 0, 0, v.smooth_normal[3]]
