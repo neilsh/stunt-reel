@@ -58,7 +58,7 @@ Both are applied to every modern fragment, the sky included, in `modern_finish` 
 
 Bloom lets bright light sources bleed light past their edges, in the same post pass chain as the antialiasing (`renderer/post.rs`, `post.wgsl`).
 White paint does not bloom: the scene's alpha holds a mask of what gives light (`bloom_mask` in `mode13h.wgsl`), and the bright pass is multiplied by it.
-The mask is set by the sun's glow (less where a cloud covers it), `OP_DOT` lamps and lamp blocks, night-lit faces (entries 213 and 214), lit window panes (a far wall whose panes blur together is marked whole), glowing open-model faces, an actor's entry-218 faces ([the jet exhaust and some lamps](modern-look-sky.md)), fire spheres and sparks, and the lamp glow ring.
+The mask is set by the sun's glow (less where a cloud covers it), `OP_DOT` lamps and lamp blocks, night-lit faces (entries 213 and 214), lit window panes (a far wall whose panes blur together is marked whole), glowing open-model faces, what an actor draws in entries 216 to 218 ([lamps, exhausts and signs](modern-look-sky.md#time-of-day)), fire spheres and sparks, and the lamp glow ring.
 A sprite, smoke cels included, raises it by its coverage and the threshold decides.
 Paint, water and its glint, reflections, highlights, lamp-lit ground, clouds, smoke spheres and smoke discs set none.
 A bright pass takes the finished colour, graded, with the vignette undone so a bright corner still blooms, weighted by `smoothstep` of its Rec. 709 luma from `BLOOM_THRESHOLD_LOW` (0.86) to `BLOOM_THRESHOLD_HIGH` (0.90): under the mask, the horizon grey that distance fogs to (index 238, about 0.82) takes nothing and the sun glow's core takes nearly all.

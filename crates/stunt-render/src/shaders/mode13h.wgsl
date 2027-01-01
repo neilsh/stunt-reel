@@ -3798,8 +3798,10 @@ const SPECULAR_STEEL: f32 = 0.5;
 const SPECULAR_STEEL_POWER: f32 = 48.0;
 const ACTOR_LAYER: u32 = 16u;
 
-// The jet exhaust's palette entry, a bright yellow: an actor face in it is drawn unlit (#3702).
-const EXHAUST_INDEX: u32 = 218u;
+// The palette entries, orange to yellow, of actors' vehicle lamps, jet exhausts and signs: an
+// actor face, disc or line in one is drawn unlit (#3702, #3920).
+const ACTOR_LIGHT_FIRST: u32 = 216u;
+const ACTOR_LIGHT_LAST: u32 = 218u;
 
 // The highlight `modern_colour` adds to an actor's Gouraud fragment, in RGB; zero elsewhere.
 fn modern_specular(in: ModernVertexOutput) -> vec3<f32> {
@@ -4093,8 +4095,9 @@ fn bloom_mask(emits: f32) -> f32 {
 // space backdrop (`model.cel_blend.z`), and `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
 // the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
 // the eye; the sum is capped at white with the highlight. A shadow and a line with neither facet,
-// face under it nor ramp take none. An actor's face in `EXHAUST_INDEX`, not in an
-// open model's own colour, drops all of the light above for its palette colour.
+// face under it nor ramp take none. What an actor draws in `ACTOR_LIGHT_FIRST` to
+// `ACTOR_LIGHT_LAST`, not in an open model's own colour, drops all of the light above for its
+// palette colour.
 // Where the pixel ray of `in` meets the flat ocean plane (`camera.ground_y - 1.0`,
 // stunt-core `world/mesh.rs:257`) for a flat sea-coloured actor shape (`cel_blend.w` bit 1,
 // #3790). Returns `vec4(0.0)` when the fragment keeps its own shading and depth.
@@ -4302,8 +4305,9 @@ fn modern_colour(raw_in: ModernVertexOutput, raw_s: f32) -> vec4<f32> {
         base = modern_sheen(base, unlit, sheen, exploded, surface, direct);
     }
     // Before the lamp core, which mixes into the lit colour.
-    if (in.palette_index == EXHAUST_INDEX && in.layer >= ACTOR_LAYER && in.true_colour.a <= 0.5) {
-        base = modern_palette(i32(EXHAUST_INDEX));
+    if (in.palette_index >= ACTOR_LIGHT_FIRST && in.palette_index <= ACTOR_LIGHT_LAST
+        && in.layer >= ACTOR_LAYER && in.true_colour.a <= 0.5) {
+        base = modern_palette(i32(in.palette_index));
         emits = 1.0;
     }
     let core = min((lamp_core(in.disc) * lamp_lit(base) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0);
