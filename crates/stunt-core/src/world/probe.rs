@@ -1,7 +1,7 @@
-//! The collision half of `PLAYONE`'s ground and collision probe `0x240A`: a shadowed slot
-//! tested against the collision lists of the placed objects, for the shadow height a code-8
-//! box sets (`research/playone-exe/actor-shadow.md` § 3, "Where the plane and height
-//! come from").
+//! The collision half of `PLAYONE`'s ground and collision probe `0x240A`: a slot tested
+//! against the collision lists of the placed objects, for the shadow height a code-8 box sets
+//! (`research/playone-exe/actor-shadow.md` § 3, "Where the plane and height come from") and
+//! the buckets a code 1 to 7 box records (`research/playone-exe/scene-walk-actors.md` § 3).
 //!
 //! The probe works in the shape's shifted integer words; this walk keeps them as metres,
 //! so the `+1` the handlers add to an extent or a cube's half-size is not modelled.
@@ -12,6 +12,7 @@ use crate::contracts::{
 };
 
 use super::placed::{PlacementRecord, PlacementRecords};
+use super::scenery::ScnNode;
 
 /// The slot a probe tests, in `[I1]` metres.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -27,6 +28,41 @@ pub struct ProbeActor {
     /// (`DS:0x0A08`, `0x0A02`) is not modelled: a nested list is not entered and a box coded
     /// 0 is not a carry.
     pub has_own_list: bool,
+}
+
+/// The collision buckets a probe leaves in a slot.
+///
+/// They are the leaf nodes of up to two objects (slot `+0x18`, `+0x1A`).
+/// Their bucket numbers (`+0x1C`, `+0x1D`), which order actors among an object's polygons,
+/// are not kept.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Buckets([Option<ScnNode>; 2]);
+
+impl Buckets {
+    /// Records the object at `node`: the first of two, then the second, which every later
+    /// object overwrites. Call it once for each object.
+    pub fn record(&mut self, node: ScnNode) {
+        let [first, second] = &mut self.0;
+        match first {
+            None => *first = Some(node),
+            Some(_) => *second = Some(node),
+        }
+    }
+
+    /// Whether the object at `node` is recorded.
+    #[must_use]
+    pub fn contains(self, node: ScnNode) -> bool {
+        self.0.contains(&Some(node))
+    }
+}
+
+/// What a probe leaves in a slot.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Probed {
+    /// The shadow height, as [`PlacementRecords::shadow_top`] gives it.
+    pub top: Option<f32>,
+    /// The buckets; `PLAYONE` probes only a slot that moves.
+    pub buckets: Buckets,
 }
 
 /// What the walk of one list found: stop the whole probe (`carry`), or go on.
@@ -47,6 +83,8 @@ struct Probe<'a> {
     /// The object's `y`.
     object_y: f32,
     top: Option<f32>,
+    /// Whether the object has hit a bucket box.
+    bucket: bool,
 }
 
 impl PlacementRecords {
@@ -63,7 +101,14 @@ impl PlacementRecords {
     /// An object that is only a stand-in for a far group is no object node and is skipped.
     #[must_use]
     pub fn shadow_top(&self, actor: &ProbeActor) -> Option<f32> {
+        self.probe(actor).top
+    }
+
+    /// The shadow height and the buckets the probe leaves in `actor`'s slot.
+    #[must_use]
+    pub fn probe(&self, actor: &ProbeActor) -> Probed {
         let mut top = None;
+        let mut buckets = Buckets::default();
         let bearing = self.collision_bearing().iter();
         for record in bearing.filter_map(|&i| self.records.get(i as usize)) {
             let (Some(collision), Some(scale)) = (
@@ -78,12 +123,16 @@ impl PlacementRecords {
             probe.top = top;
             let carry = probe.walk(CollisionListId(0), 0) == Walk::Carry;
             top = probe.top;
+            if probe.bucket {
+                buckets.record(record.node);
+            }
             if carry {
                 break;
             }
         }
         // The high word of the `y`-down 16.16 height.
-        top.filter(|&y| (-y).floor() != 0.0)
+        let top = top.filter(|&y| (-y).floor() != 0.0);
+        Probed { top, buckets }
     }
 }
 
@@ -104,6 +153,7 @@ impl<'a> Probe<'a> {
             current: relative(actor.current),
             object_y: oy,
             top: None,
+            bucket: false,
         }
     }
 
@@ -150,7 +200,10 @@ impl<'a> Probe<'a> {
     fn box_hit(&mut self, b: &CollisionBox, depth: usize) -> Walk {
         match b.code {
             BoxCode::Plain => self.descend(None, depth),
-            BoxCode::Bucket(_) => Walk::Done,
+            BoxCode::Bucket(_) => {
+                self.bucket = true;
+                Walk::Done
+            }
             BoxCode::Nested(id) => self.descend(Some(id), depth),
             BoxCode::Top => {
                 let (_, max) = b.bounds(self.scale);
@@ -317,6 +370,20 @@ mod tests {
         // A top 0.5 m below `y = 0` is y-down 0.5, which `0x19FC` reads as no height.
         let low = placed([0.0, -6.5, 0.0], top_box());
         assert_eq!(low.shadow_top(&actor(over(-6.5), over(-6.5))), None);
+    }
+
+    #[test]
+    fn a_bucket_box_records_its_object_s_node_once_per_object() {
+        let two = vec![list(vec![
+            boxed(BoxCode::Bucket(2)),
+            boxed(BoxCode::Bucket(3)),
+        ])];
+        let records = placed([0.0, 100.0, 0.0], two);
+        let here = over(100.0);
+        let buckets = records.probe(&actor(here, here)).buckets;
+        let mut once = Buckets::default();
+        once.record(ScnNode(1));
+        assert_eq!(buckets, once, "one object, one bucket");
     }
 
     #[test]

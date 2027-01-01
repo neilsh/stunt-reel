@@ -1,5 +1,7 @@
 use super::*;
 use crate::contracts::DEFAULT_CAMERA_LENS;
+use crate::world::Buckets;
+use crate::world::scenery::ScnNode;
 
 /// An eye at the origin with zero view words, which looks toward `[I1]` `+z`, `DOS` `+z`.
 fn camera() -> CameraTransform {
@@ -166,4 +168,43 @@ fn a_far_or_culled_one_node_draws_its_list_and_a_near_one_walks_on() {
     assert_eq!(order(&one_node(1000), &entries), [0], "far");
     assert_eq!(order(&one_node(-100), &entries), [0], "culled");
     assert!(order(&one_node(20), &entries).is_empty(), "near");
+}
+
+/// `entry` with collision buckets at the nodes of word indices `nodes`.
+fn bucketed(entry: WalkEntry, nodes: &[u32]) -> WalkEntry {
+    let mut buckets = Buckets::default();
+    for &node in nodes {
+        buckets.record(ScnNode(node));
+    }
+    entry.with_buckets(buckets)
+}
+
+#[test]
+fn a_bucketed_entry_is_painted_between_the_far_and_near_lists_of_its_leaf() {
+    // The object's depth word is 49; the leaf is word 5.
+    let entries = [
+        bucketed(entry(0, 0.0, 0.0, 20), &[5]),
+        entry(1, 0.0, 0.0, 60),
+        entry(2, 0.0, 0.0, 40),
+    ];
+    assert_eq!(order(&leaf(100), &entries), [1, 0, 2]);
+}
+
+#[test]
+fn a_second_bucket_at_the_leaf_counts_and_a_bucket_elsewhere_does_not() {
+    let entries = [
+        bucketed(entry(0, 0.0, 0.0, 20), &[1, 5]),
+        bucketed(entry(1, 0.0, 0.0, 60), &[1]),
+        entry(2, 0.0, 0.0, 40),
+    ];
+    assert_eq!(order(&leaf(100), &entries), [1, 0, 2]);
+}
+
+#[test]
+fn entries_in_one_bucket_are_sorted_farther_first() {
+    let entries = [
+        bucketed(entry(0, 0.0, 0.0, 10), &[5]),
+        bucketed(entry(1, 0.0, 0.0, 40), &[5]),
+    ];
+    assert_eq!(order(&leaf(100), &entries), [1, 0]);
 }

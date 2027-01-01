@@ -67,7 +67,7 @@ pub use open_model_sprites::{
     open_model_sprite_shape, open_model_sprites,
 };
 pub use placed::{ArenaSpan, MeshSpans, PlacementRecord, PlacementRecords};
-pub use probe::ProbeActor;
+pub use probe::{Buckets, ProbeActor, Probed};
 pub use scenery::{
     LodSpan, MODERN_DETAIL_REACH, PartitionStep, SceneryShapes, SceneryTree, ScnNode, ScnStop,
     ScnStopReason, Split, scenery_shape_ids,

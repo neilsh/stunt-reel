@@ -74,7 +74,7 @@ Each place we imitate `PLAYONE`'s order is a rule that says which surface is "la
 * **Between a prop and the terrain** (ADR 0035): a flat prop lying within 10 cm of the terrain is a decal of it.
 * **On the ground plane** (ADR 0045): the ocean, flat `MAP.BIN` patches and prop triangles within 0.1 m of `y = base_y`, put on it, are not depth-tested at all; they are painted first, in walk order, each over the last.
 * **Between actors** (ADR 0081): under the film's camera they are painted in the scenery walk's order, partition node first and then depth, each over the last whatever their faces' depths; the world's depth still hides them, the ground plane's aside, and their own depths are written after all of them.
-  Collision buckets and the place of shadows inside each list are not modelled.
+  An actor with a collision bucket takes a place at its object's leaf; its place among the object's polygons and the place of shadows inside each list are not modelled.
   On the seven community films #3350 names, every film's mean SSIM rises, and no reference frame falls by more than 0.005 (`[Bounded Observation]`, lavapipe).
   _Source: [actors painted in the walk's order](../../../work/2026-12/3411_actor-paint-order/journal.md#2026-12-24-actors-painted-in-the-walks-order)._
   The Modern look lays their depths first and paints their colours later (ADR 0085).

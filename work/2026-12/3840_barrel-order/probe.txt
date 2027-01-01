@@ -1,0 +1,34 @@
+testing 02DA [3443, 0, -149] ScnNode(1753)
+hit [-3421.1, 0.3999939, -139.73172] Bucket(2)
+testing 02DA [3443, 0, -149] ScnNode(1753)
+hit [-3421.1, 0.3999939, -139.73172] Bucket(2)
+collision 23 Some(1) None
+probe 23 slot 31 shape 15930 moves 8 pos [-3421.1, 0.3999939, -139.73172] Some(WalkEntry { actor: 23, at: [3421, -1,
+-140], extent: 3, queued: QueuedActor { depth: -1005, exponent: 12 } })
+testing 02DA [3443, 0, -149] ScnNode(1753)
+collision 24 Some(1) None
+probe 24 slot 32 shape 16202 moves 8 pos [-3421.2, 0.59999084, -141.23172] Some(WalkEntry { actor: 24, at: [3421, -1,
+-142], extent: 1, queued: QueuedActor { depth: 7738, exponent: 14 } })
+plane 24014 24 -6 1 true
+plane 24014 23 -6 3 true
+plane 24018 23 95 3 false
+plane 24018 24 97 1 false
+plane 24802 24 514 1 false
+plane 24802 23 514 3 false
+plane 25374 23 338 3 false
+plane 25374 24 338 1 false
+plane 25524 24 168 1 false
+plane 25524 23 168 3 false
+plane 25540 23 -73 3 true
+plane 25540 24 -71 1 true
+plane 12695 24 13 1 false
+plane 12695 23 11 3 false
+plane 12758 23 84 3 false
+plane 12758 24 84 1 false
+plane 12632 24 42 1 false
+plane 12632 23 42 3 false
+plane 12662 23 -31 3 true
+plane 12662 24 -29 1 true
+leaf 1753 [WalkEntry { actor: 24, at: [3421, -1, -142], extent: 1, queued: QueuedActor { depth: 7738, exponent: 14 }
+}, WalkEntry { actor: 23, at: [3421, -1, -140], extent: 3, queued: QueuedActor { depth: -1005, exponent: 12 } },
+probe tick 19098 order [15, 1, 5, 16, 0, 3, 2, 24, 23, 6, 4, 14] world true

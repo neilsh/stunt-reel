@@ -4,7 +4,7 @@ sidebar_label: "Actors in the scenery walk"
 ---
 # `PLAYONE.EXE`: Actors in the Scenery Walk
 
-`[Established]` for the instruction sequences, static, read from the unpatched load image `build/re/playone.img` with `mise run re-tool` (2026-11-18, [#680](https://github.com/neilsh/stunt-reel/issues/680)); nothing here has been run, except what § 7 records.
+`[Established]` for the instruction sequences, static, read from the unpatched load image `build/re/playone.img` with `mise run re-tool` (2026-11-18, [#680](https://github.com/neilsh/stunt-reel/issues/680)); nothing here has been run, except what § 7 and [The barrel in CITY](#the-barrel-in-city) record.
 The walk's node layouts are [`scenery.md`](../formats/auxiliary/scenery.md)'s and its dispatch tables are in [`lod.md` § 1.1](lod.md#11-it-is-the-sp_1node-handler-and-obj-is-a-far-stand-in).
 
 ## 1. The Pending List
@@ -197,7 +197,31 @@ The port uses the walk to order painted actors against one another, but still te
 The replay predicts draw order without identifying which fragments the original draws.
 _Source: [Hilltop draw order](../../work/2026-12/3839_hilltop-legs/journal.md#2026-12-30-hilltop-draw-order)._
 
+## The barrel in CITY
+
+`[Bounded Observation]` At scene tick 19098 of `boz-city`, the moving enclosure (slot 31, `0x3E3A`) and barrel (slot 32, `0x3F4A`) reach leaf `0x0DB0`.
+In the port's ordinary list the barrel paints first, with depth 1934 against the enclosure's −1005 at exponent 12.
+With the island loaded, the port's box probe logs code 2 for the enclosure immediately after logging the leaf's object `0x02DA`, suggesting that placement as the source.
+It reports no box hit for the barrel.
+Both actors have collision lists of their own, so the [port's probe](../../crates/stunt-core/src/world/probe.rs) skips nested lists and the overlap log cannot establish the game's final bucket words.
+The traced display list has `OP_IPG` type 4 with the matching operand 4 at shape offset `0x037E` between polygon commands.
+_Source: [The enclosure hits code 2 in the port probe](../../work/2026-12/3840_barrel-order/journal.md#2026-12-31-the-enclosure-hits-code-2-in-the-port-probe)._
+
+`[Bounded Observation]` Watched on DOSBox-X (Patch #3, one run, film ticks 19047 to 19105 for the frames quoted), `PLAYONE` does that.
+The probe records `w = 4` at node `0x0DB0` for the enclosure, and no bucket write or push is seen for the barrel.
+At the leaf both of the enclosure's entries, its shadow's and its own, go onto head `0x2346 + 4`.
+In the frame at 19047 an `IPG` handler runs with that head filled, at the position of `0x02DA`'s `OP_IPG` type 4 operand 4 (`0x037E`; the shape is matched by instruction positions, not bytes).
+Each quoted frame takes the head and draws shadow then enclosure, and the barrel is drawn after them.
+`[Supported Inference]` So the wall is painted among the object's polygons and the barrel over it; those polygons were not watched.
+_Source: [The live run takes the enclosure inside object 0x02DA](../../work/2026-12/3840_barrel-order/journal.md#2026-12-31-the-live-run-takes-the-enclosure-inside-object-0x02da)._
+
+`[Bounded Observation]` The port now paints the enclosure at that leaf, before the barrel, and the barrel shows whole as in the capture in both looks (lavapipe, this one frame).
+_Source: [The enclosure takes its place at the leaf](../../work/2026-12/3840_barrel-order/journal.md#2027-01-01-the-enclosure-takes-its-place-at-the-leaf)._
+
 ## Ruled out
+
+* **A single-bucket plane split separates the enclosure and barrel in CITY at 19098.**
+  Neither extent crosses a plane on the traced path ([probe](../../work/2026-12/3840_barrel-order/journal.md#2026-12-31-the-enclosure-hits-code-2-in-the-port-probe)).
 
 * **The actor queue inserts into a `DGROUP:0x2346` head** (the lead of [`sod-animate.md` § Open questions](sod-animate.md#open-questions)): it pushes onto `0x4F00`; an entry reaches a head only at the `SP_LEAF` its probe recorded (§ 1, § 3) ([the static read](../../work/2026-11/680_actor-buckets/journal.md#2026-11-18-where-the-actor-queues-entries-go-read-statically)).
 * **A world prop painted over a 3D actor at `TRAINTNL` 1189 because the renderer depth-tests actors against props** ([#1691](https://github.com/neilsh/stunt-reel/issues/1691)): `mise run exe:scene -- walk` draws the tunnel portal `0x05F2` three steps before the biplane, and no actor fragment on that frame loses the depth test to a world prop; the portal shows only where our biplane draws no fragment, so walking actors against props would not change those pixels ([journal](../../work/2026-12/1691_traintnl-prop-over-plane/journal.md#2026-12-03-the-prop-shows-where-our-plane-draws-nothing-not-over-a-nearer-fragment)).
@@ -218,6 +242,6 @@ _Source: [Hilltop draw order](../../work/2026-12/3839_hilltop-legs/journal.md#20
   § 5 leaves out the shapes of `corpus/siarchive` beyond FreeFlight, which only `local-windows` holds, and the display-list branches `sod-trace` does not take.
 * **Actors against props in the renderer.**
   Under the film's camera the parity and Modern looks paint actors over each other ([ADR 0085](../../docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md)), and place `OP_ANIMATE` sprites among them, in the walk's order ([ADR 0081](../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md), [`world/actor_walk.rs`](../../crates/stunt-core/src/world/actor_walk.rs)); 3D actors stay depth-tested against props.
-  The port models no bucket (§ 3) and draws shadows before every actor; a giant one goes at its place among the props ([`actor-shadow.md` § 1](actor-shadow.md#1-the-scene-walk-queues-a-shadow)).
+  The port gives a bucketed actor its place at the leaf among the actors, not among the object's polygons (§ 3), and draws shadows before every actor; a giant one goes at its place among the props ([`actor-shadow.md` § 1](actor-shadow.md#1-the-scene-walk-queues-a-shadow)).
 * **Live check.**
-  § 7 sees one tie drawn in a steady order; no breakpoint has confirmed a pending list, a split or a bucket push at run time.
+  § 7 sees one tie drawn in a steady order; no breakpoint has confirmed a plane split at run time; a bucket push and take were watched once ([The barrel in CITY](#the-barrel-in-city)).
