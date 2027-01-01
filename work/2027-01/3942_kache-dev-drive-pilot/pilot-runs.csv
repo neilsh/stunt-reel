@@ -1,0 +1,58 @@
+category,label,code,seconds,bytes,notes
+gate,donor-cand,0,1274.8,,"PASS 12/12 --full; unseeded candidate donor (empty target/debug); test-rust ok 1274s"
+lane,donor-cand-matrix,0,125,,check-rust-matrix
+lane,donor-cand-typecheck,0,98,,typecheck
+lane,donor-cand-lint-rust,0,183,,lint-rust
+lane,donor-cand-wasm,0,159,,check-wasm
+lane,donor-cand-doc,0,44,,doc
+disk,donor-stack-union,,,2200465408,"donor target 2150252544 + store 2061230080 + runtime 38588416; union counts shared ReFS clusters once"
+step,seed-cand2,0,5.4,,"explicit seed from donor-cand (target_seed.seed; venv Python 3.15)"
+gate,cand2,1,389,,"FAIL 11/12: test-rust GPU watchdog HANG bloom::a_cloud_over_the_sun_takes_its_glow after 60s; all compile lanes ok"
+lane,cand2-matrix,0,39,,check-rust-matrix
+lane,cand2-typecheck,0,62,,typecheck
+lane,cand2-lint-rust,0,109,,lint-rust
+lane,cand2-wasm,0,116,,check-wasm
+lane,cand2-doc,0,12,,doc
+disk,cand2-added-after-gate,,,63979520,"vs donor+store+runtime union 3104694272; store 925786112 after gate"
+step,seed-control2,0,13.0,,"explicit seed from hatchetfish checkout target"
+disk,control2-added-seeded,,,0,"block clones only"
+gate,control2,1,378,,"FAIL 11/12: same GPU watchdog HANG bloom::a_cloud_over_the_sun_takes_its_glow; all compile lanes ok"
+lane,control2-matrix,0,40,,check-rust-matrix
+lane,control2-typecheck,0,81,,typecheck
+lane,control2-lint-rust,0,57,,lint-rust
+lane,control2-wasm,0,68,,check-wasm
+lane,control2-doc,0,26,,doc
+disk,control2-added-after-gate,,,1856032768,"vs hatchetfish debug+matrix+check union 4638576640"
+step,seed-control3,0,11.4,,"explicit seed from hatchetfish checkout target"
+disk,control3-added-seeded,,,0,"block clones only"
+gate,control3,1,355.7,,"FAIL 11/12: same GPU watchdog HANG bloom::a_cloud_over_the_sun_takes_its_glow; all compile lanes ok"
+lane,control3-matrix,0,34,,check-rust-matrix
+lane,control3-typecheck,0,67,,typecheck
+lane,control3-lint-rust,0,56,,lint-rust
+lane,control3-wasm,0,67,,check-wasm
+lane,control3-doc,0,25,,doc
+disk,control3-added-after-gate,,,1793548288,"vs hatchetfish debug+matrix+check union 4638576640"
+step,seed-cand3,0,6.7,,"explicit seed from donor-cand"
+disk,cand3-added-seeded,,,4726784,"vs donor+store+runtime union 2509111296"
+gate,cand3,1,334.5,,"FAIL 11/12: same GPU watchdog HANG bloom::a_cloud_over_the_sun_takes_its_glow; all compile lanes ok"
+lane,cand3-matrix,0,46,,check-rust-matrix
+lane,cand3-typecheck,0,54,,typecheck
+lane,cand3-lint-rust,0,81,,lint-rust
+lane,cand3-wasm,0,93,,check-wasm
+lane,cand3-doc,0,17,,doc
+disk,cand3-added-after-gate,,,61845504,"vs donor+store+runtime union 2777202688; store 592588800 after gate"
+step,warm-control1,0,1.5,,"post-gate warm test-compile (pair1 attempt; see journal caveat)"
+step,edit1-control1,0,4.8,,"one-file edit to stunt-gltf lib.rs then test-compile"
+step,edit2-control1,0,4.4,,"second identical successive edit"
+step,warm-cand1,0,1.2,,"post-gate warm test-compile (pair1 attempt; see journal caveat)"
+step,edit1-cand1,0,10.1,,"one-file edit to stunt-gltf lib.rs then test-compile"
+step,edit2-cand1,0,10.7,,"second identical successive edit"
+step,test-gpu-control2,0,955.5,,"standalone rerun PASS 474 passed (arm: seed-only)"
+step,test-gpu-cand2,0,960.7,,"standalone rerun PASS 474 passed (arm: candidate)"
+step,clean-build-baseline,0,90.9,,"disposable recipient seeded from donor-cand; test-compile with KACHE_TARGET_LIVENESS=1"
+step,clean-dryrun-after-zip,0,4,125963931,"12 outdated units of dependency versions Cargo.lock no longer lists (zip 9.10.1->9.10.0)"
+step,clean-dryrun-active,0,4.1,122473472,"8 outdated units around an edit build on the same target; all targets reported no receipt"
+step,hitcheck-edit-build,0,5.5,,"stunt-gltf comment edit; kache misses 1509->1512"
+step,hitcheck-restore-build,0,2.0,,"source restored; kache hits 318->321 (real compiler hits after Cargo marked units dirty)"
+step,dsh-headless-probe,1,,,"MISSING_CREDENTIAL: no DEEPSEEK_API_KEY in this harness; actual DSH workspace-write session not run"
+step,dsh-probe-script-local,0,,,"probe.ps1 validated outside DSH: daemon+local store OK; fresh-target build hit 1 of 3 crates; failures=0"
