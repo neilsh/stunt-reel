@@ -131,6 +131,10 @@ This is for Orca workers; a cloud session's workers are subagents that report in
 | Close a finished worker's terminals | `orca terminal close --worktree id:<id> --all` (stops every terminal process of the workspace; only after its PR merged and the worker reported done) | [`harness-setup.md` § Orca](../../../docs/harness-setup.md#orca) |
 | Retire merged workspaces | `mise run reap -- --yes --reviews` from the primary checkout, after closing their terminals; it also retires a `review-*` checkout idle one hour; by hand, one workspace: `orca worktree rm --worktree <selector>` | same |
 | PR merge state | `gh pr view <n> --json mergeStateStatus,headRefOid` | run on `local-windows` (PowerShell 5.1), #3908 |
-| Check runs at a SHA | `gh api "repos/{owner}/{repo}/commits/<sha>/check-runs?per_page=100" --jq '.check_runs[]\|[.name,.status,.conclusion]\|@tsv'` | same |
+| Check runs at a SHA | the command under this table | same |
+
+```powershell
+gh api "repos/{owner}/{repo}/commits/<sha>/check-runs?per_page=100" --jq '.check_runs[]|[.name,.status,.conclusion]|@tsv'
+```
 
 For any other flag, a throwaway subagent looks it up and returns the command line and nothing else, never in the coordinator's context; whoever first uses a new line successfully adds it to this table in their PR.
