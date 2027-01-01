@@ -54,15 +54,6 @@ impl Buckets {
     pub fn contains(self, node: ScnNode) -> bool {
         self.0.contains(&Some(node))
     }
-
-    /// The one node recorded, when there is exactly one.
-    #[must_use]
-    pub fn single(self) -> Option<ScnNode> {
-        match self.0 {
-            [first, None] => first,
-            _ => None,
-        }
-    }
 }
 
 /// What a probe leaves in a slot.
@@ -390,7 +381,7 @@ mod tests {
         let records = placed([0.0, 100.0, 0.0], two);
         let here = over(100.0);
         let buckets = records.probe(&actor(here, here)).buckets;
-        assert_eq!(buckets.single(), Some(ScnNode(1)), "one object, one bucket");
+        assert!(buckets.contains(ScnNode(1)), "the object is recorded");
     }
 
     #[test]

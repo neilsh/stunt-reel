@@ -235,9 +235,6 @@ impl Walk<'_> {
                             false
                         } else if gap <= 0 && gap.saturating_add(e.extent) <= 0 {
                             true
-                        } else if e.buckets.single().is_some() {
-                            // A cut entry with one bucket goes to its centre's side.
-                            gap <= 0
                         } else {
                             eye_greater
                         }

@@ -34,7 +34,7 @@ Films that build a set from one huge shape around or behind the others then show
   Depth alone is not the order: a list is split by node first.
 * **Buckets.**
   A moving slot's probe records up to two objects whose bucket boxes it overlaps ([`scene-walk-actors.md` § 3](../../research/playone-exe/scene-walk-actors.md#3-buckets)).
-  At a recorded object's leaf its entry is painted between the entries behind the object and those in front of it, and a plane that cuts an entry with one bucket sends it to its centre's side.
+  At a recorded object's leaf its entry is painted between the entries behind the object and those in front of it.
   No object is split, so the actor is still tested against that object's polygons by depth.
 * **Drawing.**
   After the world, each actor is painted in walk order, in its own list order, writing no depth, so it covers every actor painted before it.
@@ -64,6 +64,7 @@ Films that build a set from one huge shape around or behind the others then show
 * The port's probe does not enter nested box lists for a slot with a collision list of its own, so it can miss a bucket the game records.
 * Actors in different buckets of one object are sorted together, where the object's display list would order the buckets.
 * `OP_ANIMATE` sprites are placed against props as if no slot had a bucket ([`slot_order.rs`](../../crates/stunt-core/src/world/slot_order.rs)).
+* `PLAYONE` sends an actor with one bucket that a plane cuts to its centre's side; the port sends it to the eye's side, as it does any cut actor.
 * A slot that stops moving keeps its last bucket in `PLAYONE`; the port gives it none.
 * The probe now runs for every moving slot: about 2.8 ms more a frame on `CITY` and 0.6 ms on `INTRO` on a cloud container ([journal](../../work/2026-12/3840_barrel-order/journal.md#2027-01-01-the-enclosure-takes-its-place-at-the-leaf)).
 * Shadows are drawn before every actor, where the game draws each inside its list.
