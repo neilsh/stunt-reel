@@ -60,7 +60,7 @@ const INK_FADE = vec2<f32>(350.0, 1600.0);
 // positive on the far side of a silhouette; negative, and inked fainter, on its near side and on a
 // convex crease.
 const INK_SILHOUETTE = vec2<f32>(0.03, 0.08);
-const INK_CREASE = vec2<f32>(0.015, 0.035);
+const INK_CREASE = vec2<f32>(0.06, 0.12);
 const INK_CREASE_STRENGTH: f32 = 0.8;
 
 fn depth_at(texel: vec2<i32>) -> f32 {
