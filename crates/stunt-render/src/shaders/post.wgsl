@@ -69,6 +69,27 @@ fn depth_at(texel: vec2<i32>) -> f32 {
     return textureLoad(scene_depth, clamp(texel, lo, hi), 0);
 }
 
+// Whether the surface at depth `n` is a silhouette's step behind the one at `d`.
+fn far_behind(d: f32, n: f32) -> bool {
+    return d > n && (d - n) / max(d, 1.25e-8) > INK_SILHOUETTE.x;
+}
+
+// Whether the pixel at depth `d` lies on a strip up to `2 * step` wide along `step`, such as a post
+// against the sky: `a` is the depth one `step` on and `b` one back. A crease on such a strip would
+// darken the whole of it.
+fn on_thin_strip(texel: vec2<i32>, step: vec2<i32>, d: f32, a: f32, b: f32) -> bool {
+    let behind_a = far_behind(d, a);
+    let behind_b = far_behind(d, b);
+    if (behind_a == behind_b) {
+        return behind_a;
+    }
+    // The strip goes on one step to the side that is not behind: it ends by the second.
+    let outer = texel + select(-2, 2, behind_b) * step;
+    let lo = vec2<i32>(post.view.xy);
+    let hi = lo + vec2<i32>(post.view.zw) - vec2<i32>(1, 1);
+    return all(outer >= lo) && all(outer <= hi) && far_behind(d, depth_at(outer));
+}
+
 // How much of a line the pixel takes: the depth's second difference is 0 across a flat face and
 // large at a silhouette or a crease. A line belongs to the nearest surface of its samples, and
 // fades by the discs' cover there: a silhouette's strong line lies on the far pixel, where smoke
@@ -99,7 +120,10 @@ fn ink_at(texel: vec2<i32>) -> f32 {
         }
         let bend = (a + b - 2.0 * d) / max(max(a, b), max(d, 1.25e-8));
         let silhouette = smoothstep(INK_SILHOUETTE.x, INK_SILHOUETTE.y, bend);
-        let crease = INK_CREASE_STRENGTH * smoothstep(INK_CREASE.x, INK_CREASE.y, -bend);
+        var crease = INK_CREASE_STRENGTH * smoothstep(INK_CREASE.x, INK_CREASE.y, -bend);
+        if (on_thin_strip(texel, axes[i], d, a, b)) {
+            crease = 0.0;
+        }
         edge = max(edge, max(silhouette, crease));
     }
     let distance = INK_NEAR / max(nearest, 1.25e-10);

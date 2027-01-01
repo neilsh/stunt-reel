@@ -75,6 +75,8 @@ The ground takes 0.7 of its material pattern (`CEL_GROUND`); water, windows and 
 The vignette is drawn only without cel shading.
 Ink lines come from the post pass (`post.wgsl`): where the depth's second difference is large, which is 0 across a flat face, a pixel loses up to 0.3 of its colour.
 A silhouette inks the pixel on its far side and, fainter, the one on its near side, so its line is two pixels wide up to 599 rows and wider in proportion above; a convex crease takes the fainter line.
+A post, pole or wire up to 2 pixels wide on a view up to 599 rows (wider in proportion above), with everything either side of it more than 3% further off along x or along y, takes no crease on that axis, which would darken the whole of it ([#3762](https://github.com/neilsh/stunt-reel/issues/3762)); its silhouette line still darkens what is beside it.
+A ridge that drops that far within a pixel on both sides (on such a view) takes none either.
 The lines fade out between 350 m and 1,600 m.
 A line darkens what is there, so a frame faded to black shows none.
 Depth-tested actors' decals write their depth for the colour passes only behind them ([ADR 0080](adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)), so under cel shading their depth, and that of a replaced prop's stand-in, is written once more at the decals after every pass that reads depth (`encode_ink_depth` in `scene_renderer.rs`), for the ink lines alone; without that, parts such as a plane's wings had no outline, or a second line inside their edge.
