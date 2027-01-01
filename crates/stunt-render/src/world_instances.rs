@@ -2,8 +2,8 @@
 //! 2026-12).
 //!
 //! Each frame [`WorldInstances`] takes the eligible un-baked props' slices out of the world
-//! draw's base list before the stream stages it. Each shared mesh then draws once from the
-//! arena, with one [`PropInstance`] a visible copy, and the vertex shader places the vertices
+//! draw's base list, and out of the walk steps' in a frame with a giant shadow, before the
+//! stream stages them. Each shared mesh then draws once from the arena, with one [`PropInstance`] a visible copy, and the vertex shader places the vertices
 //! by the bake's own sum. When the sun casts, each of its maps draws the copies whose box
 //! touches it, from the same buffers.
 
@@ -191,6 +191,8 @@ struct PropGroup {
     count: u32,
     /// How many of them, the first ones, draw their outlines; 0 in a caster run.
     outlined: u32,
+    /// The batch it is drawn in; 0 in a caster run.
+    batch: u32,
 }
 
 /// One frame's instances, grouped by mesh.
@@ -208,8 +210,8 @@ struct PropBatches {
     /// Scratch: the taken slices' groups, whether each is outlined, and instances, in walk
     /// order.
     taken: Vec<(u32, bool, PropInstance)>,
-    /// Scratch: the slices that stay.
-    kept: Vec<GpuMeshSlice>,
+    /// Scratch: the slices that stay in each list.
+    kept: Vec<Vec<GpuMeshSlice>>,
 }
 
 impl PropBatches {
@@ -219,7 +221,7 @@ impl PropBatches {
         self.groups.clear();
         self.casters.iter_mut().for_each(Vec::clear);
         self.taken.clear();
-        self.kept.clear();
+        self.kept.iter_mut().for_each(Vec::clear);
         self.group_of.fill(0);
     }
 
@@ -261,6 +263,7 @@ impl PropBatches {
                             first: at,
                             count: 1,
                             outlined: 0,
+                            batch: 0,
                         }),
                     }
                 }
@@ -268,12 +271,12 @@ impl PropBatches {
         }
     }
 
-    /// Takes every slice of `base` that is an un-baked node's, of a mesh `eligible` marks, out
-    /// of it, keeping the order of the rest, and groups the taken nodes' instances by mesh,
-    /// replacing the last frame's. `cut` picks the copies drawn without outlines, by their
+    /// Takes every slice that is an un-baked node's, of a mesh `eligible` marks, out of each list
+    /// of `bases`, keeping the order of the rest, and groups the taken nodes' instances by the
+    /// list's batch number and mesh, replacing the last frame's. `cut` picks the copies drawn without outlines, by their
     /// mesh's box in `bounds`; `None` outlines all.
     ///
-    /// When more than `most` slices would be taken, `base` is left whole and there are no
+    /// When more than `most` slices would be taken, every list is left whole and there are no
     /// instances.
     fn partition(
         &mut self,
@@ -282,43 +285,51 @@ impl PropBatches {
         bounds: &[Option<NodeBounds>],
         cut: Option<OutlineCut>,
         most: usize,
-        base: &mut Vec<GpuMeshSlice>,
+        bases: &mut [(u32, &mut Vec<GpuMeshSlice>)],
     ) {
         self.clear();
         self.group_of.resize(eligible.len(), 0);
-        for &slice in base.iter() {
-            let Some((node, mesh)) = taken_node(source, eligible, slice) else {
-                self.kept.push(slice);
-                continue;
-            };
-            let Some(group_of) = self.group_of.get_mut(node.0 as usize) else {
-                self.kept.push(slice);
-                continue;
-            };
-            if *group_of == 0 {
-                self.groups.push(PropGroup {
-                    mesh: node.0,
-                    first: 0,
-                    count: 0,
-                    outlined: 0,
-                });
-                *group_of = arena_index(self.groups.len());
+        self.kept
+            .resize_with(bases.len().max(self.kept.len()), Vec::new);
+        for ((batch, base), kept) in bases.iter().zip(&mut self.kept) {
+            self.group_of.fill(0);
+            for &slice in base.iter() {
+                let Some((node, mesh)) = taken_node(source, eligible, slice) else {
+                    kept.push(slice);
+                    continue;
+                };
+                let Some(group_of) = self.group_of.get_mut(node.0 as usize) else {
+                    kept.push(slice);
+                    continue;
+                };
+                if *group_of == 0 {
+                    self.groups.push(PropGroup {
+                        mesh: node.0,
+                        first: 0,
+                        count: 0,
+                        outlined: 0,
+                        batch: *batch,
+                    });
+                    *group_of = arena_index(self.groups.len());
+                }
+                let at = group_of.saturating_sub(1);
+                if let Some(group) = self.groups.get_mut(at as usize) {
+                    group.count = group.count.saturating_add(1);
+                }
+                let outlined = match (cut, bounds.get(node.0 as usize)) {
+                    (Some(cut), Some(&Some(bounds))) => cut.outlines(bounds, &mesh),
+                    _ => true,
+                };
+                self.taken.push((at, outlined, mesh));
             }
-            let at = group_of.saturating_sub(1);
-            if let Some(group) = self.groups.get_mut(at as usize) {
-                group.count = group.count.saturating_add(1);
-            }
-            let outlined = match (cut, bounds.get(node.0 as usize)) {
-                (Some(cut), Some(&Some(bounds))) => cut.outlines(bounds, &mesh),
-                _ => true,
-            };
-            self.taken.push((at, outlined, mesh));
         }
         if self.taken.is_empty() || self.taken.len() > most {
             self.clear();
             return;
         }
-        std::mem::swap(base, &mut self.kept);
+        for ((_, base), kept) in bases.iter_mut().zip(&mut self.kept) {
+            std::mem::swap(*base, kept);
+        }
         // Each group's `first`, then its `count` again as it fills.
         let mut first = 0u32;
         for group in &mut self.groups {
@@ -544,8 +555,8 @@ impl WorldInstances {
         })
     }
 
-    /// Takes the eligible props out of `base` and writes their instances, replacing the last
-    /// frame's. `base` is left whole when they pass the device's storage binding limit, or when
+    /// Takes the eligible props out of each list of `bases` and writes their instances, replacing
+    /// the last frame's; each list's draw as the batch it is numbered. Every list is left whole when they pass the device's storage binding limit, or when
     /// the arena or its segments pass theirs, which is reported once and turns instancing off.
     /// `sun` is each sun map's clip matrix from the instances' space when the frame casts.
     #[expect(
@@ -557,14 +568,15 @@ impl WorldInstances {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         source: &WorldSource<'_>,
-        base: &mut Vec<GpuMeshSlice>,
+        bases: &mut [(u32, &mut Vec<GpuMeshSlice>)],
         cut: Option<OutlineCut>,
         sun: Option<&[Mat4; SUN_CASCADES]>,
     ) {
         self.batches.clear();
         if self.arena.is_none()
-            && base
+            && bases
                 .iter()
+                .flat_map(|(_, base)| base.iter())
                 .any(|&slice| taken_node(source, &self.eligible, slice).is_some())
         {
             let layout = ArenaLayout::new(
@@ -589,7 +601,7 @@ impl WorldInstances {
         }
         let most = usize::try_from(self.limit / STRIDE).unwrap_or(usize::MAX);
         self.batches
-            .partition(source, &self.eligible, &self.bounds, cut, most, base);
+            .partition(source, &self.eligible, &self.bounds, cut, most, bases);
         if let Some(matrices) = sun {
             self.batches.cull_casters(&self.bounds, matrices);
         }
@@ -653,19 +665,40 @@ impl WorldInstances {
         self.batches.instances.is_empty()
     }
 
-    /// Draws each group's triangles, one instance a copy; the fill pipeline and groups 0 to 2
-    /// must be set, and group 3 is set here.
-    pub(crate) fn draw_fills(&self, rpass: &mut wgpu::RenderPass<'_>) {
-        self.draw(rpass, |mesh| mesh.indices.clone(), |group| group.count);
+    /// Whether `batch` draws an instance.
+    pub(crate) fn holds(&self, batch: u32) -> bool {
+        self.batches.groups.iter().any(|group| group.batch == batch)
     }
 
-    /// Draws the outlines of each group's outlined copies ([`OutlineCut`]), one quad a segment.
-    pub(crate) fn draw_edges(&self, rpass: &mut wgpu::RenderPass<'_>) {
+    /// Draws the triangles of `batch`'s groups, or of every group for `None`, one instance a
+    /// copy; the fill pipeline and groups 0 to 2 must be set, and group 3 is set here.
+    pub(crate) fn draw_fills(&self, rpass: &mut wgpu::RenderPass<'_>, batch: Option<u32>) {
+        self.draw(
+            rpass,
+            |mesh| mesh.indices.clone(),
+            |group| {
+                if batch.is_none_or(|batch| group.batch == batch) {
+                    group.count
+                } else {
+                    0
+                }
+            },
+        );
+    }
+
+    /// Draws the outlines of the outlined copies ([`OutlineCut`]) of `batch`'s groups, one quad a
+    /// segment.
+    pub(crate) fn draw_edges(&self, rpass: &mut wgpu::RenderPass<'_>, batch: u32) {
         let Some(arena) = self.bind(rpass) else {
             return;
         };
         rpass.set_index_buffer(arena.quads.slice(..), wgpu::IndexFormat::Uint32);
-        for group in &self.batches.groups {
+        for group in self
+            .batches
+            .groups
+            .iter()
+            .filter(|group| group.batch == batch)
+        {
             let Some(Some(mesh)) = arena.meshes.get(group.mesh as usize) else {
                 continue;
             };
@@ -870,6 +903,26 @@ mod tests {
         );
     }
 
+    /// Each list's copies are its own batch's, one mesh in two lists making two groups.
+    #[test]
+    fn partition_groups_each_list_as_its_own_batch() {
+        let (props, slices) = world(&[1, 0, 1, 1], None);
+        let source = source(&props, &slices);
+        let marks = eligibility(&props.meshes);
+        let all: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
+        let (mut world, mut step) = (all[..2].to_vec(), all[2..].to_vec());
+        let mut batches = PropBatches::default();
+        let mut bases = [(0, &mut world), (3, &mut step)];
+        batches.partition(&source, &marks, &[], None, usize::MAX, &mut bases);
+        let groups: Vec<_> = batches
+            .groups
+            .iter()
+            .map(|g| (g.batch, g.mesh, g.first, g.count))
+            .collect();
+        assert_eq!(groups, [(0, 1, 0, 1), (0, 0, 1, 1), (3, 1, 2, 2)]);
+        assert!(world.is_empty() && step.is_empty());
+    }
+
     #[test]
     fn partition_keeps_the_rest_in_order_and_groups_in_first_met_order() {
         // Node 6 is a decal of an eligible mesh; the slice at 0 is a baked one.
@@ -884,7 +937,14 @@ mod tests {
         // A second frame must give what the first did.
         for _ in 0..2 {
             base.clone_from(&walk);
-            batches.partition(&source, &marks, &[], None, usize::MAX, &mut base);
+            batches.partition(
+                &source,
+                &marks,
+                &[],
+                None,
+                usize::MAX,
+                &mut [(0, &mut base)],
+            );
             let kept: Vec<u32> = base.iter().map(|s| s.index_offset).collect();
             assert_eq!(kept, [0, 103, 109, 115, 118]);
             assert_eq!(
@@ -895,12 +955,14 @@ mod tests {
                         first: 0,
                         count: 2,
                         outlined: 2,
+                        batch: 0,
                     },
                     PropGroup {
                         mesh: 0,
                         first: 2,
                         count: 2,
                         outlined: 2,
+                        batch: 0,
                     },
                 ]
             );
@@ -927,7 +989,7 @@ mod tests {
                 &[],
                 None,
                 usize::MAX,
-                &mut base,
+                &mut [(0, &mut base)],
             );
             batches
                 .instances
@@ -956,7 +1018,14 @@ mod tests {
             let cut = OutlineCut::new(Vec3::new(5.0, 5.2, 0.0), &projection, HALF_ROW_NDC);
             let mut base: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
             let mut batches = PropBatches::default();
-            batches.partition(&source, &marks, &bounds, Some(cut), usize::MAX, &mut base);
+            batches.partition(
+                &source,
+                &marks,
+                &bounds,
+                Some(cut),
+                usize::MAX,
+                &mut [(0, &mut base)],
+            );
             let places: Vec<f32> = batches.instances.iter().map(|i| i.pos[0]).collect();
             (places, batches.groups[0].count, batches.groups[0].outlined)
         };
@@ -995,7 +1064,14 @@ mod tests {
         let cut = OutlineCut::new(eye, &Mat4::ZERO, HALF_ROW_NDC);
         let mut base: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
         let mut batches = PropBatches::default();
-        batches.partition(&source, &marks, &bounds, Some(cut), usize::MAX, &mut base);
+        batches.partition(
+            &source,
+            &marks,
+            &bounds,
+            Some(cut),
+            usize::MAX,
+            &mut [(0, &mut base)],
+        );
         assert_eq!(batches.groups[0].outlined, 2);
         batches.cull_casters(&bounds, &[slab(100.0); SUN_CASCADES]);
         let cast: u32 = batches.casters[0].iter().map(|run| run.count).sum();
@@ -1010,10 +1086,10 @@ mod tests {
         let walk: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
         let mut batches = PropBatches::default();
         let mut base = walk.clone();
-        batches.partition(&source, &marks, &[], None, 1, &mut base);
+        batches.partition(&source, &marks, &[], None, 1, &mut [(0, &mut base)]);
         assert_eq!(base, walk);
         assert!(batches.instances.is_empty() && batches.groups.is_empty());
-        batches.partition(&source, &marks, &[], None, 2, &mut base);
+        batches.partition(&source, &marks, &[], None, 2, &mut [(0, &mut base)]);
         assert_eq!((base.len(), batches.instances.len()), (1, 2));
     }
 
@@ -1047,7 +1123,14 @@ mod tests {
         let marks = eligibility(&props.meshes);
         let mut base: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
         let mut batches = PropBatches::default();
-        batches.partition(&source, &marks, &[], None, usize::MAX, &mut base);
+        batches.partition(
+            &source,
+            &marks,
+            &[],
+            None,
+            usize::MAX,
+            &mut [(0, &mut base)],
+        );
         let mut bounds = vec![None; marks.len()];
         let point = |x: f32| NodeBounds {
             min: Vec3::new(x, 0.0, 0.0),
@@ -1063,6 +1146,7 @@ mod tests {
             first,
             count,
             outlined: 0,
+            batch: 0,
         };
         assert_eq!(
             batches.casters,
@@ -1092,7 +1176,14 @@ mod tests {
         let marks = eligibility(&props.meshes);
         let mut base: Vec<GpuMeshSlice> = slices.slices.iter().map(|&(s, _)| s).collect();
         let mut batches = PropBatches::default();
-        batches.partition(&source, &marks, &[], None, usize::MAX, &mut base);
+        batches.partition(
+            &source,
+            &marks,
+            &[],
+            None,
+            usize::MAX,
+            &mut [(0, &mut base)],
+        );
         assert!(batches.casters.iter().all(Vec::is_empty));
     }
 }

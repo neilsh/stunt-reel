@@ -1130,7 +1130,7 @@ def _clear_target(worktree: _Worktree) -> str | None:
 
 
 GIB = 1 << 30
-DEFAULT_MIN_FREE_GB = 20.0
+DEFAULT_MIN_FREE_GB = 35.0
 
 
 def _free_bytes(path: Path) -> int:

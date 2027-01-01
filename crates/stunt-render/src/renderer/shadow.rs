@@ -19,7 +19,9 @@
 
 use crate::camera::CameraGpuResources;
 use crate::palette::PaletteLut;
-use crate::pipeline::{SHADOW_BOX_SIZE, SHADOW_MASK_FORMAT, ShadowPipelines, SpritePipelines};
+use crate::pipeline::{
+    InstancedPipelines, SHADOW_BOX_SIZE, SHADOW_MASK_FORMAT, ShadowPipelines, SpritePipelines,
+};
 use crate::scene_renderer::SceneRenderer;
 
 /// The shadow masks of one target size, the box round their shadows and their bind groups.
@@ -203,6 +205,7 @@ pub(super) fn encode<'a>(
     device: &wgpu::Device,
     shadows: Option<&ShadowPipelines>,
     sprites: Option<&SpritePipelines>,
+    instanced: Option<&InstancedPipelines>,
     masks: &'a mut Option<ShadowMask>,
     target: &ShadowTarget<'_>,
     scene: &SceneRenderer,
@@ -233,6 +236,7 @@ pub(super) fn encode<'a>(
             &mut rpass,
             shadows,
             sprites,
+            instanced,
             &masks.box_bind_group,
             soft_shadows,
             blackouts,

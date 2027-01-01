@@ -1,0 +1,16 @@
+--- a/crates/stunt-render/src/scene_renderer.rs
++++ b/crates/stunt-render/src/scene_renderer.rs
+@@ -1567,9 +1567,10 @@
+             let world_matrix = eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array());
+             let view_proj = rotation_proj * Mat4::from_cols_array(&world_matrix);
+             let modern = camera_resources.look() == Look::Modern;
+-            let replay_view = (camera_resources.look() == Look::Mode13h)
+-                .then(|| controller.authored_view_matrix())
+-                .flatten();
++            let replay_view = (camera_resources.look() == Look::Mode13h
++                && std::env::var("DBG_WORLD_REJ_REPLAY").as_deref() != Ok("0"))
++            .then(|| controller.authored_view_matrix())
++            .flatten();
+             let prefix = WorldStreamPrefix {
+                 walk: WorldWalkKey {
+                     world_gen: streamed.world_gen,

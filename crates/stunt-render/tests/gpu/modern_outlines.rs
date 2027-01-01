@@ -13,7 +13,7 @@ use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
     Activation, CameraTransform, EmissiveMaterial, NodeKind, PaletteControls, SCENERY_PROP,
-    SodModelIr, SodVertex, VERTEX_FLAG_NO_OUTLINE, VisibilityCondition,
+    SodModelIr, SodVertex, VERTEX_FLAG_NO_OUTLINE, VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, decode_sod};
@@ -962,5 +962,212 @@ fn a_distant_sagging_wire_outline_is_uniform_in_the_modern_look() {
             (ml - mr).abs() < 4.0,
             "shared: wire halves differ in brightness (left {ml:.1}, right {mr:.1})"
         );
+    });
+}
+
+/// A world with one shared prop mesh at the origin, which the modern look draws instanced.
+fn shared_prop_world(vertices: Vec<SodVertex>, indices: Vec<u32>) -> World {
+    let mesh = SharedMesh {
+        shape: 0x31,
+        authored: false,
+        vertices,
+        indices,
+        rank_sphere: None,
+    };
+    let mut ir = SodModelIr::new("WORLD");
+    let identity = glam::Mat4::IDENTITY.to_cols_array();
+    let node = ir.allocate_node(
+        "WORLD_PROP",
+        None,
+        identity,
+        VisibilityCondition::Always,
+        NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 0,
+            index_offset: 0,
+            index_count: 0,
+            is_decal: false,
+        },
+    );
+    ir.root_nodes.push(node);
+    let mut world = world_of(ir);
+    world.unbaked = UnbakedProps {
+        meshes: vec![mesh],
+        nodes: vec![UnbakedNode {
+            node,
+            mesh: 0,
+            pos: [0.0; 3],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        }],
+    };
+    world.bounds = world.unbaked.baked_extent(&world.ir).expect("one prop");
+    world
+}
+
+/// The modern look's `size` page of `world` seen from `eye` looking at `target`; `None` without
+/// a GPU.
+fn modern_prop_page(
+    world: World,
+    eye: [f32; 3],
+    target: [f32; 3],
+    size: (u32, u32),
+) -> Option<RenderedPage> {
+    let film = film_looking_at(eye, target, Vec::new(), PaletteControls::default().sky);
+    let scene = FilmScene::new(film, HashMap::new(), Some(world));
+    let mut test = common::gpu_or_skip_offscreen(
+        &scene,
+        Offscreen::new(size.0, size.1),
+        options(Look::Modern),
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// Pixels of the shared prop's shape in `page`.
+fn prop_pixels(page: &RenderedPage) -> usize {
+    page.shapes()
+        .iter()
+        .filter(|&&word| word == 0x31 + 1)
+        .count()
+}
+
+/// An upright 2 m square prop in the plane z = 0 with `normal` and `flags`.
+fn upright_prop(normal: [f32; 3], flags: u8) -> World {
+    let at = |x: f32, y: f32| SodVertex {
+        position: [x, y, 0.0],
+        normal,
+        palette_index: 40,
+        flags,
+        scenery_class: SCENERY_PROP,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    };
+    shared_prop_world(
+        vec![at(-1.0, -1.0), at(-1.0, 1.0), at(1.0, 1.0), at(1.0, -1.0)],
+        vec![0, 1, 2, 0, 2, 3],
+    )
+}
+
+/// A back-facing instanced outline draws no rim, while a two-sided and a pre-shaded one still
+/// draw theirs.
+#[test]
+fn an_instanced_outline_facing_away_draws_nothing_but_two_sided_and_preshaded_ones_draw() {
+    common::gpu_test(|| {
+        let eye = [0.0, 0.0, 8.0];
+        let target = [0.0, 0.0, 0.0];
+        let page =
+            |normal, flags| modern_prop_page(upright_prop(normal, flags), eye, target, (1280, 960));
+        let Some(away) = page([0.0, 0.0, -1.0], 4) else {
+            return;
+        };
+        let front = page([0.0, 0.0, 1.0], 4).expect("adapter");
+        let two_sided = page([0.0, 0.0, -1.0], 4 | 0x02).expect("adapter");
+        let preshaded = page([0.0, 0.0, -1.0], 4 | VERTEX_FLAG_PRESHADED).expect("adapter");
+        let (away, front) = (prop_pixels(&away), prop_pixels(&front));
+        assert!(away > 100, "the fill still draws: {away}");
+        assert!(
+            front > away + 50,
+            "the front-facing outline: {front} against {away}"
+        );
+        assert!(
+            prop_pixels(&two_sided) > away + 50,
+            "the two-sided outline: {} against {away}",
+            prop_pixels(&two_sided)
+        );
+        assert!(
+            prop_pixels(&preshaded) > away + 50,
+            "the pre-shaded outline: {} against {away}",
+            prop_pixels(&preshaded)
+        );
+    });
+}
+
+/// An instanced quad crossing the near plane draws as the streamed one does, so the early exit
+/// does not cut a segment that still needs both ends.
+#[test]
+fn an_instanced_outline_crossing_the_near_plane_draws_as_before() {
+    common::gpu_test(|| {
+        let half = 1.5;
+        let vertices = [[-half, half], [-half, -half], [half, -half], [half, half]]
+            .into_iter()
+            .map(|[x, z]| flat_vertex([x, 0.8, z], SCENERY_PROP))
+            .collect();
+        let world = shared_prop_world(vertices, vec![0, 1, 2, 0, 2, 3]);
+        let baked = crate::scene_renderer::baked_world(&world);
+        let eye = [1.55, 0.85, 0.0];
+        let target = [1.55, 0.85, -6.0];
+        let size = (1280, 720);
+        let Some(want) = modern_prop_page(baked, eye, target, size) else {
+            return;
+        };
+        let got = modern_prop_page(world, eye, target, size).expect("adapter");
+        assert!(prop_pixels(&got) > 0, "the near-plane outline draws");
+        crate::scene_renderer::assert_as_streamed(
+            &got,
+            &want,
+            5,
+            "instanced across the near plane",
+        );
+    });
+}
+
+/// A nearly edge-on prop, a plane about 0.0005 from edge-on, leaves no stray pixels when it
+/// faces away and draws as streamed when it faces the eye.
+#[test]
+fn an_instanced_outline_on_a_face_almost_edge_on_leaves_no_stray_pixels() {
+    common::gpu_test(|| {
+        let at = |nz: f32| {
+            let n = glam::Vec3::new(1.0, 0.0, nz).normalize();
+            let centre = glam::Vec3::new(0.0, 0.0, -10.0);
+            let up = glam::Vec3::Y;
+            let right = -(glam::Vec3::Z - n * n.z).normalize();
+            let corners = [
+                centre - right * 4.0 - up * 6.0,
+                centre - right * 4.0 + up * 6.0,
+                centre + right * 4.0 + up * 6.0,
+                centre + right * 4.0 - up * 6.0,
+            ];
+            let vertices = corners
+                .into_iter()
+                .map(|point| SodVertex {
+                    position: point.to_array(),
+                    normal: n.to_array(),
+                    palette_index: 40,
+                    flags: 4,
+                    scenery_class: SCENERY_PROP,
+                    decal_tie: 0,
+                    list_rank: 0,
+                    floor_bias: 0.0,
+                    true_colour: [0; 4],
+                    smooth_normal: [0; 4],
+                })
+                .collect();
+            shared_prop_world(vertices, vec![0, 1, 2, 0, 2, 3])
+        };
+        let eye = [0.0, 0.0, 8.0];
+        let target = [0.0, 0.0, -10.0];
+        let size = (1280, 960);
+        let Some(away) = modern_prop_page(at(-0.0005), eye, target, size) else {
+            return;
+        };
+        assert_eq!(
+            prop_pixels(&away),
+            0,
+            "no stray pixels from a face facing away"
+        );
+        let front = at(0.0005);
+        let baked = crate::scene_renderer::baked_world(&front);
+        let Some(want) = modern_prop_page(baked, eye, target, size) else {
+            return;
+        };
+        let got = modern_prop_page(front, eye, target, size).expect("adapter");
+        assert!(
+            prop_pixels(&got) > 0,
+            "the front-facing edge-on outline draws"
+        );
+        crate::scene_renderer::assert_as_streamed(&got, &want, 5, "almost edge-on");
     });
 }

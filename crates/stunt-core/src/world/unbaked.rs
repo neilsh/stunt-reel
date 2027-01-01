@@ -565,7 +565,7 @@ mod tests {
         };
         let (pts, areas) = sloped_terrain();
         let surface = TerrainSurface::new(&pts, &areas, BASE_Y);
-        let (ir, runs, spans, unbaked, _) = build_world_ir_with(
+        let (ir, runs, spans, unbaked, _, _) = build_world_ir_with(
             &pts,
             &areas,
             &surface,

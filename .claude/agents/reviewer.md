@@ -36,6 +36,8 @@ Never grade the sheets yourself, since you have read which generator drew each r
 ## Where to review
 
 Review in your own detached worktree `.claude/worktrees/review-<PR or SHA>` of the primary checkout (in a cloud session, of its one checkout), made with `mise run review-worktree -- <PR number | SHA>` (its last output line is the absolute path; a SHA may be unpushed); leave the checkout in place: settings deny `git worktree remove`, so only `mise run reap -- --reviews`, with `--yes` when reap runs under its free-space bar, removes it once nothing under it or in its git dir has changed for one hour.
+The gate picks a temp directory its steps can use; a direct `mise run test-*` in a sandbox or Low-integrity checkout still needs `TEMP` and `TMP` set to the absolute path of `target\tmp`.
+If mise stops with `failed create_dir_all: \.local\state\mise`, set `MISE_STATE_DIR` to the absolute path of a writable directory such as `<checkout>\target\mise-state`: mise fails before `gate.py` starts.
 Never run `git checkout` or `git switch` in the implementer's checkout; if your working directory is not a `review-*` worktree, create one first.
 Once the verdict is posted, run `mise run clean -- --yes` from that worktree: it removes `target/`, `build/` and the tool caches, never the checkout.
 When you post nothing and reply with `build/scratch/review-<sha7>.md`'s path, skip the clean: that file lives in `build/` until the coordinator posts it, and `reap` removes the worktree later.

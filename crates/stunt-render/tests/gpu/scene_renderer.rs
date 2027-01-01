@@ -605,6 +605,7 @@ fn world_is_drawn_when_present() {
             vertex.scenery_class = SCENERY_TERRAIN;
         }
         let world = World {
+            face_replays: stunt_core::world::WorldFaceReplays::default(),
             terrain_runs: Vec::new(),
             ground_order: stunt_core::world::GroundOrder::default(),
             unbaked: stunt_core::world::UnbakedProps::default(),
@@ -660,6 +661,7 @@ fn upload_times_charge_the_world_only_when_there_is_one() {
 /// A world holding `ir` alone.
 pub(crate) fn world_of(ir: SodModelIr) -> World {
     World {
+        face_replays: stunt_core::world::WorldFaceReplays::default(),
         terrain_runs: Vec::new(),
         ground_order: stunt_core::world::GroundOrder::default(),
         unbaked: stunt_core::world::UnbakedProps::default(),
@@ -2092,6 +2094,7 @@ fn unbaked_props_draw_as_their_baked_world() {
         let (ir, prop_runs) = unbaked.baked();
         assert!(ir.vertices.len() > unbaked.ir.vertices.len());
         let baked = World {
+            face_replays: stunt_core::world::WorldFaceReplays::default(),
             ir,
             prop_runs,
             unbaked: stunt_core::world::UnbakedProps::default(),
@@ -2270,9 +2273,10 @@ fn instanced_world(baked: bool, tint: u8) -> World {
 }
 
 /// `world` with its un-baked props baked into the mesh, which the renderer only streams.
-fn baked_world(world: &World) -> World {
+pub(crate) fn baked_world(world: &World) -> World {
     let (ir, prop_runs) = world.baked();
     World {
+        face_replays: stunt_core::world::WorldFaceReplays::default(),
         ir,
         prop_runs,
         unbaked: stunt_core::world::UnbakedProps::default(),
@@ -2344,7 +2348,7 @@ fn casting_world(far: bool) -> World {
 /// drawn as stamps of lines, but for the odd edge pixel, which the two rasterise apart: at most
 /// `share` pixels in 10,000 differ in their shape, or by more than 16 in a colour channel, and
 /// each differing shape lies within a pixel of where the other page has it.
-fn assert_as_streamed(
+pub(crate) fn assert_as_streamed(
     got: &stunt_render::RenderedPage,
     want: &stunt_render::RenderedPage,
     share: usize,

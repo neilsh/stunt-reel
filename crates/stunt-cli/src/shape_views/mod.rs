@@ -607,6 +607,7 @@ fn draw_shapes(
                     credits: None,
                     terrain_ranks: Vec::new(),
                     paint_order: Vec::new(),
+                    giant_shadows: Vec::new(),
                     spin: stunt_core::scene::SpinClock::default(),
                 };
                 renderer

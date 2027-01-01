@@ -1348,8 +1348,8 @@ def _feat(tmp_path: Path) -> Path:
 
 def test_space_is_short_only_below_the_bar() -> None:
     gib = worktree_reap.GIB
-    assert worktree_reap._space_is_short(19 * gib, 20.0)
-    assert not worktree_reap._space_is_short(20 * gib, 20.0)
+    assert worktree_reap._space_is_short(34 * gib, worktree_reap.DEFAULT_MIN_FREE_GB)
+    assert not worktree_reap._space_is_short(35 * gib, worktree_reap.DEFAULT_MIN_FREE_GB)
 
 
 def test_reap_with_plenty_of_space_removes_nothing(
@@ -1439,7 +1439,7 @@ def test_reap_cli_defaults_and_flags(monkeypatch: pytest.MonkeyPatch) -> None:
     worktree_init.main(["reap", "--force", "--min-free-gb", "5"])
     worktree_init.main(["reap", "--allow-stale-script"])
 
-    assert (calls[0]["force"], calls[0]["min_free_gb"]) == (False, 20.0)
+    assert (calls[0]["force"], calls[0]["min_free_gb"]) == (False, 35.0)
     assert (calls[1]["force"], calls[1]["min_free_gb"]) == (True, 5.0)
     assert [call["allow_stale_script"] for call in calls] == [False, False, True]
 

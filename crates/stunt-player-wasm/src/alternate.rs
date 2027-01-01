@@ -6,6 +6,7 @@ use stunt_core::link::shape_chunks;
 use stunt_core::scene::{FilmScene, OverrideTarget, ShapeOverride};
 use stunt_core::sod::{
     AngleBank, DecodeMode, ShadeLight, SodStopReason, decode_sod_lit, decode_sod_painted,
+    decode_sod_sealed,
 };
 use stunt_core::vfs::{chunk_name, parse_all};
 use stunt_core::world::open_model_shape;
@@ -106,7 +107,8 @@ pub fn alternate(
 ) -> Result<ShapeOverride, &'static str> {
     let painted = matches!(target, OverrideTarget::Actor(_)) && look != PlayerLook::Diagnostic;
     let light = scene.relit_shapes().light();
-    let from_game = game_version(film, game, light, painted, shape);
+    let sealed = scene.relit_shapes().seals();
+    let from_game = game_version(film, game, light, painted, sealed, shape);
     let from_open = open_version(models, scene, target, shape);
     let (ir, stream, current) = match shown(film, game, models, shape) {
         Version::Game => {
@@ -161,6 +163,7 @@ fn game_version(
     game: &GameFiles,
     light: ShadeLight,
     painted: bool,
+    sealed: bool,
     shape: u16,
 ) -> Result<(SodModelIr, (String, Vec<u8>)), &'static str> {
     let name = model_name(shape);
@@ -177,7 +180,12 @@ fn game_version(
     };
     let mode = DecodeMode::Lenient;
     let ir = if painted {
-        decode_sod_painted(&data, &name, None, mode, light, AngleBank::REST)
+        let decode = if sealed {
+            decode_sod_sealed
+        } else {
+            decode_sod_painted
+        };
+        decode(&data, &name, None, mode, light, AngleBank::REST)
     } else {
         decode_sod_lit(&data, &name, None, mode, light)
     }

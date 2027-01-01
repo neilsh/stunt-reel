@@ -42,7 +42,7 @@ impl SlotEntry {
 
 /// Where a placement stands against the entry, once a node on their paths has decided.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Place {
+pub(super) enum Place {
     /// Drawn before the entry.
     Before,
     /// Drawn after the entry.
@@ -54,7 +54,7 @@ enum Place {
 }
 
 /// The eye, the view axis and the entry the walk is taken with, in DOS axes.
-struct Walk {
+pub(super) struct Walk {
     /// `floor` of the eye: the high words of its 32-bit coordinates.
     eye_hi: [i64; 3],
     /// `floor` of the negated eye: the high words the walk's start stores (`0x1E43..0x1E7E`).
@@ -89,7 +89,7 @@ pub(super) fn high(value: f32) -> i64 {
 impl Walk {
     /// The walk from `eye` toward `target` with `entry`; `None` when the two points
     /// coincide, which gives no view axis.
-    fn new(eye: [f32; 3], target: [f32; 3], entry: SlotEntry) -> Option<Self> {
+    pub(super) fn new(eye: [f32; 3], target: [f32; 3], entry: SlotEntry) -> Option<Self> {
         let eye_f = eye.map(f64::from);
         let mut toward = target.map(f64::from);
         for (t, e) in toward.iter_mut().zip(eye_f) {
@@ -154,7 +154,7 @@ impl Walk {
 
     /// Where a placement under `child` of a node splitting on `split` stands, for one the
     /// entry reaches.
-    fn split(&self, split: Split, child: u16) -> Place {
+    pub(super) fn split(&self, split: Split, child: u16) -> Place {
         let (entry, first) = match split {
             // The first child is walked with an empty list; the entry goes to the second.
             Split::Pair => (1, 0),

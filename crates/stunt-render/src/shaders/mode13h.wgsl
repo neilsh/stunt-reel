@@ -30,6 +30,7 @@ struct CameraUniform {
     sky_spans: array<vec4<i32>, 16>,
     // One register unit left, up and nearer in view space, eye-relative, in a default lens's
     // units, so longer under a zoomed lens (camera/controller.rs `floor_step`); zero for a parallel view.
+    // `w` is 1 for the film camera's perspective, else 0 (`reaches_eye_plane`).
     floor_step: vec4<f32>,
     // Each terrain patch's place in the scenery walk's paint order at this frame's eye, by
     // `MAP.BIN` area, four to a row (camera/controller.rs `terrain_ranks`); 0 for an area with no place.
@@ -91,6 +92,24 @@ fn is_block(flags: u32) -> bool {
 fn squeeze_disc(clip: vec4<f32>, centre: vec4<f32>) -> vec4<f32> {
     let offset = clip - centre;
     return centre + vec4<f32>(offset.xy, offset.zw * camera.disc_depth_scale);
+}
+
+// Whether any of the rim of the disc of `in`, a rim vertex, is at or behind the plane through
+// the eye, where `OP_PERFDISK` drops the whole disc rather than clipping it (0xA156,
+// research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc). `depth` is its centre's clip
+// `w`; the rim's least is that less the radius times the depth gradient within the disc's plane
+// (`smooth_normal`), lens squeeze included. Only the film camera's perspective (`floor_step.w`):
+// the free camera and a parallel view clip the disc as any face. Never a disc with no normal.
+fn reaches_eye_plane(in: VertexInput, depth: f32) -> bool {
+    let m = camera.rotation_proj;
+    let n = (model.model_matrix * vec4<f32>(in.smooth_normal.xyz, 0.0)).xyz;
+    if (camera.floor_step.w == 0.0 || dot(n, n) == 0.0) {
+        return false;
+    }
+    let gradient = vec3<f32>(m[0].w, m[1].w, m[2].w);
+    let in_plane = gradient - n * (dot(gradient, n) / dot(n, n));
+    let radius = length((model.model_matrix * vec4<f32>(in.normal, 0.0)).xyz);
+    return depth <= camera.disc_depth_scale * radius * length(in_plane);
 }
 
 // Moves a disc's rim vertex at `clip`, whose disc centre is at `centre`, so that the disc's
@@ -1157,7 +1176,12 @@ fn vertex_output(in: VertexInput) -> VertexOutput {
         }
     } else if (is_perfdisk(in.attr.y)) {
         let centre = camera.rotation_proj * (model.model_matrix * vec4<f32>(in.position + in.normal, 1.0));
-        out.clip_position = snap_disc(squeeze_disc(projected, centre), centre);
+        if (reaches_eye_plane(in, centre.w)) {
+            out.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+            collapsed = true;
+        } else {
+            out.clip_position = snap_disc(squeeze_disc(projected, centre), centre);
+        }
     }
     if (!collapsed) {
         out.clip_position.z = list_order_depth(in, out.clip_position);
@@ -1761,8 +1785,11 @@ fn painted_depth(in: PaintedVertexOutput) -> f32 {
     }
     let g = camera.rotation_proj * vec4<f32>(on_ray * t_ground, 1.0);
     // Depth is reversed: nearer is larger. The margin beats the ground's own rounding: a
-    // share of the depth, and two steps of a 24-bit buffer.
-    let ground = clamp(g.z / g.w, 0.0, 1.0) * 1.0001 + 1.2e-7;
+    // share of the depth, and two steps of a 24-bit buffer. A huge ground polygon's
+    // rasterised depth over its snapped corners can round up to about half a percent in
+    // front of this analytic plane at a grazing eye (egalloc-egalloc4 tick 9120), so the
+    // share is a whole percent.
+    let ground = min(clamp(g.z / g.w, 0.0, 1.0) * 1.01 + 1.2e-7, 1.0);
     return max(in.clip_position.z, ground);
 }
 
@@ -2382,21 +2409,48 @@ fn toward(end: ModernVertexOutput, other: ModernVertexOutput, t: f32) -> ModernV
     return out;
 }
 
+// An instanced outline corner and whether its segment is gone before any lighting.
+struct InstancedEdge {
+    corner: ModernEdgeVertexOutput,
+    gone: bool,
+}
+
+// A gone instanced outline segment: the flag saves a sentinel value in the vertex data.
+fn gone_instanced_edge() -> InstancedEdge {
+    var gone: InstancedEdge;
+    gone.gone = true;
+    return gone;
+}
+
+// Whether `first`'s face clearly looks away, by a margin a rounding cannot cross: a face near
+// edge-on still goes to `segment_quad`'s exact test, so both sides of the boundary keep their
+// picture. The sign is the same for every point on a planar face.
+fn looks_away(first: VertexInput) -> bool {
+    let n = modern_normal(first);
+    let eye = (model.model_matrix * vec4<f32>(first.position, 1.0)).xyz;
+    return prop_outline_facing(n, eye, first.attr.y) < -1e-3;
+}
+
 // Each outline segment as one quad, `edge_brush`'s footprint: `s` pixels thick across the
 // segment's minor screen axis, and reaching `s / 2` pixels past each end along the major
 // one. Corners 0 and 1 are the first end's, 2 and 3 the second's; both triangles start at one of
 // the first end's (`Arena::new`), so the flat values are its, as a line's are.
-fn instanced_edge(index: u32, copy: u32) -> ModernEdgeVertexOutput {
+fn instanced_edge(index: u32, copy: u32) -> InstancedEdge {
     let segment = index / 4u;
     let corner = index % 4u;
     let at_second = corner >= 2u;
     let side = select(-1.0, 1.0, (corner & 1u) != 0u);
     let p = prop_instances[copy];
     let first = placed_input(segment_vertex(segment * 2u), p);
+    // A back-facing outline draws nothing, and the same first end gives the same answer at all
+    // four corners: leave before reading the second end or lighting the corner.
+    if (looks_away(first)) {
+        return gone_instanced_edge();
+    }
     let second = placed_input(segment_vertex(segment * 2u + 1u), p);
     var out = segment_quad(first, second, at_second, side, true);
     out.clip_position.z *= 1.0 - p.push;
-    return out;
+    return InstancedEdge(out, false);
 }
 
 // The corner of the quad of the segment `first` to `second` that stands at its second end if
@@ -2634,7 +2688,13 @@ fn vs_modern_edge_lit(in: VertexInput, @builtin(instance_index) instance: u32) -
 
 @vertex
 fn vs_modern_edge_instanced_lit(@builtin(vertex_index) index: u32, @builtin(instance_index) copy: u32) -> LitEdgeVertexOutput {
-    return lit_edge(instanced_edge(index, copy));
+    let segment = instanced_edge(index, copy);
+    if (segment.gone) {
+        var gone: LitEdgeVertexOutput;
+        gone.clip_position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+        return gone;
+    }
+    return lit_edge(segment.corner);
 }
 
 fn lit_edge_colour(in: LitEdgeInput) -> vec4<f32> {
@@ -4686,6 +4746,12 @@ fn fs_modern_shadow_clear(in: ModernVertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     return vec4<f32>(0.0, 1.0, 0.0, select(0.0, 1.0, model.cel_blend.z != 0u));
+}
+
+// Zero in every channel: an instanced prop, which holds no disc, is no backdrop.
+@fragment
+fn fs_instanced_cover_clear() -> @location(0) vec4<f32> {
+    return vec4<f32>(0.0);
 }
 
 @fragment

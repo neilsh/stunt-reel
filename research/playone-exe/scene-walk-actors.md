@@ -220,6 +220,8 @@ _Source: [The enclosure hits code 2 in the port probe](../../work/2026-12/3840_b
 
 * **Flooring the object's offset to whole register units before `V` turns it** draws close coarse actors worse: `twars2-b` tick 892 falls from 0.9966 to 0.9701 of equal palette indices and the 43 pages of #3639 from 0.9710 to 0.9676 (`[Bounded Observation]`, lavapipe; [journal](../../work/2026-12/3694_actor-whole-corners/journal.md#2026-12-27-close-coarse-actors-drawn-on-whole-number-corners)).
 
+* **A collision bucket behind `windstrm-twiste2`'s cloud painting over the trees** ([#3820](https://github.com/neilsh/stunt-reel/issues/3820)): the cloud's slot has no `SIF_MOVES` and its word `+0x1C` reads 0 at the plane split, and `PLAYONE` draws it last, as our walk does; the difference is its discs (`[Bounded Observation]`, one frame watched on DOSBox-X; [journal](../../work/2026-12/3820_classic-paint-order/journal.md#2026-12-31-the-grey-surface-is-a-cloud-disc-playone-drops)).
+
 ## Open questions
 
 * **Slot 11's bucket at tick 871.**
@@ -230,6 +232,6 @@ _Source: [The enclosure hits code 2 in the port probe](../../work/2026-12/3840_b
   § 5 leaves out the shapes of `corpus/siarchive` beyond FreeFlight, which only `local-windows` holds, and the display-list branches `sod-trace` does not take.
 * **Actors against props in the renderer.**
   Under the film's camera the parity and Modern looks paint actors over each other ([ADR 0085](../../docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md)), and place `OP_ANIMATE` sprites among them, in the walk's order ([ADR 0081](../../docs/adr/0081-actors-are-painted-over-each-other-in-the-scenery-walks-order.md), [`world/actor_walk.rs`](../../crates/stunt-core/src/world/actor_walk.rs)); 3D actors stay depth-tested against props.
-  The port models no bucket (§ 3) and draws shadows before every actor.
+  The port models no bucket (§ 3) and draws shadows before every actor; a giant one goes at its place among the props ([`actor-shadow.md` § 1](actor-shadow.md#1-the-scene-walk-queues-a-shadow)).
 * **Live check.**
   § 7 sees one tie drawn in a steady order; no breakpoint has confirmed a pending list, a split or a bucket push at run time.

@@ -113,6 +113,8 @@ def test_prune_removes_a_run_that_holds_read_only_files(tmp_path: Path) -> None:
 def test_short_basetemp_is_outside_the_checkout() -> None:
     """An inner run's root must not lengthen nested paths under a long checkout (#925)."""
     repo = Path(__file__).resolve().parents[1]
+    if Path(tempfile.gettempdir()).resolve().is_relative_to(repo):
+        pytest.skip("this run's temp directory is inside the checkout (gate.temp_env)")
     basetemp = pytest_helpers.short_basetemp()
     assert repo not in basetemp.parents
     # pytest resolves a given --basetemp and git prints real paths, so the comparison

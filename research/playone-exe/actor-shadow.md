@@ -137,6 +137,17 @@ The probe's null plane was hit in the same film where the walk's `x` and `z` spl
 
 _Source: [raised ground and a high actor's shadow in view](../../work/2026-11/shadow-raised-ground/journal.md#2026-11-16-raised-ground-and-a-high-actors-shadow-in-view); the capture and its control: [THE.FLM's high shadows in the captured pixels](../../work/2026-11/628_high-actor-shadow-pixels/journal.md#2026-11-20-theflms-high-shadows-in-the-captured-pixels)._
 
+## 8. What a wide shadow covers
+
+`[Bounded Observation]`, by capture; films and ticks below.
+The shadow entry goes down the scenery tree by its ground point (§ 1), so a shadow wide enough to hold scenery both nearer and farther than that point covers what the walk draws before it, a nearer building included, and lies under what the walk draws after it, a farther hill included.
+`laborday-ld2-fnl` tick 4601: the capture's bottom rows are black where low buildings nearer than the shadow stand, and drawing the shadow at its walk place blacks them out too.
+`collage4-elbarto`: a bridge at tick 4500 and a peak at tick 5372, both farther than the point, show over the shadow.
+`laborday-arbor1` ticks 6700, 7293 and 7602: a hill's foot is under the shadow at the first and over it at the other two, and the ground order's walk puts 0, 36 and 36 of the world's 158 ground areas after the shadow.
+`THEM2.FLM` ticks 21099, 22599 and 23199: `OP_ANIMATE` sprites that our walk places before a giant shadow show in the capture, uncovered; which list their entries reach was not read, so whether the walk or our port of it orders them so is open.
+
+_Source: [giant shadows at their place in the walk](../../work/2026-12/3888_giant-shadow-order/journal.md#2026-12-31-giant-shadows-at-their-place-in-the-walk)._
+
 ## Ruled out
 
 * **Shadow geometry or an `OP_AIRBRUSH` op in the hero shape** (§ 1).

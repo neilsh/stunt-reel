@@ -14,7 +14,7 @@ use std::collections::HashMap;
 
 use super::map_bin::MapArea;
 use super::scenery::{GroundLeaf, PartitionStep, ScnNode, Split};
-use super::slot_order::{far_child, high};
+use super::slot_order::{Place, SlotEntry, Walk, far_child, high};
 
 /// The walk's Ground polygons matched to the world's `MAP.BIN` areas, and the partition
 /// steps their paths are made of.
@@ -179,6 +179,39 @@ impl GroundOrder {
         ranks
     }
 
+    /// The areas whose polygon the walk taken from `eye` toward `target` paints after `entry`,
+    /// ascending; positions are DOS axes, metres. Empty when the eye and the target coincide.
+    #[must_use]
+    pub fn painted_after(&self, eye: [f32; 3], target: [f32; 3], entry: SlotEntry) -> Vec<u16> {
+        let Some(walk) = Walk::new(eye, target, entry) else {
+            return Vec::new();
+        };
+        let places: Vec<Place> = self
+            .steps
+            .iter()
+            .map(|step| match step.split.and_then(|s| self.splits.get(s)) {
+                Some(&split) => walk.split(split, step.child),
+                // A node that takes no eye walks its first child without the entry.
+                None if step.child == 0 => Place::Before,
+                None => Place::With,
+            })
+            .collect();
+        let mut after: Vec<u16> = self
+            .leaves
+            .iter()
+            .filter(|leaf| {
+                leaf.path
+                    .iter()
+                    .filter_map(|&step| places.get(step))
+                    .find(|&&place| place != Place::With)
+                    == Some(&Place::After)
+            })
+            .filter_map(|leaf| u16::try_from(leaf.area).ok())
+            .collect();
+        after.sort_unstable();
+        after
+    }
+
     /// The walk order of leaves `a` and `b`, given each split's far child (`far`): at the
     /// first step where their paths part, a plane's or slope's far side first; otherwise, and
     /// when one path holds the other, the order they were reached in (each node's children in
@@ -297,6 +330,26 @@ mod tests {
         assert_eq!(order.ranks([50.0, 0.0, 0.0]), vec![2, 3, 1]);
         // At x = 150 the sum is -50: the eye is on the greater side, so child 1 comes first.
         assert_eq!(order.ranks([150.0, 0.0, 0.0]), vec![3, 2, 1]);
+    }
+
+    /// An entry on the plane's far side comes before the near side's area, and one on the near
+    /// side before none.
+    #[test]
+    fn an_entry_is_painted_before_the_nearer_areas() {
+        let order = plane_order();
+        let after = |eye: f32, entry: f32| {
+            let entry = SlotEntry {
+                position: [entry, 0.0, 0.0],
+                extent: 1,
+            };
+            order.painted_after([eye, 0.0, 0.0], [eye, 0.0, 500.0], entry)
+        };
+        // The areas' ranks from here are 2, 3 and 1.
+        assert_eq!(after(50.0, 500.0), [1]);
+        assert!(after(50.0, -500.0).is_empty());
+        // From here they are 3, 2 and 1.
+        assert_eq!(after(150.0, -500.0), [0]);
+        assert!(after(150.0, 500.0).is_empty());
     }
 
     #[test]

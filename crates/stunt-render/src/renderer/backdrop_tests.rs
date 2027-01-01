@@ -11,9 +11,12 @@ use stunt_core::contracts::{
     SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex, TrajectoryRecord, VisibilityCondition,
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
-use stunt_core::scene::{FilmScene, SceneFrame};
+use stunt_core::scene::{FilmScene, GiantShadow, SceneFrame};
 use stunt_core::sod::{DecodeMode, OP_DOT, OP_ID, OP_LINECOL, OP_RETURN, OP_VECTORS, decode_sod};
-use stunt_core::world::{GroundOrder, PlacementRecords, TerrainSurface, UnbakedProps, World};
+use stunt_core::world::{
+    ArenaSpan, GroundOrder, MeshSpans, PlacementRecord, PlacementRecords, ScnNode, SharedMesh,
+    TerrainSurface, UnbakedNode, UnbakedProps, World,
+};
 
 use super::{
     Atmosphere, COLOR_FORMAT, Destination, Explosions, GpuContext, Look, ModernEffects, Offscreen,
@@ -122,6 +125,7 @@ fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
 /// A world holding `ir` alone.
 fn world_of(ir: SodModelIr) -> World {
     World {
+        face_replays: stunt_core::world::WorldFaceReplays::default(),
         terrain_runs: Vec::new(),
         ground_order: GroundOrder::default(),
         unbaked: UnbakedProps::default(),
@@ -374,9 +378,8 @@ enum Cover {
     Shadow,
 }
 
-/// A floor with a world lamp just under it, and one backdrop or blackout shadow the lamp also
-/// lies behind.
-fn night_scene(cover: Cover, lamp: bool) -> FilmScene {
+/// A floor, with a world lamp just under it when `lamp`.
+fn night_world(lamp: bool) -> World {
     let mut world = SodModelIr::new("FLOOR");
     let floor = |x: f32, z: f32| vertex([x, 0.0, z], [0.0, 1.0, 0.0], 40, SCENERY_TERRAIN);
     world.vertices = vec![
@@ -390,6 +393,11 @@ fn night_scene(cover: Cover, lamp: bool) -> FilmScene {
         // The floor hides the lamp's core. Its light alone can brighten exposed ground.
         push_dots(&mut world, &[[0.0, -0.3, 0.0]]);
     }
+    world_of(world)
+}
+
+/// `world` under one backdrop or blackout shadow, which [`night_world`]'s lamp also lies behind.
+fn night_scene(cover: Cover, world: World) -> FilmScene {
     let mut shapes = HashMap::new();
     let actors = match cover {
         Cover::Exposed => Vec::new(),
@@ -404,7 +412,7 @@ fn night_scene(cover: Cover, lamp: bool) -> FilmScene {
         }
     };
     let film = film_looking_at([0.0, 9.0, 14.0], [0.0, 0.0, 0.0], actors, 0x002D);
-    FilmScene::new(film, shapes, Some(world_of(world)))
+    FilmScene::new(film, shapes, Some(world))
 }
 
 #[test]
@@ -457,7 +465,7 @@ fn backdrops_blackout_shadows_and_night_lamps_render_without_a_plane_attachment(
             ..RenderOptions::default()
         };
         let render = |cover: Cover, lamp: bool| {
-            let scene = night_scene(cover, lamp);
+            let scene = night_scene(cover, night_world(lamp));
             let frame = scene.frame(0.0);
             no_plane.draw(&scene, Offscreen::new(640, 480), options, &frame)
         };
@@ -474,5 +482,123 @@ fn backdrops_blackout_shadows_and_night_lamps_render_without_a_plane_attachment(
         );
         assert_eq!(backdrop, [0, 0, 0], "the backdrop stays black");
         assert_eq!(shadow, [0, 0, 0], "the blackout shadow stays black");
+    }
+}
+
+/// Turns `world`'s last mesh node, one record's wall, into a shared mesh placed at the origin,
+/// which the modern look draws instanced.
+fn unbake_wall(world: &mut World) {
+    let node = world.ir.nodes.last_mut().expect("the wall's node");
+    "WORLD_PROP".clone_into(&mut node.name);
+    let NodeKind::Mesh {
+        index_offset,
+        index_count,
+        ..
+    } = &mut node.kind
+    else {
+        panic!("the wall is a mesh");
+    };
+    let at = *index_offset as usize;
+    let (id, base) = (node.id, u32::try_from(world.ir.vertices.len()).unwrap() - 4);
+    *index_count = 0;
+    let mesh = SharedMesh {
+        shape: 2,
+        vertices: world.ir.vertices[base as usize..].to_vec(),
+        indices: world.ir.indices[at..at + 6]
+            .iter()
+            .map(|i| i - base)
+            .collect(),
+        ..SharedMesh::default()
+    };
+    world.unbaked = UnbakedProps {
+        meshes: vec![mesh],
+        nodes: vec![UnbakedNode {
+            node: id,
+            mesh: 0,
+            pos: [0.0; 3],
+            base_y: 0.0,
+            rank_sphere_at: 0,
+        }],
+    };
+    world.placements.records[0].mesh = Some(MeshSpans {
+        base: ArenaSpan::default(),
+        decal: ArenaSpan::default(),
+        nodes: ArenaSpan {
+            start: id.0,
+            end: id.0 + 1,
+        },
+    });
+}
+
+/// A giant shadow drawn in the scenery walk hides the lamp under it as one drawn by depth does,
+/// and a wall drawn over it takes the lamp's light as it does with no shadow there.
+#[test]
+fn a_giant_shadow_in_the_walk_hides_lamps_from_the_ground_alone() {
+    let size = Offscreen::new(640, 480);
+    for lamp_lights in [false, true] {
+        let options = RenderOptions {
+            look: Look::Modern,
+            effects: ModernEffects {
+                sun: SunPreset::Dusk,
+                lamp_lights,
+                ..PLAIN
+            },
+            ..RenderOptions::default()
+        };
+        let Some(no_plane) = NoPlane::open(options) else {
+            return;
+        };
+        let render = |cover: Cover, lamp: bool, baked: bool| {
+            let mut world = night_world(lamp);
+            // The wall stands 1 m behind the lamp, its foot just above the page centre.
+            let at = |x: f32, y: f32| vertex([x, y, -1.0], [0.0, 0.0, 1.0], 45, SCENERY_PROP);
+            (world.ir.vertices).extend([at(-4.0, 0.0), at(-4.0, 4.0), at(4.0, 4.0), at(4.0, 0.0)]);
+            let start = u32::try_from(world.ir.indices.len()).unwrap();
+            let base = u32::try_from(world.ir.vertices.len()).unwrap() - 4;
+            let wall = [0, 1, 2, 0, 2, 3].map(|i| base + i);
+            push_mesh(&mut world.ir, "WORLD_BASE", 4, &wall, false);
+            world.placements.records = vec![PlacementRecord {
+                shape: 2,
+                position: [0.0, 2.0, -1.0],
+                raw: [0; 3],
+                node: ScnNode(1),
+                stand_in: false,
+                path: None,
+                collision: None,
+                drawn: true,
+                mesh: Some(MeshSpans {
+                    base: ArenaSpan {
+                        start,
+                        end: start + 6,
+                    },
+                    decal: ArenaSpan::default(),
+                    nodes: ArenaSpan::default(),
+                }),
+            }];
+            if !baked {
+                unbake_wall(&mut world);
+            }
+            let scene = night_scene(cover, world);
+            let mut frame = scene.frame(0.0);
+            if matches!(cover, Cover::Shadow) {
+                frame.giant_shadows = vec![GiantShadow {
+                    actor: 0,
+                    after: vec![0],
+                    facing_after: Vec::new(),
+                    terrain_after: Vec::new(),
+                }];
+            }
+            let page = no_plane.draw(&scene, size, options, &frame);
+            [rgb(&page, 320, 250), rgb(&page, 320, 220)]
+        };
+        for baked in [true, false] {
+            let label = format!("lamp_lights={lamp_lights}, baked={baked}");
+            let [_, dark_wall] = render(Cover::Exposed, false, baked);
+            let [_, lit_wall] = render(Cover::Exposed, true, baked);
+            assert_ne!(lit_wall, dark_wall, "{label}: the wall is lit");
+            let [ground, wall] = render(Cover::Shadow, true, baked);
+            assert_eq!(ground, [0; 3], "{label}: the shadow stays black");
+            assert_eq!(wall, lit_wall, "{label}: the wall over it");
+        }
     }
 }

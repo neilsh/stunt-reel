@@ -576,6 +576,7 @@ mod tests {
 
     fn world(records: Vec<PlacementRecord>, view_facing: Vec<FacingProp>) -> World {
         World {
+            face_replays: crate::world::WorldFaceReplays::default(),
             unbaked: UnbakedProps::default(),
             terrain_runs: Vec::new(),
             ground_order: GroundOrder::default(),

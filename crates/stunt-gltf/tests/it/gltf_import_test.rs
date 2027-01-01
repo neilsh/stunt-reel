@@ -99,6 +99,7 @@ fn exported_scene_frame_imports_and_validates() {
         anchors: None,
         world: WorldSource::default(),
         paint_actors: false,
+        close_seams: false,
         stand_ins: None,
     })
     .expect("load");
@@ -138,6 +139,7 @@ fn exported_film_animation_imports_and_validates() {
         anchors: None,
         world: WorldSource::default(),
         paint_actors: false,
+        close_seams: false,
         stand_ins: None,
     })
     .expect("load")

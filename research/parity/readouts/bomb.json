@@ -15,7 +15,7 @@
     3477
   ],
   "categories_digest": "a33e8fc38b8f8cfbf7ae88214a73a10d77382199bbaae320dd8448df9713ae28",
-  "render_digest": "239ac6a981ff47121f0ad2d23735a78bb51313e56c1a13f7f628b80c2c65c769",
+  "render_digest": "4578eceeafcf585fbc9ab05a4fd7a0a4f96dde3d37db2391ab57af1a9bc6b93a",
   "categories": [
     {
       "category": "aircraft-parts-missing",
@@ -56,7 +56,7 @@
     {
       "category": "scenery-missing",
       "ticks_2plus": [],
-      "mean": 0.0,
+      "mean": 0.3333333333333333,
       "ungraded": 0
     },
     {
@@ -68,13 +68,13 @@
     {
       "category": "ground-shade-edges",
       "ticks_2plus": [],
-      "mean": 0.08333333333333333,
+      "mean": 0.0,
       "ungraded": 0
     },
     {
       "category": "background-misregistration",
       "ticks_2plus": [],
-      "mean": 0.3333333333333333,
+      "mean": 0.08333333333333333,
       "ungraded": 0
     },
     {
@@ -134,237 +134,213 @@
     {
       "category": "object-misaligned",
       "ticks_2plus": [],
-      "mean": 0.6666666666666666,
+      "mean": 0.08333333333333333,
       "ungraded": 0
     },
     {
       "category": "aircraft-shading",
-      "ticks_2plus": [
-        331,
-        958,
-        1277,
-        1585,
-        1904,
-        2850,
-        3158
-      ],
-      "mean": 1.25,
+      "ticks_2plus": [],
+      "mean": 0.3333333333333333,
       "ungraded": 0
     }
   ],
   "other": {
-    "331": "pale grey sky band above the horizon in render",
-    "1585": "pale grey sky band above the horizon in render; distant town dithered",
-    "3477": "fireball drawn a slightly different yellow and dither, present in both"
+    "331": "shed and fence base rows differ at bottom edge",
+    "1904": "dark nose-top bar missing",
+    "3477": "fence beam and puddle highlight pixels differ"
   },
   "missing": 0,
   "unknown": [],
-  "disputed": 3,
-  "routed": 1,
+  "disputed": 0,
+  "routed": 0,
   "pairing": "render_tick",
   "mismatch_classes": {
     "12": {
       "real": {
-        "uncovered": 9,
-        "prop": 190
+        "terrain": 28,
+        "prop": 56
       },
       "near_miss": {
-        "uncovered": 1367,
-        "prop": 1056
+        "uncovered": 29,
+        "terrain": 2,
+        "prop": 276
       },
       "shade_only": {
-        "uncovered": 13,
-        "prop": 71
+        "prop": 12
       }
     },
     "331": {
       "real": {
-        "uncovered": 14,
-        "terrain": 17,
-        "prop": 342
+        "prop": 60
       },
       "near_miss": {
-        "uncovered": 661,
-        "terrain": 160,
-        "prop": 960
+        "uncovered": 17,
+        "terrain": 33,
+        "prop": 249
       },
       "shade_only": {
-        "uncovered": 2,
-        "terrain": 6,
-        "prop": 35
+        "terrain": 24,
+        "prop": 16
       }
     },
     "639": {
       "real": {
-        "uncovered": 6,
-        "actor or its shadow": 17
+        "terrain": 4,
+        "actor or its shadow": 1
       },
       "near_miss": {
-        "uncovered": 1521,
-        "actor or its shadow": 26
+        "uncovered": 29,
+        "actor or its shadow": 5
       },
       "shade_only": {
-        "actor or its shadow": 26
+        "terrain": 36,
+        "actor or its shadow": 1
       }
     },
     "958": {
       "real": {
-        "uncovered": 6,
-        "actor or its shadow": 45
+        "terrain": 2,
+        "actor or its shadow": 4
       },
       "near_miss": {
-        "uncovered": 1534,
-        "actor or its shadow": 343
+        "uncovered": 38,
+        "actor or its shadow": 21
       },
       "shade_only": {
-        "uncovered": 3,
-        "actor or its shadow": 136
+        "terrain": 40,
+        "actor or its shadow": 4
       }
     },
     "1277": {
-      "real": {
-        "ocean": 1,
-        "terrain": 1,
-        "prop": 1,
-        "actor or its shadow": 15
-      },
+      "real": {},
       "near_miss": {
-        "uncovered": 640,
-        "ocean": 44,
-        "terrain": 79,
-        "prop": 53,
-        "actor or its shadow": 998
+        "ocean": 1,
+        "terrain": 31,
+        "prop": 20,
+        "actor or its shadow": 232
       },
       "shade_only": {
-        "actor or its shadow": 299
+        "actor or its shadow": 9
       }
     },
     "1585": {
       "real": {
-        "ocean": 2,
-        "terrain": 15,
-        "prop": 412,
-        "actor or its shadow": 46
+        "terrain": 10,
+        "prop": 38,
+        "actor or its shadow": 4
       },
       "near_miss": {
-        "uncovered": 640,
-        "ocean": 55,
-        "terrain": 147,
-        "prop": 916,
-        "actor or its shadow": 681
+        "ocean": 2,
+        "terrain": 48,
+        "prop": 96,
+        "actor or its shadow": 58
       },
       "shade_only": {
-        "prop": 63,
-        "actor or its shadow": 396
+        "prop": 4,
+        "actor or its shadow": 5
       }
     },
     "1904": {
       "real": {
-        "ocean": 8,
-        "terrain": 54,
-        "prop": 730,
-        "actor or its shadow": 31
+        "terrain": 9,
+        "prop": 125,
+        "actor or its shadow": 15
       },
       "near_miss": {
-        "uncovered": 960,
-        "ocean": 90,
-        "terrain": 222,
-        "prop": 1477,
-        "actor or its shadow": 735
+        "terrain": 52,
+        "prop": 236,
+        "actor or its shadow": 10
       },
       "shade_only": {
-        "terrain": 1,
-        "prop": 88,
-        "actor or its shadow": 299
+        "prop": 19,
+        "actor or its shadow": 44
       }
     },
     "2212": {
       "real": {
-        "uncovered": 7,
-        "terrain": 43,
-        "prop": 402,
-        "actor or its shadow": 22
+        "terrain": 24,
+        "prop": 247,
+        "actor or its shadow": 1
       },
       "near_miss": {
-        "uncovered": 312,
-        "terrain": 386,
-        "prop": 866,
-        "actor or its shadow": 428
+        "uncovered": 2,
+        "terrain": 60,
+        "prop": 326,
+        "actor or its shadow": 219
       },
       "shade_only": {
-        "prop": 134,
-        "actor or its shadow": 1
+        "terrain": 29,
+        "prop": 34
       }
     },
     "2531": {
       "real": {
-        "uncovered": 17,
-        "terrain": 31,
-        "prop": 448,
-        "actor or its shadow": 1
+        "uncovered": 1,
+        "terrain": 2,
+        "prop": 391,
+        "actor or its shadow": 34
       },
       "near_miss": {
-        "uncovered": 639,
-        "terrain": 202,
-        "prop": 1293,
-        "actor or its shadow": 6
+        "uncovered": 33,
+        "terrain": 43,
+        "prop": 529,
+        "actor or its shadow": 15
       },
       "shade_only": {
-        "uncovered": 2,
-        "terrain": 10,
-        "prop": 278
+        "terrain": 3,
+        "prop": 117
       }
     },
     "2850": {
       "real": {
-        "terrain": 28,
-        "prop": 254,
-        "actor or its shadow": 15
+        "terrain": 19,
+        "prop": 191,
+        "actor or its shadow": 13
       },
       "near_miss": {
-        "ocean": 66,
-        "terrain": 300,
-        "prop": 1547,
-        "actor or its shadow": 887
+        "terrain": 206,
+        "prop": 1063,
+        "actor or its shadow": 36
       },
       "shade_only": {
-        "terrain": 12,
-        "prop": 57,
-        "actor or its shadow": 411
+        "terrain": 1,
+        "prop": 15,
+        "actor or its shadow": 46
       }
     },
     "3158": {
       "real": {
-        "prop": 20,
-        "actor or its shadow": 19
+        "prop": 2,
+        "actor or its shadow": 1
       },
       "near_miss": {
-        "prop": 829,
-        "actor or its shadow": 571
+        "prop": 342,
+        "actor or its shadow": 188
       },
       "shade_only": {
-        "prop": 20,
-        "actor or its shadow": 211
+        "prop": 5,
+        "actor or its shadow": 13
       }
     },
     "3477": {
       "real": {
-        "uncovered": 3,
-        "terrain": 14,
-        "prop": 88,
-        "actor or its shadow": 23
+        "uncovered": 1,
+        "prop": 17,
+        "actor or its shadow": 4
       },
       "near_miss": {
-        "uncovered": 72,
-        "terrain": 245,
-        "prop": 672,
-        "actor or its shadow": 650
+        "uncovered": 26,
+        "ocean": 1,
+        "terrain": 108,
+        "prop": 341,
+        "actor or its shadow": 69
       },
       "shade_only": {
-        "terrain": 2,
-        "prop": 14,
-        "actor or its shadow": 3
+        "prop": 5
       }
     }
-  }
+  },
+  "grader": "opencode-go/deepseek-v4.1-flash#high",
+  "tiebreak_grader": "opencode-go/deepseek-v4.1-flash#high",
+  "layout": 1
 }

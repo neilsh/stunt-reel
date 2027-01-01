@@ -11,7 +11,9 @@ use super::actor_walk::ActorWalk;
 use super::ground_order::GroundOrder;
 use super::ground_split;
 use super::map_bin::parse_map_bin_linked;
-use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition};
+use super::mesh::{
+    Bake, PropModels, PropRun, WorldFaceReplays, build_world_ir_with, lod_condition,
+};
 use super::placed::PlacementRecords;
 use super::scenery::{
     EyePath, LodGate, LodSpan, Placement, Placements, SceneryTree, ScnStop, place_props,
@@ -109,6 +111,10 @@ pub struct World {
     pub terrain_runs: Vec<TerrainRun>,
     /// The order the scenery walk paints the terrain's patches in, from an eye.
     pub ground_order: GroundOrder,
+    /// The facing gates of [`Self::ir`]'s props that a register tape decides. Emptied with the
+    /// mesh by [`Self::take_mesh`].
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pub face_replays: WorldFaceReplays,
 }
 
 /// What a serialized [`World`] reads its [`World::ir`] back as: the mesh does not cross.
@@ -147,7 +153,8 @@ pub struct GateNode {
 }
 
 /// The parts of a [`World`] only a renderer of its mesh reads: [`World::ir`],
-/// [`World::prop_runs`] and [`World::unbaked`], taken by [`World::take_mesh`].
+/// [`World::prop_runs`], [`World::unbaked`] and [`World::face_replays`], taken by
+/// [`World::take_mesh`].
 #[derive(Clone, Debug)]
 pub struct WorldMesh {
     /// [`World::ir`].
@@ -156,6 +163,8 @@ pub struct WorldMesh {
     pub prop_runs: Vec<PropRun>,
     /// [`World::unbaked`].
     pub unbaked: UnbakedProps,
+    /// [`World::face_replays`].
+    pub face_replays: WorldFaceReplays,
 }
 
 impl GateNode {
@@ -165,14 +174,15 @@ impl GateNode {
 }
 
 impl World {
-    /// Moves out [`Self::ir`], [`Self::prop_runs`] and [`Self::unbaked`], leaving an empty mesh
-    /// of the same name; every other field stays.
+    /// Moves out [`Self::ir`], [`Self::prop_runs`], [`Self::unbaked`] and
+    /// [`Self::face_replays`], leaving an empty mesh of the same name; every other field stays.
     pub fn take_mesh(&mut self) -> WorldMesh {
         let empty = SodModelIr::new(&self.ir.name);
         WorldMesh {
             ir: std::mem::replace(&mut self.ir, empty),
             prop_runs: std::mem::take(&mut self.prop_runs),
             unbaked: std::mem::take(&mut self.unbaked),
+            face_replays: std::mem::take(&mut self.face_replays),
         }
     }
 
@@ -342,7 +352,7 @@ pub(crate) fn build_world_placed(
     };
     let terrain = TerrainSurface::new(pts, &map_areas, base_y);
     let gates = ground_split::gates(map_areas.len(), &groups, base_y);
-    let (ir, prop_runs, spans, unbaked, terrain_runs) = build_world_ir_with(
+    let (ir, prop_runs, spans, unbaked, terrain_runs, face_replays) = build_world_ir_with(
         pts, &map_areas, &terrain, &fixed, &models, base_y, &gates, bake,
     );
     // The mesh holds the drawn props that do not face the view, in walk order.
@@ -386,6 +396,7 @@ pub(crate) fn build_world_placed(
         unbaked,
         terrain_runs,
         ground_order,
+        face_replays,
     })
 }
 

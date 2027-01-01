@@ -34,7 +34,7 @@ use stunt_core::contracts::{
     SodModelIr, SodVertex, TrajectoryRecord, VisibilityCondition,
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe};
-use stunt_core::scene::FilmScene;
+use stunt_core::scene::{FilmScene, SceneFrame};
 use stunt_core::sod::{
     DecodeMode, OP_COLOR, OP_ID, OP_LINECOL, OP_MOVETO, OP_POLYZ, OP_RETURN, OP_VECTORS,
     OP_ZLINETO, ShadeLight, decode_sod,
@@ -147,6 +147,18 @@ pub(crate) fn shoot_in(scene: &FilmScene, look: Look) -> Option<Shot> {
 
 /// [`shoot_in`] on a page of size `page`.
 pub(crate) fn shoot_at(scene: &FilmScene, look: Look, page: Offscreen) -> Option<Shot> {
+    shoot_frame(scene, look, page, &scene.frame(0.0), false)
+}
+
+/// `frame`, one of `scene`'s, in `look` on a page of size `page`, from its own camera or, when
+/// `detached`, from a free one standing where it does.
+pub(crate) fn shoot_frame(
+    scene: &FilmScene,
+    look: Look,
+    page: Offscreen,
+    frame: &SceneFrame,
+    detached: bool,
+) -> Option<Shot> {
     let mut test = common::gpu_or_skip_offscreen(
         scene,
         page,
@@ -155,10 +167,12 @@ pub(crate) fn shoot_at(scene: &FilmScene, look: Look, page: Offscreen) -> Option
             ..RenderOptions::default()
         },
     )?;
-    let frame = scene.frame(0.0);
     let mut controller = CameraController::default();
     controller.set_authored_transform(frame.view);
-    let page = test.draw(&frame);
+    if detached {
+        controller.use_free_cam(1.0, 0.01);
+    }
+    let page = test.draw_with(frame, detached.then_some(&controller));
     Some(Shot {
         view_proj: controller.world_view_proj(),
         width: page.width() as usize,
@@ -947,7 +961,7 @@ const ROOF: u8 = 25;
 
 /// The indices of the quad on vertices `b` to `b + 3`, as two triangles wound each way, so either
 /// side faces the eye.
-fn both_ways(b: u32) -> [u32; 12] {
+pub(crate) fn both_ways(b: u32) -> [u32; 12] {
     [
         b,
         b + 1,
@@ -1152,7 +1166,7 @@ fn painted(
 }
 
 /// An actor of shape [`ACTOR_SHAPE`] at the origin, unturned.
-fn actor_at(actor_id: u32, shape_id: u16, position_meters: [f32; 3]) -> ActorTransform {
+pub(crate) fn actor_at(actor_id: u32, shape_id: u16, position_meters: [f32; 3]) -> ActorTransform {
     ActorTransform {
         actor_id,
         model_name: "PAINTED".to_string(),
@@ -1389,13 +1403,17 @@ fn a_painted_actors_decal_hides_an_actor_behind_it_near_and_far() {
 
 /// A one-slice film from `height` metres over the origin toward `+z` with zero view words, so
 /// the game's own words cull and order its `actors`.
-fn film_the_game_orders(height: f32, actors: Vec<ActorTransform>) -> FilmTimeline {
+pub(crate) fn film_the_game_orders(height: f32, actors: Vec<ActorTransform>) -> FilmTimeline {
     film_the_game_orders_under(height, actors, PaletteControls::default().sky)
 }
 
 /// [`film_the_game_orders`] with film variable 13 (`palette.sky`, which also sets the sun) at
 /// `sky`.
-fn film_the_game_orders_under(height: f32, actors: Vec<ActorTransform>, sky: u16) -> FilmTimeline {
+pub(crate) fn film_the_game_orders_under(
+    height: f32,
+    actors: Vec<ActorTransform>,
+    sky: u16,
+) -> FilmTimeline {
     let record = TrajectoryRecord {
         tick: 0,
         camera: CameraTransform {
@@ -1423,7 +1441,7 @@ fn film_the_game_orders_under(height: f32, actors: Vec<ActorTransform>, sky: u16
 }
 
 /// A painted square of half-width `a` in the plane `z` of its model, wound both ways.
-fn painted_square(a: f32, z: f32, index: u8) -> SodModelIr {
+pub(crate) fn painted_square(a: f32, z: f32, index: u8) -> SodModelIr {
     let at = |x: f32, y: f32| vertex([x, y, z], [0.0, 0.0, -1.0], index, 0);
     let mut ir = SodModelIr::new("SQUARE");
     ir.vertices = vec![at(-a, -a), at(-a, a), at(a, a), at(a, -a)];
@@ -1502,6 +1520,67 @@ fn the_ground_never_hides_an_actor_painted_in_the_walks_order() {
         let at = [0.0, -5.0, 100.0];
         let film = film_the_game_orders(30.0, vec![actor_at(0, ACTOR_SHAPE, at)]);
         let scene = FilmScene::new(film, shapes, Some(terrain_world(tile(0.5, 0.0))));
+        for (look, want) in [(Look::Mode13h, ACTOR), (Look::Modern, ACTOR)] {
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(&format!("{look:?}"), &shot, &[(at, want)]);
+        }
+    });
+}
+
+/// A huge ground prop at a grazing eye never hides an actor painted in the walk's order.
+///
+/// The ground is one corner triangle of the 384 m plaza prop `0x064A` at `egalloc-egalloc4`
+/// tick 9120, relative to its placement, with the corners' `floor_bias` values: the snapped
+/// corners' rasterised depth can reach in front of the analytic plane `painted_depth` holds the
+/// actor at.
+#[test]
+fn a_ground_prop_never_hides_an_actor_at_a_grazing_eye() {
+    common::gpu_test(|| {
+        let at = [54.52, -0.114_227_3, -16.62];
+        let shapes = HashMap::from([(ACTOR_SHAPE, painted_square(0.5, 0.0, ACTOR))]);
+        let record = TrajectoryRecord {
+            tick: 0,
+            camera: CameraTransform {
+                eye: [53.5, 0.114_227_295, -15.4],
+                target: [681.691, 193.699_83, -768.991_8],
+                fov_degrees: 42.673_717,
+                roll_radians: 0.007_669_904_3,
+                view_bam: Some([0; 3]),
+                ..CameraTransform::default()
+            },
+            actors: vec![actor_at(0, ACTOR_SHAPE, at)],
+            audio_cues: Vec::new(),
+            palette: PaletteControls::default(),
+            bank: Default::default(),
+        };
+        let film = FilmTimeline::new(
+            vec![SliceKeyframe {
+                record,
+                tick: 0,
+                tick_duration: 1,
+            }],
+            Vec::new(),
+        );
+        let corners = [
+            ([0.031_25, 0.0, 191.843_75], 2.5),
+            ([0.031_25, 0.0, -191.781_25], -0.5),
+            ([191.843_75, 0.0, -191.843_75], 1.0),
+        ];
+        let mut ground = SodModelIr::new("PLAZA");
+        ground.vertices = corners
+            .iter()
+            .map(|&(position, floor_bias)| {
+                let mut v = vertex(position, [0.0, -1.0, 0.0], TILE, SCENERY_PROP);
+                v.flags = 1;
+                v.decal_tie = 1;
+                v.floor_bias = floor_bias;
+                v
+            })
+            .collect();
+        push_mesh(&mut ground, "WORLD_GROUND", 3, &[0, 1, 2, 0, 2, 1], false);
+        let scene = FilmScene::new(film, shapes, Some(world_of(ground)));
         for (look, want) in [(Look::Mode13h, ACTOR), (Look::Modern, ACTOR)] {
             let Some(shot) = shoot_in(&scene, look) else {
                 return;
@@ -1710,27 +1789,10 @@ fn the_modern_look_depth_tests_actors_under_a_detached_camera() {
             (ACTOR_SHAPE + 1, painted_square(10.0, 20.0, LATER)),
         ]);
         let scene = FilmScene::new(film_the_game_orders(0.0, actors), shapes, None);
-        let Some(mut test) = common::gpu_or_skip_offscreen(
-            &scene,
-            Offscreen::default(),
-            RenderOptions {
-                look: Look::Modern,
-                ..RenderOptions::default()
-            },
-        ) else {
-            return;
-        };
         let frame = scene.frame(0.0);
-        let mut controller = CameraController::default();
-        controller.set_authored_transform(frame.view);
-        controller.use_free_cam(1.0, 0.01);
-        let page = test.draw_with(&frame, Some(&controller));
-        let shot = Shot {
-            view_proj: controller.world_view_proj(),
-            width: page.width() as usize,
-            height: page.height() as usize,
-            indices: page.indices().to_vec(),
-            layers: page.layers().to_vec(),
+        let Some(shot) = shoot_frame(&scene, Look::Modern, Offscreen::default(), &frame, true)
+        else {
+            return;
         };
         assert_winners("detached", &shot, &[([0.0, 0.0, 70.0], EARLIER)]);
     });

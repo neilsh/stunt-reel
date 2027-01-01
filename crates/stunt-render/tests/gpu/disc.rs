@@ -11,15 +11,21 @@ use crate::common;
 use stunt_core::contracts::{CameraTransform, DecodeMode, SodModelIr};
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{OP_COLOR, OP_ID, OP_PERFDISK, OP_RETURN, OP_VECTORS, decode_sod};
-use stunt_render::{LAYER_NONE, Look, Offscreen, RenderOptions};
+use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions};
 
 const DISC_INDEX: u8 = 45;
 
 /// A shape of one disc of `radius` about the origin, facing +z, at scale 1.0.
 fn disc_shape(radius: u16) -> SodModelIr {
+    disc_facing(radius, [0, 0, -10])
+}
+
+/// [`disc_shape`] with its axis point at `axis`, so the disc faces `-axis`.
+fn disc_facing(radius: u16, axis: [i16; 3]) -> SodModelIr {
     let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 2, 12];
-    // Register 1, the centre, at the origin; register 2, the axis, 10 units down -z.
-    words.extend([0, 0, 0, 0, 0, (-10i16).cast_unsigned()]);
+    // Register 1, the centre, at the origin; register 2, the axis.
+    words.extend([0, 0, 0]);
+    words.extend(axis.map(i16::cast_unsigned));
     words.extend([
         OP_COLOR,
         u16::from(DISC_INDEX),
@@ -41,22 +47,52 @@ fn covered(radius: u16, distance: f32) -> Option<Vec<(usize, usize)>> {
 
 /// [`covered`] in `look`, on a page `scale` times PLAYONE's on each side.
 fn covered_in(look: Look, scale: u32, radius: u16, distance: f32) -> Option<Vec<(usize, usize)>> {
+    let camera_at = ([0.0, 0.0, distance], [0.0, 0.0, 0.0]);
+    covered_from(look, scale, disc_shape(radius), camera_at)
+}
+
+/// The pixels `shape`'s disc covers in `look` from the camera `(eye, target)`.
+fn covered_from(
+    look: Look,
+    scale: u32,
+    shape: SodModelIr,
+    (eye, target): ([f32; 3], [f32; 3]),
+) -> Option<Vec<(usize, usize)>> {
+    covered_by(look, scale, shape, (eye, target), false)
+}
+
+/// [`covered_from`], through the free camera seeded from that view when `detached`.
+fn covered_by(
+    look: Look,
+    scale: u32,
+    shape: SodModelIr,
+    (eye, target): ([f32; 3], [f32; 3]),
+    detached: bool,
+) -> Option<Vec<(usize, usize)>> {
     let camera = CameraTransform {
-        eye: [0.0, 0.0, distance],
-        target: [0.0, 0.0, 0.0],
+        eye,
+        target,
         fov_degrees: 45.0,
         roll_radians: 0.0,
         cut_from_previous: false,
         ..Default::default()
     };
-    let scene = FilmScene::with_single_model(common::still_timeline(camera), disc_shape(radius));
+    let scene = FilmScene::with_single_model(common::still_timeline(camera), shape);
     let target = Offscreen::new(320 * scale, 200 * scale).with_viewport_rows(185 * scale);
     let options = RenderOptions {
         look,
         ..RenderOptions::default()
     };
     let mut test = common::gpu_or_skip_offscreen(&scene, target, options)?;
-    let page = test.draw(&scene.frame(0.0));
+    let frame = scene.frame(0.0);
+    let page = if detached {
+        let mut controller = CameraController::default();
+        controller.set_authored_transform(frame.view);
+        controller.use_free_cam(1.0, 0.01);
+        test.draw_with(&frame, Some(&controller))
+    } else {
+        test.draw(&frame)
+    };
     let width = page.width() as usize;
     Some(
         page.layers()
@@ -148,6 +184,42 @@ fn a_viewer_look_draws_the_true_disc() {
                     }
                 }
             }
+        }
+    });
+}
+
+/// `OP_PERFDISK` drops a disc whole when any of its rim reaches the plane through the eye,
+/// where a clipper would draw the part in front (`0xA156`,
+/// `research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`): a level disc of
+/// radius 20 about the origin, seen level from 5 m above it.
+#[test]
+fn a_disc_reaching_the_eye_plane_is_not_drawn() {
+    common::gpu_test(|| {
+        for look in [Look::Mode13h, Look::Modern] {
+            let seen = |distance: f32| {
+                let level = disc_facing(20, [0, -10, 0]);
+                let camera_at = ([0.0, 5.0, distance], [0.0, 5.0, 0.0]);
+                covered_from(look, 1, level, camera_at)
+            };
+            let (Some(ahead), Some(around)) = (seen(30.0), seen(10.0)) else {
+                return;
+            };
+            assert!(!ahead.is_empty(), "{look:?}: a disc wholly ahead draws");
+            assert_eq!(around.len(), 0, "{look:?}: a disc reaching the eye plane");
+        }
+    });
+}
+
+#[test]
+fn the_free_camera_keeps_a_disc_reaching_its_eye_plane() {
+    common::gpu_test(|| {
+        for look in [Look::Mode13h, Look::Modern] {
+            let level = disc_facing(20, [0, -10, 0]);
+            let camera_at = ([0.0, 5.0, 10.0], [0.0, 5.0, 0.0]);
+            let Some(seen) = covered_by(look, 1, level, camera_at, true) else {
+                return;
+            };
+            assert!(!seen.is_empty(), "{look:?}: the part ahead draws");
         }
     });
 }
