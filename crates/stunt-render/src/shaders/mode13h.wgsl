@@ -3925,8 +3925,9 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 
 // The master palette's runs of shades of one colour that a ramp may start in: first entry, last
 // entry, and the entry of the run's unlit paint. That is the last one but on the blacks, which would
-// turn mid-grey, and on the sky blues of canopy glass, which would turn white; entry 239, past them,
-// is the sun's yellow.
+// turn mid-grey under a chosen sun (the film's own sun overrides their row, `modern_ramp_entry`),
+// and on the sky blues of canopy glass, which would turn white; entry 239, past them, is the sun's
+// yellow.
 const RAMP_RUNS = array<vec3<i32>, 16>(
     vec3(0, 15, 12), vec3(16, 29, 29), vec3(30, 31, 31), vec3(32, 63, 63),
     vec3(64, 95, 95), vec3(96, 127, 127), vec3(128, 128, 128), vec3(129, 135, 135),
@@ -3935,8 +3936,13 @@ const RAMP_RUNS = array<vec3<i32>, 16>(
 );
 
 // The palette entry of the unlit paint of the ramp `lo..hi`: its run's, kept inside the ramp, or
-// `max(hi, lo)` where `lo` is in no run.
+// `max(hi, lo)` where `lo` is in no run. Under the film's own sun the blacks run to their own last
+// entry, no further than 15: the game's shade says how far up a face goes, and a floor tile at the
+// top of a 16-step ramp is the grey of the floor beside it (#3941).
 fn modern_ramp_entry(lo: i32, hi: i32) -> i32 {
+    if (lo <= 15 && modern.tod[0].w == 0.0) {
+        return max(min(hi, 15), lo);
+    }
     var runs = RAMP_RUNS;
     for (var i = 0; i < 16; i = i + 1) {
         if (lo >= runs[i].x && lo <= runs[i].y) {

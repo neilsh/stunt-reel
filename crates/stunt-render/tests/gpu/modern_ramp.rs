@@ -251,7 +251,8 @@ fn a_ramp_follows_the_games_shade_under_the_films_sun() {
 }
 
 /// A ramp running past its colour's shades, into pink, the sun's yellow or the next colour, draws
-/// as one ending at its colour's paint.
+/// as one ending at its colour's paint; the blacks end at their last entry under the film's own
+/// sun and at 12 under a chosen one (#3941).
 #[test]
 fn a_ramp_keeps_to_its_own_colour() {
     common::gpu_test(|| {
@@ -264,21 +265,21 @@ fn a_ramp_keeps_to_its_own_colour() {
             };
             shoot(&square, Look::Modern, sun)
         };
-        for ([lo, hi], paint) in [
-            ([0, 15], 12),
-            ([7, 22], 12),
-            ([13, 28], 13),
-            ([16, 31], 29),
-            ([32, 47], 47),
-            ([35, 66], 63),
-            ([99, 130], 127),
-            ([139, 154], 143),
-            ([144, 159], 151),
-            ([161, 176], 167),
-            ([224, 239], 234),
-            ([240, 255], 255),
+        for ([lo, hi], film, chosen) in [
+            ([0, 15], 15, 12),
+            ([7, 22], 15, 12),
+            ([13, 28], 15, 13),
+            ([16, 31], 29, 29),
+            ([32, 47], 47, 47),
+            ([35, 66], 63, 63),
+            ([99, 130], 127, 127),
+            ([139, 154], 143, 143),
+            ([144, 159], 151, 151),
+            ([161, 176], 167, 167),
+            ([224, 239], 234, 234),
+            ([240, 255], 255, 255),
         ] {
-            for sun in [SunPreset::Film, SunPreset::Dusk] {
+            for (sun, paint) in [(SunPreset::Film, film), (SunPreset::Dusk, chosen)] {
                 let Some(past) = page([lo, hi], sun) else {
                     return;
                 };
