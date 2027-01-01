@@ -14,9 +14,9 @@
   The plan falls back to discs only if stock cars or aircraft use the entries as plain paint.
   The whole range 216 to 218 stays exempt on actors (option A) despite the plate: the original's night term leaves its lettering undarkened, and discs only would leave tail lamps, roof lamps and jet nozzles sun-lit.
   Neil chose to keep the plate lit ([PR 3938](https://github.com/neilsh/stunt-reel/pull/3938), 2027-01-01).
+  Community films' own shapes were not checked.
 
 ![Range Rover front, modern look before and after](images/range-rover-plate.png)
-  Community films' own shapes were not checked.
 
 ![Six of the stock shapes, modern look before and after](images/stock-shapes-before-after.png)
 
