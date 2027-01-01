@@ -17,7 +17,7 @@ use glam::{Mat4, Vec2, Vec3};
 use stunt_core::contracts::{SodModelIr, VERTEX_FLAG_LINE};
 use stunt_core::scene::{
     ActorDraw, RelitShapes, SPIN_OPERAND, SPIN_PROBE, SPIN_STEPS, SpinClock, Spinner,
-    find_spinners, pose_spinners,
+    axis_distance, find_spinners, pose_spinners,
 };
 use stunt_core::sod::{AngleBank, ROLL_OPERAND, ShadeLight};
 
@@ -34,6 +34,9 @@ pub(crate) const ROTOR_SMEAR: f32 = 0.5;
 /// Rings and segments of a rotor's smear: 2.5 degrees a segment.
 const SMEAR_RINGS: usize = 24;
 const SMEAR_SEGMENTS: usize = 144;
+/// The share of a spinner's radius within which a triangle is its hub, such as a nose cone:
+/// it looks alike at any turn, so it stays solid in the actor's opaque draw.
+const HUB_REACH: f32 = 0.2;
 /// The least opacity worth drawing.
 const FAINT: f32 = 0.004;
 /// The most entries each cache keeps before it drops them all.
@@ -110,7 +113,11 @@ impl Rotors {
                 .decode(shape_id, light, bank)
                 .zip(relit.decode(shape_id, light, probe))
                 .map_or_else(Vec::new, |(pose, probe)| {
-                    pose_spinners(&found, &pose, &probe)
+                    let mut spinners = pose_spinners(&found, &pose, &probe);
+                    for spinner in &mut spinners {
+                        leave_hub(spinner, &pose);
+                    }
+                    spinners
                 });
             Rc::new(posed)
         }))
@@ -146,6 +153,25 @@ impl Rotors {
         }
         true
     }
+}
+
+/// Drops from `spinner` the triangles of `ir` that lie wholly in its hub ([`HUB_REACH`]).
+fn leave_hub(spinner: &mut Spinner, ir: &SodModelIr) {
+    let (pivot, axis) = (spinner.pivot, spinner.axis);
+    let reach = HUB_REACH * spinner.radius;
+    spinner.triangles.retain(|&first| {
+        usize::try_from(first)
+            .ok()
+            .and_then(|first| ir.indices.get(first..first.checked_add(3)?))
+            .is_some_and(|tri| {
+                tri.iter().any(|&i| {
+                    usize::try_from(i)
+                        .ok()
+                        .and_then(|i| ir.vertices.get(i))
+                        .is_some_and(|v| axis_distance(v.position, pivot, axis) > reach)
+                })
+            })
+    });
 }
 
 /// Makes each triangle starting at `triangles` (first indices) of `indices` degenerate, so it
@@ -460,6 +486,8 @@ fn push_disc(corners: &mut Vec<RotorVertex>, spinner: &Spinner, matrix: &Mat4, a
 
 #[cfg(test)]
 mod tests {
+    use stunt_core::contracts::SodVertex;
+
     use super::*;
 
     #[test]
@@ -523,6 +551,44 @@ mod tests {
         assert!(swept_cover(&arcs, 1.4, 0.4).abs() < 1e-6);
         // A sweep that crosses the zero angle.
         assert!((swept_cover(&[(0.0, 0.1)], TAU - 0.1, 0.4) - 0.25).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_hub_stays_in_the_opaque_draw_and_the_blades_leave_it() {
+        let points: [[f32; 2]; 6] = [
+            [0.0, 0.0],
+            [0.8, 0.0],
+            [0.0, 0.8],
+            [1.0, 0.0],
+            [6.0, -1.0],
+            [6.0, 1.0],
+        ];
+        let mut ir = SodModelIr::new("ROTOR");
+        ir.vertices = points
+            .map(|[x, y]| SodVertex {
+                position: [x, y, 0.0],
+                normal: [0.0, 0.0, 1.0],
+                palette_index: 7,
+                flags: 0,
+                scenery_class: 0,
+                decal_tie: 0,
+                list_rank: 0,
+                floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
+            })
+            .to_vec();
+        ir.indices = (0..6).collect();
+        let mut spinner = Spinner {
+            pivot: [0.0; 3],
+            axis: [0.0, 0.0, 1.0],
+            radius: 6.1,
+            hub: 0.0,
+            triangles: vec![0, 3],
+            palette_index: 7,
+        };
+        leave_hub(&mut spinner, &ir);
+        assert_eq!(spinner.triangles, vec![3]);
     }
 
     #[test]
