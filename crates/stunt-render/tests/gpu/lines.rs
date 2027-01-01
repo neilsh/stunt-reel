@@ -754,6 +754,11 @@ fn a_modern_line_is_several_page_pixels_across_and_keeps_its_colour() {
 /// A white `POLYZ` wall facing the camera, drawn both ways round, with a `ZLINETO` on it and
 /// another above it in the same plane.
 fn wall_with_lines() -> SodModelIr {
+    wall_wound(&[[0, 1, 2, 3], [3, 2, 1, 0]])
+}
+
+/// [`wall_with_lines`] with the wall drawn in `windings` alone.
+fn wall_wound(windings: &[[u16; 4]]) -> SodModelIr {
     let points: [[i16; 3]; 8] = [
         [-60, -60, 0],
         [-60, 30, 0],
@@ -766,7 +771,7 @@ fn wall_with_lines() -> SodModelIr {
     ];
     let mut words: Vec<u16> = vec![OP_ID, 100, 0, 0, 0, OP_VECTORS, 8, 0];
     words.extend(points.iter().flatten().map(|&c| c.cast_unsigned()));
-    for corners in [[0, 1, 2, 3], [3, 2, 1, 0]] {
+    for corners in windings {
         words.extend([OP_COLOR, u16::from(WALL_INDEX), OP_POLYZ, 4]);
         words.extend(corners.map(|c: u16| c * 12));
     }
@@ -838,7 +843,8 @@ fn a_diagnostic_line_on_a_face_keeps_its_own_colour() {
                 Vec::new(),
                 PaletteControls::default().sky,
             ),
-            wall_with_lines(),
+            // The one winding that shows the wall under the line; with both, the line is hidden.
+            wall_wound(&[[3, 2, 1, 0]]),
         );
         let options = RenderOptions {
             look: Look::Diagnostic,
@@ -856,6 +862,8 @@ fn a_diagnostic_line_on_a_face_keeps_its_own_colour() {
             .filter(|p| p.0 == column)
             .map(|p| p.1)
             .collect();
+        let runs = 1 + rows.windows(2).filter(|w| w[1] > w[0] + 1).count();
+        assert_eq!(runs, 2, "both lines draw, at rows {rows:?}");
         let middle = |from: Option<&usize>| {
             let from = *from.expect("both lines draw");
             let run: Vec<usize> = rows

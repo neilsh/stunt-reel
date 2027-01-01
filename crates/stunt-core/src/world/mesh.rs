@@ -1447,8 +1447,6 @@ mod tests {
         assert!(prop_vertices(&ir, "WORLD_DECAL").is_empty());
     }
 
-    /// A placed prop's mesh decals go in the decal batch, still in their tie, and its base,
-    /// turning part and lamp stay in the base batch.
     /// A placed prop keeps the face normal on a line's corners (`set_line_host_normals`), and of
     /// a filled vertex's `smooth_normal` the material slot alone.
     #[test]
@@ -1470,6 +1468,8 @@ mod tests {
         assert_eq!(as_placed_prop(v).smooth_normal, [0, 0, 0, 5]);
     }
 
+    /// A placed prop's mesh decals go in the decal batch, still in their tie, and its base,
+    /// turning part and lamp stay in the base batch.
     #[test]
     fn a_placed_props_mesh_decals_go_in_the_decal_batch() {
         let square = |x: f32, colour: u8| {
