@@ -418,6 +418,8 @@ pub(crate) struct CliConfig {
     /// Whether actor shapes are decoded with their display-list order: the parity and modern
     /// looks (`docs/adr/0085-the-modern-look-paints-actors-in-the-games-order.md`).
     pub paint_actors: bool,
+    /// Whether painted actors' shapes have their seams closed: the modern look.
+    pub close_seams: bool,
     /// Whether `--look diagnostic` labels each object; off for any other look (`--no-labels`).
     pub labels: bool,
     pub headless: bool,
@@ -809,6 +811,7 @@ impl CliConfig {
             packs,
             clear_index_named,
             paint_actors: matches!(look, LookArg::Mode13h | LookArg::Modern),
+            close_seams: look == LookArg::Modern,
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,
             report_memory,

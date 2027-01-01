@@ -22,7 +22,9 @@ use stunt_core::scene::{
     DetailSource, FilmScene, PlacedIsland, SceneError, SceneInputs, SceneReport, ShapeNames,
     ShapeSource, WorldFrom, WorldSource,
 };
-use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, decode_sod, decode_sod_painted};
+use stunt_core::sod::{
+    AngleBank, DecodeMode, ShadeLight, decode_sod, decode_sod_painted, decode_sod_sealed,
+};
 use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::{
     OpenModelStandIns, PropClass, PropOpenModel, Rail, SceneryTree, build_open_model_world,
@@ -103,6 +105,8 @@ pub struct SceneFiles<'a> {
     pub scenery_detail: u8,
     /// Whether actors draw painted.
     pub paint_actors: bool,
+    /// Whether painted actors' shapes have their seams closed, as [`SceneInputs::close_seams`].
+    pub close_seams: bool,
     /// Keeps a [`DetailSource`] for window worlds up to this scenery detail level.
     pub source_detail: Option<u8>,
     /// Where the scene's world comes from, a resident one built by an earlier assembly of
@@ -244,11 +248,12 @@ pub fn assemble(
         kit,
         scenery_detail,
         paint_actors,
+        close_seams,
         source_detail,
         world,
     } = files;
     if let ShapeFiles::Single(loose) = &shapes {
-        let model = decode_loose_model(loose.as_ref(), paint_actors)?;
+        let model = decode_loose_model(loose.as_ref(), paint_actors, close_seams)?;
         log.single_model(&model.name, &timeline);
         return Ok(Assembled {
             scene: FilmScene::with_single_model(timeline, model),
@@ -363,6 +368,7 @@ pub fn assemble(
         anchors,
         world: world_source,
         paint_actors,
+        close_seams,
         stand_ins,
     };
 
@@ -472,11 +478,12 @@ fn describe(shapes: &ShapeFiles, error: SceneError, regions: &[ResRegions<'_>]) 
     }
 }
 
-/// Decodes the loose model, painted when `painted` is set (it is drawn as an actor), or
-/// returns the synthetic aircraft when there is none.
+/// Decodes the loose model, painted when `painted` is set (it is drawn as an actor), with its
+/// seams closed when `sealed` is too, or returns the synthetic aircraft when there is none.
 fn decode_loose_model(
     model: Option<&LooseModel>,
     painted: bool,
+    sealed: bool,
 ) -> Result<SodModelIr, AssembleError> {
     let Some(model) = model else {
         return Ok(create_default_aircraft_ir());
@@ -484,7 +491,12 @@ fn decode_loose_model(
     let anchors = (!model.anchors.is_empty()).then_some(model.anchors.as_slice());
     let bytes = &model.file.bytes;
     let decoded = if painted {
-        decode_sod_painted(
+        let decode = if sealed {
+            decode_sod_sealed
+        } else {
+            decode_sod_painted
+        };
+        decode(
             bytes,
             &model.stem,
             anchors,
@@ -703,6 +715,7 @@ mod tests {
                 kit: false,
                 scenery_detail: 1,
                 paint_actors: false,
+                close_seams: false,
                 source_detail,
                 world: WorldFrom::Build,
             };
@@ -771,6 +784,7 @@ mod tests {
             kit: true,
             scenery_detail: 1,
             paint_actors: false,
+            close_seams: false,
             source_detail: None,
             world: WorldFrom::Build,
         };

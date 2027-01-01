@@ -96,6 +96,7 @@ fn scene_inputs(film: &[u8]) -> SceneInputs<'_> {
         anchors: None,
         world: WorldSource::default(),
         paint_actors: false,
+        close_seams: false,
         stand_ins: None,
     }
 }
@@ -1249,6 +1250,7 @@ fn paint_actors_paints_only_the_actors_shapes() {
         let (scene, _) = FilmScene::load(&SceneInputs {
             shapes: Some(ShapeSource::Archive(&all)),
             paint_actors,
+            close_seams: false,
             ..scene_inputs(&film)
         })
         .expect("load");
@@ -1256,4 +1258,73 @@ fn paint_actors_paints_only_the_actors_shapes() {
         assert_eq!(painted(7), paint_actors);
         assert!(!painted(8));
     }
+}
+
+/// With `close_seams`, a painted actor's shape gains the corners that close its gaps; without
+/// it, or unpainted, the shape is as decoded before.
+#[test]
+fn close_seams_closes_only_painted_actors_shapes() {
+    use stunt_core::sod::{OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS};
+
+    // Two triangles either side of an edge, and a later one whose side ends part-way along it.
+    let mut words = vec![OP_ID, 10, 0, 0, 0, OP_VECTORS, 6, 0];
+    words.extend([0, 0, 0, 10, 10, 0, 0, 10, 0, 10, 0, 0, 6, 6, 0, 6, 2, 0]);
+    for corners in [[0, 12, 24], [12, 0, 36], [0, 48, 60]] {
+        words.extend([OP_POLYZ, 3]);
+        words.extend(corners);
+    }
+    words.push(OP_RETURN);
+    let head: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+
+    let film = film([0.0, 0.0, 10.0], &[(7, [3.0, 0.0, 0.0])]);
+    let all = archive(&[(7, &head), (8, &head)]);
+    let triangles = |paint_actors, close_seams| {
+        let (scene, _) = FilmScene::load(&SceneInputs {
+            shapes: Some(ShapeSource::Archive(&all)),
+            paint_actors,
+            close_seams,
+            ..scene_inputs(&film)
+        })
+        .expect("load");
+        [7, 8].map(|id| scene.shape(id).expect("shape").indices.len() / 3)
+    };
+    assert_eq!(triangles(true, false), [3, 3]);
+    assert_eq!(triangles(true, true), [5, 3]);
+    assert_eq!(triangles(false, true), [3, 3]);
+}
+
+/// A shape with a turning blade keeps its spinner when a corner is added elsewhere in it.
+#[test]
+fn a_sealed_shape_keeps_its_spinner() {
+    use stunt_core::scene::find_spinners;
+    use stunt_core::sod::{
+        AngleBank, DecodeMode, OP_ID, OP_POLYZ, OP_POPRELMAT, OP_PUSHRELMAT, OP_RETURN, OP_ROTZ,
+        OP_VECTORS, ShadeLight, decode_sod_painted, decode_sod_sealed,
+    };
+
+    // A blade on bank word 0x14, then two triangles either side of an edge and a later one
+    // whose side ends part-way along it.
+    let mut words = vec![OP_ID, 10, 0, 0, 0, OP_PUSHRELMAT, OP_ROTZ, 0x14];
+    words.extend([OP_VECTORS, 3, 0, 1, 0, 0, 6, 1, 0, 6, u16::MAX, 0]);
+    words.extend([OP_POLYZ, 3, 0, 12, 24, OP_POPRELMAT]);
+    words.extend([OP_VECTORS, 6, 36]);
+    words.extend([20, 0, 0, 30, 10, 0, 20, 10, 0, 30, 0, 0, 26, 6, 0, 26, 2, 0]);
+    for corners in [[36, 48, 60], [48, 36, 72], [36, 84, 96]] {
+        words.extend([OP_POLYZ, 3]);
+        words.extend(corners);
+    }
+    words.push(OP_RETURN);
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+
+    let [plain, sealed] = [decode_sod_painted, decode_sod_sealed].map(|decode| {
+        let shape = |bank: AngleBank| {
+            let light = ShadeLight::WORLD_0X2D;
+            decode(&bytes, "ROTOR", None, DecodeMode::Strict, light, bank).ok()
+        };
+        let triangles = shape(AngleBank::REST).expect("decode").indices.len() / 3;
+        (triangles, find_spinners(shape, AngleBank::REST))
+    });
+    assert_eq!((plain.0, sealed.0), (4, 6), "the edge gains a corner");
+    assert_eq!(plain.1.len(), 1);
+    assert_eq!(sealed.1, plain.1);
 }

@@ -7,7 +7,7 @@ use crate::contracts::{SodModelIr, SodVertex};
 use crate::link::{LinkError, shape_chunks};
 use crate::sod::{
     AngleBank, DecodeMode, ShadeLight, SodError, SodStopReason, decode_sod_lit, decode_sod_painted,
-    decode_sod_posed, pose_joints,
+    decode_sod_posed, decode_sod_sealed, pose_joints,
 };
 use crate::sprite::SpriteImage;
 use crate::vfs::{ResRegions, VfsError};
@@ -87,6 +87,8 @@ pub struct RelitShapes {
     light: ShadeLight,
     /// Whether each shape is decoded painted ([`decode_sod_painted`]).
     painted: bool,
+    /// Whether a painted shape's seams are closed ([`decode_sod_sealed`]).
+    sealed: bool,
     /// Authored shapes whose [`crate::contracts::JointTurn`]s the bank poses, by shape id.
     posable: HashMap<u16, SodModelIr>,
 }
@@ -100,6 +102,7 @@ impl RelitShapes {
             streams,
             light,
             painted: false,
+            sealed: false,
             posable: HashMap::new(),
         }
     }
@@ -127,6 +130,20 @@ impl RelitShapes {
         self
     }
 
+    /// These shapes, their seams closed ([`decode_sod_sealed`]) when `sealed` is set and they
+    /// are painted.
+    #[must_use]
+    pub fn with_seams_closed(mut self, sealed: bool) -> Self {
+        self.sealed = sealed;
+        self
+    }
+
+    /// Whether these shapes decode with their seams closed.
+    #[must_use]
+    pub const fn seals(&self) -> bool {
+        self.painted && self.sealed
+    }
+
     /// Keeps shape `shape_id` as [`Self::new`] and [`Self::with_posable`] would: its game
     /// `stream`, else `shape` when the bank poses it.
     pub(super) fn insert(
@@ -144,6 +161,11 @@ impl RelitShapes {
             }
             None => {}
         }
+    }
+
+    /// Whether shape `shape_id` decodes from a kept stream.
+    pub(super) fn streams_hold(&self, shape_id: u16) -> bool {
+        self.streams.contains_key(&shape_id)
     }
 
     /// Forgets shape `shape_id`.
@@ -168,10 +190,10 @@ impl RelitShapes {
             let shape = self.posable.get(&shape_id)?;
             return pose_joints(shape, bank);
         };
-        let decode = if self.painted {
-            decode_sod_painted
-        } else {
-            decode_sod_posed
+        let decode = match (self.painted, self.sealed) {
+            (true, true) => decode_sod_sealed,
+            (true, false) => decode_sod_painted,
+            (false, _) => decode_sod_posed,
         };
         decode(data, name, None, DecodeMode::Lenient, light, bank).ok()
     }
