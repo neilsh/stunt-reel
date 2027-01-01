@@ -3,9 +3,9 @@
 ## 2027-01-01: the back-face outline cull drops the game's narrow bars
 
 - **Question**: why #3866 removed the goalposts at `location` tick 4753, and why removing its shader cull did not bring them back.
-- **Method**: `main` `02e24ac`, Ubuntu 24.04 lavapipe, `corpus/stuntisl/VAULT/LOCATION.FLM` with the film's `LOCATION.ALL`, `stuntreel --headless --at-ticks 4753 --width 320 --height 200 --viewport-rows 185 --software-only --look modern`, with temporary shader edits and a temporary filter that drew one shared mesh's outline at a time and printed its triangles.
+- **Method**: `main` `b3f34ad`, Ubuntu 24.04 lavapipe, `corpus/stuntisl/VAULT/LOCATION.FLM` with the film's `LOCATION.ALL`, `stuntreel --headless --at-ticks 4753 --width 320 --height 200 --viewport-rows 185 --software-only --look modern`, with temporary shader edits and a temporary filter that drew one shared mesh's outline at a time and printed its triangles.
 - **Result**:
-  - The cull has two places: `segment_quad`'s `edge_facing < 0.0` and the `looks_away` early exit that #3873 added.
+  - The cull has two places: `segment_quad`'s `edge_facing < 0.0` and the `looks_away` early exit that #3901 (`67444fa`) added; its parent has only the first.
     Removing only the first leaves the goalposts out; removing both brings them back, with or without `EDGE_FACING_PULL`.
   - The bars are shared meshes of two triangles each, 0.125 m across.
     Of those printed, the ones that put pixels on the page with the cull off (an upright facing `-x`, a crossbar face facing `-y`) put none there with it on: their computed normals point away from the eye.
@@ -26,6 +26,6 @@
   The GPU test `a_games_two_sided_bar_draws_though_the_normal_on_the_eyes_side_points_away` drew 0 pixels against 160 without the mark.
 - **Lives in**: [`docs/modern-look.md`](../../../docs/modern-look.md).
 
-Original, before and after this rule:
+Original, ours before (`b3f34ad`) and ours after (rendered at `b8884e9`, whose crop is pixel-identical under this rule):
 
 ![LOCATION tick 4753 goalposts: original, before, after](./images/location-4753-goalposts.png)
