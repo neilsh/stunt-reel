@@ -229,17 +229,18 @@ diff --git a/crates/stunt-render/src/renderer/lamps.rs b/crates/stunt-render/src
 index 4230d8069..2ead57087 100644
 --- a/crates/stunt-render/src/renderer/lamps.rs
 +++ b/crates/stunt-render/src/renderer/lamps.rs
-@@ -115,9 +115,10 @@ pub(crate) fn lamp_pools_on(night_share: f32, lamp_lights: bool) -> bool {
+@@ -115,9 +115,11 @@ pub(crate) fn lamp_pools_on(night_share: f32, lamp_lights: bool) -> bool {
  
  /// Encodes the lamp glow pass over `target` on `encoder` when the look has one, with the lamps'
  /// night light first: their pools when [`lamp_pools_on`], else at night the summed light pool.
 -/// Otherwise encodes nothing. No pass has a depth attachment: they read `target`'s depth as a
 -/// texture. `image` keeps the light image between frames and is replaced when a target outgrows
 -/// it, so an inset's smaller target shares the main view's.
-+/// Each pass draws only [`SceneRenderer::draw_lamp_glow`]'s dedicated lamp draw list, not every
-+/// slice the main pass drew. Otherwise encodes nothing. No pass has a depth attachment: they read
-+/// `target`'s depth as a texture. `image` keeps the light image between frames and is replaced
-+/// when a target outgrows it, so an inset's smaller target shares the main view's.
++/// The light and glow passes draw only [`SceneRenderer::draw_lamp_glow`]'s dedicated lamp draw
++/// list, not every slice the main pass drew; the apply pass still draws its fullscreen triangle.
++/// Otherwise encodes nothing. No pass has a depth attachment: they read `target`'s depth as a
++/// texture. `image` keeps the light image between frames and is replaced when a target outgrows
++/// it, so an inset's smaller target shares the main view's.
  #[expect(
      clippy::too_many_arguments,
      reason = "the passes read every resource the main pass drew with"
@@ -251,9 +252,9 @@ index 7fd13ec53..810370394 100644
      caster_box: Option<(Mat4, NodeBounds)>,
  }
  
-+/// A draw of the modern look's lamp passes: a [`PreparedDraw`]'s target and the ground, base and
-+/// decal slices that hold a lamp corner (`GpuMeshSlice::lamps`), in draw order. Built once a
-+/// frame so the three lamp passes do not walk every slice of the scene.
++/// A draw of the modern look's light and glow passes: a [`PreparedDraw`]'s target and the ground,
++/// base and decal slices that hold a lamp corner (`GpuMeshSlice::lamps`), in draw order. Built
++/// once a frame so the light and glow passes do not walk every slice of the scene.
 +#[derive(Debug)]
 +struct LampDraw {
 +    target: Target,
@@ -269,7 +270,7 @@ index 7fd13ec53..810370394 100644
      candidates: Vec<Candidate>,
      /// The frame's painted actor indices and their buffer.
      paint: PaintIndices,
-+    /// The lamp draws of the frame last prepared, in the order the lamp passes draw them.
++    /// The lamp draws of the frame last prepared, in the light and glow passes' draw order.
 +    lamp_draws: Vec<LampDraw>,
      /// The open-model island's recolouring, which the modern look's sprite and smoke light
      /// reads the film palette in (recoloured by day, then faded), as the palette LUT does.
@@ -290,7 +291,7 @@ index 7fd13ec53..810370394 100644
              self.uniforms.upload(device, queue, &self.model_layout);
              self.paint.upload(device, queue);
              return;
-@@ -2435,10 +2450,56 @@ impl SceneRenderer {
+@@ -2435,10 +2450,57 @@ impl SceneRenderer {
                  streamed.invalidate_cache();
              }
          }
@@ -300,9 +301,10 @@ index 7fd13ec53..810370394 100644
      }
  
 +    /// Rebuilds [`Self::lamp_draws`] from the draws of the frame last prepared, in the order the
-+    /// lamp passes draw them: [`Self::prepared`], [`Self::painted`], then each walk step's props,
-+    /// actors and painted actors. Each holds only the slices [`GpuMeshSlice::lamps`] marks, so a
-+    /// lamp pass draws no slice whose vertices are all pushed out of the clip volume by
++    /// light and glow passes draw them: [`Self::prepared`], [`Self::painted`], then each walk
++    /// step's props, actors and painted actors. Each holds only the slices
++    /// [`GpuMeshSlice::lamps`] marks, so a lamp light or glow pass draws no slice whose vertices
++    /// are all pushed out of the clip volume by
 +    /// `vs_modern_lamp`, `vs_modern_lamp_pool` and `vs_modern_lamp_light`. Empty outside the
 +    /// modern look, which alone has lamp passes.
 +    fn build_lamp_draws(&mut self) {
