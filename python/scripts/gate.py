@@ -62,7 +62,7 @@ parses on pre-3.15 Python, so CI's ``scope`` job runs it on the runner's stock P
 mise install (ADR 0047). Before
 a Python or docs step, the ``uv`` on PATH must be the version ``mise.toml`` pins: a stale
 standalone uv ahead of mise's otherwise fails only in ``test-py``, after every other step. And
-each step gets ``STEP_TIMEOUT_S`` (``--step-timeout``); a step past it is killed with its child
+each step gets a temp directory that works (``temp_env``) and ``STEP_TIMEOUT_S`` (``--step-timeout``); a step past it is killed with its child
 processes and reported as failed, where a hung test would otherwise hold the gate until stopped
 by hand.
 
@@ -666,6 +666,83 @@ def _check_uv() -> str | None:
     return problem
 
 
+# Run in a child: make, write, list and delete in the temp directory, then name it. Where the OS
+# one is refused, tempfile falls back to the current directory, so the name must be checked too.
+_TEMP_PROBE = """\
+import os, tempfile
+made = tempfile.mkdtemp()
+probe = os.path.join(made, "probe")
+with open(probe, "w") as file:
+    file.write("x")
+os.listdir(made)
+os.remove(probe)
+os.rmdir(made)
+print(tempfile.gettempdir())
+"""
+# What a probe or `git check-ignore` that cannot run raises; named for the reason _UNAVAILABLE is.
+_NOT_RUN = (OSError, subprocess.TimeoutExpired)
+
+
+def _probe_temp(root: Path) -> Path | None:
+    """The temp directory a step's Python would use from *root*, or None when it cannot use one.
+
+    Asks a child run by the checkout's ``.venv`` Python when there is one: a sandbox, or a
+    Low-integrity checkout, can refuse it what the gate's own Python is allowed.
+    """
+    venv = root / ".venv"
+    candidates = (venv / "Scripts" / "python.exe", venv / "bin" / "python")
+    python = next((str(path) for path in candidates if path.is_file()), sys.executable)
+    try:
+        proc = subprocess.run(  # noqa: S603 - fixed probe source, our own interpreter
+            [python, "-X", "utf8", "-c", _TEMP_PROBE],
+            cwd=root,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=False,
+        )
+    except _NOT_RUN:
+        return None
+    named = proc.stdout.strip()
+    return Path(named).resolve() if proc.returncode == 0 and named else None
+
+
+def _is_ignored(root: Path, path: Path) -> bool:
+    """Whether git ignores *path* in *root*; False when git cannot say."""
+    git = shutil.which("git")
+    if git is None:
+        return False
+    env = {k: v for k, v in os.environ.items() if k not in _git_local_env_vars()}
+    try:
+        proc = subprocess.run(  # noqa: S603 - fixed git arguments, git resolved from PATH
+            [git, "check-ignore", "-q", "--", str(path)],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+    except _NOT_RUN:
+        return False
+    return proc.returncode == 0
+
+
+def temp_env(root: Path) -> dict[str, str]:
+    """The temp variables steps need in the checkout *root*; empty when theirs is usable.
+
+    Usable is outside the checkout or gitignored in it; else ``target/tmp`` is made and named.
+    Raises OSError when it cannot be made.
+    """
+    root = root.resolve()
+    found = _probe_temp(root)
+    if found is not None and (not found.is_relative_to(root) or _is_ignored(root, found)):
+        return {}
+    fallback = root / "target" / "tmp"
+    fallback.mkdir(parents=True, exist_ok=True)
+    return dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(fallback))
+
+
 # The steps running now, so an interrupted gate can kill them: on POSIX each leads its own
 # session, which Ctrl-C at the terminal never reaches. _CANCEL stops lanes starting more.
 _ACTIVE: set[subprocess.Popen[str]] = set()
@@ -881,6 +958,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(line, flush=True)
     lanes = _lane_plan(plan)
     mise = _mise()
+    try:
+        temp = temp_env(Path.cwd())
+    except OSError as err:
+        print(f"[gate] FAIL before any step: no usable temp directory: {err}", flush=True)
+        return 1
+    if temp:
+        os.environ.update(temp)
+        print(f"[gate] temp: the inherited one is unusable; steps use {temp['TEMP']}", flush=True)
     if any(step in plan for half in ("py", "docs") for step in STEPS[half]):
         problem = _check_uv()
         if problem is not None:
