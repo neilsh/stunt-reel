@@ -1,4 +1,5 @@
-//! Pins cel shading (`ModernEffects::cel`): an ink line runs round a facet's silhouette,
+//! Pins cel shading (`ModernEffects::cel`): an ink line runs round a facet's silhouette
+//! against another colour,
 //! flat surfaces away from an edge get none, the planes are untouched and the other looks ignore
 //! it.
 //!
@@ -7,7 +8,7 @@
 
 use crate::common;
 use crate::draw_order::{film_looking_at, push_mesh, vertex};
-use crate::modern::{FACET_INDEX, flat_world, green_index, pixel, preshaded, shoot_page};
+use crate::modern::{FACET_INDEX, OCEAN, flat_world, green_index, pixel, preshaded, shoot_page};
 use crate::modern_lamps::dot_shape;
 use crate::scene_renderer::world_of;
 
@@ -137,6 +138,83 @@ fn cel_shading_does_not_darken_a_thin_foreground_post() {
     });
 }
 
+/// A wall `(index, left, right, deeper)`: palette entry `index` over columns `left..right` of the
+/// page, `deeper` metres further off than 10 m.
+type Wall = (u8, i32, i32, f32);
+
+/// The brightness each pixel of the middle row's columns 310 to 330 loses to cel shading over
+/// `walls`, as a share, from a 640x480 page 10 m off; `None` without a GPU.
+fn ink_over(walls: &[Wall]) -> Option<Vec<f32>> {
+    const FAR: f32 = 10.0;
+    let page = Offscreen::new(640, 480);
+    let scale = pixels_a_metre(page)?;
+    let mut ir = SodModelIr::new("WALLS");
+    for &(index, left, right, deeper) in walls {
+        let first = u32::try_from(ir.vertices.len()).unwrap();
+        let mut template = preshaded(index).vertices[0];
+        template.flags |= VERTEX_FLAG_NO_OUTLINE;
+        let spread = (FAR + deeper) / FAR;
+        let at = |x: i32, y: f32| SodVertex {
+            position: [(x - 320) as f32 / scale[0] * spread, y * spread, -deeper],
+            ..template
+        };
+        ir.vertices.extend([
+            at(left, -1.0),
+            at(left, 1.0),
+            at(right, 1.0),
+            at(right, -1.0),
+        ]);
+        let indices = [0, 1, 2, 0, 2, 3].map(|i| i + first);
+        push_mesh(&mut ir, "WALL", 4, &indices, false);
+    }
+    let cel = ModernEffects {
+        cel: true,
+        ..ModernEffects::default()
+    };
+    let plain = shoot_page(ir.clone(), FAR, ModernEffects::default(), page)?;
+    let inked = shoot_page(ir, FAR, cel, page)?;
+    let y = plain.height() as usize / 2;
+    Some(
+        (310..330)
+            .map(|x| {
+                1.0 - brightness(pixel(&inked, x, y)) as f32
+                    / brightness(pixel(&plain, x, y)) as f32
+            })
+            .collect(),
+    )
+}
+
+#[test]
+fn cel_shading_inks_a_step_only_between_two_colours() {
+    common::gpu_test(|| {
+        // A wall in front of one 1 m, 10% of the distance, further off.
+        for (behind, lined) in [(FACET_INDEX, false), (OCEAN, true)] {
+            let walls = [(FACET_INDEX, 200, 320, 0.0), (behind, 300, 440, 1.0)];
+            let Some(lost) = ink_over(&walls) else {
+                return;
+            };
+            let most = lost.iter().copied().fold(0.0, f32::max);
+            assert_eq!(most > 0.1, lined, "entry {behind} behind: {lost:?}");
+        }
+    });
+}
+
+#[test]
+fn cel_shading_inks_a_gap_between_walls_of_one_colour() {
+    common::gpu_test(|| {
+        // Two walls of one colour, a pixel apart, before another colour.
+        let walls = [
+            (FACET_INDEX, 200, 320, 0.0),
+            (FACET_INDEX, 321, 440, 0.0),
+            (OCEAN, 300, 340, 1.0),
+        ];
+        let Some(lost) = ink_over(&walls) else {
+            return;
+        };
+        assert!(lost[10] > 0.1, "no line in the gap: {lost:?}");
+    });
+}
+
 /// Whether ink darkens the crest of a convex fold 10 m off that faces the camera. Each side of the
 /// crest falls away so that the depth buffer drops by its `drop`, as a share, in the first pixel;
 /// a side with a drop of 0 faces the camera.
@@ -164,19 +242,27 @@ fn fold_takes_ink(drop: [f32; 2]) -> Option<bool> {
     // The depth buffer is affine across a face on screen, so the far edge's drop is `WIDE` times
     // the first pixel's.
     let [left, right] = drop.map(|drop| FAR * WIDE * drop / (1.0 - WIDE * drop));
+    // The two faces differ in colour, as a crease between faces of one takes no line, so the crest
+    // has its vertices twice.
+    let second = |x: f32, y: f32, deeper: f32| SodVertex {
+        palette_index: OCEAN,
+        ..at(x, y, deeper)
+    };
     ir.vertices = vec![
         at(-WIDE, -100.0, left),
         at(-WIDE, 100.0, left),
         at(0.0, 100.0, 0.0),
         at(0.0, -100.0, 0.0),
-        at(WIDE, 100.0, right),
-        at(WIDE, -100.0, right),
+        second(0.0, -100.0, 0.0),
+        second(0.0, 100.0, 0.0),
+        second(WIDE, 100.0, right),
+        second(WIDE, -100.0, right),
     ];
     push_mesh(
         &mut ir,
         "FOLD",
-        6,
-        &[0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5],
+        8,
+        &[0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
         false,
     );
     let cel = ModernEffects {

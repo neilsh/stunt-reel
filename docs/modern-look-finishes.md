@@ -80,13 +80,18 @@ The fainter one, at most 0.8 of it, starts at 6% and is solid at 12% (`INK_CREAS
 A strip up to 2 pixels wide on a view up to 599 rows (wider in proportion above), such as a post, a wire or the thin edge of a roof, with everything either side of it more than 3% further off along x or along y, takes no crease on that axis, which would darken the whole of it ([#3762](https://github.com/neilsh/stunt-reel/issues/3762)); its silhouette line still darkens what is beside it.
 A ridge that drops that far within a pixel on both sides (on such a view) takes none either, so on such a view a ridge falling the same way on both sides takes no line at all.
 On a view of 600 rows or more, a strip wider than that and under one and a half times it also loses part of its crease.
+A line also needs two colours ([#3935](https://github.com/neilsh/stunt-reel/issues/3935)), as the original shows no edge between two surfaces of one colour, such as a ground tile and the floor under it: on each axis the pixel and the two neighbours the depth is read from are compared, and the line is absent where none differ by more than 0.02 in the channel that differs most and full from 0.05 (`INK_COLOURS`).
+The colours compared are the drawn ones, after light, fog and surface detail, not palette entries.
+This applies to every surface, so an object before something of its own colour has no outline there.
+The pixel itself is one of the three, so a gap or a mark of another colour between two surfaces of one colour keeps its line.
+The limits are absolute, so in a dark scene fewer pairs of colours are far enough apart.
 The lines fade out between 350 m and 1,600 m.
 A line darkens what is there, so a frame faded to black shows none.
 Depth-tested actors' decals write their depth for the colour passes only behind them ([ADR 0080](adr/0080-decals-write-a-pushed-back-depth-before-the-decal-pass.md)), so under cel shading their depth, and that of a replaced prop's stand-in, is written once more at the decals after every pass that reads depth (`encode_ink_depth` in `scene_renderer.rs`), for the ink lines alone; without that, parts such as a plane's wings had no outline, or a second line inside their edge.
 Painted actors' depth is laid in place before the colours ([ADR 0085](adr/0085-the-modern-look-paints-actors-in-the-games-order.md)), so this pass leaves them out.
-Smoke and dust discs write no depth, so their opacity is drawn once more into a mask first (`encode_ink_depth`), and each line fades by the cover at the nearest of the surfaces it is read from: a line behind smoke is hidden as the scene is, and an object before smoke keeps its outline.
+Smoke and dust discs write no depth, so their opacity is drawn once more into a mask first (`encode_ink_depth`), and each line fades by the cover at the nearest of the surfaces it is read from: a line behind smoke is hidden as the scene is, and an object before smoke keeps its outline where their colours differ.
 Smoke spheres write depth.
-Sprites (smoke cels among them), blurred rotors and sparks do neither, so a line behind one still shows through it.
+Sprites (smoke cels among them), blurred rotors and sparks do neither, so a line behind one can still show through it, where the drawn colours still differ.
 
 ## Surface detail
 

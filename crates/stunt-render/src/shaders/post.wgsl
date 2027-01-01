@@ -14,7 +14,7 @@
 //! FXAA expects (on a window's sRGB-only fallback surface the loads decode to linear values, so
 //! luma and the blend run in linear space there). The page's alpha is 1, the scene's being the bloom
 //! mask. With `post.vignette.w` set
-//! it then darkens the pixel by the ink line the main pass's depth puts there. Last, with bloom on,
+//! it then darkens the pixel by the ink line the main pass's depth and colour put there. Last, with bloom on,
 //! it adds the first bloom level, vignetted like the scene.
 
 struct PostUniform {
@@ -62,6 +62,10 @@ const INK_FADE = vec2<f32>(350.0, 1600.0);
 const INK_SILHOUETTE = vec2<f32>(0.03, 0.08);
 const INK_CREASE = vec2<f32>(0.06, 0.12);
 const INK_CREASE_STRENGTH: f32 = 0.8;
+// How far apart the colours on and beside a line are, in the channel where they differ most, when it
+// starts and is solid: the game draws two surfaces of one colour as one, such as a ground tile and
+// the floor under it (#3935, #3802).
+const INK_COLOURS = vec2<f32>(0.02, 0.05);
 
 fn depth_at(texel: vec2<i32>) -> f32 {
     let lo = vec2<i32>(post.view.xy);
@@ -94,7 +98,7 @@ fn on_thin_strip(texel: vec2<i32>, step: vec2<i32>, d: f32, a: f32, b: f32) -> b
 // How much of a line the pixel takes: the depth's second difference is 0 across a flat face and
 // large at a silhouette or a crease. A line belongs to the nearest surface of its samples, and
 // fades by the discs' cover there: a silhouette's strong line lies on the far pixel, where smoke
-// behind a nearer object must not erase it.
+// behind a nearer object must not erase it. Surfaces of one colour take no line (`INK_COLOURS`).
 fn ink_at(texel: vec2<i32>) -> f32 {
     let width = max(1, i32(round(post.view.w / INK_ROWS)));
     let d = depth_at(texel);
@@ -125,7 +129,12 @@ fn ink_at(texel: vec2<i32>) -> f32 {
         if (on_thin_strip(texel, axes[i], d, a, b)) {
             crease = 0.0;
         }
-        edge = max(edge, max(silhouette, crease));
+        let here = textureLoad(scene, texel, 0).rgb;
+        let ahead = textureLoad(scene, texel + axes[i], 0).rgb;
+        let behind = textureLoad(scene, texel - axes[i], 0).rgb;
+        let spread = max(here, max(ahead, behind)) - min(here, min(ahead, behind));
+        let apart = smoothstep(INK_COLOURS.x, INK_COLOURS.y, max(spread.r, max(spread.g, spread.b)));
+        edge = max(edge, max(silhouette, crease) * apart);
     }
     let distance = INK_NEAR / max(nearest, 1.25e-10);
     let cover = textureLoad(ink_mask, owner, 0).r;

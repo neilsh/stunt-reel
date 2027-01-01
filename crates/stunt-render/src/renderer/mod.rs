@@ -296,7 +296,7 @@ pub struct ModernEffects {
     /// past their edges; white paint does not.
     pub bloom: bool,
     /// Cel shading, `stuntreel --look modern`'s default (`--no-cel` leaves it out), kept faint: light leaned toward flat bands,
-    /// weaker ground patterns, a hard-edged sun highlight, and light ink lines along the silhouettes and creases the depth shows.
+    /// weaker ground patterns, a hard-edged sun highlight, and light ink lines along the silhouettes and creases the depth shows between two colours.
     pub cel: bool,
     /// Sun-cast shadows: depth maps from the film's sun shadow every lit facet, and the actors'
     /// flat ground shadows are not darkened (`camera::SunShadows`).
