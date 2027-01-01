@@ -162,7 +162,13 @@ fn widen_line(clip: vec4<f32>, other: vec4<f32>, flags: u32) -> vec4<f32> {
     if ((flags & FLAG_LINE_END) != 0u) {
         along = -toward;
     }
-    let end = select(-1.0, 1.0, (flags & FLAG_LINE_END) != 0u);
+    var end = select(-1.0, 1.0, (flags & FLAG_LINE_END) != 0u);
+    // Half a pixel past an end along the major axis alone is off the line, by at most that between
+    // two ends in view but without limit toward the eye's plane on a line that crosses it, so the
+    // modern look leaves such a line's ends where they are (#3936).
+    if (modern.raster.z != 0.0 && clip.w * other.w <= 0.0) {
+        end = 0.0;
+    }
     let side = select(-1.0, 1.0, (flags & FLAG_LINE_SIDE) != 0u);
     var offset: vec2<f32>;
     // Two ends on one pixel (`playone_vertex` puts a snapped end on a pixel centre) draw that
