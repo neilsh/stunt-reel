@@ -76,7 +76,8 @@ fn far_behind(d: f32, n: f32) -> bool {
 
 // Whether the pixel at depth `d` lies on a strip up to `2 * step` wide along `step`, such as a post
 // against the sky: `a` is the depth one `step` on and `b` one back. A crease on such a strip would
-// darken the whole of it.
+// darken the whole of it. With a step of 2 or more, a strip under `3 * step` also passes on its
+// inner pixels.
 fn on_thin_strip(texel: vec2<i32>, step: vec2<i32>, d: f32, a: f32, b: f32) -> bool {
     let behind_a = far_behind(d, a);
     let behind_b = far_behind(d, b);
