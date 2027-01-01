@@ -154,6 +154,19 @@ They are now drawn as terrain decals (section 2).
 
 _Found 2026-10-23; see the [parity log](../../../work/2026-10/parity-log/log.md)._
 
+### CTRY's far road
+
+`[Bounded Observation]` At tick 331 the order of the terrain areas explains why Patch #3's `--player` hides most of the blue dots above the road (x 120–159, y 18–31).
+Moving the polygon for `MAP.BIN` record 4 (ground leaf word 413) behind records 70 and 83–85 in the area list reproduces the player crop with file scenery.
+Putting that polygon before those leaves in the player list restores the stock crop.
+Swapping anchor tables in either direction leaves the crop unchanged.
+
+The player draws green (195) over 24 blue or blue-grey pixels and 12 correct grey pixels.
+The capture has grey (163) at those 36 positions and at the two remaining blue dots.
+This explains the difference between renders but leaves open why the capture shows grey across the seam.
+
+_Source: [2026-12-31: Ground order beside the road](../../../work/2026-12/3851_ctry-blue-dots/journal.md#2026-12-31-ground-order-beside-the-road)._
+
 ## 5. Coastline and sea
 
 * **The coastline sand band is no longer misplaced.**
