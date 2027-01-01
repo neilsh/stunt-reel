@@ -100,6 +100,7 @@ No picture was captured, and the polygons either side of the take were not watch
 ## 2027-01-01: the enclosure takes its place at the leaf
 
 Change: the port's probe records the leaf nodes of bucket boxes for moving slots, and the actor walk paints the recorded entries, sorted among themselves, between the leaf's farther and nearer lists (commit `1dd59b8` and the bucket sort after it).
+`1dd59b8` also sent a cut entry with one bucket to its centre's side; `2444ffa` removed that, and the figures below are the same with and without it.
 Inputs: Patch #3 (`$STUNT_DATA_ROOT/builds/patch3`), release build, lavapipe, cloud.
 Headless `--at-ticks N` samples scene tick N − 1.
 

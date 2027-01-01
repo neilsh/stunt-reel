@@ -381,7 +381,9 @@ mod tests {
         let records = placed([0.0, 100.0, 0.0], two);
         let here = over(100.0);
         let buckets = records.probe(&actor(here, here)).buckets;
-        assert!(buckets.contains(ScnNode(1)), "the object is recorded");
+        let mut once = Buckets::default();
+        once.record(ScnNode(1));
+        assert_eq!(buckets, once, "one object, one bucket");
     }
 
     #[test]
