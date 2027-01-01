@@ -65,7 +65,7 @@ const INK_CREASE_STRENGTH: f32 = 0.8;
 // How far apart the colours on and beside a line are, in the channel where they differ most, when it
 // starts and is solid: the game draws two surfaces of one colour as one, such as a ground tile and
 // the floor under it (#3935, #3802).
-const INK_COLOURS = vec2<f32>(0.02, 0.05);
+const INK_COLOURS = vec2<f32>(0.03, 0.08);
 
 fn depth_at(texel: vec2<i32>) -> f32 {
     let lo = vec2<i32>(post.view.xy);
