@@ -39,8 +39,8 @@ Anything an actor draws in palette entries 216 to 218, orange to yellow (face, d
 The same entries on the world's scenery, and an open model's own colour, are lit as any other.
 `PLAYONE`'s night term does not darken these entries ([palette fade § 3](../research/playone-exe/palette-fade.md#3-palette-build)), so at night they stay as bright as the film's brightness leaves them.
 Among stock shapes that community films place as actors, most of what this lights is vehicle lamps, jet and missile exhausts, muzzles, signs, traffic lights and flames such as the Statue of Liberty's torch.
-It also lights surfaces that may be paint and not lamps: billboard lettering, the Mechanical Bull's eyes and a panel on the back of the SCUD Launcher.
-Not checked: community films' own shapes, and the Silver Falcon.
+It also lights the front number plate lettering of the Range Rover, which is paint, and surfaces that may be paint and not lamps: billboard lettering, the Mechanical Bull's eyes and a panel on the back of the SCUD Launcher.
+Not checked: community films' own shapes.
 
 The film's brightness and saturation variables fade the lights as they fade `PLAYONE`'s entries 213 and 214, without the night darkening ([#3499](https://github.com/neilsh/stunt-reel/issues/3499), `film_light` in `mode13h.wgsl`): night-lit faces, material glows, lit window panes, lamp cores, lamp pools and `--lamp-lights`, and the highlights on actors and discs take the brightness, so a film faded to black shows none of them.
 `--lamp-lights` multiplies the surface it lights, which fades too, so its light fades faster than the rest of the picture.
