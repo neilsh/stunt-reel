@@ -18,7 +18,7 @@
 //!   (edge threshold 0.166, minimum 0.0833, sub-pixel 0.75), over Rec. 709 luma of the finished
 //!   colour.
 //! - Ink lines (`ModernEffects::cel`): a dark line where the main pass's depth bends, at
-//!   silhouettes and creases, fading out with distance.
+//!   silhouettes and creases between two colours, fading out with distance.
 //! - The bloom's composite: the largest level times [`BLOOM_INTENSITY`] over the level count,
 //!   vignetted like the scene, added to the pixel and clamped to 1.
 //!

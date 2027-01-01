@@ -16,7 +16,7 @@ use std::collections::HashMap;
 
 use crate::common::{self, TestRenderer};
 use crate::draw_order::film_looking_at;
-use crate::modern::{FACET_INDEX, OCEAN, UNSHADED, facet, pixel};
+use crate::modern::{FACET_INDEX, OCEAN, UNSHADED, facet, green_index, pixel};
 use crate::modern_sprite::{block, orange};
 
 use stunt_core::contracts::{
@@ -306,7 +306,8 @@ const BACKING: u16 = 12;
 const IN_SMOKE: std::ops::Range<usize> = 50..70;
 const CLEAR: std::ops::Range<usize> = 22..32;
 
-/// A wall by its half-width, depth and left edge's `x`.
+/// A green wall, unlike the backings and the smoke, as ink draws no line between surfaces of one
+/// colour: its half-width, depth and left edge's `x`.
 type Edge = (f32, f32, f32);
 
 /// The cel page of the column (none when `smoke` is off) before a backing wall in `backing`,
@@ -320,7 +321,7 @@ fn inked(smoke: bool, backing: u8, edge: Option<Edge>) -> Option<RenderedPage> {
 fn walls(smoke: bool, backing: u8, edge: Option<Edge>) -> FilmScene {
     let mut others = vec![(BACKING, facet(30.0, backing, UNSHADED), [0.0, 2.0, -14.0])];
     if let Some((s, z, left)) = edge {
-        others.push((WALL, facet(s, FACET_INDEX, UNSHADED), [left + s, 2.0, z]));
+        others.push((WALL, facet(s, green_index(), UNSHADED), [left + s, 2.0, z]));
     }
     scene(smoke, others, HashMap::new())
 }
@@ -332,12 +333,15 @@ fn brightness(page: &RenderedPage, x: usize, y: usize) -> f32 {
     pixel(page, x, y).iter().map(|&c| f32::from(c)).sum()
 }
 
-/// The column of pixels `edged` darkens most above the smoke: just beyond the wall's left edge.
-fn beyond_edge(plain: &RenderedPage, edged: &RenderedPage) -> usize {
-    let y = CLEAR.start;
-    (WIDTH as usize / 2 - 20..WIDTH as usize / 2 + 20)
-        .max_by(|&a, &b| lost(plain, edged, a, y).total_cmp(&lost(plain, edged, b, y)))
-        .expect("a column")
+/// The column of pixels just beyond the wall's left edge on `edged`, which holds the wall.
+fn beyond_edge(edged: &RenderedPage) -> usize {
+    // The wall is the actor after the column and the backing.
+    let wall = stunt_render::LAYER_FIRST_ACTOR + 2;
+    let row = CLEAR.start * WIDTH as usize;
+    (0..WIDTH as usize)
+        .find(|x| edged.layers()[row + x] == wall)
+        .expect("the wall")
+        - 1
 }
 
 /// The share of its brightness the pixel at (`x`, `y`) loses from `plain` to `edged`.
@@ -347,7 +351,7 @@ fn lost(plain: &RenderedPage, edged: &RenderedPage, x: usize, y: usize) -> f32 {
 
 /// The mean of [`lost`] beyond the edge over `rows`.
 fn mean_lost(plain: &RenderedPage, edged: &RenderedPage, rows: std::ops::Range<usize>) -> f32 {
-    let (x, count) = (beyond_edge(plain, edged), rows.len() as f32);
+    let (x, count) = (beyond_edge(edged), rows.len() as f32);
     rows.map(|y| lost(plain, edged, x, y)).sum::<f32>() / count
 }
 
@@ -399,7 +403,7 @@ fn overlapping_discs_hide_ink_by_their_combined_opacity() {
             let Some(edged) = inked(true, FACET_INDEX, Some((8.0, -8.0, left))) else {
                 return;
             };
-            let x = beyond_edge(&plain, &edged);
+            let x = beyond_edge(&edged);
             let clear = mean_lost(&plain, &edged, CLEAR);
             for y in CLEAR.end..90 {
                 // What the discs let through over the line's owner, the wall's pixel beside it:
