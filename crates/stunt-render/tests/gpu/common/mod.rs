@@ -81,7 +81,7 @@ pub(crate) fn gpu_test(body: impl FnOnce() + Send) {
 /// pipeline compiles that dominated each test's time on lavapipe (#1910). An open that fails
 /// is retried by the next test, so it fails or skips each test as before.
 ///
-/// Linux only for now: elsewhere each test opens its own device, until a run on Windows'
+/// Linux only for now: elsewhere each call opens a device, until a run on Windows'
 /// NVIDIA driver shows a device outliving its test's thread does not revive the loader-lock
 /// deadlock [`GPU_TEST_LOCK`] guards against.
 pub(crate) fn shared_context(software_only: bool) -> Result<Arc<GpuContext>, RenderError> {
@@ -191,11 +191,17 @@ pub(crate) fn open_or_skip(
     options: RenderOptions,
     sink: Box<dyn PageSink>,
 ) -> Option<Renderer> {
+    let context = context_or_skip(options.software_only)?;
+    Some(Renderer::offscreen_on(
+        &context, scene, target, sink, options,
+    ))
+}
+
+/// Acquires a context inside a GPU test under the same policy as [`open_or_skip`].
+pub(crate) fn context_or_skip(software_only: bool) -> Option<Arc<GpuContext>> {
     assert_in_gpu_test();
-    let opened = shared_context(options.software_only)
-        .map(|context| Renderer::offscreen_on(&context, scene, target, sink, options));
-    match open_result_or_skip(opened, options.software_only, require_gpu()) {
-        Opened::Ready(renderer) => Some(*renderer),
+    match open_result_or_skip(shared_context(software_only), software_only, require_gpu()) {
+        Opened::Ready(context) => Some(context),
         Opened::Skip(reason) => {
             report_skip(&reason);
             None
@@ -209,26 +215,26 @@ pub(crate) fn report_skip(reason: &str) {
     drop(writeln!(std::io::stderr(), "[test] Skipping {reason}"));
 }
 
-/// What [`open_result_or_skip`] decided: a renderer, or the reason the test skips.
+/// A context or the reason the test skips.
 enum Opened {
-    Ready(Box<Renderer>),
+    Ready(Arc<GpuContext>),
     Skip(String),
 }
 
 /// [`open_or_skip`]'s decision, with its inputs passed in so both paths are testable: the
-/// renderer, or the reason to skip, which the caller reports.
+/// context, or the reason to skip, which the caller reports.
 ///
 /// A missing adapter fails the test when `require_gpu` is set, except for the software
 /// fallback: `STUNT_REQUIRE_GPU` asks for a GPU, and Windows' only CPU adapter, WARP, never
 /// offers the clip distances the renderer requires (ADR 0054), so a software-only test skips
 /// with that reason. A runner with no adapter at all still fails its other GPU tests.
 fn open_result_or_skip(
-    opened: Result<Renderer, RenderError>,
+    opened: Result<Arc<GpuContext>, RenderError>,
     software_only: bool,
     require_gpu: bool,
 ) -> Opened {
     match opened {
-        Ok(renderer) => Opened::Ready(Box::new(renderer)),
+        Ok(context) => Opened::Ready(context),
         Err(RenderError::NoGpuAdapter) if software_only => Opened::Skip(
             "software-only GPU test: no software fallback adapter with clip distances (WARP \
              lacks them; ADR 0054)"
@@ -261,13 +267,27 @@ pub(crate) fn gpu_or_skip_offscreen(
     target: Offscreen,
     options: RenderOptions,
 ) -> Option<TestRenderer> {
+    let context = context_or_skip(options.software_only)?;
+    Some(offscreen_on(&context, scene, target, options))
+}
+
+/// Opens a renderer and its own recording sink on `context`'s device.
+///
+/// The context has already selected the adapter.
+pub(crate) fn offscreen_on(
+    context: &GpuContext,
+    scene: &FilmScene,
+    target: Offscreen,
+    options: RenderOptions,
+) -> TestRenderer {
+    assert_in_gpu_test();
     let sink = RecordingSink::default();
-    let renderer = open_or_skip(scene, target, options, Box::new(sink.clone()))?;
-    Some(TestRenderer {
+    let renderer = Renderer::offscreen_on(context, scene, target, Box::new(sink.clone()), options);
+    TestRenderer {
         renderer,
         sink,
         size: target.size,
-    })
+    }
 }
 
 /// Like `gpu_or_skip`, restricted to the software fallback adapter, and skipping even under
