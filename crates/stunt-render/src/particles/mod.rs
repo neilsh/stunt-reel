@@ -496,11 +496,14 @@ fn behind(spheres: &mut [Sphere], front: &[BlastSolid], eye: Vec3) {
 /// front of one box end the same way off, where sorting would reorder them from tick to tick.
 fn column_cards(smoke: &SmokeDraw, tick: f32, eye: Vec3, film_camera: bool) -> Vec<(f32, Sphere)> {
     let mut spheres = smoke_particles(smoke, tick).spheres;
-    let far: Vec<f32> = spheres.iter().map(|s| (s.centre - eye).length()).collect();
+    let was = spheres.clone();
     if film_camera {
         ahead(&mut spheres, smoke, eye, CARD_RADII, 0.0);
     }
-    far.into_iter().zip(spheres).collect()
+    was.iter()
+        .map(|s| (s.centre - eye).length())
+        .zip(spheres)
+        .collect()
 }
 
 /// A flat smoke card's half side, in radii: `SMOKE_CARD_SCALE` of `mode13h.wgsl`.
