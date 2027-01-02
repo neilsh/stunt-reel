@@ -56,6 +56,14 @@ pub struct SmokeDraw {
     /// The placements' and view-facing props' solids within [`super::BLAST_SOLID_REACH`] sizes
     /// of the foot, what it rises from left out ([`super::blast_solids`]); no actor is one.
     pub solids: Vec<BlastSolid>,
+    /// The extent boxes of the actors beside the column ([`super::beside`]) that the walk
+    /// paints before its slot: the game draws its cels over them.
+    pub earlier: Vec<BlastSolid>,
+    /// The extent boxes of the actors the walk paints after its slot.
+    pub later: Vec<BlastSolid>,
+    /// [`Self::solids`] and those along the line to the film camera's eye; empty without an
+    /// [`Self::earlier`] actor.
+    pub sight: Vec<BlastSolid>,
 }
 
 /// A smoke column's puffs and extent ([`smoke_column`]).

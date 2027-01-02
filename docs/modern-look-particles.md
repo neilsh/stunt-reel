@@ -54,7 +54,7 @@ _Source: [The INTRO check](../work/2026-12/1741_modern-particles-production/jour
 The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a prop, actor or unplaced sprite behind a sphere is hidden and a nearer one draws over it.
 The game paints an actor that comes after the explosion in its walk over the cel ([the actors' paint order](../research/playone-exe/scene-walk-actors.md); [ADR 0085](adr/0085-the-modern-look-paints-actors-in-the-games-order.md)).
 So under the film's own camera, whose paint order this is, each of an explosion's own spheres that would cover such an actor's box moves back behind it along the eye's ray, scaled by as much, so its outline on screen does not change (`behind` in `particles/mod.rs`); its fog and its overlap with other spheres can.
-That takes the actors within one side of the anchor, with no half side of twice the side or more, shadows left out (`front_solids`); a smoke column's spheres, sparks, dust and chunks do not move, so they can still cross the actor, and a prop painted after the explosion is not covered.
+That takes the actors within one side of the anchor, with no half side of twice the side or more, shadows left out (`painted_solids`, `beside`); sparks, dust and chunks do not move, so they can still cross the actor, a smoke column's spheres do not move back either, and a prop painted after the explosion is not covered.
 A sphere moved back can end under the ground, or behind a wall, a prop or an actor painted earlier that stands between its old and new places, and is then hidden there.
 The sparks are drawn right after the spheres, depth-tested but writing no depth, so a sprite the scenery walk places covers them wherever it stands, and a nearer prop, actor or unplaced sprite covers them; `--sparks-over-sprites` draws them last instead, so a spark shows over a nearer sprite.
 The fire lights the scene, from where it burns before any sphere moves back, as [#1715's cel light](modern-look.md#lighting-and-fog) does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
@@ -100,6 +100,13 @@ Its grey and its light are an explosion's smoke's, and a column lights nothing.
 **Solids.**
 The ground and the solids are an explosion's ([above](#explosions)), taken round the foot at the column's side, with two differences: no actor stops smoke, moving or still, and no box is too small to.
 So an aircraft flies through a column, and a roof that is an actor lets smoke through; placements and view-facing props still stop it.
+
+The game also paints a column's cels over an actor that comes before its slot in the walk, as `twars2-f` 10639 shows with smoke over an aircraft's fin.
+So under the film's own camera a column's sphere or disc that overlaps the box of such an actor on screen moves toward the eye along its ray until it stands in front of the box's nearest point, scaled by as much (`ahead` in `particles/mod.rs`).
+The actors are those beside the column as an explosion's are, measured round its foot at its side.
+It stays where it is when the move would cross a placement's or view-facing prop's solid, reach the near plane, or bring it from behind an actor the walk paints after the slot to in front of it.
+Terrain is not tested, so a disc behind a hill can move in front of it.
+Explosions' spheres and dust do not move forward.
 A sphere's path stops only where its centre comes within a hundredth of the side of a solid, not within its radius, so the column rises past a solid beside it, thinning there, rather than piling up at its foot; the sphere is then pushed out, held above the ground and shrunk to its clearance as a fire sphere is.
 
 **Draw order.**

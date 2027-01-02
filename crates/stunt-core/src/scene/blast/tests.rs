@@ -229,6 +229,7 @@ fn solids_of(actors: &[ActorDraw], moving: &[bool]) -> Vec<BlastSolid> {
         actors,
         moving,
         small_share: 0.0,
+        toward: None,
     };
     blast_solids(&site, extents, None, &[])
 }
@@ -272,6 +273,7 @@ fn met(
         actors,
         moving: &moving,
         small_share,
+        toward: None,
     };
     blast_solids(&site, extents, None, facing)
         .iter()
@@ -320,6 +322,7 @@ fn a_listed_collision_box_that_holds_the_anchor_is_left_out() {
         actors: &[],
         moving: &[],
         small_share: 0.0,
+        toward: None,
     };
     let bounds = placement_bounds(&records, extents);
     assert!(blast_solids(&site, extents, Some((&records, &bounds)), &[]).is_empty());
@@ -336,6 +339,7 @@ fn a_solid_under_the_small_share_of_the_side_stops_smoke_but_no_explosion() {
         actors: &[],
         moving: &[],
         small_share,
+        toward: None,
     };
     assert!(blast_solids(&site(BLAST_SMALL_SHARE), extents, None, &prop).is_empty());
     assert_eq!(blast_solids(&site(0.0), extents, None, &prop).len(), 1);
@@ -349,7 +353,7 @@ fn a_wall_a_metre_off_and_a_truck_driving_past_stay() {
 }
 
 #[test]
-fn the_front_solids_are_the_near_actors_painted_after_the_explosion() {
+fn actors_split_into_those_painted_before_and_after_the_effect() {
     let mut shadow = draw(4, 1, [1.0, 0.0, 0.0]);
     shadow.shadow_only = true;
     let actors = [
@@ -366,11 +370,41 @@ fn the_front_solids_are_the_near_actors_painted_after_the_explosion() {
         // 5: too big: the 512 m tile.
         draw(6, 3, [0.0; 3]),
     ];
-    let front = front_solids(&[0, 1, 2, 3, 4, 5], 1, &actors, extents, [0.0; 3], 8.0);
-    let centres: Vec<[f32; 3]> = front.iter().map(|s| s.centre).collect();
-    assert_eq!(centres, vec![[0.0, 1.0, 3.0]]);
-    // An explosion the walk paints no actor for has nothing in front.
-    assert!(front_solids(&[0, 2], 1, &actors, extents, [0.0; 3], 8.0).is_empty());
+    let (before, after) = painted_solids(&[0, 1, 2, 3, 4, 5], 1, &actors, extents);
+    let centres = |solids: &[BlastSolid]| -> Vec<[f32; 3]> {
+        (solids.iter())
+            .filter(|s| beside(s, [0.0; 3], 8.0))
+            .map(|s| s.centre)
+            .collect()
+    };
+    assert_eq!(centres(&before), vec![[3.0, 1.0, 0.0]]);
+    assert_eq!(centres(&after), vec![[0.0, 1.0, 3.0]]);
+    assert_eq!((before.len(), after.len()), (1, 3));
+    // An effect the walk paints no actor for has nothing on either side.
+    assert_eq!(
+        painted_solids(&[0, 2], 1, &actors, extents),
+        (Vec::new(), Vec::new())
+    );
+}
+
+#[test]
+fn a_solid_beside_the_line_to_a_second_point_counts() {
+    let mut site = BlastSite {
+        centre: [0.0; 3],
+        size: 4.0,
+        own: None,
+        actors: &[],
+        moving: &[],
+        small_share: 0.0,
+        toward: None,
+    };
+    let prop = [draw(1, 1, [0.0, 0.0, 40.0])];
+    assert!(blast_solids(&site, extents, None, &prop).is_empty());
+    site.toward = Some([0.0, 0.0, 80.0]);
+    assert_eq!(blast_solids(&site, extents, None, &prop).len(), 1);
+    // The line ends at the second point.
+    site.toward = Some([0.0, 0.0, 20.0]);
+    assert!(blast_solids(&site, extents, None, &prop).is_empty());
 }
 
 #[test]
@@ -480,6 +514,7 @@ fn a_placement_without_collision_lists_stands_as_its_extent_unless_it_holds_the_
         actors: &[],
         moving: &[],
         small_share: 0.0,
+        toward: None,
     };
     let bounds = placement_bounds(&records, extents);
     let solids = blast_solids(&site, extents, Some((&records, &bounds)), &[]);
@@ -563,6 +598,7 @@ fn the_bounds_leave_out_no_placement_that_gives_a_solid() {
                 actors: &[],
                 moving: &[],
                 small_share: 0.0,
+                toward: None,
             };
             // By their text, so that a solid at a position that is not a number equals itself.
             assert_eq!(

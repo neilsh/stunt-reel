@@ -25,6 +25,7 @@ use stunt_core::scene::{
     BlastDraw, BlastGround, BlastSolid, DrawSource, SMOKE_CELS, SceneFrame, SmokeDraw, SpriteDraw,
 };
 
+use crate::camera::MODERN_NEAR_CLIP;
 use crate::pipeline::ParticlePipelines;
 use crate::renderer::{Explosions, Smoke, Sparks};
 
@@ -487,6 +488,70 @@ fn behind(spheres: &mut [Sphere], front: &[BlastSolid], eye: Vec3) {
             s.centre = eye + to * by;
             s.radius *= by;
         }
+    }
+}
+
+/// A flat smoke card's half side, in radii: `SMOKE_CARD_SCALE` of `mode13h.wgsl`.
+const CARD_RADII: f32 = 1.5;
+
+/// Whether a disc of `radius` at `to` from the eye and the ball round `solid` overlap as seen
+/// from the eye; always, for an eye inside that ball.
+fn overlaps(to: Vec3, radius: f32, solid: &BlastSolid, eye: Vec3) -> bool {
+    let to_box = Vec3::from_array(solid.centre) - eye;
+    let reach = Vec3::from_array(solid.half).length();
+    let (near, far) = (to.length(), to_box.length());
+    far <= reach
+        || near <= radius
+        || to.angle_between(to_box) <= (radius / near).asin() + (reach / far).asin()
+}
+
+/// Moves each of `smoke`'s spheres that would go behind one of its `earlier` boxes in front of
+/// it, along the ray from `eye`, scaled by as much, so that the smoke covers that actor as the
+/// game's cel does and its own outline does not change.
+///
+/// `radii` is how far its outline reaches in radii, and `depth` how much of a radius its far
+/// side stands past its centre: none for a flat card. A sphere stays where the move would pass
+/// the near plane, cross one of the `sight` solids, or come in front of a `later` box that it
+/// was behind.
+fn ahead(spheres: &mut [Sphere], smoke: &SmokeDraw, eye: Vec3, radii: f32, depth: f32) {
+    if smoke.earlier.is_empty() {
+        return;
+    }
+    for s in spheres {
+        let to = s.centre - eye;
+        let old = to.length();
+        let far_side = old + depth * s.radius;
+        let target = (smoke.earlier.iter())
+            .filter(|b| overlaps(to, radii * s.radius, b, eye))
+            .map(|b| b.distance(eye.to_array()))
+            .fold(f32::INFINITY, f32::min);
+        if target >= far_side {
+            continue;
+        }
+        let by = target / far_side;
+        let (moved, radius) = (eye + to * by, s.radius * by);
+        let new = old * by;
+        let clipped = new - radii * radius <= MODERN_NEAR_CLIP;
+        let walled = || {
+            (smoke.sight.iter()).any(|w| {
+                w.entry(s.centre.to_array(), moved.to_array(), radius)
+                    .is_some()
+            })
+        };
+        let passes = || {
+            smoke.later.iter().any(|b| {
+                let reach = Vec3::from_array(b.half).length();
+                let far = (Vec3::from_array(b.centre) - eye).length() + reach;
+                overlaps(to, radii * s.radius, b, eye)
+                    && old + depth * s.radius > b.distance(eye.to_array())
+                    && new - radius < far
+            })
+        };
+        if clipped || walled() || passes() {
+            continue;
+        }
+        s.centre = moved;
+        s.radius = radius;
     }
 }
 
@@ -1082,11 +1147,23 @@ impl ParticleGpu {
                 behind(&mut p.spheres, &blast.front, eye);
             }
         }
+        if film_camera && self.smoke == Smoke::Particles {
+            // `made` ends with the columns, in the frame's order.
+            for (smoke, (_, _, p)) in frame.smoke.iter().rev().zip(made.iter_mut().rev()) {
+                ahead(&mut p.spheres, smoke, eye, 1.0, 1.0);
+            }
+        }
         let mut cards: Vec<Sphere> = frame
             .smoke
             .iter()
             .filter(|_| self.smoke == Smoke::Billboards)
-            .flat_map(|smoke| smoke_particles(smoke, frame.tick).spheres)
+            .flat_map(|smoke| {
+                let mut spheres = smoke_particles(smoke, frame.tick).spheres;
+                if film_camera {
+                    ahead(&mut spheres, smoke, eye, CARD_RADII, 0.0);
+                }
+                spheres
+            })
             .collect();
         let mut chunks: Vec<(usize, Sphere)> = Vec::new();
         if self.dust {
@@ -1604,6 +1681,9 @@ mod tests {
             size: 10.53,
             ground: BlastGround::level(GroundPlane::LEVEL_ZERO),
             solids,
+            earlier: Vec::new(),
+            later: Vec::new(),
+            sight: Vec::new(),
         }
     }
 
@@ -1773,6 +1853,79 @@ mod tests {
         assert!((angle(now) - angle(before)).abs() < 1e-5, "{now:?}");
         let toward = |s: Sphere| (s.centre - eye).normalize();
         assert!(toward(now).distance(toward(before)) < 1e-5, "{now:?}");
+    }
+
+    /// A smoke sphere of radius 2 at `(x, 0, z)`.
+    fn puff_at(x: f32, z: f32) -> Sphere {
+        Sphere {
+            kind: Kind::Smoke,
+            centre: Vec3::new(x, 0.0, z),
+            radius: 2.0,
+            heat: 0.5,
+            seed: 0,
+            colour: None,
+            opacity: 1.0,
+        }
+    }
+
+    /// The box of an actor 2 m across round `(0, 0, z)`.
+    fn box_at(z: f32) -> BlastSolid {
+        BlastSolid::aligned([-1.0, -1.0, z - 1.0], [1.0, 1.0, z + 1.0])
+    }
+
+    #[test]
+    fn smoke_over_an_earlier_actor_comes_in_front_of_it_and_looks_the_same() {
+        let eye = Vec3::new(0.0, 0.0, 30.0);
+        let mut smoke = column(Vec::new());
+        smoke.earlier = vec![box_at(0.0)];
+        // Behind the box, beside it and already in front of it.
+        let was = [puff_at(0.0, -8.0), puff_at(20.0, -8.0), puff_at(0.0, 10.0)];
+        for (radii, depth) in [(CARD_RADII, 0.0), (1.0, 1.0)] {
+            let mut spheres = was;
+            ahead(&mut spheres, &smoke, eye, radii, depth);
+            assert_eq!(spheres[1..], was[1..]);
+            let (now, before) = (spheres[0], was[0]);
+            let distance = |s: Sphere| (s.centre - eye).length();
+            // The box's near face is 29 m from the eye.
+            assert!(
+                (distance(now) + depth * now.radius - 29.0).abs() < 1e-3,
+                "{now:?}"
+            );
+            let angle = |s: Sphere| s.radius / distance(s);
+            assert!((angle(now) - angle(before)).abs() < 1e-5, "{now:?}");
+            let toward = |s: Sphere| (s.centre - eye).normalize();
+            assert!(toward(now).distance(toward(before)) < 1e-5, "{now:?}");
+        }
+    }
+
+    #[test]
+    fn smoke_stays_where_a_wall_a_later_actor_or_the_near_plane_says() {
+        let eye = Vec3::new(0.0, 0.0, 30.0);
+        let stays = |earlier: f32, later: Vec<BlastSolid>, sight: Vec<BlastSolid>| {
+            let mut smoke = column(Vec::new());
+            smoke.earlier = vec![box_at(earlier)];
+            smoke.later = later;
+            smoke.sight = sight;
+            let mut spheres = [puff_at(0.0, -8.0)];
+            ahead(&mut spheres, &smoke, eye, CARD_RADII, 0.0);
+            spheres == [puff_at(0.0, -8.0)]
+        };
+        assert!(!stays(0.0, Vec::new(), Vec::new()));
+        // A wall across the move; one behind the smoke does not count.
+        assert!(stays(0.0, Vec::new(), vec![box_at(-4.0)]));
+        assert!(!stays(0.0, Vec::new(), vec![box_at(-20.0)]));
+        // A later actor the smoke is behind, and would come in front of.
+        assert!(stays(0.0, vec![box_at(-4.0)], Vec::new()));
+        // One nearer than the earlier actor keeps the smoke behind both.
+        assert!(stays(0.0, vec![box_at(4.0)], Vec::new()));
+        // A later actor the smoke already stands in front of.
+        assert!(!stays(0.0, vec![box_at(-20.0)], Vec::new()));
+        // An earlier actor whose near side is at the near plane.
+        assert!(stays(29.0, Vec::new(), Vec::new()));
+        // No earlier actor, as when the walk paints no actor for the column.
+        let mut spheres = [puff_at(0.0, -8.0)];
+        ahead(&mut spheres, &column(Vec::new()), eye, CARD_RADII, 0.0);
+        assert_eq!(spheres, [puff_at(0.0, -8.0)]);
     }
 
     #[test]

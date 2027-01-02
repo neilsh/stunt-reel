@@ -22,9 +22,11 @@ use crate::modern_sprite::{block, orange};
 use stunt_core::contracts::{
     ActorTransform, PaletteControls, ShapeSprite, SodModelIr, VisibilityCondition,
 };
-use stunt_core::scene::{FilmScene, SMOKE_CELS, SMOKE_SELECTOR};
+use stunt_core::scene::{BlastSolid, FilmScene, SMOKE_CELS, SMOKE_SELECTOR};
 use stunt_core::sprite::SpriteImage;
-use stunt_render::{Look, ModernEffects, Offscreen, RenderOptions, RenderedPage, Smoke};
+use stunt_render::{
+    CameraController, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage, Smoke,
+};
 
 /// The column's shape id and a wall's.
 const COLUMN: u16 = 0x3A80;
@@ -442,5 +444,58 @@ fn a_frame_without_smoke_keeps_its_ink() {
         renderer.draw(&with.frame(0.0));
         let after = renderer.draw(&without.frame(0.0));
         assert_eq!(after.rgba(), fresh.rgba());
+    });
+}
+
+#[test]
+fn smoke_covers_an_earlier_actor_but_not_a_later_one_or_through_a_wall() {
+    common::gpu_test(|| {
+        // A small square between the eye and the column.
+        let square = (WALL, facet(1.0, FACET_INDEX, UNSHADED), [0.0, 2.0, 4.0]);
+        let film = scene(true, vec![square], HashMap::new());
+        let half = |z: f32| BlastSolid::aligned([-1.0, 1.0, z - 0.1], [1.0, 3.0, z + 0.1]);
+        for smoke in [Smoke::Billboards, Smoke::Particles] {
+            let Some(mut test) = open(&film, Look::Modern, smoke) else {
+                return;
+            };
+            // A synthetic film has no paint order, so the square's box is put in by hand.
+            let later = film.frame(0.0);
+            let hidden = test.draw(&later);
+            let mut earlier = film.frame(0.0);
+            earlier.smoke[0].earlier = vec![half(4.0)];
+            let covering = test.draw(&earlier);
+            assert!(
+                !differing(&hidden, &covering).is_empty(),
+                "{smoke:?}: the smoke does not cover the earlier actor"
+            );
+            let mut walled = film.frame(0.0);
+            walled.smoke[0].earlier = vec![half(4.0)];
+            // A wall between the column and the square, as `sight` would hold it.
+            walled.smoke[0].sight =
+                vec![BlastSolid::aligned([-20.0, -20.0, 2.0], [20.0, 20.0, 2.2])];
+            assert!(
+                differing(&hidden, &test.draw(&walled)).is_empty(),
+                "{smoke:?}: the smoke crossed a wall"
+            );
+            let mut painted_later = earlier.clone();
+            painted_later.smoke[0].later = vec![half(4.0)];
+            assert!(
+                differing(&hidden, &test.draw(&painted_later)).is_empty(),
+                "{smoke:?}: the smoke covers a later actor"
+            );
+            // A view a centimetre off the film's is a free camera: true depth.
+            let mut free = CameraController::default();
+            let mut view = later.view;
+            view.eye[0] += 0.01;
+            free.set_authored_transform(view);
+            assert!(
+                differing(
+                    &test.draw_with(&later, Some(&free)),
+                    &test.draw_with(&earlier, Some(&free)),
+                )
+                .is_empty(),
+                "{smoke:?}: a free camera moved the smoke"
+            );
+        }
     });
 }
