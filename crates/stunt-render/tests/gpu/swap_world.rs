@@ -327,7 +327,7 @@ fn a_renderer_with_no_world_takes_the_first_one_swapped_in() {
             return;
         };
         let mut next = second_world();
-        let planned = PlannedWorld::take_from(&mut next, stunt_render::Look::Mode13h);
+        let planned = PlannedWorld::take_from(&mut next, Look::Mode13h);
         scene.adopt_detail_shapes(second_shapes(), HashMap::new());
         assert!(scene.swap_world(next).is_none());
         assert!(test.renderer.swap_world(&scene, planned).is_none());

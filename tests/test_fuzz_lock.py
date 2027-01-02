@@ -82,9 +82,12 @@ def test_a_failed_refresh_keeps_the_old_lockfile(workspace: Path) -> None:
 def test_the_deny_task_checks_both_graphs_locked() -> None:
     tasks: dict[str, Any] = mise_tasks.load()
     assert tasks["deny"]["run"] == [
-        "cargo deny --locked check",
+        "cargo deny --locked check -A license-not-encountered",
         "python python/scripts/fuzz_lock.py --check",
-        "cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check",
+        (
+            "cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check "
+            "-A license-not-encountered -A unmatched-skip"
+        ),
     ]
     assert fuzz_lock.REFRESH == "mise run fuzz-lock"
     assert tasks["fuzz-lock"]["run"] == "python python/scripts/fuzz_lock.py"

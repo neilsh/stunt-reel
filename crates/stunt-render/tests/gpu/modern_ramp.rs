@@ -6,7 +6,7 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_in_palette, film_looking_at, push_mesh, vertex};
+use crate::draw_order::{film_in_palette, push_mesh, vertex};
 
 use std::collections::HashMap;
 

@@ -864,7 +864,7 @@ fn a_renderer_on_cached_pipelines_draws_as_a_renderer_with_its_own_device() {
             }
         };
         let modern = RenderOptions {
-            look: stunt_render::Look::Modern,
+            look: Look::Modern,
             ..RenderOptions::default()
         };
         let open = |options: RenderOptions| {

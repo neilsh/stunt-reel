@@ -393,6 +393,10 @@ fn landing_dust_over_near_white_ground_gains_nothing() {
 #[test]
 fn a_cloud_over_the_sun_takes_its_glow() {
     common::gpu_test(|| {
+        // Reuse the device across viewpoints without extending its Windows lifetime past this test.
+        let Some(context) = common::context_or_skip(false) else {
+            return;
+        };
         let sky = glow_sky();
         let sun = ShadeLight::world(sky).sun_direction().map(|c| c * 100.0);
         let clouds = ModernEffects {
@@ -412,20 +416,27 @@ fn a_cloud_over_the_sun_takes_its_glow() {
             );
             let mut on = effects;
             on.bloom = true;
-            let plain = shoot_scene_at(&scene, Look::Modern, effects, 0.0)?;
-            let bloomed = shoot_scene_at(&scene, Look::Modern, on, 0.0)?;
+            let shoot = |effects| {
+                let options = RenderOptions {
+                    look: Look::Modern,
+                    effects,
+                    ..RenderOptions::default()
+                };
+                common::offscreen_on(&context, &scene, Offscreen::default(), options)
+                    .draw(&scene.frame(0.0))
+            };
+            let plain = shoot(effects);
+            let bloomed = shoot(on);
             let sum = |page: &RenderedPage| page.rgba().iter().map(|&c| u64::from(c)).sum::<u64>();
-            Some(sum(&bloomed).saturating_sub(sum(&plain)))
+            sum(&bloomed).saturating_sub(sum(&plain))
         };
-        let Some(clear) = added(ModernEffects::default(), [0.0; 2]) else {
-            return;
-        };
+        let clear = added(ModernEffects::default(), [0.0; 2]);
         assert!(clear > 0, "the sun blooms");
         // Each viewpoint sees the sun through another stretch of the layer; some is thick.
         #[expect(clippy::cast_precision_loss, reason = "small steps")]
         let covered = (0..64).any(|i| {
             let at = [900.0 * (i % 8) as f32, 900.0 * (i / 8) as f32];
-            added(clouds, at).is_some_and(|under| 2 * under < clear)
+            2 * added(clouds, at) < clear
         });
         assert!(covered, "no cloud took the sun's glow");
     });

@@ -12,8 +12,8 @@ use crate::draw_order::{film_looking_at, shoot_at};
 use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
-    Activation, CameraTransform, EmissiveMaterial, NodeKind, PaletteControls, SCENERY_PROP,
-    SodModelIr, SodVertex, VERTEX_FLAG_NO_OUTLINE, VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    Activation, EmissiveMaterial, NodeKind, PaletteControls, SCENERY_PROP, SodModelIr, SodVertex,
+    VERTEX_FLAG_NO_OUTLINE, VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::{DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_RETURN, OP_VECTORS, decode_sod};
