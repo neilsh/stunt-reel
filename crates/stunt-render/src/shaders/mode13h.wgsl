@@ -2009,6 +2009,9 @@ struct ModernUniform {
     // included; y: the plain brightness; z: the saturation; w: the plain brightness as linear
     // light. All 1 changes nothing.
     film: vec4<f32>,
+    // x: 1 when the frame draws an ocean, whose far water then keeps its own colour
+    // (`modern_far_sea`); the rest unused.
+    sea: vec4<f32>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
     view: vec4<f32>,
@@ -2724,7 +2727,7 @@ fn vs_modern_edge_instanced_lit(@builtin(vertex_index) index: u32, @builtin(inst
 fn lit_edge_colour(in: LitEdgeInput) -> vec4<f32> {
     var seen = in.colour.rgb;
     if (model.cel_blend.z == 0u) {
-        seen = modern_atmosphere(seen, in.eye_pos);
+        seen = modern_atmosphere(seen, in.eye_pos, false);
     }
     return vec4<f32>(modern_finish(seen, in.clip_position.xy), bloom_mask(in.colour.a));
 }
@@ -3439,11 +3442,26 @@ const HAZE_START: f32 = 300.0;
 const HAZE_SCALE: f32 = 2500.0;
 const HAZE_THIN_HEIGHT: f32 = 1200.0;
 
+// How much of its own colour the sea keeps past the fog's end, the rest being the fog's.
+const FAR_SEA_KEEP: f32 = 0.75;
+const OCEAN_INDEX: i32 = 208;
+
+// The far sea's colour seen along the unit `dir`: the ocean's paint under level light, part of the
+// way to the horizon's. The fog takes the ocean to it (`modern_atmosphere`) and the sky paints it
+// below the horizon where the ocean mesh has ended (`modern_sky`), so the two meet with no edge where the mesh
+// reaches full fog.
+fn modern_far_sea(dir: vec3<f32>) -> vec3<f32> {
+    let fog = modern_tod_sky(modern_palette(FOG_INDEX), dir);
+    let sea = modern_palette(OCEAN_INDEX) * modern_light(vec3<f32>(0.0, 1.0, 0.0), true);
+    return mix(fog, sea, FAR_SEA_KEEP);
+}
+
 // `colour` at the eye-relative point `surface` after the air: a blue-grey haze (warmer toward
 // the sun, thinner with height above y = 0) that grows with distance, then the fog, which still
-// takes everything to `FOG_INDEX` at its end (`modern_fog_amount`), so the sky seam stays closed. Off
-// (`modern.fog.z`), the colour is left as it is.
-fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
+// takes everything to `FOG_INDEX` at its end (`modern_fog_amount`), so fogged land meets the sky with no seam;
+// a fragment of the ocean (`sea`) goes to `modern_far_sea` instead. Off (`modern.fog.z`), the
+// colour is left as it is.
+fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>, sea: bool) -> vec3<f32> {
     if (modern.fog.z != 0.0) {
         return colour;
     }
@@ -3456,7 +3474,8 @@ fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
     let blue = modern_tod_sky(mix(modern_palette(FOG_INDEX), modern_palette(228), 0.5), dir);
     let toward_sun = pow(max(dot(dir, modern.sun.xyz), 0.0), 4.0);
     let haze = mix(blue, modern_tod_sky(modern_palette(i32(SUN_INDEX)), dir), 0.3 * toward_sun);
-    return mix(mix(colour, haze, h * (1.0 - amount)), fog, amount);
+    let end = select(fog, modern_far_sea(dir), sea);
+    return mix(mix(colour, haze, h * (1.0 - amount)), end, amount);
 }
 
 // Where a modern fragment of an OP_SPHERE (`disc.z` above -0.5, `VertexOutput::disc`) lies in
@@ -4137,7 +4156,7 @@ fn modern_sea_point(in: ModernVertexOutput) -> vec4<f32> {
 // Rewrites `raw` as an ocean fragment at eye-relative point `hit` (#3790).
 fn modern_as_sea(raw: ModernVertexOutput, hit: vec3<f32>) -> ModernVertexOutput {
     var out = raw;
-    out.palette_index = 208u;
+    out.palette_index = u32(OCEAN_INDEX);
     out.layer = LAYER_OCEAN;
     out.eye_pos = hit;
     out.normal = vec3<f32>(0.0, 1.0, 0.0);
@@ -4341,7 +4360,7 @@ fn modern_colour(raw_in: ModernVertexOutput, raw_s: f32) -> vec4<f32> {
     emits = max(emits, glow.a);
     let fog = modern_palette(FOG_INDEX);
     let rim = select(block_rim_fog(in.disc, in.palette_index), 0.0, airless);
-    let seen = select(modern_atmosphere(base, surface), base, airless);
+    let seen = select(modern_atmosphere(base, surface, in.layer == LAYER_OCEAN && modern.sea.x != 0.0), base, airless);
     return vec4<f32>(modern_finish(mix(seen, fog, rim), in.clip_position.xy), bloom_mask(emits));
 }
 
@@ -4972,7 +4991,7 @@ fn sprite_colour(in: SpriteVertexOutput) -> vec4<f32> {
         cover = mix(drawn.cover, next.cover, weight);
     }
     var colour = modern_emissive(rgb, white);
-    colour = modern_atmosphere(colour, in.eye_pos);
+    colour = modern_atmosphere(colour, in.eye_pos, false);
     colour = modern_finish(colour, in.clip_position.xy);
     return vec4<f32>(colour, smoothstep(SPRITE_FEATHER.x, SPRITE_FEATHER.y, cover));
 }
@@ -5123,7 +5142,7 @@ fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
         let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.75 + 0.5 * tex);
         colour = grey * light;
     }
-    colour = modern_atmosphere(colour, in.eye_pos);
+    colour = modern_atmosphere(colour, in.eye_pos, false);
     colour = modern_finish(colour, in.clip_position.xy);
     return vec4<f32>(colour * in.look.y, bloom_mask(select(0.0, 1.0, in.info.y == 0u)));
 }
@@ -5221,7 +5240,7 @@ fn smoke_card_colour(in: SmokeCardOutput) -> vec4<f32> {
     let n = normalize(in.right * in.corner.x + in.up * in.corner.y + in.toward * depth);
     let light = modern_light(n, true);
     let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.8 + 0.4 * tex);
-    var colour = modern_atmosphere(grey * light, in.eye_pos);
+    var colour = modern_atmosphere(grey * light, in.eye_pos, false);
     colour = modern_finish(colour, in.clip_position.xy);
     let alpha = smoke_card_alpha(in, tex);
     return vec4<f32>(colour * alpha, alpha);
@@ -5290,7 +5309,7 @@ fn rotor_colour(in: RotorOutput) -> vec4<f32> {
         n = -n;
     }
     let light = modern_light(n, false);
-    var colour = modern_atmosphere(modern_palette(i32(in.info.x)) * light, in.eye_pos);
+    var colour = modern_atmosphere(modern_palette(i32(in.info.x)) * light, in.eye_pos, false);
     colour = modern_finish(colour, in.clip_position.xy);
     var alpha = in.alpha;
     if (in.info.y == 1u) {
@@ -5455,15 +5474,16 @@ fn fs_modern_spark_hot_plane(in: SparkVertexOutput) -> PlaneOutput {
 }
 
 // The tangent of the elevation of the last sky band edge, 256 / 14336 (sky.rs `LAST_EDGE`: edge
-// 14 is the point 14336 out and 256 up): at or below it the sky is the horizon colour.
+// 14 is the point 14336 out and 256 up): at or below it the sky is the horizon colour, or the far sea (`is_far_sea`).
 const SKY_HORIZON_TAN: f32 = 0.017857143;
 
 // The modern sky's colour on the Mode 13h raster at `ndc`, unfloored so the gradient is smooth at
 // any output resolution. PLAYONE's band edge `j` is the point `1024 j` out and `2048 - 128 j` up,
 // so a ray at elevation `t` (its tangent) lies on the continuous edge `j = 2048 / (1024 t + 128)`,
 // and its colour is the blend of the palette entries either side of `224 + j`: the zenith colour
-// straight up, `FOG_INDEX`'s colour at and below edge 14's elevation, with no seam where the fog
-// meets it, a low sun's glow included: the glow tints only the sky above that elevation. The
+// straight up, `FOG_INDEX`'s colour at and below edge 14's elevation, with no seam where fogged
+// land meets it, a low sun's glow included: the glow tints only the sky above that elevation. In
+// a frame with an ocean the sky there is the far sea instead (`is_far_sea`). The
 // elevation is tested first: the formula's denominator reaches zero at
 // `t = -0.125`, where a clamp would turn steep downward rays zenith-coloured. The edges are the
 // view's centre column's bands; under pitch PLAYONE's straight edges differ away from it. The sun
@@ -5480,7 +5500,25 @@ fn modern_sky(ndc: vec2<f32>) -> vec3<f32> {
     let ray = normalize(
         modern.sky_ray[0].xyz + raster.x * modern.sky_ray[1].xyz + raster.y * modern.sky_ray[2].xyz,
     );
+    if (is_far_sea(ray)) {
+        return modern_far_sea(ray);
+    }
     return modern_sky_ray(ray);
+}
+
+// Whether the sky along the unit `ray` shows the sea: a frame with an ocean, at or below the last
+// sky band edge, under which PLAYONE's sky fills with the ocean's colour (sky.rs
+// `SKY_GROUND_INDEX`). Like PLAYONE's the edge is a straight line on screen, through the point
+// straight ahead of the view's heading, not a circle of constant elevation.
+fn is_far_sea(ray: vec3<f32>) -> bool {
+    if (modern.sea.x == 0.0) {
+        return false;
+    }
+    let column = 0.5 / camera.line_half_ndc.x;
+    let row = 0.5 / camera.line_half_ndc.y;
+    let ahead = modern.sky_ray[0].xz + column * modern.sky_ray[1].xz + row * modern.sky_ray[2].xz;
+    let along = dot(ray.xz, ahead) / max(length(ahead), 1e-6);
+    return ray.y <= SKY_HORIZON_TAN * max(along, 0.0);
 }
 
 // The sky's bloom mask at `ndc`: within the sun glow's outer angle, the share of the sun the
@@ -5492,7 +5530,7 @@ fn sky_emits(ndc: vec2<f32>) -> f32 {
         (1.0 - ndc.y) * 0.5 / camera.line_half_ndc.y,
     );
     let ray = normalize(modern.sky_ray[0].xyz + raster.x * modern.sky_ray[1].xyz + raster.y * modern.sky_ray[2].xyz);
-    if (dot(ray, modern.sun.xyz) <= modern.glow.y) { return 0.0; }
+    if (dot(ray, modern.sun.xyz) <= modern.glow.y || is_far_sea(ray)) { return 0.0; }
     return 1.0 - modern_cloud_cover(modern_cloud_hit(ray));
 }
 

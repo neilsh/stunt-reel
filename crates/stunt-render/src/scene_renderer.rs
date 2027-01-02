@@ -1126,6 +1126,8 @@ pub(crate) struct SceneRenderer {
     blackout_shadows: HashSet<u16>,
     /// The scene's flat sea-coloured game shapes, by shape id (#3790).
     sea_shapes: HashSet<u16>,
+    /// Whether the installed world holds an ocean quad.
+    ocean: bool,
     /// The world and its stream.
     world: Option<StreamedWorld>,
     /// `@group(3)` of the instanced prop draws; `None` when no prop may be instanced.
@@ -1339,6 +1341,7 @@ impl SceneRenderer {
                 .filter(|(_, ir)| is_giant_shadow_caster(ir))
                 .map(|(id, _)| id)
                 .collect(),
+            ocean: world.as_ref().is_some_and(|w| holds_ocean(&w.source)),
             sea_shapes: scene
                 .shapes()
                 .filter(|(_, ir)| is_sea_shape(ir))
@@ -1406,6 +1409,7 @@ impl SceneRenderer {
             placements,
         } = next;
         let placements = std::mem::replace(&mut self.placements, placements);
+        self.ocean = holds_ocean(&source);
         let previous = if let Some(world) = &mut self.world {
             world.reported = false;
             world.world_gen = world.world_gen.wrapping_add(1);
@@ -1657,7 +1661,14 @@ impl SceneRenderer {
         };
         let lights =
             particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
-        camera_resources.upload_look(queue, frame.palette, frame.tick, controller, &lights);
+        camera_resources.upload_look(
+            queue,
+            frame.palette,
+            frame.tick,
+            controller,
+            &lights,
+            frame.world && self.ocean,
+        );
         // The world walk's gates: the film camera's eye and lens, whatever renders.
         let lod_view = CameraTransform {
             eye: frame.view.eye,
@@ -4208,6 +4219,12 @@ fn overtake(
             at.insert(loser, Some(w));
         }
     }
+}
+
+/// Whether the world `source` streams holds an ocean quad.
+fn holds_ocean(source: &StreamSource) -> bool {
+    let ocean = |v: &SodVertex| v.scenery_class == SCENERY_OCEAN;
+    source.vertices.iter().any(ocean)
 }
 
 /// `world` planned for the stream, the source the stream copies from, and where its placements

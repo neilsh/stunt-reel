@@ -85,6 +85,92 @@ fn the_ocean_fades_into_the_fog_toward_the_horizon() {
     });
 }
 
+/// The rows of `page`'s middle column that a level view's far sea must fill: from two rows above
+/// the horizon, inside the last sky band's 1.02 degrees, down to `bottom`.
+fn far_sea_rows(page: &RenderedPage, bottom: usize) -> Vec<[u8; 3]> {
+    let (w, h) = (page.width() as usize, page.height() as usize);
+    (h / 2 - 2..bottom).map(|y| pixel(page, w / 2, y)).collect()
+}
+
+/// Both an ocean that reaches the horizon, which the fog takes, and one that ends far short of
+/// it, past which the sky shows, leave a darker band up to the horizon (#3862).
+#[test]
+fn a_shallow_view_over_sea_shows_a_dark_band_up_to_the_horizon() {
+    common::gpu_test(|| {
+        let Some(fog) = palette_colour(FOG_INDEX, 0x002D) else {
+            return;
+        };
+        for half_width in [32_000.0, 300.0] {
+            let Some(page) = shoot_scene(
+                &ocean_scene(half_width),
+                Look::Modern,
+                ModernEffects::default(),
+            ) else {
+                return;
+            };
+            let h = page.height() as usize;
+            let band = far_sea_rows(&page, 3 * h / 4);
+            assert!(
+                band.iter().all(|&p| distance(p, fog) > 30),
+                "the {half_width} m ocean leaves the horizon colour {fog:?}: {band:?}"
+            );
+            let sky = pixel(&page, page.width() as usize / 2, h / 4);
+            assert!(
+                distance(band[0], sky) > 30,
+                "the band's top {:?} is the sky {sky:?}",
+                band[0]
+            );
+        }
+    });
+}
+
+/// A level view's far sea starts on one row from edge to edge, as PLAYONE's straight edge does
+/// (#3862): the sea ends short of it here, so the sky paints the whole band.
+#[test]
+fn the_far_sea_s_top_is_a_straight_line_across_the_view() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(300.0);
+        let Some(page) = shoot_scene(&scene, Look::Modern, ModernEffects::default()) else {
+            return;
+        };
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        let sea = pixel(&page, w / 2, h / 2);
+        let top = |x| (h / 3..h).find(|&y| distance(pixel(&page, x, y), sea) <= 2);
+        assert_eq!(top(0), top(w / 2));
+        assert_eq!(top(w - 1), top(w / 2));
+    });
+}
+
+#[test]
+fn a_world_with_no_ocean_keeps_the_horizon_colour_below_the_horizon() {
+    common::gpu_test(|| {
+        let scene = FilmScene::new(
+            film_looking_at([0.0, 22.0, 0.0], [0.0, 22.0, -1000.0], Vec::new(), 0x002D),
+            HashMap::new(),
+            Some(world_of(flat_world(
+                [
+                    [-300.0, -300.0],
+                    [300.0, -300.0],
+                    [300.0, 300.0],
+                    [-300.0, 300.0],
+                ],
+                green_index(),
+                SCENERY_TERRAIN,
+            ))),
+        );
+        let (Some(page), Some(fog)) = (
+            shoot_scene(&scene, Look::Modern, ModernEffects::default()),
+            palette_colour(FOG_INDEX, 0x002D),
+        ) else {
+            return;
+        };
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        for y in h / 2 - 2..h / 2 + 3 {
+            assert_eq!(pixel(&page, w / 2, y), fog, "row {y}");
+        }
+    });
+}
+
 /// The modern page of the ocean reaching 32 km from the origin seen from `eye` toward `target`, and the fog colour.
 fn ocean_from_above(eye: [f32; 3], target: [f32; 3]) -> Option<(RenderedPage, [u8; 3])> {
     let page = shoot_scene(
@@ -129,7 +215,7 @@ fn the_sea_s_edge_is_fogged_out_for_an_eye_high_up_and_off_centre() {
 }
 
 #[test]
-fn the_page_is_all_fog_from_far_above_the_fog_s_end() {
+fn from_far_above_the_fog_s_end_the_sea_keeps_its_own_colour() {
     common::gpu_test(|| {
         let Some((page, fog)) = ocean_from_above([0.0, 70_000.0, 0.0], [0.0, 0.0, -1_000.0]) else {
             return;
@@ -137,8 +223,8 @@ fn the_page_is_all_fog_from_far_above_the_fog_s_end() {
         let (w, h) = (page.width() as usize, page.height() as usize);
         let below = pixel(&page, w / 2, h / 2);
         assert!(
-            distance(below, fog) <= 2,
-            "the sea {below:?} from 70 km up is not the fog {fog:?}"
+            distance(below, fog) > 30,
+            "the sea {below:?} from 70 km up is the fog {fog:?}"
         );
     });
 }
@@ -322,11 +408,12 @@ fn the_water_reflects_the_sky_toward_the_horizon() {
                 / inside.len() as f64
         };
         // The reflection peaks at `WATER_REFLECT` of the sky at grazing angles and is weaker
-        // above them, so the far quarter's mean red stays well under the horizon sky's (about
-        // 0.57 of it on lavapipe; 0.97 when the mix overshot by `DETAIL_SCALE`).
-        let sky_red = (0..off.width() as usize)
-            .map(|x| f64::from(pixel(&on, x, top - 2)[0]))
-            .fold(0.0, f64::max);
+        // above them, so the far quarter's mean red stays well under the horizon sky's.
+        // The horizon sky is the fog's colour; the rows just over the ocean are the far sea's.
+        let Some(horizon) = palette_colour(FOG_INDEX, 0x002D) else {
+            return;
+        };
+        let sky_red = f64::from(horizon[0]);
         let far_rows: Vec<_> = ocean.iter().filter(|&&(_, y)| y < top + quarter).collect();
         let far_red = far_rows
             .iter()
@@ -517,6 +604,39 @@ fn a_flat_sea_coloured_box_matches_the_bare_ocean_by_day_and_night() {
                 );
             }
         }
+    });
+}
+
+/// With no ocean in the world there is no far sea, so a fogged sea-coloured actor at the horizon
+/// takes the sky's colour (#3862).
+#[test]
+fn a_sea_coloured_box_in_a_world_with_no_ocean_fogs_to_the_sky() {
+    common::gpu_test(|| {
+        let ground = flat_world(
+            [
+                [-300.0, -300.0],
+                [300.0, -300.0],
+                [300.0, 300.0],
+                [-300.0, 300.0],
+            ],
+            green_index(),
+            SCENERY_TERRAIN,
+        );
+        let film = film_looking_at(
+            [0.0, 22.0, 0.0],
+            [0.0, 22.0, -1000.0],
+            vec![sea_actor(0, 1, [0.0, 0.0, -200.0], false)],
+            0x002D,
+        );
+        let shapes = HashMap::from([(1, sea_box(40.0, 30.0, 4.0, OCEAN, OCEAN, 0, true))]);
+        let scene = FilmScene::new(film, shapes, Some(world_of(ground)));
+        let Some(page) = shoot_ordered(&scene, Look::Modern, ModernEffects::default()) else {
+            return;
+        };
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        let row = h / 2;
+        assert_eq!(page.layers()[row * w + w / 2], stunt_render::LAYER_OCEAN);
+        assert_eq!(pixel(&page, w / 2, row), pixel(&page, 10, row));
     });
 }
 

@@ -5,7 +5,8 @@ How the modern look draws the sky, its clouds, a dawn or dusk and the lamps and 
 ## Sky
 
 The sky is a smooth gradient, not the Mode 13h look's bands: each pixel's view ray is placed on `PLAYONE`'s band edges (edge `j` is the point `1024 j` out and `2048 - 128 j` up, so a ray's elevation gives a continuous `j`) and takes the blend of palette entries `224 + j`, the zenith colour straight up.
-At and below the horizon (edge 14's elevation, about 1 degree up) and in an orthographic view it is the horizon colour, index 238, the colour distance fogs to, so fog and sky meet with no seam (the haze fades out as the fog reaches it), a low sun's glow included; PLAYONE's `0xD0` ground fill is not drawn.
+At and below the horizon (edge 14's elevation, about 1 degree up) and in an orthographic view it is the horizon colour, index 238, the colour distance fogs to, so where no far sea is drawn fogged land and sky meet with no seam (the haze fades out as the fog reaches it), a low sun's glow included.
+A perspective frame that draws an ocean paints the sky there as far sea instead, up to a top edge straight on screen like PLAYONE's, without glow or clouds, as PLAYONE's `0xD0` fill under its last band does ([#3862](https://github.com/neilsh/stunt-reel/issues/3862), [far sea](modern-look.md#lighting-and-fog), `is_far_sea`).
 The gradient follows the view's elevation, so it matches the bands on the view's centre column and differs from their straight edges under pitch.
 The sun is a soft glow toward its colour (index 239) rather than the hard disc: strongest, 0.9 of the way to the sun colour, within 1 degree of the sun and gone beyond 5 (12 at a dawn or dusk [time of day](#time-of-day)), and it tints only the sky above the horizon (`ModernUniform::GLOW_INNER_DEGREES`, `GLOW_OUTER_DEGREES`, `GLOW`).
 The sky entry points are `fs_sky_modern` and `fs_sky_modern_plane` in the modern section of `mode13h.wgsl`; the plane still holds the Mode 13h sky's index, so picking and the layer plane are unchanged.
@@ -14,14 +15,14 @@ The sky entry points are `fs_sky_modern` and `fs_sky_modern_plane` in the modern
 
 `--clouds` ([#1761](https://github.com/neilsh/stunt-reel/issues/1761)) adds a cumulus layer at 1,500 m (`ModernUniform::CLOUD_HEIGHT`) to every film alike, off by default; with it off the page is byte-identical to one rendered without the flag.
 A sky ray meets the layer, and three octaves of value noise, the largest a 1,200 m cell (`CLOUD_CELL`), give the cover there; the layer drifts with the film tick, so a tick draws the same sky (`[I4]`).
-A cloud is white on its sunward side and grey where thick (darkened by the [film's fades](#time-of-day)), and fades into the horizon colour from 3 km out and away by 30 km, so the horizon stays the fog's colour; water's sky reflection takes the clouds too (`modern_clouds` in `mode13h.wgsl`).
+A cloud is white on its sunward side and grey where thick (darkened by the [film's fades](#time-of-day)), and fades into the horizon colour from 3 km out and away by 30 km, so the clouds leave the horizon the fog's colour; water's sky reflection takes the clouds too (`modern_clouds` in `mode13h.wgsl`).
 Each facet point, lit or pre-shaded, and each paint-ramp point without a facet, looks up the same cover along the sun's direction and loses up to 30% of its colour under the thickest cloud (`CLOUD_SHADOW`, `modern_cloud_shadow`); flat shadows, lines with no facet, no face under them and no paint ramp, the world's outlines except decals', and sprites take none.
 A film's own `OP_PERFDISK` cloud puffs are drawn as before, beside the layer, and take no cloud shadow.
 
 ### Time of day
 
 `--sun film|dawn|afternoon|dusk` ([#2253](https://github.com/neilsh/stunt-reel/issues/2253)) sets the modern look's time of day; the default, `film`, keeps the film's own sun (variable 13).
-`dawn` and `dusk` move the sun to 10 degrees up, toward `+x` at dawn and `-x` at dusk, keeping the film sun's `z` component, at strength 0.55, and colour it (pink-gold at dawn, orange at dusk); the sky fill is dimmer and bluer, the zenith deeper, and the horizon warm toward the sun's bearing, a tint the sky, the haze and the fog share so they still meet with no seam (`modern_tod_sky` in `mode13h.wgsl`).
+`dawn` and `dusk` move the sun to 10 degrees up, toward `+x` at dawn and `-x` at dusk, keeping the film sun's `z` component, at strength 0.55, and colour it (pink-gold at dawn, orange at dusk); the sky fill is dimmer and bluer, the zenith deeper, and the horizon warm toward the sun's bearing, a tint the sky, the haze and the fog share so fogged land and the sky still meet with no seam (`modern_tod_sky` in `mode13h.wgsl`).
 The sun glow reaches 12 degrees and the grade's warm shift rises (`ModernUniform::with_sun_preset`); sun shadows and the clouds' shadows follow the moved sun; the water glint stays on the camera's heading (`GLINT_ON_HEADING`).
 The palette and other baked colours keep the film's light, pre-shaded polygons with a paint ramp are [relit](modern-look.md) under a chosen sun, and the Mode 13h look is unchanged.
 The web player's Sun menu, shown in its Modern look, offers the same presets and changes the next frame with no reload ([#3149](https://github.com/neilsh/stunt-reel/issues/3149)); sun shadows stay with its High quality.
