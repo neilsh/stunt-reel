@@ -114,10 +114,12 @@ tags = ["gate"]
 # Both graphs are read locked. --locked, --manifest-path and --config are cargo-deny's global
 # options, so they go before `check`. fuzz_lock.py runs first on the fuzz graph, since cargo's own
 # stale-lockfile error does not name the task that fixes it.
+# The two graphs share one licence allowlist. The fuzz graph also reads the
+# duplicate-version exceptions for the workspace graph.
 run = [
-  "cargo deny --locked check",
+  "cargo deny --locked check -A license-not-encountered",
   "python python/scripts/fuzz_lock.py --check",
-  "cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check",
+  "cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check -A license-not-encountered -A unmatched-skip",
 ]
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 

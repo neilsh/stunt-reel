@@ -30,6 +30,10 @@ type Needed = HashMap<Edge, Vec<(usize, usize)>, FxBuild>;
 /// A corner of a polygon once split: the polygon's own, or one added after it, taken from
 /// another polygon's corner `from`, at fraction `t` along this polygon's edge `edge`.
 #[derive(Clone, Copy)]
+#[cfg_attr(
+    target_pointer_width = "32",
+    expect(variant_size_differences, reason = "keep polygon corner data inline")
+)]
 enum Corner {
     Own(usize),
     Added {

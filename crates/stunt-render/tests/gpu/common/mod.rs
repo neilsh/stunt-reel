@@ -384,7 +384,9 @@ mod tests {
 
 /// `ir` as a decode of a game stream would hand it over, so the parity look draws it by
 /// `PLAYONE`'s rules, which a shape built by hand (one of ours) does not take as an actor.
-pub fn as_decoded(ir: stunt_core::contracts::SodModelIr) -> stunt_core::contracts::SodModelIr {
+pub(crate) fn as_decoded(
+    ir: stunt_core::contracts::SodModelIr,
+) -> stunt_core::contracts::SodModelIr {
     use stunt_core::sod::{DecodeMode, OP_ID, OP_RETURN, decode_sod};
     let words: [u16; 6] = [OP_ID, 100, 0, 0, 0, OP_RETURN];
     let stream: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();

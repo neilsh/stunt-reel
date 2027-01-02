@@ -2570,11 +2570,8 @@ fn instanced_props_draw_as_streamed_ones() {
             let mut scene = film(instanced_world(true, 0));
             let offscreen = Offscreen::default();
             let mut test = common::gpu_or_skip_offscreen(&scene, offscreen, options)?;
-            let _ = test.draw(&level(&scene));
-            let planned = stunt_render::PlannedWorld::take_from(
-                &mut next.clone(),
-                stunt_render::Look::Modern,
-            );
+            drop(test.draw(&level(&scene)));
+            let planned = stunt_render::PlannedWorld::take_from(&mut next.clone(), Look::Modern);
             scene.swap_world(next).expect("the first world");
             test.renderer.swap_world(&scene, planned).expect("its plan");
             Some(test.draw(&level(&scene)))
@@ -2917,7 +2914,7 @@ fn square_prop(index: u8) -> SodModelIr {
             normal: [0.0, 0.0, 1.0],
             palette_index: index,
             flags: 0,
-            scenery_class: stunt_core::contracts::SCENERY_PROP,
+            scenery_class: SCENERY_PROP,
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,

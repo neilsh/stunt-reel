@@ -193,7 +193,7 @@ fn the_material_changes_only_the_ground_and_not_its_mean_brightness() {
                     mean_off += a.iter().map(|&c| f64::from(c)).sum::<f64>();
                     mean_on += b.iter().map(|&c| f64::from(c)).sum::<f64>();
                 }
-                stunt_render::LAYER_NONE => {
+                LAYER_NONE => {
                     sky += 1;
                     assert_eq!(a, b, "a sky pixel changed");
                 }
