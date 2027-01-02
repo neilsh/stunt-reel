@@ -491,6 +491,18 @@ fn behind(spheres: &mut [Sphere], front: &[BlastSolid], eye: Vec3) {
     }
 }
 
+/// `smoke`'s discs at film `tick`, each with the distance from `eye` it sorts at. Under the
+/// film's camera a disc may step [`ahead`], keeping the distance it had: discs that step in
+/// front of one box end the same way off, where sorting would reorder them from tick to tick.
+fn column_cards(smoke: &SmokeDraw, tick: f32, eye: Vec3, film_camera: bool) -> Vec<(f32, Sphere)> {
+    let mut spheres = smoke_particles(smoke, tick).spheres;
+    let far: Vec<f32> = spheres.iter().map(|s| (s.centre - eye).length()).collect();
+    if film_camera {
+        ahead(&mut spheres, smoke, eye, CARD_RADII, 0.0);
+    }
+    far.into_iter().zip(spheres).collect()
+}
+
 /// A flat smoke card's half side, in radii: `SMOKE_CARD_SCALE` of `mode13h.wgsl`.
 const CARD_RADII: f32 = 1.5;
 
@@ -1153,17 +1165,11 @@ impl ParticleGpu {
                 ahead(&mut p.spheres, smoke, eye, 1.0, 1.0);
             }
         }
-        let mut cards: Vec<Sphere> = frame
+        let mut cards: Vec<(f32, Sphere)> = frame
             .smoke
             .iter()
             .filter(|_| self.smoke == Smoke::Billboards)
-            .flat_map(|smoke| {
-                let mut spheres = smoke_particles(smoke, frame.tick).spheres;
-                if film_camera {
-                    ahead(&mut spheres, smoke, eye, CARD_RADII, 0.0);
-                }
-                spheres
-            })
+            .flat_map(|smoke| column_cards(smoke, frame.tick, eye, film_camera))
             .collect();
         let mut chunks: Vec<(usize, Sphere)> = Vec::new();
         if self.dust {
@@ -1174,7 +1180,7 @@ impl ParticleGpu {
                 }));
             for (actor, burst) in bursts {
                 let (discs, bits) = burst.particles();
-                cards.extend(discs);
+                cards.extend(discs.into_iter().map(|s| ((s.centre - eye).length(), s)));
                 chunks.extend(bits.into_iter().map(|s| (actor, s)));
             }
         }
@@ -1205,7 +1211,7 @@ impl ParticleGpu {
         let widen = f32::from(self.spark_style.width_percent) / 100.0;
         let mut cards: Vec<(f32, SphereInstance)> = cards
             .iter()
-            .map(|s| {
+            .map(|(far, s)| {
                 let at = s.centre - eye;
                 let card = SphereInstance {
                     centre_radius: [at.x, at.y, at.z, s.radius],
@@ -1222,7 +1228,7 @@ impl ParticleGpu {
                         u32::from(s.colour.unwrap_or(self.smoke_index)),
                     ],
                 };
-                (at.length(), card)
+                (*far, card)
             })
             .collect();
         cards.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -1926,6 +1932,24 @@ mod tests {
         let mut spheres = [puff_at(0.0, -8.0)];
         ahead(&mut spheres, &column(Vec::new()), eye, CARD_RADII, 0.0);
         assert_eq!(spheres, [puff_at(0.0, -8.0)]);
+    }
+
+    #[test]
+    fn a_disc_that_steps_forward_keeps_its_place_in_the_draw_order() {
+        let eye = Vec3::new(10.0, 2.0, 30.0);
+        let mut smoke = column(Vec::new());
+        let was = column_cards(&smoke, 40.0, eye, true);
+        smoke.earlier = vec![BlastSolid::aligned([9.0, 0.0, -2.0], [11.0, 4.0, 0.0])];
+        let now = column_cards(&smoke, 40.0, eye, true);
+        let moved = |((_, a), (_, b)): &(&(f32, Sphere), &(f32, Sphere))| a != b;
+        assert!(was.iter().zip(&now).filter(moved).count() > 1);
+        assert!(
+            was.iter()
+                .zip(&now)
+                .all(|(a, b)| a.0.to_bits() == b.0.to_bits())
+        );
+        // A free camera moves none.
+        assert_eq!(column_cards(&smoke, 40.0, eye, false), was);
     }
 
     #[test]

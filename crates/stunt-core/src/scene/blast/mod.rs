@@ -687,8 +687,8 @@ pub fn beside(solid: &BlastSolid, centre: [f32; 3], size: f32) -> bool {
     solid.half.iter().all(|&h| h < 2.0 * size) && solid.distance(centre) <= size
 }
 
-/// Whether a shape of vertex `radius`, placed by `matrix`, lies wholly farther than `reach`
-/// from `site`'s anchor: the cheap test before a box is transformed.
+/// Whether a shape of vertex `radius`, placed by `matrix`, lies wholly past `site`'s reach
+/// ([`BlastSite::past`]): the cheap test before a box is transformed.
 fn out_of_reach(site: &BlastSite<'_>, matrix: &[f32; 16], radius: f32) -> bool {
     let [a0, a1, a2, _, b0, b1, b2, _, c0, c1, c2, _, x, y, z, _] = *matrix;
     let scale = length([a0, a1, a2])
