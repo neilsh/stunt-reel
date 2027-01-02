@@ -54,7 +54,7 @@ _Source: [The INTRO check](../work/2026-12/1741_modern-particles-production/jour
 The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a prop, actor or unplaced sprite behind a sphere is hidden and a nearer one draws over it.
 The game paints an actor that comes after the explosion in its walk over the cel ([the actors' paint order](../research/playone-exe/scene-walk-actors.md); [ADR 0085](adr/0085-the-modern-look-paints-actors-in-the-games-order.md)).
 So under the film's own camera, whose paint order this is, each of an explosion's own spheres that would cover such an actor's box moves back behind it along the eye's ray, scaled by as much, so its outline on screen does not change (`behind` in `particles/mod.rs`); its fog and its overlap with other spheres can.
-That takes the actors within one side of the anchor, with no half side of twice the side or more, shadows left out (`front_solids`); a smoke column's spheres, sparks, dust and chunks do not move, so they can still cross the actor, and a prop painted after the explosion is not covered.
+That takes the actors within one side of the anchor, with no half side of twice the side or more, shadows left out (`painted_solids`, `beside`); sparks, dust and chunks do not move, so they can still cross the actor, a smoke column's spheres do not move back either, and a prop painted after the explosion is not covered.
 A sphere moved back can end under the ground, or behind a wall, a prop or an actor painted earlier that stands between its old and new places, and is then hidden there.
 The sparks are drawn right after the spheres, depth-tested but writing no depth, so a sprite the scenery walk places covers them wherever it stands, and a nearer prop, actor or unplaced sprite covers them; `--sparks-over-sprites` draws them last instead, so a spark shows over a nearer sprite.
 The fire lights the scene, from where it burns before any sphere moves back, as [#1715's cel light](modern-look.md#lighting-and-fog) does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
@@ -83,8 +83,8 @@ _Source: [Spark blend options recorded](../work/2026-12/1750_spark-blend/journal
 | `--smoke` | Smoke |
 |---|---|
 | `cels` | the film's cels, as the modern look drew them before |
-| `particles` | opaque lit grey spheres in true depth, as an explosion's smoke, on the `--explosions` style's sphere mesh (the smooth one with `--explosions cels`) |
-| `billboards` (default) | soft lit grey discs facing the eye, blended over the scene |
+| `particles` | opaque lit grey spheres in true depth (but see [over earlier actors](#smoke-columns)), as an explosion's smoke, on the `--explosions` style's sphere mesh (the smooth one with `--explosions cels`) |
+| `billboards` (default) | soft lit grey discs facing the eye, blended over the scene (also moved [over earlier actors](#smoke-columns)) |
 
 A smoke column is every `OP_ANIMATE` of one slot whose table holds `SMOKE.BIN`'s four cels, `0x1F11` to `0x1F14`, in any order, swept by the film clock (selector `0x10`), as each of `SMOKE.BIN`'s eleven sprites is ([`sod-animate.md` § 2](../research/playone-exe/sod-animate.md#2-frame-selection)); shape `0x7E49`'s eight-frame table on the same word is not one (`stunt_core::scene::SmokeDraw`, `scene/smoke.rs`).
 Its puffs run from the lowest centre to the highest, the lowest being the column's foot, and its side is the larger of its height and its largest puff.
@@ -100,11 +100,19 @@ Its grey and its light are an explosion's smoke's, and a column lights nothing.
 **Solids.**
 The ground and the solids are an explosion's ([above](#explosions)), taken round the foot at the column's side, with two differences: no actor stops smoke, moving or still, and no box is too small to.
 So an aircraft flies through a column, and a roof that is an actor lets smoke through; placements and view-facing props still stop it.
+
 A sphere's path stops only where its centre comes within a hundredth of the side of a solid, not within its radius, so the column rises past a solid beside it, thinning there, rather than piling up at its foot; the sphere is then pushed out, held above the ground and shrunk to its clearance as a fire sphere is.
+
+The game also paints a column's cels over an actor that comes before its slot in the walk, as `twars2-f` 10639 shows with smoke over an aircraft's fin.
+So under the film's own camera a column's sphere or disc that overlaps, on screen, the ball round the box of such an actor moves toward the eye along its ray until it stands in front of the box's nearest point, scaled by as much (`ahead` in `particles/mod.rs`).
+The actors are those beside the column as an explosion's are, measured round its foot at its side.
+It stays where it is when the move would cross one of the solids along the line to the eye (a box that holds the foot and flat ground boxes are not among them), reach the near plane, or bring it from behind an actor the walk paints after the slot to in front of it.
+Terrain is not tested, so a disc behind a hill can move in front of it.
+Explosions' spheres and dust do not move forward.
 
 **Draw order.**
 The spheres are drawn with an explosion's.
-The discs are drawn after everything opaque and before the sparks, farthest centre first, depth-tested and writing neither depth nor the planes; each is 1.5 times its sphere's radius either way, shaded as the front half of that sphere seen from the eye and lit as a smoke sphere is, its opacity falling to nothing at the rim and broken up by the spheres' noise (`smoke_card_colour` in `mode13h.wgsl`).
+The discs are drawn after everything opaque and before the sparks, farthest centre first (a column's disc that [steps forward](#smoke-columns) keeps the place its old distance gave it), depth-tested and writing neither depth nor the planes; each is 1.5 times its sphere's radius either way, shaded as the front half of that sphere seen from the eye and lit as a smoke sphere is, its opacity falling to nothing at the rim and broken up by the spheres' noise (`smoke_card_colour` in `mode13h.wgsl`).
 Under cel shading their opacity alone is drawn again, into the [ink lines'](modern-look-finishes.md) mask.
 
 **Seams left.** No reference film places the column (shape `0x3A80`, or `GAME.RES`'s copy `0x010D`), though community films do, so the recordings put it into INTRO and CTRY in another slot's place; the discs are sorted by their centres alone, so two that overlap can swap order between frames.

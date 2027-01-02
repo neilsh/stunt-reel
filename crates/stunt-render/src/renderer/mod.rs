@@ -481,6 +481,9 @@ pub enum Smoke {
     #[default]
     Cels,
     /// Opaque lit grey spheres in true depth, as an explosion's smoke.
+    ///
+    /// With this and [`Self::Billboards`], under the film's camera smoke over an actor painted
+    /// before its column steps in front of it.
     Particles,
     /// Soft lit grey discs facing the eye, blended over the scene from the farthest, after
     /// everything opaque, depth-tested and writing no depth.
