@@ -450,8 +450,8 @@ impl CameraGpuResources {
 
     /// Uploads the modern look's sun, sky and effects for a frame at film tick `tick` whose
     /// film variables 13 to 15 are `film`, seen by `controller`, all but the view rectangle
-    /// ([`Self::upload_view`]), with `sprite_lights` in the modern look alone; the parity look
-    /// writes nothing.
+    /// ([`Self::upload_view`]), with `sprite_lights` and `ocean` (the frame draws one) in the
+    /// modern look alone; the parity look writes nothing.
     pub(crate) fn upload_look(
         &self,
         queue: &wgpu::Queue,
@@ -459,6 +459,7 @@ impl CameraGpuResources {
         tick: f32,
         controller: &CameraController,
         sprite_lights: &SpriteLights,
+        ocean: bool,
     ) {
         if self.look != Look::Mode13h {
             let mut uniform = ModernUniform::for_view(film.sky, controller, self.effects, tick);
@@ -471,6 +472,7 @@ impl CameraGpuResources {
                     uniform.raster[3] = ModernUniform::OCCLUSION_RADIUS;
                 }
                 uniform.raster[2] = 1.0;
+                uniform.sea[0] = f32::from(u8::from(ocean));
                 uniform.sprite_lights = *sprite_lights;
                 let [scene, plain, saturation] = film.film_tone();
                 uniform.film = [scene, plain, saturation, linear_light(plain)];

@@ -1126,6 +1126,8 @@ pub(crate) struct SceneRenderer {
     blackout_shadows: HashSet<u16>,
     /// The scene's flat sea-coloured game shapes, by shape id (#3790).
     sea_shapes: HashSet<u16>,
+    /// Whether the world holds an ocean quad.
+    ocean: bool,
     /// The world and its stream.
     world: Option<StreamedWorld>,
     /// `@group(3)` of the instanced prop draws; `None` when no prop may be instanced.
@@ -1258,6 +1260,11 @@ impl SceneRenderer {
         // their polygon outlines as line quads; the world mesh takes its props' outlines as a
         // line list over its own vertices, which quads would multiply about five times
         // (research/playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends).
+        // Before the world mesh is streamed: a `taken` mesh leaves the scene's world empty.
+        let ocean = scene.world().is_some_and(|world| {
+            let ir = taken.as_ref().map_or(&world.ir, |mesh| &mesh.ir);
+            ir.vertices.iter().any(|v| v.scenery_class == SCENERY_OCEAN)
+        });
         let shapes_started = Instant::now();
         let shapes = scene
             .shapes()
@@ -1339,6 +1346,7 @@ impl SceneRenderer {
                 .filter(|(_, ir)| is_giant_shadow_caster(ir))
                 .map(|(id, _)| id)
                 .collect(),
+            ocean,
             sea_shapes: scene
                 .shapes()
                 .filter(|(_, ir)| is_sea_shape(ir))
@@ -1657,7 +1665,14 @@ impl SceneRenderer {
         };
         let lights =
             particle_lights.map_or(cel_lights, |lights| merge_lights(&lights, &cel_lights));
-        camera_resources.upload_look(queue, frame.palette, frame.tick, controller, &lights);
+        camera_resources.upload_look(
+            queue,
+            frame.palette,
+            frame.tick,
+            controller,
+            &lights,
+            frame.world && self.ocean,
+        );
         // The world walk's gates: the film camera's eye and lens, whatever renders.
         let lod_view = CameraTransform {
             eye: frame.view.eye,

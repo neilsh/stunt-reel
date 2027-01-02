@@ -92,6 +92,9 @@ pub struct ModernUniform {
     /// scene brightness, plain brightness, saturation, then the plain brightness as linear light;
     /// all 1 changes nothing.
     pub film: [f32; 4],
+    /// 1 when the frame draws an ocean, whose far water then keeps its own colour and fills the
+    /// sky under the horizon past the mesh's edge; then padding.
+    pub sea: [f32; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
@@ -273,6 +276,7 @@ impl ModernUniform {
             ],
             tod: [[0.0; 4]; 4],
             film: [1.0; 4],
+            sea: [0.0; 4],
             view: [0.0; 4],
         }
     }
@@ -860,7 +864,7 @@ mod tests {
 
     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-eight
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-nine
     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
     #[test]
     fn only_the_viewer_looks_draw_unsnapped() {
@@ -873,7 +877,7 @@ mod tests {
         );
         assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
-        assert_eq!(offset_of!(ModernUniform, view), 48 * 16);
-        assert_eq!(size_of::<ModernUniform>(), 49 * 16);
+        assert_eq!(offset_of!(ModernUniform, view), 49 * 16);
+        assert_eq!(size_of::<ModernUniform>(), 50 * 16);
     }
 }
