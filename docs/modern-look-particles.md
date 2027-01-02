@@ -83,8 +83,8 @@ _Source: [Spark blend options recorded](../work/2026-12/1750_spark-blend/journal
 | `--smoke` | Smoke |
 |---|---|
 | `cels` | the film's cels, as the modern look drew them before |
-| `particles` | opaque lit grey spheres in true depth, as an explosion's smoke, on the `--explosions` style's sphere mesh (the smooth one with `--explosions cels`) |
-| `billboards` (default) | soft lit grey discs facing the eye, blended over the scene |
+| `particles` | opaque lit grey spheres in true depth (but see [over earlier actors](#smoke-columns)), as an explosion's smoke, on the `--explosions` style's sphere mesh (the smooth one with `--explosions cels`) |
+| `billboards` (default) | soft lit grey discs facing the eye, blended over the scene (also moved [over earlier actors](#smoke-columns)) |
 
 A smoke column is every `OP_ANIMATE` of one slot whose table holds `SMOKE.BIN`'s four cels, `0x1F11` to `0x1F14`, in any order, swept by the film clock (selector `0x10`), as each of `SMOKE.BIN`'s eleven sprites is ([`sod-animate.md` § 2](../research/playone-exe/sod-animate.md#2-frame-selection)); shape `0x7E49`'s eight-frame table on the same word is not one (`stunt_core::scene::SmokeDraw`, `scene/smoke.rs`).
 Its puffs run from the lowest centre to the highest, the lowest being the column's foot, and its side is the larger of its height and its largest puff.
@@ -101,13 +101,14 @@ Its grey and its light are an explosion's smoke's, and a column lights nothing.
 The ground and the solids are an explosion's ([above](#explosions)), taken round the foot at the column's side, with two differences: no actor stops smoke, moving or still, and no box is too small to.
 So an aircraft flies through a column, and a roof that is an actor lets smoke through; placements and view-facing props still stop it.
 
+A sphere's path stops only where its centre comes within a hundredth of the side of a solid, not within its radius, so the column rises past a solid beside it, thinning there, rather than piling up at its foot; the sphere is then pushed out, held above the ground and shrunk to its clearance as a fire sphere is.
+
 The game also paints a column's cels over an actor that comes before its slot in the walk, as `twars2-f` 10639 shows with smoke over an aircraft's fin.
-So under the film's own camera a column's sphere or disc that overlaps the box of such an actor on screen moves toward the eye along its ray until it stands in front of the box's nearest point, scaled by as much (`ahead` in `particles/mod.rs`).
+So under the film's own camera a column's sphere or disc that overlaps, on screen, the ball round the box of such an actor moves toward the eye along its ray until it stands in front of the box's nearest point, scaled by as much (`ahead` in `particles/mod.rs`).
 The actors are those beside the column as an explosion's are, measured round its foot at its side.
-It stays where it is when the move would cross a placement's or view-facing prop's solid, reach the near plane, or bring it from behind an actor the walk paints after the slot to in front of it.
+It stays where it is when the move would cross one of the solids along the line to the eye (a box that holds the foot and flat ground boxes are not among them), reach the near plane, or bring it from behind an actor the walk paints after the slot to in front of it.
 Terrain is not tested, so a disc behind a hill can move in front of it.
 Explosions' spheres and dust do not move forward.
-A sphere's path stops only where its centre comes within a hundredth of the side of a solid, not within its radius, so the column rises past a solid beside it, thinning there, rather than piling up at its foot; the sphere is then pushed out, held above the ground and shrunk to its clearance as a fire sphere is.
 
 **Draw order.**
 The spheres are drawn with an explosion's.
