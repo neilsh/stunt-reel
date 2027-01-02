@@ -4360,7 +4360,7 @@ fn modern_colour(raw_in: ModernVertexOutput, raw_s: f32) -> vec4<f32> {
     emits = max(emits, glow.a);
     let fog = modern_palette(FOG_INDEX);
     let rim = select(block_rim_fog(in.disc, in.palette_index), 0.0, airless);
-    let seen = select(modern_atmosphere(base, surface, in.layer == LAYER_OCEAN), base, airless);
+    let seen = select(modern_atmosphere(base, surface, in.layer == LAYER_OCEAN && modern.sea.x != 0.0), base, airless);
     return vec4<f32>(modern_finish(mix(seen, fog, rim), in.clip_position.xy), bloom_mask(emits));
 }
 

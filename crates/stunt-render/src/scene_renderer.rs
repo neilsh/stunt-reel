@@ -1126,7 +1126,7 @@ pub(crate) struct SceneRenderer {
     blackout_shadows: HashSet<u16>,
     /// The scene's flat sea-coloured game shapes, by shape id (#3790).
     sea_shapes: HashSet<u16>,
-    /// Whether the world holds an ocean quad.
+    /// Whether the installed world holds an ocean quad.
     ocean: bool,
     /// The world and its stream.
     world: Option<StreamedWorld>,
@@ -1260,11 +1260,6 @@ impl SceneRenderer {
         // their polygon outlines as line quads; the world mesh takes its props' outlines as a
         // line list over its own vertices, which quads would multiply about five times
         // (research/playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends).
-        // Before the world mesh is streamed: a `taken` mesh leaves the scene's world empty.
-        let ocean = scene.world().is_some_and(|world| {
-            let ir = taken.as_ref().map_or(&world.ir, |mesh| &mesh.ir);
-            ir.vertices.iter().any(|v| v.scenery_class == SCENERY_OCEAN)
-        });
         let shapes_started = Instant::now();
         let shapes = scene
             .shapes()
@@ -1346,7 +1341,7 @@ impl SceneRenderer {
                 .filter(|(_, ir)| is_giant_shadow_caster(ir))
                 .map(|(id, _)| id)
                 .collect(),
-            ocean,
+            ocean: world.as_ref().is_some_and(|w| holds_ocean(&w.source)),
             sea_shapes: scene
                 .shapes()
                 .filter(|(_, ir)| is_sea_shape(ir))
@@ -1414,6 +1409,7 @@ impl SceneRenderer {
             placements,
         } = next;
         let placements = std::mem::replace(&mut self.placements, placements);
+        self.ocean = holds_ocean(&source);
         let previous = if let Some(world) = &mut self.world {
             world.reported = false;
             world.world_gen = world.world_gen.wrapping_add(1);
@@ -4223,6 +4219,12 @@ fn overtake(
             at.insert(loser, Some(w));
         }
     }
+}
+
+/// Whether the world `source` streams holds an ocean quad.
+fn holds_ocean(source: &StreamSource) -> bool {
+    let ocean = |v: &SodVertex| v.scenery_class == SCENERY_OCEAN;
+    source.vertices.iter().any(ocean)
 }
 
 /// `world` planned for the stream, the source the stream copies from, and where its placements

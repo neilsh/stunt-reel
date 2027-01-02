@@ -11,13 +11,14 @@ use std::collections::HashMap;
 use crate::common::{self, RecordingSink, TestRenderer};
 use crate::draw_order::film_looking_at;
 use crate::inset::assert_same_page;
-use crate::modern::{UNSHADED, facet};
+use crate::modern::{OCEAN, UNSHADED, facet, flat_world, green_index};
 use crate::modern_lamp_lights::push_dots;
 use crate::modern_lamps::PLAIN;
 use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
-    CameraTransform, NodeKind, PaletteControls, SodModelIr, VisibilityCondition,
+    CameraTransform, NodeKind, PaletteControls, SCENERY_OCEAN, SCENERY_TERRAIN, SodModelIr,
+    VisibilityCondition,
 };
 use stunt_core::scene::{FilmScene, OverrideTarget, SceneFrame, ShapeOverride};
 use stunt_core::world::{
@@ -390,6 +391,61 @@ fn a_swap_leaves_only_the_installed_world_s_lamp_lights() {
             test.renderer.swap_world(&scene, planned).expect("its plan");
             let (main, small) = pages(&mut test, &scene, inset, &sink);
             let want = if to { &lit } else { &dark };
+            assert_same_page(&main, &want.0);
+            assert_same_page(&small, &want.1);
+        }
+    });
+}
+
+/// A flat world 300 m either way: the sea, or green land.
+fn level_world(sea: bool) -> World {
+    let corners = [
+        [-300.0, -300.0],
+        [300.0, -300.0],
+        [300.0, 300.0],
+        [-300.0, 300.0],
+    ];
+    let (index, class) = if sea {
+        (OCEAN, SCENERY_OCEAN)
+    } else {
+        (green_index(), SCENERY_TERRAIN)
+    };
+    world_of(flat_world(corners, index, class))
+}
+
+fn level_scene(sea: bool) -> FilmScene {
+    let film = film_looking_at(
+        [0.0, 22.0, 0.0],
+        [0.0, 22.0, -1000.0],
+        Vec::new(),
+        PaletteControls::default().sky,
+    );
+    FilmScene::new(film, HashMap::new(), Some(level_world(sea)))
+}
+
+/// The modern sky paints far sea only over the installed world's ocean (#3862).
+#[test]
+fn a_swap_paints_far_sea_by_the_installed_world_s_ocean() {
+    common::gpu_test(|| {
+        let fresh = |sea| {
+            let scene = level_scene(sea);
+            let (mut test, inset, sink) = open(&scene, in_look(Look::Modern))?;
+            Some(pages(&mut test, &scene, inset, &sink))
+        };
+        let (Some(land), Some(sea)) = (fresh(false), fresh(true)) else {
+            return;
+        };
+        assert!(land.0.rgba() != sea.0.rgba(), "the sea shows");
+        for (from, to, want) in [(false, true, &sea), (true, false, &land)] {
+            let mut scene = level_scene(from);
+            let Some((mut test, inset, sink)) = open(&scene, in_look(Look::Modern)) else {
+                return;
+            };
+            let mut next = level_world(to);
+            let planned = PlannedWorld::take_from(&mut next, Look::Modern);
+            scene.swap_world(next).expect("the first world");
+            test.renderer.swap_world(&scene, planned).expect("its plan");
+            let (main, small) = pages(&mut test, &scene, inset, &sink);
             assert_same_page(&main, &want.0);
             assert_same_page(&small, &want.1);
         }
