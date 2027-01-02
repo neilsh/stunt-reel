@@ -3,7 +3,7 @@
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
     BLAST_FIRST_AGE, BLAST_REST_METRES, BLAST_SMALL_SHARE, BlastDraw, BlastGround, BlastSite,
-    BlastWords, blast_solids, front_solids, is_blast, placement_bounds,
+    BlastWords, beside, blast_solids, is_blast, painted_solids, placement_bounds,
 };
 use super::film::FilmScene;
 use super::flown::{
@@ -565,7 +565,7 @@ impl FilmScene {
             &moving,
             &terrain_ranks,
         );
-        let smoke = self.smoke(&puffs, &view_facing);
+        let smoke = self.smoke(&puffs, (&actors, &paint_order), &view_facing, eye);
         let mut impacts = self.impact_draws(
             tick,
             &actors,
@@ -776,6 +776,7 @@ impl FilmScene {
                     actors: draws,
                     moving,
                     small_share: BLAST_SMALL_SHARE,
+                    toward: None,
                 };
                 BlastDraw {
                     source: DrawSource::Actor(blast.slot.0),
@@ -798,14 +799,13 @@ impl FilmScene {
                         self.world.as_ref().map(|w| (&w.placements, &*cache.bounds)),
                         facing,
                     ),
-                    front: front_solids(
-                        order,
-                        blast.actor,
-                        draws,
-                        |id| cache.extents.get(&id).copied(),
-                        blast.centre,
-                        blast.size,
-                    ),
+                    front: painted_solids(order, blast.actor, draws, |id| {
+                        cache.extents.get(&id).copied()
+                    })
+                    .1
+                    .into_iter()
+                    .filter(|solid| beside(solid, blast.centre, blast.size))
+                    .collect(),
                 }
             })
             .collect()
@@ -814,8 +814,15 @@ impl FilmScene {
     /// The [`SmokeDraw`]s of the smoke `puffs` found among the frame's actor draws, one a slot
     /// in actor order. A column's solids are an explosion's at its foot, its side the column's
     /// ([`smoke_column`]), among the placements and view-facing props `facing`: no actor stops
-    /// smoke.
-    fn smoke(&self, puffs: &[FoundPuff], facing: &[ActorDraw]) -> Vec<SmokeDraw> {
+    /// smoke. Its `earlier` and `later` actors come from the walk's `order` of `draws`, and
+    /// what it could cross on the way to them from the film camera's `eye`.
+    fn smoke(
+        &self,
+        puffs: &[FoundPuff],
+        (draws, order): (&[ActorDraw], &[u32]),
+        facing: &[ActorDraw],
+        eye: [f32; 3],
+    ) -> Vec<SmokeDraw> {
         if puffs.is_empty() {
             return Vec::new();
         }
@@ -839,6 +846,26 @@ impl FilmScene {
                     actors: &[],
                     moving: &[],
                     small_share: 0.0,
+                    toward: None,
+                };
+                let solids = |site: &BlastSite<'_>| {
+                    blast_solids(
+                        site,
+                        |id| cache.extents.get(&id).copied(),
+                        self.world.as_ref().map(|w| (&w.placements, &*cache.bounds)),
+                        facing,
+                    )
+                };
+                let (mut earlier, later) =
+                    painted_solids(order, actor, draws, |id| cache.extents.get(&id).copied());
+                earlier.retain(|solid| beside(solid, foot, size));
+                let sight = if earlier.is_empty() {
+                    Vec::new()
+                } else {
+                    solids(&BlastSite {
+                        toward: Some(eye),
+                        ..site
+                    })
                 };
                 Some(SmokeDraw {
                     source: DrawSource::Actor(id),
@@ -847,12 +874,10 @@ impl FilmScene {
                     foot,
                     size,
                     ground: self.ground_round(foot, size),
-                    solids: blast_solids(
-                        &site,
-                        |id| cache.extents.get(&id).copied(),
-                        self.world.as_ref().map(|w| (&w.placements, &*cache.bounds)),
-                        facing,
-                    ),
+                    solids: solids(&site),
+                    earlier,
+                    later,
+                    sight,
                 })
             })
             .collect()
@@ -890,6 +915,7 @@ impl FilmScene {
                     actors: draws,
                     moving: &moving,
                     small_share: 0.0,
+                    toward: None,
                 };
                 let [x, y, z] = impact.at;
                 #[expect(clippy::cast_precision_loss, reason = "film ticks are far below 2^24")]

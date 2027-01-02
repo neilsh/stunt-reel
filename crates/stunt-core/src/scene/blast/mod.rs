@@ -81,7 +81,7 @@ pub struct BlastDraw {
     pub ground: BlastGround,
     /// The solids the explosion stays out of ([`blast_solids`]).
     pub solids: Vec<BlastSolid>,
-    /// The actors round the explosion that the game paints over it ([`front_solids`]).
+    /// The actors round the explosion that the game paints over it ([`painted_solids`], [`beside`]).
     pub front: Vec<BlastSolid>,
     /// The palette index of the ground drawn under the anchor (`FilmScene`'s
     /// `ground_colour`); `None` off the map or without a world.
@@ -481,6 +481,9 @@ pub struct BlastSite<'a> {
     /// [`BLAST_SMALL_SHARE`] for an explosion, whose dust shares its solids; 0 for smoke and
     /// impact dust.
     pub small_share: f32,
+    /// A second point: solids within reach of any of the line from [`Self::centre`] to it
+    /// count too. `None` for the anchor alone.
+    pub toward: Option<[f32; 3]>,
 }
 
 impl BlastSite<'_> {
@@ -502,6 +505,23 @@ impl BlastSite<'_> {
         !moving && solid.is_some_and(|s| s.grown(BLAST_ENGULF_SHARE * self.size).holds(self.centre))
     }
 
+    /// Whether a ball of `radius` round `p` lies wholly past the reach of the anchor and of
+    /// the line to [`Self::toward`].
+    fn past(&self, p: [f32; 3], radius: f32) -> bool {
+        let reach = BLAST_SOLID_REACH * self.size + radius;
+        let to = sub(p, self.centre);
+        let line = self.toward.map_or([0.0; 3], |t| sub(t, self.centre));
+        let squared = dot(line, line);
+        let share = if squared > 0.0 {
+            (dot(to, line) / squared).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        // Only a distance known to be too great counts, so that one that is not a number is
+        // still looked at.
+        length(sub(to, line.map(|v| v * share))) > reach
+    }
+
     /// Whether [`blast_solids`] keeps `solid`: within reach, not holding the anchor, not flat
     /// ground, and no smaller than [`Self::small_share`] allows.
     fn stops(&self, solid: &BlastSolid) -> bool {
@@ -514,8 +534,12 @@ impl BlastSite<'_> {
             && y + height <= FLAT_REACH.mul_add(self.size, anchor);
         let longest = 2.0 * solid.half.into_iter().fold(0.0, f32::max);
         let distance = solid.distance(self.centre);
+        let reach = BLAST_SOLID_REACH * self.size;
         distance > 0.0
-            && distance <= BLAST_SOLID_REACH * self.size
+            && (distance <= reach
+                || self
+                    .toward
+                    .is_some_and(|t| solid.entry(self.centre, t, reach).is_some()))
             && !ground
             && longest >= self.small_share * self.size
     }
@@ -563,17 +587,13 @@ pub fn blast_solids(
     placements: Option<(&PlacementRecords, &[[f32; 4]])>,
     facing: &[ActorDraw],
 ) -> Vec<BlastSolid> {
-    let reach = BLAST_SOLID_REACH * site.size;
     let stops = |solid: &BlastSolid| site.stops(solid);
     let mut solids = Vec::new();
     if let Some((records, bounds)) = placements {
         // Gathered before any is read: the scan over the bounds alone is the cheap part.
         let within: Vec<_> = (records.records.iter().zip(bounds))
             .filter(|&(_, &[x, y, z, bound])| {
-                // Only a distance known to be too great leaves a record out, so that one that
-                // is not a number is still looked at.
-                let out = length(sub([x, y, z], site.centre)) > reach + bound;
-                bound != f32::NEG_INFINITY && !out
+                bound != f32::NEG_INFINITY && !site.past([x, y, z], bound)
             })
             .map(|(record, _)| record)
             .collect();
@@ -609,7 +629,7 @@ pub fn blast_solids(
         let Some(e) = extent(prop.shape_id) else {
             continue;
         };
-        if out_of_reach(&prop.world_matrix, e.radius, site.centre, reach) {
+        if out_of_reach(site, &prop.world_matrix, e.radius) {
             continue;
         }
         let box_ = BlastSolid::transformed(e.min, e.max, &prop.world_matrix);
@@ -633,40 +653,48 @@ pub fn blast_solids(
     solids
 }
 
-/// The extent boxes of the actors the game draws over an explosion's cel.
+/// The extent boxes of the actors the walk paints before and after `actors[own]` in `order`,
+/// in paint order, shadow-only actors left out; both empty when `order` lacks `own`.
 ///
-/// Those the walk paints after `actors[own]` in `order`, within `size` of `centre`, with no half
-/// side of twice `size` or more, shadow-only actors left out. Empty when `order` lacks `own`.
+/// The game draws `own`'s flat cel over the first and under the second.
 #[must_use]
-pub fn front_solids(
+pub fn painted_solids(
     order: &[u32],
     own: usize,
     actors: &[ActorDraw],
     extent: impl Fn(u16) -> Option<ShapeExtent>,
-    centre: [f32; 3],
-    size: f32,
-) -> Vec<BlastSolid> {
-    (order.iter())
-        .skip_while(|&&i| i as usize != own)
-        .skip(1)
-        .filter_map(|&i| actors.get(i as usize).filter(|a| !a.shadow_only))
-        .filter_map(|actor| {
-            let e = extent(actor.shape_id)?;
-            let solid = BlastSolid::transformed(e.min, e.max, &actor.world_matrix);
-            let small = solid.half.iter().all(|&h| h < 2.0 * size);
-            (small && solid.distance(centre) <= size).then_some(solid)
-        })
-        .collect()
+) -> (Vec<BlastSolid>, Vec<BlastSolid>) {
+    let Some(at) = order.iter().position(|&i| i as usize == own) else {
+        return (Vec::new(), Vec::new());
+    };
+    let boxes = |part: &[u32]| {
+        part.iter()
+            .filter_map(|&i| actors.get(i as usize).filter(|a| !a.shadow_only))
+            .filter_map(|actor| {
+                let e = extent(actor.shape_id)?;
+                Some(BlastSolid::transformed(e.min, e.max, &actor.world_matrix))
+            })
+            .collect()
+    };
+    let (before, after) = order.split_at(at);
+    (boxes(before), boxes(after.get(1..).unwrap_or_default()))
 }
 
-/// Whether a shape of vertex `radius`, placed by `matrix`, lies wholly farther than `reach`
-/// from `centre`: the cheap test before a box is transformed.
-fn out_of_reach(matrix: &[f32; 16], radius: f32, centre: [f32; 3], reach: f32) -> bool {
+/// Whether `solid` is near enough a cel at `centre`, `size` across, for the two to share a
+/// place: within `size` of it, with no half side of twice `size` or more.
+#[must_use]
+pub fn beside(solid: &BlastSolid, centre: [f32; 3], size: f32) -> bool {
+    solid.half.iter().all(|&h| h < 2.0 * size) && solid.distance(centre) <= size
+}
+
+/// Whether a shape of vertex `radius`, placed by `matrix`, lies wholly past `site`'s reach
+/// ([`BlastSite::past`]): the cheap test before a box is transformed.
+fn out_of_reach(site: &BlastSite<'_>, matrix: &[f32; 16], radius: f32) -> bool {
     let [a0, a1, a2, _, b0, b1, b2, _, c0, c1, c2, _, x, y, z, _] = *matrix;
     let scale = length([a0, a1, a2])
         .max(length([b0, b1, b2]))
         .max(length([c0, c1, c2]));
-    length(sub([x, y, z], centre)) > radius.mul_add(scale, reach)
+    site.past([x, y, z], radius * scale)
 }
 
 /// The solid boxes of a shape's collision lists whose words are `scale` metres a unit.
