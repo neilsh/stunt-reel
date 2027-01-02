@@ -5508,9 +5508,17 @@ fn modern_sky(ndc: vec2<f32>) -> vec3<f32> {
 
 // Whether the sky along the unit `ray` shows the sea: a frame with an ocean, at or below the last
 // sky band edge, under which PLAYONE's sky fills with the ocean's colour (sky.rs
-// `SKY_GROUND_INDEX`).
+// `SKY_GROUND_INDEX`). Like PLAYONE's the edge is a straight line on screen, through the point
+// straight ahead of the view's heading, not a circle of constant elevation.
 fn is_far_sea(ray: vec3<f32>) -> bool {
-    return modern.sea.x != 0.0 && ray.y <= SKY_HORIZON_TAN * length(ray.xz);
+    if (modern.sea.x == 0.0) {
+        return false;
+    }
+    let column = 0.5 / camera.line_half_ndc.x;
+    let row = 0.5 / camera.line_half_ndc.y;
+    let ahead = modern.sky_ray[0].xz + column * modern.sky_ray[1].xz + row * modern.sky_ray[2].xz;
+    let along = dot(ray.xz, ahead) / max(length(ahead), 1e-6);
+    return ray.y <= SKY_HORIZON_TAN * max(along, 0.0);
 }
 
 // The sky's bloom mask at `ndc`: within the sun glow's outer angle, the share of the sun the

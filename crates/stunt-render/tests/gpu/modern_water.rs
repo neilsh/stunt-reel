@@ -124,6 +124,23 @@ fn a_shallow_view_over_sea_shows_a_dark_band_up_to_the_horizon() {
     });
 }
 
+/// A level view's far sea starts on one row from edge to edge, as PLAYONE's straight edge does
+/// (#3862): the sea ends short of it here, so the sky paints the whole band.
+#[test]
+fn the_far_sea_s_top_is_a_straight_line_across_the_view() {
+    common::gpu_test(|| {
+        let scene = ocean_scene(300.0);
+        let Some(page) = shoot_scene(&scene, Look::Modern, ModernEffects::default()) else {
+            return;
+        };
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        let sea = pixel(&page, w / 2, h / 2);
+        let top = |x| (h / 3..h).find(|&y| distance(pixel(&page, x, y), sea) <= 2);
+        assert_eq!(top(0), top(w / 2));
+        assert_eq!(top(w - 1), top(w / 2));
+    });
+}
+
 #[test]
 fn a_world_with_no_ocean_keeps_the_horizon_colour_below_the_horizon() {
     common::gpu_test(|| {
