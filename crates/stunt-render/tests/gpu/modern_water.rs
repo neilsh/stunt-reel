@@ -590,6 +590,39 @@ fn a_flat_sea_coloured_box_matches_the_bare_ocean_by_day_and_night() {
     });
 }
 
+/// With no ocean in the world there is no far sea, so a fogged sea-coloured actor at the horizon
+/// takes the sky's colour (#3862).
+#[test]
+fn a_sea_coloured_box_in_a_world_with_no_ocean_fogs_to_the_sky() {
+    common::gpu_test(|| {
+        let ground = flat_world(
+            [
+                [-300.0, -300.0],
+                [300.0, -300.0],
+                [300.0, 300.0],
+                [-300.0, 300.0],
+            ],
+            green_index(),
+            SCENERY_TERRAIN,
+        );
+        let film = film_looking_at(
+            [0.0, 22.0, 0.0],
+            [0.0, 22.0, -1000.0],
+            vec![sea_actor(0, 1, [0.0, 0.0, -200.0], false)],
+            0x002D,
+        );
+        let shapes = HashMap::from([(1, sea_box(40.0, 30.0, 4.0, OCEAN, OCEAN, 0, true))]);
+        let scene = FilmScene::new(film, shapes, Some(world_of(ground)));
+        let Some(page) = shoot_ordered(&scene, Look::Modern, ModernEffects::default()) else {
+            return;
+        };
+        let (w, h) = (page.width() as usize, page.height() as usize);
+        let row = h / 2;
+        assert_eq!(page.layers()[row * w + w / 2], stunt_render::LAYER_OCEAN);
+        assert_eq!(pixel(&page, w / 2, row), pixel(&page, 10, row));
+    });
+}
+
 #[test]
 fn a_sea_coloured_box_hides_an_actor_and_its_shadow_behind_it() {
     common::gpu_test(|| {
